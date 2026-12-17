@@ -19,10 +19,39 @@ const GarmentRef = Schema.String.annotate({
   description: "Garment id from clothing.list (or its preset id / name)",
 });
 
-const RegionValues = Schema.Record(
-  Schema.String,
-  Schema.Union([Schema.Finite, Schema.String, Schema.Boolean]),
-);
+const RegionValue = Schema.Union([Schema.Finite, Schema.String, Schema.Boolean]);
+const RegionValues = Schema.Record(Schema.String, RegionValue);
+
+export const GarmentRegion = Schema.Struct({
+  fabric: Schema.String,
+  fit: Schema.Record(Schema.String, RegionValue).annotate({
+    description: "Only the keys this region has; clothing.fit writes no others",
+  }),
+  material: Schema.Record(Schema.String, RegionValue),
+});
+export type GarmentRegion = typeof GarmentRegion.Type;
+
+export const WornGarment = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  type: Schema.String,
+  preset: Schema.NullOr(Schema.String).annotate({
+    description: "The catalog.list garments id it was made from",
+  }),
+  visible: Schema.Boolean,
+  color: Schema.NullOr(Schema.String),
+  fabric: Schema.NullOr(Schema.String),
+  regions: Schema.Array(Schema.String),
+  fit: Schema.NullOr(Schema.String).annotate({
+    description: "Fit status, e.g. Settled, Waiting or Pinned",
+  }),
+  detail: Schema.optionalKey(
+    Schema.Record(Schema.String, GarmentRegion).annotate({
+      description: "Every region's values, with --regions true",
+    }),
+  ),
+});
+export type WornGarment = typeof WornGarment.Type;
 
 export const clothingList = defineCommand({
   name: "clothing.list",
@@ -40,8 +69,10 @@ export const clothingList = defineCommand({
   }),
   output: Schema.Struct({
     shown: Schema.Boolean,
-    items: Schema.Array(Schema.Unknown),
-    fitRanges: Schema.optionalKey(Schema.Unknown),
+    items: Schema.Array(WornGarment),
+    fitRanges: Schema.optionalKey(
+      Schema.Record(Schema.String, Schema.Tuple([Schema.Finite, Schema.Finite])),
+    ),
   }),
   examples: [
     { cli: "--session hero clothing.list" },
@@ -154,8 +185,8 @@ export const clothingFit = defineCommand({
   output: Schema.Struct({
     id: Schema.String,
     region: Schema.String,
-    values: Schema.Unknown,
-    fabric: Schema.optionalKey(Schema.Unknown),
+    values: RegionValues,
+    fabric: Schema.optionalKey(Schema.String),
   }),
   positional: ["garment"],
   assignments: "values",

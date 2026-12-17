@@ -1,6 +1,7 @@
 import type { FrameRequest, Vec3, Viewpoint } from "@exhuman/contracts";
 import { NAMED_VIEWS, type Crop, type NamedView, type ViewAngle } from "@exhuman/contracts";
 import { solve } from "./bodyModel";
+import { wornOn } from "./clothing";
 import type { FakeState } from "./document";
 import { syntheticFigure } from "./pose";
 
@@ -97,8 +98,9 @@ export const sceneFor = (state: FakeState, request: FrameRequest, revision: numb
     rz: radius(circumference) * depth,
     tone,
   });
-  const top = state.wardrobe.items.some((item) => item.visible && item.type === "top");
-  const bottom = state.wardrobe.items.some((item) => item.visible && item.type === "bottom");
+  const topLayer = wornOn(state.wardrobe, "top");
+  const top = topLayer !== undefined;
+  const bottom = wornOn(state.wardrobe, "bottom") !== undefined;
   const hipX = radius(value(11)) * 0.48;
   const rings: Array<Ring> = [];
   const figure = syntheticFigure(state);
@@ -182,8 +184,7 @@ export const sceneFor = (state: FakeState, request: FrameRequest, revision: numb
   }));
   const mood = MOOD_BACKGROUND[state.look.light] ?? MOOD_BACKGROUND.nocturne;
   const background = request.background ?? state.look.backdrop;
-  const cloth =
-    state.wardrobe.items.find((item) => item.visible && item.type === "top")?.color ?? "#b98f6a";
+  const cloth = topLayer?.regions.whole?.material.color ?? "#b98f6a";
   return {
     camera: viewpointFor(request, h),
     width: request.width,

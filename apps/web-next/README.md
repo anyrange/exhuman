@@ -31,6 +31,10 @@ The backend is chosen once, at load:
 The query string wins over the build variable. `src/rpc/ExhClient.ts` owns the connection; nothing
 else opens one.
 
+The Clothing library draws each garment. To show pictures instead, build with `VITE_EXH_THUMBS_URL`
+set to a folder of `<garment id>.webp` files (`<type>.webp` for garments without a slot). A picture
+that does not load falls back to its drawing.
+
 ## Layout
 
 ```
@@ -40,8 +44,10 @@ src/
   forms/        JSON Schema → fields, parsing, schema validation, the command runner
   fake/         in-memory ExhRpcs implementation with synthetic frames
   shell/        top bar, rail, palette, export, sections config, app layout
-  components/   body/, pose/ and scene/ (built sections), dock/, viewport/, sections/, common/, ui/
-  routes/       TanStack file routes: /, /s/$session/body, /pose, /scene, /s/$session/$section
+  components/   one folder per inspector section, dock/, viewport/, sections/ (the generic one),
+                common/, ui/
+  routes/       TanStack file routes: /, /s/$session/{body,face,look,hair,clothing,pose,scene},
+                and /s/$session/$section for anything without its own page
 ```
 
 ## Add a section

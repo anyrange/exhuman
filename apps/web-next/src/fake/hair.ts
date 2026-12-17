@@ -1,0 +1,303 @@
+import {
+  GROOM_RANGES,
+  GROOM_ZONE_KEYS,
+  InvalidInput,
+  LASH_DEFAULTS,
+  LASH_SHAPES,
+} from "@exhuman/contracts";
+import type { Handlers, PresetName } from "./document";
+
+type GroomKey = keyof typeof GROOM_RANGES;
+type ZoneKey = (typeof GROOM_ZONE_KEYS)[number];
+type Zone = "fringe" | "sides" | "back";
+
+interface FakeGroom {
+  title: string;
+  libraryId: string;
+  renderMode: "strands" | "hybrid";
+  rootColor: string | null;
+  values: Record<GroomKey, number>;
+  zones: Record<Zone, Partial<Record<ZoneKey, number>>>;
+}
+
+export interface FakeHair {
+  hairStyle: string;
+  hairColor: string;
+  groom: FakeGroom | null;
+  brows: { color: string; density: number; length: number; softness: number };
+  lashShape: string;
+  creatorLashes: Record<string, number | Array<number>>;
+}
+
+const BASE: Record<GroomKey, number> = {
+  length: 100,
+  volume: 0,
+  curl: 0,
+  part: 0,
+  density: 12000,
+  width: 100,
+  coverage: 100,
+  clump: 35,
+  frizz: 14,
+  gloss: 45,
+  roots: 30,
+  tips: 15,
+  hold: 20,
+  stiffness: 50,
+  damping: 16,
+  wind: 0,
+  friction: 100,
+};
+
+interface Style {
+  readonly id: string;
+  readonly name: string;
+  readonly color: string | null;
+  readonly source: string;
+  readonly groom?: Partial<Record<GroomKey, number>>;
+}
+
+const STUDIO = "Studio groom";
+
+const STYLES: ReadonlyArray<Style> = [
+  {
+    id: "Hair_M_BobStraight",
+    name: "Bob Straight",
+    color: "#452b21",
+    source: STUDIO,
+    groom: { density: 20000 },
+  },
+  {
+    id: "Hair_S_Casual",
+    name: "Short Casual",
+    color: "#2b211c",
+    source: STUDIO,
+    groom: { density: 20000, volume: 8 },
+  },
+  { id: "silk", name: "Silk", color: null, source: "procedural", groom: { gloss: 70 } },
+  { id: "bob", name: "Bob", color: null, source: "procedural" },
+  { id: "waves", name: "Waves", color: null, source: "procedural", groom: { curl: 35 } },
+  { id: "coils", name: "Coils", color: null, source: "procedural", groom: { curl: 82 } },
+  { id: "tail", name: "Ponytail", color: null, source: "procedural", groom: { hold: 45 } },
+  { id: "braid", name: "Braid", color: null, source: "procedural", groom: { clump: 70 } },
+];
+
+const groomFor = (style: Style): FakeGroom => ({
+  title: style.name,
+  libraryId: style.source === STUDIO ? `studio:${style.id}` : "",
+  renderMode: "hybrid",
+  rootColor: null,
+  values: { ...BASE, ...style.groom },
+  zones: { fringe: {}, sides: {}, back: {} },
+});
+
+export const initialHair = (preset: PresetName): FakeHair => {
+  const style = preset === "asian" ? STYLES[0] : undefined;
+  return {
+    hairStyle: style?.id ?? "none",
+    hairColor: style?.color ?? "#3b2a20",
+    groom: style === undefined ? null : groomFor(style),
+    brows: { color: "#3a2620", density: 68, length: 0, softness: 0 },
+    lashShape: "default",
+    creatorLashes: {},
+  };
+};
+
+const reject = (command: string, path: string, reason: string, message: string, hint?: string) =>
+  new InvalidInput({
+    reason,
+    command,
+    issues: [{ path, message }],
+    ...(hint !== undefined ? { hint } : {}),
+  });
+
+const loose = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+const isGroomKey = (key: string): key is GroomKey => key in GROOM_RANGES;
+const isZoneKey = (key: string): key is ZoneKey =>
+  GROOM_ZONE_KEYS.some((candidate) => candidate === key);
+
+const toLinear = (hex: string) => [
+  ...[1, 3, 5].map((start) => {
+    const channel = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  }),
+  1,
+];
+
+const PERCENT: readonly [number, number] = [0, 100];
+
+const zoneValues = (zone: Partial<Record<ZoneKey, number>>) => ({
+  length: zone.length ?? null,
+  curl: zone.curl ?? null,
+  part: zone.part ?? null,
+  volume: zone.volume ?? null,
+  hold: zone.hold ?? null,
+});
+
+const lashNumbers = (lashes: FakeHair["creatorLashes"]) =>
+  Object.fromEntries(
+    Object.entries(LASH_DEFAULTS).map(([key, initial]) => {
+      const value = lashes[key];
+      return [key, typeof value === "number" ? value : initial];
+    }),
+  );
+
+export const hairHandlers = {
+  "hair.params": ({ state: { look } }) => ({
+    style:
+      look.groom === null
+        ? { id: "none", name: null }
+        : { id: look.hairStyle, name: look.groom.title, libraryId: look.groom.libraryId || null },
+    color: look.groom === null ? null : look.hairColor,
+    rootColor: look.groom?.rootColor ?? null,
+    renderMode: look.groom?.renderMode ?? null,
+    groom:
+      look.groom === null
+        ? []
+        : Object.entries(look.groom.values).map(([key, value]) => {
+            const [min, max] = isGroomKey(key) ? GROOM_RANGES[key] : PERCENT;
+            return { key, min, max, value, zoned: isZoneKey(key) };
+          }),
+    zones:
+      look.groom === null
+        ? null
+        : {
+            fringe: zoneValues(look.groom.zones.fringe),
+            sides: zoneValues(look.groom.zones.sides),
+            back: zoneValues(look.groom.zones.back),
+          },
+    brows: { ...look.brows, ranges: { density: PERCENT, length: PERCENT, softness: PERCENT } },
+    lashes: {
+      shape: look.lashShape,
+      shapes: LASH_SHAPES,
+      values: lashNumbers(look.creatorLashes),
+      range: [0, 1],
+    },
+  }),
+  "hair.set": ({ state: { look } }, input) => {
+    if (input.style === "none") {
+      look.hairStyle = "none";
+      look.groom = null;
+      return { style: "none", name: null, color: null };
+    }
+    const style = STYLES.find(
+      (entry) => loose(entry.id) === loose(input.style) || loose(entry.name) === loose(input.style),
+    );
+    if (style === undefined) {
+      throw reject(
+        "hair.set",
+        "style",
+        `Unknown hairstyle "${input.style}".`,
+        "Unknown hairstyle",
+        "See catalog.list hairstyles for the ids.",
+      );
+    }
+    look.hairStyle = style.id;
+    look.hairColor = input.color ?? style.color ?? look.hairColor;
+    look.groom = groomFor(style);
+    return { style: style.id, name: style.name, color: look.hairColor };
+  },
+  "hair.color": ({ state: { look } }, input) => {
+    if (look.groom === null) {
+      throw reject(
+        "hair.color",
+        "color",
+        "Apply a hairstyle (hair.set) before changing its color.",
+        "No hairstyle to tint",
+      );
+    }
+    look.hairColor = input.color;
+    if (input.rootColor !== undefined) look.groom.rootColor = input.rootColor;
+    return { color: look.hairColor };
+  },
+  "hair.groom": ({ state: { look } }, input) => {
+    const { groom } = look;
+    if (groom === null) {
+      throw reject("hair.groom", "", "Apply a hairstyle (hair.set) first.", "No hairstyle");
+    }
+    for (const [key, value] of Object.entries(input.values)) {
+      if (!isGroomKey(key)) {
+        throw reject(
+          "hair.groom",
+          `values.${key}`,
+          `Unknown groom key "${key}".`,
+          "Unknown groom key",
+        );
+      }
+      const [min, max] = GROOM_RANGES[key];
+      if (value < min || value > max) {
+        throw reject(
+          "hair.groom",
+          `values.${key}`,
+          `${key} must be within ${min}–${max}.`,
+          `Must be within ${min}–${max}`,
+        );
+      }
+      if (input.zone === "all") groom.values[key] = value;
+      else if (isZoneKey(key)) groom.zones[input.zone][key] = value;
+      else {
+        throw reject(
+          "hair.groom",
+          `values.${key}`,
+          `${key} cannot be set per zone.`,
+          "Whole head only",
+        );
+      }
+    }
+    if (input.renderMode !== undefined) groom.renderMode = input.renderMode;
+    return {
+      groom: {
+        ...groom.values,
+        cut: look.hairStyle,
+        renderMode: groom.renderMode,
+        zones: { 1: groom.zones.fringe, 2: groom.zones.sides, 3: groom.zones.back },
+      },
+    };
+  },
+  "brows.set": ({ state: { look } }, input) => {
+    Object.assign(look.brows, input);
+    return { brows: look.brows };
+  },
+  "lashes.set": ({ state: { look } }, input) => {
+    if (input.shape !== undefined) {
+      if (!LASH_SHAPES.some((shape) => shape === input.shape)) {
+        throw reject("lashes.set", "shape", "Unknown lash shape.", "Unknown lash shape");
+      }
+      look.lashShape = input.shape;
+    }
+    for (const key of Object.keys(input.values ?? {})) {
+      if (!(key in LASH_DEFAULTS)) {
+        throw reject(
+          "lashes.set",
+          `values.${key}`,
+          `Unknown lash value "${key}".`,
+          "Unknown lash value",
+        );
+      }
+    }
+    Object.assign(look.creatorLashes, input.values ?? {});
+    if (input.color !== undefined) look.creatorLashes.DyeColor = toLinear(input.color);
+    const { DyeColor } = look.creatorLashes;
+    return {
+      lashes: {
+        shape: look.lashShape,
+        ...lashNumbers(look.creatorLashes),
+        ...(Array.isArray(DyeColor) ? { DyeColor } : {}),
+      },
+    };
+  },
+} satisfies Handlers;
+
+export const hairCatalogs = {
+  hairstyles: STYLES.map(({ id, name, color, source }) => ({ id, name, color, source })),
+  lashes: [
+    { id: "default", name: "Default" },
+    { id: "LongCurl", name: "Long curl" },
+    { id: "LongSlightCurl", name: "Long slight curl" },
+    { id: "LongThickCurl", name: "Long thick curl" },
+    { id: "ShortFine", name: "Short fine" },
+    { id: "ShortSparse", name: "Short sparse" },
+    { id: "ShortThin", name: "Short thin" },
+    { id: "none", name: "None" },
+  ],
+};

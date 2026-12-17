@@ -48,6 +48,67 @@ export const LASH_DEFAULTS = {
   Roughness: 0.25,
 } as const;
 
+const Range = Schema.Tuple([Schema.Finite, Schema.Finite]);
+
+export const HairStyle = Schema.Struct({
+  id: Schema.NullOr(Schema.String).annotate({
+    description: 'Cut id, or "none" when the character has no hair',
+  }),
+  name: Schema.NullOr(Schema.String),
+  libraryId: Schema.optionalKey(Schema.NullOr(Schema.String)),
+});
+export type HairStyle = typeof HairStyle.Type;
+
+export const GroomControl = Schema.Struct({
+  key: Schema.String,
+  min: Schema.Finite,
+  max: Schema.Finite,
+  value: Schema.NullOr(Schema.Finite),
+  zoned: Schema.Boolean.annotate({ description: "Can also be set per zone" }),
+});
+export type GroomControl = typeof GroomControl.Type;
+
+export const GroomZoneValues = Schema.Struct({
+  length: Schema.NullOr(Schema.Finite),
+  curl: Schema.NullOr(Schema.Finite),
+  part: Schema.NullOr(Schema.Finite),
+  volume: Schema.NullOr(Schema.Finite),
+  hold: Schema.NullOr(Schema.Finite),
+}).annotate({ description: "The zone's own values; null follows the whole head" });
+export type GroomZoneValues = typeof GroomZoneValues.Type;
+
+export const GroomZones = Schema.Struct({
+  fringe: GroomZoneValues,
+  sides: GroomZoneValues,
+  back: GroomZoneValues,
+});
+export type GroomZones = typeof GroomZones.Type;
+
+export const Brows = Schema.Struct({
+  color: Schema.NullOr(Schema.String),
+  density: Schema.NullOr(Schema.Finite),
+  length: Schema.NullOr(Schema.Finite),
+  softness: Schema.NullOr(Schema.Finite),
+  ranges: Schema.Struct({ density: Range, length: Range, softness: Range }),
+});
+export type Brows = typeof Brows.Type;
+
+export const Lashes = Schema.Struct({
+  shape: Schema.String,
+  shapes: Schema.Array(Schema.String),
+  values: Schema.Record(Schema.String, Schema.Finite),
+  range: Range,
+});
+export type Lashes = typeof Lashes.Type;
+
+const groomResult = Object.fromEntries(
+  Object.keys(GROOM_RANGES).map((key) => [key, Schema.optional(Schema.Finite)]),
+) as { readonly [K in keyof typeof GROOM_RANGES]: Schema.optional<typeof Schema.Finite> };
+
+const lashResult = Object.fromEntries(
+  Object.keys(LASH_DEFAULTS).map((key) => [key, Schema.optional(Schema.Finite)]),
+) as { readonly [K in keyof typeof LASH_DEFAULTS]: Schema.optional<typeof Schema.Finite> };
+
 const Percent = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
 
 export const hairParams = defineCommand({
@@ -62,14 +123,14 @@ export const hairParams = defineCommand({
     'Everything hair.groom, hair.color, brows.set and lashes.set accept, with current values. style is "none" when the character has no hair.',
   input: Schema.Struct({}),
   output: Schema.Struct({
-    style: Schema.Unknown,
+    style: HairStyle,
     color: Schema.NullOr(Schema.String),
     rootColor: Schema.NullOr(Schema.String),
     renderMode: Schema.NullOr(Schema.String),
-    groom: Schema.Array(Schema.Unknown),
-    zones: Schema.Unknown,
-    brows: Schema.Unknown,
-    lashes: Schema.Unknown,
+    groom: Schema.Array(GroomControl),
+    zones: Schema.NullOr(GroomZones),
+    brows: Brows,
+    lashes: Lashes,
   }),
   examples: [{ cli: "--session hero hair.params" }],
 });
@@ -141,7 +202,18 @@ export const hairGroom = defineCommand({
     zone: Schema.Literals(["all", "fringe", "sides", "back"]).pipe(withDefault("all")),
     renderMode: Schema.optionalKey(Schema.Literals(["strands", "hybrid"])),
   }),
-  output: Schema.Struct({ groom: Schema.Unknown }),
+  output: Schema.Struct({
+    groom: Schema.Struct({
+      ...groomResult,
+      cut: Schema.optional(Schema.String),
+      renderMode: Schema.optional(Schema.String),
+      zones: Schema.optional(
+        Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Finite)).annotate({
+          description: "Per-zone overrides keyed by zone number (1 fringe, 2 sides, 3 back)",
+        }),
+      ),
+    }),
+  }),
   assignments: "values",
   examples: [
     { cli: "--session hero hair.groom length=120 curl=40 volume=20" },
@@ -162,7 +234,14 @@ export const browsSet = defineCommand({
     length: Schema.optionalKey(Percent),
     softness: Schema.optionalKey(Percent),
   }),
-  output: Schema.Struct({ brows: Schema.Unknown }),
+  output: Schema.Struct({
+    brows: Schema.Struct({
+      color: Schema.optional(Schema.String),
+      density: Schema.optional(Schema.Finite),
+      length: Schema.optional(Schema.Finite),
+      softness: Schema.optional(Schema.Finite),
+    }),
+  }),
   examples: [{ cli: "--session hero brows.set --color #2a1d18 --density 80" }],
 });
 
@@ -186,7 +265,18 @@ export const lashesSet = defineCommand({
     ),
     color: Schema.optionalKey(HexColor),
   }),
-  output: Schema.Struct({ lashes: Schema.Unknown }),
+  output: Schema.Struct({
+    lashes: Schema.Struct({
+      shape: Schema.optional(Schema.String),
+      ...lashResult,
+      DyeColor: Schema.optional(
+        Schema.Array(Schema.Finite).annotate({ description: "Linear RGBA, 0..1" }),
+      ),
+      SaltAndPepper: Schema.optional(Schema.Finite),
+      Lightness: Schema.optional(Schema.Finite),
+      bEnableGrooms: Schema.optional(Schema.Boolean),
+    }),
+  }),
   positional: ["shape"],
   assignments: "values",
   examples: [{ cli: "--session hero lashes.set LongCurl Curl=0.7" }],

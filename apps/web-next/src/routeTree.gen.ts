@@ -14,7 +14,9 @@ import { Route as SSessionRouteImport } from "./routes/s.$session"
 import { Route as SSessionIndexRouteImport } from "./routes/s.$session.index"
 import { Route as SSessionSectionRouteImport } from "./routes/s.$session.$section"
 import { Route as SSessionBodyRouteImport } from "./routes/s.$session.body"
+import { Route as SSessionClothingRouteImport } from "./routes/s.$session.clothing"
 import { Route as SSessionFaceRouteImport } from "./routes/s.$session.face"
+import { Route as SSessionHairRouteImport } from "./routes/s.$session.hair"
 import { Route as SSessionLookRouteImport } from "./routes/s.$session.look"
 import { Route as SSessionPoseRouteImport } from "./routes/s.$session.pose"
 import { Route as SSessionSceneRouteImport } from "./routes/s.$session.scene"
@@ -44,9 +46,19 @@ const SSessionBodyRoute = SSessionBodyRouteImport.update({
   path: "/body",
   getParentRoute: () => SSessionRoute,
 } as any)
+const SSessionClothingRoute = SSessionClothingRouteImport.update({
+  id: "/clothing",
+  path: "/clothing",
+  getParentRoute: () => SSessionRoute,
+} as any)
 const SSessionFaceRoute = SSessionFaceRouteImport.update({
   id: "/face",
   path: "/face",
+  getParentRoute: () => SSessionRoute,
+} as any)
+const SSessionHairRoute = SSessionHairRouteImport.update({
+  id: "/hair",
+  path: "/hair",
   getParentRoute: () => SSessionRoute,
 } as any)
 const SSessionLookRoute = SSessionLookRouteImport.update({
@@ -70,7 +82,9 @@ export interface FileRoutesByFullPath {
   "/s/$session": typeof SSessionRouteWithChildren
   "/s/$session/$section": typeof SSessionSectionRoute
   "/s/$session/body": typeof SSessionBodyRoute
+  "/s/$session/clothing": typeof SSessionClothingRoute
   "/s/$session/face": typeof SSessionFaceRoute
+  "/s/$session/hair": typeof SSessionHairRoute
   "/s/$session/look": typeof SSessionLookRoute
   "/s/$session/pose": typeof SSessionPoseRoute
   "/s/$session/scene": typeof SSessionSceneRoute
@@ -80,7 +94,9 @@ export interface FileRoutesByTo {
   "/": typeof IndexRoute
   "/s/$session/$section": typeof SSessionSectionRoute
   "/s/$session/body": typeof SSessionBodyRoute
+  "/s/$session/clothing": typeof SSessionClothingRoute
   "/s/$session/face": typeof SSessionFaceRoute
+  "/s/$session/hair": typeof SSessionHairRoute
   "/s/$session/look": typeof SSessionLookRoute
   "/s/$session/pose": typeof SSessionPoseRoute
   "/s/$session/scene": typeof SSessionSceneRoute
@@ -92,7 +108,9 @@ export interface FileRoutesById {
   "/s/$session": typeof SSessionRouteWithChildren
   "/s/$session/$section": typeof SSessionSectionRoute
   "/s/$session/body": typeof SSessionBodyRoute
+  "/s/$session/clothing": typeof SSessionClothingRoute
   "/s/$session/face": typeof SSessionFaceRoute
+  "/s/$session/hair": typeof SSessionHairRoute
   "/s/$session/look": typeof SSessionLookRoute
   "/s/$session/pose": typeof SSessionPoseRoute
   "/s/$session/scene": typeof SSessionSceneRoute
@@ -105,7 +123,9 @@ export interface FileRouteTypes {
     | "/s/$session"
     | "/s/$session/$section"
     | "/s/$session/body"
+    | "/s/$session/clothing"
     | "/s/$session/face"
+    | "/s/$session/hair"
     | "/s/$session/look"
     | "/s/$session/pose"
     | "/s/$session/scene"
@@ -115,7 +135,9 @@ export interface FileRouteTypes {
     | "/"
     | "/s/$session/$section"
     | "/s/$session/body"
+    | "/s/$session/clothing"
     | "/s/$session/face"
+    | "/s/$session/hair"
     | "/s/$session/look"
     | "/s/$session/pose"
     | "/s/$session/scene"
@@ -126,7 +148,9 @@ export interface FileRouteTypes {
     | "/s/$session"
     | "/s/$session/$section"
     | "/s/$session/body"
+    | "/s/$session/clothing"
     | "/s/$session/face"
+    | "/s/$session/hair"
     | "/s/$session/look"
     | "/s/$session/pose"
     | "/s/$session/scene"
@@ -175,11 +199,25 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SSessionBodyRouteImport
       parentRoute: typeof SSessionRoute
     }
+    "/s/$session/clothing": {
+      id: "/s/$session/clothing"
+      path: "/clothing"
+      fullPath: "/s/$session/clothing"
+      preLoaderRoute: typeof SSessionClothingRouteImport
+      parentRoute: typeof SSessionRoute
+    }
     "/s/$session/face": {
       id: "/s/$session/face"
       path: "/face"
       fullPath: "/s/$session/face"
       preLoaderRoute: typeof SSessionFaceRouteImport
+      parentRoute: typeof SSessionRoute
+    }
+    "/s/$session/hair": {
+      id: "/s/$session/hair"
+      path: "/hair"
+      fullPath: "/s/$session/hair"
+      preLoaderRoute: typeof SSessionHairRouteImport
       parentRoute: typeof SSessionRoute
     }
     "/s/$session/look": {
@@ -209,7 +247,9 @@ declare module "@tanstack/react-router" {
 interface SSessionRouteChildren {
   SSessionSectionRoute: typeof SSessionSectionRoute
   SSessionBodyRoute: typeof SSessionBodyRoute
+  SSessionClothingRoute: typeof SSessionClothingRoute
   SSessionFaceRoute: typeof SSessionFaceRoute
+  SSessionHairRoute: typeof SSessionHairRoute
   SSessionLookRoute: typeof SSessionLookRoute
   SSessionPoseRoute: typeof SSessionPoseRoute
   SSessionSceneRoute: typeof SSessionSceneRoute
@@ -219,7 +259,9 @@ interface SSessionRouteChildren {
 const SSessionRouteChildren: SSessionRouteChildren = {
   SSessionSectionRoute: SSessionSectionRoute,
   SSessionBodyRoute: SSessionBodyRoute,
+  SSessionClothingRoute: SSessionClothingRoute,
   SSessionFaceRoute: SSessionFaceRoute,
+  SSessionHairRoute: SSessionHairRoute,
   SSessionLookRoute: SSessionLookRoute,
   SSessionPoseRoute: SSessionPoseRoute,
   SSessionSceneRoute: SSessionSceneRoute,
