@@ -12,6 +12,8 @@ import {
 } from "@exhuman/contracts";
 import * as Predicate from "effect/Predicate";
 import { CONTROLS, DETAIL_CONTROLS, controlByKey, keyOf, round, solve } from "./bodyModel";
+import { EXPRESSIONS, faceHandlers, initialHead, type FakeHead } from "./face";
+import { initialLook, LOOK_CATALOG, lookHandlers, type FakeLook } from "./look";
 
 export interface Garment {
   id: string;
@@ -29,19 +31,12 @@ export type FakeState = {
     glutes: { left: Record<string, number>; right: Record<string, number> };
     muscleDefinition: number;
   };
-  head: {
-    shape: Record<string, number>;
-    expression: { preset: string; values: Record<string, number>; gaze: [number, number] };
-  };
-  look: {
+  head: FakeHead;
+  look: FakeLook & {
     hairStyle: string;
     hairColor: string;
     rootColor: string | null;
     groom: Record<string, number>;
-    skinTone: string;
-    skinFinish: string;
-    skin: Record<string, number>;
-    eyes: Record<string, number | string>;
     light: string;
     lightValues: Record<string, number>;
     floor: boolean;
@@ -77,18 +72,6 @@ const HAIRSTYLES = [
 ];
 const POSES = ["asianFitted", "a-pose", "t-pose", "contrapposto", "relaxed"];
 const MOODS = ["nocturne", "daylight", "sand", "graphite", "softbox"];
-const FACE_CONTROLS = [
-  ["noseLength", "Nose length", "Nose"],
-  ["noseWidth", "Nose width", "Nose"],
-  ["jawWidth", "Jaw width", "Jaw"],
-  ["chinLength", "Chin length", "Jaw"],
-  ["eyeSize", "Eye size", "Eyes"],
-  ["eyeSpacing", "Eye spacing", "Eyes"],
-  ["browHeight", "Brow height", "Brows"],
-  ["lipFullness", "Lip fullness", "Mouth"],
-  ["mouthWidth", "Mouth width", "Mouth"],
-  ["cheekbones", "Cheekbones", "Cheeks"],
-] as const;
 
 let garmentCounter = 0;
 const garmentId = (preset: string) => {
@@ -108,16 +91,13 @@ export const initialState = (preset: PresetName): FakeState => ({
     glutes: { left: {}, right: {} },
     muscleDefinition: 0,
   },
-  head: { shape: {}, expression: { preset: "neutral", values: {}, gaze: [0, 0] } },
+  head: initialHead(),
   look: {
+    ...initialLook(),
     hairStyle: preset === "asian" ? "Hair_M_BobStraight" : "Hair_S_Buzz",
     hairColor: "#3b2a20",
     rootColor: null,
     groom: { length: 0.6, volume: 0.4, curl: 0.1 },
-    skinTone: "#c99a7f",
-    skinFinish: "natural",
-    skin: { melanin: 18, warmth: 0 },
-    eyes: { eyeColor: "#5a4632", eyePupil: 30 },
     light: "nocturne",
     lightValues: lightDefaults(),
     floor: true,
@@ -445,55 +425,8 @@ export const handlers: Handlers = {
     }
     return { controls, face: [], ...(input.survey ? { survey: [] } : {}) };
   },
-  "face.params": ({ state }, input) => ({
-    ...(input.section === "shape" || input.section === "all"
-      ? {
-          shape: FACE_CONTROLS.filter(
-            ([, , group]) => input.group === undefined || group === input.group,
-          ).map(([key, label, group]) => ({
-            key,
-            label,
-            group,
-            min: -100,
-            max: 100,
-            value: state.head.shape[key] ?? 0,
-          })),
-        }
-      : {}),
-    ...(input.section === "expression" || input.section === "all"
-      ? { expression: state.head.expression }
-      : {}),
-  }),
-  "face.set": ({ state }, input) => {
-    Object.assign(state.head.shape, input.values);
-    return { values: input.values };
-  },
-  "face.expression": ({ state }, input) => {
-    state.head.expression = {
-      preset: input.preset ?? state.head.expression.preset,
-      values: { ...state.head.expression.values, ...input.values },
-      gaze: input.gaze !== undefined ? [input.gaze[0], input.gaze[1]] : state.head.expression.gaze,
-    };
-    return { expression: state.head.expression };
-  },
-  "look.params": ({ state }) => ({
-    skin: { tone: state.look.skinTone, finish: state.look.skinFinish, values: state.look.skin },
-    eyes: state.look.eyes,
-    makeup: state.extra["makeup.set"] ?? {},
-  }),
-  "skin.set": ({ state }, input) => {
-    if (input.tone !== undefined)
-      state.look.skinTone = typeof input.tone === "string" ? input.tone : `tone-${input.tone}`;
-    if (input.finish !== undefined) state.look.skinFinish = input.finish;
-    Object.assign(state.look.skin, input.values ?? {});
-    return {
-      skin: { tone: state.look.skinTone, finish: state.look.skinFinish, values: state.look.skin },
-    };
-  },
-  "eyes.set": ({ state }, input) => {
-    Object.assign(state.look.eyes, input.values);
-    return { eyes: state.look.eyes };
-  },
+  ...faceHandlers,
+  ...lookHandlers,
   "hair.params": ({ state }) => ({
     style: { id: state.look.hairStyle },
     color: state.look.hairColor,
@@ -640,6 +573,8 @@ export const handlers: Handlers = {
       poses: POSES.map((id) => ({ id })),
       lights: MOODS.map((id) => ({ id })),
       presets: Object.keys(PRESETS).map((id) => ({ id })),
+      expressions: EXPRESSIONS,
+      ...LOOK_CATALOG,
       exports: ["glb", "obj", "csv", "project"].map((id) => ({ id })),
     };
     if (input.kind === undefined) {
