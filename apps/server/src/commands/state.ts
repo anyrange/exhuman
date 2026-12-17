@@ -38,6 +38,8 @@ export const stateCommands = [
           'not_found',
           `No value at "${input.path}".`,
           'Use `state.get --keys true` on the parent path.',
+          undefined,
+          {kind: 'missing', resource: 'statePath', id: input.path},
         )
       const out = input.keys && value && typeof value === 'object' ? Object.keys(value) : prune(value, input.depth)
       return {path: input.path ?? '$', value: out, stateHash: stateHash(state)}

@@ -181,6 +181,8 @@ export class Session {
           'setup_required',
           `The editor could not load the character: ${message}`,
           'Run `exh setup --accept-terms`, then `exh setup --check`.',
+          undefined,
+          {kind: 'setup', reason: message},
         )
       }
       throw new ExhError('engine_error', `The editor failed to start: ${message}`)
@@ -221,10 +223,18 @@ export class Session {
         'page_crashed',
         `Session "${this.name}" lost its editor page: ${this.crashReason}`,
         `Run \`exh session.open ${this.name}\` to reopen it from its last journaled state (revision ${this.journal.revision}).`,
+        undefined,
+        {kind: 'crash', session: this.name, reason: this.crashReason},
       )
     }
     if (this.status === 'closed' || !this.page)
-      throw new ExhError('no_session', `Session "${this.name}" is not open.`, 'Open it with `exh session.open`.')
+      throw new ExhError(
+        'no_session',
+        `Session "${this.name}" is not open.`,
+        'Open it with `exh session.open`.',
+        undefined,
+        {kind: 'session', session: this.name, reason: 'notOpen'},
+      )
   }
 
   // --- page calls -----------------------------------------------------------------

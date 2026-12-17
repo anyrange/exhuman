@@ -1,7 +1,8 @@
 // Owns the engine host and all sessions, and executes commands from the spec.
 import {EventEmitter} from 'node:events'
-import {mkdir} from 'node:fs/promises'
-import {dirname, isAbsolute, join, resolve} from 'node:path'
+import {mkdir, stat} from 'node:fs/promises'
+import {dirname, isAbsolute, join, resolve, sep} from 'node:path'
+import {renderFrame, type FrameInput} from '../commands/output.ts'
 import {ExhError, toErrorBody} from '../errors.ts'
 import {diffValues, prune} from '../journal.ts'
 import {paths} from '../paths.ts'
@@ -21,9 +22,41 @@ export interface RunRequest {
   coalesce?: string | undefined
 }
 
+const needsSession = () =>
+  new ExhError('no_session', 'This command needs a session.', undefined, undefined, {
+    kind: 'session',
+    session: null,
+    reason: 'notSelected',
+  })
+
 /** A short, safe label for the calling client. */
 export function clientLabel(value: unknown): string {
   return typeof value === 'string' && /^[\w.-]{1,32}$/.test(value) ? value : 'api'
+}
+
+/** The list row of a session that is only on disk, or null when there is none. */
+async function parkedInfo(name: string) {
+  const data = await Session.load(name)
+  if (!data) return null
+  return {
+    name,
+    status: 'parked' as const,
+    busy: false,
+    queued: 0,
+    preset: data.meta.preset,
+    characterName: (data.state as any)?.name ?? null,
+    revision: data.journal.revision,
+    undo: data.journal.undo.length,
+    redo: data.journal.redo.length,
+    snapshots: [...data.journal.snapshots.keys()],
+    stateHash: null,
+    createdAt: data.meta.createdAt,
+    lastUsed: null as any,
+    openMs: 0,
+    source: data.meta.source ?? null,
+    savedPath: data.meta.savedPath ?? null,
+    crashReason: undefined,
+  }
 }
 
 export class Manager {
@@ -66,6 +99,8 @@ export class Manager {
           'session_exists',
           `Session "${name}" is already open.`,
           'Use it directly, close it, or pass --replace true.',
+          undefined,
+          {kind: 'sessionExists', session: name, live: true},
         )
     }
     if (live) await this.close(name)
@@ -116,6 +151,8 @@ export class Manager {
         'no_session',
         'No session selected.',
         'Pass --session <name> (or set EXH_SESSION), after `exh session.open --name <name>`.',
+        undefined,
+        {kind: 'session', session: null, reason: 'notSelected'},
       )
     const live = this.sessions.get(name)
     if (live && live.status === 'ready') return live
@@ -136,6 +173,8 @@ export class Manager {
           'no_session',
           `No session named "${name}".`,
           `Open one with \`exh session.open --name ${name}\`.`,
+          undefined,
+          {kind: 'session', session: name, reason: 'notFound'},
         )
       return (await this.open(name, {resume: true})).session
     })().finally(() => this.opening.delete(name))
@@ -150,30 +189,47 @@ export class Manager {
     const parked = []
     for (const name of await Session.stored()) {
       if (this.sessions.has(name)) continue
-      const data = await Session.load(name)
-      if (!data) continue
-      parked.push({
-        name,
-        status: 'parked',
-        busy: false,
-        queued: 0,
-        preset: data.meta.preset,
-        characterName: (data.state as any)?.name ?? null,
-        revision: data.journal.revision,
-        undo: data.journal.undo.length,
-        redo: data.journal.redo.length,
-        snapshots: [...data.journal.snapshots.keys()],
-        stateHash: null,
-        createdAt: data.meta.createdAt,
-        lastUsed: null as any,
-        openMs: 0,
-        source: data.meta.source ?? null,
-        savedPath: data.meta.savedPath ?? null,
-        crashReason: undefined,
-      })
+      const row = await parkedInfo(name)
+      if (row) parked.push(row)
     }
     const live = [...this.sessions.values()].map(s => s.info())
     return [...live, ...parked.filter(row => !this.sessions.has(row.name))]
+  }
+
+  /** One session's row of list(), live or parked, without opening it. */
+  async info(name: string) {
+    const info = this.sessions.get(name)?.info() ?? (validSessionName(name) ? await parkedInfo(name) : null)
+    if (!info)
+      throw new ExhError('no_session', `No session named "${name}".`, undefined, undefined, {
+        kind: 'session',
+        session: name,
+        reason: 'notFound',
+      })
+    return info
+  }
+
+  // --- preview frames -----------------------------------------------------------
+
+  /**
+   * One preview frame of a session, or null when a newer request with the same `viewer` replaced
+   * it in the queue. `input` is read when the frame's turn comes, so a viewer that moves its
+   * camera while an edit runs gets the camera it wants by then.
+   */
+  async frame(name: string, viewer: string, input: () => FrameInput) {
+    this.lastActivity = Date.now()
+    const session = await this.session(name)
+    const t0 = Date.now()
+    return session.frame(viewer, async () => {
+      const request = input()
+      const image = await renderFrame(this.env(session, {command: 'frame', session: name}), request)
+      return {
+        ...image,
+        format: request.format,
+        bytes: Buffer.from(image.base64, 'base64'),
+        revision: session.journal.revision,
+        ms: Date.now() - t0,
+      }
+    })
   }
 
   // --- files ------------------------------------------------------------------------
@@ -191,6 +247,27 @@ export class Manager {
     await mkdir(dirname(path), {recursive: true})
     this.files.add(path)
     return path
+  }
+
+  /** A file clients may fetch: one this daemon wrote, or one in its renders or exports folder. */
+  async producedFile(path: string): Promise<{path: string; size: number}> {
+    const target = resolve(path)
+    const home = paths()
+    const inside = [home.renders, home.exports].some(root => target.startsWith(root + sep))
+    if (!this.files.has(target) && !inside)
+      throw new ExhError('not_found', 'Only files produced by this daemon can be fetched.', undefined, undefined, {
+        kind: 'missing',
+        resource: 'foreignFile',
+        id: target,
+      })
+    const info = await stat(target).catch(() => null)
+    if (!info?.isFile())
+      throw new ExhError('not_found', `No file at ${target}.`, undefined, undefined, {
+        kind: 'missing',
+        resource: 'file',
+        id: target,
+      })
+    return {path: target, size: info.size}
   }
 
   // --- command execution ----------------------------------------------------------
@@ -293,11 +370,11 @@ export class Manager {
       cwd: request.cwd,
       client: request.client,
       page: (fn, input) => {
-        if (!session) throw new ExhError('no_session', 'This command needs a session.')
+        if (!session) throw needsSession()
         return session.evaluate(fn, input)
       },
       call: async (name, input) => {
-        if (!session) throw new ExhError('no_session', 'This command needs a session.')
+        if (!session) throw needsSession()
         const def = commandMap.get(name)
         if (!def) throw new ExhError('unknown_command', `Unknown command "${name}".`)
         if (def.scope !== 'session' || def.batchable === false)
@@ -312,12 +389,14 @@ export class Manager {
 export function parseInput(def: AnyCommand, input: unknown) {
   const parsed = def.input.safeParse(input ?? {})
   if (!parsed.success) {
-    const issues = parsed.error.issues.map(i => `${i.path.join('.') || '(input)'}: ${i.message}`)
+    const issues = parsed.error.issues.map(i => ({path: i.path.join('.') || '(input)', message: i.message}))
+    const lines = issues.map(i => `${i.path}: ${i.message}`)
     throw new ExhError(
       'invalid_input',
-      `Invalid input for ${def.name}: ${issues.join('; ')}`,
+      `Invalid input for ${def.name}: ${lines.join('; ')}`,
       `See \`exh describe ${def.name}\`.`,
-      {issues},
+      {issues: lines},
+      {kind: 'input', command: def.name, issues},
     )
   }
   return parsed.data

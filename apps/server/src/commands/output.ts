@@ -68,9 +68,11 @@ export const frameInput = renderInput.omit({out: true, transparent: true}).exten
   quality: z.number().min(0.3).max(1).default(0.82),
 })
 
+export type FrameInput = z.infer<typeof frameInput>
+
 export const FRAME_MIME = {jpeg: 'image/jpeg', webp: 'image/webp', png: 'image/png'} as const
 
-export async function renderFrame(env: any, input: z.infer<typeof frameInput>) {
+export async function renderFrame(env: any, input: FrameInput) {
   return renderOne(
     env,
     {...input, transparent: false, out: undefined},

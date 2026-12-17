@@ -2,6 +2,7 @@
 // or in the daemon without a session (daemon.status / daemon.stop).
 import {readFile} from 'node:fs/promises'
 import {z} from 'zod'
+import type {Manager} from '../daemon/manager.ts'
 import {ExhError} from '../errors.ts'
 import {paths} from '../paths.ts'
 import {command, fields, jsonSchema, type AnyCommand} from '../spec.ts'
@@ -38,6 +39,36 @@ export function describeCommand(def: AnyCommand, verbose = true) {
   if (!def.readOnly && def.scope === 'session')
     out.journal = 'Journaled: undo/redo, atomic in `run` batches, returns {changed, diff, revision}.'
   return out
+}
+
+/** What `daemon.status` reports; the RPC server serves the same facts. */
+export async function daemonStatus(m: Manager, input: {gpu: boolean; setup: boolean}) {
+  const gpu = input.gpu ? await m.engine.probeGpu().catch((e: Error) => ({error: e.message})) : undefined
+  let setup: unknown
+  if (input.setup) {
+    const {checkSetup} = await import('../setup.ts')
+    setup = await checkSetup()
+      .then(s => ({
+        ready: s.ready,
+        root: s.root,
+        missing: s.groups.filter(g => !g.ready).map(g => g.title || g.id),
+        tools: s.tools,
+      }))
+      .catch((e: Error) => ({ready: false, error: e.message}))
+  }
+  return {
+    ...(setup ? {setup} : {}),
+    viewers: m.viewers,
+    version: VERSION,
+    pid: process.pid,
+    uptimeSeconds: Math.round((Date.now() - m.startedAt) / 1000),
+    home: paths().home,
+    engine: m.engine.info,
+    gpu,
+    sessions: (await m.list()).map((s: any) => ({name: s.name, status: s.status, revision: s.revision})),
+    idleShutdownSeconds: m.idleShutdownSeconds,
+    sessionIdleSeconds: m.sessionIdleSeconds,
+  }
 }
 
 export const metaCommands = [
@@ -166,33 +197,7 @@ export const metaCommands = [
     output: z.object({pid: z.number()}).passthrough(),
     examples: [{cli: 'daemon.status'}, {cli: 'daemon.status --setup true'}],
     async run(env, input) {
-      const m = env.services
-      const gpu = input.gpu ? await m.engine.probeGpu().catch((e: Error) => ({error: e.message})) : undefined
-      let setup: unknown
-      if (input.setup) {
-        const {checkSetup} = await import('../setup.ts')
-        setup = await checkSetup()
-          .then(s => ({
-            ready: s.ready,
-            root: s.root,
-            missing: s.groups.filter(g => !g.ready).map(g => g.title || g.id),
-            tools: s.tools,
-          }))
-          .catch((e: Error) => ({ready: false, error: e.message}))
-      }
-      return {
-        ...(setup ? {setup} : {}),
-        viewers: m.viewers,
-        version: VERSION,
-        pid: process.pid,
-        uptimeSeconds: Math.round((Date.now() - m.startedAt) / 1000),
-        home: paths().home,
-        engine: m.engine.info,
-        gpu,
-        sessions: (await m.list()).map((s: any) => ({name: s.name, status: s.status, revision: s.revision})),
-        idleShutdownSeconds: m.idleShutdownSeconds,
-        sessionIdleSeconds: m.sessionIdleSeconds,
-      }
+      return daemonStatus(env.services, input)
     },
   }),
   command({
