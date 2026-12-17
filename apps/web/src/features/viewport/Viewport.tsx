@@ -23,10 +23,12 @@ const VIEWS = [
 ]
 
 declare global {
-  interface Window { __exhViewport?: FrameStats }
+  interface Window {
+    __exhViewport?: FrameStats
+  }
 }
 
-const median = (list: number[]) => list.length ? [...list].sort((a, b) => a - b)[list.length >> 1]! : null
+const median = (list: number[]) => (list.length ? [...list].sort((a, b) => a - b)[list.length >> 1]! : null)
 
 export function Viewport({session, info}: {session: string; info?: SessionInfo | undefined}) {
   const host = useRef<HTMLDivElement>(null)
@@ -49,7 +51,10 @@ export function Viewport({session, info}: {session: string; info?: SessionInfo |
         window.__exhViewport = c.stats
       },
       waiting: setWaiting,
-      error: e => { setError((e as Error).message); toastError(e) },
+      error: e => {
+        setError((e as Error).message)
+        toastError(e)
+      },
     })
     controller.current = c
     const el = host.current!
@@ -60,12 +65,24 @@ export function Viewport({session, info}: {session: string; info?: SessionInfo |
     observer.observe(el)
     const off = onEvent(event => {
       if (event.session !== session) return
-      if (event.type === 'state.changed' || event.type === 'session.recovered' || (event.type === 'command' && !event.readOnly && event.ok && event.command.startsWith('animation.'))) c.refresh()
+      if (
+        event.type === 'state.changed' ||
+        event.type === 'session.recovered' ||
+        (event.type === 'command' && !event.readOnly && event.ok && event.command.startsWith('animation.'))
+      )
+        c.refresh()
     })
-    return () => { observer.disconnect(); off(); c.dispose() }
+    return () => {
+      observer.disconnect()
+      off()
+      c.dispose()
+    }
   }, [session])
 
-  const choose = (v: string) => { setView(v); controller.current?.setView(v) }
+  const choose = (v: string) => {
+    setView(v)
+    controller.current?.setView(v)
+  }
 
   // Pointer gestures.
   const drag = useRef<{x: number; y: number; pan: boolean} | null>(null)
@@ -77,14 +94,18 @@ export function Viewport({session, info}: {session: string; info?: SessionInfo |
   const onPointerMove = (e: React.PointerEvent) => {
     const d = drag.current
     if (!d) return
-    const dx = e.clientX - d.x, dy = e.clientY - d.y
+    const dx = e.clientX - d.x,
+      dy = e.clientY - d.y
     if (!dx && !dy) return
-    d.x = e.clientX; d.y = e.clientY
+    d.x = e.clientX
+    d.y = e.clientY
     if (d.pan) controller.current?.panBy(dx, dy)
     else controller.current?.orbitBy(dx, dy)
     setView(null)
   }
-  const onPointerUp = () => { drag.current = null }
+  const onPointerUp = () => {
+    drag.current = null
+  }
   useEffect(() => {
     const el = host.current!
     const onWheel = (e: WheelEvent) => {
@@ -101,12 +122,32 @@ export function Viewport({session, info}: {session: string; info?: SessionInfo |
     if (!c) return
     const step = 24
     const view = VIEWS.find(v => v.key === e.key)
-    if (view) { choose(view.value); return }
-    const moves: Record<string, [number, number]> = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step]}
+    if (view) {
+      choose(view.value)
+      return
+    }
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    }
     const move = moves[e.key]
-    if (move) { e.preventDefault(); if (e.shiftKey) c.panBy(move[0], move[1]); else c.orbitBy(move[0], move[1]); setView(null); return }
-    if (e.key === '+' || e.key === '=') { c.zoomBy(0.85); setView(null) }
-    if (e.key === '-' || e.key === '_') { c.zoomBy(1.18); setView(null) }
+    if (move) {
+      e.preventDefault()
+      if (e.shiftKey) c.panBy(move[0], move[1])
+      else c.orbitBy(move[0], move[1])
+      setView(null)
+      return
+    }
+    if (e.key === '+' || e.key === '=') {
+      c.zoomBy(0.85)
+      setView(null)
+    }
+    if (e.key === '-' || e.key === '_') {
+      c.zoomBy(1.18)
+      setView(null)
+    }
   }
 
   const sizes = controller.current?.sizes
@@ -115,9 +156,27 @@ export function Viewport({session, info}: {session: string; info?: SessionInfo |
   return (
     <section className="viewport" aria-label="Character viewport">
       <div className="viewport-bar">
-        <Choices label="Camera view" value={sheet ? null : view} onChange={v => { setSheet(false); choose(v) }} options={VIEWS.map(v => ({value: v.value, label: v.label, title: `${v.title ?? v.label} view (${v.key})`}))} />
-        <IconButton label="Contact sheet: five views at once" active={sheet} onClick={() => setSheet(s => !s)}><LayoutGrid size={15} /></IconButton>
-        <IconButton label="Reset camera to front (double-click)" onClick={() => { setSheet(false); choose('front') }}><Maximize size={15} /></IconButton>
+        <Choices
+          label="Camera view"
+          value={sheet ? null : view}
+          onChange={v => {
+            setSheet(false)
+            choose(v)
+          }}
+          options={VIEWS.map(v => ({value: v.value, label: v.label, title: `${v.title ?? v.label} view (${v.key})`}))}
+        />
+        <IconButton label="Contact sheet: five views at once" active={sheet} onClick={() => setSheet(s => !s)}>
+          <LayoutGrid size={15} />
+        </IconButton>
+        <IconButton
+          label="Reset camera to front (double-click)"
+          onClick={() => {
+            setSheet(false)
+            choose('front')
+          }}
+        >
+          <Maximize size={15} />
+        </IconButton>
       </div>
       <div
         ref={host}
@@ -134,15 +193,30 @@ export function Viewport({session, info}: {session: string; info?: SessionInfo |
         onDoubleClick={() => choose('front')}
         onKeyDown={onKeyDown}
       >
-        <img ref={img} alt="" draggable={false} className="viewport-img" style={sizes ? {width: sizes.css.width, height: sizes.css.height} : undefined} />
-        {!hasFrame && !error && <div className="viewport-wait">{parked ? 'Waking the session (a few seconds)…' : 'Rendering…'}</div>}
+        <img
+          ref={img}
+          alt=""
+          draggable={false}
+          className="viewport-img"
+          style={sizes ? {width: sizes.css.width, height: sizes.css.height} : undefined}
+        />
+        {!hasFrame && !error && (
+          <div className="viewport-wait">{parked ? 'Waking the session (a few seconds)…' : 'Rendering…'}</div>
+        )}
         {error && !hasFrame && <div className="viewport-wait viewport-error">{error}</div>}
-        {waiting && hasFrame && <div className="viewport-spinner" aria-label="Rendering"><span className="spinner" /></div>}
+        {waiting && hasFrame && (
+          <div className="viewport-spinner" aria-label="Rendering">
+            <span className="spinner" />
+          </div>
+        )}
       </div>
       {sheet && <ContactSheet session={session} />}
       <Presence session={session} />
       {stats && !sheet && (
-        <p className="viewport-stats" title="Preview frame timing: drag frames (half resolution) and the full frame after a gesture settles">
+        <p
+          className="viewport-stats"
+          title="Preview frame timing: drag frames (half resolution) and the full frame after a gesture settles"
+        >
           <span>{stats.size}</span>
           <span>frame {median(stats.full) ?? '–'} ms</span>
           {stats.draft.length > 0 && <span>drag {median(stats.draft)} ms</span>}

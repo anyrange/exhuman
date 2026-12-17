@@ -10,7 +10,8 @@ import {handleTool, mcpTools, toolName} from '../src/mcp.ts'
 import {commandMap, commands} from '../src/registry.ts'
 import {fields, jsonSchema} from '../src/spec.ts'
 
-const words = (cli: string) => cli.match(/'[^']*'|"[^"]*"|\S+/g)!.map(w => /^(['"]).*\1$/.test(w) ? w.slice(1, -1) : w)
+const words = (cli: string) =>
+  cli.match(/'[^']*'|"[^"]*"|\S+/g)!.map(w => (/^(['"]).*\1$/.test(w) ? w.slice(1, -1) : w))
 
 test('every command has a unique dotted name, a summary and an object input', () => {
   assert.ok(commands.length >= 60, `expected the full command surface, got ${commands.length}`)
@@ -21,8 +22,13 @@ test('every command has a unique dotted name, a summary and an object input', ()
     assert.ok(['local', 'daemon', 'session'].includes(c.scope), c.name)
     assert.equal(jsonSchema(c.input).type, 'object', `${c.name} input schema`)
     assert.ok(c.run || c.page, `${c.name} has no implementation`)
-    for (const key of c.positional ?? []) assert.ok(fields(c.input).some(f => f.key === key), `${c.name} positional ${key}`)
-    if (c.assignments) assert.equal(fields(c.input).find(f => f.key === c.assignments)?.kind, 'record', `${c.name} assignments`)
+    for (const key of c.positional ?? [])
+      assert.ok(
+        fields(c.input).some(f => f.key === key),
+        `${c.name} positional ${key}`,
+      )
+    if (c.assignments)
+      assert.equal(fields(c.input).find(f => f.key === c.assignments)?.kind, 'record', `${c.name} assignments`)
   }
 })
 
@@ -45,16 +51,42 @@ test('every documented example parses and validates against its schema', () => {
 
 test('CLI parsing: assignments, flags, kebab-case, booleans, lists and errors', () => {
   const body = commandMap.get('body.set')!
-  assert.deepEqual(parseCommandArgs(body, ['waist=64', 'hip=96.5', '--pin', 'height,chest', '--force']),
-    {values: {waist: 64, hip: 96.5}, pin: ['height', 'chest'], force: true})
+  assert.deepEqual(parseCommandArgs(body, ['waist=64', 'hip=96.5', '--pin', 'height,chest', '--force']), {
+    values: {waist: 64, hip: 96.5},
+    pin: ['height', 'chest'],
+    force: true,
+  })
   const render = commandMap.get('render')!
-  const input = parseCommandArgs(render, ['face', '--width', '512', '--height=256', '--transparent', '--camera', '{"position":[0,1.6,1],"target":[0,1.6,0]}'])
-  assert.deepEqual(input, {view: 'face', width: 512, height: 256, transparent: true, camera: {position: [0, 1.6, 1], target: [0, 1.6, 0]}})
+  const input = parseCommandArgs(render, [
+    'face',
+    '--width',
+    '512',
+    '--height=256',
+    '--transparent',
+    '--camera',
+    '{"position":[0,1.6,1],"target":[0,1.6,0]}',
+  ])
+  assert.deepEqual(input, {
+    view: 'face',
+    width: 512,
+    height: 256,
+    transparent: true,
+    camera: {position: [0, 1.6, 1], target: [0, 1.6, 0]},
+  })
   assert.ok(render.input.safeParse(input).success)
   assert.equal(parseCommandArgs(render, ['--no-transparent']).transparent, false)
-  assert.throws(() => parseCommandArgs(render, ['--widht', '5']), (e: any) => e.code === 'invalid_input' && /--width/.test(e.hint))
-  assert.throws(() => parseCommandArgs(render, ['--width', 'big']), (e: any) => e.code === 'invalid_input')
-  assert.throws(() => parseCommandArgs(render, ['front', 'extra']), (e: any) => e.code === 'invalid_input')
+  assert.throws(
+    () => parseCommandArgs(render, ['--widht', '5']),
+    (e: any) => e.code === 'invalid_input' && /--width/.test(e.hint),
+  )
+  assert.throws(
+    () => parseCommandArgs(render, ['--width', 'big']),
+    (e: any) => e.code === 'invalid_input',
+  )
+  assert.throws(
+    () => parseCommandArgs(render, ['front', 'extra']),
+    (e: any) => e.code === 'invalid_input',
+  )
   const {globals, rest} = splitGlobals(['--session', 'hero', '--json', 'state.get', 'look'])
   assert.equal(globals.session, 'hero')
   assert.equal(globals.json, true)
@@ -71,9 +103,16 @@ test('schema validation rejects bad colors, enums and ranges', () => {
 test('help and describe come from the same spec', () => {
   for (const c of commands) {
     const help = commandHelp(c)
-    for (const f of fields(c.input)) assert.ok(help.includes('--' + f.key.replace(/[A-Z]/g, m => '-' + m.toLowerCase())), `${c.name} help lists ${f.key}`)
+    for (const f of fields(c.input))
+      assert.ok(
+        help.includes('--' + f.key.replace(/[A-Z]/g, m => '-' + m.toLowerCase())),
+        `${c.name} help lists ${f.key}`,
+      )
     const d = describeCommand(c) as any
-    assert.deepEqual(d.arguments.map((a: any) => a.name), fields(c.input).map(f => f.key))
+    assert.deepEqual(
+      d.arguments.map((a: any) => a.name),
+      fields(c.input).map(f => f.key),
+    )
     assert.equal(d.inputSchema.type, 'object')
   }
 })
@@ -93,7 +132,18 @@ test('MCP tools are derived from the spec with session routing', async () => {
     for (const f of fields(c.input)) assert.ok(f.key in props, `${tool.name}.${f.key}`)
     if (c.scope !== 'local') assert.ok('session' in props, `${tool.name} has session`)
   }
-  for (const essential of ['session.open', 'body.set', 'hair.set', 'clothing.add', 'pose.set', 'render', 'render.sheet', 'export', 'undo', 'snapshot.restore']) {
+  for (const essential of [
+    'session.open',
+    'body.set',
+    'hair.set',
+    'clothing.add',
+    'pose.set',
+    'render',
+    'render.sheet',
+    'export',
+    'undo',
+    'snapshot.restore',
+  ]) {
     assert.ok(names.includes(toolName(essential)), essential)
   }
   const unknown = await handleTool('invoke', {command: 'no.such'})
@@ -117,7 +167,10 @@ test('editor-side errors are classified', async () => {
   const {classifyPageError, pageErrorMessage} = await import('../src/errors.ts')
   assert.equal(classifyPageError('Waist must be within 60.87–138.7 cm for this body').code, 'invalid_input')
   assert.equal(classifyPageError('Unknown hairstyle "x". Studio: a').code, 'invalid_input')
-  assert.equal(classifyPageError('Muscle definition needs the optional Athletic body source, which is not installed.').code, 'unavailable')
+  assert.equal(
+    classifyPageError('Muscle definition needs the optional Athletic body source, which is not installed.').code,
+    'unavailable',
+  )
   assert.equal(classifyPageError('WebGL context lost').code, 'engine_error')
   assert.equal(pageErrorMessage(new Error('page.evaluate: Error: Unknown pose "x".\n    at foo')), 'Unknown pose "x".')
 })

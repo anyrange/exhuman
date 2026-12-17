@@ -8,7 +8,10 @@ import {StatusMenu} from '../features/status/StatusMenu.tsx'
 import {IconButton} from '../ui/Button.tsx'
 import {Mark} from './Gates.tsx'
 
-const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) && (el as HTMLInputElement).type !== 'range'
+const typing = (el: EventTarget | null) =>
+  el instanceof HTMLElement &&
+  (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) &&
+  (el as HTMLInputElement).type !== 'range'
 
 export function TopBar({session, onPalette}: {session: string | null; onPalette: () => void}) {
   const info = useSessionInfo(session)
@@ -29,17 +32,31 @@ export function TopBar({session, onPalette}: {session: string | null; onPalette:
 
   return (
     <header className="topbar">
-      <a className="brand" href="#/" aria-label="exhuman home"><Mark size={18} /><span>exhuman</span></a>
+      <a className="brand" href="#/" aria-label="exhuman home">
+        <Mark size={18} />
+        <span>exhuman</span>
+      </a>
       <SessionSwitcher current={session} />
       {session && (
         <div className="topbar-group" role="group" aria-label="History">
-          <IconButton label="Undo (⌘Z)" disabled={!canUndo} onClick={() => void act(session, 'undo', {})}><Undo2 size={16} /></IconButton>
-          <IconButton label="Redo (⇧⌘Z)" disabled={!canRedo} onClick={() => void act(session, 'redo', {})}><Redo2 size={16} /></IconButton>
-          <span className="topbar-rev" title="Journal revision">rev {info?.revision ?? '–'}</span>
+          <IconButton label="Undo (⌘Z)" disabled={!canUndo} onClick={() => void act(session, 'undo', {})}>
+            <Undo2 size={16} />
+          </IconButton>
+          <IconButton label="Redo (⇧⌘Z)" disabled={!canRedo} onClick={() => void act(session, 'redo', {})}>
+            <Redo2 size={16} />
+          </IconButton>
+          <span className="topbar-rev" title="Journal revision">
+            rev {info?.revision ?? '–'}
+          </span>
         </div>
       )}
       <div className="topbar-spacer" />
-      {(pending > 0 || info?.busy) && <span className="topbar-busy" aria-live="polite"><span className="spinner" aria-hidden />Working</span>}
+      {(pending > 0 || info?.busy) && (
+        <span className="topbar-busy" aria-live="polite">
+          <span className="spinner" aria-hidden />
+          Working
+        </span>
+      )}
       <StatusMenu />
       <button type="button" className="palette-trigger" onClick={onPalette} aria-keyshortcuts="Meta+K">
         <Command size={14} aria-hidden />

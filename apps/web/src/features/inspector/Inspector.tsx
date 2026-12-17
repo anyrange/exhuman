@@ -37,7 +37,9 @@ export function Inspector({session}: {session: string}) {
     const t = setTimeout(() => tick(n => n + 1), 10_000)
     return () => clearTimeout(t)
   }, [change])
-  const touched = new Set(change && change.session === session && Date.now() - change.at < 10_000 ? change.changed.map(tabForPath) : [])
+  const touched = new Set(
+    change && change.session === session && Date.now() - change.at < 10_000 ? change.changed.map(tabForPath) : [],
+  )
   const Panel = TABS.find(t => t.id === tab)!.Panel
 
   return (
@@ -55,8 +57,17 @@ export function Inspector({session}: {session: string}) {
             className={clsx('inspector-tab', tab === t.id && 'is-on')}
             onClick={() => setTab(t.id)}
             onKeyDown={e => {
-              const next = e.key === 'ArrowDown' ? TABS[(i + 1) % TABS.length] : e.key === 'ArrowUp' ? TABS[(i - 1 + TABS.length) % TABS.length] : null
-              if (next) { e.preventDefault(); setTab(next.id); document.getElementById(`tab-${next.id}`)?.focus() }
+              const next =
+                e.key === 'ArrowDown'
+                  ? TABS[(i + 1) % TABS.length]
+                  : e.key === 'ArrowUp'
+                    ? TABS[(i - 1 + TABS.length) % TABS.length]
+                    : null
+              if (next) {
+                e.preventDefault()
+                setTab(next.id)
+                document.getElementById(`tab-${next.id}`)?.focus()
+              }
             }}
           >
             {t.label}

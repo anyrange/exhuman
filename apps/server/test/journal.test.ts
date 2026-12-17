@@ -26,8 +26,14 @@ test('diffs report changed paths and small values', () => {
   delete (b as any).name
   assert.deepEqual(diffPaths(a, b), ['look.hairColor', 'name', 'targets.waist'])
   const values = diffValues(a, b)
-  assert.deepEqual(values.find(v => v.path === 'targets.waist'), {path: 'targets.waist', from: 64, to: 60})
-  assert.deepEqual(values.find(v => v.path === 'name'), {path: 'name', from: 'Petite', to: null})
+  assert.deepEqual(
+    values.find(v => v.path === 'targets.waist'),
+    {path: 'targets.waist', from: 64, to: 60},
+  )
+  assert.deepEqual(
+    values.find(v => v.path === 'name'),
+    {path: 'name', from: 'Petite', to: null},
+  )
   assert.deepEqual(diffPaths(a, structuredClone(a)), [])
   const big = {list: Array.from({length: 100}, (_, i) => i)}
   assert.match(String(diffValues({}, big)[0]!.to), /<array \d+ chars>/)
@@ -36,8 +42,10 @@ test('diffs report changed paths and small values', () => {
 test('record, undo and redo walk exact states', () => {
   const journal = new Journal()
   const s0 = base()
-  const s1 = structuredClone(s0); s1.targets.waist = 60
-  const s2 = structuredClone(s1); s2.look.hair = 'none'
+  const s1 = structuredClone(s0)
+  s1.targets.waist = 60
+  const s2 = structuredClone(s1)
+  s2.look.hair = 'none'
   assert.equal(journal.record('noop', {}, s0, structuredClone(s0)), null, 'unchanged edits are not journaled')
   const e1 = journal.record('body.set', {values: {waist: 60}}, s0, s1)!
   const e2 = journal.record('hair.set', {style: 'none'}, s1, s2)!
@@ -51,7 +59,8 @@ test('record, undo and redo walk exact states', () => {
   assert.equal(journal.takeRedo(), e1)
   assert.ok(sameState(e1.after, s1))
   // A new edit drops the redo stack.
-  const s3 = structuredClone(s1); s3.look.hairColor = '#ff0000'
+  const s3 = structuredClone(s1)
+  s3.look.hairColor = '#ff0000'
   journal.record('hair.color', {color: '#ff0000'}, s1, s3)
   assert.equal(journal.redo.length, 0)
   // Failed restores put entries back.
@@ -75,7 +84,8 @@ test('snapshots are deep copies with stable hashes', () => {
 test('journal survives a JSON round trip (parked sessions)', () => {
   const journal = new Journal()
   const s0 = base()
-  const s1 = structuredClone(s0); s1.targets.height = 170
+  const s1 = structuredClone(s0)
+  s1.targets.height = 170
   journal.record('body.set', {}, s0, s1)
   journal.snapshot('a', s1)
   const copy = Journal.fromJSON(JSON.parse(JSON.stringify(journal)))
@@ -101,12 +111,23 @@ test('readPath and prune', () => {
   assert.equal(readPath(s, 'nope.deeper'), undefined)
   assert.equal(readPath(s, ''), s)
   assert.deepEqual(prune({a: {b: {c: 1}}}, 1), {a: '<object 1 keys>'})
-  assert.equal((prune(Array.from({length: 60}, () => 0), 2) as unknown[]).length, 51)
+  assert.equal(
+    (
+      prune(
+        Array.from({length: 60}, () => 0),
+        2,
+      ) as unknown[]
+    ).length,
+    51,
+  )
 })
 
 test('coalesced steps (one slider drag) merge into one undo step', () => {
   const journal = new Journal()
-  const s0 = {targets: {waist: 60}}, s1 = {targets: {waist: 61}}, s2 = {targets: {waist: 62}}, s3 = {targets: {waist: 63}}
+  const s0 = {targets: {waist: 60}},
+    s1 = {targets: {waist: 61}},
+    s2 = {targets: {waist: 62}},
+    s3 = {targets: {waist: 63}}
   const a = journal.record('body.set', {values: {waist: 61}}, s0, s1, {client: 'web', coalesce: 'drag-1'})!
   assert.equal(a.client, 'web')
   const b = journal.record('body.set', {values: {waist: 62}}, s1, s2, {client: 'web', coalesce: 'drag-1'})!
@@ -124,7 +145,8 @@ test('coalesced steps (one slider drag) merge into one undo step', () => {
 
 test('a coalesced drag that returns to its start leaves no undo step', () => {
   const journal = new Journal()
-  const s0 = {v: 1}, s1 = {v: 2}
+  const s0 = {v: 1},
+    s1 = {v: 2}
   journal.record('x', {}, s0, s1, {coalesce: 'g'})
   journal.record('x', {}, s1, s0, {coalesce: 'g'})
   assert.equal(journal.undo.length, 0)
@@ -132,14 +154,17 @@ test('a coalesced drag that returns to its start leaves no undo step', () => {
 
 test('coalescing never merges across an undo or a foreign step', () => {
   const journal = new Journal()
-  const s0 = {v: 0}, s1 = {v: 1}, s2 = {v: 2}
+  const s0 = {v: 0},
+    s1 = {v: 1},
+    s2 = {v: 2}
   journal.record('x', {}, s0, s1, {coalesce: 'g'})
   journal.takeUndo()
   journal.record('x', {}, s0, s2, {coalesce: 'g'})
   assert.equal(journal.undo.length, 1)
   assert.deepEqual(journal.undo[0]!.before, s0)
   // A step whose `before` is not the previous `after` (state changed in between) is new.
-  const s3 = {v: 3}, s4 = {v: 4}
+  const s3 = {v: 3},
+    s4 = {v: 4}
   journal.record('x', {}, s3, s4, {coalesce: 'g'})
   assert.equal(journal.undo.length, 2)
 })

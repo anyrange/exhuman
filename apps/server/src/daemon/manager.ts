@@ -49,11 +49,24 @@ export class Manager {
 
   // --- sessions -------------------------------------------------------------------
 
-  async open(name: string, {preset = 'asian', replace = false, resume = true}: {preset?: string; replace?: boolean; resume?: boolean} = {}) {
-    if (!validSessionName(name)) throw new ExhError('invalid_input', `Invalid session name "${name}".`, 'Use letters, digits, ".", "_" or "-" (max 64).')
+  async open(
+    name: string,
+    {preset = 'asian', replace = false, resume = true}: {preset?: string; replace?: boolean; resume?: boolean} = {},
+  ) {
+    if (!validSessionName(name))
+      throw new ExhError(
+        'invalid_input',
+        `Invalid session name "${name}".`,
+        'Use letters, digits, ".", "_" or "-" (max 64).',
+      )
     const live = this.sessions.get(name)
     if (live && (live.status === 'ready' || live.status === 'starting')) {
-      if (!replace) throw new ExhError('session_exists', `Session "${name}" is already open.`, 'Use it directly, close it, or pass --replace true.')
+      if (!replace)
+        throw new ExhError(
+          'session_exists',
+          `Session "${name}" is already open.`,
+          'Use it directly, close it, or pass --replace true.',
+        )
     }
     if (live) await this.close(name)
     if (replace) await Session.forget(name)
@@ -62,7 +75,7 @@ export class Manager {
     let journal: Session['journal'] | undefined
     let state = null as Session['state']
     if (live?.status === 'crashed') {
-      ({meta, journal} = live)
+      ;({meta, journal} = live)
       state = live.state
     } else if (resume && !replace) {
       const stored = await Session.load(name)
@@ -98,7 +111,12 @@ export class Manager {
 
   /** The live session, transparently reopening a parked or crashed one from disk. */
   async session(name: string | undefined): Promise<Session> {
-    if (!name) throw new ExhError('no_session', 'No session selected.', 'Pass --session <name> (or set EXH_SESSION), after `exh session.open --name <name>`.')
+    if (!name)
+      throw new ExhError(
+        'no_session',
+        'No session selected.',
+        'Pass --session <name> (or set EXH_SESSION), after `exh session.open --name <name>`.',
+      )
     const live = this.sessions.get(name)
     if (live && live.status === 'ready') return live
     // Concurrent first requests (a web UI fires several at once) share one
@@ -113,7 +131,12 @@ export class Manager {
     }
     const opening = (async () => {
       const stored = await Session.load(name)
-      if (!stored) throw new ExhError('no_session', `No session named "${name}".`, `Open one with \`exh session.open --name ${name}\`.`)
+      if (!stored)
+        throw new ExhError(
+          'no_session',
+          `No session named "${name}".`,
+          `Open one with \`exh session.open --name ${name}\`.`,
+        )
       return (await this.open(name, {resume: true})).session
     })().finally(() => this.opening.delete(name))
     this.opening.set(name, opening)
@@ -130,10 +153,23 @@ export class Manager {
       const data = await Session.load(name)
       if (!data) continue
       parked.push({
-        name, status: 'parked', busy: false, queued: 0, preset: data.meta.preset, characterName: (data.state as any)?.name ?? null,
-        revision: data.journal.revision, undo: data.journal.undo.length, redo: data.journal.redo.length,
-        snapshots: [...data.journal.snapshots.keys()], stateHash: null, createdAt: data.meta.createdAt,
-        lastUsed: null as any, openMs: 0, source: data.meta.source ?? null, savedPath: data.meta.savedPath ?? null, crashReason: undefined,
+        name,
+        status: 'parked',
+        busy: false,
+        queued: 0,
+        preset: data.meta.preset,
+        characterName: (data.state as any)?.name ?? null,
+        revision: data.journal.revision,
+        undo: data.journal.undo.length,
+        redo: data.journal.redo.length,
+        snapshots: [...data.journal.snapshots.keys()],
+        stateHash: null,
+        createdAt: data.meta.createdAt,
+        lastUsed: null as any,
+        openMs: 0,
+        source: data.meta.source ?? null,
+        savedPath: data.meta.savedPath ?? null,
+        crashReason: undefined,
       })
     }
     const live = [...this.sessions.values()].map(s => s.info())
@@ -142,7 +178,13 @@ export class Manager {
 
   // --- files ------------------------------------------------------------------------
 
-  async outputPath(kind: 'renders' | 'exports', session: string, out: string | undefined, cwd: string | undefined, fallback: string) {
+  async outputPath(
+    kind: 'renders' | 'exports',
+    session: string,
+    out: string | undefined,
+    cwd: string | undefined,
+    fallback: string,
+  ) {
     let path: string
     if (out) path = isAbsolute(out) ? out : resolve(cwd || process.cwd(), out)
     else path = join(paths()[kind], session, fallback)
@@ -155,11 +197,20 @@ export class Manager {
 
   async run(request: RunRequest): Promise<unknown> {
     this.lastActivity = Date.now()
-    request = {...request, client: clientLabel(request.client), coalesce: typeof request.coalesce === 'string' ? request.coalesce.slice(0, 128) : undefined}
+    request = {
+      ...request,
+      client: clientLabel(request.client),
+      coalesce: typeof request.coalesce === 'string' ? request.coalesce.slice(0, 128) : undefined,
+    }
     const t0 = Date.now()
     const def = commandMap.get(request.command)
     try {
-      if (!def) throw new ExhError('unknown_command', `Unknown command "${request.command}".`, 'List commands with `exh describe`.')
+      if (!def)
+        throw new ExhError(
+          'unknown_command',
+          `Unknown command "${request.command}".`,
+          'List commands with `exh describe`.',
+        )
       const input = parseInput(def, request.input)
       if (def.scope === 'local') throw new ExhError('invalid_input', `${def.name} runs in the CLI, not the daemon.`)
       let result: unknown
@@ -178,39 +229,61 @@ export class Manager {
 
   /** The activity feed: one `command` event per request, from any client. */
   private announce(request: RunRequest, readOnly: boolean, ms: number, result: unknown, error?: unknown) {
-    const session = request.command === 'session.open' || request.command === 'session.close'
-      ? ((request.input as any)?.name ?? request.session ?? 'default') : (request.session ?? null)
-    const r = result && typeof result === 'object' ? result as Record<string, unknown> : {}
+    const session =
+      request.command === 'session.open' || request.command === 'session.close'
+        ? ((request.input as any)?.name ?? request.session ?? 'default')
+        : (request.session ?? null)
+    const r = result && typeof result === 'object' ? (result as Record<string, unknown>) : {}
     let input = prune(request.input ?? {}, 3, 12)
     if (JSON.stringify(input).length > 2000) input = '<large input>'
     this.events.emit('event', {
-      type: 'command', session, command: request.command, client: request.client, readOnly, ms, at: new Date().toISOString(), input,
+      type: 'command',
+      session,
+      command: request.command,
+      client: request.client,
+      readOnly,
+      ms,
+      at: new Date().toISOString(),
+      input,
       ...(request.coalesce ? {coalesce: request.coalesce} : {}),
       ok: !error,
       ...(error ? {error: toErrorBody(error)} : {}),
-      ...(Array.isArray(r.changed) ? {changed: r.changed, revision: r.revision, diff: Array.isArray(r.diff) ? r.diff.slice(0, 8) : []} : {}),
+      ...(Array.isArray(r.changed)
+        ? {changed: r.changed, revision: r.revision, diff: Array.isArray(r.diff) ? r.diff.slice(0, 8) : []}
+        : {}),
       ...(typeof r.path === 'string' ? {path: r.path} : {}),
     })
   }
 
   /** Execute inside the session queue. `nested` calls (from `run`) skip journaling. */
-  async runInSession(def: AnyCommand, input: any, session: Session, request: RunRequest, nested: boolean): Promise<unknown> {
+  async runInSession(
+    def: AnyCommand,
+    input: any,
+    session: Session,
+    request: RunRequest,
+    nested: boolean,
+  ): Promise<unknown> {
     const env = this.env(session, request)
-    const invoke = async () => def.run ? def.run(env, input) : session.evaluate(def.page!, input)
+    const invoke = async () => (def.run ? def.run(env, input) : session.evaluate(def.page!, input))
     const journaled = def.journal ?? !def.readOnly
     if (nested || !journaled) {
       const result = await invoke()
       if (!def.readOnly && !nested) await session.readState()
       return result
     }
-    const {result, entry} = await session.mutate(def.name, input, invoke, {client: request.client, coalesce: request.coalesce})
+    const {result, entry} = await session.mutate(def.name, input, invoke, {
+      client: request.client,
+      coalesce: request.coalesce,
+    })
     const summary = {
       changed: entry?.changed ?? [],
       revision: session.journal.revision,
       diff: entry ? diffValues(entry.before, entry.after, 4, '', 24) : [],
       ...(entry?.merged ? {coalesced: true} : {}),
     }
-    return result && typeof result === 'object' && !Array.isArray(result) ? {...result, ...summary} : {result, ...summary}
+    return result && typeof result === 'object' && !Array.isArray(result)
+      ? {...result, ...summary}
+      : {result, ...summary}
   }
 
   env(session: Session | undefined, request: RunRequest): RunEnv {
@@ -227,7 +300,8 @@ export class Manager {
         if (!session) throw new ExhError('no_session', 'This command needs a session.')
         const def = commandMap.get(name)
         if (!def) throw new ExhError('unknown_command', `Unknown command "${name}".`)
-        if (def.scope !== 'session' || def.batchable === false) throw new ExhError('invalid_input', `${name} cannot run inside a batch.`)
+        if (def.scope !== 'session' || def.batchable === false)
+          throw new ExhError('invalid_input', `${name} cannot run inside a batch.`)
         return this.runInSession(def, parseInput(def, input), session, request, true)
       },
       services: this,
@@ -239,7 +313,12 @@ export function parseInput(def: AnyCommand, input: unknown) {
   const parsed = def.input.safeParse(input ?? {})
   if (!parsed.success) {
     const issues = parsed.error.issues.map(i => `${i.path.join('.') || '(input)'}: ${i.message}`)
-    throw new ExhError('invalid_input', `Invalid input for ${def.name}: ${issues.join('; ')}`, `See \`exh describe ${def.name}\`.`, {issues})
+    throw new ExhError(
+      'invalid_input',
+      `Invalid input for ${def.name}: ${issues.join('; ')}`,
+      `See \`exh describe ${def.name}\`.`,
+      {issues},
+    )
   }
   return parsed.data
 }

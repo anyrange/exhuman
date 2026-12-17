@@ -34,7 +34,12 @@ export function NewSession({initialName}: {initialName?: string}) {
     e.preventDefault()
     setOpening(true)
     try {
-      await run('session.open', source === 'file' ? {name: finalName, path: path.trim(), replace: true} : {name: finalName, preset: preset as 'asian', replace: false})
+      await run(
+        'session.open',
+        source === 'file'
+          ? {name: finalName, path: path.trim(), replace: true}
+          : {name: finalName, preset: preset as 'asian', replace: false},
+      )
       openSession(finalName)
     } catch (error) {
       toastError(error)
@@ -48,10 +53,25 @@ export function NewSession({initialName}: {initialName?: string}) {
       <h2 id="new-session-title">New character</h2>
       <div className="field">
         <label htmlFor="ns-name">Session name</label>
-        <input id="ns-name" value={name} placeholder={fallback} onChange={e => setName(e.target.value)} aria-invalid={!validName} spellCheck={false} />
+        <input
+          id="ns-name"
+          value={name}
+          placeholder={fallback}
+          onChange={e => setName(e.target.value)}
+          aria-invalid={!validName}
+          spellCheck={false}
+        />
         {!validName && <p className="field-error">Letters, digits, “.”, “_” or “-”, up to 64.</p>}
       </div>
-      <Choices label="Start from" value={source} onChange={setSource} options={[{value: 'preset', label: 'A preset body'}, {value: 'file', label: 'A project file'}]} />
+      <Choices
+        label="Start from"
+        value={source}
+        onChange={setSource}
+        options={[
+          {value: 'preset', label: 'A preset body'},
+          {value: 'file', label: 'A project file'},
+        ]}
+      />
       {source === 'preset' ? (
         <fieldset className="preset-list">
           <legend className="sr-only">Preset</legend>
@@ -66,7 +86,14 @@ export function NewSession({initialName}: {initialName?: string}) {
       ) : (
         <div className="field">
           <label htmlFor="ns-path">Project file</label>
-          <input id="ns-path" className="mono" value={path} placeholder="/Users/me/characters/hero.humanoit" onChange={e => setPath(e.target.value)} spellCheck={false} />
+          <input
+            id="ns-path"
+            className="mono"
+            value={path}
+            placeholder="/Users/me/characters/hero.humanoit"
+            onChange={e => setPath(e.target.value)}
+            spellCheck={false}
+          />
           <p className="field-help">Absolute path on this computer: .humanoit, .ultrahuman or .forma.</p>
         </div>
       )}

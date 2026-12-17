@@ -18,7 +18,12 @@ export function Presence({session}: {session: string}) {
     <div className="presence" role="status">
       <span className="presence-who">{clientName(change.client)}</span>
       <span className="mono">{change.command}</span>
-      {change.changed.length > 0 && <span className="presence-what">{change.changed.slice(0, 2).join(', ')}{change.changed.length > 2 ? ` +${change.changed.length - 2}` : ''}</span>}
+      {change.changed.length > 0 && (
+        <span className="presence-what">
+          {change.changed.slice(0, 2).join(', ')}
+          {change.changed.length > 2 ? ` +${change.changed.length - 2}` : ''}
+        </span>
+      )}
     </div>
   )
 }

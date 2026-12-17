@@ -46,8 +46,14 @@ export class ExhError extends Error {
 
 export function toErrorBody(error: unknown): ErrorBody {
   if (error instanceof ExhError) return error.toJSON()
-  if (error && typeof error === 'object' && 'code' in error && 'message' in error && typeof (error as any).code === 'string' &&
-      !(error instanceof Error && (error as any).code?.startsWith?.('E'))) {
+  if (
+    error &&
+    typeof error === 'object' &&
+    'code' in error &&
+    'message' in error &&
+    typeof (error as any).code === 'string' &&
+    !(error instanceof Error && (error as any).code?.startsWith?.('E'))
+  ) {
     return error as ErrorBody
   }
   const message = error instanceof Error ? error.message : String(error)
@@ -68,10 +74,22 @@ export function pageErrorMessage(error: unknown): string {
  */
 export function classifyPageError(message: string): ExhError {
   if (/not installed|needs the optional|is locked on a rigged|fixed \(non-parametric\)|unavailable/i.test(message)) {
-    return new ExhError('unavailable', message, 'This needs content or a step exhuman does not provide here; see `exh guide errors`.')
+    return new ExhError(
+      'unavailable',
+      message,
+      'This needs content or a step exhuman does not provide here; see `exh guide errors`.',
+    )
   }
-  if (/^(Unknown |No garment|Region "|Give |Eye preset index|Invalid path|Apply a hairstyle)|must be within|cannot be set per zone|does not exist on|read-only diagnostic/.test(message)) {
-    return new ExhError('invalid_input', message, 'Valid keys and ranges: `exh describe <command>`, `exh catalog.list <kind>`, `exh body.params`.')
+  if (
+    /^(Unknown |No garment|Region "|Give |Eye preset index|Invalid path|Apply a hairstyle)|must be within|cannot be set per zone|does not exist on|read-only diagnostic/.test(
+      message,
+    )
+  ) {
+    return new ExhError(
+      'invalid_input',
+      message,
+      'Valid keys and ranges: `exh describe <command>`, `exh catalog.list <kind>`, `exh body.params`.',
+    )
   }
   return new ExhError('engine_error', message, 'The editor reported this; `exh daemon.logs` has details.')
 }

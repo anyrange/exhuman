@@ -44,9 +44,15 @@ function option(args: string[], name: string): string | undefined {
 async function main() {
   const args = process.argv.slice(2)
   const quick = args.includes('--quick')
-  const list = (name: string) => (option(args, name) ?? '').split(',').map(s => s.trim()).filter(Boolean)
-  const only = list('--only'), skip = list('--skip')
-  for (const id of [...only, ...skip]) if (!SECTIONS.some(([s]) => s === id)) throw new Error(`Unknown section "${id}". Sections: ${ORDER.join(', ')}`)
+  const list = (name: string) =>
+    (option(args, name) ?? '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean)
+  const only = list('--only'),
+    skip = list('--skip')
+  for (const id of [...only, ...skip])
+    if (!SECTIONS.some(([s]) => s === id)) throw new Error(`Unknown section "${id}". Sections: ${ORDER.join(', ')}`)
   const selected = SECTIONS.filter(([id]) => (!only.length || only.includes(id)) && !skip.includes(id))
   const outDir = resolve(option(args, '--out') ?? process.env.EXH_BENCH_OUT ?? join(tmpdir(), 'exhuman-bench'))
   await mkdir(outDir, {recursive: true})
@@ -54,7 +60,10 @@ async function main() {
 
   const assets = process.env.EXH_BENCH_ASSETS ?? defaultAssets()
   const missing = await assetsReady(assets)
-  if (missing) { log(`exhuman bench: skipped — ${missing}`); return }
+  if (missing) {
+    log(`exhuman bench: skipped — ${missing}`)
+    return
+  }
   try {
     const {launchChrome} = await import('../apps/server/src/daemon/engine.ts')
     const {browser} = await launchChrome()
@@ -64,7 +73,10 @@ async function main() {
     return
   }
 
-  const d = new Daemon(join(outDir, 'home'), {port: Number(process.env.EXH_BENCH_PORT || 5980), vitePort: Number(process.env.EXH_BENCH_VITE_PORT || 5990)})
+  const d = new Daemon(join(outDir, 'home'), {
+    port: Number(process.env.EXH_BENCH_PORT || 5980),
+    vitePort: Number(process.env.EXH_BENCH_VITE_PORT || 5990),
+  })
   await d.prepare(assets)
   const N = quick ? {cheap: 8, expensive: 3, warmup: 2} : {cheap: 25, expensive: 6, warmup: 3}
   const ctx: Ctx = {d, quick, art: outDir, assets, N, log}
@@ -72,7 +84,10 @@ async function main() {
   const merge = option(args, '--merge')
   const previous: Results | null = merge ? JSON.parse(await readFile(merge, 'utf8')) : null
   const results: Results = {
-    version: 1, date: new Date().toISOString(), quick, machine: await machine(),
+    version: 1,
+    date: new Date().toISOString(),
+    quick,
+    machine: await machine(),
     settings: {...N, out: outDir, port: d.port, vitePort: d.vitePort, sections: selected.map(([id]) => id)},
     sections: [],
   }
@@ -88,7 +103,7 @@ async function main() {
     } catch (error) {
       log(`  FAILED: ${(error as Error).stack}`)
       result = {id, title, rows: [], tables: [], notes: [], seconds: 0, error: (error as Error).message}
-      if (!await d.alive()) await d.start().catch(() => {})
+      if (!(await d.alive())) await d.start().catch(() => {})
     }
     result.seconds = (now() - t0) / 1000
     results.sections.push(result)
@@ -104,7 +119,7 @@ async function main() {
   await writeJson(join(outDir, 'results.json'), results)
 
   const baselineFile = option(args, '--baseline')
-  const baseline = baselineFile ? JSON.parse(await readFile(baselineFile, 'utf8')) as Results : null
+  const baseline = baselineFile ? (JSON.parse(await readFile(baselineFile, 'utf8')) as Results) : null
   const markdown = renderReport(results, baseline)
   await writeFile(join(outDir, 'RESULTS.md'), markdown)
   const complete = !quick && results.sections.length === SECTIONS.length && results.sections.every(s => !s.error)
@@ -117,7 +132,8 @@ async function main() {
 
   if (!args.includes('--keep')) {
     for (const s of (await d.run('session.list').catch(() => ({result: {sessions: []}}))).result.sessions) {
-      if (String(s.name).startsWith('bench-') || s.name === 'task') await d.run('session.close', {name: s.name, forget: true}).catch(() => {})
+      if (String(s.name).startsWith('bench-') || s.name === 'task')
+        await d.run('session.close', {name: s.name, forget: true}).catch(() => {})
     }
     await d.stop()
   }

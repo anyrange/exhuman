@@ -8,13 +8,29 @@ import type {JsonSchema} from '../src/api/types.ts'
 const bodySet: JsonSchema = {
   type: 'object',
   properties: {
-    values: {type: 'object', propertyNames: {type: 'string'}, additionalProperties: {type: 'number'}, description: 'Control key → value'} as JsonSchema,
+    values: {
+      type: 'object',
+      propertyNames: {type: 'string'},
+      additionalProperties: {type: 'number'},
+      description: 'Control key → value',
+    } as JsonSchema,
     pin: {type: 'array', items: {type: 'string'}},
     force: {type: 'boolean', default: false},
   },
   required: ['values', 'force'],
 }
-const backdrop: JsonSchema = {type: 'object', properties: {color: {anyOf: [{type: 'string', pattern: '^#[0-9a-fA-F]{6}$'}, {type: 'string', const: 'none'}]}}, required: ['color']}
+const backdrop: JsonSchema = {
+  type: 'object',
+  properties: {
+    color: {
+      anyOf: [
+        {type: 'string', pattern: '^#[0-9a-fA-F]{6}$'},
+        {type: 'string', const: 'none'},
+      ],
+    },
+  },
+  required: ['color'],
+}
 const render: JsonSchema = {
   type: 'object',
   properties: {
@@ -28,7 +44,14 @@ const render: JsonSchema = {
 
 test('fields carry kind, requiredness, defaults and ranges', () => {
   const fields = fieldsFromSchema(bodySet)
-  assert.deepEqual(fields.map(f => [f.key, f.kind, f.required]), [['values', 'record', true], ['pin', 'list', false], ['force', 'boolean', false]])
+  assert.deepEqual(
+    fields.map(f => [f.key, f.kind, f.required]),
+    [
+      ['values', 'record', true],
+      ['pin', 'list', false],
+      ['force', 'boolean', false],
+    ],
+  )
   const r = Object.fromEntries(fieldsFromSchema(render).map(f => [f.key, f]))
   assert.equal(r.width!.kind, 'integer')
   assert.equal(r.width!.min, 64)
@@ -55,7 +78,10 @@ test('invalid and missing values are reported per field', () => {
   assert.equal(errors.width, 'expects a whole number')
   assert.equal(errors.background, 'expects a #RRGGBB color')
   assert.equal(buildInput(fieldsFromSchema(bodySet), {}).errors.values, 'required')
-  assert.equal(buildInput(fieldsFromSchema(bodySet), {values: 'waist'}).errors.values, 'expects key=value pairs, got "waist"')
+  assert.equal(
+    buildInput(fieldsFromSchema(bodySet), {values: 'waist'}).errors.values,
+    'expects key=value pairs, got "waist"',
+  )
 })
 
 test('an example input prefills the form and builds back to the same input', () => {

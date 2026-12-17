@@ -39,7 +39,11 @@ export interface Snapshot {
 export function canonical(value: unknown): string {
   return JSON.stringify(value, (_key, v) => {
     if (v && typeof v === 'object' && !Array.isArray(v)) {
-      return Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]]))
+      return Object.fromEntries(
+        Object.keys(v)
+          .sort()
+          .map(k => [k, v[k]]),
+      )
     }
     return v
   })
@@ -65,18 +69,29 @@ export function diffPaths(a: unknown, b: unknown, depth = 3, prefix = ''): strin
   const out: string[] = []
   for (const key of keys) {
     const path = prefix ? `${prefix}.${key}` : key
-    if (!(key in a) || !(key in b)) { out.push(path); continue }
+    if (!(key in a) || !(key in b)) {
+      out.push(path)
+      continue
+    }
     out.push(...diffPaths(a[key], b[key], depth - 1, path))
   }
   return out
 }
 
 /** A compact, value-level description of a change for command summaries. */
-export function diffValues(a: unknown, b: unknown, depth = 4, prefix = '', limit = 40): {path: string; from: unknown; to: unknown}[] {
+export function diffValues(
+  a: unknown,
+  b: unknown,
+  depth = 4,
+  prefix = '',
+  limit = 40,
+): {path: string; from: unknown; to: unknown}[] {
   const out: {path: string; from: unknown; to: unknown}[] = []
   const small = (v: unknown) => {
     const text = JSON.stringify(v)
-    return text === undefined || text.length <= 80 ? v : `<${Array.isArray(v) ? 'array' : typeof v} ${text.length} chars>`
+    return text === undefined || text.length <= 80
+      ? v
+      : `<${Array.isArray(v) ? 'array' : typeof v} ${text.length} chars>`
   }
   const walk = (x: unknown, y: unknown, d: number, path: string) => {
     if (out.length >= limit || canonical(x) === canonical(y)) return
@@ -110,7 +125,13 @@ export class Journal {
    * one undo step. The returned entry then describes only this step
    * (`before` → `after`) and has `merged: true`.
    */
-  record(command: string, input: unknown, before: State, after: State, meta: RecordMeta = {}): (JournalEntry & {merged?: boolean}) | null {
+  record(
+    command: string,
+    input: unknown,
+    before: State,
+    after: State,
+    meta: RecordMeta = {},
+  ): (JournalEntry & {merged?: boolean}) | null {
     const changed = diffPaths(before, after)
     if (!changed.length) return null
     const at = new Date().toISOString()
@@ -135,27 +156,47 @@ export class Journal {
   /** Pop the last step; the caller restores `entry.before`. */
   takeUndo(): JournalEntry | null {
     const entry = this.undo.pop() ?? null
-    if (entry) { this.redo.push(entry); this.revision += 1 }
+    if (entry) {
+      this.redo.push(entry)
+      this.revision += 1
+    }
     return entry
   }
 
   takeRedo(): JournalEntry | null {
     const entry = this.redo.pop() ?? null
-    if (entry) { this.undo.push(entry); this.revision += 1 }
+    if (entry) {
+      this.undo.push(entry)
+      this.revision += 1
+    }
     return entry
   }
 
   /** Put an entry back where it came from when restoring it failed. */
   revertUndo(entry: JournalEntry) {
-    if (this.redo.at(-1) === entry) { this.redo.pop(); this.undo.push(entry); this.revision -= 1 }
+    if (this.redo.at(-1) === entry) {
+      this.redo.pop()
+      this.undo.push(entry)
+      this.revision -= 1
+    }
   }
 
   revertRedo(entry: JournalEntry) {
-    if (this.undo.at(-1) === entry) { this.undo.pop(); this.redo.push(entry); this.revision -= 1 }
+    if (this.undo.at(-1) === entry) {
+      this.undo.pop()
+      this.redo.push(entry)
+      this.revision -= 1
+    }
   }
 
   snapshot(name: string, state: State, note?: string): Snapshot {
-    const snap: Snapshot = {name, revision: this.revision, state: structuredClone(state), hash: stateHash(state), at: new Date().toISOString()}
+    const snap: Snapshot = {
+      name,
+      revision: this.revision,
+      state: structuredClone(state),
+      hash: stateHash(state),
+      at: new Date().toISOString(),
+    }
     if (note) snap.note = note
     this.snapshots.set(name, snap)
     return snap
@@ -167,8 +208,19 @@ export class Journal {
   }
 
   history(limit = 20) {
-    const row = (e: JournalEntry) => ({revision: e.revision, command: e.command, client: e.client ?? null, input: prune(e.input, 2, 8), changed: e.changed.slice(0, 12), at: e.at})
-    return {revision: this.revision, undo: this.undo.slice(-limit).reverse().map(row), redo: this.redo.slice(-limit).reverse().map(row)}
+    const row = (e: JournalEntry) => ({
+      revision: e.revision,
+      command: e.command,
+      client: e.client ?? null,
+      input: prune(e.input, 2, 8),
+      changed: e.changed.slice(0, 12),
+      at: e.at,
+    })
+    return {
+      revision: this.revision,
+      undo: this.undo.slice(-limit).reverse().map(row),
+      redo: this.redo.slice(-limit).reverse().map(row),
+    }
   }
 
   toJSON() {

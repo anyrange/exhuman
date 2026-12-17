@@ -1,7 +1,14 @@
 import clsx from 'clsx'
 import type {SessionInfo} from '../../api/types.ts'
 
-const LABEL: Record<string, string> = {ready: 'Ready', busy: 'Working', parked: 'Parked', crashed: 'Crashed', starting: 'Starting', closed: 'Closed'}
+const LABEL: Record<string, string> = {
+  ready: 'Ready',
+  busy: 'Working',
+  parked: 'Parked',
+  crashed: 'Crashed',
+  starting: 'Starting',
+  closed: 'Closed',
+}
 
 export function sessionState(info: Pick<SessionInfo, 'status' | 'busy'>): string {
   return info.status === 'ready' && info.busy ? 'busy' : info.status

@@ -18,8 +18,18 @@ export function Timeline({session}: {session: string}) {
     <aside className="rail" aria-label="Session timeline">
       <div className="rail-tabs" role="tablist">
         {TABS.map(t => (
-          <button key={t.id} type="button" role="tab" id={`rail-${t.id}`} aria-selected={tab === t.id} aria-controls="rail-panel"
-            className={clsx('rail-tab', tab === t.id && 'is-on')} onClick={() => setTab(t.id)}>{t.label}</button>
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`rail-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls="rail-panel"
+            className={clsx('rail-tab', tab === t.id && 'is-on')}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+          </button>
         ))}
       </div>
       <div className="rail-panel" role="tabpanel" id="rail-panel" aria-labelledby={`rail-${tab}`}>

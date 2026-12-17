@@ -1,9 +1,9 @@
 {
   "name": "@exhuman/contracts",
   "version": "0.1.0",
+  "private": true,
   "description": "Schemas shared by the daemon, the in-page engine host and the web UI",
   "license": "MIT",
-  "private": true,
   "type": "module",
   "exports": {
     ".": {

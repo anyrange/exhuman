@@ -32,9 +32,19 @@ test('signed cookies authorize same-origin requests only', async () => {
   const host = '127.0.0.1:5880'
   assert.equal(await ui.cookieAuthorized(request({host, cookie, 'sec-fetch-site': 'same-origin'}), 5880), true)
   assert.equal(await ui.cookieAuthorized(request({host, cookie, origin: 'http://127.0.0.1:5880'}), 5880), true)
-  assert.equal(await ui.cookieAuthorized(request({host, cookie, 'sec-fetch-site': 'same-site'}), 5880), false, 'another local port')
+  assert.equal(
+    await ui.cookieAuthorized(request({host, cookie, 'sec-fetch-site': 'same-site'}), 5880),
+    false,
+    'another local port',
+  )
   assert.equal(await ui.cookieAuthorized(request({host, cookie, origin: 'http://localhost:3000'}), 5880), false)
-  assert.equal(await ui.cookieAuthorized(request({host, cookie: cookie.replace('exh_ui_5880', 'exh_ui_5881'), 'sec-fetch-site': 'same-origin'}), 5881), false)
+  assert.equal(
+    await ui.cookieAuthorized(
+      request({host, cookie: cookie.replace('exh_ui_5880', 'exh_ui_5881'), 'sec-fetch-site': 'same-origin'}),
+      5881,
+    ),
+    false,
+  )
   const forged = cookie.slice(0, -4) + 'AAAA'
   assert.equal(await ui.cookieAuthorized(request({host, cookie: forged, 'sec-fetch-site': 'same-origin'}), 5880), false)
 })

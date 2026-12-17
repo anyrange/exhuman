@@ -13,7 +13,9 @@ export function ContactSheet({session}: {session: string}) {
     const render = () => {
       setBusy(true)
       run('render.sheet', {tileWidth: 384, tileHeight: 512}, {session})
-        .then(r => { if (alive) setPath(`${fileUrl(r.path)}&v=${Date.now()}`) })
+        .then(r => {
+          if (alive) setPath(`${fileUrl(r.path)}&v=${Date.now()}`)
+        })
         .catch(toastError)
         .finally(() => alive && setBusy(false))
     }
@@ -24,7 +26,11 @@ export function ContactSheet({session}: {session: string}) {
         timer = setTimeout(render, 500)
       }
     })
-    return () => { alive = false; off(); if (timer) clearTimeout(timer) }
+    return () => {
+      alive = false
+      off()
+      if (timer) clearTimeout(timer)
+    }
   }, [session])
   return (
     <div className="sheet">

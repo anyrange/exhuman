@@ -9,7 +9,11 @@ type Kind = NonNullable<CommandInput<'catalog.list'>['kind']>
 
 /** One catalog (ids for pickers). Catalogs do not change with edits, so they are not refetched on every change. */
 export function useCatalog<T = {id: string; name?: string}>(session: string, kind: Kind) {
-  const q = useQuery<Record<string, T[]>>(`${session}#catalog|${kind}`, `${session}#catalog`, () => run('catalog.list', {kind}, {session}) as Promise<Record<string, T[]>>)
+  const q = useQuery<Record<string, T[]>>(
+    `${session}#catalog|${kind}`,
+    `${session}#catalog`,
+    () => run('catalog.list', {kind}, {session}) as Promise<Record<string, T[]>>,
+  )
   return q.data?.[kind] ?? []
 }
 
@@ -32,7 +36,8 @@ export function tabForPath(path: string): string | null {
   const [top, second = ''] = path.split('.')
   if (top === 'targets' || top === 'detail' || top === 'ranges') return 'body'
   if (top === 'wardrobe') return 'clothing'
-  if (['pose', 'amount', 'correctives', 'angles', 'translations', 'digits', 'poseOffsets', 'poseGround'].includes(top!)) return 'pose'
+  if (['pose', 'amount', 'correctives', 'angles', 'translations', 'digits', 'poseOffsets', 'poseGround'].includes(top!))
+    return 'pose'
   if (top === 'head') return second === 'lashes' ? 'hair' : 'face'
   if (top === 'attachments' && second === 'groom') return 'hair'
   if (top === 'look') {

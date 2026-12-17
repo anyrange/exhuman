@@ -28,7 +28,20 @@ function decimals(step: number) {
   return s.includes('.') ? s.split('.')[1]!.length : 0
 }
 
-export function Slider({label, value, min, max, step, unit, disabled, extra, note, flash, onLive, onCommit}: SliderProps) {
+export function Slider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  unit,
+  disabled,
+  extra,
+  note,
+  flash,
+  onLive,
+  onCommit,
+}: SliderProps) {
   const id = useId()
   const resolvedStep = step ?? (max - min <= 5 ? 0.01 : max - min <= 50 ? 0.1 : 1)
   const [draft, setDraft] = useState<number | null>(null)
@@ -68,7 +81,9 @@ export function Slider({label, value, min, max, step, unit, disabled, extra, not
 
   return (
     <div className={clsx('slider', disabled && 'is-disabled', flash && 'is-flash')}>
-      <label className="slider-label" htmlFor={id}>{label}</label>
+      <label className="slider-label" htmlFor={id}>
+        {label}
+      </label>
       <div className="slider-value">
         <input
           className="slider-number"
@@ -79,7 +94,10 @@ export function Slider({label, value, min, max, step, unit, disabled, extra, not
           onChange={e => setText(e.target.value)}
           onFocus={e => e.target.select()}
           onBlur={fromText}
-          onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setText(null) }}
+          onKeyDown={e => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+            if (e.key === 'Escape') setText(null)
+          }}
         />
         {unit && <span className="slider-unit">{unit}</span>}
       </div>
@@ -94,10 +112,15 @@ export function Slider({label, value, min, max, step, unit, disabled, extra, not
         value={shown}
         disabled={disabled}
         style={{'--fill': `${Math.max(0, Math.min(1, fraction)) * 100}%`} as React.CSSProperties}
-        onPointerDown={() => { dragging.current = true }}
+        onPointerDown={() => {
+          dragging.current = true
+        }}
         onChange={e => live(Number(e.target.value))}
         onPointerUp={e => commit(Number((e.target as HTMLInputElement).value))}
-        onKeyUp={e => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key.startsWith('Page')) commit(Number((e.target as HTMLInputElement).value)) }}
+        onKeyUp={e => {
+          if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key.startsWith('Page'))
+            commit(Number((e.target as HTMLInputElement).value))
+        }}
       />
       {note && <div className="slider-note">{note}</div>}
     </div>

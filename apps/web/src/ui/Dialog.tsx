@@ -2,7 +2,21 @@
 import clsx from 'clsx'
 import {useEffect, useRef, type ReactNode} from 'react'
 
-export function Dialog({open, onClose, title, children, className, wide}: {open: boolean; onClose: () => void; title: string; children: ReactNode; className?: string; wide?: boolean}) {
+export function Dialog({
+  open,
+  onClose,
+  title,
+  children,
+  className,
+  wide,
+}: {
+  open: boolean
+  onClose: () => void
+  title: string
+  children: ReactNode
+  className?: string
+  wide?: boolean
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const el = ref.current
@@ -16,7 +30,9 @@ export function Dialog({open, onClose, title, children, className, wide}: {open:
       className={clsx('dialog', wide && 'dialog-wide', className)}
       aria-label={title}
       onClose={onClose}
-      onClick={e => { if (e.target === ref.current) onClose() }}
+      onClick={e => {
+        if (e.target === ref.current) onClose()
+      }}
     >
       {open && children}
     </dialog>

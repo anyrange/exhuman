@@ -4,11 +4,33 @@ import {test} from 'vite-plus/test'
 import {fold, type ActivityEvent, type ActivityItem} from '../src/features/activity/fold.ts'
 
 const at = '2026-01-01T00:00:00.000Z'
-const step = (to: number, extra: Partial<ActivityEvent> = {}): ActivityEvent => ({
-  type: 'command', session: 's', command: 'body.set', client: 'web', readOnly: false, ms: 10, at, ok: true,
-  input: {values: {waist: to}}, coalesce: 'g1', changed: ['targets.4'], diff: [{path: 'targets.4', from: to - 1, to}], ...extra,
-} as ActivityEvent)
-const read: ActivityEvent = {type: 'command', session: 's', command: 'body.params', client: 'web', readOnly: true, ms: 2, at, ok: true, input: {}}
+const step = (to: number, extra: Partial<ActivityEvent> = {}): ActivityEvent =>
+  ({
+    type: 'command',
+    session: 's',
+    command: 'body.set',
+    client: 'web',
+    readOnly: false,
+    ms: 10,
+    at,
+    ok: true,
+    input: {values: {waist: to}},
+    coalesce: 'g1',
+    changed: ['targets.4'],
+    diff: [{path: 'targets.4', from: to - 1, to}],
+    ...extra,
+  }) as ActivityEvent
+const read: ActivityEvent = {
+  type: 'command',
+  session: 's',
+  command: 'body.params',
+  client: 'web',
+  readOnly: true,
+  ms: 2,
+  at,
+  ok: true,
+  input: {},
+}
 
 test('steps of one gesture fold into one row, past interleaved reads', () => {
   let list: ActivityItem[] = []

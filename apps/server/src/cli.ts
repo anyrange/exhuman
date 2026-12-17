@@ -64,7 +64,11 @@ function usage(): string {
 }
 
 export function commandHelp(def: AnyCommand): string {
-  const out = [`exh ${def.name}${def.positional?.length ? ' ' + def.positional.map(p => `[${p}]`).join(' ') : ''}${def.assignments ? ' [key=value ...]' : ''} [options]`, '', def.summary]
+  const out = [
+    `exh ${def.name}${def.positional?.length ? ' ' + def.positional.map(p => `[${p}]`).join(' ') : ''}${def.assignments ? ' [key=value ...]' : ''} [options]`,
+    '',
+    def.summary,
+  ]
   if (def.description) out.push('', def.description)
   const info = fields(def.input)
   if (info.length) {
@@ -72,7 +76,12 @@ export function commandHelp(def: AnyCommand): string {
     for (const f of info) {
       const type = f.kind === 'enum' ? f.values!.join('|') : f.kind === 'array' ? `${f.item},...` : f.kind
       const flag = `--${f.key.replace(/[A-Z]/g, c => '-' + c.toLowerCase())} <${type}>`
-      const extra = [f.optional ? '' : 'required', f.defaultValue !== undefined ? `default ${JSON.stringify(f.defaultValue)}` : ''].filter(Boolean).join(', ')
+      const extra = [
+        f.optional ? '' : 'required',
+        f.defaultValue !== undefined ? `default ${JSON.stringify(f.defaultValue)}` : '',
+      ]
+        .filter(Boolean)
+        .join(', ')
       out.push(`  ${flag.padEnd(34)} ${f.description ?? ''}${extra ? ` (${extra})` : ''}`)
     }
   }
@@ -81,7 +90,10 @@ export function commandHelp(def: AnyCommand): string {
     out.push('', 'Examples:')
     for (const e of def.examples) out.push(`  exh ${e.cli}${e.note ? `    # ${e.note}` : ''}`)
   }
-  out.push('', `${def.readOnly ? 'Read-only.' : def.scope === 'session' ? 'Journaled (undo/redo), returns {changed, diff, revision}.' : ''} JSON schemas: exh describe ${def.name}`)
+  out.push(
+    '',
+    `${def.readOnly ? 'Read-only.' : def.scope === 'session' ? 'Journaled (undo/redo), returns {changed, diff, revision}.' : ''} JSON schemas: exh describe ${def.name}`,
+  )
   return out.join('\n')
 }
 
@@ -98,18 +110,37 @@ async function confirmTerms(): Promise<boolean> {
 export async function runLocal(def: AnyCommand, input: unknown, globals: Globals) {
   const parsed = def.input.safeParse(input ?? {})
   if (!parsed.success) {
-    throw new ExhError('invalid_input', parsed.error.issues.map(i => `${i.path.join('.') || '(input)'}: ${i.message}`).join('; '), `See \`exh ${def.name} --help\`.`)
+    throw new ExhError(
+      'invalid_input',
+      parsed.error.issues.map(i => `${i.path.join('.') || '(input)'}: ${i.message}`).join('; '),
+      `See \`exh ${def.name} --help\`.`,
+    )
   }
-  const env = {session: undefined, sessionName: globals.session, cwd: process.cwd(), page: async () => { throw new ExhError('internal', 'no page') }, call: async () => { throw new ExhError('internal', 'no session') }, services: null} as RunEnv
+  const env = {
+    session: undefined,
+    sessionName: globals.session,
+    cwd: process.cwd(),
+    page: async () => {
+      throw new ExhError('internal', 'no page')
+    },
+    call: async () => {
+      throw new ExhError('internal', 'no session')
+    },
+    services: null,
+  } as RunEnv
   return def.run!(env, parsed.data as any)
 }
 
 export async function main(argv: string[]): Promise<number> {
   const {globals, rest} = splitGlobals(argv)
   // `exh daemon status` is the same as `exh daemon.status`.
-  if (rest[0] && rest[1] && !commandMap.has(rest[0]) && commandMap.has(`${rest[0]}.${rest[1]}`)) rest.splice(0, 2, `${rest[0]}.${rest[1]}`)
+  if (rest[0] && rest[1] && !commandMap.has(rest[0]) && commandMap.has(`${rest[0]}.${rest[1]}`))
+    rest.splice(0, 2, `${rest[0]}.${rest[1]}`)
   const [name, ...args] = rest
-  if (globals.version) { print({version: VERSION}, globals); return 0 }
+  if (globals.version) {
+    print({version: VERSION}, globals)
+    return 0
+  }
   if (!name || name === 'help') {
     if (args[0] && commandMap.has(args[0])) process.stdout.write(commandHelp(commandMap.get(args[0])!) + '\n')
     else process.stdout.write(usage() + '\n')
@@ -122,8 +153,16 @@ export async function main(argv: string[]): Promise<number> {
   }
   try {
     const def = commandMap.get(name)
-    if (!def) throw new ExhError('unknown_command', `Unknown command "${name}".`, 'Run `exh help` or `exh describe --search <text>`.')
-    if (globals.help) { process.stdout.write(commandHelp(def) + '\n'); return 0 }
+    if (!def)
+      throw new ExhError(
+        'unknown_command',
+        `Unknown command "${name}".`,
+        'Run `exh help` or `exh describe --search <text>`.',
+      )
+    if (globals.help) {
+      process.stdout.write(commandHelp(def) + '\n')
+      return 0
+    }
     let input: Record<string, unknown>
     if (def.name === 'run' && args.length && !args[0]!.startsWith('--')) {
       const text = args[0] === '-' ? await readStdin() : await readFile(args[0]!, 'utf8')
@@ -132,16 +171,26 @@ export async function main(argv: string[]): Promise<number> {
     } else input = parseCommandArgs(def, args)
     if (def.name === 'setup' && !input.check && !input.acceptTerms) {
       if (await confirmTerms()) input.acceptTerms = true
-      else throw new ExhError('terms_required', 'Setup needs your acceptance of the publisher terms printed above.', 'Re-run with --accept-terms to accept them.')
+      else
+        throw new ExhError(
+          'terms_required',
+          'Setup needs your acceptance of the publisher terms printed above.',
+          'Re-run with --accept-terms to accept them.',
+        )
     }
-    if (def.name === 'setup' && input.acceptTerms) process.stderr.write((await (await import('./setup.ts')).termsText()).split('\n\nFirst lines')[0] + '\n\n')
-    const result = def.scope === 'local' ? await runLocal(def, input, globals) : await runRemote(def.name, input, {session: globals.session})
+    if (def.name === 'setup' && input.acceptTerms)
+      process.stderr.write((await (await import('./setup.ts')).termsText()).split('\n\nFirst lines')[0] + '\n\n')
+    const result =
+      def.scope === 'local'
+        ? await runLocal(def, input, globals)
+        : await runRemote(def.name, input, {session: globals.session})
     if (def.name === 'guide' && !globals.json) process.stdout.write((result as any).guide + '\n')
     else print(result, globals)
     return 0
   } catch (error) {
     const body = toErrorBody(error)
-    if (globals.json || !process.stdout.isTTY) process.stdout.write(JSON.stringify({error: body}, null, globals.compact ? undefined : 2) + '\n')
+    if (globals.json || !process.stdout.isTTY)
+      process.stdout.write(JSON.stringify({error: body}, null, globals.compact ? undefined : 2) + '\n')
     else process.stderr.write(`error [${body.code}]: ${body.message}${body.hint ? `\nhint: ${body.hint}` : ''}\n`)
     return body.code === 'invalid_input' || body.code === 'unknown_command' ? 2 : 1
   }

@@ -14,7 +14,11 @@ export interface Globals {
 const camel = (flag: string) => flag.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase())
 
 function parseJson(text: string): unknown {
-  try { return JSON.parse(text) } catch { return undefined }
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
 }
 
 /** Interpret a bare CLI token as JSON when it clearly is, else a number or string. */
@@ -31,7 +35,12 @@ export function looseValue(text: string): unknown {
 }
 
 function coerce(field: FieldInfo, raw: string, command: string): unknown {
-  const bad = (expected: string) => new ExhError('invalid_input', `--${field.key} expects ${expected}, got "${raw}".`, `See \`exh describe ${command}\`.`)
+  const bad = (expected: string) =>
+    new ExhError(
+      'invalid_input',
+      `--${field.key} expects ${expected}, got "${raw}".`,
+      `See \`exh describe ${command}\`.`,
+    )
   switch (field.kind) {
     case 'number': {
       const n = Number(raw)
@@ -48,7 +57,13 @@ function coerce(field: FieldInfo, raw: string, command: string): unknown {
         if (!Array.isArray(value)) throw bad('a JSON array or comma-separated list')
         return value
       }
-      return raw.split(',').map(s => s.trim()).filter(Boolean).map(s => field.item === 'number' ? Number(s) : field.item === 'string' || field.item === 'enum' ? s : looseValue(s))
+      return raw
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+        .map(s =>
+          field.item === 'number' ? Number(s) : field.item === 'string' || field.item === 'enum' ? s : looseValue(s),
+        )
     }
     case 'record':
     case 'object': {
@@ -64,17 +79,41 @@ function coerce(field: FieldInfo, raw: string, command: string): unknown {
 }
 
 export function splitGlobals(argv: string[]): {globals: Globals; rest: string[]} {
-  const globals: Globals = {json: false, help: false, version: false, compact: false, session: process.env.EXH_SESSION || undefined}
+  const globals: Globals = {
+    json: false,
+    help: false,
+    version: false,
+    compact: false,
+    session: process.env.EXH_SESSION || undefined,
+  }
   const rest: string[] = []
   let commandSeen = false
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!
-    if (arg === '--session' || arg === '-s') { globals.session = argv[++i]; continue }
-    if (arg.startsWith('--session=')) { globals.session = arg.slice(10); continue }
-    if (arg === '--json') { globals.json = true; continue }
-    if (arg === '--compact') { globals.compact = true; continue }
-    if (arg === '--help' || arg === '-h') { globals.help = true; continue }
-    if (!commandSeen && (arg === '--version' || arg === '-v')) { globals.version = true; continue }
+    if (arg === '--session' || arg === '-s') {
+      globals.session = argv[++i]
+      continue
+    }
+    if (arg.startsWith('--session=')) {
+      globals.session = arg.slice(10)
+      continue
+    }
+    if (arg === '--json') {
+      globals.json = true
+      continue
+    }
+    if (arg === '--compact') {
+      globals.compact = true
+      continue
+    }
+    if (arg === '--help' || arg === '-h') {
+      globals.help = true
+      continue
+    }
+    if (!commandSeen && (arg === '--version' || arg === '-v')) {
+      globals.version = true
+      continue
+    }
     if (!arg.startsWith('-')) commandSeen = true
     rest.push(arg)
   }
@@ -88,7 +127,8 @@ export function parseCommandArgs(def: AnyCommand, args: string[]): Record<string
   const positional = [...(def.positional ?? [])]
   const assign = def.assignments ? byKey.get(def.assignments) : undefined
   const set = (field: FieldInfo, value: unknown) => {
-    if (field.kind === 'array' && Array.isArray(input[field.key]) && Array.isArray(value)) (input[field.key] as unknown[]).push(...value)
+    if (field.kind === 'array' && Array.isArray(input[field.key]) && Array.isArray(value))
+      (input[field.key] as unknown[]).push(...value)
     else input[field.key] = value
   }
   for (let i = 0; i < args.length; i++) {
@@ -96,21 +136,34 @@ export function parseCommandArgs(def: AnyCommand, args: string[]): Record<string
     if (arg.startsWith('--') && arg.length > 2) {
       let [flag, inline] = arg.slice(2).split(/=(.*)/s, 2) as [string, string | undefined]
       let negate = false
-      if (flag.startsWith('no-') && !byKey.has(camel(flag))) { negate = true; flag = flag.slice(3) }
+      if (flag.startsWith('no-') && !byKey.has(camel(flag))) {
+        negate = true
+        flag = flag.slice(3)
+      }
       const key = camel(flag)
       const field = byKey.get(key)
       if (!field) {
         const known = info.map(f => '--' + f.key).join(', ') || '(none)'
-        throw new ExhError('invalid_input', `Unknown option --${flag} for ${def.name}.`, `Options: ${known}. See \`exh ${def.name} --help\`.`)
+        throw new ExhError(
+          'invalid_input',
+          `Unknown option --${flag} for ${def.name}.`,
+          `Options: ${known}. See \`exh ${def.name} --help\`.`,
+        )
       }
       if (field.kind === 'boolean' && inline === undefined) {
         const next = args[i + 1]
-        if (next !== undefined && /^(true|false|yes|no|on|off|1|0)$/.test(next)) { inline = next; i++ }
-        else { set(field, !negate); continue }
+        if (next !== undefined && /^(true|false|yes|no|on|off|1|0)$/.test(next)) {
+          inline = next
+          i++
+        } else {
+          set(field, !negate)
+          continue
+        }
       }
       if (inline === undefined) {
         inline = args[++i]
-        if (inline === undefined) throw new ExhError('invalid_input', `--${flag} needs a value.`, `See \`exh ${def.name} --help\`.`)
+        if (inline === undefined)
+          throw new ExhError('invalid_input', `--${flag} needs a value.`, `See \`exh ${def.name} --help\`.`)
       }
       set(field, coerce(field, inline, def.name))
       continue
@@ -122,7 +175,12 @@ export function parseCommandArgs(def: AnyCommand, args: string[]): Record<string
       continue
     }
     const key = positional.shift()
-    if (!key) throw new ExhError('invalid_input', `Unexpected argument "${arg}" for ${def.name}.`, `See \`exh ${def.name} --help\`.`)
+    if (!key)
+      throw new ExhError(
+        'invalid_input',
+        `Unexpected argument "${arg}" for ${def.name}.`,
+        `See \`exh ${def.name} --help\`.`,
+      )
     const field = byKey.get(key)!
     set(field, coerce(field, arg, def.name))
   }

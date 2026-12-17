@@ -8,13 +8,19 @@ import {EVENT_TYPES, type DaemonEvent} from './types.ts'
 
 export type ConnectionStatus = 'connecting' | 'online' | 'offline' | 'signed-out'
 
-export const connection = new Store<{status: ConnectionStatus; since: number; attempts: number}>({status: 'connecting', since: Date.now(), attempts: 0})
+export const connection = new Store<{status: ConnectionStatus; since: number; attempts: number}>({
+  status: 'connecting',
+  since: Date.now(),
+  attempts: 0,
+})
 
 type Listener = (event: DaemonEvent) => void
 const listeners = new Set<Listener>()
 export function onEvent(listener: Listener) {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 let source: EventSource | null = null
@@ -29,7 +35,10 @@ function setStatus(status: ConnectionStatus) {
 let sessionsTimer: ReturnType<typeof setTimeout> | null = null
 function refreshSessions() {
   if (sessionsTimer) return
-  sessionsTimer = setTimeout(() => { sessionsTimer = null; queries.invalidate('daemon') }, 250)
+  sessionsTimer = setTimeout(() => {
+    sessionsTimer = null
+    queries.invalidate('daemon')
+  }, 250)
 }
 
 function dispatch(event: DaemonEvent) {
@@ -46,7 +55,10 @@ function scheduleReconnect() {
   const attempts = connection.get().attempts + 1
   connection.set(c => ({...c, attempts}))
   const delay = Math.min(10_000, 500 * 2 ** Math.min(attempts, 5))
-  retry = setTimeout(() => { retry = null; void connect() }, delay)
+  retry = setTimeout(() => {
+    retry = null
+    void connect()
+  }, delay)
 }
 
 export async function connect() {
@@ -70,7 +82,11 @@ export async function connect() {
   })
   for (const type of EVENT_TYPES) {
     es.addEventListener(type, message => {
-      try { dispatch(JSON.parse((message as MessageEvent).data)) } catch { /* ignore malformed */ }
+      try {
+        dispatch(JSON.parse((message as MessageEvent).data))
+      } catch {
+        /* ignore malformed */
+      }
     })
   }
   es.onerror = () => {

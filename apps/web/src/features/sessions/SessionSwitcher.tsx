@@ -24,7 +24,12 @@ export function SessionSwitcher({current}: {current: string | null}) {
         <ul>
           {(data ?? []).map(s => (
             <li key={s.name}>
-              <a role="menuitem" href={sessionHref(s.name)} className={s.name === current ? 'is-current' : undefined} onClick={close}>
+              <a
+                role="menuitem"
+                href={sessionHref(s.name)}
+                className={s.name === current ? 'is-current' : undefined}
+                onClick={close}
+              >
                 <StatusDot info={s} />
                 <span className="session-menu-name">{s.name}</span>
                 <span className="session-menu-meta">{s.characterName ?? s.preset}</span>
@@ -33,7 +38,15 @@ export function SessionSwitcher({current}: {current: string | null}) {
             </li>
           ))}
         </ul>
-        <button type="button" role="menuitem" className="session-menu-new" onClick={() => { close(); openSession(null) }}>
+        <button
+          type="button"
+          role="menuitem"
+          className="session-menu-new"
+          onClick={() => {
+            close()
+            openSession(null)
+          }}
+        >
           <Plus size={14} aria-hidden /> New or open character…
         </button>
       </div>

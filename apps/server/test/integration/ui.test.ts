@@ -17,7 +17,11 @@ function exh(args: string[]): Promise<any> {
   return new Promise((resolve, reject) => {
     execFile(process.execPath, [bin, '--json', ...args], {maxBuffer: 64 << 20}, (error, stdout) => {
       let json: any = null
-      try { json = JSON.parse(stdout) } catch { json = {raw: stdout} }
+      try {
+        json = JSON.parse(stdout)
+      } catch {
+        json = {raw: stdout}
+      }
       if (error) reject(new Error(`exh ${args.join(' ')} failed: ${JSON.stringify(json)}`))
       else resolve(json)
     })
@@ -25,10 +29,16 @@ function exh(args: string[]): Promise<any> {
 }
 
 beforeAll(async () => {
-  if (process.env.EXH_SKIP_INTEGRATION) { skip = 'EXH_SKIP_INTEGRATION is set'; return }
+  if (process.env.EXH_SKIP_INTEGRATION) {
+    skip = 'EXH_SKIP_INTEGRATION is set'
+    return
+  }
   try {
     const {checkSetup} = await import('../../src/setup.ts')
-    if (!(await checkSetup()).ready) { skip = 'character assets are not installed (exh setup)'; return }
+    if (!(await checkSetup()).ready) {
+      skip = 'character assets are not installed (exh setup)'
+      return
+    }
     const {launchChrome} = await import('../../src/daemon/engine.ts')
     browser = (await launchChrome()).browser
   } catch (error) {
@@ -73,8 +83,16 @@ test('the web UI edits, follows the CLI, undoes and exports', {timeout: 600_000}
   await quiet()
   const src = await page.locator('.viewport-img').getAttribute('src')
   await exh(['--session', S, 'hair.color', '#6b3b2a'])
-  await page.waitForFunction(() => [...document.querySelectorAll<HTMLInputElement>('.field-color input.mono')].some(i => i.value === '#6b3b2a'), null, {timeout: 30_000})
-  await page.waitForFunction((before: string) => document.querySelector('.viewport-img')?.getAttribute('src') !== before, src, {timeout: 30_000})
+  await page.waitForFunction(
+    () => [...document.querySelectorAll<HTMLInputElement>('.field-color input.mono')].some(i => i.value === '#6b3b2a'),
+    null,
+    {timeout: 30_000},
+  )
+  await page.waitForFunction(
+    (before: string) => document.querySelector('.viewport-img')?.getAttribute('src') !== before,
+    src,
+    {timeout: 30_000},
+  )
   assert.match(await page.locator('.act').first().innerText(), /CLI\s+hair\.color/)
 
   // Undo from the top bar reverts the CLI edit.
@@ -97,7 +115,10 @@ test('the web UI edits, follows the CLI, undoes and exports', {timeout: 600_000}
   await page.getByRole('radio', {name: /Measurements/}).click()
   await page.getByRole('button', {name: 'Export', exact: true}).click()
   await page.waitForSelector('.export-result', {timeout: 120_000})
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', {name: 'Download'}).click()])
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', {name: 'Download'}).click(),
+  ])
   const stream = await download.createReadStream()
   let body = ''
   for await (const chunk of stream) body += chunk

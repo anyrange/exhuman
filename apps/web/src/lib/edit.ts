@@ -13,10 +13,18 @@ export const inflight = new Store(0)
 
 async function tracked<T>(promise: Promise<T>): Promise<T> {
   inflight.set(n => n + 1)
-  try { return await promise } finally { inflight.set(n => n - 1) }
+  try {
+    return await promise
+  } finally {
+    inflight.set(n => n - 1)
+  }
 }
 
-export async function act<N extends CommandName>(session: string, command: N, input: CommandInput<N>): Promise<RunResult<N> | null> {
+export async function act<N extends CommandName>(
+  session: string,
+  command: N,
+  input: CommandInput<N>,
+): Promise<RunResult<N> | null> {
   try {
     return await tracked(run(command, input, {session}))
   } catch (error) {
@@ -51,10 +59,16 @@ function endGesture(control: string) {
  * Send one step of a continuous edit. `control` identifies the control (one
  * scheduler and gesture per control and session); `final` ends the gesture.
  */
-export function live<N extends CommandName>(session: string, control: string, command: N, input: CommandInput<N>, final = false): void {
+export function live<N extends CommandName>(
+  session: string,
+  control: string,
+  command: N,
+  input: CommandInput<N>,
+  final = false,
+): void {
   const key = `${session}|${control}`
   let scheduler = schedulers.get(key)
-  if (!scheduler) schedulers.set(key, scheduler = new LatestWins())
+  if (!scheduler) schedulers.set(key, (scheduler = new LatestWins()))
   const coalesce = gestureFor(key)
   if (final) endGesture(key)
   scheduler.run(() => tracked(run(command, input, {session, coalesce}))).catch(toastError)

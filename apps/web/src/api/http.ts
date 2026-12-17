@@ -38,7 +38,11 @@ type Init = Omit<RequestInit, 'headers'> & {headers?: Record<string, string>}
 async function request(path: string, init: Init = {}): Promise<Response> {
   let res: Response
   try {
-    res = await fetch(path, {...init, credentials: 'same-origin', headers: {'Content-Type': 'application/json', ...init.headers}})
+    res = await fetch(path, {
+      ...init,
+      credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json', ...init.headers},
+    })
   } catch (error) {
     if ((error as Error).name === 'AbortError') throw error
     const offline = new OfflineError('The exhuman daemon is not reachable.')
@@ -68,7 +72,11 @@ export interface RunOptions {
 export type RunResult<N extends CommandName> = CommandOutput<N> & Partial<ChangeSummary>
 
 /** Run any command from the spec with a typed input. */
-export async function run<N extends CommandName>(command: N, input: CommandInput<N>, options: RunOptions = {}): Promise<RunResult<N>> {
+export async function run<N extends CommandName>(
+  command: N,
+  input: CommandInput<N>,
+  options: RunOptions = {},
+): Promise<RunResult<N>> {
   const data = await json<{result: RunResult<N>}>('/v1/run', {
     method: 'POST',
     signal: options.signal ?? null,
@@ -79,7 +87,10 @@ export async function run<N extends CommandName>(command: N, input: CommandInput
 
 /** Untyped variant for the command palette, which only knows names at runtime. */
 export async function runDynamic(command: string, input: unknown, session?: string): Promise<unknown> {
-  const data = await json<{result: unknown}>('/v1/run', {method: 'POST', body: JSON.stringify({command, input, session, client: 'web'})})
+  const data = await json<{result: unknown}>('/v1/run', {
+    method: 'POST',
+    body: JSON.stringify({command, input, session, client: 'web'}),
+  })
   return data.result
 }
 
@@ -90,7 +101,8 @@ export const api = {
   logout: () => json<{ok: boolean}>('/v1/ui/logout', {method: 'POST'}),
   commands: () => json<{commands: CommandInfo[]}>('/v1/commands').then(d => d.commands),
   sessions: () => json<{sessions: SessionInfo[]}>('/v1/sessions').then(d => d.sessions),
-  state: (session: string) => json<{state: Record<string, unknown>}>(`/v1/sessions/${encodeURIComponent(session)}/state`).then(d => d.state),
+  state: (session: string) =>
+    json<{state: Record<string, unknown>}>(`/v1/sessions/${encodeURIComponent(session)}/state`).then(d => d.state),
 }
 
 /** URL of a file the daemon produced (renders, exports, saves). */
@@ -118,7 +130,11 @@ export interface Frame {
 
 /** A preview frame (latest-wins per viewer). Resolves null when superseded. */
 export async function frame(session: string, input: FrameRequest, signal?: AbortSignal): Promise<Frame | null> {
-  const res = await request(`/v1/sessions/${encodeURIComponent(session)}/frame`, {method: 'POST', body: JSON.stringify(input), signal: signal ?? null})
+  const res = await request(`/v1/sessions/${encodeURIComponent(session)}/frame`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+    signal: signal ?? null,
+  })
   if (res.status === 204) return null
   return {
     blob: await res.blob(),

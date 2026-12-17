@@ -14,15 +14,28 @@ export interface Results {
   changes?: {title: string; detail: string; before?: string; after?: string}[] | undefined
 }
 
-const cell = (v: unknown) => String(v ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ')
-const ms = (s?: Stat) => s && Number.isFinite(s.p50) ? s : null
+const cell = (v: unknown) =>
+  String(v ?? '')
+    .replace(/\|/g, '\\|')
+    .replace(/\n/g, ' ')
+const ms = (s?: Stat) => (s && Number.isFinite(s.p50) ? s : null)
 
 function rowTable(rows: Row[]): string[] {
-  const out = ['| measurement | N | p50 ms | p95 ms | min | max | daemon p50 | transport p50 | notes |', '|---|---:|---:|---:|---:|---:|---:|---:|---|']
+  const out = [
+    '| measurement | N | p50 ms | p95 ms | min | max | daemon p50 | transport p50 | notes |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|---|',
+  ]
   for (const r of rows) {
-    const c = ms(r.client), s = ms(r.server)
-    const notes = r.values ? Object.entries(r.values).map(([k, v]) => `${k} ${typeof v === 'number' ? v.toLocaleString('en-US') : v}`).join(', ') : ''
-    out.push(`| ${cell(r.label)} | ${c?.n ?? ''} | ${c?.p50 ?? ''} | ${c?.p95 ?? ''} | ${c?.min ?? ''} | ${c?.max ?? ''} | ${s?.p50 ?? ''} | ${c && s ? (c.p50 - s.p50).toFixed(1) : ''} | ${cell(notes)} |`)
+    const c = ms(r.client),
+      s = ms(r.server)
+    const notes = r.values
+      ? Object.entries(r.values)
+          .map(([k, v]) => `${k} ${typeof v === 'number' ? v.toLocaleString('en-US') : v}`)
+          .join(', ')
+      : ''
+    out.push(
+      `| ${cell(r.label)} | ${c?.n ?? ''} | ${c?.p50 ?? ''} | ${c?.p95 ?? ''} | ${c?.min ?? ''} | ${c?.max ?? ''} | ${s?.p50 ?? ''} | ${c && s ? (c.p50 - s.p50).toFixed(1) : ''} | ${cell(notes)} |`,
+    )
   }
   return out
 }
@@ -48,11 +61,19 @@ export function renderReport(results: Results, baseline?: Results | null): strin
   ]
   for (const s of results.sections) {
     lines.push(`## ${s.title}`, '')
-    if (s.skipped) { lines.push(`Skipped: ${s.skipped}`, ''); continue }
+    if (s.skipped) {
+      lines.push(`Skipped: ${s.skipped}`, '')
+      continue
+    }
     if (s.error) lines.push(`**Failed:** ${cell(s.error)}`, '')
     if (s.rows.length) lines.push(...rowTable(s.rows), '')
     for (const t of s.tables) {
-      lines.push(`**${t.title}**`, '', `| ${t.columns.map(cell).join(' | ')} |`, `|${t.columns.map(() => '---').join('|')}|`)
+      lines.push(
+        `**${t.title}**`,
+        '',
+        `| ${t.columns.map(cell).join(' | ')} |`,
+        `|${t.columns.map(() => '---').join('|')}|`,
+      )
       for (const r of t.rows) lines.push(`| ${r.map(cell).join(' | ')} |`)
       lines.push('')
       if (t.note) lines.push(t.note, '')
@@ -69,22 +90,43 @@ export function renderReport(results: Results, baseline?: Results | null): strin
   if (baseline) {
     const before = new Map(baseline.sections.flatMap(s => s.rows.map(r => [`${s.id}/${r.id}`, r] as const)))
     const changed: string[] = []
-    for (const s of results.sections) for (const r of s.rows) {
-      const b = before.get(`${s.id}/${r.id}`)
-      if (!b?.client || !r.client || !Number.isFinite(b.client.p50)) continue
-      const ratio = r.client.p50 / b.client.p50
-      if (Math.abs(ratio - 1) < 0.15 || Math.abs(r.client.p50 - b.client.p50) < 3) continue
-      changed.push(`| ${cell(r.label)} | ${b.client.p50} | ${r.client.p50} | ${ratio < 1 ? `${(1 / ratio).toFixed(2)}× faster` : `${ratio.toFixed(2)}× slower`} |`)
-    }
-    lines.push('## Before / after the fixes in this change', '', `Baseline: the same suite on commit \`${(baseline.machine as any).commit}\` (${baseline.date.slice(0, 10)}), before the fixes. Rows whose p50 moved by ≥ 15 % and ≥ 3 ms:`, '')
+    for (const s of results.sections)
+      for (const r of s.rows) {
+        const b = before.get(`${s.id}/${r.id}`)
+        if (!b?.client || !r.client || !Number.isFinite(b.client.p50)) continue
+        const ratio = r.client.p50 / b.client.p50
+        if (Math.abs(ratio - 1) < 0.15 || Math.abs(r.client.p50 - b.client.p50) < 3) continue
+        changed.push(
+          `| ${cell(r.label)} | ${b.client.p50} | ${r.client.p50} | ${ratio < 1 ? `${(1 / ratio).toFixed(2)}× faster` : `${ratio.toFixed(2)}× slower`} |`,
+        )
+      }
+    lines.push(
+      '## Before / after the fixes in this change',
+      '',
+      `Baseline: the same suite on commit \`${(baseline.machine as any).commit}\` (${baseline.date.slice(0, 10)}), before the fixes. Rows whose p50 moved by ≥ 15 % and ≥ 3 ms:`,
+      '',
+    )
     lines.push('| measurement | before p50 ms | after p50 ms | change |', '|---|---:|---:|---|', ...changed, '')
   }
   if (results.changes?.length) {
     lines.push('## Fixes', '')
-    for (const c of results.changes) lines.push(`- **${c.title}.** ${c.detail}${c.before ? ` Before: ${c.before}.` : ''}${c.after ? ` After: ${c.after}.` : ''}`)
+    for (const c of results.changes)
+      lines.push(
+        `- **${c.title}.** ${c.detail}${c.before ? ` Before: ${c.before}.` : ''}${c.after ? ` After: ${c.after}.` : ''}`,
+      )
     lines.push('')
   }
-  lines.push('## Re-run', '', '```sh', 'npm run bench                       # everything (~30 min), rewrites exhuman/bench/RESULTS.md', 'npm run bench -- --quick            # smaller N, writes only to the output directory', 'npm run bench -- --only commands,transport --out /tmp/exh-bench', 'node exhuman/bench/report.ts results.json [--baseline before.json] > RESULTS.md', '```', '')
+  lines.push(
+    '## Re-run',
+    '',
+    '```sh',
+    'npm run bench                       # everything (~30 min), rewrites exhuman/bench/RESULTS.md',
+    'npm run bench -- --quick            # smaller N, writes only to the output directory',
+    'npm run bench -- --only commands,transport --out /tmp/exh-bench',
+    'node exhuman/bench/report.ts results.json [--baseline before.json] > RESULTS.md',
+    '```',
+    '',
+  )
   return lines.join('\n')
 }
 
@@ -93,6 +135,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const b = args.indexOf('--baseline')
   const baseline = b >= 0 ? JSON.parse(await readFile(args[b + 1]!, 'utf8')) : null
   const file = args.find((a, i) => !a.startsWith('--') && (b < 0 || i !== b + 1))
-  if (!file) { process.stderr.write('usage: node exhuman/bench/report.ts results.json [--baseline before.json]\n'); process.exit(2) }
+  if (!file) {
+    process.stderr.write('usage: node exhuman/bench/report.ts results.json [--baseline before.json]\n')
+    process.exit(2)
+  }
   process.stdout.write(renderReport(JSON.parse(await readFile(file, 'utf8')), baseline))
 }

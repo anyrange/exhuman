@@ -4,8 +4,8 @@
 import {z} from 'zod'
 
 export type Scope =
-  | 'local'   // runs inside the CLI process (setup, guide, describe, doctor)
-  | 'daemon'  // runs in the daemon without a session (session.list, daemon.status)
+  | 'local' // runs inside the CLI process (setup, guide, describe, doctor)
+  | 'daemon' // runs in the daemon without a session (session.list, daemon.status)
   | 'session' // runs against one named session
 
 // Helpers available to a command running in the daemon. Defined in daemon/session.ts.
@@ -35,7 +35,11 @@ export interface Example {
   note?: string
 }
 
-export interface CommandDef<I extends z.ZodType = z.ZodType, O extends z.ZodType = z.ZodType, N extends string = string> {
+export interface CommandDef<
+  I extends z.ZodType = z.ZodType,
+  O extends z.ZodType = z.ZodType,
+  N extends string = string,
+> {
   /** Kept as a literal type so clients (the web UI) can derive typed inputs per command. */
   name: N
   group: string
@@ -65,7 +69,9 @@ export interface CommandDef<I extends z.ZodType = z.ZodType, O extends z.ZodType
   run?: (env: RunEnv, input: z.infer<I>) => Promise<z.infer<O>> | z.infer<O>
 }
 
-export function command<const N extends string, I extends z.ZodType, O extends z.ZodType>(def: CommandDef<I, O, N>): CommandDef<I, O, N> {
+export function command<const N extends string, I extends z.ZodType, O extends z.ZodType>(
+  def: CommandDef<I, O, N>,
+): CommandDef<I, O, N> {
   if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)*$/.test(def.name)) throw new Error(`Invalid command name ${def.name}`)
   if (def.scope === 'session' && !def.page && !def.run) throw new Error(`${def.name} has no implementation`)
   return def
@@ -76,10 +82,12 @@ export type AnyCommand = CommandDef<z.ZodType, z.ZodType>
 // Shared schema pieces.
 export const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a #RRGGBB color')
 export const filePath = z.string().min(1).describe('Absolute path, or relative to the CLI working directory')
-export const changeSummary = z.object({
-  changed: z.array(z.string()).describe('State paths that changed (top two levels)'),
-  revision: z.number().int().describe('Journal revision after the command'),
-}).passthrough()
+export const changeSummary = z
+  .object({
+    changed: z.array(z.string()).describe('State paths that changed (top two levels)'),
+    revision: z.number().int().describe('Journal revision after the command'),
+  })
+  .passthrough()
 
 export function jsonSchema(schema: z.ZodType, io: 'input' | 'output' = 'input'): Record<string, unknown> {
   const out = z.toJSONSchema(schema, {io, unrepresentable: 'any'}) as Record<string, unknown>
@@ -104,7 +112,11 @@ function unwrap(schema: any): {inner: any; optional: boolean; defaultValue?: unk
   let defaultValue: unknown
   for (let i = 0; i < 8; i++) {
     const type = inner?.def?.type
-    if (type === 'optional' || type === 'nullable') { optional = true; inner = inner.def.innerType; continue }
+    if (type === 'optional' || type === 'nullable') {
+      optional = true
+      inner = inner.def.innerType
+      continue
+    }
     if (type === 'default' || type === 'prefault') {
       optional = true
       const v = inner.def.defaultValue
@@ -112,7 +124,10 @@ function unwrap(schema: any): {inner: any; optional: boolean; defaultValue?: unk
       inner = inner.def.innerType
       continue
     }
-    if (type === 'pipe') { inner = inner.def.in; continue }
+    if (type === 'pipe') {
+      inner = inner.def.in
+      continue
+    }
     break
   }
   return {inner, optional, defaultValue}
@@ -142,7 +157,9 @@ export function fields(schema: z.ZodType): FieldInfo[] {
     const kind = kindOf(field)
     const info: FieldInfo = {key, kind, optional, description: value.description ?? field.description}
     if (defaultValue !== undefined) info.defaultValue = defaultValue
-    if (kind === 'enum') info.values = field.def.type === 'literal' ? field.def.values.map(String) : Object.values(field.def.entries).map(String)
+    if (kind === 'enum')
+      info.values =
+        field.def.type === 'literal' ? field.def.values.map(String) : Object.values(field.def.entries).map(String)
     if (kind === 'array') info.item = kindOf(unwrap(field.def.element).inner)
     return info
   })

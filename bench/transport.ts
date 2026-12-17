@@ -14,15 +14,28 @@ function freshConnection(d: Daemon, body: unknown): Promise<{ms: number; serverM
     const info = d.info!
     const payload = JSON.stringify(body)
     const t0 = now()
-    const req = request(`${info.url}/v1/run`, {method: 'POST', agent: false, headers: {'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload), Authorization: `Bearer ${info.token}`, Connection: 'close'}}, res => {
-      const chunks: Buffer[] = []
-      res.on('data', c => chunks.push(c))
-      res.on('end', () => {
-        const data = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-        if (data.error) return reject(new Error(data.error.message))
-        resolve({ms: now() - t0, serverMs: Number(res.headers['x-exh-ms'])})
-      })
-    })
+    const req = request(
+      `${info.url}/v1/run`,
+      {
+        method: 'POST',
+        agent: false,
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
+          Authorization: `Bearer ${info.token}`,
+          Connection: 'close',
+        },
+      },
+      res => {
+        const chunks: Buffer[] = []
+        res.on('data', c => chunks.push(c))
+        res.on('end', () => {
+          const data = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+          if (data.error) return reject(new Error(data.error.message))
+          resolve({ms: now() - t0, serverMs: Number(res.headers['x-exh-ms'])})
+        })
+      },
+    )
     req.on('error', reject)
     req.end(payload)
   })
@@ -30,7 +43,13 @@ function freshConnection(d: Daemon, body: unknown): Promise<{ms: number; serverM
 
 async function mcpClient(d: Daemon) {
   const env = Object.fromEntries(Object.entries(d.env()).filter(([, v]) => v !== undefined)) as Record<string, string>
-  const transport = new StdioClientTransport({command: process.execPath, args: [bin, 'mcp', '--session', S], env, cwd: repo, stderr: 'ignore'})
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [bin, 'mcp', '--session', S],
+    env,
+    cwd: repo,
+    stderr: 'ignore',
+  })
   const client = new Client({name: 'exh-bench', version: '1.0.0'})
   await client.connect(transport)
   return client
@@ -42,12 +61,18 @@ export async function transportSection(ctx: Ctx) {
   await d.run('session.open', {name: S, preset: 'asian', replace: true})
   const many = {n: N.cheap * 2, warmup: N.warmup}
 
-  const cli = await bench(async () => {
-    const r = await d.cliOk(['-s', S, 'state.get', 'name'])
-    return {ms: r.ms}
-  }, {n: N.cheap, warmup: N.warmup})
+  const cli = await bench(
+    async () => {
+      const r = await d.cliOk(['-s', S, 'state.get', 'name'])
+      return {ms: r.ms}
+    },
+    {n: N.cheap, warmup: N.warmup},
+  )
   const keep = await bench(() => timed(d, 'state.get', INPUT, S), many)
-  const fresh = await bench(() => freshConnection(d, {command: 'state.get', input: INPUT, session: S, client: 'bench'}), many)
+  const fresh = await bench(
+    () => freshConnection(d, {command: 'state.get', input: INPUT, session: S, client: 'bench'}),
+    many,
+  )
 
   const health = await bench(async () => {
     const t0 = now()
@@ -67,7 +92,7 @@ export async function transportSection(ctx: Ctx) {
   const client = await mcpClient(d)
   const callMcp = async (name: string, args: Record<string, unknown>) => {
     const t0 = now()
-    const r = await client.callTool({name, arguments: args}) as any
+    const r = (await client.callTool({name, arguments: args})) as any
     if (r.isError) throw new Error(r.content?.[0]?.text)
     return {ms: now() - t0}
   }
@@ -78,14 +103,58 @@ export async function transportSection(ctx: Ctx) {
 
   const server = keep.server!
   out.rows.push(
-    {id: 'cli', label: '`exh -s … state.get name` (fresh CLI process per call)', includes: 'process spawn → exit: Node start, TS stripping, registry import, daemon.json read, GET /v1/health, POST /v1/run, JSON print', client: cli.client},
-    {id: 'http.keepalive', label: 'HTTP POST /v1/run, kept-alive connection', includes: 'request → parsed JSON on a pooled connection (Node fetch)', client: keep.client, server: keep.server},
-    {id: 'http.fresh', label: 'HTTP POST /v1/run, new TCP connection per call', includes: 'connect + request → parsed JSON (node:http, agent: false)', client: fresh.client, server: fresh.server},
-    {id: 'mcp', label: 'MCP tool call `state_get` (persistent `exh mcp`, stdio)', includes: 'SDK client callTool → result: JSON-RPC over stdio to `exh mcp`, which calls the daemon over HTTP', client: mcp.client},
-    {id: 'mcp.start', label: 'MCP server start (spawn → initialize → tools/list)', includes: 'one-off cost per agent session', client: stats(starts)},
-    {id: 'http.health', label: 'GET /v1/health (HTTP floor, no command)', includes: 'kept-alive connection, no auth, no command dispatch', client: health.client},
-    {id: 'http.info', label: 'HTTP `session.info` (no page call)', includes: 'kept-alive; daemon-side only', client: httpInfo.client, server: httpInfo.server},
-    {id: 'mcp.info', label: 'MCP `invoke` session.info (no page call)', includes: 'persistent MCP server; daemon-side only', client: mcpInvoke.client},
+    {
+      id: 'cli',
+      label: '`exh -s … state.get name` (fresh CLI process per call)',
+      includes:
+        'process spawn → exit: Node start, TS stripping, registry import, daemon.json read, GET /v1/health, POST /v1/run, JSON print',
+      client: cli.client,
+    },
+    {
+      id: 'http.keepalive',
+      label: 'HTTP POST /v1/run, kept-alive connection',
+      includes: 'request → parsed JSON on a pooled connection (Node fetch)',
+      client: keep.client,
+      server: keep.server,
+    },
+    {
+      id: 'http.fresh',
+      label: 'HTTP POST /v1/run, new TCP connection per call',
+      includes: 'connect + request → parsed JSON (node:http, agent: false)',
+      client: fresh.client,
+      server: fresh.server,
+    },
+    {
+      id: 'mcp',
+      label: 'MCP tool call `state_get` (persistent `exh mcp`, stdio)',
+      includes: 'SDK client callTool → result: JSON-RPC over stdio to `exh mcp`, which calls the daemon over HTTP',
+      client: mcp.client,
+    },
+    {
+      id: 'mcp.start',
+      label: 'MCP server start (spawn → initialize → tools/list)',
+      includes: 'one-off cost per agent session',
+      client: stats(starts),
+    },
+    {
+      id: 'http.health',
+      label: 'GET /v1/health (HTTP floor, no command)',
+      includes: 'kept-alive connection, no auth, no command dispatch',
+      client: health.client,
+    },
+    {
+      id: 'http.info',
+      label: 'HTTP `session.info` (no page call)',
+      includes: 'kept-alive; daemon-side only',
+      client: httpInfo.client,
+      server: httpInfo.server,
+    },
+    {
+      id: 'mcp.info',
+      label: 'MCP `invoke` session.info (no page call)',
+      includes: 'persistent MCP server; daemon-side only',
+      client: mcpInvoke.client,
+    },
   )
   out.tables.push({
     title: 'Same command (`state.get name`), by transport',

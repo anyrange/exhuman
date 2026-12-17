@@ -17,13 +17,20 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 export function fromCamera(camera: Camera): Orbit {
   const [px, py, pz] = camera.position
   const [tx, ty, tz] = camera.target
-  const ox = px - tx, oy = py - ty, oz = pz - tz
+  const ox = px - tx,
+    oy = py - ty,
+    oz = pz - tz
   const distance = Math.hypot(ox, oy, oz) || 1
   return {target: [tx, ty, tz], yaw: Math.atan2(ox, oz), pitch: Math.asin(clamp(oy / distance, -1, 1)), distance}
 }
 
 export function toCamera(orbit: Orbit): Camera {
-  const {target: [tx, ty, tz], yaw, pitch, distance} = orbit
+  const {
+    target: [tx, ty, tz],
+    yaw,
+    pitch,
+    distance,
+  } = orbit
   const c = Math.cos(pitch)
   return {
     position: [tx + distance * c * Math.sin(yaw), ty + distance * Math.sin(pitch), tz + distance * c * Math.cos(yaw)],
@@ -53,9 +60,13 @@ export function pan(orbit: Orbit, dx: number, dy: number, pixelsToMetres: number
   const {yaw, pitch} = orbit
   const right = [Math.cos(yaw), 0, -Math.sin(yaw)]
   const up = [-Math.sin(pitch) * Math.sin(yaw), Math.cos(pitch), -Math.sin(pitch) * Math.cos(yaw)]
-  const sx = -dx * pixelsToMetres, sy = dy * pixelsToMetres
+  const sx = -dx * pixelsToMetres,
+    sy = dy * pixelsToMetres
   const [tx, ty, tz] = orbit.target
-  return {...orbit, target: [tx + right[0]! * sx + up[0]! * sy, ty + right[1]! * sx + up[1]! * sy, tz + right[2]! * sx + up[2]! * sy]}
+  return {
+    ...orbit,
+    target: [tx + right[0]! * sx + up[0]! * sy, ty + right[1]! * sx + up[1]! * sy, tz + right[2]! * sx + up[2]! * sy],
+  }
 }
 
 /** World metres per screen pixel at the target, for a vertical field of view. */

@@ -1,9 +1,9 @@
 {
   "name": "@exhuman/bench",
   "version": "0.1.0",
+  "private": true,
   "description": "exhuman benchmarks (bench/RESULTS.md)",
   "license": "MIT",
-  "private": true,
   "type": "module",
   "scripts": {
     "bench": "node run.ts",

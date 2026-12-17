@@ -2,21 +2,30 @@
 import type {DaemonEvent} from '../../api/types.ts'
 
 export type CommandEvent = Extract<DaemonEvent, {type: 'command'}>
-export type ActivityEvent = CommandEvent | Extract<DaemonEvent, {type: 'session.crashed' | 'session.opened' | 'session.closed'}>
+export type ActivityEvent =
+  | CommandEvent
+  | Extract<DaemonEvent, {type: 'session.crashed' | 'session.opened' | 'session.closed'}>
 export type ActivityItem = ActivityEvent & {id: number; steps?: number}
 
 export const LIMIT = 400
 
 /** A slider drag arrives as many commands with one gesture key: show it as one row. */
 function mergeable(top: CommandEvent, next: CommandEvent) {
-  return !!next.coalesce && next.coalesce === top.coalesce && next.session === top.session && next.client === top.client
-    && next.command === top.command && top.ok && next.ok
+  return (
+    !!next.coalesce &&
+    next.coalesce === top.coalesce &&
+    next.session === top.session &&
+    next.client === top.client &&
+    next.command === top.command &&
+    top.ok &&
+    next.ok
+  )
 }
 
 function merge(top: CommandEvent & {id: number; steps?: number}, next: CommandEvent): ActivityItem {
   // Keep where the gesture started from and where it ended.
   const from = new Map((top.diff ?? []).map(d => [d.path, d.from]))
-  const diff = (next.diff ?? []).map(d => from.has(d.path) ? {...d, from: from.get(d.path)} : d)
+  const diff = (next.diff ?? []).map(d => (from.has(d.path) ? {...d, from: from.get(d.path)} : d))
   for (const d of top.diff ?? []) if (!diff.some(x => x.path === d.path)) diff.push(d)
   const changed = [...new Set([...(top.changed ?? []), ...(next.changed ?? [])])]
   return {...next, id: top.id, steps: (top.steps ?? 1) + 1, diff, changed, ms: top.ms + next.ms}

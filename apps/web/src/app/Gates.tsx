@@ -10,7 +10,11 @@ export function Splash({offline}: {offline?: boolean}) {
     <div className="gate">
       <Mark />
       <p className="gate-lead">{offline ? 'Waiting for the exhuman daemon…' : 'Connecting…'}</p>
-      {offline && <p className="gate-text">Start it with <code>exh ui</code> in a terminal. This page reconnects by itself.</p>}
+      {offline && (
+        <p className="gate-text">
+          Start it with <code>exh ui</code> in a terminal. This page reconnects by itself.
+        </p>
+      )}
     </div>
   )
 }
@@ -34,8 +38,13 @@ export function ConnectionBanner() {
   if (status !== 'offline') return null
   return (
     <div className="banner" role="alert">
-      <span>The daemon is not reachable{attempts > 1 ? ` (tried ${attempts}×)` : ''}. Reconnecting automatically; <code>exh ui</code> starts it.</span>
-      <Button size="sm" icon={<RefreshCw size={13} />} onClick={() => void connect()}>Retry now</Button>
+      <span>
+        The daemon is not reachable{attempts > 1 ? ` (tried ${attempts}×)` : ''}. Reconnecting automatically;{' '}
+        <code>exh ui</code> starts it.
+      </span>
+      <Button size="sm" icon={<RefreshCw size={13} />} onClick={() => void connect()}>
+        Retry now
+      </Button>
     </div>
   )
 }

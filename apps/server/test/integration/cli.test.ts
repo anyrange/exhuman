@@ -20,12 +20,24 @@ let dir = ''
 
 function exh(args: string[], {stdin}: {stdin?: string} = {}): Promise<{code: number; json: any}> {
   return new Promise(resolve => {
-    const child = execFile(process.execPath, [bin, '--json', ...args], {maxBuffer: 64 << 20, cwd: dir || process.cwd()}, (error, stdout) => {
-      let json: any = null
-      try { json = JSON.parse(stdout) } catch { json = {raw: stdout} }
-      resolve({code: error ? (error as any).code ?? 1 : 0, json})
-    })
-    if (stdin !== undefined) { child.stdin!.write(stdin); child.stdin!.end() }
+    const child = execFile(
+      process.execPath,
+      [bin, '--json', ...args],
+      {maxBuffer: 64 << 20, cwd: dir || process.cwd()},
+      (error, stdout) => {
+        let json: any = null
+        try {
+          json = JSON.parse(stdout)
+        } catch {
+          json = {raw: stdout}
+        }
+        resolve({code: error ? ((error as any).code ?? 1) : 0, json})
+      },
+    )
+    if (stdin !== undefined) {
+      child.stdin!.write(stdin)
+      child.stdin!.end()
+    }
   })
 }
 
@@ -36,10 +48,16 @@ async function ok(args: string[], options?: {stdin?: string}) {
 }
 
 beforeAll(async () => {
-  if (process.env.EXH_SKIP_INTEGRATION) { skip = 'EXH_SKIP_INTEGRATION is set'; return }
+  if (process.env.EXH_SKIP_INTEGRATION) {
+    skip = 'EXH_SKIP_INTEGRATION is set'
+    return
+  }
   try {
     const {checkSetup} = await import('../../src/setup.ts')
-    if (!(await checkSetup()).ready) { skip = 'character assets are not installed (exh setup)'; return }
+    if (!(await checkSetup()).ready) {
+      skip = 'character assets are not installed (exh setup)'
+      return
+    }
   } catch (error) {
     skip = `setup check failed: ${(error as Error).message}`
     return

@@ -18,32 +18,66 @@ const brief = (v: unknown) => {
 }
 
 function DiffRow({d}: {d: {path: string; from: unknown; to: unknown}}) {
-  if (opaque(d.from) || opaque(d.to)) return <li><span className="mono">{d.path}</span> <span className="muted">updated</span></li>
-  return <li><span className="mono">{d.path}</span> {brief(d.from)} → {brief(d.to)}</li>
+  if (opaque(d.from) || opaque(d.to))
+    return (
+      <li>
+        <span className="mono">{d.path}</span> <span className="muted">updated</span>
+      </li>
+    )
+  return (
+    <li>
+      <span className="mono">{d.path}</span> {brief(d.from)} → {brief(d.to)}
+    </li>
+  )
 }
 
 function Entry({item}: {item: ActivityItem}) {
   if (item.type !== 'command') {
-    const text = item.type === 'session.crashed' ? `Session crashed: ${item.reason}` : item.type === 'session.opened' ? 'Session opened' : 'Session closed'
-    return <li className={clsx('act act-session', item.type === 'session.crashed' && 'is-error')}><span className="act-time">{clockTime(item.at)}</span><span>{text}</span></li>
+    const text =
+      item.type === 'session.crashed'
+        ? `Session crashed: ${item.reason}`
+        : item.type === 'session.opened'
+          ? 'Session opened'
+          : 'Session closed'
+    return (
+      <li className={clsx('act act-session', item.type === 'session.crashed' && 'is-error')}>
+        <span className="act-time">{clockTime(item.at)}</span>
+        <span>{text}</span>
+      </li>
+    )
   }
   return (
     <li className={clsx('act', !item.ok && 'is-error', isAgent(item.client) && 'is-agent', item.readOnly && 'is-read')}>
       <div className="act-head">
         <span className="act-who">{clientName(item.client)}</span>
         <span className="mono act-command">{item.command}</span>
-        {item.steps && item.steps > 1 ? <span className="act-steps" title="One drag, one undo step">{item.steps} updates</span> : null}
-        <span className="act-time" title={`${item.ms} ms`}>{clockTime(item.at)}</span>
+        {item.steps && item.steps > 1 ? (
+          <span className="act-steps" title="One drag, one undo step">
+            {item.steps} updates
+          </span>
+        ) : null}
+        <span className="act-time" title={`${item.ms} ms`}>
+          {clockTime(item.at)}
+        </span>
       </div>
       {inputSummary(item.input) && <p className="act-input mono">{inputSummary(item.input, 140)}</p>}
-      {item.error && <p className="act-error">{item.error.message}{item.error.hint ? <span className="act-hint"> {item.error.hint}</span> : null}</p>}
+      {item.error && (
+        <p className="act-error">
+          {item.error.message}
+          {item.error.hint ? <span className="act-hint"> {item.error.hint}</span> : null}
+        </p>
+      )}
       {item.diff && item.diff.length > 0 && (
         <ul className="act-diff">
-          {item.diff.slice(0, 4).map(d => <DiffRow key={d.path} d={d} />)}
+          {item.diff.slice(0, 4).map(d => (
+            <DiffRow key={d.path} d={d} />
+          ))}
           {item.diff.length > 4 && <li className="muted">+{item.diff.length - 4} more</li>}
         </ul>
       )}
-      {item.ok && !item.readOnly && item.changed && !item.changed.length && <p className="muted act-input">No change</p>}
+      {item.ok && !item.readOnly && item.changed && !item.changed.length && (
+        <p className="muted act-input">No change</p>
+      )}
     </li>
   )
 }
@@ -51,17 +85,24 @@ function Entry({item}: {item: ActivityItem}) {
 export function ActivityFeed({session}: {session: string}) {
   const all = useStore(activity)
   const [reads, setReads] = useState(false)
-  const items = all.filter(i => i.session === session && (reads || i.type !== 'command' || !i.readOnly || !i.ok || i.client !== 'web'))
+  const items = all.filter(
+    i => i.session === session && (reads || i.type !== 'command' || !i.readOnly || !i.ok || i.client !== 'web'),
+  )
   return (
     <div className="activity">
-      <div className="activity-filter"><Toggle label="Include this window's reads" checked={reads} onChange={setReads} /></div>
+      <div className="activity-filter">
+        <Toggle label="Include this window's reads" checked={reads} onChange={setReads} />
+      </div>
       {!items.length && (
         <Empty title="Waiting for activity">
-          Commands from this window, the CLI and MCP agents appear here as they run. Try <code>exh --session {session} hair.color '#6b3b2a'</code>.
+          Commands from this window, the CLI and MCP agents appear here as they run. Try{' '}
+          <code>exh --session {session} hair.color '#6b3b2a'</code>.
         </Empty>
       )}
       <ol className="act-list" aria-live="polite" aria-label="Activity, newest first">
-        {items.map(i => <Entry key={i.id} item={i} />)}
+        {items.map(i => (
+          <Entry key={i.id} item={i} />
+        ))}
       </ol>
     </div>
   )

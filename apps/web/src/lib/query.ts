@@ -68,13 +68,21 @@ export class QueryCache {
     }
     e.stale = false
     this.update(e, {fetching: true})
-    e.inflight = e.fetcher().then(
-      data => this.update(e, {data, error: undefined, loading: false, fetching: false, updatedAt: Date.now()}),
-      error => this.update(e, {error: error instanceof ApiError ? error : new ApiError({code: 'internal', message: String(error)}, 0), loading: false, fetching: false}),
-    ).finally(() => {
-      e.inflight = null
-      if (e.stale && e.listeners.size) void this.fetch(key)
-    })
+    e.inflight = e
+      .fetcher()
+      .then(
+        data => this.update(e, {data, error: undefined, loading: false, fetching: false, updatedAt: Date.now()}),
+        error =>
+          this.update(e, {
+            error: error instanceof ApiError ? error : new ApiError({code: 'internal', message: String(error)}, 0),
+            loading: false,
+            fetching: false,
+          }),
+      )
+      .finally(() => {
+        e.inflight = null
+        if (e.stale && e.listeners.size) void this.fetch(key)
+      })
     return e.inflight
   }
 
@@ -96,22 +104,40 @@ export class QueryCache {
 export const queries = new QueryCache()
 
 /** Subscribe to one query. `key: null` disables it. */
-export function useQuery<T>(key: string | null, scope: string, fetcher: () => Promise<T>): QueryState<T> & {refetch: () => void} {
+export function useQuery<T>(
+  key: string | null,
+  scope: string,
+  fetcher: () => Promise<T>,
+): QueryState<T> & {refetch: () => void} {
   const subscribe = useCallback(
-    (listener: () => void) => key ? queries.subscribe(key, scope, fetcher, listener) : () => {},
+    (listener: () => void) => (key ? queries.subscribe(key, scope, fetcher, listener) : () => {}),
     // The fetcher is a closure over the key's inputs; the key identifies it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [key, scope],
   )
-  const state = useSyncExternalStore(subscribe, () => key ? queries.snapshot(key) : EMPTY) as QueryState<T>
+  const state = useSyncExternalStore(subscribe, () => (key ? queries.snapshot(key) : EMPTY)) as QueryState<T>
   useEffect(() => {
     if (key && queries.snapshot(key) === EMPTY) void queries.fetch(key)
   }, [key])
-  return {...state, refetch: () => { if (key) void queries.fetch(key) }}
+  return {
+    ...state,
+    refetch: () => {
+      if (key) void queries.fetch(key)
+    },
+  }
 }
 
 /** A read-only command of one session, refreshed whenever that session changes. */
-export function useCommand<N extends CommandName>(session: string | null | undefined, command: N, input: CommandInput<N>, enabled = true) {
+export function useCommand<N extends CommandName>(
+  session: string | null | undefined,
+  command: N,
+  input: CommandInput<N>,
+  enabled = true,
+) {
   const key = session && enabled ? `${session}|${command}|${JSON.stringify(input)}` : null
-  return useQuery<CommandOutput<N>>(key, session ?? '', () => run(command, input, {session: session!}) as Promise<CommandOutput<N>>)
+  return useQuery<CommandOutput<N>>(
+    key,
+    session ?? '',
+    () => run(command, input, {session: session!}) as Promise<CommandOutput<N>>,
+  )
 }

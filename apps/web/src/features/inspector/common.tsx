@@ -20,14 +20,28 @@ export function LoadError({error}: {error: {message: string; hint?: string | und
   return <Empty title={error.message}>{error.hint}</Empty>
 }
 
-export function PinToggle({pinned, label, onToggle, disabled}: {pinned: boolean; label: string; onToggle: () => void; disabled?: boolean}) {
+export function PinToggle({
+  pinned,
+  label,
+  onToggle,
+  disabled,
+}: {
+  pinned: boolean
+  label: string
+  onToggle: () => void
+  disabled?: boolean
+}) {
   return (
     <button
       type="button"
       className={`pin ${pinned ? 'is-pinned' : ''}`}
       aria-pressed={pinned}
       aria-label={pinned ? `Unpin ${label}` : `Pin ${label}`}
-      title={pinned ? 'Pinned: a solver target. Click to let the solver move it.' : 'Solved from the pins. Click to pin at this value.'}
+      title={
+        pinned
+          ? 'Pinned: a solver target. Click to let the solver move it.'
+          : 'Solved from the pins. Click to pin at this value.'
+      }
       disabled={disabled}
       onClick={onToggle}
     >
@@ -48,6 +62,9 @@ export function groupBy<T>(list: T[], key: (item: T) => string): [string, T[]][]
 
 /** "skinTileWidth" → "Skin tile width" for keys without labels. */
 export function humanize(key: string): string {
-  const words = key.replace(/^b(?=[A-Z])/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()
+  const words = key
+    .replace(/^b(?=[A-Z])/, '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
   return words.charAt(0).toUpperCase() + words.slice(1)
 }

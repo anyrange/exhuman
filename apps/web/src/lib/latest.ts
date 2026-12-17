@@ -23,7 +23,10 @@ export class LatestWins<T> {
   run(task: () => Promise<T>): Promise<Outcome<T>> {
     return new Promise((resolve, reject) => {
       const next = {task, resolve, reject}
-      if (!this.running) { this.start(next); return }
+      if (!this.running) {
+        this.start(next)
+        return
+      }
       this.pending?.resolve({status: 'superseded'})
       this.pending = next
     })
@@ -49,19 +52,24 @@ export class LatestWins<T> {
     } catch (error) {
       promise = Promise.reject(error)
     }
-    void promise.then(value => ({ok: true as const, value}), error => ({ok: false as const, error})).then(result => {
-      // Hand over (or go idle) before settling, so callers see a consistent `busy`.
-      const next = this.pending
-      this.pending = null
-      if (next) this.start(next)
-      else {
-        this.running = false
-        const waiters = this.idleWaiters
-        this.idleWaiters = []
-        waiters.forEach(w => w())
-      }
-      if (result.ok) item.resolve({status: 'done', value: result.value})
-      else item.reject(result.error)
-    })
+    void promise
+      .then(
+        value => ({ok: true as const, value}),
+        error => ({ok: false as const, error}),
+      )
+      .then(result => {
+        // Hand over (or go idle) before settling, so callers see a consistent `busy`.
+        const next = this.pending
+        this.pending = null
+        if (next) this.start(next)
+        else {
+          this.running = false
+          const waiters = this.idleWaiters
+          this.idleWaiters = []
+          waiters.forEach(w => w())
+        }
+        if (result.ok) item.resolve({status: 'done', value: result.value})
+        else item.reject(result.error)
+      })
   }
 }

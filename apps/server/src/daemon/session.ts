@@ -37,7 +37,7 @@ export function functionSource(fn: Function): string {
   const src = fn.toString().trim()
   if (/^(async\s+)?(function\b|\(|[A-Za-z_$][\w$]*\s*=>)/.test(src)) return src
   // Method shorthand: `name(args) {` or `async name(args) {`
-  return src.replace(/^(async\s+)?/, (m) => `${m}function `)
+  return src.replace(/^(async\s+)?/, m => `${m}function `)
 }
 
 export class Session {
@@ -62,7 +62,14 @@ export class Session {
   /** Latest preview-frame ticket per viewer (see frame()). */
   private frameTickets = new Map<string, number>()
 
-  constructor(name: string, meta: SessionMeta, engine: EngineHost, events: EventEmitter, log: (line: string) => void, journal = new Journal()) {
+  constructor(
+    name: string,
+    meta: SessionMeta,
+    engine: EngineHost,
+    events: EventEmitter,
+    log: (line: string) => void,
+    journal = new Journal(),
+  ) {
     this.name = name
     this.meta = meta
     this.engine = engine
@@ -71,20 +78,38 @@ export class Session {
     this.journal = journal
   }
 
-  get dir() { return join(paths().sessions, this.name) }
-  get busy() { return this.pending > 0 }
-  get state(): State | null { return this.lastState }
+  get dir() {
+    return join(paths().sessions, this.name)
+  }
+  get busy() {
+    return this.pending > 0
+  }
+  get state(): State | null {
+    return this.lastState
+  }
 
   emit(type: string, data: Record<string, unknown> = {}) {
     const hash = type === 'state.changed' && this.lastState ? {stateHash: stateHash(this.lastState)} : {}
-    this.events.emit('event', {type, session: this.name, revision: this.journal.revision, at: new Date().toISOString(), ...hash, ...data})
+    this.events.emit('event', {
+      type,
+      session: this.name,
+      revision: this.journal.revision,
+      at: new Date().toISOString(),
+      ...hash,
+      ...data,
+    })
   }
 
   /** Serialize work on this session. */
   enqueue<T>(fn: () => Promise<T>): Promise<T> {
     this.pending += 1
     const run = this.queue.then(fn, fn)
-    this.queue = run.catch(() => {}).finally(() => { this.pending -= 1; this.lastUsed = Date.now() })
+    this.queue = run
+      .catch(() => {})
+      .finally(() => {
+        this.pending -= 1
+        this.lastUsed = Date.now()
+      })
     return run
   }
 
@@ -105,28 +130,38 @@ export class Session {
       // after a dependency change; notice it at once instead of waiting for the timeout.
       const STALE = /dynamically imported module|Outdated Optimize Dep/i
       let onStale = () => {}
-      const staleSeen = new Promise<string>(resolve => { onStale = () => resolve('error:stale optimized dependencies') })
+      const staleSeen = new Promise<string>(resolve => {
+        onStale = () => resolve('error:stale optimized dependencies')
+      })
       page.on('pageerror', (e: Error) => {
         errors.push(e.message)
         this.log(`[${this.name}] pageerror ${e.message}`)
         if (STALE.test(e.message)) onStale()
       })
       page.on('console', (m: any) => {
-        if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) this.log(`[${this.name}] console ${m.text().slice(0, 300)}`)
+        if (m.type() === 'error' && !m.text().startsWith('Failed to load resource'))
+          this.log(`[${this.name}] console ${m.text().slice(0, 300)}`)
       })
       page.on('response', (r: any) => {
         if (r.status() < 400) return
         this.log(`[${this.name}] http ${r.status()} ${r.url().replace(info.url, '/').slice(0, 200)}`)
-        if (r.status() === 504) { errors.push('Outdated Optimize Dep'); onStale() }
+        if (r.status() === 504) {
+          errors.push('Outdated Optimize Dep')
+          onStale()
+        }
       })
       page.on('crash', () => this.markCrashed('The editor page crashed (renderer process died).'))
-      page.on('close', () => { if (this.status === 'ready' && this.page === page) this.markCrashed('The editor page closed unexpectedly.') })
+      page.on('close', () => {
+        if (this.status === 'ready' && this.page === page) this.markCrashed('The editor page closed unexpectedly.')
+      })
       page.setDefaultTimeout(180000)
       await page.goto(`${info.url}editor.html?qa=1&preset=${encodeURIComponent(preset)}`)
       let result = ''
       try {
         result = await Promise.race([
-          page.waitForFunction(READY_CHECK, null, {timeout: 180000, polling: 50}).then((handle: any) => handle.jsonValue()),
+          page
+            .waitForFunction(READY_CHECK, null, {timeout: 180000, polling: 50})
+            .then((handle: any) => handle.jsonValue()),
           staleSeen,
         ])
       } catch (error) {
@@ -135,16 +170,25 @@ export class Session {
       // A first start can race Vite's dependency optimizer ("Outdated Optimize Dep"); reload once it settles.
       const stale = errors.some(e => STALE.test(e))
       if (result === 'ready') break
-      if (stale && attempt < 2) { this.log(`[${this.name}] reloading after stale optimized deps`); continue }
+      if (stale && attempt < 2) {
+        this.log(`[${this.name}] reloading after stale optimized deps`)
+        continue
+      }
       await this.closePage()
       const message = result.replace(/^error:/, '')
       if (/character files|Install|prepar/i.test(message)) {
-        throw new ExhError('setup_required', `The editor could not load the character: ${message}`, 'Run `exh setup --accept-terms`, then `exh setup --check`.')
+        throw new ExhError(
+          'setup_required',
+          `The editor could not load the character: ${message}`,
+          'Run `exh setup --accept-terms`, then `exh setup --check`.',
+        )
       }
       throw new ExhError('engine_error', `The editor failed to start: ${message}`)
     }
     const tHook = Date.now()
-    await this.page.evaluate(`import('/src/automation/headless.js').then(m => { m.install(window.forma); return true })`)
+    await this.page.evaluate(
+      `import('/src/automation/headless.js').then(m => { m.install(window.forma); return true })`,
+    )
     this.status = 'ready'
     this.crashReason = ''
     this.lastState = await this.readState()
@@ -175,10 +219,14 @@ export class Session {
 
   private ensureLive() {
     if (this.status === 'crashed') {
-      throw new ExhError('page_crashed', `Session "${this.name}" lost its editor page: ${this.crashReason}`,
-        `Run \`exh session.open ${this.name}\` to reopen it from its last journaled state (revision ${this.journal.revision}).`)
+      throw new ExhError(
+        'page_crashed',
+        `Session "${this.name}" lost its editor page: ${this.crashReason}`,
+        `Run \`exh session.open ${this.name}\` to reopen it from its last journaled state (revision ${this.journal.revision}).`,
+      )
     }
-    if (this.status === 'closed' || !this.page) throw new ExhError('no_session', `Session "${this.name}" is not open.`, 'Open it with `exh session.open`.')
+    if (this.status === 'closed' || !this.page)
+      throw new ExhError('no_session', `Session "${this.name}" is not open.`, 'Open it with `exh session.open`.')
   }
 
   // --- page calls -----------------------------------------------------------------
@@ -187,11 +235,14 @@ export class Session {
     this.ensureLive()
     const source = typeof fn === 'string' ? fn : functionSource(fn)
     try {
-      return await this.page.evaluate(async ([src, arg]: [string, unknown]) => {
-        // eslint-disable-next-line no-eval
-        const f = (0, eval)('(' + src + ')')
-        return await f((window as any).exhuman, arg)
-      }, [source, input])
+      return await this.page.evaluate(
+        async ([src, arg]: [string, unknown]) => {
+          // eslint-disable-next-line no-eval
+          const f = (0, eval)('(' + src + ')')
+          return await f((window as any).exhuman, arg)
+        },
+        [source, input],
+      )
     } catch (error) {
       if (this.status === 'crashed') this.ensureLive()
       throw classifyPageError(pageErrorMessage(error))
@@ -232,7 +283,12 @@ export class Session {
   // --- journaled execution ----------------------------------------------------
 
   /** Run a mutation as one journal step; roll back on failure. */
-  async mutate<T>(command: string, input: unknown, fn: () => Promise<T>, meta: RecordMeta = {}): Promise<{result: T; entry: (JournalEntry & {merged?: boolean}) | null}> {
+  async mutate<T>(
+    command: string,
+    input: unknown,
+    fn: () => Promise<T>,
+    meta: RecordMeta = {},
+  ): Promise<{result: T; entry: (JournalEntry & {merged?: boolean}) | null}> {
     this.ensureLive()
     const before = await this.readState()
     let result: T
@@ -246,7 +302,12 @@ export class Session {
     const entry = this.journal.record(command, input, before, after, meta)
     if (entry) {
       await this.persist()
-      this.emit('state.changed', {command, changed: entry.changed, client: meta.client ?? null, ...(entry.merged ? {merged: true} : {})})
+      this.emit('state.changed', {
+        command,
+        changed: entry.changed,
+        client: meta.client ?? null,
+        ...(entry.merged ? {merged: true} : {}),
+      })
     }
     return {result, entry}
   }
@@ -285,10 +346,18 @@ export class Session {
     for (let i = 0; i < steps; i++) {
       const entry = this.journal.takeUndo()
       if (!entry) break
-      try { await this.restoreState(entry.before) } catch (error) { this.journal.revertUndo(entry); throw error }
+      try {
+        await this.restoreState(entry.before)
+      } catch (error) {
+        this.journal.revertUndo(entry)
+        throw error
+      }
       done.push(entry)
     }
-    if (done.length) { await this.persist(); this.emit('state.changed', {command: 'undo', changed: done.flatMap(e => e.changed), client: client ?? null}) }
+    if (done.length) {
+      await this.persist()
+      this.emit('state.changed', {command: 'undo', changed: done.flatMap(e => e.changed), client: client ?? null})
+    }
     return done
   }
 
@@ -297,10 +366,18 @@ export class Session {
     for (let i = 0; i < steps; i++) {
       const entry = this.journal.takeRedo()
       if (!entry) break
-      try { await this.restoreState(entry.after) } catch (error) { this.journal.revertRedo(entry); throw error }
+      try {
+        await this.restoreState(entry.after)
+      } catch (error) {
+        this.journal.revertRedo(entry)
+        throw error
+      }
       done.push(entry)
     }
-    if (done.length) { await this.persist(); this.emit('state.changed', {command: 'redo', changed: done.flatMap(e => e.changed), client: client ?? null}) }
+    if (done.length) {
+      await this.persist()
+      this.emit('state.changed', {command: 'redo', changed: done.flatMap(e => e.changed), client: client ?? null})
+    }
     return done
   }
 

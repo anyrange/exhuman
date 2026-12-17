@@ -115,7 +115,10 @@ export function guideText(topic?: string): string {
   const hits = sections.slice(1).filter(s => s.split('\n')[0]!.toLowerCase().includes(needle))
   const found = hits.length ? hits : sections.slice(1).filter(s => s.toLowerCase().includes(needle))
   if (!found.length) {
-    const headings = sections.slice(1).map(s => s.split('\n')[0]!.replace('## ', '')).join(', ')
+    const headings = sections
+      .slice(1)
+      .map(s => s.split('\n')[0]!.replace('## ', ''))
+      .join(', ')
     return `No guide section matches "${topic}". Sections: ${headings}.`
   }
   return found.map(s => s.trim()).join('\n\n')

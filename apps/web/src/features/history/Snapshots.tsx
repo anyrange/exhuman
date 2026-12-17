@@ -9,10 +9,16 @@ import {Button, IconButton} from '../../ui/Button.tsx'
 import {Empty} from '../../ui/Section.tsx'
 import {toastError} from '../../ui/toast.ts'
 
-interface Snap {name: string; revision: number; stateHash: string; at: string; note?: string}
+interface Snap {
+  name: string
+  revision: number
+  stateHash: string
+  at: string
+  note?: string
+}
 type Diff = {equal: boolean; diff: {path: string; from: unknown; to: unknown}[]}
 
-const show = (v: unknown) => v === null || v === undefined ? '—' : typeof v === 'string' ? v : JSON.stringify(v)
+const show = (v: unknown) => (v === null || v === undefined ? '—' : typeof v === 'string' ? v : JSON.stringify(v))
 
 export function Snapshots({session}: {session: string}) {
   const {data} = useCommand(session, 'snapshot.list', {})
@@ -26,39 +32,91 @@ export function Snapshots({session}: {session: string}) {
     if (await act(session, 'snapshot.create', {name: n})) setName('')
   }
   const compare = async (snap: string) => {
-    try { setDiff({name: snap, result: await run('snapshot.diff', {name: snap}, {session}) as Diff}) } catch (error) { toastError(error) }
+    try {
+      setDiff({name: snap, result: (await run('snapshot.diff', {name: snap}, {session})) as Diff})
+    } catch (error) {
+      toastError(error)
+    }
   }
 
   return (
     <div className="snapshots">
       <form className="inline-form" onSubmit={create}>
-        <label htmlFor="snap-name" className="sr-only">Snapshot name</label>
-        <input id="snap-name" value={name} placeholder={`snapshot-${snaps.length + 1}`} onChange={e => setName(e.target.value)} maxLength={64} />
-        <Button type="submit" size="sm">Save snapshot</Button>
+        <label htmlFor="snap-name" className="sr-only">
+          Snapshot name
+        </label>
+        <input
+          id="snap-name"
+          value={name}
+          placeholder={`snapshot-${snaps.length + 1}`}
+          onChange={e => setName(e.target.value)}
+          maxLength={64}
+        />
+        <Button type="submit" size="sm">
+          Save snapshot
+        </Button>
       </form>
-      {!snaps.length && <Empty title="No snapshots">Save one before trying something risky; restoring it is exact and can be undone.</Empty>}
+      {!snaps.length && (
+        <Empty title="No snapshots">
+          Save one before trying something risky; restoring it is exact and can be undone.
+        </Empty>
+      )}
       <ul className="snap-list">
         {snaps.map(s => (
           <li key={s.name} className="snap">
             <div className="snap-main">
               <span className="snap-name">{s.name}</span>
-              <span className="snap-meta">revision {s.revision}, {relativeTime(s.at)}</span>
+              <span className="snap-meta">
+                revision {s.revision}, {relativeTime(s.at)}
+              </span>
             </div>
             <div className="snap-actions">
-              <IconButton label={`Restore ${s.name}`} onClick={() => void act(session, 'snapshot.restore', {name: s.name})}><RotateCcw size={14} /></IconButton>
-              <IconButton label={`Compare ${s.name} with now`} onClick={() => void compare(s.name)}><GitCompare size={14} /></IconButton>
-              <IconButton label={`Delete ${s.name}`} onClick={() => { if (confirm(`Delete snapshot "${s.name}"?`)) void act(session, 'snapshot.delete', {name: s.name}) }}><Trash2 size={14} /></IconButton>
+              <IconButton
+                label={`Restore ${s.name}`}
+                onClick={() => void act(session, 'snapshot.restore', {name: s.name})}
+              >
+                <RotateCcw size={14} />
+              </IconButton>
+              <IconButton label={`Compare ${s.name} with now`} onClick={() => void compare(s.name)}>
+                <GitCompare size={14} />
+              </IconButton>
+              <IconButton
+                label={`Delete ${s.name}`}
+                onClick={() => {
+                  if (confirm(`Delete snapshot "${s.name}"?`)) void act(session, 'snapshot.delete', {name: s.name})
+                }}
+              >
+                <Trash2 size={14} />
+              </IconButton>
             </div>
             {diff?.name === s.name && (
               <div className="snap-diff">
-                {diff.result.equal ? <p className="muted">Identical to the current state.</p> : (
+                {diff.result.equal ? (
+                  <p className="muted">Identical to the current state.</p>
+                ) : (
                   <table>
                     <caption className="sr-only">Differences from {s.name} to now</caption>
-                    <thead><tr><th scope="col">Path</th><th scope="col">Snapshot</th><th scope="col">Now</th></tr></thead>
-                    <tbody>{diff.result.diff.map(d => <tr key={d.path}><td className="mono">{d.path}</td><td>{show(d.from)}</td><td>{show(d.to)}</td></tr>)}</tbody>
+                    <thead>
+                      <tr>
+                        <th scope="col">Path</th>
+                        <th scope="col">Snapshot</th>
+                        <th scope="col">Now</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {diff.result.diff.map(d => (
+                        <tr key={d.path}>
+                          <td className="mono">{d.path}</td>
+                          <td>{show(d.from)}</td>
+                          <td>{show(d.to)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
                   </table>
                 )}
-                <Button size="sm" variant="quiet" onClick={() => setDiff(null)}>Close comparison</Button>
+                <Button size="sm" variant="quiet" onClick={() => setDiff(null)}>
+                  Close comparison
+                </Button>
               </div>
             )}
           </li>

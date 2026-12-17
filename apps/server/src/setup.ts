@@ -61,21 +61,34 @@ async function ensureRoots() {
 export async function checkSetup(): Promise<SetupStatus> {
   const p = await ensureRoots()
   const {catalog, install, tools, pkg} = await services()
-  const state = (await install.inspectCharacter(p.epic, p.packages, undefined)) as {present: string[]; installed: string[]}
+  const state = (await install.inspectCharacter(p.epic, p.packages, undefined)) as {
+    present: string[]
+    installed: string[]
+  }
   const present = new Set(state.present)
   const groups: SetupGroup[] = Object.values(catalog.characterPackages as Record<string, any>).map(item => {
     const missing = (item.outputs as string[]).filter(key => !present.has(key)).length
     return {
-      id: item.id, title: item.title, use: item.use, publisher: item.publisher, license: item.license,
-      downloadBytes: item.bytes, ready: missing === 0, missing,
+      id: item.id,
+      title: item.title,
+      use: item.use,
+      publisher: item.publisher,
+      license: item.license,
+      downloadBytes: item.bytes,
+      ready: missing === 0,
+      missing,
     }
   })
   const optional = Object.entries(pkg.managed as Record<string, any>).map(([id, item]) => ({
-    id, title: item.title, publisher: item.publisher, license: item.license, installed: state.installed.includes(id),
+    id,
+    title: item.title,
+    publisher: item.publisher,
+    license: item.license,
+    installed: state.installed.includes(id),
   }))
   let toolState: SetupStatus['tools'] = {python: null, decoder: 'missing'}
   try {
-    const result = await tools.checkCharacterTools({withDecoder: true}) as {python: string; decoder: string}
+    const result = (await tools.checkCharacterTools({withDecoder: true})) as {python: string; decoder: string}
     toolState = {python: result.python, decoder: result.decoder}
   } catch (error) {
     toolState = {python: null, decoder: 'missing', reason: (error as Error).message}
@@ -92,7 +105,11 @@ export interface SetupOptions {
 
 // Runs every missing character group in catalog order (body first). Verified
 // downloads are cached by SHA-256, so an interrupted run resumes where it stopped.
-export async function runSetup({optional = false, progress = () => {}, signal = new AbortController().signal}: SetupOptions = {}) {
+export async function runSetup({
+  optional = false,
+  progress = () => {},
+  signal = new AbortController().signal,
+}: SetupOptions = {}) {
   const p = await ensureRoots()
   const {catalog, install, tools} = await services()
   const started = Date.now()
@@ -108,7 +125,11 @@ export async function runSetup({optional = false, progress = () => {}, signal = 
     let last = ''
     progress(`[${item.id}] ${item.title}`)
     await install.installCharacter(item.id, {
-      pack: p.epic, root: p.packages, signal, prepareTools, receivePack: undefined,
+      pack: p.epic,
+      root: p.packages,
+      signal,
+      prepareTools,
+      receivePack: undefined,
       progress: ({bytes, message}: {bytes: number; message?: string}) => {
         const text = message ?? `${(bytes / 1e6).toFixed(1)} / ${(item.bytes / 1e6).toFixed(1)} MB`
         if (text !== last) progress(`[${item.id}] ${text}`)
@@ -127,7 +148,10 @@ async function installOptional(progress: Progress, signal: AbortSignal) {
   for (const id of ['face', 'pose', 'anatomy', 'lips']) {
     progress(`[optional:${id}] installing`)
     try {
-      await (service as any).installManaged(id, {signal, progress: (bytes: number) => progress(`[optional:${id}] ${bytes} bytes`)})
+      await (service as any).installManaged(id, {
+        signal,
+        progress: (bytes: number) => progress(`[optional:${id}] ${bytes} bytes`),
+      })
     } catch (error) {
       progress(`[optional:${id}] skipped: ${(error as Error).message}`)
     }
@@ -136,5 +160,8 @@ async function installOptional(progress: Progress, signal: AbortSignal) {
 
 export async function termsText(): Promise<string> {
   const license = await readFile(join(engineRoot, 'public/licenses/Unreal-Engine.txt'), 'utf8').catch(() => '')
-  return TERMS_NOTICE + (license ? `\n\nFirst lines of the Unreal Engine EULA:\n${license.split('\n').slice(0, 8).join('\n')}` : '')
+  return (
+    TERMS_NOTICE +
+    (license ? `\n\nFirst lines of the Unreal Engine EULA:\n${license.split('\n').slice(0, 8).join('\n')}` : '')
+  )
 }

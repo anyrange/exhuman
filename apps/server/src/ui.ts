@@ -29,7 +29,11 @@ export async function buildUi({quiet = false} = {}): Promise<void> {
   try {
     vite = await import('vite')
   } catch {
-    throw new ExhError('setup_required', 'The web UI is not built and Vite is not installed.', 'Run `npm ci` in the exhuman checkout (dev dependencies included), then `npm run build:ui`.')
+    throw new ExhError(
+      'setup_required',
+      'The web UI is not built and Vite is not installed.',
+      'Run `npm ci` in the exhuman checkout (dev dependencies included), then `npm run build:ui`.',
+    )
   }
   if (!quiet) process.stderr.write('Building the web UI (first run only)…\n')
   await vite.build({configFile: join(webRoot, 'vite.config.mjs'), root: webRoot, logLevel: quiet ? 'silent' : 'warn'})
@@ -43,9 +47,12 @@ export async function ensureUi({build = true, quiet = false} = {}): Promise<bool
 }
 
 function openBrowser(url: string): boolean {
-  const [cmd, args] = process.platform === 'darwin' ? ['open', [url]]
-    : process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', url]]
-    : ['xdg-open', [url]]
+  const [cmd, args] =
+    process.platform === 'darwin'
+      ? ['open', [url]]
+      : process.platform === 'win32'
+        ? ['cmd', ['/c', 'start', '""', url]]
+        : ['xdg-open', [url]]
   try {
     const child = spawn(cmd as string, args as string[], {stdio: 'ignore', detached: true})
     child.on('error', () => {})
@@ -56,12 +63,28 @@ function openBrowser(url: string): boolean {
   }
 }
 
-export async function openUi({session, open = true, build = true}: {session?: string | undefined; open?: boolean; build?: boolean}) {
+export async function openUi({
+  session,
+  open = true,
+  build = true,
+}: {
+  session?: string | undefined
+  open?: boolean
+  build?: boolean
+}) {
   const built = await ensureUi({build})
   const info = await connect()
-  const res = await fetch(`${info!.url}/v1/ui/code`, {method: 'POST', headers: {Authorization: `Bearer ${info!.token}`}})
-  const data = await res.json() as {code?: string; error?: {code: any; message: string; hint?: string}}
-  if (!data.code) throw new ExhError(data.error?.code ?? 'internal', data.error?.message ?? 'The daemon did not issue a login code.', data.error?.hint)
+  const res = await fetch(`${info!.url}/v1/ui/code`, {
+    method: 'POST',
+    headers: {Authorization: `Bearer ${info!.token}`},
+  })
+  const data = (await res.json()) as {code?: string; error?: {code: any; message: string; hint?: string}}
+  if (!data.code)
+    throw new ExhError(
+      data.error?.code ?? 'internal',
+      data.error?.message ?? 'The daemon did not issue a login code.',
+      data.error?.hint,
+    )
   const fragment = new URLSearchParams({login: data.code, ...(session ? {session} : {})})
   const url = `${info!.url}/#${fragment}`
   const opened = open ? openBrowser(url) : false

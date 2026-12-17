@@ -22,7 +22,12 @@ export function StatusMenu() {
   const label = status === 'online' ? 'Connected' : status === 'offline' ? 'Offline' : 'Connecting'
   return (
     <>
-      <button type="button" className={clsx('conn', `conn-${status}`)} popoverTarget="status-menu" onClick={() => setOpened(true)}>
+      <button
+        type="button"
+        className={clsx('conn', `conn-${status}`)}
+        popoverTarget="status-menu"
+        onClick={() => setOpened(true)}
+      >
         <span className="conn-dot" aria-hidden />
         <span>{label}</span>
       </button>
@@ -32,15 +37,50 @@ export function StatusMenu() {
         {error && <p className="error-text">{error.message}</p>}
         {data && (
           <dl className="kv">
-            <dt>Process</dt><dd>pid {data.pid}, up {uptime(data.uptimeSeconds)}</dd>
-            <dt>Version</dt><dd>{data.version ?? '—'}</dd>
-            <dt>Engine</dt><dd>{data.engine ? `Chrome ${data.engine.chromeVersion ?? ''}` : 'Not started (starts with the first session)'}</dd>
-            <dt>GPU</dt><dd>{data.gpu?.renderer ?? data.gpu?.error ?? '—'}{data.gpu?.gpuMode ? <span className="muted"> ({data.gpu.gpuMode})</span> : null}</dd>
-            <dt>Character files</dt><dd>{!setup ? <span className="muted">Checking…</span> : setup.ready ? 'Installed' : <span className="error-text">Missing{setup.missing?.length ? `: ${setup.missing.join(', ')}` : ''}. Run <code>exh setup</code>.</span>}</dd>
-            <dt>State</dt><dd className="mono">{data.home}</dd>
-            <dt>Sessions</dt><dd>{data.sessions.filter(s => s.status === 'ready').length} live, {data.sessions.filter(s => s.status === 'parked').length} parked</dd>
-            <dt>Open UIs</dt><dd>{data.viewers ?? '—'}</dd>
-            <dt>Idle stop</dt><dd>{data.idleShutdownSeconds ? `after ${uptime(data.idleShutdownSeconds)} without sessions or open UIs` : 'never'}</dd>
+            <dt>Process</dt>
+            <dd>
+              pid {data.pid}, up {uptime(data.uptimeSeconds)}
+            </dd>
+            <dt>Version</dt>
+            <dd>{data.version ?? '—'}</dd>
+            <dt>Engine</dt>
+            <dd>
+              {data.engine
+                ? `Chrome ${data.engine.chromeVersion ?? ''}`
+                : 'Not started (starts with the first session)'}
+            </dd>
+            <dt>GPU</dt>
+            <dd>
+              {data.gpu?.renderer ?? data.gpu?.error ?? '—'}
+              {data.gpu?.gpuMode ? <span className="muted"> ({data.gpu.gpuMode})</span> : null}
+            </dd>
+            <dt>Character files</dt>
+            <dd>
+              {!setup ? (
+                <span className="muted">Checking…</span>
+              ) : setup.ready ? (
+                'Installed'
+              ) : (
+                <span className="error-text">
+                  Missing{setup.missing?.length ? `: ${setup.missing.join(', ')}` : ''}. Run <code>exh setup</code>.
+                </span>
+              )}
+            </dd>
+            <dt>State</dt>
+            <dd className="mono">{data.home}</dd>
+            <dt>Sessions</dt>
+            <dd>
+              {data.sessions.filter(s => s.status === 'ready').length} live,{' '}
+              {data.sessions.filter(s => s.status === 'parked').length} parked
+            </dd>
+            <dt>Open UIs</dt>
+            <dd>{data.viewers ?? '—'}</dd>
+            <dt>Idle stop</dt>
+            <dd>
+              {data.idleShutdownSeconds
+                ? `after ${uptime(data.idleShutdownSeconds)} without sessions or open UIs`
+                : 'never'}
+            </dd>
           </dl>
         )}
       </div>

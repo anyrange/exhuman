@@ -92,16 +92,25 @@ export async function cookieAuthorized(req: IncomingMessage, port: number): Prom
 }
 
 const STATIC_MIME: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.ico': 'image/x-icon',
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.json': 'application/json',
+  '.ico': 'image/x-icon',
 }
 
-const CSP = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+const CSP =
+  "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
 /** Serve the built UI for GET / and /assets/*. Returns false when the path is not a UI path. */
 export async function serveUi(req: IncomingMessage, res: ServerResponse, pathname: string): Promise<boolean> {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false
-  if (pathname !== '/' && pathname !== '/index.html' && !pathname.startsWith('/assets/') && pathname !== '/favicon.svg') return false
+  if (pathname !== '/' && pathname !== '/index.html' && !pathname.startsWith('/assets/') && pathname !== '/favicon.svg')
+    return false
   const rel = pathname === '/' ? 'index.html' : normalize(decodeURIComponent(pathname.slice(1)))
   const file = join(webDist, rel)
   if (!file.startsWith(webDist + sep)) return false
@@ -109,8 +118,10 @@ export async function serveUi(req: IncomingMessage, res: ServerResponse, pathnam
   if (!info?.isFile()) {
     if (rel !== 'index.html') return false
     res.writeHead(503, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'})
-    res.end('<!doctype html><meta charset="utf-8"><title>exhuman</title><body style="font:15px system-ui;margin:3rem">' +
-      '<h1 style="font-size:20px">The exhuman web UI is not built</h1><p>Run <code>exh ui</code> (it builds on first use) or <code>npm run build:ui</code> in the exhuman checkout.</p>')
+    res.end(
+      '<!doctype html><meta charset="utf-8"><title>exhuman</title><body style="font:15px system-ui;margin:3rem">' +
+        '<h1 style="font-size:20px">The exhuman web UI is not built</h1><p>Run <code>exh ui</code> (it builds on first use) or <code>npm run build:ui</code> in the exhuman checkout.</p>',
+    )
     return true
   }
   const html = rel === 'index.html'

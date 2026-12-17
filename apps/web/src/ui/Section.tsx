@@ -2,12 +2,26 @@
 // reader support for free).
 import type {ReactNode} from 'react'
 
-export function Section({title, children, open = true, aside}: {title: string; children: ReactNode; open?: boolean; aside?: ReactNode}) {
+export function Section({
+  title,
+  children,
+  open = true,
+  aside,
+}: {
+  title: string
+  children: ReactNode
+  open?: boolean
+  aside?: ReactNode
+}) {
   return (
     <details className="section" open={open}>
       <summary>
         <span className="section-title">{title}</span>
-        {aside && <span className="section-aside" onClick={e => e.preventDefault()}>{aside}</span>}
+        {aside && (
+          <span className="section-aside" onClick={e => e.preventDefault()}>
+            {aside}
+          </span>
+        )}
       </summary>
       <div className="section-body">{children}</div>
     </details>

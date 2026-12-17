@@ -74,11 +74,29 @@ interface EventBase {
 }
 
 export type DaemonEvent =
-  | (EventBase & {type: 'state.changed'; command: string; changed: string[]; stateHash?: string; client: string | null; merged?: boolean})
-  | (EventBase & {type: 'command'; command: string; client: string; readOnly: boolean; ms: number; input: unknown; ok: boolean
-      error?: ApiErrorBody; changed?: string[]; diff?: {path: string; from: unknown; to: unknown}[]; path?: string
+  | (EventBase & {
+      type: 'state.changed'
+      command: string
+      changed: string[]
+      stateHash?: string
+      client: string | null
+      merged?: boolean
+    })
+  | (EventBase & {
+      type: 'command'
+      command: string
+      client: string
+      readOnly: boolean
+      ms: number
+      input: unknown
+      ok: boolean
+      error?: ApiErrorBody
+      changed?: string[]
+      diff?: {path: string; from: unknown; to: unknown}[]
+      path?: string
       /** Gesture key: consecutive commands with the same key are one undo step. */
-      coalesce?: string | undefined})
+      coalesce?: string | undefined
+    })
   | (EventBase & {type: 'session.opened'; preset?: string; recovered?: boolean})
   | (EventBase & {type: 'session.recovered' | 'session.closed'})
   | (EventBase & {type: 'session.crashed'; reason: string})
@@ -87,7 +105,17 @@ export type DaemonEvent =
   | (EventBase & {type: 'export'; path: string; format: string})
 
 export type EventType = DaemonEvent['type']
-export const EVENT_TYPES: EventType[] = ['state.changed', 'command', 'session.opened', 'session.recovered', 'session.closed', 'session.crashed', 'snapshot.created', 'render', 'export']
+export const EVENT_TYPES: EventType[] = [
+  'state.changed',
+  'command',
+  'session.opened',
+  'session.recovered',
+  'session.closed',
+  'session.crashed',
+  'snapshot.created',
+  'render',
+  'export',
+]
 
 export interface Camera {
   position: [number, number, number]

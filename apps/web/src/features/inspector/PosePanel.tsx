@@ -16,9 +16,18 @@ function Digits({session, area, presets}: {session: string; area: 'hands' | 'fee
   const command = area === 'hands' ? 'hands.set' : 'feet.set'
   return (
     <Section title={area === 'hands' ? 'Hands' : 'Feet'} open={false}>
-      <Choices label={`${area} side`} value={side} onChange={setSide} options={(['both', 'left', 'right'] as Side[]).map(s => ({value: s, label: humanize(s)}))} />
+      <Choices
+        label={`${area} side`}
+        value={side}
+        onChange={setSide}
+        options={(['both', 'left', 'right'] as Side[]).map(s => ({value: s, label: humanize(s)}))}
+      />
       <div className="chips">
-        {presets.map(p => <button key={p} type="button" className="chip" onClick={() => void act(session, command, {preset: p, side})}>{humanize(p)}</button>)}
+        {presets.map(p => (
+          <button key={p} type="button" className="chip" onClick={() => void act(session, command, {preset: p, side})}>
+            {humanize(p)}
+          </button>
+        ))}
       </div>
     </Section>
   )
@@ -38,14 +47,35 @@ export function PosePanel({session}: {session: string}) {
     <div className="panel">
       <PanelHeader title="Pose" />
       <Section title="Body pose">
-        <Choices label="Pose" wrap value={state.pose ?? null} onChange={pose => void act(session, 'pose.set', {pose})}
-          options={poses.map(p => ({value: p.id, label: p.name}))} />
-        <Slider label="Strength" value={state.amount ?? 100} min={0} max={100} step={1} unit="%" onCommit={amount => void act(session, 'pose.set', {amount})} />
-        <Toggle label="Corrective shapes" checked={state.correctives !== false} onChange={correctives => void act(session, 'pose.set', {correctives})} />
+        <Choices
+          label="Pose"
+          wrap
+          value={state.pose ?? null}
+          onChange={pose => void act(session, 'pose.set', {pose})}
+          options={poses.map(p => ({value: p.id, label: p.name}))}
+        />
+        <Slider
+          label="Strength"
+          value={state.amount ?? 100}
+          min={0}
+          max={100}
+          step={1}
+          unit="%"
+          onCommit={amount => void act(session, 'pose.set', {amount})}
+        />
+        <Toggle
+          label="Corrective shapes"
+          checked={state.correctives !== false}
+          onChange={correctives => void act(session, 'pose.set', {correctives})}
+        />
         {posed > 0 && (
           <div className="inline-form">
-            <span className="muted">{posed} joint adjustment{posed === 1 ? '' : 's'} on top of the pose</span>
-            <Button size="sm" variant="quiet" onClick={() => void act(session, 'pose.clear', {})}>Clear</Button>
+            <span className="muted">
+              {posed} joint adjustment{posed === 1 ? '' : 's'} on top of the pose
+            </span>
+            <Button size="sm" variant="quiet" onClick={() => void act(session, 'pose.clear', {})}>
+              Clear
+            </Button>
           </div>
         )}
       </Section>
@@ -53,12 +83,35 @@ export function PosePanel({session}: {session: string}) {
       <Digits session={session} area="feet" presets={feet} />
       <Section title="Animation preview" open={false}>
         <p className="panel-help">Shows a clip frame for renders. Not saved with the character.</p>
-        <SelectField label="Clip" value={clip} options={clips.map(c => ({value: c.id, label: c.id}))} onChange={setClip} />
-        <Slider label="Time" value={time} min={0} max={clips.find(c => c.id === clip)?.seconds ?? 10} step={0.05} unit="s"
-          onCommit={t => { setTime(t); void act(session, 'animation.play', {clip, time: t}) }} />
+        <SelectField
+          label="Clip"
+          value={clip}
+          options={clips.map(c => ({value: c.id, label: c.id}))}
+          onChange={setClip}
+        />
+        <Slider
+          label="Time"
+          value={time}
+          min={0}
+          max={clips.find(c => c.id === clip)?.seconds ?? 10}
+          step={0.05}
+          unit="s"
+          onCommit={t => {
+            setTime(t)
+            void act(session, 'animation.play', {clip, time: t})
+          }}
+        />
         <div className="inline-form">
-          <Button size="sm" icon={<Play size={13} />} onClick={() => void act(session, 'animation.play', {clip, time, play: true})}>Play</Button>
-          <Button size="sm" icon={<Square size={13} />} onClick={() => void act(session, 'animation.stop', {})}>Stop</Button>
+          <Button
+            size="sm"
+            icon={<Play size={13} />}
+            onClick={() => void act(session, 'animation.play', {clip, time, play: true})}
+          >
+            Play
+          </Button>
+          <Button size="sm" icon={<Square size={13} />} onClick={() => void act(session, 'animation.stop', {})}>
+            Stop
+          </Button>
         </div>
       </Section>
     </div>

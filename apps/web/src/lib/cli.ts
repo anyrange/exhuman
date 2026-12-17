@@ -17,11 +17,16 @@ function scalar(value: unknown): string {
 }
 
 function flagValue(value: unknown): string {
-  if (Array.isArray(value) && value.every(v => typeof v === 'number' || (typeof v === 'string' && !v.includes(',')))) return value.join(',')
+  if (Array.isArray(value) && value.every(v => typeof v === 'number' || (typeof v === 'string' && !v.includes(','))))
+    return value.join(',')
   return scalar(value)
 }
 
-export function toCli(info: Pick<CommandInfo, 'name' | 'positional' | 'assignments' | 'scope'>, input: Record<string, unknown>, session?: string): string {
+export function toCli(
+  info: Pick<CommandInfo, 'name' | 'positional' | 'assignments' | 'scope'>,
+  input: Record<string, unknown>,
+  session?: string,
+): string {
   const parts = ['exh']
   if (session && info.scope === 'session') parts.push('--session', shellQuote(session))
   parts.push(info.name)
@@ -35,15 +40,26 @@ export function toCli(info: Pick<CommandInfo, 'name' | 'positional' | 'assignmen
   }
   if (info.assignments) {
     const record = rest[info.assignments]
-    if (record && typeof record === 'object' && !Array.isArray(record) && Object.values(record).every(v => v === null || typeof v !== 'object')) {
+    if (
+      record &&
+      typeof record === 'object' &&
+      !Array.isArray(record) &&
+      Object.values(record).every(v => v === null || typeof v !== 'object')
+    ) {
       for (const [k, v] of Object.entries(record)) parts.push(shellQuote(`${k}=${scalar(v)}`))
       delete rest[info.assignments]
     }
   }
   for (const [key, value] of Object.entries(rest)) {
     if (value === undefined) continue
-    if (value === true) { parts.push(`--${kebab(key)}`); continue }
-    if (value === false) { parts.push(`--no-${kebab(key)}`); continue }
+    if (value === true) {
+      parts.push(`--${kebab(key)}`)
+      continue
+    }
+    if (value === false) {
+      parts.push(`--no-${kebab(key)}`)
+      continue
+    }
     parts.push(`--${kebab(key)}`, shellQuote(flagValue(value)))
   }
   return parts.join(' ')
@@ -52,7 +68,11 @@ export function toCli(info: Pick<CommandInfo, 'name' | 'positional' | 'assignmen
 export const toolName = (command: string) => command.replace(/[.-]/g, '_')
 
 /** The MCP tools/call payload: a direct tool when the command has one, else `invoke`. */
-export function toMcp(info: Pick<CommandInfo, 'name' | 'mcp' | 'scope'>, input: Record<string, unknown>, session?: string) {
+export function toMcp(
+  info: Pick<CommandInfo, 'name' | 'mcp' | 'scope'>,
+  input: Record<string, unknown>,
+  session?: string,
+) {
   const withSession = session && info.scope === 'session' ? {session} : {}
   if (info.mcp) return {name: toolName(info.name), arguments: {...input, ...withSession}}
   return {name: 'invoke', arguments: {command: info.name, input, ...withSession}}

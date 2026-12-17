@@ -15,9 +15,15 @@ import type {sessionCommands} from '../../../server/src/commands/session.ts'
 import type {stateCommands} from '../../../server/src/commands/state.ts'
 
 type Defs =
-  | (typeof bodyCommands)[number] | (typeof clothingCommands)[number] | (typeof faceCommands)[number]
-  | (typeof hairCommands)[number] | (typeof metaCommands)[number] | (typeof outputCommands)[number]
-  | (typeof poseCommands)[number] | (typeof sceneCommands)[number] | (typeof sessionCommands)[number]
+  | (typeof bodyCommands)[number]
+  | (typeof clothingCommands)[number]
+  | (typeof faceCommands)[number]
+  | (typeof hairCommands)[number]
+  | (typeof metaCommands)[number]
+  | (typeof outputCommands)[number]
+  | (typeof poseCommands)[number]
+  | (typeof sceneCommands)[number]
+  | (typeof sessionCommands)[number]
   | (typeof stateCommands)[number]
 
 export type CommandName = Defs['name']

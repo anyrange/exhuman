@@ -29,7 +29,10 @@ export interface FrameListener {
 }
 
 const SETTLE_MS = 140
-const keep = (list: number[], value: number) => { list.push(Math.round(value)); if (list.length > 60) list.shift() }
+const keep = (list: number[], value: number) => {
+  list.push(Math.round(value))
+  if (list.length > 60) list.shift()
+}
 
 let viewerSeq = 0
 
@@ -57,7 +60,8 @@ export class FrameController {
 
   resize(width: number, height: number, dpr: number) {
     if (width < 16 || height < 16) return
-    const changed = Math.abs(width - this.css.width) > 0.5 || Math.abs(height - this.css.height) > 0.5 || dpr !== this.dpr
+    const changed =
+      Math.abs(width - this.css.width) > 0.5 || Math.abs(height - this.css.height) > 0.5 || dpr !== this.dpr
     this.css = {width, height}
     this.dpr = dpr
     if (changed) this.request('full')
@@ -118,38 +122,54 @@ export class FrameController {
     const view = this.view ?? (camera ? undefined : 'front')
     const seq = ++this.seq
     const waitTimer = setTimeout(() => this.listener.waiting(true), 450)
-    this.scheduler.run(async () => {
-      const t0 = performance.now()
-      const result = await frame(this.session, {
-        view, camera, width: size.width, height: size.height, viewer: this.viewer,
-        format: 'jpeg', quality: quality === 'draft' ? 0.72 : 0.88,
+    this.scheduler
+      .run(async () => {
+        const t0 = performance.now()
+        const result = await frame(this.session, {
+          view,
+          camera,
+          width: size.width,
+          height: size.height,
+          viewer: this.viewer,
+          format: 'jpeg',
+          quality: quality === 'draft' ? 0.72 : 0.88,
+        })
+        if (!result || this.disposed || seq < this.shown) return
+        const url = URL.createObjectURL(result.blob)
+        const img = new Image()
+        img.src = url
+        await img.decode().catch(() => {})
+        if (this.disposed || seq < this.shown) {
+          URL.revokeObjectURL(url)
+          return
+        }
+        this.shown = seq
+        const ms = performance.now() - t0
+        keep(quality === 'draft' ? this.stats.draft : this.stats.full, ms)
+        if (quality === 'full' && this.gestureEnd) {
+          keep(this.stats.settle, performance.now() - this.gestureEnd)
+          this.gestureEnd = 0
+        }
+        this.stats.server = result.serverMs
+        this.stats.size = `${size.width}×${size.height}`
+        // A named view's camera becomes the orbit to drag from.
+        if (this.view || !this.orbit) this.orbit = fromCamera(result.camera)
+        const previous = this.url
+        this.url = url
+        this.listener.frame(url, {quality, camera: result.camera, width: size.width, height: size.height})
+        if (previous) setTimeout(() => URL.revokeObjectURL(previous), 1000)
       })
-      if (!result || this.disposed || seq < this.shown) return
-      const url = URL.createObjectURL(result.blob)
-      const img = new Image()
-      img.src = url
-      await img.decode().catch(() => {})
-      if (this.disposed || seq < this.shown) { URL.revokeObjectURL(url); return }
-      this.shown = seq
-      const ms = performance.now() - t0
-      keep(quality === 'draft' ? this.stats.draft : this.stats.full, ms)
-      if (quality === 'full' && this.gestureEnd) { keep(this.stats.settle, performance.now() - this.gestureEnd); this.gestureEnd = 0 }
-      this.stats.server = result.serverMs
-      this.stats.size = `${size.width}×${size.height}`
-      // A named view's camera becomes the orbit to drag from.
-      if (this.view || !this.orbit) this.orbit = fromCamera(result.camera)
-      const previous = this.url
-      this.url = url
-      this.listener.frame(url, {quality, camera: result.camera, width: size.width, height: size.height})
-      if (previous) setTimeout(() => URL.revokeObjectURL(previous), 1000)
-    }).then(() => {
-      clearTimeout(waitTimer)
-      this.listener.waiting(false)
-    }, error => {
-      clearTimeout(waitTimer)
-      this.listener.waiting(false)
-      if (!this.disposed) this.listener.error(error)
-    })
+      .then(
+        () => {
+          clearTimeout(waitTimer)
+          this.listener.waiting(false)
+        },
+        error => {
+          clearTimeout(waitTimer)
+          this.listener.waiting(false)
+          if (!this.disposed) this.listener.error(error)
+        },
+      )
   }
 
   dispose() {

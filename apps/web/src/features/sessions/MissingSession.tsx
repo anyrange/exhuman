@@ -8,7 +8,8 @@ export function MissingSession({name}: {name: string}) {
       <div className="home-inner">
         <section className="home-list">
           <Empty title={`There is no session called “${name}”`}>
-            It may have been deleted, or an agent has not opened it yet. Create it here, or from a terminal with <code>exh --session {name} session.open</code>.
+            It may have been deleted, or an agent has not opened it yet. Create it here, or from a terminal with{' '}
+            <code>exh --session {name} session.open</code>.
           </Empty>
         </section>
         <NewSession initialName={name} />

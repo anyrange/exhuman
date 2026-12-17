@@ -30,13 +30,26 @@ const require = createRequire(import.meta.url)
 const acorn = require('acorn')
 
 const args = process.argv.slice(2)
-const opt = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : fallback }
-const flag = name => { const i = args.indexOf(name); if (i >= 0) { args.splice(i, 1); return true } return false }
-const mapFile = opt('--map'), pairsFile = opt('--pairs')
-const origRoot = resolve(opt('--orig-root', '.')), portRoot = resolve(opt('--port-root', '.'))
+const opt = (name, fallback) => {
+  const i = args.indexOf(name)
+  return i >= 0 ? args.splice(i, 2)[1] : fallback
+}
+const flag = name => {
+  const i = args.indexOf(name)
+  if (i >= 0) {
+    args.splice(i, 1)
+    return true
+  }
+  return false
+}
+const mapFile = opt('--map'),
+  pairsFile = opt('--pairs')
+const origRoot = resolve(opt('--orig-root', '.')),
+  portRoot = resolve(opt('--port-root', '.'))
 const asJson = flag('--json')
 const map = mapFile ? JSON.parse(readFileSync(mapFile, 'utf8')) : {}
-const exact = map.modules ?? {}, prefixes = Object.entries(map.prefixes ?? {}).sort((a, b) => b[0].length - a[0].length)
+const exact = map.modules ?? {},
+  prefixes = Object.entries(map.prefixes ?? {}).sort((a, b) => b[0].length - a[0].length)
 
 const EXT = /\.(?:[mc]?[jt]sx?)$/
 function canonical(spec, file, root, side) {
@@ -49,7 +62,12 @@ function canonical(spec, file, root, side) {
   let id = relative(root, abs).split('\\').join('/').replace(EXT, '')
   if (side === 'orig') {
     if (exact[id]) id = exact[id]
-    else for (const [from, to] of prefixes) if (id.startsWith(from)) { id = to + id.slice(from.length); break }
+    else
+      for (const [from, to] of prefixes)
+        if (id.startsWith(from)) {
+          id = to + id.slice(from.length)
+          break
+        }
   }
   return 'module:' + posix.normalize(id) + (query ? '?' + query : '')
 }
@@ -69,18 +87,45 @@ function normalise(node, ctx) {
     if (DROP.has(key)) continue
     let v = node[key]
     // property-like keys: identifier and string spellings are the same key
-    if (key === 'key' && !node.computed && v && (v.type === 'Identifier' || (v.type === 'Literal' && typeof v.value === 'string'))) {
-      out.key = {type: 'Key', name: v.type === 'Identifier' ? v.name : v.value}; continue
+    if (
+      key === 'key' &&
+      !node.computed &&
+      v &&
+      (v.type === 'Identifier' || (v.type === 'Literal' && typeof v.value === 'string'))
+    ) {
+      out.key = {type: 'Key', name: v.type === 'Identifier' ? v.name : v.value}
+      continue
     }
-    if ((key === 'imported' || key === 'exported' || (key === 'local' && node.type === 'ExportSpecifier')) && v && (v.type === 'Identifier' || v.type === 'Literal')) {
-      out[key] = {type: 'Key', name: v.type === 'Identifier' ? v.name : v.value}; continue
+    if (
+      (key === 'imported' || key === 'exported' || (key === 'local' && node.type === 'ExportSpecifier')) &&
+      v &&
+      (v.type === 'Identifier' || v.type === 'Literal')
+    ) {
+      out[key] = {type: 'Key', name: v.type === 'Identifier' ? v.name : v.value}
+      continue
     }
-    if (key === 'source' && /^(Import|ExportNamed|ExportAll)Declaration$|^ImportExpression$/.test(node.type) && v?.type === 'Literal') {
-      out.source = {type: 'Specifier', id: canonical(v.value, ctx.file, ctx.root, ctx.side)}; continue
+    if (
+      key === 'source' &&
+      /^(Import|ExportNamed|ExportAll)Declaration$|^ImportExpression$/.test(node.type) &&
+      v?.type === 'Literal'
+    ) {
+      out.source = {type: 'Specifier', id: canonical(v.value, ctx.file, ctx.root, ctx.side)}
+      continue
     }
     // new URL('./x.js', import.meta.url) and new Worker(new URL(...))
-    if (key === 'arguments' && node.type === 'NewExpression' && node.callee?.name === 'URL' && v?.[0]?.type === 'Literal' && v[1]?.type === 'MemberExpression' && v[1].object?.type === 'MetaProperty') {
-      out.arguments = [{type: 'Specifier', id: canonical(v[0].value, ctx.file, ctx.root, ctx.side)}, normalise(v[1], ctx)]; continue
+    if (
+      key === 'arguments' &&
+      node.type === 'NewExpression' &&
+      node.callee?.name === 'URL' &&
+      v?.[0]?.type === 'Literal' &&
+      v[1]?.type === 'MemberExpression' &&
+      v[1].object?.type === 'MetaProperty'
+    ) {
+      out.arguments = [
+        {type: 'Specifier', id: canonical(v[0].value, ctx.file, ctx.root, ctx.side)},
+        normalise(v[1], ctx),
+      ]
+      continue
     }
     out[key] = normalise(v, ctx)
   }
@@ -90,24 +135,43 @@ function normalise(node, ctx) {
 // `;[a,b]=[b,a]` (formatters without semicolons) adds EmptyStatements to statement
 // lists; they carry no semantics there. An empty `if (x);` body is kept.
 function dropEmpty(node) {
-  if (Array.isArray(node)) { node.forEach(dropEmpty); return node }
+  if (Array.isArray(node)) {
+    node.forEach(dropEmpty)
+    return node
+  }
   if (!node || typeof node !== 'object') return node
-  for (const key of ['body', 'consequent']) if (Array.isArray(node[key])) node[key] = node[key].filter(n => n?.type !== 'EmptyStatement')
+  for (const key of ['body', 'consequent'])
+    if (Array.isArray(node[key])) node[key] = node[key].filter(n => n?.type !== 'EmptyStatement')
   for (const key in node) if (key !== 'loc' && node[key] && typeof node[key] === 'object') dropEmpty(node[key])
   return node
 }
 function parse(code) {
-  return dropEmpty(acorn.parse(code, {ecmaVersion: 'latest', sourceType: 'module', allowHashBang: true, allowAwaitOutsideFunction: true, locations: true}))
+  return dropEmpty(
+    acorn.parse(code, {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      allowHashBang: true,
+      allowAwaitOutsideFunction: true,
+      locations: true,
+    }),
+  )
 }
 
 // walk two raw ASTs in parallel to locate the first difference with line numbers
 function firstDiff(a, b, na, nb, path = '$') {
-  const ja = JSON.stringify(na), jb = JSON.stringify(nb)
+  const ja = JSON.stringify(na),
+    jb = JSON.stringify(nb)
   if (ja === jb) return null
   if (Array.isArray(na) && Array.isArray(nb)) {
     for (let i = 0; i < Math.max(na.length, nb.length); i++) {
       if (JSON.stringify(na[i]) !== JSON.stringify(nb[i])) {
-        if (i >= na.length || i >= nb.length) return {path: path + '[' + i + ']', a: a?.[i] ?? a?.at?.(-1), b: b?.[i] ?? b?.at?.(-1), reason: na.length < nb.length ? 'port has extra node(s)' : 'port is missing node(s)'}
+        if (i >= na.length || i >= nb.length)
+          return {
+            path: path + '[' + i + ']',
+            a: a?.[i] ?? a?.at?.(-1),
+            b: b?.[i] ?? b?.at?.(-1),
+            reason: na.length < nb.length ? 'port has extra node(s)' : 'port is missing node(s)',
+          }
         return firstDiff(a[i], b[i], na[i], nb[i], path + '[' + i + ']') ?? {path, a, b}
       }
     }
@@ -115,8 +179,19 @@ function firstDiff(a, b, na, nb, path = '$') {
   if (na && nb && typeof na === 'object' && typeof nb === 'object' && !Array.isArray(na) && na.type === nb.type) {
     for (const k of new Set([...Object.keys(na), ...Object.keys(nb)])) {
       if (JSON.stringify(na[k]) !== JSON.stringify(nb[k])) {
-        const sub = a && b && typeof a[k] === 'object' && typeof b[k] === 'object' ? firstDiff(a[k], b[k], na[k], nb[k], path + '.' + k) : null
-        return sub ?? {path: path + '.' + k, a, b, reason: 'value differs: ' + JSON.stringify(na[k])?.slice(0, 80) + ' vs ' + JSON.stringify(nb[k])?.slice(0, 80)}
+        const sub =
+          a && b && typeof a[k] === 'object' && typeof b[k] === 'object'
+            ? firstDiff(a[k], b[k], na[k], nb[k], path + '.' + k)
+            : null
+        return (
+          sub ?? {
+            path: path + '.' + k,
+            a,
+            b,
+            reason:
+              'value differs: ' + JSON.stringify(na[k])?.slice(0, 80) + ' vs ' + JSON.stringify(nb[k])?.slice(0, 80),
+          }
+        )
       }
     }
   }
@@ -124,42 +199,88 @@ function firstDiff(a, b, na, nb, path = '$') {
 }
 
 export function checkPair(origPath, portPath) {
-  const origCode = readFileSync(origPath, 'utf8'), portCode = readFileSync(portPath, 'utf8')
+  const origCode = readFileSync(origPath, 'utf8'),
+    portCode = readFileSync(portPath, 'utf8')
   let stripped
-  try { stripped = stripTypeScriptTypes(portCode, {mode: 'strip'}) }
-  catch (e) { return {ok: false, orig: origPath, port: portPath, reason: 'non-erasable TypeScript syntax: ' + e.message.split('\n')[0]} }
+  try {
+    stripped = stripTypeScriptTypes(portCode, {mode: 'strip'})
+  } catch (e) {
+    return {
+      ok: false,
+      orig: origPath,
+      port: portPath,
+      reason: 'non-erasable TypeScript syntax: ' + e.message.split('\n')[0],
+    }
+  }
   // A TypeScript original (a moved .ts file) is compared with its types stripped too.
   let origJs = origCode
   if (/\.[mc]?ts$/.test(origPath)) {
-    try { origJs = stripTypeScriptTypes(origCode, {mode: 'strip'}) }
-    catch (e) { return {ok: false, orig: origPath, port: portPath, reason: 'original has non-erasable TypeScript syntax: ' + e.message.split('\n')[0]} }
+    try {
+      origJs = stripTypeScriptTypes(origCode, {mode: 'strip'})
+    } catch (e) {
+      return {
+        ok: false,
+        orig: origPath,
+        port: portPath,
+        reason: 'original has non-erasable TypeScript syntax: ' + e.message.split('\n')[0],
+      }
+    }
   }
   let A, B
-  try { A = parse(origJs) } catch (e) { return {ok: false, orig: origPath, reason: 'original does not parse: ' + e.message} }
-  try { B = parse(stripped) } catch (e) { return {ok: false, port: portPath, reason: 'stripped port does not parse: ' + e.message} }
+  try {
+    A = parse(origJs)
+  } catch (e) {
+    return {ok: false, orig: origPath, reason: 'original does not parse: ' + e.message}
+  }
+  try {
+    B = parse(stripped)
+  } catch (e) {
+    return {ok: false, port: portPath, reason: 'stripped port does not parse: ' + e.message}
+  }
   const na = normalise(A, {file: origPath, root: origRoot, side: 'orig'})
   const nb = normalise(B, {file: portPath, root: portRoot, side: 'port'})
   const d = firstDiff(A, B, na, nb)
   // type-annotation metrics (cheap regex; the TS AST is not needed for a budget signal)
   const metrics = {
-    origLines: origCode.split('\n').length, portLines: portCode.split('\n').length,
+    origLines: origCode.split('\n').length,
+    portLines: portCode.split('\n').length,
     any: (portCode.match(/:\s*any\b|<any>|as any\b|any\[\]/g) || []).length,
     asCasts: (portCode.match(/\bas\s+(?!const\b)[A-Za-z{[(]/g) || []).length,
     nonNull: (portCode.match(/[\w\])]!(?=[.[)\s,;]|$)/gm) || []).length,
     suppress: (portCode.match(/@ts-(ignore|expect-error|nocheck)/g) || []).length,
   }
   if (!d) return {ok: true, orig: origPath, port: portPath, metrics}
-  const line = (code, node) => node?.loc ? node.loc.start.line + ': ' + code.split('\n')[node.loc.start.line - 1].trim().slice(0, 140) : '?'
-  return {ok: false, orig: origPath, port: portPath, path: d.path, reason: d.reason ?? 'AST differs',
-    origLine: line(origJs, d.a), portLine: line(stripped, d.b), metrics}
+  const line = (code, node) =>
+    node?.loc ? node.loc.start.line + ': ' + code.split('\n')[node.loc.start.line - 1].trim().slice(0, 140) : '?'
+  return {
+    ok: false,
+    orig: origPath,
+    port: portPath,
+    path: d.path,
+    reason: d.reason ?? 'AST differs',
+    origLine: line(origJs, d.a),
+    portLine: line(stripped, d.b),
+    metrics,
+  }
 }
 
-const pairs = pairsFile ? JSON.parse(readFileSync(pairsFile, 'utf8')).map(([o, p]) => [resolve(origRoot, o), resolve(portRoot, p)]) : [[resolve(args[0]), resolve(args[1])]]
+const pairs = pairsFile
+  ? JSON.parse(readFileSync(pairsFile, 'utf8')).map(([o, p]) => [resolve(origRoot, o), resolve(portRoot, p)])
+  : [[resolve(args[0]), resolve(args[1])]]
 const results = pairs.map(([o, p]) => checkPair(o, p))
 if (asJson) console.log(JSON.stringify(results, null, 1))
-else for (const r of results) {
-  const name = relative(portRoot, r.port ?? '') || r.orig
-  if (r.ok) console.log('PASS', name, JSON.stringify(r.metrics))
-  else console.log('FAIL', name, '\n   ', r.reason, r.path ? '\n    at ' + r.path : '', r.origLine ? '\n    orig ' + r.origLine + '\n    port ' + r.portLine : '')
-}
+else
+  for (const r of results) {
+    const name = relative(portRoot, r.port ?? '') || r.orig
+    if (r.ok) console.log('PASS', name, JSON.stringify(r.metrics))
+    else
+      console.log(
+        'FAIL',
+        name,
+        '\n   ',
+        r.reason,
+        r.path ? '\n    at ' + r.path : '',
+        r.origLine ? '\n    orig ' + r.origLine + '\n    port ' + r.portLine : '',
+      )
+  }
 process.exitCode = results.every(r => r.ok) ? 0 : 1

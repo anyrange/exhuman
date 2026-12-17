@@ -33,11 +33,14 @@ export function defaultGpuMode(): GpuMode {
 export async function launchChrome(log: (line: string) => void = () => {}): Promise<{browser: any; gpuMode: GpuMode}> {
   const {chromium} = await import('playwright-core')
   const extra = (process.env.EXH_CHROME_ARGS || '').split(/\s+/).filter(Boolean)
-  const launch = (mode: GpuMode) => chromium.launch({
-    ...(process.env.EXH_CHROME_PATH ? {executablePath: process.env.EXH_CHROME_PATH} : {channel: process.env.EXH_CHROME_CHANNEL || 'chrome'}),
-    headless: true,
-    args: [...GPU_ARGS[mode], ...extra],
-  })
+  const launch = (mode: GpuMode) =>
+    chromium.launch({
+      ...(process.env.EXH_CHROME_PATH
+        ? {executablePath: process.env.EXH_CHROME_PATH}
+        : {channel: process.env.EXH_CHROME_CHANNEL || 'chrome'}),
+      headless: true,
+      args: [...GPU_ARGS[mode], ...extra],
+    })
   let gpuMode = defaultGpuMode()
   try {
     return {browser: await launch(gpuMode), gpuMode}
@@ -92,7 +95,13 @@ export class EngineHost {
         mode: 'backend',
         logLevel: 'warn',
         clearScreen: false,
-        server: {host: '127.0.0.1', port: Number(process.env.EXH_VITE_PORT || 0) || 5890, strictPort: false, hmr: false, watch: null},
+        server: {
+          host: '127.0.0.1',
+          port: Number(process.env.EXH_VITE_PORT || 0) || 5890,
+          strictPort: false,
+          hmr: false,
+          watch: null,
+        },
       })
       await this.vite.listen()
     } finally {
@@ -120,7 +129,11 @@ export class EngineHost {
       this.starting = null
       await this.start()
     }
-    return this.browser.newContext({viewport: {width: 1024, height: 1024}, deviceScaleFactor: 1, acceptDownloads: false})
+    return this.browser.newContext({
+      viewport: {width: 1024, height: 1024},
+      deviceScaleFactor: 1,
+      acceptDownloads: false,
+    })
   }
 
   private gpu: {renderer: string; vendor: string; gpuMode: GpuMode} | null = null

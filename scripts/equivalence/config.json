@@ -21,5 +21,15 @@
       "exhuman/bench/": "bench/"
     }
   },
-  "include": ["packages/engine/src", "packages/engine/test", "packages/setup", "apps/server/src", "apps/server/bin", "apps/server/test", "apps/web/src", "apps/web/test", "bench"]
+  "include": [
+    "packages/engine/src",
+    "packages/engine/test",
+    "packages/setup",
+    "apps/server/src",
+    "apps/server/bin",
+    "apps/server/test",
+    "apps/web/src",
+    "apps/web/test",
+    "bench"
+  ]
 }

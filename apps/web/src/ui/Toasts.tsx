@@ -13,7 +13,9 @@ export function Toasts() {
             <p className="toast-title">{t.title}</p>
             {t.detail && <p className="toast-detail">{t.detail}</p>}
           </div>
-          <IconButton label="Dismiss" onClick={() => dismiss(t.id)}><X size={14} /></IconButton>
+          <IconButton label="Dismiss" onClick={() => dismiss(t.id)}>
+            <X size={14} />
+          </IconButton>
         </div>
       ))}
     </div>

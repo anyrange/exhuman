@@ -7,7 +7,10 @@ import {MAX_SIDE, frameSizes} from '../src/features/viewport/sizes.ts'
 const close = (a: number[], b: number[], eps = 1e-9) => a.every((v, i) => Math.abs(v - b[i]!) < eps)
 
 test('camera → orbit → camera round-trips', () => {
-  const camera = {position: [4.27, 1.31, 5.62] as [number, number, number], target: [0, 0.8, 0] as [number, number, number]}
+  const camera = {
+    position: [4.27, 1.31, 5.62] as [number, number, number],
+    target: [0, 0.8, 0] as [number, number, number],
+  }
   const back = toCamera(fromCamera(camera))
   assert.ok(close(back.position, camera.position), JSON.stringify(back))
   assert.ok(close(back.target, camera.target))
@@ -20,7 +23,10 @@ test('a front camera has zero yaw; dragging right turns around the character', (
   const turned = rotate(o, 100, 0)
   assert.ok(turned.yaw < 0)
   assert.equal(turned.distance, 5)
-  assert.ok(Math.abs(Math.hypot(...toCamera(turned).position.map((v, i) => v - turned.target[i]!)) - 5) < 1e-9, 'distance kept')
+  assert.ok(
+    Math.abs(Math.hypot(...toCamera(turned).position.map((v, i) => v - turned.target[i]!)) - 5) < 1e-9,
+    'distance kept',
+  )
 })
 
 test('pitch and distance are clamped', () => {
@@ -42,7 +48,12 @@ test('panning moves the target in the camera plane', () => {
 })
 
 test('draft and full frames share one exact aspect ratio', () => {
-  for (const [w, h, dpr] of [[784, 856, 1], [1093, 1001, 2], [1500, 1200, 2], [65, 64, 1]] as const) {
+  for (const [w, h, dpr] of [
+    [784, 856, 1],
+    [1093, 1001, 2],
+    [1500, 1200, 2],
+    [65, 64, 1],
+  ] as const) {
     const s = frameSizes(w, h, dpr)
     assert.equal(s.draft.width * s.full.height, s.draft.height * s.full.width, `${w}x${h}`)
     assert.ok(s.css.width >= w && s.css.height >= h && s.css.width - w < 8 && s.css.height - h < 8)

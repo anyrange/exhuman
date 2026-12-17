@@ -12,7 +12,9 @@ mkdirSync(p.home, {recursive: true, mode: 0o700})
 
 function log(line: string) {
   const text = `${new Date().toISOString()} ${line}\n`
-  try { appendFileSync(p.daemonLog, text) } catch {}
+  try {
+    appendFileSync(p.daemonLog, text)
+  } catch {}
 }
 
 const seconds = (name: string, fallback: number) => {
@@ -22,7 +24,7 @@ const seconds = (name: string, fallback: number) => {
 
 async function main() {
   const existing = await readDaemonFile()
-  if (existing && existing.pid !== process.pid && await healthy(existing)) {
+  if (existing && existing.pid !== process.pid && (await healthy(existing))) {
     log(`another daemon (pid ${existing.pid}) is already running on port ${existing.port}; exiting`)
     return
   }
@@ -40,7 +42,15 @@ async function main() {
   }
   const address = server.address()
   const port = typeof address === 'object' && address ? address.port : preferred
-  const info = {pid: process.pid, port, token, url: `http://127.0.0.1:${port}`, api: API_VERSION, startedAt: new Date().toISOString(), home: p.home}
+  const info = {
+    pid: process.pid,
+    port,
+    token,
+    url: `http://127.0.0.1:${port}`,
+    api: API_VERSION,
+    startedAt: new Date().toISOString(),
+    home: p.home,
+  }
   await writeFile(p.daemonFile, JSON.stringify(info, null, 2), {mode: 0o600})
   log(`daemon listening on ${info.url} (pid ${process.pid})`)
 
@@ -75,7 +85,12 @@ async function main() {
         manager.sessions.delete(session.name)
       }
     }
-    if (manager.idleShutdownSeconds && !manager.sessions.size && !manager.viewers && now - manager.lastActivity > manager.idleShutdownSeconds * 1000) {
+    if (
+      manager.idleShutdownSeconds &&
+      !manager.sessions.size &&
+      !manager.viewers &&
+      now - manager.lastActivity > manager.idleShutdownSeconds * 1000
+    ) {
       await manager.shutdown(`idle for ${manager.idleShutdownSeconds}s`)
     }
   }, 15000).unref()

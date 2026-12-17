@@ -15,7 +15,9 @@ export function App() {
   const route = useRoute()
   const [palette, setPalette] = useState(false)
   const [everOnline, setEverOnline] = useState(false)
-  useEffect(() => { if (status === 'online') setEverOnline(true) }, [status])
+  useEffect(() => {
+    if (status === 'online') setEverOnline(true)
+  }, [status])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -29,7 +31,15 @@ export function App() {
   }, [])
 
   if (status === 'signed-out') return <SignedOut />
-  if (!everOnline) return status === 'offline' ? <><ConnectionBanner /><Splash offline /></> : <Splash />
+  if (!everOnline)
+    return status === 'offline' ? (
+      <>
+        <ConnectionBanner />
+        <Splash offline />
+      </>
+    ) : (
+      <Splash />
+    )
 
   return (
     <div className="app">
