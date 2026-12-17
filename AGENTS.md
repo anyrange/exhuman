@@ -88,7 +88,7 @@ environment above it would change the assets every checkout shares. Only stop da
 (`exh daemon.stop` with your `EXH_HOME`).
 
 Golden runs, `test:exh` and the benchmark ignore your `EXH_HOME`: each starts a daemon of its own in
-a temporary home, so it tests the code as it is now and not a daemon from before your edit. They
+a home of its own, so it tests the code as it is now and not a daemon from before your edit. They
 take turns through a lock in `~/.exhuman/locks`, because there is one GPU.
 
 ## The three gates
@@ -97,10 +97,11 @@ Run these before every commit, in order:
 
 1. **`vp check`** and **`vp run typecheck`**: formatting, lint and types.
 2. **`vp run test:public`** (and `vp run test` when you have the assets). With assets, the engine
-   tests in [`known-failures.json`](packages/engine/test/support/known-failures.json) already
-   failed before the workspace restructure; the run fails on any other failure and on a listed test that passes, so remove
-   tests from the list when you fix them and never add one. Engine tests that read the assets must be detectable (their imports reach `src/epic/tables.js`, or the
-   file has a `// @needs-assets` line), so the suite stays green without them.
+   tests in [`known-failures.json`](packages/engine/test/support/known-failures.json) already failed
+   before the workspace restructure. The run fails on any other failure and on a listed test that
+   passes, so remove tests from the list when you fix them and never add one. Engine tests that read
+   the assets must be detectable (their imports reach `src/epic/tables.js`, or the file has a
+   `// @needs-assets` line), so the suite stays green without them.
 3. **`vp run assets:audit --source-only`** (plus `vp run licenses:check` when dependencies or
    notices change). For packaging changes, build and run `vp run assets:audit` to check the outputs.
 
