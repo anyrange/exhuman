@@ -1,7 +1,7 @@
 import {unzipSync} from 'fflate'
 
 const limit=256e6
-const extensions=/\.(humanoit|ultrahuman|forma)$/i
+const extensions=/\.(exhuman|humanoit|ultrahuman|forma)$/i
 const problem=(status,message)=>Object.assign(Error(message),{status})
 const conflict=()=>problem(409,'The project changed on disk. Reopen it or save a copy with a different name.')
 function valid(file){

@@ -23,6 +23,7 @@ const MIME: Record<string, string> = {
   '.obj': 'text/plain',
   '.csv': 'text/csv',
   '.zip': 'application/zip',
+  '.exhuman': 'application/zip',
   '.humanoit': 'application/zip',
   '.json': 'application/json',
 }

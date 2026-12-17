@@ -634,6 +634,7 @@ export async function readProject(bytes,library,{referencesOnly=false,faceOnly=f
   if(referencesOnly)throw Error('Choose a bundled project with reference images.')
   return normalizeProject(readDocument(bytes),library)
 }
-export const projectExtension='.humanoit'
-export const projectTypes=projectExtension+',.ultrahuman,.forma'
+// exhuman writes .exhuman and still opens projects saved by Humanoit and its earlier names.
+export const projectExtension='.exhuman'
+export const projectTypes=projectExtension+',.humanoit,.ultrahuman,.forma'
 export const projectFilename=s=>slug(s.name)+projectExtension

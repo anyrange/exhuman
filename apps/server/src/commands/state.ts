@@ -13,7 +13,7 @@ export const stateCommands = [
     mcp: true,
     summary: 'Read the editor state (the project JSON), optionally one dotted path, pruned to a depth.',
     description: [
-      'The state is the same JSON a .humanoit project stores (ctx.s). Top-level keys include:',
+      'The state is the same JSON a .exhuman project stores (ctx.s). Top-level keys include:',
       'targets (pinned body measurements by control id), detail, pose, angles, head (face values, expression),',
       'digits, look (skin, hair, eyes, lighting...), wardrobe (garments), camera, attachments.',
       'Use --path look.hairColor or --path wardrobe.items.0 and --depth to keep responses small.',
@@ -173,7 +173,7 @@ export const stateCommands = [
           {id: 'maps', name: 'Material maps (ZIP)'},
           {id: 'faceMaps', name: 'Face maps (ZIP)'},
           {id: 'assembly', name: 'Local assembly (ZIP)'},
-          {id: 'project', name: 'Editable project (.humanoit)'},
+          {id: 'project', name: 'Editable project (.exhuman)'},
         ],
       }
       if (input.kind) return {[input.kind]: all[input.kind]}

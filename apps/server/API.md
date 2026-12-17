@@ -220,7 +220,7 @@ events.addEventListener('state.changed', async () => {
 ### `GET /v1/files?path=<absolute path>`
 Streams a file the daemon produced (renders, exports, saves) or anything under
 `~/.exhuman/renders` and `~/.exhuman/exports`. Content types: png, jpeg, webp,
-glb, obj, csv, zip, humanoit. Other paths are refused. Add `&download=1` for a
+glb, obj, csv, zip, exhuman, humanoit. Other paths are refused. Add `&download=1` for a
 `Content-Disposition: attachment` header (a browser download keeps the file name).
 
 ### `POST /v1/shutdown`

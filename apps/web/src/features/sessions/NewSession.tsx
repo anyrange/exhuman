@@ -1,4 +1,4 @@
-// Open a session: a new character from a preset, or a saved .humanoit project.
+// Open a session: a new character from a preset, or a saved .exhuman project.
 import {useState} from 'react'
 import {run} from '../../api/http.ts'
 import {openSession} from '../../lib/route.ts'
@@ -90,11 +90,11 @@ export function NewSession({initialName}: {initialName?: string}) {
             id="ns-path"
             className="mono"
             value={path}
-            placeholder="/Users/me/characters/hero.humanoit"
+            placeholder="/Users/me/characters/hero.exhuman"
             onChange={e => setPath(e.target.value)}
             spellCheck={false}
           />
-          <p className="field-help">Absolute path on this computer: .humanoit, .ultrahuman or .forma.</p>
+          <p className="field-help">Absolute path on this computer: .exhuman, .humanoit, .ultrahuman or .forma.</p>
         </div>
       )}
       <Button type="submit" variant="primary" disabled={opening || !validName || (source === 'file' && !path.trim())}>

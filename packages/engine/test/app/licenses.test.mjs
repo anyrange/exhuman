@@ -28,7 +28,7 @@ test('Editor notices link to local credits and distinguish separately installed 
     assert.doesNotMatch(read(file),/license-strip|startup-credit/)
   }
   for(const file of ['src/app/dialogs.js','src/app/nixie/project-dialogs.js']){
-    assert.match(read(file),/About Humanoit.*showAbout/)
+    assert.match(read(file),/About exhuman.*showAbout/)
   }
   assert.match(read('src/app/about.js'),/licenses\/index\.html/)
   const credits=read('public/licenses/index.html')

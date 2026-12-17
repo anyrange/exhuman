@@ -234,7 +234,7 @@ export function faceLibrary(ctx){
       captureFace(s)
       return s
     })
-    if(source&&list.isConnected)nameFace(source,chosen.name.replace(/\.(humanoit|ultrahuman|forma)$/i,''))
+    if(source&&list.isConnected)nameFace(source,chosen.name.replace(/\.(exhuman|humanoit|ultrahuman|forma)$/i,''))
   }
   const tools=div('saved-face-actions',
     button('Import face',()=>file.click(),'FileUp','link','Copy the active face from another Humanoit project'),

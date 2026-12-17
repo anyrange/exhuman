@@ -122,7 +122,7 @@ test('edit, undo, snapshot, batch rollback, save/reopen, render and export', asy
   assert.equal((await ok(['-s', A, 'session.info'])).stateHash, edited)
 
   // Save, reopen in another session, same state.
-  const project = join(dir, 'look.humanoit')
+  const project = join(dir, 'look.exhuman')
   const saved = await ok(['-s', A, 'session.save', project])
   assert.equal(saved.stateHash, edited)
   const reopened = await ok(['session.open', B, '--path', project, '--replace'])

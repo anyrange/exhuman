@@ -35,7 +35,7 @@ export function ExportPanel({session}: {session: string}) {
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<Result | null>(null)
   const [savePath, setSavePath] = useState('')
-  const defaultSave = info?.savedPath ?? (status ? `${status.home}/exports/${session}/${session}.humanoit` : '')
+  const defaultSave = info?.savedPath ?? (status ? `${status.home}/exports/${session}/${session}.exhuman` : '')
 
   const exportNow = async () => {
     setBusy(true)
@@ -107,7 +107,7 @@ export function ExportPanel({session}: {session: string}) {
       </Section>
       <Section title="Project">
         <div className="field">
-          <label htmlFor="save-path">Save as .humanoit</label>
+          <label htmlFor="save-path">Save as .exhuman</label>
           <input
             id="save-path"
             className="mono"

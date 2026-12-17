@@ -44,8 +44,8 @@ function projectList(ctx,anchor){
 export function projectBar(ctx){
   const logo=attr(h('img'),{alt:'',src:'./humanoit.png'})
   const openMenu=e=>ctx.menu(e.currentTarget)
-  const brand=attr(button('',openMenu,'','brand','File menu'),{'aria-haspopup':'menu','aria-label':'Humanoit menu'})
-  brand.append(logo,h('strong','pg-brand-name','Humanoit',span('',' Editor')))
+  const brand=attr(button('',openMenu,'','brand','File menu'),{'aria-haspopup':'menu','aria-label':'exhuman menu'})
+  brand.append(logo,h('strong','pg-brand-name','exhuman',span('',' Editor')))
   const menu=attr(tool('Menu','Project menu',openMenu,'file-menu'),{'aria-haspopup':'menu',title:'File menu'})
   const name=attr(h('input','project-name'),{'aria-label':'Project name',maxlength:80,spellcheck:false})
   const tabs=attr(div('pg-project-tabs'),{'aria-label':'Open projects',role:'group'})
@@ -123,7 +123,7 @@ export function projectBar(ctx){
       el.classList.toggle('active',p.current)
       if(label.ariaCurrent!==String(p.current))label.ariaCurrent=String(p.current)
       if(p.current){
-        const title=p.name+' · Humanoit Editor'
+        const title=p.name+' · exhuman Editor'
         if(document.title!==title)document.title=title
         if(selected!==p.session){
           selected=p.session

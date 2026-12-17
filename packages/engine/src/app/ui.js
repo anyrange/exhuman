@@ -22,7 +22,7 @@ export function pressed(el,value){
   return el
 }
 export const fmt=(v,k=2)=>Number.isFinite(v)?Number(v).toFixed(k):'—'
-export const slug=s=>s.trim().replace(/[^\p{L}\p{N} ._-]+/gu,' ').trim().replace(/\s+/g,'-').slice(0,70)||'Humanoit'
+export const slug=s=>s.trim().replace(/[^\p{L}\p{N} ._-]+/gu,' ').trim().replace(/\s+/g,'-').slice(0,70)||'exhuman'
 export function button(label,action,ico='',cls='',tip=''){
   const el=h('button',cls,ico&&icon(ico),label&&span('',label))
   el.type='button'

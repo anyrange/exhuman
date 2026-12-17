@@ -30,12 +30,12 @@ export const sessionCommands = [
     scope: 'daemon',
     readOnly: false,
     mcp: true,
-    summary: 'Open a session: a new character from a preset, a .humanoit project file, or resume a parked one.',
+    summary: 'Open a session: a new character from a preset, a .exhuman project file, or resume a parked one.',
     description: [
       'Starts (or reuses) the warm daemon, loads the editor in a headless browser page and waits until the character is ready.',
       'With only a name, an existing parked or crashed session resumes from its last journaled state.',
       'Presets: "asian" (Petite, the starter body with its outfit) and "neutral" (the unmodified MetaHuman solver body).',
-      'Use --path to open a project saved with session.save or by Humanoit (.humanoit/.ultrahuman/.forma).',
+      'Use --path to open a project saved with session.save (.exhuman) or by Humanoit (.humanoit/.ultrahuman/.forma).',
     ].join('\n'),
     input: z.object({
       name: sessionName.optional().describe('Session name (default: --session / EXH_SESSION / "default")'),
@@ -51,7 +51,7 @@ export const sessionCommands = [
     examples: [
       {cli: 'session.open --name hero', input: {name: 'hero'}},
       {cli: 'session.open --name hero --preset neutral --replace true'},
-      {cli: 'session.open --name hero2 --path ./hero.humanoit'},
+      {cli: 'session.open --name hero2 --path ./hero.exhuman'},
     ],
     batchable: false,
     async run(env, input) {
@@ -161,13 +161,13 @@ export const sessionCommands = [
     scope: 'session',
     readOnly: true,
     mcp: true,
-    summary: 'Write the character as a .humanoit project file (Humanoit-compatible ZIP).',
+    summary: 'Write the character as a .exhuman project file (a ZIP that Humanoit can also open).',
     description:
       'The file contains project.json plus any attached assets, exactly as Humanoit\'s "Editable project" export. Reopen with `session.open --path`.',
-    input: z.object({path: filePath.describe('Destination .humanoit file')}),
+    input: z.object({path: filePath.describe('Destination .exhuman file')}),
     output: z.object({path: z.string(), bytes: z.number(), stateHash: z.string()}),
     positional: ['path'],
-    examples: [{cli: '--session hero session.save ./hero.humanoit'}],
+    examples: [{cli: '--session hero session.save ./hero.exhuman'}],
     async run(env, input) {
       const path = abs(input.path, env.cwd)
       const {base64} = (await env.page((h: any) => h.saveProject())) as {base64: string}

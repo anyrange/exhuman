@@ -1,5 +1,5 @@
 import {launcher,saveAs,unsavedChanges} from './nixie/project-dialogs.js'
-import {bundle,readProject,listProjects,rememberSavedProject,normalizeProject,saveOutfit,forkProjectHistory} from './storage.js'
+import {bundle,readProject,listProjects,rememberSavedProject,normalizeProject,saveOutfit,forkProjectHistory,projectExtension} from './storage.js'
 import {engineFor,stateFor} from './runtime.js'
 import {resetPoint} from './reset.js'
 import {thumbnail} from './photo.js'
@@ -99,7 +99,7 @@ export function projectWorkspace(ctx){
     let message='',retry=false
     if(!asNew&&file&&folderId!==projectStore.id){
       message='This project belongs to another folder. Save a new copy here.'
-    }else if(!asNew&&file?.endsWith('.humanoit')){
+    }else if(!asNew&&file?.endsWith(projectExtension)){
       try{await write(file,version,undefined,folderId);return true}
       catch(e){
         if(e.status!==409&&projectStore.connected!==false){ctx.error(e);return false}
@@ -109,7 +109,7 @@ export function projectWorkspace(ctx){
     }
     const name=asNew&&file?ctx.s.name.slice(0,75)+' copy':ctx.s.name
     return saveAs(name,value=>{
-      const target=value+'.humanoit'
+      const target=value+projectExtension
       // A permission retry may update the original file only. Save As and
       // folder changes always create a new file, even for an identical name.
       const expected=retry&&target===file&&folderId===projectStore.id?version:null

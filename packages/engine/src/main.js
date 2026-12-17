@@ -10,7 +10,7 @@ const title=s=>names[s]??s[0].toUpperCase()+s.slice(1)
 async function start(){
   const body=await loadEpic({native:true})
   $('#app').innerHTML=`
-  <header><img src="./humanoit.png" alt=""><b>Humanoit</b><i></i><span>Body Studio</span><div class="grow"></div><button id="reset">Reset</button><button id="save">Save body</button></header>
+  <header><img src="./humanoit.png" alt=""><b>exhuman</b><i></i><span>Body Studio</span><div class="grow"></div><button id="reset">Reset</button><button id="save">Save body</button></header>
   <div id="stage"><div id="view"></div>
     <div id="top"><select id="poses" aria-label="Pose">${poseChoices(poses).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('')}</select><button id="fit">Fit view</button><label style="display:flex;align-items:center;background:white;padding:8px 12px;border-radius:9px;white-space:nowrap;gap:6px"><input type="checkbox" id="clothing">Show clothing</label></div>
     <div id="base">${presetsFor('epic').map(k=>'<button data-key="'+k+'">'+title(k)+'</button>').join('')}</div>
@@ -102,7 +102,7 @@ async function start(){
   $('#reset').onclick=()=>reset(current)
   $('#fit').onclick=v.frame
   $('#save').onclick=()=>{
-    download(localStorage.getItem('forma.preview.3'),'Humanoit-'+title(current)+'.json','application/json')
+    download(localStorage.getItem('forma.preview.3'),'exhuman-'+title(current)+'.json','application/json')
   }
   $('#poses').onchange=e=>{pose=e.target.value;update(true)}
   document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>reset(b.dataset.key))

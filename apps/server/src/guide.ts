@@ -16,7 +16,7 @@ the workflow.
    \`exh setup --accept-terms\`. Never accept on someone's behalf. \`exh setup --check\`
    never downloads.
 3. \`exh session.open --preset asian\` (Petite starter) or \`--preset neutral\`, or
-   \`exh session.open --path look.humanoit\` to open a saved project.
+   \`exh session.open --path look.exhuman\` to open a saved project.
 
 ## Sessions
 
@@ -90,7 +90,7 @@ changed with small before/after values. Each one is one undo step.
 - Character exports carry the Epic/Unreal Engine licence notice; it is returned in
   \`notices\`. Pass it on to the person: exported MetaHuman-derived files may only be
   used under those terms.
-- \`session.save --path look.humanoit\` saves a project; \`session.open --path\` reopens it.
+- \`session.save --path look.exhuman\` saves a project; \`session.open --path\` reopens it.
 
 ## Errors
 

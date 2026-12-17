@@ -81,7 +81,7 @@ export async function templatePackage(rest,neutral){
     'In a DCC, edit the neutral shape, keeping each part’s vertex order or original UVs.',
     'Keep the four face parts together when applying a transform.',
     'Choose Conform mesh to reopen individual OBJ files. Use the full mesh or separate parts.',
-    'For editable poses and materials, keep your .humanoit project.',
+    'For editable poses and materials, keep your .exhuman project.',
     ...epicExportNotice
   ].join('\n'))
   return zipSync(files,{level:3})

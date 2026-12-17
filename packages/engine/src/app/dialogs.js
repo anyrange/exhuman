@@ -111,7 +111,7 @@ export function bindDialogs(ctx){
     ['Settings','Settings',()=>ctx.preferences(),'⌘,'],
     ['Change body engine','SwitchCamera',()=>ctx.changeEngine()],
     ['Shortcuts and help','CircleHelp',()=>ctx.help(),'?'],
-    ['About Humanoit','Info',showAbout]
+    ['About exhuman','Info',showAbout]
   ])
   ctx.presetMenu=(anchor,id)=>menu(anchor,[
     ['Open preset','FolderOpen',()=>ctx.loadCard(id)],
@@ -130,7 +130,7 @@ export function bindDialogs(ctx){
   ])
   ctx.preferences=page=>settingsDialog(ctx,page)
   ctx.help=()=>{
-    const {main}=modal('Using Humanoit Editor')
+    const {main}=modal('Using exhuman Editor')
     const table=div('key-list')
     for(const [action,key] of [['Pan','Drag the preview'],['Orbit','Drag the gizmo or Alt + drag'],['Zoom','Wheel / pinch'],['Axis gizmo','Click an axis to snap'],['Axis views','1 Front · 3 Side · 7 Top'],['Opposite view','Shift + 1 / 3 / 7'],['Switch projection','5'],['Frame body','F'],['Find controls','I · Hover or tap the model · Esc to exit'],['Turntable','Space'],['Maximize viewport','Tab'],['Edit landmark depth','Shift + drag'],['Pin a sculpt point','Alt + click'],['Adjust a value','Drag · Shift for fine control'],['Enter a value','Click the number'],['Reset one slider','Click ↺ or double-click its label'],['Reset a section','Reset Body, Face, etc.'],['Reset all edits','Reset all · Undo to reverse'],['Undo & redo','⌘Z  ·  ⇧⌘Z'],['Save project','⌘S'],['Save as…','⇧⌘S'],['Open project','⌘O'],['Settings','⌘,']])
       table.append(div('line',span('',action),h('kbd','',key)))

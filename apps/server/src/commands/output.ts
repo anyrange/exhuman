@@ -243,7 +243,7 @@ export const outputCommands = [
       '  csv        all body measurements, face distances and the survey report',
       '  maps       material texture ZIP; faceMaps: face texture ZIP',
       '  assembly   ZIP with GLB, project, measurements, preview and Creator records',
-      '  project    .humanoit editable project (same as session.save)',
+      '  project    .exhuman editable project (same as session.save)',
       'The upstream confirmation dialogs are bypassed; their licence notices are returned in `notices`.',
     ].join('\n'),
     input: z.object({
@@ -272,7 +272,7 @@ export const outputCommands = [
         notices: string[] = []
       if (input.format === 'project') {
         const project = (await env.page((h: any) => h.saveProject())) as {name: string; base64: string}
-        name = (project.name || 'character').replace(/[^\w.-]+/g, '-').toLowerCase() + '.humanoit'
+        name = (project.name || 'character').replace(/[^\w.-]+/g, '-').toLowerCase() + '.exhuman'
         base64 = project.base64
       } else {
         if (input.format === 'animation') {

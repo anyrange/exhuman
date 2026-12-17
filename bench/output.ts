@@ -172,14 +172,14 @@ export async function outputSection(ctx: Ctx) {
     ['glb', {resolution: 1024}, 'glb --resolution 1024'],
     ['obj', {}, 'obj'],
     ['csv', {}, 'csv (measurements)'],
-    ['project', {}, 'project (.humanoit)'],
+    ['project', {}, 'project (.exhuman)'],
   ]
   for (const [format, extra, label] of formats) {
     let bytes = 0,
       glb: any = null
     const m = await bench(
       async i => {
-        const ext = format === 'project' ? 'humanoit' : format
+        const ext = format === 'project' ? 'exhuman' : format
         const path = join(exports, `export-${format}${extra.resolution ?? ''}-${i & 1}.${ext}`)
         const r = await timed(d, 'export', {format, out: path, ...extra}, S)
         bytes = r.result.bytes

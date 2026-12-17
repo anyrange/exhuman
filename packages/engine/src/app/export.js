@@ -57,7 +57,7 @@ async function exportStill(ctx,kind){
   if(kind==='animation'){
     const {exportAnimation}=await import('../rig/local.js')
     const bytes=await exportAnimation(ctx,name,animationReport)
-    if(clothing)ctx.notify(wardrobeNote(animation)+(animation.included.length?' Live cloth and skin response stay in Humanoit.':''))
+    if(clothing)ctx.notify(wardrobeNote(animation)+(animation.included.length?' Live cloth and skin response stay in the editor.':''))
     return download(bytes,name+'-animation.glb','model/gltf-binary')
   }
   if(isCharacterFile(kind)){
@@ -94,13 +94,13 @@ async function exportStill(ctx,kind){
     }
     files['README.txt']=strToU8([
         s.name,'',
-        files['project.json']?'Open this ZIP in Humanoit to edit the shape. Rebuild the animation rig in Pose if needed.':
-          'Keep the original Humanoit project to edit this imported identity. Its source files are excluded from this assembly.',
+        files['project.json']?'Open this ZIP in exhuman to edit the shape. Rebuild the animation rig in Pose if needed.':
+          'Keep the original project to edit this imported identity. Its source files are excluded from this assembly.',
         'character.glb is a Y-up rig in metres. The visible pose is its bind pose.',
         'It has four influences per vertex and a texture atlas. Pose corrections are baked at the current pose.',
         ...(clothing?['character.glb wardrobe · '+wardrobeNote(posed),
           'Posed garments use the committed drape, approximate skin weights and standard materials.',
-          'Stocking maps carry committed damage. Live tears, fabric highlights, cloth motion and skin response stay in Humanoit.']:[]),
+          'Stocking maps carry committed damage. Live tears, fabric highlights, cloth motion and skin response stay in the editor.']:[]),
         ...(isRigged(s)?['animation.glb uses a neutral bind and 1,185 joints. Use expression shapes separately from joint animation.',
         ...(clothing?['animation.glb wardrobe · '+wardrobeNote(animation)]:[]),
         ...(animation?.included.length?['Fitted stockings share the body skeleton. Extreme poses may need corrective shapes.']:[]),
@@ -117,7 +117,7 @@ async function exportStill(ctx,kind){
     return saved
   }
   const bytes=await glb(ctx.stage,name,ctx.resolution,null,posedOptions)
-  if(clothing)ctx.notify(wardrobeNote(posed)+' Posed bind. Live cloth and skin response stay in Humanoit.')
+  if(clothing)ctx.notify(wardrobeNote(posed)+' Posed bind. Live cloth and skin response stay in the editor.')
   return download(bytes,name+'.glb','model/gltf-binary',{covered:s.engine==='epic'})
   })
 }

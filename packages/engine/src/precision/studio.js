@@ -401,7 +401,7 @@ function header(){
     doc=parseFace(JSON.parse(await f.text()),head);expression='';header();update()
   }))
   const exp=tool('Download','Export face',()=>download(JSON.stringify(doc,null,2),doc.name+'.face.json','application/json'))
-  const brand=div('brand',attr(h('img'),{src:'./humanoit.png',alt:'',width:24,height:24}),'Humanoit',span('','Face Studio'))
+  const brand=div('brand',attr(h('img'),{src:'./humanoit.png',alt:'',width:24,height:24}),'exhuman',span('','Face Studio'))
   title.onchange=()=>{doc.name=title.value.trim()||'Untitled face';update()}
   const preset=faceSelect('Base identity',{...head.presets,...head.nativePresets},selectedPreset(doc.head),v=>{
     if(head.presets[v]?.settings||allPresets[doc.head.recipe]?.settings||allPresets[doc.head.preset]?.settings){

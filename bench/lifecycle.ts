@@ -139,13 +139,13 @@ export async function lifecycleSection(ctx: Ctx) {
 
   const dir = join(ctx.art, 'projects')
   await mkdir(dir, {recursive: true})
-  const save = await bench(i => timed(d, 'session.save', {path: join(dir, `save-${i & 1}.humanoit`)}, P), {
+  const save = await bench(i => timed(d, 'session.save', {path: join(dir, `save-${i & 1}.exhuman`)}, P), {
     n: N.cheap,
     warmup: N.warmup,
   })
   out.rows.push({
     id: 'save',
-    label: 'session.save (.humanoit project)',
+    label: 'session.save (.exhuman project)',
     includes: `${HTTP}. Editor bundles the project ZIP, base64 to the daemon, file write`,
     client: save.client,
     server: save.server,

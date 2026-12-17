@@ -16,7 +16,7 @@ tools (`exh mcp`) when they are connected, otherwise the CLI. Both share session
    only they can accept (`exh setup --accept-terms`). Never accept for them.
 2. Pick a unique session name for your task and use it on every call:
    `exh --session hero session.open --preset asian` (Petite) or `--preset neutral`,
-   or `--path file.humanoit` to continue a saved project.
+   or `--path file.exhuman` to continue a saved project.
 3. Read `exh guide` once (also the MCP server instructions). `exh describe <command>`
    gives exact arguments and JSON schemas; `exh catalog.list <kind>` gives valid ids.
 
@@ -32,7 +32,7 @@ tools (`exh mcp`) when they are connected, otherwise the CLI. Both share session
   Open the PNG and judge it; numbers alone do not show whether the character looks right.
 - Wrong turn: `undo`, or `snapshot.restore <name>` (exact).
 - Several dependent edits: `exh run steps.json` (atomic; rolls back on any failure).
-- Deliver: `session.save --path out.humanoit`, `export glb --out out.glb`.
+- Deliver: `session.save --path out.exhuman`, `export glb --out out.glb`.
 
 ## Speed (measured, see exhuman/bench/RESULTS.md)
 

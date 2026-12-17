@@ -94,7 +94,7 @@ export async function chooseFolder(){
   if(window.showDirectoryPicker){
     const dir=await window.showDirectoryPicker({id:'humanoit-import',mode:'read'})
     for await(const handle of dir.values()){
-      if(handle.kind==='file'&&/\.(humanoit|ultrahuman|forma)$/i.test(handle.name))
+      if(handle.kind==='file'&&/\.(exhuman|humanoit|ultrahuman|forma)$/i.test(handle.name))
         files.push({path:dir.name+'/'+handle.name,external:await handle.getFile()})
     }
   }else{
@@ -107,7 +107,7 @@ export async function chooseFolder(){
     })
     if(!picked)return null
     for(const external of picked){
-      if(/\.(humanoit|ultrahuman|forma)$/i.test(external.name))files.push({external,path:external.webkitRelativePath})
+      if(/\.(exhuman|humanoit|ultrahuman|forma)$/i.test(external.name))files.push({external,path:external.webkitRelativePath})
     }
   }
   return files.map(({external,path})=>({external,path,name:external.name.replace(/\.[^.]+$/,''),updated:external.lastModified}))
