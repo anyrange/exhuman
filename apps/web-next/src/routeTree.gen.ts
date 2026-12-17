@@ -14,6 +14,7 @@ import { Route as SSessionRouteImport } from "./routes/s.$session"
 import { Route as SSessionIndexRouteImport } from "./routes/s.$session.index"
 import { Route as SSessionSectionRouteImport } from "./routes/s.$session.$section"
 import { Route as SSessionBodyRouteImport } from "./routes/s.$session.body"
+import { Route as SSessionClothingRouteImport } from "./routes/s.$session.clothing"
 import { Route as SSessionHairRouteImport } from "./routes/s.$session.hair"
 
 const IndexRoute = IndexRouteImport.update({
@@ -41,6 +42,11 @@ const SSessionBodyRoute = SSessionBodyRouteImport.update({
   path: "/body",
   getParentRoute: () => SSessionRoute,
 } as any)
+const SSessionClothingRoute = SSessionClothingRouteImport.update({
+  id: "/clothing",
+  path: "/clothing",
+  getParentRoute: () => SSessionRoute,
+} as any)
 const SSessionHairRoute = SSessionHairRouteImport.update({
   id: "/hair",
   path: "/hair",
@@ -52,6 +58,7 @@ export interface FileRoutesByFullPath {
   "/s/$session": typeof SSessionRouteWithChildren
   "/s/$session/$section": typeof SSessionSectionRoute
   "/s/$session/body": typeof SSessionBodyRoute
+  "/s/$session/clothing": typeof SSessionClothingRoute
   "/s/$session/hair": typeof SSessionHairRoute
   "/s/$session/": typeof SSessionIndexRoute
 }
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   "/": typeof IndexRoute
   "/s/$session/$section": typeof SSessionSectionRoute
   "/s/$session/body": typeof SSessionBodyRoute
+  "/s/$session/clothing": typeof SSessionClothingRoute
   "/s/$session/hair": typeof SSessionHairRoute
   "/s/$session": typeof SSessionIndexRoute
 }
@@ -68,6 +76,7 @@ export interface FileRoutesById {
   "/s/$session": typeof SSessionRouteWithChildren
   "/s/$session/$section": typeof SSessionSectionRoute
   "/s/$session/body": typeof SSessionBodyRoute
+  "/s/$session/clothing": typeof SSessionClothingRoute
   "/s/$session/hair": typeof SSessionHairRoute
   "/s/$session/": typeof SSessionIndexRoute
 }
@@ -78,6 +87,7 @@ export interface FileRouteTypes {
     | "/s/$session"
     | "/s/$session/$section"
     | "/s/$session/body"
+    | "/s/$session/clothing"
     | "/s/$session/hair"
     | "/s/$session/"
   fileRoutesByTo: FileRoutesByTo
@@ -85,6 +95,7 @@ export interface FileRouteTypes {
     | "/"
     | "/s/$session/$section"
     | "/s/$session/body"
+    | "/s/$session/clothing"
     | "/s/$session/hair"
     | "/s/$session"
   id:
@@ -93,6 +104,7 @@ export interface FileRouteTypes {
     | "/s/$session"
     | "/s/$session/$section"
     | "/s/$session/body"
+    | "/s/$session/clothing"
     | "/s/$session/hair"
     | "/s/$session/"
   fileRoutesById: FileRoutesById
@@ -139,6 +151,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SSessionBodyRouteImport
       parentRoute: typeof SSessionRoute
     }
+    "/s/$session/clothing": {
+      id: "/s/$session/clothing"
+      path: "/clothing"
+      fullPath: "/s/$session/clothing"
+      preLoaderRoute: typeof SSessionClothingRouteImport
+      parentRoute: typeof SSessionRoute
+    }
     "/s/$session/hair": {
       id: "/s/$session/hair"
       path: "/hair"
@@ -152,6 +171,7 @@ declare module "@tanstack/react-router" {
 interface SSessionRouteChildren {
   SSessionSectionRoute: typeof SSessionSectionRoute
   SSessionBodyRoute: typeof SSessionBodyRoute
+  SSessionClothingRoute: typeof SSessionClothingRoute
   SSessionHairRoute: typeof SSessionHairRoute
   SSessionIndexRoute: typeof SSessionIndexRoute
 }
@@ -159,6 +179,7 @@ interface SSessionRouteChildren {
 const SSessionRouteChildren: SSessionRouteChildren = {
   SSessionSectionRoute: SSessionSectionRoute,
   SSessionBodyRoute: SSessionBodyRoute,
+  SSessionClothingRoute: SSessionClothingRoute,
   SSessionHairRoute: SSessionHairRoute,
   SSessionIndexRoute: SSessionIndexRoute,
 }
