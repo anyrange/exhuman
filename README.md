@@ -145,6 +145,34 @@ Environment: `EXH_HOME` (state root, default `~/.exhuman`), `EXH_SESSION`,
 `EXH_CHROME_ARGS`, `EXH_SESSION_IDLE` (park after 1800 s), `EXH_DAEMON_IDLE`
 (stop after 1200 s), `EXH_ALLOWED_ORIGINS` (web UI CORS).
 
+## Performance
+
+Preliminary numbers from `npm run bench` on an Apple M4 (Metal), merged quick runs
+(small N; see [exhuman/bench/RESULTS.md](exhuman/bench/RESULTS.md) for every table,
+what each number includes, and how to re-run):
+
+| operation | p50 |
+|---|---:|
+| cold `exh session.open` (no daemon → ready session) | 3.6 s |
+| `session.open` with the daemon warm / resume a parked session | 2.7 s / 3.1 s |
+| reads (`state.get`, `body.params`, `body.measure`) | 1–6 ms |
+| `body.set` / `face.set` / `hair.set` / `clothing.add` (editor re-solve) | 290–400 ms |
+| `hair.color` / `clothing.dye` | 20–40 ms |
+| `undo`, `redo`, `snapshot.restore` (editor's own restore path) | ~400 ms |
+| `render` 768×1024 / 2048×2048 PNG | 59 / 161 ms |
+| frame route 384×512 / 768×1024 JPEG (orbit) | 37 / 30 frames/s |
+| `export glb` (2048 textures, ~60 MB) / `--resolution 1024` | 2.3 / 1.3 s |
+| same cheap command: HTTP kept-alive / MCP / fresh CLI process | 2.5 / 6.6 / 174 ms |
+| SwiftShader (no GPU) vs Metal: render 768×1024 | 80× slower |
+
+Headline task (open default character, set height and waist, hairstyle + colour,
+add and dye a garment, render, export GLB): exhuman CLI on a warm daemon 9.6 s in
+7 one-line commands vs 10.0 s for an upstream-style Playwright script of 55 lines
+(dev server already running) — both are dominated by the same editor work (page
+load, solver, GLB export). The difference is in the loop: changing one measurement
+and looking again takes 0.7 s over HTTP/MCP (0.9 s via CLI) on a live session vs
+6.3 s to re-run the script.
+
 ## What is not exposed, and why
 
 - **Companion pairing and the pairing MCP** (`mcp/server.mjs`, the in-editor

@@ -34,6 +34,19 @@ tools (`exh mcp`) when they are connected, otherwise the CLI. Both share session
 - Several dependent edits: `exh run steps.json` (atomic; rolls back on any failure).
 - Deliver: `session.save --path out.humanoit`, `export glb --out out.glb`.
 
+## Speed (measured, see exhuman/bench/RESULTS.md)
+
+- Keep one session per character and keep working in it: opening a session loads the
+  editor (~2.7 s warm, ~3.6 s with no daemon). Edits then cost 20–400 ms, reads a few ms.
+- In loops prefer MCP tools (or HTTP) over spawning `exh`: a CLI call adds ~0.17 s of
+  process start per command; MCP adds a few ms.
+- Renders are cheap on a GPU (768×1024 ≈ 60 ms, 2048² ≈ 160 ms, sheet ≈ 0.2 s): render
+  small to check, large only to deliver. Without a GPU (SwiftShader) renders take seconds.
+- `exh run` batches are for atomicity, not speed: the editor's work per edit dominates.
+  Do not put `render` inside a batch from the CLI (its result inlines the PNG).
+- `undo`/`snapshot.restore` take ~0.4 s (a full editor restore). `export glb` takes 2–5 s
+  and ~60 MB; `--resolution 1024` roughly halves both.
+
 ## Rules
 
 - Errors are `{error: {code, message, hint}}`. Follow the hint. `invalid_input` lists

@@ -116,7 +116,7 @@ Run one command. Body:
   that ends where it started removes the step. Use a fresh key per gesture.
 - `session` defaults to `"default"`. `cwd` resolves relative `out`/`path` inputs
   (default: the daemon's working directory); prefer absolute paths from a web client.
-- Response: `{"result": …}` — the command's output. Mutating session commands add
+- Response: `{"result": …}` — the command's output. The `X-Exh-Ms` header carries the time spent in the daemon (validation, queue, page work, journal), so clients can tell transport overhead from work. Mutating session commands add
   `{changed: [paths], revision, diff: [{path, from, to}]}`.
 - `render` / `render.sheet` return `{path, width, height, bytes, camera, …}`; with
   `"includeImage": true` the PNG is also inlined as `imageBase64`. Otherwise fetch

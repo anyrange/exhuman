@@ -92,7 +92,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2)
   const b = args.indexOf('--baseline')
   const baseline = b >= 0 ? JSON.parse(await readFile(args[b + 1]!, 'utf8')) : null
-  const file = args.find((a, i) => !a.startsWith('--') && i !== b + 1)
+  const file = args.find((a, i) => !a.startsWith('--') && (b < 0 || i !== b + 1))
   if (!file) { process.stderr.write('usage: node exhuman/bench/report.ts results.json [--baseline before.json]\n'); process.exit(2) }
   process.stdout.write(renderReport(JSON.parse(await readFile(file, 'utf8')), baseline))
 }
