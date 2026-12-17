@@ -142,7 +142,7 @@ export const outputCommands = [
       resolution: z.number().int().refine(v => [512, 1024, 2048, 4096].includes(v), 'Use 512, 1024, 2048 or 4096').optional()
         .describe('Texture size for glb/maps/assembly (default: editor setting, 2048)'),
     }),
-    output: z.object({path: z.string(), format: z.string(), bytes: z.number(), notices: z.array(z.string())}),
+    output: z.object({path: z.string(), format: z.string(), bytes: z.number(), notices: z.array(z.string()), glb: z.any().optional().describe('Structure of GLB exports: meshes, skins, joint counts, materials, animations')}),
     positional: ['format'],
     notices: [EPIC_NOTICE],
     examples: [{cli: '--session hero export glb --out hero.glb'}, {cli: '--session hero export csv'}],
@@ -166,7 +166,13 @@ export const outputCommands = [
       const path = await env.services.outputPath('exports', env.session.name, input.out, env.cwd, name)
       await writeFile(path, bytes)
       env.session.emit('export', {path, format: input.format})
-      return {path, format: input.format, bytes: bytes.length, notices: input.format === 'csv' ? notices : [EPIC_NOTICE, ...notices]}
+      const result: Record<string, unknown> = {path, format: input.format, bytes: bytes.length, notices: input.format === 'csv' ? notices : [EPIC_NOTICE, ...notices]}
+      if (name.endsWith('.glb')) {
+        const {inspectGlb} = await import('../glb.ts')
+        const {meshNames, ...glb} = inspectGlb(bytes)
+        result.glb = {...glb, meshNames: meshNames.slice(0, 40)}
+      }
+      return result as any
     },
   }),
 ]

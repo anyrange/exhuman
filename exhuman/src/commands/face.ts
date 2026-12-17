@@ -105,7 +105,7 @@ export const faceCommands = [
     },
   }),
   command({
-    name: 'eyes.set', group: 'face', scope: 'session', readOnly: false, mcp: true,
+    name: 'eyes.set', group: 'face', scope: 'session', readOnly: false,
     summary: 'Procedural eye look: eyeColor (#hex), iris/pupil size, ring, veins, wetness, ... per side.',
     description: 'Keys: eyeColor, eyeInnerColor (#hex); eyeInnerMix, eyeIris, eyePupil, eyeRing, eyeRotation, eyeFibres, eyeFractal, eyeCrypts, eyeFurrows, eyeRelief, eyeSeed, eyeVeins, eyeVesselReach, eyeIrisDepth, eyeWetness (numbers). Switches the eyes to the procedural (studio) source.',
     input: z.object({
@@ -186,7 +186,7 @@ export const faceCommands = [
     },
   }),
   command({
-    name: 'makeup.set', group: 'face', scope: 'session', readOnly: false, mcp: true,
+    name: 'makeup.set', group: 'face', scope: 'session', readOnly: false,
     summary: 'Creator makeup: Foundation, Eyes, Blush, Lips layers (type, #hex colors, intensity/roughness/opacity 0..1).',
     description: [
       'Types — Eyes: None, ThinLiner, SoftSmokey, FullThinLiner, CatEye, PandaSmudge, DramaticSmudge, DoubleMod, ClassicBar;',

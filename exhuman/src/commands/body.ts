@@ -142,7 +142,7 @@ export const bodyCommands = [
     },
   }),
   command({
-    name: 'body.detail', group: 'body', scope: 'session', readOnly: false, mcp: true,
+    name: 'body.detail', group: 'body', scope: 'session', readOnly: false,
     summary: 'Shape breasts or glutes (size, projection, lift, ...), their soft-tissue physics, or muscle definition.',
     description: 'Keys come from body.params → detail. Values are percentages in each control\'s range. --side left|right|both (default both).',
     input: z.object({

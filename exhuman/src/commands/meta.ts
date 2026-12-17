@@ -96,7 +96,7 @@ export const metaCommands = [
     name: 'doctor', group: 'meta', scope: 'local', readOnly: true, mcp: true,
     summary: 'Check Node, assets, Chrome, GPU mode and the daemon; explains how to fix anything missing.',
     input: z.object({}),
-    output: z.object({ok: z.boolean(), checks: z.array(z.object({name: z.string(), ok: z.boolean(), detail: z.string()}))}),
+    output: z.object({ok: z.boolean(), ready: z.boolean(), checks: z.array(z.object({name: z.string(), ok: z.boolean(), detail: z.string(), fix: z.string().optional()}))}),
     examples: [{cli: 'doctor'}],
     async run() {
       const {runDoctor} = await import('../doctor.ts')

@@ -93,21 +93,39 @@ export class Session {
       const page = await this.context.newPage()
       this.page = page
       const errors: string[] = []
-      page.on('pageerror', (e: Error) => { errors.push(e.message); this.log(`[${this.name}] pageerror ${e.message}`) })
-      page.on('console', (m: any) => { if (m.type() === 'error') this.log(`[${this.name}] console ${m.text().slice(0, 300)}`) })
+      // Vite's dependency optimizer can invalidate modules during the first load
+      // after a dependency change; notice it at once instead of waiting for the timeout.
+      const STALE = /dynamically imported module|Outdated Optimize Dep/i
+      let onStale = () => {}
+      const staleSeen = new Promise<string>(resolve => { onStale = () => resolve('error:stale optimized dependencies') })
+      page.on('pageerror', (e: Error) => {
+        errors.push(e.message)
+        this.log(`[${this.name}] pageerror ${e.message}`)
+        if (STALE.test(e.message)) onStale()
+      })
+      page.on('console', (m: any) => {
+        if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) this.log(`[${this.name}] console ${m.text().slice(0, 300)}`)
+      })
+      page.on('response', (r: any) => {
+        if (r.status() < 400) return
+        this.log(`[${this.name}] http ${r.status()} ${r.url().replace(info.url, '/').slice(0, 200)}`)
+        if (r.status() === 504) { errors.push('Outdated Optimize Dep'); onStale() }
+      })
       page.on('crash', () => this.markCrashed('The editor page crashed (renderer process died).'))
       page.on('close', () => { if (this.status === 'ready' && this.page === page) this.markCrashed('The editor page closed unexpectedly.') })
       page.setDefaultTimeout(180000)
       await page.goto(`${info.url}editor.html?qa=1&preset=${encodeURIComponent(preset)}`)
       let result = ''
       try {
-        const handle = await page.waitForFunction(READY_CHECK, null, {timeout: 180000, polling: 50})
-        result = await handle.jsonValue()
+        result = await Promise.race([
+          page.waitForFunction(READY_CHECK, null, {timeout: 180000, polling: 50}).then((handle: any) => handle.jsonValue()),
+          staleSeen,
+        ])
       } catch (error) {
         result = 'error:' + (errors.at(-1) || (error as Error).message)
       }
       // A first start can race Vite's dependency optimizer ("Outdated Optimize Dep"); reload once it settles.
-      const stale = errors.some(e => /dynamically imported module|Outdated Optimize Dep/i.test(e))
+      const stale = errors.some(e => STALE.test(e))
       if (result === 'ready') break
       if (stale && attempt < 2) { this.log(`[${this.name}] reloading after stale optimized deps`); continue }
       await this.closePage()
@@ -148,7 +166,7 @@ export class Session {
   private ensureLive() {
     if (this.status === 'crashed') {
       throw new ExhError('page_crashed', `Session "${this.name}" lost its editor page: ${this.crashReason}`,
-        `Run \`exh session.open --name ${this.name}\` to reopen it from its last journaled state (revision ${this.journal.revision}).`)
+        `Run \`exh session.open ${this.name}\` to reopen it from its last journaled state (revision ${this.journal.revision}).`)
     }
     if (this.status === 'closed' || !this.page) throw new ExhError('no_session', `Session "${this.name}" is not open.`, 'Open it with `exh session.open`.')
   }

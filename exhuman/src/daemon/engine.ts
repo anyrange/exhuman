@@ -29,6 +29,38 @@ export function defaultGpuMode(): GpuMode {
   return process.platform === 'darwin' ? 'metal' : 'default'
 }
 
+/** Launch headless Chrome with the configured GPU flags, falling back to SwiftShader. */
+export async function launchChrome(log: (line: string) => void = () => {}): Promise<{browser: any; gpuMode: GpuMode}> {
+  const {chromium} = await import('playwright-core')
+  const extra = (process.env.EXH_CHROME_ARGS || '').split(/\s+/).filter(Boolean)
+  const launch = (mode: GpuMode) => chromium.launch({
+    channel: process.env.EXH_CHROME_PATH ? undefined : (process.env.EXH_CHROME_CHANNEL || 'chrome'),
+    executablePath: process.env.EXH_CHROME_PATH || undefined,
+    headless: true,
+    args: [...GPU_ARGS[mode], ...extra],
+  })
+  let gpuMode = defaultGpuMode()
+  try {
+    return {browser: await launch(gpuMode), gpuMode}
+  } catch (error) {
+    if (gpuMode === 'swiftshader') throw error
+    log(`chrome launch with ${gpuMode} failed: ${(error as Error).message}; retrying with swiftshader`)
+    gpuMode = 'swiftshader'
+    return {browser: await launch(gpuMode), gpuMode}
+  }
+}
+
+/** Runs in a page: the WebGL2 renderer and vendor strings. */
+export function readRenderer() {
+  const gl = document.createElement('canvas').getContext('webgl2') as WebGL2RenderingContext | null
+  if (!gl) return {renderer: 'WebGL2 unavailable', vendor: ''}
+  const ext = gl.getExtension('WEBGL_debug_renderer_info')
+  return {
+    renderer: String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)),
+    vendor: String(ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR)),
+  }
+}
+
 export class EngineHost {
   info: EngineInfo | null = null
   private vite: any = null
@@ -70,22 +102,9 @@ export class EngineHost {
     const url = this.vite.resolvedUrls.local[0] as string
     const viteMs = Date.now() - t0
     const t1 = Date.now()
-    const {chromium} = await import('playwright-core')
-    let gpuMode = defaultGpuMode()
-    const extra = (process.env.EXH_CHROME_ARGS || '').split(/\s+/).filter(Boolean)
-    const launch = (mode: GpuMode) => chromium.launch({
-      channel: process.env.EXH_CHROME_PATH ? undefined : (process.env.EXH_CHROME_CHANNEL || 'chrome'),
-      executablePath: process.env.EXH_CHROME_PATH || undefined,
-      headless: true,
-      args: [...GPU_ARGS[mode], ...extra],
-    })
-    try {
-      this.browser = await launch(gpuMode)
-    } catch (error) {
-      this.log(`chrome launch with ${gpuMode} failed: ${(error as Error).message}; retrying with swiftshader`)
-      gpuMode = 'swiftshader'
-      this.browser = await launch(gpuMode)
-    }
+    const launched = await launchChrome(this.log)
+    this.browser = launched.browser
+    const gpuMode = launched.gpuMode
     this.browser.on('disconnected', () => {
       this.log('chrome disconnected')
       this.browser = null
@@ -113,15 +132,7 @@ export class EngineHost {
     const context = await this.newContext()
     try {
       const page = await context.newPage()
-      const result = await page.evaluate(() => {
-        const gl = document.createElement('canvas').getContext('webgl2') as WebGL2RenderingContext | null
-        if (!gl) return {renderer: 'WebGL2 unavailable', vendor: ''}
-        const ext = gl.getExtension('WEBGL_debug_renderer_info')
-        return {
-          renderer: String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)),
-          vendor: String(ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR)),
-        }
-      })
+      const result = await page.evaluate(readRenderer)
       this.gpu = {...result, gpuMode: this.info!.gpuMode}
       return this.gpu
     } finally {

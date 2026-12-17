@@ -105,6 +105,8 @@ export async function runLocal(def: AnyCommand, input: unknown, globals: Globals
 
 export async function main(argv: string[]): Promise<number> {
   const {globals, rest} = splitGlobals(argv)
+  // `exh daemon status` is the same as `exh daemon.status`.
+  if (rest[0] && rest[1] && !commandMap.has(rest[0]) && commandMap.has(`${rest[0]}.${rest[1]}`)) rest.splice(0, 2, `${rest[0]}.${rest[1]}`)
   const [name, ...args] = rest
   if (globals.version) { print({version: VERSION}, globals); return 0 }
   if (!name || name === 'help') {
@@ -133,8 +135,7 @@ export async function main(argv: string[]): Promise<number> {
     }
     if (def.name === 'setup' && input.acceptTerms) process.stderr.write((await (await import('./setup.ts')).termsText()).split('\n\nFirst lines')[0] + '\n\n')
     const result = def.scope === 'local' ? await runLocal(def, input, globals) : await runRemote(def.name, input, {session: globals.session})
-    if (def.name === 'guide' && !globals.json && process.stdout.isTTY) process.stdout.write((result as any).guide + '\n')
-    else if (def.name === 'guide' && !globals.json) process.stdout.write((result as any).guide + '\n')
+    if (def.name === 'guide' && !globals.json) process.stdout.write((result as any).guide + '\n')
     else print(result, globals)
     return 0
   } catch (error) {

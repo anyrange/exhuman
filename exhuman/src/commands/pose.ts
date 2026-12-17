@@ -62,7 +62,7 @@ export const poseCommands = [
     },
   }),
   command({
-    name: 'pose.joint', group: 'pose', scope: 'session', readOnly: false, mcp: true,
+    name: 'pose.joint', group: 'pose', scope: 'session', readOnly: false,
     summary: 'Rotate a joint (degrees, local XYZ) on top of the pose; optionally mirror to the other side.',
     description: 'Joints: head, neck_01, spine_04 (chest), spine_02, pelvis, and clavicle/upperarm/lowerarm/hand/thigh/calf/foot/ball with _l/_r, plus any rig joint name. --translation (cm) moves a joint.',
     input: z.object({

@@ -9,7 +9,7 @@ const LIGHT: Record<string, [number, number]> = {
 
 export const sceneCommands = [
   command({
-    name: 'scene.light', group: 'scene', scope: 'session', readOnly: false, mcp: true,
+    name: 'scene.light', group: 'scene', scope: 'session', readOnly: false,
     summary: 'Studio lighting: mood (nocturne, daylight, sand, graphite, softbox) and key/fill/edge/ambient controls.',
     description: `Controls: ${Object.entries(LIGHT).map(([k, [a, b]]) => `${k} ${a}..${b}`).join(', ')}; floor true/false.`,
     input: z.object({
