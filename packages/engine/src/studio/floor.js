@@ -183,6 +183,9 @@ export function createFloor(renderer,scene,{closeUp=false,key}={}) {
     }
     const oldTarget=renderer.getRenderTarget(),alpha=renderer.getClearAlpha()
     const color=renderer.getClearColor(new T.Color())
+    // three uploads a geometry once per frame number, and a shadow pass already uses the next
+    // number. After one, this pass would draw the previous pose's feet. Start a new frame.
+    renderer.info.render.frame++
     renderer.setClearColor(0,0);renderer.setRenderTarget(source);renderer.render(sourceScene,top)
     function pass(src,target,x,y){
       blur.uniforms.image.value=src.texture

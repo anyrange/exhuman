@@ -13,7 +13,7 @@ function geometry(points){
 
 test('only visible footwear lowers the contact plane and casts alongside the bare rig in live and decoded frames',()=>{
   let projection
-  const renderer={
+  const renderer={info:{render:{frame:0}},
     getRenderTarget(){},setRenderTarget(){},getClearColor(){},setClearColor(){},getClearAlpha(){},
     render(scene){
       if(scene.isScene)projection={geometries:scene.children.map(c=>c.geometry),lift:scene.position.y}
@@ -55,7 +55,7 @@ test('only visible footwear lowers the contact plane and casts alongside the bar
 
 test('the Studio sweep projects the active shoe and rig along the key light, using the existing blur passes',()=>{
   let projection,passes
-  const renderer={
+  const renderer={info:{render:{frame:0}},
     getRenderTarget(){},setRenderTarget(){},getClearColor(){},setClearColor(){},getClearAlpha(){},
     render(scene){
       if(scene.isScene)projection=scene
@@ -124,4 +124,36 @@ test('foot focus includes soles and tall cuffs while retaining the requested sid
       assert.ok(Math.abs(p.x)<1&&Math.abs(p.y)<1)
     }
   }
+})
+
+test('the contact shadow uses the current feet even when the last draw ended with a shadow pass',()=>{
+  // three's rule (WebGLObjects.update): upload a geometry once per frame number, where render()
+  // projects the scene before it advances the number and draws shadow maps after it.
+  const uploaded=new Map(),drawn=[]
+  const upload=mesh=>{
+    const {geometry:g}=mesh
+    if(uploaded.get(g)?.frame!==renderer.info.render.frame)
+      uploaded.set(g,{frame:renderer.info.render.frame,x:g.attributes.position.getX(0)})
+  }
+  const renderer={
+    info:{render:{frame:0}},
+    getRenderTarget(){},setRenderTarget(){},getClearColor(){},setClearColor(){},getClearAlpha(){},
+    render(scene){
+      const meshes=scene.isScene?scene.children:[]
+      meshes.forEach(upload)
+      renderer.info.render.frame++
+      if(scene.castsShadows)meshes.forEach(upload)
+      else if(meshes.length)drawn.push(uploaded.get(meshes[0].geometry).x)
+    }
+  }
+  const floor=createFloor(renderer,new Scene())
+  const body=geometry([1,0,0,0,1,0])
+  const view=new Scene()
+  view.castsShadows=true
+  view.add(new Mesh(body))
+  renderer.render(view)
+  body.attributes.position.setX(0,2)
+  floor.refresh(body)
+  assert.deepEqual(drawn,[2])
+  floor.destroy()
 })
