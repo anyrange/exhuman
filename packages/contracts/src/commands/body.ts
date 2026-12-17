@@ -6,6 +6,65 @@ const KeyList = Schema.Array(Schema.String).annotate({
   description: 'Control keys (label slug like "waist", "high-hip", or numeric id)',
 });
 
+export const BodyControl = Schema.Struct({
+  key: Schema.String,
+  id: Schema.Int,
+  label: Schema.String,
+  group: Schema.String,
+  unit: Schema.String,
+  value: Schema.Finite.annotate({ description: "The pinned target, or the solved value" }),
+  fitted: Schema.Finite.annotate({ description: "What the solver reached" }),
+  withSculpt: Schema.Finite.annotate({ description: "Measured with sculpting applied" }),
+  min: Schema.Finite,
+  max: Schema.Finite,
+  pinned: Schema.Boolean,
+  estimated: Schema.Boolean,
+  readOnly: Schema.Boolean,
+});
+export type BodyControl = typeof BodyControl.Type;
+
+export const DetailControl = Schema.Struct({
+  key: Schema.String,
+  label: Schema.String,
+  min: Schema.Finite,
+  max: Schema.Finite,
+  unit: Schema.String,
+  left: Schema.NullOr(Schema.Finite),
+  right: Schema.NullOr(Schema.Finite),
+});
+export type DetailControl = typeof DetailControl.Type;
+
+export const DetailRegion = Schema.Struct({
+  side: Schema.String,
+  controls: Schema.Array(DetailControl),
+});
+export type DetailRegion = typeof DetailRegion.Type;
+
+export const MuscleDefinition = Schema.Struct({
+  available: Schema.Boolean,
+  value: Schema.Finite,
+  min: Schema.Finite,
+  max: Schema.Finite,
+  reason: Schema.optionalKey(
+    Schema.String.annotate({ description: "Why it is unavailable on this machine" }),
+  ),
+});
+export type MuscleDefinition = typeof MuscleDefinition.Type;
+
+export const BodyDetail = Schema.Struct({
+  muscleDefinition: MuscleDefinition,
+  breasts: DetailRegion,
+  glutes: DetailRegion,
+});
+export type BodyDetail = typeof BodyDetail.Type;
+
+export const BodyParams = Schema.Struct({
+  controls: Schema.Array(BodyControl),
+  detail: Schema.optionalKey(BodyDetail),
+  pinnedCount: Schema.Int,
+});
+export type BodyParams = typeof BodyParams.Type;
+
 export const bodyParams = defineCommand({
   name: "body.params",
   group: "body",
@@ -33,14 +92,18 @@ export const bodyParams = defineCommand({
       description: "Include breast/glute/definition detail controls",
     }).pipe(withDefault(true)),
   }),
-  output: Schema.Struct({
-    controls: Schema.Array(Schema.Unknown),
-    detail: Schema.optionalKey(Schema.Unknown),
-    pinnedCount: Schema.Int,
-  }),
+  output: BodyParams,
   positional: ["group"],
   examples: [{ cli: "--session hero body.params" }, { cli: "--session hero body.params Arms" }],
 });
+
+export const FittedTarget = Schema.Struct({
+  target: Schema.Finite,
+  fitted: Schema.Finite,
+  unit: Schema.String,
+  pinned: Schema.Boolean,
+});
+export type FittedTarget = typeof FittedTarget.Type;
 
 export const bodySet = defineCommand({
   name: "body.set",
@@ -71,8 +134,8 @@ export const bodySet = defineCommand({
     ),
   }),
   output: Schema.Struct({
-    values: Schema.Record(Schema.String, Schema.Unknown),
-    height: Schema.optionalKey(Schema.Unknown),
+    values: Schema.Record(Schema.String, FittedTarget),
+    height: Schema.optionalKey(Schema.Finite),
   }),
   assignments: "values",
   examples: [
@@ -127,6 +190,27 @@ export const BodyDetailRegion = Schema.Literals([
   "muscleDefinition",
 ]);
 
+const DetailValues = Schema.Record(Schema.String, Schema.Finite);
+
+export const RegionShape = Schema.Struct({
+  left: Schema.optionalKey(DetailValues),
+  right: Schema.optionalKey(DetailValues),
+  physics: Schema.optionalKey(
+    Schema.Union([
+      Schema.Boolean,
+      Schema.Record(Schema.String, Schema.Union([Schema.Finite, Schema.Boolean])),
+    ]).annotate({ description: "Soft-tissue settings; false when switched off" }),
+  ),
+});
+export type RegionShape = typeof RegionShape.Type;
+
+export const BodyDetailValues = Schema.NullOr(
+  Schema.Union([Schema.Struct({ value: Schema.Finite }), RegionShape]),
+).annotate({
+  description: "The region after the edit: { value } for muscleDefinition, null when it is neutral",
+});
+export type BodyDetailValues = typeof BodyDetailValues.Type;
+
 export const bodyDetail = defineCommand({
   name: "body.detail",
   group: "body",
@@ -144,7 +228,7 @@ export const bodyDetail = defineCommand({
     }),
     side: Side.pipe(withDefault("both")),
   }),
-  output: Schema.Struct({ region: Schema.String, values: Schema.Unknown }),
+  output: Schema.Struct({ region: Schema.String, values: BodyDetailValues }),
   positional: ["region"],
   assignments: "values",
   examples: [
@@ -152,6 +236,39 @@ export const bodyDetail = defineCommand({
     { cli: "--session hero body.detail glutes projection=15 --side both" },
   ],
 });
+
+export const MeasuredControl = Schema.Struct({
+  key: Schema.String,
+  label: Schema.String,
+  group: Schema.String,
+  unit: Schema.String,
+  target: Schema.NullOr(Schema.Finite).annotate({ description: "null when the value is solved" }),
+  fitted: Schema.Finite,
+  withSculpt: Schema.Finite,
+  min: Schema.Finite,
+  max: Schema.Finite,
+  readOnly: Schema.Boolean,
+});
+export type MeasuredControl = typeof MeasuredControl.Type;
+
+export const FaceDistance = Schema.Struct({
+  label: Schema.String,
+  unit: Schema.String,
+  value: Schema.Finite,
+});
+export type FaceDistance = typeof FaceDistance.Type;
+
+export const SurveyRow = Schema.Struct({
+  id: Schema.Int,
+  label: Schema.String,
+  status: Schema.Literals(["direct", "proxy", "unsupported"]),
+  unit: Schema.String,
+  value: Schema.NullOr(Schema.Finite),
+  target: Schema.NullOr(Schema.Finite),
+  delta: Schema.NullOr(Schema.Finite),
+  method: Schema.String,
+});
+export type SurveyRow = typeof SurveyRow.Type;
 
 export const bodyMeasure = defineCommand({
   name: "body.measure",
@@ -172,9 +289,9 @@ export const bodyMeasure = defineCommand({
     ),
   }),
   output: Schema.Struct({
-    controls: Schema.optionalKey(Schema.Array(Schema.Unknown)),
-    face: Schema.optionalKey(Schema.Array(Schema.Unknown)),
-    survey: Schema.optionalKey(Schema.Array(Schema.Unknown)),
+    controls: Schema.optionalKey(Schema.Array(MeasuredControl)),
+    face: Schema.optionalKey(Schema.Array(FaceDistance)),
+    survey: Schema.optionalKey(Schema.Array(SurveyRow)),
     csv: Schema.optionalKey(Schema.String),
     path: Schema.optionalKey(Schema.String),
     rows: Schema.optionalKey(Schema.Int),

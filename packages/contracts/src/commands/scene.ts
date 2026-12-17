@@ -20,8 +20,9 @@ export const LightControl = Schema.Struct({
   unit: Schema.String,
   min: Schema.Finite,
   max: Schema.Finite,
-  value: Schema.Unknown,
+  value: Schema.Finite,
 });
+export type LightControl = typeof LightControl.Type;
 
 export const sceneParams = defineCommand({
   name: "scene.params",
@@ -34,11 +35,30 @@ export const sceneParams = defineCommand({
   output: Schema.Struct({
     mood: Schema.NullOr(Schema.String),
     controls: Schema.Array(LightControl),
-    floor: Schema.Unknown,
+    floor: Schema.NullOr(Schema.Boolean).annotate({
+      description: "Ground shadow; null means never set, which the editor draws as on",
+    }),
     backdrop: Schema.NullOr(Schema.String),
   }),
   examples: [{ cli: "--session hero scene.params" }],
 });
+
+const LightValue = Schema.optionalKey(Schema.Finite);
+
+export const LightState = Schema.Struct({
+  mood: Schema.optionalKey(Schema.String),
+  floor: Schema.optionalKey(Schema.Boolean),
+  lightAngle: LightValue,
+  keyElevation: LightValue,
+  exposure: LightValue,
+  keyPower: LightValue,
+  fillPower: LightValue,
+  edgePower: LightValue,
+  ambientPower: LightValue,
+  keyShadow: LightValue,
+  keyWarmth: LightValue,
+}).annotate({ description: "The stored light settings; a key that was never set is absent" });
+export type LightState = typeof LightState.Type;
 
 export const sceneLight = defineCommand({
   name: "scene.light",
@@ -56,7 +76,7 @@ export const sceneLight = defineCommand({
     values: Schema.Record(Schema.String, Schema.Finite).pipe(withDefault({})),
     floor: Schema.optionalKey(Schema.Boolean),
   }),
-  output: Schema.Struct({ light: Schema.Unknown }),
+  output: Schema.Struct({ light: LightState }),
   positional: ["mood"],
   assignments: "values",
   examples: [
