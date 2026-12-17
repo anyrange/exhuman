@@ -27,6 +27,7 @@ function fixture(t){
   }
   put('scripts/audit/public-assets.txt','NOTICE.txt\n')
   put('packages/engine/public/NOTICE.txt','Citations')
+  for(const build of ['packages/engine/dist','apps/web/dist'])put(build+'/NOTICE.txt','Citations')
   const run=(...args)=>spawnSync(process.execPath,[script,...args],{cwd:root,env,encoding:'utf8'})
   return {root,put,run,env}
 }
@@ -139,4 +140,22 @@ test('source-only inspection excludes standalone builds from a source review',t=
   put('packages/engine/dist/model.task','test data')
   assert.notEqual(run().status,0)
   assert.equal(run('--source-only').status,0)
+})
+
+test('a missing build fails unless only the source is checked',t=>{
+  const {root,run}=fixture(t)
+  assert.equal(run().status,0)
+  rmSync(join(root,'apps/web/dist'),{recursive:true})
+  assert.match(run().stderr,/Missing build · apps\/web\/dist/)
+  assert.equal(run('--source-only').status,0)
+  assert.equal(run('snapshot').status,0)
+})
+
+test('every folder inside a build is inspected, whatever its name',t=>{
+  for(const folder of ['output','dist','node_modules']){
+    const {put,run}=fixture(t)
+    put('packages/engine/dist/'+folder+'/head.dna','private')
+    assert.match(run().stderr,new RegExp('packages/engine/dist/'+folder+'/head\\.dna'))
+    assert.equal(run('--source-only').status,0)
+  }
 })

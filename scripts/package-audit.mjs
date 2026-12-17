@@ -98,12 +98,14 @@ function inspect(name,bytes,asset){
 }
 
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:64*1024*1024}).split('\0').filter(Boolean)
-function walk(dir){
+// Installed dependencies and build output never count as source, at any depth.
+// Inside a build every file ships, so nothing there is skipped.
+const notSource=new Set(['.git','dist','node_modules','output'])
+function walk(dir,skip=new Set()){
   return readdirSync(dir,{withFileTypes:true}).flatMap(entry=>{
-    // Installed dependencies and build output never count as source, at any depth.
-    if(['.git','dist','node_modules','output'].includes(entry.name))return []
+    if(skip.has(entry.name))return []
     const path=dir==='.'?entry.name:dir+'/'+entry.name
-    return entry.isDirectory()?walk(path):[path]
+    return entry.isDirectory()?walk(path,skip):[path]
   })
 }
 function regular(path){
@@ -113,7 +115,7 @@ function regular(path){
   return readFileSync(path)
 }
 const checkout=existsSync('.git')
-const source=checkout?git('ls-files','-co','--exclude-standard','-z').filter(p=>lstatSync(p,{throwIfNoEntry:false})):walk('.')
+const source=checkout?git('ls-files','-co','--exclude-standard','-z').filter(p=>lstatSync(p,{throwIfNoEntry:false})):walk('.',notSource)
 // A tracked file can reappear despite a private path in the repository's
 // ignore rules. Keep the release check independent of personal Git settings.
 const trackedIgnored=checkout?new Set(git('ls-files','-ci','--exclude-per-directory=.gitignore','-z')):new Set()
@@ -128,7 +130,11 @@ console.log('Working tree · '+source.length+' candidate files')
 const builtFile=/^(?:editor\.html|index\.html|assets\/[^/]+\.(?:js|css|woff2?|wasm))$/
 const builds=process.argv.includes('--source-only')?[]:['packages/engine/dist','apps/web/dist']
 for(const root of builds){
-  if(!existsSync(root))continue
+  if(!existsSync(root)){
+    // A snapshot copies the source only, so it has no use for a build.
+    if(process.argv[2]!=='snapshot')unsafe.add('Missing build · '+root+' (run vp run build, or pass --source-only)')
+    continue
+  }
   if(realpathSync(root)!==resolve(root))throw Error('Unexpected build link · '+root)
   const list=walk(root)
   for(const path of list){
