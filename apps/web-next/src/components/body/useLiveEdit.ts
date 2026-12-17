@@ -1,27 +1,30 @@
 import { useLayoutEffect, useState } from "react";
 
-export interface LiveEditState {
+export interface LiveEditState<A = number> {
   inflight: boolean;
-  pending: number | undefined;
-  lastSent: number | undefined;
+  pending: A | undefined;
+  lastSent: A | undefined;
   gesture: string | undefined;
   committed: boolean;
 }
 
-export interface LiveEdit {
-  readonly change: (value: number) => void;
-  readonly commit: (value: number) => void;
-  readonly bind: (handlers: LiveEditHandlers) => void;
+export interface LiveEdit<A = number> {
+  readonly change: (value: A) => void;
+  readonly commit: (value: A) => void;
+  readonly bind: (handlers: LiveEditHandlers<A>) => void;
 }
 
 let gestureCounter = 0;
 
-export interface LiveEditHandlers {
-  readonly send: (value: number, gesture: string) => Promise<void>;
+export interface LiveEditHandlers<A = number> {
+  readonly send: (value: A, gesture: string) => Promise<void>;
   readonly settled: () => void;
 }
 
-export const makeLiveEdit = (state: LiveEditState, initial: LiveEditHandlers): LiveEdit => {
+export const makeLiveEdit = <A = number>(
+  state: LiveEditState<NoInfer<A>>,
+  initial: LiveEditHandlers<A>,
+): LiveEdit<A> => {
   let handlers = initial;
   const finish = () => {
     state.gesture = undefined;
@@ -68,12 +71,12 @@ export const makeLiveEdit = (state: LiveEditState, initial: LiveEditHandlers): L
   };
 };
 
-export function useLiveEdit(
-  send: (value: number, gesture: string) => Promise<void>,
+export function useLiveEdit<A = number>(
+  send: (value: A, gesture: string) => Promise<void>,
   settled: () => void,
-): LiveEdit {
+): LiveEdit<A> {
   const [edit] = useState(() =>
-    makeLiveEdit(
+    makeLiveEdit<A>(
       {
         inflight: false,
         pending: undefined,

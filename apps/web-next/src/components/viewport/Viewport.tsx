@@ -25,7 +25,7 @@ import {
 } from "~/state/viewport";
 import { cameraFromOrbit, orbitFromCamera, pan, rotate, zoom, type Orbit } from "./orbit";
 
-const VIEWER_ID = `web-${CLIENT_LABEL.slice(4)}`;
+export const VIEWER_ID = `web-${CLIENT_LABEL.slice(4)}`;
 
 const VIEWS = [
   { name: "front", label: "Front" },
