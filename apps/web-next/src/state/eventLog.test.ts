@@ -98,6 +98,19 @@ describe("event log reducer", () => {
     expect(track.lastOutsideChange?.source).toBe("mcp");
   });
 
+  it("remembers the last outside change per section until we edit there", () => {
+    const before = reduce([
+      changed("cli", ["targets.9"], 1),
+      changed("mcp.claude", ["look.hairColor"], 2),
+    ]);
+    expect(sessionTrack(before, "hero").outsideBySection.body?.source).toBe("cli");
+    const log = reduce([changed(SELF, ["targets.10"], 3)], before);
+    const { outsideBySection } = sessionTrack(log, "hero");
+    expect(outsideBySection.body).toBeUndefined();
+    expect(outsideBySection.hair?.source).toBe("mcp");
+    expect(outsideBySection.scene).toBeUndefined();
+  });
+
   it("bumps snapshot and session counters", () => {
     const log = reduce([
       { type: "snapshot.created", session: "hero", at, revision: 1, name: "a" },

@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { SECTIONS } from "~/shell/sections";
-import { lastOutsideChangeAtom } from "~/state/events";
-import { sectionForPath, type SectionId } from "~/state/eventLog";
+import { outsideBySectionAtom } from "~/state/events";
+import type { SectionId } from "~/state/eventLog";
 
 export function Rail({
   session,
@@ -14,21 +14,16 @@ export function Rail({
   readonly session: string;
   readonly active: string | undefined;
 }) {
-  const outside = useAtomValue(lastOutsideChangeAtom(session));
+  const outside = useAtomValue(outsideBySectionAtom(session));
   const [seen, setSeen] = useState<Partial<Record<SectionId, number>>>({});
-  const touched = new Set(
-    (outside?.changed ?? []).flatMap((path) => {
-      const section = sectionForPath(path);
-      return section === undefined ? [] : [section];
-    }),
-  );
 
   const markSeen = (section: SectionId) => {
-    if (outside === undefined) return;
     setSeen((current) => {
-      const next = { ...current, [section]: outside.seq };
+      const next = { ...current, [section]: outside[section]?.seq ?? 0 };
       const leaving = SECTIONS.find((entry) => entry.id === active);
-      return leaving === undefined ? next : { ...next, [leaving.id]: outside.seq };
+      return leaving === undefined
+        ? next
+        : { ...next, [leaving.id]: outside[leaving.id]?.seq ?? 0 };
     });
   };
 
@@ -40,11 +35,8 @@ export function Rail({
       {SECTIONS.map((section) => {
         const Icon = section.icon;
         const isActive = section.id === active;
-        const fresh =
-          outside !== undefined &&
-          touched.has(section.id) &&
-          !isActive &&
-          (seen[section.id] ?? -1) < outside.seq;
+        const change = outside[section.id];
+        const fresh = change !== undefined && !isActive && (seen[section.id] ?? -1) < change.seq;
         const link =
           section.id === "body" ? (
             <Link to="/s/$session/body" params={{ session }} onClick={() => markSeen(section.id)} />

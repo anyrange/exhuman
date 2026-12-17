@@ -10,8 +10,8 @@ import { Button } from "~/components/ui/button";
 import { useCommand, useQuery } from "~/hooks/useCommand";
 import { describeError, errorMessage } from "~/rpc/errors";
 import { clockTime } from "~/lib/time";
-import { lastOutsideChangeAtom, revisionAtom } from "~/state/events";
-import { sectionForPath, type StateChange } from "~/state/eventLog";
+import { outsideBySectionAtom, revisionAtom } from "~/state/events";
+import type { StateChange } from "~/state/eventLog";
 import { PanelGroup, PlaceholderRows, SectionPanel } from "~/shell/SectionPanel";
 import { GenericSection } from "~/components/sections/GenericSection";
 import { BodyRow } from "./BodyRow";
@@ -92,21 +92,15 @@ function BodyContent({
   readonly synced: boolean;
 }) {
   const revision = useAtomValue(revisionAtom(session));
-  const outside = useAtomValue(lastOutsideChangeAtom(session));
+  const outside = useAtomValue(outsideBySectionAtom(session)).body;
   const [mountedSeq] = useState(() => outside?.seq ?? 0);
   const fresh = outside !== undefined && outside.seq > mountedSeq ? outside : undefined;
   const touched = touchedIds(fresh);
   const editable = params.controls.filter((control) => control.readOnly !== true);
   const diagnostics = params.controls.filter((control) => control.readOnly === true);
-  const bodyChange =
-    outside !== undefined && outside.changed.some((path) => sectionForPath(path) === "body")
-      ? outside
-      : undefined;
   return (
     <>
-      {bodyChange !== undefined ? (
-        <OutsideChange change={bodyChange} controls={params.controls} />
-      ) : null}
+      {outside !== undefined ? <OutsideChange change={outside} controls={params.controls} /> : null}
       {groupControls(editable).map((group) => {
         const pinned = group.controls.filter((control) => control.pinned).length;
         return (

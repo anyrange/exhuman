@@ -45,3 +45,7 @@ export const sessionsSeqAtom = Atom.make((get) => get(eventLogAtom).sessionsSeq)
 export const lastOutsideChangeAtom = Atom.family((session: string) =>
   Atom.make((get) => get(sessionTrackAtom(session)).lastOutsideChange),
 );
+
+export const outsideBySectionAtom = Atom.family((session: string) =>
+  Atom.make((get) => get(sessionTrackAtom(session)).outsideBySection),
+);

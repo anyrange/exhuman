@@ -44,6 +44,7 @@ export interface SessionTrack {
   readonly live: boolean;
   readonly lastChange: StateChange | undefined;
   readonly lastOutsideChange: StateChange | undefined;
+  readonly outsideBySection: Readonly<Partial<Record<SectionId, StateChange>>>;
   readonly snapshotsSeq: number;
 }
 
@@ -73,6 +74,7 @@ const emptyTrack: SessionTrack = {
   live: true,
   lastChange: undefined,
   lastOutsideChange: undefined,
+  outsideBySection: {},
   snapshotsSeq: 0,
 };
 
@@ -101,6 +103,21 @@ const pushActivity = (activity: ReadonlyArray<ActivityEntry>, entry: ActivityEnt
     return [{ ...entry, repeats: head.repeats + 1 }, ...rest];
   }
   return [entry, ...activity].slice(0, ACTIVITY_LIMIT);
+};
+
+const bySection = (
+  current: SessionTrack["outsideBySection"],
+  change: StateChange,
+  own: boolean,
+): SessionTrack["outsideBySection"] => {
+  const next = { ...current };
+  for (const path of change.changed) {
+    const section = sectionForPath(path);
+    if (section === undefined) continue;
+    if (own) delete next[section];
+    else next[section] = change;
+  }
+  return next;
 };
 
 export const reduceEvent = (log: EventLog, event: DaemonEvent): EventLog => {
@@ -147,6 +164,7 @@ export const reduceEvent = (log: EventLog, event: DaemonEvent): EventLog => {
           stateHash: event.stateHash ?? track.stateHash,
           lastChange: change,
           lastOutsideChange: source === "you" ? track.lastOutsideChange : change,
+          outsideBySection: bySection(track.outsideBySection, change, source === "you"),
         })),
       };
     }
