@@ -48,6 +48,18 @@ const LASH_DEFAULTS: Record<string, number> = {
 const LASH_KEYS = Object.keys(LASH_DEFAULTS)
 const ZONE_IDS: Record<string, string> = {fringe: '1', sides: '2', back: '3'}
 
+const hexOfLinear = (color: readonly number[]) =>
+  '#' +
+  [0, 1, 2]
+    .map(index => {
+      const channel = Math.min(1, Math.max(0, color[index] ?? 0))
+      const encoded = channel <= 0.0031308 ? channel * 12.92 : 1.055 * channel ** (1 / 2.4) - 0.055
+      return Math.round(encoded * 255)
+        .toString(16)
+        .padStart(2, '0')
+    })
+    .join('')
+
 export const hairCommands = [
   command({
     name: 'hair.params',
@@ -109,6 +121,8 @@ export const hairCommands = [
           shape: s.head?.lashes ?? 'default',
           shapes: LASH_SHAPES,
           values: Object.fromEntries(LASH_KEYS.map(k => [k, look.creatorLashes?.[k] ?? LASH_DEFAULTS[k]])),
+          defaults: LASH_DEFAULTS,
+          dye: look.creatorLashes?.DyeColor ? hexOfLinear(look.creatorLashes.DyeColor) : null,
           range: [0, 1],
         },
       }
@@ -200,8 +214,8 @@ export const hairCommands = [
     scope: 'session',
     readOnly: false,
     mcp: true,
-    summary: 'Tint the current hairstyle (#hex). Optional root color for dark roots.',
-    input: z.object({color: hexColor, rootColor: hexColor.optional()}),
+    summary: 'Tint the current hairstyle (#hex). Optional root color for dark roots ("none" removes it).',
+    input: z.object({color: hexColor, rootColor: z.union([hexColor, z.literal('none')]).optional()}),
     output: z.object({color: z.string()}),
     positional: ['color'],
     examples: [{cli: '--session hero hair.color #975b3d'}],
@@ -212,7 +226,9 @@ export const hairCommands = [
         throw Error('Apply a hairstyle (hair.set) before changing its color.')
       await h.edit((s: any) => {
         s.look.hairColor = input.color
-        if (input.rootColor && s.look.groom) s.look.groom.rootColor = input.rootColor
+        if (!input.rootColor || !s.look.groom) return
+        if (input.rootColor === 'none') delete s.look.groom.rootColor
+        else s.look.groom.rootColor = input.rootColor
       })
       return {color: ctx.s.look.hairColor}
     },
@@ -233,6 +249,10 @@ export const hairCommands = [
     input: z.object({
       values: z.record(z.string(), z.number()).default({}),
       zone: z.enum(['all', 'fringe', 'sides', 'back']).default('all'),
+      clear: z
+        .array(z.enum(['length', 'curl', 'part', 'volume', 'hold']))
+        .optional()
+        .describe('Zone values to drop, so that the zone follows the whole head again'),
       renderMode: z.enum(['strands', 'hybrid']).optional(),
     }),
     output: z.object({groom: z.any()}),
@@ -240,6 +260,7 @@ export const hairCommands = [
     examples: [
       {cli: '--session hero hair.groom length=120 curl=40 volume=20'},
       {cli: '--session hero hair.groom length=70 --zone fringe'},
+      {cli: '--session hero hair.groom --zone fringe --clear length'},
     ],
     page: async (h: any, input: any) => {
       await h.idle()
@@ -272,10 +293,13 @@ export const hairCommands = [
         if (input.zone !== 'all' && !['length', 'curl', 'part', 'volume', 'hold'].includes(k))
           throw Error(k + ' cannot be set per zone.')
       }
+      if (input.clear?.length && input.zone === 'all') throw Error('clear needs a zone: fringe, sides or back.')
       const studio = ctx.stage.figure.studio
       await h.edit(
         (s: any) => {
           const g = s.look.groom
+          const own = g.zones?.[zones[input.zone]!]
+          if (own) for (const k of input.clear ?? []) delete own[k]
           for (const [k, v] of Object.entries(input.values) as [string, number][]) {
             const value = k === 'density' ? Math.round(v) : v
             if (input.zone === 'all') g[k] = value

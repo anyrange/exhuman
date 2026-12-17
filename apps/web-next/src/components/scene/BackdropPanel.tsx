@@ -1,9 +1,9 @@
 import {call, useSend} from '~/components/inspector/calls'
+import {useCatalog} from '~/components/inspector/catalog'
 import {ColorRow, type Swatch} from '~/components/inspector/ColorRow'
 import {ControlGroup} from '~/components/inspector/ControlGroup'
 import {OptionGrid} from '~/components/inspector/OptionGrid'
 import {useAction} from '~/components/inspector/useAction'
-import {moodGradient} from './lights'
 
 const GRADIENT = 'none'
 
@@ -35,6 +35,7 @@ export function BackdropPanel({
 }) {
   const choose = useAction('scene:backdrop-choice')
   const send = useSend('scene:backdrop')
+  const gradient = useCatalog('lights').rows.find(row => row.id === mood)?.gradient ?? undefined
   return (
     <ControlGroup title="Backdrop" meta={backdrop === null ? 'mood gradient' : 'solid color'} touched={touched}>
       <OptionGrid
@@ -43,9 +44,7 @@ export function BackdropPanel({
         columns={5}
         options={[{id: GRADIENT, label: 'Mood'}, ...SOLIDS].map(option => ({
           ...option,
-          picture: (
-            <span className="size-full" style={{background: option.id === GRADIENT ? moodGradient(mood) : option.id}} />
-          ),
+          picture: <span className="size-full" style={{background: option.id === GRADIENT ? gradient : option.id}} />,
         }))}
         value={backdrop?.toLowerCase() ?? GRADIENT}
         pending={choose.pending}

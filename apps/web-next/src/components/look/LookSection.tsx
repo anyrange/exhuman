@@ -205,7 +205,7 @@ function LookContent({
             <ControlGroup title="Presets" touched={touched.at('eyes:source')}>
               <EyePresets
                 eyes={params.eyes}
-                current={currentEyePreset(params.eyes, steps)}
+                current={currentEyePreset(params.eyes)}
                 touched={touched.at('eyes:source')}
               />
             </ControlGroup>
@@ -215,7 +215,7 @@ function LookContent({
               <ControlGroup key={group.id} title={group.name} touched={touched.at('skin:tone', 'skin:library')}>
                 <ToneSwatches skin={params.skin} />
                 <Rows controls={group.controls} context={context} />
-                <FinishPicker finishes={params.skin.finishes} current={currentFinish(steps)} />
+                <FinishPicker finishes={params.skin.finishes} current={currentFinish(params.skin, steps)} />
                 <SurfacePicker skin={params.skin} touched={touched.at('skin:library')} />
               </ControlGroup>
             ) : (

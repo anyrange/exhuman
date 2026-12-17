@@ -1,11 +1,12 @@
 import {LIGHT_CONTROLS, NAMED_VIEWS, type LightControl} from '@exhuman/contracts'
 import {describe, expect, it} from 'vite-plus/test'
 import {framingOf, requestFor} from './framing'
-import {changedLights, groupLights, initialLight, lightStep, moodGradient, sceneNames} from './lights'
+import {changedLights, groupLights, lightStep, sceneNames} from './lights'
 
 const controls: ReadonlyArray<LightControl> = Object.entries(LIGHT_CONTROLS).map(([key, {initial, ...control}]) => ({
   key,
   ...control,
+  default: initial,
   value: initial,
 }))
 
@@ -15,6 +16,7 @@ const extra: LightControl = {
   unit: '%',
   min: 10,
   max: 90,
+  default: 10,
   value: 10,
 }
 
@@ -30,17 +32,10 @@ describe('lights', () => {
     expect(changedLights([extra, ...controls])).toEqual([])
     const moved = controls.map(control => (control.key === 'exposure' ? {...control, value: 0.05} : control))
     expect(changedLights(moved).map(({key}) => key)).toEqual(['exposure'])
-    expect(initialLight(extra)).toBe(10)
   })
 
   it('uses fine steps for short ranges only', () => {
     expect(controls.filter(control => lightStep(control) < 1).map(({key}) => key)).toEqual(['exposure'])
-  })
-
-  it('has no swatch for a mood it does not know', () => {
-    expect(moodGradient('sand')).toContain('linear-gradient')
-    expect(moodGradient('aurora')).toBeUndefined()
-    expect(moodGradient(null)).toBeUndefined()
   })
 
   it('names outside changes', () => {

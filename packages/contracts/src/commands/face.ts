@@ -127,6 +127,7 @@ export const SkinControl = Schema.Struct({
   max: Schema.Finite,
   step: Schema.Finite,
   unit: Schema.String,
+  default: Schema.Finite,
   value: Schema.Finite,
 })
 export type SkinControl = typeof SkinControl.Type
@@ -135,6 +136,9 @@ export const SkinParams = Schema.Struct({
   tone: HexColor,
   tones: Schema.Array(HexColor),
   finishes: Schema.Array(Schema.String),
+  finish: Schema.NullOr(Schema.String).annotate({
+    description: 'The finish the values spell out; null once one of its controls was changed',
+  }),
   library: Schema.String,
   libraries: Schema.Record(Schema.String, Schema.String),
   groups: Schema.Array(Schema.Struct({name: Schema.String, controls: Schema.Array(SkinControl)})),
@@ -146,6 +150,7 @@ const eyeField = {key: Schema.String, label: Schema.String, min: Schema.Finite, 
 export const EyeColorField = Schema.Struct({
   ...eyeField,
   type: Schema.Literal('color'),
+  default: HexColor,
   value: HexColor,
 })
 export type EyeColorField = typeof EyeColorField.Type
@@ -153,16 +158,25 @@ export type EyeColorField = typeof EyeColorField.Type
 export const EyeRangeField = Schema.Struct({
   ...eyeField,
   type: Schema.Literal('range'),
+  default: Schema.Finite,
   value: Schema.Finite,
 })
 export type EyeRangeField = typeof EyeRangeField.Type
+
+const EyeValues = Schema.Record(Schema.String, Schema.Union([Schema.Finite, Schema.String]))
 
 export const EyeParams = Schema.Struct({
   source: Schema.NullOr(Schema.Literals(['creator', 'studio'])).annotate({
     description: 'creator: an eyes.preset is shown. studio or null: the fields below are shown.',
   }),
   presets: Schema.Int,
-  fields: Schema.Array(Schema.Union([EyeColorField, EyeRangeField])),
+  preset: Schema.Struct({left: Schema.NullOr(Schema.Int), right: Schema.NullOr(Schema.Int)}).annotate({
+    description: 'The eyes.preset index each eye shows; null for procedural or edited eyes',
+  }),
+  sides: Schema.Struct({left: EyeValues, right: EyeValues}),
+  fields: Schema.Array(Schema.Union([EyeColorField, EyeRangeField])).annotate({
+    description: 'Values are those of the left eye; `sides` has both',
+  }),
 })
 export type EyeParams = typeof EyeParams.Type
 

@@ -1,4 +1,5 @@
 import {GROOM_RANGES, GROOM_ZONE_KEYS, InvalidInput, LASH_DEFAULTS, LASH_SHAPES} from '@exhuman/contracts'
+import {linearToHex} from '~/components/inspector/color'
 import type {Handlers, PresetName} from './document'
 
 type GroomKey = keyof typeof GROOM_RANGES
@@ -164,6 +165,8 @@ export const hairHandlers = {
       shape: look.lashShape,
       shapes: LASH_SHAPES,
       values: lashNumbers(look.creatorLashes),
+      defaults: LASH_DEFAULTS,
+      dye: Array.isArray(look.creatorLashes.DyeColor) ? linearToHex(look.creatorLashes.DyeColor) : null,
       range: [0, 1],
     },
   }),
@@ -200,13 +203,19 @@ export const hairHandlers = {
       )
     }
     look.hairColor = input.color
-    if (input.rootColor !== undefined) look.groom.rootColor = input.rootColor
+    if (input.rootColor !== undefined) look.groom.rootColor = input.rootColor === 'none' ? null : input.rootColor
     return {color: look.hairColor}
   },
   'hair.groom': ({state: {look}}, input) => {
     const {groom} = look
     if (groom === null) {
       throw reject('hair.groom', '', 'Apply a hairstyle (hair.set) first.', 'No hairstyle')
+    }
+    if (input.clear !== undefined && input.clear.length > 0) {
+      if (input.zone === 'all') {
+        throw reject('hair.groom', 'clear', 'clear needs a zone: fringe, sides or back.', 'Needs a zone')
+      }
+      for (const key of input.clear) delete groom.zones[input.zone][key]
     }
     for (const [key, value] of Object.entries(input.values)) {
       if (!isGroomKey(key)) {

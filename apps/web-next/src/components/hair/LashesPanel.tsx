@@ -1,34 +1,15 @@
-import * as Option from 'effect/Option'
-import * as Schema from 'effect/Schema'
 import {call, useSend} from '~/components/inspector/calls'
 import {useCatalog} from '~/components/inspector/catalog'
-import {linearToHex} from '~/components/inspector/color'
 import {ColorRow} from '~/components/inspector/ColorRow'
 import {ControlGroup} from '~/components/inspector/ControlGroup'
 import {humanize} from '~/components/inspector/numbers'
-import {SectionScopeContext, type SectionScope} from '~/components/inspector/scope'
 import {SelectRow} from '~/components/inspector/SelectRow'
 import type {Touched} from '~/components/inspector/touched'
 import {useAction} from '~/components/inspector/useAction'
 import {ValueRow} from '~/components/inspector/ValueRow'
-import {HAIR_SWATCHES, LASH_DYE, lashDefault, lashLabel, type HairParams} from './hair'
-
-const LashState = Schema.Struct({
-  creatorLashes: Schema.Struct({DyeColor: Schema.Array(Schema.Finite)}),
-})
+import {HAIR_SWATCHES, LASH_DYE, lashLabel, type HairParams} from './hair'
 
 const NO_DYE = '#ffffff'
-
-export const lashDye = (look: unknown): string =>
-  Option.match(Schema.decodeUnknownOption(LashState)(look), {
-    onNone: () => NO_DYE,
-    onSome: state => linearToHex(state.creatorLashes.DyeColor),
-  })
-
-// hair.params leaves the dye out, so it comes from a read of its own.
-export interface Dye extends SectionScope {
-  readonly color: string | undefined
-}
 
 interface LashesProps {
   readonly params: HairParams
@@ -70,19 +51,15 @@ function DyeRow({color, touched}: {readonly color: string; readonly touched: num
   )
 }
 
-export function LashesPanel({params, touched, dye}: LashesProps & {readonly dye: Dye}) {
+export function LashesPanel({params, touched}: LashesProps) {
   const send = useSend('lashes')
-  const {shape, values, range} = params.lashes
+  const {shape, values, defaults, dye, range} = params.lashes
   return (
     <ControlGroup title="Lashes" meta={humanize(shape)} defaultOpen={false} touched={touched.under('lashes.')}>
       <ShapeRow params={params} touched={touched} />
-      {dye.color !== undefined ? (
-        <SectionScopeContext value={dye}>
-          <DyeRow color={dye.color} touched={touched.at(LASH_DYE)} />
-        </SectionScopeContext>
-      ) : null}
+      <DyeRow color={dye ?? NO_DYE} touched={touched.at(LASH_DYE)} />
       {Object.entries(values).map(([key, value]) => {
-        const initial = lashDefault(key)
+        const initial = defaults[key]
         return (
           <ValueRow
             key={key}

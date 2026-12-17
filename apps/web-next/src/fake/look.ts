@@ -19,6 +19,7 @@ export interface FakeLook {
   skinControls: Record<string, number>
   eyeSource: EyeParams['source']
   eyeFields: Record<string, number | string>
+  rightEye: Record<string, number | string>
   creatorEyes: number | null
   creatorMakeup: Mutable<MakeupLayers>
   makeupBase: string | null
@@ -46,7 +47,7 @@ export const TONES = [
 const LIBRARIES = {procedural: 'Procedural', 'sample-a': 'Sample A', 'sample-b': 'Sample B'}
 const EYE_PRESETS = 12
 
-type SkinDef = Omit<SkinControl, 'value'> & {readonly initial: number}
+type SkinDef = Omit<SkinControl, 'value' | 'default'> & {readonly initial: number}
 const s = (
   key: string,
   label: string,
@@ -146,6 +147,7 @@ export const initialLook = (): FakeLook => ({
   skinControls: Object.fromEntries(SKIN_DEFS.map(def => [def.key, def.initial])),
   eyeSource: null,
   eyeFields: Object.fromEntries(EYES.map(def => [def.key, def.initial])),
+  rightEye: {},
   creatorEyes: null,
   creatorMakeup: {
     Foundation: {
@@ -196,6 +198,18 @@ const makeupLayers = ({creatorMakeup, makeupBase, skin}: FakeLook): Mutable<Make
   }
 }
 
+const finishOf = (look: FakeLook) =>
+  Object.entries(FINISHES).find(([, finish]) =>
+    FINISH_GROUPS.flatMap(group => SKIN[group] ?? []).every(
+      def => (look.skinControls[def.key] ?? def.initial) === (finish[def.key] ?? def.initial),
+    ),
+  )?.[0] ?? null
+
+const eyePresetOf = (look: FakeLook) => {
+  const index = look.eyeSource === 'creator' ? look.creatorEyes : null
+  return {left: index, right: index}
+}
+
 const lookParams = ({state: {look}}: Ctx, input: CommandInputDecoded<'look.params'>): CommandOutput<'look.params'> => {
   const wants = (section: string) => input.section === 'all' || input.section === section
   return {
@@ -205,12 +219,14 @@ const lookParams = ({state: {look}}: Ctx, input: CommandInputDecoded<'look.param
             tone: look.skin,
             tones: TONES,
             finishes: Object.keys(FINISHES),
+            finish: finishOf(look),
             library: look.skinLibrary,
             libraries: LIBRARIES,
             groups: Object.entries(SKIN).map(([name, defs]) => ({
               name,
               controls: defs.map(({initial, ...def}) => ({
                 ...def,
+                default: initial,
                 value: look.skinControls[def.key] ?? initial,
               })),
             })),
@@ -222,11 +238,13 @@ const lookParams = ({state: {look}}: Ctx, input: CommandInputDecoded<'look.param
           eyes: {
             source: look.eyeSource,
             presets: EYE_PRESETS,
+            preset: eyePresetOf(look),
+            sides: {left: look.eyeFields, right: {...look.eyeFields, ...look.rightEye}},
             fields: EYES.map(({key, label, max, initial}) => {
               const value = look.eyeFields[key] ?? initial
               return typeof value === 'string'
-                ? {key, label, type: 'color', min: 0, max, value}
-                : {key, label, type: 'range', min: 0, max, value}
+                ? {key, label, type: 'color', min: 0, max, default: String(initial), value}
+                : {key, label, type: 'range', min: 0, max, default: Number(initial), value}
             }),
           },
         }
@@ -291,7 +309,13 @@ const eyesSet = ({state: {look}}: Ctx, input: CommandInputDecoded<'eyes.set'>): 
     }
   }
   look.eyeSource = 'studio'
-  if (input.side !== 'right') Object.assign(look.eyeFields, input.values)
+  if (input.side === 'right') Object.assign(look.rightEye, input.values)
+  else {
+    // An edit to one eye leaves the other as it was.
+    if (input.side === 'left') look.rightEye = {...look.eyeFields, ...look.rightEye}
+    else for (const key of Object.keys(input.values)) delete look.rightEye[key]
+    Object.assign(look.eyeFields, input.values)
+  }
   return {eyes: {...input.values}}
 }
 

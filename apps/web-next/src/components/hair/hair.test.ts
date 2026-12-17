@@ -15,7 +15,6 @@ import {
   styleName,
   zoneValue,
 } from './hair'
-import {lashDye} from './LashesPanel'
 
 const web = {client: 'web.test', session: 'hero'}
 const layer = () => layerClient({latency: 0, sessions: [{name: 'hero', preset: 'asian'}]}, FrameRenderer.layerStub)
@@ -58,11 +57,20 @@ describe('hair mapping', () => {
     )
   })
 
-  it('reads the lash dye from state, and no dye as white', () => {
-    assert.strictEqual(lashDye({creatorLashes: {}}), '#ffffff')
-    assert.strictEqual(lashDye(null), '#ffffff')
-    assert.strictEqual(lashDye({creatorLashes: {DyeColor: [0, 0, 1, 1]}}), '#0000ff')
-  })
+  it.effect('reports the lash dye as a color, and drops a root color and a zone value again', () =>
+    Effect.gen(function* () {
+      assert.isNull((yield* readHair).lashes.dye)
+      yield* invoke('lashes.set', {color: '#5b4a86'}, web)
+      assert.strictEqual((yield* readHair).lashes.dye, '#5b4a86')
+      yield* invoke('hair.color', {color: '#452b21', rootColor: '#14110f'}, web)
+      assert.strictEqual((yield* readHair).rootColor, '#14110f')
+      yield* invoke('hair.color', {color: '#452b21', rootColor: 'none'}, web)
+      assert.isNull((yield* readHair).rootColor)
+      yield* invoke('hair.groom', {values: {curl: 60}, zone: 'back'}, web)
+      yield* invoke('hair.groom', {clear: ['curl'], zone: 'back'}, web)
+      assert.isNull((yield* readHair).zones?.back.curl)
+    }).pipe(Effect.provide(layer())),
+  )
 
   it.effect("shows a zone's own value over the whole head's", () =>
     Effect.gen(function* () {

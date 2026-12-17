@@ -81,6 +81,7 @@ describe('fake look commands', () => {
       assert.strictEqual(values.get('skin:tone'), output.skin?.tones[2])
       assert.strictEqual(values.get('skin:skinOil'), 55)
       assert.strictEqual(values.get('skin:skinWarmth'), 12)
+      assert.strictEqual(output.skin?.finish, 'Dewy')
     }).pipe(Effect.provide(layer())),
   )
 
@@ -97,8 +98,11 @@ describe('fake look commands', () => {
     Effect.gen(function* () {
       yield* run('eyes.preset', {index: 4})
       assert.strictEqual((yield* run('look.params', {})).output.eyes?.source, 'creator')
-      yield* run('eyes.set', {values: {eyePupil: 60}})
-      assert.strictEqual((yield* run('look.params', {})).output.eyes?.source, 'studio')
+      assert.deepStrictEqual((yield* run('look.params', {})).output.eyes?.preset, {left: 4, right: 4})
+      yield* run('eyes.set', {values: {eyePupil: 60}, side: 'right'})
+      const {eyes} = (yield* run('look.params', {})).output
+      assert.strictEqual(eyes?.source, 'studio')
+      assert.deepStrictEqual([eyes?.sides.left.eyePupil, eyes?.sides.right.eyePupil], [40, 60])
     }).pipe(Effect.provide(layer())),
   )
 

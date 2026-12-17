@@ -17,16 +17,7 @@ import {outsideBySectionAtom} from '~/state/events'
 import {BackdropPanel} from './BackdropPanel'
 import {FramingPanel} from './FramingPanel'
 import {LIGHT_GLYPHS} from './LightGlyph'
-import {
-  changedLights,
-  groupLights,
-  initialLight,
-  lightStep,
-  moodGradient,
-  sceneNames,
-  sceneValues,
-  type SceneParams,
-} from './lights'
+import {changedLights, groupLights, lightStep, sceneNames, sceneValues, type SceneParams} from './lights'
 
 const MOOD = 'look.light'
 const FLOOR = 'look.floor'
@@ -45,7 +36,7 @@ function MoodGroup({mood, touched}: {readonly mood: string | null; readonly touc
         options={moods.rows.map(row => ({
           id: row.id,
           label: labelOf(row),
-          picture: <span className="size-full" style={{background: moodGradient(row.id)}} />,
+          picture: <span className="size-full" style={{background: row.gradient ?? undefined}} />,
         }))}
         value={mood ?? undefined}
         pending={choose.pending}
@@ -69,7 +60,7 @@ function LightRow({control, touched}: {readonly control: LightControl; readonly 
       max={control.max}
       step={lightStep(control)}
       unit={control.unit}
-      rest={{value: initialLight(control)}}
+      rest={{value: control.default}}
       touched={touched}
       adornment={LIGHT_GLYPHS[control.key]}
       send={(value, coalesce) => send(call('scene.light', {values: {[control.key]: value}}), coalesce)}
@@ -156,7 +147,7 @@ export function SceneSection({session}: {readonly session: string}) {
             changed.length === 0
               ? undefined
               : call('scene.light', {
-                  values: Object.fromEntries(changed.map(control => [control.key, initialLight(control)])),
+                  values: Object.fromEntries(changed.map(control => [control.key, control.default])),
                 })
           }
         />

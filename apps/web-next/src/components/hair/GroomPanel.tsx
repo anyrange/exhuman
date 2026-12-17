@@ -1,7 +1,7 @@
-import type {GroomControl} from '@exhuman/contracts'
+import {GROOM_ZONE_KEYS, type GroomControl} from '@exhuman/contracts'
 import {call, useSend} from '~/components/inspector/calls'
 import {ControlGroup, GroupReset} from '~/components/inspector/ControlGroup'
-import {ControlRow} from '~/components/inspector/ControlRow'
+import {ControlRow, ResetButton} from '~/components/inspector/ControlRow'
 import {Segments} from '~/components/inspector/Segments'
 import type {Touched} from '~/components/inspector/touched'
 import {useAction} from '~/components/inspector/useAction'
@@ -23,19 +23,31 @@ function GroomRow({
   const send = useSend(id)
   const spec = groomSpec(control.key)
   const {value, inherited, overridden} = zoneValue(params, zone, control)
+  const follow = useAction(`${id}:follow`)
+  const zoneKey = GROOM_ZONE_KEYS.find(key => key === control.key)
   return (
     <ValueRow
       id={id}
       label={spec.label}
       name={zone === 'all' ? spec.label : `${zone} ${spec.label.toLowerCase()}`}
-      note={spec.hybridOnly && params.renderMode === 'strands' ? 'hybrid rendering only' : undefined}
       unit={spec.unit}
       value={value}
       min={control.min}
       max={control.max}
       step={spec.step}
-      rest={
-        inherited === null ? undefined : {value: inherited, label: `Match the whole head (${inherited}${spec.unit})`}
+      rest={inherited === null ? undefined : {value: inherited}}
+      set={zone === 'all' ? undefined : overridden}
+      action={
+        overridden && zoneKey !== undefined ? (
+          <ResetButton
+            label={`Match the whole head (${inherited ?? 'unset'}${spec.unit})`}
+            run={() => void follow.run(call('hair.groom', {zone, clear: [zoneKey]}))}
+          />
+        ) : undefined
+      }
+      note={
+        follow.problem?.message ??
+        (spec.hybridOnly && params.renderMode === 'strands' ? 'hybrid rendering only' : undefined)
       }
       touched={overridden ? touched.at(id) : touched.at(id, `groom.all.${control.key}`)}
       send={(next, coalesce) => send(call('hair.groom', {values: {[control.key]: next}, zone}), coalesce)}

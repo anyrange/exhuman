@@ -66,7 +66,13 @@ export const CATALOG_ROWS = {
     color: Schema.String,
   }),
   finishes: IdRow,
-  lights: IdRow,
+  lights: Schema.Struct({
+    id: Schema.String,
+    name: Schema.optionalKey(Schema.String),
+    gradient: Schema.optionalKey(
+      Schema.NullOr(Schema.String).annotate({description: 'CSS background the mood has when no backdrop color is set'}),
+    ),
+  }),
   views: NamedRow,
   crops: NamedRow,
   lashes: NamedRow,

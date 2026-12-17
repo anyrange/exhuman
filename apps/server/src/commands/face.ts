@@ -218,23 +218,47 @@ export const faceCommands = [
               max: c.max,
               step: c.step,
               unit: c.unit,
+              default: c.default,
               value: look[c.id] ?? c.default,
             })),
           })),
         }
+        // Which finish the values spell out; applyFinish leaves the groups it does not own alone.
+        const current = {...look}
+        for (const c of m.skinControls) current[c.id] ??= c.default
+        out.skin.finish =
+          Object.keys(m.finishes).find(id => {
+            const applied = {...current}
+            m.applyFinish(applied, id)
+            return m.skinControls.every((c: any) => Math.abs(applied[c.id] - current[c.id]) < 1e-6)
+          }) ?? null
       }
       if (want('eyes')) {
-        const left = m.eyeLook(look, 'left')
+        const fields: any[] = Object.values(m.eyeFields)
+        const side = (name: string) => {
+          const eye = m.eyeLook(look, name)
+          return Object.fromEntries(fields.map(f => [f.id, eye[f.id] ?? f.default]))
+        }
+        const left = side('left')
+        const presetOf = (eye: string) => {
+          if (look.eyeSource !== 'creator' || !look.creatorEyes) return null
+          const now = JSON.stringify(m.checkedPair(look.creatorEyes)[eye])
+          const index = m.eyePresets.findIndex((entry: any) => JSON.stringify(m.checkedPair(entry)[eye]) === now)
+          return index < 0 ? null : index + 1
+        }
         out.eyes = {
           source: look.eyeSource ?? null,
           presets: m.eyePresets.length,
-          fields: Object.values(m.eyeFields).map((f: any) => ({
+          preset: {left: presetOf('EyeLeft'), right: presetOf('EyeRight')},
+          sides: {left, right: side('right')},
+          fields: fields.map(f => ({
             key: f.id,
             label: f.label,
             type: f.type === 'color' || typeof f.default === 'string' ? 'color' : 'range',
             min: f.min ?? 0,
             max: f.max ?? 100,
-            value: left[f.id] ?? f.default,
+            default: f.default,
+            value: left[f.id],
           })),
         }
       }

@@ -156,7 +156,11 @@ export const stateCommands = [
         skins: Object.entries(m.skinLibrary).map(([id, name]) => ({id, name})),
         tones: m.tones.map((hex: string, i: number) => ({id: i, color: hex})),
         finishes: Object.keys(m.finishes).map(id => ({id})),
-        lights: Object.keys(m.moods).map(id => ({id})),
+        lights: Object.entries(m.moods).map(([id, mood]: any) => ({
+          id,
+          name: mood.name ?? id,
+          gradient: mood.bg ?? null,
+        })),
         views: Object.entries(m.views).map(([id, name]) => ({id, name})),
         crops: Object.entries(m.crops).map(([id, name]) => ({id, name})),
         lashes: m.lashes.map((l: any) => ({id: l.id, name: l.label ?? l.id})).concat([{id: 'none', name: 'None'}]),

@@ -20,6 +20,7 @@ export const LightControl = Schema.Struct({
   unit: Schema.String,
   min: Schema.Finite,
   max: Schema.Finite,
+  default: Schema.Finite,
   value: Schema.Finite,
 })
 export type LightControl = typeof LightControl.Type

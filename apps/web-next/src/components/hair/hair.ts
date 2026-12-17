@@ -1,4 +1,4 @@
-import {LASH_DEFAULTS, type CatalogRow, type CommandOutput, type GroomControl} from '@exhuman/contracts'
+import type {CatalogRow, CommandOutput, GroomControl} from '@exhuman/contracts'
 import type {Swatch} from '~/components/inspector/ColorRow'
 import {humanize} from '~/components/inspector/numbers'
 import type {Values} from '~/components/inspector/touched'
@@ -80,7 +80,7 @@ export const zoneValue = (params: HairParams, zone: Zone, control: GroomControl)
   return {
     value: own ?? control.value,
     inherited: control.value,
-    overridden: own !== null && own !== control.value,
+    overridden: own !== null,
   }
 }
 
@@ -114,6 +114,8 @@ export const styleGroups = (styles: ReadonlyArray<Hairstyle>): ReadonlyArray<Sty
 export const styleName = (params: HairParams) =>
   params.style.id === 'none' ? 'No hair' : (params.style.name ?? params.style.id ?? 'Custom')
 
+export const LASH_DYE = 'lashes.dye'
+
 export const hairValues = (params: HairParams): Values => ({
   style: params.style.id,
   color: params.color,
@@ -130,10 +132,9 @@ export const hairValues = (params: HairParams): Values => ({
   'brows.length': params.brows.length,
   'brows.softness': params.brows.softness,
   'lashes.shape': params.lashes.shape,
+  [LASH_DYE]: params.lashes.dye,
   ...Object.fromEntries(Object.entries(params.lashes.values).map(([key, value]) => [`lashes.${key}`, value] as const)),
 })
-
-export const LASH_DYE = 'lashes.dye'
 
 const PLAIN: Readonly<Record<string, string>> = {
   style: 'style',
@@ -165,9 +166,6 @@ const LASHES: Readonly<Record<string, string>> = {
 }
 
 export const lashLabel = (key: string) => LASHES[key] ?? humanize(key)
-
-export const lashDefault = (key: string): number | undefined =>
-  key in LASH_DEFAULTS ? LASH_DEFAULTS[key as keyof typeof LASH_DEFAULTS] : undefined
 
 export const HAIR_SWATCHES: ReadonlyArray<Swatch> = [
   {color: '#14110f', name: 'Black'},

@@ -8,9 +8,11 @@ import {
   groupLook,
   isWorn,
   lookControls,
+  lookDefaults,
   lookEdit,
   lookValues,
   revertLook,
+  unevenEyes,
   wasEdited,
   type LookControl,
 } from './model'
@@ -23,17 +25,24 @@ const makeParams = ({
   color,
   warmth = 0,
   iris = '#6b4a2c',
+  finish = null,
+  rightPreset = 4,
+  rightPupil = 40,
 }: {
   readonly tone?: string
   readonly shade?: number
   readonly color?: string
   readonly warmth?: number
   readonly iris?: string
+  readonly finish?: string | null
+  readonly rightPreset?: number | null
+  readonly rightPupil?: number
 } = {}): LookParams => ({
   skin: {
     tone,
     tones: [TONE, '#653b29'],
     finishes: ['Natural', 'Dewy'],
+    finish,
     library: 'procedural',
     libraries: {procedural: 'Procedural'},
     groups: [
@@ -47,9 +56,10 @@ const makeParams = ({
             max: 100,
             step: 1,
             unit: '%',
+            default: 0,
             value: warmth,
           },
-          {key: 'skinOlive', label: 'Olive', min: -100, max: 100, step: 1, unit: '%', value: 0},
+          {key: 'skinOlive', label: 'Olive', min: -100, max: 100, step: 1, unit: '%', default: 0, value: 0},
         ],
       },
     ],
@@ -57,10 +67,12 @@ const makeParams = ({
   eyes: {
     source: 'creator',
     presets: 12,
+    preset: {left: 4, right: rightPreset},
+    sides: {left: {eyeColor: iris, eyePupil: 40}, right: {eyeColor: iris, eyePupil: rightPupil}},
     fields: [
-      {key: 'eyeColor', label: 'Iris color', type: 'color', min: 0, max: 100, value: iris},
-      {key: 'eyePupil', label: 'Pupil size', type: 'range', min: 0, max: 100, value: 40},
-      {key: 'eyeSeed', label: 'Pattern seed', type: 'range', min: 0, max: 99999, value: 0},
+      {key: 'eyeColor', label: 'Iris color', type: 'color', min: 0, max: 100, default: '#6b4a2c', value: iris},
+      {key: 'eyePupil', label: 'Pupil size', type: 'range', min: 0, max: 100, default: 45, value: 40},
+      {key: 'eyeSeed', label: 'Pattern seed', type: 'range', min: 0, max: 99999, default: 0, value: 0},
     ],
   },
   makeup: {
@@ -237,16 +249,27 @@ describe('presets named by history', () => {
   it('finds the finish through a tone change and marks it adjusted after a tweak', () => {
     const tone = step('skin.set', {tone: 3}, ['look.skin'])
     const tweak = step('skin.set', {values: {skinOil: 4}}, ['look.skinControls.skinOil'])
-    expect(currentFinish([tone, dewy])).toEqual({id: 'Dewy', adjusted: false})
-    expect(currentFinish([tweak, dewy])).toEqual({id: 'Dewy', adjusted: true})
-    expect(currentFinish([])).toBeUndefined()
+    const skin = (finish: string | null) => {
+      const params = makeParams({finish}).skin
+      if (params === undefined) throw new Error('missing skin')
+      return params
+    }
+    expect(currentFinish(skin('Dewy'), [])).toEqual({id: 'Dewy', adjusted: false})
+    expect(currentFinish(skin(null), [tone, tweak, dewy])).toEqual({id: 'Dewy', adjusted: true})
+    expect(currentFinish(skin(null), [])).toBeUndefined()
   })
 
-  it('names an eye preset only while one is on', () => {
+  it('names an eye preset only when both eyes show it', () => {
     const {eyes} = makeParams()
-    if (eyes === undefined) throw new Error('missing eyes')
-    const preset = step('eyes.preset', {index: 4}, ['look.creatorEyes'])
-    expect(currentEyePreset(eyes, [preset])).toEqual({id: 4, adjusted: false})
-    expect(currentEyePreset({...eyes, source: 'studio'}, [preset])).toBeUndefined()
+    const {eyes: odd} = makeParams({rightPreset: 2, rightPupil: 70})
+    if (eyes === undefined || odd === undefined) throw new Error('missing eyes')
+    expect(currentEyePreset(eyes)).toEqual({id: 4, adjusted: false})
+    expect(currentEyePreset(odd)).toBeUndefined()
+    expect(unevenEyes(eyes)).toEqual([])
+    expect(unevenEyes(odd)).toEqual(['pupil size'])
+  })
+
+  it('goes back to the defaults of the engine where it has some', () => {
+    expect(lookDefaults(makeParams({warmth: 40}))).toMatchObject({'skin:skinWarmth': 0, 'eyes:eyePupil': 45})
   })
 })

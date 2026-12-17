@@ -8,12 +8,22 @@ export type LightingState = {
   backdrop?: string
 } & {[K in LightKey]?: number}
 
-const MOODS = ['nocturne', 'daylight', 'sand', 'graphite', 'softbox']
+const MOOD_COLORS: Readonly<Record<string, readonly [inner: string, outer: string]>> = {
+  nocturne: ['#39414f', '#14161f'],
+  daylight: ['#f9f9fa', '#d7d9de'],
+  sand: ['#eddac6', '#b79582'],
+  graphite: ['#252830', '#0a0b0f'],
+  softbox: ['#c4c2be', '#a4a39f'],
+}
+const MOODS = Object.keys(MOOD_COLORS)
 
 export const initialLighting = (): LightingState => ({light: 'nocturne'})
 
 export const sceneCatalogs = {
-  lights: MOODS.map(id => ({id})),
+  lights: MOODS.map(id => ({
+    id,
+    gradient: `radial-gradient(ellipse at 50% 40%, ${MOOD_COLORS[id]?.join(', ')})`,
+  })),
   views: [
     {id: 'front', name: 'Front'},
     {id: 'threeQuarter', name: 'Three-quarter'},
@@ -60,6 +70,7 @@ export const sceneHandlers = {
       unit: control.unit,
       min: control.min,
       max: control.max,
+      default: control.initial,
       value: (isLightKey(key) ? look[key] : undefined) ?? control.initial,
     })),
     floor: look.floor ?? null,

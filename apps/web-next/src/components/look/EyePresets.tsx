@@ -6,6 +6,7 @@ import {Hint} from '~/components/inspector/Feedback'
 import {OptionGrid} from '~/components/inspector/OptionGrid'
 import type {Pick} from '~/components/inspector/steps'
 import {useAction} from '~/components/inspector/useAction'
+import {unevenEyes} from './model'
 
 export function EyePresets({
   eyes,
@@ -24,6 +25,7 @@ export function EyePresets({
   const numbered = ids.every(id => /^(Preset )?\d+$/.test(names.get(id) ?? String(id)))
   const iris = eyes.fields.find(field => field.type === 'color')
   const creator = eyes.source === 'creator'
+  const uneven = creator ? [] : unevenEyes(eyes)
   return (
     <div className="flex flex-col gap-1.5">
       <OptionGrid
@@ -57,6 +59,9 @@ export function EyePresets({
           ? 'A preset is on. Changing a procedural control below replaces it.'
           : 'The procedural controls below are on. Picking a preset replaces them.'}
       </Hint>
+      {uneven.length > 0 ? (
+        <Hint>The eyes differ in {uneven.join(', ')}. The controls show the left eye, and changing one sets both.</Hint>
+      ) : null}
     </div>
   )
 }

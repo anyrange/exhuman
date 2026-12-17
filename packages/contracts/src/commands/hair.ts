@@ -97,6 +97,8 @@ export const Lashes = Schema.Struct({
   shape: Schema.String,
   shapes: Schema.Array(Schema.String),
   values: Schema.Record(Schema.String, Schema.Finite),
+  defaults: Schema.Record(Schema.String, Schema.Finite),
+  dye: Schema.NullOr(Schema.String).annotate({description: '#rrggbb; null when the lashes were never dyed'}),
   range: Range,
 })
 export type Lashes = typeof Lashes.Type
@@ -175,8 +177,11 @@ export const hairColor = defineCommand({
   runsIn: 'page',
   readOnly: false,
   mcp: true,
-  summary: 'Tint the current hairstyle (#hex). Optional root color for dark roots.',
-  input: Schema.Struct({color: HexColor, rootColor: Schema.optionalKey(HexColor)}),
+  summary: 'Tint the current hairstyle (#hex). Optional root color for dark roots ("none" removes it).',
+  input: Schema.Struct({
+    color: HexColor,
+    rootColor: Schema.optionalKey(Schema.Union([HexColor, Schema.Literal('none')])),
+  }),
   output: Schema.Struct({color: Schema.String}),
   positional: ['color'],
   examples: [{cli: '--session hero hair.color #975b3d'}],
@@ -199,6 +204,11 @@ export const hairGroom = defineCommand({
   input: Schema.Struct({
     values: Schema.Record(Schema.String, Schema.Finite).pipe(withDefault({})),
     zone: Schema.Literals(['all', 'fringe', 'sides', 'back']).pipe(withDefault('all')),
+    clear: Schema.optionalKey(
+      Schema.Array(Schema.Literals(GROOM_ZONE_KEYS)).annotate({
+        description: 'Zone values to drop, so that the zone follows the whole head again',
+      }),
+    ),
     renderMode: Schema.optionalKey(Schema.Literals(['strands', 'hybrid'])),
   }),
   output: Schema.Struct({
@@ -217,6 +227,7 @@ export const hairGroom = defineCommand({
   examples: [
     {cli: '--session hero hair.groom length=120 curl=40 volume=20'},
     {cli: '--session hero hair.groom length=70 --zone fringe'},
+    {cli: '--session hero hair.groom --zone fringe --clear length'},
   ],
 })
 

@@ -1,7 +1,7 @@
 import type {LookParams, MakeupLayer} from '@exhuman/contracts'
 import {humanize} from '~/components/inspector/numbers'
 import {matches} from '~/components/inspector/search'
-import {currentPick, inputOf, type HistoryStep, type StepRole} from '~/components/inspector/steps'
+import {currentPick, inputOf, type HistoryStep, type Pick, type StepRole} from '~/components/inspector/steps'
 import type {Values} from '~/components/inspector/touched'
 import {asOneStep, call, type Call} from '~/components/inspector/calls'
 import {FOUNDATION_SHADES, isShadeColor} from './foundation'
@@ -289,17 +289,30 @@ const finishRole = (step: HistoryStep): StepRole => {
   return values === undefined ? {_tag: 'Unrelated'} : {_tag: 'Adjusted'}
 }
 
-export const currentFinish = (steps: ReadonlyArray<HistoryStep>) => currentPick(steps, 'look.skin', finishRole)
+// The daemon names a finish only while it is intact; the history knows which one was tweaked.
+export const currentFinish = (
+  skin: NonNullable<LookParams['skin']>,
+  steps: ReadonlyArray<HistoryStep>,
+): Pick | undefined =>
+  skin.finish === null ? currentPick(steps, 'look.skin', finishRole) : {id: skin.finish, adjusted: false}
 
-const eyeRole = (step: HistoryStep): StepRole => {
-  const {index} = inputOf(step)
-  return step.command === 'eyes.preset' && typeof index === 'number'
-    ? {_tag: 'Picked', id: index, adjusted: false}
-    : {_tag: 'Replaced'}
-}
+export const currentEyePreset = ({preset}: NonNullable<LookParams['eyes']>): Pick | undefined =>
+  preset.left !== null && preset.left === preset.right ? {id: preset.left, adjusted: false} : undefined
 
-export const currentEyePreset = (eyes: NonNullable<LookParams['eyes']>, steps: ReadonlyArray<HistoryStep>) =>
-  eyes.source === 'creator' ? currentPick(steps, 'look.creatorEyes', eyeRole) : undefined
+// The rows show the left eye, and an edit sets both.
+export const unevenEyes = ({fields, sides}: NonNullable<LookParams['eyes']>) =>
+  fields.filter(({key}) => sides.left[key] !== sides.right[key]).map(({label}) => label.toLowerCase())
+
+// What "put it back" means: the engine's default where the daemon names one, else the first value.
+export const lookDefaults = (params: LookParams): Values => ({
+  ...lookValues(params),
+  ...Object.fromEntries(
+    (params.skin?.groups ?? []).flatMap(group =>
+      group.controls.map(control => [`skin:${control.key}`, control.default] as const),
+    ),
+  ),
+  ...Object.fromEntries((params.eyes?.fields ?? []).map(field => [`eyes:${field.key}`, field.default] as const)),
+})
 
 export const isWorn = (layer: LookGroup) =>
   layer.controls.some(

@@ -1,5 +1,5 @@
 import {Slider} from '@base-ui/react/slider'
-import {useState} from 'react'
+import {useState, type ReactNode} from 'react'
 import {Popover, PopoverContent, PopoverTrigger} from '~/components/ui/popover'
 import {cn} from '~/lib/utils'
 import {hexToHsv, hsvToHex, parseHex, type Hsv} from './color'
@@ -131,6 +131,7 @@ export function ColorRow({
   reset,
   disabled = false,
   touched,
+  action,
   send,
 }: {
   readonly id: string
@@ -142,6 +143,8 @@ export function ColorRow({
   readonly reset?: {readonly color: string; readonly label: string} | undefined
   readonly disabled?: boolean
   readonly touched?: number | undefined
+  /** Takes the place of `reset`, for a value that goes back to none. */
+  readonly action?: ReactNode
   readonly send: SendValue<string>
 }) {
   const [draft, setDraft] = useState<string | undefined>(undefined)
@@ -169,9 +172,10 @@ export function ColorRow({
       problem={edit.problem}
       touched={touched}
       action={
-        reset !== undefined && shown !== undefined && reset.color.toLowerCase() !== shown ? (
+        action ??
+        (reset !== undefined && shown !== undefined && reset.color.toLowerCase() !== shown ? (
           <ResetButton label={reset.label} run={() => edit.commit(reset.color.toLowerCase())} />
-        ) : undefined
+        ) : undefined)
       }
     >
       <div className="col-span-2 flex h-5.5 items-center gap-1 rounded-sm border border-border/60 bg-background/70 p-0.5 group-hover/row:border-border has-focus-visible:border-ring has-focus-visible:ring-2 has-focus-visible:ring-ring/40 has-disabled:opacity-50 has-aria-invalid:border-destructive">

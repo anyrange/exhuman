@@ -1,4 +1,4 @@
-import {LIGHT_CONTROLS, type CommandOutput, type LightControl} from '@exhuman/contracts'
+import type {CommandOutput, LightControl} from '@exhuman/contracts'
 import type {Values} from '~/components/inspector/touched'
 
 export type SceneParams = CommandOutput<'scene.params'>
@@ -26,28 +26,10 @@ export const groupLights = (controls: ReadonlyArray<LightControl>): ReadonlyArra
   ].filter(group => group.controls.length > 0)
 }
 
-const INITIAL = new Map<string, number>(Object.entries(LIGHT_CONTROLS).map(([key, control]) => [key, control.initial]))
-
-export const initialLight = (control: LightControl) =>
-  INITIAL.get(control.key) ?? Math.min(control.max, Math.max(control.min, 0))
-
 export const lightStep = (control: LightControl) => (control.max - control.min <= 10 ? 0.05 : 1)
 
 export const changedLights = (controls: ReadonlyArray<LightControl>) =>
-  controls.filter(control => Math.abs(control.value - initialLight(control)) >= lightStep(control) / 2)
-
-export const MOOD_GRADIENTS: Readonly<Record<string, readonly [top: string, bottom: string]>> = {
-  nocturne: ['#384252', '#13151e'],
-  daylight: ['#fafafb', '#d6d8df'],
-  sand: ['#f0dbc7', '#b89481'],
-  graphite: ['#242731', '#08090e'],
-  softbox: ['#c5c3bf', '#a3a29e'],
-}
-
-export const moodGradient = (mood: string | null) => {
-  const colors = mood === null ? undefined : MOOD_GRADIENTS[mood]
-  return colors === undefined ? undefined : `linear-gradient(to bottom, ${colors[0]}, ${colors[1]})`
-}
+  controls.filter(control => Math.abs(control.value - control.default) >= lightStep(control) / 2)
 
 // Keyed by state path, so `sceneNames` reads these and an event's paths alike.
 export const sceneValues = (scene: SceneParams): Values => ({

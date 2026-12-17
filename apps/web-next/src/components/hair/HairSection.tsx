@@ -3,30 +3,20 @@ import {useMemo, useState} from 'react'
 import {flushSync} from 'react-dom'
 import {SectionControls, SectionFrame} from '~/components/inspector/SectionFrame'
 import {useSectionRead} from '~/components/inspector/scope'
-import {joinTouched, useTouched} from '~/components/inspector/touched'
+import {useTouched} from '~/components/inspector/touched'
 import {outsideBySectionAtom} from '~/state/events'
 import {BrowsPanel} from './BrowsPanel'
 import {ColorPanel} from './ColorPanel'
 import {GroomPanel} from './GroomPanel'
-import {changeLabels, hairValues, LASH_DYE, styleName, ZONES, type HairParams, type Zone} from './hair'
-import {lashDye, LashesPanel} from './LashesPanel'
+import {changeLabels, hairValues, styleName, ZONES, type HairParams, type Zone} from './hair'
+import {LashesPanel} from './LashesPanel'
 import {StyleLibrary} from './StyleLibrary'
-
-const LOOK = {path: 'look', depth: 3}
 
 function HairContent({params, session}: {readonly params: HairParams; readonly session: string}) {
   const outside = useAtomValue(outsideBySectionAtom(session)).hair
-  const look = useSectionRead('state.get', LOOK, session)
-  const dye = look.output === undefined ? undefined : lashDye(look.output.value)
-  const touched = joinTouched(
-    useTouched(
-      useMemo(() => hairValues(params), [params]),
-      outside,
-    ),
-    useTouched(
-      useMemo(() => ({[LASH_DYE]: dye ?? null}), [dye]),
-      outside,
-    ),
+  const touched = useTouched(
+    useMemo(() => hairValues(params), [params]),
+    outside,
   )
   const [zone, setZone] = useState<Zone>('all')
   const shared = {params, touched}
@@ -46,7 +36,7 @@ function HairContent({params, session}: {readonly params: HairParams; readonly s
       {params.color !== null ? <ColorPanel {...shared} color={params.color} /> : null}
       {params.groom.length > 0 ? <GroomPanel {...shared} zone={zone} onZone={setZone} /> : null}
       <BrowsPanel {...shared} />
-      <LashesPanel {...shared} dye={{color: dye, confirmed: look.confirmed, session}} />
+      <LashesPanel {...shared} />
     </SectionControls>
   )
 }
