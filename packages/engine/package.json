@@ -8,8 +8,8 @@
   "scripts": {
     "dev": "vp dev --mode backend",
     "build": "vp build",
-    "test": "node --test --test-concurrency=1 'test/**/*.test.mjs'",
-    "test:public": "node --test --test-concurrency=1 test/platform/*.test.mjs test/app/licenses.test.mjs test/hair-studio/lock-game.test.mjs test/hair-studio/portrait-player.test.mjs"
+    "test": "node test/support/run.mjs",
+    "test:public": "node test/support/run.mjs --assets=none"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",

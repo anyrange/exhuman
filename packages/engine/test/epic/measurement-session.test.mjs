@@ -1,3 +1,4 @@
+// @needs-assets
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readEpic} from '../../src/epic/archive.js'

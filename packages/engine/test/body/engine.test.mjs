@@ -1,3 +1,4 @@
+// @needs-assets
 import {addonPath} from '../../../setup/addon-path.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
