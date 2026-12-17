@@ -28,7 +28,7 @@ export function packagesPage(){
     web&&!currentCompanion()?.connected?info('Connect Companion to check setup.'):null,
     h('h3','package-section','Native jobs'),
     info('Voice requires the licensed Speech models and mapping. Cloth uses the separate NeDO setup. '+
-      (web?'Test them in Companion settings.':'See the Companion guide in docs/companion.md.')),
+      (web?'Test them in Companion settings.':'This build includes neither.')),
     h('a','','Licenses and credits'))
   attr(content.lastChild,{href:'./licenses/index.html',target:'_blank',rel:'noopener'})
   const row=(title,ready,absent='Missing')=>h('li','',span('',title),
