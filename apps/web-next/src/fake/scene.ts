@@ -2,6 +2,7 @@ import type { FrameRequest, Vec3, Viewpoint } from "@exhuman/contracts";
 import { NAMED_VIEWS, type Crop, type NamedView, type ViewAngle } from "@exhuman/contracts";
 import { solve } from "./bodyModel";
 import type { FakeState } from "./document";
+import { syntheticFigure } from "./pose";
 
 export interface Ring {
   readonly center: Vec3;
@@ -42,6 +43,8 @@ const MOOD_BACKGROUND: Record<string, { top: string; bottom: string; ink: string
   graphite: { top: "#3a3a3a", bottom: "#1c1c1c", ink: "#c3c3c3" },
   softbox: { top: "#e8e8e8", bottom: "#c4c4c4", ink: "#3d3d3d" },
 };
+
+const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
 const radius = (circumference: number) => circumference / 100 / (2 * Math.PI);
 
@@ -98,14 +101,26 @@ export const sceneFor = (state: FakeState, request: FrameRequest, revision: numb
   const bottom = state.wardrobe.items.some((item) => item.visible && item.type === "bottom");
   const hipX = radius(value(11)) * 0.48;
   const rings: Array<Ring> = [];
+  const figure = syntheticFigure(state);
+  const legRing = (side: number, ...args: Parameters<typeof ring>): Ring => {
+    const base = ring(...args);
+    const limb = side > 0 ? figure.legs.left : figure.legs.right;
+    const thigh = 0.47 - Math.max(args[0], 0.28);
+    const shin = Math.max(0, 0.28 - args[0]);
+    const dx = Math.sin(radians(limb.upper)) * thigh + Math.sin(radians(limb.lower)) * shin;
+    const down = Math.cos(radians(limb.upper)) * thigh + Math.cos(radians(limb.lower)) * shin;
+    return { ...base, center: [base.center[0] + side * dx * h, (0.47 - down) * h, 0] };
+  };
   for (const side of [-1, 1]) {
-    rings.push(ring(0.04, value(20) * 1.15, 1, side * hipX));
-    rings.push(ring(0.1, value(20), 1, side * hipX));
-    rings.push(ring(0.2, value(19) * 0.92, 1, side * hipX));
-    rings.push(ring(0.28, value(19), 1, side * hipX));
-    rings.push(ring(0.36, value(19) * 0.95, 1, side * hipX * 0.96));
-    rings.push(ring(0.42, value(18) * 0.82, 1, side * hipX * 0.92, bottom ? "cloth" : "body"));
-    rings.push(ring(0.47, value(18), 1, side * hipX * 0.9, bottom ? "cloth" : "body"));
+    rings.push(legRing(side, 0.04, value(20) * 1.15, 1, side * hipX));
+    rings.push(legRing(side, 0.1, value(20), 1, side * hipX));
+    rings.push(legRing(side, 0.2, value(19) * 0.92, 1, side * hipX));
+    rings.push(legRing(side, 0.28, value(19), 1, side * hipX));
+    rings.push(legRing(side, 0.36, value(19) * 0.95, 1, side * hipX * 0.96));
+    rings.push(
+      legRing(side, 0.42, value(18) * 0.82, 1, side * hipX * 0.92, bottom ? "cloth" : "body"),
+    );
+    rings.push(legRing(side, 0.47, value(18), 1, side * hipX * 0.9, bottom ? "cloth" : "body"));
   }
   rings.push(ring(0.52, value(11), 0.7, 0, bottom ? "cloth" : "body"));
   rings.push(ring(0.57, value(10), 0.7, 0, bottom ? "cloth" : "body"));
@@ -123,10 +138,11 @@ export const sceneFor = (state: FakeState, request: FrameRequest, revision: numb
   rings.push(ring(0.87, value(12), 0.9));
   const headY = 0.93 * h;
   const headR = 0.062 * h;
+  const headLean = Math.tan(radians(figure.lean));
   for (let index = -3; index <= 3; index += 1) {
     const lat = (index / 4) * (Math.PI / 2);
     rings.push({
-      center: [0, headY + Math.sin(lat) * headR * 1.15, 0],
+      center: [(Math.sin(lat) + 1.6) * headR * headLean, headY + Math.sin(lat) * headR * 1.15, 0],
       rx: Math.cos(lat) * headR * 0.86,
       rz: Math.cos(lat) * headR,
       tone: index >= 1 && state.look.hairStyle !== "none" ? "hair" : "body",
@@ -135,17 +151,22 @@ export const sceneFor = (state: FakeState, request: FrameRequest, revision: numb
   const armLength = value(17) / 100;
   for (const side of [-1, 1]) {
     const shoulder: Vec3 = [(side * value(4)) / 200, 0.8 * h, 0];
-    const angle = (20 * Math.PI) / 180;
-    const along = (t: number): Vec3 => [
-      shoulder[0] + side * Math.sin(angle) * armLength * t,
-      shoulder[1] - Math.cos(angle) * armLength * t,
-      0,
-    ];
+    const limb = side > 0 ? figure.arms.left : figure.arms.right;
+    const along = (t: number): Vec3 => {
+      const upper = Math.min(t, 0.45) * armLength;
+      const lower = Math.max(0, t - 0.45) * armLength;
+      return [
+        shoulder[0] +
+          side * (Math.sin(radians(limb.upper)) * upper + Math.sin(radians(limb.lower)) * lower),
+        shoulder[1] - Math.cos(radians(limb.upper)) * upper - Math.cos(radians(limb.lower)) * lower,
+        0,
+      ];
+    };
     const armRing = (t: number, circumference: number, tone: Ring["tone"] = "body"): Ring => ({
       center: along(t),
       rx: radius(circumference),
       rz: radius(circumference),
-      tilt: side * angle,
+      tilt: side * radians(t < 0.45 ? limb.upper : limb.lower),
       tone,
     });
     rings.push(armRing(0.08, value(14) * 1.05, top ? "cloth" : "body"));
@@ -154,6 +175,11 @@ export const sceneFor = (state: FakeState, request: FrameRequest, revision: numb
     rings.push(armRing(0.72, value(15)));
     rings.push(armRing(0.92, value(16)));
   }
+  const drop = Math.min(...rings.map((entry) => entry.center[1])) - 0.04 * h;
+  const grounded = rings.map((entry): Ring => ({
+    ...entry,
+    center: [entry.center[0], entry.center[1] - drop, 0],
+  }));
   const mood = MOOD_BACKGROUND[state.look.light] ?? MOOD_BACKGROUND.nocturne;
   const background = request.background ?? state.look.backdrop;
   const cloth =
@@ -164,7 +190,7 @@ export const sceneFor = (state: FakeState, request: FrameRequest, revision: numb
     height: request.height,
     format: request.format,
     quality: request.quality,
-    rings,
+    rings: grounded,
     background:
       background !== null && background !== undefined
         ? { top: background, bottom: background }

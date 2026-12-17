@@ -679,6 +679,7 @@ const make = (options: FakeOptions) =>
             ),
           );
         }
+        if (!command.readOnly && !command.journaled) yield* wakeViewers(record.name);
         return {
           output: output ?? sample(jsonSchema(command.output)),
           ...(command.journaled
