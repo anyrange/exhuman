@@ -5,6 +5,42 @@ import { HexColor, Side, withDefault } from "../primitives.ts";
 const Bounded = (minimum: number, maximum: number) =>
   Schema.Finite.check(Schema.isBetween({ minimum, maximum }));
 
+export const FaceShapeControl = Schema.Struct({
+  key: Schema.String,
+  label: Schema.String,
+  group: Schema.String,
+  min: Schema.Finite,
+  max: Schema.Finite,
+  value: Schema.Finite,
+});
+export type FaceShapeControl = typeof FaceShapeControl.Type;
+
+export const FaceAnatomyRow = Schema.Struct({
+  key: Schema.String,
+  label: Schema.String,
+  min: Schema.Finite,
+  max: Schema.Finite,
+  left: Schema.Finite,
+  right: Schema.Finite,
+});
+export type FaceAnatomyRow = typeof FaceAnatomyRow.Type;
+
+export const FaceExpression = Schema.Struct({
+  presets: Schema.Array(Schema.String),
+  channels: Schema.Array(FaceShapeControl),
+  gaze: Schema.Struct({ x: Schema.Finite, y: Schema.Finite }),
+});
+export type FaceExpression = typeof FaceExpression.Type;
+
+export const FaceParams = Schema.Struct({
+  shape: Schema.optionalKey(Schema.Array(FaceShapeControl)),
+  anatomy: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(FaceAnatomyRow))),
+  expression: Schema.optionalKey(FaceExpression),
+});
+export type FaceParams = typeof FaceParams.Type;
+
+const ChannelValues = Schema.Record(Schema.String, Schema.Finite);
+
 export const faceParams = defineCommand({
   name: "face.params",
   group: "face",
@@ -20,11 +56,7 @@ export const faceParams = defineCommand({
       Schema.String.annotate({ description: "Filter by group, e.g. Nose, Mouth, Eyes, Brows" }),
     ),
   }),
-  output: Schema.Struct({
-    shape: Schema.optionalKey(Schema.Array(Schema.Unknown)),
-    anatomy: Schema.optionalKey(Schema.Unknown),
-    expression: Schema.optionalKey(Schema.Unknown),
-  }),
+  output: FaceParams,
   positional: ["section"],
   examples: [
     { cli: "--session hero face.params shape --group Nose" },
@@ -48,7 +80,12 @@ export const faceSet = defineCommand({
     anatomy: Schema.Boolean.pipe(withDefault(false)),
     side: Side.pipe(withDefault("both")),
   }),
-  output: Schema.Struct({ values: Schema.Record(Schema.String, Schema.Unknown) }),
+  output: Schema.Struct({
+    values: Schema.Record(Schema.String, Schema.Union([Schema.Finite, ChannelValues])).annotate({
+      description:
+        "Shape keys → value. With anatomy true: every non-zero anatomy row, as {left, right}.",
+    }),
+  }),
   assignments: "values",
   examples: [
     { cli: "--session hero face.set noseLength=25 jawWidth=-15 eyeSize=10" },
@@ -83,7 +120,9 @@ export const faceExpression = defineCommand({
       }),
     ),
   }),
-  output: Schema.Struct({ expression: Schema.Unknown }),
+  output: Schema.Struct({
+    expression: ChannelValues.annotate({ description: "Every channel that has been set" }),
+  }),
   positional: ["preset"],
   assignments: "values",
   examples: [
@@ -91,6 +130,104 @@ export const faceExpression = defineCommand({
     { cli: "--session hero face.expression browRaise=0.5 --gaze 0.3,0" },
   ],
 });
+
+export const SkinControl = Schema.Struct({
+  key: Schema.String,
+  label: Schema.String,
+  min: Schema.Finite,
+  max: Schema.Finite,
+  step: Schema.Finite,
+  unit: Schema.String,
+  value: Schema.Finite,
+});
+export type SkinControl = typeof SkinControl.Type;
+
+export const SkinParams = Schema.Struct({
+  tone: HexColor,
+  tones: Schema.Array(HexColor),
+  finishes: Schema.Array(Schema.String),
+  library: Schema.String,
+  libraries: Schema.Record(Schema.String, Schema.String),
+  groups: Schema.Array(Schema.Struct({ name: Schema.String, controls: Schema.Array(SkinControl) })),
+});
+export type SkinParams = typeof SkinParams.Type;
+
+const eyeField = { key: Schema.String, label: Schema.String, min: Schema.Finite, max: Schema.Finite };
+
+export const EyeColorField = Schema.Struct({
+  ...eyeField,
+  type: Schema.Literal("color"),
+  value: HexColor,
+});
+export type EyeColorField = typeof EyeColorField.Type;
+
+export const EyeRangeField = Schema.Struct({
+  ...eyeField,
+  type: Schema.Literal("range"),
+  value: Schema.Finite,
+});
+export type EyeRangeField = typeof EyeRangeField.Type;
+
+export const EyeParams = Schema.Struct({
+  source: Schema.NullOr(Schema.Literals(["creator", "studio"])).annotate({
+    description: "creator: an eyes.preset is shown. studio or null: the fields below are shown.",
+  }),
+  presets: Schema.Int,
+  fields: Schema.Array(Schema.Union([EyeColorField, EyeRangeField])),
+});
+export type EyeParams = typeof EyeParams.Type;
+
+export const MakeupLayers = Schema.Struct({
+  Foundation: Schema.Struct({
+    bApplyFoundation: Schema.Boolean,
+    PresetIndex: Schema.Int,
+    Color: HexColor,
+    Intensity: Schema.Finite,
+    Roughness: Schema.Finite,
+    Concealer: Schema.Finite,
+  }),
+  Eyes: Schema.Struct({
+    Type: Schema.String,
+    Edge: Schema.Finite,
+    SecondaryStrength: Schema.Finite,
+    PrimaryColor: HexColor,
+    SecondaryColor: HexColor,
+    Roughness: Schema.Finite,
+    Opacity: Schema.Finite,
+    Metalness: Schema.Finite,
+  }),
+  Blush: Schema.Struct({
+    Type: Schema.String,
+    Color: HexColor,
+    Intensity: Schema.Finite,
+    Roughness: Schema.Finite,
+  }),
+  Lips: Schema.Struct({
+    Type: Schema.String,
+    Color: HexColor,
+    Roughness: Schema.Finite,
+    Opacity: Schema.Finite,
+    Metalness: Schema.Finite,
+  }),
+});
+export type MakeupLayers = typeof MakeupLayers.Type;
+
+export const MakeupParams = Schema.Struct({
+  types: Schema.Struct({
+    Eyes: Schema.Array(Schema.String),
+    Blush: Schema.Array(Schema.String),
+    Lips: Schema.Array(Schema.String),
+  }),
+  layers: MakeupLayers,
+});
+export type MakeupParams = typeof MakeupParams.Type;
+
+export const LookParams = Schema.Struct({
+  skin: Schema.optionalKey(SkinParams),
+  eyes: Schema.optionalKey(EyeParams),
+  makeup: Schema.optionalKey(MakeupParams),
+});
+export type LookParams = typeof LookParams.Type;
 
 export const lookParams = defineCommand({
   name: "look.params",
@@ -105,11 +242,7 @@ export const lookParams = defineCommand({
   input: Schema.Struct({
     section: Schema.Literals(["skin", "eyes", "makeup", "all"]).pipe(withDefault("all")),
   }),
-  output: Schema.Struct({
-    skin: Schema.optionalKey(Schema.Unknown),
-    eyes: Schema.optionalKey(Schema.Unknown),
-    makeup: Schema.optionalKey(Schema.Unknown),
-  }),
+  output: LookParams,
   positional: ["section"],
   examples: [{ cli: "--session hero look.params" }, { cli: "--session hero look.params makeup" }],
 });
@@ -128,7 +261,9 @@ export const eyesSet = defineCommand({
     values: Schema.Record(Schema.String, Schema.Union([Schema.Finite, HexColor])),
     side: Side.pipe(withDefault("both")),
   }),
-  output: Schema.Struct({ eyes: Schema.Unknown }),
+  output: Schema.Struct({
+    eyes: Schema.Record(Schema.String, Schema.Union([Schema.Finite, Schema.String])),
+  }),
   assignments: "values",
   examples: [{ cli: "--session hero eyes.set eyeColor=#3b6a8a eyePupil=35" }],
 });
@@ -165,7 +300,11 @@ export const skinSet = defineCommand({
     library: Schema.optionalKey(Schema.String),
     values: Schema.optionalKey(Schema.Record(Schema.String, Schema.Finite)),
   }),
-  output: Schema.Struct({ skin: Schema.Unknown }),
+  output: Schema.Struct({
+    skin: Schema.Record(Schema.String, Schema.Union([Schema.Finite, Schema.String])).annotate({
+      description: "tone, library and each control that was set",
+    }),
+  }),
   assignments: "values",
   examples: [
     { cli: "--session hero skin.set --tone #c68e6e --finish Dewy" },
@@ -174,6 +313,7 @@ export const skinSet = defineCommand({
 });
 
 export const MakeupLayer = Schema.Literals(["Foundation", "Eyes", "Blush", "Lips"]);
+export type MakeupLayer = typeof MakeupLayer.Type;
 
 export const makeupSet = defineCommand({
   name: "makeup.set",
@@ -197,7 +337,12 @@ export const makeupSet = defineCommand({
       Schema.Union([Schema.Finite, Schema.String, Schema.Boolean]),
     ),
   }),
-  output: Schema.Struct({ makeup: Schema.Unknown }),
+  output: Schema.Struct({
+    makeup: Schema.Record(
+      Schema.String,
+      Schema.Union([Schema.Finite, Schema.String, Schema.Boolean, Schema.Array(Schema.Finite)]),
+    ).annotate({ description: "The layer as stored; colors are linear [r, g, b, a]" }),
+  }),
   positional: ["layer"],
   assignments: "values",
   examples: [
