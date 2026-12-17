@@ -19,7 +19,7 @@ import {settings as groomSettings,cuts,validateGroom} from '../hair-studio/curve
 import {faceSettings,expressionPresets,lashes} from '../head/catalog.js'
 import {digitControls,digitPresets} from '../extremities/controls.js'
 import {moods} from '../studio/rig-light.js'
-import {skinControls,skinLibrary,tones,finishes,applyFinish} from '../skin/parameters.js'
+import {skinControls,skinGroups,skinLibrary,tones,finishes,applyFinish} from '../skin/parameters.js'
 import {eyePresets,checkedPair} from '../portrait/creator-eyes.js'
 import {eyeFields,paintEye} from '../portrait/eye-settings.js'
 import {views,crops} from '../studio/view.js'
@@ -47,13 +47,15 @@ export const modules={
   photo,bundle,readProject,exportAsset,measurements,engineFor,stateFor,surveyReport,estimated,pinned,forgetEstimate,
   addGarmentPreset,addAccessory,garmentPresets,makeLook,editRegion,removeGarment,setFabric,fabrics,wearOutfit,nightLooks,
   installedGrooms,epicSettings,groomSettings,cuts,validateGroom,faceSettings,expressionPresets,lashes,
-  digitControls,digitPresets,moods,skinControls,skinLibrary,tones,finishes,applyFinish,eyePresets,checkedPair,
+  digitControls,digitPresets,moods,skinControls,skinGroups,skinLibrary,tones,finishes,applyFinish,eyePresets,checkedPair,
   eyeFields,paintEye,views,crops,epicPoseControls,poseChoices,writeJoint,epicExportNotice,lipDetailNotice,
   clips,breastControls,physicsControls,physicsSettings,breastSettings,gluteControls,gluteSettings,
   makeupTypes,makeupFor,checkedMakeup,skinLinear,shiftFoundation,prepareMakeup,masksReady,prepareEyeMaps,hasEyeMaps,
   applyMaterialPreset,eyeLook,setGaze,anatomy,lashDefaults,packWardrobe,
   // #rrggbb (sRGB) → linear [r,g,b,1], the format Creator makeup and lash dye use.
-  linearColor:hex=>[...new Color(hex).toArray(),1]
+  linearColor:hex=>[...new Color(hex).toArray(),1],
+  // linear [r,g,b(,a)] → #rrggbb (sRGB), for reporting those colors back.
+  hexColor:rgb=>'#'+new Color(rgb[0],rgb[1],rgb[2]).getHexString()
 }
 
 // Agents name controls by label ("High Hip", "high-hip", "highHip") or id.
@@ -177,7 +179,8 @@ export function install(ctx){
     const state=ctx.snapshot(true)
     return {name:state.name,base64:toBase64(await bundle(state))}
   }
-  async function render({view='front',crop='full',camera,width=1024,height=1024,transparent=false,background}={}){
+  // format: png (default), jpeg or webp (quality 0..1) — the web UI's preview frames use jpeg.
+  async function render({view='front',crop='full',camera,width=1024,height=1024,transparent=false,background,format='png',quality=.85}={}){
     await idle()
     const {stage}=ctx
     ctx.view.stop()
@@ -206,7 +209,7 @@ export function install(ctx){
       g.fillStyle=background;g.fillRect(0,0,out.width,out.height);g.drawImage(canvas,0,0)
       canvas=out
     }
-    const url=canvas.toDataURL('image/png')
+    const url=canvas.toDataURL(format==='jpeg'?'image/jpeg':format==='webp'?'image/webp':'image/png',quality)
     return {width:canvas.width,height:canvas.height,base64:url.slice(url.indexOf(',')+1),camera:ctx.view.save(ctx.crop,ctx.side)}
   }
   // Compose several base64 PNG tiles into one labelled contact sheet.

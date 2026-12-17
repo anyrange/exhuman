@@ -105,6 +105,43 @@ export const faceCommands = [
     },
   }),
   command({
+    name: 'look.params', group: 'face', scope: 'session', readOnly: true,
+    summary: 'Skin, eye and makeup controls with ranges and current values (colors as #hex), plus the tone, finish and type choices.',
+    description: 'Everything skin.set, eyes.set and makeup.set accept. Skin controls are grouped as in the editor\'s Skin panel; makeup colors are converted from the editor\'s linear values to #hex.',
+    input: z.object({section: z.enum(['skin', 'eyes', 'makeup', 'all']).default('all')}),
+    output: z.object({skin: z.any().optional(), eyes: z.any().optional(), makeup: z.any().optional()}),
+    positional: ['section'],
+    examples: [{cli: '--session hero look.params'}, {cli: '--session hero look.params makeup'}],
+    page: async (h: any, input: any) => {
+      await h.idle()
+      const {ctx, modules: m} = h
+      const look = ctx.s.look, out: any = {}
+      const want = (k: string) => input.section === 'all' || input.section === k
+      if (want('skin')) {
+        out.skin = {
+          tone: look.skin, tones: m.tones, finishes: Object.keys(m.finishes), library: look.skinLibrary ?? 'procedural', libraries: m.skinLibrary,
+          groups: m.skinGroups.map((g: any) => ({name: g.name, controls: g.controls.map((c: any) => ({key: c.id, label: c.label, min: c.min, max: c.max, step: c.step, unit: c.unit, value: look[c.id] ?? c.default}))})),
+        }
+      }
+      if (want('eyes')) {
+        const left = m.eyeLook(look, 'left')
+        out.eyes = {
+          source: look.eyeSource ?? null, presets: m.eyePresets.length,
+          fields: Object.values(m.eyeFields).map((f: any) => ({key: f.id, label: f.label, type: f.type === 'color' || typeof f.default === 'string' ? 'color' : 'range', min: f.min ?? 0, max: f.max ?? 100, value: left[f.id] ?? f.default})),
+        }
+      }
+      if (want('makeup')) {
+        const current = m.makeupFor(look)
+        const plain = (v: any) => Array.isArray(v) && v.length >= 3 && v.every((x: any) => typeof x === 'number') ? m.hexColor(v) : v
+        out.makeup = {
+          types: m.makeupTypes,
+          layers: Object.fromEntries(Object.entries(current).map(([layer, values]: any) => [layer, Object.fromEntries(Object.entries(values).map(([k, v]) => [k, plain(v)]))])),
+        }
+      }
+      return out
+    },
+  }),
+  command({
     name: 'eyes.set', group: 'face', scope: 'session', readOnly: false,
     summary: 'Procedural eye look: eyeColor (#hex), iris/pupil size, ring, veins, wetness, ... per side.',
     description: 'Keys: eyeColor, eyeInnerColor (#hex); eyeInnerMix, eyeIris, eyePupil, eyeRing, eyeRotation, eyeFibres, eyeFractal, eyeCrypts, eyeFurrows, eyeRelief, eyeSeed, eyeVeins, eyeVesselReach, eyeIrisDepth, eyeWetness (numbers). Switches the eyes to the procedural (studio) source.',

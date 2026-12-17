@@ -86,7 +86,8 @@ export const stateCommands = [
       const grooms = await m.installedGrooms()
       const all: Record<string, unknown[]> = {
         presets: [{id: 'asian', name: 'Petite (starter body + outfit)'}, {id: 'neutral', name: 'Neutral MetaHuman body'}],
-        hairstyles: grooms.map((g: any) => ({id: g.cut, name: g.name, color: g.color, source: 'Epic studio groom'})),
+        hairstyles: grooms.map((g: any) => ({id: g.cut, name: g.name, color: g.color, source: 'Epic studio groom'}))
+          .concat(Object.entries(m.cuts).map(([id, name]) => ({id, name, color: null, source: 'procedural'}))),
         garments: m.garmentPresets.map((p: any) => ({id: p.id, name: p.name, type: p.type, slot: p.slot ?? null, accessory: !!p.accessory})),
         looks: m.nightLooks.map((l: any) => ({id: l.name.toLowerCase(), name: l.name, garments: l.ids})),
         poses: m.poseChoices(ctx.body.poses).map(([id, label]: any) => ({id, name: typeof label === 'string' ? label : label?.label ?? id})),

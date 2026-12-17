@@ -53,7 +53,25 @@ function stamp() {
   return new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-')
 }
 
-async function renderOne(env: any, input: z.infer<typeof renderInput>) {
+/**
+ * Input of the daemon's preview-frame route (POST /v1/sessions/:name/frame):
+ * the render options without a file, plus an image format. Not a command —
+ * frames are not journaled, written to disk or announced as `render` events.
+ */
+export const frameInput = renderInput.omit({out: true, transparent: true}).extend({
+  width: z.number().int().min(64).max(2560).default(512),
+  height: z.number().int().min(64).max(2560).default(683),
+  format: z.enum(['jpeg', 'webp', 'png']).default('jpeg'),
+  quality: z.number().min(0.3).max(1).default(0.82),
+})
+
+export const FRAME_MIME = {jpeg: 'image/jpeg', webp: 'image/webp', png: 'image/png'} as const
+
+export async function renderFrame(env: any, input: z.infer<typeof frameInput>) {
+  return renderOne(env, {...input, transparent: false, out: undefined}, {format: input.format, quality: input.quality})
+}
+
+async function renderOne(env: any, input: z.infer<typeof renderInput>, encode: {format?: string; quality?: number} = {}) {
   const named = NAMED[input.view]
   if (!named && !input.camera) throw new ExhError('invalid_input', `Unknown view "${input.view}".`, `Use one of: ${NAMED_VIEWS.join(', ')}, or pass --camera.`)
   const view = input.angle ?? named?.view ?? 'front'
@@ -61,7 +79,7 @@ async function renderOne(env: any, input: z.infer<typeof renderInput>) {
   await env.session.setViewport(input.width, input.height)
   return env.page((h: any, o: any) => h.render(o), {
     view, crop, camera: input.camera, width: input.width, height: input.height,
-    transparent: input.transparent, background: input.background,
+    transparent: input.transparent, background: input.background, ...encode,
   }) as Promise<{width: number; height: number; base64: string; camera: unknown}>
 }
 

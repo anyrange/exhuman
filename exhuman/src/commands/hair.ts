@@ -9,7 +9,37 @@ const GROOM_KEYS: Record<string, [number, number]> = {
 }
 const ZONE_KEYS = ['length', 'curl', 'part', 'volume', 'hold']
 
+const LASH_SHAPES = ['none', 'ShortSparse', 'ShortFine', 'ShortThin', 'LongSlightCurl', 'LongCurl', 'LongThickCurl', 'default']
+// The editor's lash groom defaults (portrait/head-properties.js lashDefaults).
+const LASH_DEFAULTS: Record<string, number> = {UpperLength: 0.5, LowerLength: 0.5, FibreWidth: 0.5, Curl: 0.5, Fan: 0.5, Clumping: 0, Melanin: 0.3, Redness: 0.28, Roughness: 0.25}
+const LASH_KEYS = Object.keys(LASH_DEFAULTS)
+const ZONE_IDS: Record<string, string> = {fringe: '1', sides: '2', back: '3'}
+
 export const hairCommands = [
+  command({
+    name: 'hair.params', group: 'hair', scope: 'session', readOnly: true,
+    summary: 'Current hairstyle, color and every groom control with its range (also per zone), plus brows and lashes.',
+    description: 'Everything hair.groom, hair.color, brows.set and lashes.set accept, with current values. style is "none" when the character has no hair.',
+    input: z.object({}),
+    output: z.object({style: z.any(), color: z.string().nullable(), rootColor: z.string().nullable(), renderMode: z.string().nullable(), groom: z.array(z.any()), zones: z.any(), brows: z.any(), lashes: z.any()}),
+    examples: [{cli: '--session hero hair.params'}],
+    async run(env) {
+      const s = await env.session.readState()
+      const look = s.look ?? {}
+      const g = look.groom
+      const studio = look.hair === 'studio' && g
+      return {
+        style: studio ? {id: g.cut ?? null, name: g.title ?? g.cut ?? null, libraryId: g.libraryId || null} : {id: look.hair && look.hair !== 'none' ? look.hair : 'none', name: null},
+        color: look.hair && look.hair !== 'none' ? look.hairColor ?? null : null,
+        rootColor: g?.rootColor ?? null,
+        renderMode: g?.renderMode ?? null,
+        groom: g ? Object.entries(GROOM_KEYS).map(([key, [min, max]]) => ({key, min, max, value: g[key] ?? null, zoned: ZONE_KEYS.includes(key)})) : [],
+        zones: g ? Object.fromEntries(Object.entries(ZONE_IDS).map(([zone, id]) => [zone, Object.fromEntries(ZONE_KEYS.map(k => [k, g.zones?.[id]?.[k] ?? null]))])) : null,
+        brows: {color: look.browColor ?? null, density: look.browDensity ?? null, length: look.browLength ?? null, softness: look.browSoftness ?? null, ranges: {density: [0, 100], length: [0, 100], softness: [0, 100]}},
+        lashes: {shape: s.head?.lashes ?? 'default', shapes: LASH_SHAPES, values: Object.fromEntries(LASH_KEYS.map(k => [k, look.creatorLashes?.[k] ?? LASH_DEFAULTS[k]])), range: [0, 1]},
+      }
+    },
+  }),
   command({
     name: 'hair.set', group: 'hair', scope: 'session', readOnly: false, mcp: true,
     summary: 'Apply a hairstyle (Epic studio grooms like Hair_S_Casual / Hair_M_BobStraight, or procedural cuts), optionally with a color.',

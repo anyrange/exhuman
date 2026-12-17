@@ -80,12 +80,17 @@ export const bodyCommands = [
       const list = ctx.body.controls
       const entries = Object.entries(input.values).map(([key, value]) => [findControl(list, key, 'body control'), value] as [any, number])
       const pins = (input.pin ?? []).map((key: string) => findControl(list, key, 'body control'))
-      for (const [c, value] of entries) {
+      for (const entry of entries) {
+        const [c, value] = entry
         if (c.diagnostic) throw Error(c.label + ' is a read-only diagnostic.')
         const b = ctx.bounds[c.id] ?? c
-        if (!input.force && (value < b.min - 1e-6 || value > b.max + 1e-6)) {
+        // Bounds are reported rounded to 0.01, so a value read back from
+        // body.params (or a slider at its end) may sit just outside: clamp it.
+        const tol = 0.006
+        if (!input.force && (value < b.min - tol || value > b.max + tol)) {
           throw Error(c.label + ' must be within ' + round(b.min) + '–' + round(b.max) + (c.metric ? ' cm' : '') + ' for this body (pass --force true to override).')
         }
+        if (!input.force) entry[1] = Math.min(b.max, Math.max(b.min, value))
       }
       if (ctx.fixed) throw Error('This body is a fixed (non-parametric) shape. Convert it in the editor first.')
       const fitted0 = ctx.model.creatorValues || ctx.model.values

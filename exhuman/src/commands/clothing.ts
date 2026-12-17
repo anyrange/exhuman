@@ -2,6 +2,27 @@
 import {z} from 'zod'
 import {command, hexColor} from '../spec.ts'
 
+// Ranges of the fit group keys (clothing.fit), reported by clothing.list --regions.
+const FIT_RANGES: Record<string, [number, number]> = {
+  ease: [-50, 100], length: [25, 250], offset: [0, 50], stretch: [25, 200], height: [0, 100], tilt: [-18, 18],
+  scale: [20, 220], turn: [-180, 180], thickness: [0.5, 4], clearance: [0, 5],
+}
+
+const listPage = async (h: any, input: any) => {
+  await h.idle()
+  const {ctx} = h
+  const items = (ctx.s.wardrobe?.items ?? []).map((item: any) => {
+    const row: any = {
+      id: item.id, name: item.name ?? item.type, type: item.type, preset: item.preset ?? null, visible: item.visible !== false,
+      color: item.regions?.whole?.material?.color ?? null, fabric: item.regions?.whole?.fabric ?? null,
+      regions: Object.keys(item.regions ?? {}), fit: ctx.clothing.restStatus?.(item.id) ?? null,
+    }
+    if (input.regions) row.detail = Object.fromEntries(Object.entries(item.regions ?? {}).map(([k, r]: any) => [k, {fabric: r.fabric, fit: r.fit, material: r.material}]))
+    return row
+  })
+  return {shown: ctx.s.look.clothing !== false, items}
+}
+
 const garmentRef = z.string().describe('Garment id from clothing.list (or its preset id / name)')
 
 export const clothingCommands = [
@@ -9,21 +30,11 @@ export const clothingCommands = [
     name: 'clothing.list', group: 'clothing', scope: 'session', readOnly: true, mcp: true,
     summary: 'The worn garments (outermost first): id, name, type, visible, regions, colors, fit status.',
     input: z.object({regions: z.boolean().default(false).describe('Include each region\'s fit/material values')}),
-    output: z.object({shown: z.boolean(), items: z.array(z.any())}),
+    output: z.object({shown: z.boolean(), items: z.array(z.any()), fitRanges: z.any().optional()}),
     examples: [{cli: '--session hero clothing.list'}, {cli: '--session hero clothing.list --regions true'}],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx} = h
-      const items = (ctx.s.wardrobe?.items ?? []).map((item: any) => {
-        const row: any = {
-          id: item.id, name: item.name ?? item.type, type: item.type, preset: item.preset ?? null, visible: item.visible !== false,
-          color: item.regions?.whole?.material?.color ?? null, fabric: item.regions?.whole?.fabric ?? null,
-          regions: Object.keys(item.regions ?? {}), fit: ctx.clothing.restStatus?.(item.id) ?? null,
-        }
-        if (input.regions) row.detail = Object.fromEntries(Object.entries(item.regions ?? {}).map(([k, r]: any) => [k, {fabric: r.fabric, fit: r.fit, material: r.material}]))
-        return row
-      })
-      return {shown: ctx.s.look.clothing !== false, items}
+    async run(env, input) {
+      const out = await env.page(listPage, input) as {shown: boolean; items: unknown[]}
+      return input.regions ? {...out, fitRanges: FIT_RANGES} : out
     },
   }),
   command({
