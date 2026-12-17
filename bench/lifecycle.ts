@@ -14,7 +14,7 @@ export async function lifecycleSection(ctx: Ctx) {
     id: 'cli.version',
     label: '`exh --version` (CLI process start-up only)',
     includes:
-      'fresh `node exhuman/bin/exh.mjs` process: Node start, TypeScript stripping, command registry import, exit',
+      'fresh `node apps/server/bin/exh.mjs` process: Node start, TypeScript stripping, command registry import, exit',
     client: version.client,
   })
 

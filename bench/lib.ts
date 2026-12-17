@@ -4,7 +4,7 @@
 // output guards (PNG decoded and checked non-blank, GLB parsed).
 import {execFile, spawn} from 'node:child_process'
 import {existsSync} from 'node:fs'
-import {mkdir, readFile, rm, symlink, writeFile, lstat} from 'node:fs/promises'
+import {readFile, rm, writeFile} from 'node:fs/promises'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
 import {inflateSync} from 'node:zlib'
@@ -93,21 +93,33 @@ export class BenchError extends Error {
 
 /**
  * An isolated exhuman daemon: its own EXH_HOME (sessions, renders, exports,
- * daemon.json) whose `assets` is a symlink to the installed pack, and its own
- * daemon / Vite ports, so the person's default daemon and sessions are untouched.
+ * daemon.json) and free ports (or the ones given), reading the installed pack
+ * through EXH_ASSETS_DIR, so the person's default daemon and sessions are untouched.
  */
 export class Daemon {
   home: string
-  port: number
-  vitePort: number
+  assets: string
+  port: string | undefined
+  vitePort: string | undefined
   extraEnv: Record<string, string>
   info: DaemonInfo | null = null
 
   constructor(
     home: string,
-    {port = 5980, vitePort = 5990, env = {}}: {port?: number; vitePort?: number; env?: Record<string, string>} = {},
+    {
+      assets,
+      port,
+      vitePort,
+      env = {},
+    }: {
+      assets: string
+      port?: string | undefined
+      vitePort?: string | undefined
+      env?: Record<string, string>
+    },
   ) {
     this.home = home
+    this.assets = assets
     this.port = port
     this.vitePort = vitePort
     this.extraEnv = env
@@ -117,8 +129,10 @@ export class Daemon {
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       EXH_HOME: this.home,
-      EXH_PORT: String(this.port),
-      EXH_VITE_PORT: String(this.vitePort),
+      EXH_ASSETS_DIR: this.assets,
+      // 0 asks the OS for a free port; the daemon records both in daemon.json.
+      EXH_PORT: this.port || '0',
+      EXH_VITE_PORT: this.vitePort || '0',
       ...this.extraEnv,
       ...extra,
     }
@@ -127,14 +141,6 @@ export class Daemon {
     env.EXH_SESSION_IDLE = '0'
     env.EXH_DAEMON_IDLE = '0'
     return env
-  }
-
-  /** Create the home with `assets` → the real asset pack (read-only use). */
-  async prepare(assets: string) {
-    await mkdir(this.home, {recursive: true, mode: 0o700})
-    const link = join(this.home, 'assets')
-    const existing = await lstat(link).catch(() => null)
-    if (!existing) await symlink(assets, link)
   }
 
   async readInfo(): Promise<DaemonInfo | null> {
@@ -545,22 +551,22 @@ export async function machine() {
 }
 
 export function defaultAssets(): string {
-  return join(process.env.EXH_HOME || join(homedir(), '.exhuman'), 'assets')
+  return process.env.EXH_ASSETS_DIR || join(process.env.EXH_HOME || join(homedir(), '.exhuman'), 'assets')
 }
 
 export async function assetsReady(assets: string): Promise<string | null> {
   if (!existsSync(assets)) return `no asset pack at ${assets} (run \`exh setup\`)`
   const {checkSetup} = await import('../apps/server/src/setup.ts')
-  const previous = process.env.EXH_HOME
-  process.env.EXH_HOME = join(assets, '..')
+  const previous = process.env.EXH_ASSETS_DIR
+  process.env.EXH_ASSETS_DIR = assets
   try {
     const status = await checkSetup()
     return status.ready ? null : `character assets are not installed in ${assets} (run \`exh setup\`)`
   } catch (error) {
     return `setup check failed: ${(error as Error).message}`
   } finally {
-    if (previous === undefined) delete process.env.EXH_HOME
-    else process.env.EXH_HOME = previous
+    if (previous === undefined) delete process.env.EXH_ASSETS_DIR
+    else process.env.EXH_ASSETS_DIR = previous
   }
 }
 

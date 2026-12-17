@@ -279,7 +279,7 @@ export async function compareSection(ctx: Ctx) {
       id: 'task.cli.warm',
       label: 'exhuman: 7 `exh` CLI calls, warm daemon',
       includes:
-        'the 7 `exh` lines of exhuman/bench/task/exh-task.sh, each run as its own shell command (a fresh CLI process each), summed: open, body, hair, garment, dye, render 768×1024, export glb',
+        'the 7 `exh` lines of bench/task/exh-task.sh, each run as its own shell command (a fresh CLI process each), summed: open, body, hair, garment, dye, render 768×1024, export glb',
       client: s(warm),
       values: {stdoutBytes: Math.round(outBytes.reduce((a, b) => a + b, 0) / outBytes.length)},
     },
@@ -448,6 +448,6 @@ async function capabilities() {
         'export: glb, obj, animation, csv, maps, faceMaps, assembly, project; session.save',
       ],
     ],
-    note: 'Upstream tool list from mcp/server.mjs + src/automation/protocol.js as of b61833f (removed since); exhuman counts from the command registry (exhuman/src/registry.ts) at run time.',
+    note: 'Upstream tool list from mcp/server.mjs + src/automation/protocol.js as of b61833f (removed since); exhuman counts from the command registry (apps/server/src/registry.ts) at run time.',
   }
 }

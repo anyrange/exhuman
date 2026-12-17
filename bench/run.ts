@@ -1,4 +1,4 @@
-// exhuman benchmark suite. `npm run bench [-- options]`
+// exhuman benchmark suite. `vp run bench [options]`
 //
 //   --quick              smaller N (for checking the suite; results are not for publication)
 //   --only a,b           run only these sections: lifecycle, commands, output, transport, scale, gpu, compare
@@ -6,15 +6,16 @@
 //   --out DIR            run artifacts (renders, GLBs, logs, results.json); default $TMPDIR/exhuman-bench
 //   --merge FILE         start from an earlier results.json and replace only the sections run now
 //   --baseline FILE      add a before/after table against an earlier results.json
-//   --report FILE        also write RESULTS.md here (full runs default to exhuman/bench/RESULTS.md)
+//   --report FILE        also write RESULTS.md here (full runs default to bench/RESULTS.md)
 //   --keep               leave the bench daemon running afterwards
 //
 // Needs the installed character assets (`exh setup`) and Chrome; skips cleanly otherwise.
-// Runs its own daemon (EXH_HOME under --out, ports 5980/5990) so the default daemon and
+// Runs its own daemon (EXH_HOME under --out, free ports) so the default daemon and
 // sessions are untouched. Never writes character output into the repository.
 import {mkdir, readFile, writeFile} from 'node:fs/promises'
 import {loadavg, tmpdir} from 'node:os'
 import {dirname, join, resolve} from 'node:path'
+import {acquireGpuLock} from '../scripts/lib/gpu-lock.ts'
 import {assetsReady, Daemon, defaultAssets, machine, now, repo, writeJson, type Ctx, type SectionResult} from './lib.ts'
 import {renderReport, type Results} from './report.ts'
 import {lifecycleSection} from './lifecycle.ts'
@@ -73,11 +74,13 @@ async function main() {
     return
   }
 
+  // Timings mean nothing while a golden run or a test suite uses the same GPU.
+  const release = await acquireGpuLock('bench')
   const d = new Daemon(join(outDir, 'home'), {
-    port: Number(process.env.EXH_BENCH_PORT || 5980),
-    vitePort: Number(process.env.EXH_BENCH_VITE_PORT || 5990),
+    assets,
+    port: process.env.EXH_BENCH_PORT,
+    vitePort: process.env.EXH_BENCH_VITE_PORT,
   })
-  await d.prepare(assets)
   const N = quick ? {cheap: 8, expensive: 3, warmup: 2} : {cheap: 25, expensive: 6, warmup: 3}
   const ctx: Ctx = {d, quick, art: outDir, assets, N, log}
 
@@ -88,7 +91,7 @@ async function main() {
     date: new Date().toISOString(),
     quick,
     machine: await machine(),
-    settings: {...N, out: outDir, port: d.port, vitePort: d.vitePort, sections: selected.map(([id]) => id)},
+    settings: {...N, out: outDir, sections: selected.map(([id]) => id)},
     sections: [],
   }
   log(`exhuman bench (${quick ? 'quick' : 'full'}) → ${outDir}`)
@@ -137,6 +140,7 @@ async function main() {
     }
     await d.stop()
   }
+  release()
   if (results.sections.some(s => s.error)) process.exitCode = 1
 }
 
