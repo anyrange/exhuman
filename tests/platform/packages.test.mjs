@@ -10,8 +10,6 @@ import {packageHandler} from '../../services/package-service.mjs'
 import {modelRoot,readModel,readPackFile,availableFiles,validate} from '../../services/package-store.mjs'
 import {models,managed,modelRoute,packageBase,packageRoutes,inventory,entries,expectedHash} from '../../services/package-catalog.mjs'
 import {parseTable} from '../../src/platform/table.js'
-import {downloadVerified} from '../../services/safe-hair-assets.mjs'
-import {importPack} from '../../scripts/packages.mjs'
 import runtime from '../../services/epic-runtime.json' with {type:'json'}
 import tables from '../../services/epic-tables.json' with {type:'json'}
 
@@ -74,28 +72,12 @@ test('the installer rejects changed origins, bodies and revisions and streams a 
   assert.deepEqual(await (await fetch(origin+packageBase)).json(),{present:[],installed:[]})
 })
 
-test('failed, oversized and cancelled downloads retain the original and remove all staging files',async t=>{
-  const root=await temp(t),path=join(root,'test')
-  const item={url:'https://example.org/test',bytes:3,sha256:createHash('sha256').update('abc').digest('hex')}
-  let content='abc'
-  t.mock.method(globalThis,'fetch',async()=>new Response(content))
-  await downloadVerified(path,item,()=>{})
-  for(content of ['abd','a','abcd','abc']){
-    const controller=new AbortController()
-    await assert.rejects(downloadVerified(path,item,()=>{if(content==='abc')controller.abort()},controller.signal))
-    assert.equal(await readFile(path,'utf8'),'abc')
-    assert.deepEqual(await readdir(root),['test'])
-  }
-})
-
-test('missing core, linked models and existing imports fail closed',async t=>{
+test('missing core and linked models fail closed',async t=>{
   const root=await temp(t),old=join(root,'original')
   await writeFile(old,'unchanged')
   await symlink(old,join(root,models.pose.path),'file')
   await assert.rejects(readModel('pose',root),/link/)
   assert.deepEqual(await availableFiles(root),[])
-  await assert.rejects(importPack(root,join(root,'new')),/Runtime or Tables/)
-  await assert.rejects(importPack(root,old),/already exists/)
   assert.equal(await readFile(old,'utf8'),'unchanged')
 })
 

@@ -12,8 +12,6 @@ import {contactKey,fileRoute,modelRoute,packageBase,textileKeys} from '../../ser
 import {availableFiles,readMountedFile} from '../../services/package-store.mjs'
 import {packageHandler} from '../../services/package-service.mjs'
 import {loadTables} from '../../services/epic-data.mjs'
-import {checkPack,importTextiles} from '../../scripts/packages.mjs'
-import {packResponse,privateRoute} from '../../src/platform/web/pack.js'
 import files from '../../services/pack-files.json' with {type:'json'}
 import tables from '../../services/epic-tables.json' with {type:'json'}
 
@@ -53,16 +51,13 @@ test('checking a new Companion neither requires nor creates a local source or in
   assert.equal(companionPaths(home,{HUMANOIT_IMPORT_ROOT:home}).source,home)
 })
 
-test('managed data alone passes the startup check, CLI verification and local table reader',async t=>{
+test('managed data alone passes the startup check and local table reader',async t=>{
   const {get,pack,root,source}=await setup(t)
   for(const key of requiredKeys){
     const data=key.endsWith('.json')?'{}':key.endsWith('.js')?'export const example=1':key
     await fixture(t,join(root,managedFolder,generatedKeys.get(key)),key,data)
   }
   assert.deepEqual(await (await get(characterBase)).json(),{present:requiredKeys,installed:[]})
-  const {valid,status}=await checkPack(pack,()=>{},true,root,source)
-  assert.equal(valid,true)
-  assert.deepEqual(status.character.missing,[])
   assert.deepEqual(Object.keys(loadTables(pack,root)),tables)
   await assert.rejects(readdir(pack),{code:'ENOENT'})
   await assert.rejects(readdir(source),{code:'ENOENT'})
@@ -104,43 +99,3 @@ test('existing add-ons are reused, while generated models stay in the managed st
   assert.equal(await (await get(modelRoute('anatomy'))).text(),'{}')
 })
 
-test('private textile import verifies the entire set and leaves unrelated files intact',async t=>{
-  const {source,home,get,pack}=await setup(t)
-  const key='Addons/textiles/denim.png',path='textiles/denim.png'
-  const folder=join(home,'samples','Addons','textiles')
-  assert.equal(textileKeys.length,9)
-  assert.equal(privateRoute(path),true)
-  assert.equal((await get(fileRoute(key))).status,404)
-  await fixture(t,source,contactKey,'other pack')
-  for(const k of textileKeys)await fixture(t,join(home,'samples'),k)
-  await writeFile(join(folder,'unlisted.png'),'ignored')
-  const changed='x'.repeat(key.length)
-  await writeFile(join(folder,'denim.png'),changed)
-  await assert.rejects(importTextiles(folder,source),/checksum/)
-  assert.deepEqual(await readdir(join(source,'Addons')),['stockings'])
-  await writeFile(join(folder,'denim.png'),key)
-  const target=await importTextiles(folder,source)
-  assert.equal((await readdir(target)).length,9)
-  await assert.rejects(importTextiles(folder,source),/already exists/)
-  assert.equal(await (await get(fileRoute(contactKey))).text(),'other pack')
-  const {present}=await (await get(packageBase)).json()
-  assert(textileKeys.every(name=>present.includes(name)))
-  const root={present,read:async name=>(await get(fileRoute(name))).blob()}
-  // Pass availability through both startup manifests without serializing
-  // any image bytes into workers or projects.
-  for(const table of tables)
-    await fixture(t,pack,'Tables/'+table,table.endsWith('.json')?'{}':'export const example=1')
-  const manifest=await (await packResponse(root,'api/humanoit/epic-tables')).json()
-  assert.deepEqual(manifest.textiles,textileKeys)
-  await cp(join(pack,'Tables'),join(source,'Tables'),{recursive:true})
-  assert.equal(loadTables(pack,home).textiles,undefined)
-  assert.deepEqual(loadTables(source,home).textiles,textileKeys)
-  const image=await packResponse(root,path)
-  assert.equal(image.headers.get('Content-Type'),'image/png')
-  assert.equal(await image.text(),key)
-  await writeFile(join(source,key),changed)
-  assert(!loadTables(source,home).textiles.includes(key))
-  assert.equal((await get(fileRoute(key))).status,404)
-  assert(!(await (await get(packageBase)).json()).present.includes(key))
-  await assert.rejects(packResponse({read:()=>new Blob([changed])},path),/Unexpected package file/)
-})

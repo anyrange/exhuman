@@ -1,40 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtemp,rm} from 'node:fs/promises'
-import {tmpdir} from 'node:os'
-import {join} from 'node:path'
-import {createService} from '../../services/hair-studio.mjs'
 import {cutBounds,cutSource} from '../../src/hair-studio/trim.js'
 import {N,stride} from '../../src/hair-studio/curves.js'
-
-test('portrait design requests a visible face and complete haircut, with only the optional reference',async()=>{
-  const dir=await mkdtemp(join(tmpdir(),'portrait-workflow-'))
-  const requests=[]
-  try{
-    const service=createService({GEMINI_API_KEY:'fake'},dir,async(url,opts)=>{
-      assert.match(url,/gemini-nano-banana-3:generateContent$/)
-      const request=JSON.parse(opts.body)
-      assert.equal(request.generationConfig.imageConfig.aspectRatio,'1:1')
-      requests.push(request.contents[0].parts)
-      return Response.json({candidates:[{content:{parts:[{inlineData:{mimeType:'image/jpeg',data:'aGFpcg=='}}]}}]})
-    })
-    for(const reference of [undefined,'data:image/png;base64,Ym9i']){
-      const input={requestId:crypto.randomUUID(),portrait:true,prompt:'Bob with a middle part',variant:1,reference}
-      const result=await service.submit('concept',input)
-      assert.equal(result.image,'data:image/jpeg;base64,aGFpcg==')
-      await service.submit('concept',input)
-      const parts=requests.at(-1)
-      assert.equal(parts.length,reference?2:1)
-      if(reference)assert.deepEqual(parts[0].inlineData,{mimeType:'image/png',data:'Ym9i'})
-      const text=parts.at(-1).text
-      assert.match(text,/Bob with a middle part/)
-      assert.match(text,/eyes, nose, mouth and chin clearly visible/)
-      assert.match(text,/crown to every tip/)
-      assert.doesNotMatch(text,/blank bust|isolated wig only|invisible head form/i)
-    }
-    assert.equal(requests.length,2)
-  }finally{await rm(dir,{recursive:true,force:true})}
-})
 
 test('source trim stops at first crossing, preserves knots, and resets without changing the original',()=>{
   const fibers=new Float32Array(2*stride)

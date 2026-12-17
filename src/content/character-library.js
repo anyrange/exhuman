@@ -3,7 +3,7 @@ import files from '../../services/pack-files.json' with {type:'json'}
 import {libraryStatus,requestContentFile} from '../platform/content.js'
 import {nativePack,packageStatus} from '../platform/packages.js'
 import {web} from '../platform/host.js'
-import {digest} from '../platform/web/projects.js'
+import {digest} from '../platform/digest.js'
 
 export const facePackages=libraryItems.filter(item=>item.kind==='face')
 export const hairPackages=libraryItems.filter(item=>item.kind==='hairstyle')

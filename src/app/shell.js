@@ -3,7 +3,6 @@ import {presetPreview} from '../epic/package-reader.js'
 import {viewportProperties} from './viewport-properties.js'
 import {editorFrame,sections,tabs} from './frame.js'
 import {projectBar} from './nixie/project-bar.js'
-import {coffeeButton} from './nixie/coffee.js'
 import {isRigged,blocksRigEdit,lockMessage} from '../rig/schema.js'
 import {lockedPanel,rigPanel} from './rig-panel.js'
 import {eyePanel} from './eye-panel.js'
@@ -47,7 +46,7 @@ export function shell(ctx){
   const save=tool('Save','Save project (⌘S)',()=>ctx.files.save(),'top-save')
   const help=tool('CircleHelp','Shortcuts and help',()=>ctx.help(),'top-help')
   const exp=button('Export',()=>ctx.exportMenu(),'Download','primary export')
-  projects.root.append(div('main-actions',undo,redo,span('vline'),save,help,exp,coffeeButton()))
+  projects.root.append(div('main-actions',undo,redo,span('vline'),save,help,exp))
   header.replaceChildren(projects.root)
   const host=div('canvas-host');host.id='view'
   const drawer=tool('PanelLeft','Toggle character editor',()=>ctx.drawer('gallery'),'puck')

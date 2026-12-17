@@ -5,7 +5,6 @@
 import {spawn} from 'node:child_process'
 import {chmod, mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {pathToFileURL} from 'node:url'
 import {commands} from '../src/registry.ts'
 import {checkGlbFile, checkPng, now, repo, section, sleep, stats, type Ctx} from './lib.ts'
 
@@ -272,10 +271,9 @@ const sec = (s: {p50: number; min: number; max: number; n: number}) => [(s.p50 /
 
 /** What an agent can do through each MCP server, derived from the code. */
 async function capabilities() {
-  // Upstream: tools registered directly in mcp/server.mjs plus one per entry of the bridge protocol.
-  const serverSource = await readFile(join(repo, 'mcp', 'server.mjs'), 'utf8')
-  const protocol = await import(pathToFileURL(join(repo, 'src', 'automation', 'protocol.js')).href)
-  const upstreamTools = [...[...serverSource.matchAll(/register\('(\w+)'/g)].map(m => m[1]!), ...Object.keys(protocol.commands)]
+  // Upstream: tools registered directly in mcp/server.mjs plus one per entry of the bridge protocol
+  // (src/automation/protocol.js). Both were removed in P0; this list was read from them at b61833f.
+  const upstreamTools = ['humanoit_pair', 'humanoit_inspect', 'humanoit_open_panel', 'humanoit_set_hair_color', 'humanoit_set_garment_color']
   const groups = new Map<string, number>()
   for (const c of commands) groups.set(c.group, (groups.get(c.group) ?? 0) + 1)
   const direct = commands.filter(c => c.mcp).length + 2
@@ -297,6 +295,6 @@ async function capabilities() {
       ['render images', 'no (never returns images)', 'render, render.sheet (PNG inline over MCP) + frame route'],
       ['export files', 'no (protocol accepts no files)', 'export: glb, obj, animation, csv, maps, faceMaps, assembly, project; session.save'],
     ],
-    note: 'Upstream tool list from mcp/server.mjs + src/automation/protocol.js; exhuman counts from the command registry (exhuman/src/registry.ts) at run time.',
+    note: 'Upstream tool list from mcp/server.mjs + src/automation/protocol.js as of b61833f (removed since); exhuman counts from the command registry (exhuman/src/registry.ts) at run time.',
   }
 }

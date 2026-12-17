@@ -17,10 +17,7 @@ export function packagesPage(){
   const prepare=button(referenceOnly?'Set up reference photos':'Set up editor files',async()=>{
     prepare.disabled=true
     try{
-      const {characterSetup}=await import('../character-setup.js')
-      const result=await characterSetup({referenceOnly})
-      await load()
-      if(result?.installed&&result.ready)status.textContent='Save and reopen this workspace to use the new files.'
+      throw Error('Run exh setup in a terminal to download missing files.')
     }catch(error){status.textContent=error.message}
     finally{prepare.disabled=false}
   },'Download','secondary')

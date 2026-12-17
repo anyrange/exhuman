@@ -4,7 +4,7 @@ import {matchesHash} from '../../services/package-catalog.mjs'
 import {libraryStatus,requestContentFile} from '../platform/content.js'
 import {nativePack} from '../platform/packages.js'
 import {web} from '../platform/host.js'
-import {digest} from '../platform/web/projects.js'
+import {digest} from '../platform/digest.js'
 import {includedAccessories} from '../clothing/definitions.js'
 import {accessoryPackage,parseAccessories} from './accessories.js'
 

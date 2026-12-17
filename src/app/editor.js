@@ -32,7 +32,6 @@ import {shell,pages,libraryOverlay} from './shell.js'
 import {project} from './models.js'
 import {normalizeProject,lastSavedProject,rememberSavedProject,legacyDraft,listProjects,saveProject,saveOutfit,removeProject,saveAsset,readProject,labelOf,bundle,projectFilename} from './storage.js'
 import {bindRuntime,engineFor,stateFor} from './runtime.js'
-import {editorSession} from '../automation/session.js'
 import {projectWorkspace,previousWorkspace,readWorkspaceProject} from './projects.js'
 import {bindDialogs} from './dialogs.js'
 import {h,span,button,$,readFile,download,slug} from './ui.js'
@@ -779,7 +778,8 @@ window.addEventListener('humanoit-library-installed',()=>{
 })
 bindDialogs(ctx)
 ctx.files=projectWorkspace(ctx)
-ctx.assistant=editorSession(ctx)
+// The upstream in-tab MCP pairing is gone; exh drives the editor instead.
+ctx.assistant={enabled:false,status:'Off',changes:new EventTarget(),disable(){}}
 export async function start(choice){
   const loading=$('#loading')
   const progress=$('progress',loading)

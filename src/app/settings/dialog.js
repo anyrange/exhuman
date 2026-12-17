@@ -1,5 +1,4 @@
 import {attr,button,div,h,icon,info,span} from '../ui.js'
-import {integrationPages} from '../api-keys.js'
 import {settingsSession} from './session.js'
 import {settingsPages} from './pages.js'
 import './settings.css'
@@ -8,7 +7,7 @@ export function settingsDialog(ctx,start='editor'){
   const dock=ctx.inspector.selection?.undockSettings?.()
   const session=settingsSession(ctx)
   if(dock)for(const [key,value] of Object.entries(dock.changes))session.change(key,value)
-  const integrations=integrationPages(changed)
+  const integrations={pages:[],clear(){},save:null}
   const groups=settingsPages(ctx,session,integrations,changed)
   const pages=groups.flatMap(g=>g.pages)
   const {dialog,main,close}=ctx.modal('Settings',{cls:'settings-window',

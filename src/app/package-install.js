@@ -3,7 +3,7 @@ import files from '../../services/pack-files.json' with {type:'json'}
 import {matchesHash,managed,modelRoute} from '../../services/package-catalog.mjs'
 import {localFetch,ensureCompanion} from '../platform/companion.js'
 import {packageStatus,nativePack} from '../platform/packages.js'
-import {digest} from '../platform/web/projects.js'
+import {digest} from '../platform/digest.js'
 import {attr,h} from './ui.js'
 import {web} from '../platform/host.js'
 import './packages.css'
@@ -46,9 +46,7 @@ export function ensureModel(id){
     if(!await ensureCompanion('packages'))return false
     const status=await packageStatus()
     if(status.installed.includes(id))return true
-    const {characterSetup}=await import('./character-setup.js')
-    const result=await characterSetup({referenceOnly:web&&!nativePack()})
-    return !!result?.verified.includes(id)
+    throw Error('This package is not installed. Run exh setup, then reopen the session.')
   })().finally(()=>jobs.delete(id)))
   return jobs.get(id)
 }

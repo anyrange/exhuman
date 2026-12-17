@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   public:
-    name: Public tests and web build
+    name: Public tests and builds
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,6 +25,6 @@ jobs:
       - run: npm run typecheck
       - run: npm run packages:audit -- --source-only
       - run: npm run test:public
-      - run: npm run build:web
+      - run: npm run build
       - run: npm run build:ui
       - run: npm run packages:audit

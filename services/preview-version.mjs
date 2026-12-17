@@ -35,14 +35,10 @@ async function versions(root,watch,files,privateInputs=new Map()){
   return {hash:hash.digest('hex'),bodyVersion:body.digest('hex')}
 }
 
-const garmentSources=['garment.py','garment_portable.py']
-
-async function clothVersions(root,watch){
-  const version=async files=>(await versions(root,watch,['setup.sh',...files].map(f=>'scripts/cloth-bake/'+f))).hash
-  return {
-    '/api/clothing/nedo/garment':await version(garmentSources),
-    '/api/clothing/bake':await version(['solve.py','knit_motion.py','pullover.py','apple_optimizer.py','fold.py','body.py','body.cpp'])
-  }
+// exhuman ships without the native cloth solver (services/cloth-unavailable.mjs),
+// so there are no solver sources to version.
+async function clothVersions(){
+  return {'/api/clothing/nedo/garment':'unavailable','/api/clothing/bake':'unavailable'}
 }
 
 // Section workers are created by URL. Include the common layout contract
@@ -53,8 +49,7 @@ async function previewVersions(root,watch,web=false){
   // The generated data and the source modules that load it are distinct inputs.
   const pack=new Map(tables.map(key=>['Tables/'+key,resolveTable('src/'+key)]))
   pack.set('Runtime/motion/Idle.fmo',resolveAsset('public/motion/Idle.fmo'))
-  return versions(root,watch,[...files,
-    ...['setup.sh',...garmentSources,'solve.py','knit_motion.py','pullover.py','apple_optimizer.py','fold.py','body.py','body.cpp'].map(f=>'scripts/cloth-bake/'+f)],web?new Map():pack)
+  return versions(root,watch,files,web?new Map():pack)
 }
 export const previewVersion=async(root,watch)=>(await previewVersions(root,watch)).hash
 
@@ -73,7 +68,7 @@ export function previewVersionPlugin(web=false){
       const [{hash,bodyVersion},{hash:lockVersion},cloth]=await Promise.all([
         previewVersions(root,watch,web),
         inputs(root,['src/hair-studio/locks/build.js']).then(files=>versions(root,watch,files)),
-        clothVersions(root,watch)
+        clothVersions()
       ])
       return 'export default '+JSON.stringify(hash)+'\nexport const bodyVersion='+JSON.stringify(bodyVersion)+
         '\nexport const lockVersion='+JSON.stringify(lockVersion)+

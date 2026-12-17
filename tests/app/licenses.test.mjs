@@ -20,10 +20,10 @@ test('generated notices match installed runtime packages and scoped license',()=
 })
 
 test('Editor notices link to local credits and distinguish separately installed assets',()=>{
-  for(const file of ['README.md','LICENSES.md','LICENSE','src/app/about.js','src/app/character-setup.js','src/epic/export-terms.js','vite.config.js','public/licenses/index.html']){
+  for(const file of ['README.md','LICENSES.md','LICENSE','src/app/about.js','src/epic/export-terms.js','vite.config.js','public/licenses/index.html']){
     assert.doesNotMatch(read(file),/fork of (?:the )?Unreal/i,file)
   }
-  for(const file of ['index.html','editor.html','body-preview.html','lab.html','face-lab.html']){
+  for(const file of ['editor.html']){
     assert.doesNotMatch(read(file),/license-strip|startup-credit/)
   }
   for(const file of ['src/app/dialogs.js','src/app/nixie/project-dialogs.js']){

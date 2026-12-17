@@ -2,7 +2,6 @@ import {packagesPage} from './packages.js'
 import {attr,button,choose,div,fmt,h,info,pressed,select,span,titleRow,toggle} from '../ui.js'
 import {captureSizes,textureSizes,units} from '../preferences.js'
 import {companionPage} from './companion.js'
-import {mcpPage} from './mcp.js'
 import {web} from '../../platform/host.js'
 import {cameraPanel} from '../camera-panel.js'
 import {bindColors} from '../nixie/color.js'
@@ -141,6 +140,6 @@ export function settingsPages(ctx,session,integrations,changed){
       {id:'textures',title:'Textures',fields:['textureSize','baseLayerColor'],aliases:'resolution maps glb colour',
         content:div('',option('Texture size per tile',size('textureSize','Texture size',textureSizes)),fabric(ctx,draft,change,false))}
     ]},
-    {title:'Integrations',icon:'LockKeyhole',pages:[packagesPage(),web&&companionPage(session,change),mcpPage(ctx.assistant),...integrations.pages]}
+    {title:'Integrations',icon:'LockKeyhole',pages:[packagesPage(),web&&companionPage(session,change),...integrations.pages]}
   ].map(group=>({...group,pages:group.pages.filter(Boolean)}))
 }

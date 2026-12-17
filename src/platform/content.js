@@ -1,6 +1,6 @@
 import {contentFiles,libraryItems,libraryRoute,libraryStatusRoute} from '../../services/content-catalog.mjs'
 import files from '../../services/pack-files.json' with {type:'json'}
-import {digest} from './web/projects.js'
+import {digest} from './digest.js'
 import {matchesHash,supportsPackageRoute} from '../../services/package-catalog.mjs'
 import {currentCompanion,localFetch} from './companion.js'
 import {web} from './host.js'

@@ -4,7 +4,6 @@ import {setImmediate as tick} from 'node:timers/promises'
 import {zipSync,strToU8} from 'fflate'
 import {libraryPanel,readHairFile} from '../../src/hair-studio/library.js'
 import {projectStore} from '../../src/app/project-catalog.js'
-import {createProjectStore} from '../../src/platform/web/project-store.js'
 import {encodeAsset,fitDefaults} from '../../src/hair-studio/import.js'
 import {settings,stride} from '../../src/hair-studio/curves.js'
 import {project} from '../../src/app/models.js'
@@ -105,124 +104,12 @@ async function mount(t,list,read,initial={}){
   return {workspace,card,tile,ctx,calls,replaced,abort,observer:Observer.last,lists:()=>listMock.mock.callCount()}
 }
 
-// Exercise the actual web store's permission and change notifications with
-// a synthetic Projects handle. The test process normally has the local store.
-async function hosted(t,remembered=false){
-  const calls=[]
-  const projects={
-    name:'Studio',
-    queryPermission:async()=> 'prompt',
-    requestPermission:async()=>{calls.push('allow');return 'granted'}
-  }
-  let saved=remembered?{id:'first',projects}:undefined
-  const store=await createProjectStore({
-    pick:async()=>{
-      calls.push('choose')
-      if(projects.cancelled)throw new DOMException('','AbortError')
-      return projects
-    },notify:refresh,lock:run=>run(),
-    storage:async fn=>fn({get:()=>saved,put:entry=>{calls.push('remember');saved=entry}})
-  })
-  for(const key of ['choose','authorize','connected','projectsName']){
-    Object.defineProperty(projectStore,key,Object.getOwnPropertyDescriptor(store,key))
-    t.after(()=>{delete projectStore[key]})
-  }
-  return {calls,projects,store}
-}
-
 test('an empty local workspace stays hidden without a browser folder picker',async t=>{
   const {workspace,lists,calls}=await mount(t,async()=>[])
   assert.equal(workspace.hidden,true)
   assert.equal(lists(),1)
   assert.doesNotMatch(workspace.textContent,/Choose Projects folder|Allow access/)
   assert.deepEqual(calls,[])
-})
-
-test('cancelling the web picker keeps the action available and does not request or remember access',async t=>{
-  const {calls,projects}=await hosted(t)
-  projects.cancelled=true
-  const {workspace,lists}=await mount(t,async()=>[])
-  const before=workspace.textContent
-  const choose=workspace.querySelectorAll('button').find(b=>b.textContent==='Choose Projects folder')
-  await choose.click()
-  assert.deepEqual(calls,['choose'])
-  assert.equal(workspace.textContent,before)
-  assert.equal(choose.disabled,false)
-  assert.equal(lists(),0)
-})
-
-test('hosted setup waits for a click and an empty connected workspace can refresh its first style',async t=>{
-  const {calls,store}=await hosted(t)
-  let rows=[]
-  const {workspace,lists,card}=await mount(t,async()=>rows)
-  assert.equal(workspace.hidden,false)
-  assert.equal(lists(),0)
-  assert.deepEqual(calls,[])
-  const choose=workspace.querySelectorAll('button').find(b=>b.textContent==='Choose Projects folder')
-  await choose.click()
-  await tick()
-  assert.deepEqual(calls,['choose','allow','remember'])
-  assert.equal(lists(),1)
-  assert.equal(workspace.hidden,false)
-  assert.match(workspace.textContent,/\.hair.*Studio\/Hairstyles/)
-  const reload=workspace.querySelector('.tool')
-  assert.equal(reload.hidden,false)
-  rows=[row('First',{folderId:store.id})]
-  await reload.click()
-  assert.equal(card().textContent,'First')
-  assert.deepEqual(calls,['choose','allow','remember'])
-})
-
-test('a remembered web folder can be reauthorized after denial without opening a picker',async t=>{
-  const {calls,projects}=await hosted(t,true)
-  const {workspace,lists,card}=await mount(t,async()=>[row('Bun',{folderId:'first'})])
-  assert.deepEqual(calls,[])
-  assert.equal(lists(),0)
-  const grant=workspace.querySelectorAll('button').find(b=>b.textContent==='Allow access')
-  const allow=projects.requestPermission
-  projects.requestPermission=async()=> 'denied'
-  await grant.click()
-  assert.equal(grant.disabled,false)
-  assert.match(workspace.textContent,/Allow read and write access/)
-  assert.equal(lists(),0)
-  projects.requestPermission=allow
-  await grant.click()
-  await tick()
-  assert.deepEqual(calls,['allow'])
-  assert.equal(card().textContent,'Bun')
-})
-
-test('native IDs match the same hosted project folder only, without rewriting saved data',async t=>{
-  const {store}=await hosted(t,true)
-  await store.authorize()
-  let folderId=store.id
-  const groom={...settings('waves'),libraryId:'folder:local:Waves.hair'}
-  const s={look:{hair:'studio',groom},attachments:{},hairHistoryId:'history'}
-  const origin={file:'Character.humanoit',folderId}
-  const {ctx,card,calls}=await mount(t,async()=>[row('Waves',{folderId}),row('Bun',{folderId})],null,{s,origin})
-  const selected=()=>card().getAttribute('aria-pressed')
-  assert.equal(selected(),'true')
-  assert.equal(card(1).getAttribute('aria-pressed'),'false')
-  folderId='other'
-  refresh()
-  await tick()
-  assert.equal(selected(),'false')
-  folderId='first'
-  ctx.origin={file:'Character.humanoit'}
-  refresh()
-  await tick()
-  assert.equal(selected(),'false')
-  ctx.origin={id:'browser-save',folderId}
-  refresh()
-  await tick()
-  assert.equal(selected(),'false')
-  ctx.origin=origin
-  refresh()
-  await tick()
-  assert.equal(selected(),'true')
-  assert.equal(groom.libraryId,'folder:local:Waves.hair')
-  assert.deepEqual(calls,[])
-  assert.equal(db.size,0)
 })
 
 test('discovery reads no bodies, and only an intersecting thumbnail is decoded and released',async t=>{

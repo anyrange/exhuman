@@ -8,10 +8,8 @@ import {existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,symlink
 import {tmpdir} from 'node:os'
 import {dirname,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {strToU8,zipSync} from 'fflate'
 
 const script=fileURLToPath(new URL('../../scripts/package-audit.mjs',import.meta.url))
-const file='humanoit-companion-windows-x64.zip'
 const hash=(bytes,algorithm='sha256')=>createHash(algorithm).update(bytes).digest('hex')
 
 function fixture(t){
@@ -27,29 +25,21 @@ function fixture(t){
     mkdirSync(dirname(dest),{recursive:true})
     writeFileSync(dest,bytes)
   }
-  put('services/web-assets.txt','NOTICE.txt\n')
+  put('scripts/audit/public-assets.txt','NOTICE.txt\n')
   put('public/NOTICE.txt','Citations')
   const run=(...args)=>spawnSync(process.execPath,[script,...args],{cwd:root,env,encoding:'utf8'})
-  function archive(folder,files){
-    const bytes=zipSync(files)
-    const item={platform:'windows',arch:'x64',file,label:'Windows',size:bytes.length,sha256:hash(bytes)}
-    put(folder+'/'+file,bytes)
-    put(folder+'/manifest.json',JSON.stringify({protocol:1,downloads:[item]}))
-    return bytes
-  }
-  return {root,put,run,archive,env}
+  return {root,put,run,env}
 }
 
 test('a reviewed snapshot contains just the audited source, even without Git metadata',t=>{
-  const {root,put,run,archive}=fixture(t)
+  const {root,put,run}=fixture(t)
   put('src/reader.js','export const path="model.bin"')
   put('dist/NOTICE.txt','Citations')
-  archive('output/web/companion',{'Humanoit Companion/public/NOTICE.txt':strToU8('Citations')})
   const result=run('snapshot')
   assert.equal(result.status,0,result.stderr)
   const copy=readdirSync(join(root,'output')).find(name=>name.startsWith('source-'))
   const path=join(root,'output',copy)
-  assert.deepEqual(readdirSync(path).sort(),['public','services','src'])
+  assert.deepEqual(readdirSync(path).sort(),['public','scripts','src'])
   assert.equal(readFileSync(join(path,'public/NOTICE.txt'),'utf8'),'Citations')
 })
 
@@ -69,21 +59,16 @@ test('private filenames, unlisted media, generated tables and embedded data bloc
   assert.equal(existsSync(join(root,'output')),false)
 })
 
-test('documentation images require both the reviewed path and its exact bytes',t=>{
+test('documentation images are unreviewed binaries',t=>{
   const {put,run}=fixture(t)
-  const name='docs/images/editor.webp'
-  const image=readFileSync(new URL('../../'+name,import.meta.url))
-  put(name,image)
-  assert.equal(run('--source-only').status,0)
-  put('docs/images/unreviewed.webp',image)
-  put(name,Buffer.concat([image,Buffer.from('changed')]))
+  put('docs/images/unreviewed.webp',Buffer.from('RIFF\0\0\0\0WEBPVP8 '))
   const result=run('--source-only')
   assert.notEqual(result.status,0)
-  for(const file of [name,'docs/images/unreviewed.webp'])assert.ok(result.stderr.includes('Unreviewed binary · '+file))
+  assert.ok(result.stderr.includes('Unreviewed binary · docs/images/unreviewed.webp'),result.stderr)
 })
 
-test('renamed raw dependencies and licensed input copies inside an otherwise valid ZIP fail',t=>{
-  const {put,run,archive}=fixture(t)
+test('renamed raw dependencies and licensed input copies in the source or a build fail',t=>{
+  const {put,run}=fixture(t)
   const raw='an artificial dependency from the publisher manifest'.repeat(5)
   const code='an artificial source file downloaded for a local conversion'.repeat(4)
   const inputs={
@@ -92,17 +77,10 @@ test('renamed raw dependencies and licensed input copies inside an otherwise val
   }
   put('services/character/provenance.json',JSON.stringify({inputs}))
   put('src/innocent.txt',raw)
-  archive('output/companion',{
-    'Humanoit Companion/reader.js':strToU8(code),
-    'Humanoit Companion/cache/strands00001.data':strToU8('sample'),
-    'Humanoit Companion/../escaped.txt':strToU8('sample'),
-    'Humanoit Companion/hidden.zip':zipSync({}),
-    'Humanoit Companion/a.js':strToU8('a'),
-    'Humanoit Companion/A.js':strToU8('b')
-  })
+  put('dist/assets/reader.js',code)
   const result=run()
   assert.notEqual(result.status,0)
-  for(const name of ['innocent.txt','reader.js','strands00001.data','escaped.txt','hidden.zip','A.js'])
+  for(const name of ['innocent.txt','reader.js'])
     assert.ok(result.stderr.includes(name),result.stderr)
 })
 
@@ -120,40 +98,16 @@ test('private decoder pins reject library bytes even under a different name',t=>
 })
 
 test('retired file fingerprints block renamed binaries and private sources',t=>{
-  const {put,run,archive}=fixture(t)
+  const {put,run}=fixture(t)
   const engine='synthetic engine implementation',adapter='synthetic private adapter'
   put('services/character/retired-hashes.json',JSON.stringify([hash(engine),hash(adapter)]))
   assert.equal(run().status,0)
   put('src/utility.js',engine)
-  archive('output/companion',{'Humanoit Companion/services/other.mjs':strToU8(adapter)})
+  put('dist/assets/other.js',adapter)
   const result=run()
   assert.notEqual(result.status,0)
   assert.match(result.stderr,/Private package content · src\/utility\.js/)
-  assert.match(result.stderr,/Private package content · .*services\/other\.mjs/)
-})
-
-test('published companion downloads require a matching manifest and verified hash',t=>{
-  const {put,run,archive}=fixture(t)
-  const folder='output/web/companion'
-  const bytes=archive(folder,{'Humanoit Companion/main.mjs':strToU8('export {}')})
-  put(folder+'/extra.zip',bytes)
-  assert.match(run().stderr,/Unlisted Companion file/)
-  bytes[8]^=1
-  put(folder+'/'+file,bytes)
-  assert.match(run().stderr,/Invalid companion archive/)
-})
-
-test('isolated Railway releases audit the staged archive independently of the local editor',t=>{
-  const {put,run,archive}=fixture(t)
-  const root='output/.railway-a1B2c3/output/web'
-  put('output/web/unrelated.webm','not part of this release')
-  const bytes=archive(root+'/companion',{'Humanoit Companion/main.mjs':strToU8('export {}')})
-  const check=()=>run('--release-web',root)
-  assert.equal(check().status,0)
-  assert.notEqual(run('--release-web').status,0)
-  assert.notEqual(run('--release-web','../other').status,0)
-  put(root+'/companion/'+file,bytes.slice(1))
-  assert.match(check().stderr,/Invalid companion archive/)
+  assert.match(result.stderr,/Private package content · dist\/assets\/other\.js/)
 })
 
 test('snapshot cannot follow a dangling source symlink', {skip:process.platform==='win32'},t=>{

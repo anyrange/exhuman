@@ -1,0 +1,287 @@
+{
+ "note": "SAFE-Hair inputs from the removed portrait hair service. The audit still rejects these bytes anywhere in the tree or builds.",
+ "inputs": [
+  {
+   "publisher": "USC-HairSalon",
+   "path": "template/raw/head_model.obj",
+   "bytes": 2017536,
+   "sha256": "5984a5ebd9b42a57525e021b35a948cc15487a61c44f718bc095a2b2044e92da"
+  },
+  {
+   "publisher": "USC-HairSalon",
+   "path": "template/raw/strands00001.data",
+   "bytes": 12012680,
+   "sha256": "910e4a8a286b95c9878b6135a7de14d047aa55a7340a6da5a1c5ec17e52432f6"
+  },
+  {
+   "publisher": "USC-HairSalon",
+   "path": "template/raw/strands00002.data",
+   "bytes": 11222660,
+   "sha256": "de3e8df0c36b09f60e24f797d2a8f40ed76329ab8650fb0aa7e5d798f51c9aa0"
+  },
+  {
+   "publisher": "MediaPipe Face Landmarker",
+   "path": "assets/face_landmarker.task",
+   "bytes": 3758596,
+   "sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/pyproject.toml",
+   "bytes": 649,
+   "sha256": "1d8cafd07642a68e73bcfc8d46eb79f418eeb6d42e9f83c8339f1e065199d39e"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/scripts/build_template.py",
+   "bytes": 12892,
+   "sha256": "613335707a34e03aa6d4fae6e2901f2f3271d4d953eec1b37b34c980368e17bf"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/__init__.py",
+   "bytes": 22,
+   "sha256": "91447944015cec709e8aa7655f7e9d64e1e4508e7023a57fe3746911c0fc6fed"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/appearance.py",
+   "bytes": 4197,
+   "sha256": "7098e45860d5905d25bdfaa1fb934e3ffc5d2b73db29f2ebc3d31e441bb23121"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/curl.py",
+   "bytes": 7693,
+   "sha256": "d227b259917132a50ec9d4f425f1f58b9ce6477c989d93923ff39b44b61ef788"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/data/__init__.py",
+   "bytes": 1,
+   "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/data/canonicalize.py",
+   "bytes": 5540,
+   "sha256": "e139563a8ed8d0ce0b6dbffbf355b86f5ed415ac86cf0bab2977e321888db600"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/data/strand_io.py",
+   "bytes": 7705,
+   "sha256": "ddedb650dc8f98e5133f708f5bf50eb00b02c193b344c5a26bd53340a38a420d"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/export.py",
+   "bytes": 5897,
+   "sha256": "e82417f2be032e0f57130831b5f149e0b4737e247ebcbb55bfec7496a1f5a5a6"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/infer.py",
+   "bytes": 7671,
+   "sha256": "1f99ebc125fdbf9b5709b228f8374afbfd241110533dcb795e845fa0f3c1a5e3"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/infer_wild.py",
+   "bytes": 7140,
+   "sha256": "a43d2a80c75904fd1c151064fb0d3a5cf7186310ad39ec2f4559c53e7ffd97ca"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/models/__init__.py",
+   "bytes": 155,
+   "sha256": "d350dc48cb6ca26f2a64ea9e714c34d64f43ec80577633cb341b57404665f30d"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/models/common.py",
+   "bytes": 3948,
+   "sha256": "fc643c203170ead0e9832decf5d9d34d7f0ec95928d0a5958c5034687f367755"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/models/conditioning.py",
+   "bytes": 8742,
+   "sha256": "2f37bacbbf21ce2c7a4408d0b226739b7f7b5af7ef168df30138782c4fd519b2"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/models/field_ae.py",
+   "bytes": 1489,
+   "sha256": "e7b0dc7e63a748ec963f4532014bed411bf65d0664538c1eb66a2e443b62c1b9"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/models/flow_net.py",
+   "bytes": 6773,
+   "sha256": "e2987fdabd9d27aff85b0a32a81e1dba8563bd78762bffc81afb5dec9493c25c"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/models/follicle_decoder.py",
+   "bytes": 3445,
+   "sha256": "892b7e4ff4add3925126776774c4b4ced1ae6778f1442daaca979b1880e8fb60"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/refine.py",
+   "bytes": 16221,
+   "sha256": "9a0559ec0a6f35e0109063ea4056aa5afc18262f627603d40b7c12a507adfda5"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/render/__init__.py",
+   "bytes": 157,
+   "sha256": "a23b497ec28bce6b445c25313eadda282fd380bd53a2ef94502138ed67c488d9"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/render/camera.py",
+   "bytes": 5088,
+   "sha256": "7fe0851ba95752a7b779df89872c6f475801cae4728225fc58ff16b070f0289c"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/render/strand_raster.py",
+   "bytes": 9009,
+   "sha256": "f5004be779d518f6753f5ee4e30e9e2d4beb114542079f2069e9850c71236ad4"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/scalp/__init__.py",
+   "bytes": 105,
+   "sha256": "f1fbabc147a11ea9b3ec48f65bfb03c877d52d12a7db648d237c5fc0f63cd825"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/scalp/template.py",
+   "bytes": 15205,
+   "sha256": "3f5c4fe401538134c6491e210cacdbb763756b1a4bf26a0e5b5288a611a8d8bf"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/system.py",
+   "bytes": 8261,
+   "sha256": "5b0e2e9f613eeae4ee4a5a51d5321a0461484e3c6e08d53be6a060eaeeaee65f"
+  },
+  {
+   "publisher": "SAFE-Hair code",
+   "path": "model/source/SAFE-Hair/safe_hair/wild.py",
+   "bytes": 11334,
+   "sha256": "24e6ce59024692f9ed7149c600e10c42c58bd07fc63be7ab413fc0b488925ef4"
+  },
+  {
+   "publisher": "DINOv2",
+   "path": "features/dinov2/LICENSE",
+   "bytes": 11359,
+   "sha256": "600cc67cc4cb2f5ea317dcfc687ad1c74dc4bec8782bbe9db0afd83513b935b7"
+  },
+  {
+   "publisher": "DINOv2",
+   "path": "features/dinov2/__init__.py",
+   "bytes": 218,
+   "sha256": "0d2b87b7e71c7f7279ccc4b4f8b541d26071425284a0ea01a5a435fac4511cfe"
+  },
+  {
+   "publisher": "DINOv2",
+   "path": "features/dinov2/layers/__init__.py",
+   "bytes": 498,
+   "sha256": "1b55deed39d5ab0b589bef421bbfe06f24a10cd590a0f8403234c9ee4e34109d"
+  },
+  {
+   "publisher": "DINOv2",
+   "path": "features/dinov2/layers/attention.py",
+   "bytes": 3298,
+   "sha256": "79c7be7a452b3aad96698ec38d5d5150b9f4d8ac084fa93324510dc9f624775d"
+  },
+  {
+   "publisher": "DINOv2",
+   "path": "features/dinov2/layers/block.py",
+   "bytes": 11609,
+   "sha256": "60c0ac7dfa4474be313fabfa5a23d82faf6f0cecd4e720a88be35de9788cb636"
+  },
+  {
+   "publisher": "DINOv2",
+   "path": "features/dinov2/layers/dino_head.py",
+   "bytes": 2007,
+   "sha256": "9fdb1fa61c0609dc0876f711f9d0d828c33bf9fd972aab3d9c968d44e16b98d1"
+  },
+  {
+   "publisher": "DINOv2",
+   "path": "features/dinov2/layers/drop_path.py",
+   "bytes": 1157,
+   "sha256": "b9f8236e86054b9d9a71275efcad2a9ecaa1f86b529d4b8d6109ddb5e806f67a"
+  },
+  {
+   "publisher": "DINOv2",
+   "path": "features/dinov2/layers/layer_scale.py",
+   "bytes": 1097,
+   "sha256": "dadd5aafe178f1bf72a205a02a6645c7e635cacbad585d4a7369c200c6e89135"
+  },
+  {
+   "publisher": "DINOv2",
+   "path": "features/dinov2/layers/mlp.py",
+   "bytes": 1269,
+   "sha256": "255825c73b60a916dd00eb1e38aacbcdbf316e40d6a005efb46e245b7edb43aa"
+  },
+  {
+   "publisher": "DINOv2",
+   "path": "features/dinov2/layers/patch_embed.py",
+   "bytes": 2829,
+   "sha256": "40da6add3d811198ea3e17cb99cdd4e5cda59e369efbbe3d18d89308618cf142"
+  },
+  {
+   "publisher": "DINOv2",
+   "path": "features/dinov2/layers/swiglu_ffn.py",
+   "bytes": 3200,
+   "sha256": "e46d2948fb97e497cf991ff82ce30cb59b59fdf2e12a19568417113716b4f119"
+  },
+  {
+   "publisher": "DINOv2",
+   "path": "features/dinov2/models/__init__.py",
+   "bytes": 1574,
+   "sha256": "b93329ce676f3eb0c9a7790d1b3b2b114a0855ea8dc76e32e262d1a7dc6c55ae"
+  },
+  {
+   "publisher": "DINOv2",
+   "path": "features/dinov2/models/vision_transformer.py",
+   "bytes": 16433,
+   "sha256": "5ce6daea0202d441ee1893402446e1ad7a99c4779a509c235a6de50e6b72615c"
+  },
+  {
+   "publisher": "Face parsing",
+   "path": "assets/face-parsing/config.json",
+   "bytes": 1689,
+   "sha256": "01d82e818569beda6aec804642e34ce187bed43326337d52ce370ff015964d68"
+  },
+  {
+   "publisher": "Face parsing",
+   "path": "assets/face-parsing/preprocessor_config.json",
+   "bytes": 374,
+   "sha256": "e5a25d8fc054bf780be930e161b47d188bec1b0bf0a44fd5fdfb3f3312c0be0b"
+  },
+  {
+   "publisher": "Face parsing",
+   "path": "assets/face-parsing/model.safetensors",
+   "bytes": 338580732,
+   "sha256": "c2bec795a8c243db71bd95be538fd62559003566466c71237e45c99b920f4b62"
+  },
+  {
+   "publisher": "SAFE-Hair model",
+   "path": "assets/curl_bank.npz",
+   "bytes": 24427667,
+   "sha256": "f4555061c4d0ccd217073a0adb7af947af17a2b359655a63819e002e9f882b82"
+  },
+  {
+   "publisher": "SAFE-Hair model",
+   "path": "assets/safehair_hair20k.pt",
+   "bytes": 778155526,
+   "sha256": "bbb1edfd0abfb1bf16ecd806aabd5d37f368c1b49d3cb958bd9a568b9813974e"
+  }
+ ]
+}

@@ -2,7 +2,6 @@ import {libraryItems} from '../../../services/content-catalog.mjs'
 import {accessorySettings} from './accessories.js'
 import {loadAccessories} from '../../content/accessory-library.js'
 import {starter} from '../../content/starter.js'
-import {currentCompanion} from '../../platform/companion.js'
 import {libraryStatus,librarySupport,markLibrarySeen} from '../../platform/content.js'
 import {packageSize,terms,transferPackage} from '../package-install.js'
 import {attr,button,div,h,info,span} from '../ui.js'
@@ -15,10 +14,7 @@ function updateGuide(signal){
     if(!guide.open||body.childNodes.length)return
     body.append(info('Checking the installer…'))
     try{
-      const [{commandPanel},{install}]=await Promise.all([
-        import('../companion-dialog.js'),currentCompanion().installer()
-      ])
-      if(!signal.aborted)body.replaceChildren(commandPanel(install,{update:true}))
+      if(!signal.aborted)body.replaceChildren(info('Run exh setup in a terminal to update the content library.'))
     }catch{body.replaceChildren(info('Could not load the installer. Reload the editor to try again.'))}
   }
   return guide

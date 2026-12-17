@@ -1,6 +1,5 @@
 import pkg from '../../package.json' with {type:'json'}
-import {attr,div,h,span,tool,toggle} from './ui.js'
-import {usagePreference,setUsagePreference} from '../platform/web/usage.js'
+import {attr,div,h,span,tool} from './ui.js'
 
 export function showAbout(){
   const dialog=attr(h('dialog','window about-window'),{'aria-label':'About Humanoit'})
@@ -15,14 +14,6 @@ export function showAbout(){
       div('about-brand',logo,div('',h('strong','','Humanoit Editor'),span('','Version '+pkg.version))),
       h('p','','Create and animate 3D characters in your browser. Shape faces and bodies, style hair and clothing, and preview motion in one workspace.'),
       div('about-technology',credits)))
-  const usage=import.meta.env.MODE==='web'?usagePreference():null
-  if(usage!==null){
-    const control=toggle('Include this browser in usage counts',usage,enabled=>{
-      if(!setUsagePreference(enabled))control.querySelector('input').checked=!enabled
-    })
-    dialog.querySelector('.modal-main').append(div('about-technology',control,
-      h('small','','Humanoit stores a random ID in this browser to count visits, editor loads and active days. No project data or input contents are sent. Turning this off removes the ID and stops future counts.')))
-  }
   dialog.onclose=()=>dialog.remove()
   dialog.onclick=e=>{
     if(e.target!==dialog)return

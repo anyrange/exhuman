@@ -5,7 +5,6 @@ import * as T from 'three'
 import {mkdtemp,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {sampleBust,isolateHair} from '../../src/hair-studio/key.js'
-import {createService} from '../../services/hair-studio.mjs'
 
 test('separated locks survive keying across transformed meshes and green hair works on magenta',()=>{
   const group=new T.Group()
@@ -33,33 +32,3 @@ test('mixed vertex color triangle is clipped, empty and missing key fail closed'
   assert.match(isolateHair(sampleBust(object),'lime').error,/No usable/)
 })
 
-test('matched cameras use the approved front and each Tripo image has a distinct named slot',async()=>{
-  const dir=await mkdtemp(join(tmpdir(),'hair-camera-'))
-  const image='data:image/jpeg;base64,YQ=='
-  let uploads=0,jobs=0
-  try{
-    const service=createService({TRIPO_API_KEY:'fixture',GEMINI_API_KEY:'fixture'},dir,async(url,opts)=>{
-      if(url.includes('googleapis')){
-        const {parts}=JSON.parse(opts.body).contents[0]
-        assert.equal(parts[0].inlineData.data,'YQ==')
-        assert.equal(parts[1].inlineData.mimeType,'image/png')
-        assert.match(parts[2].text,/Straight rear/)
-        return Response.json({candidates:[{content:{parts:[{inlineData:{mimeType:'image/jpeg',data:'Yg=='}}]}}]})
-      }
-      if(url.endsWith('/files')){
-        uploads++;return Response.json({data:{file_token:await opts.body.get('file').text()}})
-      }
-      jobs++
-      assert.ok(url.endsWith('/v3/generation/multiview-to-model'))
-      const body=JSON.parse(opts.body)
-      assert.equal(body.texture,true);assert.equal(body.model,'P2-20260801')
-      assert.deepEqual(body.inputs,[{front:'a'},{back:'b'},{left:'c'}])
-      return Response.json({data:{task_id:'fixture-task'}})
-    })
-    const back=await service.submit('concept',{key:'lime',prompt:'waves',reference:image,view:'back',variant:0,requestId:crypto.randomUUID()})
-    const payload={key:'lime',image,extra:{back:back.image,wearerLeft:'data:image/jpeg;base64,Yw=='},sideSlot:'left',requestId:crypto.randomUUID()}
-    await service.submit('shape',payload);await service.submit('shape',payload)
-    await assert.rejects(service.submit('shape',{...payload,extra:{back:image},requestId:crypto.randomUUID()}),/different/)
-    assert.equal(uploads,3);assert.equal(jobs,1)
-  }finally{await rm(dir,{recursive:true,force:true})}
-})

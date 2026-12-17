@@ -11,8 +11,6 @@ import {libraryStore} from '../../services/content-store.mjs'
 import {packageHandler} from '../../services/package-service.mjs'
 import {libraryProtocol,libraryItems,contentManifest,contentOrigin,manifestRecord,libraryObjects,objectName,
   libraryRoute,libraryStatusRoute} from '../../services/content-catalog.mjs'
-import {hostedObjects} from '../../deploy/bucket.mjs'
-import {webServer} from '../../deploy/web.mjs'
 import {starter} from '../../src/content/starter.js'
 import {names} from '../../src/app/studio-presets.js'
 import {presets} from '../../src/head/catalog.js'
@@ -98,26 +96,6 @@ test('a later site release can install verified data, recover corruption and reu
   assert.equal((await request(libraryRoute,revision+':1')).status,404)
   assert.ok((await install()).verified)
   assert.deepEqual(calls,[manifest,file,file].map(data=>contentOrigin+pin(data).sha256))
-})
-
-test('the web host only streams allowed objects and rejects truncated upstream files',async t=>{
-  const config={endpoint:'https://t3.storageapi.dev',bucketName:'fixture',region:'auto',
-    urlStyle:'path',accessKeyId:'test',secretAccessKey:'test'}
-  const hosted=hostedObjects(config,'humanoit-companion-cli-0123456789abcdef.zip')
-  assert.equal(hosted.library('library/'+'0'.repeat(64),'GET'),undefined)
-  assert.equal(hosted.library('library/../private','GET'),undefined)
-  const file=Buffer.from('synthetic content')
-  const key=objectName(pin(file))
-  let length=file.length
-  const origin=await listen(t,webServer({library(path,method){
-    if(path===key)return {bytes:file.length,response:Promise.resolve(new Response(method==='HEAD'?null:file,
-      {headers:{'Content-Length':String(length)}}))}
-  }}))
-  assert.equal((await fetch(origin+'/library/no')).status,404)
-  assert.equal((await fetch(origin+'/'+key,{method:'HEAD'})).status,200)
-  assert.equal(await (await fetch(origin+'/'+key)).text(),file.toString())
-  length--
-  assert.equal((await fetch(origin+'/'+key)).status,502)
 })
 
 test('cancelling a package preserves finished maps and a retry downloads just the rest',async t=>{
