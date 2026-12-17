@@ -2,7 +2,8 @@
 
 The `exh` CLI, `exh mcp` and the web UI (`exh ui`) all talk to one local daemon
 over loopback HTTP. This page is the contract; `apps/server/src/daemon/server.ts` is
-the implementation.
+the implementation. The new web UI (`exh ui --next`) uses the [WebSocket](#get-v1rpc-websocket)
+instead.
 
 ## Finding and starting the daemon
 
@@ -24,6 +25,7 @@ the implementation.
 
 - Every route except `GET /v1/health` needs the token: `Authorization: Bearer <token>`,
   or `?token=<token>` (for `EventSource` and `<img src>`, which cannot set headers).
+  The WebSocket is stricter; see [`GET /v1/rpc`](#get-v1rpc-websocket).
 - Only loopback `Host` headers are accepted (DNS-rebinding guard).
 - Requests carrying an `Origin` header are rejected unless the origin is listed in
   `EXH_ALLOWED_ORIGINS` (comma-separated, set in the daemon's environment, e.g.
@@ -42,7 +44,8 @@ The token never enters the browser, a URL query string or a log line:
 1. `exh ui` reads `daemon.json` and calls `POST /v1/ui/code` (bearer token only)
    for a one-time code: `{"code": "…", "expiresAt": "…"}`. A code works once,
    for 120 s, and only in the daemon process that issued it.
-2. It opens `http://127.0.0.1:5880/#login=<code>&session=<name>`. The part after
+2. It opens `http://127.0.0.1:5880/#login=<code>&session=<name>` (`/next/#login=…` with
+   `--next`). The part after
    `#` is a URL fragment: browsers never send it to the server, so it cannot
    appear in access or proxy logs.
 3. The page posts the code to `POST /v1/ui/login` `{"code"}` and receives an
@@ -91,6 +94,32 @@ or on demand by `exh ui`). These static files need no auth; everything they do
 goes through the routes below. Without a build the daemon answers 503 with a
 hint to run `exh ui`.
 
+### `GET /next/*`
+The new web UI (`apps/web-next`, built into `apps/web-next/dist` by `vp run build` or on
+demand by `exh ui --next`). It is served like the old one, with the same sign-in, cookie and CSP.
+Every path below `/next/` that is not a file answers with the page, so its links can be
+reloaded. It talks to the daemon only through `/v1/rpc` and the sign-in routes.
+
+### `GET /v1/rpc` (WebSocket)
+The `ExhRpcs` contract of [`packages/contracts`](../../packages/contracts) as Effect RPC over a
+WebSocket: commands, sessions, events, the viewport, files and setup status. It runs the same
+commands on the same sessions and journals as the HTTP routes, so both kinds of client see each
+other's edits. The contracts README lists every RPC and the route it stands for.
+
+- **Encoding.** Messages are JSON. Connect with `?serialization=binary` for Effect's schema binary
+  format, which carries frames and files as raw bytes. Both ends must use the same build of the
+  contract.
+- **Who may connect.** The upgrade request needs a loopback `Host`, an allowed `Origin` if it has
+  one, and either `Authorization: Bearer <token>` or the web UI's cookie. `?token=` does not work
+  here. The cookie counts only when `Origin` is the daemon's own, because browsers do not apply the
+  same-origin policy to WebSockets. A refused upgrade gets the usual JSON error as an HTTP response.
+- **Terms.** Nothing here can accept publisher terms. `Setup.Status` and `Setup.Watch` only report.
+  `Setup.Watch` looks every 5 s at which file groups are installed; it cannot see the progress
+  of a download.
+
+[`test/support/rpcClient.ts`](test/support/rpcClient.ts) is a small client for Node with the token,
+and [`ExhClient.ts`](../web-next/src/rpc/ExhClient.ts) is the browser's.
+
 ### `GET /v1/commands`
 Every command from the spec: `{commands: [{name, group, summary, description, scope, readOnly, journaled, positional, assignments, mcp, examples, notices, inputSchema, outputSchema}]}`.
 `mcp` says whether the command is also an MCP tool; `journaled` whether it is an undoable edit.
@@ -136,7 +165,7 @@ Common calls for a web UI:
 | ids for pickers | `catalog.list {kind}` |
 | history | `history`, `undo {steps}`, `redo {steps}` |
 | snapshots | `snapshot.create {name}`, `snapshot.list`, `snapshot.restore {name}`, `snapshot.diff {name}` |
-| control ranges | `body.params`, `face.params`, `hair.params`, `look.params`, `scene.params` |
+| control ranges | `body.params`, `face.params`, `hair.params`, `look.params`, `pose.params`, `scene.params` |
 | preview | `POST /v1/sessions/:name/frame` (below), or `render {view \| camera, width, height, transparent, background}` |
 | daemon, GPU, setup | `daemon.status {gpu: true, setup: true}` |
 | files | `export {format, out?}`, `session.save {path}` |
@@ -195,7 +224,8 @@ data: {"type":"state.changed","session":"hero","revision":11,"at":"…","stateHa
 | `session.crashed` | `reason` |
 | `state.changed` | `command` (incl. `undo`/`redo`), `client`, `changed`, `stateHash`, `merged` (coalesced into the previous step) |
 | `command` | one per `/v1/run` from any client: `command`, `client`, `readOnly`, `ms`, `input` (pruned), `ok`, `error`, `changed`, `revision`, `diff` (≤ 8), `path`, `coalesce` |
-| `snapshot.created` | `name` |
+| `snapshot.created`, `snapshot.restored`, `snapshot.deleted` | `name` |
+| `playback.changed` | `clip` (`{id, time, playing}`, or `null` after `animation.stop`); not an edit, so `revision` stays |
 | `render` | `path`, `view` |
 | `export` | `path`, `format` |
 

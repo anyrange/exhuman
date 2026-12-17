@@ -46,7 +46,7 @@ import { ExhRpcs, EngineRpcs, findCommand, decodeCommandInput, mcpTools } from "
 - Before running any command for an agent, call `personOnlyViolation(command, input)`. It returns `TermsRequired` when input sets a field only the person may set (today, `setup --accept-terms`).
 - For `render` and `render.sheet` (`returnsImage`), pass `includeImage: true`. The image arrives in `InvokeResult.attachments` as raw bytes; MCP base64-encodes it into image content.
 
-**Daemon (server).** Implement the group with `ExhRpcs.toLayer(...)` or `ExhRpcs.of({...})`, and serve it with `RpcServer.layer` over a WebSocket or HTTP protocol. Use `RpcSerialization.layerSchemaBinary()` (raw bytes, 16 MiB frames) or `layerJson`. `Command.Invoke` handles a request like this:
+**Daemon (server).** Implement the group with `ExhRpcs.toLayer(...)` or `ExhRpcs.of({...})`, and serve it with `RpcServer.layer` over a WebSocket or HTTP protocol. Use `RpcSerialization.layerSchemaBinary()` (raw bytes, 16 MiB frames) or `layerJson`. The daemon does this in [`apps/server/src/rpc`](../../apps/server/src/rpc) at `/v1/rpc`: JSON by default, schema binary with `?serialization=binary` (see [API.md](../../apps/server/API.md#get-v1rpc-websocket)). Until the command bodies are ported, its `Command.Invoke` runs the legacy handlers and decodes their results with these schemas. `Command.Invoke` handles a request like this:
 
 1. Look up the command with `findCommand`; fail with `UnknownCommand` if there is none.
 2. Refuse `runsIn: "cli"` commands, using `runsInDaemon`.
@@ -100,7 +100,7 @@ There are 67 commands: 36 `page`, 25 `daemon` and 6 `cli`. Each `defineCommand` 
 | `GET /v1/commands` | `Command.List {search?}` → `{api, commands: CommandDescriptor[]}` |
 | `POST /v1/run` | `Command.Invoke` → `InvokeResult`; error `CommandError`. The `X-Exh-Ms` header becomes `InvokeResult.ms`. |
 | `GET /v1/sessions` | Command `session.list`, via `Command.Invoke` |
-| `GET /v1/sessions/:name` | `Session.Get {session}` → `SessionInfo`; error `SessionNotFound` (`notLive`) |
+| `GET /v1/sessions/:name` | `Session.Get {session}` → `SessionInfo`; error `SessionNotFound` (`notFound`). Unlike the route, it also reports a parked session, with the status `parked`, and does not open it. |
 | `GET /v1/sessions/:name/state` | `Session.GetState {session}` → `{state, revision, stateHash}` |
 | `POST /v1/sessions/:name/frame` | `Viewport.Frame {session, viewer, request}` → `Frame` or `null` (superseded, formerly 204). The `X-Exh-Camera`, `X-Exh-Frame-Ms` and `X-Exh-Revision` headers become `Frame.camera`, `renderMs` and `revision`. |
 | (new) | `Viewport.Open` (a stream of frames, latest wins) and `Viewport.Update` (new camera or size for that viewer) |
@@ -240,8 +240,8 @@ No RPC and no MCP tool can accept the publisher terms.
 
 - **Output encoding.** Outputs are closed structs, so encoding a result through `command.output` drops undeclared keys. That is good for catching drift, but any key a client relies on must be declared. The alternative is to pass page results through unencoded.
 - **Document changes from the page.** There is no `Document.Changes` stream. All mutations go through commands today. If the engine ever changes state on its own (animation playback, an asynchronous fit), add a page-to-daemon stream.
-- **Setup progress.** `Setup.Watch` needs a producer: the interactive `exh setup` process has to publish progress, through a file or IPC, to the daemon.
-- **Authentication.** It stays at the transport (bearer token or cookie on the WebSocket or HTTP upgrade). An `RpcMiddleware` with `failure: Unauthorized` is the alternative if per-RPC authorization is ever needed.
+- **Setup progress.** `Setup.Watch` only sees which file groups are installed, checked every 5 s. Steps and bytes need a producer: the interactive `exh setup` process has to publish its progress, through a file or IPC, to the daemon.
+- **Authentication.** It is at the transport: a bearer token, or the cookie together with the daemon's own `Origin`, on the WebSocket upgrade. An `RpcMiddleware` with `failure: Unauthorized` is the alternative if per-RPC authorization is ever needed.
 - **`Command.Run` coverage.** The engine must implement exactly the page commands plus the page halves of `body.measure`, `hair.params`, `clothing.list` and `scene.params`. This could become a field (`pagePart: true`) once the engine port fixes it.
 - **Health over RPC.** `Daemon.Health` duplicates the plain `/v1/health` probe. Drop one once the client bootstrap is decided.
 - **MCP events.** t3code patches effect 4.2.0 for MCP events. Do the same if the server builds MCP on Effect.

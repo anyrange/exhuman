@@ -6,27 +6,46 @@ agents edit.
 
 ## Run it
 
+On the real character, with the assets installed (`exh setup`):
+
 ```sh
-pnpm install --ignore-workspace
-vp dev            # http://127.0.0.1:6420, against the in-browser fake daemon
-vp check          # format, lint, typecheck
-vp test           # unit and data-layer tests, no daemon or assets needed
-vp build          # dist/
+exh ui --next                    # builds it if needed, opens http://127.0.0.1:5880/next/ signed in
+exh --session hero ui --next     # straight into one session
 ```
 
-`vp dev` needs nothing else: the fake daemon in `src/fake` runs in the page with synthetic data. In
-the dev console, `window.__exhFake.agent("body.set", { values: { waist: 80 } })` makes an edit as if
-an MCP agent had sent it.
+The daemon serves the build at `/next/`; the current UI stays at `/`. From a checkout, use
+`vp run exh ui --next` after `source .exh-home/env`, so that it starts this checkout's own daemon.
+After a source change, run `vp run --filter @exhuman/web-next build` and reload.
+
+To work on it, from the workspace root:
+
+```sh
+vp install
+source .exh-home/env && vp run --filter @exhuman/web-next dev:daemon   # live reload on your daemon
+vp run --filter @exhuman/web-next dev                                  # live reload on the fake daemon
+vp run --filter @exhuman/web-next test                                 # no daemon or assets needed
+vp run --filter @exhuman/web-next typecheck
+vp run --filter @exhuman/web-next build                                # dist/
+```
+
+Both dev servers listen on http://127.0.0.1:6420 (`PORT` changes it). `dev:daemon` finds the daemon
+of your `EXH_HOME`, passes `/v1` on to it and prints a sign-in link that works once. The daemon
+must be running; any `exh` command starts it. `vite/daemon.ts` holds the proxy; the token stays in
+that process and never reaches the page.
+
+The fake daemon in `src/fake` runs in the page with synthetic data. In the dev console,
+`window.__exhFake.agent('body.set', {values: {waist: 80}})` makes an edit as if an MCP agent had
+sent it.
 
 ## Point it at a daemon
 
 The backend is chosen once, at load:
 
-| Setting       | Query string                 | Build variable           | Default                          |
-| ------------- | ---------------------------- | ------------------------ | -------------------------------- |
-| Backend       | `?backend=fake` or `=socket` | `VITE_EXH_BACKEND`       | `fake` in dev, `socket` in build |
-| WebSocket URL | `?rpc=ws://host:port/v1/rpc` | `VITE_EXH_RPC_URL`       | `ws(s)://<page origin>/v1/rpc`   |
-| Encoding      | `?serialization=binary`      | `VITE_EXH_SERIALIZATION` | `json`                           |
+| Setting       | Query string                 | Build variable           | Default                                            |
+| ------------- | ---------------------------- | ------------------------ | -------------------------------------------------- |
+| Backend       | `?backend=fake` or `=socket` | `VITE_EXH_BACKEND`       | `fake` in `dev`, `socket` in `dev:daemon` and builds |
+| WebSocket URL | `?rpc=ws://host:port/v1/rpc` | `VITE_EXH_RPC_URL`       | `ws(s)://<page origin>/v1/rpc`                     |
+| Encoding      | `?serialization=binary`      | `VITE_EXH_SERIALIZATION` | `json`                                             |
 
 The query string wins over the build variable. `src/rpc/ExhClient.ts` owns the connection; nothing
 else opens one.
@@ -109,105 +128,32 @@ once the daemon does its part. Types are written as the decoded output.
 
 ### Read commands
 
-**`pose.params`**, a new read command. Pose reads `state.get` at the root and decodes the project
-JSON, which ties the UI to its layout. Ranges and presets come from constants in the contract.
+- **`pose.params`**: the *shape* controls of hands and feet, next to the pose controls it has.
+  `src/components/digits/shapes.ts` restates these 305. Also `preset: {left, right}` for hands and
+  feet: the preset that matches now, or `null`.
+- **`look.params`**: `makeup.controls: Array<{layer, key, label, type, min, max, default}>`. Ranges are
+  assumed to be 0 to 1.
+- **`hair.params`**: `default` on every groom and brow control, as `lashes.defaults` has.
+- **`scene.params`**: the resolved `floor: boolean`. It is `null` until someone sets it.
+- **`body.params`**: `step` and `decimals` on every control, and the same for `detail`. The UI picks
+  them from the unit.
+- **`catalog.list`**: `looks[].picture` and `garments[].picture`:
+  `{path: string; width: number; height: number} | null`, with the same for `hairstyles`, `poses`,
+  `eyes`, `skins` and `finishes`. And `presets` without a session: the first session has to be started
+  before this can be asked, so `src/shell/session/sessions.ts` names the presets.
 
-```ts
-{
-  pose: string;                       // id from catalog.list poses
-  amount: number;                     // 0..100
-  correctives: boolean;
-  joints: Array<{
-    id: string; label: string; side: "left" | "right" | null;
-    rotation: [number, number, number];      // degrees
-    translation: [number, number, number];   // centimetres, as pose.joint takes them
-    common: boolean;                          // on the figure, or only by name
-  }>;
-  hands: DigitParams;
-  feet: DigitParams;
-  clip: { id: string; time: number; seconds: number; playing: boolean } | null;
-}
+### Commands and events
 
-type DigitParams = {
-  pose: Array<DigitControl>;
-  shape: Array<DigitControl>;         // src/components/digits/shapes.ts restates these 305
-  presets: Array<{ id: string; label: string; values: Record<string, number> }>;
-  preset: { left: string | null; right: string | null };   // the one that matches now
-};
-
-type DigitControl = {
-  key: string; label: string; group: string; unit: string;
-  min: number; max: number; step: number;
-  left: number; right: number;
-};
-```
-
-**`look.params`**
-
-- `eyes: { left: Fields; right: Fields }`. It reports one eye, so an edit to the other is invisible.
-- `eyes.preset: { left: number | null; right: number | null }` and `skin.finish: string | null`:
-  what is applied, or `null` once it was changed. The UI searches the undo history for this, and
-  loses it when the history is cleared.
-- `default: number | string` on every control. The UI resets to the value it read first.
-- `makeup.controls: Array<{ layer, key, label, type, min, max, default }>`. Ranges are assumed to
-  be 0 to 1.
-
-**`hair.params`**
-
-- `lashes.dye: string | null` as `#rrggbb`. The UI reads `look.creatorLashes.DyeColor` from the
-  state and converts it from linear light.
-- `default` on every groom, brow and lash control.
-
-**`scene.params`**
-
-- `default: number` on every control, plus the resolved `floor: boolean` and the mood's own
-  gradient. `floor` and `backdrop` are `null` until they are set, and the UI keeps a copy of the
-  defaults and of each mood's colors.
-
-**`body.params`**
-
-- `step` and `decimals` on every control, and the same for `detail`. The UI picks them from the
-  unit.
-
-**`catalog.list`**
-
-- `looks[].picture` and `garments[].picture`: `{ path: string; width: number; height: number }` or
-  `null`, with the same for `hairstyles`, `poses`, `eyes`, `skins` and `finishes`.
-- `presets` without a session. The first session has to be started before this can be asked, so
-  `src/shell/session/sessions.ts` names the presets.
-
-### Commands
-
-- `hair.groom` needs a way to drop a zone override: `clear: ["length"]` or a `null` value next to
-  `zone`. A zone can only be overwritten now.
-- `hair.color` needs `rootColor: null` to go back to no root color.
-- `pose.joint` should say that `mirror` applies to `rotation` only, or apply it to `translation`.
-- `session.save` should create the folder it is given, and say `replaced: boolean`. It overwrites
-  without a word and is marked read only although it writes.
-- `session.open` with a `path` should say which file extensions it reads. The UI suggests
-  `<home>/<session>.exhuman`.
-
-### Events and state
-
-- Clip state should survive a reload: `pose.params.clip`, and `playback` in `Session.Get`.
-- `animation.play` and `animation.stop` should send `{ type: "playback.changed"; session; clip }`
-  with the clip state above. They are not journaled, so the UI follows the `command` events it
-  happens to see and knows nothing about a clip that started before the page opened.
-- `snapshot.deleted` and `snapshot.restored` next to `snapshot.created`, so that the UI does not
-  infer them from the `command` event.
+- `session.save` is marked read only although it writes a file.
+- `playback` in `Session.Get`, so that a page can show a running clip before Pose is opened.
 - `state.changed.controls: string[]`: the ids the read commands use. Paths stop at three levels,
   so `look.groom.values` does not say which control changed. The UI compares two reads instead.
-
-### Contract
-
-- `GlbSummary` is untyped JSON. Wanted:
-  `{ meshes: number; skins: number; joints: number[]; materials: number; animations: number }`.
+- Body and clothing edits cost 0.6 to 1.2 s each, so the character follows a drag at about one
+  frame a second. The engine has a cheaper path for drags that the page hook does not offer yet.
 
 ### Serving
 
 - Thumbnails over HTTP from the daemon, such as `GET /v1/thumbs/<kind>/<id>.webp`, with an ETag and
   a 404 when an asset is not installed. `VITE_EXH_THUMBS_URL` is the stopgap.
-- Authentication on `/v1/rpc`. The HTTP API checks `Host` and `Origin` and gives the page it serves
-  a cookie. The socket needs the same checks on its upgrade request. A browser cannot add an
-  `Authorization` header to a WebSocket, so a page served from elsewhere needs a short-lived ticket
-  in the URL. The client sends neither today.
+- A page served from elsewhere cannot connect: a browser cannot add an `Authorization` header to a
+  WebSocket, and the daemon takes its cookie only from its own pages. That needs a short-lived ticket.
