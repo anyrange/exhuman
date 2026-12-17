@@ -12,6 +12,7 @@
 //   * positions, comments, whitespace, parentheses, semicolons, quote style and
 //     numeric/string raw spellings (values are compared instead);
 //   * identifier-vs-string spelling of non-computed property keys ({'a':1} == {a:1});
+//   * JSX is compiled to calls, and text children are compared joined;
 //   * module specifiers, which are compared as canonical module ids: relative
 //     specifiers are resolved against each file's own location (bare and
 //     root-absolute specifiers are compared verbatim), the extension
@@ -21,13 +22,15 @@
 // renamed binding, an import of a type that survives stripping — is reported with
 // the first differing AST path and both source lines.
 import {readFileSync} from 'node:fs'
-import {dirname, resolve, relative, posix} from 'node:path'
+import {dirname, extname, resolve, relative, posix} from 'node:path'
 import {createRequire, stripTypeScriptTypes} from 'node:module'
 import process from 'node:process'
 
 process.removeAllListeners('warning') // stripTypeScriptTypes is "experimental" on some Node lines
 const require = createRequire(import.meta.url)
 const acorn = require('acorn')
+// The engine package already depends on esbuild; TypeScript 7 has no JavaScript API.
+const esbuild = createRequire(new URL('../../packages/engine/package.json', import.meta.url))('esbuild')
 
 const args = process.argv.slice(2)
 const opt = (name, fallback) => {
@@ -72,6 +75,31 @@ function canonical(spec, file, root, side) {
   return 'module:' + posix.normalize(id) + (query ? '?' + query : '')
 }
 
+// JSX is compiled to calls. A formatter may split one line of text into
+// several children ("a b" -> "a", " ", "b"), which render the same text, so neighbouring
+// string children are joined and a single child is the same as a list of one.
+function compileJsx(code, file) {
+  return esbuild.transformSync(code, {
+    loader: extname(file).slice(1),
+    jsx: 'automatic',
+    target: 'esnext',
+    // Keep imports that only types use, so the two sides are treated alike.
+    tsconfigRaw: {compilerOptions: {verbatimModuleSyntax: true}},
+  }).code
+}
+const isJsxCall = node =>
+  node.type === 'CallExpression' && node.callee.type === 'Identifier' && /^jsxs?$/.test(node.callee.name)
+function joinText(children) {
+  const out = []
+  for (const child of children) {
+    const last = out.at(-1)
+    if (last?.type === 'Literal' && typeof last.value === 'string' && typeof child?.value === 'string')
+      last.value += child.value
+    else out.push(child?.type === 'Literal' ? {...child} : child)
+  }
+  return out
+}
+
 const DROP = new Set(['start', 'end', 'loc', 'range', 'raw', 'sourceType'])
 function normalise(node, ctx) {
   if (Array.isArray(node)) return node.map(n => normalise(n, ctx))
@@ -82,6 +110,17 @@ function normalise(node, ctx) {
     return {type: 'Literal', value: node.value}
   }
   if (node.type === 'TemplateElement') return {type: 'TemplateElement', cooked: node.value.cooked, tail: node.tail}
+  // Whether jsx or jsxs is imported only follows from the number of children.
+  if (ctx.jsx && node.type === 'ImportDeclaration' && node.source.value === 'react/jsx-runtime')
+    node.specifiers = node.specifiers.filter(s => !/^jsxs?$/.test(s.imported?.name))
+  if (ctx.jsx && isJsxCall(node)) {
+    node.callee.name = 'jsx'
+    const children = node.arguments[1]?.properties?.find(p => !p.computed && p.key?.name === 'children')
+    if (children) {
+      const list = children.value.type === 'ArrayExpression' ? children.value.elements : [children.value]
+      children.value = {type: 'ArrayExpression', elements: joinText(list)}
+    }
+  }
   const out = {}
   for (const key of Object.keys(node).sort()) {
     if (DROP.has(key)) continue
@@ -201,30 +240,21 @@ function firstDiff(a, b, na, nb, path = '$') {
 export function checkPair(origPath, portPath) {
   const origCode = readFileSync(origPath, 'utf8'),
     portCode = readFileSync(portPath, 'utf8')
-  let stripped
-  try {
-    stripped = stripTypeScriptTypes(portCode, {mode: 'strip'})
-  } catch (e) {
-    return {
-      ok: false,
-      orig: origPath,
-      port: portPath,
-      reason: 'non-erasable TypeScript syntax: ' + e.message.split('\n')[0],
-    }
+  const jsx = /\.[jt]sx$/.test(portPath) || /\.[jt]sx$/.test(origPath)
+  const toJs = (code, path) => {
+    if (jsx) return compileJsx(code, path)
+    return /\.[mc]?ts$/.test(path) ? stripTypeScriptTypes(code, {mode: 'strip'}) : code
   }
-  // A TypeScript original (a moved .ts file) is compared with its types stripped too.
-  let origJs = origCode
-  if (/\.[mc]?ts$/.test(origPath)) {
-    try {
-      origJs = stripTypeScriptTypes(origCode, {mode: 'strip'})
-    } catch (e) {
-      return {
-        ok: false,
-        orig: origPath,
-        port: portPath,
-        reason: 'original has non-erasable TypeScript syntax: ' + e.message.split('\n')[0],
-      }
-    }
+  let stripped, origJs
+  try {
+    stripped = toJs(portCode, portPath)
+  } catch (e) {
+    return {ok: false, orig: origPath, port: portPath, reason: 'port: ' + e.message.split('\n')[0]}
+  }
+  try {
+    origJs = toJs(origCode, origPath)
+  } catch (e) {
+    return {ok: false, orig: origPath, port: portPath, reason: 'original: ' + e.message.split('\n')[0]}
   }
   let A, B
   try {
@@ -237,8 +267,8 @@ export function checkPair(origPath, portPath) {
   } catch (e) {
     return {ok: false, port: portPath, reason: 'stripped port does not parse: ' + e.message}
   }
-  const na = normalise(A, {file: origPath, root: origRoot, side: 'orig'})
-  const nb = normalise(B, {file: portPath, root: portRoot, side: 'port'})
+  const na = normalise(A, {file: origPath, root: origRoot, side: 'orig', jsx})
+  const nb = normalise(B, {file: portPath, root: portRoot, side: 'port', jsx})
   const d = firstDiff(A, B, na, nb)
   // type-annotation metrics (cheap regex; the TS AST is not needed for a budget signal)
   const metrics = {
@@ -267,6 +297,10 @@ export function checkPair(origPath, portPath) {
 const pairs = pairsFile
   ? JSON.parse(readFileSync(pairsFile, 'utf8')).map(([o, p]) => [resolve(origRoot, o), resolve(portRoot, p)])
   : [[resolve(args[0]), resolve(args[1])]]
+if (!pairs.length) {
+  console.error('check-equivalence: no pairs to check')
+  process.exit(1)
+}
 const results = pairs.map(([o, p]) => checkPair(o, p))
 if (asJson) console.log(JSON.stringify(results, null, 1))
 else

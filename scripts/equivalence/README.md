@@ -9,31 +9,44 @@ a file that moved and had its imports rewritten still passes. Any other change
 (an operator, a statement, a guard, a renamed binding, a changed string) fails
 with the first differing node and both source lines.
 
+JSX is compiled to calls with esbuild first; text that a formatter split over several lines
+counts as the same text.
+
 ```sh
-vp run check:equivalence                          # base and map from config.json
-node scripts/equivalence/run.mjs --base <ref> --map map.json [--json] [port files...]
+vp run check:equivalence --commit <ref>           # one commit against its parent
+vp run check:equivalence --base <ref>             # the working tree against a ref
+node scripts/equivalence/run.mjs [--base <ref>] [--head <ref>] [--map map.json] [files...]
 ```
 
-- `--base` is the git ref that holds the originals. They are read with
-  `git show`, never checked out.
+- `--base` is the Git ref that holds the originals. Without it the runner uses
+  `EXH_EQUIV_BASE`, then the merge base with `origin/main`. Originals are read with
+  `git show`, never checked out. `--head` does the same for the ports; without it they come
+  from the working tree.
+- With no files, every code file that differs between the two sides is checked.
 - `--map` is a JSON file `{"modules": {orig: port}, "prefixes": {orig/: port/}}` of
-  extensionless paths. Exact module entries win over the longest prefix.
-- With no files, every `.js/.mjs/.ts/.mts` file under the `include` directories is
-  checked. Files with no original at the base are listed and skipped. JSX and TSX
-  are not parsed. Check them with `git diff -M` (they must be 100% renames).
+  extensionless paths. Exact module entries win over the longest prefix. The default map, in
+  `config.json`, is the one of the workspace move. A path it does not name is expected in place.
 
-`config.json` pins the base and map used for the P0 workspace move: base `a256d79`
-(the last commit before the move) with the layout map from that commit. A port
-phase sets its own base and map. Pass them explicitly rather than editing the
-shared defaults.
+## When to run it
 
-`check-equivalence.mjs` is the pair checker (`--pairs` or two paths). `run.mjs`
-exports the originals into a temporary directory and calls it.
+On every commit that claims to change no code: moves, reformatting, types-only ports. Keep such
+commits free of other edits, and put the result in the commit message. A commit that changes
+behaviour fails by design, so this is not a gate for those.
 
-## Result for the workspace move
+The run fails when
 
-Against `a256d79`, 1294 pairs are checked: 1275 pass and 19 differ. The 19 are the
-path-root edits the move needed, and they are listed in the move commit: three
-specifiers held in variables, Python `runpy` paths and cwd-relative reads in tests,
-`epic-paths.mjs`, `preview-version.mjs`, `apps/server/src/{paths,setup,ui}.ts`,
-`daemon/engine.ts`, and `bench/{compare,lib,run}.ts`.
+- a pair differs;
+- a checked file has no original, unless it is named in `--new a,b`;
+- an original has no port any more, unless it is named in `--gone a,b`;
+- there is nothing to compare, which usually means the wrong base.
+
+`check-equivalence.mjs` is the pair checker (`--pairs` or two paths). `run.mjs` exports both sides
+into a temporary directory and calls it.
+
+## Results for the workspace restructure
+
+- Move, `4f336f9`: 1341 pairs, 1319 pass. The 22 others are the path edits the move needed: the asset,
+  table and repository roots in `epic-paths.mjs`, `preview-version.mjs`, `package-reader.js`,
+  `tables.js`, the server, the benchmark, the web build and the two root scripts, and cwd-relative
+  reads in eight tests.
+- Format, `64bc3fc`: 103 pairs, all pass.
