@@ -134,16 +134,20 @@ export function install(ctx){
     if(ctx.pending)return 'An edit is in progress.'
     if(ctx.clothing?.baking)return 'Clothing bake running.'
     if(ctx.motion?.loading)return 'Animation clip loading.'
-    if(ctx.stage?.figure?.studio?.settling)return 'Hair is settling.'
   }
-  async function idle(timeout=180000){
+  async function wait(reasonFor,timeout=180000){
     const start=performance.now()
-    for(let reason=busy();reason;reason=busy()){
+    for(let reason=reasonFor();reason;reason=reasonFor()){
       if(performance.now()-start>timeout)throw Error('Editor stayed busy for '+Math.round(timeout/1000)+' s: '+reason)
       await tick()
     }
     await ctx.stage?.figure?.surface?.library?.ready?.()
   }
+  // The editor accepts the next edit. Background hair work does not count:
+  // another edit replaces it, and state never depends on it.
+  const idle=timeout=>wait(busy,timeout)
+  // The picture is final too: lock bakes and strand tests have finished.
+  const settled=timeout=>wait(()=>busy()||(ctx.stage?.figure?.studio?.settling?'Hair is settling.':undefined),timeout)
   // Run one operation and fail with the editor's own message if it reported one.
   async function guard(fn){
     if(errors)return fn()
@@ -199,8 +203,9 @@ export function install(ctx){
     return {name:state.name,base64:toBase64(await bundle(state))}
   }
   // format: png (default), jpeg or webp (quality 0..1) — the web UI's preview frames use jpeg.
-  async function render({view='front',crop='full',camera,width=1024,height=1024,transparent=false,background,format='png',quality=.85}={}){
-    await idle()
+  // settle:false draws the hair as it is now; live preview frames must not block editing.
+  async function render({view='front',crop='full',camera,width=1024,height=1024,transparent=false,background,format='png',quality=.85,settle=true}={}){
+    await (settle?settled():idle())
     const {stage}=ctx
     ctx.view.stop()
     ctx.motion?.pause?.()
@@ -255,7 +260,7 @@ export function install(ctx){
     return {width:out.width,height:out.height,base64:url.slice(url.indexOf(',')+1)}
   }
   async function exportFile(kind,{resolution}={}){
-    await idle()
+    await settled()
     downloads.length=0
     const previous=ctx.resolution
     if(resolution)ctx.resolution=resolution
@@ -270,7 +275,7 @@ export function install(ctx){
   }
   const api={
     version:1,ctx,modules,lastNotices:[],keyOf,findControl,round,
-    busy,idle,guard,edit,replace,task,snapshot,restore,openProject,saveProject,render,sheet,exportFile,
+    busy,idle,settled,guard,edit,replace,task,snapshot,restore,openProject,saveProject,render,sheet,exportFile,
     toBase64,fromBase64,
     get engine(){return ctx.s.engine}
   }

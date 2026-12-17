@@ -127,9 +127,10 @@ body says why.
   tools; the rest stay reachable through `invoke`. Page functions are serialized with
   `Function.prototype.toString`, so they must not reference anything outside their body.
 - **Drive the editor, not the UI.** Call the functions the panels call (`ctx.edit`, the modules on
-  `window.exhuman.modules`) and wait on real ready signals (`h.idle()`), never on sleeps or clicks.
-  If something finishes in the background, expose a flag and make `idle()` wait for it. Report
-  features that cannot run headlessly as `unavailable` errors.
+  `window.exhuman.modules`) and wait on real ready signals, never on sleeps or clicks: `h.idle()` when
+  the next edit may run, `h.settled()` when the picture must be final (renders, exports). Background
+  work that only changes the picture gets a flag that `settled()` waits for, so edits stay fast.
+  Report features that cannot run headlessly as `unavailable` errors.
 - **Deterministic renders.** Under `?qa` the page hook pins the surface clock and the eye-motion
   seed, waits for hair to settle and holds the eyes at rest while rendering. Keep new time- or
   random-dependent effects behind the same hooks.

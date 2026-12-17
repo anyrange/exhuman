@@ -71,13 +71,21 @@ export const frameInput = renderInput.omit({out: true, transparent: true}).exten
 export const FRAME_MIME = {jpeg: 'image/jpeg', webp: 'image/webp', png: 'image/png'} as const
 
 export async function renderFrame(env: any, input: z.infer<typeof frameInput>) {
-  return renderOne(env, {...input, transparent: false, out: undefined}, {format: input.format, quality: input.quality})
+  return renderOne(
+    env,
+    {...input, transparent: false, out: undefined},
+    {
+      format: input.format,
+      quality: input.quality,
+      settle: false,
+    },
+  )
 }
 
 async function renderOne(
   env: any,
   input: z.infer<typeof renderInput>,
-  encode: {format?: string; quality?: number} = {},
+  encode: {format?: string; quality?: number; settle?: boolean} = {},
 ) {
   const named = NAMED[input.view]
   if (!named && !input.camera)
