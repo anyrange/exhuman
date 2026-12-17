@@ -22,7 +22,8 @@ tools (`exh mcp`) when they are connected, otherwise the CLI. Both share session
 
 ## Work loop
 
-- Inspect: `body.params`, `face.params`, `clothing.list`, `state.get <path>`.
+- Inspect: `body.params`, `face.params`, `hair.params`, `look.params` (skin, eyes, makeup),
+  `scene.params`, `clothing.list`, `state.get <path>`.
 - Before exploring alternatives: `snapshot.create <name>`.
 - Edit with typed commands: `body.set waist=64 --pin height`, `hair.set Hair_S_Casual --color '#7b4731'`,
   `clothing.add hoodie --color '#3d5a80'`, `clothing.dye`, `pose.set contrapposto`, `face.expression smile`.
@@ -41,3 +42,6 @@ tools (`exh mcp`) when they are connected, otherwise the CLI. Both share session
 - Exports and renders of the character are derived from Epic's MetaHuman content.
   Relay the `notices` returned by `export` to the person.
 - Close sessions you no longer need: `session.close` (add `--forget` to delete them).
+- The person can watch and edit the same session in a browser: suggest
+  `exh ui --session <name>`. Their edits appear in `history` (client `web`) and change
+  the state under you, so re-read values (`*.params`, `state.get`) before relative edits.

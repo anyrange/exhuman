@@ -78,16 +78,16 @@ exh <command> --help     exh describe [command] [--search text]     exh guide [t
 
 | group | commands |
 |---|---|
-| meta | `guide` `describe` `setup` `doctor` `daemon.status` `daemon.stop` `daemon.logs` |
+| meta | `guide` `describe` `setup` `doctor` `ui` `daemon.status` `daemon.stop` `daemon.logs` |
 | session | `session.open` `session.list` `session.info` `session.close` `session.reset` `session.save` |
 | history | `undo` `redo` `history` `snapshot.create` `snapshot.list` `snapshot.restore` `snapshot.delete` `snapshot.diff` `run` |
 | state | `state.get` `state.set` `catalog.list` |
 | body | `body.params` `body.set` `body.pin` `body.unpin-all` `body.detail` `body.measure` |
-| face | `face.params` `face.set` `face.expression` `eyes.set` `eyes.preset` `skin.set` `makeup.set` |
-| hair | `hair.set` `hair.color` `hair.groom` `brows.set` `lashes.set` |
+| face | `face.params` `look.params` `face.set` `face.expression` `eyes.set` `eyes.preset` `skin.set` `makeup.set` |
+| hair | `hair.params` `hair.set` `hair.color` `hair.groom` `brows.set` `lashes.set` |
 | clothing | `clothing.list` `clothing.add` `clothing.look` `clothing.remove` `clothing.dye` `clothing.fit` `clothing.visible` |
 | pose | `pose.set` `pose.joint` `pose.clear` `hands.set` `feet.set` `animation.play` `animation.stop` |
-| scene | `scene.light` `scene.backdrop` |
+| scene | `scene.params` `scene.light` `scene.backdrop` |
 | output | `render` `render.sheet` `export` (glb, obj, animation, csv, maps, faceMaps, assembly, project) |
 
 ## MCP
@@ -165,6 +165,38 @@ Environment: `EXH_HOME` (state root, default `~/.exhuman`), `EXH_SESSION`,
 - The production web build is not used headlessly: grooms and the automation
   context are only enabled in the dev/backend build.
 
+## Web UI
+
+```sh
+exh ui                    # start the daemon if needed, open the UI in your browser
+exh ui --session hero     # straight into one character
+exh ui --no-open          # print the sign-in link instead
+```
+
+The web UI is a thin client of the same daemon the CLI and MCP agents use, served
+at the daemon's own origin (`http://127.0.0.1:5880`). Each session is the single
+source of truth, so you can watch an agent work and step in:
+
+- **Characters**: every session with its live state (ready, busy, parked,
+  crashed); open one from a preset or a `.humanoit` file; save, reset, close.
+  Links like `#/s/hero` open one directly.
+- **Viewport**: rendered by the daemon. Drag to orbit, shift-drag to pan, scroll
+  to zoom; draft frames while you drag and a full-resolution frame when you let
+  go. Named views, a contact sheet, and an automatic refresh whenever anyone
+  changes the character.
+- **Inspector**: body (pins, fitted against target), face, skin and eyes, hair,
+  clothing, pose, scene and export. A slider drag is one undo step.
+- **Timeline**: the activity of every client (CLI and MCP calls are marked),
+  the undo history with who did what, and snapshots you can compare and restore.
+- **Commands (⌘K)**: every command as a form built from its schema; runs it,
+  shows the JSON result, and copies the same call as a CLI line or an MCP call.
+
+`exh ui` builds the UI on first use (or after an update) into `exhuman/web/dist`,
+which is not committed. It signs the browser in with a one-time code in the URL
+fragment that becomes an HttpOnly cookie; the daemon token never reaches the
+browser (see [API.md](exhuman/API.md#web-ui-sign-in)). Development:
+`npm run build:ui`; the sources are in [`exhuman/web`](exhuman/web).
+
 ## The browser editor
 
 The upstream editor still runs as before: `npm run dev`, then open
@@ -175,14 +207,16 @@ setup). See the [editor guide](docs/editor.md) and the
 ## Development
 
 ```sh
-npm run typecheck        # tsc --noEmit over exhuman/ (TypeScript 7, erasable syntax only)
+npm run typecheck        # tsc --noEmit over exhuman/ and exhuman/web (TypeScript 7, erasable syntax only)
 npm run test:public      # upstream public tests + exhuman unit tests (no assets needed)
-npm run test:exh         # real CLI + daemon end to end; skips without assets or Chrome
+npm run test:exh         # real CLI + daemon + web UI end to end; skips without assets or Chrome
+npm run test:ui          # just the web UI browser smoke test
+npm run build:ui         # build the web UI (exhuman/web → exhuman/web/dist)
 npm run licenses:check && npm run packages:audit -- --source-only
 ```
 
 exhuman's TypeScript runs directly with Node's type stripping; there is no build
-step. See [AGENTS.md](AGENTS.md) for contribution rules, especially about keeping
+step for the CLI, daemon or MCP server. Only the web UI is bundled (Vite). See [AGENTS.md](AGENTS.md) for contribution rules, especially about keeping
 restricted assets out of Git.
 
 ## License and credits

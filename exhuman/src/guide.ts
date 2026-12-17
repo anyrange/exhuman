@@ -27,13 +27,16 @@ the workflow.
 - \`session.list\`, \`session.info\`, \`session.close [--forget]\`, \`session.reset\`.
 - Sessions are serialized: commands on one session run one at a time; different
   sessions run in parallel.
+- A person may have the same session open in the web UI (\`exh ui --session NAME\`)
+  and edit it while you work; their steps show up in \`history\` with client "web".
 
 ## Look before and after you edit
 
 - \`catalog.list <kind>\` gives valid ids: presets, hairstyles, garments, looks, poses,
   clips, expressions, eyes, skins, tones, finishes, lights, views, crops, lashes,
   handPresets, footPresets, fabrics, exports.
-- \`body.params\` (keys, ranges, units, pins), \`face.params\`, \`clothing.list\`,
+- \`body.params\` (keys, ranges, units, pins), \`face.params\`, \`hair.params\`,
+  \`look.params\` (skin, eyes, makeup), \`scene.params\`, \`clothing.list\`,
   \`state.get <path>\` (dotted path into the raw editor state; --depth limits output).
 - \`render --view front\` writes a PNG; \`render.sheet\` makes a labelled contact sheet
   of several views. Look at the image after meaningful edits — numbers alone do not
