@@ -20,7 +20,7 @@ const live = (command: string) => ({command, cache: false})
 export default defineConfig({
   run: {
     tasks: {
-      typecheck: 'vp run -r typecheck',
+      typecheck: 'vp run -r typecheck && tsc -p scripts',
       test: {command: 'vp run -r test', cache: false},
       'test:public': {
         command: 'vp run --filter @exhuman/engine test:public && vp run --filter exhuman --filter @exhuman/web test',
