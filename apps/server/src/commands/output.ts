@@ -99,16 +99,23 @@ async function renderOne(
   const view = input.angle ?? named?.view ?? 'front'
   const crop = input.crop ?? named?.crop ?? 'full'
   await env.session.setViewport(input.width, input.height)
-  return env.page((h: any, o: any) => h.render(o), {
-    view,
-    crop,
-    camera: input.camera,
-    width: input.width,
-    height: input.height,
-    transparent: input.transparent,
-    background: input.background,
-    ...encode,
-  }) as Promise<{width: number; height: number; base64: string; camera: unknown}>
+  return env.page(
+    async (h: any, o: any) => ({
+      ...(await h.render(o)),
+      // Only an unsettled frame can say true: the hair is still changing, so a later frame differs.
+      settling: !!h.ctx.stage?.figure?.studio?.settling,
+    }),
+    {
+      view,
+      crop,
+      camera: input.camera,
+      width: input.width,
+      height: input.height,
+      transparent: input.transparent,
+      background: input.background,
+      ...encode,
+    },
+  ) as Promise<{width: number; height: number; base64: string; camera: unknown; settling: boolean}>
 }
 
 export const outputCommands = [

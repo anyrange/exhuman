@@ -290,6 +290,22 @@ describe('a live session', () => {
     expect(size).toBeGreaterThan(1024 * 1024)
   })
 
+  it('paints the skin under worn clothes as a full redraw does', async t => {
+    if (skip) return t.skip(skip)
+    const face = async () => {
+      const input = {view: 'face', width: 256, height: 256, out: join(dir, 'skin.png')}
+      const {attachments} = await invoke('render', input, {includeImage: true})
+      return Buffer.from(attachments[0]?.image.bytes ?? [])
+    }
+    await invoke('session.reset', {preset: 'asian'})
+    await invoke('skin.set', {tone: 7})
+    await invoke('skin.set', {finish: 'Freckled'})
+    const edited = await face()
+    await invoke('undo')
+    await invoke('redo')
+    expect(edited.equals(await face())).toBe(true)
+  })
+
   it('draws a viewport, and again after an edit, a camera move and an animation', async t => {
     if (skip) return t.skip(skip)
     const viewer = ViewerId.make('test')
@@ -321,6 +337,12 @@ describe('a live session', () => {
           expect(played.revision).toBe(moved.revision)
           yield* client['Command.Invoke']({command: 'animation.stop', session, input: {}})
           yield* next
+
+          // A frame does not wait for new hair to come to rest, so more follow on their own.
+          const hair = yield* client['Command.Invoke']({command: 'hair.set', session, input: {style: 'waves'}})
+          const early = yield* next
+          expect(early.revision).toBe(hair.change?.revision)
+          expect((yield* next).revision).toBe(early.revision)
         }),
       ),
     )

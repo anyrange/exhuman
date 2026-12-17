@@ -37,6 +37,9 @@ interface Viewer {
   stale: boolean
 }
 
+/** How long to wait before drawing hair again that had not come to rest. */
+const SETTLE_POLL = '500 millis'
+
 // Not decodeWire: its JSON step would turn the bytes into an object.
 const decodeFrame = Schema.decodeUnknownEffect(Frame)
 
@@ -45,7 +48,12 @@ const make = Effect.gen(function* () {
   const viewers = new Map<string, Viewer>()
   const keyOf = (session: SessionName, viewer: ViewerId) => `${session}\n${viewer}`
 
-  const render = (session: SessionName, ticket: string, request: () => FrameRequest) =>
+  const render = (
+    session: SessionName,
+    ticket: string,
+    request: () => FrameRequest,
+    unsettled: Effect.Effect<void> = Effect.void,
+  ) =>
     attempting(manager, {command: 'frame', session}, () =>
       manager.frame(session, ticket, () => frameInput.parse(request())),
     ).pipe(
@@ -57,7 +65,10 @@ const make = Effect.gen(function* () {
               camera: jsonValue(image.camera),
               revision: image.revision,
               renderMs: image.ms,
-            }).pipe(Effect.mapError(internal(manager, 'Viewport.Frame'))),
+            }).pipe(
+              Effect.mapError(internal(manager, 'Viewport.Frame')),
+              Effect.tap(() => (image.settling ? unsettled : Effect.void)),
+            ),
       ),
     )
 
@@ -103,17 +114,31 @@ const make = Effect.gen(function* () {
         )
         yield* Queue.offer(viewer.wake, undefined)
 
+        // Frames do not wait for the hair, so that edits stay fast. Draw it again until it rests.
+        const scope = yield* Effect.scope
+        let waiting = false
+        const again = Effect.suspend(() => {
+          if (waiting) return Effect.void
+          waiting = true
+          return Effect.sync(() => {
+            waiting = false
+            viewer.stale = true
+            Queue.offerUnsafe(viewer.wake, undefined)
+          }).pipe(Effect.delay(SETTLE_POLL), Effect.forkIn(scope), Effect.asVoid)
+        })
+
         // Runs once per frame, so it has no span of its own.
         const next = Effect.suspend(() => {
           const live = manager.sessions.get(session)
           if (!viewer.stale && shown?.request === viewer.request && shown.revision === live?.journal.revision)
             return Effect.succeed(null)
           let used = viewer.request
-          return render(session, `open ${viewerId}`, () => {
+          const take = () => {
             viewer.stale = false
             used = viewer.request
             return used
-          }).pipe(
+          }
+          return render(session, `open ${viewerId}`, take, again).pipe(
             Effect.tap(result =>
               Effect.sync(() => {
                 if (result !== null) shown = {request: used, revision: result.revision}
