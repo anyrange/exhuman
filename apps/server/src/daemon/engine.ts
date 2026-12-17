@@ -3,7 +3,7 @@
 // upstream services/* middlewares, with no Companion pairing) and one shared
 // Chrome process. Each session gets its own browser context and page.
 import {join} from 'node:path'
-import {applyAssetEnvironment, engineRoot} from '../paths.ts'
+import {applyAssetEnvironment, engineRoot, preferredPorts} from '../paths.ts'
 
 export type GpuMode = 'metal' | 'gl' | 'swiftshader' | 'default'
 
@@ -65,6 +65,8 @@ export function readRenderer() {
 
 export class EngineHost {
   info: EngineInfo | null = null
+  /** Called each time the engine (Vite and Chrome) finishes starting. */
+  onReady: (info: EngineInfo) => void = () => {}
   private vite: any = null
   private browser: any = null
   private starting: Promise<EngineInfo> | null = null
@@ -97,7 +99,7 @@ export class EngineHost {
         clearScreen: false,
         server: {
           host: '127.0.0.1',
-          port: Number(process.env.EXH_VITE_PORT || 0) || 5890,
+          port: preferredPorts().vite,
           strictPort: false,
           hmr: false,
           watch: null,
@@ -120,6 +122,7 @@ export class EngineHost {
     })
     this.info = {url, gpuMode, viteMs, browserMs: Date.now() - t1, chromeVersion: this.browser.version()}
     this.log(`engine ready: vite ${viteMs} ms, chrome ${this.info.browserMs} ms (${gpuMode}) at ${url}`)
+    this.onReady(this.info)
     return this.info
   }
 

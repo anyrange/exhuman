@@ -13,6 +13,9 @@ export interface DaemonInfo {
   url: string
   api: number
   startedAt: string
+  home?: string
+  /** The engine's Vite port, once the engine has started. */
+  vitePort?: number
 }
 
 export async function readDaemonFile(): Promise<DaemonInfo | null> {

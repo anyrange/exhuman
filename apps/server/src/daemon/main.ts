@@ -2,8 +2,8 @@
 import {randomBytes} from 'node:crypto'
 import {appendFileSync, mkdirSync} from 'node:fs'
 import {rm, writeFile} from 'node:fs/promises'
-import {paths} from '../paths.ts'
-import {readDaemonFile, healthy} from '../client.ts'
+import {paths, preferredPorts} from '../paths.ts'
+import {readDaemonFile, healthy, type DaemonInfo} from '../client.ts'
 import {Manager} from './manager.ts'
 import {API_VERSION, startServer} from './server.ts'
 
@@ -32,7 +32,7 @@ async function main() {
   manager.sessionIdleSeconds = seconds('EXH_SESSION_IDLE', 30 * 60)
   manager.idleShutdownSeconds = seconds('EXH_DAEMON_IDLE', 20 * 60)
   const token = randomBytes(24).toString('hex')
-  const preferred = Number(process.env.EXH_PORT || 5880)
+  const preferred = preferredPorts().daemon
   let server
   try {
     server = await startServer(manager, token, preferred)
@@ -42,7 +42,7 @@ async function main() {
   }
   const address = server.address()
   const port = typeof address === 'object' && address ? address.port : preferred
-  const info = {
+  const info: DaemonInfo = {
     pid: process.pid,
     port,
     token,
@@ -51,8 +51,13 @@ async function main() {
     startedAt: new Date().toISOString(),
     home: p.home,
   }
-  await writeFile(p.daemonFile, JSON.stringify(info, null, 2), {mode: 0o600})
+  const record = () => writeFile(p.daemonFile, JSON.stringify(info, null, 2), {mode: 0o600})
+  await record()
   log(`daemon listening on ${info.url} (pid ${process.pid})`)
+  manager.engine.onReady = engine => {
+    info.vitePort = Number(new URL(engine.url).port)
+    record().catch(error => log(`could not record the Vite port: ${(error as Error).message}`))
+  }
 
   let stopping = false
   manager.shutdown = async (reason: string) => {

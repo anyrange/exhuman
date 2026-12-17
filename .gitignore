@@ -1,4 +1,6 @@
 # Local builds, caches and test output
+# Per-checkout exh state (vp run dev:env)
+.exh-home/
 /tmp/
 node_modules/
 dist/
