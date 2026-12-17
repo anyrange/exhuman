@@ -5,12 +5,15 @@ import * as Option from 'effect/Option'
 import * as Predicate from 'effect/Predicate'
 import * as Schema from 'effect/Schema'
 import * as Rpc from 'effect/rpc/Rpc'
+import * as RpcSchema from 'effect/rpc/RpcSchema'
 import * as RpcSerialization from 'effect/rpc/RpcSerialization'
 import {
   CommandInvokeRpc,
   EngineCrashed,
   EngineFailure,
+  EngineRpcs,
   EventsSubscribeRpc,
+  ExhRpcs,
   ExportFileRpc,
   FeatureUnavailable,
   FilesReadRpc,
@@ -148,6 +151,22 @@ const sheet = unary(RenderSheetRpc, Rpc.exitSchema(RenderSheetRpc))
 const exportFile = unary(ExportFileRpc, Rpc.exitSchema(ExportFileRpc))
 const projectSave = unary(ProjectSaveRpc, Rpc.exitSchema(ProjectSaveRpc))
 const projectOpen = unary(ProjectOpenRpc, Rpc.exitSchema(ProjectOpenRpc))
+
+describe('every RPC', () => {
+  it.effect('can be encoded in both message formats', () =>
+    Effect.gen(function* () {
+      for (const wire of yield* serializations) {
+        for (const rpc of [...ExhRpcs.requests.values(), ...EngineRpcs.requests.values()]) {
+          const stream = RpcSchema.isStreamSchema(rpc.successSchema)
+          const schemas = stream ? [rpc.successSchema.success, rpc.successSchema.error] : [rpc.successSchema]
+          // Building the codec is the test: a union whose members cannot be told apart has no binary layout.
+          for (const schema of [rpc.payloadSchema, rpc.errorSchema, ...schemas])
+            assert.isDefined(wire.codecFor(schema), `${wire.name} ${rpc._tag}`)
+        }
+      }
+    }),
+  )
+})
 
 describe('RPC payloads with binary data', () => {
   it.effect('Command.Invoke carries images as top-level attachments', () =>

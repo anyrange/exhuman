@@ -37,7 +37,7 @@ export function StatusMenu() {
   const backend = BACKEND
   const daemon = AsyncResult.isSuccess(status) ? status.value : undefined
   const assets = AsyncResult.isSuccess(setup) ? setup.value : undefined
-  const gpu = daemon?.gpu !== undefined && 'gpuMode' in daemon.gpu ? daemon.gpu : undefined
+  const gpu = daemon?.gpu?.gpuMode !== undefined ? daemon.gpu : undefined
   const missing = assets?.groups.filter(group => !group.ready) ?? []
   const state = CONNECTION[connection]
   return (
@@ -64,10 +64,10 @@ export function StatusMenu() {
           <Line label="Uptime">{uptime(daemon?.uptimeSeconds)}</Line>
           <Line label="GPU">
             {gpu === undefined
-              ? daemon?.gpu !== undefined && 'error' in daemon.gpu
+              ? daemon?.gpu?.error !== undefined
                 ? daemon.gpu.error
                 : '—'
-              : `${gpu.gpuMode}, ${gpu.renderer}`}
+              : `${gpu.gpuMode}, ${gpu.renderer ?? 'unknown renderer'}`}
           </Line>
           <Line label="Engine">{daemon?.engine?.renderer ?? daemon?.engine?.url ?? 'not started'}</Line>
           <Line label="Viewers">{daemon?.viewers ?? 0}</Line>

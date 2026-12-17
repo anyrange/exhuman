@@ -16,10 +16,13 @@ export const EngineInfo = Schema.Struct({
   chromeVersion: Schema.optionalKey(Schema.String),
 })
 
-export const GpuProbe = Schema.Union([
-  Schema.Struct({renderer: Schema.String, vendor: Schema.String, gpuMode: GpuMode}),
-  Schema.Struct({error: Schema.String}),
-])
+/** What the browser renders with, or only `error` when it could not be asked. */
+export const GpuProbe = Schema.Struct({
+  renderer: Schema.optionalKey(Schema.String),
+  vendor: Schema.optionalKey(Schema.String),
+  gpuMode: Schema.optionalKey(GpuMode),
+  error: Schema.optionalKey(Schema.String),
+})
 
 export const DaemonStatus = OpenStruct({
   pid: Schema.Int,
