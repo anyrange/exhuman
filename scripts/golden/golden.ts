@@ -14,9 +14,9 @@
 // same bytes. `--against` compares with another GPU's goldens, where small pixel
 // differences are expected, using the tolerances below.
 //
-// `--settle` is for `--exh` trees from before the engine could say that its hair bake was
-// done (`h.settled()`): there a render races the bake, so wait this long first. This tree
-// must pass without it.
+// `--settle` is for `--exh` trees from before headless renders were deterministic: there a
+// render races the hair bake, so wait this long before each one. This tree must pass
+// without it.
 //
 // Goldens hold renders and geometry derived from the licensed character, so they
 // live outside the checkout: $EXH_GOLDENS_DIR or ~/.exhuman/goldens/<gpu-key>/.
@@ -237,9 +237,9 @@ async function runScenarios(outDir: string) {
     for (const [i, step] of scenario.steps.entries()) {
       timings[`${i}:${step.command}`] = (await call(step.command, session, step.input)).ms
     }
-    if (settle) await sleep(settle)
     for (const check of scenario.checks) {
       const [kind, arg] = check.split(':') as [string, string | undefined]
+      if (settle && (kind === 'render' || kind === 'glb')) await sleep(settle)
       if (kind === 'state') checks.state = normalize(await sessionState(session))
       else if (kind === 'measure') checks.measure = (await call('body.measure', session)).result
       else if (kind === 'params') checks.params = (await call('body.params', session)).result
