@@ -1,7 +1,7 @@
 import {regions as bootRegions} from './boots.ts'
 
-export {cut,pose,finish} from './boots.ts'
-export const regions={
+export {cut, pose, finish} from './boots.ts'
+export const regions = {
   ...bootRegions,
-  cords:{...bootRegions.cords,name:'Pull loops'}
+  cords: {...bootRegions.cords, name: 'Pull loops'},
 }

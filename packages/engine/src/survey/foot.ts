@@ -1,5 +1,5 @@
-import { frame, add, sub, mul, unit, dot, point } from './slices.ts'
-const horizontal = (v) => [v[0], 0, v[2]]
+import {frame, add, sub, mul, unit, dot, point} from './slices.ts'
+const horizontal = v => [v[0], 0, v[2]]
 const deg = 180 / Math.PI
 export function measureFoot(group, m, J) {
   const p = m.positions
@@ -53,8 +53,7 @@ export function measureFoot(group, m, J) {
     outside = -Infinity
   for (let i = 0; i < f.s.length; i++) {
     if (f.s[i] - a > 0.089 * length) inside = Math.min(inside, (f.u[i] - x) / (f.s[i] - a))
-    if (f.s[i] - b > 0.085 * length && f.s[i] < 0.88 * length)
-      outside = Math.max(outside, (f.u[i] - y) / (f.s[i] - b))
+    if (f.s[i] - b > 0.085 * length && f.s[i] < 0.88 * length) outside = Math.max(outside, (f.u[i] - y) / (f.s[i] - b))
   }
   return {
     77: length,

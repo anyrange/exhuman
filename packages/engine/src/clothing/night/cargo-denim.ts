@@ -1,10 +1,10 @@
 // Use a per-material uniform for the cut piece. Compiling the entire cloth
 // and lighting shader for every kind of trim stalls the first wear.
-const piece={whole:0,pockets:1,seams:2,stitches:3,waistband:4}
+const piece = {whole: 0, pockets: 1, seams: 2, stitches: 3, waistband: 4}
 
 // Workwear fades most on the lap, seat, knee and exposed ridges of felled
 // seams. Keep wear in pattern space, so posing cannot slide it over a fold.
-const noise=/* glsl */`
+const noise = /* glsl */ `
   uniform int g_cargoPiece;
   float yarnBath(vec2 p){
     vec2 i=floor(p),f=smoothstep(0.,1.,fract(p));
@@ -15,7 +15,7 @@ const noise=/* glsl */`
   float rub(float d){return exp(-d*d);}
 `
 
-const panels=/* glsl */`
+const panels = /* glsl */ `
   float coordinate=abs(warp.x);
   float h=warp.y;
   float spread=coordinate+.019*cloud+.009*silt;
@@ -72,7 +72,7 @@ const panels=/* glsl */`
 
 // Pocket pieces keep independent coordinates. The radial wear on a
 // turned corner continues onto its raised face, beside a darker seam.
-const pockets=/* glsl */`
+const pockets = /* glsl */ `
   float spot=yarnBath(warp*vec2(195.,110.));
   float wearPatch=.73+1.06*smoothstep(-.11,.41,cloud+.52*silt);
   if(warp.x>2.96){
@@ -128,7 +128,7 @@ const pockets=/* glsl */`
   denimWear*=wearPatch;
 `
 
-const trim=/* glsl */`
+const trim = /* glsl */ `
   float puckering=yarnBath(warp*vec2(316.,151.))+.74*yarnBath(warp*vec2(463.,316.));
   float thread=.54+.73*smoothstep(-.26,.39,puckering+.24*silt);
   if(warp.y>1.9){
@@ -137,7 +137,7 @@ const trim=/* glsl */`
   }
   denimWear*=thread;
 `
-const twill=/* glsl */`
+const twill = /* glsl */ `
   if(g_kind==FAB_DENIM){
     // Three warp floats and one weft float. Filter the fine crossing and
     // the four-pick diagonal independently as the viewing distance grows.
@@ -155,31 +155,37 @@ const twill=/* glsl */`
   }
 `
 
-export function finish(material,region){
-  if(region==='hardware'){
-    const compile=material.onBeforeCompile
-    material.customProgramCacheKey=()=>'cargo-dished-studs'
-    material.onBeforeCompile=(shader,renderer)=>{
-      compile.call(material,shader,renderer)
-      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+export function finish(material, region) {
+  if (region === 'hardware') {
+    const compile = material.onBeforeCompile
+    material.customProgramCacheKey = () => 'cargo-dished-studs'
+    material.onBeforeCompile = (shader, renderer) => {
+      compile.call(material, shader, renderer)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
         if(g_diagnostic==0){
           float ring=1.-smoothstep(.15,.8,vOcclusion);
           outgoingLight*=mix(1.,.032+1.43*ring,metalnessFactor);
         }
-        #include <opaque_fragment>`)
+        #include <opaque_fragment>`,
+      )
     }
     return
   }
-  if(!Object.hasOwn(piece,region))return
-  const compile=material.onBeforeCompile,cache=material.customProgramCacheKey
-  material.customProgramCacheKey=()=>cache.call(material)+'-cargo-textiles'
-  material.onBeforeCompile=(shader,renderer)=>{
-    compile.call(material,shader,renderer)
-    shader.uniforms.g_cargoPiece={value:piece[region]}
-    shader.fragmentShader=shader.fragmentShader
-      .replace('vec3 clothHeat(',noise+'vec3 clothHeat(')
-      .replace('if(g_kind==FAB_DENIM)diffuseColor.rgb+=vec3(.041,.044,.047)*max(0.,microLoop);',twill)
-      .replace('#include <lights_physical_fragment>',`
+  if (!Object.hasOwn(piece, region)) return
+  const compile = material.onBeforeCompile,
+    cache = material.customProgramCacheKey
+  material.customProgramCacheKey = () => cache.call(material) + '-cargo-textiles'
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer)
+    shader.uniforms.g_cargoPiece = {value: piece[region]}
+    shader.fragmentShader = shader.fragmentShader
+      .replace('vec3 clothHeat(', noise + 'vec3 clothHeat(')
+      .replace('if(g_kind==FAB_DENIM)diffuseColor.rgb+=vec3(.041,.044,.047)*max(0.,microLoop);', twill)
+      .replace(
+        '#include <lights_physical_fragment>',
+        `
         bool cargoFinish=g_kind==(g_cargoPiece==${piece.stitches}?FAB_WOVEN:FAB_DENIM);
         if(cargoFinish){
           vec2 warp=vFabricUV;
@@ -204,6 +210,7 @@ export function finish(material,region){
           if(!g_roughnessMapSet)roughnessFactor=clamp(roughnessFactor+.11*grain+.08*cloud,.06,1.);
         }
         #include <lights_physical_fragment>
-        if(cargoFinish)material.specularColor*=.38;`)
+        if(cargoFinish)material.specularColor*=.38;`,
+      )
   }
 }

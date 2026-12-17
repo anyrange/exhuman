@@ -3,7 +3,7 @@ import {handColorGLSL} from './hand-color.ts'
 
 // vFoot* also carries the hand chart above the ankle. The values come from
 // the bind mesh, so both pigment and relief move with articulated fingers.
-export const handSkinGLSL=`
+export const handSkinGLSL = `
 ${handColorGLSL}
 ${handVeinGLSL}
 // Split dense capillary color into the surface tint and the extra

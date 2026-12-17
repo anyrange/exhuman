@@ -6,7 +6,7 @@ export function smooth(a, b, x) {
 }
 
 export function makeRegions(data) {
-  const { base, weights, jointIds, baseIndex } = data
+  const {base, weights, jointIds, baseIndex} = data
   const names = [
     'shirt',
     'shorts',
@@ -26,7 +26,7 @@ export function makeRegions(data) {
     'shoulders',
     'elbows',
   ]
-  const map = Object.fromEntries(names.map((name) => [name, new Float32Array(base.length / 3)]))
+  const map = Object.fromEntries(names.map(name => [name, new Float32Array(base.length / 3)]))
   for (let i = 0, j = 0; i < base.length; i += 3, j++) {
     const x = Math.abs(base[i]),
       y = base[i + 1],
@@ -75,10 +75,8 @@ export function makeRegions(data) {
     const mouth = Math.hypot(x / 2.62, (y - lipY) / (y > lipY ? 0.65 : 0.77))
     map.mouth[j] = smooth(1.13, 0.8, mouth) * smooth(11.4, 13.15, z)
   }
-  const regions = Object.fromEntries(
-    names.map((name) => [name, Float32Array.from(baseIndex, (i) => map[name][i])])
-  )
-  return { map, regions }
+  const regions = Object.fromEntries(names.map(name => [name, Float32Array.from(baseIndex, i => map[name][i])]))
+  return {map, regions}
 }
 
 export function makeLandmarks(anchor) {

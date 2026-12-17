@@ -1,13 +1,13 @@
-import { translatePose } from '../posing/translate.ts'
-import { makeFairing } from './creases.ts'
-import { readArchive } from './archive.ts'
-import { createRig } from './rig.ts'
-import { describeRig } from './rig-controls.ts'
-import { makeForefoot } from './forefoot.ts'
-import { makeLandmarks, makeRegions } from './regions.ts'
-import { configure, normalized } from './parameters.ts'
-import { sculpt } from './shape.ts'
-export { controls, defaults, presets, poses } from './parameters.ts'
+import {translatePose} from '../posing/translate.ts'
+import {makeFairing} from './creases.ts'
+import {readArchive} from './archive.ts'
+import {createRig} from './rig.ts'
+import {describeRig} from './rig-controls.ts'
+import {makeForefoot} from './forefoot.ts'
+import {makeLandmarks, makeRegions} from './regions.ts'
+import {configure, normalized} from './parameters.ts'
+import {sculpt} from './shape.ts'
+export {controls, defaults, presets, poses} from './parameters.ts'
 
 function expand(src, indices, out, scale = 1, dy = 0) {
   for (let j = 0, i = 0; j < indices.length; j++, i += 3) {
@@ -94,11 +94,11 @@ function checkCoefficients(values, length, name, partial = false) {
 }
 
 function createBody(data) {
-  const { indices, base, baseIndex, uv, parents, jointNames, parameterNames, limits } = data
+  const {indices, base, baseIndex, uv, parents, jointNames, parameterNames, limits} = data
   const vertexCount = baseIndex.length
   const anchor = new Float32Array(vertexCount * 3)
   expand(base, baseIndex, anchor, 0.01)
-  const weldedIndices = Uint32Array.from(indices, (i) => baseIndex[i])
+  const weldedIndices = Uint32Array.from(indices, i => baseIndex[i])
   const skinIndices = new Uint16Array(4 * vertexCount)
   const skinWeights = new Float32Array(4 * vertexCount)
   for (let i = 0; i < vertexCount; i++) {
@@ -110,16 +110,16 @@ function createBody(data) {
       skinWeights[i * 4 + q] = data.weights[j + q] / sum
     }
   }
-  const { map, regions } = makeRegions(data)
+  const {map, regions} = makeRegions(data)
   const forefoot = makeForefoot(base)
-  regions.toeGrooves = Float32Array.from(baseIndex, (i) => forefoot.groove[i])
-  regions.toenails = Float32Array.from(baseIndex, (i) => forefoot.nail[i])
+  regions.toeGrooves = Float32Array.from(baseIndex, i => forefoot.groove[i])
+  regions.toenails = Float32Array.from(baseIndex, i => forefoot.nail[i])
   const landmarks = makeLandmarks(anchor)
   const rigControls = describeRig(data)
   const sole = []
   for (let i = 0; i < base.length; i += 3) if (base[i + 1] < 2) sole.push(i)
   const state = createRig(data)
-  const { alignLips, fair } = makeFairing(data, weldedIndices)
+  const {alignLips, fair} = makeFairing(data, weldedIndices)
   const m = resultBuffers(vertexCount)
   const p = new Float32Array(204),
     id = new Float32Array(45)
@@ -143,7 +143,7 @@ function createBody(data) {
     identity = new Float32Array(45),
     parameters = new Float32Array(204),
     expressions,
-    correctives = true
+    correctives = true,
   ) {
     checkCoefficients(identity, 45, 'identity')
     checkCoefficients(parameters, 204, 'model')
@@ -165,7 +165,16 @@ function createBody(data) {
   function evaluate(
     values,
     pose = 'a',
-    { correctives = true, expressions, poseDeltas, angles, translations, posePreview, identityDelta, computeNormals = true } = {}
+    {
+      correctives = true,
+      expressions,
+      poseDeltas,
+      angles,
+      translations,
+      posePreview,
+      identityDelta,
+      computeNormals = true,
+    } = {},
   ) {
     if (expressions) checkCoefficients(expressions, 72, 'face')
     if (identityDelta) checkCoefficients(identityDelta, 45, 'identity')
@@ -242,7 +251,7 @@ function createBody(data) {
     state.skin(state.posed, shape, v, refine)
     if (!posePreview) fair(v, m.parameters)
     const dy = -bounds(v)[0] * scale
-    if (moved) translatePose(data, { ...state.posed, positions: v, skin: data }, translations, scale)
+    if (moved) translatePose(data, {...state.posed, positions: v, skin: data}, translations, scale)
     return finish(v, state.posed, scale, dy, computeNormals)
   }
   return {

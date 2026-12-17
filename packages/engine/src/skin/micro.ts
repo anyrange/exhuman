@@ -2,36 +2,46 @@ import * as T from 'three'
 
 // Share a single texture between a figure and its comparison. Drop the last
 // GPU handle and backing array when the final material is disposed.
-let owners=0,pending
-async function load(){
-  const response=await fetch((import.meta.env?.BASE_URL||'./')+'studio/micro-normal.bin')
-  const bytes=new Uint8Array(await response.arrayBuffer())
-  if(!response.ok||bytes.length!==1024*1024*4)throw Error('Invalid baked skin micro-normal map')
-  const tex=new T.DataTexture(bytes,1024,1024,T.RGBAFormat)
-  tex.name='Pore slopes • cavity • second moment'
-  tex.wrapS=tex.wrapT=T.RepeatWrapping
-  tex.generateMipmaps=true
-  tex.magFilter=T.LinearFilter
-  tex.minFilter=T.LinearMipmapLinearFilter
-  tex.anisotropy=4
-  tex.needsUpdate=true
+let owners = 0,
+  pending
+async function load() {
+  const response = await fetch((import.meta.env?.BASE_URL || './') + 'studio/micro-normal.bin')
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  if (!response.ok || bytes.length !== 1024 * 1024 * 4) throw Error('Invalid baked skin micro-normal map')
+  const tex = new T.DataTexture(bytes, 1024, 1024, T.RGBAFormat)
+  tex.name = 'Pore slopes • cavity • second moment'
+  tex.wrapS = tex.wrapT = T.RepeatWrapping
+  tex.generateMipmaps = true
+  tex.magFilter = T.LinearFilter
+  tex.minFilter = T.LinearMipmapLinearFilter
+  tex.anisotropy = 4
+  tex.needsUpdate = true
   return tex
 }
-export async function acquireMicro(){
-  pending??=load().catch(e=>{pending=null;throw e})
-  const tex=await pending
+export async function acquireMicro() {
+  pending ??= load().catch(e => {
+    pending = null
+    throw e
+  })
+  const tex = await pending
   owners++
-  let released=false
-  return {texture:tex,release(){
-    if(released)return
-    released=true
-    if(--owners===0){pending=null;tex.dispose()}
-  }}
+  let released = false
+  return {
+    texture: tex,
+    release() {
+      if (released) return
+      released = true
+      if (--owners === 0) {
+        pending = null
+        tex.dispose()
+      }
+    },
+  }
 }
 
 // Linear slopes, not RGB colors. Reorient each projection in the common
 // rest frame, then apply the gradient in the deformed surface frame.
-export const microGLSL=`
+export const microGLSL = `
 uniform sampler2D skinMicro;
 struct MicroSample {vec3 slope;float cavity;float variance;float fade;};
 MicroSample skinNormals(vec3 p,float scale,float amount){

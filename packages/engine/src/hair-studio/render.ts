@@ -1,246 +1,332 @@
 import {strandLookahead} from './strand-lookahead.ts'
 import * as T from 'three'
-import {detailGeometry,detailUniforms,detailGLSL,detailDefaults,releaseDetail,updateGuideFinish} from './strand-detail.ts'
+import {
+  detailGeometry,
+  detailUniforms,
+  detailGLSL,
+  detailDefaults,
+  releaseDetail,
+  updateGuideFinish,
+} from './strand-detail.ts'
 import {strandOrder} from './strand-spans.ts'
-import {adaptiveStrands,canReduce,strandPreview} from './strand-preview.ts'
+import {adaptiveStrands, canReduce, strandPreview} from './strand-preview.ts'
 import {pixelsPerMetre} from './strand-budget.ts'
-import {origin,size,cell} from './contact.ts'
-import {scalpOrigin,scalpProjectionGLSL} from './scalp-field.ts'
-import {fitHeadwear,headwearGLSL} from './headwear.ts'
+import {origin, size, cell} from './contact.ts'
+import {scalpOrigin, scalpProjectionGLSL} from './scalp-field.ts'
+import {fitHeadwear, headwearGLSL} from './headwear.ts'
 import {keyVector} from '../studio/rig-light.ts'
-import {N,stride,children,accentMask,defaultAccent} from './curves.ts'
+import {N, stride, children, accentMask, defaultAccent} from './curves.ts'
 
-function skipWide(out,k,j){
-  return j>9&&j%3&&j!==N-1&&out[k+1]>1.525&&
-    out[k]**2+(out[k+1]-scalpOrigin[1])**2+(out[k+2]-scalpOrigin[2])**2>.145**2
+function skipWide(out, k, j) {
+  return (
+    j > 9 &&
+    j % 3 &&
+    j !== N - 1 &&
+    out[k + 1] > 1.525 &&
+    out[k] ** 2 + (out[k + 1] - scalpOrigin[1]) ** 2 + (out[k + 2] - scalpOrigin[2]) ** 2 > 0.145 ** 2
+  )
 }
 
 // Fixed-order authored fibers can share all 48 ribbon vertices. Keep one
 // full-precision center and taper per knot, with complete fibers on each row.
-const rowSize=40
-function sharedRibbon({out,ids,widths,shade},dye,centers){
-  const count=ids.length,rows=Math.ceil(count/rowSize)
-  const data=new Float32Array(rows*rowSize*N*4)
-  const fiber=new Float32Array(count*3),mask=new Uint8Array(count)
-  for(let i=0;i<count;i++){
-    mask[i]=Math.round(255*dye[ids[i]])
-    fiber[i*3]=ids[i];fiber[i*3+1]=shade[i]
-    let skip=0
-    for(let j=0;j<N;j++){
-      const p=i*N+j,k=p*3,a=p*4
-      data[a]=out[k];data[a+1]=out[k+1];data[a+2]=out[k+2]
-      data[a+3]=Math.max(.001,widths[p]/255)
-      if(skipWide(out,k,j))skip|=1<<j
+const rowSize = 40
+function sharedRibbon({out, ids, widths, shade}, dye, centers) {
+  const count = ids.length,
+    rows = Math.ceil(count / rowSize)
+  const data = new Float32Array(rows * rowSize * N * 4)
+  const fiber = new Float32Array(count * 3),
+    mask = new Uint8Array(count)
+  for (let i = 0; i < count; i++) {
+    mask[i] = Math.round(255 * dye[ids[i]])
+    fiber[i * 3] = ids[i]
+    fiber[i * 3 + 1] = shade[i]
+    let skip = 0
+    for (let j = 0; j < N; j++) {
+      const p = i * N + j,
+        k = p * 3,
+        a = p * 4
+      data[a] = out[k]
+      data[a + 1] = out[k + 1]
+      data[a + 2] = out[k + 2]
+      data[a + 3] = Math.max(0.001, widths[p] / 255)
+      if (skipWide(out, k, j)) skip |= 1 << j
     }
-    fiber[i*3+2]=skip
+    fiber[i * 3 + 2] = skip
   }
-  centers.value=new T.DataTexture(data,rowSize*N,rows,T.RGBAFormat,T.FloatType)
-  centers.value.needsUpdate=true
-  const geometry=new T.InstancedBufferGeometry()
-  geometry.instanceCount=count
-  geometry.setAttribute('fiber',new T.InstancedBufferAttribute(fiber,3))
-  geometry.setAttribute('accentWeight',new T.InstancedBufferAttribute(mask,1,true))
-  const indices=new Uint16Array((N-1)*6)
-  for(let j=0;j<N-1;j++){
-    const a=2*j
-    indices.set([a,a+1,a+2,a+1,a+3,a+2],j*6)
+  centers.value = new T.DataTexture(data, rowSize * N, rows, T.RGBAFormat, T.FloatType)
+  centers.value.needsUpdate = true
+  const geometry = new T.InstancedBufferGeometry()
+  geometry.instanceCount = count
+  geometry.setAttribute('fiber', new T.InstancedBufferAttribute(fiber, 3))
+  geometry.setAttribute('accentWeight', new T.InstancedBufferAttribute(mask, 1, true))
+  const indices = new Uint16Array((N - 1) * 6)
+  for (let j = 0; j < N - 1; j++) {
+    const a = 2 * j
+    indices.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], j * 6)
   }
-  geometry.setIndex(new T.BufferAttribute(indices,1))
-  geometry.boundingBox=new T.Box3().setFromArray(out)
-  geometry.boundingSphere=geometry.boundingBox.getBoundingSphere(new T.Sphere())
+  geometry.setIndex(new T.BufferAttribute(indices, 1))
+  geometry.boundingBox = new T.Box3().setFromArray(out)
+  geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new T.Sphere())
   return geometry
 }
 
 // Keep the expanded vertex and index buffers out of the view's closures.
 // They can be reproduced from the fitted fibers without settling hair again.
-function ribbons(fibers,dye,wispStart){
-  const count=fibers.ids.length
-  const mask=new Uint8Array(count*N*2)
-  const data=new Float32Array(count*N*2*10)
-  let a=0
-  for(let i=0;i<count;i++){
-    mask.fill(Math.round(255*dye[fibers.ids[i]]),i*N*2,(i+1)*N*2)
+function ribbons(fibers, dye, wispStart) {
+  const count = fibers.ids.length
+  const mask = new Uint8Array(count * N * 2)
+  const data = new Float32Array(count * N * 2 * 10)
+  let a = 0
+  for (let i = 0; i < count; i++) {
+    mask.fill(Math.round(255 * dye[fibers.ids[i]]), i * N * 2, (i + 1) * N * 2)
     // Broader underlying strands cover the scalp between visible locks.
-    const radiusScale=fibers.widths?(fibers.inner[i]?1.52:1):fibers.ids[i]>=wispStart ? .15 : 1
-    for(let j=0;j<N;j++){
-      const k=i*stride+3*j,l=j?k-3:k,r=j<N-1?k+3:k,p=fibers.out
-      const width=radiusScale*(fibers.widths?Math.max(.001,fibers.widths[i*N+j]/255):1)
-      for(const side of [-1,1]){
-        data[a++]=p[k];data[a++]=p[k+1];data[a++]=p[k+2]
-        data[a++]=p[r]-p[l];data[a++]=p[r+1]-p[l+1];data[a++]=p[r+2]-p[l+2]
-        data[a++]=fibers.ids[i];data[a++]=fibers.times?.[i*N+j]??j;data[a++]=side*width;data[a++]=fibers.shade[i]
+    const radiusScale = fibers.widths ? (fibers.inner[i] ? 1.52 : 1) : fibers.ids[i] >= wispStart ? 0.15 : 1
+    for (let j = 0; j < N; j++) {
+      const k = i * stride + 3 * j,
+        l = j ? k - 3 : k,
+        r = j < N - 1 ? k + 3 : k,
+        p = fibers.out
+      const width = radiusScale * (fibers.widths ? Math.max(0.001, fibers.widths[i * N + j] / 255) : 1)
+      for (const side of [-1, 1]) {
+        data[a++] = p[k]
+        data[a++] = p[k + 1]
+        data[a++] = p[k + 2]
+        data[a++] = p[r] - p[l]
+        data[a++] = p[r + 1] - p[l + 1]
+        data[a++] = p[r + 2] - p[l + 2]
+        data[a++] = fibers.ids[i]
+        data[a++] = fibers.times?.[i * N + j] ?? j
+        data[a++] = side * width
+        data[a++] = fibers.shade[i]
       }
     }
   }
-  const buf=new T.InterleavedBuffer(data,10)
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.InterleavedBufferAttribute(buf,3,0))
-  geometry.setAttribute('axis',new T.InterleavedBufferAttribute(buf,3,3))
-  geometry.setAttribute('strand',new T.InterleavedBufferAttribute(buf,4,6))
-  geometry.setAttribute('accentWeight',new T.BufferAttribute(mask,1,true))
-  geometry.setIndex(new T.BufferAttribute(new Uint32Array(count*(N-1)*6),1).setUsage(T.DynamicDrawUsage))
+  const buf = new T.InterleavedBuffer(data, 10)
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.InterleavedBufferAttribute(buf, 3, 0))
+  geometry.setAttribute('axis', new T.InterleavedBufferAttribute(buf, 3, 3))
+  geometry.setAttribute('strand', new T.InterleavedBufferAttribute(buf, 4, 6))
+  geometry.setAttribute('accentWeight', new T.BufferAttribute(mask, 1, true))
+  geometry.setIndex(new T.BufferAttribute(new Uint32Array(count * (N - 1) * 6), 1).setUsage(T.DynamicDrawUsage))
   return geometry
 }
 
 // Transparent ribbons don't write depth. A lock can cross another between
 // its roots and tips, so order individual spans, never the whole hairstyle.
 // Counting sort keeps the same vertex IDs for brushes, motion and contacts.
-function ribbonOrder(geometry,{out,ids,inner,times},guideSamples){
-  const bins=guideSamples?8192:1,skip=0xffff
-  const indices=geometry.index.array
-  const keys=new Uint16Array(ids.length*(N-1))
-  const cursor=new Uint32Array(2*bins)
-  const guideDepth=guideSamples?new Float32Array(guideSamples):null
-  return (wide,direction,delta)=>{
+function ribbonOrder(geometry, {out, ids, inner, times}, guideSamples) {
+  const bins = guideSamples ? 8192 : 1,
+    skip = 0xffff
+  const indices = geometry.index.array
+  const keys = new Uint16Array(ids.length * (N - 1))
+  const cursor = new Uint32Array(2 * bins)
+  const guideDepth = guideSamples ? new Float32Array(guideSamples) : null
+  return (wide, direction, delta) => {
     cursor.fill(0)
-    const {x,y,z}=direction??{x:0,y:0,z:0}
+    const {x, y, z} = direction ?? {x: 0, y: 0, z: 0}
     // Project each guide displacement once. Trimmed followers interpolate
     // between its samples just like the vertex shader.
-    if(guideDepth)for(let j=0,k=0;j<guideDepth.length;j++,k+=4)
-      guideDepth[j]=x*delta[k]+y*delta[k+1]+z*delta[k+2]
-    const origin=x*scalpOrigin[0]+y*scalpOrigin[1]+z*scalpOrigin[2]
-    let n=0
-    for(let i=0;i<ids.length;i++){
-      const guide=ids[i]*N,layer=inner?.[i]?0:1
-      let last=0
-      for(let j=0;j<N;j++){
-        const p=i*N+j,k=p*3
+    if (guideDepth)
+      for (let j = 0, k = 0; j < guideDepth.length; j++, k += 4)
+        guideDepth[j] = x * delta[k] + y * delta[k + 1] + z * delta[k + 2]
+    const origin = x * scalpOrigin[0] + y * scalpOrigin[1] + z * scalpOrigin[2]
+    let n = 0
+    for (let i = 0; i < ids.length; i++) {
+      const guide = ids[i] * N,
+        layer = inner?.[i] ? 0 : 1
+      let last = 0
+      for (let j = 0; j < N; j++) {
+        const p = i * N + j,
+          k = p * 3
         // Keep short chords over the skull even at full-body scale.
         // Skipped points don't contribute to the longer chord's midpoint.
-        if(wide&&skipWide(out,k,j)){
-          keys[n++]=skip
+        if (wide && skipWide(out, k, j)) {
+          keys[n++] = skip
           continue
         }
-        let depth=0
-        if(guideDepth){
-          depth=x*out[k]+y*out[k+1]+z*out[k+2]-origin
-          if(times){
-            const t=times[p],a=Math.floor(t),d=guideDepth[guide+a]
-            depth+=t===a?d:d+(guideDepth[guide+a+1]-d)*(t-a)
-          }else depth+=guideDepth[guide+j]
+        let depth = 0
+        if (guideDepth) {
+          depth = x * out[k] + y * out[k + 1] + z * out[k + 2] - origin
+          if (times) {
+            const t = times[p],
+              a = Math.floor(t),
+              d = guideDepth[guide + a]
+            depth += t === a ? d : d + (guideDepth[guide + a + 1] - d) * (t - a)
+          } else depth += guideDepth[guide + j]
         }
-        if(j){
+        if (j) {
           // Half-millimetre bins around the skull. Draw the spread fill
           // before outer fibers at equal depth, from either side.
-          const bin=direction?Math.max(0,Math.min(bins-1,Math.floor(bins/2+.5+(last+depth)*1000))):0
-          const key=bin*2+layer
-          keys[n++]=key
+          const bin = direction
+            ? Math.max(0, Math.min(bins - 1, Math.floor(bins / 2 + 0.5 + (last + depth) * 1000)))
+            : 0
+          const key = bin * 2 + layer
+          keys[n++] = key
           cursor[key]++
         }
-        last=depth
+        last = depth
       }
     }
-    let size=0
-    for(let i=0;i<cursor.length;i++){
-      const count=cursor[i]
-      cursor[i]=size
-      size+=count*6
+    let size = 0
+    for (let i = 0; i < cursor.length; i++) {
+      const count = cursor[i]
+      cursor[i] = size
+      size += count * 6
     }
-    n=0
-    for(let i=0;i<ids.length;i++){
-      let a=i*N*2
-      for(let j=1;j<N;j++){
-        const key=keys[n++]
-        if(key===skip)continue
-        const b=(i*N+j)*2
-        let k=cursor[key]
-        indices[k++]=a;indices[k++]=a+1;indices[k++]=b
-        indices[k++]=a+1;indices[k++]=b+1;indices[k++]=b
-        cursor[key]=k
-        a=b
+    n = 0
+    for (let i = 0; i < ids.length; i++) {
+      let a = i * N * 2
+      for (let j = 1; j < N; j++) {
+        const key = keys[n++]
+        if (key === skip) continue
+        const b = (i * N + j) * 2
+        let k = cursor[key]
+        indices[k++] = a
+        indices[k++] = a + 1
+        indices[k++] = b
+        indices[k++] = a + 1
+        indices[k++] = b + 1
+        indices[k++] = b
+        cursor[key] = k
+        a = b
       }
     }
-    geometry.setDrawRange(0,size)
-    geometry.index.needsUpdate=true
+    geometry.setDrawRange(0, size)
+    geometry.index.needsUpdate = true
   }
 }
 
-export function strands(base,styled,s,field,fibers=children(base,styled,s),contact,viewport){
-  const count=fibers.ids.length,dye=accentMask(s)
-  const sortDepth=s.cut==='cascade'||(s.cut==='custom'&&!!contact)
-  let fine=!!s.strandDetail,finish=s
-  const canShare=!!(base.anchors&&fibers.widths&&!fibers.times&&!sortDepth&&!fibers.inner?.some(Boolean))
-  let shared=canShare&&!fine
-  const wispStart=base.wispStart
-  const motion=new T.DataTexture(new Float32Array(styled.out.length/3*4),N,styled.out.length/stride,T.RGBAFormat,T.FloatType)
-  motion.needsUpdate=true
-  let restVersion=motion.version
-  function resetMotion(){
+export function strands(base, styled, s, field, fibers = children(base, styled, s), contact, viewport) {
+  const count = fibers.ids.length,
+    dye = accentMask(s)
+  const sortDepth = s.cut === 'cascade' || (s.cut === 'custom' && !!contact)
+  let fine = !!s.strandDetail,
+    finish = s
+  const canShare = !!(base.anchors && fibers.widths && !fibers.times && !sortDepth && !fibers.inner?.some(Boolean))
+  let shared = canShare && !fine
+  const wispStart = base.wispStart
+  const motion = new T.DataTexture(
+    new Float32Array((styled.out.length / 3) * 4),
+    N,
+    styled.out.length / stride,
+    T.RGBAFormat,
+    T.FloatType,
+  )
+  motion.needsUpdate = true
+  let restVersion = motion.version
+  function resetMotion() {
     stopLookahead()
-    if(restVersion===motion.version)return
+    if (restVersion === motion.version) return
     motion.image.data.fill(0)
-    motion.needsUpdate=true
-    restVersion=motion.version
+    motion.needsUpdate = true
+    restVersion = motion.version
   }
-  const skin=new T.DataTexture(field?.data??new Uint8Array(1),field?.w??1,field?.h??1,T.RedFormat)
-  skin.magFilter=skin.minFilter=T.LinearFilter
-  skin.wrapS=T.RepeatWrapping
-  skin.needsUpdate=true
-  const viewportSize=new T.Vector4()
-  const volume=new T.Data3DTexture(contact?.data??new Uint8Array([255]),...(contact?size:[1,1,1]))
-  volume.format=T.RedFormat;volume.magFilter=volume.minFilter=T.LinearFilter;volume.needsUpdate=true
-  const rows=Math.ceil(count*N/1024)
-  const emptySlots=new T.DataTexture(new Uint32Array(1),1,1,T.RedIntegerFormat,T.UnsignedIntType)
-  const emptyOffsets=new T.DataTexture(new Uint8Array(4),1,1)
-  emptySlots.needsUpdate=emptyOffsets.needsUpdate=true
+  const skin = new T.DataTexture(field?.data ?? new Uint8Array(1), field?.w ?? 1, field?.h ?? 1, T.RedFormat)
+  skin.magFilter = skin.minFilter = T.LinearFilter
+  skin.wrapS = T.RepeatWrapping
+  skin.needsUpdate = true
+  const viewportSize = new T.Vector4()
+  const volume = new T.Data3DTexture(contact?.data ?? new Uint8Array([255]), ...(contact ? size : [1, 1, 1]))
+  volume.format = T.RedFormat
+  volume.magFilter = volume.minFilter = T.LinearFilter
+  volume.needsUpdate = true
+  const rows = Math.ceil((count * N) / 1024)
+  const emptySlots = new T.DataTexture(new Uint32Array(1), 1, 1, T.RedIntegerFormat, T.UnsignedIntType)
+  const emptyOffsets = new T.DataTexture(new Uint8Array(4), 1, 1)
+  emptySlots.needsUpdate = emptyOffsets.needsUpdate = true
   let directory
-  function useSurface(field){
-    volume.image.data=field.data
-    volume.needsUpdate=true
+  function useSurface(field) {
+    volume.image.data = field.data
+    volume.needsUpdate = true
   }
-  let ticket,lookahead,lastCamera
-  function useContact(data,slots,key){
-    ticket=key
+  let ticket, lookahead, lastCamera
+  function useContact(data, slots, key) {
+    ticket = key
     // 0 live drape, 1 dense clip, 2 compact clip, 3 clip with no contacts.
-    const mode=!data?0:!slots?1:slots.length?2:3
-    const height=(data?.length??0)/4096
-    const invalidCompact=mode===2&&(
-      !(slots instanceof Uint32Array)||slots.length!==count*N||!Number.isInteger(height)||height<1||height>rows)
-    if(invalidCompact||(mode===1&&height!==rows)||(mode===3&&height!==0))
+    const mode = !data ? 0 : !slots ? 1 : slots.length ? 2 : 3
+    const height = (data?.length ?? 0) / 4096
+    const invalidCompact =
+      mode === 2 &&
+      (!(slots instanceof Uint32Array) ||
+        slots.length !== count * N ||
+        !Number.isInteger(height) ||
+        height < 1 ||
+        height > rows)
+    if (invalidCompact || (mode === 1 && height !== rows) || (mode === 3 && height !== 0))
       throw Error('Hair contacts changed during playback. Rebuild Dynamic.')
-    const {offsetMode,offsets,slotMap}=uniforms
+    const {offsetMode, offsets, slotMap} = uniforms
     // Compact and dense offsets can change without changing the guide field.
-    if(fine&&(mode===1||mode===2||offsetMode.value===1||offsetMode.value===2))motionVersion=undefined
-    offsetMode.value=mode
-    if(directory!==slots){
-      if(slotMap.value!==emptySlots)slotMap.value.dispose()
-      directory=slots
-      slotMap.value=emptySlots
-      if(mode===2){
-        const padded=rows*1024
-        const index=slots.buffer.byteLength-slots.byteOffset>=padded*4?
-          new Uint32Array(slots.buffer,slots.byteOffset,padded):new Uint32Array(padded)
-        if(index.buffer!==slots.buffer)index.set(slots)
-        slotMap.value=new T.DataTexture(index,1024,rows,T.RedIntegerFormat,T.UnsignedIntType)
-        slotMap.value.needsUpdate=true
+    if (fine && (mode === 1 || mode === 2 || offsetMode.value === 1 || offsetMode.value === 2))
+      motionVersion = undefined
+    offsetMode.value = mode
+    if (directory !== slots) {
+      if (slotMap.value !== emptySlots) slotMap.value.dispose()
+      directory = slots
+      slotMap.value = emptySlots
+      if (mode === 2) {
+        const padded = rows * 1024
+        const index =
+          slots.buffer.byteLength - slots.byteOffset >= padded * 4
+            ? new Uint32Array(slots.buffer, slots.byteOffset, padded)
+            : new Uint32Array(padded)
+        if (index.buffer !== slots.buffer) index.set(slots)
+        slotMap.value = new T.DataTexture(index, 1024, rows, T.RedIntegerFormat, T.UnsignedIntType)
+        slotMap.value.needsUpdate = true
       }
     }
     // WebGL2 textures have immutable dimensions. Allocate a fresh object
     // only when changing clips requires a different number of rows.
-    if(offsets.value!==emptyOffsets&&offsets.value.image.height!==height){
+    if (offsets.value !== emptyOffsets && offsets.value.image.height !== height) {
       offsets.value.dispose()
-      offsets.value=emptyOffsets
+      offsets.value = emptyOffsets
     }
-    if(!height)return
-    if(offsets.value===emptyOffsets)offsets.value=new T.DataTexture(data,1024,height)
-    else offsets.value.image.data=data
-    offsets.value.needsUpdate=true
+    if (!height) return
+    if (offsets.value === emptyOffsets) offsets.value = new T.DataTexture(data, 1024, height)
+    else offsets.value.image.data = data
+    offsets.value.needsUpdate = true
   }
-  const uniforms={useTaper:{value:!!fibers.widths},offsetMode:{value:0},offsets:{value:emptyOffsets},slotMap:{value:emptySlots},bodyField:{value:volume},fieldOrigin:{value:new T.Vector3(...origin)},fieldSize:{value:new T.Vector3(...size)},skinRadius:{value:skin},skinOrigin:{value:new T.Vector3(...scalpOrigin)},viewportHeight:{value:1},motion:{value:motion},tint:{value:new T.Color()},accent:{value:new T.Color()},finish:{value:new T.Vector4()},sun:{value:new T.Vector3()},power:{value:1}}
-  Object.assign(uniforms,detailUniforms())
-  uniforms.spanIndices={value:emptySlots}
-  uniforms.moving={value:false}
-  uniforms.hairCover={value:new T.Vector4()}
-  if(canShare){
-    uniforms.centers={value:null}
-    uniforms.wide={value:false}
+  const uniforms = {
+    useTaper: {value: !!fibers.widths},
+    offsetMode: {value: 0},
+    offsets: {value: emptyOffsets},
+    slotMap: {value: emptySlots},
+    bodyField: {value: volume},
+    fieldOrigin: {value: new T.Vector3(...origin)},
+    fieldSize: {value: new T.Vector3(...size)},
+    skinRadius: {value: skin},
+    skinOrigin: {value: new T.Vector3(...scalpOrigin)},
+    viewportHeight: {value: 1},
+    motion: {value: motion},
+    tint: {value: new T.Color()},
+    accent: {value: new T.Color()},
+    finish: {value: new T.Vector4()},
+    sun: {value: new T.Vector3()},
+    power: {value: 1},
+  }
+  Object.assign(uniforms, detailUniforms())
+  uniforms.spanIndices = {value: emptySlots}
+  uniforms.moving = {value: false}
+  uniforms.hairCover = {value: new T.Vector4()}
+  if (canShare) {
+    uniforms.centers = {value: null}
+    uniforms.wide = {value: false}
   }
   // The hair is one batch. Keep depth testing against skin and clothes, but
   // let neighboring fibers contribute fractional coverage to the same pixel.
-  const material=new T.ShaderMaterial({side:T.DoubleSide,uniforms,lights:fine,
-    defines:{CLOSE_CROP:!!base.closeCrop,SHARED_RIBBON:shared,FINE_STRANDS:fine,FIBER_SHAPE:!!(fibers.widths||fibers.times)},
-    transparent:true,depthWrite:false,forceSinglePass:true,
-    vertexShader:`
+  const material = new T.ShaderMaterial({
+    side: T.DoubleSide,
+    uniforms,
+    lights: fine,
+    defines: {
+      CLOSE_CROP: !!base.closeCrop,
+      SHARED_RIBBON: shared,
+      FINE_STRANDS: fine,
+      FIBER_SHAPE: !!(fibers.widths || fibers.times),
+    },
+    transparent: true,
+    depthWrite: false,
+    forceSinglePass: true,
+    vertexShader: `
       #ifndef FINE_STRANDS
       attribute float accentWeight;
       #ifdef SHARED_RIBBON
@@ -423,7 +509,7 @@ export function strands(base,styled,s,field,fibers=children(base,styled,s),conta
         fiberColor=vec4(c*occlusion*strand.w*power*.87,mix(visibility,1.,smoothstep(.53,.84,t)));
         #endif
       }`,
-    fragmentShader:`
+    fragmentShader: `
       varying vec4 fiberColor;
       varying vec2 hair;
       #ifdef FINE_STRANDS
@@ -445,260 +531,332 @@ export function strands(base,styled,s,field,fibers=children(base,styled,s),conta
         gl_FragColor=vec4(fiberColor.rgb,coverage*fiberColor.a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-      }`})
-  function geometry(){
-    updateGuideFinish(uniforms,finish,fine)
-    return fine?detailGeometry(fibers,dye,wispStart,uniforms):shared?sharedRibbon(fibers,dye,uniforms.centers):ribbons(fibers,dye,wispStart)
+      }`,
+  })
+  function geometry() {
+    updateGuideFinish(uniforms, finish, fine)
+    return fine
+      ? detailGeometry(fibers, dye, wispStart, uniforms)
+      : shared
+        ? sharedRibbon(fibers, dye, uniforms.centers)
+        : ribbons(fibers, dye, wispStart)
   }
-  const mesh=new T.Mesh(geometry(),material)
+  const mesh = new T.Mesh(geometry(), material)
   // Picking uses the fitted centerlines, never the shader-expanded strip.
-  if(canShare||fine)mesh.raycast=()=>{}
-  mesh.name='Hair Studio fibers'
-  mesh.frustumCulled=false
-  mesh.renderOrder=3
-  let direction=sortDepth||fine?new T.Vector3(0,0,1):null
-  const centre=new T.Vector3(),axis=new T.Vector3(),orientation=new T.Matrix4()
-  let playback=false,wide=false,motionVersion
-  const guideSamples=motion.image.data.length/4
-  function makeOrder(){
-    if(fine)return strandOrder(mesh.geometry,fibers,guideSamples,uniforms.orderedSpans,skipWide)
-    if(shared)return far=>{uniforms.wide.value=far}
-    return ribbonOrder(mesh.geometry,fibers,direction?guideSamples:0)
+  if (canShare || fine) mesh.raycast = () => {}
+  mesh.name = 'Hair Studio fibers'
+  mesh.frustumCulled = false
+  mesh.renderOrder = 3
+  let direction = sortDepth || fine ? new T.Vector3(0, 0, 1) : null
+  const centre = new T.Vector3(),
+    axis = new T.Vector3(),
+    orientation = new T.Matrix4()
+  let playback = false,
+    wide = false,
+    motionVersion
+  const guideSamples = motion.image.data.length / 4
+  function makeOrder() {
+    if (fine) return strandOrder(mesh.geometry, fibers, guideSamples, uniforms.orderedSpans, skipWide)
+    if (shared)
+      return far => {
+        uniforms.wide.value = far
+      }
+    return ribbonOrder(mesh.geometry, fibers, direction ? guideSamples : 0)
   }
-  let order=makeOrder(),preview,reduced=false,borrowed=0
-  function restorePreview(){
-    if(!borrowed)return
-    mesh.geometry.instanceCount=borrowed
-    uniforms.orderedSpans.value=preview.order.texture
-    uniforms.spanIndices.value=preview.order.indices??emptySlots
-    borrowed=0
+  let order = makeOrder(),
+    preview,
+    reduced = false,
+    borrowed = 0
+  function restorePreview() {
+    if (!borrowed) return
+    mesh.geometry.instanceCount = borrowed
+    uniforms.orderedSpans.value = preview.order.texture
+    uniforms.spanIndices.value = preview.order.indices ?? emptySlots
+    borrowed = 0
   }
-  function prepareOrder(world,sample,slots){
-    if(!playback||!reduced||!lastCamera||!preview?.ready||preview.order.transition.pending)return
-    const m=orientation.multiplyMatrices(lastCamera.matrixWorldInverse,world).elements
-    axis.set(m[2],m[6],m[10]).normalize()
-    lookahead??=strandLookahead(fibers,guideSamples)
-    return lookahead.request(preview.order.transition.target,axis,sample,slots)
+  function prepareOrder(world, sample, slots) {
+    if (!playback || !reduced || !lastCamera || !preview?.ready || preview.order.transition.pending) return
+    const m = orientation.multiplyMatrices(lastCamera.matrixWorldInverse, world).elements
+    axis.set(m[2], m[6], m[10]).normalize()
+    lookahead ??= strandLookahead(fibers, guideSamples)
+    return lookahead.request(preview.order.transition.target, axis, sample, slots)
   }
-  function stopLookahead(){
+  function stopLookahead() {
     lookahead?.dispose()
-    lookahead=ticket=null
+    lookahead = ticket = null
   }
-  function releasePreview(){
+  function releasePreview() {
     stopLookahead()
     restorePreview()
-    uniforms.spanIndices.value=emptySlots
+    uniforms.spanIndices.value = emptySlots
     preview?.dispose()
-    preview=null
-    if(reduced)motionVersion=undefined
-    reduced=false
+    preview = null
+    if (reduced) motionVersion = undefined
+    reduced = false
   }
-  function applyOrder(stillAxis){
-    const mode=uniforms.offsetMode.value
-    const offsets=mode===1||mode===2?uniforms.offsets.value.image.data:null
-    const slots=mode===2?directory:null
-    uniforms.spanIndices.value=emptySlots
-    if(stillAxis){
-      borrowed=mesh.geometry.instanceCount
-      order(false,stillAxis,motion.image.data,offsets,slots)
+  function applyOrder(stillAxis) {
+    const mode = uniforms.offsetMode.value
+    const offsets = mode === 1 || mode === 2 ? uniforms.offsets.value.image.data : null
+    const slots = mode === 2 ? directory : null
+    uniforms.spanIndices.value = emptySlots
+    if (stillAxis) {
+      borrowed = mesh.geometry.instanceCount
+      order(false, stillAxis, motion.image.data, offsets, slots)
       return
     }
-    if(reduced){
-      const delta=motion.version!==restVersion?motion.image.data:null
-      const plan=preview.order
-      if(!playback&&!delta&&!mode&&preview.orbiting&&!plan.transition.pending){
-        mesh.geometry.instanceCount=plan.sortView(direction)
-        uniforms.spanIndices.value=plan.indices
-      }else{
-        mesh.geometry.instanceCount=lookahead?.consume(ticket,plan,direction)??plan.sort(direction,delta,offsets,slots)
+    if (reduced) {
+      const delta = motion.version !== restVersion ? motion.image.data : null
+      const plan = preview.order
+      if (!playback && !delta && !mode && preview.orbiting && !plan.transition.pending) {
+        mesh.geometry.instanceCount = plan.sortView(direction)
+        uniforms.spanIndices.value = plan.indices
+      } else {
+        mesh.geometry.instanceCount =
+          lookahead?.consume(ticket, plan, direction) ?? plan.sort(direction, delta, offsets, slots)
       }
-      uniforms.orderedSpans.value=preview.order.texture
-    }else order(wide,direction,motion.image.data,offsets,slots)
-    motionVersion=motion.version
+      uniforms.orderedSpans.value = preview.order.texture
+    } else order(wide, direction, motion.image.data, offsets, slots)
+    motionVersion = motion.version
   }
-  function initializeOrder(){
-    if(viewport&&canReduce(order)&&adaptiveStrands(finish)&&typeof Worker!=='undefined'){
+  function initializeOrder() {
+    if (viewport && canReduce(order) && adaptiveStrands(finish) && typeof Worker !== 'undefined') {
       // The first camera selects either the small preview or a full still.
-      mesh.geometry.instanceCount=0
-      motionVersion=undefined
-    }else applyOrder()
+      mesh.geometry.instanceCount = 0
+      motionVersion = undefined
+    } else applyOrder()
   }
   initializeOrder()
   // The library mannequin borrows these buffers with its own camera and
   // neutral motion. Leave the active viewport's draw range and order intact.
-  function withPortraitOrder(camera,still,draw){
-    if(!direction&&!wide)return draw()
-    if(reduced)borrowed=mesh.geometry.instanceCount
-    try{
-      uniforms.spanIndices.value=emptySlots
-      order(false,direction&&camera.getWorldDirection(axis).negate(),still)
+  function withPortraitOrder(camera, still, draw) {
+    if (!direction && !wide) return draw()
+    if (reduced) borrowed = mesh.geometry.instanceCount
+    try {
+      uniforms.spanIndices.value = emptySlots
+      order(false, direction && camera.getWorldDirection(axis).negate(), still)
       return draw()
-    }finally{
-      if(reduced)restorePreview()
+    } finally {
+      if (reduced) restorePreview()
       else applyOrder()
     }
   }
-  function suspend(){
-    if(!order)return false
+  function suspend() {
+    if (!order) return false
     releasePreview()
-    const geometry=mesh.geometry
+    const geometry = mesh.geometry
     // Three needs every attribute still attached when it deletes GL buffers.
     // Also release arrays from any geometry retained by a cached render list.
     geometry.dispose()
-    if(fine)order.dispose()
+    if (fine) order.dispose()
     releaseDetail(uniforms)
-    if(shared){
+    if (shared) {
       uniforms.centers.value.dispose()
-      uniforms.centers.value=null
+      uniforms.centers.value = null
     }
     geometry.setIndex(null)
-    for(const key in geometry.attributes)geometry.deleteAttribute(key)
-    geometry.setDrawRange(0,0)
-    order=null
+    for (const key in geometry.attributes) geometry.deleteAttribute(key)
+    geometry.setDrawRange(0, 0)
+    order = null
     return true
   }
-  function resume(){
-    if(order)return false
-    mesh.geometry=geometry()
-    order=makeOrder()
+  function resume() {
+    if (order) return false
+    mesh.geometry = geometry()
+    order = makeOrder()
     initializeOrder()
     return true
   }
-  const frustum=new T.Frustum(),projection=new T.Matrix4()
-  let bounds,culled
-  mesh.onAfterRender=()=>{
-    if(culled!==undefined){mesh.geometry.instanceCount=culled;culled=undefined}
+  const frustum = new T.Frustum(),
+    projection = new T.Matrix4()
+  let bounds, culled
+  mesh.onAfterRender = () => {
+    if (culled !== undefined) {
+      mesh.geometry.instanceCount = culled
+      culled = undefined
+    }
     restorePreview()
   }
-  mesh.onBeforeRender=(renderer,scene,camera)=>{
-    if(!order)return
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    if (!order) return
     restorePreview()
-    uniforms.moving.value=motion.version!==restVersion
+    uniforms.moving.value = motion.version !== restVersion
     // The instanced strip itself has no useful world bounds. Only use
     // fitted centrelines for a resting groom, never a swinging or baked one.
-    if(fine&&viewport&&camera?.userData?.previewScale&&camera.userData.studioViewport&&!playback&&!uniforms.moving.value&&
-       !uniforms.offsetMode.value&&mesh.geometry.isInstancedBufferGeometry){
-      bounds??=mesh.geometry.boundingBox.clone().expandByScalar(.055)
-      projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld)
-      if(!frustum.setFromProjectionMatrix(projection).intersectsBox(bounds)){
-        culled=mesh.geometry.instanceCount
-        mesh.geometry.instanceCount=0
+    if (
+      fine &&
+      viewport &&
+      camera?.userData?.previewScale &&
+      camera.userData.studioViewport &&
+      !playback &&
+      !uniforms.moving.value &&
+      !uniforms.offsetMode.value &&
+      mesh.geometry.isInstancedBufferGeometry
+    ) {
+      bounds ??= mesh.geometry.boundingBox.clone().expandByScalar(0.055)
+      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld)
+      if (!frustum.setFromProjectionMatrix(projection).intersectsBox(bounds)) {
+        culled = mesh.geometry.instanceCount
+        mesh.geometry.instanceCount = 0
         return
       }
     }
-    const height=uniforms.viewportHeight.value=renderer.getCurrentViewport(viewportSize).w
-    let far=false,density
-    if(playback||direction&&camera.userData?.studioViewport){
+    const height = (uniforms.viewportHeight.value = renderer.getCurrentViewport(viewportSize).w)
+    let far = false,
+      density
+    if (playback || (direction && camera.userData?.studioViewport)) {
       centre.fromArray(scalpOrigin).applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
-      density=.5*height*camera.projectionMatrix.elements[5]*mesh.matrixWorld.getMaxScaleOnAxis()/
-        (camera.isOrthographicCamera?1:Math.max(.01,-centre.z))
-      if(playback)far=.2*density<(wide?285:245)
+      density =
+        (0.5 * height * camera.projectionMatrix.elements[5] * mesh.matrixWorld.getMaxScaleOnAxis()) /
+        (camera.isOrthographicCamera ? 1 : Math.max(0.01, -centre.z))
+      if (playback) far = 0.2 * density < (wide ? 285 : 245)
     }
-    if(direction){
+    if (direction) {
       // Camera translation changes every depth by the same amount.
-      const m=orientation.multiplyMatrices(camera.matrixWorldInverse,mesh.matrixWorld).elements
-      axis.set(m[2],m[6],m[10]).normalize()
-      if(reduced&&!camera.userData?.studioViewport)return applyOrder(axis)
-      const live=camera.userData?.studioViewport&&viewport&&canReduce(order)&&adaptiveStrands(finish)
-      if(live){
-        lastCamera=camera
-        if(!preview&&typeof Worker!=='undefined'&&viewport.body())
-          preview=strandPreview(fibers,guideSamples,uniforms,order.subdivisions,styled,field,contact,viewport)
-        const moving=playback||uniforms.moving.value||uniforms.offsetMode.value!==0
+      const m = orientation.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld).elements
+      axis.set(m[2], m[6], m[10]).normalize()
+      if (reduced && !camera.userData?.studioViewport) return applyOrder(axis)
+      const live = camera.userData?.studioViewport && viewport && canReduce(order) && adaptiveStrands(finish)
+      if (live) {
+        lastCamera = camera
+        if (!preview && typeof Worker !== 'undefined' && viewport.body())
+          preview = strandPreview(fibers, guideSamples, uniforms, order.subdivisions, styled, field, contact, viewport)
+        const moving = playback || uniforms.moving.value || uniforms.offsetMode.value !== 0
         // Keep asynchronous view keys independent of temporary render sizes.
-        const scale=camera.userData.previewScale||1
-        const underLoad=scale<1||camera.userData.previewError>1
-        if(preview?.select(axis,moving,finish,density/scale,underLoad,camera.userData.dragging))motionVersion=undefined
+        const scale = camera.userData.previewScale || 1
+        const underLoad = scale < 1 || camera.userData.previewError > 1
+        if (preview?.select(axis, moving, finish, density / scale, underLoad, camera.userData.dragging))
+          motionVersion = undefined
       }
-      const next=!!(live&&preview?.ready)
-      if(next!==reduced){reduced=next;motionVersion=undefined}
-      if(reduced)far=false
-      if(far===wide&&motionVersion===motion.version&&direction.distanceToSquared(axis)<1e-16)return
+      const next = !!(live && preview?.ready)
+      if (next !== reduced) {
+        reduced = next
+        motionVersion = undefined
+      }
+      if (reduced) far = false
+      if (far === wide && motionVersion === motion.version && direction.distanceToSquared(axis) < 1e-16) return
       direction.copy(axis)
-    }else if(far===wide)return
-    wide=far
+    } else if (far === wide) return
+    wide = far
     applyOrder()
   }
-  const lines=new Float32Array(styled.out.length/stride*(N-1)*6)
-  const lineGeom=new T.BufferGeometry()
-  lineGeom.setAttribute('position',new T.BufferAttribute(lines,3))
-  const lineMat=new T.LineBasicMaterial({color:0x89e0ff})
-  const guides=new T.LineSegments(lineGeom,lineMat)
-  guides.frustumCulled=false
-  function paint(p){
-    let offset=0
-    for(let i=0;i<p.length;i+=3){
-      if((i/3)%N===N-1)continue
-      for(let d=0;d<6;d++)lines[offset++]=p[i+d]
+  const lines = new Float32Array((styled.out.length / stride) * (N - 1) * 6)
+  const lineGeom = new T.BufferGeometry()
+  lineGeom.setAttribute('position', new T.BufferAttribute(lines, 3))
+  const lineMat = new T.LineBasicMaterial({color: 0x89e0ff})
+  const guides = new T.LineSegments(lineGeom, lineMat)
+  guides.frustumCulled = false
+  function paint(p) {
+    let offset = 0
+    for (let i = 0; i < p.length; i += 3) {
+      if ((i / 3) % N === N - 1) continue
+      for (let d = 0; d < 6; d++) lines[offset++] = p[i + d]
     }
-    lineGeom.attributes.position.needsUpdate=true
+    lineGeom.attributes.position.needsUpdate = true
   }
   paint(styled.out)
-  let hasDye=dye.some(Boolean)
-  function updateAccent(opt){
-    if(!hasDye&&!opt.edits?.some(edit=>edit.op==='Tint'))return
-    const next=accentMask(opt)
-    if(!next.some((v,i)=>v!==dye[i]))return
+  let hasDye = dye.some(Boolean)
+  function updateAccent(opt) {
+    if (!hasDye && !opt.edits?.some(edit => edit.op === 'Tint')) return
+    const next = accentMask(opt)
+    if (!next.some((v, i) => v !== dye[i])) return
     dye.set(next)
-    hasDye=dye.some(Boolean)
-    if(!order)return
-    if(fine){
-      const map=uniforms.fiberInfo.value
-      for(let i=0;i<count;i++)map.image.data[4*i+2]=dye[fibers.ids[i]]
-      map.needsUpdate=true
+    hasDye = dye.some(Boolean)
+    if (!order) return
+    if (fine) {
+      const map = uniforms.fiberInfo.value
+      for (let i = 0; i < count; i++) map.image.data[4 * i + 2] = dye[fibers.ids[i]]
+      map.needsUpdate = true
       return
     }
-    const accent=mesh.geometry.attributes.accentWeight,mask=accent.array
-    const copies=shared?1:N*2
-    for(let i=0;i<count;i++)mask.fill(Math.round(255*dye[fibers.ids[i]]),i*copies,(i+1)*copies)
-    accent.needsUpdate=true
+    const accent = mesh.geometry.attributes.accentWeight,
+      mask = accent.array
+    const copies = shared ? 1 : N * 2
+    for (let i = 0; i < count; i++) mask.fill(Math.round(255 * dye[fibers.ids[i]]), i * copies, (i + 1) * copies)
+    accent.needsUpdate = true
   }
-  function update(look,dynamic=false){
-    fitHeadwear(uniforms.hairCover.value,look.hairCover)
-    if(!dynamic&&lookahead)stopLookahead()
-    playback=dynamic
-    if(!playback&&wide){
-      wide=false
-      if(order)applyOrder()
+  function update(look, dynamic = false) {
+    fitHeadwear(uniforms.hairCover.value, look.hairCover)
+    if (!dynamic && lookahead) stopLookahead()
+    playback = dynamic
+    if (!playback && wide) {
+      wide = false
+      if (order) applyOrder()
     }
-    const opt=look.groom
-    finish=opt
-    if(preview&&!adaptiveStrands(opt))releasePreview()
-    if(fine!==!!opt.strandDetail){
-      const visible=suspend()
-      fine=!!opt.strandDetail
-      shared=canShare&&!fine
-      direction=sortDepth||fine?new T.Vector3(0,0,1):null
-      material.lights=fine
-      material.defines.FINE_STRANDS=fine
-      material.defines.SHARED_RIBBON=shared
-      material.needsUpdate=true
-      mesh.raycast=canShare||fine?()=>{}:T.Mesh.prototype.raycast
-      if(visible)resume()
+    const opt = look.groom
+    finish = opt
+    if (preview && !adaptiveStrands(opt)) releasePreview()
+    if (fine !== !!opt.strandDetail) {
+      const visible = suspend()
+      fine = !!opt.strandDetail
+      shared = canShare && !fine
+      direction = sortDepth || fine ? new T.Vector3(0, 0, 1) : null
+      material.lights = fine
+      material.defines.FINE_STRANDS = fine
+      material.defines.SHARED_RIBBON = shared
+      material.needsUpdate = true
+      mesh.raycast = canShare || fine ? () => {} : T.Mesh.prototype.raycast
+      if (visible) resume()
     }
-    const clay=look.shade==='clay'||look.shade==='rig'
-    uniforms.rootDye.value.set(clay?'#aaa8ae':opt.rootColor??detailDefaults.rootColor)
-    if(order)updateGuideFinish(uniforms,opt,fine)
-    uniforms.rootFeather.value=(opt.rootFeather??detailDefaults.rootFeather)*.001
-    uniforms.shadowDepth.value=(opt.strandDepth??detailDefaults.strandDepth)*.01
-    uniforms.tipFullness.value=(opt.tipFullness??detailDefaults.tipFullness)*.01
-    uniforms.rootFade.value=(opt.rootFade??detailDefaults.rootFade)*.001
-    uniforms.chromaResponse.value.set(clay?0:(opt.strandChroma??detailDefaults.strandChroma)*.01,2**-(look.exposure||0))
+    const clay = look.shade === 'clay' || look.shade === 'rig'
+    uniforms.rootDye.value.set(clay ? '#aaa8ae' : (opt.rootColor ?? detailDefaults.rootColor))
+    if (order) updateGuideFinish(uniforms, opt, fine)
+    uniforms.rootFeather.value = (opt.rootFeather ?? detailDefaults.rootFeather) * 0.001
+    uniforms.shadowDepth.value = (opt.strandDepth ?? detailDefaults.strandDepth) * 0.01
+    uniforms.tipFullness.value = (opt.tipFullness ?? detailDefaults.tipFullness) * 0.01
+    uniforms.rootFade.value = (opt.rootFade ?? detailDefaults.rootFade) * 0.001
+    uniforms.chromaResponse.value.set(
+      clay ? 0 : (opt.strandChroma ?? detailDefaults.strandChroma) * 0.01,
+      2 ** -(look.exposure || 0),
+    )
     updateAccent(opt)
-    keyVector(uniforms.sun.value,look)
-    uniforms.power.value=2**(look.exposure||0)*(.45+.55*(look.keyPower??100)/100)
-    uniforms.tint.value.set(look.shade==='clay'||look.shade==='rig'?'#aaa8ae':look.hairColor)
-    uniforms.accent.value.set(look.shade==='clay'||look.shade==='rig'?'#aaa8ae':opt.accent??defaultAccent)
-    uniforms.finish.value.set(.0000021*opt.width,opt.gloss*.01,opt.roots*.01,opt.tips*.025)
+    keyVector(uniforms.sun.value, look)
+    uniforms.power.value = 2 ** (look.exposure || 0) * (0.45 + (0.55 * (look.keyPower ?? 100)) / 100)
+    uniforms.tint.value.set(look.shade === 'clay' || look.shade === 'rig' ? '#aaa8ae' : look.hairColor)
+    uniforms.accent.value.set(look.shade === 'clay' || look.shade === 'rig' ? '#aaa8ae' : (opt.accent ?? defaultAccent))
+    uniforms.finish.value.set(0.0000021 * opt.width, opt.gloss * 0.01, opt.roots * 0.01, opt.tips * 0.025)
   }
-  return {fibers,mesh,guides,motion,resetMotion,paint,update,useContact,useSurface,prepareOrder,suspend,resume,withPortraitOrder,
-    get orderStats(){return lookahead?.stats},
-    get canReduce(){return canReduce(order)},
-    get reduced(){return reduced},
-    get refining(){return !!preview?.order.transition.pending},
-    get suspended(){return !order},dispose(){
-    useContact()
-    volume.dispose();emptySlots.dispose();emptyOffsets.dispose()
-    mesh.removeFromParent();guides.removeFromParent();motion.dispose();skin.dispose();material.dispose();suspend();lineGeom.dispose();lineMat.dispose()
-  }}
+  return {
+    fibers,
+    mesh,
+    guides,
+    motion,
+    resetMotion,
+    paint,
+    update,
+    useContact,
+    useSurface,
+    prepareOrder,
+    suspend,
+    resume,
+    withPortraitOrder,
+    get orderStats() {
+      return lookahead?.stats
+    },
+    get canReduce() {
+      return canReduce(order)
+    },
+    get reduced() {
+      return reduced
+    },
+    get refining() {
+      return !!preview?.order.transition.pending
+    },
+    get suspended() {
+      return !order
+    },
+    dispose() {
+      useContact()
+      volume.dispose()
+      emptySlots.dispose()
+      emptyOffsets.dispose()
+      mesh.removeFromParent()
+      guides.removeFromParent()
+      motion.dispose()
+      skin.dispose()
+      material.dispose()
+      suspend()
+      lineGeom.dispose()
+      lineMat.dispose()
+    },
+  }
 }

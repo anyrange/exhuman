@@ -3,83 +3,113 @@ import {fabricGLSL} from './fabric.ts'
 
 // Pack the two UDIMs side by side. Rendering in UV space keeps the procedural
 // face, cloth cuts, pigment and tailoring seams attached after skinning.
-export function expandAttribute(src,ids){
-  const count=src.itemSize
-  const out=new src.array.constructor(ids.length*count)
-  for(let i=0,d=0;i<ids.length;i++){
-    const s=ids[i]*count
-    for(let j=0;j<count;j++)out[d++]=src.array[s+j]
+export function expandAttribute(src, ids) {
+  const count = src.itemSize
+  const out = new src.array.constructor(ids.length * count)
+  for (let i = 0, d = 0; i < ids.length; i++) {
+    const s = ids[i] * count
+    for (let j = 0; j < count; j++) out[d++] = src.array[s + j]
   }
-  return new T.BufferAttribute(out,count,src.normalized)
+  return new T.BufferAttribute(out, count, src.normalized)
 }
-export function exportGeometry(figure){
-  const {body:b,geometry:g}=figure
-  const out=new T.BufferGeometry(),map=b.baseIndex
-  out.setIndex(new T.BufferAttribute(b.indices.slice(),1))
-  out.setAttribute('position',expandAttribute(g.attributes.position,map))
-  out.setAttribute('normal',expandAttribute(figure.exportNormals(),map))
-  const uv=Float32Array.from(b.uv)
-  if(b.engine==='epic')for(let i=0;i<uv.length;i+=2)uv[i]*=.5
-  out.setAttribute('uv',new T.BufferAttribute(uv,2))
+export function exportGeometry(figure) {
+  const {body: b, geometry: g} = figure
+  const out = new T.BufferGeometry(),
+    map = b.baseIndex
+  out.setIndex(new T.BufferAttribute(b.indices.slice(), 1))
+  out.setAttribute('position', expandAttribute(g.attributes.position, map))
+  out.setAttribute('normal', expandAttribute(figure.exportNormals(), map))
+  const uv = Float32Array.from(b.uv)
+  if (b.engine === 'epic') for (let i = 0; i < uv.length; i += 2) uv[i] *= 0.5
+  out.setAttribute('uv', new T.BufferAttribute(uv, 2))
   return out
 }
 // Grow each chart through empty texels only, simultaneously on all channels.
 // A queue avoids rescanning millions of texels for each level of padding.
-export function dilate(layers,w,h,levels){
-  const n=w*h,src=new Uint32Array(layers[0].buffer)
-  const arrays=layers.map(a=>new Uint32Array(a.buffer))
-  const queue=new Int32Array(n)
-  let head=0,tail=0
-  for(let i=0;i<n;i++){
-    if(!src[i])continue
-    if(i>=w&&!src[i-w]||i<n-w&&!src[i+w]||i%w!==0&&!src[i-1]||i%w<w-1&&!src[i+1])queue[tail++]=i
+export function dilate(layers, w, h, levels) {
+  const n = w * h,
+    src = new Uint32Array(layers[0].buffer)
+  const arrays = layers.map(a => new Uint32Array(a.buffer))
+  const queue = new Int32Array(n)
+  let head = 0,
+    tail = 0
+  for (let i = 0; i < n; i++) {
+    if (!src[i]) continue
+    if (
+      (i >= w && !src[i - w]) ||
+      (i < n - w && !src[i + w]) ||
+      (i % w !== 0 && !src[i - 1]) ||
+      (i % w < w - 1 && !src[i + 1])
+    )
+      queue[tail++] = i
   }
-  function copy(i,j){
-    if(src[j])return
-    for(const a of arrays)a[j]=a[i]
-    queue[tail++]=j
+  function copy(i, j) {
+    if (src[j]) return
+    for (const a of arrays) a[j] = a[i]
+    queue[tail++] = j
   }
-  for(let iter=0;iter<levels&&head<tail;iter++){
-    const end=tail
-    while(head<end){
-      const i=queue[head++]
-      if(i>=w)copy(i,i-w)
-      if(i<n-w)copy(i,i+w)
-      if(i%w)copy(i,i-1)
-      if(i%w<w-1)copy(i,i+1)
+  for (let iter = 0; iter < levels && head < tail; iter++) {
+    const end = tail
+    while (head < end) {
+      const i = queue[head++]
+      if (i >= w) copy(i, i - w)
+      if (i < n - w) copy(i, i + w)
+      if (i % w) copy(i, i - 1)
+      if (i % w < w - 1) copy(i, i + 1)
     }
   }
 }
-function materialMap(pixels,w,h,name,srgb=false){
-  const tex=new T.DataTexture(pixels,w,h)
-  tex.name=name
-  tex.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace
-  tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipMapLinearFilter
-  tex.generateMipmaps=true;tex.needsUpdate=true
+function materialMap(pixels, w, h, name, srgb = false) {
+  const tex = new T.DataTexture(pixels, w, h)
+  tex.name = name
+  tex.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace
+  tex.magFilter = T.LinearFilter
+  tex.minFilter = T.LinearMipMapLinearFilter
+  tex.generateMipmaps = true
+  tex.needsUpdate = true
   return tex
 }
-export function bakeOutfit(stage,geometry,resolution=2048,{tile=null}={}){
-  const {figure,renderer}=stage,{surface,body}=figure
-  const mode=stage.look.shade
-  const tiles=body.engine==='epic'?2:1
-  const single=tile!==null
-  const h=Math.min(resolution,Math.floor(renderer.capabilities.maxTextureSize/tiles)),w=single?h:h*tiles
-  const uvMesh=geometry.clone()
-  for(const [key,attr] of Object.entries(surface.attributes))uvMesh.setAttribute(key,expandAttribute(attr,body.baseIndex))
-  const uniforms={...surface.uniforms,bakeOutput:{value:0},separateMaps:{value:single},bakeTile:{value:new T.Vector2(single?tiles:1,tile??0)},clayMode:{value:mode==='clay'?1:0}}
-  const mat=new T.ShaderMaterial({
-    uniforms,depthTest:false,depthWrite:false,side:T.DoubleSide,
-    vertexShader:surface.attrs+`
+export function bakeOutfit(stage, geometry, resolution = 2048, {tile = null} = {}) {
+  const {figure, renderer} = stage,
+    {surface, body} = figure
+  const mode = stage.look.shade
+  const tiles = body.engine === 'epic' ? 2 : 1
+  const single = tile !== null
+  const h = Math.min(resolution, Math.floor(renderer.capabilities.maxTextureSize / tiles)),
+    w = single ? h : h * tiles
+  const uvMesh = geometry.clone()
+  for (const [key, attr] of Object.entries(surface.attributes))
+    uvMesh.setAttribute(key, expandAttribute(attr, body.baseIndex))
+  const uniforms = {
+    ...surface.uniforms,
+    bakeOutput: {value: 0},
+    separateMaps: {value: single},
+    bakeTile: {value: new T.Vector2(single ? tiles : 1, tile ?? 0)},
+    clayMode: {value: mode === 'clay' ? 1 : 0},
+  }
+  const mat = new T.ShaderMaterial({
+    uniforms,
+    depthTest: false,
+    depthWrite: false,
+    side: T.DoubleSide,
+    vertexShader:
+      surface.attrs +
+      `
       uniform vec2 bakeTile;
       varying vec3 surfaceP;
       varying vec3 surfaceN;
       void main(){
-        `+surface.assign+`
+        ` +
+      surface.assign +
+      `
         surfaceP=position;
         surfaceN=normal;
         gl_Position=vec4(2.*vec2(uv.x*bakeTile.x-bakeTile.y,uv.y)-1.,0.,1.);
       }`,
-    fragmentShader:'#include <common>\n'+fabricGLSL+`
+    fragmentShader:
+      '#include <common>\n' +
+      fabricGLSL +
+      `
       varying vec3 surfaceP;
       varying vec3 surfaceN;
       uniform int bakeOutput;
@@ -112,36 +142,50 @@ export function bakeOutfit(stage,geometry,resolution=2048,{tile=null}={}){
           result=blendSurfaceNormal(result,s.mapped.ts,s.mapped.clothDirection,s.mapped,skin,s.cloth*(1.-clayMode));
           gl_FragColor=vec4(result*.5+.5,1.);
         }
-      }`
+      }`,
   })
-  const mesh=new T.Mesh(uvMesh,mat),camera=new T.Camera()
-  mesh.frustumCulled=false
-  const prev=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),color=renderer.getClearColor(new T.Color())
-  const target=new T.WebGLRenderTarget(w,h,{depthBuffer:false,stencilBuffer:false})
-  const maps=[]
-  try{
+  const mesh = new T.Mesh(uvMesh, mat),
+    camera = new T.Camera()
+  mesh.frustumCulled = false
+  const prev = renderer.getRenderTarget(),
+    alpha = renderer.getClearAlpha(),
+    color = renderer.getClearColor(new T.Color())
+  const target = new T.WebGLRenderTarget(w, h, {depthBuffer: false, stencilBuffer: false})
+  const maps = []
+  try {
     renderer.setRenderTarget(target)
-    renderer.setClearColor(0,0)
-    for(let k=0;k<(single?4:3);k++){
-      uniforms.bakeOutput.value=k;mat.uniformsNeedUpdate=true
-      renderer.render(mesh,camera)
-      const pixels=new Uint8Array(w*h*4)
-      renderer.readRenderTargetPixels(target,0,0,w,h,pixels)
-      let populated=0
-      for(let j=3;j<pixels.length;j+=256)if(pixels[j])populated++
-      if(populated<w*h/1600)throw Error('The graphics device could not bake the material atlas.')
+    renderer.setClearColor(0, 0)
+    for (let k = 0; k < (single ? 4 : 3); k++) {
+      uniforms.bakeOutput.value = k
+      mat.uniformsNeedUpdate = true
+      renderer.render(mesh, camera)
+      const pixels = new Uint8Array(w * h * 4)
+      renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels)
+      let populated = 0
+      for (let j = 3; j < pixels.length; j += 256) if (pixels[j]) populated++
+      if (populated < (w * h) / 1600) throw Error('The graphics device could not bake the material atlas.')
       maps.push(pixels)
     }
-  }finally{
+  } finally {
     renderer.setRenderTarget(prev)
-    renderer.setClearColor(color,alpha)
-    uvMesh.dispose();mat.dispose();target.dispose()
+    renderer.setClearColor(color, alpha)
+    uvMesh.dispose()
+    mat.dispose()
+    target.dispose()
   }
-  dilate(maps,w,h,Math.ceil(h/185))
-  if(single)return {maps,w,h}
-  const [albedo,roughness,normal]=maps
-  const map=materialMap(albedo,w,h,'Surface color',true)
-  const roughnessMap=materialMap(roughness,w,h,'Surface roughness')
-  const normalMap=materialMap(normal,w,h,'Surface normal')
-  return new T.MeshStandardMaterial({map,normalMap,roughnessMap,metalnessMap:roughnessMap,roughness:1,metalness:surface.makeup?.enabled?1:0,name:'Character surface'})
+  dilate(maps, w, h, Math.ceil(h / 185))
+  if (single) return {maps, w, h}
+  const [albedo, roughness, normal] = maps
+  const map = materialMap(albedo, w, h, 'Surface color', true)
+  const roughnessMap = materialMap(roughness, w, h, 'Surface roughness')
+  const normalMap = materialMap(normal, w, h, 'Surface normal')
+  return new T.MeshStandardMaterial({
+    map,
+    normalMap,
+    roughnessMap,
+    metalnessMap: roughnessMap,
+    roughness: 1,
+    metalness: surface.makeup?.enabled ? 1 : 0,
+    name: 'Character surface',
+  })
 }

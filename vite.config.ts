@@ -11,7 +11,19 @@ const UPSTREAM = [
 ]
 // The engine port (ENGINE-PORT-PLAN §4.1) formats the kept engine sources in one mechanical
 // step, `node scripts/port/phase-1a.mjs format`, which narrows this list to what stays upstream.
-const ENGINE_FMT_IGNORE = ['packages/engine/**']
+const ENGINE_FMT_IGNORE = [
+  'packages/engine/*.*',
+  'packages/engine/public/**',
+  'packages/engine/test/**',
+  'packages/engine/src/**/*.{js,mjs,jsx,tsx,css,json}',
+  // TypeScript that was TypeScript upstream already.
+  'packages/engine/src/app/nixie/vfx-editor/editor/components/colorClipboard.ts',
+  'packages/engine/src/app/nixie/vfx-editor/editor/editorAutofill.ts',
+  'packages/engine/src/app/nixie/vfx-editor/editor/projects/temporaryProject.ts',
+  'packages/engine/src/app/nixie/vfx-editor/lib/utils.ts',
+  'packages/engine/src/hair-studio/alembicExport.ts',
+  'packages/engine/src/hair-studio/types.ts',
+]
 // The engine stays out of lint until it is typed.
 const ENGINE_LINT_IGNORE = ['packages/engine/**']
 const GENERATED = ['**/dist/**', '**/node_modules/**', '**/output/**', 'pnpm-lock.yaml', 'bench/results.json']

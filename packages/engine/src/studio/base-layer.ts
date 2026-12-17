@@ -2,65 +2,88 @@ import {smooth} from '../math/mesh.ts'
 import {pref} from '../app/preferences.ts'
 
 // Preview and export have separate browser preferences. Neither edits an outfit.
-const validColor=value=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)
-export const defaultTint={color:'#ffffff',opacity:50}
-function readTint(value){
-  return validColor(value?.color)&&Number.isInteger(value.opacity)&&value.opacity>=0&&value.opacity<=100
-    ?{color:value.color,opacity:value.opacity}:defaultTint
+const validColor = value => typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value)
+export const defaultTint = {color: '#ffffff', opacity: 50}
+function readTint(value) {
+  return validColor(value?.color) && Number.isInteger(value.opacity) && value.opacity >= 0 && value.opacity <= 100
+    ? {color: value.color, opacity: value.opacity}
+    : defaultTint
 }
-export let studioTint=readTint(pref('studioOnePiece'))
+export let studioTint = readTint(pref('studioOnePiece'))
 
-
-const stored=pref('baseLayerColor')
-export let baseColor=validColor(stored)?stored:null
+const stored = pref('baseLayerColor')
+export let baseColor = validColor(stored) ? stored : null
 // The dialog can preview both fabrics without committing browser preferences.
-export function previewLayers(tint,hex){
-  studioTint=readTint(tint)
-  baseColor=validColor(hex)?hex:null
+export function previewLayers(tint, hex) {
+  studioTint = readTint(tint)
+  baseColor = validColor(hex) ? hex : null
 }
 
 // Knit bridges small hollows. Diffuse only the shading normals in the
 // front panel, leaving the posed mesh and measurements exactly intact.
-export function knitNormals(body,seat=false){
-  if(!body.topology)return source=>source
-  const {offsets,neighbors}=body.topology,{anchor}=body
-  const ids=[],weights=[]
-  for(let j=0;j<anchor.length;j+=3){
-    const x=Math.abs(anchor[j]),y=anchor[j+1],z=anchor[j+2]
-    const w=seat?smooth(.195,.124,x)*smooth(.002,-.053,z)*smooth(.725,.79,y)*smooth(1.04,.968,y):
-      smooth(.161,.114,x)*smooth(.045,.10,z)*smooth(1.13,1.19,y)*smooth(1.38,1.31,y)
-    if(w>0&&offsets[j/3+1]>offsets[j/3]){ids.push(j/3);weights.push(w)}
+export function knitNormals(body, seat = false) {
+  if (!body.topology) return source => source
+  const {offsets, neighbors} = body.topology,
+    {anchor} = body
+  const ids = [],
+    weights = []
+  for (let j = 0; j < anchor.length; j += 3) {
+    const x = Math.abs(anchor[j]),
+      y = anchor[j + 1],
+      z = anchor[j + 2]
+    const w = seat
+      ? smooth(0.195, 0.124, x) * smooth(0.002, -0.053, z) * smooth(0.725, 0.79, y) * smooth(1.04, 0.968, y)
+      : smooth(0.161, 0.114, x) * smooth(0.045, 0.1, z) * smooth(1.13, 1.19, y) * smooth(1.38, 1.31, y)
+    if (w > 0 && offsets[j / 3 + 1] > offsets[j / 3]) {
+      ids.push(j / 3)
+      weights.push(w)
+    }
   }
-  const out=new Float32Array(anchor.length),next=new Float32Array(ids.length*3)
-  return source=>{
+  const out = new Float32Array(anchor.length),
+    next = new Float32Array(ids.length * 3)
+  return source => {
     out.set(source)
-    for(let pass=0;pass<(seat?14:18);pass++){
-      for(let h=0;h<ids.length;h++){
-        const v=ids[h],start=offsets[v],end=offsets[v+1]
-        let x=0,y=0,z=0
-        for(let k=start;k<end;k++){
-          const j=3*neighbors[k]
-          x+=out[j];y+=out[j+1];z+=out[j+2]
+    for (let pass = 0; pass < (seat ? 14 : 18); pass++) {
+      for (let h = 0; h < ids.length; h++) {
+        const v = ids[h],
+          start = offsets[v],
+          end = offsets[v + 1]
+        let x = 0,
+          y = 0,
+          z = 0
+        for (let k = start; k < end; k++) {
+          const j = 3 * neighbors[k]
+          x += out[j]
+          y += out[j + 1]
+          z += out[j + 2]
         }
-        const w=.82*weights[h],a=w/(end-start),b=1-w
-        next[3*h]=out[3*v]*b+x*a
-        next[3*h+1]=out[3*v+1]*b+y*a
-        next[3*h+2]=out[3*v+2]*b+z*a
+        const w = 0.82 * weights[h],
+          a = w / (end - start),
+          b = 1 - w
+        next[3 * h] = out[3 * v] * b + x * a
+        next[3 * h + 1] = out[3 * v + 1] * b + y * a
+        next[3 * h + 2] = out[3 * v + 2] * b + z * a
       }
-      for(let h=0;h<ids.length;h++){
-        const j=ids[h]*3,i=h*3
-        out[j]=next[i];out[j+1]=next[i+1];out[j+2]=next[i+2]
+      for (let h = 0; h < ids.length; h++) {
+        const j = ids[h] * 3,
+          i = h * 3
+        out[j] = next[i]
+        out[j + 1] = next[i + 1]
+        out[j + 2] = next[i + 2]
       }
     }
-    for(const v of ids){
-      const j=v*3,r=Math.hypot(out[j],out[j+1],out[j+2])||1
-      out[j]/=r;out[j+1]/=r;out[j+2]/=r
+    for (const v of ids) {
+      const j = v * 3,
+        r = Math.hypot(out[j], out[j + 1], out[j + 2]) || 1
+      out[j] /= r
+      out[j + 1] /= r
+      out[j + 2] /= r
     }
     return out
   }
 }
 
-export const baseLayerGLSL=`
+export const baseLayerGLSL = `
 uniform bool baseLayer,momentum,tailored;
 uniform float seamTension;
 uniform vec3 baseTint;

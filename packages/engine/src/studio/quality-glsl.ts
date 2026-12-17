@@ -1,12 +1,12 @@
 // All intermediates contain linear premultiplied color. The browser composites
 // the final canvas against the same CSS backdrop as the non-processed studio.
-export const vertexShader=`
+export const vertexShader = `
 varying vec2 st;
 void main(){
   st=position.xy*.5+.5;
   gl_Position=vec4(position.xy,0.,1.);
 }`
-export const resolveShader=`
+export const resolveShader = `
 varying vec2 st;
 uniform sampler2D incoming,history;
 uniform float weight;
@@ -14,7 +14,7 @@ void main(){
   vec4 src=texture2D(incoming,st);
   gl_FragColor=weight>=1.?src:mix(texture2D(history,st),src,weight);
 }`
-export const glareShader=`
+export const glareShader = `
 varying vec2 st;
 uniform sampler2D source;
 uniform vec2 stepUV;
@@ -34,7 +34,7 @@ void main(){
   }
   gl_FragColor=vec4(sum*.163947,1.);
 }`
-export const compositeShader=`
+export const compositeShader = `
 varying vec2 st;
 uniform sampler2D image,viewDepth,glare;
 uniform vec4 lens,grade,fx;

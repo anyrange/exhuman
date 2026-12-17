@@ -24,10 +24,30 @@ import * as strider from './night/strider.ts'
 import * as tourTee from './night/tourTee.ts'
 import * as velvetBand from './night/velvetBand.ts'
 
-export const nightDesigns={
-  beanie,boots,buckles,cargo,checkShirt,choker,
-  crossChain,cutoff,eyeletBelt,glasses,highTops,hipChain,
-  hoodie,knitCrew,laceTie,lockChain,longTee,meshTop,
-  pendant,plaidDress,plaidMini,slipDress,strider,tourTee,
-  velvetBand
+export const nightDesigns = {
+  beanie,
+  boots,
+  buckles,
+  cargo,
+  checkShirt,
+  choker,
+  crossChain,
+  cutoff,
+  eyeletBelt,
+  glasses,
+  highTops,
+  hipChain,
+  hoodie,
+  knitCrew,
+  laceTie,
+  lockChain,
+  longTee,
+  meshTop,
+  pendant,
+  plaidDress,
+  plaidMini,
+  slipDress,
+  strider,
+  tourTee,
+  velvetBand,
 }

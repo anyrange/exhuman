@@ -22,8 +22,8 @@ function mulQ(a, b, c, d, x, y, z, w, r, i) {
 }
 
 function jointState(archive, params, state, features, local, headScale, angles, poseEuler) {
-  const { joints, rotations: r, scales } = state
-  const { paramData, paramRow, paramCol, preRot, parents, offset } = archive
+  const {joints, rotations: r, scales} = state
+  const {paramData, paramRow, paramCol, preRot, parents, offset} = archive
   local.fill(0)
   for (let i = 0; i < paramData.length; i++) local[paramRow[i]] += paramData[i] * params[paramCol[i]]
   // Keep face, jaw, tongue and eyes attached throughout proportional edits.
@@ -37,7 +37,7 @@ function jointState(archive, params, state, features, local, headScale, angles, 
       y = offset[k + 1] + local[i + 1],
       z = offset[k + 2] + local[i + 2]
     const manual = angles?.[archive.jointNames[j]]
-    if (manual) for (let c = 0; c < 3; c++) local[i + 3 + c] += manual[c] * Math.PI / 180
+    if (manual) for (let c = 0; c < 3; c++) local[i + 3 + c] += (manual[c] * Math.PI) / 180
     if (poseEuler) for (let c = 0; c < 3; c++) poseEuler[k + c] = local[i + 3 + c]
     const ax = local[i + 3],
       ay = local[i + 4],
@@ -58,7 +58,7 @@ function jointState(archive, params, state, features, local, headScale, angles, 
       ar * ap * bw - br * bp * aw,
       ar * ap * aw + br * bp * bw,
       r,
-      q
+      q,
     )
     const scale = 2 ** local[i + 6]
     if (parent < 0) {
@@ -103,7 +103,7 @@ function jointState(archive, params, state, features, local, headScale, angles, 
 }
 
 function palette(state, inv, M) {
-  const { joints, rotations: r, scales } = state
+  const {joints, rotations: r, scales} = state
   for (let j = 0; j < 127; j++) {
     const i = j * 8,
       k = j * 3,
@@ -169,7 +169,7 @@ function packed(data, key) {
 }
 
 export function createRig(data) {
-  const { base, weights, jointIds, inverse, nnRow, nnCol, nnData } = data
+  const {base, weights, jointIds, inverse, nnRow, nnCol, nnData} = data
   const M = new Float64Array(127 * 12),
     local = new Float64Array(127 * 7)
   const features = new Float64Array(750),
@@ -235,5 +235,5 @@ export function createRig(data) {
       out[v + 2] = Z
     }
   }
-  return { rest, posed, blend, state, skin }
+  return {rest, posed, blend, state, skin}
 }

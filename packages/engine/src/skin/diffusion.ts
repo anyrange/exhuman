@@ -4,49 +4,65 @@ import * as T from 'three'
 // onto a cylinder the marginal for each lobe is a 1D Gaussian with that σ.
 // Store the signed change from Lambert. Linear interpolation keeps flat
 // patches exact and lets each band have an independent spatial scale.
-const profile=[
-  [.080,.233,.455,.649],[.220,.100,.336,.344],[.432,.118,.198,0],
-  [.753,.113,.007,.007],[1.411,.358,.004,0],[2.722,.078,0,0]
+const profile = [
+  [0.08, 0.233, 0.455, 0.649],
+  [0.22, 0.1, 0.336, 0.344],
+  [0.432, 0.118, 0.198, 0],
+  [0.753, 0.113, 0.007, 0.007],
+  [1.411, 0.358, 0.004, 0],
+  [2.722, 0.078, 0, 0],
 ]
-const width=129,height=65
+const width = 129,
+  height = 65
 let pixels
-export function integrateProfile(){
-  const data=new Uint16Array(width*height*4)
-  for(let j=0;j<height;j++){
-    const curvature=1.5*(j/(height-1))**2
-    const samples=[]
-    for(const [sigma,r,g,b] of profile){
-      for(let i=-32;i<=32;i++){
-        const t=i/8,angle=curvature*sigma*t
-        if(Math.abs(angle)>Math.PI)continue
-        samples.push([Math.cos(angle),Math.sin(angle),Math.exp(-.5*t*t),r,g,b])
+export function integrateProfile() {
+  const data = new Uint16Array(width * height * 4)
+  for (let j = 0; j < height; j++) {
+    const curvature = 1.5 * (j / (height - 1)) ** 2
+    const samples = []
+    for (const [sigma, r, g, b] of profile) {
+      for (let i = -32; i <= 32; i++) {
+        const t = i / 8,
+          angle = curvature * sigma * t
+        if (Math.abs(angle) > Math.PI) continue
+        samples.push([Math.cos(angle), Math.sin(angle), Math.exp(-0.5 * t * t), r, g, b])
       }
     }
-    for(let i=0;i<width;i++){
-      const cosine=i*2/(width-1)-1,sine=Math.sqrt(1-cosine*cosine)
-      let r=0,g=0,b=0,rw=0,gw=0,bw=0
-      for(const [x,y,w,a,c,d] of samples){
-        const irradiance=w*(Math.max(0,x*cosine+y*sine)-Math.max(0,cosine))
-        r+=irradiance*a;g+=irradiance*c;b+=irradiance*d
-        rw+=w*a;gw+=w*c;bw+=w*d
+    for (let i = 0; i < width; i++) {
+      const cosine = (i * 2) / (width - 1) - 1,
+        sine = Math.sqrt(1 - cosine * cosine)
+      let r = 0,
+        g = 0,
+        b = 0,
+        rw = 0,
+        gw = 0,
+        bw = 0
+      for (const [x, y, w, a, c, d] of samples) {
+        const irradiance = w * (Math.max(0, x * cosine + y * sine) - Math.max(0, cosine))
+        r += irradiance * a
+        g += irradiance * c
+        b += irradiance * d
+        rw += w * a
+        gw += w * c
+        bw += w * d
       }
-      const k=(j*width+i)*4
-      data[k]=T.DataUtils.toHalfFloat(r/rw)
-      data[k+1]=T.DataUtils.toHalfFloat(g/gw)
-      data[k+2]=T.DataUtils.toHalfFloat(b/bw)
+      const k = (j * width + i) * 4
+      data[k] = T.DataUtils.toHalfFloat(r / rw)
+      data[k + 1] = T.DataUtils.toHalfFloat(g / gw)
+      data[k + 2] = T.DataUtils.toHalfFloat(b / bw)
     }
   }
   return data
 }
-export function diffusionMap(){
-  const texture=new T.DataTexture(pixels??=integrateProfile(),width,height,T.RGBAFormat,T.HalfFloatType)
-  texture.magFilter=texture.minFilter=T.LinearFilter
-  texture.name='Skin diffusion • cosine × curvature'
-  texture.needsUpdate=true
+export function diffusionMap() {
+  const texture = new T.DataTexture((pixels ??= integrateProfile()), width, height, T.RGBAFormat, T.HalfFloatType)
+  texture.magFilter = texture.minFilter = T.LinearFilter
+  texture.name = 'Skin diffusion • cosine × curvature'
+  texture.needsUpdate = true
   return texture
 }
 
-export const diffusionGLSL=`
+export const diffusionGLSL = `
 uniform sampler2D skinDiffusion;
 uniform vec2 skinRenderFlags;
 uniform vec4 skinSpread,skinBack,skinLight;
@@ -122,7 +138,7 @@ void RE_Direct_Dermal(const in IncidentLight light, const in vec3 pos, const in 
 #define RE_Direct RE_Direct_Dermal
 `
 
-export const skinSetupGLSL=`
+export const skinSetupGLSL = `
 // Allow uncoated tissue to diffuse. The less translucent lip coating
 // independently attenuates scattering and leaves a sharper reflection.
 skinWeight=skinExposure*max(skinMask(),.74*lipBorder(vForm)*(1.-lipCoating(vForm))*(1.-vFeatures.y));
@@ -140,7 +156,7 @@ skinOilWeight=surface.oil;
 skinFilmWidth=clamp(.49-.214*skinOil.y-.04*surface.sweat+2.8*surface.relief.variance,.245,.55);
 `
 
-export const skinOutputGLSL=`
+export const skinOutputGLSL = `
 if(skinLight.z>.5 && skinExposure>0.){
   int mode=int(skinLight.z);
   vec3 inspect=surface.pigment;
@@ -160,7 +176,7 @@ if(skinLight.z>.5 && skinExposure>0.){
 // Key shadow diffusion. Project a tangent disk in metres into the light's
 // shadow map, including the change in receiver depth. Modify only the diffuse
 // term. GGX highlights keep the direct light's geometric visibility.
-export const shadowScatterGLSL=`
+export const shadowScatterGLSL = `
 #if defined(USE_SHADOWMAP) && !defined(SHADOWMAP_TYPE_VSM) && (NUM_DIR_LIGHT_SHADOWS > 0 || NUM_SPOT_LIGHT_SHADOWS > 0)
   #if NUM_DIR_LIGHT_SHADOWS > 0
   #define STUDIO_SHADOW directionalShadowMap[0]

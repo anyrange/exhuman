@@ -1,11 +1,11 @@
 // All fabric pieces use the same shader for a given set of texture slots.
 // Select the finish per draw so a first wear only links that program once.
-const piece={plain:0,body:1,pocket:2,ribbing:3,stitching:4,cord:5}
+const piece = {plain: 0, body: 1, pocket: 2, ribbing: 3, stitching: 4, cord: 5}
 
 // Piece-dyed cotton loopback. Model the smooth knitted face separately
 // from the deeper paired wales on the cuffs. Coordinates are metres along
 // the panel, so the nap moves with the cloth and survives another fitting.
-const cottonNoise=/* glsl */`
+const cottonNoise = /* glsl */ `
 uniform int g_hoodiePiece;
 float hoodieNoise(vec2 p){
   vec2 c=floor(p);
@@ -15,7 +15,7 @@ float hoodieNoise(vec2 p){
              mix(clothRandom(c+vec2(0.,1.)),clothRandom(c+1.),t.x),t.y)-.5;
 }
 `
-const surface=/* glsl */`
+const surface = /* glsl */ `
   bool hoodieRib=g_hoodiePiece==${piece.ribbing};
   bool hoodiePouch=g_hoodiePiece==${piece.pocket};
   bool cotton=g_kind==(hoodieRib?FAB_RIB:FAB_JERSEY);
@@ -91,18 +91,21 @@ const surface=/* glsl */`
   }
 `
 
-export function finish(material,region){
-  if(region==='hardware')return
-  const compile=material.onBeforeCompile,cache=material.customProgramCacheKey
-  material.customProgramCacheKey=()=>cache.call(material)+'-hoodie-loopback'
-  material.onBeforeCompile=(shader,renderer)=>{
-    compile.call(material,shader,renderer)
-    shader.uniforms.g_hoodiePiece={value:piece[region]??piece.plain}
-    const normal='normal=clothUnit(yarnBasis*vec3(slope*g_normalStrength,1.));'
-    shader.fragmentShader=shader.fragmentShader
-      .replace('void main() {',cottonNoise+'\nvoid main() {')
-      .replace(normal,surface+'\n'+normal)
-      .replace('#include <lights_physical_fragment>',`
+export function finish(material, region) {
+  if (region === 'hardware') return
+  const compile = material.onBeforeCompile,
+    cache = material.customProgramCacheKey
+  material.customProgramCacheKey = () => cache.call(material) + '-hoodie-loopback'
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer)
+    shader.uniforms.g_hoodiePiece = {value: piece[region] ?? piece.plain}
+    const normal = 'normal=clothUnit(yarnBasis*vec3(slope*g_normalStrength,1.));'
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', cottonNoise + '\nvoid main() {')
+      .replace(normal, surface + '\n' + normal)
+      .replace(
+        '#include <lights_physical_fragment>',
+        `
         #include <lights_physical_fragment>
         if(cotton){
           // Loose nap interrupts the smooth grazing reflection, especially
@@ -119,6 +122,7 @@ export function finish(material,region){
         }
         // Ambient light reaching the reverse of the folded hand opening.
         if(hoodiePouch&&cotton&&!gl_FrontFacing)material.diffuseColor*=.15;
-      `)
+      `,
+      )
   }
 }

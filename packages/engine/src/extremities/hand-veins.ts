@@ -5,24 +5,42 @@ import {veinPath} from './foot-veins.ts'
 // The three interdigital tributaries leave the knuckles clear. Their
 // relative depth changes along the way to the radial and ulnar collectors.
 // Each knot stores its chart position, radius and superficial visibility.
-const wrist=[8,0],fork=[7,16],middle=[.5,36],radial=[-17,23],outer=[15,33]
-const route=(weight,...points)=>({weight,points})
-export const handVeinRoutes=[
-  route('central',[[4,-46],1.45,0],[[4,-22],1.58,.81],[wrist,1.45,.66],[fork,1.58,.85],
-    [middle,1.21,.70],[[-1,51],1.03,.52],[[1,74],.65,0]),
-  route('central',[fork,1.14,.31],[outer,1.27,.62],[[19,47],.94,.34],[[20,70],.64,0]),
-  route('lateral',[[-25,-42],1.45,0],[[-24,-4],1.34,.25],[radial,1.13,.32],
-    [[-21,48],.95,.43],[[-19,75],.62,0]),
-  route('lateral',[radial,.91,.16],[[-9,32],1,.26],[middle,.88,.17]),
-  route('central',[wrist,1,.21],[[17,-13],.98,.29],[[19,-38],.72,0]),
-  route('lateral',[outer,.89,.18],[[26,25],1.18,.26],[[30,8],.86,0])
+const wrist = [8, 0],
+  fork = [7, 16],
+  middle = [0.5, 36],
+  radial = [-17, 23],
+  outer = [15, 33]
+const route = (weight, ...points) => ({weight, points})
+export const handVeinRoutes = [
+  route(
+    'central',
+    [[4, -46], 1.45, 0],
+    [[4, -22], 1.58, 0.81],
+    [wrist, 1.45, 0.66],
+    [fork, 1.58, 0.85],
+    [middle, 1.21, 0.7],
+    [[-1, 51], 1.03, 0.52],
+    [[1, 74], 0.65, 0],
+  ),
+  route('central', [fork, 1.14, 0.31], [outer, 1.27, 0.62], [[19, 47], 0.94, 0.34], [[20, 70], 0.64, 0]),
+  route(
+    'lateral',
+    [[-25, -42], 1.45, 0],
+    [[-24, -4], 1.34, 0.25],
+    [radial, 1.13, 0.32],
+    [[-21, 48], 0.95, 0.43],
+    [[-19, 75], 0.62, 0],
+  ),
+  route('lateral', [radial, 0.91, 0.16], [[-9, 32], 1, 0.26], [middle, 0.88, 0.17]),
+  route('central', [wrist, 1, 0.21], [[17, -13], 0.98, 0.29], [[19, -38], 0.72, 0]),
+  route('lateral', [outer, 0.89, 0.18], [[26, 25], 1.18, 0.26], [[30, 8], 0.86, 0]),
 ]
 
 // Share the continuous, pixel-filtered tube profile in footVeinGLSL.
 // A fourth-power soft maximum keeps one crest at shared junctions.
-function routeGLSL({points,weight}){
+function routeGLSL({points, weight}) {
   return `  {
-${veinPath(points,'width','0.')}
+${veinPath(points, 'width', '0.')}
     path*=${weight};
     path*=path;
     field+=path.xy*path.xy;
@@ -33,7 +51,7 @@ ${veinPath(points,'width','0.')}
 // Vary the whole chart so a layout change cannot detach a tributary.
 // Small side-specific bends keep the two hands related without mirroring
 // vessels exactly. Both color and relief follow the same rest coordinates.
-export const handVeinGLSL=`
+export const handVeinGLSL = `
 void handVessels(inout SkinSample s,vec2 uv,float side,float pixel,float mask,vec4 settings){
   if(mask<=0.||settings.x+settings.y<=0.||pixel>=5.)return;
   mask*=smoothstep(-46.,-23.,uv.y)*(1.-smoothstep(55.,75.,uv.y))*(1.-smoothstep(2.,5.,pixel));

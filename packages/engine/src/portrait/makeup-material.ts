@@ -1,94 +1,133 @@
 import * as T from 'three'
 import {gunzipSync} from 'fflate'
-import {makeupAsset,maskName,maskList,makeupGroups,makeupTypes,makeupFor,hasMakeup,shiftFoundation} from './makeup.ts'
+import {
+  makeupAsset,
+  maskName,
+  maskList,
+  makeupGroups,
+  makeupTypes,
+  makeupFor,
+  hasMakeup,
+  shiftFoundation,
+} from './makeup.ts'
 
-const pending=new Map(),loaded=new Map()
-function layout(id){
-  if(id==='Foundation')return [1024,2]
-  if(makeupTypes.Blush.includes(id))return [4096,1]
-  if(makeupTypes.Eyes.includes(id))return [2048,2]
-  if(makeupTypes.Lips.includes(id))return [2048,1]
+const pending = new Map(),
+  loaded = new Map()
+function layout(id) {
+  if (id === 'Foundation') return [1024, 2]
+  if (makeupTypes.Blush.includes(id)) return [4096, 1]
+  if (makeupTypes.Eyes.includes(id)) return [2048, 2]
+  if (makeupTypes.Lips.includes(id)) return [2048, 1]
   throw Error('Unknown makeup layer.')
 }
-export async function decodeMask(id,encoded){
-  const [size,channels]=layout(id),stride=size*channels
-  const data=typeof DecompressionStream==='function'?
-    new Uint8Array(await new Response(new Blob([encoded]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()):gunzipSync(encoded)
-  if(data.length!==stride*size)throw Error('Damaged makeup mask · '+id)
-  for(let k=stride;k<data.length;k++)data[k]+=data[k-stride]
-  return {data,size,channels}
+export async function decodeMask(id, encoded) {
+  const [size, channels] = layout(id),
+    stride = size * channels
+  const data =
+    typeof DecompressionStream === 'function'
+      ? new Uint8Array(
+          await new Response(new Blob([encoded]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),
+        )
+      : gunzipSync(encoded)
+  if (data.length !== stride * size) throw Error('Damaged makeup mask · ' + id)
+  for (let k = stride; k < data.length; k++) data[k] += data[k - stride]
+  return {data, size, channels}
 }
-function prepareMask(id){
-  if(loaded.has(id))return
-  if(!pending.has(id)){
-    const load=async()=>{
-      const response=await fetch(makeupAsset(id+'.bin'))
-      if(!response.ok)throw Error('Missing makeup mask · '+id)
-      loaded.set(id,await decodeMask(id,new Uint8Array(await response.arrayBuffer())))
+function prepareMask(id) {
+  if (loaded.has(id)) return
+  if (!pending.has(id)) {
+    const load = async () => {
+      const response = await fetch(makeupAsset(id + '.bin'))
+      if (!response.ok) throw Error('Missing makeup mask · ' + id)
+      loaded.set(id, await decodeMask(id, new Uint8Array(await response.arrayBuffer())))
     }
-    pending.set(id,load().finally(()=>pending.delete(id)))
+    pending.set(
+      id,
+      load().finally(() => pending.delete(id)),
+    )
   }
   return pending.get(id)
 }
-export const prepareMakeup=m=>Promise.all(maskList(m).map(prepareMask))
-export const masksReady=m=>maskList(m).every(id=>loaded.has(id))
+export const prepareMakeup = m => Promise.all(maskList(m).map(prepareMask))
+export const masksReady = m => maskList(m).every(id => loaded.has(id))
 
-function texture(id){
-  const {data,size,channels}=loaded.get(id)
-  const t=new T.DataTexture(data,size,size,channels===2?T.RGFormat:T.RedFormat)
-  t.name='Makeup · '+id
-  t.generateMipmaps=true
-  t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter
-  t.anisotropy=4
-  t.needsUpdate=true
+function texture(id) {
+  const {data, size, channels} = loaded.get(id)
+  const t = new T.DataTexture(data, size, size, channels === 2 ? T.RGFormat : T.RedFormat)
+  t.name = 'Makeup · ' + id
+  t.generateMipmaps = true
+  t.minFilter = T.LinearMipmapLinearFilter
+  t.magFilter = T.LinearFilter
+  t.anisotropy = 4
+  t.needsUpdate = true
   return t
 }
-export function makeupMaterial(){
-  const uniforms={makeupOn:{value:false},paintShape:{value:new T.Vector2()},paintFlags:{value:new T.Vector4()},paintOpacity:{value:new T.Vector4()},
-    paintFinish:{value:new T.Vector4()},paintExtra:{value:new T.Vector3()}}
-  const active={}
-  for(const key of ['Base','Conceal','Cheek','Primary','Secondary','Lip'])uniforms['paint'+key]={value:new T.Color()}
-  for(const group of makeupGroups)uniforms['paint'+group+'Mask']={value:null}
-  function dispose(){
-    for(const group of makeupGroups){
-      const slot=uniforms['paint'+group+'Mask']
-      slot.value?.dispose();slot.value=null;active[group]=null
+export function makeupMaterial() {
+  const uniforms = {
+    makeupOn: {value: false},
+    paintShape: {value: new T.Vector2()},
+    paintFlags: {value: new T.Vector4()},
+    paintOpacity: {value: new T.Vector4()},
+    paintFinish: {value: new T.Vector4()},
+    paintExtra: {value: new T.Vector3()},
+  }
+  const active = {}
+  for (const key of ['Base', 'Conceal', 'Cheek', 'Primary', 'Secondary', 'Lip'])
+    uniforms['paint' + key] = {value: new T.Color()}
+  for (const group of makeupGroups) uniforms['paint' + group + 'Mask'] = {value: null}
+  function dispose() {
+    for (const group of makeupGroups) {
+      const slot = uniforms['paint' + group + 'Mask']
+      slot.value?.dispose()
+      slot.value = null
+      active[group] = null
     }
   }
-  function update(look){
-    const m=look.creatorMakeup
-    const use=look.shade==='studio'&&hasMakeup(m)
-    uniforms.makeupOn.value=use
-    if(!use){
-      if(!m||!hasMakeup(m))dispose()
+  function update(look) {
+    const m = look.creatorMakeup
+    const use = look.shade === 'studio' && hasMakeup(m)
+    uniforms.makeupOn.value = use
+    if (!use) {
+      if (!m || !hasMakeup(m)) dispose()
       return
     }
-    if(!masksReady(m))throw Error('Prepare makeup textures before showing this appearance.')
-    const {Foundation:f,Blush:b,Eyes:e,Lips:l}=makeupFor(look)
-    for(const [i,g] of makeupGroups.entries()){
-      const id=maskName(g,m[g])
-      uniforms.paintFlags.value.setComponent(i,id?1:0)
-      if(id===active[g])continue
-      const slot=uniforms['paint'+g+'Mask']
+    if (!masksReady(m)) throw Error('Prepare makeup textures before showing this appearance.')
+    const {Foundation: f, Blush: b, Eyes: e, Lips: l} = makeupFor(look)
+    for (const [i, g] of makeupGroups.entries()) {
+      const id = maskName(g, m[g])
+      uniforms.paintFlags.value.setComponent(i, id ? 1 : 0)
+      if (id === active[g]) continue
+      const slot = uniforms['paint' + g + 'Mask']
       slot.value?.dispose()
-      slot.value=id?texture(id):null;active[g]=id
+      slot.value = id ? texture(id) : null
+      active[g] = id
     }
-    const color=(key,v)=>uniforms['paint'+key].value.fromArray(v)
-    color('Base',f.Color)
-    color('Conceal',shiftFoundation(f.Color,0,0,.17))
-    color('Cheek',b.Color);color('Primary',e.PrimaryColor);color('Secondary',e.SecondaryColor);color('Lip',l.Color)
-    uniforms.paintShape.value.set(e.Edge??.5,e.SecondaryStrength??1)
-    uniforms.paintOpacity.value.set(f.Intensity,e.Opacity,b.Intensity,l.Opacity)
-    uniforms.paintFinish.value.set(f.Roughness,e.Roughness,b.Roughness,l.Roughness)
-    uniforms.paintExtra.value.set(f.Concealer,e.Metalness,l.Metalness)
+    const color = (key, v) => uniforms['paint' + key].value.fromArray(v)
+    color('Base', f.Color)
+    color('Conceal', shiftFoundation(f.Color, 0, 0, 0.17))
+    color('Cheek', b.Color)
+    color('Primary', e.PrimaryColor)
+    color('Secondary', e.SecondaryColor)
+    color('Lip', l.Color)
+    uniforms.paintShape.value.set(e.Edge ?? 0.5, e.SecondaryStrength ?? 1)
+    uniforms.paintOpacity.value.set(f.Intensity, e.Opacity, b.Intensity, l.Opacity)
+    uniforms.paintFinish.value.set(f.Roughness, e.Roughness, b.Roughness, l.Roughness)
+    uniforms.paintExtra.value.set(f.Concealer, e.Metalness, l.Metalness)
   }
-  return {uniforms,dispose,update,get enabled(){return uniforms.makeupOn.value}}
+  return {
+    uniforms,
+    dispose,
+    update,
+    get enabled() {
+      return uniforms.makeupOn.value
+    },
+  }
 }
 
 // MF_skin_makeup uses the red and green channels independently for eyes
 // and foundation. G8 is replicated into all RGB channels by the sampler.
 // This material reads .r from the native single-channel WebGL textures.
-export const makeupGLSL=`
+export const makeupGLSL = `
 uniform bool makeupOn;
 uniform vec2 paintShape;
 uniform sampler2D paintFoundationMask,paintEyesMask,paintBlushMask,paintLipsMask;

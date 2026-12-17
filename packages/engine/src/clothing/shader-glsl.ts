@@ -1,10 +1,10 @@
 import {pullContourGLSL} from './pull-contour.ts'
-import {tearGLSL,applyTearsGLSL} from './shader-tears.ts'
+import {tearGLSL, applyTearsGLSL} from './shader-tears.ts'
 import {stockingFoldsGLSL} from './shader-folds.ts'
 import {twillSurface} from './shader-twill.ts'
 // The signed and absolute means have the same edge weights. Recover both
 // contributions without cancelling shortening against extension.
-const knitResponse=/* glsl */`
+const knitResponse = /* glsl */ `
 vec2 knitAmounts(float mean,float magnitude){
   return .5*(max(abs(mean),magnitude)+vec2(mean,-mean));
 }
@@ -37,20 +37,31 @@ float knitSeparation(float liftM){
 `
 
 // Reuse the renderer's own depth and point-light distance packing.
-export function knitShadowShader({vertexShader,fragmentShader}){
-  const varying='varying vec4 vKnitState; varying vec2 vKnitUV; varying float vKnitFoot; uniform vec4 knitOptions;\n'
+export function knitShadowShader({vertexShader, fragmentShader}) {
+  const varying = 'varying vec4 vKnitState; varying vec2 vKnitUV; varying float vKnitFoot; uniform vec4 knitOptions;\n'
   return {
-    vertexShader:varying+'attribute float lift, damage, foot, strain, knitMagnitude;\n'+vertexShader.replace(
-      '#include <begin_vertex>',`#include <begin_vertex>
+    vertexShader:
+      varying +
+      'attribute float lift, damage, foot, strain, knitMagnitude;\n' +
+      vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
       vKnitState=vec4(lift,damage,strain,knitMagnitude);
       vKnitUV=mat2(knitOptions.z,knitOptions.w,-knitOptions.w,knitOptions.z)*uv;
-      vKnitFoot=foot;`),
-    fragmentShader:varying+'#define CLOTH_STOCKING\n'+knitResponse+`
+      vKnitFoot=foot;`,
+      ),
+    fragmentShader:
+      varying +
+      '#define CLOTH_STOCKING\n' +
+      knitResponse +
+      `
       uniform vec4 knitDensity;
       uniform bool knitMaskSet, knitOpacitySet;
       uniform sampler2D knitMask, knitOpacity;
-    `+fragmentShader.replace(
-      '#include <alphatest_fragment>',`
+    ` +
+      fragmentShader.replace(
+        '#include <alphatest_fragment>',
+        `
       if(knitDensity.x<=0.)discard;
       float foot=knitMaskSet?texture2D(knitMask,vKnitUV).r:max(knitOptions.x,vKnitFoot);
       float mapped=knitOpacitySet?texture2D(knitOpacity,vKnitUV).r:1.;
@@ -66,14 +77,15 @@ export function knitShadowShader({vertexShader,fragmentShader}){
       // this pattern in stretched yarn UVs casts moving diamonds on the skin.
       vec2 cell=floor(gl_FragCoord.xy);
       float rank=3.*mod(cell.x+cell.y,3.)+mod(cell.x+2.*cell.y,3.);
-      if(alpha*9.<=rank+.5)discard;`)
+      if(alpha*9.<=rank+.5)discard;`,
+      ),
   }
 }
 
 // Material UVs are in metres at rest. The rendering mesh carries signed
 // elongation, damage, normalized contact and physical lift from the solver.
 // No frame-dependent noise: glints and broken rows move with their yarn.
-const varyings=/* glsl */`
+const varyings = /* glsl */ `
 #ifdef CLOTH_TWILL
 varying vec3 vPleatGrain;
 #endif
@@ -93,18 +105,29 @@ varying vec2 vFabricUV;
 varying vec4 vFabricState;
 varying vec4 vFabricRegion;
 `
-function declarations(fields,options){
-  const types={color:'vec3',boolean:'bool',number:'float',texture:'sampler2D'}
-  const lines=['uniform int g_kind, g_diagnostic;','uniform float g_regionFoot, g_legOpacity;','uniform bool g_regionBand, g_ribbon;']
-  options.forEach(([id],i)=>lines.push('const int FAB_'+id.toUpperCase()+' = '+i+';'))
-  for(const [key,field] of fields){
-    if(['color','roughness','metalness','opacity'].includes(key))continue
-    lines.push('uniform '+types[field.type]+' g_'+key+';')
-    if(field.type==='texture')lines.push('#ifdef CLOTH_MAP_'+key,'uniform bool g_'+key+'Set;','#else','const bool g_'+key+'Set=false;','#endif')
+function declarations(fields, options) {
+  const types = {color: 'vec3', boolean: 'bool', number: 'float', texture: 'sampler2D'}
+  const lines = [
+    'uniform int g_kind, g_diagnostic;',
+    'uniform float g_regionFoot, g_legOpacity;',
+    'uniform bool g_regionBand, g_ribbon;',
+  ]
+  options.forEach(([id], i) => lines.push('const int FAB_' + id.toUpperCase() + ' = ' + i + ';'))
+  for (const [key, field] of fields) {
+    if (['color', 'roughness', 'metalness', 'opacity'].includes(key)) continue
+    lines.push('uniform ' + types[field.type] + ' g_' + key + ';')
+    if (field.type === 'texture')
+      lines.push(
+        '#ifdef CLOTH_MAP_' + key,
+        'uniform bool g_' + key + 'Set;',
+        '#else',
+        'const bool g_' + key + 'Set=false;',
+        '#endif',
+      )
   }
-  return lines.join('\n')+'\n'
+  return lines.join('\n') + '\n'
 }
-const functions=/* glsl */`
+const functions = /* glsl */ `
 #ifdef CLOTH_KNIT
 ${knitResponse}
 #endif
@@ -344,7 +367,7 @@ void clothDirect(const in IncidentLight light,const in vec3 p,const in vec3 n,
 #undef RE_Direct
 #define RE_Direct clothDirect
 `
-const surface=/* glsl */`
+const surface = /* glsl */ `
   float radiansGrain=radians(g_rotation);
   float sc=sin(radiansGrain),cc=cos(radiansGrain);
   vec2 clothUV=mat2(cc,sc,-sc,cc)*vFabricUV;
@@ -727,7 +750,7 @@ const surface=/* glsl */`
   clothAxis=g_strandTangent?yarnBasis[0]:yarnBasis[1];
   roughnessFactor=clamp(roughnessFactor,.06,1.);
 `
-const overlays=/* glsl */`
+const overlays = /* glsl */ `
   #ifdef CLOTH_SWATCH
     outgoingLight-=(1.-cavity)*(reflectedLight.indirectDiffuse+.45*reflectedLight.indirectSpecular);
   #endif
@@ -766,9 +789,11 @@ const overlays=/* glsl */`
     diffuseColor.a=1.;
   }
 `
-export function installFabric(shader,uniforms,fields,options){
-  Object.assign(shader.uniforms,uniforms)
-  shader.vertexShader=varyings+`
+export function installFabric(shader, uniforms, fields, options) {
+  Object.assign(shader.uniforms, uniforms)
+  shader.vertexShader =
+    varyings +
+    `
     #ifdef CLOTH_TWILL
       attribute vec3 pleatGrain;
     #endif
@@ -785,7 +810,10 @@ export function installFabric(shader,uniforms,fields,options){
       attribute vec3 tearSupport;
     #endif
     attribute float waleStrain, strain, damage, contact, lift, foot, footBlend, edgeDistance, toeClearance;
-  `+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  ` +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
     #ifdef CLOTH_TWILL
       vPleatGrain=pleatGrain;
     #endif
@@ -803,15 +831,22 @@ export function installFabric(shader,uniforms,fields,options){
     #endif
     vAnkleRest=ankleRest; vWaleStrain=waleStrain; vFabricUV=uv;
     vFabricState=vec4(strain,damage,contact,lift);
-    vFabricRegion=vec4(foot,footBlend,edgeDistance,toeClearance);`)
-  shader.fragmentShader=varyings+declarations(fields,options)+shader.fragmentShader
-    .replace('#include <lights_physical_pars_fragment>','#include <lights_physical_pars_fragment>\n'+functions)
-    .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+surface)
-    .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
+    vFabricRegion=vec4(foot,footBlend,edgeDistance,toeClearance);`,
+    )
+  shader.fragmentShader =
+    varyings +
+    declarations(fields, options) +
+    shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + functions)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + surface)
+      .replace(
+        '#include <lights_physical_fragment>',
+        `#include <lights_physical_fragment>
       #ifdef CLOTH_COUTURE
         material.specularColor*=.29;
       #endif
       if(g_kind==FAB_HOSIERY||g_kind==FAB_SILK)material.specularColor*=.73-.4*vFabricRegion.x;
-    `)
-    .replace('#include <opaque_fragment>',overlays+'\n#include <opaque_fragment>')
+    `,
+      )
+      .replace('#include <opaque_fragment>', overlays + '\n#include <opaque_fragment>')
 }

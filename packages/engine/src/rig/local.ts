@@ -1,88 +1,122 @@
 import {writeDNA} from '../epic/package-writer.ts'
 import {loadRoutine} from '../motion/routines.ts'
-import {getAsset,saveAsset,normalizeProject} from '../app/storage.ts'
-import {checkRig,neutralState,detachRig,modes,rigSignature} from './schema.ts'
-import {fittedShapes,decodeShapes} from './morphs.ts'
+import {getAsset, saveAsset, normalizeProject} from '../app/storage.ts'
+import {checkRig, neutralState, detachRig, modes, rigSignature} from './schema.ts'
+import {fittedShapes, decodeShapes} from './morphs.ts'
 import {loadClip} from '../motion/clip.ts'
-import {glb,posedRig} from '../studio/rig-export.ts'
+import {glb, posedRig} from '../studio/rig-export.ts'
 import {joinRig} from './combined.ts'
 import {withBakedHair} from '../hair-studio/bake.ts'
 
-function progress(ctx){
-  let tick=0
-  return async label=>{
-    ctx.dom.busy.textContent=label
-    if(performance.now()-tick>65){await new Promise(resolve=>setTimeout(resolve,8));tick=performance.now()}
+function progress(ctx) {
+  let tick = 0
+  return async label => {
+    ctx.dom.busy.textContent = label
+    if (performance.now() - tick > 65) {
+      await new Promise(resolve => setTimeout(resolve, 8))
+      tick = performance.now()
+    }
   }
 }
-async function attach(s,key,bytes,name){
-  s.attachments[key]=await saveAsset(bytes,name,{bytes:bytes.byteLength})
+async function attach(s, key, bytes, name) {
+  s.attachments[key] = await saveAsset(bytes, name, {bytes: bytes.byteLength})
 }
-export async function buildRig(ctx,mode){
-  if(!modes.includes(mode)||ctx.s.engine!=='epic')throw Error('Choose a supported MetaHuman rig.')
-  const step=progress(ctx)
+export async function buildRig(ctx, mode) {
+  if (!modes.includes(mode) || ctx.s.engine !== 'epic') throw Error('Choose a supported MetaHuman rig.')
+  const step = progress(ctx)
   ctx.motion.stop()
-  const s=detachRig(ctx.snapshot())
-  const neutral=neutralState(s),b=ctx.runtime.root
-  try{
-    const m=ctx.fitIdentity(false,neutral)
-    const rig=joinRig(posedRig(b,m),b,m,neutral.head)
+  const s = detachRig(ctx.snapshot())
+  const neutral = neutralState(s),
+    b = ctx.runtime.root
+  try {
+    const m = ctx.fitIdentity(false, neutral)
+    const rig = joinRig(posedRig(b, m), b, m, neutral.head)
     rig.skeleton.dispose()
     await step('Calibrating the neutral body…')
-    const body=await writeDNA(b,'body',m,neutral)
+    const body = await writeDNA(b, 'body', m, neutral)
     await step('Calibrating the face…')
-    const face=await writeDNA(b,'face',m,neutral)
-    if(mode==='shapes'){
-      const bytes=await fittedShapes(b.head,neutral.head,(i,n)=>step('Fitting expressions · '+i+' / '+n))
-      await attach(s,'rigShapes',bytes,'expressions.ark.gz')
+    const face = await writeDNA(b, 'face', m, neutral)
+    if (mode === 'shapes') {
+      const bytes = await fittedShapes(b.head, neutral.head, (i, n) => step('Fitting expressions · ' + i + ' / ' + n))
+      await attach(s, 'rigShapes', bytes, 'expressions.ark.gz')
     }
     await step('Saving rig data…')
-    await attach(s,'rigBody',body,'body.dna')
-    await attach(s,'rigFace',face,'face.dna')
-    s.rig={version:1,mode,signature:await rigSignature({...s,rig:{mode}}),
-      options:{multi:!!ctx.rigMulti,reel:false,clip:null}}
+    await attach(s, 'rigBody', body, 'body.dna')
+    await attach(s, 'rigFace', face, 'face.dna')
+    s.rig = {
+      version: 1,
+      mode,
+      signature: await rigSignature({...s, rig: {mode}}),
+      options: {multi: !!ctx.rigMulti, reel: false, clip: null},
+    }
     // The same validation path used on reopen catches nonportable recipes.
-    await checkRig(normalizeProject(s,ctx.library),getAsset)
-  }finally{ctx.draw();ctx.repaint()}
-  await ctx.replace(s,{fit:false,keep:true,id:ctx.saveId,tab:'Pose',sub:'Rigging'})
-  ctx.notify('Rig ready · '+(mode==='shapes'?'1,185 joints and 51 expressions':'1,185 joints'))
+    await checkRig(normalizeProject(s, ctx.library), getAsset)
+  } finally {
+    ctx.draw()
+    ctx.repaint()
+  }
+  await ctx.replace(s, {fit: false, keep: true, id: ctx.saveId, tab: 'Pose', sub: 'Rigging'})
+  ctx.notify('Rig ready · ' + (mode === 'shapes' ? '1,185 joints and 51 expressions' : '1,185 joints'))
 }
-export async function removeRig(ctx){
-  const doc=detachRig(ctx.snapshot())
-  await ctx.replace(doc,{fit:false,keep:true,id:ctx.saveId})
+export async function removeRig(ctx) {
+  const doc = detachRig(ctx.snapshot())
+  await ctx.replace(doc, {fit: false, keep: true, id: ctx.saveId})
   ctx.notify('Rig removed. Shape editing is available again.')
 }
-export async function exportAnimation(ctx,name,onGarments){
-  const s=ctx.snapshot()
-  if(!s.rig)throw Error('Build a rig in Pose → Rigging first.')
-  await checkRig(s,getAsset)
-  const state=neutralState(s),step=progress(ctx)
+export async function exportAnimation(ctx, name, onGarments) {
+  const s = ctx.snapshot()
+  if (!s.rig) throw Error('Build a rig in Pose → Rigging first.')
+  await checkRig(s, getAsset)
+  const state = neutralState(s),
+    step = progress(ctx)
   await step('Reading the fitted rig…')
-  const shapes=s.attachments.rigShapes?decodeShapes(await getAsset(s.attachments.rigShapes.id)):null
-  const source=s.rig.options?.clip
-  const motion=source?.id?{clip:await loadClip(source.id),start:source.start,end:source.end}:null
-  try{
-    const m=ctx.fitIdentity(false,state)
-    ctx.stage.update(m,{...s.look,shade:'studio'},false)
-    return await withBakedHair(ctx,()=>glb(ctx.stage,name,ctx.resolution||2048,
-      {state,shapes,motion,multi:s.rig.options?.multi,reel:s.rig.options?.reel,progress:step},{onGarments}))
-  }finally{ctx.draw();ctx.repaint()}
+  const shapes = s.attachments.rigShapes ? decodeShapes(await getAsset(s.attachments.rigShapes.id)) : null
+  const source = s.rig.options?.clip
+  const motion = source?.id ? {clip: await loadClip(source.id), start: source.start, end: source.end} : null
+  try {
+    const m = ctx.fitIdentity(false, state)
+    ctx.stage.update(m, {...s.look, shade: 'studio'}, false)
+    return await withBakedHair(ctx, () =>
+      glb(
+        ctx.stage,
+        name,
+        ctx.resolution || 2048,
+        {state, shapes, motion, multi: s.rig.options?.multi, reel: s.rig.options?.reel, progress: step},
+        {onGarments},
+      ),
+    )
+  } finally {
+    ctx.draw()
+    ctx.repaint()
+  }
 }
 
 // Voice bakes target the fitted neutral head. A temporary export rig keeps
 // the user's authored pose, rig settings and existing attachments intact.
-export async function exportVoice(ctx,name,clip){
-  const state=neutralState(ctx.snapshot()),step=progress(ctx)
-  const fps=clip.length<=109?50:30
-  const speechBody=await loadRoutine('quiet'),voice=clip
-  clip={...voice,body:true,planted:true,sampler(){
-    const face=voice.sampler(),stand=speechBody.sampler()
-    return t=>({...stand(t),raw:face(t).raw})
-  }}
-  try{
-    const m=ctx.fitIdentity(false,state)
-    ctx.stage.update(m,{...state.look,shade:'studio'},false)
-    return await withBakedHair(ctx,()=>glb(ctx.stage,name,ctx.resolution||2048,
-      {state,motion:{clip,fps},multi:true,progress:step}))
-  }finally{ctx.draw();ctx.repaint()}
+export async function exportVoice(ctx, name, clip) {
+  const state = neutralState(ctx.snapshot()),
+    step = progress(ctx)
+  const fps = clip.length <= 109 ? 50 : 30
+  const speechBody = await loadRoutine('quiet'),
+    voice = clip
+  clip = {
+    ...voice,
+    body: true,
+    planted: true,
+    sampler() {
+      const face = voice.sampler(),
+        stand = speechBody.sampler()
+      return t => ({...stand(t), raw: face(t).raw})
+    },
+  }
+  try {
+    const m = ctx.fitIdentity(false, state)
+    ctx.stage.update(m, {...state.look, shade: 'studio'}, false)
+    return await withBakedHair(ctx, () =>
+      glb(ctx.stage, name, ctx.resolution || 2048, {state, motion: {clip, fps}, multi: true, progress: step}),
+    )
+  } finally {
+    ctx.draw()
+    ctx.repaint()
+  }
 }

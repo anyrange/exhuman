@@ -6,14 +6,14 @@ import {keyFlagReceiver} from './key-flag.ts'
 // D/2 * (1/blockerDepth - 1/receiverDepth) at the unit projection plane.
 // Perspective buffer depth is affine in reciprocal distance. This scale
 // converts a packed depth difference directly to a radius in shadow UV.
-export function keyDiskScale(key,diameter){
-  if(!key?.isSpotLight||!key.castShadow||!Number.isFinite(diameter)||diameter<=0)return 0
-  const {camera,focus}=key.shadow
-  const width=2*Math.tan(key.angle*focus)
-  return .0005*Math.min(keyDiameterLimit,diameter)*(1/camera.near-1/camera.far)/width
+export function keyDiskScale(key, diameter) {
+  if (!key?.isSpotLight || !key.castShadow || !Number.isFinite(diameter) || diameter <= 0) return 0
+  const {camera, focus} = key.shadow
+  const width = 2 * Math.tan(key.angle * focus)
+  return (0.0005 * Math.min(keyDiameterLimit, diameter) * (1 / camera.near - 1 / camera.far)) / width
 }
 
-const disk=/* glsl */`
+const disk = /* glsl */ `
 #if defined(USE_SHADOWMAP) && defined(SHADOWMAP_TYPE_PCF_SOFT) && !defined(USE_REVERSED_DEPTH_BUFFER) && NUM_SPOT_LIGHT_SHADOWS == 1 && NUM_DIR_LIGHT_SHADOWS == 0
 #define CLOSE_KEY_DISK
 uniform float keyDiskScale;
@@ -64,34 +64,36 @@ float keyDiskShadow(sampler2D depths,vec2 size,float strength,float bias,float u
 
 // Change only the spot shadow call on this receiver. Keep directional
 // shadow implementations and Three's shared chunks available to other draws.
-const shadowPars='#include <shadowmap_pars_fragment>'
-const begin='#include <lights_fragment_begin>'
-const lighting=`
+const shadowPars = '#include <shadowmap_pars_fragment>'
+const begin = '#include <lights_fragment_begin>'
+const lighting =
+  `
 #ifdef CLOSE_KEY_DISK
   prepareKeyDisk(vSpotLightCoord[0]);
 #endif
-`+ShaderChunk.lights_fragment_begin.replace('getShadow( spotShadowMap[ i ]','keyDiskShadow( spotShadowMap[ i ]')
+` + ShaderChunk.lights_fragment_begin.replace('getShadow( spotShadowMap[ i ]', 'keyDiskShadow( spotShadowMap[ i ]')
 
-export function keyDiskReceiver(material){
-  const scale={value:0}
-  const flag=keyFlagReceiver(material)
-  function update(value,key){
+export function keyDiskReceiver(material) {
+  const scale = {value: 0}
+  const flag = keyFlagReceiver(material)
+  function update(value, key) {
     flag.update(key)
-    if((value>0)!==(scale.value>0)){
-      if(value>0)material.defines.USE_KEY_DISK=1
+    if (value > 0 !== scale.value > 0) {
+      if (value > 0) material.defines.USE_KEY_DISK = 1
       else delete material.defines.USE_KEY_DISK
-      material.needsUpdate=true
+      material.needsUpdate = true
     }
-    scale.value=value
+    scale.value = value
   }
-  function compile(shader){
+  function compile(shader) {
     // Keep the same uniform object on cached programs, including a round
     // trip through a profile that switches off shadow maps.
-    shader.uniforms.keyDiskScale=scale
-    if(scale.value>0)shader.fragmentShader=shader.fragmentShader
-      .replace(shadowPars,shadowPars+'\n'+disk)
-      .replace(begin,lighting)
+    shader.uniforms.keyDiskScale = scale
+    if (scale.value > 0)
+      shader.fragmentShader = shader.fragmentShader
+        .replace(shadowPars, shadowPars + '\n' + disk)
+        .replace(begin, lighting)
     flag.compile(shader)
   }
-  return {update,compile}
+  return {update, compile}
 }

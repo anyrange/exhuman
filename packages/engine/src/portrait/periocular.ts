@@ -1,65 +1,85 @@
-import {sat,smooth} from './surface.ts'
+import {sat, smooth} from './surface.ts'
 
 // Estimate how much of the sky is hidden by nearby skin in the posed
 // socket. Two rings are enough to catch a compressed fold or lid roll.
 // Use the actual triangle winding for normals, even under a hooded lid.
-export function periocular(data,finish){
-  const {anchor,triangles,topology:{offsets,neighbors}}=data
-  const tint=finish.tint.slice(),points=new Map()
-  function neighborhood(i,ids){
-    for(let k=offsets[i];k<offsets[i+1];k++)ids.add(neighbors[k])
+export function periocular(data, finish) {
+  const {
+    anchor,
+    triangles,
+    topology: {offsets, neighbors},
+  } = data
+  const tint = finish.tint.slice(),
+    points = new Map()
+  function neighborhood(i, ids) {
+    for (let k = offsets[i]; k < offsets[i + 1]; k++) ids.add(neighbors[k])
   }
-  for(let i=0;i<anchor.length;i+=3){
-    const x=Math.abs(anchor[i])*1000-32,y=anchor[i+1]*1000-1608
-    if(Math.abs(x)>25||Math.abs(y)>20||anchor[i+2]<.075)continue
-    const mask=smooth(1.09,.43,(x/24)**2+(y/18)**2)*smooth(.075,.092,anchor[i+2])
-    if(mask<=0)continue
-    const ids=new Set()
-    neighborhood(i/3,ids)
-    for(const j of [...ids])neighborhood(j,ids)
-    ids.delete(i/3)
-    points.set(i,{i,mask,fan:[],samples:Array.from(ids,j=>3*j)})
+  for (let i = 0; i < anchor.length; i += 3) {
+    const x = Math.abs(anchor[i]) * 1000 - 32,
+      y = anchor[i + 1] * 1000 - 1608
+    if (Math.abs(x) > 25 || Math.abs(y) > 20 || anchor[i + 2] < 0.075) continue
+    const mask = smooth(1.09, 0.43, (x / 24) ** 2 + (y / 18) ** 2) * smooth(0.075, 0.092, anchor[i + 2])
+    if (mask <= 0) continue
+    const ids = new Set()
+    neighborhood(i / 3, ids)
+    for (const j of [...ids]) neighborhood(j, ids)
+    ids.delete(i / 3)
+    points.set(i, {i, mask, fan: [], samples: Array.from(ids, j => 3 * j)})
   }
-  for(let k=0;k<triangles.length;k+=3)for(let a=0;a<3;a++){
-    const row=points.get(3*triangles[k+a])
-    if(row)row.fan.push(3*triangles[k+(a+1)%3],3*triangles[k+(a+2)%3])
-  }
-  const rows=[...points.values()]
+  for (let k = 0; k < triangles.length; k += 3)
+    for (let a = 0; a < 3; a++) {
+      const row = points.get(3 * triangles[k + a])
+      if (row) row.fan.push(3 * triangles[k + ((a + 1) % 3)], 3 * triangles[k + ((a + 2) % 3)])
+    }
+  const rows = [...points.values()]
   let previous
-  function update(head,dirty){
-    const p=head?.anchor??anchor
-    if(previous===p&&!dirty)return false
-    previous=p
-    if(dirty)tint.set(finish.tint)
-    for(const {i,fan,samples,mask} of rows){
-      let nx=0,ny=0,nz=0
-      const x=p[i],y=p[i+1],z=p[i+2]
-      for(let k=0;k<fan.length;k+=2){
-        const a=fan[k],b=fan[k+1]
-        const ax=p[a]-x,ay=p[a+1]-y,az=p[a+2]-z
-        const bx=p[b]-x,by=p[b+1]-y,bz=p[b+2]-z
-        nx+=ay*bz-az*by;ny+=az*bx-ax*bz;nz+=ax*by-ay*bx
+  function update(head, dirty) {
+    const p = head?.anchor ?? anchor
+    if (previous === p && !dirty) return false
+    previous = p
+    if (dirty) tint.set(finish.tint)
+    for (const {i, fan, samples, mask} of rows) {
+      let nx = 0,
+        ny = 0,
+        nz = 0
+      const x = p[i],
+        y = p[i + 1],
+        z = p[i + 2]
+      for (let k = 0; k < fan.length; k += 2) {
+        const a = fan[k],
+          b = fan[k + 1]
+        const ax = p[a] - x,
+          ay = p[a + 1] - y,
+          az = p[a + 2] - z
+        const bx = p[b] - x,
+          by = p[b + 1] - y,
+          bz = p[b + 2] - z
+        nx += ay * bz - az * by
+        ny += az * bx - ax * bz
+        nz += ax * by - ay * bx
       }
-      let horizon=0
-      const length=Math.max(1e-12,Math.sqrt(nx*nx+ny*ny+nz*nz))
-      for(const j of samples){
-        const dx=p[j]-x,dy=p[j+1]-y,dz=p[j+2]-z
-        const d=Math.sqrt(dx*dx+dy*dy+dz*dz+1e-10)
-        horizon+=Math.max(0,(nx*dx+ny*dy+nz*dz)/(length*d)-.035)
+      let horizon = 0
+      const length = Math.max(1e-12, Math.sqrt(nx * nx + ny * ny + nz * nz))
+      for (const j of samples) {
+        const dx = p[j] - x,
+          dy = p[j + 1] - y,
+          dz = p[j + 2] - z
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz + 1e-10)
+        horizon += Math.max(0, (nx * dx + ny * dy + nz * dz) / (length * d) - 0.035)
       }
-      const shade=mask*sat(3.15*horizon/Math.max(1,samples.length))
-      tint[i]=finish.tint[i]*(1-.52*shade)
-      tint[i+1]=finish.tint[i+1]*(1-.68*shade)
-      tint[i+2]=finish.tint[i+2]*(1-.63*shade)
+      const shade = mask * sat((3.15 * horizon) / Math.max(1, samples.length))
+      tint[i] = finish.tint[i] * (1 - 0.52 * shade)
+      tint[i + 1] = finish.tint[i + 1] * (1 - 0.68 * shade)
+      tint[i + 2] = finish.tint[i + 2] * (1 - 0.63 * shade)
     }
     return true
   }
-  return {tint,update}
+  return {tint, update}
 }
 
 // Fine bands live on the neutral skin, so the same tissue stays glossy
 // as the lower lid lifts. Widths and distances here are millimetres.
-export const lidGLSL=`
+export const lidGLSL = `
 uniform vec2 eyeClosure;
 float lidBand(float distanceToRim,float width){
   float q=distanceToRim/width;

@@ -1,16 +1,17 @@
 // The knit cuff in clothing/night/beanie.js, expressed in the fitted
 // portrait's local frame. The head joint frame tilts another 3.25 degrees.
-export function fitHeadwear(target,fit){
-  if(!fit)return target.set(0,0,0,0)
-  const angle=(32.25+fit.tilt)*Math.PI/180
-  const up=Math.cos(angle),back=Math.sin(angle)
-  const height=up*1.614-back*.027+(fit.height-50)*.00034
-  return target.set(up,-back,height,.0015+Math.max(0,fit.ease)*.0008)
+export function fitHeadwear(target, fit) {
+  if (!fit) return target.set(0, 0, 0, 0)
+  const angle = ((32.25 + fit.tilt) * Math.PI) / 180
+  const up = Math.cos(angle),
+    back = Math.sin(angle)
+  const height = up * 1.614 - back * 0.027 + (fit.height - 50) * 0.00034
+  return target.set(up, -back, height, 0.0015 + Math.max(0, fit.ease) * 0.0008)
 }
 
 // Limit lift over the scalp in the last few centimetres below the cuff.
 // Use the existing skin query after motion, leaving all groom data untouched.
-export const headwearGLSL=`
+export const headwearGLSL = `
 #ifndef GAME_POSE
 uniform vec4 hairCover;
 #endif

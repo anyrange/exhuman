@@ -1,76 +1,104 @@
-import {N,stride} from '../curves.ts'
+import {N, stride} from '../curves.ts'
 import {bakeSheen} from './optics-sheen.ts'
 export {neutralSheen} from './optics-sheen.ts'
 
 // Bake light reach in the fitted lock's own frame. A voxel stores projected
 // fiber area / voxel face area. The reference extinction width represents
 // the optical mass of a strand and stays independent of its drawn diameter.
-const extinctionWidth=.000055
-const reach=.055
+const extinctionWidth = 0.000055
+const reach = 0.055
 
-export function densityGrid(out,target){
-  const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity]
-  for(let i=0;i<out.length;i+=3)for(let d=0;d<3;d++){
-    low[d]=Math.min(low[d],out[i+d])
-    high[d]=Math.max(high[d],out[i+d])
-  }
-  const span=high.map((v,d)=>v-low[d])
+export function densityGrid(out, target) {
+  const low = [Infinity, Infinity, Infinity],
+    high = [-Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < out.length; i += 3)
+    for (let d = 0; d < 3; d++) {
+      low[d] = Math.min(low[d], out[i + d])
+      high[d] = Math.max(high[d], out[i + d])
+    }
+  const span = high.map((v, d) => v - low[d])
   // A moving shadow reuses one fixed-size texture. Anchor to the fitted
   // lattice until motion exceeds the extra guard cells on either side.
-  const cell=target?Math.max(target.cell,...span.map((x,i)=>x/(target.size[i]-4))):Math.max(.005,Math.max(...span)/96)
-  const [w,h,l]=target?.size??span.map(x=>Math.ceil(x/cell)+4)
-  const plane=w*h,data=target?target.data.fill(0):new Float32Array(plane*l)
-  const [ox,oy,oz]=low.map((v,i)=>target?
-    Math.min(v-1.01*cell,Math.max(target.origin[i],high[i]-(target.size[i]-2.01)*cell)):v-cell)
-  const scale=1/cell
+  const cell = target
+    ? Math.max(target.cell, ...span.map((x, i) => x / (target.size[i] - 4)))
+    : Math.max(0.005, Math.max(...span) / 96)
+  const [w, h, l] = target?.size ?? span.map(x => Math.ceil(x / cell) + 4)
+  const plane = w * h,
+    data = target ? target.data.fill(0) : new Float32Array(plane * l)
+  const [ox, oy, oz] = low.map((v, i) =>
+    target ? Math.min(v - 1.01 * cell, Math.max(target.origin[i], high[i] - (target.size[i] - 2.01) * cell)) : v - cell,
+  )
+  const scale = 1 / cell
   // Splat segments by length so sparse long chords and densely sampled
   // bends give the same shadow. Taper the extinction near the tips too.
-  for(let p=0;p<out.length;p+=stride)for(let j=1;j<N;j++){
-    const k=p+3*j
-    const x=(out[k-3]-ox)*scale,y=(out[k-2]-oy)*scale,z=(out[k-1]-oz)*scale
-    const dx=(out[k]-out[k-3])*scale,dy=(out[k+1]-out[k-2])*scale,dz=(out[k+2]-out[k-1])*scale
-    const length=Math.sqrt(dx*dx+dy*dy+dz*dz),steps=Math.ceil(length)
-    if(!steps)continue
-    const tip=Math.max(0,((j-.5)/(N-1)-.69)/.31)
-    const amount=length*extinctionWidth*scale*(1-.95*tip*tip*(3-2*tip))/steps
-    for(let s=0;s<steps;s++){
-      const t=(s+.5)/steps
-      const a=x+t*dx,b=y+t*dy,c=z+t*dz
-      const i=(a|0)+w*(b|0)+plane*(c|0)
-      const u=a-(a|0),v=b-(b|0),f=c-(c|0)
-      const near=amount*(1-f),far=amount*f
-      data[i]+=near*(1-u)*(1-v)
-      data[i+1]+=near*u*(1-v)
-      data[i+w]+=near*(1-u)*v
-      data[i+w+1]+=near*u*v
-      data[i+plane]+=far*(1-u)*(1-v)
-      data[i+plane+1]+=far*u*(1-v)
-      data[i+plane+w]+=far*(1-u)*v
-      data[i+plane+w+1]+=far*u*v
+  for (let p = 0; p < out.length; p += stride)
+    for (let j = 1; j < N; j++) {
+      const k = p + 3 * j
+      const x = (out[k - 3] - ox) * scale,
+        y = (out[k - 2] - oy) * scale,
+        z = (out[k - 1] - oz) * scale
+      const dx = (out[k] - out[k - 3]) * scale,
+        dy = (out[k + 1] - out[k - 2]) * scale,
+        dz = (out[k + 2] - out[k - 1]) * scale
+      const length = Math.sqrt(dx * dx + dy * dy + dz * dz),
+        steps = Math.ceil(length)
+      if (!steps) continue
+      const tip = Math.max(0, ((j - 0.5) / (N - 1) - 0.69) / 0.31)
+      const amount = (length * extinctionWidth * scale * (1 - 0.95 * tip * tip * (3 - 2 * tip))) / steps
+      for (let s = 0; s < steps; s++) {
+        const t = (s + 0.5) / steps
+        const a = x + t * dx,
+          b = y + t * dy,
+          c = z + t * dz
+        const i = (a | 0) + w * (b | 0) + plane * (c | 0)
+        const u = a - (a | 0),
+          v = b - (b | 0),
+          f = c - (c | 0)
+        const near = amount * (1 - f),
+          far = amount * f
+        data[i] += near * (1 - u) * (1 - v)
+        data[i + 1] += near * u * (1 - v)
+        data[i + w] += near * (1 - u) * v
+        data[i + w + 1] += near * u * v
+        data[i + plane] += far * (1 - u) * (1 - v)
+        data[i + plane + 1] += far * u * (1 - v)
+        data[i + plane + w] += far * (1 - u) * v
+        data[i + plane + w + 1] += far * u * v
+      }
     }
-  }
-  return {data,w,h,l,ox,oy,oz,scale}
+  return {data, w, h, l, ox, oy, oz, scale}
 }
 
-function densityField(out){
-  const {data,w,h,l,ox,oy,oz,scale}=densityGrid(out),plane=w*h
+function densityField(out) {
+  const {data, w, h, l, ox, oy, oz, scale} = densityGrid(out),
+    plane = w * h
   // Start close to the lock's surface. The short rays measure neighboring
   // hair that generally moves with it, not a permanent world-space shadow.
-  return function visibility(centers,k,axis,sign,radius){
-    const x=(centers[k]-ox)*scale,y=(centers[k+1]-oy)*scale,z=(centers[k+2]-oz)*scale
-    const dx=axis[k]*sign,dy=axis[k+1]*sign,dz=axis[k+2]*sign
-    const start=.5+.65*radius*scale,end=start+reach*scale
-    let depth=0
-    for(let t=start;t<end;t++){
-      const a=x+t*dx,b=y+t*dy,c=z+t*dz
-      if(a<0||b<0||c<0||a>=w-1||b>=h-1||c>=l-1)break
-      const i=(a|0)+w*(b|0)+plane*(c|0)
-      const u=a-(a|0),v=b-(b|0),f=c-(c|0)
-      const near=(1-v)*(data[i]*(1-u)+data[i+1]*u)+v*(data[i+w]*(1-u)+data[i+w+1]*u)
-      const far=(1-v)*(data[i+plane]*(1-u)+data[i+plane+1]*u)+
-        v*(data[i+plane+w]*(1-u)+data[i+plane+w+1]*u)
-      depth+=(near*(1-f)+far*f)*(1-(t-start)/(end-start))
-      if(depth>6)return 0
+  return function visibility(centers, k, axis, sign, radius) {
+    const x = (centers[k] - ox) * scale,
+      y = (centers[k + 1] - oy) * scale,
+      z = (centers[k + 2] - oz) * scale
+    const dx = axis[k] * sign,
+      dy = axis[k + 1] * sign,
+      dz = axis[k + 2] * sign
+    const start = 0.5 + 0.65 * radius * scale,
+      end = start + reach * scale
+    let depth = 0
+    for (let t = start; t < end; t++) {
+      const a = x + t * dx,
+        b = y + t * dy,
+        c = z + t * dz
+      if (a < 0 || b < 0 || c < 0 || a >= w - 1 || b >= h - 1 || c >= l - 1) break
+      const i = (a | 0) + w * (b | 0) + plane * (c | 0)
+      const u = a - (a | 0),
+        v = b - (b | 0),
+        f = c - (c | 0)
+      const near = (1 - v) * (data[i] * (1 - u) + data[i + 1] * u) + v * (data[i + w] * (1 - u) + data[i + w + 1] * u)
+      const far =
+        (1 - v) * (data[i + plane] * (1 - u) + data[i + plane + 1] * u) +
+        v * (data[i + plane + w] * (1 - u) + data[i + plane + w + 1] * u)
+      depth += (near * (1 - f) + far * f) * (1 - (t - start) / (end - start))
+      if (depth > 6) return 0
     }
     return Math.exp(-depth)
   }
@@ -78,25 +106,27 @@ function densityField(out){
 
 // One RGBA8 texel per station, in +N, -N, +B, -B order. No camera, dye or
 // light enters this bake. The renderer rotates these axes with each lock.
-export function bakeOptics(input,clusters,frames){
-  const count=clusters.groups.length*N
-  const visibility=new Uint8Array(count*4)
-  if(!count)return {visibility,sheen:new Uint8Array()}
-  const {centers,normals,binormals,radii}=frames
-  const trace=densityField(input.out)
-  const row=new Float32Array(N)
-  for(let i=0;i<count;i+=N)for(let d=0;d<4;d++){
-    const axis=d<2?normals:binormals,sign=d%2?-1:1
-    for(let j=0;j<N;j++)row[j]=trace(centers,(i+j)*3,axis,sign,radii[2*(i+j)+(d>>1)])
-    for(let j=0;j<N;j++){
-      const smooth=(row[Math.max(0,j-1)]+2*row[j]+row[Math.min(N-1,j+1)])*.25
-      visibility[(i+j)*4+d]=Math.round(255*smooth)
+export function bakeOptics(input, clusters, frames) {
+  const count = clusters.groups.length * N
+  const visibility = new Uint8Array(count * 4)
+  if (!count) return {visibility, sheen: new Uint8Array()}
+  const {centers, normals, binormals, radii} = frames
+  const trace = densityField(input.out)
+  const row = new Float32Array(N)
+  for (let i = 0; i < count; i += N)
+    for (let d = 0; d < 4; d++) {
+      const axis = d < 2 ? normals : binormals,
+        sign = d % 2 ? -1 : 1
+      for (let j = 0; j < N; j++) row[j] = trace(centers, (i + j) * 3, axis, sign, radii[2 * (i + j) + (d >> 1)])
+      for (let j = 0; j < N; j++) {
+        const smooth = (row[Math.max(0, j - 1)] + 2 * row[j] + row[Math.min(N - 1, j + 1)]) * 0.25
+        visibility[(i + j) * 4 + d] = Math.round(255 * smooth)
+      }
     }
-  }
-  return {visibility,sheen:bakeSheen(clusters.groups,frames,visibility)}
+  return {visibility, sheen: bakeSheen(clusters.groups, frames, visibility)}
 }
 
-export const hairGLSL=`
+export const hairGLSL = `
 float hairDirectionalVisibility(vec4 vis, vec3 lightVS, vec3 frameN, vec3 frameB){
   vec2 axis=vec2(dot(lightVS,frameN),dot(lightVS,frameB));
   vec2 side=mix(vis.yw,vis.xz,step(vec2(0.),axis));

@@ -1,3 +1,3 @@
 // Tables are installed separately.
 import tables from '../epic/tables.ts'
-export const {packageHashes,profile}=tables['motion/retarget-data.js']
+export const {packageHashes, profile} = tables['motion/retarget-data.js']

@@ -2,13 +2,9 @@ export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 export const mul = (v, s) => [v[0] * s, v[1] * s, v[2] * s]
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-export const cross = (a, b) => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-]
-export const length = (v) => Math.sqrt(dot(v, v))
-export const unit = (v) => mul(v, 1 / Math.max(1e-10, length(v)))
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+export const length = v => Math.sqrt(dot(v, v))
+export const unit = v => mul(v, 1 / Math.max(1e-10, length(v)))
 export const dist = (a, b) => length(sub(a, b))
 export const mid = (a, b) => mul(add(a, b), 0.5)
 export const point = (p, id) => [p[3 * id] * 1000, p[3 * id + 1] * 1000, p[3 * id + 2] * 1000]
@@ -18,10 +14,10 @@ const X = [1, 0, 0],
 const registry = new WeakMap()
 export function sections(b) {
   if (registry.has(b)) return registry.get(b)
-  const { anchor, triangles, jointIds, offsets, jointNames } = b
+  const {anchor, triangles, jointIds, offsets, jointNames} = b
   const ids = ['torso', 'leg', 'foot', 'arm', 'hand', 'head']
   const n = anchor.length / 3
-  const result = Object.fromEntries(ids.map((k) => [k, { vertices: [], edges: [] }]))
+  const result = Object.fromEntries(ids.map(k => [k, {vertices: [], edges: []}]))
   const flags = new Uint8Array(n)
   for (let i = 0; i < n; i++) {
     const x = anchor[3 * i],
@@ -54,7 +50,7 @@ export function sections(b) {
   for (const group of Object.values(result)) {
     const remap = new Int32Array(n)
     group.vertices.forEach((v, i) => (remap[v] = i))
-    group.edges = Uint32Array.from(group.edges, (i) => remap[i])
+    group.edges = Uint32Array.from(group.edges, i => remap[i])
     group.vertices = Uint32Array.from(group.vertices)
   }
   registry.set(b, result)
@@ -82,11 +78,10 @@ function profile(points, level) {
     hull.push(p)
   }
   let girth = 0
-  for (let i = 1; i < hull.length; i++)
-    girth += Math.hypot(hull[i][0] - hull[i - 1][0], hull[i][1] - hull[i - 1][1])
+  for (let i = 1; i < hull.length; i++) girth += Math.hypot(hull[i][0] - hull[i - 1][0], hull[i][1] - hull[i - 1][1])
   const left = points[0][0],
     right = points.at(-1)[0]
-  return { level, left, right, lo, hi, width: right - left, depth: hi - lo, girth, hull }
+  return {level, left, right, lo, hi, width: right - left, depth: hi - lo, girth, hull}
 }
 export function frame(group, p, origin = zero, n = Y, across = X) {
   const normal = unit(n),
@@ -133,9 +128,9 @@ export function frame(group, p, origin = zero, n = Y, across = X) {
     return sweep([level])[0]
   }
   function run(a, b, N = 24) {
-    return sweep(Array.from({ length: N + 1 }, (_, i) => a + ((b - a) * i) / N))
+    return sweep(Array.from({length: N + 1}, (_, i) => a + ((b - a) * i) / N))
   }
-  return { u, v, s, x, y, normal, sweep, cut, run }
+  return {u, v, s, x, y, normal, sweep, cut, run}
 }
 export function extremum(rows, field, sign = 1) {
   return rows.reduce((a, b) => (sign * b[field] > sign * a[field] ? b : a))

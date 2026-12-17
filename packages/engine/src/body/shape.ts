@@ -1,4 +1,4 @@
-import { smooth } from './regions.ts'
+import {smooth} from './regions.ts'
 
 const bell = (x, c, r) => smooth(r, 0, Math.abs(x - c))
 
@@ -7,16 +7,16 @@ const bell = (x, c, r) => smooth(r, 0, Math.abs(x - c))
 // longCalf adjusts the width at each height by a percentage of the local
 // radius, raising the calf belly and narrowing the contour above the knee.
 const axisX = [
-  18, 18, 18, 17.9, 17.7, 17.5, 17.3, 17.1, 16.7, 16.4, 16.2, 16, 15.8, 15.5, 14.9, 14.1, 13.2, 12.6, 12.2,
-  11.9, 11.7, 11.5, 11.2, 11, 10.8, 10.6, 10.3, 10.4, 10.5, 10.5, 10.4, 10.1,
+  18, 18, 18, 17.9, 17.7, 17.5, 17.3, 17.1, 16.7, 16.4, 16.2, 16, 15.8, 15.5, 14.9, 14.1, 13.2, 12.6, 12.2, 11.9, 11.7,
+  11.5, 11.2, 11, 10.8, 10.6, 10.3, 10.4, 10.5, 10.5, 10.4, 10.1,
 ]
 const axisZ = [
-  -5.2, -5.2, -5.2, -6.1, -6.5, -6.8, -6.8, -6.8, -6.9, -6.9, -6.9, -6.9, -6.7, -6.5, -6.1, -5.1, -4, -3.2,
-  -2.4, -1.7, -1.1, -0.8, -0.1, 0.3, 0.8, 1.3, 1.6, 1.3, 0.7, 0.4, 0.4, 0.6,
+  -5.2, -5.2, -5.2, -6.1, -6.5, -6.8, -6.8, -6.8, -6.9, -6.9, -6.9, -6.9, -6.7, -6.5, -6.1, -5.1, -4, -3.2, -2.4, -1.7,
+  -1.1, -0.8, -0.1, 0.3, 0.8, 1.3, 1.6, 1.3, 0.7, 0.4, 0.4, 0.6,
 ]
 const longCalf = [
-  0, 0, 4.8, 8.4, 9.2, 0.1, -6.2, -7.6, -6.2, -4.1, -1.4, 1, 2.5, 4.5, 6.5, 5.1, -1.1, -7.2, -6.1, -2.6,
-  0.9, 3.1, 4.4, 2.5, 0.1, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 4.8, 8.4, 9.2, 0.1, -6.2, -7.6, -6.2, -4.1, -1.4, 1, 2.5, 4.5, 6.5, 5.1, -1.1, -7.2, -6.1, -2.6, 0.9, 3.1, 4.4,
+  2.5, 0.1, 0, 0, 0, 0, 0, 0, 0,
 ]
 function cubic(ring, y) {
   const s = Math.max(1, Math.min((y - 2) / 3, ring.length - 2.001)),
@@ -32,7 +32,7 @@ function cubic(ring, y) {
 // Local shape edits follow the anatomical axes of limbs. Applied in bind space
 // after identity reconstruction and before MHR correctives and skinning.
 export function sculpt(v, base, regions, u) {
-  const { muscle: M, frame: F } = u
+  const {muscle: M, frame: F} = u
   const calfFit = smooth(0.05, 0.68, -u.thighLength) * smooth(0.05, 0.79, u.legLength)
   for (let i = 0, j = 0; i < v.length; i += 3, j++) {
     const x = Math.abs(base[i]),
@@ -95,8 +95,7 @@ export function sculpt(v, base, regions, u) {
         arm *
         (bell(upper, 13.9, 15.2) * (0.261 * u.upperArms + 0.17 * M) +
           (0.077 * M + 0.039 * u.shoulders) * bell(x, 20, 9))
-      const forearm =
-        arm * (bell(lower, 10, 14) * (0.209 * u.forearms + 0.119 * M) + 0.156 * u.wrists * bell(x, 53, 6))
+      const forearm = arm * (bell(lower, 10, 14) * (0.209 * u.forearms + 0.119 * M) + 0.156 * u.wrists * bell(x, 53, 6))
       dx += biceps * (X - 17.6 - 0.67 * upper) + forearm * (X - 34.8 - 0.712 * lower)
       dy += biceps * (Y - 141.94 + 0.741 * upper) + forearm * (Y - 122.92 + 0.43 * lower)
       dz += biceps * (Z + 3.22 - 0.054 * upper) + forearm * (Z + 1.85 - 0.558 * lower)

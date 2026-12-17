@@ -1,20 +1,32 @@
-import {regions as tee,finish as jerseyFinish,fibreNoise} from './longTee.ts'
+import {regions as tee, finish as jerseyFinish, fibreNoise} from './longTee.ts'
 export {cut} from './longTee.ts'
 
 // The jersey lining is part of the torso cut. Only the arms use open net.
-export const regions={
+export const regions = {
   ...tee,
-  body:{...tee.body,name:'Lined body'},
-  sleeves:{name:'Fine mesh',fabric:'lace',color:'#161515',fit:{length:100,ease:0},
-    material:{opacity:.97,roughness:.85,laceScale:94,laceDensity:.56,weaveContrast:.04,weaveNormalStrength:.34}},
-  seams:{...tee.seams,color:'#141214'}
+  body: {...tee.body, name: 'Lined body'},
+  sleeves: {
+    name: 'Fine mesh',
+    fabric: 'lace',
+    color: '#161515',
+    fit: {length: 100, ease: 0},
+    material: {
+      opacity: 0.97,
+      roughness: 0.85,
+      laceScale: 94,
+      laceDensity: 0.56,
+      weaveContrast: 0.04,
+      weaveNormalStrength: 0.34,
+    },
+  },
+  seams: {...tee.seams, color: '#141214'},
 }
 
 // Two bias yarns. As a yarn approaches the width of a pixel, keep only the
 // fundamental of the thread profile and integrate it over the pixel. The
 // mean for each bias is its diameter divided by the distance to its neighbour.
 // A tilted, folded or compressed diamond can resolve only one of its yarns.
-const net=/* glsl */`{
+const net = /* glsl */ `{
   vec2 axis=clothUV*g_laceScale;
   vec2 net=vec2(axis.x+axis.y,axis.x-axis.y)*3.;
   // Measure before adding filtered flecks. Differentiating their pixel
@@ -49,15 +61,15 @@ const net=/* glsl */`{
     slope+=vec2(cord.x+cord.y,cord.x-cord.y)*(.58*relieved);
   }
 }`
-export function finish(material,region){
-  if(region!=='sleeves')return jerseyFinish(material,region)
-  const base=material.onBeforeCompile
-  material.customProgramCacheKey=()=> 'humanoit-bias-net-2'
-  material.onBeforeCompile=(shader,renderer)=>{
-    base.call(material,shader,renderer)
-    const start='float clothResolved(vec2 coord){'
-    shader.fragmentShader=shader.fragmentShader
-      .replace(start,fibreNoise+start)
-      .replace('diffuseColor.a*=clothLace(clothUV);',net)
+export function finish(material, region) {
+  if (region !== 'sleeves') return jerseyFinish(material, region)
+  const base = material.onBeforeCompile
+  material.customProgramCacheKey = () => 'humanoit-bias-net-2'
+  material.onBeforeCompile = (shader, renderer) => {
+    base.call(material, shader, renderer)
+    const start = 'float clothResolved(vec2 coord){'
+    shader.fragmentShader = shader.fragmentShader
+      .replace(start, fibreNoise + start)
+      .replace('diffuseColor.a*=clothLace(clothUV);', net)
   }
 }

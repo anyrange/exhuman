@@ -3,14 +3,14 @@ import {headwearGLSL} from '../headwear.ts'
 import {scalpProjectionGLSL} from '../scalp-field.ts'
 import {N} from '../curves.ts'
 import {rootPigmentGLSL} from '../root-pigment.ts'
-import {blockSize,blocksPerFiber} from './view-bins.ts'
+import {blockSize, blocksPerFiber} from './view-bins.ts'
 import {hairGLSL} from './optics.ts'
-import {supportGLSL,spanGLSL} from './support.ts'
+import {supportGLSL, spanGLSL} from './support.ts'
 import {bendGLSL} from './contact-bends.ts'
 
 // local xyz = offset along the width, depth and length of the cross section.
 // Share the exact same deformation for core, fringe, shadows and fine hairs.
-const deform=`
+const deform = `
 uniform sampler2D framesMap,skinRadius;
 uniform highp sampler3D bodyField;
 uniform bool checkBody,checkScalp;
@@ -74,7 +74,7 @@ vec3 deformed(vec4 point, int lock, out mat3 basis){
 }
 `
 
-const common=`
+const common = `
 ${hairGLSL}
 uniform vec3 tint,accent,sun;
 uniform vec4 finish;
@@ -84,7 +84,7 @@ vec3 palette(float id){
   return .52+.45*cos(id*2.39996+vec3(0.,2.1,4.2));
 }
 `
-const pigment=`
+const pigment = `
 ${rootPigmentGLSL}
 uniform sampler2D arcMap;
 uniform vec2 rootSpan;
@@ -106,19 +106,19 @@ vec3 pigment(float t,float weight,int id,int j,float bend,float seed){
   return hairPigment(tint,accent,weight,rootDye,grow);
 }
 `
-const attributes=`
+const attributes = `
 attribute float lockId;
 attribute vec4 path;
 attribute vec3 strip;
 varying vec2 ribbon;
 varying vec2 texcoord;
 `
-const cardVaryings=`
+const cardVaryings = `
 varying vec3 illumination;
 varying vec4 materialData;
 varying float backing,residual;
 `
-export const cardVertex=`
+export const cardVertex = `
 ${deform}
 ${attributes}
 ${cardVaryings}
@@ -169,7 +169,7 @@ void main(){
     // Remove that share from the card to avoid doubling the fringe.
     int q=int(path.w);
     float incoming=texelFetch(represented,ivec2(max(q-1,0)/${blockSize},id),0).r;
-    float outgoing=texelFetch(represented,ivec2(min(q,${N-2})/${blockSize},id),0).r;
+    float outgoing=texelFetch(represented,ivec2(min(q,${N - 2})/${blockSize},id),0).r;
     float missing=1.-.5*(incoming+outgoing);
     // Even a fully exposed section only supplies the real fine hairs.
     // Preserve the virtual children carried by the atlas on thin locks.
@@ -192,7 +192,7 @@ void main(){
 }
 `
 
-export const cardFragment=`
+export const cardFragment = `
 ${common}
 ${cardVaryings}
 uniform sampler2D coverageMap,flowMap;
@@ -254,7 +254,7 @@ void main(){
 }
 `
 
-export const detailVertex=`
+export const detailVertex = `
 ${deform}
 ${common}
 ${pigment}
@@ -309,11 +309,11 @@ void main(){
     bool midpoint=false;
     if(lane>=3){
       start+=(lane>=7?lane-7:lane-3)*(2/detailStride);
-      midpoint=row%2==1&&start+row/2<${N-1};
+      midpoint=row%2==1&&start+row/2<${N - 1};
       row=(row+1)/2;
     }else if(lane>0)start+=(lane-1)*2;
     else row*=detailStride;
-    int j=min(${N-1},start+row);
+    int j=min(${N - 1},start+row);
     vec4 info=texelFetch(fiberInfo,ivec2(fiber%256,fiber/256),0);
     vec2 detail=vec2(info.x,fract(info.y));
     float dyeWeight=info.z;
@@ -324,7 +324,7 @@ void main(){
     float radiusScale=1.;
     int id=int(detail.x),row=gl_VertexID/2;
     int split=checkSupport && spanEnd>0.?int(spanEnd):${N};
-    int j=min(${N-1},row>split?row-1:row);
+    int j=min(${N - 1},row>split?row-1:row);
     // Four centerlines per row, keeping this within WebGL2 texture limits.
     ivec2 base=ivec2((gl_InstanceID%4)*${N},gl_InstanceID/4);
   #endif
@@ -335,10 +335,10 @@ void main(){
     vec3 p=deformed(vec4(knot.xyz,float(j)),id,basis);
     mat3 frame=mat3(modelViewMatrix)*basis;
     vec3 dir=normalize(frame*decodeTangent(knot.w));
-    if(midpoint||(checkSupport&&j==${N-1})){
+    if(midpoint||(checkSupport&&j==${N - 1})){
       vec4 q=fineSample(base+ivec2(j-1,0));
       vec3 p0=deformed(vec4(q.xyz,float(j-1)),id,tmp);
-      if(checkSupport&&j==${N-1})p=guardTip(p,p0,info.w);
+      if(checkSupport&&j==${N - 1})p=guardTip(p,p0,info.w);
       if(midpoint){
         if(lane>=7){
           // Cubic Hermite at one half using the two baked tangents.
@@ -361,7 +361,7 @@ void main(){
   #else
     vec3 p=deformed(texelFetch(detailPath,base+ivec2(j,0),0),id,basis);
     vec3 p0=deformed(texelFetch(detailPath,base+ivec2(max(0,j-1),0),0),id,tmp);
-    vec3 p1=deformed(texelFetch(detailPath,base+ivec2(min(${N-1},j+1),0),0),id,tmp);
+    vec3 p1=deformed(texelFetch(detailPath,base+ivec2(min(${N - 1},j+1),0),0),id,tmp);
     if(row==split && split<${N}){
       vec3 endpoint=p;
       p=drapeSpan(p0,endpoint,bend);
@@ -374,7 +374,7 @@ void main(){
   vec3 v=isOrthographic?vec3(0,0,1):normalize(-mv.xyz);
   vec3 l=mat3(viewMatrix)*sun;
   vec3 side=unitOr(cross(dir,v),frame[0]);
-  float t=(float(j)-.5*bend)/${N-1}.;
+  float t=(float(j)-.5*bend)/${N - 1}.;
   float px=.5*viewportHeight*projectionMatrix[1][1]/(isOrthographic?1.:max(.001,-mv.z));
   // Only the integer part identifies the lock for motion, dye and light.
   float localWidth=fract(detail.x)*2.56;
@@ -408,7 +408,7 @@ void main(){
   strandColor=vec4(showLocks?palette(float(id)):power*c*fiberGain,fade*opacity*hairStrandOpacity(t,seed));
 }
 `
-export const detailFragment=`
+export const detailFragment = `
 varying vec4 strandColor;
 varying vec2 edgeRadius;
 void main(){
@@ -420,7 +420,7 @@ void main(){
 }
 `
 
-export const shadowVertex=`
+export const shadowVertex = `
 ${deform}
 ${attributes}
 void main(){
@@ -430,7 +430,7 @@ void main(){
   texcoord=uv;ribbon=strip.xy;
 }
 `
-export const shadowFragment=`
+export const shadowFragment = `
 #include <common>
 #include <packing>
 ${hairGLSL}

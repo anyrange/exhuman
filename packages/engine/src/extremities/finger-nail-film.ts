@@ -1,12 +1,12 @@
-import {BufferAttribute,Color,Vector3,Vector4} from 'three'
+import {BufferAttribute, Color, Vector3, Vector4} from 'three'
 import {cuticleShader} from './finger-cuticle.ts'
-import {clamp,smooth} from '../math/mesh.ts'
+import {clamp, smooth} from '../math/mesh.ts'
 
-const films=new WeakMap()
+const films = new WeakMap()
 
 // Treat the air-backed margin as a thin scattering sheet. The backing and
 // cast shadow stay in place when a lamp or the viewing direction changes.
-const functions=`
+const functions = `
 varying vec4 vNailGap, vPalm;
 uniform vec3 edgeDelta, palmColor;
 uniform float nailClarity, nailBacking;
@@ -58,14 +58,14 @@ vec3 palmLight(vec3 P,vec3 N,float air){
 
 // The transition measures about a millimetre on the living bed. Evaluate
 // it after interpolation to keep the curve smooth across coarse triangles.
-const edge=`
+const edge = `
 float gap=vNailGap.x;
 float air=mix(smoothstep(-.88,.88,gap),smoothstep(-3.2,3.2,gap),.31);
 air=mix(air,vNailGap.y,.05);
 diffuseColor.rgb+=edgeDelta*(air-vNailGap.y)*vNailGap.z;
 `
 
-const layer=`
+const layer = `
 // The existing, longitudinal relief map also controls the fraction of
 // light scattered back at the surface versus transmitted through the plate.
 float grooves=clamp(roughnessFactor/max(roughness,.05)-.855,-.2,.2);
@@ -79,7 +79,7 @@ reflectedLight.directDiffuse*=mix(1.,path,nailBacking*(.26+.74*air));
 
 // Transmit the background beyond the actual fingertip, where the pad can
 // no longer show through. Let the clearcoat reflection remain undimmed.
-const tip=`
+const tip = `
 float facing=saturate(dot(geometryNormal,geometryViewDir));
 float pass=.48*nailClarity/path*smoothstep(1.,1.15,vNailGap.w)*(1.-pow(1.-facing,5.));
 diffuseColor.a*=1.-pass;
@@ -92,82 +92,110 @@ outgoingLight/=1.-pass;
 #endif
 `
 
-export function nailFilm(body,map,thickness){
-  const name=key=>body.jointNames.indexOf(key+(map.side==='left'?'_r':'_l'))*3
-  const wrist=name('hand'),middle=name('middle_01'),index=name('index_01'),little=name('pinky_01')
-  const a=new Vector3(),b=new Vector3()
-  const center=new Vector4(0,0,0,0)
-  const uniforms={skinDisc:{value:center},palmColor:{value:new Color()},edgeDelta:{value:new Vector3()},nailClarity:{value:0},nailBacking:{value:1}}
-  function update(joints,{origin,x,y,z}){
-    if(!joints||Math.min(wrist,middle,index,little)<0||Math.max(wrist,middle,index,little)+2>=joints.length){center.w=0;return}
-    const radius=.7*a.fromArray(joints,index).distanceTo(b.fromArray(joints,little))
-    a.fromArray(joints,wrist).lerp(b.fromArray(joints,middle),.5).sub(origin)
-    center.set(a.dot(x),a.dot(y),a.dot(z),radius)
+export function nailFilm(body, map, thickness) {
+  const name = key => body.jointNames.indexOf(key + (map.side === 'left' ? '_r' : '_l')) * 3
+  const wrist = name('hand'),
+    middle = name('middle_01'),
+    index = name('index_01'),
+    little = name('pinky_01')
+  const a = new Vector3(),
+    b = new Vector3()
+  const center = new Vector4(0, 0, 0, 0)
+  const uniforms = {
+    skinDisc: {value: center},
+    palmColor: {value: new Color()},
+    edgeDelta: {value: new Vector3()},
+    nailClarity: {value: 0},
+    nailBacking: {value: 1},
   }
-  function set(enamel,skin,edge,bed,polish,tint,sheer){
-    films.set(enamel,uniforms)
+  function update(joints, {origin, x, y, z}) {
+    if (
+      !joints ||
+      Math.min(wrist, middle, index, little) < 0 ||
+      Math.max(wrist, middle, index, little) + 2 >= joints.length
+    ) {
+      center.w = 0
+      return
+    }
+    const radius = 0.7 * a.fromArray(joints, index).distanceTo(b.fromArray(joints, little))
+    a.fromArray(joints, wrist).lerp(b.fromArray(joints, middle), 0.5).sub(origin)
+    center.set(a.dot(x), a.dot(y), a.dot(z), radius)
+  }
+  function set(enamel, skin, edge, bed, polish, tint, sheer) {
+    films.set(enamel, uniforms)
     uniforms.palmColor.value.copy(skin)
-    const base=bed.clone().lerp(polish,tint)
-    uniforms.edgeDelta.value.set(edge.r-base.r,edge.g-base.g,edge.b-base.b)
+    const base = bed.clone().lerp(polish, tint)
+    uniforms.edgeDelta.value.set(edge.r - base.r, edge.g - base.g, edge.b - base.b)
     // Additional keratin and opaque polish both attenuate transmission.
-    uniforms.nailClarity.value=Math.min(1,(1-tint)*sheer*Math.exp(1.1*(.45-thickness)))
-    uniforms.nailBacking.value=Math.min(1,2*(1-tint))
-    const transparent=uniforms.nailClarity.value>0
-    if(enamel.transparent!==transparent){
-      enamel.transparent=transparent
-      enamel.needsUpdate=true
+    uniforms.nailClarity.value = Math.min(1, (1 - tint) * sheer * Math.exp(1.1 * (0.45 - thickness)))
+    uniforms.nailBacking.value = Math.min(1, 2 * (1 - tint))
+    const transparent = uniforms.nailClarity.value > 0
+    if (enamel.transparent !== transparent) {
+      enamel.transparent = transparent
+      enamel.needsUpdate = true
     }
   }
-  function compile(shader){
-    Object.assign(shader.uniforms,uniforms)
-    shader.vertexShader=shader.vertexShader.replace('void main() {',`
+  function compile(shader) {
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader = shader.vertexShader.replace(
+      'void main() {',
+      `
       attribute vec4 nailGap;
       uniform vec4 skinDisc;
       varying vec4 vNailGap,vPalm;
       void main() {
         vNailGap=nailGap;
         vPalm=vec4((modelViewMatrix*vec4(skinDisc.xyz,1.)).xyz,skinDisc.w*length(modelViewMatrix[0].xyz));
-    `)
-    const color='#include <color_fragment>',ao='#include <aomap_fragment>',opaque='#include <opaque_fragment>'
-    shader.fragmentShader=shader.fragmentShader
-      .replace('void main() {',functions+'\nvoid main() {')
-      .replace(color,color+'\n'+edge)
-      .replace(ao,layer+'\n'+ao)
-      .replace(opaque,tip+'\n'+opaque)
+    `,
+    )
+    const color = '#include <color_fragment>',
+      ao = '#include <aomap_fragment>',
+      opaque = '#include <opaque_fragment>'
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', functions + '\nvoid main() {')
+      .replace(color, color + '\n' + edge)
+      .replace(ao, layer + '\n' + ao)
+      .replace(opaque, tip + '\n' + opaque)
     cuticleShader(shader)
   }
-  return {compile,set,update}
+  return {compile, set, update}
 }
 
 // Bake the bed transition and normal-incidence transmission into a GLB
 // geometry clone. Keep the camera, reflected lights and palm out of albedo.
-export function portableNailFilm(geometry,enamel){
-  const gap=geometry.getAttribute('nailGap')
-  if(!gap)return
+export function portableNailFilm(geometry, enamel) {
+  const gap = geometry.getAttribute('nailGap')
+  if (!gap) return
   geometry.deleteAttribute('nailGap')
   geometry.deleteAttribute('nailFold')
-  const film=films.get(enamel)
-  if(!film)return // Clay has no film.
-  const rgb=geometry.getAttribute('color'),edge=film.edgeDelta.value
-  const rgba=new BufferAttribute(new Float32Array(rgb.count*4),4)
+  const film = films.get(enamel)
+  if (!film) return // Clay has no film.
+  const rgb = geometry.getAttribute('color'),
+    edge = film.edgeDelta.value
+  const rgba = new BufferAttribute(new Float32Array(rgb.count * 4), 4)
   // The folds share some vertices with the enamel. Keep them opaque.
-  const fold=new Uint8Array(rgb.count)
-  for(const group of geometry.groups)if(group.materialIndex===1){
-    for(let i=group.start;i<group.start+group.count;i++)fold[geometry.index.getX(i)]=1
+  const fold = new Uint8Array(rgb.count)
+  for (const group of geometry.groups)
+    if (group.materialIndex === 1) {
+      for (let i = group.start; i < group.start + group.count; i++) fold[geometry.index.getX(i)] = 1
+    }
+  const material = enamel.clone()
+  material.transparent = false
+  for (let i = 0; i < rgb.count; i++) {
+    const d = gap.getX(i),
+      base = gap.getY(i)
+    const air = 0.69 * smooth(-0.88, 0.88, d) + 0.31 * smooth(-3.2, 3.2, d)
+    const correction = fold[i] ? 0 : 0.95 * (air - base) * gap.getZ(i)
+    const pass = fold[i] ? 0 : 0.48 * film.nailClarity.value * smooth(1, 1.15, gap.getW(i))
+    rgba.setXYZW(
+      i,
+      clamp(rgb.getX(i) + edge.x * correction, 0, 1),
+      clamp(rgb.getY(i) + edge.y * correction, 0, 1),
+      clamp(rgb.getZ(i) + edge.z * correction, 0, 1),
+      1 - pass,
+    )
+    if (rgba.getW(i) < 1) material.transparent = true
   }
-  const material=enamel.clone()
-  material.transparent=false
-  for(let i=0;i<rgb.count;i++){
-    const d=gap.getX(i),base=gap.getY(i)
-    const air=.69*smooth(-.88,.88,d)+.31*smooth(-3.2,3.2,d)
-    const correction=fold[i]?0:.95*(air-base)*gap.getZ(i)
-    const pass=fold[i]?0:.48*film.nailClarity.value*smooth(1,1.15,gap.getW(i))
-    rgba.setXYZW(i,
-      clamp(rgb.getX(i)+edge.x*correction,0,1),
-      clamp(rgb.getY(i)+edge.y*correction,0,1),
-      clamp(rgb.getZ(i)+edge.z*correction,0,1),1-pass)
-    if(rgba.getW(i)<1)material.transparent=true
-  }
-  geometry.setAttribute('color',rgba)
+  geometry.setAttribute('color', rgba)
   return material
 }

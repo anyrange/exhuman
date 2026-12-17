@@ -1,19 +1,19 @@
 import {profileField} from './profile.ts'
-import { shapeNeck } from './neck.ts'
+import {shapeNeck} from './neck.ts'
 // Apply optional measurement offsets to the skeleton and skin before posing.
 // Displacements are in millimetres.
-import { smooth, extent, normals } from '../math/mesh.ts'
-import { tapeSamples, readMeasures } from '../epic/tapes.ts'
-import { point, unit, sub, cross } from './slices.ts'
+import {smooth, extent, normals} from '../math/mesh.ts'
+import {tapeSamples, readMeasures} from '../epic/tapes.ts'
+import {point, unit, sub, cross} from './slices.ts'
 
 const bell = (x, c, r) => smooth(r, 0, Math.abs(x - c))
 function handFrame(data, rest, suffix) {
-  const joint = (key) => point(rest.joints, data.jointNames.indexOf(key + suffix))
+  const joint = key => point(rest.joints, data.jointNames.indexOf(key + suffix))
   const wrist = joint('hand'),
     palm = joint('middle_01')
   const along = unit(sub(palm, wrist)),
     normal = unit(cross(sub(joint('index_01'), joint('pinky_01')), along))
-  return { wrist, palm, along, normal, ankle: joint('foot') }
+  return {wrist, palm, along, normal, ankle: joint('foot')}
 }
 
 export function applySurveyCorrection(data, rest, detail, remeasure = true, neckFit) {
@@ -40,8 +40,8 @@ export function applySurveyCorrection(data, rest, detail, remeasure = true, neck
   const frames = [handFrame(data, rest, '_l'), handFrame(data, rest, '_r')]
   const p = rest.positions.slice(),
     joints = rest.joints.slice()
-  const { anchor } = data
-  const profile=profileField(data,rest,config)
+  const {anchor} = data
+  const profile = profileField(data, rest, config)
   function move(out, i, ax, ay, armJoint = false, joint = false) {
     const x = out[i] * 1000,
       y = out[i + 1] * 1000,
@@ -71,7 +71,7 @@ export function applySurveyCorrection(data, rest, detail, remeasure = true, neck
       : smooth(0.162, 0.246, lateral) * Math.max(smooth(1.1, 1.25, ay), smooth(0.207, 0.303, lateral))
     const yoke = smooth(0.025, 0.179, lateral) * smooth(1.171, 1.401, ay) * smooth(1.515, 1.432, ay)
     const arm = shaft + (1 - shaft) * yoke
-    if(profile)dz+=profile(y,z,arm,lateral,ay,joint)
+    if (profile) dz += profile(y, z, arm, lateral, ay, joint)
     dx += sign * 0.5 * shoulderSpan * arm
     let rise = calfLength * smooth(108, 414, y)
     rise += (pelvisLift - calfLength) * smooth(430, 797, y)
@@ -84,34 +84,35 @@ export function applySurveyCorrection(data, rest, detail, remeasure = true, neck
     if (ay > 1.245 && ay < 1.53 && lateral < 0.11) {
       dy -= sternalDrop * bell(y, 1272, 82) * bell(x, 0, 91) * smooth(-9, 24, z)
     }
-    if (ay > 1.378 && lateral < (config.neckTransition ? .158 : .134)) {
+    if (ay > 1.378 && lateral < (config.neckTransition ? 0.158 : 0.134)) {
       // Keep neck length adjustments off the upper trapezius and clavicle.
       const full = smooth(1.38, 1.482, ay) * smooth(0.134, 0.1, lateral)
-      const neck = smooth(1.385, 1.488, ay) * smooth(.158, .034, lateral)
+      const neck = smooth(1.385, 1.488, ay) * smooth(0.158, 0.034, lateral)
       const head = full + (neck - full) * (config.neckTransition || 0) * smooth(1.542, 1.46, ay)
       dx += ((x * headWidth) / 150) * head
       dz += (((z - 8) * headDepth) / 180) * head
       dy += (((y - 1325) * headHeight) / 220 - 0.5 * shoulderLevel + neckLift) * head
     }
-    if (neckFit && ay > 1.37 && lateral < .16) {
+    if (neckFit && ay > 1.37 && lateral < 0.16) {
       // Translate the jaw and skull rigidly, easing into the neck without
       // dragging the shoulder line down. Use the same field for bind joints.
-      const az = joint ? z * .001 : anchor[i+2]
-      const front = smooth(-.052,.06,az)
-      const seat = smooth(1.427-.042*front,1.568-.078*front,ay) * smooth(.143,.102,lateral)
+      const az = joint ? z * 0.001 : anchor[i + 2]
+      const front = smooth(-0.052, 0.06, az)
+      const seat = smooth(1.427 - 0.042 * front, 1.568 - 0.078 * front, ay) * smooth(0.143, 0.102, lateral)
       dy += (neckFit.length ?? 0) * seat
       if (neckFit.width) {
-        const w = smooth(1.405-.032*front,1.484-.034*front,ay) *
-          smooth(1.544,1.468,ay) * smooth(.117,.054,lateral) * smooth(.06,.02,az)
-        dx += x * .01 * neckFit.width * w
-        dz += (z - 4) * .005 * neckFit.width * w
+        const w =
+          smooth(1.405 - 0.032 * front, 1.484 - 0.034 * front, ay) *
+          smooth(1.544, 1.468, ay) *
+          smooth(0.117, 0.054, lateral) *
+          smooth(0.06, 0.02, az)
+        dx += x * 0.01 * neckFit.width * w
+        dz += (z - 4) * 0.005 * neckFit.width * w
       }
     }
     if (lateral > 0.329 && palmDepth) {
-      const w =
-        (x - f.wrist[0]) * f.along[0] + (y - f.wrist[1]) * f.along[1] + (z - f.wrist[2]) * f.along[2]
-      const d =
-        (x - f.palm[0]) * f.normal[0] + (y - f.palm[1]) * f.normal[1] + (z - f.palm[2]) * f.normal[2]
+      const w = (x - f.wrist[0]) * f.along[0] + (y - f.wrist[1]) * f.along[1] + (z - f.wrist[2]) * f.along[2]
+      const d = (x - f.palm[0]) * f.normal[0] + (y - f.palm[1]) * f.normal[1] + (z - f.palm[2]) * f.normal[2]
       const t = (palmDepth / 29) * smooth(7, 55, w) * smooth(137, 79, w) * d
       dx += t * f.normal[0]
       dy += t * f.normal[1]
@@ -129,9 +130,9 @@ export function applySurveyCorrection(data, rest, detail, remeasure = true, neck
     const arm = /^(upperarm|lowerarm|wrist|hand|middle|index|ring|pinky|thumb|elbow)_/.test(name)
     move(joints, i * 3, rest.joints[i * 3] * anchorScale, rest.joints[i * 3 + 1] * anchorScale, arm, true)
   }
-  if (!remeasure) return {...rest, positions:p, joints, surveyCorrection:true}
+  if (!remeasure) return {...rest, positions: p, joints, surveyCorrection: true}
   const n = normals(p, data.triangles),
-    cm = Float32Array.from(p, (v) => 100 * v)
+    cm = Float32Array.from(p, v => 100 * v)
   const samples = tapeSamples(data, cm, n),
     values = readMeasures(data, samples, cm, rest.raw)
   const [floor, crown] = extent(p)

@@ -1,4 +1,4 @@
-import { angles } from './pose-data.ts'
+import {angles} from './pose-data.ts'
 
 const rows = {
   Body: [
@@ -44,7 +44,7 @@ const rows = {
 const neutral = Object.fromEntries(
   Object.values(rows)
     .flat()
-    .map(([id]) => [id, id === 'height' ? 173 : 0])
+    .map(([id]) => [id, id === 'height' ? 173 : 0]),
 )
 // Momentum is a blank parametric rig. Its controls start at zero offsets.
 export const defaults = Object.freeze(neutral)
@@ -60,9 +60,9 @@ export const controls = Object.freeze(
         max: id === 'height' ? 210 : 100,
         step: 1,
         default: defaults[id],
-      })
-    )
-  )
+      }),
+    ),
+  ),
 )
 export const poses = Object.freeze({
   a: 'A-pose',
@@ -75,7 +75,7 @@ export const poses = Object.freeze({
 })
 export function normalized(values) {
   const u = {}
-  for (const { id, min, max, default: reset } of controls) {
+  for (const {id, min, max, default: reset} of controls) {
     const value = values?.[id]
     u[id] = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : reset
     if (id !== 'height') u[id] *= 0.01
@@ -147,8 +147,8 @@ export function configure(u, pose, p, id) {
         0.103 * u.shoulders -
         0.023 * F +
         Math.max(0, M - 0.7) * 0.22 +
-        cushion
-    )
+        cushion,
+    ),
   )
   const opening = {
     a: Math.max(0, 0.84 * (room - 0.145)),

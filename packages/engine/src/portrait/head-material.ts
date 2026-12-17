@@ -1,96 +1,125 @@
-import {applyLashSlot,setSlot,slotUniforms} from '../studio/material-slots.ts'
+import {applyLashSlot, setSlot, slotUniforms} from '../studio/material-slots.ts'
 import {lashColor} from './lash-color.ts'
 import * as T from 'three'
-import {headAsset,lashTypes,dentalDefaults,lashDefaults} from './head-properties.ts'
+import {headAsset, lashTypes, dentalDefaults, lashDefaults} from './head-properties.ts'
 import epicTables from '../epic/tables.ts'
-const files=epicTables['portrait/head-textures.json']
+const files = epicTables['portrait/head-textures.json']
 
 // The same decoded pixel data may be used by two different viewports.
 // Textures and shaders themselves are owned and disposed by the portrait.
-const images=new Map()
-let loading,ready=false
-async function image(id){
-  const [h,w]=files[id].shape
-  const response=await fetch(headAsset(id+'.png'))
-  if(!response.ok)throw Error('Missing head texture · '+id)
-  const blob=await response.blob()
-  const img=new Image()
-  img.src=URL.createObjectURL(blob)
-  try{await img.decode()}finally{URL.revokeObjectURL(img.src)}
-  if(img.width!==w||img.height!==h)throw Error('Unexpected texture dimensions · '+id)
+const images = new Map()
+let loading,
+  ready = false
+async function image(id) {
+  const [h, w] = files[id].shape
+  const response = await fetch(headAsset(id + '.png'))
+  if (!response.ok) throw Error('Missing head texture · ' + id)
+  const blob = await response.blob()
+  const img = new Image()
+  img.src = URL.createObjectURL(blob)
+  try {
+    await img.decode()
+  } finally {
+    URL.revokeObjectURL(img.src)
+  }
+  if (img.width !== w || img.height !== h) throw Error('Unexpected texture dimensions · ' + id)
   return img
 }
-export async function prepareHeadMaterials(){
-  if(typeof Image==='undefined')return
-  if(!loading)loading=(async()=>{
-    await Promise.all(['albedo','structure','surface','detail',...lashTypes.slice(1)].map(async id=>{
-      images.set(id,await image(id))
-    }))
-    ready=true
-  })().catch(e=>{loading=undefined;throw e})
+export async function prepareHeadMaterials() {
+  if (typeof Image === 'undefined') return
+  if (!loading)
+    loading = (async () => {
+      await Promise.all(
+        ['albedo', 'structure', 'surface', 'detail', ...lashTypes.slice(1)].map(async id => {
+          images.set(id, await image(id))
+        }),
+      )
+      ready = true
+    })().catch(e => {
+      loading = undefined
+      throw e
+    })
   return loading
 }
-function texture(id,srgb=false){
-  const tex=new T.Texture(images.get(id))
-  tex.name=id
-  tex.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace
-  tex.anisotropy=4
-  tex.needsUpdate=true
+function texture(id, srgb = false) {
+  const tex = new T.Texture(images.get(id))
+  tex.name = id
+  tex.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace
+  tex.anisotropy = 4
+  tex.needsUpdate = true
   return tex
 }
 // LOD0 coverage is a linear single-channel mask. Store it as alpha too,
 // so the same coverage is available to clients loading the GLB.
-function coverage(id){
-  const img=images.get(id),{width,height}=img
-  const canvas=Object.assign(document.createElement('canvas'),{width,height})
-  const c=canvas.getContext('2d')
-  c.drawImage(img,0,0)
-  const pixels=c.getImageData(0,0,width,height),d=pixels.data
-  for(let i=0;i<d.length;i+=4){
-    d[i+3]=d[i];d[i]=d[i+1]=d[i+2]=255
+function coverage(id) {
+  const img = images.get(id),
+    {width, height} = img
+  const canvas = Object.assign(document.createElement('canvas'), {width, height})
+  const c = canvas.getContext('2d')
+  c.drawImage(img, 0, 0)
+  const pixels = c.getImageData(0, 0, width, height),
+    d = pixels.data
+  for (let i = 0; i < d.length; i += 4) {
+    d[i + 3] = d[i]
+    d[i] = d[i + 1] = d[i + 2] = 255
   }
-  c.putImageData(pixels,0,0)
-  const t=new T.CanvasTexture(canvas)
-  t.anisotropy=8;t.name=id+' coverage'
+  c.putImageData(pixels, 0, 0)
+  const t = new T.CanvasTexture(canvas)
+  t.anisotropy = 8
+  t.name = id + ' coverage'
   return t
 }
-export const hasHeadMaps=()=>ready
-export function lashTint(settings,color){
-  if(settings)color.fromArray(lashColor(settings))
+export const hasHeadMaps = () => ready
+export function lashTint(settings, color) {
+  if (settings) color.fromArray(lashColor(settings))
 }
-export function lashCards(group,head,updatePositions){
-  const {faces,vertex,uv}=head.layout.lashAtlas
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.BufferAttribute(new Float32Array(vertex.length*3),3).setUsage(T.DynamicDrawUsage))
-  g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setIndex(new T.BufferAttribute(faces,1))
-  const mat=new T.MeshPhysicalMaterial({side:T.DoubleSide,depthWrite:false,transparent:true,alphaTest:.015,specularIntensity:.04})
-  mat.name='Eyelash coverage'
-  const obj=new T.Mesh(g,mat)
-  obj.name='Eyelash cards';obj.visible=false
-  obj.receiveShadow=true
+export function lashCards(group, head, updatePositions) {
+  const {faces, vertex, uv} = head.layout.lashAtlas
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(vertex.length * 3), 3).setUsage(T.DynamicDrawUsage))
+  g.setAttribute('uv', new T.BufferAttribute(uv, 2))
+  g.setIndex(new T.BufferAttribute(faces, 1))
+  const mat = new T.MeshPhysicalMaterial({
+    side: T.DoubleSide,
+    depthWrite: false,
+    transparent: true,
+    alphaTest: 0.015,
+    specularIntensity: 0.04,
+  })
+  mat.name = 'Eyelash coverage'
+  const obj = new T.Mesh(g, mat)
+  obj.name = 'Eyelash cards'
+  obj.visible = false
+  obj.receiveShadow = true
   group.add(obj)
   let selected
   return {
-    update(current,opts){
-      const id=current?.lashStyle,s=opts?.creatorLashes||lashDefaults
-      obj.visible=!!current&&!s.bEnableGrooms&&id!=='none'&&images.has(id)
-      if(!obj.visible)return
-      if(selected!==id){
+    update(current, opts) {
+      const id = current?.lashStyle,
+        s = opts?.creatorLashes || lashDefaults
+      obj.visible = !!current && !s.bEnableGrooms && id !== 'none' && images.has(id)
+      if (!obj.visible) return
+      if (selected !== id) {
         mat.map?.dispose()
-        mat.map=coverage(id)
-        mat.needsUpdate=true
-        selected=id
+        mat.map = coverage(id)
+        mat.needsUpdate = true
+        selected = id
       }
-      mat.roughness=s.Roughness
-      lashTint(s,mat.color)
-      applyLashSlot(mat,opts??{})
-      updatePositions(g,vertex,current.lashes)
+      mat.roughness = s.Roughness
+      lashTint(s, mat.color)
+      applyLashSlot(mat, opts ?? {})
+      updatePositions(g, vertex, current.lashes)
     },
-    dispose(){obj.removeFromParent();g.dispose();mat.map?.dispose();mat.dispose()}
+    dispose() {
+      obj.removeFromParent()
+      g.dispose()
+      mat.map?.dispose()
+      mat.dispose()
+    },
   }
 }
 
-const shader=`
+const shader = `
 uniform vec4 tintTeeth,finishTeeth;
 uniform sampler2D dentalBase;
 uniform sampler2D dentalStructure;
@@ -141,7 +170,7 @@ vec4 dentalColor(vec2 coords,out float spec){
 // Only the studio key has a full shadow map. Restrict direct illumination
 // from all four lamps to the moving aperture of the mouth. This is a local
 // lighting approximation, kept out of the baked base color.
-const occlusion=`
+const occlusion = `
 uniform mat4 modelViewMatrix;
 uniform vec2 opening;
 varying vec3 localMouth;
@@ -153,96 +182,166 @@ float oralLight(vec3 dir){
   return (1.-smoothstep(.55,1.45,boundary))*smoothstep(.03,.4,l.z);
 }
 `
-const shaders=new WeakMap()
-export function dentalMaterial(){
-  const mat=new T.MeshPhysicalMaterial({side:T.DoubleSide,roughness:1,metalness:0,normalMap:texture('detail'),map:texture('albedo',true)})
-  mat.name='Enamel and gums'
-  const uniforms={
+const shaders = new WeakMap()
+export function dentalMaterial() {
+  const mat = new T.MeshPhysicalMaterial({
+    side: T.DoubleSide,
+    roughness: 1,
+    metalness: 0,
+    normalMap: texture('detail'),
+    map: texture('albedo', true),
+  })
+  mat.name = 'Enamel and gums'
+  const uniforms = {
     ...slotUniforms('Teeth'),
-    lipCentre:{value:new T.Vector3()},opening:{value:new T.Vector2()},dentalBase:{value:mat.map},dentalStructure:{value:texture('structure')},dentalSurface:{value:texture('surface')},
-    whiteness:{value:0},gumTone:{value:0},enamelTint:{value:new T.Color()},gingivaTint:{value:new T.Color()},plaqueTint:{value:new T.Color()},plaqueAmount:{value:0}
+    lipCentre: {value: new T.Vector3()},
+    opening: {value: new T.Vector2()},
+    dentalBase: {value: mat.map},
+    dentalStructure: {value: texture('structure')},
+    dentalSurface: {value: texture('surface')},
+    whiteness: {value: 0},
+    gumTone: {value: 0},
+    enamelTint: {value: new T.Color()},
+    gingivaTint: {value: new T.Color()},
+    plaqueTint: {value: new T.Color()},
+    plaqueAmount: {value: 0},
   }
-  shaders.set(mat,uniforms)
-  mat.onBeforeCompile=p=>{
-    Object.assign(p.uniforms,uniforms)
-    p.vertexShader='uniform vec3 lipCentre; varying vec3 localMouth;\n'+p.vertexShader
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nlocalMouth=position-lipCentre;')
-    p.fragmentShader=shader+occlusion+p.fragmentShader
-      .replace('#include <map_fragment>',`
+  shaders.set(mat, uniforms)
+  mat.onBeforeCompile = p => {
+    Object.assign(p.uniforms, uniforms)
+    p.vertexShader =
+      'uniform vec3 lipCentre; varying vec3 localMouth;\n' +
+      p.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalMouth=position-lipCentre;')
+    p.fragmentShader =
+      shader +
+      occlusion +
+      p.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
         float dentistrySpec;
         vec4 enamelLayer=dentalColor(vMapUv,dentistrySpec);
         diffuseColor.rgb*=enamelLayer.rgb;
-      `)
-      .replace('#include <roughnessmap_fragment>',`float roughnessFactor=enamelLayer.a;`)
-      .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
+      `,
+        )
+        .replace('#include <roughnessmap_fragment>', `float roughnessFactor=enamelLayer.a;`)
+        .replace(
+          '#include <lights_physical_fragment>',
+          `#include <lights_physical_fragment>
         vec3 seen=normalize(vViewPosition);
         float dim=smoothstep(0.,.05,dot(reflect(-seen,nonPerturbedNormal),seen));
         material.specularColor*=dentistrySpec*dim;
         material.specularF90*=dentistrySpec*dim;
-      `)
-      .replace('#include <lights_fragment_begin>',T.ShaderChunk.lights_fragment_begin
-        .replace('getDirectionalLightInfo( directionalLight, directLight );',
-          'getDirectionalLightInfo( directionalLight, directLight ); directLight.color*=oralLight(directLight.direction);'))
-      .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+      `,
+        )
+        .replace(
+          '#include <lights_fragment_begin>',
+          T.ShaderChunk.lights_fragment_begin.replace(
+            'getDirectionalLightInfo( directionalLight, directLight );',
+            'getDirectionalLightInfo( directionalLight, directLight ); directLight.color*=oralLight(directLight.direction);',
+          ),
+        )
+        .replace(
+          '#include <lights_fragment_end>',
+          `#include <lights_fragment_end>
         reflectedLight.indirectDiffuse*=mix(.18,.94,smoothstep(-.043,-.004,localMouth.z));
-      `)
+      `,
+        )
   }
   return {
     mat,
-    update(s=dentalDefaults,a,look={}){
-      setSlot(uniforms,'Teeth',look)
-      const top=12104*3,low=12071*3,left=6135*3,right=12074*3
-      uniforms.lipCentre.value.set((a[left]+a[right])/2,(a[top+1]+a[low+1])/2,
-        (a[top+2]+a[low+2])*.35+(a[left+2]+a[right+2])*.15)
-      uniforms.opening.value.set(Math.max(.004,Math.abs(a[left]-a[right])*.54),Math.max(.002,Math.abs(a[top+1]-a[low+1])*.5-.003))
-      uniforms.whiteness.value=s.Whiteness??0
-      uniforms.gumTone.value=s.GumTone??0
+    update(s = dentalDefaults, a, look = {}) {
+      setSlot(uniforms, 'Teeth', look)
+      const top = 12104 * 3,
+        low = 12071 * 3,
+        left = 6135 * 3,
+        right = 12074 * 3
+      uniforms.lipCentre.value.set(
+        (a[left] + a[right]) / 2,
+        (a[top + 1] + a[low + 1]) / 2,
+        (a[top + 2] + a[low + 2]) * 0.35 + (a[left + 2] + a[right + 2]) * 0.15,
+      )
+      uniforms.opening.value.set(
+        Math.max(0.004, Math.abs(a[left] - a[right]) * 0.54),
+        Math.max(0.002, Math.abs(a[top + 1] - a[low + 1]) * 0.5 - 0.003),
+      )
+      uniforms.whiteness.value = s.Whiteness ?? 0
+      uniforms.gumTone.value = s.GumTone ?? 0
       uniforms.enamelTint.value.fromArray(s.TeethColor)
       uniforms.gingivaTint.value.fromArray(s.GumColor)
       uniforms.plaqueTint.value.fromArray(s.PlaqueColor)
-      uniforms.plaqueAmount.value=s.PlaqueAmount
+      uniforms.plaqueAmount.value = s.PlaqueAmount
     },
-    dispose(){
+    dispose() {
       shaders.delete(mat)
-      for(const k of ['dentalBase','dentalStructure','dentalSurface'])uniforms[k].value.dispose()
-      mat.normalMap.dispose();mat.dispose()
-    }
+      for (const k of ['dentalBase', 'dentalStructure', 'dentalSurface']) uniforms[k].value.dispose()
+      mat.normalMap.dispose()
+      mat.dispose()
+    },
   }
 }
 
 // Bake the same editable shader, sampled in DNA UV coordinates, once per
 // export. Color and linear roughness are packed into a single GPU readback.
-export function bakeDental(renderer,material,resolution=2048){
-  const uniforms=shaders.get(material)
-  if(!uniforms)return
-  const size=Math.min(resolution||2048,2048,renderer.capabilities.maxTextureSize)
-  const previous=renderer.getRenderTarget()
-  const target=new T.WebGLRenderTarget(size,size,{depthBuffer:false,stencilBuffer:false})
-  const plane=new T.PlaneGeometry(2,2)
-  const op=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
-    vertexShader:'varying vec2 v; void main(){v=uv;gl_Position=vec4(position,1.);}',
-    fragmentShader:shader+`
+export function bakeDental(renderer, material, resolution = 2048) {
+  const uniforms = shaders.get(material)
+  if (!uniforms) return
+  const size = Math.min(resolution || 2048, 2048, renderer.capabilities.maxTextureSize)
+  const previous = renderer.getRenderTarget()
+  const target = new T.WebGLRenderTarget(size, size, {depthBuffer: false, stencilBuffer: false})
+  const plane = new T.PlaneGeometry(2, 2)
+  const op = new T.ShaderMaterial({
+    uniforms,
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=vec4(position,1.);}',
+    fragmentShader:
+      shader +
+      `
       varying vec2 v;
       void main(){
         float spec;
         vec4 layer=dentalColor(v,spec);
         gl_FragColor=sRGBTransferOETF(layer);
-      }`})
-  const data=new Uint8Array(size*size*4),rough=new Uint8Array(size*size*4)
-  try{
+      }`,
+  })
+  const data = new Uint8Array(size * size * 4),
+    rough = new Uint8Array(size * size * 4)
+  try {
     renderer.setRenderTarget(target)
-    renderer.render(new T.Mesh(plane,op),new T.Camera())
-    renderer.readRenderTargetPixels(target,0,0,size,size,data)
-  }finally{
-    renderer.setRenderTarget(previous);target.dispose();plane.dispose();op.dispose()
+    renderer.render(new T.Mesh(plane, op), new T.Camera())
+    renderer.readRenderTargetPixels(target, 0, 0, size, size, data)
+  } finally {
+    renderer.setRenderTarget(previous)
+    target.dispose()
+    plane.dispose()
+    op.dispose()
   }
-  for(let i=0;i<data.length;i+=4){
-    rough[i]=rough[i+3]=255;rough[i+1]=data[i+3];data[i+3]=255
+  for (let i = 0; i < data.length; i += 4) {
+    rough[i] = rough[i + 3] = 255
+    rough[i + 1] = data[i + 3]
+    data[i + 3] = 255
   }
-  const map=new T.DataTexture(data,size,size),roughnessMap=new T.DataTexture(rough,size,size)
-  map.name='Dental base color';map.colorSpace=T.SRGBColorSpace
-  roughnessMap.name='Dental roughness'
-  map.needsUpdate=roughnessMap.needsUpdate=true
-  const mat=new T.MeshStandardMaterial({name:material.name,map,normalMap:material.normalMap,roughnessMap,metalnessMap:roughnessMap,side:T.DoubleSide})
-  return {mat,dispose(){map.dispose();roughnessMap.dispose();mat.dispose()}}
+  const map = new T.DataTexture(data, size, size),
+    roughnessMap = new T.DataTexture(rough, size, size)
+  map.name = 'Dental base color'
+  map.colorSpace = T.SRGBColorSpace
+  roughnessMap.name = 'Dental roughness'
+  map.needsUpdate = roughnessMap.needsUpdate = true
+  const mat = new T.MeshStandardMaterial({
+    name: material.name,
+    map,
+    normalMap: material.normalMap,
+    roughnessMap,
+    metalnessMap: roughnessMap,
+    side: T.DoubleSide,
+  })
+  return {
+    mat,
+    dispose() {
+      map.dispose()
+      roughnessMap.dispose()
+      mat.dispose()
+    },
+  }
 }

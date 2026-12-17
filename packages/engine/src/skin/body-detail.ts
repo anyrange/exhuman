@@ -3,65 +3,90 @@ import * as T from 'three'
 
 // Share the private 2K body tile between the character and comparisons.
 // Keep the procedural material usable on installations without the skin pack.
-const tiles=new Map()
-async function load(index){
-  const pixels=await readBodyTile(index)
-  if(pixels.length!==2048*2048*4)throw Error('Invalid body detail map')
-  const texture=new T.DataTexture(pixels,2048,2048,T.RGBAFormat)
-  texture.name='Body normal and cavity · 1002 · '+index
-  texture.generateMipmaps=true
-  texture.minFilter=T.LinearMipmapLinearFilter
-  texture.magFilter=T.LinearFilter
-  texture.anisotropy=4
-  texture.needsUpdate=true
+const tiles = new Map()
+async function load(index) {
+  const pixels = await readBodyTile(index)
+  if (pixels.length !== 2048 * 2048 * 4) throw Error('Invalid body detail map')
+  const texture = new T.DataTexture(pixels, 2048, 2048, T.RGBAFormat)
+  texture.name = 'Body normal and cavity · 1002 · ' + index
+  texture.generateMipmaps = true
+  texture.minFilter = T.LinearMipmapLinearFilter
+  texture.magFilter = T.LinearFilter
+  texture.anisotropy = 4
+  texture.needsUpdate = true
   return texture
 }
-export async function acquireBodyDetail(index=2){
-  if(!Number.isInteger(index)||index<0||index>8)throw Error('Invalid body texture index')
-  let entry=tiles.get(index)
-  if(!entry){
-    entry={owners:0,pending:load(index).catch(error=>{
-      tiles.delete(index)
-      console.warn(error.message)
-      return null
-    })}
-    tiles.set(index,entry)
+export async function acquireBodyDetail(index = 2) {
+  if (!Number.isInteger(index) || index < 0 || index > 8) throw Error('Invalid body texture index')
+  let entry = tiles.get(index)
+  if (!entry) {
+    entry = {
+      owners: 0,
+      pending: load(index).catch(error => {
+        tiles.delete(index)
+        console.warn(error.message)
+        return null
+      }),
+    }
+    tiles.set(index, entry)
   }
-  const texture=await entry.pending
-  if(!texture)return null
+  const texture = await entry.pending
+  if (!texture) return null
   entry.owners++
-  let released=false
-  return {texture,index,release(){
-    if(released)return
-    released=true
-    if(--entry.owners===0){tiles.delete(index);texture.dispose()}
-  }}
+  let released = false
+  return {
+    texture,
+    index,
+    release() {
+      if (released) return
+      released = true
+      if (--entry.owners === 0) {
+        tiles.delete(index)
+        texture.dispose()
+      }
+    },
+  }
 }
 
 // Keep the previous tile visible until the new one is ready. A rapid
 // selection change or closing the viewport must never publish a stale map.
-export function bodyTextureSlot(initial,uniform,notify){
-  let current=initial,requested=initial.index,version=0
+export function bodyTextureSlot(initial, uniform, notify) {
+  let current = initial,
+    requested = initial.index,
+    version = 0
   return {
-    async select(index){
-      if(!current||index===requested)return
-      requested=index
-      const ticket=++version
-      if(current.index===index){notify('');return}
-      notify('Loading body texture '+index+'…')
-      const next=await acquireBodyDetail(index)
-      if(version!==ticket){next?.release();return}
-      if(!next){notify('Body texture '+index+' unavailable. Showing '+current.index+'.');return}
-      uniform.value=next.texture
+    async select(index) {
+      if (!current || index === requested) return
+      requested = index
+      const ticket = ++version
+      if (current.index === index) {
+        notify('')
+        return
+      }
+      notify('Loading body texture ' + index + '…')
+      const next = await acquireBodyDetail(index)
+      if (version !== ticket) {
+        next?.release()
+        return
+      }
+      if (!next) {
+        notify('Body texture ' + index + ' unavailable. Showing ' + current.index + '.')
+        return
+      }
+      uniform.value = next.texture
       current.release()
-      current=next
+      current = next
       notify('')
     },
-    dispose(){version++;current?.release();current=null}
+    dispose() {
+      version++
+      current?.release()
+      current = null
+    },
   }
 }
 
-export const bodyDetailGLSL=`
+export const bodyDetailGLSL = `
 #ifdef STUDIO_PREVIEW
 uniform sampler2D bodyDetailMap;
 uniform float bodyDefinition;

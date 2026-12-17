@@ -1,19 +1,20 @@
 import {Vector4} from 'three'
-import {materialSlot,setSlot,slotUniforms} from './material-slots.ts'
+import {materialSlot, setSlot, slotUniforms} from './material-slots.ts'
 
-export function slotSurface(){
-  const uniforms={...slotUniforms('Face','Body'),slotGains:{value:new Vector4(1,1,1,1)}}
-  function update(look){
-    setSlot(uniforms,'Face',look)
-    setSlot(uniforms,'Body',look)
-    const a=materialSlot(look,'Face'),b=materialSlot(look,'Body')
-    uniforms.slotGains.value.set(a?.roughGain??1,a?.specGain??1,b?.roughGain??1,b?.specGain??1)
+export function slotSurface() {
+  const uniforms = {...slotUniforms('Face', 'Body'), slotGains: {value: new Vector4(1, 1, 1, 1)}}
+  function update(look) {
+    setSlot(uniforms, 'Face', look)
+    setSlot(uniforms, 'Body', look)
+    const a = materialSlot(look, 'Face'),
+      b = materialSlot(look, 'Body')
+    uniforms.slotGains.value.set(a?.roughGain ?? 1, a?.specGain ?? 1, b?.roughGain ?? 1, b?.specGain ?? 1)
   }
-  return {uniforms,update}
+  return {uniforms, update}
 }
 // Applied before the opaque outfit and after optional UI inputs, both in the
 // viewport and during UV bake. No extra texture samples are required.
-export const slotSurfaceGLSL=`
+export const slotSurfaceGLSL = `
 uniform vec4 tintFace,tintBody,finishFace,finishBody,slotGains;
 void materialInstance(inout SkinSample s,inout MakeupSample m){
   bool body=vTileUV.x>=.5;

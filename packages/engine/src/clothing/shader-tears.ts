@@ -1,6 +1,6 @@
 // Keep projected marks in the reference frame of tear-pattern.js. The
 // material UV chart can be rotated and may have seams through a mark.
-export const tearGLSL=/* glsl */`
+export const tearGLSL = /* glsl */ `
 #ifdef CLOTH_TEAR
 uniform highp sampler2D g_tearTable;
 uniform highp sampler2DArray g_tearAtlas;
@@ -121,7 +121,7 @@ vec2 tearSlope(vec2 uv,float height){
 #endif
 `
 
-export const applyTearsGLSL=/* glsl */`
+export const applyTearsGLSL = /* glsl */ `
 #ifdef CLOTH_TEAR
   if(g_tearRange.x<g_tearRange.y){
     float side=vTearSupport.z;

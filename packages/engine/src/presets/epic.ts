@@ -1,30 +1,31 @@
 import {readRuntime} from '../epic/package-reader.ts'
 import {readIdentity} from '../epic/identity-files.ts'
-import { projectedState } from '../epic/projection.ts'
+import {projectedState} from '../epic/projection.ts'
 // Keep regional blend masks independent of any stock identity catalog.
-import { gunzipSync } from 'fflate'
-import { createIdentity } from '../dna/identity.ts'
-import { blendFields } from '../epic/regions.ts'
-import { deform } from '../epic/shape.ts'
-import { tapeSamples, readMeasures } from '../epic/tapes.ts'
-import { normals, extent } from '../math/mesh.ts'
-import { createPoser } from '../posing/index.ts'
-import { stanceSolver } from '../epic/stance.ts'
-import { digitAngles } from '../extremities/angles.ts'
-import { createFolds } from '../extremities/folds.ts'
+import {gunzipSync} from 'fflate'
+import {createIdentity} from '../dna/identity.ts'
+import {blendFields} from '../epic/regions.ts'
+import {deform} from '../epic/shape.ts'
+import {tapeSamples, readMeasures} from '../epic/tapes.ts'
+import {normals, extent} from '../math/mesh.ts'
+import {createPoser} from '../posing/index.ts'
+import {stanceSolver} from '../epic/stance.ts'
+import {digitAngles} from '../extremities/angles.ts'
+import {createFolds} from '../extremities/folds.ts'
 
 function check(ok, reason) {
   if (!ok) throw new Error('Creator presets · ' + reason)
 }
-async function read(filename, { signal, directory } = {}) {
+async function read(filename, {signal, directory} = {}) {
   // Explicit offline index-building input stays outside the package API.
   if (directory && typeof window === 'undefined' && globalThis.process?.versions?.node) {
-    const module = 'node:fs/promises', paths = 'node:path'
+    const module = 'node:fs/promises',
+      paths = 'node:path'
     const {readFile} = await import(/* @vite-ignore */ module)
     const {join} = await import(/* @vite-ignore */ paths)
-    return new Uint8Array(await readFile(join(directory,filename),{signal}))
+    return new Uint8Array(await readFile(join(directory, filename), {signal}))
   }
-  return readRuntime('presets/'+filename,{signal})
+  return readRuntime('presets/' + filename, {signal})
 }
 
 function compatible(body) {
@@ -33,7 +34,7 @@ function compatible(body) {
       body.vertexCount === 54412 &&
       body.jointNames.length === 342 &&
       body.rawNames.length === 429,
-    'A matching MetaHuman body rig is required.'
+    'A matching MetaHuman body rig is required.',
   )
 }
 function unpackSnapshot(bytes) {
@@ -41,20 +42,19 @@ function unpackSnapshot(bytes) {
   // full serialized GUI (including 136 pose channels) and 429 shape channels.
   const length = 54412 * 3 + 342 * 7 + 580 + 429
   check(
-    bytes.length === 4 + length * 4 &&
-      new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0) === 0x55454231,
-    'Unsupported body state.'
+    bytes.length === 4 + length * 4 && new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0) === 0x55454231,
+    'Unsupported body state.',
   )
   const storage = new Float32Array(bytes.buffer, bytes.byteOffset + 4, length)
   check(storage.every(Number.isFinite), 'Non-finite snapshot values.')
   let i = 0
-  const take = (n) => storage.subarray(i, (i += n))
+  const take = n => storage.subarray(i, (i += n))
   const positions = take(54412 * 3)
-  const restJoints = Float32Array.from(take(342 * 3), (v) => v * 0.01)
+  const restJoints = Float32Array.from(take(342 * 3), v => v * 0.01)
   const restRotations = take(342 * 4),
     gui = take(580),
     raw = take(429)
-  return { positions, restJoints, restRotations, gui, raw }
+  return {positions, restJoints, restRotations, gui, raw}
 }
 
 // Measurement targets use centimetres at the UI
@@ -63,7 +63,7 @@ function unpackSnapshot(bytes) {
 function savedTargets(body, entry) {
   const active = {}
   for (const [key, target] of Object.entries(entry.targets ?? {})) {
-    const i = body.contours.findIndex((row) => row.name === key || (key === 'Chest' && row.name === 'Bust'))
+    const i = body.contours.findIndex(row => row.name === key || (key === 'Chest' && row.name === 'Bust'))
     check(i >= 0, 'Unknown archived measurement ' + key)
     active[i] = body.contours[i].type === 'Semantic' ? target : Math.fround(target * entry.scale)
   }
@@ -73,7 +73,7 @@ function savedTargets(body, entry) {
 // the picker are calculated through the identical browser evaluation path.
 export async function loadEpicPresetFile(body, entry, options = {}) {
   compatible(body)
-  const { name, kind } = entry
+  const {name, kind} = entry
   check(/^[a-zA-Z0-9_-]+$/.test(name) && ['preset', 'fixed'].includes(kind), 'Invalid preset identifier.')
   const [bytes, deltas] = await Promise.all([
     verified(name + '.bin', entry.size, entry.sha256, options),
@@ -81,7 +81,7 @@ export async function loadEpicPresetFile(body, entry, options = {}) {
   ])
   let file, raw
   if (kind === 'fixed') {
-    file = await readIdentity(body,'body',bytes)
+    file = await readIdentity(body, 'body', bytes)
     check(file.info.fixed === name, 'Incorrect compatibility body.')
     raw = Float32Array.from(body.fitter.fitter.toRaw(file.prior))
   } else {
@@ -92,11 +92,11 @@ export async function loadEpicPresetFile(body, entry, options = {}) {
     // skinning from the unrounded shape vector, then copy all influences
     // before the live editor reuses those arrays for the next character.
     const sourceRaw = Array.from(raw)
-    const neutral = body.evaluate({}, 'a', { prior, sourceRaw, reference: true })
-    const { offsets, weights, jointIds } = neutral.skin
-    const skin = { offsets: offsets.slice(), weights: weights.slice(), jointIds: jointIds.slice() }
-    const mesh = { positions: state.positions, skin }
-    const rig = { variant: 'combined', restJoints: state.restJoints, restRotations: state.restRotations }
+    const neutral = body.evaluate({}, 'a', {prior, sourceRaw, reference: true})
+    const {offsets, weights, jointIds} = neutral.skin
+    const skin = {offsets: offsets.slice(), weights: weights.slice(), jointIds: jointIds.slice()}
+    const mesh = {positions: state.positions, skin}
+    const rig = {variant: 'combined', restJoints: state.restJoints, restRotations: state.restRotations}
     const info = {
       version: entry.version,
       model: entry.model,
@@ -110,10 +110,15 @@ export async function loadEpicPresetFile(body, entry, options = {}) {
       mesh: 'combined_lod0_mesh',
     }
     const zeroDelta = deltas ? () => withoutResidual(body, raw, deltas) : null
-    const identity = createIdentity(projectedState(body, entry), rig, mesh, null, { prior, sourceRaw, zeroDelta, calibrateHead:true })
-    file = { ...identity, gui: state.gui, info }
+    const identity = createIdentity(projectedState(body, entry), rig, mesh, null, {
+      prior,
+      sourceRaw,
+      zeroDelta,
+      calibrateHead: true,
+    })
+    file = {...identity, gui: state.gui, info}
   }
-  const { values, stature } = file.evaluate({}, 'a')
+  const {values, stature} = file.evaluate({}, 'a')
   const id = 'ue:' + name
   const loaded = {
     ...file,
@@ -136,11 +141,16 @@ export async function loadEpicPresetFile(body, entry, options = {}) {
 export async function loadEpicPresets(body, options = {}) {
   compatible(body)
   const maskBytes = await read('regions-v1.bin', options)
-  const unavailable = () => { throw new RangeError('This project requires a retired character preset.') }
+  const unavailable = () => {
+    throw new RangeError('This project requires a retired character preset.')
+  }
   return {
-    entries: [], presets: [], fixed: [],
+    entries: [],
+    presets: [],
+    fixed: [],
     get: () => undefined,
-    load: unavailable, evaluate: unavailable,
+    load: unavailable,
+    evaluate: unavailable,
     ...blendEditor(body, readRegions(gunzipSync(maskBytes))),
   }
 }
@@ -165,8 +175,8 @@ function readRegions(bytes) {
   const ids = new Uint16Array(bytes.buffer, bytes.byteOffset + start + n * 4, n)
   const keys = Object.keys(table)
   check(
-    keys.length === 27 && weights.every((x) => x >= 0 && x <= 1) && ids.every((x) => x < 54412),
-    'Invalid regional tables.'
+    keys.length === 27 && weights.every(x => x >= 0 && x <= 1) && ids.every(x => x < 54412),
+    'Invalid regional tables.',
   )
   for (const row of Object.values(table)) {
     check(row.offset >= 0 && row.count > 0 && row.offset + row.count <= n, 'Invalid regional mask size.')
@@ -174,20 +184,19 @@ function readRegions(bytes) {
   function select(region, symmetry) {
     const chosen = new Set()
     const names = Array.isArray(region) ? region : [region]
-    if (names.includes('Whole')) return { regions: keys, global: true }
+    if (names.includes('Whole')) return {regions: keys, global: true}
     for (const name of names) {
       if (Object.hasOwn(groupPatterns, name)) {
         for (const part of keys) if (groupPatterns[name].test(part)) chosen.add(part)
       } else {
         check(Object.hasOwn(table, name), 'Unknown blend region ' + name)
         chosen.add(name)
-        if (symmetry && /_[lr]$/.test(name))
-          chosen.add(name.slice(0, -1) + (name.endsWith('_l') ? 'r' : 'l'))
+        if (symmetry && /_[lr]$/.test(name)) chosen.add(name.slice(0, -1) + (name.endsWith('_l') ? 'r' : 'l'))
       }
     }
-    return { regions: keys.filter((k) => chosen.has(k)), global: false }
+    return {regions: keys.filter(k => chosen.has(k)), global: false}
   }
-  return { table, weights, ids, keys, select }
+  return {table, weights, ids, keys, select}
 }
 
 async function verified(filename, size, hash, options) {
@@ -196,8 +205,8 @@ async function verified(filename, size, hash, options) {
   if (globalThis.crypto?.subtle) {
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', compressed))
     check(
-      Array.from(digest, (x) => x.toString(16).padStart(2, '0')).join('') === hash,
-      'Incorrect archive for ' + filename
+      Array.from(digest, x => x.toString(16).padStart(2, '0')).join('') === hash,
+      'Incorrect archive for ' + filename,
     )
   }
   return gunzipSync(compressed)
@@ -209,10 +218,8 @@ async function readDeltas(entry, options) {
     j = 342 * 3,
     a = new Float32Array(bytes.buffer, bytes.byteOffset + 4)
   check(
-    v.getUint32(0) === 0x444c5431 &&
-      (a.length === n + j || a.length === 2 * n + j) &&
-      a.every(Number.isFinite),
-    'Invalid offset fields.'
+    v.getUint32(0) === 0x444c5431 && (a.length === n + j || a.length === 2 * n + j) && a.every(Number.isFinite),
+    'Invalid offset fields.',
   )
   return {
     v: a.subarray(0, n),
@@ -240,10 +247,8 @@ function residuals(body, file) {
   let state = blendStates.get(file)
   if (state) return state
   check(
-    file?.raw?.length === 429 &&
-      file.restPositions?.length === 54412 * 3 &&
-      file.restJoints?.length === 342 * 3,
-    'Blending requires a loaded identity or a captured frame.'
+    file?.raw?.length === 429 && file.restPositions?.length === 54412 * 3 && file.restJoints?.length === 342 * 3,
+    'Blending requires a loaded identity or a captured frame.',
   )
   const scale = file.scale ?? 1
   const p = deform(body, file.raw),
@@ -255,16 +260,19 @@ function residuals(body, file) {
   for (let i = 0; i < p.length; i++) p[i] = file.restPositions[i] * cm + (i % 3 === 1 ? lift : 0) - p[i]
   for (let i = 0; i < j.length; i++) j[i] = file.restJoints[i] * cm + (i % 3 === 1 ? lift : 0) - j[i]
   for (const [v, idx] of body.surface) {
-    for (let k = 0; k < 3; k++)
-      j[3 * idx + k] = cm * (file.restJoints[3 * idx + k] - file.restPositions[3 * v + k])
+    for (let k = 0; k < 3; k++) j[3 * idx + k] = cm * (file.restJoints[3 * idx + k] - file.restPositions[3 * v + k])
   }
-  state = { v: p, j, seam: new Float32Array(), scale, floor }
+  state = {v: p, j, seam: new Float32Array(), scale, floor}
   blendStates.set(file, state)
   return state
 }
 function withoutResidual(body, raw, offset) {
-  const {positions,restJoints}=reconstruct(body,raw,{...offset,v:new Float32Array(offset.v.length),j:new Float32Array(offset.j.length)})
-  return {restPositions:Float32Array.from(positions,v=>v*.01),restJoints}
+  const {positions, restJoints} = reconstruct(body, raw, {
+    ...offset,
+    v: new Float32Array(offset.v.length),
+    j: new Float32Array(offset.j.length),
+  })
+  return {restPositions: Float32Array.from(positions, v => v * 0.01), restJoints}
 }
 function reconstruct(body, raw, offset, positions = deform(body, raw), strength = 1) {
   const joints = coreJoints(body, raw)
@@ -281,35 +289,33 @@ function reconstruct(body, raw, offset, positions = deform(body, raw), strength 
   }
   for (const [v, j] of body.surface)
     for (let k = 0; k < 3; k++) joints[3 * j + k] = positions[3 * v + k] + strength * offset.j[3 * j + k]
-  const { scale } = offset
+  const {scale} = offset
   const y = offset.floor ? Math.fround(positions[body.contours[0].vertex[0] * 3 + 1] * scale) : 0
-  for (let i = 0; i < positions.length; i++)
-    positions[i] = Math.fround(positions[i] * scale) - (i % 3 === 1 ? y : 0)
-  for (let i = 3; i < joints.length; i++)
-    joints[i] = (Math.fround(joints[i] * scale) - (i % 3 === 1 ? y : 0)) * 0.01
+  for (let i = 0; i < positions.length; i++) positions[i] = Math.fround(positions[i] * scale) - (i % 3 === 1 ? y : 0)
+  for (let i = 3; i < joints.length; i++) joints[i] = (Math.fround(joints[i] * scale) - (i % 3 === 1 ? y : 0)) * 0.01
   joints.fill(0, 0, 3)
-  return { positions, restJoints: joints }
+  return {positions, restJoints: joints}
 }
 function copySkin(skin) {
-  return { offsets: skin.offsets.slice(), weights: skin.weights.slice(), jointIds: skin.jointIds.slice() }
+  return {offsets: skin.offsets.slice(), weights: skin.weights.slice(), jointIds: skin.jointIds.slice()}
 }
 function capture(body, description, data) {
-  const { id, name, kind, faceId, scale, floor, head } = description
-  const { raw, positions, restJoints, restRotations } = data
+  const {id, name, kind, faceId, scale, floor, head} = description
+  const {raw, positions, restJoints, restRotations} = data
   const sourceRaw = Array.from(raw),
     prior = Array.from(body.fitter.fitter.fromRaw(raw))
   // Captured frames and blends already carry the evaluated binding.
-  const skin = data.skin ?? copySkin(body.evaluate({}, 'a', { prior, sourceRaw, reference: true }).skin)
-  const mesh = { positions, skin }
-  const rig = { variant: 'combined', restJoints, restRotations }
-  const identity = createIdentity(
-    projectedState(body, { name, faceId, scale, floor, head }),
-    rig,
-    mesh,
-    null,
-    { prior, sourceRaw, zeroDelta:data.zeroDelta, calibrateHead:true, keepSnapshot:kind==='archive' }
-  )
-  const { values, stature } = identity.evaluate({}, 'a')
+  const skin = data.skin ?? copySkin(body.evaluate({}, 'a', {prior, sourceRaw, reference: true}).skin)
+  const mesh = {positions, skin}
+  const rig = {variant: 'combined', restJoints, restRotations}
+  const identity = createIdentity(projectedState(body, {name, faceId, scale, floor, head}), rig, mesh, null, {
+    prior,
+    sourceRaw,
+    zeroDelta: data.zeroDelta,
+    calibrateHead: true,
+    keepSnapshot: kind === 'archive',
+  })
+  const {values, stature} = identity.evaluate({}, 'a')
   return {
     ...identity,
     id,
@@ -333,14 +339,14 @@ function capture(body, description, data) {
     },
   }
 }
-function fromFrame(body, m, { id = 'frame', name = id, faceId = null, head, scale = 1, floor } = {}) {
+function fromFrame(body, m, {id = 'frame', name = id, faceId = null, head, scale = 1, floor} = {}) {
   check(
     m?.restPositions?.length === 54412 * 3 &&
       m.restJoints?.length === 342 * 3 &&
       m.restRotations?.length === 342 * 4 &&
       m.raw?.length === 429 &&
       m.skin,
-    'A complete fitted model is required to capture a frame.'
+    'A complete fitted model is required to capture a frame.',
   )
   const heel = body.contours[0].vertex[0] * 3 + 1
   const desc = {
@@ -354,7 +360,7 @@ function fromFrame(body, m, { id = 'frame', name = id, faceId = null, head, scal
   }
   const data = {
     raw: Float32Array.from(m.raw),
-    positions: Float64Array.from(m.restPositions, (v) => v * 100),
+    positions: Float64Array.from(m.restPositions, v => v * 100),
     restJoints: m.restJoints.slice(),
     restRotations: m.restRotations.slice(),
     skin: copySkin(m.skin),
@@ -406,7 +412,7 @@ function isBaseHead(head, source) {
   ]) {
     if (differs(head[key])) return false
   }
-  return ['globalDelta', 'detailScale', 'scale'].every((key) => (head[key] ?? 1) === 1)
+  return ['globalDelta', 'detailScale', 'scale'].every(key => (head[key] ?? 1) === 1)
 }
 // The welded face belongs to the 54,412-vertex body. Eyes, teeth and lashes
 // have separate topology. Interpolate their template-frame positions as well,
@@ -421,7 +427,7 @@ function template(body, preset) {
     cache = new Map()
     faceTemplates.set(head, cache)
   }
-  if (!cache.has(preset)) cache.set(preset, head.apply({ positions: body.anchor }, { preset }).head)
+  if (!cache.has(preset)) cache.set(preset, head.apply({positions: body.anchor}, {preset}).head)
   return cache.get(preset)
 }
 function mixture(file) {
@@ -430,7 +436,7 @@ function mixture(file) {
 function mixFaces(source, active, enabled) {
   const out = new Map(mixture(source))
   if (!enabled) return out
-  for (const { file, alpha } of active) {
+  for (const {file, alpha} of active) {
     for (const [key, w] of out) out.set(key, w * (1 - alpha))
     for (const [key, w] of mixture(file)) out.set(key, (out.get(key) ?? 0) + alpha * w)
   }
@@ -448,7 +454,7 @@ function blendAttachments(body, desc, composition) {
       mixed = parts[0][0]
       return
     }
-    mixed = { ...base }
+    mixed = {...base}
     for (const key of attachmentKeys) {
       const dst = new Float32Array(base[key].length)
       for (const [item, w] of parts) {
@@ -463,7 +469,7 @@ function blendAttachments(body, desc, composition) {
     values()
     if (!edited || edited === base) return mixed
     if (mixed === base) return edited
-    const adjusted = { ...edited }
+    const adjusted = {...edited}
     for (const key of attachmentKeys) {
       const p = edited[key],
         r = base[key],
@@ -477,13 +483,13 @@ function blendAttachments(body, desc, composition) {
 }
 function blendFile(body, desc, data, composition) {
   const attach = blendAttachments(body, desc, composition)
-  const { pose, finish } = previewRig(body)
-  const { raw, positions: cm, restJoints: joints, restRotations: rotations } = data
-  const { id, name, kind, faceId, scale, floor } = desc
+  const {pose, finish} = previewRig(body)
+  const {raw, positions: cm, restJoints: joints, restRotations: rotations} = data
+  const {id, name, kind, faceId, scale, floor} = desc
   const positions = new Float32Array(cm.length)
   for (let i = 0; i < cm.length; i++) positions[i] = cm[i] * 0.01
   const n = normals(positions, body.triangles)
-  const measured=body.native?.measure?.(cm,raw)
+  const measured = body.native?.measure?.(cm, raw)
   const samples = measured?.samples || tapeSamples(body, cm, n)
   const values = measured?.values || readMeasures(body, samples, cm, raw)
   const [lo, hi] = extent(cm),
@@ -491,15 +497,14 @@ function blendFile(body, desc, data, composition) {
   const space = body.fitter.fitter,
     x = space.fromRaw(raw)
   const globals = Float32Array.from(space.globalFor(raw))
-  const rest = { x, raw, positions, joints, rotations, normals: n, samples, values, stature, globals }
+  const rest = {x, raw, positions, joints, rotations, normals: n, samples, values, stature, globals}
   const skin = copySkin(pose(rest, 'a', {}).skin)
   let regular
   function evaluate(targets = {}, poseId = 'a', opts = {}) {
-    const { blend, prior, sourceRaw, ...options } = opts
+    const {blend, prior, sourceRaw, ...options} = opts
     // The integration may forward the source's blend descriptor, raw basis
     // and prior. Applying them again would overwrite the new starting body.
-    const h =
-      options.head ?? desc.head ?? (body.head?.nativePresets?.[faceId] ? { preset: faceId } : undefined)
+    const h = options.head ?? desc.head ?? (body.head?.nativePresets?.[faceId] ? {preset: faceId} : undefined)
     const joined = !!(options.coupledFace && h && body.head?.direct)
     if (
       (regular && !joined && !options.bodyStateOnly) ||
@@ -511,21 +516,27 @@ function blendFile(body, desc, data, composition) {
       differs(options.digits) ||
       (!joined && !options.bodyStateOnly && (options.inspectTeeth || !isBaseHead(h, desc)))
     ) {
-      regular ??= capture(body, desc, { ...data, skin })
+      regular ??= capture(body, desc, {...data, skin})
       const frame = regular.evaluate(targets, poseId, options)
       if (frame.head?.coupled || options.bodyStateOnly) return frame
       const head = attach(frame.head)
-      return { ...frame, head, rest: { ...frame.rest, head } }
+      return {...frame, head, rest: {...frame.rest, head}}
     }
     // With no subsequent body edits we already have the exact reconstructed
     // surface. Avoid refitting a second identity on every pointer sample.
-    const projected = joined ? body.head.couple(rest,h,!!options.inspectTeeth,options.posePreview?.face) : rest
-    const head = joined ? projected.head : options.bodyStateOnly ? undefined :
-      attach(desc.head && body.head ? body.head.apply(rest, desc.head).head : null)
+    const projected = joined ? body.head.couple(rest, h, !!options.inspectTeeth, options.posePreview?.face) : rest
+    const head = joined
+      ? projected.head
+      : options.bodyStateOnly
+        ? undefined
+        : attach(desc.head && body.head ? body.head.apply(rest, desc.head).head : null)
     const posed = options.digits
-      ? { ...options, angles: digitAngles(options.digits, options.angles, poseId, options.amount) }
+      ? {...options, angles: digitAngles(options.digits, options.angles, poseId, options.amount)}
       : options
-    const out = finish(pose(projected, poseId, posed), options.digits, {rest:projected,ground:options.ground!==false})
+    const out = finish(pose(projected, poseId, posed), options.digits, {
+      rest: projected,
+      ground: options.ground !== false,
+    })
     // The poser is shared. Never allow another identity's evaluation to
     // overwrite a returned comparison frame or exported buffer.
     const world = out.positions.slice()
@@ -540,7 +551,7 @@ function blendFile(body, desc, data, composition) {
       restJoints: projected.joints,
       restRotations: rotations,
       skin,
-      rest: { ...projected, head },
+      rest: {...projected, head},
       head,
       values,
       samples,
@@ -582,7 +593,7 @@ function blendFile(body, desc, data, composition) {
 // surface displacement. Controls lerp in donor order, while authored
 // residuals add relative to the starting body (see mix below).
 function dragFields(body, masks, base, donors, op, mix, strength) {
-  const { regions, global } = masks.select(op.region ?? 'Whole', op.symmetry ?? true)
+  const {regions, global} = masks.select(op.region ?? 'Whole', op.symmetry ?? true)
   const channels = []
   for (const name of regions) {
     const row = masks.table[name]
@@ -591,10 +602,10 @@ function dragFields(body, masks, base, donors, op, mix, strength) {
   }
   const original = residuals(body, base)
   const fields = (raw, offset, points) => {
-    const {positions, restJoints} = reconstruct(body, raw, {...offset, scale:1}, points, strength)
+    const {positions, restJoints} = reconstruct(body, raw, {...offset, scale: 1}, points, strength)
     // Store both fields together so a single pass blends surface and bind.
     const out = new Float32Array(positions.length + restJoints.length)
-    for (let i = 0; i < positions.length; i++) out[i] = positions[i] * .01
+    for (let i = 0; i < positions.length; i++) out[i] = positions[i] * 0.01
     out.set(restJoints, positions.length)
     return out
   }
@@ -603,7 +614,7 @@ function dragFields(body, masks, base, donors, op, mix, strength) {
   const endpoints = donors.map(file => {
     const raw = base.raw.slice()
     for (const i of channels) raw[i] = file.raw[i]
-    const {result} = mix(base, [{file, weight:1}], op)
+    const {result} = mix(base, [{file, weight: 1}], op)
     const points = deform(body, raw)
     const target = fields(raw, original, points.slice())
     const extra = fields(raw, result, points)
@@ -613,9 +624,10 @@ function dragFields(body, masks, base, donors, op, mix, strength) {
       if (donors.length > 1 && Math.abs(extra[i]) > 1e-6) linear = false
       target[i] -= start[i]
     }
-    return {raw, target, extra, scale:result.scale}
+    return {raw, target, extra, scale: result.scale}
   })
-  const f = Math.fround, out = new Float32Array(start.length)
+  const f = Math.fround,
+    out = new Float32Array(start.length)
   function controls(sources) {
     const raw = base.raw.slice()
     let scale = original.scale
@@ -636,12 +648,13 @@ function dragFields(body, masks, base, donors, op, mix, strength) {
     for (let k = sources.length - 1; k >= 0; k--) {
       const w = f(sources[k].weight)
       if (!w) continue
-      const {target, extra} = endpoints[k], amount = w * remaining
+      const {target, extra} = endpoints[k],
+        amount = w * remaining
       for (let i = 0; i < out.length; i++) out[i] += amount * target[i] + w * extra[i]
       remaining *= 1 - w
     }
     const split = body.vertexCount * 3
-    return {...controls(sources), positions:out.subarray(0, split), restJoints:out.subarray(split)}
+    return {...controls(sources), positions: out.subarray(0, split), restJoints: out.subarray(split)}
   }
   return {linear, sample, controls}
 }
@@ -650,7 +663,7 @@ function dragFields(body, masks, base, donors, op, mix, strength) {
 // mix and pose it using the starting skin binding for this drag. The
 // settled soft tissue and the face tooling run again on the exact release.
 function dragPose(body, file, frame, strength) {
-  const { pose, finish } = previewRig(body)
+  const {pose, finish} = previewRig(body)
   const delta = (a, b) => {
     const out = new Float32Array(a.length)
     for (let i = 0; i < out.length; i++) out[i] = a[i] - b[i]
@@ -662,27 +675,36 @@ function dragPose(body, file, frame, strength) {
   let reference = file
   if (strength !== 1) {
     const {positions, restJoints} = reconstruct(body, file.raw, residuals(body, file), undefined, strength)
-    for (let i = 0; i < positions.length; i++) positions[i] *= .01
-    reference = {restPositions:positions, restJoints}
+    for (let i = 0; i < positions.length; i++) positions[i] *= 0.01
+    reference = {restPositions: positions, restJoints}
   }
   const surface = delta(frame.restPositions, reference.restPositions)
   const bind = delta(frame.restJoints, reference.restJoints)
   const normal = new Float32Array(surface.length)
   let settled
-  return ({ raw, scale, positions, restJoints }, poseId, options) => {
-    const { digits, angles, amount, ground } = options
-    const posed = digits ? { ...options, angles: digitAngles(digits, angles, poseId, amount) } : options
-    const place = rest => finish(pose(rest, poseId, { ...posed, previewSkin }), digits, {rest, ground})
+  return ({raw, scale, positions, restJoints}, poseId, options) => {
+    const {digits, angles, amount, ground} = options
+    const posed = digits ? {...options, angles: digitAngles(digits, angles, poseId, amount)} : options
+    const place = rest => finish(pose(rest, poseId, {...posed, previewSkin}), digits, {rest, ground})
     // Measure once against the same poser, including its grounding and folds.
     settled ??= delta(frame.positions, place(frame.rest).positions)
     for (let i = 0; i < positions.length; i++) positions[i] = positions[i] * scale + surface[i]
     for (let i = 0; i < restJoints.length; i++) restJoints[i] = restJoints[i] * scale + bind[i]
     const globals = Float32Array.from(body.fitter.fitter.globalFor(raw))
-    const rest = { ...frame.rest, positions, joints: restJoints, globals, raw }
+    const rest = {...frame.rest, positions, joints: restJoints, globals, raw}
     const out = place(rest)
     for (let i = 0; i < settled.length; i++) out.positions[i] += settled[i]
-    return { ...frame, ...out, raw, globals, rest, restPositions: positions, restJoints, blendPreview:true,
-      normals: normals(out.positions, body.triangles, normal) }
+    return {
+      ...frame,
+      ...out,
+      raw,
+      globals,
+      rest,
+      restPositions: positions,
+      restJoints,
+      blendPreview: true,
+      normals: normals(out.positions, body.triangles, normal),
+    }
   }
 }
 
@@ -699,9 +721,14 @@ function posedTargets(body, donors, sample, controls, render, initial) {
     if (!start) {
       const zero = initial ?? render(sample([]), poseId, options)
       start = copy(zero)
-      live = {...zero, ...copy(zero), blendPreview:true,
-        rotations:zero.rotations.slice(), skinMatrices:zero.skinMatrices?.slice() ?? null,
-        poseEuler:zero.poseEuler?.slice()}
+      live = {
+        ...zero,
+        ...copy(zero),
+        blendPreview: true,
+        rotations: zero.rotations.slice(),
+        skinMatrices: zero.skinMatrices?.slice() ?? null,
+        poseEuler: zero.poseEuler?.slice(),
+      }
     }
     const {raw} = controls(sources)
     for (const key of keys) live[key].set(start[key])
@@ -716,30 +743,28 @@ function posedTargets(body, donors, sample, controls, render, initial) {
         targets.set(donor, end)
       }
       for (const key of keys) {
-        const a = live[key], b = end[key]
+        const a = live[key],
+          b = end[key]
         for (let i = 0; i < a.length; i++) a[i] += w * (b[i] - a[i])
       }
     }
     const globals = Float32Array.from(body.fitter.fitter.globalFor(raw))
-    const rest = {...live.rest, positions:live.restPositions, joints:live.restJoints, raw, globals}
+    const rest = {...live.rest, positions: live.restPositions, joints: live.restJoints, raw, globals}
     return {...live, raw, globals, rest}
   }
 }
 
 function blendEditor(body, masks) {
-  const { table, keys, select } = masks
+  const {table, keys, select} = masks
   function mix(source, sources, options) {
-    const { type = 'Both', region = 'Whole', symmetry = true, sourceFrame } = options
+    const {type = 'Both', region = 'Whole', symmetry = true, sourceFrame} = options
     const active = []
     for (const row of sources) {
       const w = row?.weight
       if (w === undefined || w === null || w === 0) continue
       check(Number.isFinite(w) && w > 0 && w <= 1, 'Blend weights must lie between 0 and 1.')
-      check(
-        row.file?.raw?.length === 429 && row.file.restPositions,
-        'Each weighted source must be an opened identity.'
-      )
-      active.push({ file: row.file, alpha: Math.fround(w), offset: residuals(body, row.file) })
+      check(row.file?.raw?.length === 429 && row.file.restPositions, 'Each weighted source must be an opened identity.')
+      active.push({file: row.file, alpha: Math.fround(w), offset: residuals(body, row.file)})
     }
     if (!active.length) return null
     check(['Both', 'Shape', 'Skeleton'].includes(type), 'Unexpected blend type ' + type)
@@ -754,9 +779,10 @@ function blendEditor(body, masks) {
         head: options.head,
       })
     const base = residuals(body, source)
-    const result = body.native?.blendRegions?.(masks, source, base, active, region, symmetry, type)
-      ?? blendFields(masks, source, base, active, selection, type)
-    return { source, active, raw:result.raw, result, shape:type !== 'Skeleton', selection }
+    const result =
+      body.native?.blendRegions?.(masks, source, base, active, region, symmetry, type) ??
+      blendFields(masks, source, base, active, selection, type)
+    return {source, active, raw: result.raw, result, shape: type !== 'Skeleton', selection}
   }
   function previewBlend(base, file, frame, donors, op, strength = 1) {
     const {linear, sample, controls} = dragFields(body, masks, base, donors, op, mix, strength)
@@ -770,11 +796,11 @@ function blendEditor(body, masks) {
   function blend(base, sources = [], options = {}) {
     const fields = mix(base, sources, options)
     if (!fields) return base
-    const { source, active, raw, result, shape, selection } = fields
+    const {source, active, raw, result, shape, selection} = fields
     // All 29 source body states carry the same neutral patch vector.
     // Their facial detail lives in the vertex deltas.
     const data = reconstruct(body, raw, result)
-    data.zeroDelta=()=>withoutResidual(body,raw,result)
+    data.zeroDelta = () => withoutResidual(body, raw, result)
     const description = {
       id: source.id,
       name: source.name,
@@ -785,24 +811,20 @@ function blendEditor(body, masks) {
       head: options.head ?? source.baselineHead,
     }
     const composition = mixFaces(source, active, shape && selection.regions.includes('head'))
-    const file = blendFile(
-      body,
-      description,
-      { ...data, raw, restRotations: source.restRotations.slice() },
-      composition
-    )
+    const file = blendFile(body, description, {...data, raw, restRotations: source.restRotations.slice()}, composition)
     faceMixtures.set(file, composition)
     blendStates.set(file, result)
     return file
   }
   return {
     regions: keys,
-    landmarks: Object.fromEntries(keys.map((k) => [k, table[k].landmark ?? -1])),
+    landmarks: Object.fromEntries(keys.map(k => [k, table[k].landmark ?? -1])),
     groups: ['Whole', ...Object.keys(groupPatterns)],
     fromFrame: (m, opts) => fromFrame(body, m, opts),
-    blend, previewBlend,
+    blend,
+    previewBlend,
   }
 }
 
 // The archive uses the same unscaled residuals as regional blends.
-export { capture as captureState, residuals, reconstruct, withoutResidual, savedTargets }
+export {capture as captureState, residuals, reconstruct, withoutResidual, savedTargets}

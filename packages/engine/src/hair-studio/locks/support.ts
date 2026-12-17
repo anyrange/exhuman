@@ -1,33 +1,50 @@
-import {cell,origin,size} from '../contact.ts'
+import {cell, origin, size} from '../contact.ts'
 
-export const [supportWidth,supportHeight]=size
-export const supportBytes=supportWidth*supportHeight*4
-const scale=64,bias=32768,clearance=.8,passes=3,maxStep=6
-export const chordLength=.026
-const chordMargin=.3,chordLimit=.012,chordSlope=.55,chordBlend=.0005
-const [ox,oy,oz]=origin
-const {min,max,round}=Math
+export const [supportWidth, supportHeight] = size
+export const supportBytes = supportWidth * supportHeight * 4
+const scale = 64,
+  bias = 32768,
+  clearance = 0.8,
+  passes = 3,
+  maxStep = 6
+export const chordLength = 0.026
+const chordMargin = 0.3,
+  chordLimit = 0.012,
+  chordSlope = 0.55,
+  chordBlend = 0.0005
+const [ox, oy, oz] = origin
+const {min, max, round} = Math
 
 // Two ordered depth bounds per raster column. 1/64 cell = 93.75 microns,
 // big-endian RG and BA. The reversed pair (65535,0) denotes empty space.
 // Retain seam vertices from the solver and extend steep shoulders by a cell
 // so chords spanning two projected points do not cut across a raised edge.
 // The depth penalties taper this extension, leaving flat areas unchanged.
-export function packSupport(near,far,target=new Uint8Array(supportBytes),offset=0){
-  if(offset<0||offset+supportBytes>target.length)throw Error('Invalid hair support destination')
-  const w=supportWidth
-  for(let y=0,i=0,j=offset;y<supportHeight;y++){
-    const above=y>0?-w:0,below=y<supportHeight-1?w:0
-    for(let x=0;x<w;x++,i++,j+=4){
-      const l=x>0?i-1:i,r=x<w-1?i+1:i
-      const n=min(near[i],min(near[l],near[r],near[i+above],near[i+below])+.125,
-        min(near[l+above],near[l+below],near[r+above],near[r+below])+.4375)
-      const f=max(far[i],max(far[l],far[r],far[i+above],far[i+below])-.125,
-        max(far[l+above],far[l+below],far[r+above],far[r+below])-.4375)
-      const a=max(0,min(65535,round(n*scale)+bias))
-      const b=max(0,min(65535,round(f*scale)+bias))
-      target[j]=a>>8;target[j+1]=a
-      target[j+2]=b>>8;target[j+3]=b
+export function packSupport(near, far, target = new Uint8Array(supportBytes), offset = 0) {
+  if (offset < 0 || offset + supportBytes > target.length) throw Error('Invalid hair support destination')
+  const w = supportWidth
+  for (let y = 0, i = 0, j = offset; y < supportHeight; y++) {
+    const above = y > 0 ? -w : 0,
+      below = y < supportHeight - 1 ? w : 0
+    for (let x = 0; x < w; x++, i++, j += 4) {
+      const l = x > 0 ? i - 1 : i,
+        r = x < w - 1 ? i + 1 : i
+      const n = min(
+        near[i],
+        min(near[l], near[r], near[i + above], near[i + below]) + 0.125,
+        min(near[l + above], near[l + below], near[r + above], near[r + below]) + 0.4375,
+      )
+      const f = max(
+        far[i],
+        max(far[l], far[r], far[i + above], far[i + below]) - 0.125,
+        max(far[l + above], far[l + below], far[r + above], far[r + below]) - 0.4375,
+      )
+      const a = max(0, min(65535, round(n * scale) + bias))
+      const b = max(0, min(65535, round(f * scale) + bias))
+      target[j] = a >> 8
+      target[j + 1] = a
+      target[j + 2] = b >> 8
+      target[j + 3] = b
     }
   }
   return target
@@ -36,7 +53,7 @@ export function packSupport(near,far,target=new Uint8Array(supportBytes),offset=
 // The four corner depths form a bilinear signed gap. Blend surfaces in Z
 // before limiting their range. Clamp first at a changing silhouette so a
 // missing endpoint cannot pull a moving shoulder out to infinity.
-export const supportGLSL=`
+export const supportGLSL = `
 uniform bool checkSupport;
 uniform highp sampler2D supportA,supportB;
 uniform float supportMix;
@@ -76,7 +93,7 @@ vec3 drapeSupport(vec3 p,float margin,float limit){
   if(p.y>1.53)return p;
   for(int pass=0;pass<${passes};pass++){
     vec3 q=(p-vec3(${origin.join(',')}))/${cell};
-    if(any(lessThan(q,vec3(1.)))||any(greaterThanEqual(q,vec3(${size.map(n=>n-2+'.').join(',')}))))break;
+    if(any(lessThan(q,vec3(1.)))||any(greaterThanEqual(q,vec3(${size.map(n => n - 2 + '.').join(',')}))))break;
     vec4 s=supportSample(q);
     if(s.w>=margin)break;
     float stepSize=min(limit,(margin-s.w)/max(.75,length(s.xyz)));
@@ -92,7 +109,12 @@ vec3 drapeMoving(vec3 p){
 // A long span can cut through a fold even when both endpoints are clear.
 // Grow an extra row from the second endpoint, leaving it degenerate when
 // no correction is needed. Neither the 24 fitted points nor their IDs move.
-export function spanProjection({length=chordLength,margin=chordMargin,limit=chordLimit,slope=chordSlope}={}){
+export function spanProjection({
+  length = chordLength,
+  margin = chordMargin,
+  limit = chordLimit,
+  slope = chordSlope,
+} = {}) {
   return `
 vec3 drapeSpan(vec3 a,vec3 b,out float weight){
   weight=0.;
@@ -108,70 +130,96 @@ vec3 drapeSpan(vec3 a,vec3 b,out float weight){
 }
 `
 }
-export const spanGLSL=spanProjection()
+export const spanGLSL = spanProjection()
 
 // CPU mirror for pose diagnostics. p is in the same head-local frame as the
 // shader. Only shader code runs per follower during playback.
-function sample(a,b,mix,x,y,z){
-  const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j
-  const d=[],side=[]
-  let inside=true
-  for(let corner=0;corner<4;corner++){
-    const k=((i+(corner&1))+(j+(corner>>1))*supportWidth)*4
-    let lo=(a[k]*256+a[k+1]-bias)/scale-z,hi=z-(a[k+2]*256+a[k+3]-bias)/scale
-    if(mix>0){
-      let l=(b[k]*256+b[k+1]-bias)/scale-z,h=z-(b[k+2]*256+b[k+3]-bias)/scale
-      if(mix<1&&(lo>-hi||l>-h)){
-        lo=max(-1,min(1,lo));hi=max(-1,min(1,hi))
-        l=max(-1,min(1,l));h=max(-1,min(1,h))
+function sample(a, b, mix, x, y, z) {
+  const i = Math.floor(x),
+    j = Math.floor(y),
+    u = x - i,
+    v = y - j
+  const d = [],
+    side = []
+  let inside = true
+  for (let corner = 0; corner < 4; corner++) {
+    const k = (i + (corner & 1) + (j + (corner >> 1)) * supportWidth) * 4
+    let lo = (a[k] * 256 + a[k + 1] - bias) / scale - z,
+      hi = z - (a[k + 2] * 256 + a[k + 3] - bias) / scale
+    if (mix > 0) {
+      let l = (b[k] * 256 + b[k + 1] - bias) / scale - z,
+        h = z - (b[k + 2] * 256 + b[k + 3] - bias) / scale
+      if (mix < 1 && (lo > -hi || l > -h)) {
+        lo = max(-1, min(1, lo))
+        hi = max(-1, min(1, hi))
+        l = max(-1, min(1, l))
+        h = max(-1, min(1, h))
       }
-      lo+=(l-lo)*mix;hi+=(h-hi)*mix
+      lo += (l - lo) * mix
+      hi += (h - hi) * mix
     }
-    d[corner]=max(lo,hi)
-    side[corner]=hi>=lo?1:-1
-    if(d[corner]>=0)inside=false
+    d[corner] = max(lo, hi)
+    side[corner] = hi >= lo ? 1 : -1
+    if (d[corner] >= 0) inside = false
   }
-  if(!inside)for(let k=0;k<4;k++){
-    if(Math.abs(d[k])>=1)side[k]=0
-    d[k]=max(-1,min(1,d[k]))
-  }
-  const interpolate=r=>(1-v)*((1-u)*r[0]+u*r[1])+v*((1-u)*r[2]+u*r[3])
-  return [(1-v)*(d[1]-d[0])+v*(d[3]-d[2]),(1-u)*(d[2]-d[0])+u*(d[3]-d[1]),
-    interpolate(side),interpolate(d)]
+  if (!inside)
+    for (let k = 0; k < 4; k++) {
+      if (Math.abs(d[k]) >= 1) side[k] = 0
+      d[k] = max(-1, min(1, d[k]))
+    }
+  const interpolate = r => (1 - v) * ((1 - u) * r[0] + u * r[1]) + v * ((1 - u) * r[2] + u * r[3])
+  return [
+    (1 - v) * (d[1] - d[0]) + v * (d[3] - d[2]),
+    (1 - u) * (d[2] - d[0]) + u * (d[3] - d[1]),
+    interpolate(side),
+    interpolate(d),
+  ]
 }
-function project(p,offset,a,b,mix,margin,limit){
-  if(p[offset+1]>1.53)return false
-  let moved=false
-  for(let pass=0;pass<passes;pass++){
-    const x=(p[offset]-ox)/cell,y=(p[offset+1]-oy)/cell,z=(p[offset+2]-oz)/cell
-    if(x<1||x>=size[0]-2||y<1||y>=size[1]-2||z<1||z>=size[2]-2)break
-    const s=sample(a,b,mix,x,y,z)
-    if(s[3]>=margin)break
-    const g=Math.sqrt(s[0]*s[0]+s[1]*s[1]+s[2]*s[2])
-    const step=cell*min(limit,(margin-s[3])/max(.75,g))
-    if(g>1e-7)for(let k=0;k<3;k++)p[offset+k]+=s[k]*step/g
-    else p[offset+1]+=step
-    moved=true
+function project(p, offset, a, b, mix, margin, limit) {
+  if (p[offset + 1] > 1.53) return false
+  let moved = false
+  for (let pass = 0; pass < passes; pass++) {
+    const x = (p[offset] - ox) / cell,
+      y = (p[offset + 1] - oy) / cell,
+      z = (p[offset + 2] - oz) / cell
+    if (x < 1 || x >= size[0] - 2 || y < 1 || y >= size[1] - 2 || z < 1 || z >= size[2] - 2) break
+    const s = sample(a, b, mix, x, y, z)
+    if (s[3] >= margin) break
+    const g = Math.sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2])
+    const step = cell * min(limit, (margin - s[3]) / max(0.75, g))
+    if (g > 1e-7) for (let k = 0; k < 3; k++) p[offset + k] += (s[k] * step) / g
+    else p[offset + 1] += step
+    moved = true
   }
   return moved
 }
 
-export function projectSupport(p,offset,a,b=a,mix=0){
-  return project(p,offset,a,b,mix,clearance,maxStep)
+export function projectSupport(p, offset, a, b = a, mix = 0) {
+  return project(p, offset, a, b, mix, clearance, maxStep)
 }
 
 // Diagnostic mirror of drapeSpan. A zero return means the extra row is
 // coincident with the existing endpoint and the span remains unchanged.
-export function projectSpan(out,start,end,a,b=a,mix=0,profile){
-  const excess=Math.hypot(end[0]-start[0],end[1]-start[1],end[2]-start[2])-(profile?.length??chordLength)
-  if(excess<=0){out.set(end);return 0}
-  const m=[(start[0]+end[0])*.5,(start[1]+end[1])*.5,(start[2]+end[2])*.5]
+export function projectSpan(out, start, end, a, b = a, mix = 0, profile) {
+  const excess = Math.hypot(end[0] - start[0], end[1] - start[1], end[2] - start[2]) - (profile?.length ?? chordLength)
+  if (excess <= 0) {
+    out.set(end)
+    return 0
+  }
+  const m = [(start[0] + end[0]) * 0.5, (start[1] + end[1]) * 0.5, (start[2] + end[2]) * 0.5]
   out.set(m)
-  if(!project(out,0,a,b,mix,profile?.margin??chordMargin,2)){out.set(end);return 0}
-  const d=Math.hypot(out[0]-m[0],out[1]-m[1],out[2]-m[2])
-  if(d<1e-7){out.set(end);return 0}
-  const offset=min(d,profile?.limit??chordLimit,(profile?.slope??chordSlope)*excess)
-  const t=min(1,offset/chordBlend),weight=t*t*(3-2*t)
-  for(let i=0;i<3;i++)out[i]=end[i]+(m[i]-end[i])*weight+(out[i]-m[i])*(offset/d)
+  if (!project(out, 0, a, b, mix, profile?.margin ?? chordMargin, 2)) {
+    out.set(end)
+    return 0
+  }
+  const d = Math.hypot(out[0] - m[0], out[1] - m[1], out[2] - m[2])
+  if (d < 1e-7) {
+    out.set(end)
+    return 0
+  }
+  const offset = min(d, profile?.limit ?? chordLimit, (profile?.slope ?? chordSlope) * excess)
+  const t = min(1, offset / chordBlend),
+    weight = t * t * (3 - 2 * t)
+  for (let i = 0; i < 3; i++) out[i] = end[i] + (m[i] - end[i]) * weight + (out[i] - m[i]) * (offset / d)
   return weight
 }

@@ -3,13 +3,13 @@
 // as the filter radius in shadow texels at a 10 cm caster/receiver gap.
 // A receiver just under a cuff should see a sharp edge, while a skirt
 // several centimetres above a leg should cast a gradual penumbra.
-export function softboxRadius(shadow){
-  const {camera,mapSize}=shadow
-  return .1*Math.tan(18*Math.PI/180)*mapSize.x/(camera.right-camera.left)
+export function softboxRadius(shadow) {
+  const {camera, mapSize} = shadow
+  return (0.1 * Math.tan((18 * Math.PI) / 180) * mapSize.x) / (camera.right - camera.left)
 }
 
-const shadowChunk='#include <shadowmap_pars_fragment>'
-const softKey=/* glsl */`
+const shadowChunk = '#include <shadowmap_pars_fragment>'
+const softKey = /* glsl */ `
 #if defined(USE_SHADOWMAP) && defined(SHADOWMAP_TYPE_PCF_SOFT) && !defined(USE_REVERSED_DEPTH_BUFFER)
 float studioVisibility(sampler2D depths,vec2 size,float strength,float bias,float radius,vec4 lightSpace){
   if(radius<=1.)return getShadow(depths,size,strength,bias,radius,lightSpace);
@@ -56,6 +56,6 @@ float studioVisibility(sampler2D depths,vec2 size,float strength,float bias,floa
 
 // Only the garment and skin receivers need the large source. Preserve
 // Three's shared shader chunks and unrelated scenes in the same page.
-export function receiveSoftbox(shader){
-  shader.fragmentShader=shader.fragmentShader.replace(shadowChunk,shadowChunk+'\n'+softKey)
+export function receiveSoftbox(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace(shadowChunk, shadowChunk + '\n' + softKey)
 }

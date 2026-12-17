@@ -1,23 +1,19 @@
-import { survey, surveyTargets } from './targets.ts'
-import { sections, frame, point, sub, mid, mul, dot, unit, dist, extremum } from './slices.ts'
-import { measureFoot } from './foot.ts'
-export { survey, surveyTargets, sources } from './targets.ts'
+import {survey, surveyTargets} from './targets.ts'
+import {sections, frame, point, sub, mid, mul, dot, unit, dist, extremum} from './slices.ts'
+import {measureFoot} from './foot.ts'
+export {survey, surveyTargets, sources} from './targets.ts'
 
-export function measureSurvey(b, m, { space = 'posed', diagnostics } = {}) {
-  if (space === 'bind') m = { positions: m.restPositions ?? m.positions, joints: m.restJoints ?? m.joints }
+export function measureSurvey(b, m, {space = 'posed', diagnostics} = {}) {
+  if (space === 'bind') m = {positions: m.restPositions ?? m.positions, joints: m.restJoints ?? m.joints}
   else if (space !== 'posed') throw new RangeError('Use posed or bind space')
-  if (
-    b.engine !== 'epic' ||
-    m.positions.length !== b.anchor.length ||
-    m.joints.length !== 3 * b.jointNames.length
-  )
+  if (b.engine !== 'epic' || m.positions.length !== b.anchor.length || m.joints.length !== 3 * b.jointNames.length)
     throw new RangeError('Expected an Epic mesh with its matching skeleton')
   const group = sections(b),
     p = m.positions,
     j = m.joints
-  const P = (id) => point(p, id)
-  const J = (name) => point(j, b.jointNames.indexOf(name))
-  const values = Object.fromEntries(survey.map((r) => [r.id, null]))
+  const P = id => point(p, id)
+  const J = name => point(j, b.jointNames.indexOf(name))
+  const values = Object.fromEntries(survey.map(r => [r.id, null]))
   let floor = Infinity,
     crown = -Infinity
   for (let i = 1; i < p.length; i += 3) {
@@ -53,9 +49,7 @@ export function measureSurvey(b, m, { space = 'posed', diagnostics } = {}) {
   let weight = 0,
     levelSum = 0
   for (const section of shelves) {
-    const w = Math.exp(
-      -(((section.left - inner.left) / 0.045) ** 2) - ((section.level - inner.level) / 27) ** 4
-    )
+    const w = Math.exp(-(((section.left - inner.left) / 0.045) ** 2) - ((section.level - inner.level) / 27) ** 4)
     weight += w
     levelSum += w * section.level
   }
@@ -90,15 +84,14 @@ export function measureSurvey(b, m, { space = 'posed', diagnostics } = {}) {
     const q = P(i)
     const offset = Math.abs(q[0] - midline)
     if (q[1] > glabella[1] + 6) skull = Math.max(skull, offset)
-    if (offset < 3 && q[1] > headJoint[1] && q[2] < headJoint[2])
-      occiput = Math.max(occiput, dist(glabella, q))
+    if (offset < 3 && q[1] > headJoint[1] && q[2] < headJoint[2]) occiput = Math.max(occiput, dist(glabella, q))
     if (offset < 4 && q[2] > throat[2] && q[1] < glabella[1]) chin = Math.min(chin, q[1])
   }
   const chest = torso.cut(mid(P(46826), P(50629))[1])
   const trunk = torso.cut(waistY)
   const upperTape = upper.cut(midarm)
   if (diagnostics) {
-    const properties = ({ level, left, right, lo, hi, width, depth, girth }) => ({
+    const properties = ({level, left, right, lo, hi, width, depth, girth}) => ({
       level,
       left,
       right,
@@ -141,10 +134,10 @@ export function measureSurvey(b, m, { space = 'posed', diagnostics } = {}) {
           thigh,
           calf,
           knee: kneeSection,
-        }).map(([k, v]) => [k, properties(v)])
+        }).map(([k, v]) => [k, properties(v)]),
       ),
-      upperArm: { origin: acro, normal: upper.normal, ...properties(upperTape) },
-      forearm: { origin: radial, normal: fore.normal, ...properties(foreMax) },
+      upperArm: {origin: acro, normal: upper.normal, ...properties(upperTape)},
+      forearm: {origin: radial, normal: fore.normal, ...properties(foreMax)},
     })
   }
   Object.assign(values, {
@@ -187,7 +180,7 @@ export function measureSurvey(b, m, { space = 'posed', diagnostics } = {}) {
 export function surveyReport(b, m, options = {}) {
   const values = measureSurvey(b, m, options),
     targets = surveyTargets(options)
-  return survey.map((r) => {
+  return survey.map(r => {
     const value = values[r.id],
       target = targets[r.id]
     const delta = value === null ? null : value - target

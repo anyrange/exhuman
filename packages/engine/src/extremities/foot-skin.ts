@@ -1,22 +1,27 @@
 import {toes as digitIds} from './controls.ts'
-import {ankleNormalGLSL,fineContourGLSL} from './dorsal-contours.ts'
+import {ankleNormalGLSL, fineContourGLSL} from './dorsal-contours.ts'
 import {lateralGLSL} from './lateral-relief.ts'
 import {footVeinGLSL} from './foot-veins.ts'
 // Supply side-specific values without adding another vertex attribute.
-export function updateFootFinish(target,detail,toes,joints){
-  const amount=(value,min=0)=>Number.isFinite(value)?Math.max(min,Math.min(1,value*.01)):0
-  toes?.set(amount(detail?.left?.toeMatte),amount(detail?.right?.toeMatte))
-  if(joints)for(const [i,id] of digitIds.entries()){
-    const key=id+'JointRelief'
-    joints[i].set(amount(detail?.left?.[key]),amount(detail?.right?.[key]))
-  }
-  return target.set(amount(detail?.left?.matte),amount(detail?.left?.rose,-1),
-    amount(detail?.right?.matte),amount(detail?.right?.rose,-1))
+export function updateFootFinish(target, detail, toes, joints) {
+  const amount = (value, min = 0) => (Number.isFinite(value) ? Math.max(min, Math.min(1, value * 0.01)) : 0)
+  toes?.set(amount(detail?.left?.toeMatte), amount(detail?.right?.toeMatte))
+  if (joints)
+    for (const [i, id] of digitIds.entries()) {
+      const key = id + 'JointRelief'
+      joints[i].set(amount(detail?.left?.[key]), amount(detail?.right?.[key]))
+    }
+  return target.set(
+    amount(detail?.left?.matte),
+    amount(detail?.left?.rose, -1),
+    amount(detail?.right?.matte),
+    amount(detail?.right?.rose, -1),
+  )
 }
 
 // Coordinates stay on the welded skin through contact deformation and UV
 // expansion. These vectors are zero on old projects and outside the feet.
-export const footSkinGLSL=`
+export const footSkinGLSL = `
 uniform vec4 footFinish;
 uniform vec2 toeMatte;
 uniform vec2 toeJoints[5];

@@ -2,56 +2,91 @@ import {shinGLSL} from '../epic/shin.ts'
 import {jewelryShadows} from '../clothing/jewelry-shadow.ts'
 import {receiveSoftbox} from './softbox.ts'
 import {fetchRuntime} from '../epic/package-reader.ts'
-import {ankleGain,updateDorsal} from '../extremities/dorsal-contours.ts'
+import {ankleGain, updateDorsal} from '../extremities/dorsal-contours.ts'
 import {nailTransmission} from '../extremities/nail-contact.ts'
-import {footSkinGLSL,updateFootFinish} from '../extremities/foot-skin.ts'
+import {footSkinGLSL, updateFootFinish} from '../extremities/foot-skin.ts'
 import {handSkinGLSL} from '../extremities/hand-skin.ts'
-import {makeupMaterial,makeupGLSL} from '../portrait/makeup-material.ts'
-import {baseColor,baseLayerGLSL,studioTint} from './base-layer.ts'
-import {slotSurface,slotSurfaceGLSL} from './slot-surface.ts'
+import {makeupMaterial, makeupGLSL} from '../portrait/makeup-material.ts'
+import {baseColor, baseLayerGLSL, studioTint} from './base-layer.ts'
+import {slotSurface, slotSurfaceGLSL} from './slot-surface.ts'
 import {keyDiskReceiver} from './key-disk.ts'
 import {inheritSource} from './material-slots.ts'
-import {createOverrides,overrideGLSL} from './overrides.ts'
+import {createOverrides, overrideGLSL} from './overrides.ts'
 import {currentQuality} from './quality.ts'
-import {lipField,loadLipRelief,lipTextures} from '../portrait/vermilion.ts'
+import {lipField, loadLipRelief, lipTextures} from '../portrait/vermilion.ts'
 import * as T from 'three'
 import {smooth} from '../math/mesh.ts'
-import {defaults,featureMasks,complexionUniforms,dermisGLSL} from '../portrait/complexion.ts'
+import {defaults, featureMasks, complexionUniforms, dermisGLSL} from '../portrait/complexion.ts'
 import {acquireMicro} from '../skin/micro.ts'
-import {acquireBodyDetail,bodyDetailGLSL,bodyTextureSlot} from '../skin/body-detail.ts'
+import {acquireBodyDetail, bodyDetailGLSL, bodyTextureSlot} from '../skin/body-detail.ts'
 import {skinDefaults} from '../skin/parameters.ts'
 import {librarySlot} from '../skin/library.ts'
-import {skinGLSL,skinMaterial,opticsAttribute} from '../skin/material.ts'
-import {diffusionGLSL,skinSetupGLSL,skinOutputGLSL,shadowScatterGLSL} from '../skin/diffusion.ts'
+import {skinGLSL, skinMaterial, opticsAttribute} from '../skin/material.ts'
+import {diffusionGLSL, skinSetupGLSL, skinOutputGLSL, shadowScatterGLSL} from '../skin/diffusion.ts'
 export {appearanceControls} from '../portrait/complexion.ts'
 
-export const studioLook={
-  ...defaults,...skinDefaults,skinLibrary:'procedural',
-  skin:'#e4b7a6',top:'#292936',shorts:'#22232e',trim:'#b1adb8',hairColor:'#302328',
-  clothing:false,hair:'none',showHair:true,stockings:0,stockTop:54,skirtLength:0,skirt:false,
-  light:'nocturne',shade:'studio',details:74
+export const studioLook = {
+  ...defaults,
+  ...skinDefaults,
+  skinLibrary: 'procedural',
+  skin: '#e4b7a6',
+  top: '#292936',
+  shorts: '#22232e',
+  trim: '#b1adb8',
+  hairColor: '#302328',
+  clothing: false,
+  hair: 'none',
+  showHair: true,
+  stockings: 0,
+  stockTop: 54,
+  skirtLength: 0,
+  skirt: false,
+  light: 'nocturne',
+  shade: 'studio',
+  details: 74,
 }
 export function garmentField(body) {
   // Studio one-piece edge and leg coordinate in the neutral pose.
-  const field=new Float32Array(body.anchor.length/3*2)
-  const mhr=body.engine==='momentum'
-  for(let i=0,j=0;i<body.anchor.length;i+=3,j+=2){
-    const x=Math.abs(body.anchor[i]), y=body.anchor[i+1],z=body.anchor[i+2],v=i/3
-    const shoulder=mhr?body.regions.arms[v]:Math.min(1,body.regions.bicep[v]+body.regions.elbow[v]+body.regions.forearm[v]+body.regions.wrist[v]+body.regions.hand[v])
-    const back=smooth(.065,-.04,z)
-    const neck=1.386+.024*back+.076*smooth(0,.114,x)-y
-    const arm=.186-.055*smooth(1.207,1.386,y)-x-.057*shoulder+.012*back
-    const outer=.23-x-.05*shoulder
-    const tank=Math.min(neck,arm+.025*smooth(1.23,1.17,y),outer)
-    field[j]=mhr?Math.min(tank+.02,(body.regions.shirt[v]-.5)*.055+.18*smooth(1.1,1.03,y),outer+.14):tank
-    field[j+1]=y+.042*(x-.106)
+  const field = new Float32Array((body.anchor.length / 3) * 2)
+  const mhr = body.engine === 'momentum'
+  for (let i = 0, j = 0; i < body.anchor.length; i += 3, j += 2) {
+    const x = Math.abs(body.anchor[i]),
+      y = body.anchor[i + 1],
+      z = body.anchor[i + 2],
+      v = i / 3
+    const shoulder = mhr
+      ? body.regions.arms[v]
+      : Math.min(
+          1,
+          body.regions.bicep[v] +
+            body.regions.elbow[v] +
+            body.regions.forearm[v] +
+            body.regions.wrist[v] +
+            body.regions.hand[v],
+        )
+    const back = smooth(0.065, -0.04, z)
+    const neck = 1.386 + 0.024 * back + 0.076 * smooth(0, 0.114, x) - y
+    const arm = 0.186 - 0.055 * smooth(1.207, 1.386, y) - x - 0.057 * shoulder + 0.012 * back
+    const outer = 0.23 - x - 0.05 * shoulder
+    const tank = Math.min(neck, arm + 0.025 * smooth(1.23, 1.17, y), outer)
+    field[j] = mhr
+      ? Math.min(tank + 0.02, (body.regions.shirt[v] - 0.5) * 0.055 + 0.18 * smooth(1.1, 1.03, y), outer + 0.14)
+      : tank
+    field[j + 1] = y + 0.042 * (x - 0.106)
   }
   return field
 }
 
 // Shared between the live material and the UV baker. No translucent geometry
 // or alpha sorting is needed. Fabric transmission is evaluated against skin.
-export const fabricGLSL=dermisGLSL+skinGLSL+overrideGLSL+bodyDetailGLSL+makeupGLSL+slotSurfaceGLSL+`
+export const fabricGLSL =
+  dermisGLSL +
+  skinGLSL +
+  overrideGLSL +
+  bodyDetailGLSL +
+  makeupGLSL +
+  slotSurfaceGLSL +
+  `
 uniform vec3 skinColor,studioFabric;
 uniform vec2 nailTransmission;
 uniform bool meshTop,meshShorts;
@@ -179,74 +214,108 @@ SurfaceInfo surfaceAt(float facing,float nasal) {
  return material;
 }`
 
-export async function createSurface(body,{studio=false}={}){
-  const complexion=complexionUniforms(),skin=skinMaterial(complexion)
-  const overrides=createOverrides(),makeup=makeupMaterial(),slots=slotSurface()
-  const uniforms={
+export async function createSurface(body, {studio = false} = {}) {
+  const complexion = complexionUniforms(),
+    skin = skinMaterial(complexion)
+  const overrides = createOverrides(),
+    makeup = makeupMaterial(),
+    slots = slotSurface()
+  const uniforms = {
     ...slots.uniforms,
-    studioFabric:{value:new T.Color()},
-    ...overrides.uniforms,...makeup.uniforms,...complexion.uniforms,...skin.uniforms,skinRenderFlags:{value:new T.Vector2(1,1)},
-    shinDefinition:{value:0},
-    ankleGain:{value:new T.Vector2()},
-    dorsalLeft:{value:new T.Vector4(0,0,0,0)},dorsalRight:{value:new T.Vector4(0,0,0,0)},
-    crestLeft:{value:new T.Vector4(0,0,0,0)},crestRight:{value:new T.Vector4(0,0,0,0)},
-    skinColor:{value:new T.Color()},footFinish:{value:new T.Vector4(0,0,0,0)},toeMatte:{value:new T.Vector2()},
-    toeJoints:{value:Array.from({length:5},()=>new T.Vector2())},
-    tailored:{value:false},seamTension:{value:1},baseTint:{value:new T.Color()},baseLayer:{value:true},momentum:{value:body.engine==='momentum'},
-    meshTop:{value:false},meshShorts:{value:false},knitOpacity:{value:0},knitHeight:{value:.563},detailLevel:{value:1},clayMode:{value:0}
+    studioFabric: {value: new T.Color()},
+    ...overrides.uniforms,
+    ...makeup.uniforms,
+    ...complexion.uniforms,
+    ...skin.uniforms,
+    skinRenderFlags: {value: new T.Vector2(1, 1)},
+    shinDefinition: {value: 0},
+    ankleGain: {value: new T.Vector2()},
+    dorsalLeft: {value: new T.Vector4(0, 0, 0, 0)},
+    dorsalRight: {value: new T.Vector4(0, 0, 0, 0)},
+    crestLeft: {value: new T.Vector4(0, 0, 0, 0)},
+    crestRight: {value: new T.Vector4(0, 0, 0, 0)},
+    skinColor: {value: new T.Color()},
+    footFinish: {value: new T.Vector4(0, 0, 0, 0)},
+    toeMatte: {value: new T.Vector2()},
+    toeJoints: {value: Array.from({length: 5}, () => new T.Vector2())},
+    tailored: {value: false},
+    seamTension: {value: 1},
+    baseTint: {value: new T.Color()},
+    baseLayer: {value: true},
+    momentum: {value: body.engine === 'momentum'},
+    meshTop: {value: false},
+    meshShorts: {value: false},
+    knitOpacity: {value: 0},
+    knitHeight: {value: 0.563},
+    detailLevel: {value: 1},
+    clayMode: {value: 0},
   }
-  const material=new T.MeshStandardMaterial({color:0xffffff,roughness:.54})
-  const library=librarySlot(message=>{
-    material.userData.skinLibraryStatus=message
-    material.dispatchEvent({type:'bodytexture'})
+  const material = new T.MeshStandardMaterial({color: 0xffffff, roughness: 0.54})
+  const library = librarySlot(message => {
+    material.userData.skinLibraryStatus = message
+    material.dispatchEvent({type: 'bodytexture'})
   })
-  Object.assign(uniforms,library.uniforms)
-  material.addEventListener('dispose',library.dispose)
-  material.addEventListener('dispose',complexion.dispose)
-  material.addEventListener('dispose',skin.dispose)
-  material.addEventListener('dispose',overrides.dispose)
-  material.addEventListener('dispose',makeup.dispose)
-  const n=body.anchor.length/3
-  const pigment=new T.BufferAttribute(new Float32Array(n*3).fill(1),3)
+  Object.assign(uniforms, library.uniforms)
+  material.addEventListener('dispose', library.dispose)
+  material.addEventListener('dispose', complexion.dispose)
+  material.addEventListener('dispose', skin.dispose)
+  material.addEventListener('dispose', overrides.dispose)
+  material.addEventListener('dispose', makeup.dispose)
+  const n = body.anchor.length / 3
+  const pigment = new T.BufferAttribute(new Float32Array(n * 3).fill(1), 3)
   // Keep baked visibility and cavity in xy. The web and nail shadows
   // have different lifetimes, so each owns a separate component.
-  const ao=new Float32Array(n*4)
-  for(let i=0;i<n;i++)ao[4*i]=ao[4*i+1]=1
-  const [optics,res]=await Promise.all([opticsAttribute(body.engine,n),
-    body.engine==='epic'?fetchRuntime('studio/epic.ao'):fetch((import.meta.env?.BASE_URL||'./')+'studio/'+body.engine+'.ao')])
-  if(res.ok){
-    const bytes=new Uint8Array(await res.arrayBuffer())
-    if(bytes.length===n*2)for(let i=0;i<n;i++){
-      ao[4*i]=bytes[2*i]/255
-      ao[4*i+1]=bytes[2*i+1]/255
-    }
+  const ao = new Float32Array(n * 4)
+  for (let i = 0; i < n; i++) ao[4 * i] = ao[4 * i + 1] = 1
+  const [optics, res] = await Promise.all([
+    opticsAttribute(body.engine, n),
+    body.engine === 'epic'
+      ? fetchRuntime('studio/epic.ao')
+      : fetch((import.meta.env?.BASE_URL || './') + 'studio/' + body.engine + '.ao'),
+  ])
+  if (res.ok) {
+    const bytes = new Uint8Array(await res.arrayBuffer())
+    if (bytes.length === n * 2)
+      for (let i = 0; i < n; i++) {
+        ao[4 * i] = bytes[2 * i] / 255
+        ao[4 * i + 1] = bytes[2 * i + 1] / 255
+      }
   }
-  const [micro,scan,detail]=await Promise.all([acquireMicro(),loadLipRelief(),
-    studio&&body.engine==='epic'?acquireBodyDetail():null])
-  uniforms.bodyDetailMap={value:detail?.texture??null}
-  uniforms.bodyDefinition={value:0}
-  const bodyMaps=detail&&bodyTextureSlot(detail,uniforms.bodyDetailMap,message=>{
-    material.userData.bodyTextureStatus=message
-    material.dispatchEvent({type:'bodytexture'})
-  })
-  if(bodyMaps)material.addEventListener('dispose',bodyMaps.dispose)
-  const lips=lipTextures(scan)
-  uniforms.lipScan=lips.uniform
-  material.addEventListener('dispose',lips.dispose)
-  uniforms.skinMicro={value:micro.texture}
-  material.addEventListener('dispose',micro.release)
+  const [micro, scan, detail] = await Promise.all([
+    acquireMicro(),
+    loadLipRelief(),
+    studio && body.engine === 'epic' ? acquireBodyDetail() : null,
+  ])
+  uniforms.bodyDetailMap = {value: detail?.texture ?? null}
+  uniforms.bodyDefinition = {value: 0}
+  const bodyMaps =
+    detail &&
+    bodyTextureSlot(detail, uniforms.bodyDetailMap, message => {
+      material.userData.bodyTextureStatus = message
+      material.dispatchEvent({type: 'bodytexture'})
+    })
+  if (bodyMaps) material.addEventListener('dispose', bodyMaps.dispose)
+  const lips = lipTextures(scan)
+  uniforms.lipScan = lips.uniform
+  material.addEventListener('dispose', lips.dispose)
+  uniforms.skinMicro = {value: micro.texture}
+  material.addEventListener('dispose', micro.release)
   // Shared attributes are also expanded at UV seams and in the export baker.
-  const attributes={
-    footRelief:new T.BufferAttribute(new Float32Array(n*4),4),
-    footField:new T.BufferAttribute(new Float32Array(n*4),4),
-    footVein:new T.BufferAttribute(new Float32Array(n*4),4),
-    footStyle:new T.BufferAttribute(new Float32Array(n*4),4),
-    optics,lipBand:lipField(body),features:new T.BufferAttribute(featureMasks(body),4),
-    form:new T.BufferAttribute(body.anchor,3),cut:new T.BufferAttribute(garmentField(body),2),
-    pigment,shade:new T.BufferAttribute(ao,4)
+  const attributes = {
+    footRelief: new T.BufferAttribute(new Float32Array(n * 4), 4),
+    footField: new T.BufferAttribute(new Float32Array(n * 4), 4),
+    footVein: new T.BufferAttribute(new Float32Array(n * 4), 4),
+    footStyle: new T.BufferAttribute(new Float32Array(n * 4), 4),
+    optics,
+    lipBand: lipField(body),
+    features: new T.BufferAttribute(featureMasks(body), 4),
+    form: new T.BufferAttribute(body.anchor, 3),
+    cut: new T.BufferAttribute(garmentField(body), 2),
+    pigment,
+    shade: new T.BufferAttribute(ao, 4),
   }
-  uniforms.nailTransmission={value:nailTransmission(attributes.shade)}
-  const attrs=`
+  uniforms.nailTransmission = {value: nailTransmission(attributes.shade)}
+  const attrs = `
     attribute vec3 form,pigment,lipBand;
     varying vec2 vTileUV;
     varying vec3 vLipBand;
@@ -262,16 +331,26 @@ export async function createSurface(body,{studio=false}={}){
     varying vec2 vCut;
     varying vec3 vForm,vPigment;
     varying vec4 vShade;`
-  const assign='vTileUV=uv; vLipBand=lipBand; vOptics=optics; vFeatures=features; vCut=cut; vForm=form; vPigment=pigment; vShade=shade; vFootRelief=footRelief; vFootField=footField; vFootVein=footVein; vFootStyle=footStyle;'
-  const shadows=jewelryShadows(material)
-  const keyDisk=keyDiskReceiver(material)
-  material.onBeforeCompile=shader=>{
+  const assign =
+    'vTileUV=uv; vLipBand=lipBand; vOptics=optics; vFeatures=features; vCut=cut; vForm=form; vPigment=pigment; vShade=shade; vFootRelief=footRelief; vFootField=footField; vFootVein=footVein; vFootStyle=footStyle;'
+  const shadows = jewelryShadows(material)
+  const keyDisk = keyDiskReceiver(material)
+  material.onBeforeCompile = shader => {
     receiveSoftbox(shader)
-    Object.assign(shader.uniforms,uniforms)
-    shader.vertexShader=attrs+'\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+assign)
-    shader.fragmentShader=fabricGLSL+'\n'+shader.fragmentShader
-      .replace('#include <lights_physical_pars_fragment>','#include <lights_physical_pars_fragment>\n'+diffusionGLSL)
-      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader =
+      attrs + '\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + assign)
+    shader.fragmentShader =
+      fabricGLSL +
+      '\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <lights_physical_pars_fragment>',
+          '#include <lights_physical_pars_fragment>\n' + diffusionGLSL,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
       vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
       // At a folded lip corner the area-weighted shared vertex normal
       // can point behind a tiny triangle. Keep its tangent direction,
@@ -334,10 +413,16 @@ export async function createSurface(body,{studio=false}={}){
       }
       if(atSeal && dot(normal,facet)<.12)
         normal=normalize(normal+(.12-dot(normal,facet))*facet);
-      `)
-      .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
-      material.specularColor=mix(material.specularColor,vec3(skinLight.w*surface.paint.specular*2.),skinWeight*(1.-metalnessFactor));`)
-      .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+      `,
+        )
+        .replace(
+          '#include <lights_physical_fragment>',
+          `#include <lights_physical_fragment>
+      material.specularColor=mix(material.specularColor,vec3(skinLight.w*surface.paint.specular*2.),skinWeight*(1.-metalnessFactor));`,
+        )
+        .replace(
+          '#include <lights_fragment_end>',
+          `#include <lights_fragment_end>
       ${shadowScatterGLSL}
       // Separate AO normally affects only ambient irradiance.
       if(handBloodDepth>0.)reflectedLight.indirectDiffuse*=exp(.8*handBlood*handBloodDepth);
@@ -422,56 +507,82 @@ export async function createSurface(body,{studio=false}={}){
       float inner=vFeatures.y*(1.-.35*rim);
       float reflection=mix(1.,mix(polish,skinLight.x*1.56,skinMask())*(1.-.992*inner),skinExposure);
       reflectedLight.directSpecular*=reflection*mix(1.,access,nasal);
-      reflectedLight.indirectSpecular*=reflection;`)
-      .replace('#include <opaque_fragment>',`
+      reflectedLight.indirectSpecular*=reflection;`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
       float grazing=pow(1.-facing,3.);
       outgoingLight+=grazing*(surface.cloth*.035+surface.stocking*.043)*vec3(.9,.93,1.);
       ${skinOutputGLSL}
-      #include <opaque_fragment>`)
+      #include <opaque_fragment>`,
+        )
     shadows.compile(shader)
     keyDisk.compile(shader)
   }
-  function refreshBaseTint(){
-    uniforms.baseTint.value.set(baseColor??uniforms.skinColor.value)
+  function refreshBaseTint() {
+    uniforms.baseTint.value.set(baseColor ?? uniforms.skinColor.value)
     // Only the tint blends. The one-piece stays opaque and keeps its fabric shading.
-    uniforms.studioFabric.value.set(studioTint.color).lerp(uniforms.skinColor.value,1-studioTint.opacity/100)
+    uniforms.studioFabric.value.set(studioTint.color).lerp(uniforms.skinColor.value, 1 - studioTint.opacity / 100)
   }
-  function quality(q){
-    const flags=currentQuality(q)?.flags
-    uniforms.skinRenderFlags.value.set(flags?.bSubsurfaceScattering===false?0:1,flags?.bTransmissionForAllLights===false?0:1)
+  function quality(q) {
+    const flags = currentQuality(q)?.flags
+    uniforms.skinRenderFlags.value.set(
+      flags?.bSubsurfaceScattering === false ? 0 : 1,
+      flags?.bTransmissionForAllLights === false ? 0 : 1,
+    )
   }
-  function updatePolish(look){
+  function updatePolish(look) {
     complexion.update(look)
   }
-  function update(look,tint) {
+  function update(look, tint) {
     quality(look.quality)
     slots.update(look)
     overrides.update(look)
     makeup.update(look)
     lips.update(look.lipMap)
     complexion.update(look)
-    const skinValues=skin.update(look)
-    library.update(inheritSource(look)?look.skinLibrary:'procedural',skinValues)
+    const skinValues = skin.update(look)
+    library.update(inheritSource(look) ? look.skinLibrary : 'procedural', skinValues)
     bodyMaps?.select(skinValues.skinBodyTexture)
-    uniforms.bodyDefinition.value=detail&&look.shade==='studio'&&inheritSource(look)?skinValues.skinBodyDefinition*.01:0
-    const base=look.clothing===false
-    uniforms.baseLayer.value=base
-    uniforms.tailored.value=body.engine==='epic'&&!!look.tailored
-    uniforms.seamTension.value=(look.seamTension??70)/70
-    const feet=look.footDetail
-    uniforms.ankleGain.value.set(ankleGain(feet?.left),ankleGain(feet?.right))
-    updateFootFinish(uniforms.footFinish.value,feet,uniforms.toeMatte.value,uniforms.toeJoints.value)
-    updateDorsal(uniforms.dorsalLeft.value,uniforms.crestLeft.value,feet?.left)
-    updateDorsal(uniforms.dorsalRight.value,uniforms.crestRight.value,feet?.right)
+    uniforms.bodyDefinition.value =
+      detail && look.shade === 'studio' && inheritSource(look) ? skinValues.skinBodyDefinition * 0.01 : 0
+    const base = look.clothing === false
+    uniforms.baseLayer.value = base
+    uniforms.tailored.value = body.engine === 'epic' && !!look.tailored
+    uniforms.seamTension.value = (look.seamTension ?? 70) / 70
+    const feet = look.footDetail
+    uniforms.ankleGain.value.set(ankleGain(feet?.left), ankleGain(feet?.right))
+    updateFootFinish(uniforms.footFinish.value, feet, uniforms.toeMatte.value, uniforms.toeJoints.value)
+    updateDorsal(uniforms.dorsalLeft.value, uniforms.crestLeft.value, feet?.left)
+    updateDorsal(uniforms.dorsalRight.value, uniforms.crestRight.value, feet?.right)
     uniforms.skinColor.value.set(look.skin)
     refreshBaseTint()
-    uniforms.knitOpacity.value=base?0:look.stockings*.01
-    uniforms.knitHeight.value=.497+.00128*look.stockTop
-    uniforms.meshTop.value=!base&&!!look.meshTop
-    uniforms.meshShorts.value=!base&&!!look.meshShorts
-    uniforms.clayMode.value=look.shade==='studio'?0:1
-    uniforms.detailLevel.value=look.details*.01
-    if(tint){pigment.array.set(tint);pigment.needsUpdate=true}
+    uniforms.knitOpacity.value = base ? 0 : look.stockings * 0.01
+    uniforms.knitHeight.value = 0.497 + 0.00128 * look.stockTop
+    uniforms.meshTop.value = !base && !!look.meshTop
+    uniforms.meshShorts.value = !base && !!look.meshShorts
+    uniforms.clayMode.value = look.shade === 'studio' ? 0 : 1
+    uniforms.detailLevel.value = look.details * 0.01
+    if (tint) {
+      pigment.array.set(tint)
+      pigment.needsUpdate = true
+    }
   }
-  return {attributes,uniforms,material,shadows,keyDisk,update,updatePolish,quality,refreshBaseTint,attrs,assign,overrides,makeup,library}
+  return {
+    attributes,
+    uniforms,
+    material,
+    shadows,
+    keyDisk,
+    update,
+    updatePolish,
+    quality,
+    refreshBaseTint,
+    attrs,
+    assign,
+    overrides,
+    makeup,
+    library,
+  }
 }

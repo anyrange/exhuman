@@ -24,17 +24,16 @@ export function projectedState(body, entry) {
       if (!Number.isFinite(value)) continue
       projected[key] = body.contours[key]?.type === 'Semantic' ? value : Math.fround(value / scale)
     }
-    const head = options.head ?? entry.head ?? (body.head?.nativePresets?.[id] ? { preset: id } : undefined)
-    const m = body.evaluate(projected, pose, { ...options, head })
+    const head = options.head ?? entry.head ?? (body.head?.nativePresets?.[id] ? {preset: id} : undefined)
+    const m = body.evaluate(projected, pose, {...options, head})
     if (m.rest !== previous) {
       const y = entry.floor ? 0 : ungroundedHeight(body, m.raw)
       positions = new Float32Array(m.restPositions.length)
-      for (let k = 0; k < positions.length; k++)
-        positions[k] = scale * (m.restPositions[k] + (k % 3 === 1 ? y : 0))
+      for (let k = 0; k < positions.length; k++) positions[k] = scale * (m.restPositions[k] + (k % 3 === 1 ? y : 0))
       joints = Float32Array.from(m.restJoints, (v, k) => (k < 3 ? v : scale * (v + (k % 3 === 1 ? y : 0))))
       previous = m.rest
     }
-    return { ...m, restPositions: positions, restJoints: joints, headMultiplier: scale }
+    return {...m, restPositions: positions, restJoints: joints, headMultiplier: scale}
   }
   return {
     ...body,
@@ -44,4 +43,3 @@ export function projectedState(body, entry) {
     evaluate,
   }
 }
-

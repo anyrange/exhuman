@@ -1,12 +1,11 @@
 // Humanoit v1. An aligned, compressed set of typed arrays. See scripts/body/pack.py.
-const classes = { u8: Uint8Array, i16: Int16Array, u16: Uint16Array, u32: Uint32Array, f32: Float32Array }
+const classes = {u8: Uint8Array, i16: Int16Array, u16: Uint16Array, u32: Uint32Array, f32: Float32Array}
 
 function unpack(buffer) {
   const view = new DataView(buffer)
   if (view.getUint32(0) !== 0x464d5231) throw new Error('Invalid body model header')
   const headerSize = view.getUint32(4, true)
-  if (headerSize > 1e6 || headerSize % 4 || headerSize + 8 >= view.byteLength)
-    throw new Error('Invalid model table')
+  if (headerSize > 1e6 || headerSize % 4 || headerSize + 8 >= view.byteLength) throw new Error('Invalid model table')
   const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, headerSize)))
   if (json.format !== 1) throw new Error('Unsupported body model version')
   const object = Object.create(null)
@@ -39,14 +38,15 @@ function unpack(buffer) {
   return object
 }
 
-export async function readArchive({ url, onProgress, signal, bytes } = {}) {
+export async function readArchive({url, onProgress, signal, bytes} = {}) {
   onProgress?.(0)
   let source
   if (bytes) {
     source = new Response(bytes).body
   } else {
-    const response = await fetch(url ?? new URL('body/momentum.fmr', document.baseURI), { signal })
-    if (!url && response.status===404) throw Error('This project requires the Momentum Human Rig package. See Settings → Packages.')
+    const response = await fetch(url ?? new URL('body/momentum.fmr', document.baseURI), {signal})
+    if (!url && response.status === 404)
+      throw Error('This project requires the Momentum Human Rig package. See Settings → Packages.')
     if (!response.ok) throw new Error('Model unavailable (HTTP ' + response.status + ')')
     const total = Number(response.headers.get('Content-Length')) || 42592437
     let seen = 0,
@@ -62,7 +62,7 @@ export async function readArchive({ url, onProgress, signal, bytes } = {}) {
           }
           ctrl.enqueue(chunk)
         },
-      })
+      }),
     )
   }
   // Native decompression also validates the gzip checksum.

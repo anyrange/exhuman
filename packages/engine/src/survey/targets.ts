@@ -59,43 +59,18 @@ const items = {
   6: ['age', 'Age', 'unsupported', 'Chronological age is not encoded in a mesh.', 'years'],
   11: ['mass', 'Mass', 'unsupported', 'The model has no density or tissue composition.', 'kg'],
   12: ['height', 'Stature', 'direct', 'Vertical floor-to-crown height in the standing pose.'],
-  93: [
-    'suprasternal',
-    'Suprasternal height',
-    'proxy',
-    'Anterior midline surface landmark at the base of the neck.',
-  ],
+  93: ['suprasternal', 'Suprasternal height', 'proxy', 'Anterior midline surface landmark at the base of the neck.'],
   73: [
     'crest',
     'Iliac crest height',
     'proxy',
     'Mean height of lateral high-hip surface landmarks over the iliac crests.',
   ],
-  106: [
-    'waistHeight',
-    'Waist level',
-    'proxy',
-    'Midway from the lateral crest to the estimated inferior rib margin.',
-  ],
+  106: ['waistHeight', 'Waist level', 'proxy', 'Midway from the lateral crest to the estimated inferior rib margin.'],
   16: ['asis', 'Iliac spine height', 'proxy', 'Surface landmarks on the forward iliac ridges.'],
-  94: [
-    'symphysis',
-    'Symphyseal height',
-    'proxy',
-    'Midline surface landmark over the superior pubic junction.',
-  ],
-  100: [
-    'trochanter',
-    'Trochanter height',
-    'proxy',
-    'Lateral trochanter surface landmark near the hip hinge.',
-  ],
-  87: [
-    'epicondyle',
-    'Lateral knee height',
-    'proxy',
-    'Height of the lateral surface over the knee condyle.',
-  ],
+  94: ['symphysis', 'Symphyseal height', 'proxy', 'Midline surface landmark over the superior pubic junction.'],
+  100: ['trochanter', 'Trochanter height', 'proxy', 'Lateral trochanter surface landmark near the hip hinge.'],
+  87: ['epicondyle', 'Lateral knee height', 'proxy', 'Height of the lateral surface over the knee condyle.'],
   89: ['maxHeight', 'Extended stature', 'unsupported', 'A separate wall-stretched pose is required.'],
   104: [
     'arm',
@@ -110,24 +85,9 @@ const items = {
     'Acromial surface landmark to elbow pivot used in place of the palpable radial head.',
   ],
   79: ['forearm', 'Forearm length', 'proxy', 'Elbow pivot to the radial wrist surface landmark.'],
-  30: [
-    'shoulders',
-    'Acromial breadth',
-    'proxy',
-    'Straight distance between the two acromial surface landmarks.',
-  ],
-  105: [
-    'waistWidth',
-    'Minimum waist breadth',
-    'direct',
-    'Horizontal breadth at the smallest measured waist girth.',
-  ],
-  71: [
-    'pelvis',
-    'Crest breadth',
-    'proxy',
-    'Straight breadth across lateral high-hip tissue over the iliac crests.',
-  ],
+  30: ['shoulders', 'Acromial breadth', 'proxy', 'Straight distance between the two acromial surface landmarks.'],
+  105: ['waistWidth', 'Minimum waist breadth', 'direct', 'Horizontal breadth at the smallest measured waist girth.'],
+  71: ['pelvis', 'Crest breadth', 'proxy', 'Straight breadth across lateral high-hip tissue over the iliac crests.'],
   70: [
     'elbowWidth',
     'Humeral condyle breadth',
@@ -165,12 +125,7 @@ const items = {
   ],
   48: ['headLength', 'Head length', 'proxy', 'Glabellar landmark to the farthest midline occipital point.'],
   49: ['headBreadth', 'Head breadth', 'direct', 'Maximum transverse skull breadth excluding ears.'],
-  98: [
-    'headHeight',
-    'Head height',
-    'proxy',
-    'Vertical crown-to-menton span in the standing head orientation.',
-  ],
+  98: ['headHeight', 'Head height', 'proxy', 'Vertical crown-to-menton span in the standing head orientation.'],
   81: [
     'handCrease',
     'Hand length from crease',
@@ -178,12 +133,7 @@ const items = {
     'Wrist pivot beneath the palmar crease to the middle-finger tip.',
   ],
   82: ['handStylion', 'Hand length from stylion', 'proxy', 'Straight radial styloid to middle-finger tip.'],
-  80: [
-    'handWidth',
-    'Hand breadth',
-    'proxy',
-    'Oblique distance across the second and fifth metacarpal heads.',
-  ],
+  80: ['handWidth', 'Hand breadth', 'proxy', 'Oblique distance across the second and fifth metacarpal heads.'],
   83: [
     'handThickness',
     'Hand thickness',
@@ -192,12 +142,7 @@ const items = {
   ],
   90: ['ankleInner', 'Medial ankle height', 'proxy', 'Floor to the medial malleolar prominence.'],
   88: ['ankleOuter', 'Lateral ankle height', 'proxy', 'Floor to the lateral malleolar prominence.'],
-  76: [
-    'ballGirth',
-    'Foot girth',
-    'proxy',
-    'Oblique vertical tape through the first and fifth metatarsal heads.',
-  ],
+  76: ['ballGirth', 'Foot girth', 'proxy', 'Oblique vertical tape through the first and fifth metatarsal heads.'],
   77: [
     'footLength',
     'Foot length',
@@ -206,25 +151,9 @@ const items = {
   ],
   75: ['footWidth', 'Foot breadth', 'proxy', 'Oblique outline span through the metatarsal head landmarks.'],
   86: ['instep', 'Medial instep', 'proxy', 'Heel to first metatarsal head projected onto the foot axis.'],
-  74: [
-    'outerInstep',
-    'Lateral instep',
-    'proxy',
-    'Heel to fifth metatarsal head projected onto the foot axis.',
-  ],
-  84: [
-    'heel',
-    'Heel breadth',
-    'direct',
-    'Outline breadth normal to the foot axis at 16 percent of foot length.',
-  ],
-  67: [
-    'ballAngle',
-    'Ball angle',
-    'proxy',
-    'Acute angle of the line across metatarsal heads to the foot axis.',
-    'deg',
-  ],
+  74: ['outerInstep', 'Lateral instep', 'proxy', 'Heel to fifth metatarsal head projected onto the foot axis.'],
+  84: ['heel', 'Heel breadth', 'direct', 'Outline breadth normal to the foot axis at 16 percent of foot length.'],
+  67: ['ballAngle', 'Ball angle', 'proxy', 'Acute angle of the line across metatarsal heads to the foot axis.', 'deg'],
   68: ['ballWidth', 'Ball breadth', 'proxy', 'Metatarsal span projected normal to the foot axis.'],
   96: [
     'toeI',
@@ -256,15 +185,14 @@ for (const [id, name] of [
   ]
 const raw = stats.map(([id, n, mean, sd, min, max, p5, median, p95]) => {
   const [key, label, status, method, unit = 'mm'] = items[id]
-  return { id, key, label, status, method, unit, n, mean, sd, min, max, p5, median, p95 }
+  return {id, key, label, status, method, unit, n, mean, sd, min, max, p5, median, p95}
 })
 const linear = (a, b, t) => a + (b - a) * t
-const percentile = (r, p) =>
-  p < 50 ? linear(r.p5, r.median, (p - 5) / 45) : linear(r.median, r.p95, (p - 50) / 45)
+const percentile = (r, p) => (p < 50 ? linear(r.p5, r.median, (p - 5) / 45) : linear(r.median, r.p95, (p - 50) / 45))
 export function surveyTargets(options = {}) {
-  if (typeof options === 'number') options = { percentile: options }
-  const { height = 1540, percentile: p, angles = 'median' } = options
-  const h = raw.find((r) => r.id === 12)
+  if (typeof options === 'number') options = {percentile: options}
+  const {height = 1540, percentile: p, angles = 'median'} = options
+  const h = raw.find(r => r.id === 12)
   if (p !== undefined && (!Number.isFinite(p) || p < 5 || p > 95))
     throw new RangeError('Percentile must be between 5 and 95')
   if (p === undefined && (!Number.isFinite(height) || height < h.p5 || height > h.p95))
@@ -275,15 +203,15 @@ export function surveyTargets(options = {}) {
       ? linear(5, 50, (height - h.p5) / (h.median - h.p5))
       : linear(50, 95, (height - h.median) / (h.p95 - h.median)))
   return Object.fromEntries(
-    raw.map((r) => [
+    raw.map(r => [
       r.id,
       r.status === 'unsupported'
         ? null
         : r.unit === 'deg' && p === undefined && angles === 'median'
-        ? r.median
-        : percentile(r, q),
-    ])
+          ? r.median
+          : percentile(r, q),
+    ]),
   )
 }
 const targets = surveyTargets()
-export const survey = Object.freeze(raw.map((r) => Object.freeze({ ...r, target: targets[r.id] })))
+export const survey = Object.freeze(raw.map(r => Object.freeze({...r, target: targets[r.id]})))

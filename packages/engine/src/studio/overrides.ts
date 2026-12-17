@@ -1,141 +1,193 @@
 import * as T from 'three'
-import {buildLayers,createLayers,layerGLSL,layerSlots} from '../skin/texture-layers.ts'
+import {buildLayers, createLayers, layerGLSL, layerSlots} from '../skin/texture-layers.ts'
 
-export const channels=['BaseColor','Normal','Roughness','Cavity','Occlusion']
-export const tiles=['Face','Body']
-const primary=tiles.flatMap(t=>channels.map(c=>'map'+t+c))
-export const textureSlots=[...primary,...layerSlots]
+export const channels = ['BaseColor', 'Normal', 'Roughness', 'Cavity', 'Occlusion']
+export const tiles = ['Face', 'Body']
+const primary = tiles.flatMap(t => channels.map(c => 'map' + t + c))
+export const textureSlots = [...primary, ...layerSlots]
 // Keep retired expression map attachments on round-trip, without loading them.
-export const legacyTextureSlots=['CM1','CM2','CM3','WM1','WM2','WM3'].map(k=>'mapFace'+k)
-const sizes={min:32,max:8192,maxArea:4096*4096*2}
-export async function bitmap(bytes){
-  const data=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes)
-  const is=(i,...p)=>p.every((v,j)=>data[i+j]===v)
-  if(!is(0,137,80,78,71,13,10,26,10)&&!is(0,255,216,255)&&!(is(0,82,73,70,70)&&is(8,87,69,66,80)))throw Error('Choose a PNG, JPEG or WebP texture.')
-  if(data.length>40e6)throw Error('Choose a texture under 40 MB.')
-  const image=await createImageBitmap(new Blob([data]),{colorSpaceConversion:'none',premultiplyAlpha:'none'})
-  if(Math.min(image.width,image.height)<sizes.min||Math.max(image.width,image.height)>sizes.max||image.width*image.height>sizes.maxArea){
+export const legacyTextureSlots = ['CM1', 'CM2', 'CM3', 'WM1', 'WM2', 'WM3'].map(k => 'mapFace' + k)
+const sizes = {min: 32, max: 8192, maxArea: 4096 * 4096 * 2}
+export async function bitmap(bytes) {
+  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+  const is = (i, ...p) => p.every((v, j) => data[i + j] === v)
+  if (
+    !is(0, 137, 80, 78, 71, 13, 10, 26, 10) &&
+    !is(0, 255, 216, 255) &&
+    !(is(0, 82, 73, 70, 70) && is(8, 87, 69, 66, 80))
+  )
+    throw Error('Choose a PNG, JPEG or WebP texture.')
+  if (data.length > 40e6) throw Error('Choose a texture under 40 MB.')
+  const image = await createImageBitmap(new Blob([data]), {colorSpaceConversion: 'none', premultiplyAlpha: 'none'})
+  if (
+    Math.min(image.width, image.height) < sizes.min ||
+    Math.max(image.width, image.height) > sizes.max ||
+    image.width * image.height > sizes.maxArea
+  ) {
     image.close()
     throw Error('Use a texture from 32 px to 8K, up to 32 megapixels.')
   }
   return image
 }
-function texture(images,kind,maxTextureSize,forceSize){
-  const source=images.flat().filter(Boolean)
-  if(!source.length)return
-  const size=forceSize??Math.min(4096,maxTextureSize>>1,Math.max(...source.map(x=>Math.max(x.width,x.height))))
-  const target=document.createElement('canvas')
-  target.width=2*size;target.height=size
-  const g=target.getContext('2d',{alpha:false})
-  g.fillStyle=kind===0?'#ffffff':kind===1?'#8080ff':'#80ffff'
-  g.fillRect(0,0,target.width,size)
-  g.imageSmoothingQuality='high'
-  for(let i=0;i<2;i++){
-    if(!images[i].some(Boolean))continue
-    if(kind<2)g.drawImage(images[i][0],i*size,0,size,size)
-    else{
-      const combined=g.getImageData(i*size,0,size,size)
-      for(let j=0;j<3;j++)if(images[i][j]){
-        g.drawImage(images[i][j],i*size,0,size,size)
-        const data=g.getImageData(i*size,0,size,size).data
-        for(let k=0;k<data.length;k+=4)combined.data[k+j]=data[k]
-      }
-      g.putImageData(combined,i*size,0)
+function texture(images, kind, maxTextureSize, forceSize) {
+  const source = images.flat().filter(Boolean)
+  if (!source.length) return
+  const size =
+    forceSize ?? Math.min(4096, maxTextureSize >> 1, Math.max(...source.map(x => Math.max(x.width, x.height))))
+  const target = document.createElement('canvas')
+  target.width = 2 * size
+  target.height = size
+  const g = target.getContext('2d', {alpha: false})
+  g.fillStyle = kind === 0 ? '#ffffff' : kind === 1 ? '#8080ff' : '#80ffff'
+  g.fillRect(0, 0, target.width, size)
+  g.imageSmoothingQuality = 'high'
+  for (let i = 0; i < 2; i++) {
+    if (!images[i].some(Boolean)) continue
+    if (kind < 2) g.drawImage(images[i][0], i * size, 0, size, size)
+    else {
+      const combined = g.getImageData(i * size, 0, size, size)
+      for (let j = 0; j < 3; j++)
+        if (images[i][j]) {
+          g.drawImage(images[i][j], i * size, 0, size, size)
+          const data = g.getImageData(i * size, 0, size, size).data
+          for (let k = 0; k < data.length; k += 4) combined.data[k + j] = data[k]
+        }
+      g.putImageData(combined, i * size, 0)
     }
   }
-  const map=new T.CanvasTexture(target)
-  map.name=['Custom base color','Custom tangent normal','Custom roughness cavity occlusion'][kind]
-  if(kind===0)map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=4
+  const map = new T.CanvasTexture(target)
+  map.name = ['Custom base color', 'Custom tangent normal', 'Custom roughness cavity occlusion'][kind]
+  if (kind === 0) map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
   return map
 }
-function reliefMaps(groups,maxTextureSize){
-  const layers=[groups.map(r=>r.slice(1,2)),groups.map(r=>r.slice(2,5))]
-  const images=layers.flat(2).filter(Boolean)
-  if(!images.length)return {}
-  const size=Math.min(4096,maxTextureSize>>1,Math.max(...images.map(x=>Math.max(x.width,x.height))))
-  const supported=layers.map(rows=>rows.flat().some(Boolean))
-  const depth=supported.filter(Boolean).length
-  const data=new Uint8Array(8*size*size*depth)
-  for(const [i,rows] of layers.entries()){
-    if(!supported[i])continue
-    const layer=texture(rows,i+1,maxTextureSize,size)
-    const canvas=layer.image
-    data.set(canvas.getContext('2d').getImageData(0,0,2*size,size).data,i&&supported[0]?8*size*size:0)
-    canvas.width=canvas.height=1
+function reliefMaps(groups, maxTextureSize) {
+  const layers = [groups.map(r => r.slice(1, 2)), groups.map(r => r.slice(2, 5))]
+  const images = layers.flat(2).filter(Boolean)
+  if (!images.length) return {}
+  const size = Math.min(4096, maxTextureSize >> 1, Math.max(...images.map(x => Math.max(x.width, x.height))))
+  const supported = layers.map(rows => rows.flat().some(Boolean))
+  const depth = supported.filter(Boolean).length
+  const data = new Uint8Array(8 * size * size * depth)
+  for (const [i, rows] of layers.entries()) {
+    if (!supported[i]) continue
+    const layer = texture(rows, i + 1, maxTextureSize, size)
+    const canvas = layer.image
+    data.set(canvas.getContext('2d').getImageData(0, 0, 2 * size, size).data, i && supported[0] ? 8 * size * size : 0)
+    canvas.width = canvas.height = 1
     layer.dispose()
   }
-  const map=new T.DataArrayTexture(data,2*size,size,depth)
-  map.name='Custom tangent and surface detail'
-  map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
-  map.anisotropy=4;map.needsUpdate=true
-  return {map,maskIndex:depth-1}
+  const map = new T.DataArrayTexture(data, 2 * size, size, depth)
+  map.name = 'Custom tangent and surface detail'
+  map.generateMipmaps = true
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  map.anisotropy = 4
+  map.needsUpdate = true
+  return {map, maskIndex: depth - 1}
 }
-export function createOverrides(){
-  const names=['customAlbedo','customRelief']
-  const uniforms=Object.fromEntries(names.map(k=>[k,{value:null}]))
+export function createOverrides() {
+  const names = ['customAlbedo', 'customRelief']
+  const uniforms = Object.fromEntries(names.map(k => [k, {value: null}]))
   // Vector4 defaults w to 1. That would enable an empty cavity tile when
   // a delta or a garment map is the first texture applied to a new project.
-  const flags=Array.from({length:2},()=>new T.Vector4(0,0,0,0))
-  for(let i=0;i<2;i++)uniforms['custom'+tiles[i]]={value:new T.Vector4(0,0,0,0)}
-  uniforms.customAO={value:new T.Vector2()}
-  uniforms.customGreen={value:1}
-  uniforms.customMaskIndex={value:0}
-  const layers=createLayers()
-  Object.assign(uniforms,layers.uniforms)
-  let key='',primaryKey='',active=false,enabled=false,ao=[0,0]
-  function clearMain(){
-    for(const k of names){
-      const item=uniforms[k].value
-      if(item){item.dispose();if(item.isCanvasTexture)item.image.width=item.image.height=1}
-      uniforms[k].value=null
+  const flags = Array.from({length: 2}, () => new T.Vector4(0, 0, 0, 0))
+  for (let i = 0; i < 2; i++) uniforms['custom' + tiles[i]] = {value: new T.Vector4(0, 0, 0, 0)}
+  uniforms.customAO = {value: new T.Vector2()}
+  uniforms.customGreen = {value: 1}
+  uniforms.customMaskIndex = {value: 0}
+  const layers = createLayers()
+  Object.assign(uniforms, layers.uniforms)
+  let key = '',
+    primaryKey = '',
+    active = false,
+    enabled = false,
+    ao = [0, 0]
+  function clearMain() {
+    for (const k of names) {
+      const item = uniforms[k].value
+      if (item) {
+        item.dispose()
+        if (item.isCanvasTexture) item.image.width = item.image.height = 1
+      }
+      uniforms[k].value = null
     }
   }
-  function dispose(){
-    clearMain();layers.use()
-    active=enabled=false;key=primaryKey=''
+  function dispose() {
+    clearMain()
+    layers.use()
+    active = enabled = false
+    key = primaryKey = ''
   }
-  async function restore(attachments,getAsset,maxTextureSize=8192){
-    const pack=ids=>ids.filter(id=>attachments[id]).map(id=>id+'='+attachments[id].id).join(',')
-    const main=pack(primary),next=pack(layerSlots)
-    const slots=[...(main!==primaryKey?primary:[]),...(next!==key?layerSlots:[])].filter(id=>attachments[id])
-    const items={},maps=[]
-    try{
-      for(const id of slots)items[id]=await bitmap(await getAsset(attachments[id].id))
-      const groups=main!==primaryKey?tiles.map(tile=>channels.map(c=>items['map'+tile+c])):null
+  async function restore(attachments, getAsset, maxTextureSize = 8192) {
+    const pack = ids =>
+      ids
+        .filter(id => attachments[id])
+        .map(id => id + '=' + attachments[id].id)
+        .join(',')
+    const main = pack(primary),
+      next = pack(layerSlots)
+    const slots = [...(main !== primaryKey ? primary : []), ...(next !== key ? layerSlots : [])].filter(
+      id => attachments[id],
+    )
+    const items = {},
+      maps = []
+    try {
+      for (const id of slots) items[id] = await bitmap(await getAsset(attachments[id].id))
+      const groups = main !== primaryKey ? tiles.map(tile => channels.map(c => items['map' + tile + c])) : null
       let relief
-      if(groups){
-        maps.push(texture(groups.map(row=>row.slice(0,1)),0,maxTextureSize))
-        relief=reliefMaps(groups,maxTextureSize)
+      if (groups) {
+        maps.push(
+          texture(
+            groups.map(row => row.slice(0, 1)),
+            0,
+            maxTextureSize,
+          ),
+        )
+        relief = reliefMaps(groups, maxTextureSize)
         maps.push(relief.map)
       }
-      if(next!==key)layers.use(buildLayers(items,maxTextureSize))
-      if(groups){
+      if (next !== key) layers.use(buildLayers(items, maxTextureSize))
+      if (groups) {
         clearMain()
-        uniforms.customMaskIndex.value=relief.maskIndex??0
-        for(const [i,k] of names.entries())uniforms[k].value=maps[i]??null
-        for(const [i,row] of groups.entries())flags[i].fromArray(row.map(x=>x?1:0))
-        ao=groups.map(r=>r[4]?1:0)
+        uniforms.customMaskIndex.value = relief.maskIndex ?? 0
+        for (const [i, k] of names.entries()) uniforms[k].value = maps[i] ?? null
+        for (const [i, row] of groups.entries()) flags[i].fromArray(row.map(x => (x ? 1 : 0)))
+        ao = groups.map(r => (r[4] ? 1 : 0))
       }
-      active=!!(main||next);key=next;primaryKey=main
-    }catch(e){for(const map of maps)map?.dispose();throw e}
-    finally{for(const image of Object.values(items))image.close()}
+      active = !!(main || next)
+      key = next
+      primaryKey = main
+    } catch (e) {
+      for (const map of maps) map?.dispose()
+      throw e
+    } finally {
+      for (const image of Object.values(items)) image.close()
+    }
   }
-  function update(look){
-    enabled=active&&look.textureOverrides===true&&look.shade==='studio'
-    const strength=tile=>enabled?T.MathUtils.clamp((look['map'+tile+'Strength']??100)/100,0,1):0
-    for(const [i,tile] of tiles.entries()){
-      const blend=strength(tile)
-      uniforms['custom'+tile].value.copy(flags[i]).multiplyScalar(blend)
-      uniforms.customAO.value.setComponent(i,blend*ao[i])
+  function update(look) {
+    enabled = active && look.textureOverrides === true && look.shade === 'studio'
+    const strength = tile => (enabled ? T.MathUtils.clamp((look['map' + tile + 'Strength'] ?? 100) / 100, 0, 1) : 0)
+    for (const [i, tile] of tiles.entries()) {
+      const blend = strength(tile)
+      uniforms['custom' + tile].value.copy(flags[i]).multiplyScalar(blend)
+      uniforms.customAO.value.setComponent(i, blend * ao[i])
     }
     layers.update(strength('Body'))
-    uniforms.customGreen.value=look.textureDirectX?-1:1
+    uniforms.customGreen.value = look.textureDirectX ? -1 : 1
   }
-  return {restore,update,dispose,uniforms,get enabled(){return enabled}}
+  return {
+    restore,
+    update,
+    dispose,
+    uniforms,
+    get enabled() {
+      return enabled
+    },
+  }
 }
 
-export const overrideGLSL=`
+export const overrideGLSL = `
 varying vec2 vTileUV;
 uniform sampler2D customAlbedo;
 uniform highp sampler2DArray customRelief;

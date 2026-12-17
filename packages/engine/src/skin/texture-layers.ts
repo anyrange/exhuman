@@ -1,58 +1,62 @@
 // Share one array sampler between chest and garment maps.
 import * as T from 'three'
-export const chestKeys=['BaseColor','Normal','Cavity']
-export const fabricKeys=['BaseColor','Normal','Mask']
-export const layerSlots=[
-  ...chestKeys.map(k=>'mapChest'+k),
-  ...fabricKeys.map(k=>'mapBodyUnderwear'+k),
-  ...fabricKeys.slice(0,2).map(k=>'mapChestUnderwear'+k)
+export const chestKeys = ['BaseColor', 'Normal', 'Cavity']
+export const fabricKeys = ['BaseColor', 'Normal', 'Mask']
+export const layerSlots = [
+  ...chestKeys.map(k => 'mapChest' + k),
+  ...fabricKeys.map(k => 'mapBodyUnderwear' + k),
+  ...fabricKeys.slice(0, 2).map(k => 'mapChestUnderwear' + k),
 ]
-export function buildLayers(items,maxSize){
-  const layers=layerSlots.filter(id=>items[id])
-  if(!layers.length)return {}
-  const depth=layers.length
-  const size=Math.min(maxSize,2048,Math.max(...layers.map(k=>Math.max(items[k].width,items[k].height))))
-  const pixels=new Uint8Array(size*size*4*depth),indices={}
-  const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=size
-  const g=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
-  g.imageSmoothingQuality='high'
-  for(const [i,k] of layers.entries()){
-    indices[k]=i
-    g.clearRect(0,0,size,size)
-    g.drawImage(items[k],0,0,size,size)
-    pixels.set(g.getImageData(0,0,size,size).data,i*size*size*4)
+export function buildLayers(items, maxSize) {
+  const layers = layerSlots.filter(id => items[id])
+  if (!layers.length) return {}
+  const depth = layers.length
+  const size = Math.min(maxSize, 2048, Math.max(...layers.map(k => Math.max(items[k].width, items[k].height))))
+  const pixels = new Uint8Array(size * size * 4 * depth),
+    indices = {}
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const g = canvas.getContext('2d', {alpha: false, willReadFrequently: true})
+  g.imageSmoothingQuality = 'high'
+  for (const [i, k] of layers.entries()) {
+    indices[k] = i
+    g.clearRect(0, 0, size, size)
+    g.drawImage(items[k], 0, 0, size, size)
+    pixels.set(g.getImageData(0, 0, size, size).data, i * size * size * 4)
   }
-  canvas.width=canvas.height=1
-  const map=new T.DataArrayTexture(pixels,size,size,depth)
-  map.name='Chest and garment maps'
-  map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
-  map.generateMipmaps=true
-  map.needsUpdate=true
-  return {map,indices,size}
+  canvas.width = canvas.height = 1
+  const map = new T.DataArrayTexture(pixels, size, size, depth)
+  map.name = 'Chest and garment maps'
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  map.generateMipmaps = true
+  map.needsUpdate = true
+  return {map, indices, size}
 }
-export function createLayers(){
-  const uniforms={
-    customLayers:{value:null},
-    customChest:{value:new T.Vector3(-1,-1,-1)},customKnit:{value:new T.Vector3(-1,-1,-1)},
-    customCollar:{value:new T.Vector2(-1,-1)},customBlend:{value:0}
+export function createLayers() {
+  const uniforms = {
+    customLayers: {value: null},
+    customChest: {value: new T.Vector3(-1, -1, -1)},
+    customKnit: {value: new T.Vector3(-1, -1, -1)},
+    customCollar: {value: new T.Vector2(-1, -1)},
+    customBlend: {value: 0},
   }
-  let current={}
-  function use(next={}){
-    if(current.map!==next.map)current.map?.dispose()
-    current=next
-    uniforms.customLayers.value=current.map??null
-    const ids=layerSlots.map(k=>current.indices?.[k]??-1)
-    for(const [i,k] of ['customChest','customKnit','customCollar'].entries())
-      uniforms[k].value.fromArray(ids,i*3)
+  let current = {}
+  function use(next = {}) {
+    if (current.map !== next.map) current.map?.dispose()
+    current = next
+    uniforms.customLayers.value = current.map ?? null
+    const ids = layerSlots.map(k => current.indices?.[k] ?? -1)
+    for (const [i, k] of ['customChest', 'customKnit', 'customCollar'].entries())
+      uniforms[k].value.fromArray(ids, i * 3)
   }
-  function update(strength){
-    uniforms.customBlend.value=current.map?strength:0
+  function update(strength) {
+    uniforms.customBlend.value = current.map ? strength : 0
   }
-  return {uniforms,use,update}
+  return {uniforms, use, update}
 }
 
-export const layerGLSL=`
+export const layerGLSL = `
 uniform highp sampler2DArray customLayers;
 uniform vec3 customChest,customKnit;
 uniform vec2 customCollar;

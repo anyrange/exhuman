@@ -19,20 +19,14 @@ const ranges = [
 ]
 
 export function describeRig(data) {
-  const { parameterNames, limits, jointNames, paramRow, paramCol, paramData } = data
+  const {parameterNames, limits, jointNames, paramRow, paramCol, paramData} = data
   const out = parameterNames.map((name, index) => {
     const min = limits[2 * index],
       max = limits[2 * index + 1]
     const group = ranges.find(([end]) => index < end)[1]
     const unit =
-      index < 3
-        ? 'dm'
-        : index < 130 || index === 151
-        ? 'rad'
-        : index === 144 || index === 145
-        ? 'log2'
-        : 'coefficient'
-    return { index, name, group, unit, min, max, locked: min === max, targets: [] }
+      index < 3 ? 'dm' : index < 130 || index === 151 ? 'rad' : index === 144 || index === 145 ? 'log2' : 'coefficient'
+    return {index, name, group, unit, min, max, locked: min === max, targets: []}
   })
   for (let i = 0; i < paramData.length; i++) {
     const row = paramRow[i],
@@ -43,7 +37,7 @@ export function describeRig(data) {
         name: jointNames[joint],
         axis: axes[row % 7],
         factor: paramData[i],
-      })
+      }),
     )
   }
   for (const control of out) {

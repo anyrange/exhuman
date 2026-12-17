@@ -1,76 +1,97 @@
-import {DataTexture,LinearFilter,LinearMipmapLinearFilter,RepeatWrapping} from 'three'
+import {DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping} from 'three'
 
 // Seamless 2/2 twill. Each pick shifts the crossing by one end. Store slopes,
 // yarn brightness and mottled dye separately so filtering preserves the
 // broad colour variation after the actual threads become subpixel.
-function twillTile(){
-  const size=512,threads=64,step=size/threads
-  let seed=0x3fc44
-  const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5
-  const heights=new Float32Array(size*size)
-  const data=new Uint8ClampedArray(4*size*size)
-  const index=(x,y)=>(y+size)%size*size+(x+size)%size
-  const dye=new Float32Array(size*size)
-  for(let n=8;n<=size;n*=2){
-    const grid=Float32Array.from({length:n*n},noise)
-    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-      const a=x*n/size,b=y*n/size,i=Math.floor(a),j=Math.floor(b)
-      const u=a-i,v=b-j,r=(i+1)%n,t=(j+1)%n
-      dye[y*size+x]+=(1-v)*((1-u)*grid[j*n+i]+u*grid[j*n+r])+v*((1-u)*grid[t*n+i]+u*grid[t*n+r])
+function twillTile() {
+  const size = 512,
+    threads = 64,
+    step = size / threads
+  let seed = 0x3fc44
+  const noise = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296 - 0.5
+  const heights = new Float32Array(size * size)
+  const data = new Uint8ClampedArray(4 * size * size)
+  const index = (x, y) => ((y + size) % size) * size + ((x + size) % size)
+  const dye = new Float32Array(size * size)
+  for (let n = 8; n <= size; n *= 2) {
+    const grid = Float32Array.from({length: n * n}, noise)
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const a = (x * n) / size,
+          b = (y * n) / size,
+          i = Math.floor(a),
+          j = Math.floor(b)
+        const u = a - i,
+          v = b - j,
+          r = (i + 1) % n,
+          t = (j + 1) % n
+        dye[y * size + x] +=
+          (1 - v) * ((1 - u) * grid[j * n + i] + u * grid[j * n + r]) +
+          v * ((1 - u) * grid[t * n + i] + u * grid[t * n + r])
+      }
+  }
+  const warp = Float32Array.from({length: threads}, noise)
+  const weft = Float32Array.from({length: threads}, noise)
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const k = index(x, y),
+        i = Math.floor(x / step),
+        j = Math.floor(y / step)
+      const u = (x + 0.5) / step - i - 0.5,
+        v = (y + 0.5) / step - j - 0.5
+      const over = (i - j + threads) % 4 < 2
+      const a = over ? u : v,
+        b = over ? v : u
+      const thread = over ? warp[i] : weft[j]
+      const twist = Math.sin(16 * a + 6.283 * b + thread * 5)
+      const crown = Math.sqrt(Math.max(0, 1 - 4 * a * a))
+      const bend = Math.sin((i - j + u - v + 0.5) * Math.PI * 0.5)
+      const h = 0.61 * crown + 0.39 * Math.abs(bend)
+      heights[k] = h + 0.045 * twist + 0.13 * noise()
+      data[4 * k + 2] = 127 + 203 * (h - 0.73) + 24 * twist + 48 * thread + 62 * noise() + (over ? 17 : -17)
+      data[4 * k + 3] = 127 + 78 * dye[k]
     }
-  }
-  const warp=Float32Array.from({length:threads},noise)
-  const weft=Float32Array.from({length:threads},noise)
-  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    const k=index(x,y),i=Math.floor(x/step),j=Math.floor(y/step)
-    const u=(x+.5)/step-i-.5,v=(y+.5)/step-j-.5
-    const over=(i-j+threads)%4<2
-    const a=over?u:v,b=over?v:u
-    const thread=over?warp[i]:weft[j]
-    const twist=Math.sin(16*a+6.283*b+thread*5)
-    const crown=Math.sqrt(Math.max(0,1-4*a*a))
-    const bend=Math.sin((i-j+u-v+.5)*Math.PI*.5)
-    const h=.61*crown+.39*Math.abs(bend)
-    heights[k]=h+.045*twist+.13*noise()
-    data[4*k+2]=127+203*(h-.73)+24*twist+48*thread+62*noise()+(over?17:-17)
-    data[4*k+3]=127+78*dye[k]
-  }
-  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    const k=index(x,y)
-    data[4*k]=127.5+202*(heights[index(x-1,y)]-heights[index(x+1,y)])
-    data[4*k+1]=127.5+202*(heights[index(x,y-1)]-heights[index(x,y+1)])
-  }
-  const tile=new DataTexture(new Uint8Array(data.buffer),size,size)
-  tile.name='Pleated twill'
-  tile.wrapS=tile.wrapT=RepeatWrapping
-  tile.minFilter=LinearMipmapLinearFilter
-  tile.magFilter=LinearFilter
-  tile.generateMipmaps=true
-  tile.anisotropy=8
-  tile.needsUpdate=true
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const k = index(x, y)
+      data[4 * k] = 127.5 + 202 * (heights[index(x - 1, y)] - heights[index(x + 1, y)])
+      data[4 * k + 1] = 127.5 + 202 * (heights[index(x, y - 1)] - heights[index(x, y + 1)])
+    }
+  const tile = new DataTexture(new Uint8Array(data.buffer), size, size)
+  tile.name = 'Pleated twill'
+  tile.wrapS = tile.wrapT = RepeatWrapping
+  tile.minFilter = LinearMipmapLinearFilter
+  tile.magFilter = LinearFilter
+  tile.generateMipmaps = true
+  tile.anisotropy = 8
+  tile.needsUpdate = true
   return tile
 }
 
-let tile,users=0
-export function bindTwill(material,uniform,enabled,couture=false){
-  if(Boolean(uniform.value)===enabled)return
-  if(enabled){
-    uniform.value=tile??=twillTile()
+let tile,
+  users = 0
+export function bindTwill(material, uniform, enabled, couture = false) {
+  if (Boolean(uniform.value) === enabled) return
+  if (enabled) {
+    uniform.value = tile ??= twillTile()
     users++
-    material.defines[couture?'CLOTH_COUTURE':'CLOTH_TWILL']=1
-  }else{
-    uniform.value=null
+    material.defines[couture ? 'CLOTH_COUTURE' : 'CLOTH_TWILL'] = 1
+  } else {
+    uniform.value = null
     delete material.defines.CLOTH_TWILL
     delete material.defines.CLOTH_COUTURE
     users--
-    if(users===0){tile.dispose();tile=null}
+    if (users === 0) {
+      tile.dispose()
+      tile = null
+    }
   }
-  material.needsUpdate=true
+  material.needsUpdate = true
 }
 
 // x follows one warp yarn, y advances five columns per knife pleat, z is
 // the fraction pressed open. None of these depend on the live camera.
-export const twillSurface=/* glsl */`
+export const twillSurface = /* glsl */ `
   vec2 tileUV=clothUV*vec2(15.,18.)*(g_weaveTiling/7.5);
   // Small changes in yarn spacing break up the diagonal at grazing angles.
   vec2 drift=vec2(texture2D(g_twill,tileUV*.31).a,texture2D(g_twill,tileUV*.37).a)-.5;

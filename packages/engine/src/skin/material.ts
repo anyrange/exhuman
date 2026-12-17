@@ -1,6 +1,6 @@
-import {mapSize,unpackFaceMap} from './face-map.ts'
+import {mapSize, unpackFaceMap} from './face-map.ts'
 import * as T from 'three'
-import {bodyPatchMap,bodyPatchGLSL} from './body-variation.ts'
+import {bodyPatchMap, bodyPatchGLSL} from './body-variation.ts'
 import {microGLSL} from './micro.ts'
 import {libraryGLSL} from './library.ts'
 import {diffusionMap} from './diffusion.ts'
@@ -8,67 +8,133 @@ import {spectralGain} from './spectrum.ts'
 import {readSkin} from './parameters.ts'
 import {fetchRuntime} from '../epic/package-reader.ts'
 
-export async function opticsAttribute(engine,n){
-  const res=engine==='epic'?await fetchRuntime('studio/epic.skin'):
-    await fetch((import.meta.env?.BASE_URL||'./')+'studio/'+engine+'.skin')
-  const bytes=new Uint8Array(await res.arrayBuffer())
-  if(!res.ok||bytes.length!==n*2)throw Error('Skin optics data does not match '+engine+' mesh')
-  const data=new Float32Array(n*2)
-  for(let i=0;i<data.length;i+=2){
-    data[i]=bytes[i]/510
-    data[i+1]=bytes[i+1]*32/255
+export async function opticsAttribute(engine, n) {
+  const res =
+    engine === 'epic'
+      ? await fetchRuntime('studio/epic.skin')
+      : await fetch((import.meta.env?.BASE_URL || './') + 'studio/' + engine + '.skin')
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  if (!res.ok || bytes.length !== n * 2) throw Error('Skin optics data does not match ' + engine + ' mesh')
+  const data = new Float32Array(n * 2)
+  for (let i = 0; i < data.length; i += 2) {
+    data[i] = bytes[i] / 510
+    data[i + 1] = (bytes[i + 1] * 32) / 255
   }
-  return new T.BufferAttribute(data,2)
+  return new T.BufferAttribute(data, 2)
 }
-export function skinMaterial(complexion){
-  const lut=diffusionMap(),color=new T.Color()
-  const map=complexion.uniforms.dermis.value
-  let stamp,patchesLoaded=false
-  const uniforms={skinDiffusion:{value:lut}}
-  for(const key of ['Photo','Coverage','Surface','Gain','Spread','Back','Oil','Light','Relief','Pattern','Region','Specks','Patches']){
-    uniforms['skin'+key]={value:new T.Vector4()}
+export function skinMaterial(complexion) {
+  const lut = diffusionMap(),
+    color = new T.Color()
+  const map = complexion.uniforms.dermis.value
+  let stamp,
+    patchesLoaded = false
+  const uniforms = {skinDiffusion: {value: lut}}
+  for (const key of [
+    'Photo',
+    'Coverage',
+    'Surface',
+    'Gain',
+    'Spread',
+    'Back',
+    'Oil',
+    'Light',
+    'Relief',
+    'Pattern',
+    'Region',
+    'Specks',
+    'Patches',
+  ]) {
+    uniforms['skin' + key] = {value: new T.Vector4()}
   }
-  function update(look){
-    const s=readSkin(look)
-    if(!patchesLoaded&&(s.skinPatchTone||s.skinPatchFlush)){
-      map.image.data.set(bodyPatchMap(),8*mapSize*mapSize)
-      patchesLoaded=true
-      map.needsUpdate=true
+  function update(look) {
+    const s = readSkin(look)
+    if (!patchesLoaded && (s.skinPatchTone || s.skinPatchFlush)) {
+      map.image.data.set(bodyPatchMap(), 8 * mapSize * mapSize)
+      patchesLoaded = true
+      map.needsUpdate = true
     }
-    uniforms.skinPatches.value.set(s.skinPatchTone*.01,s.skinPatchFlush*.01,1000/s.skinPatchSize,s.skinPatchSeed)
-    if(stamp!==look.faceMap){
-      if(look.faceMap){
-        const bytes=unpackFaceMap(look.faceMap),data=map.image.data
-        for(let i=0,j=4*mapSize*mapSize;i<bytes.length;i+=3,j+=4){
-          data[j]=bytes[i];data[j+1]=bytes[i+1];data[j+2]=bytes[i+2]
+    uniforms.skinPatches.value.set(
+      s.skinPatchTone * 0.01,
+      s.skinPatchFlush * 0.01,
+      1000 / s.skinPatchSize,
+      s.skinPatchSeed,
+    )
+    if (stamp !== look.faceMap) {
+      if (look.faceMap) {
+        const bytes = unpackFaceMap(look.faceMap),
+          data = map.image.data
+        for (let i = 0, j = 4 * mapSize * mapSize; i < bytes.length; i += 3, j += 4) {
+          data[j] = bytes[i]
+          data[j + 1] = bytes[i + 1]
+          data[j + 2] = bytes[i + 2]
         }
-        map.needsUpdate=true
+        map.needsUpdate = true
       }
-      stamp=look.faceMap
+      stamp = look.faceMap
     }
-    uniforms.skinPhoto.value.set(stamp?s.skinMapDepth*.01:0,stamp?s.skinMapRed*.01:0,s.skinMapWarm*.01,s.skinClusters*.01)
-    uniforms.skinCoverage.value.set(s.skinMapNose*.01,s.skinMapCheek*.01,s.skinMapOuter*.01,stamp?s.skinMapSheen*.01:0)
-    uniforms.skinSurface.value.set(s.skinCheekOil*.01,s.skinOilBreak*.01,s.skinPoreZone*.01,s.skinGrain*.01)
-    const gain=spectralGain(s,color.set(look.skin).r)
-    const scale=s.skinRadius*.01
-    uniforms.skinGain.value.set(...gain,s.skinSaturation*.01)
-    uniforms.skinSpread.value.set(scale*s.skinRed,scale*s.skinGreen,scale*s.skinBlue,s.skinScatter*.01)
-    uniforms.skinBack.value.set(s.skinTransmission*.01,s.skinDepth,s.skinForward*.01,s.skinShadow*.01)
-    uniforms.skinOil.value.set(s.skinOil*.01,s.skinGloss*.01,s.skinZone*.01,s.skinSweat*.01)
-    uniforms.skinLight.value.set(s.skinSpecular*.01,s.skinFuzz*.01,uniforms.skinLight.value.z,((s.skinIOR-1)/(s.skinIOR+1))**2)
-    uniforms.skinRelief.value.set(s.skinPoreScale*.01,s.skinLines*.01,s.skinDry*.01,s.skinCavity*.01)
-    uniforms.skinPattern.value.set(s.skinMottle*.01,s.skinFreckleSize*.01,s.skinFreckleDark*.01,s.skinSpots*.01)
-    uniforms.skinRegion.value.set(s.skinEye*.01,s.skinJoint*.01,s.skinSun*.01,s.skinIndirectAO*.01)
-    uniforms.skinSpecks.value.set(s.skinBodySpots*.01,s.skinNormal*.01,s.skinCrevice*.01,0)
-    complexion.uniforms.skinFinish.value.set(s.skinTexture*.01,s.skinRoughness*.01,s.skinFlush*.01,s.skinFreckles*.01)
+    uniforms.skinPhoto.value.set(
+      stamp ? s.skinMapDepth * 0.01 : 0,
+      stamp ? s.skinMapRed * 0.01 : 0,
+      s.skinMapWarm * 0.01,
+      s.skinClusters * 0.01,
+    )
+    uniforms.skinCoverage.value.set(
+      s.skinMapNose * 0.01,
+      s.skinMapCheek * 0.01,
+      s.skinMapOuter * 0.01,
+      stamp ? s.skinMapSheen * 0.01 : 0,
+    )
+    uniforms.skinSurface.value.set(
+      s.skinCheekOil * 0.01,
+      s.skinOilBreak * 0.01,
+      s.skinPoreZone * 0.01,
+      s.skinGrain * 0.01,
+    )
+    const gain = spectralGain(s, color.set(look.skin).r)
+    const scale = s.skinRadius * 0.01
+    uniforms.skinGain.value.set(...gain, s.skinSaturation * 0.01)
+    uniforms.skinSpread.value.set(scale * s.skinRed, scale * s.skinGreen, scale * s.skinBlue, s.skinScatter * 0.01)
+    uniforms.skinBack.value.set(s.skinTransmission * 0.01, s.skinDepth, s.skinForward * 0.01, s.skinShadow * 0.01)
+    uniforms.skinOil.value.set(s.skinOil * 0.01, s.skinGloss * 0.01, s.skinZone * 0.01, s.skinSweat * 0.01)
+    uniforms.skinLight.value.set(
+      s.skinSpecular * 0.01,
+      s.skinFuzz * 0.01,
+      uniforms.skinLight.value.z,
+      ((s.skinIOR - 1) / (s.skinIOR + 1)) ** 2,
+    )
+    uniforms.skinRelief.value.set(s.skinPoreScale * 0.01, s.skinLines * 0.01, s.skinDry * 0.01, s.skinCavity * 0.01)
+    uniforms.skinPattern.value.set(
+      s.skinMottle * 0.01,
+      s.skinFreckleSize * 0.01,
+      s.skinFreckleDark * 0.01,
+      s.skinSpots * 0.01,
+    )
+    uniforms.skinRegion.value.set(s.skinEye * 0.01, s.skinJoint * 0.01, s.skinSun * 0.01, s.skinIndirectAO * 0.01)
+    uniforms.skinSpecks.value.set(s.skinBodySpots * 0.01, s.skinNormal * 0.01, s.skinCrevice * 0.01, 0)
+    complexion.uniforms.skinFinish.value.set(
+      s.skinTexture * 0.01,
+      s.skinRoughness * 0.01,
+      s.skinFlush * 0.01,
+      s.skinFreckles * 0.01,
+    )
     return s
   }
-  return {uniforms,update,dispose(){lut.dispose()}}
+  return {
+    uniforms,
+    update,
+    dispose() {
+      lut.dispose()
+    },
+  }
 }
 
 // Input coordinates are the undeformed, welded template in metres. Two
 // rotated scales keep large pigmentation independent of the pore repeat.
-export const skinGLSL=microGLSL+libraryGLSL+bodyPatchGLSL+`
+export const skinGLSL =
+  microGLSL +
+  libraryGLSL +
+  bodyPatchGLSL +
+  `
 
 uniform vec4 skinPhoto,skinCoverage,skinSurface;
 uniform vec4 skinGain,skinOil,skinRelief,skinPattern,skinRegion,skinSpecks;

@@ -3,7 +3,9 @@ import {handColorGLSL} from './hand-color.ts'
 // Both material groups share the same skin-to-enamel response. In the
 // narrow fold the diffuse return averages normals along the growth axis,
 // unlike the sharp reflection on the surface of the plate.
-const incident=handColorGLSL+`
+const incident =
+  handColorGLSL +
+  `
 varying vec4 vFold;
 varying vec3 vGrowth;
 float foldWeight=0.;
@@ -24,7 +26,7 @@ void cuticleDirect(IncidentLight lamp,vec3 P,vec3 N,vec3 V,vec3 coat,
 // Use two directions from the shared, mipmapped relief in millimetres.
 // Small local changes in hydration affect roughness, blood return and the
 // boundary of the thin translucent lip, independent of pose or camera.
-const surface=`
+const surface = `
 #ifdef LIVING_CUTICLE
   foldWeight=1.;
 #else
@@ -56,17 +58,22 @@ material.roughness=clamp(material.roughness+.11*foldSkin*variation,.0525,1.);
 #endif
 `
 
-export function cuticleShader(shader,texture){
-  if(texture)shader.uniforms.foldGrain={value:texture}
-  const grain=texture?'#define LIVING_CUTICLE\nuniform sampler2D foldGrain;':'#define foldGrain roughnessMap'
-  shader.vertexShader=`attribute vec2 nailFold;
+export function cuticleShader(shader, texture) {
+  if (texture) shader.uniforms.foldGrain = {value: texture}
+  const grain = texture ? '#define LIVING_CUTICLE\nuniform sampler2D foldGrain;' : '#define foldGrain roughnessMap'
+  shader.vertexShader =
+    `attribute vec2 nailFold;
     varying vec4 vFold;
     varying vec3 vGrowth;
-  `+shader.vertexShader.replace('void main() {',`void main() {
+  ` +
+    shader.vertexShader.replace(
+      'void main() {',
+      `void main() {
     vFold=vec4((uv-.5)*24.,nailFold);
-    vGrowth=normalize(normalMatrix*vec3(0.,1.,0.));`)
-  const lighting='#include <lights_physical_fragment>'
-  shader.fragmentShader=shader.fragmentShader
-    .replace('void main() {',grain+'\n'+incident+'\nvoid main() {')
-    .replace(lighting,lighting+'\n'+surface)
+    vGrowth=normalize(normalMatrix*vec3(0.,1.,0.));`,
+    )
+  const lighting = '#include <lights_physical_fragment>'
+  shader.fragmentShader = shader.fragmentShader
+    .replace('void main() {', grain + '\n' + incident + '\nvoid main() {')
+    .replace(lighting, lighting + '\n' + surface)
 }

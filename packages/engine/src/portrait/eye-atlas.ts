@@ -1,46 +1,59 @@
 // Local two-target bake. Albedo survives a glTF export, unlike view-dependent
 // corneal reflections and the dynamic tear line in cornea.js.
-import {eyeAsset,irisNumber,materialConstants as mc,creatorEyesOn} from './creator-eyes.ts'
+import {eyeAsset, irisNumber, materialConstants as mc, creatorEyesOn} from './creator-eyes.ts'
 import {gunzipSync} from 'fflate'
 
-const sources=new Map(),n=1024*1024
-export const eyeTile=768
+const sources = new Map(),
+  n = 1024 * 1024
+export const eyeTile = 768
 let baker
-async function read(name,length){
-  const response=await fetch(eyeAsset(name+'.bin'))
-  if(!response.ok)throw Error('Cannot load the local eye map '+name+'.')
-  const bytes=typeof DecompressionStream!=='undefined'&&response.body?
-    new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()):
-    gunzipSync(new Uint8Array(await response.arrayBuffer()))
-  if(bytes.length!==length)throw Error('Invalid eye map '+name+'.')
+async function read(name, length) {
+  const response = await fetch(eyeAsset(name + '.bin'))
+  if (!response.ok) throw Error('Cannot load the local eye map ' + name + '.')
+  const bytes =
+    typeof DecompressionStream !== 'undefined' && response.body
+      ? new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+      : gunzipSync(new Uint8Array(await response.arrayBuffer()))
+  if (bytes.length !== length) throw Error('Invalid eye map ' + name + '.')
   return bytes
 }
-async function request(name,size){
-  let rec=sources.get(name)
-  if(!rec){
-    rec={};sources.set(name,rec)
-    rec.load=read(name,size).then(bytes=>rec.bytes=bytes).catch(e=>{sources.delete(name);throw e})
+async function request(name, size) {
+  let rec = sources.get(name)
+  if (!rec) {
+    rec = {}
+    sources.set(name, rec)
+    rec.load = read(name, size)
+      .then(bytes => (rec.bytes = bytes))
+      .catch(e => {
+        sources.delete(name)
+        throw e
+      })
   }
   return rec.load
 }
-const source=name=>sources.get(name)?.bytes
-const label=eye=>'iris-'+irisNumber(eye.Iris.IrisPattern)
-export function hasEyeMaps(pair){
-  return !!(source('picker')&&source('sclera')&&source(label(pair.EyeLeft))&&source(label(pair.EyeRight)))
+const source = name => sources.get(name)?.bytes
+const label = eye => 'iris-' + irisNumber(eye.Iris.IrisPattern)
+export function hasEyeMaps(pair) {
+  return !!(source('picker') && source('sclera') && source(label(pair.EyeLeft)) && source(label(pair.EyeRight)))
 }
-export async function prepareEyeMaps(pair){
-  if(!pair||typeof window==='undefined')return
-  await Promise.all([request('picker',512*256*4),request('sclera',6*n),request(label(pair.EyeLeft),7*n),request(label(pair.EyeRight),7*n)])
-  if(!baker||baker.lost())baker=makeBaker()
+export async function prepareEyeMaps(pair) {
+  if (!pair || typeof window === 'undefined') return
+  await Promise.all([
+    request('picker', 512 * 256 * 4),
+    request('sclera', 6 * n),
+    request(label(pair.EyeLeft), 7 * n),
+    request(label(pair.EyeRight), 7 * n),
+  ])
+  if (!baker || baker.lost()) baker = makeBaker()
 }
-export const prepareLookEyes=look=>creatorEyesOn(look)?prepareEyeMaps(look.creatorEyes):null
+export const prepareLookEyes = look => (creatorEyesOn(look) ? prepareEyeMaps(look.creatorEyes) : null)
 
-const vertex=`#version 300 es
+const vertex = `#version 300 es
 void main(){
  vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));
  gl_Position=vec4(2.*p-1.,0.,1.);
 }`
-const fragment=`#version 300 es
+const fragment = `#version 300 es
 precision highp float;
 uniform sampler2D picker,mask,normalMap,base,veins;
 uniform vec4 uvColors,ring,iris,pupil,sclera;
@@ -111,87 +124,100 @@ void main(){
  vec2 norm=transpose(spin)*(layer.rg*2.-1.);
  normals=vec4(.5+vec2(norm.x,-norm.y)*.5*limbus*(1.-hole),.5,1.);
 }`
-function makeBaker(){
-  const target=typeof OffscreenCanvas==='function'?new OffscreenCanvas(eyeTile,eyeTile):document.createElement('canvas')
-  target.width=target.height=eyeTile
-  const gl=target.getContext('webgl2',{alpha:false,depth:false,antialias:false,preserveDrawingBuffer:false})
-  if(!gl)throw Error('The Creator eye material requires WebGL 2.')
-  function shader(type,source){
-    const s=gl.createShader(type)
-    gl.shaderSource(s,source);gl.compileShader(s)
-    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s))
+function makeBaker() {
+  const target =
+    typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(eyeTile, eyeTile) : document.createElement('canvas')
+  target.width = target.height = eyeTile
+  const gl = target.getContext('webgl2', {alpha: false, depth: false, antialias: false, preserveDrawingBuffer: false})
+  if (!gl) throw Error('The Creator eye material requires WebGL 2.')
+  function shader(type, source) {
+    const s = gl.createShader(type)
+    gl.shaderSource(s, source)
+    gl.compileShader(s)
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s))
     return s
   }
-  const program=gl.createProgram()
-  for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
-    const stage=shader(type,src);gl.attachShader(program,stage);gl.deleteShader(stage)
+  const program = gl.createProgram()
+  for (const [type, src] of [
+    [gl.VERTEX_SHADER, vertex],
+    [gl.FRAGMENT_SHADER, fragment],
+  ]) {
+    const stage = shader(type, src)
+    gl.attachShader(program, stage)
+    gl.deleteShader(stage)
   }
   gl.linkProgram(program)
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program))
   gl.useProgram(program)
   gl.disable(gl.DITHER)
-  const slots=new Map(),uniform=name=>{
-    if(!slots.has(name))slots.set(name,gl.getUniformLocation(program,name))
-    return slots.get(name)
-  }
-  const framebuffer=gl.createFramebuffer()
-  gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer)
-  const attachments=[gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]
-  for(const slot of attachments){
-    const t=gl.createTexture()
-    gl.bindTexture(gl.TEXTURE_2D,t)
-    gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,eyeTile,eyeTile)
-    gl.framebufferTexture2D(gl.FRAMEBUFFER,slot,gl.TEXTURE_2D,t,0)
+  const slots = new Map(),
+    uniform = name => {
+      if (!slots.has(name)) slots.set(name, gl.getUniformLocation(program, name))
+      return slots.get(name)
+    }
+  const framebuffer = gl.createFramebuffer()
+  gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+  const attachments = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]
+  for (const slot of attachments) {
+    const t = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, t)
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, eyeTile, eyeTile)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, slot, gl.TEXTURE_2D, t, 0)
   }
   gl.drawBuffers(attachments)
-  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Eye material framebuffer unavailable.')
-  const cache=new Map()
-  function bind(id,key,name,type,data,w=1024,h=1024,wrap=gl.CLAMP_TO_EDGE){
-    gl.activeTexture(gl.TEXTURE0+id)
-    const first=!cache.has(key)
-    if(first)cache.set(key,gl.createTexture())
-    const texture=cache.get(key)
-    gl.bindTexture(gl.TEXTURE_2D,texture)
-    if(first){
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap)
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap)
-      const rgba=type===gl.RGBA8||type===gl.SRGB8_ALPHA8
-      gl.texImage2D(gl.TEXTURE_2D,0,type,w,h,0,rgba?gl.RGBA:gl.RGB,gl.UNSIGNED_BYTE,data)
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+    throw Error('Eye material framebuffer unavailable.')
+  const cache = new Map()
+  function bind(id, key, name, type, data, w = 1024, h = 1024, wrap = gl.CLAMP_TO_EDGE) {
+    gl.activeTexture(gl.TEXTURE0 + id)
+    const first = !cache.has(key)
+    if (first) cache.set(key, gl.createTexture())
+    const texture = cache.get(key)
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    if (first) {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap)
+      const rgba = type === gl.RGBA8 || type === gl.SRGB8_ALPHA8
+      gl.texImage2D(gl.TEXTURE_2D, 0, type, w, h, 0, rgba ? gl.RGBA : gl.RGB, gl.UNSIGNED_BYTE, data)
     }
-    gl.uniform1i(uniform(name),id)
+    gl.uniform1i(uniform(name), id)
   }
-  bind(0,'picker','picker',gl.SRGB8_ALPHA8,source('picker'),512,256)
-  bind(1,'sclera','base',gl.SRGB8,source('sclera').subarray(0,3*n),1024,1024,gl.REPEAT)
-  bind(2,'veins','veins',gl.SRGB8,source('sclera').subarray(3*n),1024,1024,gl.REPEAT)
-  const u3=(key,val)=>gl.uniform3f(uniform(key),val[0],val[1],val[2])
-  const u4=(key,a,b,c,d)=>gl.uniform4f(uniform(key),a,b,c,d)
-  u3('shade',mc['Iris Shadow Details Color'])
-  function bake(eye,centre,out,normals){
-    const {Iris:i,Sclera:s,Pupil:p,Cornea:c}=eye
-    const key=label(eye),pattern=source(key)
-    if(!pattern)return false
-    bind(3,key,'mask',gl.RGBA8,pattern.subarray(0,4*n))
-    bind(4,key+'N','normalMap',gl.RGB8,pattern.subarray(4*n))
-    gl.uniform2fv(uniform('centre'),centre)
-    u4('uvColors',i.PrimaryColorU,i.PrimaryColorV,i.SecondaryColorU,i.SecondaryColorV)
-    u4('ring',i.LimbalRingSize,i.LimbalRingSoftness,i.GlobalSaturation,i.IrisRotation)
-    u4('iris',i.ColorBlend,i.ColorBlendSoftness,+(i.BlendMethod==='Structural'),i.ShadowDetails)
-    u4('pupil',p.Dilation,p.Feather,c.Size,c.LimbusSoftness)
-    u4('sclera',s.Rotation,s.TransmissionSpread,s.VascularityIntensity,s.VascularityCoverage)
-    u3('globalTint',i.GlobalTint);u3('ringTint',i.LimbalRingColor);u3('limbusTint',c.LimbusColor)
-    u3('scleraTint',s.bUseCustomTint?s.Tint:[1,1,1]);u3('transmissionTint',s.TransmissionColor)
-    gl.drawArrays(gl.TRIANGLES,0,3)
-    for(const [j,buffer] of [out,normals].entries()){
+  bind(0, 'picker', 'picker', gl.SRGB8_ALPHA8, source('picker'), 512, 256)
+  bind(1, 'sclera', 'base', gl.SRGB8, source('sclera').subarray(0, 3 * n), 1024, 1024, gl.REPEAT)
+  bind(2, 'veins', 'veins', gl.SRGB8, source('sclera').subarray(3 * n), 1024, 1024, gl.REPEAT)
+  const u3 = (key, val) => gl.uniform3f(uniform(key), val[0], val[1], val[2])
+  const u4 = (key, a, b, c, d) => gl.uniform4f(uniform(key), a, b, c, d)
+  u3('shade', mc['Iris Shadow Details Color'])
+  function bake(eye, centre, out, normals) {
+    const {Iris: i, Sclera: s, Pupil: p, Cornea: c} = eye
+    const key = label(eye),
+      pattern = source(key)
+    if (!pattern) return false
+    bind(3, key, 'mask', gl.RGBA8, pattern.subarray(0, 4 * n))
+    bind(4, key + 'N', 'normalMap', gl.RGB8, pattern.subarray(4 * n))
+    gl.uniform2fv(uniform('centre'), centre)
+    u4('uvColors', i.PrimaryColorU, i.PrimaryColorV, i.SecondaryColorU, i.SecondaryColorV)
+    u4('ring', i.LimbalRingSize, i.LimbalRingSoftness, i.GlobalSaturation, i.IrisRotation)
+    u4('iris', i.ColorBlend, i.ColorBlendSoftness, +(i.BlendMethod === 'Structural'), i.ShadowDetails)
+    u4('pupil', p.Dilation, p.Feather, c.Size, c.LimbusSoftness)
+    u4('sclera', s.Rotation, s.TransmissionSpread, s.VascularityIntensity, s.VascularityCoverage)
+    u3('globalTint', i.GlobalTint)
+    u3('ringTint', i.LimbalRingColor)
+    u3('limbusTint', c.LimbusColor)
+    u3('scleraTint', s.bUseCustomTint ? s.Tint : [1, 1, 1])
+    u3('transmissionTint', s.TransmissionColor)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    for (const [j, buffer] of [out, normals].entries()) {
       gl.readBuffer(attachments[j])
-      gl.readPixels(0,0,eyeTile,eyeTile,gl.RGBA,gl.UNSIGNED_BYTE,buffer)
+      gl.readPixels(0, 0, eyeTile, eyeTile, gl.RGBA, gl.UNSIGNED_BYTE, buffer)
     }
     return true
   }
-  return {bake,lost:()=>gl.isContextLost()}
+  return {bake, lost: () => gl.isContextLost()}
 }
-export function bakeEye(eye,centre,data,normals){
-  if(baker?.lost())baker=makeBaker()
-  return !!baker?.bake(eye,centre,data,normals)
+export function bakeEye(eye, centre, data, normals) {
+  if (baker?.lost()) baker = makeBaker()
+  return !!baker?.bake(eye, centre, data, normals)
 }

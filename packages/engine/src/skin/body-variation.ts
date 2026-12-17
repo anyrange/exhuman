@@ -4,37 +4,46 @@ import {random} from '../portrait/surface.ts'
 // A solid, repeating material sampled in bind space. Store z slices with
 // a one-pixel gutter in the existing dermis array. The UV baker and live
 // view share the same filter and need no additional texture unit.
-const tiles=8,pitch=mapSize/tiles,n=pitch-2
+const tiles = 8,
+  pitch = mapSize / tiles,
+  n = pitch - 2
 let tile
-export function bodyPatchMap(){
-  if(tile)return tile
-  const rng=random(152023)
-  const bytes=new Uint8Array(mapSize*mapSize*4)
-  const voxels=n*n*n
+export function bodyPatchMap() {
+  if (tile) return tile
+  const rng = random(152023)
+  const bytes = new Uint8Array(mapSize * mapSize * 4)
+  const voxels = n * n * n
   // Filter three independent random fields with a separable cubic
   // B-spline kernel. Wrap in all axes, including between z slices.
-  let a=new Float32Array(voxels),b=new Float32Array(voxels)
-  for(let channel=0;channel<3;channel++){
-    for(let i=0;i<voxels;i++)a[i]=rng()-.5
-    for(const stride of [1,n,n*n]){
-      for(let i=0;i<voxels;i++){
-        const k=Math.floor(i/stride)%n
-        const lo=k?i-stride:i+(n-1)*stride,hi=k<n-1?i+stride:i-(n-1)*stride
-        b[i]=(a[lo]+4*a[i]+a[hi])/6
+  let a = new Float32Array(voxels),
+    b = new Float32Array(voxels)
+  for (let channel = 0; channel < 3; channel++) {
+    for (let i = 0; i < voxels; i++) a[i] = rng() - 0.5
+    for (const stride of [1, n, n * n]) {
+      for (let i = 0; i < voxels; i++) {
+        const k = Math.floor(i / stride) % n
+        const lo = k ? i - stride : i + (n - 1) * stride,
+          hi = k < n - 1 ? i + stride : i - (n - 1) * stride
+        b[i] = (a[lo] + 4 * a[i] + a[hi]) / 6
       }
-      const c=b;b=a;a=c
+      const c = b
+      b = a
+      a = c
     }
-    for(let z=0;z<n;z++)for(let j=0;j<pitch;j++)for(let i=0;i<pitch;i++){
-      const k=(z%tiles)*pitch+i+(Math.floor(z/tiles)*pitch+j)*mapSize
-      const x=(i+n-1)%n,y=(j+n-1)%n
-      bytes[4*k+channel]=Math.round(128+125*Math.tanh(a[(z*n+y)*n+x]*3.6))
-    }
+    for (let z = 0; z < n; z++)
+      for (let j = 0; j < pitch; j++)
+        for (let i = 0; i < pitch; i++) {
+          const k = (z % tiles) * pitch + i + (Math.floor(z / tiles) * pitch + j) * mapSize
+          const x = (i + n - 1) % n,
+            y = (j + n - 1) % n
+          bytes[4 * k + channel] = Math.round(128 + 125 * Math.tanh(a[(z * n + y) * n + x] * 3.6))
+        }
   }
-  tile=bytes
+  tile = bytes
   return tile
 }
 
-export const bodyPatchGLSL=`
+export const bodyPatchGLSL = `
 uniform vec4 skinPatches;
 vec3 patchSlice(vec2 xy,float z){
   vec2 tile=vec2(mod(z,${tiles}.),floor(z/${tiles}.));

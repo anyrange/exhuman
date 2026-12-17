@@ -1,72 +1,82 @@
 // Shape, pigment, cosmetic coverage and specular response are deliberately
 // independent. Rest-space distances travel with the skin through smiles.
 import * as T from 'three'
-import {lipMapHeight,lipMapWidth,unpackLipMap} from '../lips/map.ts'
+import {lipMapHeight, lipMapWidth, unpackLipMap} from '../lips/map.ts'
 import {lipBounds} from './pigment.ts'
-import {bell,smooth} from './surface.ts'
+import {bell, smooth} from './surface.ts'
 
-export function lipField(body){
-  const a=body.anchor,values=new Float32Array(a.length)
-  for(let i=0;i<values.length;i+=3){
-    values[i]=-24
-    if(body.engine!=='epic'||i>=24049*3)continue
-    const x=Math.abs(a[i]*1000),y=a[i+1]*1000-1600,z=a[i+2]*1000
-    if(x>=36||y> -42||y< -88||z<88)continue
-    const [top,bottom]=lipBounds(a,x)
-    const seam=-63.55-.04*x-.52*smooth(14,25,x)+.24*bell((x-6)/4)
-    const rise=y-seam
-    const span=rise>0?top-seam:seam-bottom
+export function lipField(body) {
+  const a = body.anchor,
+    values = new Float32Array(a.length)
+  for (let i = 0; i < values.length; i += 3) {
+    values[i] = -24
+    if (body.engine !== 'epic' || i >= 24049 * 3) continue
+    const x = Math.abs(a[i] * 1000),
+      y = a[i + 1] * 1000 - 1600,
+      z = a[i + 2] * 1000
+    if (x >= 36 || y > -42 || y < -88 || z < 88) continue
+    const [top, bottom] = lipBounds(a, x)
+    const seam = -63.55 - 0.04 * x - 0.52 * smooth(14, 25, x) + 0.24 * bell((x - 6) / 4)
+    const rise = y - seam
+    const span = rise > 0 ? top - seam : seam - bottom
     // Distance from the outer rim in millimetres, normalised vertical
     // position across each half, and accessibility of the exterior lip.
-    values[i]=Math.min(top-y,y-bottom,25.5-x)
-    values[i+1]=Math.max(-2,Math.min(2,rise/Math.max(1.3,span)))
-    values[i+2]=smooth(113-.023*x*x,123-.023*x*x,z)
+    values[i] = Math.min(top - y, y - bottom, 25.5 - x)
+    values[i + 1] = Math.max(-2, Math.min(2, rise / Math.max(1.3, span)))
+    values[i + 2] = smooth(113 - 0.023 * x * x, 123 - 0.023 * x * x, z)
   }
-  return new T.BufferAttribute(values,3)
+  return new T.BufferAttribute(values, 3)
 }
 
-export async function loadLipRelief(){
-  const response=await fetch((import.meta.env?.BASE_URL||'./')+'portrait/lip-scan/height.r8')
-  if(response.status===404){
+export async function loadLipRelief() {
+  const response = await fetch((import.meta.env?.BASE_URL || './') + 'portrait/lip-scan/height.r8')
+  if (response.status === 404) {
     // A neutral height field leaves the lips smooth when no scan was installed.
-    return lipTexture(new Uint8Array(512*256).fill(128),T.RedFormat,'Vermilion · No scan')
+    return lipTexture(new Uint8Array(512 * 256).fill(128), T.RedFormat, 'Vermilion · No scan')
   }
-  const bytes=new Uint8Array(await response.arrayBuffer())
-  if(!response.ok||bytes.length!==512*256)throw Error('Expected a 512 × 256 lip height field')
-  return lipTexture(bytes,T.RedFormat,'Vermilion relief · Infinite Scan')
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  if (!response.ok || bytes.length !== 512 * 256) throw Error('Expected a 512 × 256 lip height field')
+  return lipTexture(bytes, T.RedFormat, 'Vermilion relief · Infinite Scan')
 }
 
-function lipTexture(bytes,format,name){
-  const tex=new T.DataTexture(bytes,lipMapWidth,lipMapHeight,format)
-  tex.name=name
-  tex.magFilter=T.LinearFilter
-  tex.minFilter=T.LinearMipmapLinearFilter
-  tex.generateMipmaps=true
-  tex.anisotropy=4
-  tex.needsUpdate=true
+function lipTexture(bytes, format, name) {
+  const tex = new T.DataTexture(bytes, lipMapWidth, lipMapHeight, format)
+  tex.name = name
+  tex.magFilter = T.LinearFilter
+  tex.minFilter = T.LinearMipmapLinearFilter
+  tex.generateMipmaps = true
+  tex.anisotropy = 4
+  tex.needsUpdate = true
   return tex
 }
 
 // A material owns its sampler, including in Compare. The personalized
 // texture replaces the R8 scan on the same unit, keeping the WebGL budget.
-export function lipTextures(scan){
-  const uniform={value:scan}
+export function lipTextures(scan) {
+  const uniform = {value: scan}
   let stamp
-  function update(value){
-    if(stamp===value)return
-    let next=scan
-    if(value!=null){
-      const {bytes,source}=unpackLipMap(value)
-      next=lipTexture(bytes,T.RGBAFormat,'Vermilion · '+source)
+  function update(value) {
+    if (stamp === value) return
+    let next = scan
+    if (value != null) {
+      const {bytes, source} = unpackLipMap(value)
+      next = lipTexture(bytes, T.RGBAFormat, 'Vermilion · ' + source)
     }
-    if(uniform.value!==scan)uniform.value.dispose()
-    uniform.value=next
-    stamp=value
+    if (uniform.value !== scan) uniform.value.dispose()
+    uniform.value = next
+    stamp = value
   }
-  return {uniform,update,dispose(){update(undefined);scan.dispose()}}
+  return {
+    uniform,
+    update,
+    dispose() {
+      update(undefined)
+      scan.dispose()
+    },
+  }
 }
 
-export const lipGLSL=`
+export const lipGLSL = `
 uniform vec4 lipFinish;
 uniform vec2 lipResponse; // light spread near contact and fold definition
 uniform vec3 lowerLipTint;

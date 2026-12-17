@@ -15,7 +15,7 @@ const toes = [
   [22.68, 10.69, 0.32, 0.725, 1.1],
   [23.98, 9.04, 0.442, 0.69, 1.0],
 ]
-const sq = (x) => x * x
+const sq = x => x * x
 function gate(x) {
   const v = Math.max(0, Math.min(1, x))
   return v * v * (3 - 2 * v)
@@ -53,11 +53,10 @@ export function makeForefoot(base) {
       nail[i / 3] = Math.max(
         nail[i / 3],
         gate((y - 0.85) / 0.53) *
-          gate((1.1 - Math.hypot(lateral / (0.66 * width), (along - 0.82) / (0.48 * height))) / 0.52)
+          gate((1.1 - Math.hypot(lateral / (0.66 * width), (along - 0.82) / (0.48 * height))) / 0.52),
       )
     }
-    if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 1e-6)
-      corrections.push([i, dx * Math.sign(base[i]), dy, dz])
+    if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 1e-6) corrections.push([i, dx * Math.sign(base[i]), dy, dz])
   }
   function refine(shape) {
     for (const [i, dx, dy, dz] of corrections) {
@@ -66,5 +65,5 @@ export function makeForefoot(base) {
       shape[i + 2] += dz
     }
   }
-  return { groove, nail, refine }
+  return {groove, nail, refine}
 }

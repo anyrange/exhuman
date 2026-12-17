@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {N,guides} from './curves.ts'
-import {rootDefaults,rootLength,rootPigmentGLSL} from './root-pigment.ts'
+import {N, guides} from './curves.ts'
+import {rootDefaults, rootLength, rootPigmentGLSL} from './root-pigment.ts'
 import {guideWidth} from './guide-width.ts'
 import {densityGrid} from './locks/optics.ts'
 import {bakeStrandLight} from './strand-light.ts'
@@ -8,101 +8,128 @@ import {fractions} from './strand-spans.ts'
 
 // Extra rows exist only in the draw call. The scissors, collision fields,
 // motion textures and saved assets all keep their original knot indices.
-const rowSize=40
-export const detailDefaults={...rootDefaults,strandDepth:65,strandChroma:0,tipFullness:0,rootFade:0}
+const rowSize = 40
+export const detailDefaults = {...rootDefaults, strandDepth: 65, strandChroma: 0, tipFullness: 0, rootFade: 0}
 
-export function detailUniforms(){
+export function detailUniforms() {
   return {
     ...T.UniformsUtils.clone(T.UniformsLib.lights),
-    orderedSpans:{value:null},fiberPath:{value:null},fiberInfo:{value:null},fiberShape:{value:null},
-    extinction:{value:null},gridOrigin:{value:new T.Vector3()},gridScale:{value:1},
-    rootLengths:{value:null},hasGuideWidths:{value:false},rootFeather:{value:.014},shadowDepth:{value:1},rootDye:{value:new T.Color()},
-    chromaResponse:{value:new T.Vector2(0,1)},tipFullness:{value:0},rootFade:{value:0}
+    orderedSpans: {value: null},
+    fiberPath: {value: null},
+    fiberInfo: {value: null},
+    fiberShape: {value: null},
+    extinction: {value: null},
+    gridOrigin: {value: new T.Vector3()},
+    gridScale: {value: 1},
+    rootLengths: {value: null},
+    hasGuideWidths: {value: false},
+    rootFeather: {value: 0.014},
+    shadowDepth: {value: 1},
+    rootDye: {value: new T.Color()},
+    chromaResponse: {value: new T.Vector2(0, 1)},
+    tipFullness: {value: 0},
+    rootFade: {value: 0},
   }
 }
 
 // Two short rows share one sampler. Changing either property leaves every
 // fitted path, motion sample, taper mask and lighting texture in place.
-export function updateGuideFinish(u,groom,fine){
-  u.hasGuideWidths.value=!!groom.guideWidths
-  if(!fine&&!groom.guideWidths){
+export function updateGuideFinish(u, groom, fine) {
+  u.hasGuideWidths.value = !!groom.guideWidths
+  if (!fine && !groom.guideWidths) {
     u.rootLengths.value?.dispose()
-    u.rootLengths.value=null
+    u.rootLengths.value = null
     return
   }
-  const map=u.rootLengths.value??=new T.DataTexture(new Float32Array(2*guides),guides,2,T.RedFormat,T.FloatType)
-  let changed=false
-  const values=map.image.data
-  for(let i=0;i<guides;i++){
-    const length=fine?Math.fround(rootLength(groom,i)):0,width=Math.fround(guideWidth(groom,i))
-    if(values[i]!==length||values[guides+i]!==width){
-      values[i]=length
-      values[guides+i]=width
-      changed=true
+  const map = (u.rootLengths.value ??= new T.DataTexture(
+    new Float32Array(2 * guides),
+    guides,
+    2,
+    T.RedFormat,
+    T.FloatType,
+  ))
+  let changed = false
+  const values = map.image.data
+  for (let i = 0; i < guides; i++) {
+    const length = fine ? Math.fround(rootLength(groom, i)) : 0,
+      width = Math.fround(guideWidth(groom, i))
+    if (values[i] !== length || values[guides + i] !== width) {
+      values[i] = length
+      values[guides + i] = width
+      changed = true
     }
   }
-  if(changed)map.needsUpdate=true
+  if (changed) map.needsUpdate = true
 }
 
-export function detailGeometry({out,ids,widths,times,shade,inner},dye,wispStart,u){
-  const count=ids.length,rows=Math.ceil(count/rowSize),size=rowSize*rows
-  const paths=new Float32Array(size*N*4)
-  const shape=widths||times?new Float32Array(size*N*2):null
-  const info=new Float32Array(size*4)
-  for(let i=0;i<count;i++){
-    info[i*4]=ids[i]
-    info[i*4+1]=shade[i]
-    info[i*4+2]=dye[ids[i]]
-    let length=0
-    for(let j=0;j<N;j++){
-      const p=i*N+j,k=3*p,h=4*p
-      const x=out[k],y=out[k+1],z=out[k+2]
-      if(j)length+=Math.sqrt((x-out[k-3])**2+(y-out[k-2])**2+(z-out[k-1])**2)
-      paths[h]=x;paths[h+1]=y;paths[h+2]=z;paths[h+3]=length
-      if(shape){
-        shape[2*p]=times?.[p]??j
-        shape[2*p+1]=widths?Math.max(.001,widths[p]/255):1
+export function detailGeometry({out, ids, widths, times, shade, inner}, dye, wispStart, u) {
+  const count = ids.length,
+    rows = Math.ceil(count / rowSize),
+    size = rowSize * rows
+  const paths = new Float32Array(size * N * 4)
+  const shape = widths || times ? new Float32Array(size * N * 2) : null
+  const info = new Float32Array(size * 4)
+  for (let i = 0; i < count; i++) {
+    info[i * 4] = ids[i]
+    info[i * 4 + 1] = shade[i]
+    info[i * 4 + 2] = dye[ids[i]]
+    let length = 0
+    for (let j = 0; j < N; j++) {
+      const p = i * N + j,
+        k = 3 * p,
+        h = 4 * p
+      const x = out[k],
+        y = out[k + 1],
+        z = out[k + 2]
+      if (j) length += Math.sqrt((x - out[k - 3]) ** 2 + (y - out[k - 2]) ** 2 + (z - out[k - 1]) ** 2)
+      paths[h] = x
+      paths[h + 1] = y
+      paths[h + 2] = z
+      paths[h + 3] = length
+      if (shape) {
+        shape[2 * p] = times?.[p] ?? j
+        shape[2 * p + 1] = widths ? Math.max(0.001, widths[p] / 255) : 1
       }
     }
     // Store total length for tapering. Its sign flags the extra layer
     // (authored undercoat or fine wisps), saving another texture lookup.
-    info[i*4+3]=(widths?inner?.[i]:ids[i]>=wispStart)?-length:length
+    info[i * 4 + 3] = (widths ? inner?.[i] : ids[i] >= wispStart) ? -length : length
   }
-  function map(data,width,format=T.RGBAFormat){
-    const m=new T.DataTexture(data,width,rows,format,T.FloatType)
-    m.needsUpdate=true
+  function map(data, width, format = T.RGBAFormat) {
+    const m = new T.DataTexture(data, width, rows, format, T.FloatType)
+    m.needsUpdate = true
     return m
   }
-  u.fiberPath.value=map(paths,rowSize*N)
-  u.fiberInfo.value=map(info,rowSize)
-  if(shape)u.fiberShape.value=map(shape,rowSize*N,T.RGFormat)
+  u.fiberPath.value = map(paths, rowSize * N)
+  u.fiberInfo.value = map(info, rowSize)
+  if (shape) u.fiberShape.value = map(shape, rowSize * N, T.RGFormat)
   // Same length-weighted optical depth as Hybrid. Sample the rest field
   // along the studio light, so changing lights doesn't require a new bake.
-  const field=densityGrid(out)
-  const {w,h,l,ox,oy,oz,scale}=field
-  const grid=new T.Data3DTexture(bakeStrandLight(field),w,h,l)
-  grid.format=T.RGBAFormat
-  grid.magFilter=grid.minFilter=T.LinearFilter
-  grid.needsUpdate=true
-  u.extinction.value=grid
-  u.gridOrigin.value.set(ox,oy,oz)
-  u.gridScale.value=scale
+  const field = densityGrid(out)
+  const {w, h, l, ox, oy, oz, scale} = field
+  const grid = new T.Data3DTexture(bakeStrandLight(field), w, h, l)
+  grid.format = T.RGBAFormat
+  grid.magFilter = grid.minFilter = T.LinearFilter
+  grid.needsUpdate = true
+  u.extinction.value = grid
+  u.gridOrigin.value.set(ox, oy, oz)
+  u.gridScale.value = scale
 
-  const geometry=new T.InstancedBufferGeometry()
-  geometry.setIndex([0,1,2,1,3,2])
-  geometry.boundingBox=new T.Box3().setFromArray(out)
-  geometry.boundingSphere=geometry.boundingBox.getBoundingSphere(new T.Sphere())
+  const geometry = new T.InstancedBufferGeometry()
+  geometry.setIndex([0, 1, 2, 1, 3, 2])
+  geometry.boundingBox = new T.Box3().setFromArray(out)
+  geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new T.Sphere())
   return geometry
 }
 
-export function releaseDetail(u){
-  for(const key of ['fiberPath','fiberInfo','fiberShape','extinction','rootLengths']){
+export function releaseDetail(u) {
+  for (const key of ['fiberPath', 'fiberInfo', 'fiberShape', 'extinction', 'rootLengths']) {
     u[key].value?.dispose()
-    u[key].value=null
+    u[key].value = null
   }
 }
 
-export const detailGLSL=`
+export const detailGLSL = `
 #ifdef FINE_STRANDS
 ${rootPigmentGLSL}
 uniform highp sampler3D extinction;
@@ -140,7 +167,7 @@ void sampleFiber(out vec3 p,out vec3 axis,out float station,out float arc,out fl
   curveWord=encoded.g;
   int first=packedSpan>>10,fiber=first/${N};
   int q=(first%${N})*${fractions}+((packedSpan>>6)&15)+(gl_VertexID/2)*(packedSpan&63);
-  int j=min(q/${fractions},${N-2});
+  int j=min(q/${fractions},${N - 2});
   float t=float(q-j*${fractions})/float(${fractions});
   station=float(j)+t;
   ivec2 id=ivec2(fiber%${rowSize},fiber/${rowSize});
@@ -148,7 +175,7 @@ void sampleFiber(out vec3 p,out vec3 axis,out float station,out float arc,out fl
   ivec2 at=ivec2(id.x*${N}+j,id.y);
   vec4 a=texelFetch(fiberPath,at,0),b=texelFetch(fiberPath,at+ivec2(1,0),0);
   vec3 prev=texelFetch(fiberPath,at-ivec2(min(1,j),0),0).xyz;
-  vec3 next=texelFetch(fiberPath,at+ivec2(min(2,${N-1}-j),0),0).xyz;
+  vec3 next=texelFetch(fiberPath,at+ivec2(min(2,${N - 1}-j),0),0).xyz;
   vec3 l=normalize(b.xyz-prev+vec3(1.e-9)),r=normalize(next-a.xyz+vec3(1.e-9));
   vec3 d=b.xyz-a.xyz;
   float lengthAB=b.w-a.w;

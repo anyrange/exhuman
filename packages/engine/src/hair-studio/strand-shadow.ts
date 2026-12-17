@@ -1,96 +1,106 @@
 import * as T from 'three'
-import {N,stride} from './curves.ts'
+import {N, stride} from './curves.ts'
 import {densityGrid} from './locks/optics.ts'
 
 // Sample in guide order. A clump with twice as many followers should cast
 // twice the optical depth even if the source file shuffles its strand IDs.
-function representatives(ids,guides){
-  const starts=new Uint32Array(guides+1)
-  for(const id of ids)starts[id+1]++
-  for(let i=1;i<=guides;i++)starts[i]+=starts[i-1]
-  const sorted=new Uint32Array(ids.length)
-  for(let i=0;i<ids.length;i++)sorted[starts[ids[i]]++]=i
-  const n=Math.min(ids.length,768)
-  return Uint32Array.from({length:n},(_,i)=>sorted[Math.floor((i+.5)*ids.length/n)])
+function representatives(ids, guides) {
+  const starts = new Uint32Array(guides + 1)
+  for (const id of ids) starts[id + 1]++
+  for (let i = 1; i <= guides; i++) starts[i] += starts[i - 1]
+  const sorted = new Uint32Array(ids.length)
+  for (let i = 0; i < ids.length; i++) sorted[starts[ids[i]]++] = i
+  const n = Math.min(ids.length, 768)
+  return Uint32Array.from({length: n}, (_, i) => sorted[Math.floor(((i + 0.5) * ids.length) / n)])
 }
 
 // Clip frames can contain only neutral corrections, despite allocating a
 // texture. Ignore alpha, padding, and unreferenced slots in compact clips.
-function hasContacts(count,bytes,slots){
-  if(!bytes)return false
-  for(let i=0;i<count;i++){
-    const slot=slots?slots[i]-1:i
-    if(slot<0)continue
-    const k=4*slot
-    if(bytes[k]!==128||bytes[k+1]!==128||bytes[k+2]!==128)return true
+function hasContacts(count, bytes, slots) {
+  if (!bytes) return false
+  for (let i = 0; i < count; i++) {
+    const slot = slots ? slots[i] - 1 : i
+    if (slot < 0) continue
+    const k = 4 * slot
+    if (bytes[k] !== 128 || bytes[k + 1] !== 128 || bytes[k + 2] !== 128) return true
   }
   return false
 }
 
 // Rebuild only on a new simulation or clip sample. Reuse the volume between
 // samples, including all temporal AA passes. Rest always uses the full fit.
-function movingGrid(view){
-  const {out,ids,times}=view.fibers
-  const chosen=representatives(ids,view.motion.image.height)
-  const points=new Float32Array(chosen.length*stride)
-  const weight=128*ids.length/chosen.length
-  const u=view.mesh.material.uniforms
-  const {width:w,height:h,depth:l,data:rest}=u.extinction.value.image
-  const size=[w,h,l].map(n=>Math.max(32,n+4)),data=new Float32Array(size[0]*size[1]*size[2])
-  const cell=1/u.gridScale.value
-  const target={size,data,cell,origin:u.gridOrigin.value.toArray().map(v=>v-2*cell)}
-  const bytes=new Uint8Array(data.length)
-  const texture=new T.Data3DTexture(bytes,...size)
-  texture.format=T.RedFormat
-  texture.minFilter=texture.magFilter=T.LinearFilter
-  const grid=new T.Vector4()
-  function update(delta,offsets,slots){
-    let travel=0
-    for(let i=0;i<chosen.length;i++){
-      const id=chosen[i],guide=ids[id]*N
-      for(let j=0;j<N;j++){
-        const knot=id*N+j,t=times?times[knot]:j,k=Math.floor(t)
-        const a=(guide+k)*4,b=knot*3,c=i*stride+j*3
-        const corr=offsets?(slots?slots[knot]-1:knot):-1
-        for(let d=0;d<3;d++){
-          const move=delta[a+d]
-          const blend=k===t?move:move+(delta[a+d+4]-move)*(t-k)
-          const push=corr<0?0:.001*(offsets[4*corr+d]-128)
-          points[c+d]=out[b+d]+blend+push
-          if(travel<.009)travel=Math.max(travel,Math.abs(blend+push))
+function movingGrid(view) {
+  const {out, ids, times} = view.fibers
+  const chosen = representatives(ids, view.motion.image.height)
+  const points = new Float32Array(chosen.length * stride)
+  const weight = (128 * ids.length) / chosen.length
+  const u = view.mesh.material.uniforms
+  const {width: w, height: h, depth: l, data: rest} = u.extinction.value.image
+  const size = [w, h, l].map(n => Math.max(32, n + 4)),
+    data = new Float32Array(size[0] * size[1] * size[2])
+  const cell = 1 / u.gridScale.value
+  const target = {size, data, cell, origin: u.gridOrigin.value.toArray().map(v => v - 2 * cell)}
+  const bytes = new Uint8Array(data.length)
+  const texture = new T.Data3DTexture(bytes, ...size)
+  texture.format = T.RedFormat
+  texture.minFilter = texture.magFilter = T.LinearFilter
+  const grid = new T.Vector4()
+  function update(delta, offsets, slots) {
+    let travel = 0
+    for (let i = 0; i < chosen.length; i++) {
+      const id = chosen[i],
+        guide = ids[id] * N
+      for (let j = 0; j < N; j++) {
+        const knot = id * N + j,
+          t = times ? times[knot] : j,
+          k = Math.floor(t)
+        const a = (guide + k) * 4,
+          b = knot * 3,
+          c = i * stride + j * 3
+        const corr = offsets ? (slots ? slots[knot] - 1 : knot) : -1
+        for (let d = 0; d < 3; d++) {
+          const move = delta[a + d]
+          const blend = k === t ? move : move + (delta[a + d + 4] - move) * (t - k)
+          const push = corr < 0 ? 0 : 0.001 * (offsets[4 * corr + d] - 128)
+          points[c + d] = out[b + d] + blend + push
+          if (travel < 0.009) travel = Math.max(travel, Math.abs(blend + push))
         }
       }
     }
-    const {ox,oy,oz,scale}=densityGrid(points,target)
-    grid.set(ox,oy,oz,scale)
-    for(let i=0;i<data.length;i++){
-      const value=weight*data[i]+.5
-      bytes[i]=value>=255?255:value
+    const {ox, oy, oz, scale} = densityGrid(points, target)
+    grid.set(ox, oy, oz, scale)
+    for (let i = 0; i < data.length; i++) {
+      const value = weight * data[i] + 0.5
+      bytes[i] = value >= 255 ? 255 : value
     }
     // Over the first two cells of travel, mix the exact fitted field into
     // the same lattice. Never feed the blended result into the next sample.
-    if(travel<.009){
-      const t=Math.max(0,(travel-.002)/.007),mix=t*t*(3-2*t)
-      for(let z=0,k=0;z<l;z++)for(let y=0;y<h;y++){
-        let i=2+size[0]*(y+2+size[1]*(z+2))
-        for(let x=0;x<w;x++,i++,k+=4)bytes[i]=rest[k]+mix*(bytes[i]-rest[k])+.5
-      }
+    if (travel < 0.009) {
+      const t = Math.max(0, (travel - 0.002) / 0.007),
+        mix = t * t * (3 - 2 * t)
+      for (let z = 0, k = 0; z < l; z++)
+        for (let y = 0; y < h; y++) {
+          let i = 2 + size[0] * (y + 2 + size[1] * (z + 2))
+          for (let x = 0; x < w; x++, i++, k += 4) bytes[i] = rest[k] + mix * (bytes[i] - rest[k]) + 0.5
+        }
     }
-    texture.needsUpdate=true
+    texture.needsUpdate = true
   }
-  return {texture,grid,update}
+  return {texture, grid, update}
 }
 
 // The fitted density volume is measured in optical depth per cell. Integrate
 // in the vertex stage so a close portrait and a wide shot cost the same. Use
 // the actual view-space light directions, including comparison and orbit views.
-const visibility=`
+const visibility = `
 varying vec3 vStrandLight;
 #ifdef STUDIO_PREVIEW
   varying vec2 vStrandRim;
 #endif
 `
-const vertex=visibility+`
+const vertex =
+  visibility +
+  `
 uniform highp sampler3D strandDensity;
 uniform mat4 viewToStrand;
 uniform vec4 strandGrid;
@@ -181,8 +191,10 @@ vec3 strandVisibility(vec3 p,vec3 normal){
 
 // The studio's first two directional lights are the key and fill. Leave the
 // skin and cloth BRDFs intact. Soft contact also limits broad rim and sky light.
-const directional='getDirectionalLightInfo( directionalLight, directLight );'
-const lights=T.ShaderChunk.lights_fragment_begin.replace(directional,`${directional}
+const directional = 'getDirectionalLightInfo( directionalLight, directLight );'
+const lights = T.ShaderChunk.lights_fragment_begin.replace(
+  directional,
+  `${directional}
   #if UNROLLED_LOOP_INDEX == 0
     directLight.color*=vStrandLight.x;
   #elif UNROLLED_LOOP_INDEX == 1
@@ -194,23 +206,34 @@ const lights=T.ShaderChunk.lights_fragment_begin.replace(directional,`${directio
   #else
     directLight.color*=vStrandLight.z;
   #endif
-`)
+`,
+)
 
-function shadowMaterial(source,uniforms,inactive){
-  const material=source.clone()
-  material.customProgramCacheKey=()=>source.customProgramCacheKey()+'-strand-shadow'+inactive
-  material.onBeforeCompile=(shader,renderer)=>{
-    source.onBeforeCompile(shader,renderer)
-    if(inactive==='layers')shader.fragmentShader=shader.fragmentShader.replace('uniform float customBlend;','const float customBlend=0.;')
-    if(inactive==='makeup')shader.fragmentShader=shader.fragmentShader.replace('uniform bool makeupOn;','const bool makeupOn=false;')
-    Object.assign(shader.uniforms,uniforms)
-    shader.vertexShader=vertex+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
-      vStrandLight=strandVisibility(mvPosition.xyz,transformedNormal);`)
-    shader.fragmentShader=visibility+shader.fragmentShader
-      .replace('#include <lights_fragment_begin>',lights)
-      .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+function shadowMaterial(source, uniforms, inactive) {
+  const material = source.clone()
+  material.customProgramCacheKey = () => source.customProgramCacheKey() + '-strand-shadow' + inactive
+  material.onBeforeCompile = (shader, renderer) => {
+    source.onBeforeCompile(shader, renderer)
+    if (inactive === 'layers')
+      shader.fragmentShader = shader.fragmentShader.replace('uniform float customBlend;', 'const float customBlend=0.;')
+    if (inactive === 'makeup')
+      shader.fragmentShader = shader.fragmentShader.replace('uniform bool makeupOn;', 'const bool makeupOn=false;')
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader =
+      vertex +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+      vStrandLight=strandVisibility(mvPosition.xyz,transformedNormal);`,
+      )
+    shader.fragmentShader =
+      visibility +
+      shader.fragmentShader.replace('#include <lights_fragment_begin>', lights).replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
         reflectedLight.indirectDiffuse*=vStrandLight.z;
-        reflectedLight.indirectSpecular*=vStrandLight.z;`)
+        reflectedLight.indirectSpecular*=vStrandLight.z;`,
+      )
   }
   return material
 }
@@ -218,104 +241,134 @@ function shadowMaterial(source,uniforms,inactive){
 // Use private draw materials for this figure. The originals can be shared by
 // a second figure, an export, or a different preview without retaining a
 // sampler, program change, or reference to a groom that has been released.
-export function createStrandShadows(group,studio,surface){
-  const uniforms={
-    viewToStrand:{value:new T.Matrix4()},
-    strandGrid:{value:new T.Vector4()},
-    strandDensity:{value:null}
+export function createStrandShadows(group, studio, surface) {
+  const uniforms = {
+    viewToStrand: {value: new T.Matrix4()},
+    strandGrid: {value: new T.Vector4()},
+    strandDensity: {value: null},
   }
-  const originals=new Map(),receivers=new Map()
-  let frame=0,moving,lastFit,lastVersion,lastOffsets,offsetVersion,lastSlots,textureLimit
-  function density(view){
-    const {mesh,motion}=view,u=mesh.material.uniforms
-    const mode=u.offsetMode.value
-    const offsets=mode===1||mode===2?u.offsets.value:null
-    const slots=mode===2?u.slotMap.value:null
-    if(lastFit===u.extinction.value&&motion.version===lastVersion&&offsets===lastOffsets&&
-       offsets?.version===offsetVersion&&slots===lastSlots)return
-    if(lastFit!==u.extinction.value){
+  const originals = new Map(),
+    receivers = new Map()
+  let frame = 0,
+    moving,
+    lastFit,
+    lastVersion,
+    lastOffsets,
+    offsetVersion,
+    lastSlots,
+    textureLimit
+  function density(view) {
+    const {mesh, motion} = view,
+      u = mesh.material.uniforms
+    const mode = u.offsetMode.value
+    const offsets = mode === 1 || mode === 2 ? u.offsets.value : null
+    const slots = mode === 2 ? u.slotMap.value : null
+    if (
+      lastFit === u.extinction.value &&
+      motion.version === lastVersion &&
+      offsets === lastOffsets &&
+      offsets?.version === offsetVersion &&
+      slots === lastSlots
+    )
+      return
+    if (lastFit !== u.extinction.value) {
       moving?.texture.dispose()
-      moving=null
+      moving = null
     }
-    lastFit=u.extinction.value;lastVersion=motion.version
-    lastOffsets=offsets;offsetVersion=offsets?.version;lastSlots=slots
-    const delta=motion.image.data
-    if(delta.some(v=>Math.abs(v)>.002)||hasContacts(view.fibers.ids.length*N,offsets?.image.data,slots?.image.data)){
-      moving??=movingGrid(view)
-      moving.update(delta,offsets?.image.data,slots?.image.data)
-      uniforms.strandDensity.value=moving.texture
+    lastFit = u.extinction.value
+    lastVersion = motion.version
+    lastOffsets = offsets
+    offsetVersion = offsets?.version
+    lastSlots = slots
+    const delta = motion.image.data
+    if (
+      delta.some(v => Math.abs(v) > 0.002) ||
+      hasContacts(view.fibers.ids.length * N, offsets?.image.data, slots?.image.data)
+    ) {
+      moving ??= movingGrid(view)
+      moving.update(delta, offsets?.image.data, slots?.image.data)
+      uniforms.strandDensity.value = moving.texture
       uniforms.strandGrid.value.copy(moving.grid)
-    }else{
-      uniforms.strandDensity.value=u.extinction.value
-      uniforms.strandGrid.value.set(...u.gridOrigin.value,u.gridScale.value)
+    } else {
+      uniforms.strandDensity.value = u.extinction.value
+      uniforms.strandGrid.value.set(...u.gridOrigin.value, u.gridScale.value)
     }
   }
-  function receiver(source){
-    if(!source?.isMeshStandardMaterial||!source.visible)return source
+  function receiver(source) {
+    if (!source?.isMeshStandardMaterial || !source.visible) return source
     // Studio skin uses 15 texture units. A jewelry mask can take the last
     // one. Compile out a disabled feature or preserve a fully occupied skin.
-    let inactive=''
-    if(textureLimit<=16&&source.defines?.JEWELRY_SLOTS){
-      if(source!==surface?.material)return source
-      if(!surface.uniforms.customBlend.value)inactive='layers'
-      else if(!surface.uniforms.makeupOn.value)inactive='makeup'
+    let inactive = ''
+    if (textureLimit <= 16 && source.defines?.JEWELRY_SLOTS) {
+      if (source !== surface?.material) return source
+      if (!surface.uniforms.customBlend.value) inactive = 'layers'
+      else if (!surface.uniforms.makeupOn.value) inactive = 'makeup'
       else return source
     }
-    let entry=receivers.get(source)
-    if(entry?.inactive!==inactive){
+    let entry = receivers.get(source)
+    if (entry?.inactive !== inactive) {
       entry?.material.dispose()
-      entry={material:shadowMaterial(source,uniforms,inactive),inactive}
-      receivers.set(source,entry)
+      entry = {material: shadowMaterial(source, uniforms, inactive), inactive}
+      receivers.set(source, entry)
     }
-    if(entry.frame===frame)return entry.material
-    const material=entry.material
+    if (entry.frame === frame) return entry.material
+    const material = entry.material
     material.copy(source)
     // MeshStandardMaterial.copy resets defines and omits custom attributes.
-    material.defines=source.defines
-    material.defaultAttributeValues=source.defaultAttributeValues
-    material.onBeforeRender=source.onBeforeRender
-    if(entry.version!==source.version)material.needsUpdate=true
-    entry.version=source.version
-    entry.frame=frame
+    material.defines = source.defines
+    material.defaultAttributeValues = source.defaultAttributeValues
+    material.onBeforeRender = source.onBeforeRender
+    if (entry.version !== source.version) material.needsUpdate = true
+    entry.version = source.version
+    entry.frame = frame
     return material
   }
-  function bind(mesh){
-    if(!mesh.isMesh||!mesh.receiveShadow)return
-    const source=mesh.material
-    const material=Array.isArray(source)?source.map(receiver):receiver(source)
-    if(material===source)return
-    originals.set(mesh,source)
-    mesh.material=material
+  function bind(mesh) {
+    if (!mesh.isMesh || !mesh.receiveShadow) return
+    const source = mesh.material
+    const material = Array.isArray(source) ? source.map(receiver) : receiver(source)
+    if (material === source) return
+    originals.set(mesh, source)
+    mesh.material = material
   }
-  function restore(){
-    for(const [mesh,source] of originals)mesh.material=source
+  function restore() {
+    for (const [mesh, source] of originals) mesh.material = source
     originals.clear()
   }
-  function dispose(){
+  function dispose() {
     restore()
-    for(const {material} of receivers.values())material.dispose()
+    for (const {material} of receivers.values()) material.dispose()
     receivers.clear()
-    uniforms.strandDensity.value=null
+    uniforms.strandDensity.value = null
     moving?.texture.dispose()
-    moving=lastFit=lastOffsets=lastSlots=null
+    moving = lastFit = lastOffsets = lastSlots = null
   }
-  function prepare(renderer,camera){
-    if(originals.size)restore()
-    const view=studio.view,mesh=view?.mesh
-    if(!renderer.shadowMap.enabled||!mesh?.material.defines?.FINE_STRANDS||view.suspended||!group.visible||
-       !mesh.material.visible||!camera.layers.test(mesh.layers))return dispose()
-    for(let node=mesh;node!==group;node=node.parent)if(!node?.visible)return dispose()
-    const u=mesh.material.uniforms
-    if(!u.extinction.value)return dispose()
-    textureLimit=renderer.capabilities.maxTextures
+  function prepare(renderer, camera) {
+    if (originals.size) restore()
+    const view = studio.view,
+      mesh = view?.mesh
+    if (
+      !renderer.shadowMap.enabled ||
+      !mesh?.material.defines?.FINE_STRANDS ||
+      view.suspended ||
+      !group.visible ||
+      !mesh.material.visible ||
+      !camera.layers.test(mesh.layers)
+    )
+      return dispose()
+    for (let node = mesh; node !== group; node = node.parent) if (!node?.visible) return dispose()
+    const u = mesh.material.uniforms
+    if (!u.extinction.value) return dispose()
+    textureLimit = renderer.capabilities.maxTextures
     uniforms.viewToStrand.value.copy(mesh.matrixWorld).invert().multiply(camera.matrixWorld)
     density(view)
     frame++
     group.traverseVisible(bind)
-    for(const [source,entry] of receivers)if(entry.frame!==frame){
-      entry.material.dispose()
-      receivers.delete(source)
-    }
+    for (const [source, entry] of receivers)
+      if (entry.frame !== frame) {
+        entry.material.dispose()
+        receivers.delete(source)
+      }
   }
-  return {prepare,restore,dispose}
+  return {prepare, restore, dispose}
 }
