@@ -8,7 +8,8 @@ import {ExhError, toErrorBody} from './errors.ts'
 import {commandMap, commands} from './registry.ts'
 import {fields, type AnyCommand, type RunEnv} from './spec.ts'
 
-export const VERSION = '0.1.0'
+export {VERSION} from './version.ts'
+import {VERSION} from './version.ts'
 
 function print(value: unknown, globals: Globals) {
   const json = globals.json || !process.stdout.isTTY

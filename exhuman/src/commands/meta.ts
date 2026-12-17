@@ -5,6 +5,7 @@ import {z} from 'zod'
 import {ExhError} from '../errors.ts'
 import {paths} from '../paths.ts'
 import {command, fields, jsonSchema, type AnyCommand} from '../spec.ts'
+import {VERSION} from '../version.ts'
 
 export function describeCommand(def: AnyCommand, verbose = true) {
   const out: Record<string, unknown> = {
@@ -106,13 +107,23 @@ export const metaCommands = [
   command({
     name: 'daemon.status', group: 'daemon', scope: 'daemon', readOnly: true,
     summary: 'Daemon pid, uptime, URL, engine (Vite + Chrome) state, GPU renderer and live sessions.',
-    input: z.object({gpu: z.boolean().default(true).describe('Probe the WebGL renderer (starts Chrome if needed)')}),
+    input: z.object({
+      gpu: z.boolean().default(true).describe('Probe the WebGL renderer (starts Chrome if needed)'),
+      setup: z.boolean().default(false).describe('Also report whether the character assets are installed (exh setup --check)'),
+    }),
     output: z.object({pid: z.number()}).passthrough(),
-    examples: [{cli: 'daemon.status'}],
+    examples: [{cli: 'daemon.status'}, {cli: 'daemon.status --setup true'}],
     async run(env, input) {
       const m = env.services
       const gpu = input.gpu ? await m.engine.probeGpu().catch((e: Error) => ({error: e.message})) : undefined
+      let setup: unknown
+      if (input.setup) {
+        const {checkSetup} = await import('../setup.ts')
+        setup = await checkSetup().then(s => ({ready: s.ready, root: s.root, missing: s.groups.filter(g => !g.ready).map(g => g.title || g.id), tools: s.tools}))
+          .catch((e: Error) => ({ready: false, error: e.message}))
+      }
       return {
+        ...(setup ? {setup} : {}), viewers: m.viewers, version: VERSION,
         pid: process.pid, uptimeSeconds: Math.round((Date.now() - m.startedAt) / 1000), home: paths().home,
         engine: m.engine.info, gpu, sessions: (await m.list()).map((s: any) => ({name: s.name, status: s.status, revision: s.revision})),
         idleShutdownSeconds: m.idleShutdownSeconds, sessionIdleSeconds: m.sessionIdleSeconds,
@@ -128,6 +139,26 @@ export const metaCommands = [
     async run(env) {
       setTimeout(() => env.services.shutdown('daemon.stop'), 50)
       return {stopping: true}
+    },
+  }),
+  command({
+    name: 'ui', group: 'daemon', scope: 'local', readOnly: true,
+    summary: 'Open the web UI for a session in your browser (starts the daemon; builds the UI on first use).',
+    description: [
+      'The daemon serves the UI at its own address (http://127.0.0.1:5880/). The browser gets a one-time login code',
+      'in the URL fragment (never sent to a server), exchanges it for a same-origin session cookie and drops it from',
+      'the address bar. The UI edits the same live session as the CLI and MCP: changes from either side show up in the',
+      'other immediately. --no-open only prints the URL (the code works once, within 2 minutes).',
+    ].join('\n'),
+    input: z.object({
+      open: z.boolean().default(true).describe('Open the default browser (--no-open to only print the URL)'),
+      build: z.boolean().default(true).describe('Build the UI first if it is missing or older than its sources'),
+    }),
+    output: z.object({url: z.string(), session: z.string().nullable(), opened: z.boolean(), built: z.boolean()}),
+    examples: [{cli: 'ui'}, {cli: '--session hero ui'}, {cli: 'ui --no-open'}],
+    async run(env, input) {
+      const {openUi} = await import('../ui.ts')
+      return openUi({session: env.sessionName, open: input.open, build: input.build})
     },
   }),
   command({

@@ -26,9 +26,14 @@ export function paths(home = exhHome()) {
     daemonFile: join(home, 'daemon.json'),
     daemonLog: join(home, 'daemon.log'),
     build: join(home, 'build'),
+    // Signs the web UI's session cookies, so they survive daemon restarts.
+    uiKey: join(home, 'ui-key'),
     browserProfile: join(home, 'browser'),
   }
 }
+
+/** The built web UI (exhuman/web, `npm run build:ui`); never committed. */
+export const webDist = join(repoRoot, 'exhuman', 'web', 'dist')
 
 export function applyAssetEnvironment(home = exhHome()): void {
   const p = paths(home)
