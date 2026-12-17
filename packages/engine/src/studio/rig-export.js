@@ -84,9 +84,9 @@ function prepare(stage,title,resolution,rigged,assembly,shapes,items=[]){
   function addGarment(geometry,mat,owner,name,inactiveMarks=0){
     const mesh=bind(geometry,mat,name,true)
     const {id,type}=owner
-    mesh.userData.ultrahumanGarment={id,type,name:owner.name,snapshot:!assembly}
-    if(inactiveMarks)mesh.userData.ultrahumanGarment.inactiveMarks=inactiveMarks
-    owners.push(mesh.userData.ultrahumanGarment)
+    mesh.userData.exhumanGarment={id,type,name:owner.name,snapshot:!assembly}
+    if(inactiveMarks)mesh.userData.exhumanGarment.inactiveMarks=inactiveMarks
+    owners.push(mesh.userData.exhumanGarment)
     return mesh
   }
   function accessory(obj){
@@ -210,12 +210,12 @@ export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarment
       const {animation,shapeReel}=await import('../rig/animation.js')
       if(rig.motion)animations.push(await animation(assembly,b,m,rig.state,rig.motion,(f,n)=>rig.progress?.('Sampling motion · '+(f+1)+' / '+n)))
       if(rig.reel&&rig.shapes?.length)animations.push(shapeReel(out))
-      out.userData.ultrahuman={version:1,units:'metres',bind:'A',...assembly.stats,optimized:stats.changed,
+      out.userData.exhuman={version:1,units:'metres',bind:'A',...assembly.stats,optimized:stats.changed,
         maxInfluences:assembly.multi?.maximum||4,weightSets:assembly.multi?.sets||1,shapes:rig.shapes?.length||0,shapeSource:'UE 5.9 MetaHuman ARKit poses on fitted neutral face',
         limitations:['Local calibration','No independent Mouth Close pose','No tongueRoll channel','Use joint motion and expression shapes separately']}
       await rig.progress?.('Writing animation rig…')
     }
-    if(garments.included.length||garments.omitted.length)out.userData.ultrahumanGarments=garments
+    if(garments.included.length||garments.omitted.length)out.userData.exhumanGarments=garments
     onGarments?.(garments)
     const credits=state?.engine==='epic'?[...epicExportNotice,...lipDetailNotice]:lipDetailNotice
     const exporter=new GLTFExporter()

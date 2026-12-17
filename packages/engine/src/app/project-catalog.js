@@ -7,7 +7,7 @@ import {listProjects} from './project-library.js'
 const base='/api/humanoit/projects'
 const hairstyles=base+'/hairstyles'
 const url=(file,path=base)=>path+(file?'?file='+encodeURIComponent(file):'')
-const unavailable='Open Humanoit on its local server to use the Projects folder.'
+const unavailable='This server has no Projects folder. Open or save a project file instead.'
 
 async function request({file,bytes,version,path=base,preview=false}={}){
   const headers={'X-Humanoit':'projects'}
@@ -26,7 +26,7 @@ async function request({file,bytes,version,path=base,preview=false}={}){
 
 // One store per running editor. Hosted mode never falls back to HTTP.
 export let projectStore=web?null:{
-  folder:'~/Humanoit/Projects/',
+  folder:'Projects folder',
   async list(){
     const {projects}=await (await request()).json()
     return projects.map(row=>({...row,thumb:row.hasThumbnail?url(row.file)+'&thumbnail=1':null}))

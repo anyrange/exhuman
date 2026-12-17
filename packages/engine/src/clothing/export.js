@@ -82,7 +82,7 @@ export function garmentBinder(body){
 
 export function garmentOwner(obj,root){
   for(let node=obj;node&&node!==root;node=node.parent){
-    const info=node.userData.ultrahumanGarment
+    const info=node.userData.exhumanGarment??node.userData.ultrahumanGarment
     if(info)return info
   }
 }

@@ -370,7 +370,7 @@ export function clothingWorkspace(ctx){
         continue
       }
       instance.group.visible=true
-      instance.group.userData.ultrahumanGarment={id:item.id,type:item.type,name:item.name}
+      instance.group.userData.exhumanGarment={id:item.id,type:item.type,name:item.name}
       instance.update(frame,item,dt,!publication&&editing()&&overlay!=='none'?overlay:'',layers,
         !publication&&item.pattern&&item.id===highlight?.id?highlight.region:null,
         item.type==='skirt'||item.type==='dress'?bands:null)

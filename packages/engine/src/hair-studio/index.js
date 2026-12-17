@@ -52,7 +52,7 @@ export function hairStudio(body,parent){
       return layers
     }
     for(const group of parent.parent?.children??[]){
-      if(group.visible&&group.userData.ultrahumanGarment)layers.push(...garmentSurfaces(group))
+      if(group.visible&&(group.userData.exhumanGarment??group.userData.ultrahumanGarment))layers.push(...garmentSurfaces(group))
     }
     return layers
   }

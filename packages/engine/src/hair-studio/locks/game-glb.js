@@ -317,7 +317,7 @@ export function gameGlb({bake,fibers,look,core,cards,rig}){
 // The portrait and phone meshes use identical accessor packing and
 // skeleton conventions, but different geometry and shading.
 export function assembleGameGlb(rig,write){
-  const json={asset:{version:'2.0',generator:'Humanoit Hair Studio'},scene:0,
+  const json={asset:{version:'2.0',generator:'exhuman Hair Studio'},scene:0,
     scenes:[{name:'Hair',nodes:[0]}],nodes:[{name:'Hairstyle',mesh:0}],meshes:[{primitives:[]}],
     materials:[],buffers:[],bufferViews:[],accessors:[]}
   const segments=[]

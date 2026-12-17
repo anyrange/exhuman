@@ -1,4 +1,4 @@
-// Headless automation surface for exhuman (see exhuman/README and exhuman/API.md).
+// Headless automation surface for exhuman (see README.md and apps/server/API.md).
 // The exhuman daemon opens editor.html?qa=1 in a headless browser, waits for the
 // editor's own ready signal and then imports this module. It installs
 // `window.exhuman`, which drives the same editor functions the panels call,

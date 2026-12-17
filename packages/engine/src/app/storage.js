@@ -101,7 +101,7 @@ export function labelOf(key){
 }
 import {profile as dynamicsProfile} from '../dynamics/engine.js'
 export function normalizeProject(input,library){
-  if(!plain(input)||!input.preset&&!input.targets)throw Error('Choose a Humanoit project or MetaHuman DNA file')
+  if(!plain(input)||!input.preset&&!input.targets)throw Error('Choose an exhuman project or MetaHuman DNA file')
   // Garment images and pattern records have their own validation and size limits.
   const {wardrobe,faceLibrary,lipLibrary,...ordinary}=input
   // Only these fixed-size, validated charts can exceed the normal string
@@ -427,7 +427,7 @@ export async function saveAsset(bytes,name,metadata={}){
 }
 export async function getAsset(id){
   const bytes=await tx('assets','readonly',t=>t.get(id))
-  if(!bytes)throw Error('Missing source file. Open the bundled Humanoit project to restore it.')
+  if(!bytes)throw Error('Missing source file. Open the bundled project to restore it.')
   return bytes
 }
 // A shared project scope follows the existing hair history through Save As.
@@ -529,7 +529,7 @@ function checkProjectSize(doc,length){
   if(length>projectLimit(doc))throw Error('This archive exceeds the local project budget')
 }
 function readDocument(bytes){
-  if(bytes.byteLength>projectBudget+lipBudget)throw Error('Choose a valid Humanoit file')
+  if(bytes.byteLength>projectBudget+lipBudget)throw Error('Choose a valid exhuman file')
   const doc=JSON.parse(strFromU8(bytes))
   checkProjectSize(doc,bytes.byteLength)
   return doc
@@ -601,7 +601,7 @@ export async function readProject(bytes,library,{referencesOnly=false,faceOnly=f
       if(total>350e6||f.name==='faces.json'&&f.originalSize>48e6||f.name==='wardrobe.json'&&f.originalSize>wardrobeBudget||f.name==='project.json'&&f.originalSize>projectBudget+lipBudget)throw Error('This archive exceeds the local project budget')
       return true
     }})
-    if(!files['project.json'])throw Error('The ZIP has no Humanoit project')
+    if(!files['project.json'])throw Error('The ZIP has no exhuman project')
     const doc=readDocument(files['project.json'])
     if(faceOnly)return normalizeProject(doc,library)
     if(doc?.faceLibraryHash!==undefined||files['faces.json']){

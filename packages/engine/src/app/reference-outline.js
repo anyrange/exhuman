@@ -73,7 +73,7 @@ export function referenceOutline(ctx,pairs,inspect){
     if(!views.some(v=>v.angle==='Side'))warnings.push('Add Side to measure depth.')
     const rejected=views.reduce((sum,v)=>sum+v.rejected.length,0)
     if(rejected)warnings.push('Excluded '+rejected+' arm sections that crossed other body regions.')
-    if(!ctx.s.custom)warnings.push('Enable Humanoit sculpt to adjust the body profile.')
+    if(!ctx.s.custom)warnings.push('Enable exhuman sculpt to adjust the body profile.')
     if(views.length<2)warnings.push('Only one view is checked.')
     const pitch=views.map(v=>v.lens?.pitch??0)
     if(Math.max(...pitch)-Math.min(...pitch)>8)warnings.push('Camera pitch differs by over 8°. Check alignment before shaping.')

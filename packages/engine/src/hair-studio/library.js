@@ -273,7 +273,7 @@ async function workspaceStyles(area,card,signal){
           area.hidden=false
           label.textContent=folder?'Allow access':'Choose Projects folder'
           description.textContent=folder?'Reconnect “'+folder+'” to see its hairstyles.':
-            'Choose your Humanoit projects folder to see its hairstyles.'
+            'Choose your projects folder to see its hairstyles.'
           return
         }
       }

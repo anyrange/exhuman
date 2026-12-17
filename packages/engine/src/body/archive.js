@@ -3,12 +3,12 @@ const classes = { u8: Uint8Array, i16: Int16Array, u16: Uint16Array, u32: Uint32
 
 function unpack(buffer) {
   const view = new DataView(buffer)
-  if (view.getUint32(0) !== 0x464d5231) throw new Error('Invalid Humanoit model header')
+  if (view.getUint32(0) !== 0x464d5231) throw new Error('Invalid body model header')
   const headerSize = view.getUint32(4, true)
   if (headerSize > 1e6 || headerSize % 4 || headerSize + 8 >= view.byteLength)
     throw new Error('Invalid model table')
   const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, headerSize)))
-  if (json.format !== 1) throw new Error('Unsupported Humanoit model version')
+  if (json.format !== 1) throw new Error('Unsupported body model version')
   const object = Object.create(null)
   Object.assign(object, {
     source: json.source,

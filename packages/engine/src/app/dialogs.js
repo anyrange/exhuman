@@ -135,7 +135,7 @@ export function bindDialogs(ctx){
     for(const [action,key] of [['Pan','Drag the preview'],['Orbit','Drag the gizmo or Alt + drag'],['Zoom','Wheel / pinch'],['Axis gizmo','Click an axis to snap'],['Axis views','1 Front · 3 Side · 7 Top'],['Opposite view','Shift + 1 / 3 / 7'],['Switch projection','5'],['Frame body','F'],['Find controls','I · Hover or tap the model · Esc to exit'],['Turntable','Space'],['Maximize viewport','Tab'],['Edit landmark depth','Shift + drag'],['Pin a sculpt point','Alt + click'],['Adjust a value','Drag · Shift for fine control'],['Enter a value','Click the number'],['Reset one slider','Click ↺ or double-click its label'],['Reset a section','Reset Body, Face, etc.'],['Reset all edits','Reset all · Undo to reverse'],['Undo & redo','⌘Z  ·  ⇧⌘Z'],['Save project','⌘S'],['Save as…','⇧⌘S'],['Open project','⌘O'],['Settings','⌘,']])
       table.append(div('line',span('',action),h('kbd','',key)))
     main.append(table,info('Body parameters are targets. Pinning keeps a target active while you edit other dimensions. The fit can differ from its target. Use Settings → Body ranges to extend target limits.'),
-      info('Save sets the reset point for all sliders. Until your first save, Reset uses the starting point. Save as creates a separate file in ~/Humanoit/Projects.'),
+      info('Save sets the reset point for all sliders. Until your first save, Reset uses the starting point. Save as creates a separate file.'),
       info('Turn off Show clothing for a plain one-piece in Studio. Select Clay for a monochrome model. Your outfit stays saved. Use Open project to find workspace files and browser saves.'))
   }
   ctx.changeEngine=()=>{
@@ -196,7 +196,7 @@ export function bindDialogs(ctx){
     const updateSize=()=>size.lastChild.textContent=ctx.resolution+' px'
     size.setAttribute('aria-label','Texture settings')
     main.append(div('line atlas',span('','Texture size per tile'),size))
-    save('Editable project','Humanoit file with local assets','FileBox',()=>ctx.downloadProject())
+    save('Editable project','exhuman file with local assets','FileBox',()=>ctx.downloadProject())
     save('Rigged model','GLB with current pose and visible wardrobe','PersonStanding',send('glb'))
     if(ctx.s.engine==='epic'){
       if(isRigged(ctx.s))save('Animation rig','Neutral GLB with the clips selected in Pose → Rigging','Bone',send('animation'))
@@ -222,7 +222,7 @@ export function bindDialogs(ctx){
       save('Face textures','Base color, normal, roughness, cavity and occlusion','ScanFace',send('faceMaps'))
     }
     main.append(titleRow('Reference'))
-    if(ctx.s.engine==='epic')save('Editable face','Humanoit face settings and precision points','FileJson2',()=>{
+    if(ctx.s.engine==='epic')save('Editable face','exhuman face settings and precision points','FileJson2',()=>{
       download(JSON.stringify(faceDocument(ctx.s.head,ctx.s.look,ctx.s.name),null,2),slug(ctx.s.name)+'.face.json','application/json')
     })
     save('Measurements','CSV with active pins, targets, fits and slider bounds','FileSpreadsheet',send('csv'))

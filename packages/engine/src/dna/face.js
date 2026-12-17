@@ -296,7 +296,7 @@ export async function importFaceDNA(b,file,{headOptions,inspect=false}={}){
       if(head?.preset?.startsWith('dna:'))identity=head.preset
       if(!head&&rig.registerNeutral){
         const digest=await hash(bytes)
-        requireDNA(digest,'Open Humanoit on localhost or HTTPS to register an imported face.')
+        requireDNA(digest,'Open the editor on localhost or HTTPS to register an imported face.')
         identity=rig.registerNeutral('dna:'+digest,snapshot)
         remember(rig,identity,snapshot,layers,t)
         head={preset:identity}

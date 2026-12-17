@@ -85,7 +85,7 @@ export function projectBar(ctx){
     {href:'https://nixiefx.com/editor/',target:'_blank',rel:'noopener noreferrer',
       title:'Open NixieFX particle editor in a new tab','aria-label':'NixieFX particle editor (opens in a new tab)'})
   const news=attr(button('New content',()=>ctx.preferences('packages'),'Download','pg-app-btn pg-new-content'),
-    {'aria-label':'New content',title:'Review new Humanoit content in Packages'})
+    {'aria-label':'New content',title:'Review new content in Packages'})
   news.hidden=true
   const actions=div('pg-app-actions',nixie,stop,news,settings,open)
   let reviewed=false

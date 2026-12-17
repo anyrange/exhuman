@@ -5,7 +5,7 @@ description: Create, edit, render and export realistic 3D human characters (Meta
 
 # exhuman
 
-`exh` runs the Humanoit character editor headlessly. Every command edits, inspects,
+`exh` runs a 3D character editor headlessly. Every command edits, inspects,
 renders or exports one named session; a daemon keeps the editor warm. Use the MCP
 tools (`exh mcp`) when they are connected, otherwise the CLI. Both share sessions.
 
