@@ -1,0 +1,57 @@
+import { fileURLToPath } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite-plus";
+
+const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
+export default defineConfig({
+  plugins: [
+    process.env.VITEST
+      ? undefined
+      : tanstackRouter({ target: "react", autoCodeSplitting: true, quoteStyle: "double" }),
+    react(),
+    tailwindcss(),
+  ],
+  resolve: {
+    alias: { "~": here("./src") },
+    dedupe: ["effect", "react", "react-dom"],
+  },
+  server: {
+    port: Number(process.env.PORT ?? 6420),
+    strictPort: true,
+    host: "127.0.0.1",
+    fs: { allow: [here("."), here("../../packages/contracts")] },
+  },
+  preview: { port: Number(process.env.PORT ?? 6421), strictPort: true, host: "127.0.0.1" },
+  build: {
+    target: "es2023",
+    // Maps would ship the sources of every dependency; debug with `vp dev` instead.
+    sourcemap: false,
+    rolldownOptions: {
+      output: {
+        // An entry-aware chunk is named after every screen that uses it; the first part is enough.
+        chunkFileNames: ({ name }) => `assets/${name.split("~")[0]}-[hash].js`,
+        // Libraries change less often than the app, so they get files of their own that stay
+        // cached. Entry-aware groups keep what only a later screen needs out of the first load.
+        codeSplitting: {
+          groups: [
+            { name: "react", test: /node_modules\/(react|react-dom|scheduler)\//, priority: 2 },
+            {
+              name: "effect",
+              test: /node_modules\/(effect|@effect\/atom-react)\/|packages\/contracts\//,
+              priority: 1,
+              entriesAware: true,
+              entriesAwareMergeThreshold: 20_000,
+            },
+          ],
+        },
+      },
+    },
+  },
+  test: {
+    include: ["src/**/*.test.{ts,tsx}", "test/**/*.test.{ts,tsx}"],
+    environment: "node",
+  },
+});
