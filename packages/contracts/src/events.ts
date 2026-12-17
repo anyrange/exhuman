@@ -1,66 +1,64 @@
-import * as Schema from "effect/Schema";
-import { ErrorBody } from "./errors.ts";
-import { DiffEntry, IsoDateTime, Revision, StateHash } from "./primitives.ts";
-import { Preset } from "./session.ts";
+import * as Schema from 'effect/Schema'
+import {ErrorBody} from './errors.ts'
+import {DiffEntry, IsoDateTime, Revision, StateHash} from './primitives.ts'
+import {Preset} from './session.ts'
 
 const sessionFields = {
   session: Schema.String,
   at: IsoDateTime,
   revision: Revision,
-};
+}
 
 export const HelloEvent = Schema.Struct({
-  type: Schema.Literal("hello"),
+  type: Schema.Literal('hello'),
   session: Schema.NullOr(Schema.String),
   at: IsoDateTime,
-});
+})
 
 export const SessionOpenedEvent = Schema.Struct({
-  type: Schema.Literal("session.opened"),
+  type: Schema.Literal('session.opened'),
   ...sessionFields,
   preset: Schema.optionalKey(Preset),
   recovered: Schema.Boolean,
-});
+})
 
 export const SessionRecoveredEvent = Schema.Struct({
-  type: Schema.Literal("session.recovered"),
+  type: Schema.Literal('session.recovered'),
   ...sessionFields,
-});
+})
 
 export const SessionClosedEvent = Schema.Struct({
-  type: Schema.Literal("session.closed"),
+  type: Schema.Literal('session.closed'),
   ...sessionFields,
-});
+})
 
 export const SessionCrashedEvent = Schema.Struct({
-  type: Schema.Literal("session.crashed"),
+  type: Schema.Literal('session.crashed'),
   ...sessionFields,
   reason: Schema.String,
-});
+})
 
 export const StateChangedEvent = Schema.Struct({
-  type: Schema.Literal("state.changed"),
+  type: Schema.Literal('state.changed'),
   ...sessionFields,
   stateHash: Schema.optionalKey(StateHash),
   command: Schema.String.annotate({
-    description: "Command that changed the state, including undo and redo",
+    description: 'Command that changed the state, including undo and redo',
   }),
   client: Schema.NullOr(Schema.String),
   changed: Schema.Array(Schema.String),
-  merged: Schema.optionalKey(
-    Schema.Boolean.annotate({ description: "Coalesced into the previous journal step" }),
-  ),
-});
+  merged: Schema.optionalKey(Schema.Boolean.annotate({description: 'Coalesced into the previous journal step'})),
+})
 
 export const CommandEvent = Schema.Struct({
-  type: Schema.Literal("command"),
+  type: Schema.Literal('command'),
   session: Schema.NullOr(Schema.String),
   at: IsoDateTime,
   command: Schema.String,
   client: Schema.optionalKey(Schema.String),
   readOnly: Schema.Boolean,
   ms: Schema.Finite,
-  input: Schema.Unknown.annotate({ description: 'Pruned input, or "<large input>"' }),
+  input: Schema.Unknown.annotate({description: 'Pruned input, or "<large input>"'}),
   coalesce: Schema.optionalKey(Schema.String),
   ok: Schema.Boolean,
   error: Schema.optionalKey(ErrorBody),
@@ -68,27 +66,27 @@ export const CommandEvent = Schema.Struct({
   revision: Schema.optionalKey(Revision),
   diff: Schema.optionalKey(Schema.Array(DiffEntry).check(Schema.isMaxLength(8))),
   path: Schema.optionalKey(Schema.String),
-});
+})
 
 export const SnapshotCreatedEvent = Schema.Struct({
-  type: Schema.Literal("snapshot.created"),
+  type: Schema.Literal('snapshot.created'),
   ...sessionFields,
   name: Schema.String,
-});
+})
 
 export const RenderEvent = Schema.Struct({
-  type: Schema.Literal("render"),
+  type: Schema.Literal('render'),
   ...sessionFields,
   path: Schema.String,
   view: Schema.String,
-});
+})
 
 export const ExportEvent = Schema.Struct({
-  type: Schema.Literal("export"),
+  type: Schema.Literal('export'),
   ...sessionFields,
   path: Schema.String,
   format: Schema.String,
-});
+})
 
 export const DaemonEvent = Schema.Union([
   HelloEvent,
@@ -101,20 +99,20 @@ export const DaemonEvent = Schema.Union([
   SnapshotCreatedEvent,
   RenderEvent,
   ExportEvent,
-]);
-export type DaemonEvent = typeof DaemonEvent.Type;
+])
+export type DaemonEvent = typeof DaemonEvent.Type
 
 export const DAEMON_EVENT_TYPES = [
-  "hello",
-  "session.opened",
-  "session.recovered",
-  "session.closed",
-  "session.crashed",
-  "state.changed",
-  "command",
-  "snapshot.created",
-  "render",
-  "export",
-] as const satisfies ReadonlyArray<DaemonEvent["type"]>;
-export const DaemonEventType = Schema.Literals(DAEMON_EVENT_TYPES);
-export type DaemonEventType = typeof DaemonEventType.Type;
+  'hello',
+  'session.opened',
+  'session.recovered',
+  'session.closed',
+  'session.crashed',
+  'state.changed',
+  'command',
+  'snapshot.created',
+  'render',
+  'export',
+] as const satisfies ReadonlyArray<DaemonEvent['type']>
+export const DaemonEventType = Schema.Literals(DAEMON_EVENT_TYPES)
+export type DaemonEventType = typeof DaemonEventType.Type

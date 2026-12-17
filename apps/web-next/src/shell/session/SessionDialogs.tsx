@@ -1,13 +1,13 @@
-import { useAtomValue } from "@effect/atom-react";
-import { useNavigate, useParams } from "@tanstack/react-router";
-import type { Preset } from "@exhuman/contracts";
-import * as Exit from "effect/Exit";
-import { AsyncResult } from "effect/reactivity";
-import { useId, useState, type ReactNode } from "react";
-import { ErrorCallout } from "~/components/common/ErrorCallout";
-import { SavedFile } from "~/components/common/SavedFile";
-import { OptionGrid } from "~/components/inspector/OptionGrid";
-import { Segments } from "~/components/inspector/Segments";
+import {useAtomValue} from '@effect/atom-react'
+import {useNavigate, useParams} from '@tanstack/react-router'
+import type {Preset} from '@exhuman/contracts'
+import * as Exit from 'effect/Exit'
+import {AsyncResult} from 'effect/reactivity'
+import {useId, useState, type ReactNode} from 'react'
+import {ErrorCallout} from '~/components/common/ErrorCallout'
+import {SavedFile} from '~/components/common/SavedFile'
+import {OptionGrid} from '~/components/inspector/OptionGrid'
+import {Segments} from '~/components/inspector/Segments'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,93 +17,73 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "~/components/ui/alert-dialog";
-import { Button } from "~/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "~/components/ui/dialog";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldTitle,
-} from "~/components/ui/field";
-import { Input } from "~/components/ui/input";
-import { Spinner } from "~/components/ui/spinner";
-import { failureOf, useCommand, useQuery } from "~/hooks/useCommand";
-import { describeError, errorMessage, type ClientError } from "~/rpc/errors";
-import { daemonStatusAtom } from "~/state/daemon";
-import type { SessionDialog } from "~/state/ui";
-import { freeName, nameProblem, presetOf, projectPath, STARTS } from "./sessions";
+} from '~/components/ui/alert-dialog'
+import {Button} from '~/components/ui/button'
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '~/components/ui/dialog'
+import {Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldTitle} from '~/components/ui/field'
+import {Input} from '~/components/ui/input'
+import {Spinner} from '~/components/ui/spinner'
+import {failureOf, useCommand, useQuery} from '~/hooks/useCommand'
+import {describeError, errorMessage, type ClientError} from '~/rpc/errors'
+import {daemonStatusAtom} from '~/state/daemon'
+import type {SessionDialog} from '~/state/ui'
+import {freeName, nameProblem, presetOf, projectPath, STARTS} from './sessions'
 
 interface DialogProps {
-  readonly open: boolean;
-  readonly onClose: () => void;
-  readonly onClosed: () => void;
+  readonly open: boolean
+  readonly onClose: () => void
+  readonly onClosed: () => void
 }
 
 const changes =
-  ({ onClose }: DialogProps) =>
+  ({onClose}: DialogProps) =>
   (open: boolean) => {
-    if (!open) onClose();
-  };
+    if (!open) onClose()
+  }
 
 const closed =
-  ({ onClosed }: DialogProps) =>
+  ({onClosed}: DialogProps) =>
   (open: boolean) => {
-    if (!open) onClosed();
-  };
+    if (!open) onClosed()
+  }
 
-function Failure({ error }: { readonly error: ClientError | undefined }) {
-  return error === undefined ? null : (
-    <ErrorCallout error={describeError(error)} message={errorMessage(error)} />
-  );
+function Failure({error}: {readonly error: ClientError | undefined}) {
+  return error === undefined ? null : <ErrorCallout error={describeError(error)} message={errorMessage(error)} />
 }
 
 function useRows() {
-  const result = useQuery("session.list", {});
-  return AsyncResult.isSuccess(result) ? result.value.output.sessions : [];
+  const result = useQuery('session.list', {})
+  return AsyncResult.isSuccess(result) ? result.value.output.sessions : []
 }
 
-type Source = "preset" | "project";
+type Source = 'preset' | 'project'
 
-function OpenDialog({ name: initial, ...dialog }: DialogProps & { readonly name?: string }) {
-  const id = useId();
-  const navigate = useNavigate();
-  const { invoke, pending } = useCommand("session.open");
-  const taken = useRows().map((row) => row.name);
-  const [typed, setTyped] = useState(initial ?? "");
-  const [source, setSource] = useState<Source>("preset");
-  const [preset, setPreset] = useState<Preset>("asian");
-  const [path, setPath] = useState("");
-  const [error, setError] = useState<ClientError | undefined>(undefined);
-  const suggested = freeName(taken);
-  const name = typed.trim() === "" ? suggested : typed.trim();
+function OpenDialog({name: initial, ...dialog}: DialogProps & {readonly name?: string}) {
+  const id = useId()
+  const navigate = useNavigate()
+  const {invoke, pending} = useCommand('session.open')
+  const taken = useRows().map(row => row.name)
+  const [typed, setTyped] = useState(initial ?? '')
+  const [source, setSource] = useState<Source>('preset')
+  const [preset, setPreset] = useState<Preset>('asian')
+  const [path, setPath] = useState('')
+  const [error, setError] = useState<ClientError | undefined>(undefined)
+  const suggested = freeName(taken)
+  const name = typed.trim() === '' ? suggested : typed.trim()
   // The list refreshes with the new session while this dialog is still closing.
-  const problem = pending || !dialog.open ? undefined : nameProblem(name, taken);
-  const file = path.trim();
-  const ready = problem === undefined && (source === "preset" || file !== "");
+  const problem = pending || !dialog.open ? undefined : nameProblem(name, taken)
+  const file = path.trim()
+  const ready = problem === undefined && (source === 'preset' || file !== '')
 
   const submit = async () => {
-    setError(undefined);
-    const exit = await invoke(
-      "session.open",
-      source === "preset" ? { name, preset } : { name, path: file },
-      { quiet: true },
-    );
-    setError(failureOf(exit));
+    setError(undefined)
+    const exit = await invoke('session.open', source === 'preset' ? {name, preset} : {name, path: file}, {quiet: true})
+    setError(failureOf(exit))
     if (Exit.isSuccess(exit)) {
-      dialog.onClose();
-      void navigate({ to: "/s/$session/body", params: { session: exit.value.output.name } });
+      dialog.onClose()
+      void navigate({to: '/s/$session/body', params: {session: exit.value.output.name}})
     }
-  };
+  }
 
   return (
     <Dialog open={dialog.open} onOpenChange={changes(dialog)} onOpenChangeComplete={closed(dialog)}>
@@ -116,9 +96,9 @@ function OpenDialog({ name: initial, ...dialog }: DialogProps & { readonly name?
         </DialogHeader>
         <form
           className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (ready && !pending) void submit();
+          onSubmit={event => {
+            event.preventDefault()
+            if (ready && !pending) void submit()
           }}
         >
           <FieldGroup>
@@ -131,7 +111,7 @@ function OpenDialog({ name: initial, ...dialog }: DialogProps & { readonly name?
                 disabled={pending}
                 spellCheck={false}
                 aria-invalid={problem !== undefined}
-                onChange={(event) => setTyped(event.target.value)}
+                onChange={event => setTyped(event.target.value)}
               />
               {problem === undefined ? null : <FieldError>{problem}</FieldError>}
             </Field>
@@ -142,19 +122,19 @@ function OpenDialog({ name: initial, ...dialog }: DialogProps & { readonly name?
                 fill
                 disabled={pending}
                 segments={[
-                  { id: "preset", label: "Preset" },
-                  { id: "project", label: "Project file" },
+                  {id: 'preset', label: 'Preset'},
+                  {id: 'project', label: 'Project file'},
                 ]}
                 value={source}
                 onSelect={setSource}
               />
-              {source === "preset" ? (
+              {source === 'preset' ? (
                 <OptionGrid<Preset>
                   label="Preset"
                   columns={2}
                   align="start"
                   disabled={pending}
-                  options={STARTS.map((start) => ({
+                  options={STARTS.map(start => ({
                     id: start.id,
                     label: start.name,
                     detail: start.detail,
@@ -171,7 +151,7 @@ function OpenDialog({ name: initial, ...dialog }: DialogProps & { readonly name?
                     disabled={pending}
                     spellCheck={false}
                     className="font-mono"
-                    onChange={(event) => setPath(event.target.value)}
+                    onChange={event => setPath(event.target.value)}
                   />
                   <FieldDescription>The full path on the daemon's machine.</FieldDescription>
                 </>
@@ -182,36 +162,34 @@ function OpenDialog({ name: initial, ...dialog }: DialogProps & { readonly name?
           <DialogFooter>
             <Button type="submit" disabled={!ready || pending}>
               {pending ? <Spinner data-icon="inline-start" /> : null}
-              {pending ? "Opening" : "Open session"}
+              {pending ? 'Opening' : 'Open session'}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
-  );
+  )
 }
 
-function SaveDialog({ session, ...dialog }: DialogProps & { readonly session: string }) {
-  const id = useId();
-  const { invoke, pending } = useCommand("session.save");
-  const status = useAtomValue(daemonStatusAtom);
-  const home = AsyncResult.isSuccess(status) ? status.value.home : undefined;
-  const row = useRows().find((entry) => entry.name === session);
-  const suggested = projectPath(session, row?.savedPath, home);
-  const [typed, setTyped] = useState<string | undefined>(undefined);
-  const [error, setError] = useState<ClientError | undefined>(undefined);
-  const [saved, setSaved] = useState<{ readonly path: string; readonly bytes: number } | undefined>(
-    undefined,
-  );
-  const path = (typed ?? suggested).trim();
+function SaveDialog({session, ...dialog}: DialogProps & {readonly session: string}) {
+  const id = useId()
+  const {invoke, pending} = useCommand('session.save')
+  const status = useAtomValue(daemonStatusAtom)
+  const home = AsyncResult.isSuccess(status) ? status.value.home : undefined
+  const row = useRows().find(entry => entry.name === session)
+  const suggested = projectPath(session, row?.savedPath, home)
+  const [typed, setTyped] = useState<string | undefined>(undefined)
+  const [error, setError] = useState<ClientError | undefined>(undefined)
+  const [saved, setSaved] = useState<{readonly path: string; readonly bytes: number} | undefined>(undefined)
+  const path = (typed ?? suggested).trim()
 
   const submit = async () => {
-    setError(undefined);
-    setSaved(undefined);
-    const exit = await invoke("session.save", { path }, { session, quiet: true });
-    setError(failureOf(exit));
-    if (Exit.isSuccess(exit)) setSaved(exit.value.output);
-  };
+    setError(undefined)
+    setSaved(undefined)
+    const exit = await invoke('session.save', {path}, {session, quiet: true})
+    setError(failureOf(exit))
+    if (Exit.isSuccess(exit)) setSaved(exit.value.output)
+  }
 
   return (
     <Dialog open={dialog.open} onOpenChange={changes(dialog)} onOpenChangeComplete={closed(dialog)}>
@@ -224,9 +202,9 @@ function SaveDialog({ session, ...dialog }: DialogProps & { readonly session: st
         </DialogHeader>
         <form
           className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (path !== "" && !pending) void submit();
+          onSubmit={event => {
+            event.preventDefault()
+            if (path !== '' && !pending) void submit()
           }}
         >
           <Field>
@@ -237,7 +215,7 @@ function SaveDialog({ session, ...dialog }: DialogProps & { readonly session: st
               disabled={pending}
               spellCheck={false}
               className="font-mono"
-              onChange={(event) => setTyped(event.target.value)}
+              onChange={event => setTyped(event.target.value)}
             />
             <FieldDescription>
               The full path on the daemon's machine. A file that is already there is replaced.
@@ -246,15 +224,15 @@ function SaveDialog({ session, ...dialog }: DialogProps & { readonly session: st
           <Failure error={error} />
           {saved === undefined ? null : <SavedFile path={saved.path} bytes={saved.bytes} />}
           <DialogFooter>
-            <Button type="submit" disabled={path === "" || pending}>
+            <Button type="submit" disabled={path === '' || pending}>
               {pending ? <Spinner data-icon="inline-start" /> : null}
-              {pending ? "Saving" : "Save project"}
+              {pending ? 'Saving' : 'Save project'}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
-  );
+  )
 }
 
 function ConfirmDialog({
@@ -267,20 +245,16 @@ function ConfirmDialog({
   children,
   ...dialog
 }: DialogProps & {
-  readonly title: string;
-  readonly description: string;
-  readonly action: string;
-  readonly pending: boolean;
-  readonly error: ClientError | undefined;
-  readonly onConfirm: () => void;
-  readonly children?: ReactNode;
+  readonly title: string
+  readonly description: string
+  readonly action: string
+  readonly pending: boolean
+  readonly error: ClientError | undefined
+  readonly onConfirm: () => void
+  readonly children?: ReactNode
 }) {
   return (
-    <AlertDialog
-      open={dialog.open}
-      onOpenChange={changes(dialog)}
-      onOpenChangeComplete={closed(dialog)}
-    >
+    <AlertDialog open={dialog.open} onOpenChange={changes(dialog)} onOpenChangeComplete={closed(dialog)}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -297,23 +271,23 @@ function ConfirmDialog({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  );
+  )
 }
 
 function ResetDialog({
   session,
   preset: initial,
   ...dialog
-}: DialogProps & { readonly session: string; readonly preset: string }) {
-  const { invoke, pending } = useCommand("session.reset");
-  const [preset, setPreset] = useState(() => presetOf(initial));
-  const [error, setError] = useState<ClientError | undefined>(undefined);
+}: DialogProps & {readonly session: string; readonly preset: string}) {
+  const {invoke, pending} = useCommand('session.reset')
+  const [preset, setPreset] = useState(() => presetOf(initial))
+  const [error, setError] = useState<ClientError | undefined>(undefined)
 
   const reset = async () => {
-    const exit = await invoke("session.reset", { preset }, { session, quiet: true });
-    setError(failureOf(exit));
-    if (Exit.isSuccess(exit)) dialog.onClose();
-  };
+    const exit = await invoke('session.reset', {preset}, {session, quiet: true})
+    setError(failureOf(exit))
+    if (Exit.isSuccess(exit)) dialog.onClose()
+  }
 
   return (
     <ConfirmDialog
@@ -330,7 +304,7 @@ function ResetDialog({
         columns={2}
         align="start"
         disabled={pending}
-        options={STARTS.map((start) => ({
+        options={STARTS.map(start => ({
           id: start.id,
           label: start.name,
           detail: start.detail,
@@ -339,23 +313,23 @@ function ResetDialog({
         onSelect={setPreset}
       />
     </ConfirmDialog>
-  );
+  )
 }
 
-function DeleteDialog({ session, ...dialog }: DialogProps & { readonly session: string }) {
-  const navigate = useNavigate();
-  const { session: shown } = useParams({ strict: false });
-  const { invoke, pending } = useCommand("session.delete");
-  const [error, setError] = useState<ClientError | undefined>(undefined);
+function DeleteDialog({session, ...dialog}: DialogProps & {readonly session: string}) {
+  const navigate = useNavigate()
+  const {session: shown} = useParams({strict: false})
+  const {invoke, pending} = useCommand('session.delete')
+  const [error, setError] = useState<ClientError | undefined>(undefined)
 
   const remove = async () => {
-    const exit = await invoke("session.close", { name: session, forget: true }, { quiet: true });
-    setError(failureOf(exit));
+    const exit = await invoke('session.close', {name: session, forget: true}, {quiet: true})
+    setError(failureOf(exit))
     if (Exit.isSuccess(exit)) {
-      dialog.onClose();
-      if (shown === session) void navigate({ to: "/" });
+      dialog.onClose()
+      if (shown === session) void navigate({to: '/'})
     }
-  };
+  }
 
   return (
     <ConfirmDialog
@@ -367,23 +341,18 @@ function DeleteDialog({ session, ...dialog }: DialogProps & { readonly session: 
       error={error}
       onConfirm={() => void remove()}
     />
-  );
+  )
 }
 
-export function SessionDialogs({
-  dialog,
-  ...props
-}: DialogProps & { readonly dialog: SessionDialog }) {
+export function SessionDialogs({dialog, ...props}: DialogProps & {readonly dialog: SessionDialog}) {
   switch (dialog._tag) {
-    case "Open":
-      return (
-        <OpenDialog {...props} {...(dialog.name === undefined ? {} : { name: dialog.name })} />
-      );
-    case "Save":
-      return <SaveDialog {...props} session={dialog.session} />;
-    case "Reset":
-      return <ResetDialog {...props} session={dialog.session} preset={dialog.preset} />;
-    case "Delete":
-      return <DeleteDialog {...props} session={dialog.session} />;
+    case 'Open':
+      return <OpenDialog {...props} {...(dialog.name === undefined ? {} : {name: dialog.name})} />
+    case 'Save':
+      return <SaveDialog {...props} session={dialog.session} />
+    case 'Reset':
+      return <ResetDialog {...props} session={dialog.session} preset={dialog.preset} />
+    case 'Delete':
+      return <DeleteDialog {...props} session={dialog.session} />
   }
 }

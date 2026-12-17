@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
-import { Switch } from "~/components/ui/switch";
-import { ControlRow } from "./ControlRow";
-import type { Problem } from "./problem";
+import type {ReactNode} from 'react'
+import {Switch} from '~/components/ui/switch'
+import {ControlRow} from './ControlRow'
+import type {Problem} from './problem'
 
 export function SwitchRow({
   id,
@@ -15,16 +15,16 @@ export function SwitchRow({
   action,
   onChange,
 }: {
-  readonly id: string;
-  readonly label: string;
-  readonly name?: string;
-  readonly hint?: string;
-  readonly checked: boolean;
-  readonly disabled?: boolean;
-  readonly touched?: number | undefined;
-  readonly problem?: Problem | undefined;
-  readonly action?: ReactNode;
-  readonly onChange: (checked: boolean) => void;
+  readonly id: string
+  readonly label: string
+  readonly name?: string
+  readonly hint?: string
+  readonly checked: boolean
+  readonly disabled?: boolean
+  readonly touched?: number | undefined
+  readonly problem?: Problem | undefined
+  readonly action?: ReactNode
+  readonly onChange: (checked: boolean) => void
 }) {
   return (
     <ControlRow
@@ -49,5 +49,5 @@ export function SwitchRow({
         />
       </div>
     </ControlRow>
-  );
+  )
 }

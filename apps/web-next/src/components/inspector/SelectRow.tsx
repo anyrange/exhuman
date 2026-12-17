@@ -1,14 +1,7 @@
-import type { ReactNode } from "react";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
-import { ControlRow } from "./ControlRow";
-import type { Problem } from "./problem";
+import type {ReactNode} from 'react'
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from '~/components/ui/select'
+import {ControlRow} from './ControlRow'
+import type {Problem} from './problem'
 
 export function SelectRow({
   id,
@@ -22,32 +15,25 @@ export function SelectRow({
   action,
   onSelect,
 }: {
-  readonly id: string;
-  readonly label: string;
-  readonly options: ReadonlyArray<{ readonly id: string; readonly label: string }>;
-  readonly value: string | null;
-  readonly placeholder?: string;
-  readonly disabled?: boolean;
-  readonly touched?: number | undefined;
-  readonly problem?: Problem | undefined;
-  readonly action?: ReactNode;
-  readonly onSelect: (id: string) => void;
+  readonly id: string
+  readonly label: string
+  readonly options: ReadonlyArray<{readonly id: string; readonly label: string}>
+  readonly value: string | null
+  readonly placeholder?: string
+  readonly disabled?: boolean
+  readonly touched?: number | undefined
+  readonly problem?: Problem | undefined
+  readonly action?: ReactNode
+  readonly onSelect: (id: string) => void
 }) {
   return (
-    <ControlRow
-      id={id}
-      label={label}
-      htmlFor={`${id}-value`}
-      problem={problem}
-      touched={touched}
-      action={action}
-    >
+    <ControlRow id={id} label={label} htmlFor={`${id}-value`} problem={problem} touched={touched} action={action}>
       <Select
-        items={options.map((option) => ({ value: option.id, label: option.label }))}
+        items={options.map(option => ({value: option.id, label: option.label}))}
         value={value}
         disabled={disabled || problem?.unavailable === true}
-        onValueChange={(next) => {
-          if (next !== null && next !== value) onSelect(next);
+        onValueChange={next => {
+          if (next !== null && next !== value) onSelect(next)
         }}
       >
         <SelectTrigger
@@ -61,7 +47,7 @@ export function SelectRow({
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
-            {options.map((option) => (
+            {options.map(option => (
               <SelectItem key={option.id} value={option.id}>
                 {option.label}
               </SelectItem>
@@ -70,5 +56,5 @@ export function SelectRow({
         </SelectContent>
       </Select>
     </ControlRow>
-  );
+  )
 }

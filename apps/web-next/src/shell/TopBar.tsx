@@ -1,17 +1,17 @@
-import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
-import { Link } from "@tanstack/react-router";
-import { AsyncResult } from "effect/reactivity";
-import { Download, Moon, Redo2, Search, Sun, Undo2 } from "lucide-react";
-import { Button } from "~/components/ui/button";
-import { Kbd } from "~/components/ui/kbd";
-import { Separator } from "~/components/ui/separator";
-import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
-import { useCommand } from "~/hooks/useCommand";
-import { applyTheme, isDark, nextTheme, themeAtom } from "~/lib/theme";
-import { sessionInfoAtom } from "~/state/daemon";
-import { exportOpenAtom, paletteAtom } from "~/state/ui";
-import { SessionSwitcher } from "./SessionSwitcher";
-import { StatusMenu } from "./StatusMenu";
+import {useAtom, useAtomSet, useAtomValue} from '@effect/atom-react'
+import {Link} from '@tanstack/react-router'
+import {AsyncResult} from 'effect/reactivity'
+import {Download, Moon, Redo2, Search, Sun, Undo2} from 'lucide-react'
+import {Button} from '~/components/ui/button'
+import {Kbd} from '~/components/ui/kbd'
+import {Separator} from '~/components/ui/separator'
+import {Tooltip, TooltipContent, TooltipTrigger} from '~/components/ui/tooltip'
+import {useCommand} from '~/hooks/useCommand'
+import {applyTheme, isDark, nextTheme, themeAtom} from '~/lib/theme'
+import {sessionInfoAtom} from '~/state/daemon'
+import {exportOpenAtom, paletteAtom} from '~/state/ui'
+import {SessionSwitcher} from './SessionSwitcher'
+import {StatusMenu} from './StatusMenu'
 
 export function Wordmark() {
   return (
@@ -21,44 +21,40 @@ export function Wordmark() {
     >
       <svg viewBox="0 0 20 20" className="size-4" aria-hidden>
         <rect x="1" y="12" width="18" height="6" rx="1.2" className="fill-tape" />
-        <path
-          d="M4 12v3M7.5 12v2M11 12v3M14.5 12v2"
-          className="stroke-tape-foreground"
-          strokeWidth="1.1"
-        />
+        <path d="M4 12v3M7.5 12v2M11 12v3M14.5 12v2" className="stroke-tape-foreground" strokeWidth="1.1" />
         <circle cx="10" cy="5.5" r="3" className="fill-none stroke-foreground" strokeWidth="1.6" />
       </svg>
       <span className="text-sm font-semibold tracking-tight">exhuman</span>
     </Link>
-  );
+  )
 }
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useAtom(themeAtom);
-  const dark = isDark(theme);
+  const [theme, setTheme] = useAtom(themeAtom)
+  const dark = isDark(theme)
   return (
     <Button
       variant="ghost"
       size="icon-sm"
-      aria-label={dark ? "Use light theme" : "Use dark theme"}
+      aria-label={dark ? 'Use light theme' : 'Use dark theme'}
       onClick={() => {
-        const next = nextTheme(theme);
-        applyTheme(next);
-        setTheme(next);
+        const next = nextTheme(theme)
+        applyTheme(next)
+        setTheme(next)
       }}
     >
       {dark ? <Sun /> : <Moon />}
     </Button>
-  );
+  )
 }
 
-export function TopBar({ session }: { readonly session: string }) {
-  const info = useAtomValue(sessionInfoAtom(session));
-  const setPalette = useAtomSet(paletteAtom);
-  const setExport = useAtomSet(exportOpenAtom);
-  const { invoke, pending } = useCommand("topbar:history");
-  const current = AsyncResult.isSuccess(info) ? info.value : undefined;
-  const live = current?.status === "ready";
+export function TopBar({session}: {readonly session: string}) {
+  const info = useAtomValue(sessionInfoAtom(session))
+  const setPalette = useAtomSet(paletteAtom)
+  const setExport = useAtomSet(exportOpenAtom)
+  const {invoke, pending} = useCommand('topbar:history')
+  const current = AsyncResult.isSuccess(info) ? info.value : undefined
+  const live = current?.status === 'ready'
   return (
     <header className="flex h-10 items-center gap-1 border-b bg-card px-2">
       <Wordmark />
@@ -73,7 +69,7 @@ export function TopBar({ session }: { readonly session: string }) {
                 size="icon-sm"
                 aria-label="Undo"
                 disabled={!live || pending || (current?.undo ?? 0) === 0}
-                onClick={() => void invoke("undo", {}, { session })}
+                onClick={() => void invoke('undo', {}, {session})}
               />
             }
           >
@@ -91,7 +87,7 @@ export function TopBar({ session }: { readonly session: string }) {
                 size="icon-sm"
                 aria-label="Redo"
                 disabled={!live || pending || (current?.redo ?? 0) === 0}
-                onClick={() => void invoke("redo", {}, { session })}
+                onClick={() => void invoke('redo', {}, {session})}
               />
             }
           >
@@ -112,7 +108,7 @@ export function TopBar({ session }: { readonly session: string }) {
         variant="outline"
         size="sm"
         className="w-56 justify-start text-muted-foreground"
-        onClick={() => setPalette({ open: true, command: undefined })}
+        onClick={() => setPalette({open: true, command: undefined})}
       >
         <Search data-icon="inline-start" />
         Run a command
@@ -125,5 +121,5 @@ export function TopBar({ session }: { readonly session: string }) {
       </Button>
       <ThemeToggle />
     </header>
-  );
+  )
 }

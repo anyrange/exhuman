@@ -1,14 +1,8 @@
-import { Button } from "~/components/ui/button";
-import { errorMessage } from "~/rpc/errors";
-import type { Catalog } from "./catalog";
+import {Button} from '~/components/ui/button'
+import {errorMessage} from '~/rpc/errors'
+import type {Catalog} from './catalog'
 
-export function CatalogNotice({
-  catalog,
-  what,
-}: {
-  readonly catalog: Catalog<unknown>;
-  readonly what: string;
-}) {
+export function CatalogNotice({catalog, what}: {readonly catalog: Catalog<unknown>; readonly what: string}) {
   if (catalog.failure !== undefined) {
     return (
       <div role="alert" className="flex items-center gap-2 text-2xs text-destructive">
@@ -19,9 +13,7 @@ export function CatalogNotice({
           Try again
         </Button>
       </div>
-    );
+    )
   }
-  return catalog.loading ? (
-    <p className="text-2xs text-muted-foreground">Reading the {what}…</p>
-  ) : null;
+  return catalog.loading ? <p className="text-2xs text-muted-foreground">Reading the {what}…</p> : null
 }

@@ -1,18 +1,18 @@
-import * as Schema from "effect/Schema";
-import { OpenStruct } from "./command.ts";
-import { IsoDateTime, Revision, StateHash } from "./primitives.ts";
+import * as Schema from 'effect/Schema'
+import {OpenStruct} from './command.ts'
+import {IsoDateTime, Revision, StateHash} from './primitives.ts'
 
-export const SessionStatus = Schema.Literals(["starting", "ready", "crashed", "closed", "parked"]);
-export type SessionStatus = typeof SessionStatus.Type;
+export const SessionStatus = Schema.Literals(['starting', 'ready', 'crashed', 'closed', 'parked'])
+export type SessionStatus = typeof SessionStatus.Type
 
-export const Preset = Schema.Literals(["asian", "neutral"]);
-export type Preset = typeof Preset.Type;
+export const Preset = Schema.Literals(['asian', 'neutral'])
+export type Preset = typeof Preset.Type
 
 export const OpenPhases = Schema.Struct({
   engineMs: Schema.Finite,
   pageMs: Schema.Finite,
   hookMs: Schema.Finite,
-});
+})
 
 export const SessionInfo = OpenStruct({
   name: Schema.String,
@@ -33,5 +33,5 @@ export const SessionInfo = OpenStruct({
   source: Schema.optionalKey(Schema.NullOr(Schema.String)),
   savedPath: Schema.optionalKey(Schema.NullOr(Schema.String)),
   crashReason: Schema.optionalKey(Schema.String),
-});
-export type SessionInfo = typeof SessionInfo.Type;
+})
+export type SessionInfo = typeof SessionInfo.Type

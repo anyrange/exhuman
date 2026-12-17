@@ -1,88 +1,64 @@
-import type { KnownCommandName } from "@exhuman/contracts";
-import {
-  Brush,
-  Eye,
-  Footprints,
-  Lamp,
-  PersonStanding,
-  ScanFace,
-  Shirt,
-  type LucideIcon,
-} from "lucide-react";
-import type { SectionId } from "~/state/eventLog";
+import type {KnownCommandName} from '@exhuman/contracts'
+import {Brush, Eye, Footprints, Lamp, PersonStanding, ScanFace, Shirt, type LucideIcon} from 'lucide-react'
+import type {SectionId} from '~/state/eventLog'
 
 export interface SectionDef {
-  readonly id: SectionId;
-  readonly label: string;
-  readonly icon: LucideIcon;
-  readonly params?: KnownCommandName;
-  readonly commands: ReadonlyArray<KnownCommandName>;
+  readonly id: SectionId
+  readonly label: string
+  readonly icon: LucideIcon
+  readonly params?: KnownCommandName
+  readonly commands: ReadonlyArray<KnownCommandName>
 }
 
 export const SECTIONS: ReadonlyArray<SectionDef> = [
   {
-    id: "body",
-    label: "Body",
+    id: 'body',
+    label: 'Body',
     icon: PersonStanding,
-    params: "body.params",
-    commands: ["body.set", "body.pin", "body.unpin-all", "body.detail", "body.measure"],
+    params: 'body.params',
+    commands: ['body.set', 'body.pin', 'body.unpin-all', 'body.detail', 'body.measure'],
   },
   {
-    id: "face",
-    label: "Face",
+    id: 'face',
+    label: 'Face',
     icon: ScanFace,
-    params: "face.params",
-    commands: ["face.set", "face.expression"],
+    params: 'face.params',
+    commands: ['face.set', 'face.expression'],
   },
   {
-    id: "look",
-    label: "Skin & eyes",
+    id: 'look',
+    label: 'Skin & eyes',
     icon: Eye,
-    params: "look.params",
-    commands: ["skin.set", "eyes.set", "eyes.preset", "makeup.set"],
+    params: 'look.params',
+    commands: ['skin.set', 'eyes.set', 'eyes.preset', 'makeup.set'],
   },
   {
-    id: "hair",
-    label: "Hair",
+    id: 'hair',
+    label: 'Hair',
     icon: Brush,
-    params: "hair.params",
-    commands: ["hair.set", "hair.color", "hair.groom", "brows.set", "lashes.set"],
+    params: 'hair.params',
+    commands: ['hair.set', 'hair.color', 'hair.groom', 'brows.set', 'lashes.set'],
   },
   {
-    id: "clothing",
-    label: "Clothing",
+    id: 'clothing',
+    label: 'Clothing',
     icon: Shirt,
-    params: "clothing.list",
-    commands: [
-      "clothing.add",
-      "clothing.look",
-      "clothing.dye",
-      "clothing.visible",
-      "clothing.fit",
-      "clothing.remove",
-    ],
+    params: 'clothing.list',
+    commands: ['clothing.add', 'clothing.look', 'clothing.dye', 'clothing.visible', 'clothing.fit', 'clothing.remove'],
   },
   {
-    id: "pose",
-    label: "Pose",
+    id: 'pose',
+    label: 'Pose',
     icon: Footprints,
-    commands: [
-      "pose.set",
-      "pose.joint",
-      "pose.clear",
-      "hands.set",
-      "feet.set",
-      "animation.play",
-      "animation.stop",
-    ],
+    commands: ['pose.set', 'pose.joint', 'pose.clear', 'hands.set', 'feet.set', 'animation.play', 'animation.stop'],
   },
   {
-    id: "scene",
-    label: "Scene",
+    id: 'scene',
+    label: 'Scene',
     icon: Lamp,
-    params: "scene.params",
-    commands: ["scene.light", "scene.backdrop"],
+    params: 'scene.params',
+    commands: ['scene.light', 'scene.backdrop'],
   },
-];
+]
 
-export const sectionById = (id: string) => SECTIONS.find((section) => section.id === id);
+export const sectionById = (id: string) => SECTIONS.find(section => section.id === id)

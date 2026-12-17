@@ -8,11 +8,9 @@
     <title>exhuman</title>
     <script>
       try {
-        const stored = localStorage.getItem("exh.theme");
-        const dark =
-          stored === "dark" ||
-          (stored !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
-        document.documentElement.classList.toggle("dark", dark);
+        const stored = localStorage.getItem('exh.theme')
+        const dark = stored === 'dark' || (stored !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.classList.toggle('dark', dark)
       } catch {}
     </script>
   </head>

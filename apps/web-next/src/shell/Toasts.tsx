@@ -1,20 +1,14 @@
-import { useAtom } from "@effect/atom-react";
-import { TriangleAlert, X } from "lucide-react";
-import { useEffect } from "react";
-import { Button } from "~/components/ui/button";
-import { toastsAtom, type Toast } from "~/state/toasts";
+import {useAtom} from '@effect/atom-react'
+import {TriangleAlert, X} from 'lucide-react'
+import {useEffect} from 'react'
+import {Button} from '~/components/ui/button'
+import {toastsAtom, type Toast} from '~/state/toasts'
 
-function ToastCard({
-  toast,
-  onDismiss,
-}: {
-  readonly toast: Toast;
-  readonly onDismiss: () => void;
-}) {
+function ToastCard({toast, onDismiss}: {readonly toast: Toast; readonly onDismiss: () => void}) {
   useEffect(() => {
-    const timer = setTimeout(onDismiss, 7000);
-    return () => clearTimeout(timer);
-  }, [onDismiss]);
+    const timer = setTimeout(onDismiss, 7000)
+    return () => clearTimeout(timer)
+  }, [onDismiss])
   return (
     <li
       role="alert"
@@ -28,37 +22,32 @@ function ToastCard({
           <code className="truncate font-mono text-2xs text-muted-foreground">{toast.command}</code>
         </div>
         <p className="leading-snug text-muted-foreground">{toast.message}</p>
-        {toast.error.issues.slice(0, 3).map((issue) => (
+        {toast.error.issues.slice(0, 3).map(issue => (
           <p key={`${issue.path}:${issue.message}`} className="font-mono text-2xs">
-            {issue.path === "" ? "input" : issue.path} {issue.message}
+            {issue.path === '' ? 'input' : issue.path} {issue.message}
           </p>
         ))}
-        {toast.error.hint !== undefined ? (
-          <p className="text-2xs text-muted-foreground">{toast.error.hint}</p>
-        ) : null}
+        {toast.error.hint !== undefined ? <p className="text-2xs text-muted-foreground">{toast.error.hint}</p> : null}
       </div>
       <Button variant="ghost" size="icon-xs" aria-label="Dismiss" onClick={onDismiss}>
         <X />
       </Button>
     </li>
-  );
+  )
 }
 
 export function Toasts() {
-  const [toasts, setToasts] = useAtom(toastsAtom);
-  if (toasts.length === 0) return null;
+  const [toasts, setToasts] = useAtom(toastsAtom)
+  if (toasts.length === 0) return null
   return (
-    <ol
-      aria-label="Notifications"
-      className="pointer-events-none fixed top-12 right-3 z-50 flex flex-col gap-2"
-    >
-      {toasts.map((toast) => (
+    <ol aria-label="Notifications" className="pointer-events-none fixed top-12 right-3 z-50 flex flex-col gap-2">
+      {toasts.map(toast => (
         <ToastCard
           key={toast.id}
           toast={toast}
-          onDismiss={() => setToasts((current) => current.filter((entry) => entry.id !== toast.id))}
+          onDismiss={() => setToasts(current => current.filter(entry => entry.id !== toast.id))}
         />
       ))}
     </ol>
-  );
+  )
 }

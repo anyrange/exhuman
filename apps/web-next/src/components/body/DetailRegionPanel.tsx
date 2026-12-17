@@ -1,15 +1,15 @@
-import type { DetailControl, DetailRegion, MuscleDefinition, Side } from "@exhuman/contracts";
-import { useState } from "react";
-import { call, useSend } from "~/components/inspector/calls";
-import { ControlGroup, GroupReset } from "~/components/inspector/ControlGroup";
-import { Hint } from "~/components/inspector/Feedback";
-import { SidePicker } from "~/components/inspector/Segments";
-import type { Touched } from "~/components/inspector/touched";
-import { useAction } from "~/components/inspector/useAction";
-import { ValueRow } from "~/components/inspector/ValueRow";
-import { detailId, type DetailRegionId } from "./params";
+import type {DetailControl, DetailRegion, MuscleDefinition, Side} from '@exhuman/contracts'
+import {useState} from 'react'
+import {call, useSend} from '~/components/inspector/calls'
+import {ControlGroup, GroupReset} from '~/components/inspector/ControlGroup'
+import {Hint} from '~/components/inspector/Feedback'
+import {SidePicker} from '~/components/inspector/Segments'
+import type {Touched} from '~/components/inspector/touched'
+import {useAction} from '~/components/inspector/useAction'
+import {ValueRow} from '~/components/inspector/ValueRow'
+import {detailId, type DetailRegionId} from './params'
 
-const REST = { value: 0 };
+const REST = {value: 0}
 
 function DetailRow({
   control,
@@ -18,32 +18,30 @@ function DetailRow({
   title,
   touched,
 }: {
-  readonly control: DetailControl;
-  readonly side: Side;
-  readonly region: DetailRegionId;
-  readonly title: string;
-  readonly touched: number | undefined;
+  readonly control: DetailControl
+  readonly side: Side
+  readonly region: DetailRegionId
+  readonly title: string
+  readonly touched: number | undefined
 }) {
-  const id = detailId(region, control.key);
-  const send = useSend(id);
+  const id = detailId(region, control.key)
+  const send = useSend(id)
   return (
     <ValueRow
       id={id}
       label={control.label}
       name={`${title} ${control.label.toLowerCase()}`}
       value={null}
-      sides={{ left: control.left ?? 0, right: control.right ?? 0, editing: side }}
+      sides={{left: control.left ?? 0, right: control.right ?? 0, editing: side}}
       min={control.min}
       max={control.max}
       step={1}
       unit={control.unit}
       rest={REST}
       touched={touched}
-      send={(value, coalesce) =>
-        send(call("body.detail", { region, values: { [control.key]: value }, side }), coalesce)
-      }
+      send={(value, coalesce) => send(call('body.detail', {region, values: {[control.key]: value}, side}), coalesce)}
     />
-  );
+  )
 }
 
 export function DetailRegionPanel({
@@ -52,14 +50,14 @@ export function DetailRegionPanel({
   detail,
   touched,
 }: {
-  readonly title: string;
-  readonly region: DetailRegionId;
-  readonly detail: DetailRegion;
-  readonly touched: Touched;
+  readonly title: string
+  readonly region: DetailRegionId
+  readonly detail: DetailRegion
+  readonly touched: Touched
 }) {
-  const [side, setSide] = useState<Side>("both");
-  const reset = useAction(`body.${region}.reset`);
-  const set = detail.controls.filter((control) => control.left || control.right);
+  const [side, setSide] = useState<Side>('both')
+  const reset = useAction(`body.${region}.reset`)
+  const set = detail.controls.filter(control => control.left || control.right)
   return (
     <ControlGroup
       title={title}
@@ -72,10 +70,10 @@ export function DetailRegionPanel({
             disabled={reset.pending !== undefined}
             onReset={() =>
               void reset.run(
-                call("body.detail", {
+                call('body.detail', {
                   region,
-                  values: Object.fromEntries(set.map((control) => [control.key, 0])),
-                  side: "both",
+                  values: Object.fromEntries(set.map(control => [control.key, 0])),
+                  side: 'both',
                 }),
               )
             }
@@ -86,7 +84,7 @@ export function DetailRegionPanel({
       <div className="pb-1">
         <SidePicker label={`${title} side`} side={side} fill onSide={setSide} />
       </div>
-      {detail.controls.map((control) => (
+      {detail.controls.map(control => (
         <DetailRow
           key={`${control.key}.${side}`}
           control={control}
@@ -97,22 +95,22 @@ export function DetailRegionPanel({
         />
       ))}
     </ControlGroup>
-  );
+  )
 }
 
 export function MuscleDefinitionPanel({
   definition,
   touched,
 }: {
-  readonly definition: MuscleDefinition;
-  readonly touched: Touched;
+  readonly definition: MuscleDefinition
+  readonly touched: Touched
 }) {
-  const send = useSend("body.muscleDefinition");
+  const send = useSend('body.muscleDefinition')
   return (
     <ControlGroup
       title="Muscle definition"
-      meta={definition.available ? undefined : "unavailable"}
-      touched={touched.at("body.muscleDefinition")}
+      meta={definition.available ? undefined : 'unavailable'}
+      touched={touched.at('body.muscleDefinition')}
     >
       <ValueRow
         id="body.muscleDefinition"
@@ -125,15 +123,12 @@ export function MuscleDefinitionPanel({
         unit="%"
         rest={REST}
         disabled={!definition.available}
-        touched={touched.at("body.muscleDefinition")}
+        touched={touched.at('body.muscleDefinition')}
         send={(amount, coalesce) =>
-          send(
-            call("body.detail", { region: "muscleDefinition", values: { value: amount } }),
-            coalesce,
-          )
+          send(call('body.detail', {region: 'muscleDefinition', values: {value: amount}}), coalesce)
         }
       />
       {definition.reason !== undefined ? <Hint>{definition.reason}</Hint> : null}
     </ControlGroup>
-  );
+  )
 }

@@ -1,14 +1,14 @@
-import type { Side } from "@exhuman/contracts";
-import type { ReactNode } from "react";
-import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
-import { cn } from "~/lib/utils";
+import type {Side} from '@exhuman/contracts'
+import type {ReactNode} from 'react'
+import {ToggleGroup, ToggleGroupItem} from '~/components/ui/toggle-group'
+import {cn} from '~/lib/utils'
 
 export interface Segment<A extends string> {
-  readonly id: A;
-  readonly label: ReactNode;
-  readonly name?: string;
-  readonly swatch?: string | null | undefined;
-  readonly mark?: string | undefined;
+  readonly id: A
+  readonly label: ReactNode
+  readonly name?: string
+  readonly swatch?: string | null | undefined
+  readonly mark?: string | undefined
 }
 
 export function Segments<A extends string>({
@@ -20,13 +20,13 @@ export function Segments<A extends string>({
   disabled = false,
   onSelect,
 }: {
-  readonly label: string;
-  readonly segments: ReadonlyArray<Segment<A>>;
-  readonly value: A | undefined;
-  readonly fill?: boolean;
-  readonly wrap?: boolean;
-  readonly disabled?: boolean;
-  readonly onSelect: (id: A) => void;
+  readonly label: string
+  readonly segments: ReadonlyArray<Segment<A>>
+  readonly value: A | undefined
+  readonly fill?: boolean
+  readonly wrap?: boolean
+  readonly disabled?: boolean
+  readonly onSelect: (id: A) => void
 }) {
   return (
     <ToggleGroup
@@ -35,26 +35,26 @@ export function Segments<A extends string>({
       spacing={wrap ? 1 : 0}
       variant="outline"
       disabled={disabled}
-      className={cn(fill && "w-full", wrap && "flex-wrap")}
+      className={cn(fill && 'w-full', wrap && 'flex-wrap')}
       value={value === undefined ? [] : [value]}
       onValueChange={([next]) => {
-        const picked = segments.find((segment) => segment.id === next);
-        if (picked !== undefined) onSelect(picked.id);
+        const picked = segments.find(segment => segment.id === next)
+        if (picked !== undefined) onSelect(picked.id)
       }}
     >
-      {segments.map((segment) => (
+      {segments.map(segment => (
         <ToggleGroupItem
           key={segment.id}
           value={segment.id}
           aria-label={segment.name}
           title={segment.name}
-          className={cn(fill && "flex-1")}
+          className={cn(fill && 'flex-1')}
         >
           {segment.swatch !== undefined ? (
             <span
               aria-hidden
               className="size-2.5 rounded-full ring-1 ring-foreground/20 ring-inset"
-              style={{ backgroundColor: segment.swatch ?? "transparent" }}
+              style={{backgroundColor: segment.swatch ?? 'transparent'}}
             />
           ) : null}
           {segment.label}
@@ -64,14 +64,14 @@ export function Segments<A extends string>({
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
-  );
+  )
 }
 
 const SIDES: ReadonlyArray<Segment<Side>> = [
-  { id: "both", label: "Both" },
-  { id: "left", label: "Left" },
-  { id: "right", label: "Right" },
-];
+  {id: 'both', label: 'Both'},
+  {id: 'left', label: 'Left'},
+  {id: 'right', label: 'Right'},
+]
 
 export function SidePicker({
   label,
@@ -79,10 +79,10 @@ export function SidePicker({
   fill = false,
   onSide,
 }: {
-  readonly label: string;
-  readonly side: Side;
-  readonly fill?: boolean;
-  readonly onSide: (side: Side) => void;
+  readonly label: string
+  readonly side: Side
+  readonly fill?: boolean
+  readonly onSide: (side: Side) => void
 }) {
-  return <Segments label={label} segments={SIDES} value={side} fill={fill} onSelect={onSide} />;
+  return <Segments label={label} segments={SIDES} value={side} fill={fill} onSelect={onSide} />
 }

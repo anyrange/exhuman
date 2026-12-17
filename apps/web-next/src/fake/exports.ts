@@ -1,42 +1,34 @@
-import {
-  EPIC_NOTICE,
-  FeatureUnavailable,
-  type CommandInputDecoded,
-  type ExportFormat,
-} from "@exhuman/contracts";
+import {EPIC_NOTICE, FeatureUnavailable, type CommandInputDecoded, type ExportFormat} from '@exhuman/contracts'
 
-const FORMATS: Readonly<Record<ExportFormat, { readonly name: string; readonly file: string }>> = {
-  glb: { name: "Rigged model (GLB, posed bind)", file: ".glb" },
-  obj: { name: "Surface model (OBJ)", file: ".obj" },
-  animation: { name: "Animation rig (GLB, needs Pose → Rig)", file: "-animation.glb" },
-  csv: { name: "Measurements (CSV)", file: ".csv" },
-  maps: { name: "Material maps (ZIP)", file: "-materials.zip" },
-  faceMaps: { name: "Face maps (ZIP)", file: "-face-maps.zip" },
-  assembly: { name: "Local assembly (ZIP)", file: "-assembly.zip" },
-  project: { name: "Editable project", file: ".exhuman" },
-};
+const FORMATS: Readonly<Record<ExportFormat, {readonly name: string; readonly file: string}>> = {
+  glb: {name: 'Rigged model (GLB, posed bind)', file: '.glb'},
+  obj: {name: 'Surface model (OBJ)', file: '.obj'},
+  animation: {name: 'Animation rig (GLB, needs Pose → Rig)', file: '-animation.glb'},
+  csv: {name: 'Measurements (CSV)', file: '.csv'},
+  maps: {name: 'Material maps (ZIP)', file: '-materials.zip'},
+  faceMaps: {name: 'Face maps (ZIP)', file: '-face-maps.zip'},
+  assembly: {name: 'Local assembly (ZIP)', file: '-assembly.zip'},
+  project: {name: 'Editable project', file: '.exhuman'},
+}
 
-export const exportCatalog = Object.entries(FORMATS).map(([id, { name }]) => ({ id, name }));
+export const exportCatalog = Object.entries(FORMATS).map(([id, {name}]) => ({id, name}))
 
-export const exportFile = (session: string, input: CommandInputDecoded<"export">) => {
-  if (input.format === "animation") {
+export const exportFile = (session: string, input: CommandInputDecoded<'export'>) => {
+  if (input.format === 'animation') {
     throw new FeatureUnavailable({
-      feature: "export animation",
-      reason:
-        "Animation export needs a character rig, which is built in the editor's Pose → Rig step.",
-      hint: "Use export glb for a rigged model in the current pose.",
-    });
+      feature: 'export animation',
+      reason: "Animation export needs a character rig, which is built in the editor's Pose → Rig step.",
+      hint: 'Use export glb for a rigged model in the current pose.',
+    })
   }
   return {
     path: input.out ?? `~/.exhuman/exports/${session}/${session}${FORMATS[input.format].file}`,
     format: input.format,
     bytes: 4096 * Math.max(1, (input.resolution ?? 2048) / 512),
     notices:
-      input.format === "csv"
+      input.format === 'csv'
         ? []
-        : [EPIC_NOTICE, ...(input.format === "glb" ? ["Included Cotton tee, Track shorts."] : [])],
-    ...(input.format === "glb"
-      ? { glb: { meshes: 3, skins: 2, joints: [24, 24], materials: 5, animations: 0 } }
-      : {}),
-  };
-};
+        : [EPIC_NOTICE, ...(input.format === 'glb' ? ['Included Cotton tee, Track shorts.'] : [])],
+    ...(input.format === 'glb' ? {glb: {meshes: 3, skins: 2, joints: [24, 24], materials: 5, animations: 0}} : {}),
+  }
+}

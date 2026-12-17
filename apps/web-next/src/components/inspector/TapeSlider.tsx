@@ -1,10 +1,10 @@
-import { Slider } from "@base-ui/react/slider";
-import { cn } from "~/lib/utils";
-import { fillSpan, positionOf, snapTo } from "./numbers";
+import {Slider} from '@base-ui/react/slider'
+import {cn} from '~/lib/utils'
+import {fillSpan, positionOf, snapTo} from './numbers'
 
 export interface Marker {
-  readonly value: number;
-  readonly label: string;
+  readonly value: number
+  readonly label: string
 }
 
 // Bright tape is a value someone set; muted tape is what the solver or the defaults give.
@@ -21,22 +21,22 @@ export function TapeSlider({
   onChange,
   onCommit,
 }: {
-  readonly label: string;
-  readonly value: number;
-  readonly min: number;
-  readonly max: number;
-  readonly step: number;
-  readonly bright: boolean;
-  readonly rest?: number | undefined;
-  readonly marker?: Marker | undefined;
-  readonly disabled?: boolean;
-  readonly onChange: (value: number) => void;
-  readonly onCommit: (value: number) => void;
+  readonly label: string
+  readonly value: number
+  readonly min: number
+  readonly max: number
+  readonly step: number
+  readonly bright: boolean
+  readonly rest?: number | undefined
+  readonly marker?: Marker | undefined
+  readonly disabled?: boolean
+  readonly onChange: (value: number) => void
+  readonly onCommit: (value: number) => void
 }) {
-  const clamped = Math.min(max, Math.max(min, value));
-  const fill = fillSpan(clamped, min, max);
-  const signed = min < 0 && max > 0;
-  const notch = rest ?? (signed ? 0 : undefined);
+  const clamped = Math.min(max, Math.max(min, value))
+  const fill = fillSpan(clamped, min, max)
+  const signed = min < 0 && max > 0
+  const notch = rest ?? (signed ? 0 : undefined)
   return (
     <Slider.Root
       value={clamped}
@@ -46,23 +46,17 @@ export function TapeSlider({
       largeStep={step * 10}
       disabled={disabled}
       thumbAlignment="center"
-      onValueChange={(next) => onChange(snapTo(next, step))}
-      onValueCommitted={(next) => onCommit(snapTo(next, step))}
+      onValueChange={next => onChange(snapTo(next, step))}
+      onValueCommitted={next => onCommit(snapTo(next, step))}
       className="w-full"
     >
       <Slider.Control className="relative flex h-5 w-full touch-none items-center select-none data-disabled:opacity-50">
         <Slider.Track className="relative h-3 w-full rounded-[3px] bg-muted ring-1 ring-border ring-inset">
+          <span aria-hidden className="tape-ticks pointer-events-none absolute inset-0 text-muted-foreground/40" />
           <span
             aria-hidden
-            className="tape-ticks pointer-events-none absolute inset-0 text-muted-foreground/40"
-          />
-          <span
-            aria-hidden
-            className={cn(
-              "absolute inset-y-0 overflow-hidden rounded-[2px]",
-              bright ? "bg-tape" : "bg-tape-solved",
-            )}
-            style={{ left: `${fill.left}%`, width: `${fill.width}%` }}
+            className={cn('absolute inset-y-0 overflow-hidden rounded-[2px]', bright ? 'bg-tape' : 'bg-tape-solved')}
+            style={{left: `${fill.left}%`, width: `${fill.width}%`}}
           />
           <span
             aria-hidden
@@ -75,7 +69,7 @@ export function TapeSlider({
             <span
               aria-hidden
               className="pointer-events-none absolute -top-0.5 h-1.5 w-px -translate-x-1/2 bg-foreground/60"
-              style={{ left: `${positionOf(notch, min, max)}%` }}
+              style={{left: `${positionOf(notch, min, max)}%`}}
             />
           ) : null}
           {marker !== undefined ? (
@@ -83,7 +77,7 @@ export function TapeSlider({
               aria-hidden
               title={marker.label}
               className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 bg-fitted"
-              style={{ left: `${positionOf(marker.value, min, max)}%` }}
+              style={{left: `${positionOf(marker.value, min, max)}%`}}
             />
           ) : null}
           <Slider.Thumb
@@ -93,5 +87,5 @@ export function TapeSlider({
         </Slider.Track>
       </Slider.Control>
     </Slider.Root>
-  );
+  )
 }

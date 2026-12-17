@@ -1,18 +1,18 @@
-import * as Schema from "effect/Schema";
-import { defineCommand } from "../command.ts";
-import { Side, Vec3, withDefault } from "../primitives.ts";
+import * as Schema from 'effect/Schema'
+import {defineCommand} from '../command.ts'
+import {Side, Vec3, withDefault} from '../primitives.ts'
 
 export interface DigitControl {
-  readonly key: string;
-  readonly label: string;
-  readonly group: string;
-  readonly min: number;
-  readonly max: number;
-  readonly unit: "%" | "°";
+  readonly key: string
+  readonly label: string
+  readonly group: string
+  readonly min: number
+  readonly max: number
+  readonly unit: '%' | '°'
 }
 
 const digit =
-  (unit: DigitControl["unit"]) =>
+  (unit: DigitControl['unit']) =>
   (group: string, key: string, label: string, min = 0, max = 100): DigitControl => ({
     key,
     label,
@@ -20,76 +20,76 @@ const digit =
     min,
     max,
     unit,
-  });
-const action = digit("%");
-const angle = digit("°");
+  })
+const action = digit('%')
+const angle = digit('°')
 
 const fingerControls = (group: string, id: string, baseMax: number) => [
-  angle(group, `${id}Base`, "Metacarpal", -5, baseMax),
-  angle(group, `${id}Mcp`, "MCP flexion", -35, 52),
-  angle(group, `${id}Pip`, "PIP flexion", -23, 78),
-  angle(group, `${id}Dip`, "DIP flexion", -14, 60),
-  angle(group, `${id}Spread`, "Radial tilt", -12, 12),
-  angle(group, `${id}Roll`, "Axial rotation", -12, 12),
-];
+  angle(group, `${id}Base`, 'Metacarpal', -5, baseMax),
+  angle(group, `${id}Mcp`, 'MCP flexion', -35, 52),
+  angle(group, `${id}Pip`, 'PIP flexion', -23, 78),
+  angle(group, `${id}Dip`, 'DIP flexion', -14, 60),
+  angle(group, `${id}Spread`, 'Radial tilt', -12, 12),
+  angle(group, `${id}Roll`, 'Axial rotation', -12, 12),
+]
 
 const smallToeControls = (group: string, id: string, pipMax: number, dipMax: number) => [
-  angle(group, `${id}Mtp`, "MTP extension", -19, 54),
-  angle(group, `${id}Ip`, "PIP flexion", -20, pipMax),
-  angle(group, `${id}Dip`, "DIP flexion", -12, dipMax),
-  angle(group, `${id}Spread`, "Outward tilt", -7, 9),
-  angle(group, `${id}Roll`, "Axial rotation", -12, 12),
-];
+  angle(group, `${id}Mtp`, 'MTP extension', -19, 54),
+  angle(group, `${id}Ip`, 'PIP flexion', -20, pipMax),
+  angle(group, `${id}Dip`, 'DIP flexion', -12, dipMax),
+  angle(group, `${id}Spread`, 'Outward tilt', -7, 9),
+  angle(group, `${id}Roll`, 'Axial rotation', -12, 12),
+]
 
 export const HAND_CONTROLS: ReadonlyArray<DigitControl> = [
-  action("Gesture", "grip", "Grip"),
-  action("Gesture", "pinch", "Precision pinch"),
-  action("Gesture", "fingerSpread", "Spread", -35, 100),
-  action("Gesture", "palmCup", "Cup palm"),
-  action("Gesture", "opposition", "Thumb opposition"),
-  angle("Wrist", "wristFlex", "Flexion", -55, 55),
-  angle("Wrist", "wristDeviation", "Radial tilt", -30, 20),
-  angle("Wrist", "wristTurn", "Roll", -70, 70),
-  action("Wrist", "wristSupport", "Wrist support"),
-  angle("Thumb", "thumbBase", "Base flexion", -18, 32),
-  angle("Thumb", "thumbSpread", "Abduction", -15, 32),
-  angle("Thumb", "thumbRoll", "Axial rotation", -35, 40),
-  angle("Thumb", "thumbMcp", "MCP flexion", -20, 46),
-  angle("Thumb", "thumbIp", "IP flexion", -22, 65),
-  ...fingerControls("Index", "index", 6),
-  ...fingerControls("Middle", "middle", 6),
-  ...fingerControls("Ring", "ring", 15),
-  ...fingerControls("Little", "pinky", 15),
-];
+  action('Gesture', 'grip', 'Grip'),
+  action('Gesture', 'pinch', 'Precision pinch'),
+  action('Gesture', 'fingerSpread', 'Spread', -35, 100),
+  action('Gesture', 'palmCup', 'Cup palm'),
+  action('Gesture', 'opposition', 'Thumb opposition'),
+  angle('Wrist', 'wristFlex', 'Flexion', -55, 55),
+  angle('Wrist', 'wristDeviation', 'Radial tilt', -30, 20),
+  angle('Wrist', 'wristTurn', 'Roll', -70, 70),
+  action('Wrist', 'wristSupport', 'Wrist support'),
+  angle('Thumb', 'thumbBase', 'Base flexion', -18, 32),
+  angle('Thumb', 'thumbSpread', 'Abduction', -15, 32),
+  angle('Thumb', 'thumbRoll', 'Axial rotation', -35, 40),
+  angle('Thumb', 'thumbMcp', 'MCP flexion', -20, 46),
+  angle('Thumb', 'thumbIp', 'IP flexion', -22, 65),
+  ...fingerControls('Index', 'index', 6),
+  ...fingerControls('Middle', 'middle', 6),
+  ...fingerControls('Ring', 'ring', 15),
+  ...fingerControls('Little', 'pinky', 15),
+]
 
 export const FOOT_CONTROLS: ReadonlyArray<DigitControl> = [
-  action("Action", "toeCurl", "Curl toes", -100, 100),
-  action("Action", "toeFan", "Splay toes", -58, 100),
-  action("Sole", "toeCompliance", "Contact softness"),
-  action("Sole", "toeSideFill", "Soft tissue between toes"),
-  action("Action", "toeGather", "Draw toes together"),
-  action("Action", "toeLift", "Lift toes"),
-  angle("Ankle", "ankleFlex", "Dorsiflexion", -48, 27),
-  angle("Ankle", "ankleRoll", "Inversion", -20, 32),
-  angle("Ankle", "ankleTurn", "Turn out", -24, 32),
-  angle("Sole", "ballFlex", "Ball extension", -22, 55),
-  angle("Sole", "ballRoll", "Ball roll", -10, 10),
-  angle("Sole", "ballTurn", "Ball turn", -9, 8),
-  angle("Sole", "archFlex", "Longitudinal arch", -8, 12),
-  angle("Sole", "metatarsalFan", "Metatarsal fan", -2, 7),
-  action("Sole", "padCompression", "Pad loading"),
-  action("Sole", "plantarFolds", "Flexion creases"),
-  angle("Big toe", "bigtoeMtp", "MTP extension", -19, 54),
-  angle("Big toe", "bigtoeIp", "IP flexion", -20, 42),
-  angle("Big toe", "bigtoeSpread", "Outward tilt", -7, 9),
-  angle("Big toe", "bigtoeRoll", "Axial rotation", -12, 12),
-  ...smallToeControls("Second toe", "indextoe", 42, 34),
-  ...smallToeControls("Third toe", "middletoe", 42, 34),
-  ...smallToeControls("Fourth toe", "ringtoe", 42, 34),
-  ...smallToeControls("Little toe", "littletoe", 37, 26),
-];
+  action('Action', 'toeCurl', 'Curl toes', -100, 100),
+  action('Action', 'toeFan', 'Splay toes', -58, 100),
+  action('Sole', 'toeCompliance', 'Contact softness'),
+  action('Sole', 'toeSideFill', 'Soft tissue between toes'),
+  action('Action', 'toeGather', 'Draw toes together'),
+  action('Action', 'toeLift', 'Lift toes'),
+  angle('Ankle', 'ankleFlex', 'Dorsiflexion', -48, 27),
+  angle('Ankle', 'ankleRoll', 'Inversion', -20, 32),
+  angle('Ankle', 'ankleTurn', 'Turn out', -24, 32),
+  angle('Sole', 'ballFlex', 'Ball extension', -22, 55),
+  angle('Sole', 'ballRoll', 'Ball roll', -10, 10),
+  angle('Sole', 'ballTurn', 'Ball turn', -9, 8),
+  angle('Sole', 'archFlex', 'Longitudinal arch', -8, 12),
+  angle('Sole', 'metatarsalFan', 'Metatarsal fan', -2, 7),
+  action('Sole', 'padCompression', 'Pad loading'),
+  action('Sole', 'plantarFolds', 'Flexion creases'),
+  angle('Big toe', 'bigtoeMtp', 'MTP extension', -19, 54),
+  angle('Big toe', 'bigtoeIp', 'IP flexion', -20, 42),
+  angle('Big toe', 'bigtoeSpread', 'Outward tilt', -7, 9),
+  angle('Big toe', 'bigtoeRoll', 'Axial rotation', -12, 12),
+  ...smallToeControls('Second toe', 'indextoe', 42, 34),
+  ...smallToeControls('Third toe', 'middletoe', 42, 34),
+  ...smallToeControls('Fourth toe', 'ringtoe', 42, 34),
+  ...smallToeControls('Little toe', 'littletoe', 37, 26),
+]
 
-export type DigitPresetValues = Readonly<Record<string, number>>;
+export type DigitPresetValues = Readonly<Record<string, number>>
 
 export const HAND_PRESETS: Readonly<Record<string, DigitPresetValues>> = {
   open: {
@@ -108,8 +108,8 @@ export const HAND_PRESETS: Readonly<Record<string, DigitPresetValues>> = {
     fingerSpread: 34,
     thumbBase: -4,
   },
-  fist: { grip: 100, opposition: 90, palmCup: 30 },
-  pinch: { pinch: 100 },
+  fist: {grip: 100, opposition: 90, palmCup: 30},
+  pinch: {pinch: 100},
   point: {
     middleMcp: 40,
     middlePip: 50,
@@ -126,90 +126,88 @@ export const HAND_PRESETS: Readonly<Record<string, DigitPresetValues>> = {
     opposition: 37,
     palmCup: 38,
   },
-  hold: { grip: 58, opposition: 52, palmCup: 34 },
-  fan: { fingerSpread: 90, thumbSpread: 13 },
-};
+  hold: {grip: 58, opposition: 52, palmCup: 34},
+  fan: {fingerSpread: 90, thumbSpread: 13},
+}
 
 export const FOOT_PRESETS: Readonly<Record<string, DigitPresetValues>> = {
-  splayed: { toeFan: 86 },
-  toesUp: { toeLift: 72 },
-  curled: { toeCurl: 70 },
-  tiptoe: { ankleFlex: -29, ballFlex: 26, toeLift: 12 },
-  pointed: { ankleFlex: -35, ballFlex: -6, toeCurl: 14 },
-  ballet: { ankleTurn: 21, ankleFlex: -6, ballFlex: 8 },
-};
+  splayed: {toeFan: 86},
+  toesUp: {toeLift: 72},
+  curled: {toeCurl: 70},
+  tiptoe: {ankleFlex: -29, ballFlex: 26, toeLift: 12},
+  pointed: {ankleFlex: -35, ballFlex: -6, toeCurl: 14},
+  ballet: {ankleTurn: 21, ankleFlex: -6, ballFlex: 8},
+}
 
 const CENTER_JOINTS = [
-  ["head", "Head"],
-  ["neck_01", "Neck"],
-  ["spine_04", "Chest"],
-  ["spine_02", "Spine"],
-  ["pelvis", "Pelvis"],
-] as const;
+  ['head', 'Head'],
+  ['neck_01', 'Neck'],
+  ['spine_04', 'Chest'],
+  ['spine_02', 'Spine'],
+  ['pelvis', 'Pelvis'],
+] as const
 
 const SIDE_JOINTS = [
-  ["clavicle", "collar"],
-  ["upperarm", "shoulder"],
-  ["lowerarm", "elbow"],
-  ["hand", "wrist"],
-  ["thigh", "hip"],
-  ["calf", "knee"],
-  ["foot", "ankle"],
-  ["ball", "toes"],
-] as const;
+  ['clavicle', 'collar'],
+  ['upperarm', 'shoulder'],
+  ['lowerarm', 'elbow'],
+  ['hand', 'wrist'],
+  ['thigh', 'hip'],
+  ['calf', 'knee'],
+  ['foot', 'ankle'],
+  ['ball', 'toes'],
+] as const
 
 export interface PoseJoint {
-  readonly id: string;
-  readonly label: string;
-  readonly side: "center" | "left" | "right";
+  readonly id: string
+  readonly label: string
+  readonly side: 'center' | 'left' | 'right'
 }
 
 export const POSE_JOINTS: ReadonlyArray<PoseJoint> = [
-  ...CENTER_JOINTS.map(([id, label]) => ({ id, label, side: "center" as const })),
+  ...CENTER_JOINTS.map(([id, label]) => ({id, label, side: 'center' as const})),
   ...SIDE_JOINTS.map(([id, label]) => ({
     id: `${id}_l`,
     label: `Left ${label}`,
-    side: "left" as const,
+    side: 'left' as const,
   })),
   ...SIDE_JOINTS.map(([id, label]) => ({
     id: `${id}_r`,
     label: `Right ${label}`,
-    side: "right" as const,
+    side: 'right' as const,
   })),
-];
+]
 
-const Degrees = Schema.Finite.check(Schema.isBetween({ minimum: -180, maximum: 180 }));
+const Degrees = Schema.Finite.check(Schema.isBetween({minimum: -180, maximum: 180}))
 
 const DigitsInput = Schema.Struct({
   preset: Schema.optionalKey(Schema.String),
   values: Schema.optionalKey(Schema.Record(Schema.String, Schema.Finite)),
-  side: Side.pipe(withDefault("both")),
-  kind: Schema.Literals(["pose", "shape"]).pipe(withDefault("pose")),
-});
+  side: Side.pipe(withDefault('both')),
+  kind: Schema.Literals(['pose', 'shape']).pipe(withDefault('pose')),
+})
 
 const DigitsOutput = Schema.Struct({
   side: Schema.String,
   values: Schema.Record(Schema.String, Schema.Finite).annotate({
-    description: "The controls this call set, as they are now (left side for both)",
+    description: 'The controls this call set, as they are now (left side for both)',
   }),
-});
+})
 
 export const poseSet = defineCommand({
-  name: "pose.set",
-  group: "pose",
-  scope: "session",
-  runsIn: "page",
+  name: 'pose.set',
+  group: 'pose',
+  scope: 'session',
+  runsIn: 'page',
   readOnly: false,
   mcp: true,
   summary:
-    "Set the body pose (study, relaxed, a, t, contrapposto, stride, squat, reach, kawaii, ...), strength and correctives.",
+    'Set the body pose (study, relaxed, a, t, contrapposto, stride, squat, reach, kawaii, ...), strength and correctives.',
   input: Schema.Struct({
-    pose: Schema.optionalKey(
-      Schema.String.annotate({ description: "Pose id from catalog.list poses" }),
-    ),
+    pose: Schema.optionalKey(Schema.String.annotate({description: 'Pose id from catalog.list poses'})),
     amount: Schema.optionalKey(
-      Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 100 })).annotate({
-        description: "Pose strength %",
+      Schema.Finite.check(Schema.isBetween({minimum: 0, maximum: 100})).annotate({
+        description: 'Pose strength %',
       }),
     ),
     correctives: Schema.optionalKey(Schema.Boolean),
@@ -219,137 +217,120 @@ export const poseSet = defineCommand({
     amount: Schema.Finite,
     correctives: Schema.optionalKey(Schema.Boolean),
   }),
-  positional: ["pose"],
-  examples: [
-    { cli: "--session hero pose.set contrapposto" },
-    { cli: "--session hero pose.set relaxed --amount 70" },
-  ],
-});
+  positional: ['pose'],
+  examples: [{cli: '--session hero pose.set contrapposto'}, {cli: '--session hero pose.set relaxed --amount 70'}],
+})
 
 export const poseJoint = defineCommand({
-  name: "pose.joint",
-  group: "pose",
-  scope: "session",
-  runsIn: "page",
+  name: 'pose.joint',
+  group: 'pose',
+  scope: 'session',
+  runsIn: 'page',
   readOnly: false,
-  summary:
-    "Rotate a joint (degrees, local XYZ) on top of the pose; optionally mirror to the other side.",
+  summary: 'Rotate a joint (degrees, local XYZ) on top of the pose; optionally mirror to the other side.',
   description:
-    "Joints: head, neck_01, spine_04 (chest), spine_02, pelvis, and clavicle/upperarm/lowerarm/hand/thigh/calf/foot/ball with _l/_r, plus any rig joint name. --translation (cm) moves a joint.",
+    'Joints: head, neck_01, spine_04 (chest), spine_02, pelvis, and clavicle/upperarm/lowerarm/hand/thigh/calf/foot/ball with _l/_r, plus any rig joint name. --translation (cm) moves a joint.',
   input: Schema.Struct({
     joint: Schema.String,
-    rotation: Schema.optionalKey(
-      Schema.Tuple([Degrees, Degrees, Degrees]).annotate({ description: "[x,y,z] degrees" }),
-    ),
+    rotation: Schema.optionalKey(Schema.Tuple([Degrees, Degrees, Degrees]).annotate({description: '[x,y,z] degrees'})),
     translation: Schema.optionalKey(
       Schema.Tuple([Schema.Finite, Schema.Finite, Schema.Finite]).annotate({
-        description: "[x,y,z] cm",
+        description: '[x,y,z] cm',
       }),
     ),
     mirror: Schema.Boolean.pipe(withDefault(false)),
   }),
   output: Schema.Struct({
     joint: Schema.String,
-    rotation: Vec3.annotate({ description: "[x,y,z] degrees on top of the pose" }),
-    translation: Vec3.annotate({ description: "[x,y,z] cm on top of the pose" }),
+    rotation: Vec3.annotate({description: '[x,y,z] degrees on top of the pose'}),
+    translation: Vec3.annotate({description: '[x,y,z] cm on top of the pose'}),
   }),
-  positional: ["joint"],
+  positional: ['joint'],
   examples: [
-    { cli: "--session hero pose.joint head --rotation 0,15,0" },
-    { cli: "--session hero pose.joint upperarm_l --rotation 0,0,-40 --mirror true" },
+    {cli: '--session hero pose.joint head --rotation 0,15,0'},
+    {cli: '--session hero pose.joint upperarm_l --rotation 0,0,-40 --mirror true'},
   ],
-});
+})
 
 export const poseClear = defineCommand({
-  name: "pose.clear",
-  group: "pose",
-  scope: "session",
-  runsIn: "page",
+  name: 'pose.clear',
+  group: 'pose',
+  scope: 'session',
+  runsIn: 'page',
   readOnly: false,
-  summary: "Remove all joint rotations/translations added on top of the pose.",
+  summary: 'Remove all joint rotations/translations added on top of the pose.',
   input: Schema.Struct({}),
-  output: Schema.Struct({ cleared: Schema.Boolean }),
-  examples: [{ cli: "--session hero pose.clear" }],
-});
+  output: Schema.Struct({cleared: Schema.Boolean}),
+  examples: [{cli: '--session hero pose.clear'}],
+})
 
 export const handsSet = defineCommand({
-  name: "hands.set",
-  group: "pose",
-  scope: "session",
-  runsIn: "page",
+  name: 'hands.set',
+  group: 'pose',
+  scope: 'session',
+  runsIn: 'page',
   readOnly: false,
   mcp: true,
   summary:
-    "Hand pose: preset (open, fist, pinch, point, hold, fan) and/or controls (grip, pinch, fingerSpread, indexMcp, thumbIp, wristFlex, ...).",
+    'Hand pose: preset (open, fist, pinch, point, hold, fan) and/or controls (grip, pinch, fingerSpread, indexMcp, thumbIp, wristFlex, ...).',
   description:
-    "Gesture %: grip, pinch, palmCup, opposition 0..100, fingerSpread -35..100. Wrist °: wristFlex, wristDeviation, wristTurn. Thumb °: thumbBase, thumbSpread, thumbRoll, thumbMcp, thumbIp. Fingers (index/middle/ring/pinky) °: Base, Mcp, Pip, Dip, Spread, Roll (e.g. indexPip). --kind shape edits hand shape/nail controls instead.",
+    'Gesture %: grip, pinch, palmCup, opposition 0..100, fingerSpread -35..100. Wrist °: wristFlex, wristDeviation, wristTurn. Thumb °: thumbBase, thumbSpread, thumbRoll, thumbMcp, thumbIp. Fingers (index/middle/ring/pinky) °: Base, Mcp, Pip, Dip, Spread, Roll (e.g. indexPip). --kind shape edits hand shape/nail controls instead.',
   input: DigitsInput,
   output: DigitsOutput,
-  positional: ["preset"],
-  assignments: "values",
+  positional: ['preset'],
+  assignments: 'values',
   examples: [
-    { cli: "--session hero hands.set fist --side right" },
-    { cli: "--session hero hands.set grip=40 fingerSpread=20" },
+    {cli: '--session hero hands.set fist --side right'},
+    {cli: '--session hero hands.set grip=40 fingerSpread=20'},
   ],
-});
+})
 
 export const feetSet = defineCommand({
-  name: "feet.set",
-  group: "pose",
-  scope: "session",
-  runsIn: "page",
+  name: 'feet.set',
+  group: 'pose',
+  scope: 'session',
+  runsIn: 'page',
   readOnly: false,
   summary:
-    "Foot pose: preset (splayed, toesUp, curled, tiptoe, pointed, ballet) and/or controls (toeCurl, toeFan, ankleFlex, ballFlex, ...).",
+    'Foot pose: preset (splayed, toesUp, curled, tiptoe, pointed, ballet) and/or controls (toeCurl, toeFan, ankleFlex, ballFlex, ...).',
   input: DigitsInput,
   output: DigitsOutput,
-  positional: ["preset"],
-  assignments: "values",
-  examples: [{ cli: "--session hero feet.set tiptoe" }],
-});
+  positional: ['preset'],
+  assignments: 'values',
+  examples: [{cli: '--session hero feet.set tiptoe'}],
+})
 
 export const animationPlay = defineCommand({
-  name: "animation.play",
-  group: "pose",
-  scope: "session",
-  runsIn: "page",
+  name: 'animation.play',
+  group: 'pose',
+  scope: 'session',
+  runsIn: 'page',
   readOnly: false,
   journal: false,
-  summary:
-    "Show an animation clip at a given time (paused by default) so renders capture that frame.",
+  summary: 'Show an animation clip at a given time (paused by default) so renders capture that frame.',
   description:
-    "Clips come from catalog.list clips (Idle is installed by setup). Playback is view state, not saved in the project; use animation.stop to return to the authored pose.",
+    'Clips come from catalog.list clips (Idle is installed by setup). Playback is view state, not saved in the project; use animation.stop to return to the authored pose.',
   input: Schema.Struct({
-    clip: Schema.String.pipe(withDefault("Idle")),
-    time: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
-      .annotate({ description: "Seconds" })
-      .pipe(withDefault(0)),
+    clip: Schema.String.pipe(withDefault('Idle')),
+    time: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)).annotate({description: 'Seconds'}).pipe(withDefault(0)),
     play: Schema.Boolean.pipe(withDefault(false)),
   }),
-  output: Schema.Struct({ clip: Schema.String, time: Schema.Finite, playing: Schema.Boolean }),
-  positional: ["clip"],
-  examples: [{ cli: "--session hero animation.play Idle --time 1.5" }],
-});
+  output: Schema.Struct({clip: Schema.String, time: Schema.Finite, playing: Schema.Boolean}),
+  positional: ['clip'],
+  examples: [{cli: '--session hero animation.play Idle --time 1.5'}],
+})
 
 export const animationStop = defineCommand({
-  name: "animation.stop",
-  group: "pose",
-  scope: "session",
-  runsIn: "page",
+  name: 'animation.stop',
+  group: 'pose',
+  scope: 'session',
+  runsIn: 'page',
   readOnly: false,
   journal: false,
-  summary: "Stop clip playback and return to the authored pose.",
+  summary: 'Stop clip playback and return to the authored pose.',
   input: Schema.Struct({}),
-  output: Schema.Struct({ stopped: Schema.Boolean }),
-  examples: [{ cli: "--session hero animation.stop" }],
-});
+  output: Schema.Struct({stopped: Schema.Boolean}),
+  examples: [{cli: '--session hero animation.stop'}],
+})
 
-export const poseCommands = [
-  poseSet,
-  poseJoint,
-  poseClear,
-  handsSet,
-  feetSet,
-  animationPlay,
-  animationStop,
-] as const;
+export const poseCommands = [poseSet, poseJoint, poseClear, handsSet, feetSet, animationPlay, animationStop] as const
