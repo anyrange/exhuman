@@ -1,10 +1,17 @@
 {
-  "name": "humanoit-editor",
+  "name": "exhuman",
   "version": "0.1.0",
+  "description": "Agent-first headless CLI and MCP server for the Humanoit character editor",
   "author": "Avetis Zakharyan",
   "license": "MIT",
   "private": true,
   "type": "module",
+  "bin": {
+    "exh": "exhuman/bin/exh.mjs"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
     "dev": "node scripts/start-editor.mjs",
     "dev:backend": "vite --mode backend",
@@ -28,11 +35,14 @@
     "build:web": "vite build --mode web",
     "preview:web": "node deploy/web.mjs",
     "test": "node --test --test-concurrency=1 'tests/**/*.test.mjs'",
-    "test:public": "node --test --test-concurrency=1 tests/platform/*.test.mjs tests/companion/package.test.mjs tests/app/licenses.test.mjs tests/hair-studio/lock-game.test.mjs tests/hair-studio/portrait-player.test.mjs",
+    "test:public": "node --test --test-concurrency=1 tests/platform/*.test.mjs tests/companion/package.test.mjs tests/app/licenses.test.mjs tests/hair-studio/lock-game.test.mjs tests/hair-studio/portrait-player.test.mjs exhuman/test/*.test.ts",
     "test:export": "node scripts/qa/exports.mjs",
     "test:web": "node scripts/qa/web.mjs",
     "test:workspace": "node scripts/qa/workspace.mjs",
-    "setup:cloth": "sh scripts/cloth-bake/setup.sh"
+    "setup:cloth": "sh scripts/cloth-bake/setup.sh",
+    "typecheck": "tsc -p exhuman/tsconfig.json",
+    "test:exh": "node --test --test-concurrency=1 exhuman/test/integration/*.test.ts",
+    "exh": "node exhuman/bin/exh.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
@@ -58,10 +68,12 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
+    "@types/node": "24.19.5",
     "aws4fetch": "1.0.20",
     "esbuild": "0.28.2",
     "playwright-core": "1.66.0",
     "rollup": "4.70.2",
+    "typescript": "7.0.2",
     "vite": "7.3.8",
     "ws": "8.23.2"
   }

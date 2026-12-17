@@ -1,0 +1,316 @@
+// One named session = one browser page hosting the editor + its journal.
+// Commands on a session run one at a time; different sessions run concurrently.
+import {mkdir, readFile, rename, rm, writeFile, readdir} from 'node:fs/promises'
+import {join} from 'node:path'
+import {EventEmitter} from 'node:events'
+import {ExhError, pageErrorMessage} from '../errors.ts'
+import {Journal, type JournalEntry, type State, diffValues, sameState, stateHash} from '../journal.ts'
+import {paths} from '../paths.ts'
+import type {EngineHost} from './engine.ts'
+
+export type SessionStatus = 'starting' | 'ready' | 'crashed' | 'closed' | 'parked'
+
+export interface SessionMeta {
+  name: string
+  preset: string
+  createdAt: string
+  source?: string
+  savedPath?: string
+}
+
+const READY_CHECK = `(() => {
+  const loading = document.querySelector('#loading h2')
+  if (loading && /could not open/i.test(loading.textContent)) return 'error:' + (document.querySelector('#loading span')?.textContent || loading.textContent)
+  if (document.querySelector('.pack-message')) return 'error:' + document.querySelector('.pack-message').textContent.trim().slice(0, 300)
+  if (window.forma && !window.forma.loading && document.documentElement.dataset.ready === 'true') return 'ready'
+  return ''
+})()`
+
+export function validSessionName(name: string): boolean {
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name)
+}
+
+/** Function source that can be evaluated as an expression in the page. */
+export function functionSource(fn: Function): string {
+  const src = fn.toString().trim()
+  if (/^(async\s+)?(function\b|\(|[A-Za-z_$][\w$]*\s*=>)/.test(src)) return src
+  // Method shorthand: `name(args) {` or `async name(args) {`
+  return src.replace(/^(async\s+)?/, (m) => `${m}function `)
+}
+
+export class Session {
+  name: string
+  meta: SessionMeta
+  status: SessionStatus = 'starting'
+  journal: Journal
+  events: EventEmitter
+  lastUsed = Date.now()
+  openedMs = 0
+  crashReason = ''
+  private engine: EngineHost
+  private context: any = null
+  private page: any = null
+  private queue: Promise<unknown> = Promise.resolve()
+  private pending = 0
+  private log: (line: string) => void
+  private lastState: State | null = null
+  private viewport = {width: 1024, height: 1024}
+
+  constructor(name: string, meta: SessionMeta, engine: EngineHost, events: EventEmitter, log: (line: string) => void, journal = new Journal()) {
+    this.name = name
+    this.meta = meta
+    this.engine = engine
+    this.events = events
+    this.log = log
+    this.journal = journal
+  }
+
+  get dir() { return join(paths().sessions, this.name) }
+  get busy() { return this.pending > 0 }
+  get state(): State | null { return this.lastState }
+
+  emit(type: string, data: Record<string, unknown> = {}) {
+    this.events.emit('event', {type, session: this.name, revision: this.journal.revision, at: new Date().toISOString(), ...data})
+  }
+
+  /** Serialize work on this session. */
+  enqueue<T>(fn: () => Promise<T>): Promise<T> {
+    this.pending += 1
+    const run = this.queue.then(fn, fn)
+    this.queue = run.catch(() => {}).finally(() => { this.pending -= 1; this.lastUsed = Date.now() })
+    return run
+  }
+
+  // --- page lifecycle -----------------------------------------------------------
+
+  async openPage(preset: string): Promise<void> {
+    const t0 = Date.now()
+    this.status = 'starting'
+    const info = await this.engine.start()
+    for (let attempt = 0; ; attempt++) {
+      await this.closePage()
+      this.context = await this.engine.newContext()
+      const page = await this.context.newPage()
+      this.page = page
+      const errors: string[] = []
+      page.on('pageerror', (e: Error) => { errors.push(e.message); this.log(`[${this.name}] pageerror ${e.message}`) })
+      page.on('console', (m: any) => { if (m.type() === 'error') this.log(`[${this.name}] console ${m.text().slice(0, 300)}`) })
+      page.on('crash', () => this.markCrashed('The editor page crashed (renderer process died).'))
+      page.on('close', () => { if (this.status === 'ready' && this.page === page) this.markCrashed('The editor page closed unexpectedly.') })
+      page.setDefaultTimeout(180000)
+      await page.goto(`${info.url}editor.html?qa=1&preset=${encodeURIComponent(preset)}`)
+      let result = ''
+      try {
+        const handle = await page.waitForFunction(READY_CHECK, null, {timeout: 180000, polling: 50})
+        result = await handle.jsonValue()
+      } catch (error) {
+        result = 'error:' + (errors.at(-1) || (error as Error).message)
+      }
+      // A first start can race Vite's dependency optimizer ("Outdated Optimize Dep"); reload once it settles.
+      const stale = errors.some(e => /dynamically imported module|Outdated Optimize Dep/i.test(e))
+      if (result === 'ready') break
+      if (stale && attempt < 2) { this.log(`[${this.name}] reloading after stale optimized deps`); continue }
+      await this.closePage()
+      const message = result.replace(/^error:/, '')
+      if (/character files|Install|prepar/i.test(message)) {
+        throw new ExhError('setup_required', `The editor could not load the character: ${message}`, 'Run `exh setup --accept-terms`, then `exh setup --check`.')
+      }
+      throw new ExhError('engine_error', `The editor failed to start: ${message}`)
+    }
+    await this.page.evaluate(`import('/src/automation/headless.js').then(m => { m.install(window.forma); return true })`)
+    this.status = 'ready'
+    this.crashReason = ''
+    this.openedMs = Date.now() - t0
+    this.lastState = await this.readState()
+  }
+
+  private markCrashed(reason: string) {
+    if (this.status === 'closed' || this.status === 'crashed') return
+    this.status = 'crashed'
+    this.crashReason = reason
+    this.log(`[${this.name}] ${reason}`)
+    this.emit('session.crashed', {reason})
+  }
+
+  async closePage() {
+    const context = this.context
+    this.page = null
+    this.context = null
+    await context?.close().catch(() => {})
+  }
+
+  async close() {
+    this.status = 'closed'
+    await this.closePage()
+    this.emit('session.closed')
+  }
+
+  private ensureLive() {
+    if (this.status === 'crashed') {
+      throw new ExhError('page_crashed', `Session "${this.name}" lost its editor page: ${this.crashReason}`,
+        `Run \`exh session.open --name ${this.name}\` to reopen it from its last journaled state (revision ${this.journal.revision}).`)
+    }
+    if (this.status === 'closed' || !this.page) throw new ExhError('no_session', `Session "${this.name}" is not open.`, 'Open it with `exh session.open`.')
+  }
+
+  // --- page calls -----------------------------------------------------------------
+
+  async evaluate<T>(fn: Function | string, input?: unknown): Promise<T> {
+    this.ensureLive()
+    const source = typeof fn === 'string' ? fn : functionSource(fn)
+    try {
+      return await this.page.evaluate(async ([src, arg]: [string, unknown]) => {
+        // eslint-disable-next-line no-eval
+        const f = (0, eval)('(' + src + ')')
+        return await f((window as any).exhuman, arg)
+      }, [source, input])
+    } catch (error) {
+      if (this.status === 'crashed') this.ensureLive()
+      const message = pageErrorMessage(error)
+      throw new ExhError('engine_error', message)
+    }
+  }
+
+  async readState(): Promise<State> {
+    const state = await this.evaluate<State>((h: any) => h.snapshot())
+    this.lastState = state
+    return state
+  }
+
+  async restoreState(state: State): Promise<void> {
+    await this.evaluate((h: any, s: any) => h.restore(s), state)
+    const now = await this.readState()
+    if (!sameState(now, state)) {
+      const diff = diffValues(state, now, 5, '', 8)
+      this.log(`[${this.name}] restore mismatch ${JSON.stringify(diff)}`)
+      throw new ExhError('engine_error', 'The editor did not reproduce the stored state exactly.', undefined, {diff})
+    }
+  }
+
+  async setViewport(width: number, height: number) {
+    this.ensureLive()
+    // Keep the CSS viewport modest; the drawing buffer is sized separately.
+    const scale = Math.min(1, 1400 / Math.max(width, height))
+    const size = {width: Math.max(64, Math.round(width * scale)), height: Math.max(64, Math.round(height * scale))}
+    if (size.width === this.viewport.width && size.height === this.viewport.height) return
+    await this.page.setViewportSize(size)
+    this.viewport = size
+    // Let the stage's ResizeObserver apply the new aspect before rendering.
+    await this.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))))
+  }
+
+  // --- journaled execution ----------------------------------------------------
+
+  /** Run a mutation as one journal step; roll back on failure. */
+  async mutate<T>(command: string, input: unknown, fn: () => Promise<T>): Promise<{result: T; entry: JournalEntry | null}> {
+    this.ensureLive()
+    const before = await this.readState()
+    let result: T
+    try {
+      result = await fn()
+    } catch (error) {
+      await this.rollback(before)
+      throw error
+    }
+    const after = await this.readState()
+    const entry = this.journal.record(command, input, before, after)
+    if (entry) {
+      await this.persist()
+      this.emit('state.changed', {command, changed: entry.changed})
+    }
+    return {result, entry}
+  }
+
+  private async rollback(before: State) {
+    if (this.status !== 'ready') return
+    try {
+      const now = await this.readState()
+      if (!sameState(now, before)) {
+        await this.restoreState(before)
+        this.log(`[${this.name}] rolled back a failed command`)
+      }
+    } catch (error) {
+      this.log(`[${this.name}] rollback failed: ${(error as Error).message}`)
+    }
+  }
+
+  async undo(steps = 1) {
+    const done: JournalEntry[] = []
+    for (let i = 0; i < steps; i++) {
+      const entry = this.journal.takeUndo()
+      if (!entry) break
+      try { await this.restoreState(entry.before) } catch (error) { this.journal.revertUndo(entry); throw error }
+      done.push(entry)
+    }
+    if (done.length) { await this.persist(); this.emit('state.changed', {command: 'undo', changed: done.flatMap(e => e.changed)}) }
+    return done
+  }
+
+  async redo(steps = 1) {
+    const done: JournalEntry[] = []
+    for (let i = 0; i < steps; i++) {
+      const entry = this.journal.takeRedo()
+      if (!entry) break
+      try { await this.restoreState(entry.after) } catch (error) { this.journal.revertRedo(entry); throw error }
+      done.push(entry)
+    }
+    if (done.length) { await this.persist(); this.emit('state.changed', {command: 'redo', changed: done.flatMap(e => e.changed)}) }
+    return done
+  }
+
+  // --- persistence ------------------------------------------------------------------
+
+  async persist() {
+    await mkdir(this.dir, {recursive: true, mode: 0o700})
+    const data = JSON.stringify({meta: this.meta, state: this.lastState, journal: this.journal.toJSON()})
+    const temp = join(this.dir, `session.json.${process.pid}.tmp`)
+    await writeFile(temp, data, {mode: 0o600})
+    await rename(temp, join(this.dir, 'session.json'))
+  }
+
+  static async load(name: string): Promise<{meta: SessionMeta; state: State | null; journal: Journal} | null> {
+    try {
+      const data = JSON.parse(await readFile(join(paths().sessions, name, 'session.json'), 'utf8'))
+      return {meta: data.meta, state: data.state ?? null, journal: Journal.fromJSON(data.journal)}
+    } catch {
+      return null
+    }
+  }
+
+  static async stored(): Promise<string[]> {
+    try {
+      const names = await readdir(paths().sessions)
+      return names.filter(validSessionName)
+    } catch {
+      return []
+    }
+  }
+
+  static async forget(name: string) {
+    await rm(join(paths().sessions, name), {recursive: true, force: true})
+  }
+
+  /** `inside` is true when called from a command already running on this session's queue. */
+  info({inside = false}: {inside?: boolean} = {}) {
+    const state = this.lastState as any
+    return {
+      name: this.name,
+      status: this.status,
+      busy: this.pending - (inside ? 1 : 0) > 0,
+      queued: Math.max(0, this.pending - (inside ? 1 : 0)),
+      preset: this.meta.preset,
+      characterName: state?.name ?? null,
+      revision: this.journal.revision,
+      undo: this.journal.undo.length,
+      redo: this.journal.redo.length,
+      snapshots: [...this.journal.snapshots.keys()],
+      stateHash: state ? stateHash(state) : null,
+      createdAt: this.meta.createdAt,
+      lastUsed: new Date(this.lastUsed).toISOString(),
+      openMs: this.openedMs,
+      source: this.meta.source ?? null,
+      savedPath: this.meta.savedPath ?? null,
+      crashReason: this.crashReason || undefined,
+    }
+  }
+}

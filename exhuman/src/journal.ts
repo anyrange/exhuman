@@ -1,0 +1,188 @@
+// Per-session history. Pure data structures (no browser), so they are unit
+// tested without assets. The editor state is plain JSON (`ctx.snapshot()`,
+// ~20 KB), which makes full before/after copies the simplest exact journal:
+// undo, redo and snapshot restore all hand a stored state back to the editor's
+// own restore path, and equality is checked on the canonical JSON.
+import {createHash} from 'node:crypto'
+
+export type State = Record<string, unknown>
+
+export interface JournalEntry {
+  revision: number
+  command: string
+  input: unknown
+  before: State
+  after: State
+  changed: string[]
+  at: string
+}
+
+export interface Snapshot {
+  name: string
+  revision: number
+  state: State
+  hash: string
+  at: string
+  note?: string
+}
+
+/** JSON with object keys sorted, so equal states serialize identically. */
+export function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, v) => {
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      return Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]]))
+    }
+    return v
+  })
+}
+
+export function stateHash(state: unknown): string {
+  return createHash('sha256').update(canonical(state)).digest('hex').slice(0, 16)
+}
+
+export function sameState(a: unknown, b: unknown): boolean {
+  return canonical(a) === canonical(b)
+}
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v)
+}
+
+/** Paths that differ between two states, reported down to `depth` levels. */
+export function diffPaths(a: unknown, b: unknown, depth = 3, prefix = ''): string[] {
+  if (canonical(a) === canonical(b)) return []
+  if (depth <= 0 || !isObject(a) || !isObject(b)) return [prefix || '$']
+  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()
+  const out: string[] = []
+  for (const key of keys) {
+    const path = prefix ? `${prefix}.${key}` : key
+    if (!(key in a) || !(key in b)) { out.push(path); continue }
+    out.push(...diffPaths(a[key], b[key], depth - 1, path))
+  }
+  return out
+}
+
+/** A compact, value-level description of a change for command summaries. */
+export function diffValues(a: unknown, b: unknown, depth = 4, prefix = '', limit = 40): {path: string; from: unknown; to: unknown}[] {
+  const out: {path: string; from: unknown; to: unknown}[] = []
+  const small = (v: unknown) => {
+    const text = JSON.stringify(v)
+    return text === undefined || text.length <= 80 ? v : `<${Array.isArray(v) ? 'array' : typeof v} ${text.length} chars>`
+  }
+  const walk = (x: unknown, y: unknown, d: number, path: string) => {
+    if (out.length >= limit || canonical(x) === canonical(y)) return
+    if (d <= 0 || !isObject(x) || !isObject(y)) {
+      out.push({path: path || '$', from: small(x) ?? null, to: small(y) ?? null})
+      return
+    }
+    for (const key of [...new Set([...Object.keys(x), ...Object.keys(y)])].sort()) {
+      walk(x[key], y[key], d - 1, path ? `${path}.${key}` : key)
+    }
+  }
+  walk(a, b, depth, prefix)
+  return out
+}
+
+export class Journal {
+  undo: JournalEntry[] = []
+  redo: JournalEntry[] = []
+  revision = 0
+  snapshots = new Map<string, Snapshot>()
+  limit: number
+
+  constructor(limit = 200) {
+    this.limit = limit
+  }
+
+  /** Record a completed mutation. Returns null when nothing changed. */
+  record(command: string, input: unknown, before: State, after: State): JournalEntry | null {
+    const changed = diffPaths(before, after)
+    if (!changed.length) return null
+    this.revision += 1
+    const entry: JournalEntry = {revision: this.revision, command, input, before, after, changed, at: new Date().toISOString()}
+    this.undo.push(entry)
+    if (this.undo.length > this.limit) this.undo.shift()
+    this.redo.length = 0
+    return entry
+  }
+
+  /** Pop the last step; the caller restores `entry.before`. */
+  takeUndo(): JournalEntry | null {
+    const entry = this.undo.pop() ?? null
+    if (entry) { this.redo.push(entry); this.revision += 1 }
+    return entry
+  }
+
+  takeRedo(): JournalEntry | null {
+    const entry = this.redo.pop() ?? null
+    if (entry) { this.undo.push(entry); this.revision += 1 }
+    return entry
+  }
+
+  /** Put an entry back where it came from when restoring it failed. */
+  revertUndo(entry: JournalEntry) {
+    if (this.redo.at(-1) === entry) { this.redo.pop(); this.undo.push(entry); this.revision -= 1 }
+  }
+
+  revertRedo(entry: JournalEntry) {
+    if (this.undo.at(-1) === entry) { this.undo.pop(); this.redo.push(entry); this.revision -= 1 }
+  }
+
+  snapshot(name: string, state: State, note?: string): Snapshot {
+    const snap: Snapshot = {name, revision: this.revision, state: structuredClone(state), hash: stateHash(state), at: new Date().toISOString()}
+    if (note) snap.note = note
+    this.snapshots.set(name, snap)
+    return snap
+  }
+
+  clear() {
+    this.undo = []
+    this.redo = []
+  }
+
+  history(limit = 20) {
+    const row = (e: JournalEntry) => ({revision: e.revision, command: e.command, changed: e.changed.slice(0, 12), at: e.at})
+    return {revision: this.revision, undo: this.undo.slice(-limit).reverse().map(row), redo: this.redo.slice(-limit).reverse().map(row)}
+  }
+
+  toJSON() {
+    return {revision: this.revision, undo: this.undo, redo: this.redo, snapshots: [...this.snapshots.values()]}
+  }
+
+  static fromJSON(data: any, limit = 200): Journal {
+    const journal = new Journal(limit)
+    if (!data) return journal
+    journal.revision = Number(data.revision) || 0
+    journal.undo = Array.isArray(data.undo) ? data.undo : []
+    journal.redo = Array.isArray(data.redo) ? data.redo : []
+    for (const snap of Array.isArray(data.snapshots) ? data.snapshots : []) journal.snapshots.set(snap.name, snap)
+    return journal
+  }
+}
+
+/** Read a dotted path ("look.hairColor", "wardrobe.items.0.name") from a JSON value. */
+export function readPath(value: unknown, path: string | undefined): unknown {
+  if (!path || path === '$' || path === '.') return value
+  let current: any = value
+  for (const part of path.split('.').filter(Boolean)) {
+    if (current == null || typeof current !== 'object') return undefined
+    current = Array.isArray(current) ? current[Number(part)] : current[part]
+  }
+  return current
+}
+
+/** Truncate a JSON value for display: deep objects become key lists, long arrays are cut. */
+export function prune(value: unknown, depth: number, arrayLimit = 50): unknown {
+  if (Array.isArray(value)) {
+    if (depth <= 0) return `<array ${value.length}>`
+    const items = value.slice(0, arrayLimit).map(v => prune(v, depth - 1, arrayLimit))
+    if (value.length > arrayLimit) items.push(`<+${value.length - arrayLimit} more>`)
+    return items
+  }
+  if (isObject(value)) {
+    if (depth <= 0) return `<object ${Object.keys(value).length} keys>`
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, prune(v, depth - 1, arrayLimit)]))
+  }
+  if (typeof value === 'string' && value.length > 400) return value.slice(0, 200) + `…<${value.length} chars>`
+  return value
+}
