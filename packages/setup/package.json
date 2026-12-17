@@ -1,0 +1,16 @@
+{
+  "name": "@exhuman/setup",
+  "version": "0.1.0",
+  "description": "Asset setup pipeline: package catalogs, verified downloads, converters and the local asset routes",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "fflate": "catalog:",
+    "meshoptimizer": "catalog:",
+    "pako": "2.1.0"
+  },
+  "devDependencies": {
+    "esbuild": "catalog:"
+  }
+}

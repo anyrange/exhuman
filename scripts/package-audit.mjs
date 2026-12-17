@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {constants,copyFileSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,realpathSync,rmSync} from 'node:fs'
 import {dirname,join,relative,resolve} from 'node:path'
-import {entries,managed} from '../services/package-catalog.mjs'
+import {entries,managed} from '../packages/setup/package-catalog.mjs'
 import retiredHair from './audit/retired-safe-hair.json' with {type:'json'}
 
 const sha=(bytes,algorithm='sha256')=>createHash(algorithm).update(bytes).digest('hex')
@@ -14,7 +14,7 @@ const targets=[...entries.flatMap(([,f])=>f.legacy?[f,f.legacy]:[f]),...Object.v
 // generated C++ inputs. Very short stubs such as a lone newline carry no
 // useful identity. GitDependencies stores SHA-1 of the raw payload, whereas
 // a source repository Git ID includes an object header.
-for(const file of ['services/character-pins.json','services/character-grooms/decoder-pins.json','services/character/provenance.json']){
+for(const file of ['packages/setup/character-pins.json','packages/setup/character-grooms/decoder-pins.json','packages/setup/character/provenance.json']){
   if(!existsSync(file))continue
   const record=JSON.parse(regular(file))
   for(const item of Object.values(record.inputs??{})){
@@ -24,7 +24,7 @@ for(const file of ['services/character-pins.json','services/character-grooms/dec
 }
 const hashes=new Set(targets.filter(t=>t.sha256&&(t.bytes===undefined||t.bytes>=64)).map(t=>t.sha256))
 // Reject renamed historical binaries, private inputs and adapter sources too.
-const retired='services/character/retired-hashes.json'
+const retired='packages/setup/character/retired-hashes.json'
 if(existsSync(retired)){
   for(const digest of JSON.parse(regular(retired))){
     if(!/^[a-f0-9]{64}$/.test(digest))throw Error('Invalid retired file fingerprint.')
@@ -38,10 +38,12 @@ for(const item of targets){
   if(!dependencies.has(item.bytes))dependencies.set(item.bytes,new Set())
   dependencies.get(item.bytes).add(digest)
 }
+// The engine's public/ folder is the only static source tree; its files need review.
+const publicDir='packages/engine/public/'
 const publicFiles=new Set(regular('scripts/audit/public-assets.txt').toString().trim().split(/\r?\n/))
 const stale=new Set(entries.flatMap(([key])=>{
-  if(key.startsWith('Runtime/'))return ['public/'+key.slice(8)]
-  if(key.startsWith('Tables/')&&key.endsWith('.json'))return ['src/'+key.slice(7)]
+  if(key.startsWith('Runtime/'))return [publicDir+key.slice(8)]
+  if(key.startsWith('Tables/')&&key.endsWith('.json'))return ['packages/engine/src/'+key.slice(7)]
   return []
 }))
 const privatePaths=[
@@ -64,23 +66,23 @@ const resources=new Map([
 // exact fragments instead of exempting every bundle that contains one.
 const fragments=text=>text.match(/[A-Za-z0-9+/_-]{96,}/g)??[]
 const meshopt=new Set(['clusterizer','decoder','encoder','simplifier'].flatMap(part=>
-  fragments(readFileSync(new URL('../node_modules/meshoptimizer/meshopt_'+part+'.js',import.meta.url),'utf8'))
+  fragments(readFileSync(new URL('../packages/engine/node_modules/meshoptimizer/meshopt_'+part+'.js',import.meta.url),'utf8'))
 ))
 function inspect(name,bytes,asset){
   const hash=sha(bytes)
   if(hashes.has(hash)||dependencies.get(bytes.length)?.has(sha(bytes,'sha1')))
     unsafe.add('Private package content · '+name)
   if(asset&&publicFiles.has(asset)){
-    const expected=sourceHashes.get('public/'+asset)??resources.get(asset)
+    const expected=sourceHashes.get(publicDir+asset)??resources.get(asset)
     if(expected&&expected!==hash)unsafe.add('Changed public asset · '+name)
     if(resources.has(asset)||/\.(?:png|webp|jpg)$/i.test(asset))return hash
   }
-  if(/^dist\/assets\/vision_wasm_internal-[\w-]+\.wasm$/.test(name)){
-    if(hash!==sha(readFileSync('node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm')))
+  if(/^(?:packages\/engine|apps\/web)\/dist\/assets\/vision_wasm_internal-[\w-]+\.wasm$/.test(name)){
+    if(hash!==sha(readFileSync('packages/engine/node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm')))
       unsafe.add('Unrecognized vision runtime · '+name)
     return hash
   }
-  if(/^dist\/assets\/[^/]+\.woff2?$/.test(name)&&/^wO(?:FF|F2)$/.test(bytes.toString('ascii',0,4)))return hash
+  if(/^(?:packages\/engine|apps\/web)\/dist\/assets\/[^/]+\.woff2?$/.test(name)&&/^wO(?:FF|F2)$/.test(bytes.toString('ascii',0,4)))return hash
   if(bytes.includes(0)||/\.(?:bin|wasm|exe|dylib|dll|png|webp|jpe?g|tiff?|psd|dng|mp4|mov|wav|mp3)$/i.test(name))
     unsafe.add('Unreviewed binary · '+name)
   else{
@@ -96,7 +98,8 @@ function inspect(name,bytes,asset){
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:64*1024*1024}).split('\0').filter(Boolean)
 function walk(dir){
   return readdirSync(dir,{withFileTypes:true}).flatMap(entry=>{
-    if(dir==='.'&&['.git','dist','node_modules','output'].includes(entry.name))return []
+    // Installed dependencies and build output never count as source, at any depth.
+    if(['.git','dist','node_modules','output'].includes(entry.name))return []
     const path=dir==='.'?entry.name:dir+'/'+entry.name
     return entry.isDirectory()?walk(path):[path]
   })
@@ -113,15 +116,15 @@ const source=checkout?git('ls-files','-co','--exclude-standard','-z').filter(p=>
 // ignore rules. Keep the release check independent of personal Git settings.
 const trackedIgnored=checkout?new Set(git('ls-files','-ci','--exclude-per-directory=.gitignore','-z')):new Set()
 for(const path of source){
-  const asset=path.startsWith('public/')?path.slice(7):undefined
+  const asset=path.startsWith(publicDir)?path.slice(publicDir.length):undefined
   if(forbidden(path)||trackedIgnored.has(path)||asset&&!publicFiles.has(asset))unsafe.add(path)
   sourceHashes.set(path,inspect(path,regular(path),asset))
 }
-for(const asset of publicFiles)if(!sourceHashes.has('public/'+asset))unsafe.add('Missing public source · '+asset)
+for(const asset of publicFiles)if(!sourceHashes.has(publicDir+asset))unsafe.add('Missing public source · '+asset)
 console.log('Working tree · '+source.length+' candidate files')
 
-const builtFile=/^(?:editor\.html|assets\/[^/]+\.(?:js|css|woff2?|wasm))$/
-const builds=process.argv.includes('--source-only')?[]:['dist']
+const builtFile=/^(?:editor\.html|index\.html|assets\/[^/]+\.(?:js|css|woff2?|wasm))$/
+const builds=process.argv.includes('--source-only')?[]:['packages/engine/dist','apps/web/dist']
 for(const root of builds){
   if(!existsSync(root))continue
   if(realpathSync(root)!==resolve(root))throw Error('Unexpected build link · '+root)

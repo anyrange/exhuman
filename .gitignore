@@ -48,10 +48,10 @@ storageState.json
 *.clip
 *.mesh
 *.bin
-!/public/studio/micro-normal.bin
+!/packages/engine/public/studio/micro-normal.bin
 *.pose.json
-!/src/posing/asian.pose.json
-!/src/posing/kawaii.pose.json
+!/packages/engine/src/posing/asian.pose.json
+!/packages/engine/src/posing/kawaii.pose.json
 *.rar
 *.tgz
 *.zip
@@ -105,7 +105,7 @@ leg-widths.json
 /scripts/portrait-fit/
 /scripts/archive/portrait-fit/
 /scripts/foot-capture/
-/src/precision/portrait*.json
+/packages/engine/src/precision/portrait*.json
 
 # Reference photos and comparison renders. Keep reviewed editor images.
 *.jpg
@@ -122,49 +122,49 @@ leg-widths.json
 *.WEBP
 *.dng
 *.DNG
-!/public/humanoit.png
-!/public/humanoit-favicon.png
-!/public/hair-bust/lime-back.png
-!/public/hair-bust/lime-front.png
-!/public/hair-bust/lime-wearerLeft.png
-!/public/hair-bust/lime-wearerRight.png
-!/public/hair-bust/magenta-back.png
-!/public/hair-bust/magenta-front.png
-!/public/hair-bust/magenta-wearerLeft.png
-!/public/hair-bust/magenta-wearerRight.png
-!/public/thumbs/momentum-athlete.jpg
-!/public/thumbs/momentum-balanced.jpg
-!/public/thumbs/momentum-classic.jpg
-!/public/thumbs/momentum-compact.jpg
-!/public/thumbs/momentum-dancer.jpg
-!/public/thumbs/momentum-power.jpg
-!/public/thumbs/momentum-soft.jpg
-!/public/thumbs/momentum-statuesque.jpg
+!/packages/engine/public/humanoit.png
+!/packages/engine/public/humanoit-favicon.png
+!/packages/engine/public/hair-bust/lime-back.png
+!/packages/engine/public/hair-bust/lime-front.png
+!/packages/engine/public/hair-bust/lime-wearerLeft.png
+!/packages/engine/public/hair-bust/lime-wearerRight.png
+!/packages/engine/public/hair-bust/magenta-back.png
+!/packages/engine/public/hair-bust/magenta-front.png
+!/packages/engine/public/hair-bust/magenta-wearerLeft.png
+!/packages/engine/public/hair-bust/magenta-wearerRight.png
+!/packages/engine/public/thumbs/momentum-athlete.jpg
+!/packages/engine/public/thumbs/momentum-balanced.jpg
+!/packages/engine/public/thumbs/momentum-classic.jpg
+!/packages/engine/public/thumbs/momentum-compact.jpg
+!/packages/engine/public/thumbs/momentum-dancer.jpg
+!/packages/engine/public/thumbs/momentum-power.jpg
+!/packages/engine/public/thumbs/momentum-soft.jpg
+!/packages/engine/public/thumbs/momentum-statuesque.jpg
 
 # Locally installed character pack and native research outputs
-/public/dna/
-/public/epic/
-/public/head/
-/public/motion/
-/public/posing/
-/public/presets/
-/public/studio/epic.*
-/Runtime/
-/Tables/
+/packages/engine/public/dna/
+/packages/engine/public/epic/
+/packages/engine/public/head/
+/packages/engine/public/motion/
+/packages/engine/public/posing/
+/packages/engine/public/presets/
+/packages/engine/public/studio/epic.*
+Runtime/
+Tables/
 
 # Private generated JSON copied back into source paths
-/src/assembly/profiles.json
-/src/head/dental-model.json
-/src/head/handle-layout.json
-/src/motion/catalog.json
-/src/motion/sequence-index.json
-/src/portrait/creator-eye-data.json
-/src/portrait/eye-graphs.json
-/src/portrait/eye-instances.json
-/src/portrait/head-textures.json
-/src/rig/mapping.json
-/src/studio/quality-presets.json
-/src/studio/slot-index.json
+/packages/engine/src/assembly/profiles.json
+/packages/engine/src/head/dental-model.json
+/packages/engine/src/head/handle-layout.json
+/packages/engine/src/motion/catalog.json
+/packages/engine/src/motion/sequence-index.json
+/packages/engine/src/portrait/creator-eye-data.json
+/packages/engine/src/portrait/eye-graphs.json
+/packages/engine/src/portrait/eye-instances.json
+/packages/engine/src/portrait/head-textures.json
+/packages/engine/src/rig/mapping.json
+/packages/engine/src/studio/quality-presets.json
+/packages/engine/src/studio/slot-index.json
 
 # Model weights and arrays
 *.onnx
@@ -174,33 +174,16 @@ leg-widths.json
 *.npy
 *.npz
 
-!/public/thumbs/garments/*.webp
-
-# Reviewed guide screenshots. The package audit also pins their contents.
-!/docs/images/banner.webp
-!/docs/images/clay.webp
-!/docs/images/clothing.webp
-!/docs/images/companion.webp
-!/docs/images/editor.webp
-!/docs/images/face.webp
-!/docs/images/hair.webp
-!/docs/images/hand.webp
-!/docs/images/iris.webp
-!/docs/images/pattern.webp
-!/docs/images/ribbon.webp
-!/docs/images/stance.webp
-!/docs/images/studio.webp
-!/docs/images/tiptoe.webp
-!/docs/images/wire.webp
+!/packages/engine/public/thumbs/garments/*.webp
 
 # Prepared assets and managed downloads live outside source.
-/src/clothing/assets/stocking-*
-/src/head/tissue/atlas/mesh.js
-/public/auto-align/
-/public/portrait/lip-scan/
-/public/studio/momentum.*
-/public/body/momentum.fmr
-/Addons/
+/packages/engine/src/clothing/assets/stocking-*
+/packages/engine/src/head/tissue/atlas/mesh.js
+/packages/engine/public/auto-align/
+/packages/engine/public/portrait/lip-scan/
+/packages/engine/public/studio/momentum.*
+/packages/engine/public/body/momentum.fmr
+Addons/
 *.task
 *.uasset
 *.fmr
