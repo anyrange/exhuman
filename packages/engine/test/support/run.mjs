@@ -18,13 +18,15 @@
 // the list can only shrink.
 import {spawnSync} from 'node:child_process'
 import {existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync} from 'node:fs'
+import {stripTypeScriptTypes} from 'node:module'
 import {homedir, tmpdir} from 'node:os'
 import {dirname, join, relative, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parse} from 'acorn'
 
 const engine = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const tables = join(engine, 'src/epic/tables.js')
+// The kept engine sources are TypeScript from the port's phase 1a on (ENGINE-PORT-PLAN §4.1).
+const tables = ['.ts', '.js'].map(ext => join(engine, 'src/epic/tables' + ext)).find(path => existsSync(path))
 const marker = /^\s*\/\/\s*@needs-assets\b/m
 const folders = ['Runtime', 'Tables', 'Addons']
 const parsed = new Map()
@@ -160,7 +162,7 @@ function needsAssets(file) {
   return marker.test(readFileSync(path, 'utf8')) || reaches(path, tables)
 }
 
-// Follows relative static imports and re-exports.
+// Follows relative static imports and re-exports, through JavaScript and TypeScript.
 function reaches(start, target) {
   const visited = new Set([start])
   const stack = [start]
@@ -179,7 +181,9 @@ function imports(file) {
   parsed.set(file, out)
   let ast
   try {
-    ast = parse(readFileSync(file, 'utf8'), {ecmaVersion: 'latest', sourceType: 'module'})
+    const code = readFileSync(file, 'utf8')
+    const js = /\.[mc]?ts$/.test(file) ? stripTypeScriptTypes(code, {mode: 'strip'}) : code
+    ast = parse(js, {ecmaVersion: 'latest', sourceType: 'module'})
   } catch {
     return out
   }
@@ -187,7 +191,7 @@ function imports(file) {
     const spec = node.source?.value
     if (typeof spec !== 'string' || !spec.startsWith('.')) continue
     const dep = resolve(dirname(file), spec.split('?')[0])
-    if (/\.(m?js|jsx)$/.test(dep) && existsSync(dep)) out.push(dep)
+    if (/\.(?:m?[jt]s|[jt]sx)$/.test(dep) && existsSync(dep)) out.push(dep)
   }
   return out
 }

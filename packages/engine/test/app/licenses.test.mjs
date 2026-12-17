@@ -43,7 +43,7 @@ test('Editor notices link to local credits and distinguish separately installed 
   assert.match(credits,/disclaim\s+all representations, warranties, conditions and liabilities/)
   const revision=read('public/licenses/Unreal-Engine.txt').match(/Last updated: (.+)/)[1]
   const gateway=read('src/app/download.js')
-  assert.match(gateway,/createExportConsent.*epic\/export-terms\.js/)
+  assert.match(gateway,/createExportConsent.*epic\/export-terms\.[jt]s/)
   assert.doesNotMatch(gateway,/import\.meta\.env.*DEV|location\.hostname/)
   const code=read('src/epic/export-terms.js')
   assert.doesNotMatch(code,/import\.meta\.env.*DEV|location\.hostname/)

@@ -1,16 +1,19 @@
 import {defineConfig} from 'vite-plus'
 
-// Upstream Humanoit code keeps its own dense style until the engine port formats it
-// in one mechanical step (ENGINE-PORT-PLAN §4.1); until then fmt and lint skip it.
+// Upstream Humanoit code keeps its own dense style; fmt and lint skip it.
 // bench/task/ is the upstream-style script whose length the bench reports as is.
 const UPSTREAM = [
-  'packages/engine/**',
   'packages/setup/**',
   'scripts/audit/**',
   'scripts/licenses.mjs',
   'scripts/package-audit.mjs',
   'bench/task/**',
 ]
+// The engine port (ENGINE-PORT-PLAN §4.1) formats the kept engine sources in one mechanical
+// step, `node scripts/port/phase-1a.mjs format`, which narrows this list to what stays upstream.
+const ENGINE_FMT_IGNORE = ['packages/engine/**']
+// The engine stays out of lint until it is typed.
+const ENGINE_LINT_IGNORE = ['packages/engine/**']
 const GENERATED = ['**/dist/**', '**/node_modules/**', '**/output/**', 'pnpm-lock.yaml', 'bench/results.json']
 
 // Tasks read the user's assets, EXH_HOME, Chrome and the GPU, none of which Vite Task
@@ -51,10 +54,10 @@ export default defineConfig({
     bracketSpacing: false,
     arrowParens: 'avoid',
     trailingComma: 'all',
-    ignorePatterns: [...UPSTREAM, ...GENERATED, '**/*.md'],
+    ignorePatterns: [...ENGINE_FMT_IGNORE, ...UPSTREAM, ...GENERATED, '**/*.md'],
   },
   lint: {
-    ignorePatterns: [...UPSTREAM, ...GENERATED],
+    ignorePatterns: [...ENGINE_LINT_IGNORE, ...UPSTREAM, ...GENERATED],
     jsPlugins: [{name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin'}],
     // A rule is an error or it is off: warnings fail nothing, so nobody fixes them.
     categories: {correctness: 'error'},
