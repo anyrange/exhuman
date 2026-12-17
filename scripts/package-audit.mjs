@@ -79,12 +79,12 @@ function inspect(name,bytes,asset){
     if(expected&&expected!==hash)unsafe.add('Changed public asset · '+name)
     if(resources.has(asset)||/\.(?:png|webp|jpg)$/i.test(asset))return hash
   }
-  if(/^(?:packages\/engine|apps\/web)\/dist\/assets\/vision_wasm_internal-[\w-]+\.wasm$/.test(name)){
+  if(/^(?:packages\/engine|apps\/web(?:-next)?)\/dist\/assets\/vision_wasm_internal-[\w-]+\.wasm$/.test(name)){
     if(hash!==sha(readFileSync('packages/engine/node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm')))
       unsafe.add('Unrecognized vision runtime · '+name)
     return hash
   }
-  if(/^(?:packages\/engine|apps\/web)\/dist\/assets\/[^/]+\.woff2?$/.test(name)&&/^wO(?:FF|F2)$/.test(bytes.toString('ascii',0,4)))return hash
+  if(/^(?:packages\/engine|apps\/web(?:-next)?)\/dist\/assets\/[^/]+\.woff2?$/.test(name)&&/^wO(?:FF|F2)$/.test(bytes.toString('ascii',0,4)))return hash
   if(bytes.includes(0)||/\.(?:bin|wasm|exe|dylib|dll|png|webp|jpe?g|tiff?|psd|dng|mp4|mov|wav|mp3)$/i.test(name))
     unsafe.add('Unreviewed binary · '+name)
   else{

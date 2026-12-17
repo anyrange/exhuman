@@ -2,15 +2,27 @@ import {fileURLToPath} from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import {tanstackRouter} from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
-import {defineConfig} from 'vite-plus'
+import {defineConfig, type Plugin} from 'vite-plus'
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
+
+// The minifier writes "\u0000" in a string as a raw NUL byte, which makes the file look binary to
+// the asset audit (and to git). Write the escape instead; it means the same in a string.
+const escapeNul: Plugin = {
+  name: 'exhuman:escape-nul',
+  generateBundle(_options, bundle) {
+    for (const file of Object.values(bundle)) {
+      if (file.type === 'chunk') file.code = file.code.replaceAll('\0', '\\x00')
+    }
+  },
+}
 
 export default defineConfig({
   plugins: [
     process.env.VITEST ? undefined : tanstackRouter({target: 'react', autoCodeSplitting: true, quoteStyle: 'double'}),
     react(),
     tailwindcss(),
+    escapeNul,
   ],
   resolve: {
     alias: {'~': here('./src')},

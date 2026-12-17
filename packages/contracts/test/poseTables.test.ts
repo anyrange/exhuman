@@ -69,6 +69,7 @@ describe('joint table', () => {
             [`${id}_r`, `Right ${label.toLowerCase()}`],
           ],
     )
-    assert.deepStrictEqual(POSE_JOINTS.map(joint => [joint.id, joint.label]).sort(), expected.sort())
+    const rows = (pairs: ReadonlyArray<ReadonlyArray<string>>) => pairs.map(pair => pair.join(': ')).sort()
+    assert.deepStrictEqual(rows(POSE_JOINTS.map(joint => [joint.id, joint.label])), rows(expected))
   })
 })
