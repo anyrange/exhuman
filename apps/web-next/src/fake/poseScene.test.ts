@@ -27,7 +27,7 @@ describe("fake pose, scene and export commands", () => {
     Effect.gen(function* () {
       const set = yield* invoke("pose.set", { pose: "stride", amount: 60 }, web);
       assert.deepStrictEqual(set.output, { pose: "stride", amount: 60, correctives: true });
-      assert.deepStrictEqual(set.change?.changed, ["pose", "amount"]);
+      assert.deepStrictEqual(set.change?.changed, ["amount", "pose"]);
       const state = yield* poseState;
       assert.strictEqual(state.pose, "stride");
       assert.strictEqual(state.amount, 60);

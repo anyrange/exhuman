@@ -87,10 +87,19 @@ interface SessionRecord {
   readonly createdAt: string;
   lastUsed: string | null;
   state: FakeState;
+  source: string | null;
+  savedPath: string | null;
   revision: number;
   undo: Array<Step>;
   redo: Array<Step>;
   readonly snapshots: Map<string, SnapshotRecord>;
+}
+
+/** What session.save wrote to a path, so session.open can read it back. */
+interface Project {
+  readonly preset: PresetName;
+  readonly characterName: string;
+  readonly state: FakeState;
 }
 
 interface Viewer {
@@ -159,6 +168,7 @@ const make = (options: FakeOptions) =>
     const sessions = new Map<string, SessionRecord>();
     const viewers = new Map<string, Viewer>();
     const files = new Map<string, Uint8Array>();
+    const projects = new Map<string, Project>();
     const startedAt = yield* Clock.currentTimeMillis;
     const nowIso = Clock.currentTimeMillis.pipe(
       Effect.map((millis) => new Date(millis).toISOString()),
@@ -180,6 +190,8 @@ const make = (options: FakeOptions) =>
         createdAt: at,
         lastUsed: status === "ready" ? at : null,
         state: initialState(preset),
+        source: null,
+        savedPath: null,
         revision: 0,
         undo: [],
         redo: [],
@@ -206,8 +218,8 @@ const make = (options: FakeOptions) =>
       stateHash: hashState(record.state),
       createdAt: record.createdAt,
       lastUsed: record.lastUsed,
-      source: null,
-      savedPath: null,
+      source: record.source,
+      savedPath: record.savedPath,
     });
 
     const liveSession = (
@@ -277,11 +289,14 @@ const make = (options: FakeOptions) =>
           return { changed: [], revision: revision(record.revision), diff: [] };
         const client = request.client ?? null;
         const last = record.undo.at(-1);
-        const merged =
+        const start =
           request.coalesce !== undefined &&
-          last !== undefined &&
-          last.coalesce === request.coalesce &&
-          last.client === client;
+          last?.coalesce === request.coalesce &&
+          record.redo.length === 0
+            ? last?.before
+            : undefined;
+        const merged = start !== undefined;
+        const across = merged ? diffStates(start, record.state).changed : changed;
         record.revision += 1;
         const at = yield* nowIso;
         const step: Step = {
@@ -289,22 +304,23 @@ const make = (options: FakeOptions) =>
           command,
           client,
           input: request.input,
-          changed:
-            merged && last !== undefined ? [...new Set([...last.changed, ...changed])] : changed,
+          changed: across,
           at,
-          before: merged && last !== undefined ? last.before : before,
+          before: start ?? before,
           after: cloneState(record.state),
           coalesce: request.coalesce,
         };
-        record.undo = merged
-          ? [...record.undo.slice(0, -1), step]
-          : [...record.undo, step].slice(-200);
+        // A drag that ends where it started leaves no step behind.
+        record.undo = [
+          ...(merged ? record.undo.slice(0, -1) : record.undo),
+          ...(across.length > 0 ? [step] : []),
+        ].slice(-200);
         record.redo = [];
         yield* announceChange(record, command, client, changed, merged);
         return {
           changed,
           revision: revision(record.revision),
-          diff: diff.slice(0, 60),
+          diff: diff.slice(0, 24),
           ...(merged ? { coalesced: true } : {}),
         };
       });
@@ -434,28 +450,35 @@ const make = (options: FakeOptions) =>
         switch (command.name) {
           case "session.open": {
             const open = input as CommandInputDecoded<"session.open">;
-            if (open.path !== undefined) {
-              return yield* new FeatureUnavailable({
-                feature: "session.open --path",
-                reason: "The fake backend cannot read project files.",
-              });
-            }
             const name = open.name ?? request.session ?? "default";
             const existing = sessions.get(name);
-            if (existing !== undefined && existing.status === "ready" && !open.replace) {
-              if (open.preset !== undefined && open.preset !== existing.preset) {
-                return yield* new SessionExists({
-                  session: name,
-                  live: true,
-                  hint: "Pass --replace true to start over.",
-                });
-              }
+            const starts = open.preset !== undefined || open.path !== undefined;
+            if (existing !== undefined && starts && !open.replace) {
+              return yield* new SessionExists({
+                session: name,
+                live: existing.status === "ready",
+                hint: `Resume it with session.open ${name}, or pass --replace true to start over.`,
+              });
+            }
+            if (existing?.status === "ready" && !open.replace)
               return { output: { ...info(existing), recovered: false, openMs: 0 } };
+            const project = open.path === undefined ? undefined : projects.get(open.path);
+            if (open.path !== undefined && project === undefined) {
+              return yield* new NotFound({
+                resource: "projectFile",
+                id: open.path,
+                hint: "The fake backend opens only projects that this page saved.",
+              });
             }
             const recovered = existing !== undefined && !open.replace;
             const record = recovered
               ? existing
-              : createSession(name, open.preset ?? "asian", "ready", at);
+              : createSession(name, project?.preset ?? open.preset ?? "asian", "ready", at);
+            if (project !== undefined && open.path !== undefined) {
+              record.characterName = project.characterName;
+              record.state = cloneState(project.state);
+              record.source = open.path;
+            }
             record.status = "ready";
             record.lastUsed = at;
             yield* publish({
@@ -518,6 +541,12 @@ const make = (options: FakeOptions) =>
             const save = input as CommandInputDecoded<"session.save">;
             const bytes = new TextEncoder().encode(JSON.stringify(record.state));
             files.set(save.path, bytes);
+            projects.set(save.path, {
+              preset: record.preset,
+              characterName: record.characterName,
+              state: cloneState(record.state),
+            });
+            record.savedPath = save.path;
             return {
               output: { path: save.path, bytes: bytes.length, stateHash: hashState(record.state) },
             };
@@ -548,7 +577,7 @@ const make = (options: FakeOptions) =>
               command: step.command,
               client: step.client,
               input: step.input ?? {},
-              changed: step.changed,
+              changed: step.changed.slice(0, 12),
               at: step.at,
             });
             return {

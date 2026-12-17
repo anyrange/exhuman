@@ -10,6 +10,7 @@ import {
   type DigitPresetValues,
   type Vec3,
 } from "@exhuman/contracts";
+import { FOOT_SHAPES, HAND_SHAPES, type ShapeControl } from "~/components/digits/shapes";
 import { FIGURES, type FigurePose } from "~/components/pose/figure";
 
 export interface Digits {
@@ -83,10 +84,13 @@ const setDigits =
   (
     command: "hands.set" | "feet.set",
     area: "hands" | "feet",
-    controls: ReadonlyArray<DigitControl>,
+    poses: ReadonlyArray<DigitControl>,
+    shapes: ReadonlyArray<ShapeControl>,
     presets: Readonly<Record<string, DigitPresetValues>>,
   ) =>
   ({ state }: PoseCtx, input: CommandInputDecoded<"hands.set">) => {
+    const controls: ReadonlyArray<DigitControl | ShapeControl> =
+      input.kind === "shape" ? shapes : poses;
     let values: Record<string, number> = { ...input.values };
     if (input.preset !== undefined) {
       const preset = presets[input.preset];
@@ -196,8 +200,8 @@ export const poseHandlers = {
     state.translations = {};
     return { cleared: true };
   },
-  "hands.set": setDigits("hands.set", "hands", HAND_CONTROLS, HAND_PRESETS),
-  "feet.set": setDigits("feet.set", "feet", FOOT_CONTROLS, FOOT_PRESETS),
+  "hands.set": setDigits("hands.set", "hands", HAND_CONTROLS, HAND_SHAPES, HAND_PRESETS),
+  "feet.set": setDigits("feet.set", "feet", FOOT_CONTROLS, FOOT_SHAPES, FOOT_PRESETS),
   "animation.play": ({ state }: PoseCtx, input: CommandInputDecoded<"animation.play">) => {
     const clip = CLIPS.find((entry) => entry.id === input.clip);
     if (clip === undefined) {

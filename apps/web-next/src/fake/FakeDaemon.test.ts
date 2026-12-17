@@ -1,6 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
 import {
   allCommands,
+  CATALOG_KINDS,
+  CATALOG_ROWS,
   jsonSchema,
   runsInDaemon,
   ViewportRequest,
@@ -96,6 +98,83 @@ describe("fake daemon through ExhRpcs", () => {
       yield* invoke("undo", {}, web);
       const state = yield* invoke("state.get", { path: "targets", depth: 1 }, web);
       assert.deepStrictEqual(state.output.value, { 0: 158, 9: 66 });
+    }).pipe(Effect.provide(layer())),
+  );
+
+  it.effect("leaves no undo step when a drag ends where it started", () =>
+    Effect.gen(function* () {
+      for (const waist of [70, 66]) {
+        yield* invoke("body.set", { values: { waist } }, { ...web, coalesce: "drag-waist" });
+      }
+      const history = yield* invoke("history", {}, web);
+      assert.deepStrictEqual(history.output.undo, []);
+      assert.strictEqual(history.output.revision, 2);
+    }).pipe(Effect.provide(layer())),
+  );
+
+  it.effect("names changed paths to three levels and stops at a key only one side has", () =>
+    Effect.gen(function* () {
+      const dye = { Intensity: 0.4, Color: [1, 0, 0] };
+      yield* invoke("state.set", { path: "extra.deep", value: { look: { dye } } }, web);
+      const same = { look: { dye: { ...dye, Intensity: 0.6 } } };
+      const set = yield* invoke("state.set", { path: "extra.deep", value: same }, web);
+      assert.deepStrictEqual(set.change?.changed, ["extra.deep.look"]);
+      assert.deepStrictEqual(set.change?.diff, [
+        {
+          path: "extra.deep.look.dye",
+          from: dye,
+          to: { ...dye, Intensity: 0.6 },
+        },
+      ]);
+      const added = yield* invoke("state.set", { path: "extra.other", value: { a: 1 } }, web);
+      assert.deepStrictEqual(added.change?.changed, ["extra.other"]);
+    }).pipe(Effect.provide(layer())),
+  );
+
+  it.effect("lists ids for every catalog and rows for one", () =>
+    Effect.gen(function* () {
+      const all = yield* invoke("catalog.list", {}, web);
+      assert.sameMembers(Object.keys(all.output), [...CATALOG_KINDS]);
+      assert.deepStrictEqual(all.output.presets, ["asian", "neutral"]);
+      for (const kind of CATALOG_KINDS) {
+        const one = yield* invoke("catalog.list", { kind }, web);
+        const rows = yield* Schema.decodeUnknownEffect(Schema.Array(CATALOG_ROWS[kind]))(
+          one.output[kind],
+        );
+        assert.deepStrictEqual<unknown>(
+          rows.map((row) => row.id),
+          all.output[kind],
+        );
+      }
+    }).pipe(Effect.provide(layer())),
+  );
+
+  it.effect("reopens a project it saved and refuses to replace a session by accident", () =>
+    Effect.gen(function* () {
+      const path = "/tmp/hero.exhuman";
+      yield* invoke("body.set", { values: { waist: 80 } }, web);
+      yield* invoke("session.save", { path }, web);
+      const saved = yield* invoke("session.info", {}, web);
+      assert.strictEqual(saved.output.savedPath, path);
+      const taken = yield* invoke("session.open", { name: "hero", path }, web).pipe(Effect.flip);
+      assert.strictEqual(taken._tag, "SessionExists");
+      const missing = yield* invoke("session.open", { name: "copy", path: "/no" }, web).pipe(
+        Effect.flip,
+      );
+      assert.strictEqual(missing._tag, "NotFound");
+      const copy = yield* invoke("session.open", { name: "copy", path }, web);
+      assert.strictEqual(copy.output.source, path);
+      assert.strictEqual(copy.output.stateHash, saved.output.stateHash);
+    }).pipe(Effect.provide(layer())),
+  );
+
+  it.effect("edits hand and foot shape apart from their pose", () =>
+    Effect.gen(function* () {
+      const shape = { values: { palmWidth: 8 }, kind: "shape" } as const;
+      const set = yield* invoke("hands.set", shape, web);
+      assert.deepStrictEqual(set.change?.changed, ["digits.palmWidth"]);
+      const posed = yield* invoke("hands.set", { values: { palmWidth: 8 } }, web).pipe(Effect.flip);
+      assert.strictEqual(posed._tag, "InvalidInput");
     }).pipe(Effect.provide(layer())),
   );
 

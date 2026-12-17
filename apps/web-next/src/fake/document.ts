@@ -3,6 +3,7 @@ import {
   FeatureUnavailable,
   InvalidInput,
   NotFound,
+  type CatalogKind,
   type CommandInputDecoded,
   type CommandOutput,
   type DiffEntry,
@@ -33,8 +34,8 @@ export type FakeState = {
 } & PoseState;
 
 export const PRESETS = {
-  asian: { characterName: "Petite 01", targets: { 0: 158, 9: 66 } },
-  neutral: { characterName: "Neutral", targets: {} },
+  asian: { name: "Petite", characterName: "Petite 01", targets: { 0: 158, 9: 66 } },
+  neutral: { name: "Neutral body", characterName: "Neutral", targets: {} },
 } as const;
 
 export type PresetName = keyof typeof PRESETS;
@@ -59,34 +60,73 @@ export const initialState = (preset: PresetName): FakeState => ({
 
 export const cloneState = (state: FakeState): FakeState => structuredClone(state);
 
-const flatten = (value: unknown, path: string, out: Map<string, unknown>) => {
-  if (Predicate.isObject(value) && !Array.isArray(value)) {
-    const entries = Object.entries(value);
-    if (entries.length === 0) out.set(path, "{}");
-    for (const [key, entry] of entries) flatten(entry, path === "" ? key : `${path}.${key}`, out);
-    return;
-  }
-  out.set(path, Array.isArray(value) ? JSON.stringify(value) : value);
+type Tree = Readonly<Record<string, unknown>>;
+
+const isTree = (value: unknown): value is Tree =>
+  Predicate.isObject(value) && !Array.isArray(value);
+
+const canonical = (value: unknown): string =>
+  JSON.stringify(value, (_key, entry: unknown) =>
+    isTree(entry)
+      ? Object.fromEntries(Object.entries(entry).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : entry,
+  ) ?? "undefined";
+
+const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
+
+const keysOf = (a: Tree, b: Tree) => [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
+
+const CHANGED_DEPTH = 3;
+const DIFF_DEPTH = 4;
+const SHOWN = 80;
+
+/** The paths that differ, to three levels. A key only one side has ends its path. */
+const changedPaths = (
+  before: unknown,
+  after: unknown,
+  depth = CHANGED_DEPTH,
+  path = "",
+): ReadonlyArray<string> => {
+  if (same(before, after)) return [];
+  if (depth <= 0 || !isTree(before) || !isTree(after)) return [path === "" ? "$" : path];
+  return keysOf(before, after).flatMap((key) => {
+    const at = path === "" ? key : `${path}.${key}`;
+    return key in before && key in after
+      ? changedPaths(before[key], after[key], depth - 1, at)
+      : [at];
+  });
 };
 
-export const diffStates = (before: FakeState, after: FakeState) => {
-  const left = new Map<string, unknown>();
-  const right = new Map<string, unknown>();
-  flatten(before, "", left);
-  flatten(after, "", right);
-  const diff: Array<DiffEntry> = [];
-  for (const path of new Set([...left.keys(), ...right.keys()])) {
-    const from = left.get(path);
-    const to = right.get(path);
-    if (from !== to) diff.push({ path, from: from ?? null, to: to ?? null });
-  }
-  const changed = [...new Set(diff.map((entry) => entry.path.split(".").slice(0, 2).join(".")))];
-  return { changed, diff };
+const shown = (value: unknown) => {
+  const text = JSON.stringify(value);
+  if (text === undefined) return null;
+  return text.length <= SHOWN
+    ? value
+    : `<${Array.isArray(value) ? "array" : typeof value} ${text.length} chars>`;
 };
+
+const changedValues = (
+  before: unknown,
+  after: unknown,
+  depth = DIFF_DEPTH,
+  path = "",
+): ReadonlyArray<DiffEntry> => {
+  if (same(before, after)) return [];
+  if (depth <= 0 || !isTree(before) || !isTree(after))
+    return [{ path: path === "" ? "$" : path, from: shown(before), to: shown(after) }];
+  return keysOf(before, after).flatMap((key) =>
+    changedValues(before[key], after[key], depth - 1, path === "" ? key : `${path}.${key}`),
+  );
+};
+
+export const diffStates = (before: FakeState, after: FakeState) => ({
+  changed: changedPaths(before, after),
+  diff: changedValues(before, after),
+});
 
 export const hashState = (state: FakeState) => {
   let hash = 0xcbf29ce484222325n;
-  for (const char of JSON.stringify(state)) {
+  for (const char of canonical(state)) {
     hash ^= BigInt(char.charCodeAt(0));
     hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
   }
@@ -349,25 +389,21 @@ export const handlers: Handlers = {
     return { path: input.path, value: input.value ?? null };
   },
   "catalog.list": (_ctx, input) => {
-    const catalogs: Record<string, ReadonlyArray<unknown>> = {
+    const catalogs = {
       ...hairCatalogs,
       ...clothingCatalogs,
       ...poseCatalogs,
       ...sceneCatalogs,
-      presets: Object.keys(PRESETS).map((id) => ({ id })),
+      presets: Object.entries(PRESETS).map(([id, { name }]) => ({ id, name })),
       exports: exportCatalog,
       expressions: EXPRESSIONS,
       ...LOOK_CATALOG,
-    };
-    if (input.kind === undefined) {
-      return Object.fromEntries(
-        Object.entries(catalogs).map(([kind, list]) => [
-          kind,
-          list.map((item) => (Predicate.isObject(item) && "id" in item ? item.id : item)),
-        ]),
-      );
-    }
-    return { [input.kind]: catalogs[input.kind] ?? [] };
+    } satisfies Record<CatalogKind, ReadonlyArray<{ readonly id: string | number }>>;
+    return input.kind === undefined
+      ? Object.fromEntries(
+          Object.entries(catalogs).map(([kind, rows]) => [kind, rows.map((row) => row.id)]),
+        )
+      : { [input.kind]: catalogs[input.kind] };
   },
   render: ({ session }, input) => ({
     path: input.out ?? `~/.exhuman/renders/${session}/${Date.now()}-${input.view}.png`,
