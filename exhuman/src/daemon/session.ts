@@ -3,7 +3,7 @@
 import {mkdir, readFile, rename, rm, writeFile, readdir} from 'node:fs/promises'
 import {join} from 'node:path'
 import {EventEmitter} from 'node:events'
-import {ExhError, pageErrorMessage} from '../errors.ts'
+import {ExhError, classifyPageError, pageErrorMessage} from '../errors.ts'
 import {Journal, type JournalEntry, type State, diffValues, sameState, stateHash} from '../journal.ts'
 import {paths} from '../paths.ts'
 import type {EngineHost} from './engine.ts'
@@ -184,8 +184,7 @@ export class Session {
       }, [source, input])
     } catch (error) {
       if (this.status === 'crashed') this.ensureLive()
-      const message = pageErrorMessage(error)
-      throw new ExhError('engine_error', message)
+      throw classifyPageError(pageErrorMessage(error))
     }
   }
 

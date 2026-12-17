@@ -61,6 +61,21 @@ export function pageErrorMessage(error: unknown): string {
   return (match?.[1] ?? text).trim()
 }
 
+/**
+ * Errors thrown by the editor-side command code are plain Errors. Sort the ones
+ * that are about the request (bad key, out-of-range value, missing precondition)
+ * or about a missing optional feature from genuine engine failures.
+ */
+export function classifyPageError(message: string): ExhError {
+  if (/not installed|needs the optional|is locked on a rigged|fixed \(non-parametric\)|unavailable/i.test(message)) {
+    return new ExhError('unavailable', message, 'This needs content or a step exhuman does not provide here; see `exh guide errors`.')
+  }
+  if (/^(Unknown |No garment|Region "|Give |Eye preset index|Invalid path|Apply a hairstyle)|must be within|cannot be set per zone|does not exist on|read-only diagnostic/.test(message)) {
+    return new ExhError('invalid_input', message, 'Valid keys and ranges: `exh describe <command>`, `exh catalog.list <kind>`, `exh body.params`.')
+  }
+  return new ExhError('engine_error', message, 'The editor reported this; `exh daemon.logs` has details.')
+}
+
 export const HTTP_STATUS: Record<ErrorCode, number> = {
   invalid_input: 400,
   unknown_command: 404,

@@ -157,7 +157,13 @@ export function install(ctx){
     await idle()
     const next=structuredClone(state)
     const fit=next.preset!==ctx.s.preset
-    return guard(()=>ctx.setup(next,{fit,origin:ctx.origin,restore:true}))
+    // setup() takes the history scope from the origin; a session resumed on a
+    // fresh page must keep the scope stored in its state.
+    let origin=ctx.origin
+    if(origin?.state&&next.hairHistoryId&&origin.state.hairHistoryId!==next.hairHistoryId){
+      origin={...origin,state:{...origin.state,hairHistoryId:next.hairHistoryId}}
+    }
+    return guard(()=>ctx.setup(next,{fit,origin,restore:true}))
   }
   async function openProject(base64){
     await idle()
