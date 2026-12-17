@@ -4,7 +4,7 @@ import { clockTime } from "~/lib/time";
 import type { StateChange } from "~/state/eventLog";
 
 export const listNames = (names: ReadonlyArray<string>, limit = 2) => {
-  const unique = [...new Set(names)];
+  const unique = [...new Set(names)].map((name) => name.charAt(0).toUpperCase() + name.slice(1));
   return unique.length <= limit
     ? unique.join(", ")
     : `${unique.slice(0, limit).join(", ")} and ${unique.length - limit} more`;

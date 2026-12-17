@@ -94,7 +94,7 @@ function FrameImage({
         draggable={false}
         className="pointer-events-none absolute inset-0 size-full object-contain select-none"
       />
-      <div className="pointer-events-none absolute right-3 bottom-3 flex items-center gap-3 font-mono text-2xs text-stage-foreground/80">
+      <div className="pointer-events-none absolute right-2 bottom-2 flex h-6 items-center gap-3 rounded-md bg-background/85 px-2 font-mono text-2xs text-muted-foreground backdrop-blur">
         <span>rev {frame.frame.revision}</span>
         <span>{Math.round(frame.frame.renderMs)} ms</span>
         <span>
@@ -282,7 +282,7 @@ export function Viewport({ session }: { readonly session: string }) {
           </Button>
         ) : null}
       </div>
-      <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2.5 text-2xs text-stage-foreground/70">
+      <div className="pointer-events-none absolute bottom-2 left-2 flex h-6 items-center gap-2.5 rounded-md bg-background/85 px-1 pr-2 text-2xs text-muted-foreground backdrop-blur">
         <span className="flex items-center gap-1">
           <Kbd>Drag</Kbd> orbit
         </span>

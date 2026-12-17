@@ -5,7 +5,7 @@ import { inputSummary, summariseValue } from "~/lib/summary";
 import { clockTime } from "~/lib/time";
 import { cn } from "~/lib/utils";
 import { eventLogAtom } from "~/state/events";
-import type { ActivityEntry, EventLog } from "~/state/eventLog";
+import { isOutsideState, type ActivityEntry, type EventLog } from "~/state/eventLog";
 
 const inSession = (session: string) => (entry: ActivityEntry) =>
   entry.session === session || entry.session === null;
@@ -46,6 +46,7 @@ function Outcome({ entry }: { readonly entry: ActivityEntry }) {
     return (
       <span className="min-w-0 truncate text-muted-foreground">{entry.changed.join(", ")}</span>
     );
+  if (isOutsideState(entry.command)) return null;
   return <span className="text-muted-foreground">{entry.readOnly ? "read" : "no change"}</span>;
 }
 

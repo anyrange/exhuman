@@ -68,7 +68,13 @@ export function SavedFile({
             {detail === undefined ? "" : `, ${detail}`}
           </span>
         </div>
-        <Button type="button" size="sm" onClick={() => void save()} disabled={busy}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void save()}
+          disabled={busy}
+        >
           {busy ? <Spinner data-icon="inline-start" /> : <Download data-icon="inline-start" />}
           Download
         </Button>

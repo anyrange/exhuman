@@ -190,6 +190,14 @@ describe("event log reducer", () => {
     expect(sessionTrack(log, "b").live).toBe(false);
   });
 
+  it("reads the sessions again after a save, which moves the saved path", () => {
+    const save = command({ command: "session.save", readOnly: true, input: { path: "/a" } });
+    const log = reduce([save]);
+    expect(log.sessionsSeq).toBe(1);
+    expect(log.activity.map((entry) => entry.command)).toEqual(["session.save"]);
+    expect(log.reads).toEqual([]);
+  });
+
   it("maps state paths to sections", () => {
     expect(sectionForPath("targets.9")).toBe("body");
     expect(sectionForPath("wardrobe.items")).toBe("clothing");

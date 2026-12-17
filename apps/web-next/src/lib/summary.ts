@@ -17,7 +17,7 @@ const number = (value: number) =>
 
 // Short enough for one line among others; the full value belongs in the tooltip or the state view.
 export const summariseValue = (value: unknown): string => {
-  if (value === undefined || value === null) return "none";
+  if (value === undefined || value === null || value === "") return "none";
   if (typeof value === "number") return number(value);
   if (typeof value === "string") {
     const pruned = PRUNED.exec(value)?.[1];
@@ -31,6 +31,7 @@ export const summariseValue = (value: unknown): string => {
   }
   if (Predicate.isObject(value)) {
     const entries = Object.entries(value);
+    if (entries.length === 0) return "none";
     return entries.length <= 2 && entries.every(([, entry]) => isScalar(entry))
       ? entries.map(([key, entry]) => `${key}=${summariseValue(entry)}`).join(" ")
       : counted(entries.length, "value");

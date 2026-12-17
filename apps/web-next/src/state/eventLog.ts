@@ -121,6 +121,10 @@ const pushRead = (reads: ReadonlyArray<ActivityEntry>, entry: ActivityEntry) => 
 // These leave the character alone but write something a person will look for later.
 const WRITES = new Set(["export", "session.save", "snapshot.create", "snapshot.delete"]);
 
+/** Commands that do something other than edit the character: files, snapshots, sessions. */
+export const isOutsideState = (command: string) =>
+  WRITES.has(command) || command.startsWith("session.") || command.startsWith("daemon.");
+
 const isRead = (entry: ActivityEntry) => entry.readOnly && entry.ok && !WRITES.has(entry.command);
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

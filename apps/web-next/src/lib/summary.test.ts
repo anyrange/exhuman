@@ -4,7 +4,7 @@ import { inputSummary, summariseValue } from "./summary";
 describe("summaries", () => {
   it("shows short values and counts long ones", () => {
     expect(summariseValue(12.34567)).toBe("12.346");
-    expect(summariseValue(null)).toBe("none");
+    for (const nothing of [null, undefined, "", {}]) expect(summariseValue(nothing)).toBe("none");
     expect(summariseValue([1, 0, 20])).toBe("[1 0 20]");
     expect(summariseValue([1, 2, 3, 4])).toBe("4 items");
     expect(summariseValue({ a: 1, b: 2, c: 3 })).toBe("3 values");

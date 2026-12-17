@@ -111,13 +111,12 @@ function LookGroupPanel({
     <ControlGroup
       title={group.name}
       context={searching ? LOOK_TABS.find((entry) => entry.id === group.tab)?.label : undefined}
-      meta={edited > 0 ? `${edited} edited` : undefined}
+      meta={edited > 0 ? `${edited} set` : undefined}
       touched={touchedIn(group.controls, context)}
       problem={action.problem}
       action={
         revert === undefined ? undefined : (
           <GroupReset
-            label="Put back"
             disabled={action.pending !== undefined}
             onReset={() => void action.run(revert)}
           />
@@ -277,7 +276,7 @@ export function LookSection({ session }: { readonly session: string }) {
       sectionId="look"
       session={session}
       read={read}
-      meta={params === undefined ? undefined : `${controls.length} controls, ${edited} edited`}
+      meta={params === undefined ? undefined : `${controls.length} controls, ${edited} set`}
     >
       {params !== undefined ? (
         <LookContent params={params} controls={controls} session={session} />
