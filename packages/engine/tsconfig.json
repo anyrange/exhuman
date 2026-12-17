@@ -1,0 +1,15 @@
+{
+  // Plan §4.4: the engine is upstream JavaScript being typed in place, so it uses the
+  // workspace base without noUncheckedIndexedAccess and exactOptionalPropertyTypes.
+  // There are no .ts files yet; the typecheck task joins when the first one lands.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noUncheckedIndexedAccess": false,
+    "exactOptionalPropertyTypes": false,
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": [],
+    "allowJs": true,
+    "checkJs": false
+  },
+  "include": ["src/**/*.ts"]
+}

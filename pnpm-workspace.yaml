@@ -4,6 +4,12 @@ packages:
   - bench
 
 catalog:
+  # The Effect family is pinned together, as in t3code.
+  "@effect/atom-react": 4.2.0
+  "@effect/platform-node": 4.2.0
+  "@effect/platform-node-shared": 4.2.0
+  "@effect/vitest": 4.2.0
+  effect: 4.2.0
   "@fontsource/ibm-plex-mono": 5.3.2
   "@fontsource/ibm-plex-sans": 5.3.0
   "@modelcontextprotocol/sdk": 1.32.2
