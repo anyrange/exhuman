@@ -141,6 +141,15 @@ export function packageHandler({root=modelRoot,pack,source,download=downloadVeri
     }finally{busy.delete(job);res.end()}
   }
 }
+// Headless install of one managed model, the same steps as its POST route.
+// Used by `exh setup --optional` after the user accepted the terms.
+export async function installManaged(id,{root=modelRoot,download=downloadVerified,progress=()=>{},signal=new AbortController().signal}={}){
+  if(!Object.hasOwn(managed,id))throw Error('Unknown package.')
+  try{return await readMountedModel(id,undefined,root)}catch{}
+  await mkdir(root,{recursive:true,mode:0o700})
+  await install(id,root,download,progress,signal)
+  return readMountedModel(id,undefined,root)
+}
 export const packageService={
   name:'humanoit-packages',
   configureServer(server){server.middlewares.use(packageHandler())}
