@@ -75,7 +75,7 @@ async function devServer(ctx: Ctx, port: number) {
   const engine = join(repo, 'packages', 'engine')
   const child = spawn(
     process.execPath,
-    [join(engine, 'node_modules', 'vite', 'bin', 'vite.js'), '--mode', 'backend', '--port', String(port)],
+    [join(engine, 'node_modules', 'vite-plus', 'bin', 'vp'), 'dev', '--mode', 'backend', '--port', String(port)],
     {cwd: engine, env, stdio: 'ignore'},
   )
   const deadline = Date.now() + 60000
