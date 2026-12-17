@@ -14,6 +14,7 @@ import { Route as SSessionRouteImport } from "./routes/s.$session"
 import { Route as SSessionIndexRouteImport } from "./routes/s.$session.index"
 import { Route as SSessionSectionRouteImport } from "./routes/s.$session.$section"
 import { Route as SSessionBodyRouteImport } from "./routes/s.$session.body"
+import { Route as SSessionFaceRouteImport } from "./routes/s.$session.face"
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -40,18 +41,25 @@ const SSessionBodyRoute = SSessionBodyRouteImport.update({
   path: "/body",
   getParentRoute: () => SSessionRoute,
 } as any)
+const SSessionFaceRoute = SSessionFaceRouteImport.update({
+  id: "/face",
+  path: "/face",
+  getParentRoute: () => SSessionRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute
   "/s/$session": typeof SSessionRouteWithChildren
   "/s/$session/$section": typeof SSessionSectionRoute
   "/s/$session/body": typeof SSessionBodyRoute
+  "/s/$session/face": typeof SSessionFaceRoute
   "/s/$session/": typeof SSessionIndexRoute
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute
   "/s/$session/$section": typeof SSessionSectionRoute
   "/s/$session/body": typeof SSessionBodyRoute
+  "/s/$session/face": typeof SSessionFaceRoute
   "/s/$session": typeof SSessionIndexRoute
 }
 export interface FileRoutesById {
@@ -60,6 +68,7 @@ export interface FileRoutesById {
   "/s/$session": typeof SSessionRouteWithChildren
   "/s/$session/$section": typeof SSessionSectionRoute
   "/s/$session/body": typeof SSessionBodyRoute
+  "/s/$session/face": typeof SSessionFaceRoute
   "/s/$session/": typeof SSessionIndexRoute
 }
 export interface FileRouteTypes {
@@ -69,15 +78,22 @@ export interface FileRouteTypes {
     | "/s/$session"
     | "/s/$session/$section"
     | "/s/$session/body"
+    | "/s/$session/face"
     | "/s/$session/"
   fileRoutesByTo: FileRoutesByTo
-  to: "/" | "/s/$session/$section" | "/s/$session/body" | "/s/$session"
+  to:
+    | "/"
+    | "/s/$session/$section"
+    | "/s/$session/body"
+    | "/s/$session/face"
+    | "/s/$session"
   id:
     | "__root__"
     | "/"
     | "/s/$session"
     | "/s/$session/$section"
     | "/s/$session/body"
+    | "/s/$session/face"
     | "/s/$session/"
   fileRoutesById: FileRoutesById
 }
@@ -123,18 +139,27 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SSessionBodyRouteImport
       parentRoute: typeof SSessionRoute
     }
+    "/s/$session/face": {
+      id: "/s/$session/face"
+      path: "/face"
+      fullPath: "/s/$session/face"
+      preLoaderRoute: typeof SSessionFaceRouteImport
+      parentRoute: typeof SSessionRoute
+    }
   }
 }
 
 interface SSessionRouteChildren {
   SSessionSectionRoute: typeof SSessionSectionRoute
   SSessionBodyRoute: typeof SSessionBodyRoute
+  SSessionFaceRoute: typeof SSessionFaceRoute
   SSessionIndexRoute: typeof SSessionIndexRoute
 }
 
 const SSessionRouteChildren: SSessionRouteChildren = {
   SSessionSectionRoute: SSessionSectionRoute,
   SSessionBodyRoute: SSessionBodyRoute,
+  SSessionFaceRoute: SSessionFaceRoute,
   SSessionIndexRoute: SSessionIndexRoute,
 }
 
