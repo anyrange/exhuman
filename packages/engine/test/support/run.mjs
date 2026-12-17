@@ -11,6 +11,11 @@
 // looks in $EXH_ASSETS_DIR, then $EXH_HOME/assets, then ~/.exhuman/assets, and links
 // the installed character package into a temporary read-only view. Nothing is
 // copied and nothing is written next to the assets.
+//
+// With assets, a fixed set of upstream tests fails (they need files `exh setup` does not
+// install, or hard-code other values). known-failures.json lists them by file and name. The
+// run fails on any other failure, and on a listed test that passes or no longer exists, so
+// the list can only shrink.
 import {spawnSync} from 'node:child_process'
 import {existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync} from 'node:fs'
 import {homedir, tmpdir} from 'node:os'
@@ -32,6 +37,10 @@ const picked = args.filter(a => !a.startsWith('--'))
 const files = (picked.length ? picked : globSync('test/**/*.test.mjs', {cwd: engine}).sort()).map(f =>
   relative(engine, resolve(engine, f)),
 )
+
+const missing = files.filter(f => !existsSync(join(engine, f)))
+if (missing.length) fail(`no such test file: ${missing.join(', ')}`)
+if (!files.length) fail('no test files match test/**/*.test.mjs')
 
 const temp = []
 process.on('exit', () => temp.forEach(dir => rmSync(dir, {recursive: true, force: true})))
@@ -61,14 +70,54 @@ else {
   console.log(`engine tests: ${run.length} asset-free files; skipping ${needs.length} that need the character assets`)
   for (const f of needs) console.log(`  skip ${f}`)
 }
-if (!run.length) process.exit(0)
+if (!run.length) fail('nothing to run: every selected file needs the character assets')
 
-const result = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...nodeArgs, ...run], {
-  cwd: engine,
-  env,
-  stdio: 'inherit',
-})
-process.exitCode = result.status ?? 1
+const results = join(scratch('exh-test-results-'), 'results.jsonl')
+const custom = nodeArgs.some(a => a.startsWith('--test-reporter'))
+const result = spawnSync(
+  process.execPath,
+  [
+    '--test',
+    '--test-concurrency=1',
+    ...nodeArgs,
+    ...(custom ? [] : ['--test-reporter=spec', '--test-reporter-destination=stdout']),
+    '--test-reporter=' + join(engine, 'test/support/reporter.mjs'),
+    '--test-reporter-destination=' + results,
+    ...run,
+  ],
+  {cwd: engine, env, stdio: 'inherit'},
+)
+process.exitCode = judge(result)
+
+function judge({status, signal}) {
+  if (signal || !existsSync(results)) return 1
+  const tests = readFileSync(results, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
+  if (!tests.length) {
+    console.error('engine tests: FAIL, no test ran')
+    return 1
+  }
+  const key = t => t.file + ' :: ' + t.name
+  const failed = new Set(tests.filter(t => !t.ok).map(key))
+  const passed = new Set(tests.filter(t => t.ok && !t.skip).map(key))
+  // The listed tests need the assets, so the list says nothing about a run without them.
+  const listed = source
+    ? Object.entries(JSON.parse(readFileSync(join(engine, 'test/support/known-failures.json'), 'utf8')))
+        .filter(([file]) => run.includes(file))
+        .flatMap(([file, names]) => names.map(name => key({file, name})))
+    : []
+  const known = new Set(listed)
+  const filtered = nodeArgs.some(a => /^--test-(?:name-pattern|skip-pattern|only|shard)/.test(a))
+  const problems = [
+    ...[...failed].filter(t => !known.has(t)).map(t => 'new failure: ' + t),
+    ...listed.filter(t => !failed.has(t) && passed.has(t)).map(t => 'listed as failing but passes, remove it: ' + t),
+    ...(filtered ? [] : listed.filter(t => !failed.has(t) && !passed.has(t)).map(t => 'listed as failing but did not run: ' + t)),
+  ]
+  // A failure the reporter did not attribute (a crash of the runner itself) must not pass.
+  if (status && !failed.size) problems.push('node --test exited with ' + status)
+  const count = `${failed.size} failed, ${[...failed].filter(t => known.has(t)).length} of them known`
+  console.log(problems.length ? `engine tests: FAIL, ${count}\n  ${problems.join('\n  ')}` : `engine tests: PASS, ${count}`)
+  return problems.length ? 1 : 0
+}
 
 function findAssets() {
   if (process.env.EXH_EPIC_ROOT) {
