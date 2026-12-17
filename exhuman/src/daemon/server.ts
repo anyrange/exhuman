@@ -67,7 +67,7 @@ export function startServer(manager: Manager, token: string, port: number): Prom
       res.setHeader('Access-Control-Allow-Origin', origin)
       res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type')
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
-      res.setHeader('Access-Control-Expose-Headers', 'X-Exh-Camera, X-Exh-Frame-Ms, X-Exh-Revision')
+      res.setHeader('Access-Control-Expose-Headers', 'X-Exh-Camera, X-Exh-Frame-Ms, X-Exh-Revision, X-Exh-Ms')
       res.setHeader('Vary', 'Origin')
       if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return }
     }
@@ -110,7 +110,10 @@ export function startServer(manager: Manager, token: string, port: number): Prom
         const request = await body(req)
         if (typeof request.command !== 'string') throw new ExhError('invalid_input', 'Body must be {command, input?, session?, cwd?, client?, coalesce?}.')
         if (viaCookie && !request.client) request.client = 'web'
+        const t0 = performance.now()
         const result: any = await manager.run(request)
+        // Time spent in the daemon (validation, queue wait, page work, journal), so clients can see transport overhead.
+        res.setHeader('X-Exh-Ms', (performance.now() - t0).toFixed(1))
         if (result && typeof result === 'object' && 'imageBase64' in result && !request.includeImage) delete result.imageBase64
         return send(200, {result})
       }

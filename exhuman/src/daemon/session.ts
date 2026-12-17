@@ -48,6 +48,8 @@ export class Session {
   events: EventEmitter
   lastUsed = Date.now()
   openedMs = 0
+  /** Where the last page open spent its time: engine start (Vite + Chrome, 0 when warm), page load to the editor's ready signal, hook install + first state read. */
+  openPhases = {engineMs: 0, pageMs: 0, hookMs: 0}
   crashReason = ''
   private engine: EngineHost
   private context: any = null
@@ -92,6 +94,7 @@ export class Session {
     const t0 = Date.now()
     this.status = 'starting'
     const info = await this.engine.start()
+    const tPage = Date.now()
     for (let attempt = 0; ; attempt++) {
       await this.closePage()
       this.context = await this.engine.newContext()
@@ -140,11 +143,13 @@ export class Session {
       }
       throw new ExhError('engine_error', `The editor failed to start: ${message}`)
     }
+    const tHook = Date.now()
     await this.page.evaluate(`import('/src/automation/headless.js').then(m => { m.install(window.forma); return true })`)
     this.status = 'ready'
     this.crashReason = ''
-    this.openedMs = Date.now() - t0
     this.lastState = await this.readState()
+    this.openedMs = Date.now() - t0
+    this.openPhases = {engineMs: tPage - t0, pageMs: tHook - tPage, hookMs: Date.now() - tHook}
   }
 
   private markCrashed(reason: string) {
@@ -350,6 +355,7 @@ export class Session {
       createdAt: this.meta.createdAt,
       lastUsed: new Date(this.lastUsed).toISOString(),
       openMs: this.openedMs,
+      openPhases: this.openPhases,
       source: this.meta.source ?? null,
       savedPath: this.meta.savedPath ?? null,
       crashReason: this.crashReason || undefined,
