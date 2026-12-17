@@ -27,9 +27,19 @@ const VIEWS = [
 ] as const
 
 const MAX_SCALE = 2
+const SETTLE_MS = 160
 
-const pixelSize = (css: number) =>
-  Math.min(2560, Math.max(64, Math.round(css * Math.min(MAX_SCALE, globalThis.devicePixelRatio || 1))))
+const pixels = (css: number) => Math.min(2560, Math.max(64, Math.round(css)))
+
+// `full` is as sharp as the screen. `moving` is what the camera gets while it moves: a quarter of
+// the pixels on a dense screen, which keeps the picture close to the hand.
+const sizesOf = ({width, height}: {readonly width: number; readonly height: number}) => {
+  const scale = Math.min(MAX_SCALE, globalThis.devicePixelRatio || 1)
+  return {
+    full: {width: pixels(width * scale), height: pixels(height * scale)},
+    moving: {width: pixels(width), height: pixels(height)},
+  }
+}
 
 const withoutCamera = (request: FrameRequestInput): FrameRequestInput => {
   const next: {-readonly [K in keyof FrameRequestInput]: FrameRequestInput[K]} = {...request}
@@ -104,6 +114,8 @@ export function Viewport({session}: {readonly session: string}) {
   const orbitRef = useRef<Orbit | undefined>(undefined)
   const dragRef = useRef<{readonly x: number; readonly y: number; readonly pan: boolean} | undefined>(undefined)
   const frameRef = useRef<number | undefined>(undefined)
+  const sizesRef = useRef<ReturnType<typeof sizesOf> | undefined>(undefined)
+  const settleRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const requestRef = useRef(request)
   useLayoutEffect(() => {
     requestRef.current = request
@@ -120,7 +132,13 @@ export function Viewport({session}: {readonly session: string}) {
     frameRef.current = requestAnimationFrame(() => {
       frameRef.current = undefined
       const orbit = orbitRef.current
-      if (orbit !== undefined) send({...requestRef.current, camera: cameraFromOrbit(orbit)})
+      if (orbit === undefined) return
+      send({...requestRef.current, ...sizesRef.current?.moving, camera: cameraFromOrbit(orbit)})
+      clearTimeout(settleRef.current)
+      settleRef.current = setTimeout(
+        () => actions.current.send({...requestRef.current, ...sizesRef.current?.full}),
+        SETTLE_MS,
+      )
     })
   }
 
@@ -136,20 +154,20 @@ export function Viewport({session}: {readonly session: string}) {
     let first = true
     const observer = new ResizeObserver(([entry]) => {
       if (entry === undefined) return
-      const width = pixelSize(entry.contentRect.width)
-      const height = pixelSize(entry.contentRect.height)
-      const current = requestRef.current
+      const before = sizesRef.current?.full
+      const sizes = sizesOf(entry.contentRect)
+      sizesRef.current = sizes
       if (first) {
         first = false
-        const next = {...current, width, height}
+        const next = {...requestRef.current, ...sizes.full}
         requestRef.current = next
         setRequest(next)
         setReady(true)
         return
       }
-      if (Math.abs((current.width ?? 0) - width) < 8 && Math.abs((current.height ?? 0) - height) < 8) return
+      if (before?.width === sizes.full.width && before.height === sizes.full.height) return
       clearTimeout(timer)
-      timer = setTimeout(() => actions.current.send({...requestRef.current, width, height}), 140)
+      timer = setTimeout(() => actions.current.send({...requestRef.current, ...sizesRef.current?.full}), 140)
     })
     observer.observe(element)
     return () => {
@@ -161,6 +179,7 @@ export function Viewport({session}: {readonly session: string}) {
   useEffect(
     () => () => {
       if (frameRef.current !== undefined) cancelAnimationFrame(frameRef.current)
+      clearTimeout(settleRef.current)
     },
     [],
   )
