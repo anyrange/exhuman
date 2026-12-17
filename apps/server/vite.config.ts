@@ -11,7 +11,9 @@ export default defineConfig({
           name: 'integration',
           include: ['test/integration/*.test.ts'],
           environment: 'node',
-          // One daemon at a time: the files share the user's exh daemon.
+          // Each file runs its own daemon in a temporary EXH_HOME unless EXH_HOME is set;
+          // one at a time, because they share the GPU.
+          setupFiles: ['test/integration/isolate.ts'],
           fileParallelism: false,
           testTimeout: 600_000,
           hookTimeout: 180_000,
