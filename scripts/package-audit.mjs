@@ -49,8 +49,10 @@ const stale=new Set(entries.flatMap(([key])=>{
 const privatePaths=[
   /(^|\/)(?:\.git|\.auth|PrivateAssets|Addons|Runtime\/(?:dna|head|epic|motion|posing|studio)|Tables)(\/|$)/i,
   /^(?:projects|backups?|private|references|research|studies|exports|renders)\//i,
+  // exhuman state, goldens and outputs: EXH_HOME folders and anything rendered or exported from the character.
+  /(^|\/)(?:\.exh-home|\.exhuman|goldens|renders|exports)(\/|$)/i,
   /(^|\/)(?:\.env(?:\..*)?|\.envrc|\.npmrc|\.netrc|api-keys\.json|credentials\.json|service-account[^/]*\.json|storageState\.json|Commit\.gitdeps\.xml)$/i,
-  /\.(?:pem|key|p12|pfx|task|safetensors|ckpt|pt|pth|onnx|uasset|uexp|ubulk|npz|npy|obj|fmr|fmo|r8|dna|body|humanoit|forma|ultrahuman|skin|ao|hair|data|pca|mesh|binary|glb|gltf|fbx|blend|rar|tar|gz|tgz|7z|zip)$/i,
+  /\.(?:pem|key|p12|pfx|task|safetensors|ckpt|pt|pth|onnx|uasset|uexp|ubulk|npz|npy|obj|fmr|fmo|r8|dna|body|exhuman|humanoit|forma|ultrahuman|skin|ao|hair|data|pca|mesh|binary|glb|gltf|fbx|blend|rar|tar|gz|tgz|7z|zip)$/i,
   /stocking-(?:tears(?:-low)?|weave|folds)(?:-[\w-]+)?\.(?:bin|png|js)$|head\/tissue\/atlas\/mesh\.js$/i
 ]
 const forbidden=name=>privatePaths.some(pattern=>pattern.test(name))||stale.has(name)
