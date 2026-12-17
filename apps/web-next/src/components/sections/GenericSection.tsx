@@ -2,16 +2,20 @@ import { findCommand, type KnownCommandName } from "@exhuman/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { ChevronRight } from "lucide-react";
+import { lazy, Suspense } from "react";
 import { ErrorCallout } from "~/components/common/ErrorCallout";
 import { ValueView } from "~/components/common/ValueView";
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible";
-import { CommandRunner } from "~/forms/CommandRunner";
 import { useQuery } from "~/hooks/useCommand";
 import { describeError, errorMessage } from "~/rpc/errors";
 import { PanelGroup, PlaceholderRows, SectionBody, SectionPanel } from "~/shell/SectionPanel";
 import { sectionById } from "~/shell/sections";
+
+const CommandRunner = lazy(() =>
+  import("~/forms/CommandRunner").then((module) => ({ default: module.CommandRunner })),
+);
 
 function ParamsView({
   name,
@@ -53,12 +57,14 @@ function CommandCard({
         </span>
       </CollapsibleTrigger>
       <CollapsibleContent className="px-3 pt-1 pb-3">
-        <CommandRunner
-          command={command}
-          session={session}
-          site={`section:${command.name}`}
-          compact
-        />
+        <Suspense fallback={<PlaceholderRows count={2} />}>
+          <CommandRunner
+            command={command}
+            session={session}
+            site={`section:${command.name}`}
+            compact
+          />
+        </Suspense>
       </CollapsibleContent>
     </Collapsible>
   );

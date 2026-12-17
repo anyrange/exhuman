@@ -25,7 +25,30 @@ export default defineConfig({
     fs: { allow: [here("."), here("../../packages/contracts")] },
   },
   preview: { port: Number(process.env.PORT ?? 6421), strictPort: true, host: "127.0.0.1" },
-  build: { target: "es2023", sourcemap: true },
+  build: {
+    target: "es2023",
+    sourcemap: true,
+    rolldownOptions: {
+      output: {
+        // An entry-aware chunk is named after every screen that uses it; the first part is enough.
+        chunkFileNames: ({ name }) => `assets/${name.split("~")[0]}-[hash].js`,
+        // Libraries change less often than the app, so they get files of their own that stay
+        // cached. Entry-aware groups keep what only a later screen needs out of the first load.
+        codeSplitting: {
+          groups: [
+            { name: "react", test: /node_modules\/(react|react-dom|scheduler)\//, priority: 2 },
+            {
+              name: "effect",
+              test: /node_modules\/(effect|@effect\/atom-react)\/|packages\/contracts\//,
+              priority: 1,
+              entriesAware: true,
+              entriesAwareMergeThreshold: 20_000,
+            },
+          ],
+        },
+      },
+    },
+  },
   test: {
     include: ["src/**/*.test.{ts,tsx}", "test/**/*.test.{ts,tsx}"],
     environment: "node",
