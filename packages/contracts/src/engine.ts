@@ -1,0 +1,177 @@
+import * as Schema from "effect/Schema";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import { TextureResolution } from "./commands/output.ts";
+import { GpuMode } from "./daemon.ts";
+import {
+  EngineBusy,
+  EngineFailure,
+  FeatureUnavailable,
+  InvalidInput,
+  SetupRequired,
+} from "./errors.ts";
+import {
+  Camera,
+  CommandName,
+  Crop,
+  EditorState,
+  EncodedImage,
+  HexColor,
+  ImageFormat,
+  ViewAngle,
+  Viewpoint,
+} from "./primitives.ts";
+import { Preset } from "./session.ts";
+
+export const ENGINE_PROTOCOL = 1;
+
+export const EngineError = Schema.Union([
+  InvalidInput,
+  FeatureUnavailable,
+  SetupRequired,
+  EngineFailure,
+  EngineBusy,
+]);
+export type EngineError = typeof EngineError.Type;
+
+export const EngineHello = Schema.Struct({
+  protocol: Schema.Literal(ENGINE_PROTOCOL),
+  renderer: Schema.String,
+  vendor: Schema.String,
+  gpuMode: Schema.optionalKey(GpuMode),
+  version: Schema.optionalKey(Schema.String),
+});
+export type EngineHello = typeof EngineHello.Type;
+
+export const RenderRequest = Schema.Struct({
+  view: ViewAngle,
+  crop: Crop,
+  camera: Schema.optionalKey(Camera),
+  width: Schema.Int.check(Schema.isBetween({ minimum: 64, maximum: 4096 })),
+  height: Schema.Int.check(Schema.isBetween({ minimum: 64, maximum: 4096 })),
+  transparent: Schema.Boolean,
+  background: Schema.optionalKey(HexColor),
+  format: ImageFormat,
+  quality: Schema.optionalKey(Schema.Finite.check(Schema.isBetween({ minimum: 0.3, maximum: 1 }))),
+});
+export type RenderRequest = typeof RenderRequest.Type;
+
+export const RenderedImage = Schema.Struct({
+  image: EncodedImage,
+  camera: Viewpoint,
+});
+export type RenderedImage = typeof RenderedImage.Type;
+
+export const SheetTile = Schema.Struct({ label: Schema.String, image: EncodedImage });
+
+export const SheetRequest = Schema.Struct({
+  tiles: Schema.Array(SheetTile).check(Schema.isBetweenLength(1, 16)),
+  columns: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 })),
+  tileWidth: Schema.Int.check(Schema.isBetween({ minimum: 64, maximum: 2048 })),
+  tileHeight: Schema.Int.check(Schema.isBetween({ minimum: 64, maximum: 2048 })),
+});
+export type SheetRequest = typeof SheetRequest.Type;
+
+export const ENGINE_EXPORT_FORMATS = [
+  "glb",
+  "obj",
+  "animation",
+  "csv",
+  "maps",
+  "faceMaps",
+  "assembly",
+] as const;
+export const EngineExportFormat = Schema.Literals(ENGINE_EXPORT_FORMATS);
+export type EngineExportFormat = typeof EngineExportFormat.Type;
+
+export const ExportedFile = Schema.Struct({
+  name: Schema.String,
+  bytes: Schema.Uint8Array,
+  notices: Schema.Array(Schema.String),
+});
+export type ExportedFile = typeof ExportedFile.Type;
+
+export const ProjectFile = Schema.Struct({
+  name: Schema.String,
+  bytes: Schema.Uint8Array,
+});
+export type ProjectFile = typeof ProjectFile.Type;
+
+export const EngineHelloRpc = Rpc.make("Engine.Hello", {
+  payload: { protocol: Schema.Literal(ENGINE_PROTOCOL) },
+  success: EngineHello,
+  error: EngineError,
+});
+
+export const EngineIdleRpc = Rpc.make("Engine.Idle", { error: EngineError });
+
+export const DocumentGetRpc = Rpc.make("Document.Get", {
+  success: Schema.Struct({ state: EditorState }),
+  error: EngineError,
+});
+
+export const DocumentRestoreRpc = Rpc.make("Document.Restore", {
+  payload: { state: EditorState },
+  error: EngineError,
+});
+
+export const DocumentResetRpc = Rpc.make("Document.Reset", {
+  payload: { preset: Preset },
+  error: EngineError,
+});
+
+export const CommandRunRpc = Rpc.make("Command.Run", {
+  payload: {
+    command: CommandName,
+    input: Schema.Unknown.annotate({
+      description: "The command's decoded input, as the daemon validated it",
+    }),
+  },
+  success: Schema.Struct({ output: Schema.Unknown }),
+  error: EngineError,
+});
+
+export const RenderStillRpc = Rpc.make("Render.Still", {
+  payload: RenderRequest,
+  success: RenderedImage,
+  error: EngineError,
+});
+
+export const RenderSheetRpc = Rpc.make("Render.Sheet", {
+  payload: SheetRequest,
+  success: EncodedImage,
+  error: EngineError,
+});
+
+export const ExportFileRpc = Rpc.make("Export.File", {
+  payload: {
+    format: EngineExportFormat,
+    resolution: Schema.optionalKey(TextureResolution),
+  },
+  success: ExportedFile,
+  error: EngineError,
+});
+
+export const ProjectSaveRpc = Rpc.make("Project.Save", {
+  success: ProjectFile,
+  error: EngineError,
+});
+
+export const ProjectOpenRpc = Rpc.make("Project.Open", {
+  payload: { bytes: Schema.Uint8Array },
+  error: EngineError,
+});
+
+export const EngineRpcs = RpcGroup.make(
+  EngineHelloRpc,
+  EngineIdleRpc,
+  DocumentGetRpc,
+  DocumentRestoreRpc,
+  DocumentResetRpc,
+  CommandRunRpc,
+  RenderStillRpc,
+  RenderSheetRpc,
+  ExportFileRpc,
+  ProjectSaveRpc,
+  ProjectOpenRpc,
+);
