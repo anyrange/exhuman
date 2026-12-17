@@ -38,6 +38,7 @@ import {anatomy} from '../head/anatomy.js'
 import {lashDefaults} from '../portrait/head-properties.js'
 import {packWardrobe} from '../clothing/wardrobe.js'
 import {Color} from 'three'
+import {setClock} from '../platform/clock.js'
 
 // The user accepts the publisher terms with `exh setup --accept-terms`; exhuman
 // returns the notice with every covered export instead of opening this dialog.
@@ -69,6 +70,16 @@ export function findControl(list,key,kind='control'){
 }
 export const round=(v,d=2)=>Number.isFinite(v)?Math.round(v*10**d)/10**d:v
 
+// Small seeded generator (mulberry32) for the preview effects that draw random numbers.
+function seeded(seed){
+  return ()=>{
+    seed=seed+0x6d2b79f5|0
+    let t=Math.imul(seed^seed>>>15,1|seed)
+    t=t+Math.imul(t^t>>>7,61|t)^t
+    return ((t^t>>>14)>>>0)/4294967296
+  }
+}
+
 const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()))
 const tick=()=>new Promise(resolve=>setTimeout(resolve,20))
 
@@ -95,6 +106,13 @@ export function install(ctx){
     return click.call(this)
   }
   try{sessionStorage.setItem(exportConsentKey,'accepted')}catch{}
+  // Determinism: the same edits must give the same pixels on every run.
+  // Each surface update is a whole second after the previous one, so foot
+  // pressure recovery is always settled instead of following wall time.
+  let second=0
+  setClock(()=>second+=1)
+  // Eye glances and blinks draw their pattern from a seed when motion starts.
+  ctx.eyes?.seed?.(seeded(0x65786875))
   // The viewport fills the page, so the page size sets the render aspect.
   const style=document.createElement('style')
   style.textContent='.canvas-host{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:2147483000}'
@@ -116,6 +134,7 @@ export function install(ctx){
     if(ctx.pending)return 'An edit is in progress.'
     if(ctx.clothing?.baking)return 'Clothing bake running.'
     if(ctx.motion?.loading)return 'Animation clip loading.'
+    if(ctx.stage?.figure?.studio?.settling)return 'Hair is settling.'
   }
   async function idle(timeout=180000){
     const start=performance.now()
@@ -197,7 +216,9 @@ export function install(ctx){
     let canvas
     try{
       if(transparent)for(const floor of floors)floor.visible=false
-      canvas=photo(ctx,Infinity,false,clear,Math.max(width,height))
+      // Renders hold the eyes at rest like exports do, so playback timing never shows.
+      const shoot=()=>photo(ctx,Infinity,false,clear,Math.max(width,height))
+      canvas=ctx.eyes?await ctx.eyes.still(shoot):shoot()
     }finally{
       floors.forEach((floor,i)=>floor.visible=shown[i])
       stage.render()

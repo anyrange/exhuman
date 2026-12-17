@@ -5,7 +5,7 @@ import './gaze.css'
 // One playback clock per editor. Mode belongs to the viewport, never to
 // the editable face. A new project or an export can suspend the preview.
 export function eyePlayback(canvas,draw){
-  let mode='off',lastMode='idle',step,raf=0,last=0,paused=0,point=null,host
+  let mode='off',lastMode='idle',step,raf=0,last=0,paused=0,point=null,host,random=Math.random
   const quick=tool('Eye','Animate eyes',()=>set(mode==='off'?lastMode:'off'),'puck eye-toggle')
   const modes=choose('Eye motion',[['off','Off'],['idle','Idle'],['follow','Follow cursor']],mode,set,'eye-modes')
   const control=div('eye-playback',span('','Eye motion'),modes)
@@ -46,7 +46,7 @@ export function eyePlayback(canvas,draw){
   }
   function set(value){
     if(value===mode||!['idle','follow','off'].includes(value))return
-    if(mode==='off')step=eyeMotion(Math.floor(Math.random()*0xffffffff))
+    if(mode==='off')step=eyeMotion(Math.floor(random()*0xffffffff))
     mode=value
     if(mode!=='off')lastMode=mode
     sync();reset()
@@ -58,5 +58,5 @@ export function eyePlayback(canvas,draw){
   }
   document.addEventListener('visibilitychange',()=>{if(mode!=='off')reset()})
   sync()
-  return {control,quick,set,still,get mode(){return mode}}
+  return {control,quick,set,still,seed(fn){random=fn},get mode(){return mode}}
 }

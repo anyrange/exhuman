@@ -434,6 +434,8 @@ export function hairStudio(body,parent){
     get contact(){return contact},get scalp(){return scalp},get stats(){return stats},
     get source(){return source},get view(){return view},get asset(){return asset},
     get styled(){return current},get base(){return base},get colliders(){return colliders},
-    get mode(){return mode},get simulation(){return physics}}
+    get mode(){return mode},get simulation(){return physics},
+    // A lock bake is scheduled or running, or a strand test is still settling (wind never settles).
+    get settling(){return root.visible&&(wantsLocks()&&session.pending||!!physics&&!live&&!look?.groom?.wind)}}
   return api
 }

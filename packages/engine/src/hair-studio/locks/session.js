@@ -106,6 +106,6 @@ export function lockSession(root,ready,prepare=prepareLocks,render=hybridHair){
     signal?.addEventListener('abort',entry.remove,{once:true})
     fn(status)
   }
-  return {ensure,bind,schedule,watch,get status(){return status},get bake(){return bake},get view(){return hybrid},
+  return {ensure,bind,schedule,watch,get status(){return status},get pending(){return !!(timer||job)},get bake(){return bake},get view(){return hybrid},
     dispose(){for(const entry of listeners)entry.remove();bind(null)}}
 }

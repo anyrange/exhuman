@@ -17,6 +17,7 @@ import {createSurface,studioLook} from './fabric.js'
 import {inheritSource} from './material-slots.js'
 import {eyeKeys} from '../portrait/eye-settings.js'
 import {lashDefaults} from '../portrait/head-properties.js'
+import {seconds} from '../platform/clock.js'
 
 // The source switch gates the whole material pass, independently of
 // slot assignment. Keep clothes, pose, camera and authored values unchanged.
@@ -182,7 +183,7 @@ export async function createFigure(body) {
       detailPositions??=new Float32Array(m.positions.length)
       detailNormals??=new Float32Array(m.normals.length)
       detailPositions.set(m.positions)
-      detail?.update({positions:detailPositions,digits:m.digits,time:performance.now()*.001,pressure:m.footPressure??m.dynamics?.pressure,covered:look.fittedStockings||look.closedFootwear})
+      detail?.update({positions:detailPositions,digits:m.digits,time:seconds(),pressure:m.footPressure??m.dynamics?.pressure,covered:look.fittedStockings||look.closedFootwear})
       if(hands?.displaced)hands.update({positions:detailPositions,normal:m.normals})
       if(hands?.displaced){
         // The hand and foot patches are disjoint. Keep authored normals
