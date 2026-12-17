@@ -228,6 +228,9 @@ catalogs:
     '@types/react-dom':
       specifier: 19.3.0
       version: 19.3.0
+    acorn:
+      specifier: 8.19.2
+      version: 8.19.2
     clsx:
       specifier: 2.1.1
       version: 2.1.1
@@ -269,6 +272,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
+      acorn:
+        specifier: 'catalog:'
+        version: 8.19.2
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -375,7 +381,7 @@ importers:
         specifier: 0.10.35
         version: 0.10.35
       acorn:
-        specifier: 8.19.2
+        specifier: 'catalog:'
         version: 8.19.2
       clsx:
         specifier: 'catalog:'

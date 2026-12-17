@@ -17,10 +17,12 @@
     "licenses:generate": "node scripts/licenses.mjs",
     "licenses:check": "node scripts/licenses.mjs --check",
     "packages:audit": "node scripts/package-audit.mjs",
-    "packages:snapshot": "node scripts/package-audit.mjs snapshot"
+    "packages:snapshot": "node scripts/package-audit.mjs snapshot",
+    "check:equivalence": "node scripts/equivalence/run.mjs"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "acorn": "catalog:",
     "typescript": "catalog:"
   }
 }
