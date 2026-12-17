@@ -1,8 +1,8 @@
+import type { DetailControl, DetailRegion, MuscleDefinition } from "@exhuman/contracts";
 import { useState } from "react";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { useCommand } from "~/hooks/useCommand";
 import { PanelGroup } from "~/shell/SectionPanel";
-import type { DetailControl, DetailRegion, MuscleDefinition } from "./params";
 import { TapeSlider } from "./TapeSlider";
 import { useLiveEdit } from "./useLiveEdit";
 
@@ -124,7 +124,7 @@ export function MuscleDefinitionPanel({ definition }: { readonly definition: Mus
       <div className="flex flex-col gap-1.5">
         <TapeSlider
           label="Muscle definition"
-          value={definition.value ?? definition.min}
+          value={definition.value}
           min={definition.min}
           max={definition.max}
           step={1}
