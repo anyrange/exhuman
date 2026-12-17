@@ -170,13 +170,27 @@ describe('event log reducer', () => {
   it('bumps snapshot and session counters', () => {
     const log = reduce([
       {type: 'snapshot.created', session: 'hero', at, revision: 1, name: 'a'},
-      command({command: 'snapshot.delete', readOnly: true, input: {name: 'a'}}),
+      {type: 'snapshot.deleted', session: 'hero', at, revision: 1, name: 'a'},
+      command({command: 'snapshot.list', readOnly: true, input: {}}),
       command({command: 'session.open', session: null, input: {name: 'b'}}),
       {type: 'session.closed', session: 'b', at, revision: 0},
     ])
     expect(sessionTrack(log, 'hero').snapshotsSeq).toBe(2)
     expect(log.sessionsSeq).toBe(2)
     expect(sessionTrack(log, 'b').live).toBe(false)
+  })
+
+  it('counts clip changes, and goes offline until the next hello', () => {
+    const hello = {type: 'hello', session: null, at} as const
+    const played = reduce([
+      hello,
+      {type: 'playback.changed', session: 'hero', at, revision: 1, clip: {id: 'Idle', time: 1, playing: false}},
+    ])
+    expect(sessionTrack(played, 'hero').playbackSeq).toBe(1)
+    const lost = reduceEvent(played, {type: 'lost'})
+    expect(lost.connectedAt).toBeUndefined()
+    expect(reduceEvent(lost, {type: 'lost'})).toBe(lost)
+    expect(reduceEvent(lost, hello)).toMatchObject({connectedAt: at, connections: 2})
   })
 
   it('reads the sessions again after a save, which moves the saved path', () => {

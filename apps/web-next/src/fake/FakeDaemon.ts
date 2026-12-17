@@ -519,6 +519,7 @@ const make = (options: FakeOptions) =>
           case 'session.save': {
             const save = input as CommandInputDecoded<'session.save'>
             const bytes = new TextEncoder().encode(JSON.stringify(record.state))
+            const replaced = files.has(save.path)
             files.set(save.path, bytes)
             projects.set(save.path, {
               preset: record.preset,
@@ -527,7 +528,7 @@ const make = (options: FakeOptions) =>
             })
             record.savedPath = save.path
             return {
-              output: {path: save.path, bytes: bytes.length, stateHash: hashState(record.state)},
+              output: {path: save.path, bytes: bytes.length, stateHash: hashState(record.state), replaced},
             }
           }
           case 'undo':
@@ -616,6 +617,13 @@ const make = (options: FakeOptions) =>
             }
             if (command.name === 'snapshot.delete') {
               record.snapshots.delete(name)
+              yield* publish({
+                type: 'snapshot.deleted',
+                session: record.name,
+                at,
+                revision: revision(record.revision),
+                name,
+              })
               return {output: {deleted: true}}
             }
             if (command.name === 'snapshot.diff') {
@@ -625,10 +633,15 @@ const make = (options: FakeOptions) =>
             }
             const before = cloneState(record.state)
             record.state = cloneState(snapshot.state)
-            return {
-              output: {name, stateHash: hashState(record.state), exact: true},
-              change: yield* journal(record, command.name, request, before),
-            }
+            const change = yield* journal(record, command.name, request, before)
+            yield* publish({
+              type: 'snapshot.restored',
+              session: record.name,
+              at,
+              revision: revision(record.revision),
+              name,
+            })
+            return {output: {name, stateHash: hashState(record.state), exact: true}, change}
           }
           case 'run': {
             const batch = input as CommandInputDecoded<'run'>
@@ -680,7 +693,18 @@ const make = (options: FakeOptions) =>
             new TextEncoder().encode(`exhuman fake export\nsession: ${record.name}\nrevision: ${record.revision}\n`),
           )
         }
-        if (!command.readOnly && !command.journaled) yield* wakeViewers(record.name)
+        // Of the page commands, only animation.play and animation.stop change the view alone.
+        if (!command.readOnly && !command.journaled) {
+          const {playback} = record.state
+          yield* publish({
+            type: 'playback.changed',
+            session: record.name,
+            at,
+            revision: revision(record.revision),
+            clip: playback === null ? null : {id: playback.clip, time: playback.time, playing: playback.playing},
+          })
+          yield* wakeViewers(record.name)
+        }
         return {
           output: output ?? sample(jsonSchema(command.output)),
           ...(command.journaled ? {change: yield* journal(record, command.name, request, before)} : {}),

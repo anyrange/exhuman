@@ -1,6 +1,6 @@
 // Session lifecycle, history, snapshots and batches.
-import {readFile, writeFile} from 'node:fs/promises'
-import {isAbsolute, resolve} from 'node:path'
+import {access, mkdir, readFile, writeFile} from 'node:fs/promises'
+import {dirname, isAbsolute, resolve} from 'node:path'
 import {z} from 'zod'
 import {ExhError} from '../errors.ts'
 import {diffValues, sameState, stateHash} from '../journal.ts'
@@ -181,20 +181,25 @@ export const sessionCommands = [
     mcp: true,
     summary: 'Write the character as a .exhuman project file (a ZIP that Humanoit can also open).',
     description:
-      'The file contains project.json plus any attached assets, exactly as Humanoit\'s "Editable project" export. Reopen with `session.open --path`.',
+      'The file contains project.json plus any attached assets, exactly as Humanoit\'s "Editable project" export. Creates the folder and replaces a file that is there. Reopen with `session.open --path`.',
     input: z.object({path: filePath.describe('Destination .exhuman file')}),
-    output: z.object({path: z.string(), bytes: z.number(), stateHash: z.string()}),
+    output: z.object({path: z.string(), bytes: z.number(), stateHash: z.string(), replaced: z.boolean()}),
     positional: ['path'],
     examples: [{cli: '--session hero session.save ./hero.exhuman'}],
     async run(env, input) {
       const path = abs(input.path, env.cwd)
       const {base64} = (await env.page((h: any) => h.saveProject())) as {base64: string}
       const bytes = Buffer.from(base64, 'base64')
+      const replaced = await access(path).then(
+        () => true,
+        () => false,
+      )
+      await mkdir(dirname(path), {recursive: true})
       await writeFile(path, bytes)
       env.session.meta.savedPath = path
       env.services.files.add(path)
       await env.session.persist()
-      return {path, bytes: bytes.length, stateHash: stateHash(env.session.state)}
+      return {path, bytes: bytes.length, stateHash: stateHash(env.session.state), replaced}
     },
   }),
   command({
@@ -341,6 +346,7 @@ export const sessionCommands = [
       const snap = env.session.journal.snapshots.get(input.name)
       if (!snap) throw noSnapshot(input.name)
       await env.session.restoreState(snap.state)
+      env.session.emit('snapshot.restored', {name: snap.name})
       const now = env.session.state
       return {name: snap.name, stateHash: stateHash(now), exact: sameState(now, snap.state)}
     },
@@ -358,6 +364,7 @@ export const sessionCommands = [
     async run(env, input) {
       const deleted = env.session.journal.snapshots.delete(input.name)
       await env.session.persist()
+      if (deleted) env.session.emit('snapshot.deleted', {name: input.name})
       return {deleted}
     },
   }),

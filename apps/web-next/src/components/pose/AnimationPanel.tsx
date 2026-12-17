@@ -17,8 +17,8 @@ const START = {value: 0}
 
 export const playbackLine = (playback: Playback) =>
   playback.playing
-    ? `${playback.clip} playing from ${playback.time.toFixed(2)} s`
-    : `${playback.clip} held at ${playback.time.toFixed(2)} s`
+    ? `${playback.id} playing from ${playback.time.toFixed(2)} s`
+    : `${playback.id} held at ${playback.time.toFixed(2)} s`
 
 export function AnimationPanel({playback}: {readonly playback: Playback | undefined}) {
   const clips = useCatalog('clips')
@@ -26,8 +26,8 @@ export function AnimationPanel({playback}: {readonly playback: Playback | undefi
   const send = useSend('animation:time')
   const play = useAction('animation:play')
   const stop = useAction('animation:stop')
-  const clip = playback?.clip ?? picked ?? clips.rows[0]?.id
-  const seconds = clips.rows.find(entry => entry.id === clip)?.seconds ?? FALLBACK_SECONDS
+  const clip = playback?.id ?? picked ?? clips.rows[0]?.id
+  const seconds = playback?.seconds ?? clips.rows.find(entry => entry.id === clip)?.seconds ?? FALLBACK_SECONDS
   const time = Math.min(playback?.time ?? 0, seconds)
   const problem = play.problem ?? stop.problem
   const off = clip === undefined || problem?.unavailable === true
@@ -87,9 +87,9 @@ export function AnimationPanel({playback}: {readonly playback: Playback | undefi
           <Square data-icon="inline-start" />
           Stop
         </Button>
-        {playback !== undefined ? (
+        {playback?.by !== undefined ? (
           <p className="ml-auto flex items-center gap-2 text-2xs text-muted-foreground" role="status">
-            <SourceMark source={playback.source} client={playback.client} />
+            <SourceMark source={playback.by.source} client={playback.by.client} />
             {playback.playing ? 'started this clip' : 'put this frame up'}
           </p>
         ) : null}

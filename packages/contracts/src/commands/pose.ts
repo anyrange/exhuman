@@ -194,6 +194,73 @@ const DigitsOutput = Schema.Struct({
   }),
 })
 
+export const JointState = Schema.Struct({
+  id: Schema.String,
+  label: Schema.String,
+  side: Schema.NullOr(Schema.Literals(['left', 'right'])),
+  common: Schema.Boolean.annotate({description: 'One of the joints the editor offers by name'}),
+  rotation: Vec3.annotate({description: '[x,y,z] degrees on top of the pose'}),
+  translation: Vec3.annotate({description: '[x,y,z] cm on top of the pose'}),
+})
+export type JointState = typeof JointState.Type
+
+export const DigitState = Schema.Struct({
+  key: Schema.String,
+  label: Schema.String,
+  group: Schema.String,
+  unit: Schema.String,
+  min: Schema.Finite,
+  max: Schema.Finite,
+  step: Schema.Finite,
+  left: Schema.Finite,
+  right: Schema.Finite,
+})
+export type DigitState = typeof DigitState.Type
+
+export const DigitPreset = Schema.Struct({
+  id: Schema.String,
+  label: Schema.String,
+  values: Schema.Record(Schema.String, Schema.Finite).annotate({description: 'Every other control goes to 0'}),
+})
+export type DigitPreset = typeof DigitPreset.Type
+
+export const DigitParams = Schema.Struct({
+  controls: Schema.Array(DigitState),
+  presets: Schema.Array(DigitPreset),
+})
+export type DigitParams = typeof DigitParams.Type
+
+export const ClipState = Schema.Struct({
+  id: Schema.String,
+  time: Schema.Finite,
+  seconds: Schema.NullOr(Schema.Finite).annotate({description: 'Length of the clip'}),
+  playing: Schema.Boolean,
+})
+export type ClipState = typeof ClipState.Type
+
+export const poseParams = defineCommand({
+  name: 'pose.params',
+  group: 'pose',
+  scope: 'session',
+  runsIn: 'page',
+  readOnly: true,
+  summary: 'The pose with its strength, the adjusted joints, every hand and foot control, and the clip on show.',
+  description:
+    'Everything pose.set, pose.joint, hands.set, feet.set and animation.play accept, with current values. joints has the common joints and any other that was adjusted: rotation in degrees, translation in cm.',
+  input: Schema.Struct({}),
+  output: Schema.Struct({
+    pose: Schema.String,
+    amount: Schema.Finite,
+    correctives: Schema.Boolean,
+    offsets: Schema.Boolean.annotate({description: 'The pose carries offsets of its own, which pose.clear removes'}),
+    joints: Schema.Array(JointState),
+    hands: DigitParams,
+    feet: DigitParams,
+    clip: Schema.NullOr(ClipState).annotate({description: 'What animation.play put up; null shows the pose'}),
+  }),
+  examples: [{cli: '--session hero pose.params'}],
+})
+
 export const poseSet = defineCommand({
   name: 'pose.set',
   group: 'pose',
@@ -229,7 +296,7 @@ export const poseJoint = defineCommand({
   readOnly: false,
   summary: 'Rotate a joint (degrees, local XYZ) on top of the pose; optionally mirror to the other side.',
   description:
-    'Joints: head, neck_01, spine_04 (chest), spine_02, pelvis, and clavicle/upperarm/lowerarm/hand/thigh/calf/foot/ball with _l/_r, plus any rig joint name. --translation (cm) moves a joint.',
+    'Joints: head, neck_01, spine_04 (chest), spine_02, pelvis, and clavicle/upperarm/lowerarm/hand/thigh/calf/foot/ball with _l/_r, plus any rig joint name. --translation (cm) moves a joint. --mirror copies the rotation to the other side, not the translation.',
   input: Schema.Struct({
     joint: Schema.String,
     rotation: Schema.optionalKey(Schema.Tuple([Degrees, Degrees, Degrees]).annotate({description: '[x,y,z] degrees'})),
@@ -333,4 +400,13 @@ export const animationStop = defineCommand({
   examples: [{cli: '--session hero animation.stop'}],
 })
 
-export const poseCommands = [poseSet, poseJoint, poseClear, handsSet, feetSet, animationPlay, animationStop] as const
+export const poseCommands = [
+  poseParams,
+  poseSet,
+  poseJoint,
+  poseClear,
+  handsSet,
+  feetSet,
+  animationPlay,
+  animationStop,
+] as const

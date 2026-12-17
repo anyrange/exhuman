@@ -1,52 +1,74 @@
-import {HAND_CONTROLS, HAND_PRESETS, POSE_JOINTS} from '@exhuman/contracts'
-import * as Result from 'effect/Result'
+import {HAND_CONTROLS, HAND_PRESETS, POSE_JOINTS, type Vec3} from '@exhuman/contracts'
 import {describe, expect, it} from 'vite-plus/test'
 import type {ActivityEntry} from '~/state/eventLog'
 import {FIGURES, figurePoints} from './figure'
 import {digitValue, setKeys} from '~/components/digits/digits'
 import {playbackOf} from './playback'
-import {activePreset, adjustedJoints, changedNames, decodePoseState, hasAdjustments, withAxis} from './state'
+import {
+  activePreset,
+  adjustedJoints,
+  changedNames,
+  hasAdjustments,
+  poseState,
+  withAxis,
+  ZERO,
+  type PoseParams,
+} from './state'
 
-const raw = {
+const digits = (values: Readonly<Record<string, readonly [left: number, right: number]>>) => ({
+  controls: HAND_CONTROLS.map(control => {
+    const [left, right] = values[control.key] ?? [0, 0]
+    return {...control, step: 1, left, right}
+  }),
+  presets: [],
+})
+
+const joint = (id: string, rotation: Vec3, translation: Vec3) => ({
+  id,
+  label: id,
+  side: null,
+  common: true,
+  rotation,
+  translation,
+})
+
+const params: PoseParams = {
   pose: 'relaxed',
   amount: 80,
   correctives: true,
-  angles: {head: [0, 10, 0]},
-  translations: {head: [0, 0.01, 0], hand_l: [0.02, 0, 0]},
-  poseOffsets: null,
-  digits: {grip: 40, left: {}, right: {grip: 0}},
-  look: '<12 keys>',
+  offsets: false,
+  joints: [joint('head', [0, 10, 0], [0, 1, 0]), joint('neck_01', ZERO, ZERO), joint('hand_l', ZERO, [2, 0, 0])],
+  hands: digits({grip: [40, 0]}),
+  feet: {controls: [], presets: []},
+  clip: null,
 }
 
 const HAND_KEYS = HAND_CONTROLS.map(control => control.key)
+const PRESETS = Object.entries(HAND_PRESETS).map(([id, values]) => ({id, values}))
 
 describe('pose state', () => {
-  it('decodes the pruned editor state and ignores the rest of it', () => {
-    const state = Result.getOrThrow(decodePoseState(raw))
-    expect(state).not.toHaveProperty('look')
+  it('keeps the joints that were adjusted', () => {
+    const state = poseState(params)
     expect(adjustedJoints(state)).toEqual(['head', 'hand_l'])
+    expect(state.angles).toEqual({head: [0, 10, 0]})
     expect(hasAdjustments(state)).toBe(true)
+    expect(hasAdjustments(poseState({...params, joints: []}))).toBe(false)
+    expect(hasAdjustments(poseState({...params, joints: [], offsets: true}))).toBe(true)
   })
 
-  it('says what it could not read', () => {
-    const failed = decodePoseState({...raw, amount: 'lots'})
-    expect(Result.isFailure(failed) && failed.failure).toContain('amount')
-  })
-
-  it('lets a side overrule the shared digit value, zero included', () => {
-    const {digits} = Result.getOrThrow(decodePoseState(raw))
+  it('reads each hand by itself', () => {
+    const {digits} = poseState(params)
     expect(digitValue(digits, 'left', 'grip')).toBe(40)
     expect(digitValue(digits, 'right', 'grip')).toBe(0)
-    expect(digitValue(digits, 'left', 'pinch')).toBe(0)
     expect(setKeys(digits, 'both', HAND_KEYS)).toEqual(['grip'])
     expect(setKeys(digits, 'right', HAND_KEYS)).toEqual([])
   })
 
   it('recognises every hand preset from its values', () => {
     for (const [id, values] of Object.entries(HAND_PRESETS))
-      expect(activePreset({left: {}, right: {}, ...values}, 'both', HAND_CONTROLS, HAND_PRESETS)).toBe(id)
-    expect(activePreset({left: {}, right: {}}, 'both', HAND_CONTROLS, HAND_PRESETS)).toBe('neutral')
-    expect(activePreset({left: {}, right: {}, grip: 1}, 'both', HAND_CONTROLS, HAND_PRESETS)).toBeUndefined()
+      expect(activePreset({left: {}, right: {}, ...values}, 'both', HAND_CONTROLS, PRESETS)).toBe(id)
+    expect(activePreset({left: {}, right: {}}, 'both', HAND_CONTROLS, PRESETS)).toBe('neutral')
+    expect(activePreset({left: {}, right: {}, grip: 1}, 'both', HAND_CONTROLS, PRESETS)).toBeUndefined()
   })
 
   it('changes one axis and keeps the others', () => {
@@ -74,40 +96,19 @@ const entry = (seq: number, command: string, input: unknown, rest: Partial<Activ
   ...rest,
 })
 
-describe('playback from the event log', () => {
+describe('the clip on show', () => {
+  const clip = {id: 'Idle', time: 1.5, seconds: 8, playing: true}
   const play = entry(1, 'animation.play', {clip: 'Idle', time: 1.5, play: true})
 
-  it('reports the newest clip and who put it up', () => {
-    expect(playbackOf([play], 'hero')).toEqual({
-      clip: 'Idle',
-      time: 1.5,
-      playing: true,
-      source: 'cli',
-      client: 'cli',
-    })
-    expect(playbackOf([play], 'other')).toBeUndefined()
+  it('names who put it up, when this page saw it', () => {
+    const edit = entry(2, 'body.set', {values: {waist: 70}})
+    expect(playbackOf(clip, [edit, play], 'hero')).toEqual({...clip, by: {source: 'cli', client: 'cli'}})
+    expect(playbackOf(clip, [play], 'other')).toEqual({...clip, by: undefined})
+    expect(playbackOf(clip, [], 'hero')?.by).toBeUndefined()
   })
 
-  it('ends with a stop, a new pose or anything that rebuilds the figure', () => {
-    for (const [command, input] of [
-      ['animation.stop', {}],
-      ['pose.set', {pose: 't'}],
-      ['undo', {}],
-      ['redo', {}],
-      ['snapshot.restore', {name: 'a'}],
-      ['session.reset', {}],
-    ] as const)
-      expect(playbackOf([entry(2, command, input), play], 'hero'), command).toBeUndefined()
-  })
-
-  it('survives edits that do not change the pose, and failures', () => {
-    const edits = [
-      entry(4, 'animation.stop', {}, {ok: false}),
-      entry(3, 'pose.set', {amount: 50}),
-      entry(2, 'body.set', {values: {waist: 70}}),
-      play,
-    ]
-    expect(playbackOf(edits, 'hero')?.clip).toBe('Idle')
+  it('is what the daemon says, not what the log suggests', () => {
+    expect(playbackOf(null, [play], 'hero')).toBeUndefined()
   })
 })
 

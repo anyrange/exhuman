@@ -48,3 +48,30 @@ test('signed cookies authorize same-origin requests only', async () => {
   const forged = cookie.slice(0, -4) + 'AAAA'
   assert.equal(await ui.cookieAuthorized(request({host, cookie: forged, 'sec-fetch-site': 'same-origin'}), 5880), false)
 })
+
+// Whether or not the UIs are built here: 503 is the page that says how to build them.
+test('the new UI lives below /next/ and never serves a file outside its build', async () => {
+  const ask = async (pathname: string, method = 'HEAD') => {
+    let status = 0
+    let headers: Record<string, unknown> = {}
+    const res = {
+      writeHead: (code: number, values: Record<string, unknown>) => {
+        status = code
+        headers = values
+      },
+      end: () => {},
+    } as any
+    const served = await ui.serveUi({method, headers: {}} as any, res, pathname)
+    return {served, status, type: headers['Content-Type'], cache: headers['Cache-Control']}
+  }
+  for (const page of ['/next', '/next/', '/next/s/hero/hair', '/next/assets/..%2f..%2fpackage.json']) {
+    const answer = await ask(page)
+    assert.equal(answer.served, true, page)
+    assert.ok([200, 503].includes(answer.status), page)
+    assert.match(String(answer.type), /^text\/html/, page)
+    assert.equal(answer.cache, 'no-store', page)
+  }
+  for (const other of ['/next/assets/missing.js', '/nextdoor', '/assets/..%2f..%2fpackage.json', '/v1/health'])
+    assert.equal((await ask(other)).served, false, other)
+  assert.equal((await ask('/next/', 'POST')).served, false)
+})

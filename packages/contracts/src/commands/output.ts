@@ -115,9 +115,26 @@ export const renderSheet = defineCommand({
   ],
 })
 
-export const GlbSummary = Schema.Json.annotate({
-  description: 'Structure of GLB exports: meshes, skins, joint counts, materials, animations',
-})
+const Count = Schema.Int
+
+export const GlbSummary = Schema.Struct({
+  version: Count,
+  bytes: Count,
+  generator: Schema.optionalKey(Schema.String),
+  nodes: Count,
+  meshes: Count,
+  primitives: Count,
+  skins: Count,
+  joints: Schema.Array(Count).annotate({description: 'Joints of each skin'}),
+  materials: Count,
+  textures: Count,
+  images: Count,
+  animations: Count,
+  morphTargets: Count,
+  binBytes: Count,
+  meshNames: Schema.Array(Schema.String).annotate({description: 'The first 40'}),
+}).annotate({description: 'Structure of GLB exports: meshes, skins, joint counts, materials, animations'})
+export type GlbSummary = typeof GlbSummary.Type
 
 export const exportCommand = defineCommand({
   name: 'export',

@@ -6,11 +6,15 @@ import {
   InvalidInput,
   POSE_JOINTS,
   type CommandInputDecoded,
+  type CommandOutput,
   type DigitControl,
+  type DigitParams,
   type DigitPresetValues,
   type Vec3,
 } from '@exhuman/contracts'
 import {FOOT_SHAPES, HAND_SHAPES, type ShapeControl} from '~/components/digits/shapes'
+import {digitValue} from '~/components/digits/digits'
+import {humanize} from '~/components/inspector/numbers'
 import {FIGURES, type FigurePose} from '~/components/pose/figure'
 
 export interface Digits {
@@ -142,7 +146,56 @@ const otherSide = (joint: string) =>
 
 const EXTRA_JOINTS = ['spine_01', 'spine_03', 'spine_05', 'neck_02']
 
+const digitParams = (
+  {digits}: PoseState,
+  controls: ReadonlyArray<DigitControl>,
+  presets: Readonly<Record<string, DigitPresetValues>>,
+): DigitParams => ({
+  controls: controls.map(control => ({
+    ...control,
+    step: 1,
+    left: digitValue(digits, 'left', control.key),
+    right: digitValue(digits, 'right', control.key),
+  })),
+  presets: Object.entries(presets).map(([id, values]) => ({id, label: humanize(id), values})),
+})
+
+const sideOf = (joint: string) => (joint.endsWith('_l') ? 'left' : joint.endsWith('_r') ? 'right' : null)
+
 export const poseHandlers = {
+  'pose.params': ({state}: PoseCtx): CommandOutput<'pose.params'> => {
+    const labels = new Map(POSE_JOINTS.map(joint => [joint.id, joint.label]))
+    const ids = new Set([...labels.keys(), ...Object.keys(state.angles), ...Object.keys(state.translations)])
+    const {playback} = state
+    return {
+      pose: state.pose,
+      amount: state.amount,
+      correctives: state.correctives,
+      offsets: false,
+      joints: [...ids].map(id => {
+        const [x, y, z] = state.translations[id] ?? ZERO
+        return {
+          id,
+          label: labels.get(id) ?? id,
+          side: sideOf(id),
+          common: labels.has(id),
+          rotation: state.angles[id] ?? ZERO,
+          translation: [x * 100, y * 100, z * 100],
+        }
+      }),
+      hands: digitParams(state, HAND_CONTROLS, HAND_PRESETS),
+      feet: digitParams(state, FOOT_CONTROLS, FOOT_PRESETS),
+      clip:
+        playback === null
+          ? null
+          : {
+              id: playback.clip,
+              time: playback.time,
+              seconds: CLIPS.find(({id}) => id === playback.clip)?.seconds ?? null,
+              playing: playback.playing,
+            },
+    }
+  },
   'pose.set': ({state}: PoseCtx, input: CommandInputDecoded<'pose.set'>) => {
     if (input.pose !== undefined) {
       if (!(input.pose in POSES)) {

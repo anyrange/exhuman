@@ -2,7 +2,7 @@
 
 Wire contracts for exhuman, written with Effect Schema (Effect 4.2.0) and Effect RPC. This package holds no I/O. It defines:
 
-- every command (66): its input and output schemas, metadata and examples;
+- every command (67): its input and output schemas, metadata and examples;
 - the domain errors;
 - two RPC groups: `ExhRpcs` between clients and the daemon, and `EngineRpcs` between the daemon and the editor page;
 - the activity and document-change events;
@@ -20,7 +20,7 @@ import { ExhRpcs, EngineRpcs, findCommand, decodeCommandInput, mcpTools } from "
 |---|---|
 | `src/primitives.ts` | `SessionName`, `SnapshotName`, `Revision`, `StateHash`, `ClientLabel`, `CoalesceKey` and `ViewerId` (all branded), plus `HexColor`, `FilePath`, `Vec3`, `Camera`, `Viewpoint`, named views and crops, `EncodedImage` (raw bytes), `EditorState`, `ChangeSummary`, `DiffEntry` and the `withDefault` helper. |
 | `src/command.ts` | `defineCommand`, `CommandSpec`/`Command`/`AnyCommand`, scope, executor (`runsIn`), group, examples. |
-| `src/commands/*.ts` | The 66 command contracts, grouped as in `apps/server/src/commands/`, and the registry (`commands`, `allCommands`, `findCommand`, and the types `CommandInput<N>` and `CommandOutput<N>`). |
+| `src/commands/*.ts` | The 67 command contracts, grouped as in `apps/server/src/commands/`, and the registry (`commands`, `allCommands`, `findCommand`, and the types `CommandInput<N>` and `CommandOutput<N>`). |
 | `src/derive.ts` | Everything derived from a command: JSON Schema, CLI fields, `describe`, `/v1/commands` descriptors, MCP tools, input validation, and the person-only (licence terms) guard. |
 | `src/errors.ts` | Tagged errors, `ErrorCode`, `HTTP_STATUS`, `exitCodeFor`, `toErrorBody` (the legacy `{code, message, hint, details}` body), and the unions `CommandError` and `ExhError`. |
 | `src/events.ts` | `DaemonEvent`: the activity feed and document changes. |
@@ -75,7 +75,7 @@ Key the handler map by command name and check it against `allCommands` at startu
 
 ## Commands
 
-There are 66 commands: 35 `page`, 25 `daemon` and 6 `cli`. Each `defineCommand` carries:
+There are 67 commands: 36 `page`, 25 `daemon` and 6 `cli`. Each `defineCommand` carries:
 - `name`, `group`, `summary` and `description`;
 - `scope` (local/daemon/session) and `runsIn` (cli/daemon/page);
 - `readOnly`, `journaled` (derived as in the legacy spec: session scope and `journal ?? !readOnly`), `batchable` (defaults to session scope) and `mcp`;
@@ -212,7 +212,7 @@ No RPC and no MCP tool can accept the publisher terms.
 
 ## Design decisions
 
-1. **One generic `Command.Invoke`.** An RPC per command would define each command twice, or generate 66 RPCs whose static types would have to be rebuilt from a tuple. Typing comes from the registry instead (`invokeRequest`, `CommandInput<N>`, `CommandOutput<N>`), and the daemon decodes input per command.
+1. **One generic `Command.Invoke`.** An RPC per command would define each command twice, or generate 67 RPCs whose static types would have to be rebuilt from a tuple. Typing comes from the registry instead (`invokeRequest`, `CommandInput<N>`, `CommandOutput<N>`), and the daemon decodes input per command.
 2. **The change summary is separate from the output.** The legacy daemon merged `{changed, revision, diff, coalesced}` into every journaled result without declaring it. It is now `InvokeResult.change: ChangeSummary`, and command outputs declare only what the command returns.
 3. **Images are top-level binary attachments.** `imageBase64` is gone from outputs; a render's bytes travel once, as `Uint8Array`, and only when `includeImage` is set. This addresses the benchmark's first finding.
 4. **Outputs keep every legacy field.**

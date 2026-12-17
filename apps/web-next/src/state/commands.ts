@@ -3,7 +3,7 @@ import * as Effect from 'effect/Effect'
 import {AsyncResult, Atom} from 'effect/reactivity'
 import {commandOf, invokeAny, type Invoked} from '~/rpc/commands'
 import {UnexpectedOutput, type ClientError} from '~/rpc/errors'
-import {reconnectsAtom, revisionAtom, sessionsSeqAtom, snapshotsSeqAtom} from './events'
+import {playbackSeqAtom, reconnectsAtom, revisionAtom, sessionsSeqAtom, snapshotsSeqAtom} from './events'
 import {CLIENT_LABEL, exhRuntime} from './runtime'
 
 interface QueryKey {
@@ -23,6 +23,7 @@ const queryFamily = Atom.family((key: string) => {
     if (constant) get(reconnectsAtom)
     else if (session !== undefined) get(revisionAtom(session))
     if (session !== undefined && name.startsWith('snapshot.')) get(snapshotsSeqAtom(session))
+    if (session !== undefined && name === 'pose.params') get(playbackSeqAtom(session))
     if (name.startsWith('session.')) get(sessionsSeqAtom)
     const command = findCommand(name)
     if (command === undefined) {

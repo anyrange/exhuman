@@ -20,11 +20,24 @@ describe('export form', () => {
     expect(hasRig({rig: 1})).toBe(false)
   })
 
-  it('summarises a model and stays quiet about shapes it does not know', () => {
-    expect(glbLine({meshes: 1, skins: 1, joints: [24], materials: 2, nodes: 9})).toBe(
-      '1 mesh, 1 skin, 24 joints, 2 materials',
-    )
-    expect(glbLine({meshes: 'many'})).toBeUndefined()
+  it('summarises a model', () => {
+    const glb = {
+      version: 2,
+      bytes: 900,
+      nodes: 9,
+      meshes: 1,
+      primitives: 1,
+      skins: 1,
+      joints: [24],
+      materials: 2,
+      textures: 0,
+      images: 0,
+      animations: 0,
+      morphTargets: 0,
+      binBytes: 100,
+      meshNames: ['Body'],
+    }
+    expect(glbLine(glb)).toBe('1 mesh, 1 skin, 24 joints, 2 materials')
     expect(glbLine(undefined)).toBeUndefined()
   })
 })

@@ -1,8 +1,7 @@
 import {assert, describe, it} from '@effect/vitest'
 import * as Effect from 'effect/Effect'
-import * as Result from 'effect/Result'
 import {digitValue} from '~/components/digits/digits'
-import {activePreset, decodePoseState, POSE_STATE_DEPTH} from '~/components/pose/state'
+import {activePreset, poseState} from '~/components/pose/state'
 import {HAND_CONTROLS, HAND_PRESETS} from '@exhuman/contracts'
 import {glbLine} from '~/shell/exportForm'
 import {invoke} from '~/rpc/commands'
@@ -11,11 +10,12 @@ import {layerClient} from './layer'
 
 const layer = () => layerClient({latency: 0, sessions: [{name: 'hero', preset: 'asian'}]}, FrameRenderer.layerStub)
 
+const PRESETS = Object.entries(HAND_PRESETS).map(([id, values]) => ({id, values}))
+
 const web = {client: 'web.test', session: 'hero'}
 
-const poseState = Effect.gen(function* () {
-  const read = yield* invoke('state.get', {depth: POSE_STATE_DEPTH}, web)
-  return Result.getOrThrow(decodePoseState(read.output.value))
+const readPose = Effect.gen(function* () {
+  return poseState((yield* invoke('pose.params', {}, web)).output)
 })
 
 describe('fake pose, scene and export commands', () => {
@@ -24,13 +24,13 @@ describe('fake pose, scene and export commands', () => {
       const set = yield* invoke('pose.set', {pose: 'stride', amount: 60}, web)
       assert.deepStrictEqual(set.output, {pose: 'stride', amount: 60, correctives: true})
       assert.deepStrictEqual(set.change?.changed, ['amount', 'pose'])
-      const state = yield* poseState
+      const state = yield* readPose
       assert.strictEqual(state.pose, 'stride')
       assert.strictEqual(state.amount, 60)
     }).pipe(Effect.provide(layer())),
   )
 
-  it.effect('stores joint offsets in metres and mirrors only the rotation', () =>
+  it.effect('stores joint offsets and mirrors only the rotation', () =>
     Effect.gen(function* () {
       const set = yield* invoke(
         'pose.joint',
@@ -38,23 +38,23 @@ describe('fake pose, scene and export commands', () => {
         web,
       )
       assert.deepStrictEqual(set.output.translation, [2, 0, 0])
-      const state = yield* poseState
+      const state = yield* readPose
       assert.deepStrictEqual(state.angles, {hand_l: [10, 0, 5], hand_r: [10, 0, 5]})
-      assert.deepStrictEqual(state.translations, {hand_l: [0.02, 0, 0]})
+      assert.deepStrictEqual(state.translations, {hand_l: [2, 0, 0]})
       yield* invoke('pose.clear', {}, web)
-      assert.deepStrictEqual((yield* poseState).angles, {})
+      assert.deepStrictEqual((yield* readPose).angles, {})
     }).pipe(Effect.provide(layer())),
   )
 
   it.effect('gives one hand a preset, then lets both hands overrule it', () =>
     Effect.gen(function* () {
       yield* invoke('hands.set', {preset: 'fist', side: 'right'}, web)
-      const split = (yield* poseState).digits
-      assert.strictEqual(activePreset(split, 'right', HAND_CONTROLS, HAND_PRESETS), 'fist')
-      assert.strictEqual(activePreset(split, 'left', HAND_CONTROLS, HAND_PRESETS), 'neutral')
-      assert.isUndefined(activePreset(split, 'both', HAND_CONTROLS, HAND_PRESETS))
+      const split = (yield* readPose).digits
+      assert.strictEqual(activePreset(split, 'right', HAND_CONTROLS, PRESETS), 'fist')
+      assert.strictEqual(activePreset(split, 'left', HAND_CONTROLS, PRESETS), 'neutral')
+      assert.isUndefined(activePreset(split, 'both', HAND_CONTROLS, PRESETS))
       yield* invoke('hands.set', {values: {grip: 35}}, web)
-      const shared = (yield* poseState).digits
+      const shared = (yield* readPose).digits
       assert.strictEqual(digitValue(shared, 'left', 'grip'), 35)
       assert.strictEqual(digitValue(shared, 'right', 'grip'), 35)
     }).pipe(Effect.provide(layer())),
@@ -82,7 +82,14 @@ describe('fake pose, scene and export commands', () => {
       const play = yield* invoke('animation.play', {clip: 'Sway', time: 60}, web)
       assert.deepStrictEqual(play.output, {clip: 'Sway', time: 3.2, playing: false})
       assert.isUndefined(play.change)
+      assert.deepStrictEqual((yield* invoke('pose.params', {}, web)).output.clip, {
+        id: 'Sway',
+        time: 3.2,
+        seconds: 3.2,
+        playing: false,
+      })
       assert.isTrue((yield* invoke('animation.stop', {}, web)).output.stopped)
+      assert.isNull((yield* invoke('pose.params', {}, web)).output.clip)
     }).pipe(Effect.provide(layer())),
   )
 

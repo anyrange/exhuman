@@ -50,6 +50,7 @@ export interface SessionTrack {
   readonly lastOutsideChange: StateChange | undefined
   readonly outsideBySection: Readonly<Partial<Record<SectionId, StateChange>>>
   readonly snapshotsSeq: number
+  readonly playbackSeq: number
 }
 
 export interface EventLog {
@@ -88,6 +89,7 @@ const emptyTrack: SessionTrack = {
   lastOutsideChange: undefined,
   outsideBySection: {},
   snapshotsSeq: 0,
+  playbackSeq: 0,
 }
 
 const updateTrack = (
@@ -217,6 +219,7 @@ export const reduceEvent = (log: EventLog, event: DaemonEvent | {readonly type: 
       }
     }
     case 'snapshot.created':
+    case 'snapshot.deleted':
       return {
         ...log,
         seq,
@@ -224,6 +227,12 @@ export const reduceEvent = (log: EventLog, event: DaemonEvent | {readonly type: 
           ...track,
           snapshotsSeq: track.snapshotsSeq + 1,
         })),
+      }
+    case 'playback.changed':
+      return {
+        ...log,
+        seq,
+        sessions: updateTrack(log, event.session, track => ({...track, playbackSeq: track.playbackSeq + 1})),
       }
     case 'command': {
       const entry: ActivityEntry = {
@@ -244,7 +253,6 @@ export const reduceEvent = (log: EventLog, event: DaemonEvent | {readonly type: 
         coalesce: event.coalesce,
         repeats: 1,
       }
-      const touchesSnapshots = event.ok && event.command.startsWith('snapshot.')
       const touchesSessions =
         event.ok && event.command.startsWith('session.') && (!event.readOnly || WRITES.has(event.command))
       return {
@@ -252,15 +260,9 @@ export const reduceEvent = (log: EventLog, event: DaemonEvent | {readonly type: 
         seq,
         ...(isRead(entry) ? {reads: pushRead(log.reads, entry)} : {activity: pushEdit(log.activity, entry)}),
         sessionsSeq: touchesSessions ? log.sessionsSeq + 1 : log.sessionsSeq,
-        sessions:
-          touchesSnapshots && event.session !== null
-            ? updateTrack(log, event.session, track => ({
-                ...track,
-                snapshotsSeq: track.snapshotsSeq + 1,
-              }))
-            : log.sessions,
       }
     }
+    case 'snapshot.restored':
     case 'render':
     case 'export':
       return {...log, seq}

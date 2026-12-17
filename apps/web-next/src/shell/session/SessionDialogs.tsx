@@ -1,6 +1,6 @@
 import {useAtomValue} from '@effect/atom-react'
 import {useNavigate, useParams} from '@tanstack/react-router'
-import type {Preset} from '@exhuman/contracts'
+import type {CommandOutput, Preset} from '@exhuman/contracts'
 import * as Exit from 'effect/Exit'
 import {AsyncResult} from 'effect/reactivity'
 import {useId, useState, type ReactNode} from 'react'
@@ -180,7 +180,7 @@ function SaveDialog({session, ...dialog}: DialogProps & {readonly session: strin
   const suggested = projectPath(session, row?.savedPath, home)
   const [typed, setTyped] = useState<string | undefined>(undefined)
   const [error, setError] = useState<ClientError | undefined>(undefined)
-  const [saved, setSaved] = useState<{readonly path: string; readonly bytes: number} | undefined>(undefined)
+  const [saved, setSaved] = useState<CommandOutput<'session.save'> | undefined>(undefined)
   const path = (typed ?? suggested).trim()
 
   const submit = async () => {
@@ -218,11 +218,18 @@ function SaveDialog({session, ...dialog}: DialogProps & {readonly session: strin
               onChange={event => setTyped(event.target.value)}
             />
             <FieldDescription>
-              The full path on the daemon's machine. A file that is already there is replaced.
+              The full path on the daemon's machine. Missing folders are made, and a file that is already there is
+              replaced.
             </FieldDescription>
           </Field>
           <Failure error={error} />
-          {saved === undefined ? null : <SavedFile path={saved.path} bytes={saved.bytes} />}
+          {saved === undefined ? null : (
+            <SavedFile
+              path={saved.path}
+              bytes={saved.bytes}
+              detail={saved.replaced ? 'in place of the file that was there' : undefined}
+            />
+          )}
           <DialogFooter>
             <Button type="submit" disabled={path === '' || pending}>
               {pending ? <Spinner data-icon="inline-start" /> : null}

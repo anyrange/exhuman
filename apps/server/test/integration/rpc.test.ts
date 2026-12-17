@@ -117,6 +117,7 @@ const READS = [
   on('look.params', {}),
   on('hair.params', {}),
   on('clothing.list', {}),
+  on('pose.params', {}),
   on('scene.params', {}),
   on('render', {view: 'face', width: 128, height: 128, out: 'face.png'}),
   on('render.sheet', {tileWidth: 96, tileHeight: 128, out: 'sheet.png'}),

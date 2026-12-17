@@ -1,6 +1,5 @@
 import {useAtomValue} from '@effect/atom-react'
-import {FOOT_CONTROLS, FOOT_PRESETS, HAND_CONTROLS, HAND_PRESETS} from '@exhuman/contracts'
-import * as Result from 'effect/Result'
+import type {ClipState} from '@exhuman/contracts'
 import {Eraser, Square} from 'lucide-react'
 import {useMemo, useState} from 'react'
 import {flushSync} from 'react-dom'
@@ -12,28 +11,19 @@ import {ProblemText} from '~/components/inspector/Feedback'
 import {humanize} from '~/components/inspector/numbers'
 import {OptionGrid} from '~/components/inspector/OptionGrid'
 import {HeaderAction, SectionControls, SectionFrame} from '~/components/inspector/SectionFrame'
-import {useSectionRead, type SectionRead} from '~/components/inspector/scope'
+import {useSectionRead} from '~/components/inspector/scope'
 import {SwitchRow} from '~/components/inspector/SwitchRow'
 import {useTouched, type Touched} from '~/components/inspector/touched'
 import {useAction} from '~/components/inspector/useAction'
 import {ValueRow} from '~/components/inspector/ValueRow'
 import {Button} from '~/components/ui/button'
-import {UnexpectedOutput} from '~/rpc/errors'
 import {eventLogAtom, outsideBySectionAtom} from '~/state/events'
 import {AnimationPanel, playbackLine} from './AnimationPanel'
 import {DigitsPanel} from './DigitsPanel'
 import {JointPanel} from './JointPanel'
 import {playbackOf, type Playback} from './playback'
 import {PoseFigure} from './PoseFigure'
-import {
-  adjustedJoints,
-  changedNames,
-  decodePoseState,
-  hasAdjustments,
-  POSE_STATE_DEPTH,
-  poseValues,
-  type PoseState,
-} from './state'
+import {adjustedJoints, changedNames, hasAdjustments, poseState, poseValues, type PoseState} from './state'
 
 function ClipNotice({playback}: {readonly playback: Playback}) {
   const stop = useAction('animation:notice')
@@ -117,9 +107,17 @@ function BodyPose({state, touched}: {readonly state: PoseState; readonly touched
   )
 }
 
-function PoseContent({state, session}: {readonly state: PoseState; readonly session: string}) {
+function PoseContent({
+  state,
+  clip,
+  session,
+}: {
+  readonly state: PoseState
+  readonly clip: ClipState | null
+  readonly session: string
+}) {
   const outside = useAtomValue(outsideBySectionAtom(session)).pose
-  const playback = playbackOf(useAtomValue(eventLogAtom).activity, session)
+  const playback = playbackOf(clip, useAtomValue(eventLogAtom).activity, session)
   const touched = useTouched(
     useMemo(() => poseValues(state), [state]),
     outside,
@@ -142,8 +140,7 @@ function PoseContent({state, session}: {readonly state: PoseState; readonly sess
       <DigitsPanel
         title="Hands"
         command="hands.set"
-        controls={HAND_CONTROLS}
-        presets={HAND_PRESETS}
+        params={state.hands}
         digits={state.digits}
         defaultOpen
         touched={touched}
@@ -151,8 +148,7 @@ function PoseContent({state, session}: {readonly state: PoseState; readonly sess
       <DigitsPanel
         title="Feet"
         command="feet.set"
-        controls={FOOT_CONTROLS}
-        presets={FOOT_PRESETS}
+        params={state.feet}
         digits={state.digits}
         defaultOpen={false}
         touched={touched}
@@ -160,22 +156,6 @@ function PoseContent({state, session}: {readonly state: PoseState; readonly sess
       <AnimationPanel playback={playback} />
     </SectionControls>
   )
-}
-
-const STATE = {depth: POSE_STATE_DEPTH}
-
-const usePoseRead = (session: string): SectionRead<PoseState> => {
-  const read = useSectionRead('state.get', STATE, session)
-  const value = read.output?.value
-  const decoded = useMemo(() => (value === undefined ? undefined : decodePoseState(value)), [value])
-  if (decoded === undefined) return {...read, output: undefined}
-  return Result.isSuccess(decoded)
-    ? {...read, output: decoded.success}
-    : {
-        ...read,
-        output: undefined,
-        failure: new UnexpectedOutput({command: 'state.get', detail: decoded.failure}),
-      }
 }
 
 function PoseMeta({state}: {readonly state: PoseState}) {
@@ -192,8 +172,9 @@ function PoseMeta({state}: {readonly state: PoseState}) {
 }
 
 export function PoseSection({session}: {readonly session: string}) {
-  const read = usePoseRead(session)
-  const state = read.output
+  const read = useSectionRead('pose.params', {}, session)
+  const params = read.output
+  const state = useMemo(() => (params === undefined ? undefined : poseState(params)), [params])
   return (
     <SectionFrame
       sectionId="pose"
@@ -208,7 +189,9 @@ export function PoseSection({session}: {readonly session: string}) {
         />
       }
     >
-      {state !== undefined ? <PoseContent state={state} session={session} /> : null}
+      {params !== undefined && state !== undefined ? (
+        <PoseContent state={state} clip={params.clip} session={session} />
+      ) : null}
     </SectionFrame>
   )
 }

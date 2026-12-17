@@ -12,7 +12,7 @@ import {ValueRow} from '~/components/inspector/ValueRow'
 import {Input} from '~/components/ui/input'
 import {cn} from '~/lib/utils'
 import {JointMap} from './JointMap'
-import {adjustedJoints, centimetres, jointLabel, sideJoint, withAxis, ZERO, type PoseState} from './state'
+import {adjustedJoints, jointLabel, sideJoint, withAxis, ZERO, type PoseState} from './state'
 
 const AXES = [0, 1, 2] as const
 const AXIS_NAMES = ['X', 'Y', 'Z'] as const
@@ -73,7 +73,7 @@ function JointEditor({
   const side = sideJoint(joint)
   const [mirror, setMirror] = useState(false)
   const rotation = state.angles[joint] ?? ZERO
-  const offset = centimetres(state.translations[joint] ?? ZERO)
+  const offset = state.translations[joint] ?? ZERO
   const rotate = useJointVector(joint, 'rotation', rotation, mirror && side !== undefined)
   const move = useJointVector(joint, 'translation', offset, false)
   const rotated = touched.at(`angles.${joint}`)

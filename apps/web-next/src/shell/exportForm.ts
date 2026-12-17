@@ -1,6 +1,4 @@
-import type {CommandInput, ExportFormat} from '@exhuman/contracts'
-import * as Option from 'effect/Option'
-import * as Schema from 'effect/Schema'
+import type {CommandInput, ExportFormat, GlbSummary} from '@exhuman/contracts'
 import type {ClientError} from '~/rpc/errors'
 
 const TEXTURED: ReadonlySet<ExportFormat> = new Set(['glb', 'maps', 'faceMaps', 'assembly'])
@@ -25,25 +23,14 @@ export const hasRig = (keys: unknown) => Array.isArray(keys) && keys.includes('r
 
 export const saysUnavailable = (error: ClientError) => error._tag === 'FeatureUnavailable'
 
-const Summary = Schema.Struct({
-  meshes: Schema.Finite,
-  skins: Schema.Finite,
-  joints: Schema.Array(Schema.Finite),
-  materials: Schema.Finite,
-})
-
-const decodeSummary = Schema.decodeUnknownOption(Summary)
-
 const count = (amount: number, noun: string) => `${amount} ${noun}${amount === 1 ? '' : 's'}`
 
-export const glbLine = (glb: unknown) =>
-  Option.getOrUndefined(
-    Option.map(decodeSummary(glb), ({meshes, skins, joints, materials}) =>
-      [
-        meshes === 1 ? '1 mesh' : `${meshes} meshes`,
-        count(skins, 'skin'),
-        count(joints[0] ?? 0, 'joint'),
-        count(materials, 'material'),
-      ].join(', '),
-    ),
-  )
+export const glbLine = (glb: GlbSummary | undefined) =>
+  glb === undefined
+    ? undefined
+    : [
+        glb.meshes === 1 ? '1 mesh' : `${glb.meshes} meshes`,
+        count(glb.skins, 'skin'),
+        count(glb.joints[0] ?? 0, 'joint'),
+        count(glb.materials, 'material'),
+      ].join(', ')

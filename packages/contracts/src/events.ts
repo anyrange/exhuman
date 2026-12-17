@@ -74,6 +74,26 @@ export const SnapshotCreatedEvent = Schema.Struct({
   name: Schema.String,
 })
 
+export const SnapshotDeletedEvent = Schema.Struct({
+  type: Schema.Literal('snapshot.deleted'),
+  ...sessionFields,
+  name: Schema.String,
+})
+
+export const SnapshotRestoredEvent = Schema.Struct({
+  type: Schema.Literal('snapshot.restored'),
+  ...sessionFields,
+  name: Schema.String,
+})
+
+export const PlaybackChangedEvent = Schema.Struct({
+  type: Schema.Literal('playback.changed'),
+  ...sessionFields,
+  clip: Schema.NullOr(Schema.Struct({id: Schema.String, time: Schema.Finite, playing: Schema.Boolean})).annotate({
+    description: 'What animation.play put up; null after animation.stop',
+  }),
+})
+
 export const RenderEvent = Schema.Struct({
   type: Schema.Literal('render'),
   ...sessionFields,
@@ -97,6 +117,9 @@ export const DaemonEvent = Schema.Union([
   StateChangedEvent,
   CommandEvent,
   SnapshotCreatedEvent,
+  SnapshotDeletedEvent,
+  SnapshotRestoredEvent,
+  PlaybackChangedEvent,
   RenderEvent,
   ExportEvent,
 ])
@@ -111,6 +134,9 @@ export const DAEMON_EVENT_TYPES = [
   'state.changed',
   'command',
   'snapshot.created',
+  'snapshot.deleted',
+  'snapshot.restored',
+  'playback.changed',
   'render',
   'export',
 ] as const satisfies ReadonlyArray<DaemonEvent['type']>

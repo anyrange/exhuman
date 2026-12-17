@@ -50,6 +50,7 @@ export const SECTIONS: ReadonlyArray<SectionDef> = [
     id: 'pose',
     label: 'Pose',
     icon: Footprints,
+    params: 'pose.params',
     commands: ['pose.set', 'pose.joint', 'pose.clear', 'hands.set', 'feet.set', 'animation.play', 'animation.stop'],
   },
   {

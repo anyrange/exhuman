@@ -64,7 +64,7 @@ const legacyRoot = `${repoRoot}apps/server/src`
 
 const load = async <A>(file: string): Promise<A> => (await import(pathToFileURL(`${legacyRoot}/${file}`).href)) as A
 
-const PAGE_VIA_DAEMON_WRAPPER = new Set(['hands.set', 'feet.set'])
+const PAGE_VIA_DAEMON_WRAPPER = new Set(['hands.set', 'feet.set', 'animation.play', 'animation.stop'])
 
 const shellWords = (line: string): ReadonlyArray<string> => {
   const words: Array<string> = []
