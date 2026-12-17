@@ -70,7 +70,8 @@ export class Session {
   get state(): State | null { return this.lastState }
 
   emit(type: string, data: Record<string, unknown> = {}) {
-    this.events.emit('event', {type, session: this.name, revision: this.journal.revision, at: new Date().toISOString(), ...data})
+    const hash = type === 'state.changed' && this.lastState ? {stateHash: stateHash(this.lastState)} : {}
+    this.events.emit('event', {type, session: this.name, revision: this.journal.revision, at: new Date().toISOString(), ...hash, ...data})
   }
 
   /** Serialize work on this session. */

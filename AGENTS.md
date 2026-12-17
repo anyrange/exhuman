@@ -18,3 +18,14 @@ Commit the integration code, package metadata and required notices. Let users ob
 ## Before committing
 
 Inspect the staged files and run `npm run packages:audit -- --source-only`. For packaging changes, rebuild the affected artifacts and run `npm run packages:audit` to check them too. Run `npm run licenses:check` when dependencies or notices change. The audit catches known files and patterns. Always review the rights for new inputs separately.
+
+## Working on exhuman
+
+exhuman is the agent-facing layer of this fork: the `exh` CLI, its daemon and the MCP server live in [`exhuman/`](exhuman/). Read the [README](README.md#how-it-works) for the architecture and [`exhuman/API.md`](exhuman/API.md) for the daemon API.
+
+- **Keep the upstream tree intact.** The editor under `src/`, `services/` and `companion/` is Humanoit's. Prefer small, surgical hooks (like [`src/automation/headless.js`](src/automation/headless.js)) over edits, and do not reformat upstream files.
+- **One spec per command.** Add or change commands in [`exhuman/src/commands/`](exhuman/src/commands/): a zod input/output schema, a summary, examples and either `page` (runs in the editor page with `window.exhuman`) or `run` (runs in the daemon). CLI flags, help, `exh describe`, MCP tools and HTTP validation follow automatically. Set `mcp: true` only for commands common enough to be direct MCP tools; the rest stay reachable through `invoke`. Page functions are serialized with `Function.prototype.toString`, so they must not reference anything outside their body.
+- **Drive the editor, not the UI.** Call the functions the panels call (`ctx.edit`, the modules exposed on `window.exhuman.modules`) and wait on real ready signals (`h.idle()`), never on sleeps or clicks. Report features that cannot run headlessly as `unavailable` errors.
+- **TypeScript is erasable-only** (Node type stripping, no build). Run `npm run typecheck`.
+- **Tests:** unit tests in `exhuman/test/*.test.ts` must not need assets, Chrome or a daemon; they run in `npm run test:public`. End-to-end tests go in `exhuman/test/integration/` (`npm run test:exh`) and must skip cleanly when assets or Chrome are missing. Write their outputs outside the checkout.
+- **Assets:** `exh setup` installs into `~/.exhuman/assets` (or `$EXH_HOME`) only after the user accepts the printed terms. Never commit renders, exports, GLBs, projects or any file derived from the Epic character, and never add an MCP/HTTP path that accepts terms on the user's behalf.

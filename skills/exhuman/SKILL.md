@@ -1,0 +1,43 @@
+---
+name: exhuman
+description: Create, edit, render and export realistic 3D human characters (MetaHuman-style body, face, hair, clothing, pose) headlessly with the exhuman `exh` CLI or its MCP server. Use when asked to design a character, change body measurements, hairstyle, outfit or pose, render views of a character, or export a rigged GLB.
+---
+
+# exhuman
+
+`exh` runs the Humanoit character editor headlessly. Every command edits, inspects,
+renders or exports one named session; a daemon keeps the editor warm. Use the MCP
+tools (`exh mcp`) when they are connected, otherwise the CLI. Both share sessions.
+
+## Start
+
+1. `exh doctor` — must report ok. If assets are missing, **stop and ask the person**
+   to run `exh setup` themselves: it shows Epic Games / Unreal Engine terms that
+   only they can accept (`exh setup --accept-terms`). Never accept for them.
+2. Pick a unique session name for your task and use it on every call:
+   `exh --session hero session.open --preset asian` (Petite) or `--preset neutral`,
+   or `--path file.humanoit` to continue a saved project.
+3. Read `exh guide` once (also the MCP server instructions). `exh describe <command>`
+   gives exact arguments and JSON schemas; `exh catalog.list <kind>` gives valid ids.
+
+## Work loop
+
+- Inspect: `body.params`, `face.params`, `clothing.list`, `state.get <path>`.
+- Before exploring alternatives: `snapshot.create <name>`.
+- Edit with typed commands: `body.set waist=64 --pin height`, `hair.set Hair_S_Casual --color '#7b4731'`,
+  `clothing.add hoodie --color '#3d5a80'`, `clothing.dye`, `pose.set contrapposto`, `face.expression smile`.
+  Each returns `{changed, diff, revision}` and is one undo step.
+- Look: `render.sheet` (front, three-quarter, left, back, face) or `render --view face`.
+  Open the PNG and judge it; numbers alone do not show whether the character looks right.
+- Wrong turn: `undo`, or `snapshot.restore <name>` (exact).
+- Several dependent edits: `exh run steps.json` (atomic; rolls back on any failure).
+- Deliver: `session.save --path out.humanoit`, `export glb --out out.glb`.
+
+## Rules
+
+- Errors are `{error: {code, message, hint}}`. Follow the hint. `invalid_input` lists
+  valid keys/ranges; `unavailable` means the feature cannot run here — do not retry.
+- Body lengths and circumferences are centimetres; colours are `#RRGGBB`.
+- Exports and renders of the character are derived from Epic's MetaHuman content.
+  Relay the `notices` returned by `export` to the person.
+- Close sessions you no longer need: `session.close` (add `--forget` to delete them).
