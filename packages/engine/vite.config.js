@@ -24,8 +24,9 @@ export default defineConfig(({mode})=>{
     optimizeDeps:{include:['react','react-dom','react-dom/client','react/jsx-runtime','lucide-react','clsx','tailwind-merge','three','three/addons/loaders/GLTFLoader.js','three/addons/loaders/OBJLoader.js','three/addons/loaders/DRACOLoader.js','three/addons/libs/meshopt_decoder.module.js','three/addons/controls/OrbitControls.js','three/addons/exporters/GLTFExporter.js','three/addons/exporters/OBJExporter.js','fflate','lucide','meshoptimizer/meshopt_simplifier.module.js','three-mesh-bvh']},
     server:{hmr:false,host:'127.0.0.1',port:devPort,strictPort:true,
       watch:{ignored:['**/output/**','**/tmp/hair-research/**']},
-      // Local model assets, portraits and research output are never editor resources.
-      fs:{deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/tmp/hair-research/**']}},
+      // Local model assets, portraits, research output and this checkout's EXH_HOME
+      // (sessions, renders, the daemon's token) are never editor resources.
+      fs:{deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/tmp/hair-research/**','**/.exh-home/**']}},
     preview:{host:'127.0.0.1',port:5848,strictPort:true},
     build:{outDir:web?'output/web':'dist',copyPublicDir:false,target:'es2022',chunkSizeWarningLimit:800,
       rollupOptions:{input:{editor:'editor.html'}}}

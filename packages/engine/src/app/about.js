@@ -1,4 +1,4 @@
-import pkg from '../../../../package.json' with {type:'json'}
+import pkg from '../../package.json' with {type:'json'}
 import {attr,div,h,span,tool} from './ui.js'
 
 export function showAbout(){
