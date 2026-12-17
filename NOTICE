@@ -1,0 +1,21 @@
+exhuman
+
+exhuman is a fork of Humanoit, the character editor by Avetis Zakharyan.
+
+  Upstream:  https://github.com/azakhary/humanoit
+  Forked at: commit 8930d80a2d5f20c6e757915ed3e28734bcfde19c
+  License:   MIT (see LICENSE)
+
+The editor engine in packages/engine and the package tooling in packages/setup
+are Humanoit's code, kept close to upstream. exhuman adds the exh CLI, daemon,
+MCP server and web UI (apps/), the benchmarks (bench/) and the workspace tooling.
+
+Humanoit authors
+
+  Avetis Zakharyan — original author and maintainer of Humanoit
+
+See the Git history for individual contributions. LICENSES.md lists third-party
+code, models and data with their licenses and credits, and
+packages/engine/public/licenses/ holds the notices shipped with the editor.
+Character assets are never part of this repository; `exh setup` installs them
+on your machine after you accept the publisher's terms.
