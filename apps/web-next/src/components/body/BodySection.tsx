@@ -1,14 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
+import type { BodyControl, BodyParams } from "@exhuman/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
-import * as Result from "effect/Result";
 import { PinOff } from "lucide-react";
 import { useState } from "react";
 import { ErrorCallout } from "~/components/common/ErrorCallout";
 import { SourceMark } from "~/components/common/SourceMark";
 import { Button } from "~/components/ui/button";
 import { useCommand, useQuery } from "~/hooks/useCommand";
-import { describeError, errorMessage } from "~/rpc/errors";
+import { describeError, errorMessage, UnexpectedOutput } from "~/rpc/errors";
 import { clockTime } from "~/lib/time";
 import { outsideBySectionAtom, revisionAtom } from "~/state/events";
 import type { StateChange } from "~/state/eventLog";
@@ -16,14 +16,7 @@ import { PanelGroup, PlaceholderRows, SectionPanel } from "~/shell/SectionPanel"
 import { GenericSection } from "~/components/sections/GenericSection";
 import { BodyRow } from "./BodyRow";
 import { DetailRegionPanel, MuscleDefinitionPanel } from "./DetailRegionPanel";
-import {
-  decodeBodyParams,
-  formatMeasure,
-  groupControls,
-  stepFor,
-  type BodyControl,
-  type BodyParams,
-} from "./params";
+import { formatMeasure, groupControls, stepFor } from "./params";
 
 const touchedIds = (change: StateChange | undefined) => {
   const ids = new Set<number>();
@@ -96,8 +89,8 @@ function BodyContent({
   const [mountedSeq] = useState(() => outside?.seq ?? 0);
   const fresh = outside !== undefined && outside.seq > mountedSeq ? outside : undefined;
   const touched = touchedIds(fresh);
-  const editable = params.controls.filter((control) => control.readOnly !== true);
-  const diagnostics = params.controls.filter((control) => control.readOnly === true);
+  const editable = params.controls.filter((control) => !control.readOnly);
+  const diagnostics = params.controls.filter((control) => control.readOnly);
   return (
     <>
       {outside !== undefined ? <OutsideChange change={outside} controls={params.controls} /> : null}
@@ -153,16 +146,16 @@ function BodyContent({
 export function BodySection({ session }: { readonly session: string }) {
   const result = useQuery("body.params", {}, session);
   const unpin = useCommand("body:unpin-all");
-  const decoded = AsyncResult.isSuccess(result) ? decodeBodyParams(result.value.output) : undefined;
-  const params = decoded !== undefined && Result.isSuccess(decoded) ? decoded.success : undefined;
+  const params = AsyncResult.isSuccess(result) ? result.value.output : undefined;
+  const failure = AsyncResult.isFailure(result) ? Cause.squash(result.cause) : undefined;
   const pinned = params?.pinnedCount ?? 0;
 
-  if (decoded !== undefined && Result.isFailure(decoded)) {
+  if (failure instanceof UnexpectedOutput) {
     return (
       <GenericSection
         sectionId="body"
         session={session}
-        notice={`body.params returned controls this panel cannot read: ${decoded.failure}`}
+        notice={`body.params returned controls this panel cannot read: ${failure.detail}`}
       />
     );
   }
@@ -172,7 +165,7 @@ export function BodySection({ session }: { readonly session: string }) {
       title="Body"
       meta={
         params !== undefined
-          ? `${params.controls.filter((control) => control.readOnly !== true).length} measurements, ${pinned} pinned`
+          ? `${params.controls.filter((control) => !control.readOnly).length} measurements, ${pinned} pinned`
           : undefined
       }
       actions={
@@ -189,14 +182,11 @@ export function BodySection({ session }: { readonly session: string }) {
     >
       {AsyncResult.isFailure(result) ? (
         <div className="p-3">
-          {(() => {
-            const error = Cause.squash(result.cause);
-            return error instanceof Error ? (
-              <ErrorCallout error={describeError(error)} message={errorMessage(error)} />
-            ) : (
-              <p className="text-xs text-destructive">{String(error)}</p>
-            );
-          })()}
+          {failure instanceof Error ? (
+            <ErrorCallout error={describeError(failure)} message={errorMessage(failure)} />
+          ) : (
+            <p className="text-xs text-destructive">{String(failure)}</p>
+          )}
         </div>
       ) : params === undefined ? (
         <PlaceholderRows count={8} />

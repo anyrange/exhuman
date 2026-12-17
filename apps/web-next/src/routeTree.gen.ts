@@ -14,6 +14,8 @@ import { Route as SSessionRouteImport } from "./routes/s.$session"
 import { Route as SSessionIndexRouteImport } from "./routes/s.$session.index"
 import { Route as SSessionSectionRouteImport } from "./routes/s.$session.$section"
 import { Route as SSessionBodyRouteImport } from "./routes/s.$session.body"
+import { Route as SSessionPoseRouteImport } from "./routes/s.$session.pose"
+import { Route as SSessionSceneRouteImport } from "./routes/s.$session.scene"
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -40,18 +42,32 @@ const SSessionBodyRoute = SSessionBodyRouteImport.update({
   path: "/body",
   getParentRoute: () => SSessionRoute,
 } as any)
+const SSessionPoseRoute = SSessionPoseRouteImport.update({
+  id: "/pose",
+  path: "/pose",
+  getParentRoute: () => SSessionRoute,
+} as any)
+const SSessionSceneRoute = SSessionSceneRouteImport.update({
+  id: "/scene",
+  path: "/scene",
+  getParentRoute: () => SSessionRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute
   "/s/$session": typeof SSessionRouteWithChildren
   "/s/$session/$section": typeof SSessionSectionRoute
   "/s/$session/body": typeof SSessionBodyRoute
+  "/s/$session/pose": typeof SSessionPoseRoute
+  "/s/$session/scene": typeof SSessionSceneRoute
   "/s/$session/": typeof SSessionIndexRoute
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute
   "/s/$session/$section": typeof SSessionSectionRoute
   "/s/$session/body": typeof SSessionBodyRoute
+  "/s/$session/pose": typeof SSessionPoseRoute
+  "/s/$session/scene": typeof SSessionSceneRoute
   "/s/$session": typeof SSessionIndexRoute
 }
 export interface FileRoutesById {
@@ -60,6 +76,8 @@ export interface FileRoutesById {
   "/s/$session": typeof SSessionRouteWithChildren
   "/s/$session/$section": typeof SSessionSectionRoute
   "/s/$session/body": typeof SSessionBodyRoute
+  "/s/$session/pose": typeof SSessionPoseRoute
+  "/s/$session/scene": typeof SSessionSceneRoute
   "/s/$session/": typeof SSessionIndexRoute
 }
 export interface FileRouteTypes {
@@ -69,15 +87,25 @@ export interface FileRouteTypes {
     | "/s/$session"
     | "/s/$session/$section"
     | "/s/$session/body"
+    | "/s/$session/pose"
+    | "/s/$session/scene"
     | "/s/$session/"
   fileRoutesByTo: FileRoutesByTo
-  to: "/" | "/s/$session/$section" | "/s/$session/body" | "/s/$session"
+  to:
+    | "/"
+    | "/s/$session/$section"
+    | "/s/$session/body"
+    | "/s/$session/pose"
+    | "/s/$session/scene"
+    | "/s/$session"
   id:
     | "__root__"
     | "/"
     | "/s/$session"
     | "/s/$session/$section"
     | "/s/$session/body"
+    | "/s/$session/pose"
+    | "/s/$session/scene"
     | "/s/$session/"
   fileRoutesById: FileRoutesById
 }
@@ -123,18 +151,36 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SSessionBodyRouteImport
       parentRoute: typeof SSessionRoute
     }
+    "/s/$session/pose": {
+      id: "/s/$session/pose"
+      path: "/pose"
+      fullPath: "/s/$session/pose"
+      preLoaderRoute: typeof SSessionPoseRouteImport
+      parentRoute: typeof SSessionRoute
+    }
+    "/s/$session/scene": {
+      id: "/s/$session/scene"
+      path: "/scene"
+      fullPath: "/s/$session/scene"
+      preLoaderRoute: typeof SSessionSceneRouteImport
+      parentRoute: typeof SSessionRoute
+    }
   }
 }
 
 interface SSessionRouteChildren {
   SSessionSectionRoute: typeof SSessionSectionRoute
   SSessionBodyRoute: typeof SSessionBodyRoute
+  SSessionPoseRoute: typeof SSessionPoseRoute
+  SSessionSceneRoute: typeof SSessionSceneRoute
   SSessionIndexRoute: typeof SSessionIndexRoute
 }
 
 const SSessionRouteChildren: SSessionRouteChildren = {
   SSessionSectionRoute: SSessionSectionRoute,
   SSessionBodyRoute: SSessionBodyRoute,
+  SSessionPoseRoute: SSessionPoseRoute,
+  SSessionSceneRoute: SSessionSceneRoute,
   SSessionIndexRoute: SSessionIndexRoute,
 }
 

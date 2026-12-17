@@ -1,3 +1,4 @@
+import type { BodyControl } from "@exhuman/contracts";
 import { Pin, PinOff } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "~/components/ui/button";
@@ -5,7 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip
 import { failureOf, useCommand } from "~/hooks/useCommand";
 import { describeError, errorMessage } from "~/rpc/errors";
 import { cn } from "~/lib/utils";
-import { formatMeasure, stepFor, type BodyControl } from "./params";
+import { formatMeasure, stepFor } from "./params";
 import { TapeSlider } from "./TapeSlider";
 import { useLiveEdit } from "./useLiveEdit";
 
@@ -89,7 +90,7 @@ export function BodyRow({ control, session, revision, synced, touchedSeq }: Body
       <div className="relative flex items-center gap-1.5">
         <label htmlFor={`body-${control.key}`} className="min-w-0 flex-1 truncate text-xs">
           {control.label}
-          {control.estimated === true ? (
+          {control.estimated ? (
             <span className="ml-1.5 text-2xs text-muted-foreground">estimated</span>
           ) : null}
         </label>

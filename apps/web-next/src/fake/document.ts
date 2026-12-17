@@ -2,7 +2,6 @@ import {
   EPIC_NOTICE,
   FeatureUnavailable,
   InvalidInput,
-  LIGHT_CONTROLS,
   NotFound,
   type CommandInputDecoded,
   type CommandOutput,
@@ -12,6 +11,9 @@ import {
 } from "@exhuman/contracts";
 import * as Predicate from "effect/Predicate";
 import { CONTROLS, DETAIL_CONTROLS, controlByKey, keyOf, round, solve } from "./bodyModel";
+import { exportCatalog, exportFile } from "./exports";
+import { initialPose, poseCatalogs, poseHandlers, type PoseState } from "./pose";
+import { initialLighting, sceneCatalogs, sceneHandlers, type LightingState } from "./sceneSection";
 
 export interface Garment {
   id: string;
@@ -42,16 +44,10 @@ export type FakeState = {
     skinFinish: string;
     skin: Record<string, number>;
     eyes: Record<string, number | string>;
-    light: string;
-    lightValues: Record<string, number>;
-    floor: boolean;
-    backdrop: string | null;
-  };
+  } & LightingState;
   wardrobe: { shown: boolean; items: Array<Garment> };
-  pose: { name: string; amount: number; correctives: boolean };
-  animation: { clip: string; time: number; playing: boolean };
   extra: Record<string, unknown>;
-};
+} & PoseState;
 
 export const PRESETS = {
   asian: { characterName: "Petite 01", targets: { 0: 158, 9: 66 } },
@@ -75,8 +71,6 @@ const HAIRSTYLES = [
   "Hair_S_Buzz",
   "Hair_M_Ponytail",
 ];
-const POSES = ["asianFitted", "a-pose", "t-pose", "contrapposto", "relaxed"];
-const MOODS = ["nocturne", "daylight", "sand", "graphite", "softbox"];
 const FACE_CONTROLS = [
   ["noseLength", "Nose length", "Nose"],
   ["noseWidth", "Nose width", "Nose"],
@@ -96,11 +90,6 @@ const garmentId = (preset: string) => {
   return `${preset}-${garmentCounter.toString(16).padStart(4, "0")}`;
 };
 
-const lightDefaults = () =>
-  Object.fromEntries(
-    Object.entries(LIGHT_CONTROLS).map(([key, control]) => [key, control.initial]),
-  );
-
 export const initialState = (preset: PresetName): FakeState => ({
   targets: { ...PRESETS[preset].targets },
   detail: {
@@ -118,10 +107,7 @@ export const initialState = (preset: PresetName): FakeState => ({
     skinFinish: "natural",
     skin: { melanin: 18, warmth: 0 },
     eyes: { eyeColor: "#5a4632", eyePupil: 30 },
-    light: "nocturne",
-    lightValues: lightDefaults(),
-    floor: true,
-    backdrop: null,
+    ...initialLighting(),
   },
   wardrobe: {
     shown: true,
@@ -147,8 +133,7 @@ export const initialState = (preset: PresetName): FakeState => ({
           ]
         : [],
   },
-  pose: { name: "asianFitted", amount: 100, correctives: true },
-  animation: { clip: "Idle", time: 0, playing: false },
+  ...initialPose(preset),
   extra: {},
 });
 
@@ -373,14 +358,14 @@ export const handlers: Handlers = {
         entries.map(([control]) => [
           keyOf(control.label),
           {
-            target: state.targets[control.id],
-            fitted: fitted[control.id],
+            target: state.targets[control.id] ?? control.base,
+            fitted: fitted[control.id] ?? control.base,
             unit: control.unit,
             pinned: true,
           },
         ]),
       ),
-      height: fitted[0],
+      height: fitted[0] ?? 0,
     };
   },
   "body.pin": ({ state }, input) => {
@@ -411,7 +396,7 @@ export const handlers: Handlers = {
     }
     if (input.region.startsWith("physics-")) {
       state.extra[input.region] = input.values;
-      return { region: input.region, values: input.values };
+      return { region: input.region, values: { physics: input.values } };
     }
     const region = input.region === "breasts" ? state.detail.breasts : state.detail.glutes;
     for (const [key, value] of Object.entries(input.values)) {
@@ -422,20 +407,17 @@ export const handlers: Handlers = {
   },
   "body.measure": ({ state }, input) => {
     const controls = bodyControls(state).map(
-      ({ key, label, group, unit, value, fitted, withSculpt }) => ({
-        key,
-        label,
-        group,
-        unit,
-        target: value,
-        fitted,
-        withSculpt,
+      ({ id: _id, value, pinned, estimated: _estimated, ...control }) => ({
+        ...control,
+        target: pinned ? value : null,
       }),
     );
     if (input.format === "csv") {
       const csv = [
         "key,label,unit,target,fitted",
-        ...controls.map((row) => `${row.key},${row.label},${row.unit},${row.target},${row.fitted}`),
+        ...controls.map(
+          (row) => `${row.key},${row.label},${row.unit},${row.target ?? ""},${row.fitted}`,
+        ),
       ].join("\n");
       return {
         csv,
@@ -569,57 +551,8 @@ export const handlers: Handlers = {
       items: state.wardrobe.items.map(({ id, name, visible }) => ({ id, name, visible })),
     };
   },
-  "pose.set": ({ state }, input) => {
-    if (input.pose !== undefined && !POSES.includes(input.pose)) {
-      throw unknownItem("pose.set", "pose", "pose", input.pose, "catalog.list poses");
-    }
-    if (input.pose !== undefined) state.pose.name = input.pose;
-    if (input.amount !== undefined) state.pose.amount = input.amount;
-    if (input.correctives !== undefined) state.pose.correctives = input.correctives;
-    return {
-      pose: state.pose.name,
-      amount: state.pose.amount,
-      correctives: state.pose.correctives,
-    };
-  },
-  "pose.clear": ({ state }) => {
-    state.pose = { name: "a-pose", amount: 0, correctives: true };
-    return { cleared: true };
-  },
-  "scene.params": ({ state }) => ({
-    mood: state.look.light,
-    controls: Object.entries(LIGHT_CONTROLS).map(([key, control]) => ({
-      key,
-      label: control.label,
-      unit: control.unit,
-      min: control.min,
-      max: control.max,
-      value: state.look.lightValues[key] ?? control.initial,
-    })),
-    floor: state.look.floor,
-    backdrop: state.look.backdrop,
-  }),
-  "scene.light": ({ state }, input) => {
-    if (input.mood !== undefined) {
-      if (!MOODS.includes(input.mood)) {
-        throw new InvalidInput({
-          reason: `Unknown light mood "${input.mood}".`,
-          command: "scene.light",
-          hint: `Use ${MOODS.join(", ")}.`,
-        });
-      }
-      state.look.light = input.mood;
-    }
-    Object.assign(state.look.lightValues, input.values);
-    if (input.floor !== undefined) state.look.floor = input.floor;
-    return {
-      light: { mood: state.look.light, ...state.look.lightValues, floor: state.look.floor },
-    };
-  },
-  "scene.backdrop": ({ state }, input) => {
-    state.look.backdrop = input.color === "none" ? null : input.color;
-    return { backdrop: state.look.backdrop };
-  },
+  ...poseHandlers,
+  ...sceneHandlers,
   "state.get": ({ state }, input) => {
     const value = readPath(state, input.path);
     return {
@@ -637,14 +570,17 @@ export const handlers: Handlers = {
     const catalogs: Record<string, ReadonlyArray<unknown>> = {
       hairstyles: HAIRSTYLES.map((id) => ({ id, name: id.replace(/^Hair_\w_/, "") })),
       garments: GARMENTS.map(({ preset, name, type }) => ({ id: preset, name, type })),
-      poses: POSES.map((id) => ({ id })),
-      lights: MOODS.map((id) => ({ id })),
+      ...poseCatalogs,
+      ...sceneCatalogs,
       presets: Object.keys(PRESETS).map((id) => ({ id })),
-      exports: ["glb", "obj", "csv", "project"].map((id) => ({ id })),
+      exports: exportCatalog,
     };
     if (input.kind === undefined) {
       return Object.fromEntries(
-        Object.entries(catalogs).map(([kind, list]) => [kind, list.length]),
+        Object.entries(catalogs).map(([kind, list]) => [
+          kind,
+          list.map((item) => (Predicate.isObject(item) && "id" in item ? item.id : item)),
+        ]),
       );
     }
     return { [input.kind]: catalogs[input.kind] ?? [] };
@@ -657,31 +593,7 @@ export const handlers: Handlers = {
     bytes: input.width * input.height,
     notice: EPIC_NOTICE,
   }),
-  export: ({ session }, input) => {
-    if (input.format === "animation") {
-      throw new FeatureUnavailable({
-        feature: "export animation",
-        reason: "No rig has been built for this character.",
-        hint: "Build a rig in Pose → Rig first.",
-      });
-    }
-    const extension =
-      input.format === "project"
-        ? "exhuman"
-        : input.format === "csv"
-          ? "csv"
-          : input.format === "obj"
-            ? "obj"
-            : input.format === "glb"
-              ? "glb"
-              : "zip";
-    return {
-      path: input.out ?? `~/.exhuman/exports/${session}/${session}.${extension}`,
-      format: input.format,
-      bytes: 4096,
-      notices: [EPIC_NOTICE],
-    };
-  },
+  export: ({ session }, input) => exportFile(session, input),
 };
 
-export const CATALOG = { hairstyles: HAIRSTYLES, garments: GARMENTS, poses: POSES, moods: MOODS };
+export const CATALOG = { hairstyles: HAIRSTYLES, garments: GARMENTS };

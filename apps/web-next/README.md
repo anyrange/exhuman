@@ -40,8 +40,8 @@ src/
   forms/        JSON Schema → fields, parsing, schema validation, the command runner
   fake/         in-memory ExhRpcs implementation with synthetic frames
   shell/        top bar, rail, palette, export, sections config, app layout
-  components/   body/ (the Body section), dock/, viewport/, sections/, common/, ui/
-  routes/       TanStack file routes: /, /s/$session/body, /s/$session/$section
+  components/   body/, pose/ and scene/ (built sections), dock/, viewport/, sections/, common/, ui/
+  routes/       TanStack file routes: /, /s/$session/body, /pose, /scene, /s/$session/$section
 ```
 
 ## Add a section
@@ -50,7 +50,8 @@ src/
 work a section renders `GenericSection`: the read command's output and a generated form per
 command, all of which refetch when the revision changes. To build one out like Body:
 
-1. Decode the read command's output with a schema (see `components/body/params.ts`).
+1. Type the read command's output in `packages/contracts`. `useQuery` then returns decoded values,
+   and an output that does not fit fails as `UnexpectedOutput`: show `GenericSection` for it.
 2. Render controls from it and send edits with `useCommand(site).invoke(name, input, options)`.
    Pass `coalesce` for drags (see `useLiveEdit`) so a drag is one undo step.
 3. Read `outsideBySectionAtom(session)` to highlight what another client changed.
