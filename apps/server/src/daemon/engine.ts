@@ -1,4 +1,4 @@
-// Hosts the unchanged Humanoit editor for headless sessions: one Vite server in
+// Hosts the character editor for headless sessions: one Vite server in
 // developer backend mode (it serves the private character files through the
 // upstream packages/setup middlewares, with no Companion pairing) and one shared
 // Chrome process. Each session gets its own browser context and page.

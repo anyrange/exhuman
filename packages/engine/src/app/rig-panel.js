@@ -118,7 +118,7 @@ export function rigPanel(ctx){
     panel.append(section(ctx,'Test expressions',preview(ctx),true))
   }
   panel.append(section(ctx,'About this rig',div('stack',
-    info('Humanoit builds this rig locally using the installed MetaHuman templates. Epic’s cloud rigging service is separate.'),
+    info('exhuman builds this rig locally using the installed MetaHuman templates. Epic’s cloud rigging service is separate.'),
     info('The 27 shared joints appear once. Save the project to keep the full rig. The portable GLB fits four influences per vertex.'),
     info('The 51 ARKit poses omit a separate Mouth Close. A tongue roll channel is unavailable. Play shape clips separately from facial joint tracks.')),false))
   return panel

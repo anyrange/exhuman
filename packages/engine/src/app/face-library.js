@@ -237,7 +237,7 @@ export function faceLibrary(ctx){
     if(source&&list.isConnected)nameFace(source,chosen.name.replace(/\.(exhuman|humanoit|ultrahuman|forma)$/i,''))
   }
   const tools=div('saved-face-actions',
-    button('Import face',()=>file.click(),'FileUp','link','Copy the active face from another Humanoit project'),
+    button('Import face',()=>file.click(),'FileUp','link','Copy the active face from another project'),
     button('Save current',()=>nameFace(ctx.s,ctx.s.name),'Plus','secondary','Save the current face to this collection'))
   return div('pad stack saved-faces',titleRow('Face presets',tools),list,offers,light,file)
 }

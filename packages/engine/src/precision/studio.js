@@ -372,7 +372,7 @@ function file(accept,cb){
   el.onchange=async()=>{try{if(el.files[0])await cb(el.files[0])}catch(e){notify(e.message)}}
   el.click()
 }
-function save(){localStorage.setItem(sharedKey,JSON.stringify(doc));notify('Saved to Humanoit. Open Face → Precision → Face files.')}
+function save(){localStorage.setItem(sharedKey,JSON.stringify(doc));notify('Saved to exhuman. Open Face → Precision → Face files.')}
 function refreshPreview(){
   preview.replaceChildren(select('Expression preview',[['','As edited'],...Object.entries(head.expressionPresets).map(([k,p])=>[k,p.label])],expression,x=>{expression=x;if(tab==='Shape')inspector();paint()}))
 }

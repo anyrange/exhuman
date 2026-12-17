@@ -204,7 +204,7 @@ export function portraitArchive(bake,fibers,look,options){
   return {info,files}
 }
 
-const portraitHelp=`Humanoit    Portrait hair    UHP1
+const portraitHelp=`exhuman    Portrait hair    UHP1
 
 Choose ONE close-up representation. Load portrait.glb for a portable
 skinned asset. For the detailed baked result use portrait.bin with the

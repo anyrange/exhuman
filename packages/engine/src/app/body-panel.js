@@ -45,7 +45,7 @@ function regionalIdentity(ctx){
     return slider(ctx,{label:'Mode '+(i+1),min:-3,max:3,step:.01},read,set,
       {tip:k,aria:k,places:3,saved:read})
   })
-  return section(ctx,'Regional identity',[info('Advanced Humanoit controls for Creator’s local shape modes. The ±3 editing interval is a studio setting. Paired limbs change together.'),selectRegion,...rows])
+  return section(ctx,'Regional identity',[info('Advanced exhuman controls for Creator’s local shape modes. The ±3 editing interval is a studio setting. Paired limbs change together.'),selectRegion,...rows])
 }
 
 function muscleControl(ctx){
@@ -143,7 +143,7 @@ function fatFit(ctx){
   }
   return div('fat-fit',
     row('Fat fit',choose('Fat fit',[['stable','Stable'],['creator','Creator']],creator?'creator':'stable',change)),
-    info(creator?'Epic’s global fit can change skeletal proportions.':'Humanoit preserves the skeleton as volume changes.'))
+    info(creator?'Epic’s global fit can change skeletal proportions.':'exhuman preserves the skeleton as volume changes.'))
 }
 export function bodyParams(ctx){
   const epic=ctx.s.engine==='epic'
@@ -169,7 +169,7 @@ export function bodyParams(ctx){
       panel.append(row)
     }
     if(ctx.s.custom||Object.keys(ctx.s.detail||{}).some(key=>!['breasts','glutes','muscleDefinition'].includes(key))){
-      panel.append(div('section-tools',toggle('Apply Humanoit sculpt',!!ctx.s.custom,v=>ctx.edit(s=>s.custom=v,'commit',{panel:true})),
+      panel.append(div('section-tools',toggle('Apply exhuman sculpt',!!ctx.s.custom,v=>ctx.edit(s=>s.custom=v,'commit',{panel:true})),
         tool('Info','Additional shaping after the Creator fit',()=>ctx.notify('Switches the Sculpt panel edits on or off. Measurements and torso controls stay active.'))))
     }
     if(ctx.showRanges)panel.append(rangeTools(ctx))
@@ -218,7 +218,7 @@ export const sculptOffsets={
 export function customBody(ctx){
   const enabled=ctx.s.custom
   const panel=div('param-body',div('pad',
-    toggle('Apply Humanoit sculpt',enabled,v=>ctx.edit(s=>s.custom=v,'commit',{panel:true})),
+    toggle('Apply exhuman sculpt',enabled,v=>ctx.edit(s=>s.custom=v,'commit',{panel:true})),
     info('These offsets are applied after the Creator fit. Switching them off keeps your settings.')))
   if(!enabled)return panel
   const table=Object.fromEntries(localControls.map(([id,label,min=-100,max=100])=>[id,{id,label,min,max,unit:'%',step:1}]))

@@ -22,7 +22,7 @@ export function faceDocument(head={},look={},name='Untitled face'){
   return {version:1,name,eyeMaterial:materialPreset(look,name),head:{preset:'neutral',values:{},expression:{},precision:{version:1,strength:1,points:{}},...copy},look:vars}
 }
 export function parseFace(obj,head){
-  if(obj?.version!==1||!head.hasIdentity(obj.head?.preset)||typeof obj.name!=='string'||obj.name.length>120)throw Error('Choose a compatible Humanoit face file')
+  if(obj?.version!==1||!head.hasIdentity(obj.head?.preset)||typeof obj.name!=='string'||obj.name.length>120)throw Error('Choose a compatible exhuman face file')
   if(obj.look)validateLipLook(obj.look)
   const doc=faceDocument(obj.head,obj.look,obj.name)
   if(obj.eyeMaterial)doc.eyeMaterial=readMaterialPreset(obj.eyeMaterial)

@@ -24,9 +24,9 @@ test('only visible footwear lowers the contact plane and casts alongside the bar
   const shoe=geometry([.1,-.034,0,.1,.22,0])
   const figure=new Group(),live=new Group(),other=new Group()
   figure.add(live,other)
-  live.userData.ultrahumanGarment={type:'boots'}
+  live.userData.exhumanGarment={type:'boots'}
   live.add(new Mesh(shoe))
-  other.userData.ultrahumanGarment={type:'stocking'}
+  other.userData.exhumanGarment={type:'stocking'}
   other.add(new Mesh(geometry([0,-.1,0])))
   function check(depth,preview){
     floor.refresh(body,figure,preview)

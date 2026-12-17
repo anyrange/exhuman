@@ -333,7 +333,7 @@ export function headPanel(ctx){
   }else{
     const pins=ctx.s.head.pins.length
     panel.append(section(ctx,pins?'Weighted pins · '+pins:'Creator sculpt',[
-      info(pins?'Pinned neighbours use the Humanoit solver. Unpin all points to resume Creator sculpting.':'Each drag edits the current face. Solver settings apply to your next drag.'),
+      info(pins?'Pinned neighbours use the exhuman solver. Unpin all points to resume Creator sculpting.':'Each drag edits the current face. Solver settings apply to your next drag.'),
       component(ctx,{id:'regularization',label:'Smoothing',min:.00001,max:1,step:.00001,default:.03},shape,{places:5}),
       component(ctx,{id:'threshold',label:'PCA threshold',min:.1,max:10,step:.1,default:3},shape),
       toggle('Stabilize neighbours',ctx.s.head.stabilize!==false,v=>set('stabilize',v)),

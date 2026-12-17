@@ -66,7 +66,7 @@ export async function textureBundle(stage,size,{faceOnly=false,progress=()=>{}}=
     }
     files['materials.json']=strToU8(JSON.stringify(descriptor,null,2))
     files['README.txt']=strToU8([
-      'Humanoit surface maps','',
+      'exhuman surface maps','',
       'Use these with the matching neutral OBJ templates or DNA UVs.',
       'The face occupies tile 1001. The body occupies tile 1002 when included.',
       'Use sRGB for BaseColor. Treat all other PNGs as linear data.',

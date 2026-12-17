@@ -491,7 +491,7 @@ export function hairPanel(ctx,colors){
     ui.gameMotion??='auto'
     const gameDescription=()=>detail[ui.gameTarget]+' '+motion[ui.gameMotion]
     for(const [type,label,desc] of [
-      ['style','Save editable style','Open this .hair file on another Humanoit character.'],
+      ['style','Save editable style','Open this .hair file on another exhuman character.'],
       ['workspace','Workspace copy · ZIP','Extract the .hair and .jpg together into Projects/Hairstyles, then reopen the hair library.'],
       ['game','Game pack · ZIP',gameDescription()],
       ['live','Runtime data','Fitted fibers, motion rig, cards, texture maps and bindings in a ZIP.'],

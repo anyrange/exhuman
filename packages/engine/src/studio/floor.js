@@ -13,7 +13,7 @@ export function footwear(group,preview){
         const item=preview.items.find(i=>i.id===mesh.userData.previewGarmentId)
         if(templates[item?.type]?.slot==='feet')shoes.push(mesh.geometry)
       }
-    }else if(templates[layer.userData.ultrahumanGarment?.type]?.slot==='feet'){
+    }else if(templates[(layer.userData.exhumanGarment??layer.userData.ultrahumanGarment)?.type]?.slot==='feet'){
       for(const mesh of layer.children)if(mesh.visible&&mesh.isMesh)shoes.push(mesh.geometry)
     }
   }

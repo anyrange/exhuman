@@ -1,6 +1,6 @@
 import {web} from '../platform/host.js'
 import {localFetch} from '../platform/companion.js'
-const offline=web?'Connect Humanoit Companion to use Nano Banana.':'Open the editor on the local Humanoit server to use Nano Banana.'
+const offline=web?'Connect Humanoit Companion to use Nano Banana.':'Open the editor on the local exhuman server to use Nano Banana.'
 async function request(route,body,signal){
   let response
   try{

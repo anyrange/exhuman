@@ -11,7 +11,7 @@ export function measureSurvey(b, m, { space = 'posed', diagnostics } = {}) {
     m.positions.length !== b.anchor.length ||
     m.joints.length !== 3 * b.jointNames.length
   )
-    throw new RangeError('Expected a Humanoit Epic mesh with its matching skeleton')
+    throw new RangeError('Expected an Epic mesh with its matching skeleton')
   const group = sections(b),
     p = m.positions,
     j = m.joints

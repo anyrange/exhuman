@@ -62,7 +62,7 @@ export function mcpPage(session){
     div('setting-check',permission,guidance),
     pair,
     info((web?'Companion includes the server and guide. The instructions include the local installation path.':
-      'Requires a local Humanoit checkout with Node.js and dependencies installed.')+
+      'Requires a local exhuman checkout with Node.js and dependencies installed.')+
       ' The bridge has no tools for files, keys, saving or export.'),
     info('MCP changes take effect without Save. Switching projects or reloading disconnects the assistant.'))
   function refresh(){
