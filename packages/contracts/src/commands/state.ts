@@ -1,4 +1,5 @@
 import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 import { defineCommand } from "../command.ts";
 import { StateHash, withDefault } from "../primitives.ts";
 
@@ -25,6 +26,90 @@ export const CATALOG_KINDS = [
 ] as const;
 export const CatalogKind = Schema.Literals(CATALOG_KINDS);
 export type CatalogKind = typeof CatalogKind.Type;
+
+const IdRow = Schema.Struct({ id: Schema.String });
+const NamedRow = Schema.Struct({ id: Schema.String, name: Schema.String });
+
+/** One row per thing you can pick, as `catalog.list <kind>` reports it. */
+export const CATALOG_ROWS = {
+  presets: NamedRow,
+  hairstyles: Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    color: Schema.NullOr(Schema.String).annotate({
+      description: "The groom's own color; null for cuts that keep the current one",
+    }),
+    source: Schema.String.annotate({ description: '"procedural" or where the groom comes from' }),
+  }),
+  garments: Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    type: Schema.String,
+    slot: Schema.NullOr(Schema.String),
+    accessory: Schema.Boolean,
+  }),
+  looks: Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    garments: Schema.Array(Schema.String).annotate({ description: "Garment preset ids" }),
+  }),
+  poses: NamedRow,
+  clips: Schema.Struct({ id: Schema.String, seconds: Schema.NullOr(Schema.Finite) }),
+  expressions: NamedRow,
+  eyes: Schema.Struct({
+    id: Schema.Int.annotate({ description: "The index `eyes.preset` takes, from 1" }),
+    name: Schema.String,
+  }),
+  skins: NamedRow,
+  tones: Schema.Struct({
+    id: Schema.Int.annotate({ description: "The index `skin.set --tone` takes, from 0" }),
+    color: Schema.String,
+  }),
+  finishes: IdRow,
+  lights: IdRow,
+  views: NamedRow,
+  crops: NamedRow,
+  lashes: NamedRow,
+  handPresets: IdRow,
+  footPresets: IdRow,
+  fabrics: IdRow,
+  exports: NamedRow,
+} as const satisfies Readonly<Record<CatalogKind, Schema.Top>>;
+export type CatalogRow<K extends CatalogKind = CatalogKind> = (typeof CATALOG_ROWS)[K]["Type"];
+
+const rowsOrIds = <R extends Schema.Top, I extends Schema.Top>(row: R, id: I) =>
+  Schema.optionalKey(Schema.Union([Schema.Array(row), Schema.Array(id)]));
+
+const Catalogs = Schema.Struct({
+  presets: rowsOrIds(CATALOG_ROWS.presets, Schema.String),
+  hairstyles: rowsOrIds(CATALOG_ROWS.hairstyles, Schema.String),
+  garments: rowsOrIds(CATALOG_ROWS.garments, Schema.String),
+  looks: rowsOrIds(CATALOG_ROWS.looks, Schema.String),
+  poses: rowsOrIds(CATALOG_ROWS.poses, Schema.String),
+  clips: rowsOrIds(CATALOG_ROWS.clips, Schema.String),
+  expressions: rowsOrIds(CATALOG_ROWS.expressions, Schema.String),
+  eyes: rowsOrIds(CATALOG_ROWS.eyes, Schema.Int),
+  skins: rowsOrIds(CATALOG_ROWS.skins, Schema.String),
+  tones: rowsOrIds(CATALOG_ROWS.tones, Schema.Int),
+  finishes: rowsOrIds(CATALOG_ROWS.finishes, Schema.String),
+  lights: rowsOrIds(CATALOG_ROWS.lights, Schema.String),
+  views: rowsOrIds(CATALOG_ROWS.views, Schema.String),
+  crops: rowsOrIds(CATALOG_ROWS.crops, Schema.String),
+  lashes: rowsOrIds(CATALOG_ROWS.lashes, Schema.String),
+  handPresets: rowsOrIds(CATALOG_ROWS.handPresets, Schema.String),
+  footPresets: rowsOrIds(CATALOG_ROWS.footPresets, Schema.String),
+  fabrics: rowsOrIds(CATALOG_ROWS.fabrics, Schema.String),
+  exports: rowsOrIds(CATALOG_ROWS.exports, Schema.String),
+});
+
+// On the wire this stays the open record of the zod spec, so a daemon may add a catalog that this
+// contract does not know yet.
+const CatalogOutput = Schema.Record(Schema.String, Schema.Unknown).pipe(
+  Schema.decodeTo(
+    Schema.StructWithRest(Catalogs, [Schema.Record(Schema.String, Schema.Unknown)]),
+    SchemaTransformation.passthroughSubtype(),
+  ),
+);
 
 export const stateGet = defineCommand({
   name: "state.get",
@@ -111,7 +196,7 @@ export const catalogList = defineCommand({
       CatalogKind.annotate({ description: "One catalog (default: all, names only)" }),
     ),
   }),
-  output: Schema.Record(Schema.String, Schema.Unknown),
+  output: CatalogOutput,
   positional: ["kind"],
   examples: [
     { cli: "--session hero catalog.list" },

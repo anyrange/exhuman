@@ -1,10 +1,14 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import {
   allCommands,
+  CATALOG_KINDS,
+  CATALOG_ROWS,
+  catalogList,
   commandDescriptor,
   CommandDescriptor,
   commands,
@@ -145,5 +149,33 @@ describe("events", () => {
   it("list every event type in the union", () => {
     const types = DaemonEvent.members.map((member) => member.fields.type.literal);
     assert.deepStrictEqual([...types].sort(), [...DAEMON_EVENT_TYPES].sort());
+  });
+});
+
+describe("catalog.list", () => {
+  const decode = Schema.decodeUnknownExit(catalogList.output);
+
+  it("has a row shape for every kind", () => {
+    assert.deepStrictEqual(Object.keys(CATALOG_ROWS), [...CATALOG_KINDS]);
+  });
+
+  it("reads one kind as rows and drops what the contract does not name", () => {
+    const exit = decode({
+      garments: [
+        { id: "tee", name: "Tee", type: "tee", slot: "top", accessory: false, internal: 1 },
+      ],
+    });
+    assert.deepStrictEqual(Exit.getSuccess(exit).pipe(Option.getOrUndefined), {
+      garments: [{ id: "tee", name: "Tee", type: "tee", slot: "top", accessory: false }],
+    });
+  });
+
+  it("reads every kind as ids when no kind was asked for", () => {
+    assert.isTrue(Exit.isSuccess(decode({ poses: ["study", "t"], eyes: [1, 2], clips: [] })));
+  });
+
+  it("rejects rows of another shape", () => {
+    assert.isTrue(Exit.isFailure(decode({ garments: [{ id: "tee" }] })));
+    assert.isTrue(Exit.isFailure(decode({ eyes: ["1"] })));
   });
 });
