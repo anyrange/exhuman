@@ -2,9 +2,9 @@ import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, AtomRegistry } from "effect/reactivity";
-import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
-import { decodeBodyParams, groupControls } from "~/components/body/params";
+import { groupControls } from "~/components/body/params";
+import { confirmedAtom } from "~/components/inspector/scope";
 import * as FrameRenderer from "~/fake/FrameRenderer";
 import { layerClient } from "~/fake/layer";
 import { commandOf, invokeAny } from "~/rpc/commands";
@@ -52,14 +52,11 @@ describe("data layer against the fake daemon", () => {
         registry,
         commandQueryAtom("body.params", {}, "hero"),
       );
-      const decoded = decodeBodyParams(result.output);
-      assert.isTrue(Result.isSuccess(decoded));
-      if (Result.isFailure(decoded)) return;
-      const waist = decoded.success.controls.find((control) => control.key === "waist");
+      const waist = result.output.controls.find((control) => control.key === "waist");
       assert.strictEqual(waist?.value, 66);
       assert.isTrue(waist?.pinned);
       assert.deepStrictEqual(
-        groupControls(decoded.success.controls).map((group) => group.name),
+        groupControls(result.output.controls).map((group) => group.name),
         ["Global", "Upper Torso", "Lower Torso", "Neck", "Arms", "Legs", "Diagnostics"],
       );
       const info = yield* AtomRegistry.getResult(registry, sessionInfoAtom("hero"));
@@ -82,11 +79,8 @@ describe("data layer against the fake daemon", () => {
       assert.strictEqual(run.change?.revision, 1);
       yield* until(registry, revisionAtom("hero"), (revision) => revision === 1);
       const after = yield* AtomRegistry.getResult(registry, query);
-      const decoded = decodeBodyParams(after.output);
       assert.strictEqual(
-        Result.isSuccess(decoded)
-          ? decoded.success.controls.find((control) => control.key === "waist")?.value
-          : undefined,
+        after.output.controls.find((control) => control.key === "waist")?.value,
         72,
       );
       assert.isUndefined(registry.get(lastOutsideChangeAtom("hero")));
@@ -109,19 +103,37 @@ describe("data layer against the fake daemon", () => {
       assert.strictEqual(change?.source, "mcp");
       assert.deepStrictEqual(change?.changed, ["targets.11"]);
       const after = yield* AtomRegistry.getResult(registry, query);
-      const decoded = decodeBodyParams(after.output);
-      assert.strictEqual(
-        Result.isSuccess(decoded)
-          ? decoded.success.controls.find((control) => control.key === "hip")?.value
-          : undefined,
-        97,
-      );
+      assert.strictEqual(after.output.controls.find((control) => control.key === "hip")?.value, 97);
       const agentEntry = registry
         .get(eventLogAtom)
         .activity.find((entry) => entry.client === "mcp.claude");
       assert.strictEqual(agentEntry?.command, "body.set");
       assert.strictEqual(agentEntry?.source, "mcp");
       assert.deepStrictEqual(agentEntry?.changed, ["targets.11"]);
+    }),
+  );
+
+  it.effect("reads catalogs once per connection, and a section confirms what it has read", () =>
+    Effect.gen(function* () {
+      const registry = makeRegistry();
+      const catalog = commandQueryAtom("catalog.list", { kind: "hairstyles" }, "hero");
+      const confirmed = confirmedAtom("body.params", {}, "hero");
+      const seen: Array<number> = [];
+      registry.mount(catalog);
+      registry.subscribe(confirmed, (value) => seen.push(value), { immediate: true });
+      yield* until(registry, connectionAtom, (state) => state === "connected");
+      const before = yield* AtomRegistry.getResult(registry, catalog);
+      yield* until(registry, confirmed, (value) => value === 0);
+      registry.set(agentEdit, 97);
+      yield* until(registry, confirmed, (value) => value === 1);
+      assert.strictEqual(yield* AtomRegistry.getResult(registry, catalog), before);
+      const log = registry.get(eventLogAtom);
+      const reads = log.reads.filter((entry) => entry.command === "catalog.list");
+      assert.strictEqual(
+        reads.reduce((total, entry) => total + entry.repeats, 0),
+        1,
+      );
+      assert.deepStrictEqual(seen.slice(-2), [-1, 1]);
     }),
   );
 

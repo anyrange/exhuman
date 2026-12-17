@@ -3,10 +3,11 @@ import { PanelBottomClose, PanelBottomOpen } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
+import { Toggle } from "~/components/ui/toggle";
 import { cn } from "~/lib/utils";
 import { eventLogAtom } from "~/state/events";
 import { dockAtom, type DockTab } from "~/state/ui";
-import { ActivityFeed, ActivityRow, activityFor } from "./ActivityFeed";
+import { ActivityFeed, ActivityRow, activityFor, readsFor } from "./ActivityFeed";
 import { HistoryList } from "./HistoryList";
 import { Snapshots } from "./Snapshots";
 
@@ -16,14 +17,15 @@ const isTab = (value: unknown): value is DockTab =>
 export function Dock({ session }: { readonly session: string }) {
   const [dock, setDock] = useAtom(dockAtom);
   const log = useAtomValue(eventLogAtom);
-  const entries = activityFor(log.activity, session);
+  const entries = activityFor(log, session);
+  const reads = readsFor(log, session).length;
   const latest = entries[0];
   const errors = entries.filter((entry) => !entry.ok).length;
   return (
     <Tabs
       value={dock.tab}
       onValueChange={(tab) => {
-        if (isTab(tab)) setDock({ open: true, tab });
+        if (isTab(tab)) setDock({ ...dock, open: true, tab });
       }}
       className={cn(
         "flex min-h-0 flex-col gap-0 border-t bg-card",
@@ -52,6 +54,16 @@ export function Dock({ session }: { readonly session: string }) {
         ) : (
           <span className="flex-1" />
         )}
+        {dock.open && dock.tab === "activity" && reads > 0 ? (
+          <Toggle
+            size="sm"
+            pressed={dock.reads}
+            title="Successful reads by other clients"
+            onPressedChange={(next) => setDock({ ...dock, reads: next })}
+          >
+            Show {reads} {reads === 1 ? "read" : "reads"}
+          </Toggle>
+        ) : null}
         <Button
           variant="ghost"
           size="icon-sm"
@@ -64,7 +76,7 @@ export function Dock({ session }: { readonly session: string }) {
       {dock.open ? (
         <ScrollArea className="min-h-0 flex-1">
           <TabsContent value="activity">
-            <ActivityFeed session={session} />
+            <ActivityFeed session={session} withReads={dock.reads} />
           </TabsContent>
           <TabsContent value="history">
             <HistoryList session={session} />

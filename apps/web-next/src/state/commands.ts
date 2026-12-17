@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { commandOf, invokeAny, type Invoked } from "~/rpc/commands";
 import { UnexpectedOutput, type ClientError } from "~/rpc/errors";
-import { revisionAtom, sessionsSeqAtom, snapshotsSeqAtom } from "./events";
+import { reconnectsAtom, revisionAtom, sessionsSeqAtom, snapshotsSeqAtom } from "./events";
 import { CLIENT_LABEL, exhRuntime } from "./runtime";
 
 interface QueryKey {
@@ -17,10 +17,16 @@ interface QueryKey {
   readonly input: unknown;
 }
 
+// What these return does not depend on the character, so an edit does not make them stale. A
+// daemon that restarted may know other things, so a new connection does.
+const CONSTANT: ReadonlySet<string> = new Set(["catalog.list"]);
+
 const queryFamily = Atom.family((key: string) => {
   const { command: name, session, input }: QueryKey = JSON.parse(key);
-  return exhRuntime.atom((get) => {
-    if (session !== undefined) get(revisionAtom(session));
+  const constant = CONSTANT.has(name);
+  const query = exhRuntime.atom((get) => {
+    if (constant) get(reconnectsAtom);
+    else if (session !== undefined) get(revisionAtom(session));
     if (session !== undefined && name.startsWith("snapshot.")) get(snapshotsSeqAtom(session));
     if (name.startsWith("session.")) get(sessionsSeqAtom);
     const command = findCommand(name);
@@ -31,6 +37,7 @@ const queryFamily = Atom.family((key: string) => {
     }
     return invokeAny(command, input, { client: CLIENT_LABEL, session });
   });
+  return constant ? Atom.keepAlive(query) : query;
 });
 
 export type QueryResult<N extends KnownCommandName> = AsyncResult.AsyncResult<

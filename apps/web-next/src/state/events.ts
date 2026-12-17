@@ -19,6 +19,10 @@ export const eventLogAtom = Atom.make((get) =>
   AsyncResult.getOrElse(get(eventLogResultAtom), () => emptyLog(CLIENT_LABEL)),
 );
 
+// Counts reconnects, not the first connection, so a read that started before the greeting is not
+// thrown away by it.
+export const reconnectsAtom = Atom.make((get) => Math.max(0, get(eventLogAtom).connections - 1));
+
 export type Connection = "connecting" | "connected" | "offline";
 
 export const connectionAtom = Atom.make((get): Connection => {

@@ -3,6 +3,7 @@ import type { DaemonEvent } from "@exhuman/contracts";
 import {
   ACTIVITY_LIMIT,
   emptyLog,
+  READS_LIMIT,
   reduceEvent,
   sectionForPath,
   sessionTrack,
@@ -41,7 +42,9 @@ const changed = (client: string | null, paths: ReadonlyArray<string>, revision =
 
 describe("event log reducer", () => {
   it("marks the connection on hello", () => {
-    expect(reduce([{ type: "hello", session: null, at }]).connectedAt).toBe(at);
+    const hello = { type: "hello", session: null, at };
+    expect(reduce([hello]).connectedAt).toBe(at);
+    expect(reduce([hello, hello]).connections).toBe(2);
   });
 
   it("classifies clients by label", () => {
@@ -75,11 +78,75 @@ describe("event log reducer", () => {
     expect(log.activity[0]?.error?.code).toBe("invalid_input");
   });
 
-  it("collapses repeated identical reads", () => {
+  it("keeps reads apart from edits and collapses identical ones", () => {
     const read = command({ command: "body.params", readOnly: true, input: {} });
-    const log = reduce([read, read, read]);
+    const log = reduce([command({}), read, read, read]);
     expect(log.activity).toHaveLength(1);
-    expect(log.activity[0]?.repeats).toBe(3);
+    expect(log.reads).toHaveLength(1);
+    expect(log.reads[0]?.repeats).toBe(3);
+  });
+
+  it("never lets reads push an edit out", () => {
+    const reads = Array.from({ length: ACTIVITY_LIMIT + 20 }, (_, index) =>
+      command({ command: "state.get", readOnly: true, input: { depth: index } }),
+    );
+    const log = reduce([command({}), ...reads]);
+    expect(log.activity.map((entry) => entry.command)).toEqual(["body.set"]);
+    expect(log.reads).toHaveLength(READS_LIMIT);
+  });
+
+  it("shows failed reads and files written next to the edits", () => {
+    const log = reduce([
+      command({ command: "body.params", readOnly: true, ok: false }),
+      command({ command: "export", readOnly: true }),
+      command({ command: "snapshot.create", readOnly: true }),
+      command({ command: "render", readOnly: true }),
+    ]);
+    expect(log.activity.map((entry) => entry.command)).toEqual([
+      "snapshot.create",
+      "export",
+      "body.params",
+    ]);
+  });
+
+  describe("the steps of one drag", () => {
+    const step = (from: number, to: number, fields: Record<string, unknown> = {}) =>
+      command({
+        coalesce: "waist.g1",
+        input: { values: { waist: to } },
+        diff: [{ path: "targets.9", from, to }],
+        changed: ["targets.9"],
+        ms: 10,
+        ...fields,
+      });
+
+    it("fold into one row with the first value, the last value and the count", () => {
+      const log = reduce([step(66, 67), step(67, 69), step(69, 72)]);
+      expect(log.activity).toHaveLength(1);
+      const [row] = log.activity;
+      expect(row?.diff).toEqual([{ path: "targets.9", from: 66, to: 72 }]);
+      expect(row?.repeats).toBe(3);
+      expect(row?.ms).toBe(30);
+      expect(row?.input).toEqual({ values: { waist: 72 } });
+    });
+
+    it("fold past another session's edit, but not past one in the same session", () => {
+      const elsewhere = command({ session: "study" });
+      expect(reduce([step(66, 67), elsewhere, step(67, 69)]).activity).toHaveLength(2);
+      expect(reduce([step(66, 67), command({}), step(67, 69)]).activity).toHaveLength(3);
+    });
+
+    it("stay apart by client, gesture and outcome", () => {
+      expect(reduce([step(66, 67), step(67, 69, { client: SELF })]).activity).toHaveLength(2);
+      expect(reduce([step(66, 67), step(67, 69, { coalesce: "waist.g2" })]).activity).toHaveLength(
+        2,
+      );
+      expect(reduce([step(66, 67), step(67, 69, { ok: false })]).activity).toHaveLength(2);
+    });
+
+    it("show no value change when the drag ended where it began", () => {
+      expect(reduce([step(66, 70), step(70, 66)]).activity[0]?.diff).toEqual([]);
+    });
   });
 
   it("keeps the activity bounded", () => {
@@ -132,5 +199,27 @@ describe("event log reducer", () => {
     expect(sectionForPath("head.shape")).toBe("face");
     expect(sectionForPath("pose.preset")).toBe("pose");
     expect(sectionForPath("extra")).toBeUndefined();
+  });
+
+  it("files look keys under the section that edits them", () => {
+    const filed = (key: string) => sectionForPath(`look.${key}`);
+    expect(["lashShape", "creatorLashes", "browDensity", "showHair"].map(filed)).toEqual(
+      Array(4).fill("hair"),
+    );
+    expect(["light", "keyPower", "backdrop", "floor", "exposure"].map(filed)).toEqual(
+      Array(5).fill("scene"),
+    );
+    expect(["skin", "skinMelanin", "lipColor", "creatorMakeup", "eyeColor"].map(filed)).toEqual(
+      Array(5).fill("look"),
+    );
+    expect(filed("creatorDental")).toBe("face");
+    expect(filed("shade")).toBeUndefined();
+  });
+
+  it("splits hands and feet between their pose and their shape", () => {
+    expect(sectionForPath("digits.grip")).toBe("pose");
+    expect(sectionForPath("digits.left.indexPip")).toBe("pose");
+    expect(sectionForPath("digits.palmWidth")).toBe("body");
+    expect(sectionForPath("digits.right.toePlates")).toBe("body");
   });
 });

@@ -3,7 +3,7 @@ import * as Exit from "effect/Exit";
 import { AsyncResult } from "effect/reactivity";
 import { Camera, GitCompare, RotateCcw, X } from "lucide-react";
 import { useState } from "react";
-import { formatValue } from "~/components/common/ValueView";
+import { summariseValue } from "~/lib/summary";
 import { Button } from "~/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
 import { Input } from "~/components/ui/input";
@@ -43,8 +43,8 @@ function DiffList({ view }: { readonly view: DiffView }) {
         {view.diff.map((entry) => (
           <tr key={entry.path}>
             <td className="pr-6">{entry.path}</td>
-            <td className="pr-6 text-muted-foreground">{formatValue(entry.from)}</td>
-            <td>{formatValue(entry.to)}</td>
+            <td className="pr-6 text-muted-foreground">{summariseValue(entry.from)}</td>
+            <td>{summariseValue(entry.to)}</td>
           </tr>
         ))}
       </tbody>

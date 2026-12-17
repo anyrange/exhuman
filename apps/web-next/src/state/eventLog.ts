@@ -1,4 +1,10 @@
-import type { DaemonEvent, DiffEntry, ErrorBody } from "@exhuman/contracts";
+import {
+  FOOT_CONTROLS,
+  HAND_CONTROLS,
+  type DaemonEvent,
+  type DiffEntry,
+  type ErrorBody,
+} from "@exhuman/contracts";
 
 export type Source = "you" | "web" | "cli" | "mcp" | "agent" | "daemon";
 
@@ -26,6 +32,8 @@ export interface ActivityEntry {
   readonly changed: ReadonlyArray<string>;
   readonly diff: ReadonlyArray<DiffEntry>;
   readonly revision: number | undefined;
+  readonly coalesce: string | undefined;
+  /** How many events this entry stands for: identical reads, or the steps of one drag. */
   readonly repeats: number;
 }
 
@@ -52,18 +60,25 @@ export interface EventLog {
   readonly self: string;
   readonly seq: number;
   readonly connectedAt: string | undefined;
+  readonly connections: number;
+  /** Edits and failures, newest first. */
   readonly activity: ReadonlyArray<ActivityEntry>;
+  /** Reads that went well, newest first. Kept apart so that they never push an edit out. */
+  readonly reads: ReadonlyArray<ActivityEntry>;
   readonly sessions: Readonly<Record<string, SessionTrack>>;
   readonly sessionsSeq: number;
 }
 
 export const ACTIVITY_LIMIT = 300;
+export const READS_LIMIT = 100;
 
 export const emptyLog = (self: string): EventLog => ({
   self,
   seq: 0,
   connectedAt: undefined,
+  connections: 0,
   activity: [],
+  reads: [],
   sessions: {},
   sessionsSeq: 0,
 });
@@ -87,22 +102,58 @@ const updateTrack = (
   [session]: update(log.sessions[session] ?? emptyTrack),
 });
 
-const sameCall = (entry: ActivityEntry, next: ActivityEntry) =>
+const sameCaller = (entry: ActivityEntry, next: ActivityEntry) =>
   entry.command === next.command &&
   entry.client === next.client &&
   entry.session === next.session &&
-  entry.readOnly &&
-  next.readOnly &&
   entry.ok &&
-  next.ok &&
-  JSON.stringify(entry.input) === JSON.stringify(next.input);
+  next.ok;
 
-const pushActivity = (activity: ReadonlyArray<ActivityEntry>, entry: ActivityEntry) => {
-  const [head, ...rest] = activity;
-  if (head !== undefined && sameCall(head, entry)) {
-    return [{ ...entry, repeats: head.repeats + 1 }, ...rest];
-  }
-  return [entry, ...activity].slice(0, ACTIVITY_LIMIT);
+const pushRead = (reads: ReadonlyArray<ActivityEntry>, entry: ActivityEntry) => {
+  const [head, ...rest] = reads;
+  return head !== undefined &&
+    sameCaller(head, entry) &&
+    JSON.stringify(head.input) === JSON.stringify(entry.input)
+    ? [{ ...entry, seq: head.seq, repeats: head.repeats + 1 }, ...rest]
+    : [entry, ...reads].slice(0, READS_LIMIT);
+};
+
+// These leave the character alone but write something a person will look for later.
+const WRITES = new Set(["export", "session.save", "snapshot.create", "snapshot.delete"]);
+
+const isRead = (entry: ActivityEntry) => entry.readOnly && entry.ok && !WRITES.has(entry.command);
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+// One drag is many commands with one gesture key. The row keeps where the gesture started and
+// where it is now, and its place in the list.
+const foldStep = (top: ActivityEntry, next: ActivityEntry): ActivityEntry => {
+  const started = new Map(top.diff.map((change) => [change.path, change.from]));
+  const moved = new Set(next.diff.map((change) => change.path));
+  return {
+    ...next,
+    seq: top.seq,
+    repeats: top.repeats + 1,
+    ms: top.ms + next.ms,
+    changed: [...new Set([...top.changed, ...next.changed])],
+    diff: [
+      ...next.diff.map((change) =>
+        started.has(change.path) ? { ...change, from: started.get(change.path) } : change,
+      ),
+      ...top.diff.filter((change) => !moved.has(change.path)),
+    ].filter((change) => !same(change.from, change.to)),
+  };
+};
+
+const pushEdit = (activity: ReadonlyArray<ActivityEntry>, entry: ActivityEntry) => {
+  const at = activity.findIndex((other) => other.session === entry.session);
+  const top = activity[at];
+  return top !== undefined &&
+    entry.coalesce !== undefined &&
+    top.coalesce === entry.coalesce &&
+    sameCaller(top, entry)
+    ? activity.with(at, foldStep(top, entry))
+    : [entry, ...activity].slice(0, ACTIVITY_LIMIT);
 };
 
 const bySection = (
@@ -124,7 +175,7 @@ export const reduceEvent = (log: EventLog, event: DaemonEvent): EventLog => {
   const seq = log.seq + 1;
   switch (event.type) {
     case "hello":
-      return { ...log, seq, connectedAt: event.at };
+      return { ...log, seq, connectedAt: event.at, connections: log.connections + 1 };
     case "session.opened":
     case "session.recovered":
       return {
@@ -193,6 +244,7 @@ export const reduceEvent = (log: EventLog, event: DaemonEvent): EventLog => {
         changed: event.changed ?? [],
         diff: event.diff ?? [],
         revision: event.revision,
+        coalesce: event.coalesce,
         repeats: 1,
       };
       const touchesSnapshots = event.ok && event.command.startsWith("snapshot.");
@@ -200,7 +252,9 @@ export const reduceEvent = (log: EventLog, event: DaemonEvent): EventLog => {
       return {
         ...log,
         seq,
-        activity: pushActivity(log.activity, entry),
+        ...(isRead(entry)
+          ? { reads: pushRead(log.reads, entry) }
+          : { activity: pushEdit(log.activity, entry) }),
         sessionsSeq: touchesSessions ? log.sessionsSeq + 1 : log.sessionsSeq,
         sessions:
           touchesSnapshots && event.session !== null
@@ -222,32 +276,55 @@ export const sessionTrack = (log: EventLog, session: string): SessionTrack =>
 
 export type SectionId = "body" | "face" | "look" | "hair" | "clothing" | "pose" | "scene";
 
+const TOP_LEVEL: Readonly<Record<string, SectionId>> = {
+  targets: "body",
+  detail: "body",
+  ranges: "body",
+  prior: "body",
+  solved: "body",
+  layers: "body",
+  parametric: "body",
+  bodyDelta: "body",
+  head: "face",
+  wardrobe: "clothing",
+  pose: "pose",
+  amount: "pose",
+  correctives: "pose",
+  angles: "pose",
+  translations: "pose",
+  poseOffsets: "pose",
+  poseGround: "pose",
+};
+
+// look.* holds five sections. First match wins; what is left is skin, lips, nails and makeup.
+const LOOK_KEYS: ReadonlyArray<readonly [RegExp, SectionId | undefined]> = [
+  // The viewport's render mode. Every look command may set it, so it says nothing about a section.
+  [/^shade$/, undefined],
+  [/^(hair|showHair|groom|brow|lash|creatorLashes)/, "hair"],
+  [/^(light|backdrop|floor|exposure|key|fill|edge|ambient|rim)/, "scene"],
+  [/^creatorDental$/, "face"],
+  [
+    /^(clothing|top|shorts|trim|head|tailored|details|scarfColor|stock|skirt|outer|bottom)/,
+    "clothing",
+  ],
+];
+
+const POSE_DIGITS: ReadonlySet<string> = new Set(
+  [...HAND_CONTROLS, ...FOOT_CONTROLS].map((control) => control.key),
+);
+
 export const sectionForPath = (path: string): SectionId | undefined => {
-  const [top = "", second = ""] = path.split(".");
-  if (top === "targets" || top === "detail" || top === "ranges") return "body";
-  if (top === "wardrobe") return "clothing";
-  if (
-    [
-      "pose",
-      "amount",
-      "correctives",
-      "angles",
-      "translations",
-      "digits",
-      "poseOffsets",
-      "poseGround",
-      "animation",
-    ].includes(top)
-  ) {
-    return "pose";
-  }
-  if (top === "head") return second === "lashes" ? "hair" : "face";
-  if (top === "attachments" && second === "groom") return "hair";
+  const [top = "", second = "", third] = path.split(".");
   if (top === "look") {
-    if (/^(hair|groom|brow|creatorLashes|lashes)/.test(second)) return "hair";
-    if (second === "clothing") return "clothing";
-    if (/^(light|backdrop|floor|exposure|key|fill|edge|ambient|rim)/.test(second)) return "scene";
-    return "look";
+    if (second === "") return undefined;
+    const known = LOOK_KEYS.find(([pattern]) => pattern.test(second));
+    return known === undefined ? "look" : known[1];
   }
-  return undefined;
+  if (top === "head" && second === "lashes") return "hair";
+  if (top === "attachments") return second === "groom" ? "hair" : undefined;
+  if (top === "digits") {
+    const key = second === "left" || second === "right" ? third : second;
+    return key === undefined || POSE_DIGITS.has(key) ? "pose" : "body";
+  }
+  return TOP_LEVEL[top];
 };

@@ -1,18 +1,24 @@
 import { useAtomValue } from "@effect/atom-react";
-import { formatValue } from "~/components/common/ValueView";
 import { SourceMark } from "~/components/common/SourceMark";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "~/components/ui/empty";
-import { clockTime, inputSummary } from "~/lib/time";
+import { inputSummary, summariseValue } from "~/lib/summary";
+import { clockTime } from "~/lib/time";
 import { cn } from "~/lib/utils";
 import { eventLogAtom } from "~/state/events";
-import type { ActivityEntry } from "~/state/eventLog";
+import type { ActivityEntry, EventLog } from "~/state/eventLog";
 
-export const activityFor = (activity: ReadonlyArray<ActivityEntry>, session: string) =>
-  activity.filter(
-    (entry) =>
-      (entry.session === session || entry.session === null) &&
-      !(entry.source === "you" && entry.readOnly && entry.ok),
-  );
+const inSession = (session: string) => (entry: ActivityEntry) =>
+  entry.session === session || entry.session === null;
+
+export const readsFor = (log: EventLog, session: string) =>
+  log.reads.filter((entry) => entry.source !== "you" && inSession(session)(entry));
+
+export const activityFor = (log: EventLog, session: string, withReads = false) => {
+  const edits = log.activity.filter(inSession(session));
+  return withReads
+    ? [...edits, ...readsFor(log, session)].toSorted((a, b) => b.seq - a.seq)
+    : edits;
+};
 
 function Outcome({ entry }: { readonly entry: ActivityEntry }) {
   if (!entry.ok) {
@@ -27,12 +33,12 @@ function Outcome({ entry }: { readonly entry: ActivityEntry }) {
       <span className="min-w-0 truncate text-muted-foreground">
         {entry.diff.slice(0, 3).map((change) => (
           <span key={change.path} className="mr-2.5">
-            <span className="text-foreground/80">{change.path}</span> {formatValue(change.from)}
+            <span className="text-foreground/80">{change.path}</span> {summariseValue(change.from)}
             <span className="px-0.5">→</span>
-            <span className="text-foreground">{formatValue(change.to)}</span>
+            <span className="text-foreground">{summariseValue(change.to)}</span>
           </span>
         ))}
-        {entry.diff.length > 3 ? <span>+{entry.diff.length - 3}</span> : null}
+        {entry.diff.length > 3 ? <span>and {entry.diff.length - 3} more</span> : null}
       </span>
     );
   }
@@ -64,7 +70,15 @@ export function ActivityRow({
       <span className="truncate" title={entry.command}>
         {entry.command}
         {entry.repeats > 1 ? (
-          <span className="text-muted-foreground"> ×{entry.repeats}</span>
+          <span
+            className="text-muted-foreground"
+            title={
+              entry.readOnly ? `Read ${entry.repeats} times` : `${entry.repeats} steps, one drag`
+            }
+          >
+            {" "}
+            ×{entry.repeats}
+          </span>
         ) : null}
       </span>
       <span className="flex min-w-0 gap-2">
@@ -83,14 +97,20 @@ export function ActivityRow({
   );
 }
 
-export function ActivityFeed({ session }: { readonly session: string }) {
+export function ActivityFeed({
+  session,
+  withReads,
+}: {
+  readonly session: string;
+  readonly withReads: boolean;
+}) {
   const log = useAtomValue(eventLogAtom);
-  const entries = activityFor(log.activity, session);
+  const entries = activityFor(log, session, withReads);
   if (entries.length === 0) {
     return (
       <Empty className="h-full py-6">
         <EmptyHeader>
-          <EmptyTitle className="text-xs">No commands yet</EmptyTitle>
+          <EmptyTitle className="text-xs">No edits yet</EmptyTitle>
           <EmptyDescription className="text-2xs">
             Edits from this page, the exh CLI and MCP agents appear here as they run.
           </EmptyDescription>

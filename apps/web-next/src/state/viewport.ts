@@ -4,9 +4,11 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { ExhClient } from "~/rpc/ExhClient";
-import { exhRuntime } from "./runtime";
+import { CLIENT_LABEL, exhRuntime } from "./runtime";
 
 export type FrameRequestInput = typeof FrameRequest.Encoded;
+
+export const VIEWER_ID = `web-${CLIENT_LABEL.slice(4)}`;
 
 export const viewportKey = (session: string, viewer: string) => `${session}\u0000${viewer}`;
 

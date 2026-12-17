@@ -15,17 +15,15 @@ import { Kbd } from "~/components/ui/kbd";
 import { Spinner } from "~/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { describeError } from "~/rpc/errors";
-import { CLIENT_LABEL } from "~/state/runtime";
 import {
   viewportImageAtom,
+  VIEWER_ID,
   viewportKey,
   viewportRequestAtom,
   viewportUpdateAtom,
   type FrameRequestInput,
 } from "~/state/viewport";
 import { cameraFromOrbit, orbitFromCamera, pan, rotate, zoom, type Orbit } from "./orbit";
-
-export const VIEWER_ID = `web-${CLIENT_LABEL.slice(4)}`;
 
 const VIEWS = [
   { name: "front", label: "Front" },
