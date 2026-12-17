@@ -3,17 +3,17 @@ import assert from 'node:assert/strict'
 import {mkdtemp, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {after, before, test} from 'node:test'
+import {afterAll, beforeAll, test} from 'vite-plus/test'
 
 let home = ''
 let ui: typeof import('../src/daemon/ui.ts')
 
-before(async () => {
+beforeAll(async () => {
   home = await mkdtemp(join(tmpdir(), 'exh-ui-'))
   process.env.EXH_HOME = home
   ui = await import('../src/daemon/ui.ts')
 })
-after(() => rm(home, {recursive: true, force: true}))
+afterAll(() => rm(home, {recursive: true, force: true}))
 
 const request = (headers: Record<string, string>) => ({headers}) as any
 

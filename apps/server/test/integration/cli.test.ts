@@ -1,13 +1,13 @@
 // End-to-end through the real `exh` binary and daemon. Needs the installed
 // character assets (`exh setup --accept-terms`) and Chrome; skips cleanly when
-// either is missing, so it is safe to run anywhere. Run with `npm run test:exh`.
+// either is missing, so it is safe to run anywhere. Run with `vp run test:exh`.
 // Nothing it produces is written inside the repository.
 import assert from 'node:assert/strict'
 import {execFile} from 'node:child_process'
 import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {after, before, test} from 'node:test'
+import {afterAll, beforeAll, test} from 'vite-plus/test'
 import {fileURLToPath} from 'node:url'
 import {inspectGlb} from '../../src/glb.ts'
 
@@ -35,7 +35,7 @@ async function ok(args: string[], options?: {stdin?: string}) {
   return json
 }
 
-before(async () => {
+beforeAll(async () => {
   if (process.env.EXH_SKIP_INTEGRATION) { skip = 'EXH_SKIP_INTEGRATION is set'; return }
   try {
     const {checkSetup} = await import('../../src/setup.ts')
@@ -55,7 +55,7 @@ before(async () => {
   dir = await mkdtemp(join(tmpdir(), 'exh-itest-'))
 })
 
-after(async () => {
+afterAll(async () => {
   if (skip) return
   await exh(['-s', A, 'session.close', '--forget'])
   await exh(['-s', B, 'session.close', '--forget'])

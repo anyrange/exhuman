@@ -9,7 +9,7 @@ const digitsPage = async (h: any, input: any) => {
   const {ctx, modules: m, findControl} = h
   const area = input.area
   const subset = m.digitControls.filter((c: any) => c.area === area && c.kind === input.kind)
-  let values: Record<string, number> = {...(input.values ?? {})}
+  let values: Record<string, number> = {...input.values}
   if (input.preset) {
     const p = m.digitPresets[input.preset]
     if (!p || p.area !== area) throw Error('Unknown ' + area.toLowerCase() + ' preset "' + input.preset + '". Valid: ' + Object.entries(m.digitPresets).filter(([, v]: any) => v.area === area).map(([k]) => k).join(', '))

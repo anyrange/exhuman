@@ -1,6 +1,6 @@
 // Folding a slider drag into one activity row.
 import assert from 'node:assert/strict'
-import {test} from 'node:test'
+import {test} from 'vite-plus/test'
 import {fold, type ActivityEvent, type ActivityItem} from '../src/features/activity/fold.ts'
 
 const at = '2026-01-01T00:00:00.000Z'

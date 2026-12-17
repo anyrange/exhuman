@@ -27,7 +27,7 @@ export interface McpTool {
 }
 
 function withSession(schema: Record<string, unknown>): Record<string, unknown> {
-  const properties = {...(schema.properties as Record<string, unknown> ?? {}), session: SESSION_PROPERTY}
+  const properties = {...(schema.properties as Record<string, unknown> | undefined), session: SESSION_PROPERTY}
   return {...schema, type: 'object', properties}
 }
 

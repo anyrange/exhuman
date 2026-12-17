@@ -1,7 +1,7 @@
 // The command spec is the single source for CLI parsing, help, describe and MCP
 // tools. These tests need no assets, browser or daemon.
 import assert from 'node:assert/strict'
-import {test} from 'node:test'
+import {test} from 'vite-plus/test'
 import {parseCommandArgs, splitGlobals} from '../src/argv.ts'
 import {commandHelp} from '../src/cli.ts'
 import {describeCommand} from '../src/commands/meta.ts'

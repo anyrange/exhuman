@@ -1,6 +1,6 @@
 // "Copy as CLI / MCP" must produce calls the real exh parser and MCP server accept.
 import assert from 'node:assert/strict'
-import {test} from 'node:test'
+import {test} from 'vite-plus/test'
 import {parseCommandArgs, splitGlobals} from '../../server/src/argv.ts'
 import {commandMap} from '../../server/src/registry.ts'
 import {toolName as serverToolName} from '../../server/src/mcp.ts'

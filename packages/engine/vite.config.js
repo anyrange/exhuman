@@ -2,7 +2,7 @@ import {packageService} from '../setup/package-service.mjs'
 import {epicLocal} from '../setup/epic-local.mjs'
 import {clothUnavailable} from '../setup/cloth-unavailable.mjs'
 import {previewVersionPlugin} from '../setup/preview-version.mjs'
-import {defineConfig} from 'vite'
+import {defineConfig,lazyPlugins} from 'vite-plus'
 import {fileURLToPath} from 'node:url'
 // Several studios launch Vite against the same package. A second optimizer
 // must never replace a running editor's lazy export and worker chunks.
@@ -20,7 +20,7 @@ export default defineConfig(({mode})=>{
     esbuild:{jsx:'automatic'},
     cacheDir:'node_modules/.vite-humanoit-'+cacheKey,
     base:web?'/':'./',worker:{format:'es',plugins:()=>[previewVersionPlugin(web)]},
-    plugins:[previewVersionPlugin(web),...plugins],
+    plugins:lazyPlugins(()=>[previewVersionPlugin(web),...plugins]),
     optimizeDeps:{include:['react','react-dom','react-dom/client','react/jsx-runtime','lucide-react','clsx','tailwind-merge','three','three/addons/loaders/GLTFLoader.js','three/addons/loaders/OBJLoader.js','three/addons/loaders/DRACOLoader.js','three/addons/libs/meshopt_decoder.module.js','three/addons/controls/OrbitControls.js','three/addons/exporters/GLTFExporter.js','three/addons/exporters/OBJExporter.js','fflate','lucide','meshoptimizer/meshopt_simplifier.module.js','three-mesh-bvh']},
     server:{hmr:false,host:'127.0.0.1',port:devPort,strictPort:true,
       watch:{ignored:['**/output/**','**/tmp/hair-research/**']},

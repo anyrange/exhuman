@@ -104,7 +104,7 @@ export function Viewport({session, info}: {session: string; info?: SessionInfo |
     if (view) { choose(view.value); return }
     const moves: Record<string, [number, number]> = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step]}
     const move = moves[e.key]
-    if (move) { e.preventDefault(); e.shiftKey ? c.panBy(move[0], move[1]) : c.orbitBy(move[0], move[1]); setView(null); return }
+    if (move) { e.preventDefault(); if (e.shiftKey) c.panBy(move[0], move[1]); else c.orbitBy(move[0], move[1]); setView(null); return }
     if (e.key === '+' || e.key === '=') { c.zoomBy(0.85); setView(null) }
     if (e.key === '-' || e.key === '_') { c.zoomBy(1.18); setView(null) }
   }

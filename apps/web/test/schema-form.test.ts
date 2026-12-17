@@ -1,6 +1,6 @@
 // JSON Schema → palette form → command input, against real schema shapes.
 import assert from 'node:assert/strict'
-import {test} from 'node:test'
+import {test} from 'vite-plus/test'
 import {buildInput, fieldsFromSchema, valuesFromInput} from '../src/lib/schema-form.ts'
 import type {JsonSchema} from '../src/api/types.ts'
 

@@ -1,0 +1,73 @@
+import {defineConfig} from 'vite-plus'
+
+// Upstream Humanoit code keeps its own dense style until the engine port formats it
+// in one mechanical step (ENGINE-PORT-PLAN §4.1); until then fmt and lint skip it.
+// bench/task/ is the upstream-style script whose length the bench reports as is.
+const UPSTREAM = [
+  'packages/engine/**',
+  'packages/setup/**',
+  'scripts/audit/**',
+  'scripts/licenses.mjs',
+  'scripts/package-audit.mjs',
+  'bench/task/**',
+]
+const GENERATED = ['**/dist/**', '**/node_modules/**', '**/output/**', 'pnpm-lock.yaml', 'bench/results.json']
+
+// Tasks read the user's assets, EXH_HOME, Chrome and the GPU, none of which Vite Task
+// can fingerprint, so only the pure checks are cached.
+const live = (command: string) => ({command, cache: false})
+
+export default defineConfig({
+  run: {
+    tasks: {
+      typecheck: 'vp run -r typecheck',
+      test: {command: 'vp run -r test', cache: false},
+      'test:public': {
+        command: 'vp run --filter @exhuman/engine test:public && vp run --filter exhuman --filter @exhuman/web test',
+        cache: false,
+      },
+      'test:exh': live('vp run --filter exhuman test:exh'),
+      'test:ui': live('vp run --filter exhuman test:ui'),
+      build: 'vp run --filter @exhuman/engine --filter @exhuman/web build',
+      bench: live('vp run --filter @exhuman/bench bench'),
+      'golden:capture': live('node scripts/golden/golden.ts capture'),
+      'golden:check': live('node scripts/golden/golden.ts check'),
+      'check:equivalence': live('node scripts/equivalence/run.mjs'),
+      'licenses:check': 'node scripts/licenses.mjs --check',
+      'licenses:generate': live('node scripts/licenses.mjs'),
+      'assets:audit': live('node scripts/package-audit.mjs'),
+      'assets:snapshot': live('node scripts/package-audit.mjs snapshot'),
+      exh: live('node apps/server/bin/exh.mjs'),
+    },
+  },
+  fmt: {
+    // The house style of the exhuman TypeScript (apps/, bench/, scripts/).
+    printWidth: 120,
+    singleQuote: true,
+    semi: false,
+    bracketSpacing: false,
+    arrowParens: 'avoid',
+    trailingComma: 'all',
+    ignorePatterns: [...UPSTREAM, ...GENERATED, '**/*.md'],
+  },
+  lint: {
+    ignorePatterns: [...UPSTREAM, ...GENERATED],
+    jsPlugins: [{name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin'}],
+    // A rule is an error or it is off: warnings fail nothing, so nobody fixes them.
+    categories: {correctness: 'error'},
+    rules: {
+      'vite-plus/prefer-vite-plus-imports': 'error',
+      // Off: every report here was deliberate code, not a mistake. Page functions are
+      // serialized, so shared helpers travel as source and are rebuilt with eval.
+      'eslint/no-eval': 'off',
+      // Off: values are stringified on purpose for feeds, tables and form defaults.
+      'typescript/no-base-to-string': 'off',
+      'typescript/restrict-template-expressions': 'off',
+    },
+    options: {typeAware: true, typeCheck: true},
+  },
+  staged: {
+    // Opt-in pre-commit hook (`vp config` installs it; see AGENTS.md).
+    '*': 'vp check --fix',
+  },
+})

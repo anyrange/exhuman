@@ -112,7 +112,7 @@ export class Session {
         if (STALE.test(e.message)) onStale()
       })
       page.on('console', (m: any) => {
-        if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) this.log(`[${this.name}] console ${m.text().slice(0, 300)}`)
+        if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) this.log(`[${this.name}] console ${m.text().slice(0, 300)}`)
       })
       page.on('response', (r: any) => {
         if (r.status() < 400) return

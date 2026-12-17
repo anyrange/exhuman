@@ -2,27 +2,14 @@
   "name": "exhuman-workspace",
   "private": true,
   "type": "module",
-  "engines": {
-    "node": ">=22.18.0"
-  },
-  "packageManager": "pnpm@12.29.0",
-  "scripts": {
-    "typecheck": "pnpm -r --if-present typecheck",
-    "test": "pnpm -r --if-present test",
-    "test:public": "pnpm -r --if-present test:public",
-    "test:exh": "pnpm -F exhuman test:exh",
-    "build": "pnpm -F @exhuman/engine build && pnpm -F @exhuman/web build",
-    "bench": "pnpm -F @exhuman/bench bench",
-    "exh": "node apps/server/bin/exh.mjs",
-    "licenses:generate": "node scripts/licenses.mjs",
-    "licenses:check": "node scripts/licenses.mjs --check",
-    "packages:audit": "node scripts/package-audit.mjs",
-    "packages:snapshot": "node scripts/package-audit.mjs snapshot",
-    "check:equivalence": "node scripts/equivalence/run.mjs"
-  },
   "devDependencies": {
     "@types/node": "catalog:",
     "acorn": "catalog:",
-    "typescript": "catalog:"
-  }
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "packageManager": "pnpm@12.29.0"
 }

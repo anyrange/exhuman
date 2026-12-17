@@ -64,6 +64,8 @@ async function main() {
   // Park idle sessions (their state stays on disk and resumes on next use), then stop when idle.
   setInterval(async () => {
     const now = Date.now()
+    // Parking removes sessions from the map: iterate over a copy.
+    // oxlint-disable-next-line unicorn/no-useless-spread
     for (const session of [...manager.sessions.values()]) {
       if (session.busy || !manager.sessionIdleSeconds) continue
       if (now - session.lastUsed > manager.sessionIdleSeconds * 1000) {

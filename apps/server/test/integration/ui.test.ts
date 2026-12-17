@@ -1,11 +1,11 @@
 // Browser smoke test of the web UI against the real daemon: sign in through
 // `exh ui`, edit from the inspector, see a CLI edit arrive live, undo, run a
 // palette command and download an export. Needs the character assets and
-// Chrome; skips cleanly without them. Run with `npm run test:ui`.
+// Chrome; skips cleanly without them. Run with `vp run test:ui`.
 // Nothing it produces is written inside the repository.
 import assert from 'node:assert/strict'
 import {execFile} from 'node:child_process'
-import {after, before, test} from 'node:test'
+import {afterAll, beforeAll, test} from 'vite-plus/test'
 import {fileURLToPath} from 'node:url'
 
 const bin = fileURLToPath(new URL('../../bin/exh.mjs', import.meta.url))
@@ -24,7 +24,7 @@ function exh(args: string[]): Promise<any> {
   })
 }
 
-before(async () => {
+beforeAll(async () => {
   if (process.env.EXH_SKIP_INTEGRATION) { skip = 'EXH_SKIP_INTEGRATION is set'; return }
   try {
     const {checkSetup} = await import('../../src/setup.ts')
@@ -36,7 +36,7 @@ before(async () => {
   }
 })
 
-after(async () => {
+afterAll(async () => {
   await browser?.close()
   if (!skip) await exh(['session.close', S, '--forget']).catch(() => {})
 })

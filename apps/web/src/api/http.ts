@@ -32,7 +32,10 @@ export function onApiFailure(listener: Listener) {
   return () => failureListeners.delete(listener)
 }
 
-async function request(path: string, init: RequestInit = {}): Promise<Response> {
+// Callers pass plain header objects, so they spread into the defaults.
+type Init = Omit<RequestInit, 'headers'> & {headers?: Record<string, string>}
+
+async function request(path: string, init: Init = {}): Promise<Response> {
   let res: Response
   try {
     res = await fetch(path, {...init, credentials: 'same-origin', headers: {'Content-Type': 'application/json', ...init.headers}})
@@ -51,7 +54,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   return res
 }
 
-async function json<T>(path: string, init?: RequestInit): Promise<T> {
+async function json<T>(path: string, init?: Init): Promise<T> {
   return (await request(path, init)).json() as Promise<T>
 }
 

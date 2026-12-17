@@ -1,19 +1,18 @@
 {
   "name": "exhuman",
   "version": "0.1.0",
+  "private": true,
   "description": "Agent-first headless CLI, daemon and MCP server for the exhuman character engine",
   "license": "MIT",
-  "private": true,
-  "type": "module",
   "bin": {
     "exh": "bin/exh.mjs"
   },
+  "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node --test --test-concurrency=1 test/*.test.ts",
-    "test:public": "node --test --test-concurrency=1 test/*.test.ts",
-    "test:exh": "node --test --test-concurrency=1 test/integration/*.test.ts",
-    "test:ui": "node --test --test-concurrency=1 test/integration/ui.test.ts"
+    "test": "vp test run --project unit",
+    "test:exh": "vp test run --project integration",
+    "test:ui": "vp test run --project integration test/integration/ui.test.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "catalog:",
@@ -23,6 +22,7 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
   }
 }

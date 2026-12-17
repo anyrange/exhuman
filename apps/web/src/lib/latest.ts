@@ -49,7 +49,7 @@ export class LatestWins<T> {
     } catch (error) {
       promise = Promise.reject(error)
     }
-    promise.then(value => ({ok: true as const, value}), error => ({ok: false as const, error})).then(result => {
+    void promise.then(value => ({ok: true as const, value}), error => ({ok: false as const, error})).then(result => {
       // Hand over (or go idle) before settling, so callers see a consistent `busy`.
       const next = this.pending
       this.pending = null

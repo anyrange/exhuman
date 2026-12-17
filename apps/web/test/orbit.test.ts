@@ -1,6 +1,6 @@
 // Orbit camera math and viewport frame sizes.
 import assert from 'node:assert/strict'
-import {test} from 'node:test'
+import {test} from 'vite-plus/test'
 import {LIMITS, fromCamera, metresPerPixel, pan, rotate, toCamera, zoom} from '../src/lib/orbit.ts'
 import {MAX_SIDE, frameSizes} from '../src/features/viewport/sizes.ts'
 

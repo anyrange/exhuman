@@ -21,7 +21,7 @@
 // renamed binding, an import of a type that survives stripping — is reported with
 // the first differing AST path and both source lines.
 import {readFileSync} from 'node:fs'
-import {dirname, resolve, relative, join, posix} from 'node:path'
+import {dirname, resolve, relative, posix} from 'node:path'
 import {createRequire, stripTypeScriptTypes} from 'node:module'
 import process from 'node:process'
 
@@ -96,7 +96,7 @@ function dropEmpty(node) {
   for (const key in node) if (key !== 'loc' && node[key] && typeof node[key] === 'object') dropEmpty(node[key])
   return node
 }
-function parse(code, file) {
+function parse(code) {
   return dropEmpty(acorn.parse(code, {ecmaVersion: 'latest', sourceType: 'module', allowHashBang: true, allowAwaitOutsideFunction: true, locations: true}))
 }
 
@@ -135,8 +135,8 @@ export function checkPair(origPath, portPath) {
     catch (e) { return {ok: false, orig: origPath, port: portPath, reason: 'original has non-erasable TypeScript syntax: ' + e.message.split('\n')[0]} }
   }
   let A, B
-  try { A = parse(origJs, origPath) } catch (e) { return {ok: false, orig: origPath, reason: 'original does not parse: ' + e.message} }
-  try { B = parse(stripped, portPath) } catch (e) { return {ok: false, port: portPath, reason: 'stripped port does not parse: ' + e.message} }
+  try { A = parse(origJs) } catch (e) { return {ok: false, orig: origPath, reason: 'original does not parse: ' + e.message} }
+  try { B = parse(stripped) } catch (e) { return {ok: false, port: portPath, reason: 'stripped port does not parse: ' + e.message} }
   const na = normalise(A, {file: origPath, root: origRoot, side: 'orig'})
   const nb = normalise(B, {file: portPath, root: portRoot, side: 'port'})
   const d = firstDiff(A, B, na, nb)
@@ -145,7 +145,7 @@ export function checkPair(origPath, portPath) {
     origLines: origCode.split('\n').length, portLines: portCode.split('\n').length,
     any: (portCode.match(/:\s*any\b|<any>|as any\b|any\[\]/g) || []).length,
     asCasts: (portCode.match(/\bas\s+(?!const\b)[A-Za-z{[(]/g) || []).length,
-    nonNull: (portCode.match(/[\w\])]!(?=[.\[)\s,;]|$)/gm) || []).length,
+    nonNull: (portCode.match(/[\w\])]!(?=[.[)\s,;]|$)/gm) || []).length,
     suppress: (portCode.match(/@ts-(ignore|expect-error|nocheck)/g) || []).length,
   }
   if (!d) return {ok: true, orig: origPath, port: portPath, metrics}

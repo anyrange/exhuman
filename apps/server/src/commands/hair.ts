@@ -188,7 +188,7 @@ export const hairCommands = [
         if (input.shape) s.head.lashes = input.shape
         if (input.values || input.color || input.shape === 'default') {
           const current = s.look.creatorLashes ?? structuredClone(m.lashDefaults)
-          s.look.creatorLashes = {...current, ...(input.values ?? {})}
+          s.look.creatorLashes = {...current, ...input.values}
           if (input.color) s.look.creatorLashes.DyeColor = m.linearColor(input.color)
           if (input.shape === 'default') s.look.creatorLashes.bEnableGrooms = true
         }

@@ -1,6 +1,6 @@
 // Journal, snapshot and diff behaviour without a browser.
 import assert from 'node:assert/strict'
-import {test} from 'node:test'
+import {test} from 'vite-plus/test'
 import {Journal, canonical, diffPaths, diffValues, prune, readPath, sameState, stateHash} from '../src/journal.ts'
 
 const base = () => ({

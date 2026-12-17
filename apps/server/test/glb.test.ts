@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {test} from 'node:test'
+import {test} from 'vite-plus/test'
 import {inspectGlb} from '../src/glb.ts'
 
 function glb(json: object, bin = new Uint8Array(0)) {
