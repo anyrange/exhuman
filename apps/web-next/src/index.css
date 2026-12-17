@@ -6,6 +6,8 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant light (&:where(:root:not(.dark), :root:not(.dark) *));
+@custom-variant data-horizontal (&[data-orientation="horizontal"]);
+@custom-variant data-vertical (&[data-orientation="vertical"]);
 
 :root {
   --background: #e6e9ea;
@@ -114,6 +116,17 @@
   --radius-lg: calc(var(--radius) + 2px);
   --radius-xl: calc(var(--radius) + 4px);
   --animate-touched: touched 2.4s ease-out 1;
+}
+
+@utility tape-ticks {
+  background-image:
+    linear-gradient(to right, currentColor 1px, transparent 1px),
+    linear-gradient(to right, currentColor 1px, transparent 1px);
+  background-position: left bottom;
+  background-repeat: repeat-x;
+  background-size:
+    2.5% 30%,
+    12.5% 60%;
 }
 
 @keyframes touched {
