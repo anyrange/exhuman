@@ -28,7 +28,10 @@ function DiffList({ view }: { readonly view: DiffView }) {
       <p className="px-3 py-1 text-2xs text-muted-foreground">Identical to the current state.</p>
     );
   return (
-    <table className="mx-3 mb-1.5 self-start font-mono text-2xs" aria-label={`Differences from ${view.name}`}>
+    <table
+      className="mx-3 mb-1.5 self-start font-mono text-2xs"
+      aria-label={`Differences from ${view.name}`}
+    >
       <thead className="text-left text-muted-foreground">
         <tr>
           <th className="py-0.5 pr-6 font-normal">State path</th>
