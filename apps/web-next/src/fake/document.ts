@@ -11,16 +11,9 @@ import {
   type StateHash,
 } from "@exhuman/contracts";
 import * as Predicate from "effect/Predicate";
+import { clothingCatalogs, clothingHandlers, initialWardrobe, type FakeWardrobe } from "./clothing";
+import { hairCatalogs, hairHandlers, initialHair, type FakeHair } from "./hair";
 import { CONTROLS, DETAIL_CONTROLS, controlByKey, keyOf, round, solve } from "./bodyModel";
-
-export interface Garment {
-  id: string;
-  preset: string;
-  name: string;
-  type: string;
-  visible: boolean;
-  color: string | null;
-}
 
 export type FakeState = {
   targets: Record<string, number>;
@@ -33,11 +26,7 @@ export type FakeState = {
     shape: Record<string, number>;
     expression: { preset: string; values: Record<string, number>; gaze: [number, number] };
   };
-  look: {
-    hairStyle: string;
-    hairColor: string;
-    rootColor: string | null;
-    groom: Record<string, number>;
+  look: FakeHair & {
     skinTone: string;
     skinFinish: string;
     skin: Record<string, number>;
@@ -47,7 +36,7 @@ export type FakeState = {
     floor: boolean;
     backdrop: string | null;
   };
-  wardrobe: { shown: boolean; items: Array<Garment> };
+  wardrobe: FakeWardrobe;
   pose: { name: string; amount: number; correctives: boolean };
   animation: { clip: string; time: number; playing: boolean };
   extra: Record<string, unknown>;
@@ -60,21 +49,6 @@ export const PRESETS = {
 
 export type PresetName = keyof typeof PRESETS;
 
-const GARMENTS = [
-  { preset: "sweater", name: "Foldover sweater", type: "top" },
-  { preset: "tee", name: "Cotton tee", type: "top" },
-  { preset: "track-shorts", name: "Track shorts", type: "bottom" },
-  { preset: "wide-trousers", name: "Wide trousers", type: "bottom" },
-  { preset: "sneakers", name: "Court sneakers", type: "shoes" },
-] as const;
-
-const HAIRSTYLES = [
-  "Hair_S_Casual",
-  "Hair_M_BobStraight",
-  "Hair_L_Waves",
-  "Hair_S_Buzz",
-  "Hair_M_Ponytail",
-];
 const POSES = ["asianFitted", "a-pose", "t-pose", "contrapposto", "relaxed"];
 const MOODS = ["nocturne", "daylight", "sand", "graphite", "softbox"];
 const FACE_CONTROLS = [
@@ -90,12 +64,6 @@ const FACE_CONTROLS = [
   ["cheekbones", "Cheekbones", "Cheeks"],
 ] as const;
 
-let garmentCounter = 0;
-const garmentId = (preset: string) => {
-  garmentCounter += 1;
-  return `${preset}-${garmentCounter.toString(16).padStart(4, "0")}`;
-};
-
 const lightDefaults = () =>
   Object.fromEntries(
     Object.entries(LIGHT_CONTROLS).map(([key, control]) => [key, control.initial]),
@@ -110,10 +78,7 @@ export const initialState = (preset: PresetName): FakeState => ({
   },
   head: { shape: {}, expression: { preset: "neutral", values: {}, gaze: [0, 0] } },
   look: {
-    hairStyle: preset === "asian" ? "Hair_M_BobStraight" : "Hair_S_Buzz",
-    hairColor: "#3b2a20",
-    rootColor: null,
-    groom: { length: 0.6, volume: 0.4, curl: 0.1 },
+    ...initialHair(preset),
     skinTone: "#c99a7f",
     skinFinish: "natural",
     skin: { melanin: 18, warmth: 0 },
@@ -123,30 +88,7 @@ export const initialState = (preset: PresetName): FakeState => ({
     floor: true,
     backdrop: null,
   },
-  wardrobe: {
-    shown: true,
-    items:
-      preset === "asian"
-        ? [
-            {
-              id: garmentId("tee"),
-              preset: "tee",
-              name: "Cotton tee",
-              type: "top",
-              visible: true,
-              color: "#b98f6a",
-            },
-            {
-              id: garmentId("track-shorts"),
-              preset: "track-shorts",
-              name: "Track shorts",
-              type: "bottom",
-              visible: true,
-              color: "#b98f6a",
-            },
-          ]
-        : [],
-  },
+  wardrobe: initialWardrobe(preset),
   pose: { name: "asianFitted", amount: 100, correctives: true },
   animation: { clip: "Idle", time: 0, playing: false },
   extra: {},
@@ -280,7 +222,7 @@ const detailShape = (side: FakeState["detail"]["breasts"]) => ({
   })),
 });
 
-type Handlers = {
+export type Handlers = {
   readonly [N in KnownCommandName]?: (ctx: Ctx, input: CommandInputDecoded<N>) => CommandOutput<N>;
 };
 
@@ -291,16 +233,6 @@ const unknownItem = (command: string, path: string, kind: string, id: string, li
     issues: [{ path, message: `Unknown ${kind}` }],
     hint: `See ${list} for the ids.`,
   });
-
-const findGarment = (state: FakeState, ref: string) => {
-  const garment = state.wardrobe.items.find(
-    (item) =>
-      item.id === ref || item.preset === ref || item.name.toLowerCase() === ref.toLowerCase(),
-  );
-  if (garment === undefined)
-    throw unknownItem("clothing", "garment", "garment", ref, "clothing.list");
-  return garment;
-};
 
 export const handlers: Handlers = {
   "body.params": ({ state }, input) => {
@@ -494,81 +426,8 @@ export const handlers: Handlers = {
     Object.assign(state.look.eyes, input.values);
     return { eyes: state.look.eyes };
   },
-  "hair.params": ({ state }) => ({
-    style: { id: state.look.hairStyle },
-    color: state.look.hairColor,
-    rootColor: state.look.rootColor,
-    renderMode: "strands",
-    groom: Object.entries(state.look.groom).map(([key, value]) => ({ key, value, min: 0, max: 1 })),
-    zones: ["all", "fringe", "sides", "back"],
-    brows: state.extra["brows.set"] ?? {},
-    lashes: state.extra["lashes.set"] ?? {},
-  }),
-  "hair.set": ({ state }, input) => {
-    if (!HAIRSTYLES.includes(input.style) && input.style !== "none") {
-      throw unknownItem("hair.set", "style", "hairstyle", input.style, "catalog.list hairstyles");
-    }
-    state.look.hairStyle = input.style;
-    if (input.color !== undefined) state.look.hairColor = input.color;
-    return {
-      style: input.style,
-      name: input.style.replace(/^Hair_\w_/, ""),
-      color: state.look.hairColor,
-    };
-  },
-  "hair.color": ({ state }, input) => {
-    state.look.hairColor = input.color;
-    if (input.rootColor !== undefined) state.look.rootColor = input.rootColor;
-    return { color: input.color };
-  },
-  "hair.groom": ({ state }, input) => {
-    Object.assign(state.look.groom, input.values);
-    return { groom: state.look.groom };
-  },
-  "clothing.list": ({ state }) => ({ shown: state.wardrobe.shown, items: state.wardrobe.items }),
-  "clothing.add": ({ state }, input) => {
-    const known = GARMENTS.find((garment) => garment.preset === input.garment);
-    if (known === undefined) {
-      throw unknownItem(
-        "clothing.add",
-        "garment",
-        "garment",
-        input.garment,
-        "catalog.list garments",
-      );
-    }
-    const item: Garment = {
-      id: garmentId(known.preset),
-      ...known,
-      visible: true,
-      color: input.color ?? null,
-    };
-    const hidden = state.wardrobe.items
-      .filter((existing) => existing.type === known.type)
-      .map((existing) => existing.id);
-    state.wardrobe.items = [
-      ...state.wardrobe.items.filter((existing) => existing.type !== known.type),
-      item,
-    ];
-    return { id: item.id, name: item.name, type: item.type, hidden, color: item.color };
-  },
-  "clothing.remove": ({ state }, input) => {
-    const garment = findGarment(state, input.garment);
-    state.wardrobe.items = state.wardrobe.items.filter((item) => item.id !== garment.id);
-    return { removed: [garment.id], remaining: state.wardrobe.items.length };
-  },
-  "clothing.dye": ({ state }, input) => {
-    const garment = findGarment(state, input.garment);
-    garment.color = input.color;
-    return { id: garment.id, region: input.region, color: input.color };
-  },
-  "clothing.visible": ({ state }, input) => {
-    findGarment(state, input.garment).visible = input.visible;
-    return {
-      shown: state.wardrobe.shown,
-      items: state.wardrobe.items.map(({ id, name, visible }) => ({ id, name, visible })),
-    };
-  },
+  ...hairHandlers,
+  ...clothingHandlers,
   "pose.set": ({ state }, input) => {
     if (input.pose !== undefined && !POSES.includes(input.pose)) {
       throw unknownItem("pose.set", "pose", "pose", input.pose, "catalog.list poses");
@@ -635,8 +494,8 @@ export const handlers: Handlers = {
   },
   "catalog.list": (_ctx, input) => {
     const catalogs: Record<string, ReadonlyArray<unknown>> = {
-      hairstyles: HAIRSTYLES.map((id) => ({ id, name: id.replace(/^Hair_\w_/, "") })),
-      garments: GARMENTS.map(({ preset, name, type }) => ({ id: preset, name, type })),
+      ...hairCatalogs,
+      ...clothingCatalogs,
       poses: POSES.map((id) => ({ id })),
       lights: MOODS.map((id) => ({ id })),
       presets: Object.keys(PRESETS).map((id) => ({ id })),
@@ -683,5 +542,3 @@ export const handlers: Handlers = {
     };
   },
 };
-
-export const CATALOG = { hairstyles: HAIRSTYLES, garments: GARMENTS, poses: POSES, moods: MOODS };
