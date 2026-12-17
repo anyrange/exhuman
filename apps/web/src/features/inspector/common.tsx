@@ -16,7 +16,7 @@ export function Loading({what}: {what: string}) {
   return <p className="panel-loading">Reading {what}…</p>
 }
 
-export function LoadError({error}: {error: {message: string; hint?: string}}) {
+export function LoadError({error}: {error: {message: string; hint?: string | undefined}}) {
   return <Empty title={error.message}>{error.hint}</Empty>
 }
 

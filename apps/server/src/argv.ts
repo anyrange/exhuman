@@ -4,7 +4,7 @@ import {ExhError} from './errors.ts'
 import {fields, type AnyCommand, type FieldInfo} from './spec.ts'
 
 export interface Globals {
-  session?: string
+  session?: string | undefined
   json: boolean
   help: boolean
   version: boolean

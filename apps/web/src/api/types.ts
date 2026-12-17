@@ -78,7 +78,7 @@ export type DaemonEvent =
   | (EventBase & {type: 'command'; command: string; client: string; readOnly: boolean; ms: number; input: unknown; ok: boolean
       error?: ApiErrorBody; changed?: string[]; diff?: {path: string; from: unknown; to: unknown}[]; path?: string
       /** Gesture key: consecutive commands with the same key are one undo step. */
-      coalesce?: string})
+      coalesce?: string | undefined})
   | (EventBase & {type: 'session.opened'; preset?: string; recovered?: boolean})
   | (EventBase & {type: 'session.recovered' | 'session.closed'})
   | (EventBase & {type: 'session.crashed'; reason: string})

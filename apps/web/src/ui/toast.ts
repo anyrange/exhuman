@@ -6,7 +6,7 @@ export interface Toast {
   id: number
   tone: 'error' | 'info'
   title: string
-  detail?: string
+  detail?: string | undefined
 }
 
 let seq = 0

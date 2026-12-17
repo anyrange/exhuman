@@ -1,20 +1,11 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "target": "esnext",
-    "module": "nodenext",
-    "moduleResolution": "nodenext",
-    "lib": ["esnext", "dom"],
+    "lib": ["ESNext", "DOM"],
     "types": ["node"],
-    "strict": true,
-    "noEmit": true,
-    "allowImportingTsExtensions": true,
-    "erasableSyntaxOnly": true,
-    "verbatimModuleSyntax": true,
-    "resolveJsonModule": true,
     "allowJs": true,
     "checkJs": false,
     "maxNodeModuleJsDepth": 0,
-    "skipLibCheck": true,
     "noUnusedLocals": true,
     "noFallthroughCasesInSwitch": true
   },

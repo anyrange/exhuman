@@ -395,9 +395,9 @@ export interface Row {
   id: string
   label: string
   includes: string
-  client?: Stat
-  server?: Stat
-  values?: Record<string, unknown>
+  client?: Stat | undefined
+  server?: Stat | undefined
+  values?: Record<string, unknown> | undefined
 }
 
 export interface Table {title: string; columns: string[]; rows: (string | number)[][]; note?: string}

@@ -5,7 +5,7 @@ import type {ApiErrorBody, Camera, CommandInfo, SessionInfo} from './types.ts'
 
 export class ApiError extends Error {
   code: string
-  hint?: string
+  hint?: string | undefined
   status: number
   details?: unknown
   constructor(body: ApiErrorBody, status: number) {
@@ -56,10 +56,10 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export interface RunOptions {
-  session?: string
+  session?: string | undefined
   /** Merge with the previous step of the same key into one undo step (one slider drag). */
-  coalesce?: string
-  signal?: AbortSignal
+  coalesce?: string | undefined
+  signal?: AbortSignal | undefined
 }
 
 export type RunResult<N extends CommandName> = CommandOutput<N> & Partial<ChangeSummary>
@@ -68,7 +68,7 @@ export type RunResult<N extends CommandName> = CommandOutput<N> & Partial<Change
 export async function run<N extends CommandName>(command: N, input: CommandInput<N>, options: RunOptions = {}): Promise<RunResult<N>> {
   const data = await json<{result: RunResult<N>}>('/v1/run', {
     method: 'POST',
-    signal: options.signal,
+    signal: options.signal ?? null,
     body: JSON.stringify({command, input, session: options.session, coalesce: options.coalesce, client: 'web'}),
   })
   return data.result
@@ -96,8 +96,8 @@ export function fileUrl(path: string, download = false): string {
 }
 
 export interface FrameRequest {
-  view?: string
-  camera?: Camera
+  view?: string | undefined
+  camera?: Camera | undefined
   width: number
   height: number
   format?: 'jpeg' | 'webp' | 'png'
@@ -115,7 +115,7 @@ export interface Frame {
 
 /** A preview frame (latest-wins per viewer). Resolves null when superseded. */
 export async function frame(session: string, input: FrameRequest, signal?: AbortSignal): Promise<Frame | null> {
-  const res = await request(`/v1/sessions/${encodeURIComponent(session)}/frame`, {method: 'POST', body: JSON.stringify(input), signal})
+  const res = await request(`/v1/sessions/${encodeURIComponent(session)}/frame`, {method: 'POST', body: JSON.stringify(input), signal: signal ?? null})
   if (res.status === 204) return null
   return {
     blob: await res.blob(),

@@ -56,7 +56,7 @@ function openBrowser(url: string): boolean {
   }
 }
 
-export async function openUi({session, open = true, build = true}: {session?: string; open?: boolean; build?: boolean}) {
+export async function openUi({session, open = true, build = true}: {session?: string | undefined; open?: boolean; build?: boolean}) {
   const built = await ensureUi({build})
   const info = await connect()
   const res = await fetch(`${info!.url}/v1/ui/code`, {method: 'POST', headers: {Authorization: `Bearer ${info!.token}`}})

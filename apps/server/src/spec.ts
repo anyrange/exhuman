@@ -13,11 +13,11 @@ export interface RunEnv {
   /** The live Session (daemon/session.ts); undefined for daemon-scope commands. */
   session: any
   /** The session name the caller selected (--session / EXH_SESSION), if any. */
-  sessionName?: string
+  sessionName?: string | undefined
   /** The caller's working directory, for resolving relative output paths. */
-  cwd?: string
+  cwd?: string | undefined
   /** Which kind of client sent the command (cli, mcp, web, api). */
-  client?: string
+  client?: string | undefined
   /** Run a function inside the session's editor page. `fn` is serialized, so it
    *  must be self-contained: it receives (h, input) where h is window.exhuman. */
   page<T = unknown>(fn: (h: any, input: any) => T | Promise<T>, input?: unknown): Promise<T>

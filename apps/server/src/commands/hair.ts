@@ -135,7 +135,7 @@ export const hairCommands = [
         for (const [k, v] of Object.entries(input.values) as [string, number][]) {
           const value = k === 'density' ? Math.round(v) : v
           if (input.zone === 'all') g[k] = value
-          else (g.zones[zones[input.zone]] ??= {})[k] = value
+          else (g.zones[zones[input.zone]!] ??= {})[k] = value
         }
         if (input.renderMode) g.renderMode = input.renderMode
         m.validateGroom(g, !!s.attachments.groom)

@@ -8,8 +8,8 @@ import {run} from '../api/http.ts'
 import type {CommandInput, CommandName, CommandOutput} from '../api/spec.ts'
 
 export interface QueryState<T> {
-  data?: T
-  error?: ApiError
+  data?: T | undefined
+  error?: ApiError | undefined
   loading: boolean
   /** True while a request runs (also when stale data is shown). */
   fetching: boolean

@@ -34,8 +34,7 @@ export async function launchChrome(log: (line: string) => void = () => {}): Prom
   const {chromium} = await import('playwright-core')
   const extra = (process.env.EXH_CHROME_ARGS || '').split(/\s+/).filter(Boolean)
   const launch = (mode: GpuMode) => chromium.launch({
-    channel: process.env.EXH_CHROME_PATH ? undefined : (process.env.EXH_CHROME_CHANNEL || 'chrome'),
-    executablePath: process.env.EXH_CHROME_PATH || undefined,
+    ...(process.env.EXH_CHROME_PATH ? {executablePath: process.env.EXH_CHROME_PATH} : {channel: process.env.EXH_CHROME_CHANNEL || 'chrome'}),
     headless: true,
     args: [...GPU_ARGS[mode], ...extra],
   })

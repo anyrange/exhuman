@@ -26,7 +26,7 @@ export interface ErrorBody {
 
 export class ExhError extends Error {
   code: ErrorCode
-  hint?: string
+  hint?: string | undefined
   details?: unknown
 
   constructor(code: ErrorCode, message: string, hint?: string, details?: unknown) {

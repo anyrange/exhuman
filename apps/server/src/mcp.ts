@@ -132,7 +132,7 @@ export async function handleTool(name: string, args: Record<string, unknown>, de
   return callCommand(def, rest, session)
 }
 
-export async function serveMcp({session}: {session?: string}) {
+export async function serveMcp({session}: {session?: string | undefined}) {
   const defaultSession = session || process.env.EXH_SESSION || undefined
   const server = new Server(
     {name: 'exhuman', version: VERSION},

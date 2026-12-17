@@ -22,8 +22,8 @@ export interface JournalEntry {
 }
 
 export interface RecordMeta {
-  client?: string
-  coalesce?: string
+  client?: string | undefined
+  coalesce?: string | undefined
 }
 
 export interface Snapshot {

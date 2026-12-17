@@ -18,7 +18,7 @@ export interface RunRequest {
   /** Who is calling: cli, mcp, web, or anything else (default "api"). Shown in history and events. */
   client?: string
   /** Merge consecutive journal steps with the same key into one undo step (see Journal.record). */
-  coalesce?: string
+  coalesce?: string | undefined
 }
 
 /** A short, safe label for the calling client. */

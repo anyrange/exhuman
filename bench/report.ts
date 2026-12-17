@@ -11,7 +11,7 @@ export interface Results {
   settings: Record<string, unknown>
   sections: SectionResult[]
   /** Free-form before/after notes for fixes made while benchmarking. */
-  changes?: {title: string; detail: string; before?: string; after?: string}[]
+  changes?: {title: string; detail: string; before?: string; after?: string}[] | undefined
 }
 
 const cell = (v: unknown) => String(v ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ')

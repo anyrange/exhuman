@@ -12,7 +12,7 @@ interface SkinCtl {key: string; label: string; min: number; max: number; step: n
 interface EyeField {key: string; label: string; type: 'color' | 'range'; min: number; max: number; value: number | string}
 type Layer = 'Foundation' | 'Eyes' | 'Blush' | 'Lips'
 
-function Makeup({session, layer, values, types}: {session: string; layer: Layer; values: Record<string, unknown>; types?: string[]}) {
+function Makeup({session, layer, values, types}: {session: string; layer: Layer; values: Record<string, unknown>; types?: string[] | undefined}) {
   const set = (k: string, v: unknown) => void act(session, 'makeup.set', {layer, values: {[k]: v as number}})
   return (
     <Section title={layer} open={false}>

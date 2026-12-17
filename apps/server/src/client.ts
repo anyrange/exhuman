@@ -63,11 +63,11 @@ export async function connect({start = true} = {}): Promise<DaemonInfo | null> {
 }
 
 export interface RunOptions {
-  session?: string
-  cwd?: string
-  includeImage?: boolean
+  session?: string | undefined
+  cwd?: string | undefined
+  includeImage?: boolean | undefined
   /** Shown in the session history and activity feed: cli, mcp, ... */
-  client?: string
+  client?: string | undefined
 }
 
 export async function runRemote(command: string, input: unknown, options: RunOptions = {}): Promise<unknown> {

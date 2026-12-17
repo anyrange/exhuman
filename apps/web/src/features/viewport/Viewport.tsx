@@ -28,7 +28,7 @@ declare global {
 
 const median = (list: number[]) => list.length ? [...list].sort((a, b) => a - b)[list.length >> 1]! : null
 
-export function Viewport({session, info}: {session: string; info?: SessionInfo}) {
+export function Viewport({session, info}: {session: string; info?: SessionInfo | undefined}) {
   const host = useRef<HTMLDivElement>(null)
   const img = useRef<HTMLImageElement>(null)
   const controller = useRef<FrameController | null>(null)
