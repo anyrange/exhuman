@@ -26,4 +26,5 @@ jobs:
       - run: npm run packages:audit -- --source-only
       - run: npm run test:public
       - run: npm run build:web
+      - run: npm run build:ui
       - run: npm run packages:audit
