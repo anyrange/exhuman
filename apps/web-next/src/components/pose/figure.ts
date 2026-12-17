@@ -41,8 +41,8 @@ export const FIGURES: Readonly<Record<string, FigurePose>> = {
     legs: {left: {upper: 8, lower: 6}, right: {upper: 4, lower: 4}},
     lean: -3,
   },
-  asianReference: {arms: both(18, 14), legs: both(5, 4), lean: 0},
-  asianFitted: {arms: both(26, 22), legs: both(5, 4), lean: 0},
+  asianReference: {arms: both(90, 90), legs: both(5, 4), lean: 0},
+  asianFitted: {arms: both(90, 90), legs: both(5, 4), lean: 0},
   kawaii: {
     arms: {left: {upper: 48, lower: 158}, right: {upper: 48, lower: 158}},
     legs: {left: {upper: -2, lower: 12}, right: {upper: 6, lower: -6}},
