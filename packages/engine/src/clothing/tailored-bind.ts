@@ -1,5 +1,5 @@
 import {Quaternion,Vector3} from 'three'
-import {bodyColliders} from './cloth-contact.js'
+import {bodyColliders} from './cloth-contact.ts'
 
 // A sparse lattice keeps overlapping trim, stitching, buttons and underlying
 // fabric together. Each occupied corner follows the underlying skin triangle

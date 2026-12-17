@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {compressSolve,guides,stride} from '../../src/hair-studio/curves.js'
-import {decodeAsset,encodeAsset} from '../../src/hair-studio/import.js'
+import {compressSolve,guides,stride} from '../../src/hair-studio/curves.ts'
+import {decodeAsset,encodeAsset} from '../../src/hair-studio/import.ts'
 
 const triangle={positions:Float32Array.of(0,0,0,1,0,0,0,1,0),indices:Uint32Array.of(0,1,2)}
 function input(guideCount=2,renderCount=3){

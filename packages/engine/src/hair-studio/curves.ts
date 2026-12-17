@@ -1,10 +1,10 @@
-import {alignFlow} from './line-field.js'
+import {alignFlow} from './line-field.ts'
 import * as T from 'three'
-import {cascade} from './cascade.js'
-import {random,smooth} from '../portrait/surface.js'
-import {hairline} from '../portrait/scalp.js'
-import {epicGroom,epicSettings,isEpicGroom} from './epic-grooms.js'
-import {refinementRows,validRefinement,refineFollowers} from './lock-refine.js'
+import {cascade} from './cascade.ts'
+import {random,smooth} from '../portrait/surface.ts'
+import {hairline} from '../portrait/scalp.ts'
+import {epicGroom,epicSettings,isEpicGroom} from './epic-grooms.ts'
+import {refinementRows,validRefinement,refineFollowers} from './lock-refine.ts'
 
 export const N=24, stride=N*3, guides=480
 // Scalp solves store the surface first and the residual fill last.

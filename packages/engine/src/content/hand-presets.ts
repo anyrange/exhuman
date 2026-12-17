@@ -1,4 +1,4 @@
-import {captureHands} from '../extremities/hand-presets.js'
+import {captureHands} from '../extremities/hand-presets.ts'
 
 // Local editor controls in the mirrored joint frames. Keep the arm pose,
 // viewpoint, light and global complexion separate from this identity.

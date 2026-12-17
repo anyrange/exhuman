@@ -1,4 +1,4 @@
-import epicTables from '../epic/tables.js'
+import epicTables from '../epic/tables.ts'
 const graph=epicTables['portrait/eye-graphs.json']
 export {graph}
 const names={EyeShell:'M_eye_occlusion_unified',LacrimalFluid:'M_eye_lacrimal_fluid_unified'}

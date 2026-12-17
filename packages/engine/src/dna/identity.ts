@@ -1,18 +1,18 @@
-import {restoreHeadFrame} from '../head/projection.js'
-import {poseTorso,shapeTorso} from '../epic/torso.js'
-import {activeDetail} from '../epic/breasts.js'
+import {restoreHeadFrame} from '../head/projection.ts'
+import {poseTorso,shapeTorso} from '../epic/torso.ts'
+import {activeDetail} from '../epic/breasts.ts'
 // A third-party body generally has no saved control vector. Estimate
 // that vector from the welded surface and retain *all* residual detail.
 // The fit is a reference for subsequent edits, never a replacement mesh.
 import {Quaternion,Vector3} from 'three'
-import {createPoser} from '../posing/index.js'
-import {stanceSolver} from '../epic/stance.js'
-import {digitAngles} from '../extremities/angles.js'
-import {createFolds} from '../extremities/folds.js'
-import {normals,extent} from '../math/mesh.js'
-import {tapeSamples,readMeasures} from '../epic/tapes.js'
-import {requireDNA} from './format.js'
-import {modernSkin} from './compatibility.js'
+import {createPoser} from '../posing/index.ts'
+import {stanceSolver} from '../epic/stance.ts'
+import {digitAngles} from '../extremities/angles.ts'
+import {createFolds} from '../extremities/folds.ts'
+import {normals,extent} from '../math/mesh.ts'
+import {tapeSamples,readMeasures} from '../epic/tapes.ts'
+import {requireDNA} from './format.ts'
+import {modernSkin} from './compatibility.ts'
 
 function solvePositiveDefinite(a,x){
   const n=x.length

@@ -1,4 +1,4 @@
-import {previewOrder} from './strand-preview-order.js'
+import {previewOrder} from './strand-preview-order.ts'
 
 let order,slots
 self.onmessage=({data})=>{

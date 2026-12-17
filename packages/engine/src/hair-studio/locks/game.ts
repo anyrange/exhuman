@@ -1,12 +1,12 @@
 import {strToU8,zipSync} from 'fflate'
-import {N} from '../curves.js'
-import {includeHairNotice} from '../export-terms.js'
-import {scalpOrigin} from '../scalp-field.js'
-import {buildCards} from './cards.js'
-import {gameCores,frameFringe,midCoverage} from './game-core.js'
-import {gameRig,clipFor} from './game-rig.js'
-import {gameGlb} from './game-glb.js'
-export {staticMesh} from './game-glb.js'
+import {N} from '../curves.ts'
+import {includeHairNotice} from '../export-terms.ts'
+import {scalpOrigin} from '../scalp-field.ts'
+import {buildCards} from './cards.ts'
+import {gameCores,frameFringe,midCoverage} from './game-core.ts'
+import {gameRig,clipFor} from './game-rig.ts'
+import {gameGlb} from './game-glb.ts'
+export {staticMesh} from './game-glb.ts'
 
 const levels=[
   {name:'near',minHeadPixels:180,budget:3000,size:1024},
@@ -132,7 +132,7 @@ export async function gamePackage(bake,fibers,look,name,options={}){
   const files={'README.txt':strToU8(readme)}
   includeHairNotice(files,look.groom,undefined,look.assetId)
   if(target!=='mobile'){
-    const {portraitGlb}=await import('./game-portrait.js')
+    const {portraitGlb}=await import('./game-portrait.ts')
     progress('Baking high-detail cards and fine hairs')
     const {level,bytes}=await portraitGlb(bake,fibers,look,clip)
     manifest.version=2
@@ -148,7 +148,7 @@ The Near, Mid and Crowd levels below target smaller projected heads.
     let native=''
     if(target==='console'){
       if(!options.playerLicense)throw Error('The playback module license is unavailable.')
-      const {portraitArchive}=await import('./portrait-bake.js')
+      const {portraitArchive}=await import('./portrait-bake.ts')
       progress('Baking lock movement, contact and surface detail')
       const result=portraitArchive(bake,fibers,look,{...options,clipName:clip.name,fps:clip.fps,loop:clip.loop})
       manifest.portrait=result.info

@@ -1,7 +1,7 @@
 // Coordinated jaw edits in the neutral frame, before expression skinning.
 // The archives contain facial joints and a dental mesh, not a measured skull.
 import {Matrix3,Vector3} from 'three'
-import {HEAD,LEFT,JOINTS} from './archive.js'
+import {HEAD,LEFT,JOINTS} from './archive.ts'
 
 export const structure={
   'Upper jaw':[

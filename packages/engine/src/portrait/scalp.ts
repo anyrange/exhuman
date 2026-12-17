@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {TAU,PI,min,max,abs,lerp,sin,cos,sqrt,sat,bell,smooth} from './surface.js'
+import {TAU,PI,min,max,abs,lerp,sin,cos,sqrt,sat,bell,smooth} from './surface.ts'
 
 const half=PI*.5
 const O=new T.Vector3(0,10,10)

@@ -1,8 +1,8 @@
 // Versioned first-party recipes. These stable IDs are part of saved projects.
 // The character meshes, solver tables and optional fabric maps are separate.
-import {builtInFeet} from './foot-presets.js'
-import {builtInHands} from './hand-presets.js'
-import {nightPresets} from './night.js'
+import {builtInFeet} from './foot-presets.ts'
+import {builtInHands} from './hand-presets.ts'
+import {nightPresets} from './night.ts'
 import petiteRaw from '../survey/petite.raw.json' with {type:'json'}
 
 export const petite={

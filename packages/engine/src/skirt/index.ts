@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { normals } from '../math/mesh.js'
-import { TAU, basis, makeFit, smooth } from './fit.js'
+import { normals } from '../math/mesh.ts'
+import { TAU, basis, makeFit, smooth } from './fit.ts'
 
 // A single knife pleat unrolled. The horizontal coordinate passes the next
 // pleat, curls around the pressed edge, then folds back under the face.

@@ -1,4 +1,4 @@
-import {component} from './ui.js'
+import {component} from './ui.ts'
 
 // Shared by the Params and Blend tools. Only snapshots, imported geometry and
 // non-empty blends can contain a difference from the statistical body model.

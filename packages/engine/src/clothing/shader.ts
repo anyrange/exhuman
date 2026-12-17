@@ -1,16 +1,16 @@
-import {nightDesigns} from './night.js'
-import {surfaceProfile} from './night-surface.js'
-import {textileURL} from './textile-pack.js'
-import {installMetal} from './metal.js'
+import {nightDesigns} from './night.ts'
+import {surfaceProfile} from './night-surface.ts'
+import {textileURL} from './textile-pack.ts'
+import {installMetal} from './metal.ts'
 import * as T from 'three'
-import {stockingDetail} from './stocking-pack.js'
-import {receiveSoftbox} from '../studio/softbox.js'
-import {shaderOptions,materialFields,normalizeMaterial,stockingFoldSlot} from './shader-settings.js'
-import {installFabric,knitShadowShader} from './shader-glsl.js'
-import {bindTwill} from './shader-twill.js'
-import {bindWool} from './shader-wool.js'
+import {stockingDetail} from './stocking-pack.ts'
+import {receiveSoftbox} from '../studio/softbox.ts'
+import {shaderOptions,materialFields,normalizeMaterial,stockingFoldSlot} from './shader-settings.ts'
+import {installFabric,knitShadowShader} from './shader-glsl.ts'
+import {bindTwill} from './shader-twill.ts'
+import {bindWool} from './shader-wool.ts'
 
-export * from './shader-settings.js'
+export * from './shader-settings.ts'
 
 // Keep scalar inputs and texture resources out of userData. Exports can rely
 // on the standard material's PBR fallback even after cloning a scene.

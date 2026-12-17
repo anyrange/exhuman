@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Color,Mesh} from 'three'
-import {toes} from '../../src/extremities/controls.js'
-import {beds} from '../../src/extremities/nails.js'
-import {bedResponse,enamelMaps} from '../../src/extremities/toe-enamel.js'
-import {syncToePlates,disposeToePlates} from '../../src/extremities/toe-plates.js'
+import {toes} from '../../src/extremities/controls.ts'
+import {beds} from '../../src/extremities/nails.ts'
+import {bedResponse,enamelMaps} from '../../src/extremities/toe-enamel.ts'
+import {syncToePlates,disposeToePlates} from '../../src/extremities/toe-plates.ts'
 
 test('thickness reduces bed contrast, with greater attenuation of blue than red',()=>{
   const source=new Color(.24,.18,.16),keratin=new Color(.6,.53,.49)

@@ -1,8 +1,8 @@
 // Pattern coordinates are millimetres in the drafting plane (+y down). An
 // outgoing edge owns its quadratic control, elastic and pinned-edge settings.
 // Sewing references parametric spans, never indices in the simulation mesh.
-export {meshPattern} from './pattern-mesh.js'
-export {updateAnchors,waistHeight} from './pattern-fit.js'
+export {meshPattern} from './pattern-mesh.ts'
+export {updateAnchors,waistHeight} from './pattern-fit.ts'
 
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
 const num=(n,def=0,a=-50000,b=50000)=>Number.isFinite(n)?clamp(n,a,b):def

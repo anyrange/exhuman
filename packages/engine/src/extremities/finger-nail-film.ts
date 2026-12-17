@@ -1,6 +1,6 @@
 import {BufferAttribute,Color,Vector3,Vector4} from 'three'
-import {cuticleShader} from './finger-cuticle.js'
-import {clamp,smooth} from '../math/mesh.js'
+import {cuticleShader} from './finger-cuticle.ts'
+import {clamp,smooth} from '../math/mesh.ts'
 
 const films=new WeakMap()
 

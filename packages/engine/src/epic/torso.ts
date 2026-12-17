@@ -1,9 +1,9 @@
-import {softBodyMotion,cageMotion} from './soft-body.js'
-import {poseDelta,surfacePreview} from './surface-preview.js'
-import {normals} from '../math/mesh.js'
-import {readMeasures,tapeSamples} from './tapes.js'
-import {shapeBreasts} from './breasts.js'
-import {shapeGlutes} from './glutes.js'
+import {softBodyMotion,cageMotion} from './soft-body.ts'
+import {poseDelta,surfacePreview} from './surface-preview.ts'
+import {normals} from '../math/mesh.ts'
+import {readMeasures,tapeSamples} from './tapes.ts'
+import {shapeBreasts} from './breasts.ts'
+import {shapeGlutes} from './glutes.ts'
 import {Quaternion} from 'three'
 
 // One measurement gesture changes the body underneath a fixed sculpt and

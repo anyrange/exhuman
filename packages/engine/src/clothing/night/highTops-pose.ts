@@ -1,5 +1,5 @@
 import {Quaternion,Vector3} from 'three'
-import {smooth} from '../sand-finish.js'
+import {smooth} from '../sand-finish.ts'
 
 // Paired footwear is authored with the left shoe first, then its mirrored right.
 // A rigid outsole follows the ankle. Blend the quarters toward the shin

@@ -1,1 +1,1 @@
-export {regions,cut,pose,finish} from './boots.js'
+export {regions,cut,pose,finish} from './boots.ts'

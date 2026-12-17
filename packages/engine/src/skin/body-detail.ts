@@ -1,4 +1,4 @@
-import {readBodyTile} from '../epic/package-reader.js'
+import {readBodyTile} from '../epic/package-reader.ts'
 import * as T from 'three'
 
 // Share the private 2K body tile between the character and comparisons.

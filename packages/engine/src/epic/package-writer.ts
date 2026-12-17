@@ -3,16 +3,16 @@
 export async function writeDNA(root,kind,model,state,{includeMetadata=true}={}){
   const {name,head}=state
   if(kind==='face'){
-    const {exportFaceDNA}=await import('../dna/face.js')
+    const {exportFaceDNA}=await import('../dna/face.ts')
     return exportFaceDNA(root,{head,name,includeMetadata})
   }
   if(kind!=='combined'&&kind!=='body')throw Error('Unknown character DNA layout.')
-  const {exportBodyDNA}=await import('../dna/index.js')
+  const {exportBodyDNA}=await import('../dna/index.ts')
   return exportBodyDNA(root,model,{variant:kind,name,state,includeMetadata})
 }
 
 export async function writeRecords(ctx,kinds){
-  const {creatorFiles}=await import('../state/index.js')
+  const {creatorFiles}=await import('../state/index.ts')
   return creatorFiles(ctx,kinds)
 }
 
@@ -22,7 +22,7 @@ export function isCharacterFile(kind){return kinds.has(kind)}
 export async function writeCharacterFile(ctx,kind){
   if(!isCharacterFile(kind))throw Error('Unsupported character package output.')
   if(kind==='templates'){
-    const {templates}=await import('../conform/apply.js')
+    const {templates}=await import('../conform/apply.ts')
     return {bytes:await templates(ctx),suffix:'-templates.zip',type:'application/zip'}
   }
   const part=kind==='bodyState'?'body':'face'

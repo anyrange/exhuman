@@ -1,7 +1,7 @@
-import {studioTint} from '../studio/base-layer.js'
+import {studioTint} from '../studio/base-layer.ts'
 import {viewportPages} from './settings/pages.js'
 import {settingsSession} from './settings/session.js'
-import {button,div,titleRow} from './ui.js'
+import {button,div,titleRow} from './ui.ts'
 
 // Viewport edits share the application settings fields and Save semantics.
 // Keep incomplete edits while switching tools and release unsaved previews

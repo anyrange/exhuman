@@ -1,8 +1,8 @@
 import {Matrix4,Vector3} from 'three'
-import {HEAD} from '../../head/archive.js'
-import {headFrame} from '../../head/projection.js'
-import {smooth,bell} from '../sand-finish.js'
-export {finish} from './knitCrew-yarn.js'
+import {HEAD} from '../../head/archive.ts'
+import {headFrame} from '../../head/projection.ts'
+import {smooth,bell} from '../sand-finish.ts'
+export {finish} from './knitCrew-yarn.ts'
 
 const yarn={
   woolGradient:false,woolRepeat:14,woolCourse:6.8,weaveTiling:24,

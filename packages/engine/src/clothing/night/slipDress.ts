@@ -1,7 +1,7 @@
 import {Vector3,CatmullRomCurve3,CanvasTexture,RepeatWrapping} from 'three'
-import {grid,mix,smooth,bell,settle,tape} from '../sand-finish.js'
-import {bodyColliders} from '../cloth-contact.js'
-import {waistHeight} from '../pattern-fit.js'
+import {grid,mix,smooth,bell,settle,tape} from '../sand-finish.ts'
+import {bodyColliders} from '../cloth-contact.ts'
+import {waistHeight} from '../pattern-fit.ts'
 
 const {abs,cos,sin,PI,sqrt}=Math
 // Let the inside of the thin shoulder binding sit closer than the main

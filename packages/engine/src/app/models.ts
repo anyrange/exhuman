@@ -1,12 +1,12 @@
-import {faceSettings} from '../head/catalog.js'
+import {faceSettings} from '../head/catalog.ts'
 export {faceSettings}
-import {activeDetail} from '../epic/breasts.js'
-import {loadEpic} from '../epic/index.js'
-import {defaultRanges} from '../epic/ranges.js'
-import {studioLook} from '../studio/fabric.js'
+import {activeDetail} from '../epic/breasts.ts'
+import {loadEpic} from '../epic/index.ts'
+import {defaultRanges} from '../epic/ranges.ts'
+import {studioLook} from '../studio/fabric.ts'
 
-import {names,presetsFor,defaultPresetFor} from './studio-presets.js'
-export {names,order,presetsFor,defaultPresetFor,engines} from './studio-presets.js'
+import {names,presetsFor,defaultPresetFor} from './studio-presets.ts'
+export {names,order,presetsFor,defaultPresetFor,engines} from './studio-presets.ts'
 export function lookFor(key,engine){
   const petite=key==='asian'
   const [skin,top,shorts,hairColor]=petite?['#e7bbaa','#262527','#232327','#201c1b']:['#c89173','#656477','#393749','#4f392c']
@@ -37,7 +37,7 @@ export function getEngine(key,onProgress){
       onProgress?.(1)
       return b
     }
-    const {loadBody,controls,defaults,presets,poses}=await import('../body/index.js')
+    const {loadBody,controls,defaults,presets,poses}=await import('../body/index.ts')
     const data=await loadBody({onProgress})
     return {...data,engine:'momentum',controls:controls.map(c=>({...c,metric:c.id==='height',group:c.group==='Body'?'Global':c.group})),defaults,presets,poses,
       triangles:data.indices}

@@ -2,12 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {rig} from '../support/shape.mjs'
-import {project,calculate} from '../../src/app/models.js'
-import {addGarmentPreset} from '../../src/clothing/atelier.js'
-import {createFitted} from '../../src/clothing/fitted.js'
-import {garmentTests} from '../../src/clothing/garment-tests.js'
-import {normalizeWardrobe,packWardrobe} from '../../src/clothing/wardrobe.js'
-import {prepareContacts} from '../../src/clothing/contact.js'
+import {project,calculate} from '../../src/app/models.ts'
+import {addGarmentPreset} from '../../src/clothing/atelier.ts'
+import {createFitted} from '../../src/clothing/fitted.ts'
+import {garmentTests} from '../../src/clothing/garment-tests.ts'
+import {normalizeWardrobe,packWardrobe} from '../../src/clothing/wardrobe.ts'
+import {prepareContacts} from '../../src/clothing/contact.ts'
 
 const body=await rig()
 const model=calculate(body,project('asian'))

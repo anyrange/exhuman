@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {rig,read} from '../support/shape.mjs'
-import {stateFor} from '../../src/app/runtime.js'
-import {calculate,faceSettings} from '../../src/app/models.js'
+import {stateFor} from '../../src/app/runtime.ts'
+import {calculate,faceSettings} from '../../src/app/models.ts'
 import {folded} from '../../src/precision/solve/fit.js'
 
 const body=await rig()

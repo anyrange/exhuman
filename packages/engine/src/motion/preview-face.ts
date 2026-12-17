@@ -1,9 +1,9 @@
 import {Matrix4,Quaternion} from 'three'
-import {HEAD} from '../head/archive.js'
-import {headFrame} from '../head/projection.js'
-import {portraitVertex} from '../head/body-surface.js'
-import {poseFromFit} from '../head/index.js'
-import {facePlayer} from './face-player.js'
+import {HEAD} from '../head/archive.ts'
+import {headFrame} from '../head/projection.ts'
+import {portraitVertex} from '../head/body-surface.ts'
+import {poseFromFit} from '../head/index.ts'
+import {facePlayer} from './face-player.ts'
 
 // A loop needs just one reference to recover its unposed facial surface
 // at each recorded expression. Leave the original solver offsets intact.

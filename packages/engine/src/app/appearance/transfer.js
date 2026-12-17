@@ -1,4 +1,4 @@
-import {mapSize as N,packFaceMap} from '../../skin/face-map.js'
+import {mapSize as N,packFaceMap} from '../../skin/face-map.ts'
 
 export const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x))
 export const median=a=>quantile(a,.5)

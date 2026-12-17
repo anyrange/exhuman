@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {chunks} from '../../src/rig/sparse.js'
-import {N,stride,settings} from '../../src/hair-studio/curves.js'
-import {buildLocks} from '../../src/hair-studio/locks/build.js'
-import {gameRig,clipFor} from '../../src/hair-studio/locks/game-rig.js'
-import {portraitGlb} from '../../src/hair-studio/locks/game-portrait.js'
+import {chunks} from '../../src/rig/sparse.ts'
+import {N,stride,settings} from '../../src/hair-studio/curves.ts'
+import {buildLocks} from '../../src/hair-studio/locks/build.ts'
+import {gameRig,clipFor} from '../../src/hair-studio/locks/game-rig.ts'
+import {portraitGlb} from '../../src/hair-studio/locks/game-portrait.ts'
 
 const count=120
 const fibers={out:new Float32Array(count*stride),ids:new Uint16Array(count),cut:'custom',

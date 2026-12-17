@@ -1,8 +1,8 @@
-import {controls,expressions,allExpressionPresets,allPresets} from '../head/catalog.js'
-import {anatomy} from '../head/anatomy.js'
-import {accents} from '../portrait/accents.js'
-import {appearanceControls} from '../portrait/complexion.js'
-import {validateLipLook} from './map.js'
+import {controls,expressions,allExpressionPresets,allPresets} from '../head/catalog.ts'
+import {anatomy} from '../head/anatomy.ts'
+import {accents} from '../portrait/accents.ts'
+import {appearanceControls} from '../portrait/complexion.ts'
+import {validateLipLook} from './map.ts'
 
 // Only the named lip controls travel between characters. The same id can
 // appear in two domains, e.g. upperLip means fullness or movement.

@@ -1,4 +1,4 @@
-import { angles } from './pose-data.js'
+import { angles } from './pose-data.ts'
 
 const rows = {
   Body: [

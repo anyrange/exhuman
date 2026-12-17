@@ -1,4 +1,4 @@
-import {smooth} from '../portrait/surface.js'
+import {smooth} from '../portrait/surface.ts'
 
 // Each segment votes for an unoriented line. Interpolate the six entries
 // of the symmetric tangent tensor instead of averaging signed directions.

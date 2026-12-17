@@ -1,8 +1,8 @@
 import {strToU8,zipSync} from 'fflate'
-import {linearPng} from '../platform/linear-png.js'
-import {accents} from '../portrait/accents.js'
-import {appearanceControls} from '../portrait/complexion.js'
-import {lipMapWidth as width,lipMapHeight as height,unpackLipMap} from './map.js'
+import {linearPng} from '../platform/linear-png.ts'
+import {accents} from '../portrait/accents.ts'
+import {appearanceControls} from '../portrait/complexion.ts'
+import {lipMapWidth as width,lipMapHeight as height,unpackLipMap} from './map.ts'
 
 // Differentiate the two strips independently. PNG row indices run down
 // while tangent +Y runs up. Height amplitude is artistic, in chart texels.

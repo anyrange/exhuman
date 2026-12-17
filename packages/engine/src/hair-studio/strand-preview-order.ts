@@ -1,8 +1,8 @@
 import * as T from 'three'
-import {N} from './curves.js'
-import {fractions} from './strand-spans.js'
-import {groups,firstFiber,spatialBend,movingBudget,swapOrigin,pixelsPerMetre} from './strand-budget.js'
-import {scalpOrigin} from './scalp-field.js'
+import {N} from './curves.ts'
+import {fractions} from './strand-spans.ts'
+import {groups,firstFiber,spatialBend,movingBudget,swapOrigin,pixelsPerMetre} from './strand-budget.ts'
+import {scalpOrigin} from './scalp-field.ts'
 
 // The first visible frame must also fit, including after a brush stroke.
 // Until visibility is available keep every fiber, every other knot and

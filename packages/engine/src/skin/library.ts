@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {contentImage} from '../platform/content.js'
-import {libraryId,skinSamples} from './parameters.js'
+import {contentImage} from '../platform/content.ts'
+import {libraryId,skinSamples} from './parameters.ts'
 
 // Overlap opposite edges in both directions. Layer 0 holds sRGB + roughness,
 // layer 1 holds the authored normal XY and a second slope from gray.

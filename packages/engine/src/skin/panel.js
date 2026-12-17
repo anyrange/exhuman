@@ -1,9 +1,9 @@
 import './panel.css'
-import {download} from '../app/download.js'
+import {download} from '../app/download.ts'
 import {skinValues,readSkinFile} from './file.js'
 export {skinValues}
 import {inspectCheek} from './focus.js'
-import {skinGroups,skinDefaults,skinLibrary,tones,finishes,views,applyFinish} from './parameters.js'
+import {skinGroups,skinDefaults,skinLibrary,tones,finishes,views,applyFinish} from './parameters.ts'
 
 // Inspector state is local. Diagnostic channels never go into a saved look.
 export function skinPanel({read,change,base,saved,resetLabel,focus,stage,view,onMacro,packages,open=new Map()}){

@@ -1,8 +1,8 @@
 // Read a *validated* rigid re-basing of the 72 bundled RBF solvers. The
 // driver ids, output order, kernels, cuts and units remain unchanged.
-import {Reader,requireDNA} from './format.js'
-import {drivers} from '../posing/solver-data.js'
-import {visitGroups} from './rig.js'
+import {Reader,requireDNA} from './format.ts'
+import {drivers} from '../posing/solver-data.ts'
+import {visitGroups} from './rig.ts'
 
 function driverRecords(payload,reference){
   const r=new Reader(reference)

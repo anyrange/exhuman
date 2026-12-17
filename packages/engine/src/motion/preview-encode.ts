@@ -1,4 +1,4 @@
-import {knitLength} from './preview-layout.js'
+import {knitLength} from './preview-layout.ts'
 
 function describe({id,mesh}){
   const {geometry:g,renderOrder,castShadow}=mesh

@@ -1,9 +1,9 @@
-import {solveDrape,packDrape} from '../clothing/drape.js'
-import {createTailored} from '../clothing/tailored.js'
-import {encode,decodeMotion} from '../clothing/nedo.js'
-import {requestBake} from '../clothing/bake-request.js'
-import {usesPulloverGrid} from '../clothing/definitions.js'
-import {supportsPullover,contactPanels} from '../clothing/pullover-contact.js'
+import {solveDrape,packDrape} from '../clothing/drape.ts'
+import {createTailored} from '../clothing/tailored.ts'
+import {encode,decodeMotion} from '../clothing/nedo.ts'
+import {requestBake} from '../clothing/bake-request.ts'
+import {usesPulloverGrid} from '../clothing/definitions.ts'
+import {supportsPullover,contactPanels} from '../clothing/pullover-contact.ts'
 
 // Dynamic can be requested before an automatic fit completes. In that case
 // settle once, before creating the parallel sections. The input belongs to

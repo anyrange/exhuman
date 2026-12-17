@@ -1,11 +1,11 @@
 import {Color,Vector3,Quaternion,BufferAttribute,BufferGeometry,Group,Mesh} from 'three'
-import {normals} from '../math/mesh.js'
-import {waistHeight} from './pattern-fit.js'
-import {surfaceClearance} from './surface-clearance.js'
-import {clothSheet} from './cloth-sheet.js'
-import {cutCouture} from './couture-cut.js'
-import {bodyColliders} from './cloth-contact.js'
-import {createGarmentMaterial,updateGarmentMaterial} from './shader.js'
+import {normals} from '../math/mesh.ts'
+import {waistHeight} from './pattern-fit.ts'
+import {surfaceClearance} from './surface-clearance.ts'
+import {clothSheet} from './cloth-sheet.ts'
+import {cutCouture} from './couture-cut.ts'
+import {bodyColliders} from './cloth-contact.ts'
+import {createGarmentMaterial,updateGarmentMaterial} from './shader.ts'
 
 const vector=(p,i)=>new Vector3().fromArray(p,i*3)
 function smooth(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}

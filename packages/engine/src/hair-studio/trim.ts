@@ -1,5 +1,5 @@
-import {N,stride} from './curves.js'
-import {refinementRows,staggerEnd} from './lock-refine.js'
+import {N,stride} from './curves.ts'
+import {refinementRows,staggerEnd} from './lock-refine.ts'
 
 // Imported grooms subsample the original fibers. Cascade groups children by
 // guide, so its stable key is (child ordinal, guide), not the draw order.

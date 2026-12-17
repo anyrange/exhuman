@@ -1,5 +1,5 @@
 import catalog from '../../../setup/epic-grooms.json' with {type:'json'}
-import {groomIndex,fetchRuntime,runtimeURL} from '../epic/package-reader.js'
+import {groomIndex,fetchRuntime,runtimeURL} from '../epic/package-reader.ts'
 
 // Packaged hair is an optional part of the local character pack. Projects and
 // user library copies store only the cut key and edits, never the original strands.

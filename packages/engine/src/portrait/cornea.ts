@@ -1,11 +1,11 @@
-import {setSlot,slotUniforms} from '../studio/material-slots.js'
-import {eyeLook} from './eye-settings.js'
-import {creatorEyesOn} from './creator-eyes.js'
+import {setSlot,slotUniforms} from '../studio/material-slots.ts'
+import {eyeLook} from './eye-settings.ts'
+import {creatorEyesOn} from './creator-eyes.ts'
 import * as T from 'three'
-import {defaults} from './complexion.js'
-import {diameter,irisCentre,irisEditor} from './iris.js'
-import {lashTop,lashBottom} from './pigment.js'
-import {lerp,sat} from './surface.js'
+import {defaults} from './complexion.ts'
+import {diameter,irisCentre,irisEditor} from './iris.ts'
+import {lashTop,lashBottom} from './pigment.ts'
+import {lerp,sat} from './surface.ts'
 
 // Opposite-side partners of the welded lash lines, in nasal to temporal
 // order. Look direction rotates the globe independently of these samples.

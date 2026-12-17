@@ -1,4 +1,4 @@
-import {inheritTables} from '../epic/worker-tables.js'
+import {inheritTables} from '../epic/worker-tables.ts'
 
 // Chrome can omit the service worker client ID for nested workers. Use
 // the parent's verified tables instead of requesting private files again.
@@ -9,10 +9,10 @@ self.onmessage=async({data})=>{
     if(!section){
       inheritTables(data.tables)
       if(!data.stream){
-        const {bake}=await import('./preview-section.js')
+        const {bake}=await import('./preview-section.ts')
         return await bake(data)
       }
-      const {sittingSection}=await import('./sitting-section.js')
+      const {sittingSection}=await import('./sitting-section.ts')
       section=await sittingSection(data.input)
     }
     const {samples,transfer}=section(data,progress=>self.postMessage({progress}))

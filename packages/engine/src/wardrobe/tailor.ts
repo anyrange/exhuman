@@ -1,7 +1,7 @@
 import {ClampToEdgeWrapping} from 'three'
-import {topology} from '../math/mesh.js'
-import {creaseNormals} from './ease.js'
-import {min,max,sin,cos,abs,exp,atan2,sqrt,clamp,bell,smooth,mix,createGeometry,weights,finish,textile,texture,mode,draw,release,colors,tint} from './core.js'
+import {topology} from '../math/mesh.ts'
+import {creaseNormals} from './ease.ts'
+import {min,max,sin,cos,abs,exp,atan2,sqrt,clamp,bell,smooth,mix,createGeometry,weights,finish,textile,texture,mode,draw,release,colors,tint} from './core.ts'
 
 const hems=[0,.0016,.003,.0045,.007,.011,.021,.026,.0276,.029,.031,.035,.044,.058,.076,.1,2]
 function fabricPoint(outer,x,y,z,length){

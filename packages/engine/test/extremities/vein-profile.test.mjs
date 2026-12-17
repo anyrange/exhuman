@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {footVeinRoutes,veinSpan} from '../../src/extremities/foot-veins.js'
+import {footVeinRoutes,veinSpan} from '../../src/extremities/foot-veins.ts'
 
 const irregular=[
   [[0,0],2.8,0],[[11,5],1.9,.67],[[13,8],.71,.63],

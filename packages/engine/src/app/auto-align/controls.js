@@ -1,7 +1,7 @@
 import {sliders,adjusted,protectedPoints,displaced,motionGuard} from '../../precision/solve/parameters.js'
-import {folded} from '../../precision/solve/step.js'
-import {pinned,fitBounds} from '../fit-targets.js'
-import {momentumPoseControls} from '../models.js'
+import {folded} from '../../precision/solve/step.ts'
+import {pinned,fitBounds} from '../fit-targets.ts'
+import {momentumPoseControls} from '../models.ts'
 
 export function faceControls(ctx,state,model,views,scope){
   const rig=ctx.body.head

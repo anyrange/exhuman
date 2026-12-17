@@ -1,8 +1,8 @@
-import {createPatch,reconstruct} from '../dynamics/refine.js'
-import {layerTree} from '../clothing/cloth-contact.js'
-import {smooth} from '../math/mesh.js'
-import {createNailSeats} from './nail-seat.js'
-import {toes} from './controls.js'
+import {createPatch,reconstruct} from '../dynamics/refine.ts'
+import {layerTree} from '../clothing/cloth-contact.ts'
+import {smooth} from '../math/mesh.ts'
+import {createNailSeats} from './nail-seat.ts'
+import {toes} from './controls.ts'
 
 // Rounding is limited to 0.35 mm. Two pads can approach by twice that.
 // Nail plates are rigid, but their fold changes with the pose. Refit the

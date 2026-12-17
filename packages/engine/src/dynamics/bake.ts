@@ -1,6 +1,6 @@
-import {animateIdentity} from '../motion/frame.js'
-import {createDynamics} from './engine.js'
-import {captureFrame,packFrames} from './cache.js'
+import {animateIdentity} from '../motion/frame.ts'
+import {createDynamics} from './engine.ts'
+import {captureFrame,packFrames} from './cache.ts'
 
 // Node and the editor can both bake a body track with no DOM or renderer.
 export async function bakeMotion(body,model,state,clip,{start=0,end=clip.length,fps=30,settings,tools,progress}={}){

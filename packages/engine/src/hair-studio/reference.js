@@ -1,4 +1,4 @@
-import {attr,button,choose,div,info,pressed,readFile,section,slider,span,tool} from '../app/ui.js'
+import {attr,button,choose,div,info,pressed,readFile,section,slider,span,tool} from '../app/ui.ts'
 import './reference.css'
 
 // Keep the picture outside project snapshots and the renderer. Reopening a

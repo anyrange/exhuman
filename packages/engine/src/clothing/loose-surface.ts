@@ -1,4 +1,4 @@
-import {layerTree} from './cloth-contact.js'
+import {layerTree} from './cloth-contact.ts'
 
 const surfaces=new WeakMap()
 

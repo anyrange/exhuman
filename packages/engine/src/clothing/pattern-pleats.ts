@@ -1,8 +1,8 @@
 // A pressed skirt has a ridge and a return at every pleat. All three layers
 // of a return remain triangles in the simulated surface, including the hem.
-import {seatPleats} from './seated-pleats.js'
-import {sampleEdge} from './pattern.js'
-import {sections,waistHeight,attachAnchors} from './pattern-fit.js'
+import {seatPleats} from './seated-pleats.ts'
+import {sampleEdge} from './pattern.ts'
+import {sections,waistHeight,attachAnchors} from './pattern-fit.ts'
 
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)}

@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {strToU8,zipSync} from 'fflate'
-import {N,guides,stride,settings,validateGroom,preset,style,accentMask} from '../../src/hair-studio/curves.js'
-import {fiberKey,commitTrim} from '../../src/hair-studio/trim.js'
-import {fitDefaults} from '../../src/hair-studio/import.js'
-import {readStyle} from '../../src/hair-studio/bake.js'
+import {N,guides,stride,settings,validateGroom,preset,style,accentMask} from '../../src/hair-studio/curves.ts'
+import {fiberKey,commitTrim} from '../../src/hair-studio/trim.ts'
+import {fitDefaults} from '../../src/hair-studio/import.ts'
+import {readStyle} from '../../src/hair-studio/bake.ts'
 import {planEditReset} from '../../src/hair-studio/reset-edits.js'
-import {motionSettings} from '../../src/motion/preview-rest-settings.js'
+import {motionSettings} from '../../src/motion/preview-rest-settings.ts'
 
 const base=preset('waves'),zones=Uint8Array.of(1,1,2)
 const reopen=groom=>readStyle(zipSync({'style.json':strToU8(JSON.stringify({version:1,color:'#564332',groom}))})).groom

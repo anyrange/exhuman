@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {unzipSync,zipSync} from 'fflate'
-import {project} from '../../src/app/models.js'
-import {bundle,readProject,normalizeProject,maxLipPresets} from '../../src/app/storage.js'
-import {packLipMap} from '../../src/lips/map.js'
-import {applyLipPreset,captureLipPreset,checkedLipRecipe,checkedLipPreset,matchesLipPreset} from '../../src/lips/recipe.js'
+import {project} from '../../src/app/models.ts'
+import {bundle,readProject,normalizeProject,maxLipPresets} from '../../src/app/storage.ts'
+import {packLipMap} from '../../src/lips/map.ts'
+import {applyLipPreset,captureLipPreset,checkedLipRecipe,checkedLipPreset,matchesLipPreset} from '../../src/lips/recipe.ts'
 // Synthetic channel values exercise serialization without a photo fixture.
 const lipMap=packLipMap(new Uint8Array(512*256*4).fill(128),'photo')
 const preset=checkedLipRecipe({values:{upperLip:12},anatomy:{left:{lowerShelf:8},right:{lowerUndercut:9}},

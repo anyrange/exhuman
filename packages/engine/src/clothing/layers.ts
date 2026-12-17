@@ -1,10 +1,10 @@
-import {surfaceFamily} from './definitions.js'
-import {createCouture} from './couture.js'
-import {createTailored} from './tailored.js'
-import {createFitted} from './fitted.js'
-import {createJewelry} from './jewelry.js'
-import {createLoose} from './loose.js'
-export {underLayer} from './definitions.js'
+import {surfaceFamily} from './definitions.ts'
+import {createCouture} from './couture.ts'
+import {createTailored} from './tailored.ts'
+import {createFitted} from './fitted.ts'
+import {createJewelry} from './jewelry.ts'
+import {createLoose} from './loose.ts'
+export {underLayer} from './definitions.ts'
 
 // Live editing and the Dynamic worker use the same layer constructors.
 export function createLayer(body,item,frame,layer,identity,refresh,prepared){

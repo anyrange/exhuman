@@ -1,9 +1,9 @@
-import {fromScalp,earColliders} from './scalp-field.js'
-import {fromContact} from './contact.js'
-import {simulate,shakeForce,dt} from './dynamics.js'
-import {angularVisibility,viewAxes} from './strand-visibility.js'
-import {projectStrands,reduceStrands,portraitSpans,includeView,movingSpans} from './strand-reduction.js'
-import {spanBudget} from './strand-budget.js'
+import {fromScalp,earColliders} from './scalp-field.ts'
+import {fromContact} from './contact.ts'
+import {simulate,shakeForce,dt} from './dynamics.ts'
+import {angularVisibility,viewAxes} from './strand-visibility.ts'
+import {projectStrands,reduceStrands,portraitSpans,includeView,movingSpans} from './strand-reduction.ts'
+import {spanBudget} from './strand-budget.ts'
 
 let input,poses,view,orbitWeights
 

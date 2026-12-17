@@ -1,9 +1,9 @@
 import {Box3,Vector3,Triangle,BufferGeometry,BufferAttribute,DynamicDrawUsage,StaticDrawUsage} from 'three'
 import {ConvexHull} from 'three/examples/jsm/math/ConvexHull.js'
 import {MeshBVH} from 'three-mesh-bvh'
-import {smooth,normals} from '../math/mesh.js'
-import {bandCoordinate,bandEdge} from './contact.js'
-import {toeEnvelope} from './toe-envelope.js'
+import {smooth,normals} from '../math/mesh.ts'
+import {bandCoordinate,bandEdge} from './contact.ts'
+import {toeEnvelope} from './toe-envelope.ts'
 
 const tau=2*Math.PI
 const point=(a,i)=>new Vector3().fromArray(a,i*3)

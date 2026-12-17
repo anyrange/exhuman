@@ -1,12 +1,12 @@
-import {cell} from '../contact.js'
-import {headwearGLSL} from '../headwear.js'
-import {scalpProjectionGLSL} from '../scalp-field.js'
-import {N} from '../curves.js'
-import {rootPigmentGLSL} from '../root-pigment.js'
-import {blockSize,blocksPerFiber} from './view-bins.js'
-import {hairGLSL} from './optics.js'
-import {supportGLSL,spanGLSL} from './support.js'
-import {bendGLSL} from './contact-bends.js'
+import {cell} from '../contact.ts'
+import {headwearGLSL} from '../headwear.ts'
+import {scalpProjectionGLSL} from '../scalp-field.ts'
+import {N} from '../curves.ts'
+import {rootPigmentGLSL} from '../root-pigment.ts'
+import {blockSize,blocksPerFiber} from './view-bins.ts'
+import {hairGLSL} from './optics.ts'
+import {supportGLSL,spanGLSL} from './support.ts'
+import {bendGLSL} from './contact-bends.ts'
 
 // local xyz = offset along the width, depth and length of the cross section.
 // Share the exact same deformation for core, fringe, shadows and fine hairs.

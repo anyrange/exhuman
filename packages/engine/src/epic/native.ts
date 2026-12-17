@@ -1,8 +1,8 @@
-import {normals} from '../math/mesh.js'
-import {bodyExtras} from './body-extras.js'
-import {createRanges} from './ranges.js'
-import {createShape,deform} from './shape.js'
-import {readMeasures,tapeSamples} from './tapes.js'
+import {normals} from '../math/mesh.ts'
+import {bodyExtras} from './body-extras.ts'
+import {createRanges} from './ranges.ts'
+import {createShape,deform} from './shape.ts'
+import {readMeasures,tapeSamples} from './tapes.ts'
 
 // The editor and drag worker each own an independent fitting session.
 // Reuse the editor's shape basis when available. Head data is optional.

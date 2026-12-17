@@ -1,4 +1,4 @@
-import {div,span,button,h,fmt,download,slug,info,tool,attr} from './ui.js'
+import {div,span,button,h,fmt,download,slug,info,tool,attr} from './ui.ts'
 import './range-report.css'
 
 // Probe engine bounds against the visible identity without perturbing the

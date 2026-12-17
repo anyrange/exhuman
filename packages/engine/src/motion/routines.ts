@@ -1,6 +1,6 @@
 import {Quaternion} from 'three'
-import {loadClip} from './clip.js'
-import {eyeMotion,eyeChannels} from '../portrait/eye-motion.js'
+import {loadClip} from './clip.ts'
+import {eyeMotion,eyeChannels} from '../portrait/eye-motion.ts'
 
 // The animation library keeps the full recorded take. Body has a shorter
 // turn-around, with enough time to settle on both legs before returning.

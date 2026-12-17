@@ -1,8 +1,8 @@
-import {jacketBuilder} from './jacket-builder.js'
-import {bodyColliders} from './cloth-contact.js'
-import {nightDesigns} from './night.js'
-import {sandTop} from './sand-top.js'
-import {sandShorts} from './sand-shorts.js'
+import {jacketBuilder} from './jacket-builder.ts'
+import {bodyColliders} from './cloth-contact.ts'
+import {nightDesigns} from './night.ts'
+import {sandTop} from './sand-top.ts'
+import {sandShorts} from './sand-shorts.ts'
 
 export const stretchCuts={
   sandTop:[sandTop],sandShorts:[sandShorts],

@@ -1,10 +1,10 @@
 import * as T from 'three'
-import {createPoser} from '../posing/index.js'
-import {createExtremities} from '../extremities/index.js'
-import {createSurface,studioLook} from '../studio/fabric.js'
-import {makeLight} from '../studio/rig-light.js'
-import {createToeRefinement} from '../extremities/toe-refinement.js'
-import {contactSurface} from '../studio/contact-surface.js'
+import {createPoser} from '../posing/index.ts'
+import {createExtremities} from '../extremities/index.ts'
+import {createSurface,studioLook} from '../studio/fabric.ts'
+import {makeLight} from '../studio/rig-light.ts'
+import {createToeRefinement} from '../extremities/toe-refinement.ts'
+import {contactSurface} from '../studio/contact-surface.ts'
 
 const width=224,height=168
 const cache=new Map()

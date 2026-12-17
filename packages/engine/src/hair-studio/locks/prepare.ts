@@ -20,7 +20,7 @@ export async function lockKey(input,version){
 }
 
 function start(key,input,rebuild){
-  const worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module',name:'Hair lock generation'})
+  const worker=new Worker(new URL('./worker.ts',import.meta.url),{type:'module',name:'Hair lock generation'})
   const job={worker,key,rebuild,clients:new Set(),progress:.04}
   pending.set(key,job)
   function notify(error,bake){

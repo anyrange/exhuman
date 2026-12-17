@@ -1,18 +1,18 @@
-import {motionOutfit} from '../motion/preview-outfit.js'
-import {captureTake} from '../motion/take.js'
-import {fitKey,fullFitKey} from '../clothing/drape.js'
+import {motionOutfit} from '../motion/preview-outfit.ts'
+import {captureTake} from '../motion/take.ts'
+import {fitKey,fullFitKey} from '../clothing/drape.ts'
 import {garmentBackend,garmentDevice,garmentKey,rememberBackend,pulloverOptimizer,pulloverKey,
-  rememberOptimizer,solvedOptimizer} from '../clothing/cloth-host.js'
-import {usesPulloverGrid} from '../clothing/definitions.js'
-import {attachCompanionWorker} from '../platform/companion.js'
-import {previewInput,previewOutfit} from '../motion/preview-input.js'
-import {motionSettings} from '../motion/preview-rest-settings.js'
-import {previewBodyKey,previewHairKey,loadLockClipChannels} from '../motion/preview-store.js'
-import {routines} from '../motion/routines.js'
-import {previewJobs} from '../motion/preview-jobs.js'
-import {openPreview,previewIndex} from '../motion/preview-cache.js'
-import {liveRoutine} from '../motion/preview-live.js'
-import {attr,div,span,h} from './ui.js'
+  rememberOptimizer,solvedOptimizer} from '../clothing/cloth-host.ts'
+import {usesPulloverGrid} from '../clothing/definitions.ts'
+import {attachCompanionWorker} from '../platform/companion.ts'
+import {previewInput,previewOutfit} from '../motion/preview-input.ts'
+import {motionSettings} from '../motion/preview-rest-settings.ts'
+import {previewBodyKey,previewHairKey,loadLockClipChannels} from '../motion/preview-store.ts'
+import {routines} from '../motion/routines.ts'
+import {previewJobs} from '../motion/preview-jobs.ts'
+import {openPreview,previewIndex} from '../motion/preview-cache.ts'
+import {liveRoutine} from '../motion/preview-live.ts'
+import {attr,div,span,h} from './ui.ts'
 
 // Only simulation inputs matter. Camera, viewport materials, lighting,
 // hair visibility and other display-only changes can use the same bake.
@@ -35,7 +35,7 @@ export function previewBake(ctx,swap,failed,live=liveRoutine){
   const matches=stats=>(!stats?.backend||stats.backend===garmentBackend())&&
     (!solvedOptimizer(stats)||solvedOptimizer(stats)===pulloverOptimizer())
   const jobs=previewJobs(options=>{
-    const worker=new Worker(new URL('../motion/preview-worker.js',import.meta.url),{type:'module',name:'Dynamic preview'})
+    const worker=new Worker(new URL('../motion/preview-worker.ts',import.meta.url),{type:'module',name:'Dynamic preview'})
     attachCompanionWorker(worker,options)
     return worker
   },{canReuse:info=>matches(info.stats)})

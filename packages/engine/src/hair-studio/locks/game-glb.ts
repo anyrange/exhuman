@@ -1,9 +1,9 @@
 import {strToU8,zlibSync} from 'fflate'
 import {BufferGeometry,BufferAttribute,Vector3,Color,MathUtils,DataTexture,Mesh,MeshPhysicalMaterial,LinearFilter,LinearMipmapLinearFilter,SRGBColorSpace,DoubleSide} from 'three'
-import {writeGlb} from '../../rig/sparse.js'
-import {N,accentMask} from '../curves.js'
-import {guideRootLengths,lockRootLengths,pigmentSampler} from '../root-pigment.js'
-import {scalpOrigin} from '../scalp-field.js'
+import {writeGlb} from '../../rig/sparse.ts'
+import {N,accentMask} from '../curves.ts'
+import {guideRootLengths,lockRootLengths,pigmentSampler} from '../root-pigment.ts'
+import {scalpOrigin} from '../scalp-field.ts'
 
 // The atlas is linear data. Preserve all channels, even in zero-alpha
 // pixels. A canvas round trip would premultiply away their edge colors.

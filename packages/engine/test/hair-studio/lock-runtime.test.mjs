@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {unzipSync,strToU8,strFromU8} from 'fflate'
-import {N,stride,preset,style,settings,children} from '../../src/hair-studio/curves.js'
-import {readStyle} from '../../src/hair-studio/bake.js'
-import {clusterLocks} from '../../src/hair-studio/locks/cluster.js'
-import {buildFrames,localOffset,worldPoint} from '../../src/hair-studio/locks/frames.js'
-import {buildCards} from '../../src/hair-studio/locks/cards.js'
-import {bakeOptics} from '../../src/hair-studio/locks/optics.js'
-import {runtimeZip} from '../../src/hair-studio/locks/runtime.js'
+import {N,stride,preset,style,settings,children} from '../../src/hair-studio/curves.ts'
+import {readStyle} from '../../src/hair-studio/bake.ts'
+import {clusterLocks} from '../../src/hair-studio/locks/cluster.ts'
+import {buildFrames,localOffset,worldPoint} from '../../src/hair-studio/locks/frames.ts'
+import {buildCards} from '../../src/hair-studio/locks/cards.ts'
+import {bakeOptics} from '../../src/hair-studio/locks/optics.ts'
+import {runtimeZip} from '../../src/hair-studio/locks/runtime.ts'
 
 const bytes=a=>new Uint8Array(a.buffer,a.byteOffset,a.byteLength)
 const types={u8:Uint8Array,i8:Int8Array,u16:Uint16Array,u32:Uint32Array,i32:Int32Array,f32:Float32Array}

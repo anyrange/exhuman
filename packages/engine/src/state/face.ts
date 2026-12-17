@@ -2,11 +2,11 @@
 // Translations are mm relative to each region's centroid in the editor.
 // The file stores absolute cm, plus a unit quaternion in xyzw order.
 import {Euler,Matrix4,Quaternion} from 'three'
-import {faceSettings} from '../head/catalog.js'
-import {bodyNormals} from './normals.js'
+import {faceSettings} from '../head/catalog.ts'
+import {bodyNormals} from './normals.ts'
 export {bodyNormals}
-import {readFaceState,writeFaceState} from './binary.js'
-import {originalBytes,fingerprint,originalName} from './source.js'
+import {readFaceState,writeFaceState} from './binary.ts'
+import {originalBytes,fingerprint,originalName} from './source.ts'
 
 export function decodeFace(db,id,s){
   if(!/^dna:[a-f0-9]{64}$/.test(id))throw Error('Invalid face archive identifier.')

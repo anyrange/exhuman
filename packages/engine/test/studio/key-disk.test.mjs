@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {MeshStandardMaterial,Scene,ShaderChunk,ShaderLib,Vector3} from 'three'
-import {keyDiameterLimit} from '../../src/studio/close-light.js'
-import {keyDiskScale,keyDiskReceiver} from '../../src/studio/key-disk.js'
-import {makeLight} from '../../src/studio/rig-light.js'
+import {keyDiameterLimit} from '../../src/studio/close-light.ts'
+import {keyDiskScale,keyDiskReceiver} from '../../src/studio/key-disk.ts'
+import {makeLight} from '../../src/studio/rig-light.ts'
 
 test('a disk casts a penumbra proportional to the physical gap at any key distance and cone',()=>{
   const scene=new Scene(),rig=makeLight(scene)

@@ -1,7 +1,7 @@
-import {assembly} from '../dna/archive.js'
-import {optimizer} from './fit-step.js'
-import {applySkin,residuals,solverCounts} from './fit-skeleton.js'
-import {seedPose,estimateEnds} from './fit-volume.js'
+import {assembly} from '../dna/archive.ts'
+import {optimizer} from './fit-step.ts'
+import {applySkin,residuals,solverCounts} from './fit-skeleton.ts'
+import {seedPose,estimateEnds} from './fit-volume.ts'
 
 // Interpolate a strip of unobserved head vertices while keeping every
 // supplied body vertex fixed, including duplicate seam references.

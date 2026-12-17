@@ -1,10 +1,10 @@
-import {createPoser} from '../posing/index.js'
-import {createRetargeter} from '../motion/retarget.js'
-import {loadClip} from '../motion/clip.js'
-import {digitAngles} from '../extremities/angles.js'
-import {digitPresets} from '../extremities/controls.js'
-import {HEAD} from '../head/archive.js'
-import {bestFour} from './reduce.js'
+import {createPoser} from '../posing/index.ts'
+import {createRetargeter} from '../motion/retarget.ts'
+import {loadClip} from '../motion/clip.ts'
+import {digitAngles} from '../extremities/angles.ts'
+import {digitPresets} from '../extremities/controls.ts'
+import {HEAD} from '../head/archive.ts'
+import {bestFour} from './reduce.ts'
 
 const gestures={stride:'fist',squat:'hold',contrapposto:'pinch',reach:'point',relaxed:'fan',t:'open'}
 const idleSamples=5

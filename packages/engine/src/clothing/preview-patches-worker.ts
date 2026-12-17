@@ -1,4 +1,4 @@
-import {buildPatches} from './preview-patches.js'
+import {buildPatches} from './preview-patches.ts'
 
 self.onmessage=async({data})=>{
   try{

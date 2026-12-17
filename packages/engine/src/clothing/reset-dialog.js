@@ -1,4 +1,4 @@
-import {attr,button,div,icon,info,span} from '../app/ui.js'
+import {attr,button,div,icon,info,span} from '../app/ui.ts'
 
 export function confirmResetTests(ctx){
   const {s:project,tab,sub,stage}=ctx

@@ -1,10 +1,10 @@
 // Patterns in millimetres in the upright fitting frame. The y coordinates
 // of the belt and head are registered to the fitted spine and cranium.
-import {drapeShawl,longWrapLayout,shawlCourses} from './shawl.js'
-import {veilProfile} from './veil-fit.js'
+import {drapeShawl,longWrapLayout,shawlCourses} from './shawl.ts'
+import {veilProfile} from './veil-fit.ts'
 import {Vector3} from 'three'
-import {sections} from './pattern-fit.js'
-import {jacketBuilder} from './jacket-builder.js'
+import {sections} from './pattern-fit.ts'
+import {jacketBuilder} from './jacket-builder.ts'
 const {PI,sin,cos,abs,max,min}=Math
 const tau=2*PI
 const sat=t=>max(0,min(1,t))

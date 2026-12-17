@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
-import {bodyColliders} from '../cloth-contact.js'
-import {grid,settle,crease,bell,mix,smooth,snap} from '../sand-finish.js'
+import {bodyColliders} from '../cloth-contact.ts'
+import {grid,settle,crease,bell,mix,smooth,snap} from '../sand-finish.ts'
 
 const {PI,sin,cos,sqrt,abs}=Math
 const denim=(name,color)=>({name,fabric:'denim',color,material:{weaveNormalStrength:.42,weaveContrast:.13,weaveTiling:32,roughness:.77}})

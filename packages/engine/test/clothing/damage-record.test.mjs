@@ -1,12 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {strFromU8} from 'fflate'
-import {project} from '../../src/app/models.js'
-import {bundle,checkWardrobeSize,normalizeProject,readProject,saveOutfit,saveProject} from '../../src/app/storage.js'
-import {MAX_DAMAGE_MARKS,normalizeDamageBake} from '../../src/clothing/damage-record.js'
-import {wearOutfit} from '../../src/clothing/outfits.js'
-import {normalizeMaterial} from '../../src/clothing/shader-settings.js'
-import {addGarment,duplicateGarment,normalizeWardrobe,packWardrobe} from '../../src/clothing/wardrobe.js'
+import {project} from '../../src/app/models.ts'
+import {bundle,checkWardrobeSize,normalizeProject,readProject,saveOutfit,saveProject} from '../../src/app/storage.ts'
+import {MAX_DAMAGE_MARKS,normalizeDamageBake} from '../../src/clothing/damage-record.ts'
+import {wearOutfit} from '../../src/clothing/outfits.ts'
+import {normalizeMaterial} from '../../src/clothing/shader-settings.ts'
+import {addGarment,duplicateGarment,normalizeWardrobe,packWardrobe} from '../../src/clothing/wardrobe.ts'
 
 const mark=(id=1)=>({id,kind:'opening',side:'r',region:'heel',point:[-.08,.06,-.03],
   normal:[0,0,-1],tangent:[0,1,0],width:.017,length:.044,progress:1,seed:0xffffffff})

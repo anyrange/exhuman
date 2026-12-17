@@ -1,7 +1,7 @@
-import {epicExportNotice} from '../app/export-notice.js'
-import {assembly} from '../dna/archive.js'
-import {faceLayout} from '../dna/face.js'
-import {Reader} from '../dna/format.js'
+import {epicExportNotice} from '../app/export-notice.ts'
+import {assembly} from '../dna/archive.ts'
+import {faceLayout} from '../dna/face.ts'
+import {Reader} from '../dna/format.ts'
 import {zipSync,strToU8} from 'fflate'
 
 export const slots={combined:'Full character',body:'Body',head:'Head',teeth:'Teeth',eyeLeft:'Left eye',eyeRight:'Right eye'}

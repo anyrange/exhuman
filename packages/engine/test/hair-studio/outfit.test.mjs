@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {fittedOutfit} from '../../src/hair-studio/outfit.js'
+import {fittedOutfit} from '../../src/hair-studio/outfit.ts'
 
 const frame=()=>({rest:{},rotations:new Float32Array([0,1])})
 const item=(id,visible=true)=>({id,type:id,visible,regions:{whole:{fit:{size:1},physical:{gravity:.9}}}})

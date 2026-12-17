@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {complexionUniforms} from '../src/portrait/complexion.js'
-import {bodyPatchMap} from '../src/skin/body-variation.js'
-import {mapSize,packFaceMap} from '../src/skin/face-map.js'
-import {skinMaterial} from '../src/skin/material.js'
+import {complexionUniforms} from '../src/portrait/complexion.ts'
+import {bodyPatchMap} from '../src/skin/body-variation.ts'
+import {mapSize,packFaceMap} from '../src/skin/face-map.ts'
+import {skinMaterial} from '../src/skin/material.ts'
 import {readSkinFile,skinValues} from '../src/skin/file.js'
-import {applyFinish} from '../src/skin/parameters.js'
+import {applyFinish} from '../src/skin/parameters.ts'
 
 test('the three pigment channels are independent and wrap without bleeding into adjacent slices',()=>{
   const data=bodyPatchMap(),pitch=mapSize/8,n=pitch-2

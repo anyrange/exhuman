@@ -1,6 +1,6 @@
 import {Matrix4,Quaternion,Vector3} from 'three'
-import {scalpOrigin} from '../scalp-field.js'
-import {createLockSolver,lockDt} from './motion.js'
+import {scalpOrigin} from '../scalp-field.ts'
+import {createLockSolver,lockDt} from './motion.ts'
 
 const rate=1/lockDt
 const maxSteps=4

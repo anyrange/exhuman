@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import {clamp} from '../math/mesh.js'
+import {clamp} from '../math/mesh.ts'
 
 // A wale runs down the stocking. Measure its stretch independently of the
 // hoop direction: a widening ankle can still shorten the fabric at the front.

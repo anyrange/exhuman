@@ -1,19 +1,19 @@
-import {readRuntime} from '../epic/package-reader.js'
-import tables from '../epic/tables.js'
-import {streamSitting} from './sitting-stream.js'
-import {garmentKey,rememberBackend,pulloverKey,rememberOptimizer,solvedOptimizer} from '../clothing/cloth-host.js'
+import {readRuntime} from '../epic/package-reader.ts'
+import tables from '../epic/tables.ts'
+import {streamSitting} from './sitting-stream.ts'
+import {garmentKey,rememberBackend,pulloverKey,rememberOptimizer,solvedOptimizer} from '../clothing/cloth-host.ts'
 import * as versions from 'virtual:dynamic-version'
-import {prepareSweater,previewSweater} from './preview-sweater.js'
-import {isPullover,usesPulloverGrid} from '../clothing/definitions.js'
-import {faceReference,refitPreviewFace} from './preview-face.js'
-import {loadPreview,savePreview,loadPatternBase,patternBaseKey,previewBodyKey,previewHairKey,faceKey} from './preview-store.js'
-import {fitHairLoop,fitLoopJoin} from '../hair-studio/preview.js'
-import {compactContacts} from '../hair-studio/follower-contact.js'
-import {packLockMotion,unpackLockMotion} from '../hair-studio/locks/codec.js'
-import {previewCloth} from './preview-cloth.js'
-import {clips} from './clip.js'
-import {routines,routineLength} from './routines.js'
-import {joinSections,previewDecoder} from './preview-decode.js'
+import {prepareSweater,previewSweater} from './preview-sweater.ts'
+import {isPullover,usesPulloverGrid} from '../clothing/definitions.ts'
+import {faceReference,refitPreviewFace} from './preview-face.ts'
+import {loadPreview,savePreview,loadPatternBase,patternBaseKey,previewBodyKey,previewHairKey,faceKey} from './preview-store.ts'
+import {fitHairLoop,fitLoopJoin} from '../hair-studio/preview.ts'
+import {compactContacts} from '../hair-studio/follower-contact.ts'
+import {packLockMotion,unpackLockMotion} from '../hair-studio/locks/codec.ts'
+import {previewCloth} from './preview-cloth.ts'
+import {clips} from './clip.ts'
+import {routines,routineLength} from './routines.ts'
+import {joinSections,previewDecoder} from './preview-decode.ts'
 
 const {default:bakeVersion,bodyVersion=bakeVersion}=versions
 
@@ -176,7 +176,7 @@ async function bakeBody(input,fps,stride,keys,identity){
   let done=0
   function section(i){
     return new Promise((resolve,reject)=>{
-      const worker=new Worker(new URL('./section-worker.js',import.meta.url),{type:'module',name:'Motion section '+(i+1)})
+      const worker=new Worker(new URL('./section-worker.ts',import.meta.url),{type:'module',name:'Motion section '+(i+1)})
       workers.push(worker)
       worker.onerror=e=>reject(Error(e.message||'Motion section failed'))
       worker.onmessageerror=()=>reject(Error('Could not read motion section'))

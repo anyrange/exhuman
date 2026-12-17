@@ -1,6 +1,6 @@
-import {moods} from '../studio/rig-light.js'
-import {solidBackdrop} from '../studio/stage.js'
-import {preference} from './preferences.js'
+import {moods} from '../studio/rig-light.ts'
+import {solidBackdrop} from '../studio/stage.ts'
+import {preference} from './preferences.ts'
 import {Vector2} from 'three'
 
 // Render at the camera aspect, including when the reference grid is using

@@ -1,6 +1,6 @@
-import {button,div,info,section,slider,span,tool} from '../app/ui.js'
-import {refinementRows,setRefinement} from './lock-refine.js'
-import {setGuideWidth} from './guide-width.js'
+import {button,div,info,section,slider,span,tool} from '../app/ui.ts'
+import {refinementRows,setRefinement} from './lock-refine.ts'
+import {setGuideWidth} from './guide-width.ts'
 
 // Stage a whole pass in the panel. Width-only edits keep the motion bake.
 // A new selection starts clean.

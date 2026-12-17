@@ -2,8 +2,8 @@
 // the wearer's left extends over the upper arm in the fitting T pose. The
 // turned neckline follows that seam when the arm comes down.
 import {CatmullRomCurve3,Quaternion,Vector3} from 'three'
-import {waistHeight} from './pattern-fit.js'
-import {shoulderHeight} from './jacket-builder.js'
+import {waistHeight} from './pattern-fit.ts'
+import {shoulderHeight} from './jacket-builder.ts'
 
 const {PI,sin,cos,abs,sqrt}=Math
 const tau=2*PI

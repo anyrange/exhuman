@@ -1,5 +1,5 @@
 import {BufferAttribute} from 'three'
-import {HEAD} from '../head/archive.js'
+import {HEAD} from '../head/archive.ts'
 
 // Each FACIAL joint is below exactly one of the shared body bones. Keep
 // that ancestor's body weight as the budget for its entire face branch.

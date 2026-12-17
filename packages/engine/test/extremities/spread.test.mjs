@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {digitAngles} from '../../src/extremities/angles.js'
-import {toes} from '../../src/extremities/controls.js'
+import {digitAngles} from '../../src/extremities/angles.ts'
+import {toes} from '../../src/extremities/controls.ts'
 
 const controls=values=>Object.fromEntries(toes.map((id,i)=>[id+'Spread',values[i]]))
 const yaws=(angles,side='l')=>toes.map(id=>angles?.[id+'_01_'+side]?.[1]??0)

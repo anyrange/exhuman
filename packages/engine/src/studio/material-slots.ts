@@ -1,8 +1,8 @@
 import {Color,Vector4} from 'three'
-import epicTables from '../epic/tables.js'
+import epicTables from '../epic/tables.ts'
 const catalog=epicTables['studio/slot-index.json']
-import {eyeGraph,graphParameters,graphFields} from '../portrait/eye-graph.js'
-import {lashColor} from '../portrait/lash-color.js'
+import {eyeGraph,graphParameters,graphFields} from '../portrait/eye-graph.ts'
+import {lashColor} from '../portrait/lash-color.ts'
 export {catalog}
 export const slotKeys=Object.keys(catalog)
 export const levels=slotKeys.filter(k=>k.startsWith('LOD'))

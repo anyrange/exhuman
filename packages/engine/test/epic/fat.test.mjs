@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {rig} from '../support/shape.mjs'
-import {project,calculate} from '../../src/app/models.js'
-import {stateFor} from '../../src/app/runtime.js'
-import {loadEpicPresets} from '../../src/presets/epic.js'
-import {normalizeProject} from '../../src/app/storage.js'
-import {solveDesign} from '../../src/epic/design.js'
-import {measureExtremity} from '../../src/extremities/measure.js'
+import {project,calculate} from '../../src/app/models.ts'
+import {stateFor} from '../../src/app/runtime.ts'
+import {loadEpicPresets} from '../../src/presets/epic.ts'
+import {normalizeProject} from '../../src/app/storage.ts'
+import {solveDesign} from '../../src/epic/design.ts'
+import {measureExtremity} from '../../src/extremities/measure.ts'
 
 const body=await rig()
 const library=await loadEpicPresets(body)

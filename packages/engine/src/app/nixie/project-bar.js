@@ -1,8 +1,8 @@
 // Adapted from NixieFX ProjectTopBar. In Humanoit, open documents can
 // include unnamed drafts, so the switcher also exposes individual tabs.
-import {h,div,span,icon,attr,button,tool} from '../ui.js'
+import {h,div,span,icon,attr,button,tool} from '../ui.ts'
 import {catalog,projectStore} from '../project-catalog.js'
-import {hasNewContent} from '../../platform/content.js'
+import {hasNewContent} from '../../platform/content.ts'
 import './project-bar.css'
 
 const pathOf=p=>p.file?p.path??(p.folder??projectStore.folder)+p.file:p.id?'Saved in this browser':'Unsaved project'

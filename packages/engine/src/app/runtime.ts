@@ -1,20 +1,20 @@
-import {starter} from '../content/starter.js'
-import {dnaKind,readIdentity,fingerprint} from '../epic/identity-files.js'
-import {prepareEyeSurfaces} from '../portrait/eye-accessories.js'
-import {prepareHeadMaterials} from '../portrait/head-material.js'
-import {prepareMakeup} from '../portrait/makeup-material.js'
-import {prepareLookEyes} from '../portrait/eye-atlas.js'
-import {prepareEpicGroom} from '../hair-studio/epic-grooms.js'
-import {addGarmentPreset} from '../clothing/atelier.js'
-import {petiteCard} from '../survey/petite-fit.js'
-import {hasRegions} from '../head/regions.js'
+import {starter} from '../content/starter.ts'
+import {dnaKind,readIdentity,fingerprint} from '../epic/identity-files.ts'
+import {prepareEyeSurfaces} from '../portrait/eye-accessories.ts'
+import {prepareHeadMaterials} from '../portrait/head-material.ts'
+import {prepareMakeup} from '../portrait/makeup-material.ts'
+import {prepareLookEyes} from '../portrait/eye-atlas.ts'
+import {prepareEpicGroom} from '../hair-studio/epic-grooms.ts'
+import {addGarmentPreset} from '../clothing/atelier.ts'
+import {petiteCard} from '../survey/petite-fit.ts'
+import {hasRegions} from '../head/regions.ts'
 // Resolve immutable identity assets separately from the editable project.
 // The body solver and pose engine reuse typed arrays on each frame.
-import {calculate,getEngine,project,presetsFor,faceSettings} from './models.js'
-import {loadEpicPresets} from '../presets/epic.js'
-import {athleticKey,loadAthleticBody} from '../epic/definition.js'
-import {normalizeProject,getAsset,saveAsset,labelOf,nativeProject} from './storage.js'
-import {keepFrame} from '../studio/stage.js'
+import {calculate,getEngine,project,presetsFor,faceSettings} from './models.ts'
+import {loadEpicPresets} from '../presets/epic.ts'
+import {athleticKey,loadAthleticBody} from '../epic/definition.ts'
+import {normalizeProject,getAsset,saveAsset,labelOf,nativeProject} from './storage.ts'
+import {keepFrame} from '../studio/stage.ts'
 
 const clone=structuredClone
 const slots=['outer','bottom','head']
@@ -253,7 +253,7 @@ export function bindRuntime(ctx){
   }
   ctx.importCreatorState=async(file,bytes,kind)=>{
     const {root:b}=await engineFor('epic')
-    const {applyParts}=await import('./preset-parts.js')
+    const {applyParts}=await import('./preset-parts.ts')
     const id=await fingerprint(bytes),meta={id,name:file.name,format:'creator-'+kind}
     const source=project('neutral'),previous=ctx.s.engine==='epic'?ctx.snapshot():project('neutral')
     const face=kind==='face'

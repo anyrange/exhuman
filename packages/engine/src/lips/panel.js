@@ -1,7 +1,7 @@
 import {lipLibrary} from './library.js'
-import {button,component,div,download,info,picker,section,titleRow} from '../app/ui.js'
-import {accents} from '../portrait/accents.js'
-import {appearanceControls} from '../portrait/complexion.js'
+import {button,component,div,download,info,picker,section,titleRow} from '../app/ui.ts'
+import {accents} from '../portrait/accents.ts'
+import {appearanceControls} from '../portrait/complexion.ts'
 
 export async function fitPhoto(ctx,fromFront=false){
   const original=ctx.s

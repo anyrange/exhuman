@@ -1,8 +1,8 @@
-import {normals} from '../math/mesh.js'
-import {standardLens} from '../studio/optics.js'
-import {createBind} from './bind.js'
-import {createRegions} from './regions.js'
-import {makeFitter} from './solve.js'
+import {normals} from '../math/mesh.ts'
+import {standardLens} from '../studio/optics.ts'
+import {createBind} from './bind.ts'
+import {createRegions} from './regions.ts'
+import {makeFitter} from './solve.ts'
 
 const f=Math.fround
 

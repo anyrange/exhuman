@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {rig} from '../support/shape.mjs'
-import {calculate,project} from '../../src/app/models.js'
-import {applyPetiteFit} from '../../src/survey/petite-fit.js'
-import {createGarment} from '../../src/clothing/wardrobe.js'
-import {createTailored} from '../../src/clothing/tailored.js'
-import {bodyColliders} from '../../src/clothing/cloth-contact.js'
+import {calculate,project} from '../../src/app/models.ts'
+import {applyPetiteFit} from '../../src/survey/petite-fit.ts'
+import {createGarment} from '../../src/clothing/wardrobe.ts'
+import {createTailored} from '../../src/clothing/tailored.ts'
+import {bodyColliders} from '../../src/clothing/cloth-contact.ts'
 
 const body=await rig()
 const state=applyPetiteFit(project('asian'))

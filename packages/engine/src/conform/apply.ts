@@ -1,11 +1,11 @@
 // A template operation commits exactly once. Read, validate, fit and
 // round-trip each DNA first. A bad part cannot replace an open character.
-import {calculate,faceSettings} from '../app/models.js'
-import {digitControls} from '../extremities/index.js'
-import {templatePackage,layout,slots} from './topology.js'
-import {matchTemplate} from './match.js'
-import {conformFace,bakeFace} from './face.js'
-import {conformBody,bakeBody,rigFromFile} from './body.js'
+import {calculate,faceSettings} from '../app/models.ts'
+import {digitControls} from '../extremities/index.ts'
+import {templatePackage,layout,slots} from './topology.ts'
+import {matchTemplate} from './match.ts'
+import {conformFace,bakeFace} from './face.ts'
+import {conformBody,bakeBody,rigFromFile} from './body.ts'
 
 export function neutralFrame(ctx){
   const s=ctx.snapshot()
@@ -68,7 +68,7 @@ export async function buildConform(ctx,parts,options={},progress=()=>{}){
   const bodyPart=!options.isolate&&(parts.combined||parts.body)
   if(!bodyPart&&!['head','teeth','eyeLeft','eyeRight'].some(key=>parts[key]))throw Error('Choose a template to fit.')
   if(parts.combined&&parts.body)throw Error('Use a full character or a separate body.')
-  const {saveAsset}=await import('../app/storage.js')
+  const {saveAsset}=await import('../app/storage.ts')
   const report={name:s.name,source:Object.keys(parts)}
   let body,face
   if(bodyPart){

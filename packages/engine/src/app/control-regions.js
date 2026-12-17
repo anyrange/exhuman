@@ -1,4 +1,4 @@
-import {neckSections} from '../survey/neck.js'
+import {neckSections} from '../survey/neck.ts'
 // Look up controls on the neutral surface. Triangle indices follow the same
 // points through morphing, posing, camera changes and UV splits.
 const face={

@@ -1,4 +1,4 @@
-import {plaidContour} from './plaidMini-waist.js'
+import {plaidContour} from './plaidMini-waist.ts'
 
 const cloth=(name,fit={})=>({
   name,fabric:'woven',color:'#141311',fit,

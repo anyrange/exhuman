@@ -1,4 +1,4 @@
-import {min,max,mix} from './core.js'
+import {min,max,mix} from './core.ts'
 
 // Bound the fabric allowance by other nearby body surfaces, particularly
 // inner legs, arms held against the torso and the folds inside an elbow.

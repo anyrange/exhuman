@@ -1,4 +1,4 @@
-import {solveFace} from './face-solve.js'
+import {solveFace} from './face-solve.ts'
 self.onmessage=async({data})=>{
   try{
     globalThis.conformRoot=data.base

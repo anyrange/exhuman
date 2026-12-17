@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {captureFeet,validateFeet,applyFeet,sameFeet} from '../../src/extremities/foot-presets.js'
-import {builtInFeet} from '../../src/content/foot-presets.js'
-import {project} from '../../src/app/models.js'
-import {normalizeProject} from '../../src/app/storage.js'
+import {captureFeet,validateFeet,applyFeet,sameFeet} from '../../src/extremities/foot-presets.ts'
+import {builtInFeet} from '../../src/content/foot-presets.ts'
+import {project} from '../../src/app/models.ts'
+import {normalizeProject} from '../../src/app/storage.ts'
 
 const source=()=>({
   digits:{

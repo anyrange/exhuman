@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createDigitSculpt} from '../../src/extremities/sculpt.js'
-import {toes,fingers} from '../../src/extremities/controls.js'
+import {createDigitSculpt} from '../../src/extremities/sculpt.ts'
+import {toes,fingers} from '../../src/extremities/controls.ts'
 
 // Small triangular probes on mirrored feet. Each samples one tissue layer
 // without a triangle connecting it to the opposite side of the foot.

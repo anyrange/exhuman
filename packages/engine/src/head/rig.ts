@@ -1,6 +1,6 @@
 import {Euler,Matrix4,Quaternion,Vector3} from 'three'
-import {HEAD,JOINTS} from './archive.js'
-import {faces,allExpressionPresets} from './catalog.js'
+import {HEAD,JOINTS} from './archive.ts'
+import {faces,allExpressionPresets} from './catalog.ts'
 
 const DEG=Math.PI/180
 const saturate=n=>Math.max(0,Math.min(1,Number(n)||0))

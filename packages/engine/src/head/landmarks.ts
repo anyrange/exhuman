@@ -1,5 +1,5 @@
-import {nativeIdentity} from './library.js'
-import {HEAD} from './archive.js'
+import {nativeIdentity} from './library.ts'
+import {HEAD} from './archive.ts'
 const regionNames={
   skullTop:'Crown',skullSide:'Temple',skullBack:'Back of head',forhead:'Brow ridge',
   forheadTop:'Forehead',cheekbone:'Cheekbone',cheek:'Cheek',eye:'Eye',ear:'Ear',

@@ -1,12 +1,12 @@
-import {blendPatch,projectRegions} from '../conform/face-projection.js'
-import {checkFaceSteps} from './operations.js'
+import {blendPatch,projectRegions} from '../conform/face-projection.ts'
+import {checkFaceSteps} from './operations.ts'
 import {Euler,Quaternion,Matrix4} from 'three'
-import {nativeIdentity} from './library.js'
-import {HEAD} from './archive.js'
-import {allPresets,semantics} from './catalog.js'
-import {applyTransforms,hasRegions} from './regions.js'
-import {applyStrokes} from './strokes.js'
-import {createSculpt} from './sculpt.js'
+import {nativeIdentity} from './library.ts'
+import {HEAD} from './archive.ts'
+import {allPresets,semantics} from './catalog.ts'
+import {applyTransforms,hasRegions} from './regions.ts'
+import {applyStrokes} from './strokes.ts'
+import {createSculpt} from './sculpt.ts'
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const RAD=Math.PI/180

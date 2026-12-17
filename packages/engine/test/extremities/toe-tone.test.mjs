@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {toes} from '../../src/extremities/controls.js'
-import {nailTransmission} from '../../src/extremities/nail-contact.js'
-import {beds} from '../../src/extremities/nails.js'
-import {syncToePlates,disposeToePlates} from '../../src/extremities/toe-plates.js'
+import {toes} from '../../src/extremities/controls.ts'
+import {nailTransmission} from '../../src/extremities/nail-contact.ts'
+import {beds} from '../../src/extremities/nails.ts'
+import {syncToePlates,disposeToePlates} from '../../src/extremities/toe-plates.ts'
 
 // Uniform grids on ten flat nail beds, with one joint per grid.
 function fixture(){

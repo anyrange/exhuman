@@ -1,9 +1,9 @@
 import {strFromU8,strToU8,zipSync} from 'fflate'
-import {N,stride,accentMask} from '../curves.js'
-import {guideRootLengths,rootMaterial,rootPigmentGLSL} from '../root-pigment.js'
-import {detailOrder} from './render-geometry.js'
-import {hairGLSL} from './optics.js'
-import {scalpOrigin} from '../scalp-field.js'
+import {N,stride,accentMask} from '../curves.ts'
+import {guideRootLengths,rootMaterial,rootPigmentGLSL} from '../root-pigment.ts'
+import {detailOrder} from './render-geometry.ts'
+import {hairGLSL} from './optics.ts'
+import {scalpOrigin} from '../scalp-field.ts'
 
 // Inverse bind is evaluated once at load. Keeping it implicit avoids a
 // duplicate 5.76 MB of floating point offsets on a 20k-fiber groom.

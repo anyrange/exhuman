@@ -1,8 +1,8 @@
 import * as T from 'three'
-import {garmentUniforms,shaderOptions,knitCoverage} from './shader.js'
-import {sampleStockingFolds} from './shader-folds.js'
-import {sampleTear,mergedCut} from './tear-pattern.js'
-import {knitAtlas,rasterKnit} from './knit-atlas.js'
+import {garmentUniforms,shaderOptions,knitCoverage} from './shader.ts'
+import {sampleStockingFolds} from './shader-folds.ts'
+import {sampleTear,mergedCut} from './tear-pattern.ts'
+import {knitAtlas,rasterKnit} from './knit-atlas.ts'
 
 const {smoothstep:smooth,lerp:mix}=T.MathUtils
 const saturate=x=>Math.min(1,Math.max(0,x))

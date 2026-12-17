@@ -1,5 +1,5 @@
-import {lockContacts} from './motion-contact.js'
-import {lockFriction} from './friction.js'
+import {lockContacts} from './motion-contact.ts'
+import {lockFriction} from './friction.ts'
 
 const {min,max,abs,sqrt,cos,sin}=Math
 const N=24

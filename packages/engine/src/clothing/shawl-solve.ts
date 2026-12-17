@@ -1,5 +1,5 @@
 import {Matrix4} from 'three'
-import {wrapInertia} from './wrap-inertia.js'
+import {wrapInertia} from './wrap-inertia.ts'
 
 // All turns resting against one another have a common sliding direction.
 // Around the upper torso this is down and in. In cylindrical coordinates

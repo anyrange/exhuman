@@ -1,5 +1,5 @@
-import {applyHands} from '../extremities/hand-presets.js'
-import {builtInHands} from './hand-presets.js'
+import {applyHands} from '../extremities/hand-presets.ts'
+import {builtInHands} from './hand-presets.ts'
 
 // The paired pose is calibrated on Petite. Open it as a separate draft
 // so a library click never replaces another character or its scene.

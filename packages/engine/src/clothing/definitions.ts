@@ -1,6 +1,6 @@
-import {nightPresets} from '../content/night.js'
+import {nightPresets} from '../content/night.ts'
 import silver from '../content/silver-jewelry.json' with {type:'json'}
-import {accessoryPackage} from '../content/accessories.js'
+import {accessoryPackage} from '../content/accessories.ts'
 
 // Built-ins are shared by the inspector, wardrobe reader and motion workers.
 // Keep constructors and mutable state out of these declarations.

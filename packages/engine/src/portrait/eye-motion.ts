@@ -1,4 +1,4 @@
-import {random,sat,smooth,lerp} from './surface.js'
+import {random,sat,smooth,lerp} from './surface.ts'
 
 // A shared clock for the pair. Targets are offsets in the native signed
 // look channels. A separate blink stream keeps decisions about where to

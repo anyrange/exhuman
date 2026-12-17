@@ -1,4 +1,4 @@
-import {previewPart,regions} from './glasses.js'
+import {previewPart,regions} from './glasses.ts'
 
 // Even a slightly transmissive rim makes Three redraw the opaque scene
 // into a multisampled HDR texture. Use the acetate shader's ambient fallback

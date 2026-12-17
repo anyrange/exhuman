@@ -1,8 +1,8 @@
-import {glassesPass} from '../clothing/night/glasses-pass.js'
-import {frameBudget} from './frame-budget.js'
+import {glassesPass} from '../clothing/night/glasses-pass.ts'
+import {frameBudget} from './frame-budget.ts'
 import * as T from 'three'
-import {vertexShader,glareShader,compositeShader,resolveShader} from './quality-glsl.js'
-import {currentQuality,renderDimensions} from './quality.js'
+import {vertexShader,glareShader,compositeShader,resolveShader} from './quality-glsl.ts'
+import {currentQuality,renderDimensions} from './quality.ts'
 
 const sceneSamples=[[0,0],[.375,.125],[-.125,.375],[-.375,-.125],[.125,-.375]]
 const shader=(fragmentShader,bindings)=>{

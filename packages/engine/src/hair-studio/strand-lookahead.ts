@@ -31,7 +31,7 @@ export function strandLookahead({ids,inner,times},guideSamples){
       const data={axis:{x:axis.x,y:axis.y,z:axis.z},motion:copyChannel(sample.motion,result?.motion)}
       const transfer=[data.motion.buffer]
       if(!worker){
-        worker=new Worker(new URL('./strand-order-worker.js',import.meta.url),{type:'module',name:'Strand playback'})
+        worker=new Worker(new URL('./strand-order-worker.ts',import.meta.url),{type:'module',name:'Strand playback'})
         worker.onmessage=({data})=>{busy=false;result=data}
         worker.onerror=worker.onmessageerror=fail
         data.fibers={ids,inner,times}

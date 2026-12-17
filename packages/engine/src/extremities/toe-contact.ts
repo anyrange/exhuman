@@ -1,5 +1,5 @@
-import {layerTree} from '../clothing/cloth-contact.js'
-import {smooth} from '../math/mesh.js'
+import {layerTree} from '../clothing/cloth-contact.ts'
+import {smooth} from '../math/mesh.ts'
 
 // Quasi-static unilateral contact between adjacent digit surfaces. Bind the
 // welded vertex IDs once. No history or velocity is shared across poses.

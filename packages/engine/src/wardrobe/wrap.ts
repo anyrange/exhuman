@@ -1,4 +1,4 @@
-import {min,max,abs,sin,cos,PI,tau,sqrt,smooth,mix,clamp,vec,grid,draw,finish,release,textile,mode,colors,tint} from './core.js'
+import {min,max,abs,sin,cos,PI,tau,sqrt,smooth,mix,clamp,vec,grid,draw,finish,release,textile,mode,colors,tint} from './core.ts'
 
 const around=128,width=around+1,high=87
 const directions=72,levels=96

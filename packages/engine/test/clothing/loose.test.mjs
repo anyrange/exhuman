@@ -1,15 +1,15 @@
-import {HEAD} from '../../src/head/archive.js'
+import {HEAD} from '../../src/head/archive.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Color,Vector3} from 'three'
 import {rig} from '../support/shape.mjs'
-import {calculate,project} from '../../src/app/models.js'
-import {applyPetiteFit} from '../../src/survey/petite-fit.js'
-import {createGarment,editRegion} from '../../src/clothing/wardrobe.js'
-import {createLoose} from '../../src/clothing/loose.js'
-import {applyKnifePleats} from '../../src/clothing/pleated-skirt.js'
-import {layerTree} from '../../src/clothing/cloth-contact.js'
-import {garmentUniforms} from '../../src/clothing/shader.js'
+import {calculate,project} from '../../src/app/models.ts'
+import {applyPetiteFit} from '../../src/survey/petite-fit.ts'
+import {createGarment,editRegion} from '../../src/clothing/wardrobe.ts'
+import {createLoose} from '../../src/clothing/loose.ts'
+import {applyKnifePleats} from '../../src/clothing/pleated-skirt.ts'
+import {layerTree} from '../../src/clothing/cloth-contact.ts'
+import {garmentUniforms} from '../../src/clothing/shader.ts'
 
 const body=await rig()
 const frame=calculate(body,applyPetiteFit(project('asian')))

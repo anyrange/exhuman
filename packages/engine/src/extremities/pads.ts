@@ -1,5 +1,5 @@
 import {Quaternion,Vector3} from 'three'
-import {smooth} from '../math/mesh.js'
+import {smooth} from '../math/mesh.ts'
 
 // The outer toe lies lower than its neighbour in the fitted bind. During
 // extension the pads can pass through one another before the rays diverge.

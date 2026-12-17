@@ -1,9 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,Vector3} from 'three'
-import {connectedPatch} from '../../src/clothing/fitted-patch.js'
-import {advanceGrip,enrichPick,gripOffset,gripWeight,prepareGrip,resolveClearance,smoothGripStrain} from '../../src/clothing/fitted-grip.js'
-import {bodyColliders,gripCollider,releaseGripCollider} from '../../src/clothing/cloth-contact.js'
+import {connectedPatch} from '../../src/clothing/fitted-patch.ts'
+import {advanceGrip,enrichPick,gripOffset,gripWeight,prepareGrip,resolveClearance,smoothGripStrain} from '../../src/clothing/fitted-grip.ts'
+import {bodyColliders,gripCollider,releaseGripCollider} from '../../src/clothing/cloth-contact.ts'
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} differs from ${b}`)
 const damage={enabled:true,threshold:190,hold:1}

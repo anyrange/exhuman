@@ -1,8 +1,8 @@
-import {surfaceFamily} from '../clothing/definitions.js'
-import {fullFitKey} from '../clothing/drape.js'
-import {createLayer} from '../clothing/layers.js'
-import {fittedBandKeys} from '../clothing/contact.js'
-import {garmentSurfaces} from './contact.js'
+import {surfaceFamily} from '../clothing/definitions.ts'
+import {fullFitKey} from '../clothing/drape.ts'
+import {createLayer} from '../clothing/layers.ts'
+import {fittedBandKeys} from '../clothing/contact.ts'
+import {garmentSurfaces} from './contact.ts'
 
 // Hiding clothing in the viewport does not unequip it. In particular,
 // Dynamic replaces the visible garment groups with an interpolated frame.

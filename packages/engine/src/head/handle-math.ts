@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import {clamp} from '../math/mesh.js'
+import {clamp} from '../math/mesh.ts'
 
 // Retain the asynchronous editor entry point. All operations are local now.
 export async function enableHandleMath(){}

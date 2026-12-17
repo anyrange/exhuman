@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {gunzipSync} from 'fflate'
-import {makeupAsset,maskName,maskList,makeupGroups,makeupTypes,makeupFor,hasMakeup,shiftFoundation} from './makeup.js'
+import {makeupAsset,maskName,maskList,makeupGroups,makeupTypes,makeupFor,hasMakeup,shiftFoundation} from './makeup.ts'
 
 const pending=new Map(),loaded=new Map()
 function layout(id){

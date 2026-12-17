@@ -1,7 +1,7 @@
-import {toes as digitIds} from './controls.js'
-import {ankleNormalGLSL,fineContourGLSL} from './dorsal-contours.js'
-import {lateralGLSL} from './lateral-relief.js'
-import {footVeinGLSL} from './foot-veins.js'
+import {toes as digitIds} from './controls.ts'
+import {ankleNormalGLSL,fineContourGLSL} from './dorsal-contours.ts'
+import {lateralGLSL} from './lateral-relief.ts'
+import {footVeinGLSL} from './foot-veins.ts'
 // Supply side-specific values without adding another vertex attribute.
 export function updateFootFinish(target,detail,toes,joints){
   const amount=(value,min=0)=>Number.isFinite(value)?Math.max(min,Math.min(1,value*.01)):0

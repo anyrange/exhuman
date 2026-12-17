@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
-import {clamp} from '../math/mesh.js'
-import {makeCage,settleCages,cageMotion} from './soft-body.js'
+import {clamp} from '../math/mesh.ts'
+import {makeCage,settleCages,cageMotion} from './soft-body.ts'
 
 function cage(surface,patch,settings,base,bindings){
   const {center,sign,side,points}=patch

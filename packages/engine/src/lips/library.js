@@ -1,6 +1,6 @@
-import {attr,button,choose,div,h,info,pressed,span,titleRow,toggle,tool} from '../app/ui.js'
-import {listLipPresets,maxLipPresets,saveLipPreset,removeLipPreset} from '../app/storage.js'
-import {captureLipPreset,applyLipPreset,checkedLipPreset,matchesLipPreset} from './recipe.js'
+import {attr,button,choose,div,h,info,pressed,span,titleRow,toggle,tool} from '../app/ui.ts'
+import {listLipPresets,maxLipPresets,saveLipPreset,removeLipPreset} from '../app/storage.ts'
+import {captureLipPreset,applyLipPreset,checkedLipPreset,matchesLipPreset} from './recipe.ts'
 import './library.css'
 
 export function lipLibrary(ctx){

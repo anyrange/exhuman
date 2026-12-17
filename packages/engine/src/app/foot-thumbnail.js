@@ -1,7 +1,7 @@
 import * as T from 'three'
-import {applyFeet} from '../extremities/foot-presets.js'
-import {createFootDetail} from '../extremities/foot-detail.js'
-import {syncToePlates,disposeToePlates} from '../extremities/toe-plates.js'
+import {applyFeet} from '../extremities/foot-presets.ts'
+import {createFootDetail} from '../extremities/foot-detail.ts'
+import {syncToePlates,disposeToePlates} from '../extremities/toe-plates.ts'
 import {digitThumbnail,fitThumbnail} from './digit-thumbnail.js'
 
 // Frame the posed forefoot on a consistent diagonal. Select the reference

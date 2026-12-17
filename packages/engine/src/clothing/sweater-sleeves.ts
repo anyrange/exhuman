@@ -1,4 +1,4 @@
-import {clamp,smooth} from '../math/mesh.js'
+import {clamp,smooth} from '../math/mesh.ts'
 
 const tau=Math.PI*2
 const mix=(a,b,t)=>a+(b-a)*t

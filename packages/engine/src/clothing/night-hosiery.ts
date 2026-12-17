@@ -1,9 +1,9 @@
 import {Vector3} from 'three'
-import {smooth} from '../math/mesh.js'
-import {linearPng} from '../platform/linear-png.js'
-import {buildShell,shellSettings} from './fitted-shell.js'
-import {growPattern,releaseDamageChart} from './knit-damage.js'
-import {stockingDetail} from './stocking-pack.js'
+import {smooth} from '../math/mesh.ts'
+import {linearPng} from '../platform/linear-png.ts'
+import {buildShell,shellSettings} from './fitted-shell.ts'
+import {growPattern,releaseDamageChart} from './knit-damage.ts'
+import {stockingDetail} from './stocking-pack.ts'
 
 // Keep the yarn directions in the existing stocking chart, in metres.
 // Three tiles with nine diamonds each close exactly over the .36 m seam.

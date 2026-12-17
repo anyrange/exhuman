@@ -1,5 +1,5 @@
 // Values are deformation weights, independent of the temporary inspection pose.
-import {toothModes} from './catalog.js'
+import {toothModes} from './catalog.ts'
 const nativeKeys={
   length:'ToothLength',spacing:'ToothSpacing',upperShift:'UpperShift',lowerShift:'LowerShift',
   overbite:'Overbite',overjet:'Overjet',wear:'WornDown',canine:'Polycanine',

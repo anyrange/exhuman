@@ -1,9 +1,9 @@
 // A drop-shoulder jumper. Draft in millimetres above the fitted waist. The
 // welt can be hitched up at the front without changing the armhole or neck.
 import {Quaternion,Vector3} from 'three'
-import {mix,smooth,bell,crease} from '../sand-finish.js'
-import {shoulderHeight} from '../jacket-builder.js'
-export {finish} from './knitCrew-yarn.js'
+import {mix,smooth,bell,crease} from '../sand-finish.ts'
+import {shoulderHeight} from '../jacket-builder.ts'
+export {finish} from './knitCrew-yarn.ts'
 
 const {abs,sin,cos,PI,sqrt,max,min}=Math
 const yarn=(name,fit={},rib=false,bend=41)=>({

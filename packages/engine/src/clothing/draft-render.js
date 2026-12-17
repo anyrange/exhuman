@@ -1,4 +1,4 @@
-import {sampleEdge,edgeLength} from './pattern.js'
+import {sampleEdge,edgeLength} from './pattern.ts'
 import {panelBounds,reversedSeam} from './draft-tools.js'
 
 export function svgElement(tag,attrs={},label=null){

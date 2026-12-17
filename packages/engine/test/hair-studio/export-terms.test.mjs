@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {strFromU8,unzipSync} from 'fflate'
-import {bake,readStyle} from '../../src/hair-studio/bake.js'
-import {guides,settings,stride} from '../../src/hair-studio/curves.js'
-import {decodeAsset,fitDefaults} from '../../src/hair-studio/import.js'
-import {confirmHairExport} from '../../src/hair-studio/export-terms.js'
+import {bake,readStyle} from '../../src/hair-studio/bake.ts'
+import {guides,settings,stride} from '../../src/hair-studio/curves.ts'
+import {decodeAsset,fitDefaults} from '../../src/hair-studio/import.ts'
+import {confirmHairExport} from '../../src/hair-studio/export-terms.ts'
 
 function fixture(groom,asset){
   const studio={asset,styled:{out:new Float32Array(stride),holds:Float32Array.of(.4)},
@@ -103,13 +103,13 @@ test('notices are independent, specific to each source and remembered across a t
     assert.equal(prompts.length,0)
   }
   assert.equal(storage.size,2)
-  const reloaded=await import('../../src/hair-studio/export-terms.js?reload')
+  const reloaded=await import('../../src/hair-studio/export-terms.ts?reload')
   assert.equal(await reloaded.confirmHairExport(custom(),{follicleIds:Uint32Array.of(0)}),true)
   assert.equal(prompts.length,0)
 })
 
 test('only the approved strand digest identifies original library hair',async()=>{
-  const {includeHairNotice}=await import('../../src/hair-studio/export-terms.js')
+  const {includeHairNotice}=await import('../../src/hair-studio/export-terms.ts')
   const {libraryItems}=await import('../../../setup/content-catalog.mjs')
   const {strandSha256}=libraryItems.find(item=>item.id==='shadow-blonde')
   const files={},groom={...custom(),strandOnly:true,title:'Shadow Blonde · Layered Waves',libraryId:'library:shadow-blonde'}

@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,Matrix4} from 'three'
-import {contactField} from '../../src/hair-studio/contact.js'
-import {settle} from '../../src/hair-studio/settle.js'
-import {followerContacts,blendContacts} from '../../src/hair-studio/follower-contact.js'
-import {N,stride} from '../../src/hair-studio/curves.js'
+import {contactField} from '../../src/hair-studio/contact.ts'
+import {settle} from '../../src/hair-studio/settle.ts'
+import {followerContacts,blendContacts} from '../../src/hair-studio/follower-contact.ts'
+import {N,stride} from '../../src/hair-studio/curves.ts'
 
 function box(x,y,z,w,h,d){
   const g=new BoxGeometry(w,h,d).translate(x,y,z)

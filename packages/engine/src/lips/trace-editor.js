@@ -1,4 +1,4 @@
-import {attr,button,clamp,div,h,pressed,span,tool} from '../app/ui.js'
+import {attr,button,clamp,div,h,pressed,span,tool} from '../app/ui.ts'
 import './trace-editor.css'
 
 const keys=['upper','innerUpper','innerLower','lower']

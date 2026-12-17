@@ -1,7 +1,7 @@
 // The generated rig owns its DNA and optional expression archive. Source
 // files from the user are kept separately and survive removing the rig.
-import {clips} from '../motion/clip.js'
-import {digitControls} from '../extremities/controls.js'
+import {clips} from '../motion/clip.ts'
+import {digitControls} from '../extremities/controls.ts'
 export const rigSlots=['rigBody','rigFace','rigShapes']
 export const modes=['joints','shapes']
 export const rigTypes=[['joints','Joints only'],['shapes','Joints and shapes']]

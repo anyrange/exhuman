@@ -1,4 +1,4 @@
-import tables from '../epic/tables.js'
+import tables from '../epic/tables.ts'
 
 // The private service and Companion supply only verified catalog keys.
 // No URL is requested for a missing map or on older installations.

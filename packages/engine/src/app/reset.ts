@@ -1,11 +1,11 @@
-import {creatorOn,skinFor} from '../skin/creator.js'
-import {eyeKeys} from '../portrait/eye-settings.js'
-import {appearanceControls} from '../portrait/complexion.js'
-import {accents} from '../portrait/accents.js'
-import {ocularControls} from '../head/ocular.js'
-import {materialFiles} from '../studio/material-slots.js'
-import {textureSlots} from '../studio/overrides.js'
-import {digitControls} from '../extremities/index.js'
+import {creatorOn,skinFor} from '../skin/creator.ts'
+import {eyeKeys} from '../portrait/eye-settings.ts'
+import {appearanceControls} from '../portrait/complexion.ts'
+import {accents} from '../portrait/accents.ts'
+import {ocularControls} from '../head/ocular.ts'
+import {materialFiles} from '../studio/material-slots.ts'
+import {textureSlots} from '../studio/overrides.ts'
+import {digitControls} from '../extremities/index.ts'
 
 // Undo entries share this object within a project. Saving advances the reset
 // point even for entries made before Save. Opening another project starts a new one.

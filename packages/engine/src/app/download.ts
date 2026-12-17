@@ -1,4 +1,4 @@
-import {createExportConsent} from '../epic/export-terms.js'
+import {createExportConsent} from '../epic/export-terms.ts'
 
 export const confirmExport=createExportConsent()
 

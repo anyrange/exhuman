@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {nailFilm,portableNailFilm} from '../../src/extremities/finger-nail-film.js'
+import {nailFilm,portableNailFilm} from '../../src/extremities/finger-nail-film.ts'
 
 // Two triangles share one vertex on the border between enamel and skin.
 function fixture(thickness=.45){

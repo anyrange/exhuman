@@ -1,6 +1,6 @@
 import {BufferAttribute} from 'three'
-import {surfaceFamily,templates} from '../clothing/definitions.js'
-import {createFitted} from '../clothing/fitted.js'
+import {surfaceFamily,templates} from '../clothing/definitions.ts'
+import {createFitted} from '../clothing/fitted.ts'
 
 export function isFittedStocking(item){
   return templates[item.type]?.coverage==='fittedStockings'&&surfaceFamily(item)==='fitted'

@@ -1,6 +1,6 @@
-import {followLap,constrainLap} from './seated-pleats.js'
+import {followLap,constrainLap} from './seated-pleats.ts'
 import {Matrix4,Vector3} from 'three'
-import {bodyColliders} from './cloth-contact.js'
+import {bodyColliders} from './cloth-contact.ts'
 
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
 const mix=(a,b,t)=>a+(b-a)*t

@@ -1,8 +1,8 @@
 import {BufferAttribute,BufferGeometry,DoubleSide,Group,Ray,Vector3} from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
-import {follower} from '../portrait/surface.js'
-import {normals} from '../math/mesh.js'
-import {HEAD,LEFT,RIGHT,LIDS,readHead} from './archive.js'
+import {follower} from '../portrait/surface.ts'
+import {normals} from '../math/mesh.ts'
+import {HEAD,LEFT,RIGHT,LIDS,readHead} from './archive.ts'
 
 const parts=[['teeth',HEAD,LEFT],['eyeLeft',LEFT,RIGHT],['eyeRight',RIGHT,LIDS]]
 
@@ -53,7 +53,7 @@ function indices(triangles,db){
 export async function createPicker(anchor,triangles,db){
   // Standalone callers may only have the neutral positions.
   if(!triangles){
-    const {readEpic}=await import('../epic/archive.js')
+    const {readEpic}=await import('../epic/archive.ts')
     triangles=(await readEpic()).triangles
   }
   db??=await readHead()

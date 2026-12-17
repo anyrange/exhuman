@@ -1,4 +1,4 @@
-import {surfaceControls} from '../survey/surface.js'
+import {surfaceControls} from '../survey/surface.ts'
 
 // Only migrate untouched values in previews saved before local sculpting.
 // Preserve the user's own changes at every other station.

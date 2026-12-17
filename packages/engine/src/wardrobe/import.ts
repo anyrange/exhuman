@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {normals} from '../math/mesh.js'
-import {min,max,abs,clamp,mix,vec,draw,weights,release} from './core.js'
+import {normals} from '../math/mesh.ts'
+import {min,max,abs,clamp,mix,vec,draw,weights,release} from './core.ts'
 
 // GLB byte imports are self-contained. In particular an embedded asset cannot
 // trigger a second file request through an image or a buffer URI.

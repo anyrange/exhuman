@@ -1,5 +1,5 @@
-import {gamePackage} from './game.js'
-import {gameShake} from './game-clip.js'
+import {gamePackage} from './game.ts'
+import {gameShake} from './game-clip.ts'
 
 async function pack({bake,fibers,look,name,clip,fields,target}){
   const progress=message=>self.postMessage({message})

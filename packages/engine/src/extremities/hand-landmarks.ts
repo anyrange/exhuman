@@ -1,6 +1,6 @@
 import {Vector3,Quaternion} from 'three'
-import {clamp,smooth} from '../math/mesh.js'
-import {fingers} from './controls.js'
+import {clamp,smooth} from '../math/mesh.ts'
+import {fingers} from './controls.ts'
 
 // The two charts are built once from each installed rig. All distances
 // below are millimetres on its rest surface, independent of the camera.

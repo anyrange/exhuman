@@ -1,5 +1,5 @@
-import {appearanceControls} from './complexion.js'
-import {checkedPair,creatorEyesOn,eyePresetFile,readEyePreset} from './creator-eyes.js'
+import {appearanceControls} from './complexion.ts'
+import {checkedPair,creatorEyesOn,eyePresetFile,readEyePreset} from './creator-eyes.ts'
 
 const extra=[
   ['eyeInnerColor','Inner color','#c5843e'],['eyeInnerMix','Inner pigment',0],

@@ -1,9 +1,9 @@
-import {meshPattern} from '../clothing/pattern.js'
-import {isPullover} from '../clothing/definitions.js'
-import {patternSurface,measurePattern} from '../clothing/loose.js'
-import {bodyColliders} from '../clothing/cloth-contact.js'
-import {displayMesh} from '../clothing/loose-surface.js'
-import {garmentInput,solveGarments} from '../clothing/nedo.js'
+import {meshPattern} from '../clothing/pattern.ts'
+import {isPullover} from '../clothing/definitions.ts'
+import {patternSurface,measurePattern} from '../clothing/loose.ts'
+import {bodyColliders} from '../clothing/cloth-contact.ts'
+import {displayMesh} from '../clothing/loose-surface.ts'
+import {garmentInput,solveGarments} from '../clothing/nedo.ts'
 
 // The section workers supply moving attachments. Only after their overlaps
 // have been blended can we integrate one continuous garment trajectory.

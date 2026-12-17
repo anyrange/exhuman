@@ -1,9 +1,9 @@
 import {BufferGeometry,BufferAttribute,Mesh} from 'three'
-import {releaseStitches} from './fitted-patch.js'
-import {stockingDetail} from './stocking-pack.js'
-import {growDamage,growPattern,pickDamage,projectDamage,repairDamage,releaseDamageChart,tearValue} from './knit-damage.js'
-import {committedMarks,createDamageTest} from './damage-test.js'
-import {supportsTool} from './definitions.js'
+import {releaseStitches} from './fitted-patch.ts'
+import {stockingDetail} from './stocking-pack.ts'
+import {growDamage,growPattern,pickDamage,projectDamage,repairDamage,releaseDamageChart,tearValue} from './knit-damage.ts'
+import {committedMarks,createDamageTest} from './damage-test.ts'
+import {supportsTool} from './definitions.ts'
 
 const grow=stockingDetail?growPattern:growDamage
 

@@ -1,11 +1,11 @@
 import * as T from 'three'
-import {validFlowMap,unpackFlowMap,packFlowMap} from './flow-map.js'
-import {readLocalGLB} from '../wardrobe/import.js'
-import {wigFit} from './wig-fit.js'
-import {surfaceFibers} from './surface-flow.js'
-import {followMesh,rootHold,groupFibers} from './flow.js'
-import {compressSolve,N,stride,guides,hasLockIds} from './curves.js'
-import {meshSolve} from './mesh-solve.js'
+import {validFlowMap,unpackFlowMap,packFlowMap} from './flow-map.ts'
+import {readLocalGLB} from '../wardrobe/import.ts'
+import {wigFit} from './wig-fit.ts'
+import {surfaceFibers} from './surface-flow.ts'
+import {followMesh,rootHold,groupFibers} from './flow.ts'
+import {compressSolve,N,stride,guides,hasLockIds} from './curves.ts'
+import {meshSolve} from './mesh-solve.ts'
 
 export async function readWig(file){
   if(file.size>96e6)throw Error('Use a wig under 96 MB.')

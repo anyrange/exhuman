@@ -220,7 +220,7 @@ export function colorPicker(ctx,label,colors,read,write){
   })
   return div('color-row',span('line-label',label),swatches)
 }
-export {download} from './download.js'
+export {download} from './download.ts'
 export function readFile(accept){
   return new Promise(resolve=>{
     const input=attr(h('input'),{type:'file',accept})

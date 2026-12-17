@@ -1,5 +1,5 @@
-import {blocksRigEdit} from '../rig/schema.js'
-import {button,div,fmt,info,titleRow,toggle} from './ui.js'
+import {blocksRigEdit} from '../rig/schema.ts'
+import {button,div,fmt,info,titleRow,toggle} from './ui.ts'
 import {propertyNumber,propertyReadout} from './inspector.js'
 
 // Only opt in bindings that resolve their target from the current state.

@@ -1,7 +1,7 @@
 // Fast, pose-dependent soft tissue contact for the fixed DNA topology.
 // All patch coordinates use the canonical material domain. Joint motion,
 // local compression and the collision plane come from the current fit.
-import {smooth,topology} from '../math/mesh.js'
+import {smooth,topology} from '../math/mesh.ts'
 
 const band=(x,a,b,c,d)=>smooth(a,b,x)*smooth(d,c,x)
 export function createClearance(data){

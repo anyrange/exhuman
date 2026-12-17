@@ -1,7 +1,7 @@
 // Sample face curves and blend bone transforms in DNA axes.
 import {gunzipSync} from 'fflate'
-import {readRuntime} from '../epic/package-reader.js'
-import epicTables from '../epic/tables.js'
+import {readRuntime} from '../epic/package-reader.ts'
+import epicTables from '../epic/tables.ts'
 const catalog=epicTables['motion/catalog.json']
 export const clips=catalog.clips
 export const labelOfClip=id=>id

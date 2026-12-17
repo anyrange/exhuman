@@ -1,7 +1,7 @@
 // Preview only. Work in the already posed frame so a fitted or imported
 // character keeps its own sculpt, knee pole and authored toe rotations.
 import {Matrix4,Quaternion,Vector3} from 'three'
-import {clamp,normals,smooth} from '../math/mesh.js'
+import {clamp,normals,smooth} from '../math/mesh.ts'
 
 const up=new Vector3(0,1,0)
 const rise=.058,advance=.038,pitch=8*Math.PI/180

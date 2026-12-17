@@ -1,12 +1,12 @@
-import {envelope} from './preview-bounds.js'
-import {restoreFaceKey} from './take.js'
-import {blendContacts} from '../hair-studio/follower-contact.js'
+import {envelope} from './preview-bounds.ts'
+import {restoreFaceKey} from './take.ts'
+import {blendContacts} from '../hair-studio/follower-contact.ts'
 import {Quaternion} from 'three'
-import {createPatch,finishPatch} from '../dynamics/refine.js'
-import {normals} from '../math/mesh.js'
-import {layerLightTrack} from '../clothing/layer-light.js'
-import {validFan} from './preview-fan.js'
-import {knitLength,samePreviewLayout} from './preview-layout.js'
+import {createPatch,finishPatch} from '../dynamics/refine.ts'
+import {normals} from '../math/mesh.ts'
+import {layerLightTrack} from '../clothing/layer-light.ts'
+import {validFan} from './preview-fan.ts'
+import {knitLength,samePreviewLayout} from './preview-layout.ts'
 
 function mix(out,a,b,t){
   if(!t){out.set(a);return}

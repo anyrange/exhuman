@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Quaternion,Vector3} from 'three'
-import {N,stride} from '../../src/hair-studio/curves.js'
-import {buildFrames} from '../../src/hair-studio/locks/frames.js'
-import {buildCards} from '../../src/hair-studio/locks/cards.js'
-import {bakeOptics} from '../../src/hair-studio/locks/optics.js'
-import {hybridHair} from '../../src/hair-studio/locks/render.js'
-import {bakePortraitPose,validatePortraitPose,portraitPoseGLSL,portraitPoseHLSL} from '../../src/hair-studio/locks/portrait-pose.js'
+import {N,stride} from '../../src/hair-studio/curves.ts'
+import {buildFrames} from '../../src/hair-studio/locks/frames.ts'
+import {buildCards} from '../../src/hair-studio/locks/cards.ts'
+import {bakeOptics} from '../../src/hair-studio/locks/optics.ts'
+import {hybridHair} from '../../src/hair-studio/locks/render.ts'
+import {bakePortraitPose,validatePortraitPose,portraitPoseGLSL,portraitPoseHLSL} from '../../src/hair-studio/locks/portrait-pose.ts'
 
 function fixture(locks=1,members=1){
   const count=locks*members,ids=new Uint16Array(count),out=new Float32Array(count*stride)

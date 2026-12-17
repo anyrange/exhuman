@@ -1,8 +1,8 @@
-import {exportCreatorBody} from './body.js'
-import {exportCreatorFace} from './face.js'
-import {neutralState} from '../rig/schema.js'
-import {getAsset} from '../app/storage.js'
-import {readBodyState} from './binary.js'
+import {exportCreatorBody} from './body.ts'
+import {exportCreatorFace} from './face.ts'
+import {neutralState} from '../rig/schema.ts'
+import {getAsset} from '../app/storage.ts'
+import {readBodyState} from './binary.ts'
 
 export async function creatorFiles(ctx,kinds=['face','body']){
   const b=ctx.runtime.root,s=neutralState(ctx.s)

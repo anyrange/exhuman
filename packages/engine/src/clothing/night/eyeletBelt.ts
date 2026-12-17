@@ -1,9 +1,9 @@
 import {Vector3} from 'three'
-import {grid,smooth,bell,mix} from '../sand-finish.js'
-import {cargoWaist,poseSide} from './cargo-waist.js'
-import {leather,nickel,wire,spaced,liftFront} from './hipChain-hardware.js'
+import {grid,smooth,bell,mix} from '../sand-finish.ts'
+import {cargoWaist,poseSide} from './cargo-waist.ts'
+import {leather,nickel,wire,spaced,liftFront} from './hipChain-hardware.ts'
 
-export {finish} from './hipChain-hardware.js'
+export {finish} from './hipChain-hardware.ts'
 
 export const regions={
   whole:{...leather,name:'Waist belt',fit:{height:50,offset:3}},

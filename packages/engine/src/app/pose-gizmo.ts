@@ -1,7 +1,7 @@
-import {boneTwist,poseDrag,mirrorRotation} from '../posing/ik.js'
+import {boneTwist,poseDrag,mirrorRotation} from '../posing/ik.ts'
 import {Quaternion,Vector3} from 'three'
-import {clamp,div,pressed,span,tool} from './ui.js'
-import {restoreKeys} from './reset.js'
+import {clamp,div,pressed,span,tool} from './ui.ts'
+import {restoreKeys} from './reset.ts'
 import './pose-gizmo.css'
 
 const axes=[new Vector3(1,0,0),new Vector3(0,1,0),new Vector3(0,0,1)]

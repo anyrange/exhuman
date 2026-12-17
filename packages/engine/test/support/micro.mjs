@@ -2,7 +2,7 @@
 // 51.2 mm square, 50 µm / texel. Heights are in texels. Store normal slopes
 // and their mean squared length so mipmaps can retain unresolved variance.
 import {writeFileSync} from 'node:fs'
-import {random} from '../../src/portrait/surface.js'
+import {random} from '../../src/portrait/surface.ts'
 const N=1024,rand=random(912811)
 const height=new Float32Array(N*N),cavity=new Float32Array(N*N)
 const index=(x,y)=>(x&(N-1))+N*(y&(N-1))

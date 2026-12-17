@@ -1,5 +1,5 @@
-import {runtimeURL} from '../epic/package-reader.js'
-import epicTables from '../epic/tables.js'
+import {runtimeURL} from '../epic/package-reader.ts'
+import epicTables from '../epic/tables.ts'
 const data=epicTables['portrait/creator-eye-data.json']
 import characters from './creator-character-data.json' with {type:'json'}
 export const eyeGroups=Object.freeze(['Iris','Pupil','Cornea','Sclera'])

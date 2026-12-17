@@ -1,4 +1,4 @@
-import {lateralGain,lateralDisplacement} from './lateral-relief.js'
+import {lateralGain,lateralDisplacement} from './lateral-relief.ts'
 
 // Cross-sections in the same welded material chart as foot-detail.
 // Each station describes longitudinal position, distance from the midline,

@@ -1,7 +1,7 @@
-import {normals as computeNormals} from '../math/mesh.js'
-import {facePlayer} from '../motion/face-player.js'
-import {HEAD} from '../head/archive.js'
-import {eyeChannels} from './eye-motion.js'
+import {normals as computeNormals} from '../math/mesh.ts'
+import {facePlayer} from '../motion/face-player.ts'
+import {HEAD} from '../head/archive.ts'
+import {eyeChannels} from './eye-motion.ts'
 
 // The editor may be displaying a posed body, a blend of several scanned
 // heads or a free-standing face. Apply only the change from its edited eye

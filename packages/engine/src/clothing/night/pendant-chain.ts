@@ -1,7 +1,7 @@
 import {Vector3,CatmullRomCurve3} from 'three'
-import {installMetal} from '../metal.js'
-import {neckline,tau} from './choker-fit.js'
-import {wire} from './hipChain-hardware.js'
+import {installMetal} from '../metal.ts'
+import {neckline,tau} from './choker-fit.ts'
+import {wire} from './hipChain-hardware.ts'
 
 const {sin,cos,PI}=Math
 const mm=.001

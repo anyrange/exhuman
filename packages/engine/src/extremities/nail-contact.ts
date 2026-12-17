@@ -1,5 +1,5 @@
 import {Vector2,Vector3} from 'three'
-import {smooth} from '../math/mesh.js'
+import {smooth} from '../math/mesh.ts'
 
 // The welded visibility attribute belongs to a single figure, even when
 // its draw mesh is expanded at UV seams. Share one response per foot

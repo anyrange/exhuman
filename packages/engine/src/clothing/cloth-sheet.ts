@@ -1,6 +1,6 @@
-import {suspendedSheet} from './suspended-sheet.js'
-import {shawlSolve} from './shawl-solve.js'
-import {layerTree} from './cloth-contact.js'
+import {suspendedSheet} from './suspended-sheet.ts'
+import {shawlSolve} from './shawl-solve.ts'
+import {layerTree} from './cloth-contact.ts'
 
 // A coarse particle net is sewn into each panel. Interpolate displacement
 // rather than position so the seam allowance, rolled edges and decorative

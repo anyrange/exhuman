@@ -4,10 +4,10 @@ import {setImmediate as tick} from 'node:timers/promises'
 import {zipSync,strToU8} from 'fflate'
 import {libraryPanel,readHairFile} from '../../src/hair-studio/library.js'
 import {projectStore} from '../../src/app/project-catalog.js'
-import {encodeAsset,fitDefaults} from '../../src/hair-studio/import.js'
-import {settings,stride} from '../../src/hair-studio/curves.js'
-import {project} from '../../src/app/models.js'
-import {bundle,getAsset,listHairstyles,readProject} from '../../src/app/storage.js'
+import {encodeAsset,fitDefaults} from '../../src/hair-studio/import.ts'
+import {settings,stride} from '../../src/hair-studio/curves.ts'
+import {project} from '../../src/app/models.ts'
+import {bundle,getAsset,listHairstyles,readProject} from '../../src/app/storage.ts'
 
 // Stub only the browser APIs. Run the real controller, importer and storage.
 const globals=['IDBKeyRange','indexedDB','document','window','IntersectionObserver']

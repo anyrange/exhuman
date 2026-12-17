@@ -1,5 +1,5 @@
-import {smooth} from '../math/mesh.js'
-import {pref} from '../app/preferences.js'
+import {smooth} from '../math/mesh.ts'
+import {pref} from '../app/preferences.ts'
 
 // Preview and export have separate browser preferences. Neither edits an outfit.
 const validColor=value=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)

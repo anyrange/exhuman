@@ -1,10 +1,10 @@
 import * as T from 'three'
-import {N,guides} from './curves.js'
-import {rootDefaults,rootLength,rootPigmentGLSL} from './root-pigment.js'
-import {guideWidth} from './guide-width.js'
-import {densityGrid} from './locks/optics.js'
-import {bakeStrandLight} from './strand-light.js'
-import {fractions} from './strand-spans.js'
+import {N,guides} from './curves.ts'
+import {rootDefaults,rootLength,rootPigmentGLSL} from './root-pigment.ts'
+import {guideWidth} from './guide-width.ts'
+import {densityGrid} from './locks/optics.ts'
+import {bakeStrandLight} from './strand-light.ts'
+import {fractions} from './strand-spans.ts'
 
 // Extra rows exist only in the draw call. The scissors, collision fields,
 // motion textures and saved assets all keep their original knot indices.

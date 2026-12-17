@@ -1,4 +1,4 @@
-import {origin,cell,size} from './contact.js'
+import {origin,cell,size} from './contact.ts'
 
 // Fitted body buffers are mutable. Compare to the last accepted rest shape,
 // never to the preceding render. Tiny pressure adjustments and floating-point

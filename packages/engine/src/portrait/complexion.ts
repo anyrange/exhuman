@@ -1,9 +1,9 @@
-import {mapSize} from '../skin/face-map.js'
-import {lidGLSL} from './periocular.js'
-import {lipGLSL} from './vermilion.js'
+import {mapSize} from '../skin/face-map.ts'
+import {lidGLSL} from './periocular.ts'
+import {lipGLSL} from './vermilion.ts'
 import * as T from 'three'
-import {smooth,bell,spot,random,sat} from './surface.js'
-import {lipBounds} from './pigment.js'
+import {smooth,bell,spot,random,sat} from './surface.ts'
+import {lipBounds} from './pigment.ts'
 
 const groups={
   Skin:[['skinTexture','Texture',65],['skinRoughness','Roughness',52],['skinFlush','Flush',32],['skinFreckles','Freckles',8]],

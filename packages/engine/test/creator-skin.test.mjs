@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {namedSkin,checkedSkin} from '../src/skin/creator.js'
+import {namedSkin,checkedSkin} from '../src/skin/creator.ts'
 import presets from '../src/skin/creator-presets.json' with {type:'json'}
-import {project} from '../src/app/models.js'
-import {normalizeProject} from '../src/app/storage.js'
+import {project} from '../src/app/models.ts'
+import {normalizeProject} from '../src/app/storage.ts'
 import {rig} from './support/shape.mjs'
-import {loadEpicPresets} from '../src/presets/epic.js'
+import {loadEpicPresets} from '../src/presets/epic.ts'
 test('Skin settings survive reopen independently of stock identities',async()=>{
  const lib=await loadEpicPresets(await rig())
  assert.deepEqual(presets,{})

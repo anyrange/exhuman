@@ -1,23 +1,23 @@
-import {prepareLibrary} from './library-prepare.js'
-import {garmentTests} from './garment-tests.js'
+import {prepareLibrary} from './library-prepare.ts'
+import {garmentTests} from './garment-tests.ts'
 import {confirmResetTests} from './reset-dialog.js'
-import {templates,supportsTool,damageRegions,surfaceFamily,isPullover} from './definitions.js'
-import {committedBody} from '../app/committed-body.js'
-import {hasClothing} from './visibility.js'
+import {templates,supportsTool,damageRegions,surfaceFamily,isPullover} from './definitions.ts'
+import {committedBody} from '../app/committed-body.ts'
+import {hasClothing} from './visibility.ts'
 import {garmentProperties} from './properties.js'
-import {fittedBandKeys} from './contact.js'
-import {fittedOutfit} from '../hair-studio/outfit.js'
-import {createLayerLight} from './layer-light.js'
-import {restQueue,waitForEditor} from './rest-fit.js'
-import {canAutoFit} from './cloth-host.js'
-import {settlePattern} from './nedo.js'
-import {solveDrape,packDrape} from './drape.js'
-import {createLayer,underLayer} from './layers.js'
-import {garmentPreview} from './tailored.js'
+import {fittedBandKeys} from './contact.ts'
+import {fittedOutfit} from '../hair-studio/outfit.ts'
+import {createLayerLight} from './layer-light.ts'
+import {restQueue,waitForEditor} from './rest-fit.ts'
+import {canAutoFit} from './cloth-host.ts'
+import {settlePattern} from './nedo.ts'
+import {solveDrape,packDrape} from './drape.ts'
+import {createLayer,underLayer} from './layers.ts'
+import {garmentPreview} from './tailored.ts'
 import {Vector3} from 'three'
 import {createDraft} from './draft.js'
-import {addGarment,createWardrobe,editRegion,normalizeWardrobe,packWardrobe,selectedGarment,syncRegions} from './wardrobe.js'
-import {attr,button,div,download,h,icon,pressed,readFile,slug,span} from '../app/ui.js'
+import {addGarment,createWardrobe,editRegion,normalizeWardrobe,packWardrobe,selectedGarment,syncRegions} from './wardrobe.ts'
+import {attr,button,div,download,h,icon,pressed,readFile,slug,span} from '../app/ui.ts'
 import {bindGarmentGestures} from './gestures.js'
 import './workspace.css'
 
@@ -746,7 +746,7 @@ export function clothingWorkspace(ctx){
       if(append&&!block)throw Error('Choose a .zmod block to add to this pattern.')
       let item,importer,applied,omitted=0
       if(block){
-        importer=await import('./wardrobe-zmod.js')
+        importer=await import('./wardrobe-zmod.ts')
         item=importer.readZmod(await file.arrayBuffer(),stats=>{omitted=stats.omittedJoins})
       }else{
         const wardrobe=normalizeWardrobe(JSON.parse(await file.text()))

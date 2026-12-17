@@ -1,12 +1,12 @@
 import {Box3,Sphere} from 'three'
-import {normals} from '../math/mesh.js'
-import {previewSurfaceMesh} from '../clothing/preview-geometry.js'
+import {normals} from '../math/mesh.ts'
+import {previewSurfaceMesh} from '../clothing/preview-geometry.ts'
 import {BufferAttribute,BufferGeometry,Group,Mesh,DynamicDrawUsage} from 'three'
-import {createGarmentMaterial,updateGarmentMaterial} from '../clothing/shader.js'
-import {nightDesigns} from '../clothing/night.js'
-import {bindTears} from '../clothing/tear-render.js'
-import {damageRun} from '../clothing/knit-damage.js'
-import {createPatch} from '../dynamics/refine.js'
+import {createGarmentMaterial,updateGarmentMaterial} from '../clothing/shader.ts'
+import {nightDesigns} from '../clothing/night.ts'
+import {bindTears} from '../clothing/tear-render.ts'
+import {damageRun} from '../clothing/knit-damage.ts'
+import {createPatch} from '../dynamics/refine.ts'
 
 const byteChannels=['contact','supportA','supportB','fan','layerShadow']
 

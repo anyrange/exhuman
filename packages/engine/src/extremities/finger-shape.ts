@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import {clamp,smooth} from '../math/mesh.js'
+import {clamp,smooth} from '../math/mesh.ts'
 
 // The first web spans skin weighted to both digits. In the resting hand
 // frame, pull its palm-side margin toward the wrist and carry the dorsal

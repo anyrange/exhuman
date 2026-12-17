@@ -3,13 +3,13 @@ import {cameraSummary} from '../conform/viewpoints.js'
 import {pointLabel} from '../conform/head-target.js'
 import {Matrix4} from 'three'
 import './custom-mesh.css'
-import {commitConform} from '../conform/apply.js'
+import {commitConform} from '../conform/apply.ts'
 import {readScan} from '../conform/read-scan.js'
 import {buildTarget,registrationDefaults,demoScan,readPins,movePins} from '../conform/custom-target.js'
 import {fitCustom,alignCustomHead,refineCustom,releaseCustomFit,customKeypoints,customDefaults,refinementDefaults,faceDefaults} from '../conform/custom/index.js'
 import {customPreview} from './custom-preview.js'
 import {line,range,numeric,fold,manualFields,faceFields,refinementFields,pointFields,viewFields} from './custom-fields.js'
-import {attr,div,span,h,button,tool,select,choose,info,toggle,fmt,readFile,download,slug,icon,pressed} from './ui.js'
+import {attr,div,span,h,button,tool,select,choose,info,toggle,fmt,readFile,download,slug,icon,pressed} from './ui.ts'
 
 const count=n=>n.toLocaleString('en-US')
 const nextPaint=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))

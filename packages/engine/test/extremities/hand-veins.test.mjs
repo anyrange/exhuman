@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {veinSpan} from '../../src/extremities/foot-veins.js'
-import {handVeinRoutes} from '../../src/extremities/hand-veins.js'
+import {veinSpan} from '../../src/extremities/foot-veins.ts'
+import {handVeinRoutes} from '../../src/extremities/hand-veins.ts'
 
 test('dorsal tributaries form one connected network with no visible severed ends',()=>{
   const links=new Map()

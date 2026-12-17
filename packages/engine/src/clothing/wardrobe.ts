@@ -1,14 +1,14 @@
 // Serializable design state includes explicit bakes. Live test pins and damage belong
 // to the preview. A missing wardrobe keeps the original Style project intact.
-import {nightDesigns} from './night.js'
-import {normalizeDrape} from './drape.js'
-import {createPattern,normalizePattern} from './pattern.js'
-import {normalizeMaterial,shaderDefaults} from './shader-settings.js'
-import {normalizeZfab} from './wardrobe-zfab.js'
-import {fingers,toes} from '../extremities/controls.js'
-import {isBandStack,blankAccessory,readAccessory} from '../content/accessories.js'
-import {damageHold,damageRegions,templates,includedAccessories,jewelry} from './definitions.js'
-import {normalizeDamageBake,wardrobeVersion} from './damage-record.js'
+import {nightDesigns} from './night.ts'
+import {normalizeDrape} from './drape.ts'
+import {createPattern,normalizePattern} from './pattern.ts'
+import {normalizeMaterial,shaderDefaults} from './shader-settings.ts'
+import {normalizeZfab} from './wardrobe-zfab.ts'
+import {fingers,toes} from '../extremities/controls.ts'
+import {isBandStack,blankAccessory,readAccessory} from '../content/accessories.ts'
+import {damageHold,damageRegions,templates,includedAccessories,jewelry} from './definitions.ts'
+import {normalizeDamageBake,wardrobeVersion} from './damage-record.ts'
 
 export {templates}
 

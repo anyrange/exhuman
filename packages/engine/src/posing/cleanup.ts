@@ -1,7 +1,7 @@
 // A shape fit can squeeze the two sides of an existing narrow fold into
 // each other. Filter the fitted displacement in anchor space so both sides
 // follow the local fit together, preserving the original crease topology.
-import {normals,smooth} from '../math/mesh.js'
+import {normals,smooth} from '../math/mesh.ts'
 
 export function createBindCleanup(data){
   const a=data.anchor

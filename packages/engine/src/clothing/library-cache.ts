@@ -1,9 +1,9 @@
-import {templates} from './definitions.js'
-import {nightDesigns} from './night.js'
-import {equalBuffer,libraryPattern} from './library-fit.js'
-import {fittingPose} from './tailored.js'
+import {templates} from './definitions.ts'
+import {nightDesigns} from './night.ts'
+import {equalBuffer,libraryPattern} from './library-fit.ts'
+import {fittingPose} from './tailored.ts'
 
-const createWorker=()=>new Worker(new URL('./library-fit-worker.js',import.meta.url),{type:'module'})
+const createWorker=()=>new Worker(new URL('./library-fit-worker.ts',import.meta.url),{type:'module'})
 
 // The solver reuses its typed arrays. Comparing object identities alone
 // would let a previous portrait, pose or measurement supply the next fit.

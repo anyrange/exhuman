@@ -1,5 +1,5 @@
-import {dentalSettings} from '../portrait/head-properties.js'
-import {petite} from '../content/starter.js'
+import {dentalSettings} from '../portrait/head-properties.ts'
+import {petite} from '../content/starter.ts'
 
 // Initialize the full fit only for a new Petite project.
 // Reopening a save or adding missing torso regions must preserve prior edits.

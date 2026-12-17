@@ -1,7 +1,7 @@
 import {Vector3} from 'three'
-import {createPatch} from '../dynamics/refine.js'
-import {smooth} from '../math/mesh.js'
-import {bedHeight} from './nail-bed.js'
+import {createPatch} from '../dynamics/refine.ts'
+import {smooth} from '../math/mesh.ts'
+import {bedHeight} from './nail-bed.ts'
 
 const profiles=new WeakMap()
 const zero=new Vector3(),X=new Vector3(1,0,0),Y=new Vector3(0,1,0),Z=new Vector3(0,0,1)

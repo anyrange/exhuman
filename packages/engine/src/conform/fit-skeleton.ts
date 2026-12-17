@@ -1,9 +1,9 @@
 // Kinematics for the scan fitter. All distances are in cm except the rig's
 // corrective translations and the three root controls, which use metres.
 import {Quaternion,Matrix3,Matrix4,Vector3,Euler} from 'three'
-import {createCorrectives} from '../posing/correctives.js'
-import {drivers,twists} from '../posing/solver-data.js'
-import {updateHelpers} from '../epic/bind.js'
+import {createCorrectives} from '../posing/correctives.ts'
+import {drivers,twists} from '../posing/solver-data.ts'
+import {updateHelpers} from '../epic/bind.ts'
 
 const B=342
 export const solverCounts=[drivers.length,Object.keys(twists).length]

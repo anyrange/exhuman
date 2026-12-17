@@ -1,7 +1,7 @@
-import {toes} from '../extremities/controls.js'
-import {createToeRelax} from '../extremities/relax.js'
-import {restProfile} from '../extremities/rest-profile.js'
-import {smooth} from '../math/mesh.js'
+import {toes} from '../extremities/controls.ts'
+import {createToeRelax} from '../extremities/relax.ts'
+import {restProfile} from '../extremities/rest-profile.ts'
+import {smooth} from '../math/mesh.ts'
 
 const sides=['left','right']
 const keyed=(pose,id)=>Math.abs(pose?.[id*3+2]??0)>1e-6

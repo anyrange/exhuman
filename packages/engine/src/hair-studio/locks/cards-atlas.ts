@@ -1,4 +1,4 @@
-import {N,stride} from '../curves.js'
+import {N,stride} from '../curves.ts'
 
 const {min,max,round,sqrt,floor,ceil}=Math
 const clamp=x=>x<0?0:x>1?1:x

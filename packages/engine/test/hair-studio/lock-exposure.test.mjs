@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {exposureClassifier} from '../../src/hair-studio/locks/exposure.js'
-import {N,stride} from '../../src/hair-studio/curves.js'
+import {exposureClassifier} from '../../src/hair-studio/locks/exposure.ts'
+import {N,stride} from '../../src/hair-studio/curves.ts'
 
 const front=[[1,0,0],[0,1,0],[0,0,1]]
 const side=[[0,0,-1],[0,1,0],[1,0,0]]

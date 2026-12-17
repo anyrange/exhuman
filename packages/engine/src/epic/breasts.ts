@@ -1,5 +1,5 @@
-import {settleBreasts} from './breast-physics.js'
-import {clamp,smooth} from '../math/mesh.js'
+import {settleBreasts} from './breast-physics.ts'
+import {clamp,smooth} from '../math/mesh.ts'
 
 export const breastControls=[
   ['size','Size',-30,45,'%','Grow around the existing centers. Spacing stays fixed.'],

@@ -1,10 +1,10 @@
 import {MathUtils,Vector3} from 'three'
-import {N} from '../curves.js'
-import {scalpOrigin} from '../scalp-field.js'
-import {buildCards} from './cards.js'
-import {portraitStrands} from './portrait-strands.js'
-import {assembleGameGlb,lockPigment,png} from './game-glb.js'
-import {gameRig} from './game-rig.js'
+import {N} from '../curves.ts'
+import {scalpOrigin} from '../scalp-field.ts'
+import {buildCards} from './cards.ts'
+import {portraitStrands} from './portrait-strands.ts'
+import {assembleGameGlb,lockPigment,png} from './game-glb.ts'
+import {gameRig} from './game-rig.ts'
 
 const budget=64000,size=2048,detailSize=128
 const {smoothstep,clamp}=MathUtils

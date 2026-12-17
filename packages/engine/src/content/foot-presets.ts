@@ -1,4 +1,4 @@
-import {captureFeet} from '../extremities/foot-presets.js'
+import {captureFeet} from '../extremities/foot-presets.ts'
 
 // Portable foot settings only. The recipient keeps their body, skin library,
 // lighting, stance and accessories. Resting curls are previewed by Lift.

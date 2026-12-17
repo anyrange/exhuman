@@ -1,4 +1,4 @@
-import {step} from '../../precision/solve/step.js'
+import {step} from '../../precision/solve/step.ts'
 
 const norm=v=>v.reduce((sum,n)=>sum+n*n,0)
 const clip=(x,p)=>Math.max(p.lo,Math.min(p.hi,x))

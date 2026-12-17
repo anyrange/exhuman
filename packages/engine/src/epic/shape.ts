@@ -1,7 +1,7 @@
-import {updateHelpers} from './bind.js'
-import {normals,extent} from '../math/mesh.js'
-import {tapeSamples,readMeasures} from './tapes.js'
-import {makeFitter} from './solve.js'
+import {updateHelpers} from './bind.ts'
+import {normals,extent} from '../math/mesh.ts'
+import {tapeSamples,readMeasures} from './tapes.ts'
+import {makeFitter} from './solve.ts'
 
 // Evaluate the sparse identity basis in its native centimetres. Joint-only
 // components have already been propagated through the full skin during packing.

@@ -1,13 +1,13 @@
 import {Color,Vector3} from 'three'
 import {strToU8} from 'fflate'
-import {N,accentMask,defaultAccent} from '../curves.js'
-import {guideRootLengths,lockRootLengths,packDye,rootMaterial} from '../root-pigment.js'
-import {packLockWidth} from '../guide-width.js'
-import {cardGeometry} from './render-geometry.js'
-import {bakePortraitPose,validatePortraitPose,portraitPoseGLSL,portraitPoseHLSL} from './portrait-pose.js'
-import {viewDirections,viewWeights,validBindings,validExposure,fiberSeed} from './view-bins.js'
-import {supportBytes} from './support.js'
-import {portraitPrograms} from './portrait-programs.js'
+import {N,accentMask,defaultAccent} from '../curves.ts'
+import {guideRootLengths,lockRootLengths,packDye,rootMaterial} from '../root-pigment.ts'
+import {packLockWidth} from '../guide-width.ts'
+import {cardGeometry} from './render-geometry.ts'
+import {bakePortraitPose,validatePortraitPose,portraitPoseGLSL,portraitPoseHLSL} from './portrait-pose.ts'
+import {viewDirections,viewWeights,validBindings,validExposure,fiberSeed} from './view-bins.ts'
+import {supportBytes} from './support.ts'
+import {portraitPrograms} from './portrait-programs.ts'
 
 const magic=0x31504855 // UHP1, little-endian
 const {max,min,abs,round}=Math

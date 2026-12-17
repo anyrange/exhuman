@@ -1,7 +1,7 @@
-import {alignFlow} from './line-field.js'
-import {N,stride,guides,sampleFibers,region,smoothLongLocks} from './curves.js'
-import {smooth} from '../portrait/surface.js'
-import {groupTracks} from './locks/cluster.js'
+import {alignFlow} from './line-field.ts'
+import {N,stride,guides,sampleFibers,region,smoothLongLocks} from './curves.ts'
+import {smooth} from '../portrait/surface.ts'
+import {groupTracks} from './locks/cluster.ts'
 
 export function followMesh(groom,fit){
   const {fibers,renderLockId}=sampleFibers(groom)

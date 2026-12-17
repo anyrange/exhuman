@@ -1,7 +1,7 @@
-import {attr,button,div,h,pressed} from './ui.js'
+import {attr,button,div,h,pressed} from './ui.ts'
 import {propertyInspector} from './inspector.js'
 import {handle} from './nixie/panels.js'
-import {pref} from './preferences.js'
+import {pref} from './preferences.ts'
 
 export const tabs=[['Body','UserRound'],['Face','ScanFace'],['Eyes','Eye'],['Hair','Scissors'],['Hands','Hand'],['Feet','Footprints'],['Style','Palette'],['Clothing','Shirt'],['Pose','PersonStanding'],['Dynamics','Activity'],['Animation','Play']]
 

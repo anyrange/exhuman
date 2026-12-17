@@ -1,4 +1,4 @@
-import {N,stride} from './curves.js'
+import {N,stride} from './curves.ts'
 import {pickLocks,projectLocks} from './lock-picker.js'
 import {shapeStroke,commitShape} from './shape-stroke.js'
 

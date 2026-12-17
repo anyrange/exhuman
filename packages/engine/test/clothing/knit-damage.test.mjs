@@ -2,10 +2,10 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {rig} from '../support/shape.mjs'
-import {createGarment} from '../../src/clothing/wardrobe.js'
-import {buildShell,shellSettings} from '../../src/clothing/fitted-shell.js'
-import {MAX_DAMAGE_MARKS,normalizeDamageBake} from '../../src/clothing/damage-record.js'
-import {damageRun,growDamage,pickDamage,projectDamage,repairDamage,tearValue} from '../../src/clothing/knit-damage.js'
+import {createGarment} from '../../src/clothing/wardrobe.ts'
+import {buildShell,shellSettings} from '../../src/clothing/fitted-shell.ts'
+import {MAX_DAMAGE_MARKS,normalizeDamageBake} from '../../src/clothing/damage-record.ts'
+import {damageRun,growDamage,pickDamage,projectDamage,repairDamage,tearValue} from '../../src/clothing/knit-damage.ts'
 
 // Five columns, split render seam down the middle. Optional parallel sheet
 // tests that spatial proximity does not punch through disconnected stitches.

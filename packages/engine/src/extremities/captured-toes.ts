@@ -1,4 +1,4 @@
-import {toes} from './controls.js'
+import {toes} from './controls.ts'
 
 export function digitPose(q){
   const c={ballFlex:q[8],archFlex:Math.min(5,Math.max(-2,q[8]*.115)),metatarsalFan:Math.min(1.6,Math.max(0,q[23]*.21)),plantarFolds:88}

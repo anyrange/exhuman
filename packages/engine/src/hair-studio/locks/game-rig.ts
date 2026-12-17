@@ -1,6 +1,6 @@
 import {Quaternion,Vector3} from 'three'
-import {N} from '../curves.js'
-import {scalpOrigin} from '../scalp-field.js'
+import {N} from '../curves.ts'
+import {scalpOrigin} from '../scalp-field.ts'
 
 const origin=new Vector3(...scalpOrigin)
 const identity=new Quaternion()

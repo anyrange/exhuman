@@ -1,11 +1,11 @@
 // Fitted world-space FK with all the sparse skin weights intact.
 import {Matrix4,Quaternion,Vector3} from 'three'
-import {skinForShape} from './skin.js'
-export {loadPoseSkin} from './skin.js'
-import {configure,poseIds} from './poses.js'
-import {createCorrectives} from './correctives.js'
-import {prepareFootLock} from './legs.js'
-import {createClearance} from './clearance.js'
+import {skinForShape} from './skin.ts'
+export {loadPoseSkin} from './skin.ts'
+import {configure,poseIds} from './poses.ts'
+import {createCorrectives} from './correctives.ts'
+import {prepareFootLock} from './legs.ts'
+import {createClearance} from './clearance.ts'
 export {poseIds}
 
 export function createPoser(data,corrections){
@@ -133,4 +133,4 @@ export function createPoser(data,corrections){
     return result
   }
 }
-export {createBindCleanup} from './cleanup.js'
+export {createBindCleanup} from './cleanup.ts'

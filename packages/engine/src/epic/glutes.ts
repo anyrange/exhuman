@@ -1,7 +1,7 @@
 import {Vector3} from 'three'
-import {clamp,smooth} from '../math/mesh.js'
-import {regionSettings} from './breasts.js'
-import {makeCage,settleCages} from './soft-body.js'
+import {clamp,smooth} from '../math/mesh.ts'
+import {regionSettings} from './breasts.ts'
+import {makeCage,settleCages} from './soft-body.ts'
 
 export const gluteControls=[
   ['size','Size',-30,40,'%','Add depth and breadth around the existing centers.'],

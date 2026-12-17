@@ -1,4 +1,4 @@
-import {fitLibraryPiece} from './library-fit.js'
+import {fitLibraryPiece} from './library-fit.ts'
 
 let fitting
 self.onmessage=({data:{session,item,stretch,positions}})=>{

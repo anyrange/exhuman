@@ -1,9 +1,9 @@
-import {web} from '../platform/host.js'
-import {companionEnabled,ensureCompanion} from '../platform/companion.js'
+import {web} from '../platform/host.ts'
+import {companionEnabled,ensureCompanion} from '../platform/companion.ts'
 import {hairRequest as api} from './service.js'
 import {hairDevice,hairSetup} from './setup.js'
-import {saveAsset,getAsset} from '../app/storage.js'
-import {h,div,button,info,readFile,titleRow,attr} from '../app/ui.js'
+import {saveAsset,getAsset} from '../app/storage.ts'
+import {h,div,button,info,readFile,titleRow,attr} from '../app/ui.ts'
 import './create.css'
 import './progress.css'
 

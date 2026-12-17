@@ -1,7 +1,7 @@
 import {Vector3} from 'three'
-import {clamp,smooth} from './contact.js'
-import {makePressureField} from './traction.js'
-import {createLocalLoads} from './local-loads.js'
+import {clamp,smooth} from './contact.ts'
+import {makePressureField} from './traction.ts'
+import {createLocalLoads} from './local-loads.ts'
 
 // The load is dimensionless. The cap already includes the contact width
 // constraint. Scaling softness therefore cannot exceed the requested travel.

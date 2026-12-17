@@ -1,8 +1,8 @@
 // Long takes have a separate bounded cache so they cannot evict the
 // artist's short dynamic loops. Each section commits atomically.
-import {lockMotionLength,packLockMotion,unpackLockMotion} from '../hair-studio/locks/codec.js'
-import {validFan,validFans} from './preview-fan.js'
-import {validKnitTrack} from './preview-layout.js'
+import {lockMotionLength,packLockMotion,unpackLockMotion} from '../hair-studio/locks/codec.ts'
+import {validFan,validFans} from './preview-fan.ts'
+import {validKnitTrack} from './preview-layout.ts'
 
 const limit=8*1024**3
 function size(value){

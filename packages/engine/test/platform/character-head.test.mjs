@@ -12,7 +12,7 @@ import {expectedHash} from '../../../setup/package-catalog.mjs'
 import {SetupError} from '../../../setup/character-download.mjs'
 import files from '../../../setup/pack-files.json' with {type:'json'}
 import pins from '../../../setup/character-pins.json' with {type:'json'}
-import {readHead} from '../../src/head/archive.js'
+import {readHead} from '../../src/head/archive.ts'
 
 const spec=pins.groups.head
 const target='Runtime/head/model-v1.bin'

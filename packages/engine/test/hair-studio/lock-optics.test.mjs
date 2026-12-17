@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {N,stride} from '../../src/hair-studio/curves.js'
-import {bakeOptics} from '../../src/hair-studio/locks/optics.js'
+import {N,stride} from '../../src/hair-studio/curves.ts'
+import {bakeOptics} from '../../src/hair-studio/locks/optics.ts'
 
 // A thin vertical wisp beside a dense curtain. T points down, N right, B forward.
 function fitted(x=.015,z=0,n=100){

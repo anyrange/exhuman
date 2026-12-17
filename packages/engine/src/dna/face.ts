@@ -1,12 +1,12 @@
-import {readRuntime} from '../epic/package-reader.js'
+import {readRuntime} from '../epic/package-reader.ts'
 // Local face DNA 2.5. Export neutral identity plus the complete
 // native control rig. No pose, expression or body alignment is baked in.
 import {gunzipSync} from 'fflate'
 import {Euler,Quaternion,Vector3} from 'three'
-import {Reader,Writer,assemble,descriptor,directory,equalBytes,fileBytes,requireDNA,writeDescriptor} from './format.js'
-import {polygonNormals,transfer} from './geometry.js'
-import {displayName,settings,hash} from './state.js'
-import {fitEyes} from './face-eyes.js'
+import {Reader,Writer,assemble,descriptor,directory,equalBytes,fileBytes,requireDNA,writeDescriptor} from './format.ts'
+import {polygonNormals,transfer} from './geometry.ts'
+import {displayName,settings,hash} from './state.ts'
+import {fitEyes} from './face-eyes.ts'
 
 const key='forma.face.v1',bones=870
 const active=['head','teeth',null,'eyeLeft','eyeRight',null,'eyelashes']

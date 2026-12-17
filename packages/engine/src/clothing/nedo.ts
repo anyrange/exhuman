@@ -1,6 +1,6 @@
-import {addPleats,hemCoverage} from './pleat-physics.js'
-import {requestBake} from './bake-request.js'
-import {garmentURL,rememberBackend,supportedBackend} from './cloth-host.js'
+import {addPleats,hemCoverage} from './pleat-physics.ts'
+import {requestBake} from './bake-request.ts'
+import {garmentURL,rememberBackend,supportedBackend} from './cloth-host.ts'
 
 export function encode(values){
   const bytes=new Uint8Array(values.buffer,values.byteOffset,values.byteLength)

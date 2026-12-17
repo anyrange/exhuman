@@ -1,9 +1,9 @@
 // Shape, pigment, cosmetic coverage and specular response are deliberately
 // independent. Rest-space distances travel with the skin through smiles.
 import * as T from 'three'
-import {lipMapHeight,lipMapWidth,unpackLipMap} from '../lips/map.js'
-import {lipBounds} from './pigment.js'
-import {bell,smooth} from './surface.js'
+import {lipMapHeight,lipMapWidth,unpackLipMap} from '../lips/map.ts'
+import {lipBounds} from './pigment.ts'
+import {bell,smooth} from './surface.ts'
 
 export function lipField(body){
   const a=body.anchor,values=new Float32Array(a.length)

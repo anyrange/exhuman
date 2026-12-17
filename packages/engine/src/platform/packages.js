@@ -1,6 +1,6 @@
 import {inventory,packageBase} from '../../../setup/package-catalog.mjs'
-import {web} from './host.js'
-import {currentCompanion,localFetch} from './companion.js'
+import {web} from './host.ts'
+import {currentCompanion,localFetch} from './companion.ts'
 
 let mounted
 export function mountPackages(present,native){

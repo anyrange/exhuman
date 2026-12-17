@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {dressForm} from '../support/form.mjs'
-import {addGarmentPreset} from '../../src/clothing/atelier.js'
-import {createLayer} from '../../src/clothing/layers.js'
-import {libraryCache} from '../../src/clothing/library-cache.js'
-import {fitLibraryPiece} from '../../src/clothing/library-fit.js'
+import {addGarmentPreset} from '../../src/clothing/atelier.ts'
+import {createLayer} from '../../src/clothing/layers.ts'
+import {libraryCache} from '../../src/clothing/library-cache.ts'
+import {fitLibraryPiece} from '../../src/clothing/library-fit.ts'
 
 const piece=id=>addGarmentPreset({look:{}},id)
 

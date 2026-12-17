@@ -8,7 +8,7 @@ async function start(){
     const response=await fetch(characterBase,{cache:'no-store'})
     if(!response.ok||missingCharacter((await response.json()).present).length)
       throw Error('Local character files need preparation.')
-    await import('./epic/tables.js')
+    await import('./epic/tables.ts')
   }catch{
     const panel=document.createElement('section')
     panel.className='pack-message'
@@ -21,7 +21,7 @@ async function start(){
     document.querySelector('#app').replaceChildren(panel)
     return
   }
-  const {start:open}=await import('./app/editor.js')
+  const {start:open}=await import('./app/editor.ts')
   await open()
 }
 start()

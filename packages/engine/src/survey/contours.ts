@@ -1,4 +1,4 @@
-import {smooth} from '../math/mesh.js'
+import {smooth} from '../math/mesh.ts'
 
 // In neutral model space, a given distance along the chest is not the same
 // as the distance out from the midline. Weight by both depth and breadth

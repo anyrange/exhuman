@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {clamp} from '../math/mesh.js'
-import {footwear} from './floor.js'
+import {clamp} from '../math/mesh.ts'
+import {footwear} from './floor.ts'
 
 const positions={front:[0,0],threeQuarter:[.65,.072],left:[Math.PI*.5,0],back:[Math.PI,0],right:[-Math.PI*.5,0],top:[0,Math.PI/2],bottom:[0,-Math.PI/2]}
 export const views={front:'Front',threeQuarter:'Three-quarter',left:'Left',right:'Right',back:'Back',top:'Top',bottom:'Bottom'}

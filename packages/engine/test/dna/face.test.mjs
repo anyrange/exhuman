@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {resolveAsset} from '../../../setup/epic-paths.mjs'
 import {rig} from '../support/shape.mjs'
-import {faceSettings} from '../../src/app/models.js'
-import {importFaceDNA,exportFaceDNA} from '../../src/dna/face.js'
-import {importBodyDNA,sniffDNA} from '../../src/dna/index.js'
-import {directory,descriptor,equalBytes} from '../../src/dna/format.js'
+import {faceSettings} from '../../src/app/models.ts'
+import {importFaceDNA,exportFaceDNA} from '../../src/dna/face.ts'
+import {importBodyDNA,sniffDNA} from '../../src/dna/index.ts'
+import {directory,descriptor,equalBytes} from '../../src/dna/format.ts'
 
 const b=await rig()
 const model=await b.enableHead({bytes:readFileSync(resolveAsset('public/head/model-v1.bin'))})

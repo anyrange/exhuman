@@ -1,5 +1,5 @@
-import {regions as tee,finish as jerseyFinish,fibreNoise} from './longTee.js'
-export {cut} from './longTee.js'
+import {regions as tee,finish as jerseyFinish,fibreNoise} from './longTee.ts'
+export {cut} from './longTee.ts'
 
 // The jersey lining is part of the torso cut. Only the arms use open net.
 export const regions={

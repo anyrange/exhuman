@@ -2,7 +2,7 @@
 // Sample the final cut fibers, including bends between the knots. Building
 // this from a scalp ellipsoid would fill the part and lose long silhouettes.
 import {MeshoptSimplifier as simplify} from 'meshoptimizer/meshopt_simplifier.module.js'
-import {N} from '../curves.js'
+import {N} from '../curves.ts'
 import {MathUtils,Triangle,Vector3} from 'three'
 
 function volume({out,inner}){

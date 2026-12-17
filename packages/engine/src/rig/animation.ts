@@ -1,7 +1,7 @@
-import {facialTransfer} from './transfer.js'
+import {facialTransfer} from './transfer.ts'
 import {AnimationClip,Quaternion,Vector3,QuaternionKeyframeTrack,VectorKeyframeTrack,NumberKeyframeTrack} from 'three'
-import {animateIdentity} from '../motion/frame.js'
-import {poses} from './morphs.js'
+import {animateIdentity} from '../motion/frame.ts'
+import {poses} from './morphs.ts'
 
 // Convert the preview's global body matrices back to the local bone channels
 // expected by glTF. Helpers and animated scales are part of the pose.

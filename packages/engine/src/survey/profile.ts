@@ -1,4 +1,4 @@
-import {smooth} from '../math/mesh.js'
+import {smooth} from '../math/mesh.ts'
 
 export const profileOffsets={
   waistDepth:['Waist forward',-22,22],

@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {normalizeProject} from '../../src/app/storage.js'
-import {project} from '../../src/app/models.js'
-import {restoreTab,copyDigitValue} from '../../src/app/reset.js'
-import {identityKey} from '../../src/rig/schema.js'
-import {restProfile} from '../../src/extremities/rest-profile.js'
-import {motionToeInputs} from '../../src/dynamics/air-toes.js'
+import {normalizeProject} from '../../src/app/storage.ts'
+import {project} from '../../src/app/models.ts'
+import {restoreTab,copyDigitValue} from '../../src/app/reset.ts'
+import {identityKey} from '../../src/rig/schema.ts'
+import {restProfile} from '../../src/extremities/rest-profile.ts'
+import {motionToeInputs} from '../../src/dynamics/air-toes.ts'
 
 test('resting toes survive reload without changing the neutral rig or enabling old projects',()=>{
   const original=normalizeProject(project('asian'))

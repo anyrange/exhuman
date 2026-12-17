@@ -1,5 +1,5 @@
-import {starter} from '../content/starter.js'
-import {browMuscles} from './brow-muscles.js'
+import {starter} from '../content/starter.ts'
+import {browMuscles} from './brow-muscles.ts'
 // Licensed editor states are listed
 // separately in head.nativePresets by library.js.
 export const presets=Object.fromEntries(starter.faces.map(({id,...recipe})=>[id,recipe]))

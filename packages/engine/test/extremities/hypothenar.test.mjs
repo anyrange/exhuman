@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createDigitSculpt} from '../../src/extremities/sculpt.js'
-import {fingers,toes} from '../../src/extremities/controls.js'
+import {createDigitSculpt} from '../../src/extremities/sculpt.ts'
+import {fingers,toes} from '../../src/extremities/controls.ts'
 
 // Synthetic mirrored hands, fingers pointing forward. The helper joint
 // occupies the same space as the outer pad to detect skeletal edits.

@@ -1,23 +1,23 @@
-import {displacement,poseTorso,shapeTorso} from './torso.js'
-import {updateHelpers} from './bind.js'
-import {fitSections} from '../survey/sections.js'
-import {applySurveyCorrection} from "../survey/correct.js"
-import {createExtremities} from '../extremities/index.js'
-import {controlsFor} from '../extremities/controls.js'
-import {createRanges,bodyGroups} from './ranges.js'
-import {identityMixer} from './blend.js'
-import {readEpic} from './archive.js'
-import {shinGain} from './shin.js'
-import {createSculptor} from './sculpt.js'
-import {createShape} from './shape.js'
-import {createPoser,loadPoseSkin,createBindCleanup} from '../posing/index.js'
-import {normals} from '../math/mesh.js'
+import {displacement,poseTorso,shapeTorso} from './torso.ts'
+import {updateHelpers} from './bind.ts'
+import {fitSections} from '../survey/sections.ts'
+import {applySurveyCorrection} from "../survey/correct.ts"
+import {createExtremities} from '../extremities/index.ts'
+import {controlsFor} from '../extremities/controls.ts'
+import {createRanges,bodyGroups} from './ranges.ts'
+import {identityMixer} from './blend.ts'
+import {readEpic} from './archive.ts'
+import {shinGain} from './shin.ts'
+import {createSculptor} from './sculpt.ts'
+import {createShape} from './shape.ts'
+import {createPoser,loadPoseSkin,createBindCleanup} from '../posing/index.ts'
+import {normals} from '../math/mesh.ts'
 
-import {asianPreset} from '../survey/asian.js'
+import {asianPreset} from '../survey/asian.ts'
 export const presets=Object.freeze({asian:asianPreset})
-export {referenceAngles} from './stance.js'
-import {stanceSolver} from './stance.js'
-import {templates} from '../posing/templates.js'
+export {referenceAngles} from './stance.ts'
+import {stanceSolver} from './stance.ts'
+import {templates} from '../posing/templates.ts'
 export const poses={study:'Studio',relaxed:'Relaxed',a:'A-pose',t:'T-pose',contrapposto:'Contrapposto',stride:'Stride',squat:'Squat',reach:'Reach',
   ...Object.fromEntries(Object.entries(templates).map(([id,v])=>[id,v.label]))}
 export const groups=bodyGroups
@@ -36,14 +36,14 @@ export async function loadEpic(options={}){
   let native,loadingNative
   async function enableReference(){
     if(native)return native
-    loadingNative??=import('./native.js').then(mod=>mod.createNativeBody(data,{shape:fitter,rangeFor:ranges})).then(mod=>{
+    loadingNative??=import('./native.ts').then(mod=>mod.createNativeBody(data,{shape:fitter,rangeFor:ranges})).then(mod=>{
       native=mod;key=fitKey=anatomyKey=digitKey='';return mod
     }).catch(err=>{loadingNative=null;throw err})
     return loadingNative
   }
   async function enableHead(config={}){
     if(head)return head
-    loadingHead??=import('../head/index.js').then(mod=>mod.loadHead(data,config)).then(h=>{
+    loadingHead??=import('../head/index.ts').then(mod=>mod.loadHead(data,config)).then(h=>{
       head=h;key='';return h
     }).catch(err=>{loadingHead=null;throw err})
     return loadingHead

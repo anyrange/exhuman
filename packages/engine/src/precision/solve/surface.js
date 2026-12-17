@@ -1,7 +1,7 @@
 import {BufferGeometry,BufferAttribute,Box3,Vector3,Matrix4,Ray,DoubleSide,Triangle} from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
-import {solveAlignment} from '../../conform/alignment.js'
-import {HEAD} from '../../head/archive.js'
+import {solveAlignment} from '../../conform/alignment.ts'
+import {HEAD} from '../../head/archive.ts'
 
 // All distances after registration are millimetres in the editor's head frame.
 export const point=(p,i)=>new Vector3().fromArray(p,3*i).multiplyScalar(1000).sub(origin)

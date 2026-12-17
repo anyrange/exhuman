@@ -1,8 +1,8 @@
 import {nixiePicker} from './nixie/picker.jsx'
-import {button,component,div,info,section,toggle} from './ui.js'
-import {defaultRimElevation,moods} from '../studio/rig-light.js'
-import {keyDiameterLimit} from '../studio/close-light.js'
-import {keyFlagControls} from '../studio/key-flag.js'
+import {button,component,div,info,section,toggle} from './ui.ts'
+import {defaultRimElevation,moods} from '../studio/rig-light.ts'
+import {keyDiameterLimit} from '../studio/close-light.ts'
+import {keyFlagControls} from '../studio/key-flag.ts'
 
 const source=s=>s.look
 const hex=n=>'#'+n.toString(16).padStart(6,'0')

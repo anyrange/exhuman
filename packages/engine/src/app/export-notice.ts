@@ -1,4 +1,4 @@
-export {epicExportNotice} from '../epic/export-terms.js'
+export {epicExportNotice} from '../epic/export-terms.ts'
 export const lipDetailNotice=[
   '',
   'Where the default lip relief is baked into a surface, it incorporates filtered and remapped detail from',

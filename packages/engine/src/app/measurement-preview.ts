@@ -17,7 +17,7 @@ export function measurementPreview(){
   function warm(){
     if(worker||typeof Worker==='undefined')return
     try{
-      worker=new Worker(new URL('../epic/measurement-worker.js',import.meta.url),{type:'module'})
+      worker=new Worker(new URL('../epic/measurement-worker.ts',import.meta.url),{type:'module'})
       worker.onmessage=({data})=>{
         if(data.error)return fail(Error(data.error))
         if(data.ready){ready=true;return}

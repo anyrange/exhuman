@@ -1,4 +1,4 @@
-import {allExpressionPresets,faces} from '../../head/catalog.js'
+import {allExpressionPresets,faces} from '../../head/catalog.ts'
 
 // The artist may have posed just one eye or used a raw rig channel. Do
 // not bake that pose into the neutral identity.

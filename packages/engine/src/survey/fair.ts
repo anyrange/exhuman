@@ -1,4 +1,4 @@
-import {smooth,normals} from '../math/mesh.js'
+import {smooth,normals} from '../math/mesh.ts'
 
 // Fit a tangent plane by weighting nearby vertices in the undeformed mesh.
 // Keep the tangent coordinates fixed while relaxing changes in curvature.

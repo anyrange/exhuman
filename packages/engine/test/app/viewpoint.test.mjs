@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,Float32BufferAttribute,PerspectiveCamera,Vector3} from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import {cameraTools,readViewpoint} from '../../src/studio/view.js'
-import {fitGate,patchOptics,readOptics} from '../../src/studio/optics.js'
+import {cameraTools,readViewpoint} from '../../src/studio/view.ts'
+import {fitGate,patchOptics,readOptics} from '../../src/studio/optics.ts'
 import {inspectCheek} from '../../src/skin/focus.js'
-import {project} from '../../src/app/models.js'
-import {bundle,readProject} from '../../src/app/storage.js'
+import {project} from '../../src/app/models.ts'
+import {bundle,readProject} from '../../src/app/storage.ts'
 
 const original={position:[0,1,2],target:[0,1,0],crop:'full',side:'both'}
 const closeup={...original,crop:'handPair',up:[.6,.8,0],depth:.12,gate:9/16}

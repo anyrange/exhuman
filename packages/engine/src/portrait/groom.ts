@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {Surface,PI,TAU,sin,cos,max,abs,pow,smooth,random,lerp,bell} from './surface.js'
-import {hairline} from './scalp.js'
+import {Surface,PI,TAU,sin,cos,max,abs,pow,smooth,random,lerp,bell} from './surface.ts'
+import {hairline} from './scalp.ts'
 
 function grow(field,crop,a){
   const b=hairline(a,crop)

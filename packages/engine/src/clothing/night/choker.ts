@@ -1,5 +1,5 @@
-import {neckline,cord,cordSides,tau} from './choker-fit.js'
-import {adaptiveCords} from './choker-preview.js'
+import {neckline,cord,cordSides,tau} from './choker-fit.ts'
+import {adaptiveCords} from './choker-preview.ts'
 
 const pairs=24,steps=32
 export function preparePreview(mesh){

@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
-import {mix,smooth,bell} from '../sand-finish.js'
-import {wire} from './hipChain-hardware.js'
+import {mix,smooth,bell} from '../sand-finish.ts'
+import {wire} from './hipChain-hardware.ts'
 
 const {PI,cos,sin,min,max}=Math
 

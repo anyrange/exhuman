@@ -1,12 +1,12 @@
-import {sitting} from './sitting.js'
-import {readRuntime} from '../epic/package-reader.js'
-import tables from '../epic/tables.js'
-import {previewKey,faceKey,previewBodyKey,previewHairKey} from './preview-store.js'
-import {joinSections,previewDecoder} from './preview-decode.js'
-import {samePreviewLayout} from './preview-layout.js'
-import {faceReference,refitPreviewFace} from './preview-face.js'
-import {packStreamHair,prepareStreamBody,sittingCache} from './sitting-store.js'
-import {streamHair,joinStreamHair} from './sitting-hair.js'
+import {sitting} from './sitting.ts'
+import {readRuntime} from '../epic/package-reader.ts'
+import tables from '../epic/tables.ts'
+import {previewKey,faceKey,previewBodyKey,previewHairKey} from './preview-store.ts'
+import {joinSections,previewDecoder} from './preview-decode.ts'
+import {samePreviewLayout} from './preview-layout.ts'
+import {faceReference,refitPreviewFace} from './preview-face.ts'
+import {packStreamHair,prepareStreamBody,sittingCache} from './sitting-store.ts'
+import {streamHair,joinStreamHair} from './sitting-hair.ts'
 
 // Each interval has its own disk record and a single trailing interpolation
 // key. Retain a small window in memory, in playback order, in either direction.
@@ -73,7 +73,7 @@ export async function streamSitting(input){
   function bake(lane,id,start,end){
     return new Promise((resolve,reject)=>{
       const init=!lane.worker
-      const worker=lane.worker??=new Worker(new URL('./section-worker.js',import.meta.url),{type:'module',name:take?'Animation section':'Sitting section'})
+      const worker=lane.worker??=new Worker(new URL('./section-worker.ts',import.meta.url),{type:'module',name:take?'Animation section':'Sitting section'})
       worker.onerror=e=>reject(Error(e.message||'Seated worker failed'))
       worker.onmessageerror=()=>reject(Error('Could not read seated interval'))
       worker.onmessage=({data})=>{

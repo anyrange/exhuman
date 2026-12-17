@@ -1,9 +1,9 @@
 // Black canvas high tops. The last is authored in millimetres, from toe to heel.
 // Each station describes the centre (then collar), eye stay, side and insole.
 import {Vector3} from 'three'
-import {jacketBuilder} from '../jacket-builder.js'
-import {grid,smooth,bell} from '../sand-finish.js'
-export {pose} from './highTops-pose.js'
+import {jacketBuilder} from '../jacket-builder.ts'
+import {grid,smooth,bell} from '../sand-finish.ts'
+export {pose} from './highTops-pose.ts'
 
 const rubber={roughness:.59,weaveNormalStrength:0,weaveContrast:0}
 export const regions={

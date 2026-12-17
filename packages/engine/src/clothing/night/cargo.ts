@@ -1,7 +1,7 @@
-import {nickel} from './hipChain-hardware.js'
-import {cargoPockets} from './cargo-pockets.js'
-import {grid,bell,smooth,mix} from '../sand-finish.js'
-import {cargoWaist,trouserBreak,poseSide} from './cargo-waist.js'
+import {nickel} from './hipChain-hardware.ts'
+import {cargoPockets} from './cargo-pockets.ts'
+import {grid,bell,smooth,mix} from '../sand-finish.ts'
+import {cargoWaist,trouserBreak,poseSide} from './cargo-waist.ts'
 
 const {PI,sin,cos,abs,min,max}=Math
 const denim=(name,color)=>({name,fabric:'denim',color,
@@ -16,7 +16,7 @@ export const regions={
   hardware:{...nickel,name:'Pewter'}
 }
 
-export {finish} from './cargo-denim.js'
+export {finish} from './cargo-denim.ts'
 
 export function cut(b,body,frame,item){
   const waist=cargoWaist(b,body,frame),{rise}=waist

@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
-import {N,stride} from '../curves.js'
-import {blockSize,blocksPerFiber,fiberSeed,validExposure} from './view-bins.js'
+import {N,stride} from '../curves.ts'
+import {blockSize,blocksPerFiber,fiberSeed,validExposure} from './view-bins.ts'
 
 const end=N-1
 const {abs,max,min,sqrt}=Math

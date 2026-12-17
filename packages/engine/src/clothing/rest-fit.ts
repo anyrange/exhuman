@@ -1,5 +1,5 @@
-import {fullFitKey} from './drape.js'
-import {garmentBackend,pulloverOptimizer} from './cloth-host.js'
+import {fullFitKey} from './drape.ts'
+import {garmentBackend,pulloverOptimizer} from './cloth-host.ts'
 
 // Automatic fits are preview data. They never overwrite the authored
 // drape, pins or undo history, even when a local project caches them.

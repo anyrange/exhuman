@@ -1,7 +1,7 @@
 // Position-based full body IK for the preview rig.
 // Units here are centimetres. PBIK does not scale out of these equations.
 import {Quaternion,Vector3} from 'three'
-import {profile} from './retarget-data.js'
+import {profile} from './retarget-data.ts'
 
 const f=Math.fround, Z=new Vector3(0,0,1)
 const maxStep=f(profile.maxAngle*f(Math.PI/180))

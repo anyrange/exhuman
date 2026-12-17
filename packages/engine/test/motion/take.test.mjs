@@ -2,9 +2,9 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {resolveAsset} from '../../../setup/epic-paths.mjs'
-import {captureTake,takeTrack} from '../../src/motion/take.js'
-import {previewDecoder} from '../../src/motion/preview-decode.js'
-import {HEAD} from '../../src/head/archive.js'
+import {captureTake,takeTrack} from '../../src/motion/take.ts'
+import {previewDecoder} from '../../src/motion/preview-decode.ts'
+import {HEAD} from '../../src/head/archive.ts'
 const ctx={dynamics:{enabled:true}}
 const voice={length:5.13,fps:50,face:true,sampler:()=>t=>({raw:Float32Array.of(t/6)})}
 test('speech keeps every 50 Hz facial sample while the standing body moves across the loop',async()=>{

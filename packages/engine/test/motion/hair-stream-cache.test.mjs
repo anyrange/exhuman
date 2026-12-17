@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {sittingCache,packStreamHair} from '../../src/motion/sitting-store.js'
-import {savePreview,loadPreview,loadPatternBase,splitPreview,loadLockClip,loadLockClipChannels} from '../../src/motion/preview-store.js'
-import {supportBytes} from '../../src/hair-studio/locks/support.js'
-import {motionSettings} from '../../src/motion/preview-rest-settings.js'
-import {streamSitting} from '../../src/motion/sitting-stream.js'
-import {buildFrames} from '../../src/hair-studio/locks/frames.js'
+import {sittingCache,packStreamHair} from '../../src/motion/sitting-store.ts'
+import {savePreview,loadPreview,loadPatternBase,splitPreview,loadLockClip,loadLockClipChannels} from '../../src/motion/preview-store.ts'
+import {supportBytes} from '../../src/hair-studio/locks/support.ts'
+import {motionSettings} from '../../src/motion/preview-rest-settings.ts'
+import {streamSitting} from '../../src/motion/sitting-stream.ts'
+import {buildFrames} from '../../src/hair-studio/locks/frames.ts'
 
 // Each operation is isolated from the editor and its browser storage.
 // Simulate IDB's clone on read and write, including nested typed arrays.

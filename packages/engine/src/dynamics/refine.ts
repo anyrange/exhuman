@@ -1,6 +1,6 @@
 // Pressure patches use two subdivision passes, the toe preview one.
 // The fitted vertices remain a prefix so rig and control IDs stay stable.
-import {normals} from '../math/mesh.js'
+import {normals} from '../math/mesh.ts'
 
 const pairKey=(a,b)=>a<b?a*4294967296+b:b*4294967296+a
 

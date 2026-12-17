@@ -1,8 +1,8 @@
 // Retargeting uses the operation
 // stack for the active preview asset.
 import {Quaternion,Vector3} from 'three'
-import {profile} from './retarget-data.js'
-import {createFBIK} from './retarget-pbik.js'
+import {profile} from './retarget-data.ts'
+import {createFBIK} from './retarget-pbik.ts'
 
 const q=()=>new Quaternion(),v=()=>new Vector3(),f=Math.fround
 const rootBasis=q().setFromAxisAngle(new Vector3(1,0,0),-Math.PI/2)

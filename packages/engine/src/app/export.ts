@@ -1,13 +1,13 @@
-import {isCharacterFile,writeCharacterFile,writeRecords} from '../epic/package-writer.js'
-import {epicExportNotice,lipDetailNotice} from './export-notice.js'
-import {confirmExport} from './download.js'
-import {confirmHairExport,includeHairNotice} from '../hair-studio/export-terms.js'
-import {isRigged} from '../rig/schema.js'
-import {download,slug} from './ui.js'
-import {assemblyProjectFiles} from './storage.js'
+import {isCharacterFile,writeCharacterFile,writeRecords} from '../epic/package-writer.ts'
+import {epicExportNotice,lipDetailNotice} from './export-notice.ts'
+import {confirmExport} from './download.ts'
+import {confirmHairExport,includeHairNotice} from '../hair-studio/export-terms.ts'
+import {isRigged} from '../rig/schema.ts'
+import {download,slug} from './ui.ts'
+import {assemblyProjectFiles} from './storage.ts'
 import {zipSync,strToU8} from 'fflate'
-import {capture} from './photo.js'
-import {surveyReport} from '../survey/index.js'
+import {capture} from './photo.ts'
+import {surveyReport} from '../survey/index.ts'
 const quote=v=>'"'+String(v??'').replaceAll('"','""')+'"'
 function wardrobeNote({mode,included,omitted}){
   const names=items=>items.map(({name,type,inactiveMarks:n})=>{
@@ -55,7 +55,7 @@ async function exportStill(ctx,kind){
   const posedOptions={state:s,onGarments:report=>{posed=report}}
   const animationReport=report=>{animation=report}
   if(kind==='animation'){
-    const {exportAnimation}=await import('../rig/local.js')
+    const {exportAnimation}=await import('../rig/local.ts')
     const bytes=await exportAnimation(ctx,name,animationReport)
     if(clothing)ctx.notify(wardrobeNote(animation)+(animation.included.length?' Live cloth and skin response stay in the editor.':''))
     return download(bytes,name+'-animation.glb','model/gltf-binary')
@@ -66,13 +66,13 @@ async function exportStill(ctx,kind){
   }
   if(kind==='csv')return download(measurements(ctx),name+'.csv','text/csv',{covered:false})
   if(kind==='maps'||kind==='faceMaps'){
-    const {textureBundle}=await import('../studio/material-export.js')
+    const {textureBundle}=await import('../studio/material-export.ts')
     const zip=await textureBundle(ctx.stage,ctx.resolution||2048,{faceOnly:kind==='faceMaps',
       progress:label=>ctx.dom.busy.textContent=label})
     return download(zip,name+(kind==='faceMaps'?'-face-maps':'-materials')+'.zip','application/zip')
   }
-  const {glb,obj}=await import('../studio/rig-export.js')
-  const {withBakedHair}=await import('../hair-studio/bake.js')
+  const {glb,obj}=await import('../studio/rig-export.ts')
+  const {withBakedHair}=await import('../hair-studio/bake.ts')
   return withBakedHair(ctx,async()=>{
   if(kind==='obj')return download(await obj(ctx.stage,name),name+'.obj','text/plain',{covered:s.engine==='epic'})
   if(kind==='assembly'){
@@ -85,7 +85,7 @@ async function exportStill(ctx,kind){
     }
     includeHairNotice(files,state.look?.groom,ctx.stage.figure.studio?.asset,ctx.stage.figure.studio?.assetId)
     if(isRigged(s)){
-      const {exportAnimation}=await import('../rig/local.js')
+      const {exportAnimation}=await import('../rig/local.ts')
       files['animation.glb']=await exportAnimation(ctx,name,animationReport)
       if(s.rig.options?.multi){
         const {default:adapter}=await import('../rig/influences.js?raw')

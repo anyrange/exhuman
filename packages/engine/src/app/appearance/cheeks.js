@@ -1,5 +1,5 @@
 import {adjusted,sliders,motionGuard,protectedPoints,displaced} from '../../precision/solve/parameters.js'
-import {folded,step} from '../../precision/solve/step.js'
+import {folded,step} from '../../precision/solve/step.ts'
 import {median,location,clamp} from './transfer.js'
 
 // Measure the visible cheeks on both sides independently. Differences

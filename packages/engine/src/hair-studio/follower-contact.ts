@@ -1,4 +1,4 @@
-import {N,stride} from './curves.js'
+import {N,stride} from './curves.ts'
 
 // Only retain contacts. Each pair stores a point index and three signed
 // millimetre offsets from guide motion. No per-fiber history is simulated.

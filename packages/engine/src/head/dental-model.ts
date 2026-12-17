@@ -1,4 +1,4 @@
-import {JOINTS} from './archive.js'
+import {JOINTS} from './archive.ts'
 
 export const jointValues=JOINTS*9
 const radians=Math.PI/180

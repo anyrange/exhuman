@@ -1,4 +1,4 @@
-import {web} from './host.js'
+import {web} from './host.ts'
 
 // Keep the same entry points in the desktop editor, the web page and its
 // dedicated bake workers. Only the page owns credentials and can pair.

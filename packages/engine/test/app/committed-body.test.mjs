@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {rig} from '../support/shape.mjs'
-import {calculate,project} from '../../src/app/models.js'
-import {committedBody} from '../../src/app/committed-body.js'
-import {createGarment} from '../../src/clothing/wardrobe.js'
+import {calculate,project} from '../../src/app/models.ts'
+import {committedBody} from '../../src/app/committed-body.ts'
+import {createGarment} from '../../src/clothing/wardrobe.ts'
 
 test('published pressure uses the committed wardrobe and leaves the authored pose untouched',async()=>{
   const root=await rig(),s=project('asian'),model=calculate(root,s)

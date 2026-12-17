@@ -1,8 +1,8 @@
 import {Vector3} from 'three'
-import {grid,smooth,bell} from '../sand-finish.js'
-import {plaidContour} from './plaidMini-waist.js'
-import {leather,nickel,wire,spaced,liftFront} from './hipChain-hardware.js'
-export {finish} from './hipChain-hardware.js'
+import {grid,smooth,bell} from '../sand-finish.ts'
+import {plaidContour} from './plaidMini-waist.ts'
+import {leather,nickel,wire,spaced,liftFront} from './hipChain-hardware.ts'
+export {finish} from './hipChain-hardware.ts'
 
 export const regions={
   whole:{...leather,color:'#0b0c0f',name:'Back strap',fit:{height:50,offset:3}},

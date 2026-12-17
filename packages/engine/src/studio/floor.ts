@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {templates} from '../clothing/definitions.js'
+import {templates} from '../clothing/definitions.ts'
 
 // Live layers are children of the figure. Decoded playback replaces them
 // with one group of meshes carrying their original garment IDs.

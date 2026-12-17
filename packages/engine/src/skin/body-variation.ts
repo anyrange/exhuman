@@ -1,5 +1,5 @@
-import {mapSize} from './face-map.js'
-import {random} from '../portrait/surface.js'
+import {mapSize} from './face-map.ts'
+import {random} from '../portrait/surface.ts'
 
 // A solid, repeating material sampled in bind space. Store z slices with
 // a one-pixel gutter in the existing dermis array. The UV baker and live

@@ -1,4 +1,4 @@
-import {smooth} from '../math/mesh.js'
+import {smooth} from '../math/mesh.ts'
 
 // A circumference alone cannot describe the profile of an arm. In each
 // segment's local section, scale the width and depth independently so the

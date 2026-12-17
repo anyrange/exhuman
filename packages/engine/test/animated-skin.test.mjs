@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createLayers,layerSlots} from '../src/skin/texture-layers.js'
-import {textureSlots,legacyTextureSlots,createOverrides} from '../src/studio/overrides.js'
+import {createLayers,layerSlots} from '../src/skin/texture-layers.ts'
+import {textureSlots,legacyTextureSlots,createOverrides} from '../src/studio/overrides.ts'
 
 test('Retired expression attachments cannot request a skin library or enable other channels',async()=>{
  const dummy=createOverrides()

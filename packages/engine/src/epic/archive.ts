@@ -1,5 +1,5 @@
-import {readRuntime} from './package-reader.js'
-import {applySkin4,topology} from '../math/mesh.js'
+import {readRuntime} from './package-reader.ts'
+import {applySkin4,topology} from '../math/mesh.ts'
 
 async function decompress(buf) {
   if(globalThis.DecompressionStream){

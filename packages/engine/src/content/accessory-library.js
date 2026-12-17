@@ -1,12 +1,12 @@
 import {contentItems,libraryItems} from '../../../setup/content-catalog.mjs'
 import files from '../../../setup/pack-files.json' with {type:'json'}
 import {matchesHash} from '../../../setup/package-catalog.mjs'
-import {libraryStatus,requestContentFile} from '../platform/content.js'
+import {libraryStatus,requestContentFile} from '../platform/content.ts'
 import {nativePack} from '../platform/packages.js'
-import {web} from '../platform/host.js'
-import {digest} from '../platform/digest.js'
-import {includedAccessories} from '../clothing/definitions.js'
-import {accessoryPackage,parseAccessories} from './accessories.js'
+import {web} from '../platform/host.ts'
+import {digest} from '../platform/digest.ts'
+import {includedAccessories} from '../clothing/definitions.ts'
+import {accessoryPackage,parseAccessories} from './accessories.ts'
 
 const prefix='humanoit.accessories.'
 const hiddenKey=prefix+'hidden'

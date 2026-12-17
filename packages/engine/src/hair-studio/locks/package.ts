@@ -16,7 +16,7 @@ export async function packageHair(ctx,name,onProgress,signal,{target='mobile',an
   const fibers={out,ids,inner,wispStart:studio.base?.wispStart}
   const fields=clip?(target==='console'?{scalp:studio.scalp.data}:null):
     {scalp:studio.scalp.data,contact:studio.contact.data,colliders:studio.colliders}
-  const worker=new Worker(new URL('./package-worker.js',import.meta.url),{type:'module',name:'Game hair export'})
+  const worker=new Worker(new URL('./package-worker.ts',import.meta.url),{type:'module',name:'Game hair export'})
   let abort
   try{
     return await new Promise((resolve,reject)=>{

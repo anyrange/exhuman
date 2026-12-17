@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {previewKey} from '../../src/motion/preview-store.js'
+import {previewKey} from '../../src/motion/preview-store.ts'
 
 test('saved loop fingerprints ignore property order and react to changes in fit, motion, cloth or hair',async()=>{
   const input={body:{engine:'epic',triangles:new Uint32Array([0,1,2])},
@@ -36,9 +36,9 @@ test('changing the ribbon generator invalidates cached motion with identical out
   // Missing optional pack files break Vite import analysis if watched.
   const {access}=await import('node:fs/promises')
   await Promise.all(watched.map(file=>access(file)))
-  const bow='src/clothing/fitted-bow.js'
+  const bow='src/clothing/fitted-bow.ts'
   assert.ok(watched.includes(resolve(bow)))
-  assert.ok(watched.includes(resolve('src/motion/retarget-data.js')))
+  assert.ok(watched.includes(resolve('src/motion/retarget-data.ts')))
   // The engine imports the setup package beside it: copy both, keeping their layout.
   const packages=resolve('..'),engine=join(root,relative(packages,process.cwd()))
   for(const file of watched){

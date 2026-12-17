@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import {clamp,smooth} from '../math/mesh.js'
+import {clamp,smooth} from '../math/mesh.ts'
 
 const tau=Math.PI*2
 const mix=(a,b,v)=>a+(b-a)*v

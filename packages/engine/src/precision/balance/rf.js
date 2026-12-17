@@ -1,7 +1,7 @@
 import {browSamples,browErrors} from './brows.js'
 import {landmarks,proportions,rf} from './geometry.js'
 import {sliders,adjusted,protectedPoints,displaced,motionGuard} from '../solve/parameters.js'
-import {step,folded} from '../solve/step.js'
+import {step,folded} from '../solve/step.ts'
 
 // Coordinates are measurements of the RF construction, in its own units,
 // relative to the eye centre. Only constrain axes the drawing describes.

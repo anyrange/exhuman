@@ -1,7 +1,7 @@
-import {browMuscles} from '../brow-muscles.js'
-import {folded} from '../../precision/solve/step.js'
-import {register,buildCage,plane} from './cage.js'
-import {equilibrium,potential,determinant,inverseDiagonal} from './elastic.js'
+import {browMuscles} from '../brow-muscles.ts'
+import {folded} from '../../precision/solve/step.ts'
+import {register,buildCage,plane} from './cage.ts'
+import {equilibrium,potential,determinant,inverseDiagonal} from './elastic.ts'
 
 const amount=(expr,id)=>Math.min(1,Math.max(0,Number(expr?.[id])||0))
 

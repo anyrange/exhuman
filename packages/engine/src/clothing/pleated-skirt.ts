@@ -1,4 +1,4 @@
-import {createPattern} from './pattern.js'
+import {createPattern} from './pattern.ts'
 
 export function setPleats(item,enabled=true){
   if(item?.type!=='skirt'||item.pattern?.kind!=='skirt')throw Error('Select a skirt pattern.')

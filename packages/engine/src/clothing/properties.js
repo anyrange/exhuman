@@ -1,7 +1,7 @@
 import {propertyReadout} from '../app/inspector.js'
-import {div,toggle} from '../app/ui.js'
-import {surfaceFamily} from './definitions.js'
-import {fabrics} from './wardrobe.js'
+import {div,toggle} from '../app/ui.ts'
+import {surfaceFamily} from './definitions.ts'
+import {fabrics} from './wardrobe.ts'
 
 export function garmentProperties(ctx,id,region){
   const garment=()=>ctx.s.wardrobe?.items.find(item=>item.id===id)

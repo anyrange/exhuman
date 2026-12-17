@@ -1,5 +1,5 @@
 import {Vector3,Quaternion} from 'three'
-import {bell,smooth} from '../sand-finish.js'
+import {bell,smooth} from '../sand-finish.ts'
 
 const {PI,sin,cos}=Math
 

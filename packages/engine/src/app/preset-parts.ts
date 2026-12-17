@@ -1,6 +1,6 @@
-import {digitControls} from '../extremities/index.js'
-import {normalizeProject,labelOf} from './storage.js'
-import {stateFor} from './runtime.js'
+import {digitControls} from '../extremities/index.ts'
+import {normalizeProject,labelOf} from './storage.ts'
+import {stateFor} from './runtime.ts'
 
 const copy=structuredClone
 const bodyFields=['preset','scale','prior','targets','fitTargets','sourceRaw','solved','layers','blend','bodyDelta','parametric','custom','detail','clean']

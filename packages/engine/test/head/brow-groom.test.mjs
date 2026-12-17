@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group} from 'three'
 import {head,rest,data} from '../support/measure.mjs'
-import {browStyle,browEnvelope,browWarp,createBrows} from '../../src/portrait/brows.js'
-import {projector} from '../../src/portrait/attachment.js'
-import {anatomy} from '../../src/head/anatomy.js'
+import {browStyle,browEnvelope,browWarp,createBrows} from '../../src/portrait/brows.ts'
+import {projector} from '../../src/portrait/attachment.ts'
+import {anatomy} from '../../src/head/anatomy.ts'
 
 const project=projector(data,false,true)
 const neutral=head.apply(rest,{}).head

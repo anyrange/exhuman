@@ -1,10 +1,10 @@
 // A saved body stores both GUI coordinates and an
 // evaluated snapshot. The latter is authoritative for external posed scans.
 import {Matrix3,Matrix4,Quaternion} from 'three'
-import {captureState,residuals,reconstruct,withoutResidual,savedTargets} from '../presets/epic.js'
-import {faceSettings} from '../head/catalog.js'
-import {readBodyState,writeBodyState,bones} from './binary.js'
-import {originalBytes,originalName,fingerprint} from './source.js'
+import {captureState,residuals,reconstruct,withoutResidual,savedTargets} from '../presets/epic.ts'
+import {faceSettings} from '../head/catalog.ts'
+import {readBodyState,writeBodyState,bones} from './binary.ts'
+import {originalBytes,originalName,fingerprint} from './source.ts'
 
 const cm=a=>Float32Array.from(a,x=>x*100)
 const near=(a,b,t)=>a?.length===b?.length&&a.every((x,i)=>Math.abs(x-b[i])<=t)

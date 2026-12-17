@@ -1,6 +1,6 @@
 import {BufferAttribute,Vector3} from 'three'
-import {normals} from '../math/mesh.js'
-import {HEAD} from '../head/archive.js'
+import {normals} from '../math/mesh.ts'
+import {HEAD} from '../head/archive.ts'
 
 // Calculate normal deltas on the welded source topology. The exported UV
 // split copies are identical, including the seams around the ears and lips.

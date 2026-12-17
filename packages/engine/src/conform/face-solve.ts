@@ -1,6 +1,6 @@
-import {HEAD,JOINTS,TEETH,EYE,readHead} from '../head/archive.js'
-import {readFaceFitModel} from './face-fit-model.js'
-import {fitRegions} from './face-fit-regions.js'
+import {HEAD,JOINTS,TEETH,EYE,readHead} from '../head/archive.ts'
+import {readFaceFitModel} from './face-fit-model.ts'
+import {fitRegions} from './face-fit-regions.ts'
 
 export async function creatorFaceModel(db){
   return db??readHead()

@@ -1,5 +1,5 @@
 import {BufferAttribute,Vector3} from 'three'
-import {portableTangents} from '../rig/surface.js'
+import {portableTangents} from '../rig/surface.ts'
 
 // Grain coordinates deliberately overlap. Grow contiguous patches on the
 // unposed shell, separating sides and material slots before any projection.

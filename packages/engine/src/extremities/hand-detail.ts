@@ -1,6 +1,6 @@
-import {clamp,smooth,normals} from '../math/mesh.js'
-import {handChart} from './hand-landmarks.js'
-import {localNormals} from './local-normals.js'
+import {clamp,smooth,normals} from '../math/mesh.ts'
+import {handChart} from './hand-landmarks.ts'
+import {localNormals} from './local-normals.ts'
 
 // Reuse the same triangle patch through parameter drags and pose changes.
 const patches=new WeakMap()

@@ -1,5 +1,5 @@
-import {digitControls} from './controls.js'
-import {restProfile} from './rest-profile.js'
+import {digitControls} from './controls.ts'
+import {restProfile} from './rest-profile.ts'
 
 const sides=['left','right']
 const identityKeys=new Set(['version','left','right'])

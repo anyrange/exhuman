@@ -1,10 +1,10 @@
 // Attach the local facial hierarchy to a neutral body. Only the 27 shared
 // body names are reused. A facial joint always remains independently posed.
-import {fitDisplacements} from './alignment.js'
+import {fitDisplacements} from './alignment.ts'
 import * as T from 'three'
-import {follower} from '../portrait/surface.js'
-import {HEAD,LEFT,RIGHT,LIDS,LASH} from '../head/archive.js'
-import {headFrame} from '../head/index.js'
+import {follower} from '../portrait/surface.ts'
+import {HEAD,LEFT,RIGHT,LIDS,LASH} from '../head/archive.ts'
+import {headFrame} from '../head/index.ts'
 
 const jointMap=(body,names)=>Int32Array.from(names,n=>body.jointNames.indexOf(n))
 // The portrait follower refits its four landmarks for each expression.

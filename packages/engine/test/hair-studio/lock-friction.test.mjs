@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createLockSolver,lockDt,smoothLockSeam} from '../../src/hair-studio/locks/motion.js'
-import {followCurlAxes,maxFan,packFan} from '../../src/hair-studio/locks/friction.js'
+import {createLockSolver,lockDt,smoothLockSeam} from '../../src/hair-studio/locks/motion.ts'
+import {followCurlAxes,maxFan,packFan} from '../../src/hair-studio/locks/friction.ts'
 
 const N=24,zero={x:0,y:0,z:0},tip=N*3-3
 // X crosses the fiber. Y follows it. The surface normal is +Z. The

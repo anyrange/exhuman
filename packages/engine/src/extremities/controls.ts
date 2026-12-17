@@ -1,4 +1,4 @@
-import {addNailControls} from './nail-controls.js'
+import {addNailControls} from './nail-controls.ts'
 // Left and right DNA joints have mirrored local frames. The same signed
 // local rotation therefore creates a visually mirrored gesture.
 export const fingers=['thumb','index','middle','ring','pinky']

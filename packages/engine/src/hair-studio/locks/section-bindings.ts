@@ -1,7 +1,7 @@
-import {N,stride} from '../curves.js'
-import {localOffset} from './frames.js'
-import {sectionRisks} from './contact-bends.js'
-import {blockSize,blocksPerFiber,fiberSeed} from './view-bins.js'
+import {N,stride} from '../curves.ts'
+import {localOffset} from './frames.ts'
+import {sectionRisks} from './contact-bends.ts'
+import {blockSize,blocksPerFiber,fiberSeed} from './view-bins.ts'
 
 // Estimate the world-space error of replacing two spans by their chord.
 // Use perpendicular distance since trimming can redistribute knot spacing.

@@ -1,9 +1,9 @@
 import {libraryItems} from '../../../setup/content-catalog.mjs'
 import files from '../../../setup/pack-files.json' with {type:'json'}
-import {libraryStatus,requestContentFile} from '../platform/content.js'
+import {libraryStatus,requestContentFile} from '../platform/content.ts'
 import {nativePack,packageStatus} from '../platform/packages.js'
-import {web} from '../platform/host.js'
-import {digest} from '../platform/digest.js'
+import {web} from '../platform/host.ts'
+import {digest} from '../platform/digest.ts'
 
 export const facePackages=libraryItems.filter(item=>item.kind==='face')
 export const hairPackages=libraryItems.filter(item=>item.kind==='hairstyle')

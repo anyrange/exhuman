@@ -1,8 +1,8 @@
 // The 18 older compatibility rigs share the same neutral vertex
 // order and bone hierarchy but can have other LOD membership and RBF rules.
 // Identify *all* non-descriptor layers before relaxing the normal checks.
-import {fixedHashes} from './fixed-hashes.js'
-import {Writer} from './format.js'
+import {fixedHashes} from './fixed-hashes.ts'
+import {Writer} from './format.ts'
 
 export async function fixedIdentity(layers,table){
   if(!globalThis.crypto?.subtle)return null

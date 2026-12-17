@@ -1,5 +1,5 @@
 import {BufferAttribute,Vector3,Vector4} from 'three'
-import {previewIndexBuffer} from '../preview-index.js'
+import {previewIndexBuffer} from '../preview-index.ts'
 
 // The four cords are independent closed tubes. Always keep the crossings
 // and crests (quarter periods). Between them, bound a shortcut by the worst

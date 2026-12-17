@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {addGarmentPreset,presetRegions} from '../../src/clothing/atelier.js'
+import {addGarmentPreset,presetRegions} from '../../src/clothing/atelier.ts'
 import {
   contactRegion,damageHold,damageRegions,supportsContact,supportsTool,surfaceFamily,templates,underLayer
-} from '../../src/clothing/definitions.js'
+} from '../../src/clothing/definitions.ts'
 import {
   createGarment,editRegion,normalizeWardrobe,packWardrobe,resetRegion,setFabric,templates as wardrobeTemplates
-} from '../../src/clothing/wardrobe.js'
+} from '../../src/clothing/wardrobe.ts'
 
 test('surface selection is independent of names, with custom cuts and couture retaining precedence',()=>{
   assert.equal(templates,wardrobeTemplates)

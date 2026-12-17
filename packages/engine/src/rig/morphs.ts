@@ -1,7 +1,7 @@
-import epicTables from '../epic/tables.js'
+import epicTables from '../epic/tables.ts'
 const poses=epicTables['rig/mapping.json']
 import {gzipSync,gunzipSync} from 'fflate'
-import {LIDS,LASH} from '../head/archive.js'
+import {LIDS,LASH} from '../head/archive.ts'
 export {poses}
 export const shapeVersion=1,shapeStride=(LIDS+LASH)*3
 const header=16,bytes=header+4*shapeStride*poses.length

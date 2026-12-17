@@ -1,16 +1,16 @@
 import * as T from 'three'
 import {zipSync,strToU8,unzipSync,strFromU8} from 'fflate'
-import {stride,N,validateGroom,accentMask} from './curves.js'
-import {pigmentSampler} from './root-pigment.js'
-import {guideWidth} from './guide-width.js'
-import {bakeMotion} from './dynamics.js'
-import {download,slug} from '../app/ui.js'
-import {hairstyleBytes,hairstylePreview,validHairstyle} from '../platform/hairstyles.js'
-import {size,origin,cell} from './contact.js'
-import {decodeAsset,encodeAsset,validateGroomAsset} from './import.js'
-import {lockInput} from './locks/session.js'
-import {confirmHairExport,includeHairNotice} from './export-terms.js'
-import {hairThumbnail} from './mannequin.js'
+import {stride,N,validateGroom,accentMask} from './curves.ts'
+import {pigmentSampler} from './root-pigment.ts'
+import {guideWidth} from './guide-width.ts'
+import {bakeMotion} from './dynamics.ts'
+import {download,slug} from '../app/ui.ts'
+import {hairstyleBytes,hairstylePreview,validHairstyle} from '../platform/hairstyles.ts'
+import {size,origin,cell} from './contact.ts'
+import {decodeAsset,encodeAsset,validateGroomAsset} from './import.ts'
+import {lockInput} from './locks/session.ts'
+import {confirmHairExport,includeHairNotice} from './export-terms.ts'
+import {hairThumbnail} from './mannequin.ts'
 
 const recipeLimit=2e6,archiveLimit=130e6
 
@@ -122,7 +122,7 @@ function workspaceName(groom){
 // The old guide ribbons remain available through cards() for reference
 // tools. All user exports consume the actual cut paths and coverage bake.
 async function fittedCards(studio,look){
-  const [bake,{staticMesh}]=await Promise.all([studio.ensureLocks(),import('./locks/game.js')])
+  const [bake,{staticMesh}]=await Promise.all([studio.ensureLocks(),import('./locks/game.ts')])
   if(studio.locks!==bake)throw Error('The hairstyle changed. Export the new fit again.')
   return staticMesh(bake,studio.view.fibers,look)
 }
@@ -136,7 +136,7 @@ export async function bake(ctx,type,{onProgress,signal,target='mobile',animation
   // Every format below shares the same source check, including editable styles.
   const save=(bytes,suffix,mime)=>current()&&download(bytes,name+suffix,mime,{covered:false})
   if(type==='game'){
-    const {packageHair}=await import('./locks/package.js')
+    const {packageHair}=await import('./locks/package.ts')
     const result=await packageHair(ctx,name,onProgress,signal,{target,animation})
     if(!await save(result.bytes,(target==='mobile'?'-game':'-game-'+target)+'.zip','application/zip'))return
     ctx.notify('Game hair exported · '+target+' · '+result.clipName)
@@ -179,7 +179,7 @@ export async function bake(ctx,type,{onProgress,signal,target='mobile',animation
   files['style.json']=strToU8(JSON.stringify(recipe))
   if(type==='live'){
     const view=studio.view
-    const [locks,{runtimeZip}]=await Promise.all([studio.ensureLocks(),import('./locks/runtime.js')])
+    const [locks,{runtimeZip}]=await Promise.all([studio.ensureLocks(),import('./locks/runtime.ts')])
     if(locks!==studio.locks||studio.view!==view)throw Error('The hairstyle changed. Export the new fit again.')
     const src={...view.fibers,...lockInput(studio.base,studio.styled,view.fibers)}
     onProgress?.('Packing locks and textures')

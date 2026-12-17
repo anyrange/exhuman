@@ -1,8 +1,8 @@
-import {configure} from '../posing/poses.js'
-import {digitAngles} from '../extremities/angles.js'
-import {digitPose} from '../extremities/captured-toes.js'
-import {createFolds} from '../extremities/folds.js'
-import {createFootContact} from '../extremities/foot-contact.js'
+import {configure} from '../posing/poses.ts'
+import {digitAngles} from '../extremities/angles.ts'
+import {digitPose} from '../extremities/captured-toes.ts'
+import {createFolds} from '../extremities/folds.ts'
+import {createFootContact} from '../extremities/foot-contact.ts'
 
 const frames=4655,fps=30,length=(frames-1)/fps
 export const sitting={label:'Sitting · foot motion',frames,fps,length,body:true,seated:true}

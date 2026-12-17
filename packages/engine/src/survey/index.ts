@@ -1,7 +1,7 @@
-import { survey, surveyTargets } from './targets.js'
-import { sections, frame, point, sub, mid, mul, dot, unit, dist, extremum } from './slices.js'
-import { measureFoot } from './foot.js'
-export { survey, surveyTargets, sources } from './targets.js'
+import { survey, surveyTargets } from './targets.ts'
+import { sections, frame, point, sub, mid, mul, dot, unit, dist, extremum } from './slices.ts'
+import { measureFoot } from './foot.ts'
+export { survey, surveyTargets, sources } from './targets.ts'
 
 export function measureSurvey(b, m, { space = 'posed', diagnostics } = {}) {
   if (space === 'bind') m = { positions: m.restPositions ?? m.positions, joints: m.restJoints ?? m.joints }

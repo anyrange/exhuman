@@ -1,9 +1,9 @@
 import * as T from 'three'
-import {diameter,irisCentre} from './iris.js'
-import {cornea} from './cornea.js'
-import {Surface,PI,sin,min,max,lerp,smooth,sq,random,path} from './surface.js'
-import {createBrows} from './brows.js'
-import {lashTop,lashBottom} from './pigment.js'
+import {diameter,irisCentre} from './iris.ts'
+import {cornea} from './cornea.ts'
+import {Surface,PI,sin,min,max,lerp,smooth,sq,random,path} from './surface.ts'
+import {createBrows} from './brows.ts'
+import {lashTop,lashBottom} from './pigment.ts'
 
 const eyeRadius=diameter/2
 

@@ -2,7 +2,7 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {mkdir,readFile} from 'node:fs/promises'
-import {appendBlock,readZmod} from '../../src/clothing/wardrobe-zmod.js'
+import {appendBlock,readZmod} from '../../src/clothing/wardrobe-zmod.ts'
 const file=process.env.ZMOD
 if(!file)throw Error('Set ZMOD to a local .zmod file.')
 const second=process.env.ZMOD_APPEND

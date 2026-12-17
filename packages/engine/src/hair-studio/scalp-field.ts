@@ -1,4 +1,4 @@
-import {smooth} from '../math/mesh.js'
+import {smooth} from '../math/mesh.ts'
 
 export const earColliders=[[-.079,1.588,.002,.016,.035,.022],[.079,1.588,.002,.016,.035,.022]]
 

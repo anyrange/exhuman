@@ -7,7 +7,7 @@ import {chromium} from 'playwright-core'
 
 if(process.env.HAIR_BROWSER==='1')test('hair creation panel',async t=>{
   const entry=await build({
-    entryPoints:['src/hair-studio/create.js'],external:['*/storage.js'],
+    entryPoints:['src/hair-studio/create.js'],external:['*/storage.ts'],
     format:'esm',bundle:true,write:false,loader:{'.css':'empty'}
   })
   const browser=await chromium.launch({channel:'chrome',headless:true})
@@ -19,7 +19,7 @@ if(process.env.HAIR_BROWSER==='1')test('hair creation panel',async t=>{
     const path=new URL(route.request().url()).pathname
     if(path==='/')return route.fulfill({body:'<title>Hair</title>',contentType:'text/html'})
     if(path==='/create.js')return route.fulfill({body:entry.outputFiles[0].text,contentType:'text/javascript'})
-    if(path.endsWith('/storage.js'))return route.fulfill({contentType:'text/javascript',body:`
+    if(path.endsWith('/storage.ts'))return route.fulfill({contentType:'text/javascript',body:`
       export function saveAsset(bytes){const id=crypto.randomUUID();assets.set(id,bytes);return {id}}
       export function getAsset(id){if(!assets.has(id))throw Error('Missing');return assets.get(id)}
     `})

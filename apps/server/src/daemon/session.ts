@@ -186,7 +186,7 @@ export class Session {
       throw new ExhError('engine_error', `The editor failed to start: ${message}`)
     }
     const tHook = Date.now()
-    await this.page.evaluate(`import('/src/automation/headless.js').then(m => { m.install(window.exh); return true })`)
+    await this.page.evaluate(`import('/src/automation/headless.ts').then(m => { m.install(window.exh); return true })`)
     this.status = 'ready'
     this.crashReason = ''
     this.lastState = await this.readState()

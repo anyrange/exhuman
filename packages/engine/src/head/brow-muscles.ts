@@ -1,5 +1,5 @@
-import {folded} from '../precision/solve/step.js'
-import {HEAD} from './archive.js'
+import {folded} from '../precision/solve/step.ts'
+import {HEAD} from './archive.ts'
 
 // Reduced quasi-static model. Fibres attach to landmarks on the fitted
 // neutral head. Their shortening is projected onto measured joint actions,

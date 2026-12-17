@@ -1,8 +1,8 @@
-import {createLockSolver,lockDt} from './motion.js'
-import {packFan} from './friction.js'
-import {shakeForce} from '../dynamics.js'
-import {fromContact} from '../contact.js'
-import {fromScalp} from '../scalp-field.js'
+import {createLockSolver,lockDt} from './motion.ts'
+import {packFan} from './friction.ts'
+import {shakeForce} from '../dynamics.ts'
+import {fromContact} from '../contact.ts'
+import {fromScalp} from '../scalp-field.ts'
 
 // The sample uses the very same impulse, scalp and dressed field as Shake.
 // Bake in portrait space. Applying the head transform again would double it.

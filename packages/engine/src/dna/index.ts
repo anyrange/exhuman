@@ -1,15 +1,15 @@
 // Offline body DNA assembly. All skin, pose and shape data are
 // generated locally from the matching body rig. No upload or native bridge.
-import {projectedState} from '../epic/projection.js'
-import {assembly} from './archive.js'
-import {Reader,assemble,directory,descriptor,writeDescriptor,fileBytes,requireDNA,equalBytes} from './format.js'
-import {readDefinition,writeDefinition,writeBehavior,checkBehavior} from './rig.js'
-import {writeGeometry,readGeometry} from './geometry.js'
-import {metadata,restore,displayName} from './state.js'
-import {createIdentity,retainNative,preservedLayers,exportedSkin} from './identity.js'
-import {fixedIdentity} from './compatibility.js'
-import {compatiblePosedRBF} from '../conform/custom/posed-rbf.js'
-import {readPosedBehavior} from './posed-rig.js'
+import {projectedState} from '../epic/projection.ts'
+import {assembly} from './archive.ts'
+import {Reader,assemble,directory,descriptor,writeDescriptor,fileBytes,requireDNA,equalBytes} from './format.ts'
+import {readDefinition,writeDefinition,writeBehavior,checkBehavior} from './rig.ts'
+import {writeGeometry,readGeometry} from './geometry.ts'
+import {metadata,restore,displayName} from './state.ts'
+import {createIdentity,retainNative,preservedLayers,exportedSkin} from './identity.ts'
+import {fixedIdentity} from './compatibility.ts'
+import {compatiblePosedRBF} from '../conform/custom/posed-rbf.ts'
+import {readPosedBehavior} from './posed-rig.ts'
 
 // Cheap routing check before loading either assembly archive. The actual
 // importers still verify every layer, hierarchy and topology independently.

@@ -1,5 +1,5 @@
-import {allPresets} from '../head/catalog.js'
-import {select} from './ui.js'
+import {allPresets} from '../head/catalog.ts'
+import {select} from './ui.ts'
 
 // Show a saved identity without offering it as a new preset or blend source.
 export function faceSelect(label,choices,id,change){

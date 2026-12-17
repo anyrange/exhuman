@@ -1,5 +1,5 @@
 import {Vector4} from 'three'
-import {materialSlot,setSlot,slotUniforms} from './material-slots.js'
+import {materialSlot,setSlot,slotUniforms} from './material-slots.ts'
 
 export function slotSurface(){
   const uniforms={...slotUniforms('Face','Body'),slotGains:{value:new Vector4(1,1,1,1)}}

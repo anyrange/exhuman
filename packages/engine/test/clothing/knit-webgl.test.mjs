@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright-core'
-import {knitCoverage} from '../../src/clothing/shader-settings.js'
+import {knitCoverage} from '../../src/clothing/shader-settings.ts'
 
 if(process.env.CLOTH_WEBGL==='1')test('revised sheerness, reverse face and cast shadow agree on lift and damage',async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true})

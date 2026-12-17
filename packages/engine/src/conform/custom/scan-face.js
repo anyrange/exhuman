@@ -1,9 +1,9 @@
 import {Matrix3,Quaternion,Vector3} from 'three'
-import {HEAD,JOINTS} from '../../head/archive.js'
-import {normals} from '../../math/mesh.js'
-import {readFaceFitModel} from '../face-fit-model.js'
-import {projectRegions} from '../face-projection.js'
-import {applySkin} from '../fit-skeleton.js'
+import {HEAD,JOINTS} from '../../head/archive.ts'
+import {normals} from '../../math/mesh.ts'
+import {readFaceFitModel} from '../face-fit-model.ts'
+import {projectRegions} from '../face-projection.ts'
+import {applySkin} from '../fit-skeleton.ts'
 import {schedule} from './config.js'
 
 function startRegions(patches,seed){

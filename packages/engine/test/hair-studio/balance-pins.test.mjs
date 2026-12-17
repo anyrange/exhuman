@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {balancePins} from '../../src/hair-studio/balance-pins.js'
-import {N,stride,settings,style,validateGroom} from '../../src/hair-studio/curves.js'
-import {dt,shakeForce,simulate} from '../../src/hair-studio/dynamics.js'
+import {N,stride,settings,style,validateGroom} from '../../src/hair-studio/curves.ts'
+import {dt,shakeForce,simulate} from '../../src/hair-studio/dynamics.ts'
 
 const line=(a,b)=>t=>a.map((v,i)=>v+t*(b[i]-v))
 const paths=[

@@ -1,10 +1,10 @@
-import {profileField} from './profile.js'
-import { shapeNeck } from './neck.js'
+import {profileField} from './profile.ts'
+import { shapeNeck } from './neck.ts'
 // Apply optional measurement offsets to the skeleton and skin before posing.
 // Displacements are in millimetres.
-import { smooth, extent, normals } from '../math/mesh.js'
-import { tapeSamples, readMeasures } from '../epic/tapes.js'
-import { point, unit, sub, cross } from './slices.js'
+import { smooth, extent, normals } from '../math/mesh.ts'
+import { tapeSamples, readMeasures } from '../epic/tapes.ts'
+import { point, unit, sub, cross } from './slices.ts'
 
 const bell = (x, c, r) => smooth(r, 0, Math.abs(x - c))
 function handFrame(data, rest, suffix) {

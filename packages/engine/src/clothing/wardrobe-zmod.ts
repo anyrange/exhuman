@@ -1,8 +1,8 @@
 // Import a .zmod block as editable 2D pattern pieces. The user can arrange
 // the pieces and sew any open edges after import.
-import {createGarment} from './wardrobe.js'
-import {validatePattern} from './pattern.js'
-import {fields,fieldList,extractRecord,physicalRecord,physicalPreview} from './wardrobe-zfab.js'
+import {createGarment} from './wardrobe.ts'
+import {validatePattern} from './pattern.ts'
+import {fields,fieldList,extractRecord,physicalRecord,physicalPreview} from './wardrobe-zfab.ts'
 
 const text=new TextDecoder()
 const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength)

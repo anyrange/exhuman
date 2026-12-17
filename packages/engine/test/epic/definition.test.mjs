@@ -4,11 +4,11 @@ import {existsSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {rig} from '../support/shape.mjs'
 import {epicRoot} from '../../../setup/epic-paths.mjs'
-import {definitionPreview,prepareDefinition,athleticKey} from '../../src/epic/definition.js'
-import {loadEpicPresets} from '../../src/presets/epic.js'
-import {bindRuntime,stateFor} from '../../src/app/runtime.js'
-import {normalizeProject} from '../../src/app/storage.js'
-import {calculate} from '../../src/app/models.js'
+import {definitionPreview,prepareDefinition,athleticKey} from '../../src/epic/definition.ts'
+import {loadEpicPresets} from '../../src/presets/epic.ts'
+import {bindRuntime,stateFor} from '../../src/app/runtime.ts'
+import {normalizeProject} from '../../src/app/storage.ts'
+import {calculate} from '../../src/app/models.ts'
 
 const path=join(epicRoot,'BodySources','Athletic.body')
 const local={skip:!existsSync(path)}

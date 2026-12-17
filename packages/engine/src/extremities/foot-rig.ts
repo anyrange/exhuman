@@ -1,11 +1,11 @@
 // Surface hinges for DNA meshes whose lesser toes have only two native
 // phalanges. All bands follow vertex identity, including in a rolled pose.
 import {Quaternion,Vector3} from 'three'
-import {smooth,clamp} from '../math/mesh.js'
-import {toes,controlsFor} from './controls.js'
-import {createNailMask} from './nails.js'
-import {createToeSurfaceContact,webLimit} from './toe-contact.js'
-import {createFootContact} from './foot-contact.js'
+import {smooth,clamp} from '../math/mesh.ts'
+import {toes,controlsFor} from './controls.ts'
+import {createNailMask} from './nails.ts'
+import {createToeSurfaceContact,webLimit} from './toe-contact.ts'
+import {createFootContact} from './foot-contact.ts'
 
 const rad=Math.PI/180
 const bell=x=>Math.exp(-x*x)

@@ -1,10 +1,10 @@
 // Map anatomical controls to the fitted DNA skeleton and the welded surface.
 // Prefixes include half-angle, joint-pad and tendon helper bones.
 import {Quaternion,Vector3} from 'three'
-import {clamp,smooth,topology,normals} from '../math/mesh.js'
-import {fingerProportions,fingerSections,thumbWeb} from './finger-shape.js'
-import {toeSections} from './toe-sections.js'
-import {controlsFor,digitControls,fingers,toes} from './controls.js'
+import {clamp,smooth,topology,normals} from '../math/mesh.ts'
+import {fingerProportions,fingerSections,thumbWeb} from './finger-shape.ts'
+import {toeSections} from './toe-sections.ts'
+import {controlsFor,digitControls,fingers,toes} from './controls.ts'
 
 const bell=(v,c,r)=>Math.exp(-((v-c)**2)/(r*r))
 const band=(v,a,b,c,d)=>smooth(a,b,v)*smooth(d,c,v)

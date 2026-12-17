@@ -1,5 +1,5 @@
 import {Quaternion,Vector3} from 'three'
-import {smooth} from '../math/mesh.js'
+import {smooth} from '../math/mesh.ts'
 
 // The direction back to the elbow in the hand frame measures actual wrist
 // bend, including a base pose or animation. Ignore rigid motion of the arm.

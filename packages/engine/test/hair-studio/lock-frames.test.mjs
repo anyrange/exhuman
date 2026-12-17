@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
-import {N,stride,preset} from '../../src/hair-studio/curves.js'
-import {buildFrames,transportFrames,localOffset,worldPoint} from '../../src/hair-studio/locks/frames.js'
+import {N,stride,preset} from '../../src/hair-studio/curves.ts'
+import {buildFrames,transportFrames,localOffset,worldPoint} from '../../src/hair-studio/locks/frames.ts'
 
 function fixture(count,fn,cut='custom'){
   const out=new Float32Array(count*stride)

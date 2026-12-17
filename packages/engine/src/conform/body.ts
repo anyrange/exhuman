@@ -1,7 +1,7 @@
-import {fitTemplate} from './fit.js'
-import {writeDNA} from '../epic/package-writer.js'
-import {readIdentity} from '../epic/identity-files.js'
-import {project,faceSettings} from '../app/models.js'
+import {fitTemplate} from './fit.ts'
+import {writeDNA} from '../epic/package-writer.ts'
+import {readIdentity} from '../epic/identity-files.ts'
+import {project,faceSettings} from '../app/models.ts'
 
 export function rigFromFile(b,mesh){
   const map=mesh?.joints

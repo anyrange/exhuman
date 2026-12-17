@@ -1,5 +1,5 @@
-import {hairline} from './scalp.js'
-import {abs,max,min,pow,lerp,smooth,spot,bell,sin,PI} from './surface.js'
+import {hairline} from './scalp.ts'
+import {abs,max,min,pow,lerp,smooth,spot,bell,sin,PI} from './surface.ts'
 
 // The upper and lower vermilion meet the surrounding skin on different
 // anatomical edge loops. Use their true contours even at the mouth corners.

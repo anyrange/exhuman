@@ -1,5 +1,5 @@
 import {Frustum,Sphere,Matrix4,Vector4} from 'three'
-import {previewIndexBuffer} from './preview-index.js'
+import {previewIndexBuffer} from './preview-index.ts'
 
 export function choosePatch(patch,pixelsPerMetre,limit){
   const {levels,level=-1}=patch
@@ -90,7 +90,7 @@ export function previewGeometry(redraw){
     const geo=mesh.geometry,{position,normal,uv}=geo.attributes
     if(!normal||!geo.groups.length)return
     if(!worker){
-      worker=new Worker(new URL('./preview-patches-worker.js',import.meta.url),{type:'module',name:'Garment detail'})
+      worker=new Worker(new URL('./preview-patches-worker.ts',import.meta.url),{type:'module',name:'Garment detail'})
       worker.onerror=e=>{
         console.warn('Using original garment geometry',e.message)
         failed=true;pending=null;worker.terminate()

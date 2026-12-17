@@ -1,7 +1,7 @@
-import {readRuntime} from './package-reader.js'
-import {readEpic} from './archive.js'
-import {createNativeBody} from './native.js'
-import {createShape} from './shape.js'
+import {readRuntime} from './package-reader.ts'
+import {readEpic} from './archive.ts'
+import {createNativeBody} from './native.ts'
+import {createShape} from './shape.ts'
 
 let native,gesture,fitter
 self.onmessage=async({data})=>{

@@ -1,5 +1,5 @@
-import {validExposure,validBindings} from './view-bins.js'
-import {bakeStorage,loadLocks,saveLocks} from './cache.js'
+import {validExposure,validBindings} from './view-bins.ts'
+import {bakeStorage,loadLocks,saveLocks} from './cache.ts'
 
 async function prepare({input,key,rebuild}){
   const progress=value=>self.postMessage({progress:value})
@@ -16,7 +16,7 @@ async function prepare({input,key,rebuild}){
   const cached=!!bake
   if(!cached){
     progress(.06)
-    const {buildLocks}=await import('./build.js')
+    const {buildLocks}=await import('./build.ts')
     bake=buildLocks(input,progress)
   }
   const {buffers,bytes}=bakeStorage(bake)

@@ -1,6 +1,6 @@
 import {Euler} from 'three'
-import {principalQuaternion,addRotation} from '../conform/alignment.js'
-import {blendPatch,projectRegions} from '../conform/face-projection.js'
+import {principalQuaternion,addRotation} from '../conform/alignment.ts'
+import {blendPatch,projectRegions} from '../conform/face-projection.ts'
 
 const rad=180/Math.PI
 const modes=['proportions','features','both']

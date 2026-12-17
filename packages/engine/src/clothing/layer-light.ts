@@ -1,6 +1,6 @@
 import {Box3,BufferAttribute,DynamicDrawUsage,Vector3} from 'three'
-import {normals as vertexNormals} from '../math/mesh.js'
-import {nightPresets} from '../content/night.js'
+import {normals as vertexNormals} from '../math/mesh.ts'
+import {nightPresets} from '../content/night.ts'
 
 // Order by construction, not by draw order. The skirt shades the upper leg,
 // for instance, even when transparent hosiery is drawn last. The lengths are

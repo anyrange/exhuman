@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {rig} from '../support/shape.mjs'
-import {project,calculate} from '../../src/app/models.js'
-import {applyPetiteFit} from '../../src/survey/petite-fit.js'
-import {addGarment,createWardrobe} from '../../src/clothing/wardrobe.js'
-import {createLayer} from '../../src/clothing/layers.js'
+import {project,calculate} from '../../src/app/models.ts'
+import {applyPetiteFit} from '../../src/survey/petite-fit.ts'
+import {addGarment,createWardrobe} from '../../src/clothing/wardrobe.ts'
+import {createLayer} from '../../src/clothing/layers.ts'
 
 const body=await rig()
 const state=applyPetiteFit(project('asian'))
@@ -14,7 +14,7 @@ for(const type of ['suntunic','sunveil'])addGarment(state.wardrobe,type)
 const model=calculate(body,state)
 
 test('a single uncut rectangular shawl frames both sides of the eye gap with the same long edge',async()=>{
-  const {cutCouture}=await import('../../src/clothing/couture-cut.js')
+  const {cutCouture}=await import('../../src/clothing/couture-cut.ts')
   const item=state.wardrobe.items.find(i=>i.type==='sunveil')
   const cut=cutCouture(body,model,item)
   const [sheet]=cut.sheets.filter(s=>s.region==='scarf')
@@ -55,8 +55,8 @@ test('a single uncut rectangular shawl frames both sides of the eye gap with the
 })
 
 test('a cached shawl keeps the live continuous colour across the cheek and shoulder',async t=>{
-  const {encodePreview}=await import('../../src/motion/preview-encode.js')
-  const {openPreview}=await import('../../src/motion/preview-cache.js')
+  const {encodePreview}=await import('../../src/motion/preview-encode.ts')
+  const {openPreview}=await import('../../src/motion/preview-cache.ts')
   const item=structuredClone(state.wardrobe.items.find(i=>i.type==='sunveil'))
   const garment=createLayer(body,item,model,0,()=>model)
   t.after(()=>garment.dispose())
@@ -83,9 +83,9 @@ test('a cached shawl keeps the live continuous colour across the cheek and shoul
 })
 
 test('the same wrap reacts to a change in support without changing its flat dimensions',async()=>{
-  const {cutCouture}=await import('../../src/clothing/couture-cut.js')
-  const {clothSheet}=await import('../../src/clothing/cloth-sheet.js')
-  const {shawlLinks}=await import('../../src/clothing/shawl-solve.js')
+  const {cutCouture}=await import('../../src/clothing/couture-cut.ts')
+  const {clothSheet}=await import('../../src/clothing/cloth-sheet.ts')
+  const {shawlLinks}=await import('../../src/clothing/shawl-solve.ts')
   const {Vector3,Quaternion}=await import('three')
   const item=state.wardrobe.items.find(i=>i.type==='sunveil')
   const cut=cutCouture(body,model,item)
@@ -132,7 +132,7 @@ test('the same wrap reacts to a change in support without changing its flat dime
 })
 
 test('the translucent flounce and train share a sewn edge on one simulation grid',async()=>{
-  const {cutCouture}=await import('../../src/clothing/couture-cut.js')
+  const {cutCouture}=await import('../../src/clothing/couture-cut.ts')
   const cut=cutCouture(body,model,state.wardrobe.items.find(i=>i.type==='sunveil'))
   const panels=cut.sheets.filter(s=>s.region==='train'||s.region==='chiffon')
   assert.equal(panels.length,1)

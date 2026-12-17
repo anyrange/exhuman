@@ -1,4 +1,4 @@
-import {HEAD,JOINTS} from './archive.js'
+import {HEAD,JOINTS} from './archive.ts'
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 

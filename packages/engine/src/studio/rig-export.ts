@@ -1,13 +1,13 @@
-import {portableTangents,shapeNormals} from '../rig/surface.js'
-import {neutralStockings,stockingBinder,visibleGarments,garmentReport,isFittedStocking} from '../rig/garments.js'
-import {bakeDental} from '../portrait/head-material.js'
-import {portableNailFilm} from '../extremities/finger-nail-film.js'
+import {portableTangents,shapeNormals} from '../rig/surface.ts'
+import {neutralStockings,stockingBinder,visibleGarments,garmentReport,isFittedStocking} from '../rig/garments.ts'
+import {bakeDental} from '../portrait/head-material.ts'
+import {portableNailFilm} from '../extremities/finger-nail-film.ts'
 import * as T from 'three'
-import {applySkin4} from '../math/mesh.js'
-import {exportGeometry,bakeOutfit} from './bake.js'
-import {withTearPixels} from '../clothing/tear-render.js'
-import {epicExportNotice,lipDetailNotice} from '../app/export-notice.js'
-import {garmentBinder,garmentCoverage,garmentMaterials,garmentOwner,garmentName,compactGarment,refineExportSurface} from '../clothing/export.js'
+import {applySkin4} from '../math/mesh.ts'
+import {exportGeometry,bakeOutfit} from './bake.ts'
+import {withTearPixels} from '../clothing/tear-render.ts'
+import {epicExportNotice,lipDetailNotice} from '../app/export-notice.ts'
+import {garmentBinder,garmentCoverage,garmentMaterials,garmentOwner,garmentName,compactGarment,refineExportSurface} from '../clothing/export.ts'
 
 // Transform each world-space bind into a local transform without assuming
 // storage order. The exported pose is the bind pose, preserving sculpt and
@@ -185,14 +185,14 @@ export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarment
   let assembly,stats
   const b=stage.figure.body,m=stage.model
   if(rig){
-    const [{joinRig},{reduceWeights}]=await Promise.all([import('../rig/combined.js'),import('../rig/reduce.js')])
+    const [{joinRig},{reduceWeights}]=await Promise.all([import('../rig/combined.ts'),import('../rig/reduce.ts')])
     assembly=joinRig(posedRig(b,m),b,m,rig.state.head)
     if(rig.multi){
-      const {multiWeightLayout}=await import('../rig/multi.js')
+      const {multiWeightLayout}=await import('../rig/multi.ts')
       assembly.multi=multiWeightLayout(assembly,b,m)
       stats={changed:0}
     }else{
-      const {bodyMotionBasis,motionMetric}=await import('../rig/body-fit.js')
+      const {bodyMotionBasis,motionMetric}=await import('../rig/body-fit.ts')
       await rig.progress?.('Reading motion samples…')
       const basis=await bodyMotionBasis(b,m,rig.state,t=>rig.progress?.('Sampling body motion · '+Math.round(t*100)+'%'))
       const metric=motionMetric(assembly,m,basis)
@@ -207,7 +207,7 @@ export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarment
   try{
     const animations=[]
     if(rig){
-      const {animation,shapeReel}=await import('../rig/animation.js')
+      const {animation,shapeReel}=await import('../rig/animation.ts')
       if(rig.motion)animations.push(await animation(assembly,b,m,rig.state,rig.motion,(f,n)=>rig.progress?.('Sampling motion · '+(f+1)+' / '+n)))
       if(rig.reel&&rig.shapes?.length)animations.push(shapeReel(out))
       out.userData.exhuman={version:1,units:'metres',bind:'A',...assembly.stats,optimized:stats.changed,
@@ -224,7 +224,7 @@ export async function glb(stage,title,resolution,rig,{state=rig?.state,onGarment
     }))
     const bytes=new Uint8Array(await exporter.parseAsync(out,{binary:true,onlyVisible:true,trs:true,animations}))
     if(!rig)return bytes
-    const {compactGlb}=await import('../rig/sparse.js')
+    const {compactGlb}=await import('../rig/sparse.ts')
     return compactGlb(bytes)
   }finally{dispose()}
 }

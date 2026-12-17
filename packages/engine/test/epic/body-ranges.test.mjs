@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {rig,read} from '../support/shape.mjs'
-import {loadEpicPresets} from '../../src/presets/epic.js'
-import {bodyGroups,defaultRanges} from '../../src/epic/ranges.js'
-import {project,calculate} from '../../src/app/models.js'
-import {normalizeProject} from '../../src/app/storage.js'
-import {stateFor} from '../../src/app/runtime.js'
+import {loadEpicPresets} from '../../src/presets/epic.ts'
+import {bodyGroups,defaultRanges} from '../../src/epic/ranges.ts'
+import {project,calculate} from '../../src/app/models.ts'
+import {normalizeProject} from '../../src/app/storage.ts'
+import {stateFor} from '../../src/app/runtime.ts'
 import {blendPoint} from '../../src/app/blend.js'
-import {legacyDetail} from '../../src/survey/legacy.js'
+import {legacyDetail} from '../../src/survey/legacy.ts'
 const b=await rig()
 const native=await b.enableReference()
 const library=await loadEpicPresets(b)

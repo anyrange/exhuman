@@ -1,32 +1,32 @@
-import {pinnedVertices} from './sculpt.js'
-import {createCoupling} from './coupling.js'
-import {createWeld} from './weld.js'
-import {headFrame as frame} from './projection.js'
-import {shapeCrowns,styleSmile} from './dental-identity.js'
-import {toothWeights} from './teeth.js'
-import {dentalChannels,dentalParameters} from './dental.js'
-import {neckBlend} from './neck.js'
-import {createSupport} from './support.js'
-import {jawFit} from './jaw.js'
-import {smileCorrective} from './smile.js'
-import {createRegions,applyTransformEdit} from './regions.js'
-import {bindFaceModel} from '../conform/face-projection.js'
-import {createDmt} from './dmt.js'
-import {enableHandleMath} from './handle-math.js'
-import {makeStrokeTool} from './strokes.js'
-import {ocularFit} from './ocular.js'
-import {precisionLayer,lidClosure} from './precision.js'
-import {smoothingLayer} from './smoothing.js'
-import {createAnatomy} from './anatomy.js'
-import {readHead,HEAD,JOINTS,LEFT,RIGHT,LIDS} from './archive.js'
-import {readLibrary,registerNeutral as storeNeutral,nativeIdentity,importedNeutral} from './library.js'
-import {markerSet,measurements} from './landmarks.js'
-import {createIdentity,shapeDelta,registerPreset} from './identity.js'
-import {createRelief} from './relief.js'
-import {browMechanics,browMuscles} from './brow-muscles.js'
-import {createTissue} from './tissue/index.js'
-import {createRig,expressionMap,fittedBind,evaluateChannels} from './rig.js'
-import {controls,expressions,expressionPresets,allExpressionPresets,lashes,teethControls,presets,allPresets} from './catalog.js'
+import {pinnedVertices} from './sculpt.ts'
+import {createCoupling} from './coupling.ts'
+import {createWeld} from './weld.ts'
+import {headFrame as frame} from './projection.ts'
+import {shapeCrowns,styleSmile} from './dental-identity.ts'
+import {toothWeights} from './teeth.ts'
+import {dentalChannels,dentalParameters} from './dental.ts'
+import {neckBlend} from './neck.ts'
+import {createSupport} from './support.ts'
+import {jawFit} from './jaw.ts'
+import {smileCorrective} from './smile.ts'
+import {createRegions,applyTransformEdit} from './regions.ts'
+import {bindFaceModel} from '../conform/face-projection.ts'
+import {createDmt} from './dmt.ts'
+import {enableHandleMath} from './handle-math.ts'
+import {makeStrokeTool} from './strokes.ts'
+import {ocularFit} from './ocular.ts'
+import {precisionLayer,lidClosure} from './precision.ts'
+import {smoothingLayer} from './smoothing.ts'
+import {createAnatomy} from './anatomy.ts'
+import {readHead,HEAD,JOINTS,LEFT,RIGHT,LIDS} from './archive.ts'
+import {readLibrary,registerNeutral as storeNeutral,nativeIdentity,importedNeutral} from './library.ts'
+import {markerSet,measurements} from './landmarks.ts'
+import {createIdentity,shapeDelta,registerPreset} from './identity.ts'
+import {createRelief} from './relief.ts'
+import {browMechanics,browMuscles} from './brow-muscles.ts'
+import {createTissue} from './tissue/index.ts'
+import {createRig,expressionMap,fittedBind,evaluateChannels} from './rig.ts'
+import {controls,expressions,expressionPresets,allExpressionPresets,lashes,teethControls,presets,allPresets} from './catalog.ts'
 
 export {controls,expressions,expressionPresets,lashes,teethControls,presets}
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -95,7 +95,7 @@ export async function loadHead(data,options={}){
   let weld,recipe,picker
   async function enablePicking(){
     if(!picker){
-      const {createPicker}=await import('./picking.js')
+      const {createPicker}=await import('./picking.ts')
       picker=await createPicker(data.anchor,data.triangles,db)
     }
     return picker
@@ -107,7 +107,7 @@ export async function loadHead(data,options={}){
     return preparingCreator
   }
   async function prepareCreator(){
-    const {readFaceFitModel}=await import('../conform/face-fit-model.js')
+    const {readFaceFitModel}=await import('../conform/face-fit-model.ts')
     const [model]=await Promise.all([readFaceFitModel(),enableHandleMath()])
     const projection=bindFaceModel(db,model)
     db.regions=createRegions(projection,db)
@@ -162,13 +162,13 @@ export async function loadHead(data,options={}){
   // expression, eyelash style or dental variant enters the shape.
   async function archiveFace(settings){
     await enableCreator()
-    const {encodeFace}=await import('../state/face.js')
+    const {encodeFace}=await import('../state/face.ts')
     fit(settings)
     return encodeFace(db,patches,delta,listing.markers(settings),settings)
   }
   async function openFaceState(id,state){
     await enableCreator()
-    const {decodeFace}=await import('../state/face.js')
+    const {decodeFace}=await import('../state/face.ts')
     const entry=decodeFace(db,id,state)
     db.identities.set(id,entry)
     identityKey=geometryKey=shapeKey=infoKey=undefined

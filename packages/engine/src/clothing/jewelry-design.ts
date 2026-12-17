@@ -1,5 +1,5 @@
-import {jewelry} from './definitions.js'
-import {back,mandrelRadius as R} from '../content/accessories.js'
+import {jewelry} from './definitions.ts'
+import {back,mandrelRadius as R} from '../content/accessories.ts'
 
 // The same unrolled strips drive mesh generation, previews and contact shadows.
 export function jewelryPattern({bands,paths},strip){

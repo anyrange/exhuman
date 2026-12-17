@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {compactContacts} from '../../src/hair-studio/follower-contact.js'
-import {settings,N,stride} from '../../src/hair-studio/curves.js'
-import {strands} from '../../src/hair-studio/render.js'
-import {simulate,dt,shakeForce} from '../../src/hair-studio/dynamics.js'
-import {previewDecoder} from '../../src/motion/preview-decode.js'
-import {openPreview} from '../../src/motion/preview-cache.js'
+import {compactContacts} from '../../src/hair-studio/follower-contact.ts'
+import {settings,N,stride} from '../../src/hair-studio/curves.ts'
+import {strands} from '../../src/hair-studio/render.ts'
+import {simulate,dt,shakeForce} from '../../src/hair-studio/dynamics.ts'
+import {previewDecoder} from '../../src/motion/preview-decode.ts'
+import {openPreview} from '../../src/motion/preview-cache.ts'
 
 const points=N*150,size=Math.ceil(points/1024)*4096
 const body={anchor:Float32Array.of(0,0,0,1,0,0,0,1,0),triangles:Uint32Array.of(0,1,2)}

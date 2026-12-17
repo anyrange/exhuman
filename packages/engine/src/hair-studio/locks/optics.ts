@@ -1,6 +1,6 @@
-import {N,stride} from '../curves.js'
-import {bakeSheen} from './optics-sheen.js'
-export {neutralSheen} from './optics-sheen.js'
+import {N,stride} from '../curves.ts'
+import {bakeSheen} from './optics-sheen.ts'
+export {neutralSheen} from './optics-sheen.ts'
 
 // Bake light reach in the fitted lock's own frame. A voxel stores projected
 // fiber area / voxel face area. The reference extinction width represents

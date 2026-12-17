@@ -1,6 +1,6 @@
-import {readRuntime} from '../epic/package-reader.js'
-import epicTables from '../epic/tables.js'
-import {createDentalModel,jointValues} from './dental-model.js'
+import {readRuntime} from '../epic/package-reader.ts'
+import epicTables from '../epic/tables.ts'
+import {createDentalModel,jointValues} from './dental-model.ts'
 import {gunzipSync} from 'fflate'
 const info=epicTables['head/dental-model.json'],dimensions=1198
 let init,runtime

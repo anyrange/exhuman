@@ -1,7 +1,7 @@
-import {localFetch} from '../platform/companion.js'
-import {garmentURL,rememberOptimizer} from './cloth-host.js'
-import {usesPulloverGrid} from './definitions.js'
-import {cachedSolve} from './solve-cache.js'
+import {localFetch} from '../platform/companion.ts'
+import {garmentURL,rememberOptimizer} from './cloth-host.ts'
+import {usesPulloverGrid} from './definitions.ts'
+import {cachedSolve} from './solve-cache.ts'
 
 // Both NeDO services emit progress lines followed by one result. Keep
 // ordinary JSON support for clients and services without progress.

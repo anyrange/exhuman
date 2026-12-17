@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {N,stride,settings,smoothLongLocks,combCrown,style,children,validateGroom} from '../../src/hair-studio/curves.js'
-import {strands} from '../../src/hair-studio/render.js'
+import {N,stride,settings,smoothLongLocks,combCrown,style,children,validateGroom} from '../../src/hair-studio/curves.ts'
+import {strands} from '../../src/hair-studio/render.ts'
 
 function traces(){
   const a=new Float32Array(6*stride)

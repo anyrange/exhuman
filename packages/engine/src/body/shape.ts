@@ -1,4 +1,4 @@
-import { smooth } from './regions.js'
+import { smooth } from './regions.ts'
 
 const bell = (x, c, r) => smooth(r, 0, Math.abs(x - c))
 

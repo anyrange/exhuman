@@ -1,9 +1,9 @@
 import {Group} from 'three'
-import {createTailored} from './tailor.js'
-import {contactLimit} from './ease.js'
-import {createSatin} from './satin.js'
-import {createWrap} from './wrap.js'
-import {loadGarment,readLocalGLB} from './import.js'
+import {createTailored} from './tailor.ts'
+import {contactLimit} from './ease.ts'
+import {createSatin} from './satin.ts'
+import {createWrap} from './wrap.ts'
+import {loadGarment,readLocalGLB} from './import.ts'
 
 export const wardrobeItems={
   outer:[{id:'none',name:'No outer layer'},{id:'warmup',name:'Warm-up jacket'}],

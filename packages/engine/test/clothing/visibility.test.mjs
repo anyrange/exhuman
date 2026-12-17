@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {hasClothing} from '../../src/clothing/visibility.js'
+import {hasClothing} from '../../src/clothing/visibility.ts'
 
 test('Only an equipped import with an attached mesh enables clothing',()=>{
   for(const slot of ['outer','bottom','head']){

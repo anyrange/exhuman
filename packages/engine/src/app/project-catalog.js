@@ -1,8 +1,8 @@
-import {web} from '../platform/host.js'
-import {validHairstyle,hairstyleBytes} from '../platform/hairstyles.js'
-import {presetPreview} from '../epic/package-reader.js'
-import {names,presetsFor,engines} from './studio-presets.js'
-import {listProjects} from './project-library.js'
+import {web} from '../platform/host.ts'
+import {validHairstyle,hairstyleBytes} from '../platform/hairstyles.ts'
+import {presetPreview} from '../epic/package-reader.ts'
+import {names,presetsFor,engines} from './studio-presets.ts'
+import {listProjects} from './project-library.ts'
 
 const base='/api/humanoit/projects'
 const hairstyles=base+'/hairstyles'

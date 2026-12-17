@@ -1,7 +1,7 @@
-import {profileOffsets} from '../../survey/profile.js'
-import {neckSections} from '../../survey/neck.js'
-import {breastControls} from '../../epic/breasts.js'
-import {gluteControls} from '../../epic/glutes.js'
+import {profileOffsets} from '../../survey/profile.ts'
+import {neckSections} from '../../survey/neck.ts'
+import {breastControls} from '../../epic/breasts.ts'
+import {gluteControls} from '../../epic/glutes.ts'
 import {edgeSamples,outlineRows,probeEdges} from './outline.js'
 import {solve} from './solve.js'
 

@@ -2,7 +2,7 @@
 // reference frames. Match expression displacement at the weighted center of
 // each bone, without moving any bind joint or changing the DNA.
 import {Vector3,Matrix3,Matrix4} from 'three'
-import {HEAD} from '../head/archive.js'
+import {HEAD} from '../head/archive.ts'
 
 export function fitDisplacements(bones,map,unique,count,space,face,m,skeleton){
   const world=bones.map(b=>b.matrixWorld.clone())

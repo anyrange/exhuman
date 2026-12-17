@@ -1,4 +1,4 @@
-import {cell,origin,size} from '../contact.js'
+import {cell,origin,size} from '../contact.ts'
 
 export const [supportWidth,supportHeight]=size
 export const supportBytes=supportWidth*supportHeight*4

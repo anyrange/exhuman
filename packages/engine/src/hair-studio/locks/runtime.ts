@@ -9,11 +9,11 @@ export async function runtimeZip(files,bake,fibers,{signal,scalp}={}){
     fibers:{keys,sourceLocks,ids,inner,shade,out}}
   // The headless Node exporter has no browser worker pool.
   if(typeof Worker==='undefined'&&typeof window==='undefined'){
-    const {buildRuntimeZip}=await import('./runtime-worker.js')
+    const {buildRuntimeZip}=await import('./runtime-worker.ts')
     signal?.throwIfAborted()
     return buildRuntimeZip(job)
   }
-  const worker=new Worker(new URL('./runtime-worker.js',import.meta.url),{type:'module',name:'Hair runtime export'})
+  const worker=new Worker(new URL('./runtime-worker.ts',import.meta.url),{type:'module',name:'Hair runtime export'})
   let abort
   try{
     return await new Promise((resolve,reject)=>{

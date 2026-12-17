@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Color,MeshStandardMaterial,Scene,ShaderChunk,ShaderLib} from 'three'
-import {makeLight} from '../../src/studio/rig-light.js'
-import {keyDiskReceiver} from '../../src/studio/key-disk.js'
-import {keyFlagControls} from '../../src/studio/key-flag.js'
-import {project} from '../../src/app/models.js'
-import {bundle,readProject} from '../../src/app/storage.js'
-import {captureFace,useFace} from '../../src/app/face-recipe.js'
+import {makeLight} from '../../src/studio/rig-light.ts'
+import {keyDiskReceiver} from '../../src/studio/key-disk.ts'
+import {keyFlagControls} from '../../src/studio/key-flag.ts'
+import {project} from '../../src/app/models.ts'
+import {bundle,readProject} from '../../src/app/storage.ts'
+import {captureFace,useFace} from '../../src/app/face-recipe.ts'
 
 const look={
   keySpot:true,keyFlag:true,keyFlagAngle:0,keyFlagDepth:50,keyFlagLength:40,

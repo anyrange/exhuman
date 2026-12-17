@@ -1,5 +1,5 @@
 import {Quaternion,Vector3} from 'three'
-import {tissue} from './tissue.js'
+import {tissue} from './tissue.ts'
 
 const vec=()=>new Vector3()
 const N=8,L=N+1

@@ -1,8 +1,8 @@
 import {Quaternion,Vector3,Matrix4} from 'three'
-import {normals} from '../math/mesh.js'
-import {at,clamp,smooth,zone,handContact} from './contact.js'
-import {airToes} from './air-toes.js'
-import {createPressure} from './pressure.js'
+import {normals} from '../math/mesh.ts'
+import {at,clamp,smooth,zone,handContact} from './contact.ts'
+import {airToes} from './air-toes.ts'
+import {createPressure} from './pressure.ts'
 
 export const defaults={weight:100,lateral:0,forward:0,gravity:100,softness:100,joints:100,spread:100,
   elasticity:100,inertia:65,damping:70,friction:70,feet:100,legs:100,torso:100,arms:100,hands:100,self:true,cuffs:true}

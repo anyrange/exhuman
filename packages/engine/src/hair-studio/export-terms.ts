@@ -1,7 +1,7 @@
 import {libraryItems} from '../../../setup/content-catalog.mjs'
-import {confirmExport} from '../app/download.js'
-import {createExportNotice,epicExportNotice} from '../epic/export-terms.js'
-import {isEpicGroom} from './epic-grooms.js'
+import {confirmExport} from '../app/download.ts'
+import {createExportNotice,epicExportNotice} from '../epic/export-terms.ts'
+import {isEpicGroom} from './epic-grooms.ts'
 
 const researchNotice=[
   'Portrait hair generated with SAFE-Hair. Internal noncommercial research only.',

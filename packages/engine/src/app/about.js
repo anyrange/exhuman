@@ -1,5 +1,5 @@
 import pkg from '../../package.json' with {type:'json'}
-import {attr,div,h,span,tool} from './ui.js'
+import {attr,div,h,span,tool} from './ui.ts'
 
 export function showAbout(){
   const dialog=attr(h('dialog','window about-window'),{'aria-label':'About exhuman'})

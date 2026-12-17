@@ -1,5 +1,5 @@
-import {attr,clamp,div,icon,h} from '../ui.js'
-import {pref,setPref} from '../preferences.js'
+import {attr,clamp,div,icon,h} from '../ui.ts'
+import {pref,setPref} from '../preferences.ts'
 
 export function handle(root,panel,left,scope=''){
   const side=left?'left':'right',label=left?'character editor':'inspector',key=scope+side+'Width'

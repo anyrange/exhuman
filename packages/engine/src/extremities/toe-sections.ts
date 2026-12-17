@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import {clamp,smooth} from '../math/mesh.js'
+import {clamp,smooth} from '../math/mesh.ts'
 
 // Material coordinates on the fitted, unposed mesh. Adjust cross-sections
 // around their own centers while leaving the joint pivots in place.

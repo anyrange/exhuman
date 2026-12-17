@@ -1,12 +1,12 @@
 import {Vector3} from 'three'
-import {poseFromFit} from '../head/index.js'
-import {readClip} from './clip.js'
-import {loadRoutine} from './routines.js'
-import {animateIdentity} from './frame.js'
-import {createDynamics} from '../dynamics/engine.js'
-import {createLayer} from '../clothing/layers.js'
-import {prepareContacts} from '../clothing/contact.js'
-import {encodePreview} from './preview-encode.js'
+import {poseFromFit} from '../head/index.ts'
+import {readClip} from './clip.ts'
+import {loadRoutine} from './routines.ts'
+import {animateIdentity} from './frame.ts'
+import {createDynamics} from '../dynamics/engine.ts'
+import {createLayer} from '../clothing/layers.ts'
+import {prepareContacts} from '../clothing/contact.ts'
+import {encodePreview} from './preview-encode.ts'
 
 export async function bake({body,model,state,items,template,fit,cuff,db,tracks,start,end,fps,warm,overlap}){
   const clip=await loadRoutine(template,id=>readClip(id,tracks[id]),db.raw)

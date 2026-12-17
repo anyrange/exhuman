@@ -1,7 +1,7 @@
 // Editor-specific measurements on the neutral rig. Attachment records map
 // each sample back onto the posed joint or the original triangle edge.
 import {Quaternion,Vector3} from 'three'
-import {fingers,toes,digitControls} from './controls.js'
+import {fingers,toes,digitControls} from './controls.ts'
 const point=(p,i)=>new Vector3().fromArray(p,3*i)
 const definitions=new Map(digitControls.map(c=>[c.id,c]))
 const cache=new WeakMap(),reports=new WeakMap()

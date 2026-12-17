@@ -1,4 +1,4 @@
-import {N} from '../curves.js'
+import {N} from '../curves.ts'
 
 // RG encode the signed normal/binormal components of a filtered unit tangent.
 // Blue records angular coherence, alpha records local ambient visibility.

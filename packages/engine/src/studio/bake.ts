@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {fabricGLSL} from './fabric.js'
+import {fabricGLSL} from './fabric.ts'
 
 // Pack the two UDIMs side by side. Rendering in UV space keeps the procedural
 // face, cloth cuts, pigment and tailoring seams attached after skinning.

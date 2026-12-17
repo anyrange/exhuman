@@ -1,8 +1,8 @@
 // Independent frame blocks. Playback needs the same fitted mesh and vertex order,
 // but no retargeter, constraints, clip file or running physics.
 import {deflateSync,inflateSync} from 'fflate'
-import {createPatch,finishPatch} from './refine.js'
-import {normals} from '../math/mesh.js'
+import {createPatch,finishPatch} from './refine.ts'
+import {normals} from '../math/mesh.ts'
 
 const header=32,magic=0x31444855,refinedMagic=0x32444855
 function signature(model){

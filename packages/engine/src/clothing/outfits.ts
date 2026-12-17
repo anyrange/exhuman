@@ -1,5 +1,5 @@
-import {isTop,conflicts,garmentSlot} from './definitions.js'
-import {normalizeWardrobe} from './wardrobe.js'
+import {isTop,conflicts,garmentSlot} from './definitions.ts'
+import {normalizeWardrobe} from './wardrobe.ts'
 
 // The outfit owns only the editable clothing stack. Preserve the character,
 // including imported assets that remain available in the imported meshes panel.

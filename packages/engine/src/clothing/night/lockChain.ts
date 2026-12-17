@@ -1,5 +1,5 @@
-import {silver,necklace,charm} from './pendant-chain.js'
-export {finish,clearance} from './pendant-chain.js'
+import {silver,necklace,charm} from './pendant-chain.ts'
+export {finish,clearance} from './pendant-chain.ts'
 
 export const regions={
   whole:silver('Long chain',{offset:0,length:100}),

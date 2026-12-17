@@ -1,4 +1,4 @@
-import {normalizeMaterial,shaderDefaults} from './shader-settings.js'
+import {normalizeMaterial,shaderDefaults} from './shader-settings.ts'
 
 // Keep the same thread and dye through the ankle, with a denser heel and a
 // sheer toe cap. Fit, contact, strength, existing tears and side stay intact.

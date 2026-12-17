@@ -1,4 +1,4 @@
-import {N,stride} from './curves.js'
+import {N,stride} from './curves.ts'
 import {project} from './scissors.js'
 
 // The nearest hair varies across a brush, especially at a silhouette. Keep

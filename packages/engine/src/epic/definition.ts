@@ -1,7 +1,7 @@
-import {readAthletic} from './package-reader.js'
-import {poseDelta,surfacePreview} from './surface-preview.js'
-import {normals,smooth} from '../math/mesh.js'
-import {readBodyState} from '../state/binary.js'
+import {readAthletic} from './package-reader.ts'
+import {poseDelta,surfacePreview} from './surface-preview.ts'
+import {normals,smooth} from '../math/mesh.ts'
+import {readBodyState} from '../state/binary.ts'
 
 // This key belongs to Body Blend alone. Never register it as a character.
 export const athleticKey='body:athletic'

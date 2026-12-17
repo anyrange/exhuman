@@ -1,6 +1,6 @@
-import {templateFor} from '../posing/templates.js'
-import {smooth,clamp} from '../math/mesh.js'
-import {controlsFor,fingers,toes} from './controls.js'
+import {templateFor} from '../posing/templates.ts'
+import {smooth,clamp} from '../math/mesh.ts'
+import {controlsFor,fingers,toes} from './controls.ts'
 
 // When an inward splay reaches its neighbour, let the adjacent free rays
 // follow. Keep explicitly keyed rays authoritative. The ratio compensates

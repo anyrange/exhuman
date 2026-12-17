@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import characters from '../../src/portrait/creator-character-data.json' with {type:'json'}
-import {checkedPair,defaultEyes,editedPair,eyeGroups,eyeLimits,eyeMatches,eyePatterns,eyePresetFile,eyePresets,eyeReset,irisNumber,namedEyes,pairFor,readEyePreset} from '../../src/portrait/creator-eyes.js'
+import {checkedPair,defaultEyes,editedPair,eyeGroups,eyeLimits,eyeMatches,eyePatterns,eyePresetFile,eyePresets,eyeReset,irisNumber,namedEyes,pairFor,readEyePreset} from '../../src/portrait/creator-eyes.ts'
 
 test('Eye material records cover the two defaults, all eye pairs and the local fallback',()=>{
   assert.equal(eyePatterns.length,9)

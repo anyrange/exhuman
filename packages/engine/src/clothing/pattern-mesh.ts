@@ -1,7 +1,7 @@
 import {ShapeUtils,Vector2} from 'three'
-import {pleatedMesh} from './pattern-pleats.js'
-import {sampleEdge,edgeLength,validatePattern} from './pattern.js'
-import {arrangement,attachAnchors} from './pattern-fit.js'
+import {pleatedMesh} from './pattern-pleats.ts'
+import {sampleEdge,edgeLength,validatePattern} from './pattern.ts'
+import {arrangement,attachAnchors} from './pattern-fit.ts'
 
 const cross=(a,b,p)=>(b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x)
 const dot=(a,b,p)=>(a.x-p.x)*(b.x-p.x)+(a.y-p.y)*(b.y-p.y)

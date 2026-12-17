@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector2,Vector4} from 'three'
-import {updateFootFinish} from '../../src/extremities/foot-skin.js'
-import {checkedFootDetail,createFootDetail} from '../../src/extremities/foot-detail.js'
+import {updateFootFinish} from '../../src/extremities/foot-skin.ts'
+import {checkedFootDetail,createFootDetail} from '../../src/extremities/foot-detail.ts'
 
 // Small synthetic material patches, in millimetres. No package required.
 function patch(points,left,triangles=[],nails=[],rig={}){

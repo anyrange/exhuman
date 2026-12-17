@@ -1,5 +1,5 @@
-import {handVeinGLSL} from './hand-veins.js'
-import {handColorGLSL} from './hand-color.js'
+import {handVeinGLSL} from './hand-veins.ts'
+import {handColorGLSL} from './hand-color.ts'
 
 // vFoot* also carries the hand chart above the ankle. The values come from
 // the bind mesh, so both pigment and relief move with articulated fingers.

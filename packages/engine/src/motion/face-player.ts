@@ -1,6 +1,6 @@
-import {HEAD,LEFT,RIGHT,LIDS} from '../head/archive.js'
-import {headFrame} from '../head/projection.js'
-import {previewAttachments} from '../head/weld.js'
+import {HEAD,LEFT,RIGHT,LIDS} from '../head/archive.ts'
+import {headFrame} from '../head/projection.ts'
+import {previewAttachments} from '../head/weld.ts'
 
 // Clip playback and eye motion use the same fitted skin and attachment
 // transforms. A standalone Face Studio fit already lives in its rest frame.

@@ -1,5 +1,5 @@
-import {h,div,span,attr,clamp,button} from './ui.js'
-import {allExpressionPresets} from '../head/catalog.js'
+import {h,div,span,attr,clamp,button} from './ui.ts'
+import {allExpressionPresets} from '../head/catalog.ts'
 import './gaze.css'
 
 // The rig labels horizontal motion from the subject's point of view.

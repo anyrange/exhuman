@@ -1,8 +1,8 @@
-import {readRuntime} from '../epic/package-reader.js'
+import {readRuntime} from '../epic/package-reader.ts'
 // Local, topology-only template. Load on demand so the body editor can
 // start without touching the DNA assembly tables.
 import {gunzipSync} from 'fflate'
-import {Reader,requireDNA} from './format.js'
+import {Reader,requireDNA} from './format.ts'
 let ready
 
 export function unpackAssembly(input){

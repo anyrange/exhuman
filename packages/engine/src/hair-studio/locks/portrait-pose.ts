@@ -1,7 +1,7 @@
 import {Matrix4,Quaternion} from 'three'
-import {N} from '../curves.js'
-import {transportFrames} from './frames.js'
-import {followCurlAxes,maxFan} from './friction.js'
+import {N} from '../curves.ts'
+import {transportFrames} from './frames.ts'
+import {followCurlAxes,maxFan} from './friction.ts'
 
 const {abs,ceil,fround,max,min,round}=Math
 const limit=4096,maxSamples=limit*limit/2,maxSlip=.45

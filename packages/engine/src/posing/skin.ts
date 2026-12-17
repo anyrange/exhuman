@@ -1,4 +1,4 @@
-import {readRuntime} from '../epic/package-reader.js'
+import {readRuntime} from '../epic/package-reader.ts'
 // Shape-dependent skinning weights for the full 54,412-vertex body. Load the
 // extra coefficient table once and share it between independent pose instances.
 import {gunzipSync} from 'fflate'

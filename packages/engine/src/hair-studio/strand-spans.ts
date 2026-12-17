@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {N} from './curves.js'
-import {scalpOrigin} from './scalp-field.js'
+import {N} from './curves.ts'
+import {scalpOrigin} from './scalp-field.ts'
 
 // Pack one absolute start knot, four bits of local phase and six bits of
 // stride. A wide shot can skip two knots, so the stride reaches 36 twelfths.

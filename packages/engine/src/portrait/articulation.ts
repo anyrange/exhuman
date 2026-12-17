@@ -1,10 +1,10 @@
-import {normals} from '../math/mesh.js'
-import {applyLashSlot} from '../studio/material-slots.js'
-import {hasHeadMaps,dentalMaterial,lashTint,lashCards} from './head-material.js'
-import {diameter} from './iris.js'
-import {lashRoot} from './cornea.js'
+import {normals} from '../math/mesh.ts'
+import {applyLashSlot} from '../studio/material-slots.ts'
+import {hasHeadMaps,dentalMaterial,lashTint,lashCards} from './head-material.ts'
+import {diameter} from './iris.ts'
+import {lashRoot} from './cornea.ts'
 import * as T from 'three'
-import {random,smooth,bell} from './surface.js'
+import {random,smooth,bell} from './surface.ts'
 
 function refresh(geo){
   geo.attributes.position.needsUpdate=true

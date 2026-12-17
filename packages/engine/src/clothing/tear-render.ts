@@ -1,9 +1,9 @@
-import {tearMip} from './tear-mip.js'
+import {tearMip} from './tear-mip.ts'
 import {Frustum,Matrix4,DataArrayTexture,DataTexture,FloatType,RGBAFormat,LinearFilter,LinearMipmapLinearFilter} from 'three'
-import {garmentUniforms} from './shader.js'
-import {MAX_DAMAGE_MARKS} from './damage-record.js'
-import {setTearPixels} from './tear-pattern.js'
-import {tearMasksLow,stockingDetail} from './stocking-pack.js'
+import {garmentUniforms} from './shader.ts'
+import {MAX_DAMAGE_MARKS} from './damage-record.ts'
+import {setTearPixels} from './tear-pattern.ts'
+import {tearMasksLow,stockingDetail} from './stocking-pack.ts'
 
 // One immutable set of pattern variants for all active legs and previews.
 // A grip updates only its small list of frames. Never rebuild the masks.

@@ -1,12 +1,12 @@
-import {writeDNA} from '../epic/package-writer.js'
-import {loadRoutine} from '../motion/routines.js'
-import {getAsset,saveAsset,normalizeProject} from '../app/storage.js'
-import {checkRig,neutralState,detachRig,modes,rigSignature} from './schema.js'
-import {fittedShapes,decodeShapes} from './morphs.js'
-import {loadClip} from '../motion/clip.js'
-import {glb,posedRig} from '../studio/rig-export.js'
-import {joinRig} from './combined.js'
-import {withBakedHair} from '../hair-studio/bake.js'
+import {writeDNA} from '../epic/package-writer.ts'
+import {loadRoutine} from '../motion/routines.ts'
+import {getAsset,saveAsset,normalizeProject} from '../app/storage.ts'
+import {checkRig,neutralState,detachRig,modes,rigSignature} from './schema.ts'
+import {fittedShapes,decodeShapes} from './morphs.ts'
+import {loadClip} from '../motion/clip.ts'
+import {glb,posedRig} from '../studio/rig-export.ts'
+import {joinRig} from './combined.ts'
+import {withBakedHair} from '../hair-studio/bake.ts'
 
 function progress(ctx){
   let tick=0

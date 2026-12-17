@@ -1,5 +1,5 @@
-import {eyeMotion} from '../portrait/eye-motion.js'
-import {div,span,choose,tool,pressed,clamp} from './ui.js'
+import {eyeMotion} from '../portrait/eye-motion.ts'
+import {div,span,choose,tool,pressed,clamp} from './ui.ts'
 import './gaze.css'
 
 // One playback clock per editor. Mode belongs to the viewport, never to

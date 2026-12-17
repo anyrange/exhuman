@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {packFlowMap} from './flow-map.js'
+import {packFlowMap} from './flow-map.ts'
 
 // Read base color before lighting, including KHR_texture_transform, tint and COLOR_0.
 function sampler(mat,attrs,cache){

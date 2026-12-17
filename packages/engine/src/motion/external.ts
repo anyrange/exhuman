@@ -1,6 +1,6 @@
 // Adapt local, self-contained skeletal clips to Humanoit's fitted joint frames.
 import {Matrix4,LoadingManager,AnimationMixer,LoopOnce,Quaternion,Vector3,Euler} from 'three'
-import {createPoser} from '../posing/index.js'
+import {createPoser} from '../posing/index.ts'
 const normalize=s=>s.replace(/^.*[:|]/,'').replace(/^mixamorig\d*_?/i,'').replace(/[^a-z0-9]/gi,'').toLowerCase()
 const names={pelvis:'Hips',spine_01:'Spine1',spine_03:'Spine2',spine_05:'Chest',neck_01:'Neck1',neck_02:'Neck2',head:'Head'}
 for(const [side,s] of [['Left','l'],['Right','r']]){

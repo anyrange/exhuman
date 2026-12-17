@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import {clamp,smooth} from './contact.js'
+import {clamp,smooth} from './contact.ts'
 
 const cap=.008,omega=2*Math.PI*7.5
 const offset=()=>new Vector3()

@@ -1,4 +1,4 @@
-import {hairline} from '../portrait/scalp.js'
+import {hairline} from '../portrait/scalp.ts'
 
 const {min,max,round,abs,sqrt}=Math
 

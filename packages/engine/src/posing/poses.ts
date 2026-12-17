@@ -1,9 +1,9 @@
 // Joint deltas in degrees about the fitted local axes. X runs down a limb,
 // Y controls abduction and Z bends the elbow and knee in the DNA frames.
-import {templates,templateRotations} from './templates.js'
+import {templates,templateRotations} from './templates.ts'
 const rad=Math.PI/180
 export const poseIds=['a','t','relaxed','stride','squat','contrapposto','reach',...Object.keys(templates)]
-import {prepareLegs} from './legs.js'
+import {prepareLegs} from './legs.ts'
 export function configure(data){
   const names=data.jointNames,legs=prepareLegs(data)
   const indices=Object.fromEntries(names.map((k,i)=>[k,9*i]))

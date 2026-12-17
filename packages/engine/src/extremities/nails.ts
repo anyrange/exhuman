@@ -1,5 +1,5 @@
 import {Quaternion,Vector3} from 'three'
-import {smooth} from '../math/mesh.js'
+import {smooth} from '../math/mesh.ts'
 
 // Measurements in the last phalanx frame of the canonical welded body.
 // Each row gives the axial start/end, transverse center/radius, and the

@@ -1,5 +1,5 @@
 import {Matrix4,Quaternion,Vector3} from 'three'
-import {JOINTS} from '../head/archive.js'
+import {JOINTS} from '../head/archive.ts'
 
 // In centimetres, minimize the squared observation residual plus a penalty
 // on PCA coefficients and on separation between regions at shared points.

@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {strToU8,zipSync} from 'fflate'
-import {guides,N,stride,settings,validateGroom,preset,style,children} from '../../src/hair-studio/curves.js'
-import {finishSolve,fitDefaults,validateGroomAsset} from '../../src/hair-studio/import.js'
-import {readStyle} from '../../src/hair-studio/bake.js'
+import {guides,N,stride,settings,validateGroom,preset,style,children} from '../../src/hair-studio/curves.ts'
+import {finishSolve,fitDefaults,validateGroomAsset} from '../../src/hair-studio/import.ts'
+import {readStyle} from '../../src/hair-studio/bake.ts'
 import {selectGuides} from '../../src/hair-studio/lock-groups.js'
-import {motionSettings} from '../../src/motion/preview-rest-settings.js'
+import {motionSettings} from '../../src/motion/preview-rest-settings.ts'
 
 test('an empty selection protects every guide and a fresh subtraction starts from all',()=>{
   const first=selectGuides(undefined,[1,2,1],'Replace',4)

@@ -1,5 +1,5 @@
-import {previewOrder,initialSpans} from './strand-preview-order.js'
-import {movingBudget,strandScale,sameScale} from './strand-budget.js'
+import {previewOrder,initialSpans} from './strand-preview-order.ts'
+import {movingBudget,strandScale,sameScale} from './strand-budget.ts'
 
 // Detailed imported fibers can already represent a complete hairstyle.
 // Keep ordinary ribbons, guide-based styles and small draws on their
@@ -64,7 +64,7 @@ export function strandPreview(fibers,guideSamples,u,subdivisions,styled,scalp,co
     try{
       // Structured clone only. Neither the live guide solver nor any
       // texture currently bound for drawing may lose ownership of a buffer.
-      worker=new Worker(new URL('./strand-preview-worker.js',import.meta.url),{type:'module',name:'Strand preview'})
+      worker=new Worker(new URL('./strand-preview-worker.ts',import.meta.url),{type:'module',name:'Strand preview'})
       worker.onmessage=({data})=>{
         busy=false
         const {kind,plan}=data

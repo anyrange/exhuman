@@ -1,5 +1,5 @@
-import {prepareContacts} from '../clothing/contact.js'
-import {createDynamics} from '../dynamics/engine.js'
+import {prepareContacts} from '../clothing/contact.ts'
+import {createDynamics} from '../dynamics/engine.ts'
 
 // Publication keeps the authored pose. Recompute only the worn garments'
 // pressure, without borrowing the viewport's mutable buffers or recovery state.

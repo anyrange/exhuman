@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {closeLight,lightSetting,tintKey,tintLamp,tintAmbient} from './close-light.js'
-import {softboxRadius} from './softbox.js'
+import {closeLight,lightSetting,tintKey,tintLamp,tintAmbient} from './close-light.ts'
+import {softboxRadius} from './softbox.ts'
 const keyOffset=new T.Vector3(-2.45,3.2,3.25)
 const rimOffset=new T.Vector3(2.2,1.4,-3.3)
 const elevation=v=>T.MathUtils.radToDeg(Math.atan2(v.y,Math.hypot(v.x,v.z)))

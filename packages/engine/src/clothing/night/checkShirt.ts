@@ -1,8 +1,8 @@
 import {DataTexture,LinearFilter,LinearMipmapLinearFilter,RepeatWrapping,SRGBColorSpace,Quaternion,Vector3} from 'three'
-import {grid,mix,smooth,bell,crease,settle,tape} from '../sand-finish.js'
-import {bodyColliders} from '../cloth-contact.js'
-import {shoulderHeight} from '../jacket-builder.js'
-import {waistHeight} from '../pattern-fit.js'
+import {grid,mix,smooth,bell,crease,settle,tape} from '../sand-finish.ts'
+import {bodyColliders} from '../cloth-contact.ts'
+import {shoulderHeight} from '../jacket-builder.ts'
+import {waistHeight} from '../pattern-fit.ts'
 
 const {sin,cos,PI,abs}=Math
 const flannel=(name,fit={})=>({name,fabric:'woven',color:'#845e6a',fit,

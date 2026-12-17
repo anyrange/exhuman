@@ -1,5 +1,5 @@
-import {animateIdentity} from './frame.js'
-import {loadRoutine} from './routines.js'
+import {animateIdentity} from './frame.ts'
+import {loadRoutine} from './routines.ts'
 
 // While the worker is solving cloth, use the same routine sampler, rig,
 // face and planted stance as preview-section. Ordinary playback supplies

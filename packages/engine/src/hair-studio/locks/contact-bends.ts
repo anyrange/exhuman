@@ -1,6 +1,6 @@
-import {N,stride} from '../curves.js'
-import {blocksPerFiber,blockSize} from './view-bins.js'
-import {projectSupport,projectSpan,spanProjection} from './support.js'
+import {N,stride} from '../curves.ts'
+import {blocksPerFiber,blockSize} from './view-bins.ts'
+import {projectSupport,projectSpan,spanProjection} from './support.ts'
 
 const profile={length:.020,margin:.8,limit:.014,slope:.55}
 

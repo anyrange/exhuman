@@ -1,4 +1,4 @@
-import {damageHold,damageRegions} from './definitions.js'
+import {damageHold,damageRegions} from './definitions.ts'
 
 export const MAX_DAMAGE_MARKS=128
 

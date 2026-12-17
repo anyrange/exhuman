@@ -1,6 +1,6 @@
 import {createPortraitSampler} from '../auto-align/portrait-sampler.js'
 import {motionGuard,protectedPoints,displaced} from '../../precision/solve/parameters.js'
-import {moods,defaultKeyElevation} from '../../studio/rig-light.js'
+import {moods,defaultKeyElevation} from '../../studio/rig-light.ts'
 import {projection} from './projection.js'
 import {lightTarget,searchLight} from './photometry.js'
 

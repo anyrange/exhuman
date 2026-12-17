@@ -1,6 +1,6 @@
-import {createLegLift} from '../extremities/lift.js'
-import {createToeRelax} from '../extremities/relax.js'
-import {restProfile} from '../extremities/rest-profile.js'
+import {createLegLift} from '../extremities/lift.ts'
+import {createToeRelax} from '../extremities/relax.ts'
+import {restProfile} from '../extremities/rest-profile.ts'
 
 // Only the display frame is lifted. The fitted model remains the input to
 // edits, measurements, history and export. Reverse the same path on a tap.

@@ -1,5 +1,5 @@
-import {deform} from '../epic/shape.js'
-import {controls,skeleton,rawFor,jointCenters,blendSkin,applySkin} from './fit-skeleton.js'
+import {deform} from '../epic/shape.ts'
+import {controls,skeleton,rawFor,jointCenters,blendSkin,applySkin} from './fit-skeleton.ts'
 
 const N=581
 

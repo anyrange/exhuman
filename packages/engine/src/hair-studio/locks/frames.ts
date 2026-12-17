@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import {N,stride} from '../curves.js'
+import {N,stride} from '../curves.ts'
 
 const {min,max,sqrt,sin,cos,atan2,PI}=Math
 const end=N-1

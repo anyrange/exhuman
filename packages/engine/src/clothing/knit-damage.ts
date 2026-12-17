@@ -1,8 +1,8 @@
 import {Triangle,Vector3} from 'three'
-import {clamp,smooth} from '../math/mesh.js'
-import {MAX_DAMAGE_MARKS} from './damage-record.js'
-import {connectedPatch} from './fitted-patch.js'
-import {preparePattern,sampleTear} from './tear-pattern.js'
+import {clamp,smooth} from '../math/mesh.ts'
+import {MAX_DAMAGE_MARKS} from './damage-record.ts'
+import {connectedPatch} from './fitted-patch.ts'
+import {preparePattern,sampleTear} from './tear-pattern.ts'
 
 const charts=new WeakMap()
 export function releaseDamageChart(shell){charts.delete(shell)}

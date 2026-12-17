@@ -1,6 +1,6 @@
 // Local two-target bake. Albedo survives a glTF export, unlike view-dependent
 // corneal reflections and the dynamic tear line in cornea.js.
-import {eyeAsset,irisNumber,materialConstants as mc,creatorEyesOn} from './creator-eyes.js'
+import {eyeAsset,irisNumber,materialConstants as mc,creatorEyesOn} from './creator-eyes.ts'
 import {gunzipSync} from 'fflate'
 
 const sources=new Map(),n=1024*1024

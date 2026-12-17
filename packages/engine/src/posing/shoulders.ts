@@ -1,4 +1,4 @@
-import {drivers} from './solver-data.js'
+import {drivers} from './solver-data.ts'
 
 // Match the *responses* to equivalent driver targets. The two arms keep
 // independent activations, so raising only one arm still works. Never mirror

@@ -1,8 +1,8 @@
 import * as T from 'three'
-import {N} from '../curves.js'
-import {bindSections} from './section-bindings.js'
-import {viewWeights,validExposure,blockSize,blocksPerFiber,fiberSeed} from './view-bins.js'
-export {sectionLayout,packedTangent} from './section-bindings.js'
+import {N} from '../curves.ts'
+import {bindSections} from './section-bindings.ts'
+import {viewWeights,validExposure,blockSize,blocksPerFiber,fiberSeed} from './view-bins.ts'
+export {sectionLayout,packedTangent} from './section-bindings.ts'
 
 function floatTexture(width,height,rgba=false,data){
   data??=new Float32Array(width*height*(rgba?4:1))

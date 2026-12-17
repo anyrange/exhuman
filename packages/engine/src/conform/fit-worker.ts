@@ -1,4 +1,4 @@
-import {templateSolver} from './fit-template.js'
+import {templateSolver} from './fit-template.ts'
 
 let ready
 self.onmessage=async({data})=>{

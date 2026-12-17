@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3,Quaternion} from 'three'
-import {createDigitSculpt} from '../../src/extremities/sculpt.js'
-import {toes,fingers} from '../../src/extremities/controls.js'
+import {createDigitSculpt} from '../../src/extremities/sculpt.ts'
+import {toes,fingers} from '../../src/extremities/controls.ts'
 
 // Mirror two rows of synthetic toe strips separated by 0.4 mm. No body
 // packages are needed. Hand bones complete the sculptor's joint lookup.

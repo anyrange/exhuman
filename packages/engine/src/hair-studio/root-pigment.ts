@@ -1,5 +1,5 @@
 import {Color,MathUtils} from 'three'
-import {defaultAccent} from './curves.js'
+import {defaultAccent} from './curves.ts'
 
 export const rootDefaults={rootColor:'#302522',rootLength:0,rootFeather:14}
 

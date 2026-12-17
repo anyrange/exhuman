@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {materialView} from '../../src/studio/figure.js'
-import {slotSurface} from '../../src/studio/slot-surface.js'
+import {materialView} from '../../src/studio/figure.ts'
+import {slotSurface} from '../../src/studio/slot-surface.ts'
 import {readInstance} from '../../src/studio/material-instance.js'
-import {restoreTab} from '../../src/app/reset.js'
+import {restoreTab} from '../../src/app/reset.ts'
 import {catalog,levels,materialSlot,slotKeys,lashSlot,inheritSource,newSlotSet,resolveInstance,checkedMaterialSet,
-  checkedInstance,readMaterialDocument,materialDocument} from '../../src/studio/material-slots.js'
-import {graph,parameters,graphFields,ramps} from '../../src/portrait/eye-graph.js'
-import epicTables from '../../src/epic/tables.js'
+  checkedInstance,readMaterialDocument,materialDocument} from '../../src/studio/material-slots.ts'
+import {graph,parameters,graphFields,ramps} from '../../src/portrait/eye-graph.ts'
+import epicTables from '../../src/epic/tables.ts'
 const surfaces=epicTables['portrait/eye-instances.json']
 const look=()=>{
   const m=newSlotSet()

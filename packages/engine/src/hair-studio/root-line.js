@@ -1,7 +1,7 @@
-import {N,stride} from './curves.js'
+import {N,stride} from './curves.ts'
 import {hairLayer} from './lock-picker.js'
-import {rootDefaults} from './root-pigment.js'
-import {scalpOrigin} from './scalp-field.js'
+import {rootDefaults} from './root-pigment.ts'
+import {scalpOrigin} from './scalp-field.ts'
 
 // Match the cumulative rest distance in detailGeometry. Trimming has already
 // redistributed the knots. The shader interpolates distance along each chord.

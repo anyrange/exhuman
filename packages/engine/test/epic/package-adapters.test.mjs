@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import files from '../../../setup/pack-files.json' with {type:'json'}
 import {availableMountedFiles} from '../../../setup/package-store.mjs'
 import {expectedHash} from '../../../setup/package-catalog.mjs'
-import {readRuntime,runtimeURL,presetPreview,readBodyTile} from '../../src/epic/package-reader.js'
-import {writeDNA,writeCharacterFile,isCharacterFile} from '../../src/epic/package-writer.js'
-import {readIdentity,dnaKind,fingerprint} from '../../src/epic/identity-files.js'
+import {readRuntime,runtimeURL,presetPreview,readBodyTile} from '../../src/epic/package-reader.ts'
+import {writeDNA,writeCharacterFile,isCharacterFile} from '../../src/epic/package-writer.ts'
+import {readIdentity,dnaKind,fingerprint} from '../../src/epic/identity-files.ts'
 
 const modelAsset='epic/form-v1.bin'
 const present=new Set(await availableMountedFiles())
@@ -84,7 +84,7 @@ const required=Object.entries(files).filter(([key,file])=>file.group==='characte
 test('the installed reader and writer round trip the editable body, combined mesh and neutral face',{
   skip:required.some(([key])=>!present.has(key))&&'Requires the locally installed character package.'
 },async()=>{
-  const {getEngine,project,calculate}=await import('../../src/app/models.js')
+  const {getEngine,project,calculate}=await import('../../src/app/models.ts')
   const root=await getEngine('epic')
   await Promise.all([root.enableHead(),root.enableReference()])
   const s=project('asian')

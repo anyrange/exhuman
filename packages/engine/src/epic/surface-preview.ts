@@ -1,4 +1,4 @@
-import {normals} from '../math/mesh.js'
+import {normals} from '../math/mesh.ts'
 
 // A local sculpt moves points relative to an unchanged skeleton. Transform
 // just the moving vectors, without the joint translations or a second FK pass.

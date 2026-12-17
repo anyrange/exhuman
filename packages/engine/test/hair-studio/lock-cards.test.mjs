@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {buildCards} from '../../src/hair-studio/locks/cards.js'
-import {N,stride} from '../../src/hair-studio/curves.js'
+import {buildCards} from '../../src/hair-studio/locks/cards.ts'
+import {N,stride} from '../../src/hair-studio/curves.ts'
 
 function fixture(locks=1,members=8,shape='straight'){
   const n=locks*members

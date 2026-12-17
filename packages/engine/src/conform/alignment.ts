@@ -109,7 +109,7 @@ export async function alignParts(input,base,{translation=true,rotation=true,scal
   }
   const options={translation,rotation,scale}
   if(input.head?.length===24049*3&&translation){
-    const {faceFitMask}=await import('./face-fit-model.js')
+    const {faceFitMask}=await import('./face-fit-model.ts')
     options.mask=await faceFitMask()
   }
   const parts={},transforms={}

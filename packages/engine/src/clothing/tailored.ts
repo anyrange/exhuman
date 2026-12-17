@@ -1,22 +1,22 @@
-import {previewSurfaceMesh} from './preview-geometry.js'
-import {nightDesigns} from './night.js'
-import {templates,usesPulloverGrid} from './definitions.js'
-import {contactPanels,supportsPullover} from './pullover-contact.js'
-import {restFit} from './rest-fit.js'
-import {sweaterBody,bindSweaterCollar} from './sweater-body.js'
-import {sweaterSleeves} from './sweater-sleeves.js'
+import {previewSurfaceMesh} from './preview-geometry.ts'
+import {nightDesigns} from './night.ts'
+import {templates,usesPulloverGrid} from './definitions.ts'
+import {contactPanels,supportsPullover} from './pullover-contact.ts'
+import {restFit} from './rest-fit.ts'
+import {sweaterBody,bindSweaterCollar} from './sweater-body.ts'
+import {sweaterSleeves} from './sweater-sleeves.ts'
 import {BufferAttribute,BufferGeometry,Group,Mesh,Vector3} from 'three'
-import {cutKey,drapeKey,fitKey,fullFitKey,readDrape} from './drape.js'
-import {bind} from './tailored-bind.js'
-import {createPoser} from '../posing/index.js'
-import {bodyColliders} from './cloth-contact.js'
-import {stretchCuts,cutPanels,project} from './stretch-fit.js'
-import {normals} from '../math/mesh.js'
-import {jacketBody} from './jacket-body.js'
-import {jacketSleeves} from './jacket-sleeves.js'
-import {jacketCollar} from './jacket-collar.js'
-import {jacketBows} from './jacket-bows.js'
-import {createGarmentMaterial,updateGarmentMaterial} from './shader.js'
+import {cutKey,drapeKey,fitKey,fullFitKey,readDrape} from './drape.ts'
+import {bind} from './tailored-bind.ts'
+import {createPoser} from '../posing/index.ts'
+import {bodyColliders} from './cloth-contact.ts'
+import {stretchCuts,cutPanels,project} from './stretch-fit.ts'
+import {normals} from '../math/mesh.ts'
+import {jacketBody} from './jacket-body.ts'
+import {jacketSleeves} from './jacket-sleeves.ts'
+import {jacketCollar} from './jacket-collar.ts'
+import {jacketBows} from './jacket-bows.ts'
+import {createGarmentMaterial,updateGarmentMaterial} from './shader.ts'
 
 
 const cuts={...stretchCuts,sweater:[sweaterBody,sweaterSleeves],jacket:[jacketBody,jacketSleeves,jacketCollar,jacketBows]}
@@ -207,7 +207,7 @@ export function createTailored(body,item,{refresh,identity,prepared}={}){
     const next=fittingPose(body,model)
     const {positions:points,joints,stature,samples}=next
     const regions=Object.fromEntries(Object.entries(item.regions).map(([k,r])=>[k,{fit:r.fit}]))
-    const job=worker=new Worker(new URL('./stretch-worker.js',import.meta.url),{type:'module'})
+    const job=worker=new Worker(new URL('./stretch-worker.ts',import.meta.url),{type:'module'})
     job.onmessage=({data})=>{
       if(job!==worker)return
       cancelFit()

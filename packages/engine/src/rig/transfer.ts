@@ -2,8 +2,8 @@
 // scales, the bind pose and the DNA stay unchanged. This conversion is local
 // to a baked animation. The base pose evaluator remains the source of truth.
 import {Matrix3,Matrix4,Vector3,Group} from 'three'
-import {HEAD,LEFT,RIGHT,LIDS,LASH} from '../head/archive.js'
-import {follower} from '../portrait/surface.js'
+import {HEAD,LEFT,RIGHT,LIDS,LASH} from '../head/archive.ts'
+import {follower} from '../portrait/surface.ts'
 
 // Sparse LDL' of the fixed skin-weight normal matrix. Factor once per clip,
 // then solve three translation components at each key. Damping limits the

@@ -1,8 +1,8 @@
-import {creatorEyesOn} from './creator-eyes.js'
-import {bakeEye,eyeTile} from './eye-atlas.js'
+import {creatorEyesOn} from './creator-eyes.ts'
+import {bakeEye,eyeTile} from './eye-atlas.ts'
 import {Color,DataTexture,LinearFilter,LinearMipmapLinearFilter,SRGBColorSpace} from 'three'
-import {defaults} from './complexion.js'
-import {lerp,smooth,sat,random,TAU,bell} from './surface.js'
+import {defaults} from './complexion.ts'
+import {lerp,smooth,sat,random,TAU,bell} from './surface.ts'
 
 export const diameter=26.18
 export const irisCentre=side=>[-.37*side,-1.18]

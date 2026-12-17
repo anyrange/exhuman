@@ -1,4 +1,4 @@
-import {controlsFor,toes} from './controls.js'
+import {controlsFor,toes} from './controls.ts'
 
 // Assign the welded skin once. Combined influence across both phalanges
 // includes the distal bend but excludes ambiguous samples in the toe webs.

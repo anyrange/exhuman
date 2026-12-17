@@ -1,10 +1,10 @@
-import {previewSurfaceMesh} from './preview-geometry.js'
+import {previewSurfaceMesh} from './preview-geometry.ts'
 import {BufferAttribute,BufferGeometry,Group,Matrix4,Mesh,Quaternion,Vector3} from 'three'
-import {isBandStack,mandrelRadius as R} from '../content/accessories.js'
-import {fingers} from '../extremities/controls.js'
-import {digitSurface} from '../extremities/measure.js'
-import {jewelryDesign} from './jewelry-design.js'
-import {createMetal,updateMetal} from './metal.js'
+import {isBandStack,mandrelRadius as R} from '../content/accessories.ts'
+import {fingers} from '../extremities/controls.ts'
+import {digitSurface} from '../extremities/measure.ts'
+import {jewelryDesign} from './jewelry-design.ts'
+import {createMetal,updateMetal} from './metal.ts'
 
 const point=(p,i)=>new Vector3().fromArray(p,i*3)
 const ankles=new WeakMap()

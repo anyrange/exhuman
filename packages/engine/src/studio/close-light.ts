@@ -1,5 +1,5 @@
 import {MathUtils,SpotLight} from 'three'
-import {clearKeyFlag,keyFlagControls,updateKeyFlag} from './key-flag.js'
+import {clearKeyFlag,keyFlagControls,updateKeyFlag} from './key-flag.ts'
 
 // A finite lamp has a changing direction across the subject. Its brightness
 // slider measures incident light at the aim point, independent of distance.

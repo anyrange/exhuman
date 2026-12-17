@@ -1,5 +1,5 @@
-import {N,stride} from '../curves.js'
-import {simulate,dt} from '../dynamics.js'
+import {N,stride} from '../curves.ts'
+import {simulate,dt} from '../dynamics.ts'
 
 // Geometry is in metres. Include the bends between root, middle and tip so
 // opposing phases of a ringlet do not collapse onto the same straight axis.

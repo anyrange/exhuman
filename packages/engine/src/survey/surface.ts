@@ -1,6 +1,6 @@
-import {fairTorso} from './fair.js'
-import {contourWeights,shapeContours} from './contours.js'
-import {smooth,topology} from '../math/mesh.js'
+import {fairTorso} from './fair.ts'
+import {contourWeights,shapeContours} from './contours.ts'
+import {smooth,topology} from '../math/mesh.ts'
 
 export const surfaceControls=[
   ['shoulderSlope','Shoulder slope',-10,10],['shoulderLine','Collar to shoulder',-8,12],

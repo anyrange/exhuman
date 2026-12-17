@@ -1,9 +1,9 @@
-import {localLights} from '../studio/rig-light.js'
-import {keyFlagControls} from '../studio/key-flag.js'
-import {eyeKeys} from '../portrait/eye-settings.js'
-import {appearanceControls} from '../portrait/complexion.js'
-import {accents} from '../portrait/accents.js'
-import {skinControls} from '../skin/parameters.js'
+import {localLights} from '../studio/rig-light.ts'
+import {keyFlagControls} from '../studio/key-flag.ts'
+import {eyeKeys} from '../portrait/eye-settings.ts'
+import {appearanceControls} from '../portrait/complexion.ts'
+import {accents} from '../portrait/accents.ts'
+import {skinControls} from '../skin/parameters.ts'
 
 // Explicit ownership prevents a face from changing hair, fabric, a reference
 // camera or a body attachment when another editor feature gains a setting.

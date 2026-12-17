@@ -1,8 +1,8 @@
 import {Box3,Triangle,Vector3} from 'three'
-import {clamp,smooth} from '../math/mesh.js'
-import {gripCollider} from './cloth-contact.js'
-import {damageHold} from './definitions.js'
-import {connectedPatch,stitches} from './fitted-patch.js'
+import {clamp,smooth} from '../math/mesh.ts'
+import {gripCollider} from './cloth-contact.ts'
+import {damageHold} from './definitions.ts'
+import {connectedPatch,stitches} from './fitted-patch.ts'
 
 const sample=new Vector3()
 function interpolate(out,p,{corners,barycentric}){

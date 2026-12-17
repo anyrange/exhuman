@@ -2,12 +2,12 @@
 // field, with a center, three falloff distances, and a translation at center.
 // X is outward. Paired fields overlap smoothly at the facial midline.
 import {Matrix3,Vector3} from 'three'
-import {cheekControls,createCheekVolume} from './cheek-volume.js'
-import {lipProfiles,lipSection,limitLipProfiles} from './lip-shape.js'
-import {supportControls} from './support.js'
-import {structure} from './jaw.js'
-import {ocularControls} from './ocular.js'
-import {HEAD,JOINTS} from './archive.js'
+import {cheekControls,createCheekVolume} from './cheek-volume.ts'
+import {lipProfiles,lipSection,limitLipProfiles} from './lip-shape.ts'
+import {supportControls} from './support.ts'
+import {structure} from './jaw.ts'
+import {ocularControls} from './ocular.ts'
+import {HEAD,JOINTS} from './archive.ts'
 
 const shapes={
   Brows:[

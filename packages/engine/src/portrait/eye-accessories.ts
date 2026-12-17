@@ -1,7 +1,7 @@
-import {runtimeURL} from '../epic/package-reader.js'
+import {runtimeURL} from '../epic/package-reader.ts'
 import * as T from 'three'
-import {materialSlot} from '../studio/material-slots.js'
-import {eyeGraph,graph,parameters,ramps} from './eye-graph.js'
+import {materialSlot} from '../studio/material-slots.ts'
+import {eyeGraph,graph,parameters,ramps} from './eye-graph.ts'
 
 let data,pending,tearNormal,loading
 export async function prepareEyeSurfaces(look){
@@ -10,7 +10,7 @@ export async function prepareEyeSurfaces(look){
   if(!shell&&!tear)return
   const jobs=[]
   if(!data){
-    pending??=import('../dna/face.js').then(m=>m.eyeAccessoryFit()).then(result=>{data=result}).finally(()=>{pending=null})
+    pending??=import('../dna/face.ts').then(m=>m.eyeAccessoryFit()).then(result=>{data=result}).finally(()=>{pending=null})
     jobs.push(pending)
   }
   if(tear&&!tearNormal&&typeof Image!=='undefined'){

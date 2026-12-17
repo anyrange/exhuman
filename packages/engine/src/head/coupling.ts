@@ -1,4 +1,4 @@
-import {HEAD,JOINTS,LIDS} from './archive.js'
+import {HEAD,JOINTS,LIDS} from './archive.ts'
 
 // Bind each branch to its nearest shared ancestor. Names are authoritative
 // because a body and its portrait store the same joints in different orders.

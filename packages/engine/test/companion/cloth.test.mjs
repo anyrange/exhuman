@@ -2,10 +2,10 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {build} from 'esbuild'
 import {chromium} from 'playwright-core'
-import {encode,solveGarments} from '../../src/clothing/nedo.js'
-import {garmentBackend,garmentDevice,garmentKey,garmentURL} from '../../src/clothing/cloth-host.js'
-import {restFit} from '../../src/clothing/rest-fit.js'
-import {previewJobs} from '../../src/motion/preview-jobs.js'
+import {encode,solveGarments} from '../../src/clothing/nedo.ts'
+import {garmentBackend,garmentDevice,garmentKey,garmentURL} from '../../src/clothing/cloth-host.ts'
+import {restFit} from '../../src/clothing/rest-fit.ts'
+import {previewJobs} from '../../src/motion/preview-jobs.ts'
 
 test('garment jobs validate the selected device and keep authored drapes portable',async t=>{
   let backend
@@ -81,13 +81,13 @@ if(process.env.COMPANION_BROWSER==='1')test('web cloth misses resume after pairi
   const files={
     '/version.js':'export const bodyVersion="cloth-test"',
     '/page.js':await bundle(`
-      export {installCompanion,attachCompanionWorker} from './src/platform/companion.js'
-      export {previewJobs} from './src/motion/preview-jobs.js'
-      export {canAutoFit} from './src/clothing/cloth-host.js'
-      export {solveDrape} from './src/clothing/drape.js'
+      export {installCompanion,attachCompanionWorker} from './src/platform/companion.ts'
+      export {previewJobs} from './src/motion/preview-jobs.ts'
+      export {canAutoFit} from './src/clothing/cloth-host.ts'
+      export {solveDrape} from './src/clothing/drape.ts'
     `),
     '/worker.js':await bundle(`
-      import {solveGarments} from './src/clothing/nedo.js'
+      import {solveGarments} from './src/clothing/nedo.ts'
       self.onmessage=async({data})=>{
         try{
           const packet={input:{count:1,fabric:[1,1,1,1]},maps:[[0]]}

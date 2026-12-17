@@ -1,5 +1,5 @@
-import {N,stride} from '../curves.js'
-import {bakeAtlas,hybridCards} from './cards-atlas.js'
+import {N,stride} from '../curves.ts'
+import {bakeAtlas,hybridCards} from './cards-atlas.ts'
 
 const {min,max,sqrt,abs}=Math
 const last=N-1

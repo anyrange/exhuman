@@ -1,5 +1,5 @@
-import {smoothRegions} from '../head/smoothing.js'
-import {button,choose,div,info,slider,titleRow,toggle} from './ui.js'
+import {smoothRegions} from '../head/smoothing.ts'
+import {button,choose,div,info,slider,titleRow,toggle} from './ui.ts'
 
 export function smoothingPanel(ctx,ui){
   const brush=ui.brush??={radius:16,strength:40,mirror:true}

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {BoxGeometry,Mesh,MeshPhysicalMaterial,Scene} from 'three'
-import {finish,materialFor,regions} from '../../src/clothing/night/glasses.js'
-import {glassesPass} from '../../src/clothing/night/glasses-pass.js'
+import {finish,materialFor,regions} from '../../src/clothing/night/glasses.ts'
+import {glassesPass} from '../../src/clothing/night/glasses-pass.ts'
 
 function fixture(){
   const rim=materialFor('whole'),lens=materialFor('lenses')

@@ -1,9 +1,9 @@
 import {CatmullRomCurve3,Vector3} from 'three'
-import {bodyColliders} from '../cloth-contact.js'
-import {shoulderHeight} from '../jacket-builder.js'
-import {bell,crease,grid,mix,settle,smooth,tape} from '../sand-finish.js'
+import {bodyColliders} from '../cloth-contact.ts'
+import {shoulderHeight} from '../jacket-builder.ts'
+import {bell,crease,grid,mix,settle,smooth,tape} from '../sand-finish.ts'
 
-export {finish} from './hoodie-fleece.js'
+export {finish} from './hoodie-fleece.ts'
 
 const {abs,cos,sin,PI,max,min,sqrt}=Math
 const tau=2*PI

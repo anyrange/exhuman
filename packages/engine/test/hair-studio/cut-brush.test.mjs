@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {cutSweep} from '../../src/hair-studio/brush.js'
-import {N,stride,settings,style,validateGroom} from '../../src/hair-studio/curves.js'
-import {fitDefaults} from '../../src/hair-studio/import.js'
-import {commitTrim,trimFibers} from '../../src/hair-studio/trim.js'
+import {N,stride,settings,style,validateGroom} from '../../src/hair-studio/curves.ts'
+import {fitDefaults} from '../../src/hair-studio/import.ts'
+import {commitTrim,trimFibers} from '../../src/hair-studio/trim.ts'
 
 // Projected followers with a shared guide well outside the brush. Ten
 // pixels separate consecutive samples, so a small brush can miss both.

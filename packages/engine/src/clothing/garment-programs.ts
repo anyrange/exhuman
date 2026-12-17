@@ -1,9 +1,9 @@
 import {BackSide,BufferGeometry,DoubleSide,Mesh,WebGLRenderTarget} from 'three'
-import {nightDesigns} from './night.js'
-import {receivesLayerLight} from './layer-light.js'
-import {createGarmentMaterial,materialFields} from './shader.js'
-import {woolPixels} from './shader-wool.js'
-import {ribPixels} from './night/knitCrew-yarn.js'
+import {nightDesigns} from './night.ts'
+import {receivesLayerLight} from './layer-light.ts'
+import {createGarmentMaterial,materialFields} from './shader.ts'
+import {woolPixels} from './shader-wool.ts'
+import {ribPixels} from './night/knitCrew-yarn.ts'
 
 // The default Sand pieces can remain underneath a new accessory.
 const supported=new Set([...Object.keys(nightDesigns),'stocking','sandTop','sandShorts'])
@@ -18,7 +18,7 @@ function prepareYarn(){
     let worker
     function finish(){clearTimeout(timer);worker?.terminate();resolve()}
     const timer=setTimeout(finish,5000)
-    try{worker=new Worker(new URL('./yarn-worker.js',import.meta.url),{type:'module'})}
+    try{worker=new Worker(new URL('./yarn-worker.ts',import.meta.url),{type:'module'})}
     catch{finish();return}
     worker.onerror=worker.onmessageerror=finish
     worker.onmessage=({data})=>{

@@ -1,6 +1,6 @@
-import {simulate,dt,shakeForce} from './dynamics.js'
-import {fromScalp,earColliders} from './scalp-field.js'
-import {fromContact} from './contact.js'
+import {simulate,dt,shakeForce} from './dynamics.ts'
+import {fromScalp,earColliders} from './scalp-field.ts'
+import {fromContact} from './contact.ts'
 
 // One interactive shake. Keep the simulation state here and return only
 // the latest requested pose, using the same fixed steps as a local solve.

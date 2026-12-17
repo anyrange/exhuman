@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {alignNeck,blendSources,checkFaceSteps,commitBlend,latestSources,removeBlendStep,setBlendMode,setFaceBlend} from '../../src/head/operations.js'
+import {alignNeck,blendSources,checkFaceSteps,commitBlend,latestSources,removeBlendStep,setBlendMode,setFaceBlend} from '../../src/head/operations.ts'
 const donors=weight=>[{preset:'noa',weight},{preset:'mira',weight:0}]
 const base=()=>({preset:'lena',symmetry:true,blendMode:'both',blend:{}})
 const apply=(h,id,w,restart=false)=>setFaceBlend(h,structuredClone(h),id,donors(w),{restart})

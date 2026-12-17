@@ -1,9 +1,9 @@
-import {bakeExposure} from './exposure.js'
-import {clusterLocks} from './cluster.js'
-import {buildFrames} from './frames.js'
-import {buildCards} from './cards.js'
-import {bakeOptics} from './optics.js'
-import {bindSections} from './section-bindings.js'
+import {bakeExposure} from './exposure.ts'
+import {clusterLocks} from './cluster.ts'
+import {buildFrames} from './frames.ts'
+import {buildCards} from './cards.ts'
+import {bakeOptics} from './optics.ts'
+import {bindSections} from './section-bindings.ts'
 
 // The editor keeps its brush guide IDs. The two levels here are dense motion
 // indices for just this fitted geometry. The same bake feeds preview and export.

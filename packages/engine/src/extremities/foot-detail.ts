@@ -1,9 +1,9 @@
 // Surface controls use the reference mesh as a material coordinate system.
 // Distances in these profiles are millimetres on that mesh, independent of pose.
-import {toes,toeLabels} from './controls.js'
-import {dorsalContours} from './dorsal-contours.js'
-import {createToeOcclusion} from './toe-occlusion.js'
-import {normals} from '../math/mesh.js'
+import {toes,toeLabels} from './controls.ts'
+import {dorsalContours} from './dorsal-contours.ts'
+import {createToeOcclusion} from './toe-occlusion.ts'
+import {normals} from '../math/mesh.ts'
 
 const toeTone=toes.flatMap((id,i)=>[
   [id+'Lightness',toeLabels[i]+' lightness',0,-50,50],

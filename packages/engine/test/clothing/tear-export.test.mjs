@@ -4,10 +4,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {unzlibSync} from 'fflate'
 import * as T from 'three'
-import {garmentMaterials} from '../../src/clothing/export.js'
-import {createGarmentMaterial} from '../../src/clothing/shader.js'
-import {damageRun} from '../../src/clothing/knit-damage.js'
-import {setTearPixels} from '../../src/clothing/tear-pattern.js'
+import {garmentMaterials} from '../../src/clothing/export.ts'
+import {createGarmentMaterial} from '../../src/clothing/shader.ts'
+import {damageRun} from '../../src/clothing/knit-damage.ts'
+import {setTearPixels} from '../../src/clothing/tear-pattern.ts'
 
 function mark(hole=0,kind='opening'){
   const run=damageRun({id:hole+1,kind,region:'leg',side:'l',seed:17,

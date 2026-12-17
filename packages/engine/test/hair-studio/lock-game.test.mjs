@@ -2,12 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {unzipSync,strFromU8,unzlibSync} from 'fflate'
 import {Quaternion,Vector3} from 'three'
-import {chunks} from '../../src/rig/sparse.js'
-import {N,stride,settings} from '../../src/hair-studio/curves.js'
-import {buildLocks} from '../../src/hair-studio/locks/build.js'
-import {gamePackage,staticMesh} from '../../src/hair-studio/locks/game.js'
-import {frameFringe,midCoverage} from '../../src/hair-studio/locks/game-core.js'
-import {gameRig,clipFor} from '../../src/hair-studio/locks/game-rig.js'
+import {chunks} from '../../src/rig/sparse.ts'
+import {N,stride,settings} from '../../src/hair-studio/curves.ts'
+import {buildLocks} from '../../src/hair-studio/locks/build.ts'
+import {gamePackage,staticMesh} from '../../src/hair-studio/locks/game.ts'
+import {frameFringe,midCoverage} from '../../src/hair-studio/locks/game-core.ts'
+import {gameRig,clipFor} from '../../src/hair-studio/locks/game-rig.ts'
 
 const count=96
 const fibers={out:new Float32Array(count*stride),ids:new Uint16Array(count),

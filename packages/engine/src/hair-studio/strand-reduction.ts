@@ -1,7 +1,7 @@
-import {N} from './curves.js'
-import {fractions} from './strand-spans.js'
-import {viewAxes,visibility} from './strand-visibility.js'
-import {groups,firstFiber,spatialBend,spanBudget,pixelsPerMetre} from './strand-budget.js'
+import {N} from './curves.ts'
+import {fractions} from './strand-spans.ts'
+import {viewAxes,visibility} from './strand-visibility.ts'
+import {groups,firstFiber,spatialBend,spanBudget,pixelsPerMetre} from './strand-budget.ts'
 
 const {min,max,sqrt,abs,round}=Math
 const clamp=t=>max(0,min(1,t))

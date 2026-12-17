@@ -1,4 +1,4 @@
-import {smooth} from '../math/mesh.js'
+import {smooth} from '../math/mesh.ts'
 
 // Profile offsets are in mm. Optional fifth entry sets the minimum. Each row names
 // the measurement whose pin disables its automatic adjustment.

@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {strToU8,zipSync} from 'fflate'
-import {settings} from '../../src/hair-studio/curves.js'
+import {settings} from '../../src/hair-studio/curves.ts'
 
 const hooks=registerHooks({load(url,ctx,next){
   if(url.endsWith('.css'))return {format:'module',source:'',shortCircuit:true}

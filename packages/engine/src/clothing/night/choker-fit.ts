@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
-import {wire} from './hipChain-hardware.js'
-import {bodyColliders} from '../cloth-contact.js'
+import {wire} from './hipChain-hardware.ts'
+import {bodyColliders} from '../cloth-contact.ts'
 
 const {sin,cos,PI}=Math
 export const tau=2*PI

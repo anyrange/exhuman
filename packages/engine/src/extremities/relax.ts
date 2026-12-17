@@ -1,9 +1,9 @@
 // A fitted foot can relax on top of an existing pose. Work in the current
 // joint frames so that a lifted, rolled or retargeted foot keeps its axes.
 import {Matrix4,Quaternion,Vector3} from 'three'
-import {clamp,normals,smooth} from '../math/mesh.js'
-import {toes} from './controls.js'
-import {restProfile} from './rest-profile.js'
+import {clamp,normals,smooth} from '../math/mesh.ts'
+import {toes} from './controls.ts'
+import {restProfile} from './rest-profile.ts'
 
 const rad=Math.PI/180
 const defaults=restProfile()

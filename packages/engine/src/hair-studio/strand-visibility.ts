@@ -1,7 +1,7 @@
 // Visibility is measured in the fitted hair frame. The grid covers the
 // entire groom, independent of pan, output resolution and temporal jitter.
 // Use a fixed portrait scale for the error bounds and store bends in metres.
-import {pixelsPerMetre} from './strand-budget.js'
+import {pixelsPerMetre} from './strand-budget.ts'
 const {abs,min,max,sqrt,ceil,floor}=Math
 
 // The first two axes span the image plane. A roll about the viewing axis

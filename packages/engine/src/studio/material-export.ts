@@ -1,7 +1,7 @@
-import {epicExportNotice,lipDetailNotice} from '../app/export-notice.js'
+import {epicExportNotice,lipDetailNotice} from '../app/export-notice.ts'
 import {zipSync,strToU8} from 'fflate'
-import {catalog,materialSlot} from './material-slots.js'
-import {exportGeometry,bakeOutfit} from './bake.js'
+import {catalog,materialSlot} from './material-slots.ts'
+import {exportGeometry,bakeOutfit} from './bake.ts'
 
 const maps=[
   ['BaseColor',0,null,'sRGB'],['Normal',2,null,'linear'],['Roughness',1,1,'linear'],

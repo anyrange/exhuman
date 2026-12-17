@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createFootDetail,sourceFootDetail} from '../../src/extremities/foot-detail.js'
+import {createFootDetail,sourceFootDetail} from '../../src/extremities/foot-detail.ts'
 
 // An upward-facing triangle sampled through the outer web in bind space.
 // The mirrored foot uses the opposite winding to keep the same normal.

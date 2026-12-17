@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
-import {bell,mix,smooth} from '../sand-finish.js'
-import {installMetal} from '../metal.js'
+import {bell,mix,smooth} from '../sand-finish.ts'
+import {installMetal} from '../metal.ts'
 
 export const leather={name:'Leather',fabric:'leather',color:'#131316',
   material:{roughness:.445,weaveTiling:25,weaveNormalStrength:.41,weaveContrast:.23}}

@@ -1,10 +1,10 @@
-import {motionOutfit,beforePatternSolve} from './preview-outfit.js'
-import {bodySurface} from '../head/body-surface.js'
-import {motionSettings} from './preview-rest-settings.js'
-import {lockMotionLength,unpackLockMotion} from '../hair-studio/locks/codec.js'
-import {supportBytes} from '../hair-studio/locks/support.js'
-import {validFan,validFans} from './preview-fan.js'
-import {validKnitTrack} from './preview-layout.js'
+import {motionOutfit,beforePatternSolve} from './preview-outfit.ts'
+import {bodySurface} from '../head/body-surface.ts'
+import {motionSettings} from './preview-rest-settings.ts'
+import {lockMotionLength,unpackLockMotion} from '../hair-studio/locks/codec.ts'
+import {supportBytes} from '../hair-studio/locks/support.ts'
+import {validFan,validFans} from './preview-fan.ts'
+import {validKnitTrack} from './preview-layout.ts'
 // Derived data only. Keep this database separate from the project library
 // so browser quota errors and cache upgrades cannot damage a saved project.
 const revision=6 // Per-key knit strain belongs to the dressed body, independent of the hair track.

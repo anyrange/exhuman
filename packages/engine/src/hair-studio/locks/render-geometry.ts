@@ -1,11 +1,11 @@
 import * as T from 'three'
-import {N,stride,accentMask} from '../curves.js'
-import {guideRootLengths,lockRootLengths,packDye} from '../root-pigment.js'
-import {packLockWidth} from '../guide-width.js'
-import {localOffset} from './frames.js'
-import {chordLength} from './support.js'
-import {fiberSeed} from './view-bins.js'
-export {fiberSeed} from './view-bins.js'
+import {N,stride,accentMask} from '../curves.ts'
+import {guideRootLengths,lockRootLengths,packDye} from '../root-pigment.ts'
+import {packLockWidth} from '../guide-width.ts'
+import {localOffset} from './frames.ts'
+import {chordLength} from './support.ts'
+import {fiberSeed} from './view-bins.ts'
+export {fiberSeed} from './view-bins.ts'
 
 // Deterministic for a settled groom. Sample the outer detail first,
 // but include a stable representative of every lock before filling the rest.

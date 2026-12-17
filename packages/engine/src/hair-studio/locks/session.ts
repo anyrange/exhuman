@@ -1,6 +1,6 @@
-import {fiberKey} from '../trim.js'
-import {prepareLocks} from './prepare.js'
-import {hybridHair} from './render.js'
+import {fiberKey} from '../trim.ts'
+import {prepareLocks} from './prepare.ts'
+import {hybridHair} from './render.ts'
 
 // Derive every downstream representation from the final fitted and trimmed
 // paths. An archive's IDs refer to the original file, never the draw order.

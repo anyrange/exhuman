@@ -1,15 +1,15 @@
 // A local preview owns its own pose buffers. The editable frame, DNA solve,
 // extractions and undo history remain available while it plays.
-import {airToes,keepAirToes} from '../dynamics/air-toes.js'
-import {configure} from '../posing/poses.js'
-import {digitAngles} from '../extremities/angles.js'
-import {seatedSolver,seatedExpression} from './sitting.js'
-import {softBodyMotion} from '../epic/soft-body.js'
-import {createPoser} from '../posing/index.js'
-import {normals} from '../math/mesh.js'
-import {facePlayer} from './face-player.js'
-import {digitControls} from '../extremities/controls.js'
-import {createRetargeter} from './retarget.js'
+import {airToes,keepAirToes} from '../dynamics/air-toes.ts'
+import {configure} from '../posing/poses.ts'
+import {digitAngles} from '../extremities/angles.ts'
+import {seatedSolver,seatedExpression} from './sitting.ts'
+import {softBodyMotion} from '../epic/soft-body.ts'
+import {createPoser} from '../posing/index.ts'
+import {normals} from '../math/mesh.ts'
+import {facePlayer} from './face-player.ts'
+import {digitControls} from '../extremities/controls.ts'
+import {createRetargeter} from './retarget.ts'
 
 export function animateIdentity(body,model,s,clip,{bodyTrack=true,faceTrack=true,captureLocal=false,ground=!clip.external,retargeter=createRetargeter}={}){
   const bodyMoves=!!clip.body&&bodyTrack

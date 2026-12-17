@@ -1,4 +1,4 @@
-import {Reader,requireDNA,equalBytes} from '../../dna/format.js'
+import {Reader,requireDNA,equalBytes} from '../../dna/format.ts'
 
 // Parse offsets from the known assembly archive only. Never take a size or
 // offset from the candidate. rbfb 1.0 is LOD indices, size-prefixed solvers,

@@ -1,8 +1,8 @@
 import {Quaternion,Vector3} from 'three'
-import {addRotation,principalQuaternion} from '../conform/alignment.js'
-import {createSculpt} from './sculpt.js'
-import {readHead,HEAD} from './archive.js'
-import {bindFaceModel} from '../conform/face-projection.js'
+import {addRotation,principalQuaternion} from '../conform/alignment.ts'
+import {createSculpt} from './sculpt.ts'
+import {readHead,HEAD} from './archive.ts'
+import {bindFaceModel} from '../conform/face-projection.ts'
 
 // Each region stores a scale, a millimetre translation, an xyzw rotation,
 // and its shape coefficients. Edits change only the coefficient blocks.
@@ -95,7 +95,7 @@ export function createDmt(db){
   return {solve,forward}
 }
 export async function loadDmt(){
-  const {readFaceFitModel}=await import('../conform/face-fit-model.js')
+  const {readFaceFitModel}=await import('../conform/face-fit-model.ts')
   const [db,model]=await Promise.all([readHead(),readFaceFitModel()])
   return createDmt(bindFaceModel(db,model))
 }

@@ -1,7 +1,7 @@
-import {hairline} from '../portrait/scalp.js'
-import {earColliders,scalpOrigin} from './scalp-field.js'
-import {random,lerp,smooth} from '../portrait/surface.js'
-import {N,stride,surfaceCount} from './curves.js'
+import {hairline} from '../portrait/scalp.ts'
+import {earColliders,scalpOrigin} from './scalp-field.ts'
+import {random,lerp,smooth} from '../portrait/surface.ts'
+import {N,stride,surfaceCount} from './curves.ts'
 const {hypot,atan2,cos,sin,max,min,abs,sqrt,floor,PI}=Math
 // An azimuthal chart around the crown avoids a seam through the top.
 // One cell is roughly two millimetres on the scalp.

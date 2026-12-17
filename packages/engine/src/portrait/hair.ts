@@ -1,7 +1,7 @@
 import * as T from 'three'
-import {Surface,map,PI,TAU,sin,cos,min,max,lerp,smooth,bell,random} from './surface.js'
-import {scalpRadius,chart,hairline} from './scalp.js'
-import {groom,chignon} from './groom.js'
+import {Surface,map,PI,TAU,sin,cos,min,max,lerp,smooth,bell,random} from './surface.ts'
+import {scalpRadius,chart,hairline} from './scalp.ts'
+import {groom,chignon} from './groom.ts'
 
 function silk(){
   const rand=random(7562813)

@@ -1,13 +1,13 @@
-import { translatePose } from '../posing/translate.js'
-import { makeFairing } from './creases.js'
-import { readArchive } from './archive.js'
-import { createRig } from './rig.js'
-import { describeRig } from './rig-controls.js'
-import { makeForefoot } from './forefoot.js'
-import { makeLandmarks, makeRegions } from './regions.js'
-import { configure, normalized } from './parameters.js'
-import { sculpt } from './shape.js'
-export { controls, defaults, presets, poses } from './parameters.js'
+import { translatePose } from '../posing/translate.ts'
+import { makeFairing } from './creases.ts'
+import { readArchive } from './archive.ts'
+import { createRig } from './rig.ts'
+import { describeRig } from './rig-controls.ts'
+import { makeForefoot } from './forefoot.ts'
+import { makeLandmarks, makeRegions } from './regions.ts'
+import { configure, normalized } from './parameters.ts'
+import { sculpt } from './shape.ts'
+export { controls, defaults, presets, poses } from './parameters.ts'
 
 function expand(src, indices, out, scale = 1, dy = 0) {
   for (let j = 0, i = 0; j < indices.length; j++, i += 3) {

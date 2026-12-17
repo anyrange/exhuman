@@ -1,11 +1,11 @@
 // Small additive anatomical refinements in the fitted bind pose. All weights
 // live in the original neutral coordinates and therefore survive reposing.
-import {shinGain,shinDisplacement} from './shin.js'
-import {armSections} from './refine.js'
-import {applyDefinition} from './definition.js'
-import {smooth,clamp,normals} from '../math/mesh.js'
-import {tapeSamples,readMeasures} from './tapes.js'
-import {silhouette} from './silhouette.js'
+import {shinGain,shinDisplacement} from './shin.ts'
+import {armSections} from './refine.ts'
+import {applyDefinition} from './definition.ts'
+import {smooth,clamp,normals} from '../math/mesh.ts'
+import {tapeSamples,readMeasures} from './tapes.ts'
+import {silhouette} from './silhouette.ts'
 export const localControls=[
  ['contour','Reference contour',0,100],['shinDefinition','Shin definition',0,100],['ankles','Ankle width'],['feet','Foot width'],
  ['length','Foot length'],['instep','Instep'],['head','Head size'],['taper','Waist taper'],

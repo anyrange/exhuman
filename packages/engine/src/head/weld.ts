@@ -1,8 +1,8 @@
 // The portrait renderer expects detached parts in the local face frame.
 // Fit the neutral identity to the final body before adding expressions.
 import {Matrix4,Vector3} from 'three'
-import {headFrame} from './projection.js'
-import {HEAD,JOINTS,LEFT,RIGHT,LIDS} from './archive.js'
+import {headFrame} from './projection.ts'
+import {HEAD,JOINTS,LEFT,RIGHT,LIDS} from './archive.ts'
 
 const pivot=points=>new Vector3().fromArray(points,3*9958).lerp(new Vector3().fromArray(points,3*15954),.5)
 const basis=points=>headFrame(points).setPosition(pivot(points))

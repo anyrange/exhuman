@@ -1,5 +1,5 @@
-import {button,clamp,info,slider} from '../app/ui.js'
-import {accentMask,regions} from './curves.js'
+import {button,clamp,info,slider} from '../app/ui.ts'
+import {accentMask,regions} from './curves.ts'
 import {paintRoots} from './brush.js'
 
 function selected(styled,{zone,guideFilter}){

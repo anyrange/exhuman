@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
-import {bodyColliders} from './cloth-contact.js'
-import {grid,mix,smooth,bell,crease,settle,snap,tape,binding} from './sand-finish.js'
+import {bodyColliders} from './cloth-contact.ts'
+import {grid,mix,smooth,bell,crease,settle,snap,tape,binding} from './sand-finish.ts'
 
 const {sin,cos,PI,sqrt}=Math
 

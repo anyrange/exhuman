@@ -1,10 +1,10 @@
-import {writeCharacterFile} from '../epic/package-writer.js'
-import {confirmExport} from './download.js'
+import {writeCharacterFile} from '../epic/package-writer.ts'
+import {confirmExport} from './download.ts'
 import './conform.css'
-import {slots} from '../conform/topology.js'
+import {slots} from '../conform/topology.ts'
 import {readGeometry} from '../conform/geometry.js'
-import {preparePart,inferSlot,commitConform,neutralFrame} from '../conform/apply.js'
-import {attr,div,span,icon,button,tool,toggle,select,info,readFile,download,slug,fmt} from './ui.js'
+import {preparePart,inferSlot,commitConform,neutralFrame} from '../conform/apply.ts'
+import {attr,div,span,icon,button,tool,toggle,select,info,readFile,download,slug,fmt} from './ui.ts'
 
 const fmtCount=n=>n.toLocaleString('en-US')
 const waitPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))

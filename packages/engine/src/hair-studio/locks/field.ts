@@ -1,5 +1,5 @@
-import {cell,origin,size} from '../contact.js'
-import {packSupport} from './support.js'
+import {cell,origin,size} from '../contact.ts'
+import {packSupport} from './support.ts'
 
 const {abs,ceil,floor,max,min,round,sqrt,fround}=Math
 const [W,H,D]=size,plane=W*H,volume=plane*D,unit=.0005

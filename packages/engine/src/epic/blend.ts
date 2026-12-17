@@ -1,5 +1,5 @@
-import {clamp} from '../math/mesh.js'
-import {solveDesign} from './design.js'
+import {clamp} from '../math/mesh.ts'
+import {solveDesign} from './design.ts'
 
 // The global basis is shared by all parts. To blend selected regions, combine
 // local raw coefficients first, then project them back into GUI coordinates.

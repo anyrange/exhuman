@@ -1,12 +1,12 @@
 // Material coordinates are in the neutral body, in metres.
 // The same coordinates cut the fitted shell and locate pressure on animated skin.
-import {clamp,smooth} from '../dynamics/contact.js'
-import {waistHeight} from './pattern-fit.js'
-import {bandStiffness} from './garment-response.js'
-import {contactRegion,templates} from './definitions.js'
-import {damageRun,tearValue} from './knit-damage.js'
-import {indentation as travel} from '../dynamics/loads.js'
-export {createPressurePreview} from '../dynamics/loads.js'
+import {clamp,smooth} from '../dynamics/contact.ts'
+import {waistHeight} from './pattern-fit.ts'
+import {bandStiffness} from './garment-response.ts'
+import {contactRegion,templates} from './definitions.ts'
+import {damageRun,tearValue} from './knit-damage.ts'
+import {indentation as travel} from '../dynamics/loads.ts'
+export {createPressurePreview} from '../dynamics/loads.ts'
 
 export const bandCoordinate=(x,y,z,tiltDegrees=0)=>y+.042*(Math.abs(x)-.106)+Math.tan(tiltDegrees*Math.PI/180)*z
 export const bandEdge=height=>.497+.00128*height

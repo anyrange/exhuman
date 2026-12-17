@@ -1,5 +1,5 @@
-import {creatorCamera,patchOptics,readOptics,standardLens} from '../studio/optics.js'
-import {div,span,button,h,attr,fmt,toggle,clamp} from './ui.js'
+import {creatorCamera,patchOptics,readOptics,standardLens} from '../studio/optics.ts'
+import {div,span,button,h,attr,fmt,toggle,clamp} from './ui.ts'
 import './camera-panel.css'
 export function cameraPanel(ctx,draft,change){
   const api=ctx.body.native?.camera??standardLens

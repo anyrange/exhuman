@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene,Color} from 'three'
-import {localLights,makeLight} from '../src/studio/rig-light.js'
+import {localLights,makeLight} from '../src/studio/rig-light.ts'
 
 test('point lights are dark by default and stay in world space when the studio rotates',()=>{
   const scene=new Scene(),rig=makeLight(scene)

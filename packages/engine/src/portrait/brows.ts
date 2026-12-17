@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {browY,browWidth} from './pigment.js'
-import {sat,lerp,bell,smooth,random} from './surface.js'
+import {browY,browWidth} from './pigment.ts'
+import {sat,lerp,bell,smooth,random} from './surface.ts'
 
 // Work in the neutral skin's millimetre frame. A guide and its neighbours
 // share a general direction but each hair has its own root, tip and colour.

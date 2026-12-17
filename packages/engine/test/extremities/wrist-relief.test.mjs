@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Quaternion,Vector3} from 'three'
-import {digitControls} from '../../src/extremities/controls.js'
-import {digitAngles} from '../../src/extremities/angles.js'
-import {createWristRelief} from '../../src/extremities/wrist-relief.js'
+import {digitControls} from '../../src/extremities/controls.ts'
+import {digitAngles} from '../../src/extremities/angles.ts'
+import {createWristRelief} from '../../src/extremities/wrist-relief.ts'
 
 const jointNames=['hand_l','lowerarm_l','hand_r','lowerarm_r']
 // A synthetic pair of wrists. Sample the outer prominence, the wrist

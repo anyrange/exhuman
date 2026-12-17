@@ -1,4 +1,4 @@
-import {refitStretch} from './stretch-fit.js'
+import {refitStretch} from './stretch-fit.ts'
 
 self.onmessage=({data:{body,ref,item}})=>{
   const result=refitStretch(body,ref,item)

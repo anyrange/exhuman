@@ -1,5 +1,5 @@
-import {tearMasksLow,stockingDetail} from './stocking-pack.js'
-import {smooth} from '../math/mesh.js'
+import {tearMasksLow,stockingDetail} from './stocking-pack.ts'
+import {smooth} from '../math/mesh.ts'
 
 // The hit lands in a clear part of the opening, even for the designs
 // which leave a bridge of yarn across the centre. UVs use bottom-left origin.

@@ -1,4 +1,4 @@
-import {sat,smooth} from './surface.js'
+import {sat,smooth} from './surface.ts'
 
 // Estimate how much of the sky is hidden by nearby skin in the posed
 // socket. Two rings are enough to catch a compressed fold or lid roll.

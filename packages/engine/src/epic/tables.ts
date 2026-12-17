@@ -1,4 +1,4 @@
-import {inheritedTables} from './worker-tables.js'
+import {inheritedTables} from './worker-tables.ts'
 
 // Workers and the editor share the same data contract. Never import a local
 // asset directly into a browser bundle.

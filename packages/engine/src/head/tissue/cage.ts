@@ -1,7 +1,7 @@
-import {HEAD} from '../archive.js'
-import {cable} from './path.js'
-import {registerSkull} from './skull.js'
-import {determinant} from './elastic.js'
+import {HEAD} from '../archive.ts'
+import {cable} from './path.ts'
+import {registerSkull} from './skull.ts'
+import {determinant} from './elastic.ts'
 
 // Material coordinates in the undeformed template in mm, with y=0 at 1.6 m.
 // Each column runs from the sliding deep fascia up through the active layer,

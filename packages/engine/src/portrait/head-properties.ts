@@ -1,6 +1,6 @@
-import {runtimeURL} from '../epic/package-reader.js'
+import {runtimeURL} from '../epic/package-reader.ts'
 import characters from './creator-character-data.json' with {type:'json'}
-import {nativeTeeth} from '../head/teeth.js'
+import {nativeTeeth} from '../head/teeth.ts'
 
 export const lashTypes=['none','ShortSparse','ShortFine','ShortThin','LongSlightCurl','LongCurl','LongThickCurl']
 export const dentalDefaults={TeethColor:[1,1,1,1],GumColor:[1,1,1,1],PlaqueColor:[1,1,1,1],PlaqueAmount:0}

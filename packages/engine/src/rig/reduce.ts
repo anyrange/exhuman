@@ -2,8 +2,8 @@
 // animated surface keeps a small lip joint if it makes a large difference.
 // The primary DNA files retain the complete original weight tables.
 import {Matrix3,Matrix4,Vector3} from 'three'
-import {HEAD,LEFT,RIGHT,LIDS,LASH} from '../head/archive.js'
-import {poseRaw,poses} from './morphs.js'
+import {HEAD,LEFT,RIGHT,LIDS,LASH} from '../head/archive.ts'
+import {poseRaw,poses} from './morphs.ts'
 
 const limit=24
 // Minimise w'Gw subject to sum(w)=1, w>=0 and support size <=4.

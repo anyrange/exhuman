@@ -1,4 +1,4 @@
-import {attr,div,h,icon,info,tool} from './ui.js'
+import {attr,div,h,icon,info,tool} from './ui.ts'
 
 // A selectable object supplies {key, title, icon, render(watch)}. Bindings
 // live for this selection, independently of the tool panel's ctx.watch list.

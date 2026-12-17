@@ -1,5 +1,5 @@
 import {Matrix4} from 'three'
-import {N,stride} from './curves.js'
+import {N,stride} from './curves.ts'
 
 function append(path,x,y,depth,station){
   const p=path.at(-1)

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import {MeshBVH} from 'three-mesh-bvh'
 import {Ray,Vector3,DoubleSide} from 'three'
 import {rig} from '../support/shape.mjs'
-import {project,calculate} from '../../src/app/models.js'
-import {applyPetiteFit} from '../../src/survey/petite-fit.js'
-import {createGarment} from '../../src/clothing/wardrobe.js'
-import {createFitted} from '../../src/clothing/fitted.js'
+import {project,calculate} from '../../src/app/models.ts'
+import {applyPetiteFit} from '../../src/survey/petite-fit.ts'
+import {createGarment} from '../../src/clothing/wardrobe.ts'
+import {createFitted} from '../../src/clothing/fitted.ts'
 
 test('moving stocking cap contains individual toes through curl, fan and extension',async()=>{
   const body=await rig(),settings=applyPetiteFit(project('asian')),item=createGarment('stocking')

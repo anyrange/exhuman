@@ -1,9 +1,9 @@
 import {CatmullRomCurve3,Vector3} from 'three'
-import {grid,mix,smooth,bell,crease,settle,tape} from '../sand-finish.js'
-import {shoulderHeight} from '../jacket-builder.js'
-import {waistHeight} from '../pattern-fit.js'
-import {bodyColliders} from '../cloth-contact.js'
-export {finish} from './laceTie-flower.js'
+import {grid,mix,smooth,bell,crease,settle,tape} from '../sand-finish.ts'
+import {shoulderHeight} from '../jacket-builder.ts'
+import {waistHeight} from '../pattern-fit.ts'
+import {bodyColliders} from '../cloth-contact.ts'
+export {finish} from './laceTie-flower.ts'
 
 const lace={fabric:'lace',color:'#100d10',material:{roughness:.79,laceScale:7,laceDensity:.62,opacity:1}}
 export const regions={

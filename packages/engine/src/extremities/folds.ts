@@ -1,10 +1,10 @@
 // Stabilize compression on the palm side of each hinge. Anchoring patches
 // to the source surface keeps pressure continuous as a bend is animated.
 import {Quaternion,Vector3} from 'three'
-import {topology,smooth,normals} from '../math/mesh.js'
-import {fingers,toes,controlsFor} from './controls.js'
-import {createFootRig} from './foot-rig.js'
-import {createToeContact} from './pads.js'
+import {topology,smooth,normals} from '../math/mesh.ts'
+import {fingers,toes,controlsFor} from './controls.ts'
+import {createFootRig} from './foot-rig.ts'
+import {createToeContact} from './pads.ts'
 
 const band=(x,a,b)=>smooth(b,a,Math.abs(x))
 // The crease needs room to shorten in the flexion plane, but averaging

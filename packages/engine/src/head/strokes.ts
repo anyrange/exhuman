@@ -1,4 +1,4 @@
-import {createSculpt} from './sculpt.js'
+import {createSculpt} from './sculpt.ts'
 
 // Every drag starts from its own immutable BeginDragState. Store its actual
 // solved coefficient changes, not a list of displacements to re-fit whenever

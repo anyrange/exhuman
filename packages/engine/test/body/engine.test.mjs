@@ -3,7 +3,7 @@ import {addonPath} from '../../../setup/addon-path.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { loadBody, controls, defaults, presets, poses } from '../../src/body/index.js'
+import { loadBody, controls, defaults, presets, poses } from '../../src/body/index.ts'
 import { contactDetector } from './contact.mjs'
 
 const bytes = await readFile(addonPath('body/momentum.fmr'))

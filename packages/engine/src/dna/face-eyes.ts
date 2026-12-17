@@ -3,7 +3,7 @@
 // This browser implementation uses two Gauss–Newton steps per eye,
 // each solved by a diagonally preconditioned 20-step conjugate gradient.
 import {Quaternion,Vector3} from 'three'
-import {requireDNA} from './format.js'
+import {requireDNA} from './format.ts'
 const v=(p,i)=>new Vector3().fromArray(p,3*i)
 const vector=n=>new Float64Array(n)
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x))

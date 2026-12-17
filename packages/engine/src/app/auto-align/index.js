@@ -7,7 +7,7 @@ import {detect,detectHead,hipCrop} from './detect.js'
 import {createView} from './features.js'
 import {faceControls,extremityControls} from './controls.js'
 import {solve} from './solve.js'
-import {isRigged} from '../../rig/schema.js'
+import {isRigged} from '../../rig/schema.ts'
 
 const pause=()=>new Promise(resolve=>setTimeout(resolve,0))
 export async function autoAlign(ctx,pairs,face,scope,onOutline){

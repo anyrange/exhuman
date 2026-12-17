@@ -1,7 +1,7 @@
-import {digitControls,toes} from '../extremities/controls.js'
+import {digitControls,toes} from '../extremities/controls.ts'
 import {toeLine} from '../extremities/outline.js'
-import {restoreKeys} from './reset.js'
-import {attr,button,clamp,div,fmt,info,pressed,round,section,slider,span,tool} from './ui.js'
+import {restoreKeys} from './reset.ts'
+import {attr,button,clamp,div,fmt,info,pressed,round,section,slider,span,tool} from './ui.ts'
 import './toe-outline.css'
 
 const lengths=toes.map(toe=>digitControls.find(c=>c.id===toe+'Length'))

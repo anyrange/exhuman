@@ -1,4 +1,4 @@
-import {HEAD,JOINTS} from './archive.js'
+import {HEAD,JOINTS} from './archive.ts'
 
 const ramp=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
 

@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,PlaneGeometry} from 'three'
-import {createGarment,editRegion} from '../../src/clothing/wardrobe.js'
-import {applySheerKnit,canUpgradeSheerKnit,upgradeSheerKnit} from '../../src/clothing/stocking-material.js'
+import {createGarment,editRegion} from '../../src/clothing/wardrobe.ts'
+import {applySheerKnit,canUpgradeSheerKnit,upgradeSheerKnit} from '../../src/clothing/stocking-material.ts'
 import {
   normalizeMaterial,materialControls,knitCoverage,createGarmentMaterial,
   updateGarmentMaterial,garmentUniforms,syncKnitShadow,disposeKnitShadow
-} from '../../src/clothing/shader.js'
+} from '../../src/clothing/shader.ts'
 
 test('legacy and revised knit keep distinct units and never infer an upgrade',()=>{
   const fields=v=>materialControls('hosiery',v).flatMap(g=>g.fields)

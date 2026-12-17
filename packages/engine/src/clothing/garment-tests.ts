@@ -1,7 +1,7 @@
-import {checkWardrobeSize} from '../app/storage.js'
-import {damageRegions} from './definitions.js'
-import {committedMarks,createDamageTest,damageRecord} from './damage-test.js'
-import {normalizeDamageBake} from './damage-record.js'
+import {checkWardrobeSize} from '../app/storage.ts'
+import {damageRegions} from './definitions.ts'
+import {committedMarks,createDamageTest,damageRecord} from './damage-test.ts'
+import {normalizeDamageBake} from './damage-record.ts'
 
 // Selection, history and job lifetimes are editor concerns. No runtime or
 // reference to a DOM node is retained in an item or in its compact marks.

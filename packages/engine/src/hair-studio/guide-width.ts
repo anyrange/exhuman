@@ -1,4 +1,4 @@
-import {guides} from './curves.js'
+import {guides} from './curves.ts'
 
 // Local thickness is a percentage of the material width. Keep the source
 // taper, wisp classification and collision radii independent of this finish.

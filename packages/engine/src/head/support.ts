@@ -1,7 +1,7 @@
 // Geometry in the calibrated head frame (mm). Joint 698 drives the lower
 // arch, 804 drives the jaw skin. They share a pivot in the rest archive.
 import {Matrix3,Vector3} from 'three'
-import {HEAD,JOINTS,LEFT} from './archive.js'
+import {HEAD,JOINTS,LEFT} from './archive.ts'
 export const supportControls={
   Skeleton:[
     ['maxillaAdvance','Upper jaw forward'],['maxillaLift','Upper jaw height'],['maxillaPitch','Upper jaw pitch'],

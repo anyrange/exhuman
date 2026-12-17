@@ -1,5 +1,5 @@
 import {skinPanel,skinValues} from './panel.js'
-import {cameraTools} from '../studio/view.js'
+import {cameraTools} from '../studio/view.ts'
 
 // Minimal Body Studio entry. Only update uniforms while dragging, and
 // store skin alongside body parameters so project exports keep both.

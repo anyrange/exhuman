@@ -4,8 +4,8 @@ import {readFileSync} from 'node:fs'
 import {resolveAsset} from '../../../setup/epic-paths.mjs'
 import {gzipSync} from 'node:zlib'
 import {isDeepStrictEqual} from 'node:util'
-import {createPoser,createBindCleanup,loadPoseSkin,poseIds} from '../../src/posing/index.js'
-import {loadEpic,presets} from '../../src/epic/index.js'
+import {createPoser,createBindCleanup,loadPoseSkin,poseIds} from '../../src/posing/index.ts'
+import {loadEpic,presets} from '../../src/epic/index.ts'
 
 const bytes=file=>readFileSync(resolveAsset('public/'+file))
 const poseSkin=await loadPoseSkin({bytes:bytes('posing/skin-v1.bin')})

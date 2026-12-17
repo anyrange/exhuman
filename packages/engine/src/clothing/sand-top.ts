@@ -1,7 +1,7 @@
 import {Vector3} from 'three'
-import {bodyColliders} from './cloth-contact.js'
-import {shoulderHeight} from './jacket-builder.js'
-import {grid,mix,smooth,bell,crease,settle,snap,tape} from './sand-finish.js'
+import {bodyColliders} from './cloth-contact.ts'
+import {shoulderHeight} from './jacket-builder.ts'
+import {grid,mix,smooth,bell,crease,settle,snap,tape} from './sand-finish.ts'
 
 const {sin,cos,PI,sqrt}=Math
 // Quarter pattern at the fitting waist, in mm. The upper half turns into

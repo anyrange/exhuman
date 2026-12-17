@@ -1,4 +1,4 @@
-import {sourceFootDetail} from '../extremities/foot-detail.js'
+import {sourceFootDetail} from '../extremities/foot-detail.ts'
 import plates from './sitting-polish.json' with {type:'json'}
 
 export function setupSitting(s){

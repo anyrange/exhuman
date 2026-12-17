@@ -1,7 +1,7 @@
 import {Vector3} from 'three'
-import {at,clamp,smooth,segments,segmentFrame,zone} from './contact.js'
-import {createPatch,reconstruct,finishPatch,refreshContactNormals} from './refine.js'
-import {createLoadFields,createPressurePreview} from './loads.js'
+import {at,clamp,smooth,segments,segmentFrame,zone} from './contact.ts'
+import {createPatch,reconstruct,finishPatch,refreshContactNormals} from './refine.ts'
+import {createLoadFields,createPressurePreview} from './loads.ts'
 
 const vec=()=>new Vector3()
 const tau=2*Math.PI

@@ -1,12 +1,12 @@
-import {alignParts} from './alignment.js'
-import {writeDNA} from '../epic/package-writer.js'
-import {readIdentity} from '../epic/identity-files.js'
-import {hash} from '../dna/state.js'
+import {alignParts} from './alignment.ts'
+import {writeDNA} from '../epic/package-writer.ts'
+import {readIdentity} from '../epic/identity-files.ts'
+import {hash} from '../dna/state.ts'
 
 function solve(parts){
-  if(typeof window==='undefined'||typeof Worker!=='function')return import('./face-solve.js').then(m=>m.solveFace(parts))
+  if(typeof window==='undefined'||typeof Worker!=='function')return import('./face-solve.ts').then(m=>m.solveFace(parts))
   return new Promise((resolve,reject)=>{
-    const worker=new Worker(new URL('./face-worker.js',import.meta.url),{type:'module',name:'Creator face fit'})
+    const worker=new Worker(new URL('./face-worker.ts',import.meta.url),{type:'module',name:'Creator face fit'})
     worker.onmessage=({data})=>{
       worker.terminate()
       if(data.error)reject(Error(data.error))

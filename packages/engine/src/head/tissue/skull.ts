@@ -2,9 +2,9 @@
 // +x = subject left, +y superior, +z anterior. The pooled adult landmarks
 // from the 2023 T-table (doi:10.1007/s00414-023-03087-x, Table 3) are priors,
 // not measurements of this person. Interpolation and guards are model choices.
-import {skullAtlas,skullLandmarks as marks} from './atlas/index.js'
+import {skullAtlas,skullLandmarks as marks} from './atlas/index.ts'
 import {Triangle,Vector3} from 'three'
-import {HEAD,LEFT,RIGHT,LIDS} from '../archive.js'
+import {HEAD,LEFT,RIGHT,LIDS} from '../archive.ts'
 
 let sourceAtlas
 const glabella=5.5,nasion=6,supra=7,infra=6.5,zygion=7.5

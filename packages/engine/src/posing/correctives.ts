@@ -1,9 +1,9 @@
 // Body archetype pose interpolation. The generated parameters come
 // from the same manifest as the body archive. All distances are in radians.
 import {Quaternion, Euler} from 'three'
-import {balanceShoulders} from './shoulders.js'
+import {balanceShoulders} from './shoulders.ts'
 import {gunzipSync} from 'fflate'
-import {drivers,twists,count,packed} from './solver-data.js'
+import {drivers,twists,count,packed} from './solver-data.ts'
 
 const blob=gunzipSync(Uint8Array.from(atob(packed),c=>c.charCodeAt(0)))
 const rows=new Uint16Array(blob.buffer,blob.byteOffset,count)

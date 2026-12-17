@@ -1,5 +1,5 @@
-import {pinned} from '../fit-targets.js'
-import {neckSections} from '../../survey/neck.js'
+import {pinned} from '../fit-targets.ts'
+import {neckSections} from '../../survey/neck.ts'
 import {maskEdges,meshSpan,refineEdge} from './geometry.js'
 import {solve} from './solve.js'
 import {improvesOutline} from './silhouette.js'

@@ -1,13 +1,13 @@
-import {previewSurfaceMesh} from '../clothing/preview-geometry.js'
+import {previewSurfaceMesh} from '../clothing/preview-geometry.ts'
 import * as T from 'three'
-import {bedResponse,enamelMaps} from './toe-enamel.js'
-import {enamelLight} from './enamel-light.js'
-import {bedTriangles,bedHeight,fitBedRim,clearBed,fitLivingFold} from './nail-bed.js'
-import {nailContact,shadeNail} from './nail-contact.js'
-import {seatPlate} from './nail-seat.js'
-import {beds} from './nails.js'
-import {controlsFor,toes} from './controls.js'
-import {smooth} from '../math/mesh.js'
+import {bedResponse,enamelMaps} from './toe-enamel.ts'
+import {enamelLight} from './enamel-light.ts'
+import {bedTriangles,bedHeight,fitBedRim,clearBed,fitLivingFold} from './nail-bed.ts'
+import {nailContact,shadeNail} from './nail-contact.ts'
+import {seatPlate} from './nail-seat.ts'
+import {beds} from './nails.ts'
+import {controlsFor,toes} from './controls.ts'
+import {smooth} from '../math/mesh.ts'
 
 const fitted=new WeakMap(),attachments=new WeakMap()
 const V=T.Vector3

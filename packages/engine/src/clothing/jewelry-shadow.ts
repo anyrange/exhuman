@@ -1,6 +1,6 @@
 import {CanvasTexture,Matrix4,RepeatWrapping} from 'three'
-import {mandrelRadius as R} from '../content/accessories.js'
-import {jewelryPattern} from './jewelry-design.js'
+import {mandrelRadius as R} from '../content/accessories.ts'
+import {jewelryPattern} from './jewelry-design.ts'
 
 // Cosine-weighted angular span of the underside and nearest rim to each
 // side of a point on the skin, in unrolled pattern coordinates.

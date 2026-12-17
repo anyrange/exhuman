@@ -1,5 +1,5 @@
-import {companionBackend,companionEnabled} from '../platform/companion.js'
-import {web} from '../platform/host.js'
+import {companionBackend,companionEnabled} from '../platform/companion.ts'
+import {web} from '../platform/host.ts'
 
 export const garmentURL='/api/clothing/nedo/garment'
 export const supportedBackend=backend=>backend==='metal'||backend==='cuda'||backend==='cpu'

@@ -1,7 +1,7 @@
-import {motionToeInputs} from '../dynamics/air-toes.js'
-import {surfaceFamily,isPullover} from '../clothing/definitions.js'
-import {packVersion} from '../platform/host.js'
-import {samePose} from '../clothing/rest-fit.js'
+import {motionToeInputs} from '../dynamics/air-toes.ts'
+import {surfaceFamily,isPullover} from '../clothing/definitions.ts'
+import {packVersion} from '../platform/host.ts'
+import {samePose} from '../clothing/rest-fit.ts'
 
 // Show clothing masks the animated group in the viewport. Keep the worn
 // layers in the loop even when the first frame is baked with it hidden.

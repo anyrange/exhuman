@@ -1,6 +1,6 @@
-import {bodySurface} from '../head/body-surface.js'
-import {isPullover} from './definitions.js'
-import {requestBake} from './bake-request.js'
+import {bodySurface} from '../head/body-surface.ts'
+import {isPullover} from './definitions.ts'
+import {requestBake} from './bake-request.ts'
 
 // A bake is a displacement field over the authored cut. Keep it separate from
 // live pins and material edits. Re-baking always starts from the original fit.

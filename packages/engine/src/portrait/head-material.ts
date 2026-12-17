@@ -1,8 +1,8 @@
-import {applyLashSlot,setSlot,slotUniforms} from '../studio/material-slots.js'
-import {lashColor} from './lash-color.js'
+import {applyLashSlot,setSlot,slotUniforms} from '../studio/material-slots.ts'
+import {lashColor} from './lash-color.ts'
 import * as T from 'three'
-import {headAsset,lashTypes,dentalDefaults,lashDefaults} from './head-properties.js'
-import epicTables from '../epic/tables.js'
+import {headAsset,lashTypes,dentalDefaults,lashDefaults} from './head-properties.ts'
+import epicTables from '../epic/tables.ts'
 const files=epicTables['portrait/head-textures.json']
 
 // The same decoded pixel data may be used by two different viewports.

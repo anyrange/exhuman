@@ -1,4 +1,4 @@
-import {N} from '../curves.js'
+import {N} from '../curves.ts'
 
 // Subdivide each face of an octahedron, sharing all edges and corners.
 // The integer coordinates are also the stable order of the Runtime bitsets.

@@ -1,4 +1,4 @@
-import {smooth} from '../math/mesh.js'
+import {smooth} from '../math/mesh.ts'
 
 // Broad relief on either side of the front of the lower leg. The angular
 // coordinate follows the neutral cross-section of each shin. Distances are

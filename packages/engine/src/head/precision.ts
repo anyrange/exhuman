@@ -2,7 +2,7 @@
 // The kernels have finite support. Solve all handles together so overlaps
 // honour both edited targets and zero-displacement pins in the final mesh.
 import {Matrix3,Vector3} from 'three'
-import {JOINTS,HEAD} from './archive.js'
+import {JOINTS,HEAD} from './archive.ts'
 
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,Number(x)||0))
 export const maxPoints=256

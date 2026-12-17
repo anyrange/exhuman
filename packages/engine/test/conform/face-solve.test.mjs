@@ -2,12 +2,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Quaternion} from 'three'
-import {readHead,HEAD,TEETH,EYE,JOINTS} from '../../src/head/archive.js'
-import {readLibrary} from '../../src/head/library.js'
-import {markerSet} from '../../src/head/landmarks.js'
-import {createIdentity,shapeDelta} from '../../src/head/identity.js'
-import {faceFitMask,readFaceFitModel} from '../../src/conform/face-fit-model.js'
-import {solveFace,creatorFaceModel} from '../../src/conform/face-solve.js'
+import {readHead,HEAD,TEETH,EYE,JOINTS} from '../../src/head/archive.ts'
+import {readLibrary} from '../../src/head/library.ts'
+import {markerSet} from '../../src/head/landmarks.ts'
+import {createIdentity,shapeDelta} from '../../src/head/identity.ts'
+import {faceFitMask,readFaceFitModel} from '../../src/conform/face-fit-model.ts'
+import {solveFace,creatorFaceModel} from '../../src/conform/face-solve.ts'
 
 const db=await readHead()
 readLibrary(db)

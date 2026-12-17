@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {buildLayers,createLayers,layerGLSL,layerSlots} from '../skin/texture-layers.js'
+import {buildLayers,createLayers,layerGLSL,layerSlots} from '../skin/texture-layers.ts'
 
 export const channels=['BaseColor','Normal','Roughness','Cavity','Occlusion']
 export const tiles=['Face','Body']

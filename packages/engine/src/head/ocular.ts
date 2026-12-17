@@ -1,7 +1,7 @@
 // Sculpt the periorbital region in the welded neutral frame. The general
 // face sculpt deliberately masks this region out. Inputs are per side.
 import {Matrix3,Vector3} from 'three'
-import {HEAD,JOINTS,LEFT,RIGHT,LIDS} from './archive.js'
+import {HEAD,JOINTS,LEFT,RIGHT,LIDS} from './archive.ts'
 
 export const ocularControls=[
   ['globeOut','Globe spacing'],['globeUp','Globe height'],['globeDepth','Globe depth'],

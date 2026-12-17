@@ -1,6 +1,6 @@
 import {addonPath} from '../../../setup/addon-path.mjs'
 import { readFile } from 'node:fs/promises'
-import { loadBody, presets, poses } from '../../src/body/index.js'
+import { loadBody, presets, poses } from '../../src/body/index.ts'
 import { contactDetector } from './contact.mjs'
 const b = await loadBody({
   bytes: await readFile(addonPath('body/momentum.fmr')),

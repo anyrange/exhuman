@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {motionSettings} from '../../src/motion/preview-rest-settings.js'
-import {previewBodyKey,previewHairKey,previewKey,splitPreview} from '../../src/motion/preview-store.js'
-import {previewBake} from '../../src/app/preview-bake.js'
-import {previewDecoder} from '../../src/motion/preview-decode.js'
-import {packLockMotion,unpackLockMotion} from '../../src/hair-studio/locks/codec.js'
-import {supportBytes} from '../../src/hair-studio/locks/support.js'
+import {motionSettings} from '../../src/motion/preview-rest-settings.ts'
+import {previewBodyKey,previewHairKey,previewKey,splitPreview} from '../../src/motion/preview-store.ts'
+import {previewBake} from '../../src/app/preview-bake.ts'
+import {previewDecoder} from '../../src/motion/preview-decode.ts'
+import {packLockMotion,unpackLockMotion} from '../../src/hair-studio/locks/codec.ts'
+import {supportBytes} from '../../src/hair-studio/locks/support.ts'
 
 function example(){
   return {body:{engine:'epic',triangles:Uint32Array.of(0,1,2),anchor:new Float32Array(9)},

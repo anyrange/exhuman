@@ -1,22 +1,22 @@
-import {scalpRadius} from '../portrait/scalp.js'
-import {scalpField} from './scalp-field.js'
-import {surfaceFit} from './fit-surface.js'
+import {scalpRadius} from '../portrait/scalp.ts'
+import {scalpField} from './scalp-field.ts'
+import {surfaceFit} from './fit-surface.ts'
 import * as T from 'three'
-import {follower} from '../portrait/surface.js'
-import {projector} from '../portrait/attachment.js'
-import {N,stride,preset,style,knownCut,children} from './curves.js'
-import {cutSource,trimFibers} from './trim.js'
-import {lockSession} from './locks/session.js'
-import {createLockSolver,lockDt} from './locks/motion.js'
-import {createLiveLocks} from './locks/live.js'
-import {createLockField} from './locks/field.js'
-import {settle} from './settle.js'
-import {contactField,garmentSurfaces} from './contact.js'
-import {earColliders} from './preview.js'
-import {simulate,shakeForce,dt} from './dynamics.js'
-import {strands} from './render.js'
-import {decodeAsset,fittedGeometry,validateGroomAsset} from './import.js'
-import {bindEpicRoots} from './epic-grooms.js'
+import {follower} from '../portrait/surface.ts'
+import {projector} from '../portrait/attachment.ts'
+import {N,stride,preset,style,knownCut,children} from './curves.ts'
+import {cutSource,trimFibers} from './trim.ts'
+import {lockSession} from './locks/session.ts'
+import {createLockSolver,lockDt} from './locks/motion.ts'
+import {createLiveLocks} from './locks/live.ts'
+import {createLockField} from './locks/field.ts'
+import {settle} from './settle.ts'
+import {contactField,garmentSurfaces} from './contact.ts'
+import {earColliders} from './preview.ts'
+import {simulate,shakeForce,dt} from './dynamics.ts'
+import {strands} from './render.ts'
+import {decodeAsset,fittedGeometry,validateGroomAsset} from './import.ts'
+import {bindEpicRoots} from './epic-grooms.ts'
 
 // Compare the actual fitted output before retiring a reusable bake. A new
 // garment field can differ entirely below the tips, even on the same body.
@@ -95,7 +95,7 @@ export function hairStudio(body,parent){
     let pose,busy=false,ready=false,sent=0
     if(background&&pulse&&!hybrid&&!model.hairPlayback&&view.mesh.visible&&typeof Worker!=='undefined'){
       try{
-        const worker=shakeWorker=new Worker(new URL('./strand-worker.js',import.meta.url),{type:'module',name:'Strand shake'})
+        const worker=shakeWorker=new Worker(new URL('./strand-worker.ts',import.meta.url),{type:'module',name:'Strand shake'})
         worker.onmessage=({data})=>{pose=data;busy=false;ready=true}
         worker.onerror=worker.onmessageerror=()=>{
           if(worker===shakeWorker)shake(pulse,kick,false)

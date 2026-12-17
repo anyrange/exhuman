@@ -1,6 +1,6 @@
-import {refineSurface} from './surface.js'
-import {smooth,extent,normals} from '../math/mesh.js'
-import {tapeSamples,readMeasures} from '../epic/tapes.js'
+import {refineSurface} from './surface.ts'
+import {smooth,extent,normals} from '../math/mesh.ts'
+import {tapeSamples,readMeasures} from '../epic/tapes.ts'
 
 // Catmull-Rom interpolation of a small table of measurements. Distances
 // down from the crown and anterior offsets are fractions of model height.

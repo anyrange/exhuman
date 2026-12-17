@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
-import {garmentUniforms,shaderOptions} from './shader.js'
-import {bakeKnit} from './knit-export.js'
+import {garmentUniforms,shaderOptions} from './shader.ts'
+import {bakeKnit} from './knit-export.ts'
 
 // A posed export samples the animated surface once. Its four influences let
 // DCC tools pose that snapshot. Dynamic cloth still needs its own simulation.

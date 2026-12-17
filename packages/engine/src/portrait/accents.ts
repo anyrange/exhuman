@@ -1,6 +1,6 @@
-import {lashTop,lashBottom} from './pigment.js'
-import {smooth,bell,spot,sat} from './surface.js'
-import {browTint} from './brows.js'
+import {lashTop,lashBottom} from './pigment.ts'
+import {smooth,bell,spot,sat} from './surface.ts'
+import {browTint} from './brows.ts'
 
 // Evaluate cosmetic masks on the unposed template so they stay attached to
 // the skin through changes of identity, closed lids and facial expressions.

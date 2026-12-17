@@ -1,9 +1,9 @@
-export {digitControls,digitPresets} from './controls.js'
-import {createFolds} from './folds.js'
-import {createWristRelief} from './wrist-relief.js'
-import {digitAngles} from './angles.js'
-import {createDigitSculpt} from './sculpt.js'
-import {createNailMask} from './nails.js'
+export {digitControls,digitPresets} from './controls.ts'
+import {createFolds} from './folds.ts'
+import {createWristRelief} from './wrist-relief.ts'
+import {digitAngles} from './angles.ts'
+import {createDigitSculpt} from './sculpt.ts'
+import {createNailMask} from './nails.ts'
 
 export function createExtremities(data){
   let nails

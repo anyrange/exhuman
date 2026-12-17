@@ -1,4 +1,4 @@
-import {readRuntime} from '../epic/package-reader.js'
+import {readRuntime} from '../epic/package-reader.ts'
 // Only load a lossless source record if an export can use it. The lighter
 // library snapshots quantize face detail and omit a few archive-only fields.
 import {gunzipSync} from 'fflate'

@@ -1,12 +1,12 @@
-import {mapSize,unpackFaceMap} from './face-map.js'
+import {mapSize,unpackFaceMap} from './face-map.ts'
 import * as T from 'three'
-import {bodyPatchMap,bodyPatchGLSL} from './body-variation.js'
-import {microGLSL} from './micro.js'
-import {libraryGLSL} from './library.js'
-import {diffusionMap} from './diffusion.js'
-import {spectralGain} from './spectrum.js'
-import {readSkin} from './parameters.js'
-import {fetchRuntime} from '../epic/package-reader.js'
+import {bodyPatchMap,bodyPatchGLSL} from './body-variation.ts'
+import {microGLSL} from './micro.ts'
+import {libraryGLSL} from './library.ts'
+import {diffusionMap} from './diffusion.ts'
+import {spectralGain} from './spectrum.ts'
+import {readSkin} from './parameters.ts'
+import {fetchRuntime} from '../epic/package-reader.ts'
 
 export async function opticsAttribute(engine,n){
   const res=engine==='epic'?await fetchRuntime('studio/epic.skin'):

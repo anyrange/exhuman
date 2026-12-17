@@ -1,5 +1,5 @@
 import {CatmullRomCurve3,Vector3} from 'three'
-import {random,smooth,lerp} from '../portrait/surface.js'
+import {random,smooth,lerp} from '../portrait/surface.ts'
 
 // Guide rails in millimeters relative to the head pivot. Each pair of rails
 // bounds a ribbon of locks. Separate ribbons can pass on either side of an ear

@@ -1,19 +1,19 @@
 // A persistent worker owns one fitted actor and outfit. Only its current
 // interval is in flight. The first key beyond each interval permits smooth
 // interpolation without requiring a second worker to finish first.
-import {takeTrack,bakeFaceKeys} from './take.js'
-import {openBake} from '../dynamics/cache.js'
+import {takeTrack,bakeFaceKeys} from './take.ts'
+import {openBake} from '../dynamics/cache.ts'
 import {Vector3} from 'three'
-import {poseFromFit} from '../head/index.js'
-import {readClip} from './clip.js'
-import {seatedTrack} from './sitting.js'
-import {animateIdentity} from './frame.js'
-import {createDynamics} from '../dynamics/engine.js'
-import {createLayer} from '../clothing/layers.js'
-import {fittedBandKeys,prepareContacts} from '../clothing/contact.js'
-import {encodePreview} from './preview-encode.js'
-import {previewHair} from '../hair-studio/preview.js'
-import {N} from '../hair-studio/curves.js'
+import {poseFromFit} from '../head/index.ts'
+import {readClip} from './clip.ts'
+import {seatedTrack} from './sitting.ts'
+import {animateIdentity} from './frame.ts'
+import {createDynamics} from '../dynamics/engine.ts'
+import {createLayer} from '../clothing/layers.ts'
+import {fittedBandKeys,prepareContacts} from '../clothing/contact.ts'
+import {encodePreview} from './preview-encode.ts'
+import {previewHair} from '../hair-studio/preview.ts'
+import {N} from '../hair-studio/curves.ts'
 
 export async function sittingSection(input){
   const {body,model,state,items,fit,cuff,db,tracks,stride,groom,take}=input

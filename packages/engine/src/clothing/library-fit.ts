@@ -1,7 +1,7 @@
-import {bodyColliders} from './cloth-contact.js'
-import {nightDesigns} from './night.js'
-import {cutPanels,project} from './stretch-fit.js'
-import {bind} from './tailored-bind.js'
+import {bodyColliders} from './cloth-contact.ts'
+import {nightDesigns} from './night.ts'
+import {cutPanels,project} from './stretch-fit.ts'
+import {bind} from './tailored-bind.ts'
 
 // Only the construction settings belong in the worker. Dye, textures,
 // damage, authored drapes and item identity stay with the live garment.

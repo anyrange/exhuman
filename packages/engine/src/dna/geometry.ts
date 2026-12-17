@@ -1,4 +1,4 @@
-import {Reader,Writer,equalBytes,requireDNA} from './format.js'
+import {Reader,Writer,equalBytes,requireDNA} from './format.ts'
 
 // A lower-LOD point has a barycentric anchor and a displacement in the
 // tangent / bitangent / normal frame of that exact LOD-0 driver triangle.

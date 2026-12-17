@@ -1,5 +1,5 @@
-import {browStyle,browEnvelope} from '../../portrait/brows.js'
-import {projector} from '../../portrait/attachment.js'
+import {browStyle,browEnvelope} from '../../portrait/brows.ts'
+import {projector} from '../../portrait/attachment.ts'
 
 // The solid upper outline runs through (43,28), (136,58), (179,28)
 // above the eye line. The lower outline starts at (52,14). Sample their

@@ -1,5 +1,5 @@
 import {BufferAttribute,BufferGeometry,DoubleSide,DynamicDrawUsage,Mesh,Vector3} from 'three'
-import {createGarmentMaterial,updateGarmentMaterial} from './shader.js'
+import {createGarmentMaterial,updateGarmentMaterial} from './shader.ts'
 
 const {sin,cos,PI,exp}=Math
 const vec=()=>new Vector3()

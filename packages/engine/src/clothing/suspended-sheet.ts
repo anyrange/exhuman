@@ -1,10 +1,10 @@
 // A panel hanging from one sewn edge. Integrate in world space. The
 // moving support only supplies positions along the seam and a tangent at
 // the seam. Everything past it is held up by the other threads or contact.
-import {clothBending} from './cloth-bending.js'
-import {foldContact} from './fold-contact.js'
-import {supportField} from './support-field.js'
-import {layerTree} from './cloth-contact.js'
+import {clothBending} from './cloth-bending.ts'
+import {foldContact} from './fold-contact.ts'
+import {supportField} from './support-field.ts'
+import {layerTree} from './cloth-contact.ts'
 
 const {min,max,sqrt,hypot,exp,ceil}=Math
 export function suspendedSheet(cut,s,grid){

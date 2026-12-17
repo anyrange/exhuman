@@ -1,4 +1,4 @@
-import {handColorGLSL} from './hand-color.js'
+import {handColorGLSL} from './hand-color.ts'
 
 // Both material groups share the same skin-to-enamel response. In the
 // narrow fold the diffuse return averages normals along the growth axis,

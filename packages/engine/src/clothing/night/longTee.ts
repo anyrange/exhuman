@@ -1,7 +1,7 @@
 import {Vector3} from 'three'
-import {bodyColliders} from '../cloth-contact.js'
-import {shoulderHeight} from '../jacket-builder.js'
-import {grid,settle,tape,smooth,mix,bell,crease} from '../sand-finish.js'
+import {bodyColliders} from '../cloth-contact.ts'
+import {shoulderHeight} from '../jacket-builder.ts'
+import {grid,settle,tape,smooth,mix,bell,crease} from '../sand-finish.ts'
 
 const {PI,sin,cos,sqrt}=Math
 const jersey={fabric:'jersey',color:'#191b1b',material:{roughness:.91,weaveNormalStrength:.48,weaveContrast:.2,weaveTiling:14}}

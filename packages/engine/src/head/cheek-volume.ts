@@ -1,5 +1,5 @@
 import {Matrix3,Vector3} from 'three'
-import {HEAD,JOINTS} from './archive.js'
+import {HEAD,JOINTS} from './archive.ts'
 
 // Resting midface. Coordinates in mm on the neutral head. u follows the
 // curved cheek from beside the nose to the anterior border of the ear.

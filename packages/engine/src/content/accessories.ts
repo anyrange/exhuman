@@ -1,7 +1,7 @@
 // Packages describe geometry, never executable code, URLs or filesystem paths.
 // Validate embedded project copies through the same boundary as new installs.
 import {z} from 'zod'
-import {fingers,toes} from '../extremities/controls.js'
+import {fingers,toes} from '../extremities/controls.ts'
 
 export const accessoryFormat='humanoit-accessories-1'
 export const maxAccessoryBytes=128*1024

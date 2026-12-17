@@ -1,8 +1,8 @@
 // The player and editor share exactly the same coverage, light and tip
 // functions. Only animation sampling, compact paths and rail tangents differ.
-import {cardVertex,cardFragment,detailVertex,detailFragment,shadowVertex,shadowFragment} from './render-shaders.js'
-import {portraitDirectGLSL} from './portrait-pose.js'
-import {supportGLSL} from './support.js'
+import {cardVertex,cardFragment,detailVertex,detailFragment,shadowVertex,shadowFragment} from './render-shaders.ts'
+import {portraitDirectGLSL} from './portrait-pose.ts'
+import {supportGLSL} from './support.ts'
 
 // Specialize just the two texel addresses. Keep the solver's packing,
 // interpolation, empty bounds and projection intact. The editor streams two

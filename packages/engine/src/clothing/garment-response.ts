@@ -5,4 +5,4 @@ export function bandStiffness(base, coefficient, stretch) {
   return Math.max(1, base / (1 + coefficient * strain));
 }
 
-export {makePressureField} from '../dynamics/traction.js'
+export {makePressureField} from '../dynamics/traction.ts'

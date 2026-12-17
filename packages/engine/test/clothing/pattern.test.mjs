@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {rig} from '../support/shape.mjs'
-import {calculate,project} from '../../src/app/models.js'
-import {applyPetiteFit} from '../../src/survey/petite-fit.js'
-import {bodyColliders} from '../../src/clothing/cloth-contact.js'
+import {calculate,project} from '../../src/app/models.ts'
+import {applyPetiteFit} from '../../src/survey/petite-fit.ts'
+import {bodyColliders} from '../../src/clothing/cloth-contact.ts'
 import {createPattern,normalizePattern,validatePattern,mirrorPanel,sampleEdge,edgeLength,
-  splitEdge,removePoint,cutPanel,meshPattern,updateAnchors,waistHeight} from '../../src/clothing/pattern.js'
+  splitEdge,removePoint,cutPanel,meshPattern,updateAnchors,waistHeight} from '../../src/clothing/pattern.ts'
 const body=await rig(),frame=calculate(body,applyPetiteFit(project('asian')))
 const mesh=(p,item)=>meshPattern(p,{body,frame,item})
 const dist=(p,i,j)=>Math.hypot(...[0,1,2].map(k=>p[3*i+k]-p[3*j+k]))
@@ -175,8 +175,8 @@ test('a fixed cut preserves millimetres independently of the avatar',()=>{
 })
 
 test('The Petite knife-pleated skirt has returning folds, an aligned hem and closed side seams',async()=>{
-  const {setPleats,applyKnifePleats}=await import('../../src/clothing/pleated-skirt.js')
-  const {createGarment}=await import('../../src/clothing/wardrobe.js')
+  const {setPleats,applyKnifePleats}=await import('../../src/clothing/pleated-skirt.ts')
+  const {createGarment}=await import('../../src/clothing/wardrobe.ts')
   const item=applyKnifePleats(createGarment('skirt'))
   const {pattern:p}=item
   assert.deepEqual(normalizePattern(JSON.parse(JSON.stringify(p)),'skirt',true),p)
@@ -210,8 +210,8 @@ test('The Petite knife-pleated skirt has returning folds, an aligned hem and clo
 })
 
 test('the resting knife skirt has no baked-in gust lifting one side of the hem',async()=>{
-  const {applyKnifePleats}=await import('../../src/clothing/pleated-skirt.js')
-  const {createGarment}=await import('../../src/clothing/wardrobe.js')
+  const {applyKnifePleats}=await import('../../src/clothing/pleated-skirt.ts')
+  const {createGarment}=await import('../../src/clothing/wardrobe.ts')
   const item=applyKnifePleats(createGarment('skirt')),g=mesh(item.pattern,item)
   const bottoms=[]
   for(let i=0;i<g.panelIds.length;i++)if(!g.uv[2*i+1])bottoms.push(g.positions[3*i+1])

@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {surfaceExposure,unwrapLips,estimateSurface,addGeneratedHeight,blendGenerated} from '../../src/lips/surface.js'
-import {unpackLipMap} from '../../src/lips/map.js'
+import {unpackLipMap} from '../../src/lips/map.ts'
 
 const count=512*256
 const offset=(x,y)=>4*(512*y+x)

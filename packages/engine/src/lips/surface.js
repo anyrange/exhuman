@@ -1,7 +1,7 @@
 // A normalized chart is a temporary input to material estimation. Only the
 // four scalar channels and two artist-editable colors enter the document.
 import {registerChart} from './registration.js'
-import {packLipMap,unpackLipMap,lipMapWidth as W,lipMapHeight as H} from './map.js'
+import {packLipMap,unpackLipMap,lipMapWidth as W,lipMapHeight as H} from './map.ts'
 
 const band=H/2,N=W*H
 const clamp=(v,l=0,h=1)=>Math.min(h,Math.max(l,v))

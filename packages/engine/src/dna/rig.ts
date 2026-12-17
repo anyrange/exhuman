@@ -1,8 +1,8 @@
 import {Quaternion, Euler, Vector3, Matrix4} from 'three'
-import {balanceShoulders} from '../posing/shoulders.js'
+import {balanceShoulders} from '../posing/shoulders.ts'
 import {gunzipSync} from 'fflate'
-import {count,packed} from '../posing/solver-data.js'
-import {Reader,Writer,requireDNA,equalBytes} from './format.js'
+import {count,packed} from '../posing/solver-data.ts'
+import {Reader,Writer,requireDNA,equalBytes} from './format.ts'
 
 const radians=Math.PI/180
 const boneCount=342

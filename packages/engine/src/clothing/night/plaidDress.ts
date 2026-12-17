@@ -1,9 +1,9 @@
 // A bias-cut sundress with a folded V neckline, a fitted midriff and two
 // offset handkerchief skirts. All pattern dimensions are in wearer's mm.
 import {CatmullRomCurve3,DataTexture,LinearFilter,LinearMipmapLinearFilter,RepeatWrapping,SRGBColorSpace,Vector3} from 'three'
-import {waistHeight} from '../pattern-fit.js'
-import {bodyColliders} from '../cloth-contact.js'
-import {bell,crease,grid,mix,settle,smooth,tape} from '../sand-finish.js'
+import {waistHeight} from '../pattern-fit.ts'
+import {bodyColliders} from '../cloth-contact.ts'
+import {bell,crease,grid,mix,settle,smooth,tape} from '../sand-finish.ts'
 
 const {abs,sin,cos,PI}=Math
 const check=(name,fit={},opacity=1)=>({name,fabric:'woven',color:'#eff7f7',fit,

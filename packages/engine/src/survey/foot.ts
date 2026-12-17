@@ -1,4 +1,4 @@
-import { frame, add, sub, mul, unit, dot, point } from './slices.js'
+import { frame, add, sub, mul, unit, dot, point } from './slices.ts'
 const horizontal = (v) => [v[0], 0, v[2]]
 const deg = 180 / Math.PI
 export function measureFoot(group, m, J) {

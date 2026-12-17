@@ -1,7 +1,7 @@
-import {loadRoutine} from './routines.js'
-import {readClip} from './clip.js'
-import {HEAD} from '../head/archive.js'
-import {faceReference,refitPreviewFace} from './preview-face.js'
+import {loadRoutine} from './routines.ts'
+import {readClip} from './clip.ts'
+import {HEAD} from '../head/archive.ts'
+import {faceReference,refitPreviewFace} from './preview-face.ts'
 import {Quaternion} from 'three'
 
 // Capture the selected source channels, including custom sequence pairs and

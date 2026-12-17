@@ -1,4 +1,4 @@
-import { smooth } from './regions.js'
+import { smooth } from './regions.ts'
 
 // The high-resolution MHR scan has compressible creases on its canonical
 // mesh. A fairing pass works on the welded topology before any UV seams are

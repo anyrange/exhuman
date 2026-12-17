@@ -1,4 +1,4 @@
-import {neckline,cord,sweep,tau} from './choker-fit.js'
+import {neckline,cord,sweep,tau} from './choker-fit.ts'
 
 export const clearance=.0004
 const velvet={fabric:'velvet',color:'#090708',

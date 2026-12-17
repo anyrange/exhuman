@@ -1,10 +1,10 @@
 // A dropped-shoulder tour jersey with a shallow front tuck. Measurements are
 // millimetres in the fitting pose, scaled to the neck-to-waist distance.
-import {plaidContour} from './plaidMini-waist.js'
+import {plaidContour} from './plaidMini-waist.ts'
 import {Quaternion,Vector3} from 'three'
-import {bodyColliders} from '../cloth-contact.js'
-import {shoulderHeight} from '../jacket-builder.js'
-import {grid,mix,smooth,bell,crease,settle,tape} from '../sand-finish.js'
+import {bodyColliders} from '../cloth-contact.ts'
+import {shoulderHeight} from '../jacket-builder.ts'
+import {grid,mix,smooth,bell,crease,settle,tape} from '../sand-finish.ts'
 
 const {PI,cos,sin,sqrt}=Math
 function jersey(name,fit={}){
@@ -187,7 +187,7 @@ export function cut(b,body,frame,item){
 // Give the jersey enough room over the sheer long-sleeved underpinning.
 export const clearance=.0068
 
-export {finish} from './tourTee-print.js'
+export {finish} from './tourTee-print.ts'
 
 // When the arm lowers, the hanging lower half of the sleeve is compressed
 // into the axilla. Carry this excess down the inner arm. Keep the cuff on

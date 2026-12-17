@@ -1,6 +1,6 @@
 // Shared by rendering, placement, and pose workers. Load data, never JS,
 // from the optional local pack. Each span is skip, count, data.
-import tables from '../epic/tables.js'
+import tables from '../epic/tables.ts'
 const data=tables['Addons/stockings/contact.txt']
 export const stockingDetail=!!data
 export const tearMasksLow=new Uint8Array(7*128*128*4)

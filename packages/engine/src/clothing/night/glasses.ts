@@ -1,5 +1,5 @@
 import {BackSide,DoubleSide,MeshPhysicalMaterial,Vector3} from 'three'
-import {headFrame} from '../../head/projection.js'
+import {headFrame} from '../../head/projection.ts'
 
 // The fitted nose rests and earpieces need closer support than loose cloth.
 export const clearance=.001

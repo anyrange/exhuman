@@ -1,4 +1,4 @@
-import {runtimeURL} from '../epic/package-reader.js'
+import {runtimeURL} from '../epic/package-reader.ts'
 import {Color} from 'three'
 import characters from './creator-character-data.json' with {type:'json'}
 

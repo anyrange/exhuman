@@ -1,5 +1,5 @@
 // Embed profiles in the project so the same shot travels between computers.
-import epicTables from '../epic/tables.js'
+import epicTables from '../epic/tables.ts'
 const source=epicTables['studio/quality-presets.json']
 export const profileNames=Object.keys(source.presets)
 export const qualitySource=source

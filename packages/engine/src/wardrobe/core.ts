@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {normals} from '../math/mesh.js'
+import {normals} from '../math/mesh.ts'
 
 export const {sin,cos,min,max,abs,sqrt,exp,atan2,PI}=Math
 export const tau=PI*2

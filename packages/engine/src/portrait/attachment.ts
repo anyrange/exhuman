@@ -1,5 +1,5 @@
-import {normals} from '../math/mesh.js'
-import {browWarp} from './brows.js'
+import {normals} from '../math/mesh.ts'
+import {browWarp} from './brows.ts'
 // Bind brows orthographically to the forehead and hair radially to the
 // skull. The bindings refer back to the actual skin triangles, so they work
 // for expression edits and identity edits without freezing a second rig.

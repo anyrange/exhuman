@@ -1,4 +1,4 @@
-import {HEAD} from './archive.js'
+import {HEAD} from './archive.ts'
 
 // The welded template starts with the portrait (including the collar seam).
 // Classify in template space so a taller character or a head turn cannot

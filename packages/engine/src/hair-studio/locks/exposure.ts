@@ -1,5 +1,5 @@
-import {N} from '../curves.js'
-import {viewDirections,resolution,blockSize as step,blocksPerFiber as blocks} from './view-bins.js'
+import {N} from '../curves.ts'
+import {viewDirections,resolution,blockSize as step,blocksPerFiber as blocks} from './view-bins.ts'
 
 // Each bit in the direction bake describes four consecutive segments,
 // starting at the root. The last block contains the last three segments.

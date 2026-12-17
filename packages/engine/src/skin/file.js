@@ -1,8 +1,8 @@
-import {unpackFaceMap} from './face-map.js'
-import {validateLipLook} from '../lips/map.js'
-import {appearanceControls} from '../portrait/complexion.js'
-import {accents} from '../portrait/accents.js'
-import {readSkin,skinControls,libraryId} from './parameters.js'
+import {unpackFaceMap} from './face-map.ts'
+import {validateLipLook} from '../lips/map.ts'
+import {appearanceControls} from '../portrait/complexion.ts'
+import {accents} from '../portrait/accents.ts'
+import {readSkin,skinControls,libraryId} from './parameters.ts'
 
 const validTone=s=>typeof s==='string'&&/^#[0-9a-f]{6}$/i.test(s)
 const lipControls=[...appearanceControls,...accents].filter(c=>c.group==='Lips')

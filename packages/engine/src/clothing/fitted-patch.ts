@@ -1,4 +1,4 @@
-import {topology} from '../math/mesh.js'
+import {topology} from '../math/mesh.ts'
 
 // The two render vertices at a UV seam share one physical stitch. Walk
 // the intact mesh so a repair can still find the inside of an opening.

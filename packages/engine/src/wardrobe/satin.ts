@@ -1,5 +1,5 @@
-import {makeFit,basis} from '../skirt/fit.js'
-import {sin,cos,min,max,abs,tau,clamp,smooth,mix,grid,finish,draw,release,mode,colors,tint,textile} from './core.js'
+import {makeFit,basis} from '../skirt/fit.ts'
+import {sin,cos,min,max,abs,tau,clamp,smooth,mix,grid,finish,draw,release,mode,colors,tint,textile} from './core.ts'
 
 const columns=216,width=columns+1
 // The broad bias-cut panels relax into soft flutes. Their curved hem carries a

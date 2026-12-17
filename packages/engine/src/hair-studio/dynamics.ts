@@ -1,5 +1,5 @@
-import {scalpOrigin} from './scalp-field.js'
-import {N} from './curves.js'
+import {scalpOrigin} from './scalp-field.ts'
+import {N} from './curves.ts'
 export const dt=1/120
 const {sqrt,max,min,sin,abs}=Math
 const noInertia=[0,0,0]

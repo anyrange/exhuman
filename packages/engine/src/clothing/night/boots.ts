@@ -1,7 +1,7 @@
 import {Vector3,CatmullRomCurve3} from 'three'
-import {jacketBuilder} from '../jacket-builder.js'
-import {mix,smooth,bell} from '../sand-finish.js'
-export {pose} from './highTops-pose.js'
+import {jacketBuilder} from '../jacket-builder.ts'
+import {mix,smooth,bell} from '../sand-finish.ts'
+export {pose} from './highTops-pose.ts'
 
 const leather=(name,color,roughness=.44,metalness=0)=>({name,fabric:'leather',color,
   material:{roughness,metalness,weaveTiling:8,weaveContrast:.18,weaveNormalStrength:.27}})

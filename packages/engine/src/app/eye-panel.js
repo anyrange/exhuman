@@ -1,11 +1,11 @@
-import {eyeFields,eyeLook,paintEye,materialPreset,readMaterialPreset,applyMaterialPreset,opticalKeys} from '../portrait/eye-settings.js'
+import {eyeFields,eyeLook,paintEye,materialPreset,readMaterialPreset,applyMaterialPreset,opticalKeys} from '../portrait/eye-settings.ts'
 import {headPanel} from './face-panel.js'
-import {gazePad,setGaze} from './gaze.js'
+import {gazePad,setGaze} from './gaze.ts'
 import {Color} from 'three'
-import {div,h,span,button,tool,toggle,select,choose,row,info,component,slider,section,pressed,fmt,attr,clamp,download,readFile,slug} from './ui.js'
+import {div,h,span,button,tool,toggle,select,choose,row,info,component,slider,section,pressed,fmt,attr,clamp,download,readFile,slug} from './ui.ts'
 import {eyePresets,eyeLimits,eyePatterns,eyeAsset,eyeMatches,checkedPair,creatorEyesOn,
-  editedPair,pairFor,eyeSide,defaultEyes,namedEyes} from '../portrait/creator-eyes.js'
-import {prepareEyeMaps,hasEyeMaps} from '../portrait/eye-atlas.js'
+  editedPair,pairFor,eyeSide,defaultEyes,namedEyes} from '../portrait/creator-eyes.ts'
+import {prepareEyeMaps,hasEyeMaps} from '../portrait/eye-atlas.ts'
 import './eye-panel.css'
 const proceduralPairs=[
   materialPreset({eyeColor:'#648db4',eyeInnerMix:54,eyeSeed:7212,eyeFractal:78,eyeFibres:69,eyePupil:25,eyeCrypts:71},'Blue amber'),

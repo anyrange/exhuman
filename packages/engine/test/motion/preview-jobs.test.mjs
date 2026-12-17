@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {previewJobs} from '../../src/motion/preview-jobs.js'
+import {previewJobs} from '../../src/motion/preview-jobs.ts'
 
 function setup(options){
   const workers=[],captures=[]

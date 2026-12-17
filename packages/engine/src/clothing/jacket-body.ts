@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
-import {waistHeight} from './pattern-fit.js'
-import {shoulderHeight} from './jacket-builder.js'
+import {waistHeight} from './pattern-fit.ts'
+import {shoulderHeight} from './jacket-builder.ts'
 
 const mix=(a,b,t)=>a+(b-a)*t
 const clamp=x=>Math.min(1,Math.max(0,x))

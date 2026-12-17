@@ -1,4 +1,4 @@
-import {translatePose} from '../posing/translate.js'
+import {translatePose} from '../posing/translate.ts'
 
 // Short changes in angular alignment are enough to bring the knees together.
 // Fit the adduction to the available inner-thigh space on each identity.

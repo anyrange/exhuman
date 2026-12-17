@@ -1,10 +1,10 @@
-import {nightDesigns} from './night.js'
-import {includedAccessories,conflicts,garmentSlot} from './definitions.js'
-import {starter} from '../content/starter.js'
-import {addGarment,createGarment,createWardrobe,editRegion,moveGarment,setFabric} from './wardrobe.js'
-import {applySheerKnit} from './stocking-material.js'
-import {dyeNightTights} from './night-hosiery.js'
-import {applyKnifePleats} from './pleated-skirt.js'
+import {nightDesigns} from './night.ts'
+import {includedAccessories,conflicts,garmentSlot} from './definitions.ts'
+import {starter} from '../content/starter.ts'
+import {addGarment,createGarment,createWardrobe,editRegion,moveGarment,setFabric} from './wardrobe.ts'
+import {applySheerKnit} from './stocking-material.ts'
+import {dyeNightTights} from './night-hosiery.ts'
+import {applyKnifePleats} from './pleated-skirt.ts'
 
 // Fit each preset to its wearer with fresh garment IDs and drape.
 export function accessoryPresets(pack){

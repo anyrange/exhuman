@@ -2,7 +2,7 @@
 // support planes on the current skin. Sampling the same material rays in
 // a frame attached to the ball keeps the stitch order and UVs continuous.
 import {Vector3} from 'three'
-import {smooth} from '../math/mesh.js'
+import {smooth} from '../math/mesh.ts'
 
 const vec=()=>new Vector3()
 const directions=[]

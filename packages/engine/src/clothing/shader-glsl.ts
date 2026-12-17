@@ -1,7 +1,7 @@
-import {pullContourGLSL} from './pull-contour.js'
-import {tearGLSL,applyTearsGLSL} from './shader-tears.js'
-import {stockingFoldsGLSL} from './shader-folds.js'
-import {twillSurface} from './shader-twill.js'
+import {pullContourGLSL} from './pull-contour.ts'
+import {tearGLSL,applyTearsGLSL} from './shader-tears.ts'
+import {stockingFoldsGLSL} from './shader-folds.ts'
+import {twillSurface} from './shader-twill.ts'
 // The signed and absolute means have the same edge weights. Recover both
 // contributions without cancelling shortening against extension.
 const knitResponse=/* glsl */`

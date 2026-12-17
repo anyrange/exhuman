@@ -1,6 +1,6 @@
 // The measurement Jacobian has at most 30 rows. Use the matrix inversion
 // lemma to solve that smaller system, preserving the regularized optimum.
-import {clamp} from '../math/mesh.js'
+import {clamp} from '../math/mesh.ts'
 
 function cholesky(a,b,n) {
   for(let i=0;i<n;i++){

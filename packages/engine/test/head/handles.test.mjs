@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Vector3,Ray} from 'three'
-import {enableHandleMath,prepareHandle} from '../../src/head/handle-math.js'
+import {enableHandleMath,prepareHandle} from '../../src/head/handle-math.ts'
 await enableHandleMath()
 const info={origin:[.25,156.5,8.75],translation:[0,0,0],min:[-10,-10,-10],max:[10,10,10],
   rotation:[0,0,0],minRotation:[-8,-8,-8],maxRotation:[8,8,8],scale:1,minScale:.85,maxScale:1.15}

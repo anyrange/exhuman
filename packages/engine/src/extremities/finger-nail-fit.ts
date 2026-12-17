@@ -1,7 +1,7 @@
 import {Matrix3,Matrix4,Quaternion,Vector3} from 'three'
-import {beds} from './nails.js'
-import {bedTriangles,bedHeight} from './nail-bed.js'
-import {fingers} from './controls.js'
+import {beds} from './nails.ts'
+import {bedTriangles,bedHeight} from './nail-bed.ts'
+import {fingers} from './controls.ts'
 
 const registrations=new WeakMap()
 const newFrame=()=>({origin:new Vector3(),x:new Vector3(),y:new Vector3(),z:new Vector3(),basis:new Matrix4()})

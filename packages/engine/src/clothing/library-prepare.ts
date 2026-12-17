@@ -1,7 +1,7 @@
-import {createGarmentPrograms} from './garment-programs.js'
-import {hasContacts,prepareContacts} from './contact.js'
-import {createDynamics} from '../dynamics/engine.js'
-import {libraryCache} from './library-cache.js'
+import {createGarmentPrograms} from './garment-programs.ts'
+import {hasContacts,prepareContacts} from './contact.ts'
+import {createDynamics} from '../dynamics/engine.ts'
+import {libraryCache} from './library-cache.ts'
 
 // A second photo is loaded only if someone pauses on this card. Leave
 // the original in place until the profile has decoded, even on a slow link.

@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DoubleSide,Mesh,Raycaster,Vector3} from 'three'
-import {controlsFor} from '../../src/extremities/controls.js'
-import {fingerPlate} from '../../src/extremities/finger-nail-plate.js'
+import {controlsFor} from '../../src/extremities/controls.ts'
+import {fingerPlate} from '../../src/extremities/finger-nail-plate.ts'
 
 // Millimetres. The synthetic pad narrows toward the tip while its dorsal
 // centerline stays level, then rounds off underneath a free extension.

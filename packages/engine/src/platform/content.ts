@@ -1,9 +1,9 @@
 import {contentFiles,libraryItems,libraryRoute,libraryStatusRoute} from '../../../setup/content-catalog.mjs'
 import files from '../../../setup/pack-files.json' with {type:'json'}
-import {digest} from './digest.js'
+import {digest} from './digest.ts'
 import {matchesHash,supportsPackageRoute} from '../../../setup/package-catalog.mjs'
-import {currentCompanion,localFetch} from './companion.js'
-import {web} from './host.js'
+import {currentCompanion,localFetch} from './companion.ts'
+import {web} from './host.ts'
 
 // Check only the local installation. Unsupported routes on older services
 // must never be probed, even when a package is missing from a saved project.
