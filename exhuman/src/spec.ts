@@ -16,6 +16,8 @@ export interface RunEnv {
   sessionName?: string
   /** The caller's working directory, for resolving relative output paths. */
   cwd?: string
+  /** Which kind of client sent the command (cli, mcp, web, api). */
+  client?: string
   /** Run a function inside the session's editor page. `fn` is serialized, so it
    *  must be self-contained: it receives (h, input) where h is window.exhuman. */
   page<T = unknown>(fn: (h: any, input: any) => T | Promise<T>, input?: unknown): Promise<T>
@@ -33,8 +35,9 @@ export interface Example {
   note?: string
 }
 
-export interface CommandDef<I extends z.ZodType = z.ZodType, O extends z.ZodType = z.ZodType> {
-  name: string
+export interface CommandDef<I extends z.ZodType = z.ZodType, O extends z.ZodType = z.ZodType, N extends string = string> {
+  /** Kept as a literal type so clients (the web UI) can derive typed inputs per command. */
+  name: N
   group: string
   summary: string
   description?: string
@@ -62,7 +65,7 @@ export interface CommandDef<I extends z.ZodType = z.ZodType, O extends z.ZodType
   run?: (env: RunEnv, input: z.infer<I>) => Promise<z.infer<O>> | z.infer<O>
 }
 
-export function command<I extends z.ZodType, O extends z.ZodType>(def: CommandDef<I, O>): CommandDef<I, O> {
+export function command<const N extends string, I extends z.ZodType, O extends z.ZodType>(def: CommandDef<I, O, N>): CommandDef<I, O, N> {
   if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)*$/.test(def.name)) throw new Error(`Invalid command name ${def.name}`)
   if (def.scope === 'session' && !def.page && !def.run) throw new Error(`${def.name} has no implementation`)
   return def

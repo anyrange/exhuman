@@ -4,7 +4,7 @@ import {mkdir, readFile, rename, rm, writeFile, readdir} from 'node:fs/promises'
 import {join} from 'node:path'
 import {EventEmitter} from 'node:events'
 import {ExhError, classifyPageError, pageErrorMessage} from '../errors.ts'
-import {Journal, type JournalEntry, type State, diffValues, sameState, stateHash} from '../journal.ts'
+import {Journal, type JournalEntry, type RecordMeta, type State, diffValues, sameState, stateHash} from '../journal.ts'
 import {paths} from '../paths.ts'
 import type {EngineHost} from './engine.ts'
 
@@ -25,6 +25,8 @@ const READY_CHECK = `(() => {
   if (window.forma && !window.forma.loading && document.documentElement.dataset.ready === 'true') return 'ready'
   return ''
 })()`
+
+let persistSeq = 0
 
 export function validSessionName(name: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name)
@@ -55,6 +57,8 @@ export class Session {
   private log: (line: string) => void
   private lastState: State | null = null
   private viewport = {width: 1024, height: 1024}
+  /** Latest preview-frame ticket per viewer (see frame()). */
+  private frameTickets = new Map<string, number>()
 
   constructor(name: string, meta: SessionMeta, engine: EngineHost, events: EventEmitter, log: (line: string) => void, journal = new Journal()) {
     this.name = name
@@ -210,7 +214,10 @@ export class Session {
     // Keep the CSS viewport modest; the drawing buffer is sized separately.
     const scale = Math.min(1, 1400 / Math.max(width, height))
     const size = {width: Math.max(64, Math.round(width * scale)), height: Math.max(64, Math.round(height * scale))}
-    if (size.width === this.viewport.width && size.height === this.viewport.height) return
+    // Only the aspect matters (the drawing buffer is sized per render), so a
+    // same-aspect request at another size (a low-res drag frame, then the
+    // full-res settle frame) reuses the page as is instead of a ~100 ms resize.
+    if (size.width * this.viewport.height === size.height * this.viewport.width) return
     await this.page.setViewportSize(size)
     this.viewport = size
     // Let the stage's ResizeObserver apply the new aspect before rendering.
@@ -220,7 +227,7 @@ export class Session {
   // --- journaled execution ----------------------------------------------------
 
   /** Run a mutation as one journal step; roll back on failure. */
-  async mutate<T>(command: string, input: unknown, fn: () => Promise<T>): Promise<{result: T; entry: JournalEntry | null}> {
+  async mutate<T>(command: string, input: unknown, fn: () => Promise<T>, meta: RecordMeta = {}): Promise<{result: T; entry: (JournalEntry & {merged?: boolean}) | null}> {
     this.ensureLive()
     const before = await this.readState()
     let result: T
@@ -231,10 +238,10 @@ export class Session {
       throw error
     }
     const after = await this.readState()
-    const entry = this.journal.record(command, input, before, after)
+    const entry = this.journal.record(command, input, before, after, meta)
     if (entry) {
       await this.persist()
-      this.emit('state.changed', {command, changed: entry.changed})
+      this.emit('state.changed', {command, changed: entry.changed, client: meta.client ?? null, ...(entry.merged ? {merged: true} : {})})
     }
     return {result, entry}
   }
@@ -252,7 +259,23 @@ export class Session {
     }
   }
 
-  async undo(steps = 1) {
+  /**
+   * Latest-wins preview frames. Each viewer (one browser tab) holds a ticket;
+   * a frame request that is still queued behind other work when a newer one
+   * from the same viewer arrives is dropped (returns null) instead of rendering
+   * a stale camera.
+   */
+  async frame<T>(viewer: string, render: () => Promise<T>): Promise<T | null> {
+    const ticket = (this.frameTickets.get(viewer) ?? 0) + 1
+    this.frameTickets.set(viewer, ticket)
+    if (this.frameTickets.size > 64) this.frameTickets.delete(this.frameTickets.keys().next().value!)
+    return this.enqueue(async () => {
+      if (this.frameTickets.get(viewer) !== ticket) return null
+      return render()
+    })
+  }
+
+  async undo(steps = 1, client?: string) {
     const done: JournalEntry[] = []
     for (let i = 0; i < steps; i++) {
       const entry = this.journal.takeUndo()
@@ -260,11 +283,11 @@ export class Session {
       try { await this.restoreState(entry.before) } catch (error) { this.journal.revertUndo(entry); throw error }
       done.push(entry)
     }
-    if (done.length) { await this.persist(); this.emit('state.changed', {command: 'undo', changed: done.flatMap(e => e.changed)}) }
+    if (done.length) { await this.persist(); this.emit('state.changed', {command: 'undo', changed: done.flatMap(e => e.changed), client: client ?? null}) }
     return done
   }
 
-  async redo(steps = 1) {
+  async redo(steps = 1, client?: string) {
     const done: JournalEntry[] = []
     for (let i = 0; i < steps; i++) {
       const entry = this.journal.takeRedo()
@@ -272,7 +295,7 @@ export class Session {
       try { await this.restoreState(entry.after) } catch (error) { this.journal.revertRedo(entry); throw error }
       done.push(entry)
     }
-    if (done.length) { await this.persist(); this.emit('state.changed', {command: 'redo', changed: done.flatMap(e => e.changed)}) }
+    if (done.length) { await this.persist(); this.emit('state.changed', {command: 'redo', changed: done.flatMap(e => e.changed), client: client ?? null}) }
     return done
   }
 
@@ -281,7 +304,8 @@ export class Session {
   async persist() {
     await mkdir(this.dir, {recursive: true, mode: 0o700})
     const data = JSON.stringify({meta: this.meta, state: this.lastState, journal: this.journal.toJSON()})
-    const temp = join(this.dir, `session.json.${process.pid}.tmp`)
+    // Unique temp names: two persists may overlap (they each rename their own file).
+    const temp = join(this.dir, `session.json.${process.pid}.${++persistSeq}.tmp`)
     await writeFile(temp, data, {mode: 0o600})
     await rename(temp, join(this.dir, 'session.json'))
   }

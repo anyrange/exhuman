@@ -73,7 +73,7 @@ async function main() {
         manager.sessions.delete(session.name)
       }
     }
-    if (manager.idleShutdownSeconds && !manager.sessions.size && now - manager.lastActivity > manager.idleShutdownSeconds * 1000) {
+    if (manager.idleShutdownSeconds && !manager.sessions.size && !manager.viewers && now - manager.lastActivity > manager.idleShutdownSeconds * 1000) {
       await manager.shutdown(`idle for ${manager.idleShutdownSeconds}s`)
     }
   }, 15000).unref()

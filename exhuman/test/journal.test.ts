@@ -103,3 +103,43 @@ test('readPath and prune', () => {
   assert.deepEqual(prune({a: {b: {c: 1}}}, 1), {a: '<object 1 keys>'})
   assert.equal((prune(Array.from({length: 60}, () => 0), 2) as unknown[]).length, 51)
 })
+
+test('coalesced steps (one slider drag) merge into one undo step', () => {
+  const journal = new Journal()
+  const s0 = {targets: {waist: 60}}, s1 = {targets: {waist: 61}}, s2 = {targets: {waist: 62}}, s3 = {targets: {waist: 63}}
+  const a = journal.record('body.set', {values: {waist: 61}}, s0, s1, {client: 'web', coalesce: 'drag-1'})!
+  assert.equal(a.client, 'web')
+  const b = journal.record('body.set', {values: {waist: 62}}, s1, s2, {client: 'web', coalesce: 'drag-1'})!
+  assert.equal(b.merged, true)
+  assert.deepEqual(b.before, s1, 'the returned step describes only this edit')
+  assert.equal(journal.undo.length, 1)
+  assert.deepEqual(journal.undo[0]!.before, s0)
+  assert.deepEqual(journal.undo[0]!.after, s2)
+  // Another gesture starts a new step; so does anything without the key.
+  journal.record('body.set', {values: {waist: 63}}, s2, s3, {coalesce: 'drag-2'})
+  assert.equal(journal.undo.length, 2)
+  assert.equal(journal.history().undo[0]!.client, null)
+  assert.equal(journal.history().undo[1]!.client, 'web')
+})
+
+test('a coalesced drag that returns to its start leaves no undo step', () => {
+  const journal = new Journal()
+  const s0 = {v: 1}, s1 = {v: 2}
+  journal.record('x', {}, s0, s1, {coalesce: 'g'})
+  journal.record('x', {}, s1, s0, {coalesce: 'g'})
+  assert.equal(journal.undo.length, 0)
+})
+
+test('coalescing never merges across an undo or a foreign step', () => {
+  const journal = new Journal()
+  const s0 = {v: 0}, s1 = {v: 1}, s2 = {v: 2}
+  journal.record('x', {}, s0, s1, {coalesce: 'g'})
+  journal.takeUndo()
+  journal.record('x', {}, s0, s2, {coalesce: 'g'})
+  assert.equal(journal.undo.length, 1)
+  assert.deepEqual(journal.undo[0]!.before, s0)
+  // A step whose `before` is not the previous `after` (state changed in between) is new.
+  const s3 = {v: 3}, s4 = {v: 4}
+  journal.record('x', {}, s3, s4, {coalesce: 'g'})
+  assert.equal(journal.undo.length, 2)
+})

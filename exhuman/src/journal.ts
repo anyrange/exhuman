@@ -15,6 +15,15 @@ export interface JournalEntry {
   after: State
   changed: string[]
   at: string
+  /** Who sent the command: cli, mcp, web, api... */
+  client?: string
+  /** Consecutive steps with the same key merge into one undo step (one slider drag). */
+  coalesce?: string
+}
+
+export interface RecordMeta {
+  client?: string
+  coalesce?: string
 }
 
 export interface Snapshot {
@@ -94,12 +103,29 @@ export class Journal {
     this.limit = limit
   }
 
-  /** Record a completed mutation. Returns null when nothing changed. */
-  record(command: string, input: unknown, before: State, after: State): JournalEntry | null {
+  /**
+   * Record a completed mutation. Returns null when nothing changed. With
+   * `meta.coalesce`, a step that directly follows a step with the same key (and
+   * nothing was undone in between) is merged into it, so a whole slider drag is
+   * one undo step. The returned entry then describes only this step
+   * (`before` → `after`) and has `merged: true`.
+   */
+  record(command: string, input: unknown, before: State, after: State, meta: RecordMeta = {}): (JournalEntry & {merged?: boolean}) | null {
     const changed = diffPaths(before, after)
     if (!changed.length) return null
+    const at = new Date().toISOString()
+    const top = this.undo.at(-1)
+    if (meta.coalesce && top?.coalesce === meta.coalesce && !this.redo.length && sameState(top.after, before)) {
+      this.revision += 1
+      Object.assign(top, {after, input, revision: this.revision, at, changed: diffPaths(top.before, after)})
+      // A drag that ends where it started leaves no step behind.
+      if (!top.changed.length) this.undo.pop()
+      return {...top, before, changed, merged: true}
+    }
     this.revision += 1
-    const entry: JournalEntry = {revision: this.revision, command, input, before, after, changed, at: new Date().toISOString()}
+    const entry: JournalEntry = {revision: this.revision, command, input, before, after, changed, at}
+    if (meta.client) entry.client = meta.client
+    if (meta.coalesce) entry.coalesce = meta.coalesce
     this.undo.push(entry)
     if (this.undo.length > this.limit) this.undo.shift()
     this.redo.length = 0
@@ -141,7 +167,7 @@ export class Journal {
   }
 
   history(limit = 20) {
-    const row = (e: JournalEntry) => ({revision: e.revision, command: e.command, changed: e.changed.slice(0, 12), at: e.at})
+    const row = (e: JournalEntry) => ({revision: e.revision, command: e.command, client: e.client ?? null, input: prune(e.input, 2, 8), changed: e.changed.slice(0, 12), at: e.at})
     return {revision: this.revision, undo: this.undo.slice(-limit).reverse().map(row), redo: this.redo.slice(-limit).reverse().map(row)}
   }
 

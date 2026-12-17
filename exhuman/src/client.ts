@@ -66,6 +66,8 @@ export interface RunOptions {
   session?: string
   cwd?: string
   includeImage?: boolean
+  /** Shown in the session history and activity feed: cli, mcp, ... */
+  client?: string
 }
 
 export async function runRemote(command: string, input: unknown, options: RunOptions = {}): Promise<unknown> {
@@ -73,7 +75,7 @@ export async function runRemote(command: string, input: unknown, options: RunOpt
   const res = await fetch(`${info!.url}/v1/run`, {
     method: 'POST',
     headers: {'Content-Type': 'application/json', Authorization: `Bearer ${info!.token}`},
-    body: JSON.stringify({command, input, session: options.session, cwd: options.cwd ?? process.cwd(), includeImage: options.includeImage}),
+    body: JSON.stringify({command, input, session: options.session, cwd: options.cwd ?? process.cwd(), includeImage: options.includeImage, client: options.client ?? 'cli'}),
   }).catch(error => {
     throw new ExhError('daemon_unreachable', `Lost the daemon connection: ${error.message}`, 'Check `exh daemon.logs`; the next command restarts it.')
   })

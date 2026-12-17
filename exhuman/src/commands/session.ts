@@ -141,7 +141,7 @@ export const sessionCommands = [
     positional: ['steps'],
     examples: [{cli: '--session hero undo'}, {cli: '--session hero undo 3'}],
     async run(env, input) {
-      const done = await env.session.undo(input.steps)
+      const done = await env.session.undo(input.steps, env.client)
       if (!done.length) throw new ExhError('not_found', 'Nothing to undo.')
       return {undone: done.map((e: any) => ({revision: e.revision, command: e.command})), revision: env.session.journal.revision, stateHash: stateHash(env.session.state)}
     },
@@ -154,7 +154,7 @@ export const sessionCommands = [
     positional: ['steps'],
     examples: [{cli: '--session hero redo'}],
     async run(env, input) {
-      const done = await env.session.redo(input.steps)
+      const done = await env.session.redo(input.steps, env.client)
       if (!done.length) throw new ExhError('not_found', 'Nothing to redo.')
       return {redone: done.map((e: any) => ({revision: e.revision, command: e.command})), revision: env.session.journal.revision, stateHash: stateHash(env.session.state)}
     },

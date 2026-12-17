@@ -98,7 +98,7 @@ export async function callCommand(def: AnyCommand, input: Record<string, unknown
     const image = def.name === 'render' || def.name === 'render.sheet'
     const result = def.scope === 'local'
       ? await runLocal(def, input, {session, json: true, compact: false, help: false, version: false})
-      : await runRemote(def.name, input, {session, cwd: process.cwd(), includeImage: image})
+      : await runRemote(def.name, input, {session, cwd: process.cwd(), includeImage: image, client: 'mcp'})
     const content: Content[] = []
     let data = result as Record<string, unknown>
     if (image && data && typeof data.imageBase64 === 'string') {

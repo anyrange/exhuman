@@ -2,8 +2,8 @@
 import {EventEmitter} from 'node:events'
 import {mkdir} from 'node:fs/promises'
 import {dirname, isAbsolute, join, resolve} from 'node:path'
-import {ExhError} from '../errors.ts'
-import {diffValues} from '../journal.ts'
+import {ExhError, toErrorBody} from '../errors.ts'
+import {diffValues, prune} from '../journal.ts'
 import {paths} from '../paths.ts'
 import {commandMap} from '../registry.ts'
 import type {AnyCommand, RunEnv} from '../spec.ts'
@@ -15,6 +15,15 @@ export interface RunRequest {
   input?: unknown
   session?: string
   cwd?: string
+  /** Who is calling: cli, mcp, web, or anything else (default "api"). Shown in history and events. */
+  client?: string
+  /** Merge consecutive journal steps with the same key into one undo step (see Journal.record). */
+  coalesce?: string
+}
+
+/** A short, safe label for the calling client. */
+export function clientLabel(value: unknown): string {
+  return typeof value === 'string' && /^[\w.-]{1,32}$/.test(value) ? value : 'api'
 }
 
 export class Manager {
@@ -25,6 +34,8 @@ export class Manager {
   log: (line: string) => void
   startedAt = Date.now()
   lastActivity = Date.now()
+  /** Open event streams (web UIs). The daemon does not idle out while one is connected. */
+  viewers = 0
   sessionIdleSeconds = 1800
   idleShutdownSeconds = 1200
   shutdown: (reason: string) => Promise<void> = async () => {}
@@ -90,33 +101,43 @@ export class Manager {
     if (!name) throw new ExhError('no_session', 'No session selected.', 'Pass --session <name> (or set EXH_SESSION), after `exh session.open --name <name>`.')
     const live = this.sessions.get(name)
     if (live && live.status === 'ready') return live
-    if (live && live.status === 'starting') {
-      const pending = this.opening.get(name)
-      if (pending) return pending
-    }
+    // Concurrent first requests (a web UI fires several at once) share one
+    // reopen. Register it before any await, or each caller would open a page.
+    const pending = this.opening.get(name)
+    if (pending) return pending
     if (live?.status === 'crashed') return live // commands report page_crashed with a hint
-    const stored = await Session.load(name)
-    if (!stored) throw new ExhError('no_session', `No session named "${name}".`, `Open one with \`exh session.open --name ${name}\`.`)
-    const opening = this.open(name, {resume: true}).then(r => r.session).finally(() => this.opening.delete(name))
+    if (live?.status === 'starting') {
+      // Opened by session.open right now: wait for it rather than opening twice.
+      while (live.status === 'starting') await new Promise(resolve => setTimeout(resolve, 50))
+      if (live.status === 'ready' || live.status === 'crashed') return live
+    }
+    const opening = (async () => {
+      const stored = await Session.load(name)
+      if (!stored) throw new ExhError('no_session', `No session named "${name}".`, `Open one with \`exh session.open --name ${name}\`.`)
+      return (await this.open(name, {resume: true})).session
+    })().finally(() => this.opening.delete(name))
     this.opening.set(name, opening)
     return opening
   }
 
   async list() {
-    const stored = await Session.stored()
-    const rows = [...this.sessions.values()].map(s => s.info())
-    for (const name of stored) {
+    // Read the parked copies first: a session can go live while we await the
+    // disk, and the live list taken afterwards must win (it used to be taken
+    // first, so a session opening mid-list vanished from both halves).
+    const parked = []
+    for (const name of await Session.stored()) {
       if (this.sessions.has(name)) continue
       const data = await Session.load(name)
       if (!data) continue
-      rows.push({
+      parked.push({
         name, status: 'parked', busy: false, queued: 0, preset: data.meta.preset, characterName: (data.state as any)?.name ?? null,
         revision: data.journal.revision, undo: data.journal.undo.length, redo: data.journal.redo.length,
         snapshots: [...data.journal.snapshots.keys()], stateHash: null, createdAt: data.meta.createdAt,
         lastUsed: null as any, openMs: 0, source: data.meta.source ?? null, savedPath: data.meta.savedPath ?? null, crashReason: undefined,
       })
     }
-    return rows
+    const live = [...this.sessions.values()].map(s => s.info())
+    return [...live, ...parked.filter(row => !this.sessions.has(row.name))]
   }
 
   // --- files ------------------------------------------------------------------------
@@ -134,13 +155,42 @@ export class Manager {
 
   async run(request: RunRequest): Promise<unknown> {
     this.lastActivity = Date.now()
+    request = {...request, client: clientLabel(request.client), coalesce: typeof request.coalesce === 'string' ? request.coalesce.slice(0, 128) : undefined}
+    const t0 = Date.now()
     const def = commandMap.get(request.command)
-    if (!def) throw new ExhError('unknown_command', `Unknown command "${request.command}".`, 'List commands with `exh describe`.')
-    const input = parseInput(def, request.input)
-    if (def.scope === 'local') throw new ExhError('invalid_input', `${def.name} runs in the CLI, not the daemon.`)
-    if (def.scope === 'daemon') return def.run!(this.env(undefined, request), input)
-    const session = await this.session(request.session)
-    return session.enqueue(() => this.runInSession(def, input, session, request, false))
+    try {
+      if (!def) throw new ExhError('unknown_command', `Unknown command "${request.command}".`, 'List commands with `exh describe`.')
+      const input = parseInput(def, request.input)
+      if (def.scope === 'local') throw new ExhError('invalid_input', `${def.name} runs in the CLI, not the daemon.`)
+      let result: unknown
+      if (def.scope === 'daemon') result = await def.run!(this.env(undefined, request), input)
+      else {
+        const session = await this.session(request.session)
+        result = await session.enqueue(() => this.runInSession(def, input, session, request, false))
+      }
+      this.announce(request, def.readOnly, Date.now() - t0, result)
+      return result
+    } catch (error) {
+      this.announce(request, def?.readOnly ?? true, Date.now() - t0, undefined, error)
+      throw error
+    }
+  }
+
+  /** The activity feed: one `command` event per request, from any client. */
+  private announce(request: RunRequest, readOnly: boolean, ms: number, result: unknown, error?: unknown) {
+    const session = request.command === 'session.open' || request.command === 'session.close'
+      ? ((request.input as any)?.name ?? request.session ?? 'default') : (request.session ?? null)
+    const r = result && typeof result === 'object' ? result as Record<string, unknown> : {}
+    let input = prune(request.input ?? {}, 3, 12)
+    if (JSON.stringify(input).length > 2000) input = '<large input>'
+    this.events.emit('event', {
+      type: 'command', session, command: request.command, client: request.client, readOnly, ms, at: new Date().toISOString(), input,
+      ...(request.coalesce ? {coalesce: request.coalesce} : {}),
+      ok: !error,
+      ...(error ? {error: toErrorBody(error)} : {}),
+      ...(Array.isArray(r.changed) ? {changed: r.changed, revision: r.revision, diff: Array.isArray(r.diff) ? r.diff.slice(0, 8) : []} : {}),
+      ...(typeof r.path === 'string' ? {path: r.path} : {}),
+    })
   }
 
   /** Execute inside the session queue. `nested` calls (from `run`) skip journaling. */
@@ -153,11 +203,12 @@ export class Manager {
       if (!def.readOnly && !nested) await session.readState()
       return result
     }
-    const {result, entry} = await session.mutate(def.name, input, invoke)
+    const {result, entry} = await session.mutate(def.name, input, invoke, {client: request.client, coalesce: request.coalesce})
     const summary = {
       changed: entry?.changed ?? [],
       revision: session.journal.revision,
       diff: entry ? diffValues(entry.before, entry.after, 4, '', 24) : [],
+      ...(entry?.merged ? {coalesced: true} : {}),
     }
     return result && typeof result === 'object' && !Array.isArray(result) ? {...result, ...summary} : {result, ...summary}
   }
@@ -167,6 +218,7 @@ export class Manager {
       session: session as any,
       sessionName: request.session,
       cwd: request.cwd,
+      client: request.client,
       page: (fn, input) => {
         if (!session) throw new ExhError('no_session', 'This command needs a session.')
         return session.evaluate(fn, input)

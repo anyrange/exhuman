@@ -55,7 +55,7 @@ export async function runDoctor() {
       const info = await connect({start: false})
       const res = await fetch(`${info!.url}/v1/run`, {
         method: 'POST', headers: {'Content-Type': 'application/json', Authorization: `Bearer ${info!.token}`},
-        body: JSON.stringify({command: 'daemon.status', input: {gpu: true}}),
+        body: JSON.stringify({command: 'daemon.status', input: {gpu: true}, client: 'cli'}),
       })
       const data = await res.json() as any
       if (data.result?.gpu?.renderer) gpu = data.result.gpu
