@@ -14,6 +14,8 @@ import { Route as SSessionRouteImport } from "./routes/s.$session"
 import { Route as SSessionIndexRouteImport } from "./routes/s.$session.index"
 import { Route as SSessionSectionRouteImport } from "./routes/s.$session.$section"
 import { Route as SSessionBodyRouteImport } from "./routes/s.$session.body"
+import { Route as SSessionFaceRouteImport } from "./routes/s.$session.face"
+import { Route as SSessionLookRouteImport } from "./routes/s.$session.look"
 import { Route as SSessionPoseRouteImport } from "./routes/s.$session.pose"
 import { Route as SSessionSceneRouteImport } from "./routes/s.$session.scene"
 
@@ -42,6 +44,16 @@ const SSessionBodyRoute = SSessionBodyRouteImport.update({
   path: "/body",
   getParentRoute: () => SSessionRoute,
 } as any)
+const SSessionFaceRoute = SSessionFaceRouteImport.update({
+  id: "/face",
+  path: "/face",
+  getParentRoute: () => SSessionRoute,
+} as any)
+const SSessionLookRoute = SSessionLookRouteImport.update({
+  id: "/look",
+  path: "/look",
+  getParentRoute: () => SSessionRoute,
+} as any)
 const SSessionPoseRoute = SSessionPoseRouteImport.update({
   id: "/pose",
   path: "/pose",
@@ -58,6 +70,8 @@ export interface FileRoutesByFullPath {
   "/s/$session": typeof SSessionRouteWithChildren
   "/s/$session/$section": typeof SSessionSectionRoute
   "/s/$session/body": typeof SSessionBodyRoute
+  "/s/$session/face": typeof SSessionFaceRoute
+  "/s/$session/look": typeof SSessionLookRoute
   "/s/$session/pose": typeof SSessionPoseRoute
   "/s/$session/scene": typeof SSessionSceneRoute
   "/s/$session/": typeof SSessionIndexRoute
@@ -66,6 +80,8 @@ export interface FileRoutesByTo {
   "/": typeof IndexRoute
   "/s/$session/$section": typeof SSessionSectionRoute
   "/s/$session/body": typeof SSessionBodyRoute
+  "/s/$session/face": typeof SSessionFaceRoute
+  "/s/$session/look": typeof SSessionLookRoute
   "/s/$session/pose": typeof SSessionPoseRoute
   "/s/$session/scene": typeof SSessionSceneRoute
   "/s/$session": typeof SSessionIndexRoute
@@ -76,6 +92,8 @@ export interface FileRoutesById {
   "/s/$session": typeof SSessionRouteWithChildren
   "/s/$session/$section": typeof SSessionSectionRoute
   "/s/$session/body": typeof SSessionBodyRoute
+  "/s/$session/face": typeof SSessionFaceRoute
+  "/s/$session/look": typeof SSessionLookRoute
   "/s/$session/pose": typeof SSessionPoseRoute
   "/s/$session/scene": typeof SSessionSceneRoute
   "/s/$session/": typeof SSessionIndexRoute
@@ -87,6 +105,8 @@ export interface FileRouteTypes {
     | "/s/$session"
     | "/s/$session/$section"
     | "/s/$session/body"
+    | "/s/$session/face"
+    | "/s/$session/look"
     | "/s/$session/pose"
     | "/s/$session/scene"
     | "/s/$session/"
@@ -95,6 +115,8 @@ export interface FileRouteTypes {
     | "/"
     | "/s/$session/$section"
     | "/s/$session/body"
+    | "/s/$session/face"
+    | "/s/$session/look"
     | "/s/$session/pose"
     | "/s/$session/scene"
     | "/s/$session"
@@ -104,6 +126,8 @@ export interface FileRouteTypes {
     | "/s/$session"
     | "/s/$session/$section"
     | "/s/$session/body"
+    | "/s/$session/face"
+    | "/s/$session/look"
     | "/s/$session/pose"
     | "/s/$session/scene"
     | "/s/$session/"
@@ -151,6 +175,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SSessionBodyRouteImport
       parentRoute: typeof SSessionRoute
     }
+    "/s/$session/face": {
+      id: "/s/$session/face"
+      path: "/face"
+      fullPath: "/s/$session/face"
+      preLoaderRoute: typeof SSessionFaceRouteImport
+      parentRoute: typeof SSessionRoute
+    }
+    "/s/$session/look": {
+      id: "/s/$session/look"
+      path: "/look"
+      fullPath: "/s/$session/look"
+      preLoaderRoute: typeof SSessionLookRouteImport
+      parentRoute: typeof SSessionRoute
+    }
     "/s/$session/pose": {
       id: "/s/$session/pose"
       path: "/pose"
@@ -171,6 +209,8 @@ declare module "@tanstack/react-router" {
 interface SSessionRouteChildren {
   SSessionSectionRoute: typeof SSessionSectionRoute
   SSessionBodyRoute: typeof SSessionBodyRoute
+  SSessionFaceRoute: typeof SSessionFaceRoute
+  SSessionLookRoute: typeof SSessionLookRoute
   SSessionPoseRoute: typeof SSessionPoseRoute
   SSessionSceneRoute: typeof SSessionSceneRoute
   SSessionIndexRoute: typeof SSessionIndexRoute
@@ -179,6 +219,8 @@ interface SSessionRouteChildren {
 const SSessionRouteChildren: SSessionRouteChildren = {
   SSessionSectionRoute: SSessionSectionRoute,
   SSessionBodyRoute: SSessionBodyRoute,
+  SSessionFaceRoute: SSessionFaceRoute,
+  SSessionLookRoute: SSessionLookRoute,
   SSessionPoseRoute: SSessionPoseRoute,
   SSessionSceneRoute: SSessionSceneRoute,
   SSessionIndexRoute: SSessionIndexRoute,
