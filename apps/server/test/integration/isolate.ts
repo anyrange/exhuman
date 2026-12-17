@@ -1,36 +1,38 @@
-// Integration tests never touch the default ~/.exhuman daemon or its sessions.
-// Without an explicit EXH_HOME each test file gets a temporary home that reads
-// the installed assets, and its daemon is stopped and the home removed afterwards.
+// Integration tests never touch a daemon that was already running, whatever the shell exports:
+// each test file gets its own temporary EXH_HOME on free ports, reads the installed assets, and
+// its daemon is stopped and the home removed afterwards. So a stale daemon, with older code or
+// someone's sessions, is never what gets tested.
 import {execFileSync} from 'node:child_process'
 import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs'
-import {homedir, tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {afterAll} from 'vite-plus/test'
+import {assetsDir} from '../../src/paths.ts'
 
 const bin = fileURLToPath(new URL('../../bin/exh.mjs', import.meta.url))
 
-if (!process.env.EXH_HOME) {
-  const home = mkdtempSync(join(tmpdir(), 'exh-itest-home-'))
-  process.env.EXH_HOME = home
-  const installed = join(homedir(), '.exhuman', 'assets')
-  if (!process.env.EXH_ASSETS_DIR && existsSync(installed)) process.env.EXH_ASSETS_DIR = installed
+// The assets the caller would use: $EXH_ASSETS_DIR, else those of the caller's own home.
+const assets = resolve(assetsDir())
+if (existsSync(assets)) process.env.EXH_ASSETS_DIR = assets
+const home = mkdtempSync(join(tmpdir(), 'exh-itest-home-'))
+process.env.EXH_HOME = home
+for (const name of ['EXH_PORT', 'EXH_VITE_PORT', 'EXH_SESSION']) delete process.env[name]
 
-  afterAll(async () => {
-    const pid = daemonPid(home)
-    try {
-      execFileSync(process.execPath, [bin, 'daemon.stop'], {stdio: 'ignore', env: process.env})
-    } catch {
-      // No daemon was started in this home.
-    }
-    for (let i = 0; pid && alive(pid) && i < 100; i++) await new Promise(r => setTimeout(r, 100))
-    rmSync(home, {recursive: true, force: true})
-  })
-}
-
-function daemonPid(home: string): number | undefined {
+afterAll(async () => {
+  const pid = daemonPid(home)
   try {
-    return (JSON.parse(readFileSync(join(home, 'daemon.json'), 'utf8')) as {pid?: number}).pid
+    execFileSync(process.execPath, [bin, 'daemon.stop'], {stdio: 'ignore', env: process.env})
+  } catch {
+    // No daemon was started in this home.
+  }
+  for (let i = 0; pid && alive(pid) && i < 100; i++) await new Promise(r => setTimeout(r, 100))
+  rmSync(home, {recursive: true, force: true})
+})
+
+function daemonPid(dir: string): number | undefined {
+  try {
+    return (JSON.parse(readFileSync(join(dir, 'daemon.json'), 'utf8')) as {pid?: number}).pid
   } catch {
     return undefined
   }
