@@ -229,12 +229,13 @@ export const metaCommands = [
     input: z.object({
       open: z.boolean().default(true).describe('Open the default browser (--no-open to only print the URL)'),
       build: z.boolean().default(true).describe('Build the UI first if it is missing or older than its sources'),
+      next: z.boolean().default(false).describe('Open the new web UI (served at /next/) instead of the current one'),
     }),
     output: z.object({url: z.string(), session: z.string().nullable(), opened: z.boolean(), built: z.boolean()}),
-    examples: [{cli: 'ui'}, {cli: '--session hero ui'}, {cli: 'ui --no-open'}],
+    examples: [{cli: 'ui'}, {cli: '--session hero ui'}, {cli: 'ui --no-open'}, {cli: '--session hero ui --next'}],
     async run(env, input) {
       const {openUi} = await import('../ui.ts')
-      return openUi({session: env.sessionName, open: input.open, build: input.build})
+      return openUi({session: env.sessionName, open: input.open, build: input.build, next: input.next})
     },
   }),
   command({

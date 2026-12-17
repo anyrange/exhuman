@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite'
 import {tanstackRouter} from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
 import {defineConfig, type Plugin} from 'vite-plus'
+import {daemonProxy} from './vite/daemon'
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
@@ -17,12 +18,15 @@ const escapeNul: Plugin = {
   },
 }
 
-export default defineConfig({
+export default defineConfig(({command, mode}) => ({
+  // The daemon serves the build here, next to the current UI at /.
+  base: command === 'build' ? '/next/' : '/',
   plugins: [
     process.env.VITEST ? undefined : tanstackRouter({target: 'react', autoCodeSplitting: true, quoteStyle: 'double'}),
     react(),
     tailwindcss(),
     escapeNul,
+    mode === 'daemon' ? daemonProxy() : undefined,
   ],
   resolve: {
     alias: {'~': here('./src')},
@@ -64,4 +68,4 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}', 'test/**/*.test.{ts,tsx}'],
     environment: 'node',
   },
-})
+}))

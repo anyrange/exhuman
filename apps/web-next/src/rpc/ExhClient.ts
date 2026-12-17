@@ -16,10 +16,18 @@ export class ExhClient extends Context.Service<ExhClient, RpcClient.RpcClient<Ex
 
 export type Serialization = 'json' | 'binary'
 
+/** The daemon reads the message format from the URL, before the first message. */
+const socketUrl = ({url, serialization}: {readonly url: string; readonly serialization: Serialization}) => {
+  if (serialization === 'json') return url
+  const target = new URL(url)
+  target.searchParams.set('serialization', serialization)
+  return target.toString()
+}
+
 export const layerSocket = (options: {readonly url: string; readonly serialization: Serialization}) =>
   Layer.effect(ExhClient, RpcClient.make(ExhRpcs)).pipe(
     Layer.provide(RpcClient.layerProtocolSocket({retryTransientErrors: true})),
-    Layer.provide(Socket.layerWebSocket(options.url)),
+    Layer.provide(Socket.layerWebSocket(socketUrl(options))),
     Layer.provide(Socket.layerWebSocketConstructorGlobal),
     Layer.provide(
       options.serialization === 'binary' ? RpcSerialization.layerSchemaBinary() : RpcSerialization.layerJson,

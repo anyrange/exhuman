@@ -127,7 +127,7 @@ for(const path of source){
 for(const asset of publicFiles)if(!sourceHashes.has(publicDir+asset))unsafe.add('Missing public source · '+asset)
 console.log('Working tree · '+source.length+' candidate files')
 
-const builtFile=/^(?:editor\.html|index\.html|favicon\.svg|assets\/[^/]+\.(?:js|css|woff2?|wasm))$/
+const builtFile=/^(?:editor\.html|index\.html|favicon\.svg|theme\.js|assets\/[^/]+\.(?:js|css|woff2?|wasm))$/
 const builds=process.argv.includes('--source-only')?[]:['packages/engine/dist','apps/web/dist','apps/web-next/dist']
 for(const root of builds){
   if(!existsSync(root)){

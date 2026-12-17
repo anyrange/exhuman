@@ -9,6 +9,8 @@ import {CLIENT_LABEL, exhRuntime} from './runtime'
 export const eventLogResultAtom = Atom.keepAlive(
   exhRuntime.atom(
     Stream.unwrap(withClient(client => Effect.succeed(client['Events.Subscribe']({})))).pipe(
+      // Say that the feed broke before trying again, so the page does not look connected.
+      Stream.catch(error => Stream.concat(Stream.make({type: 'lost' as const}), Stream.fail(error))),
       Stream.retry(Schedule.spaced('1 second')),
       Stream.scan(() => emptyLog(CLIENT_LABEL), reduceEvent),
     ),
@@ -28,8 +30,9 @@ export type Connection = 'connecting' | 'connected' | 'offline'
 export const connectionAtom = Atom.make((get): Connection => {
   const result = get(eventLogResultAtom)
   if (AsyncResult.isFailure(result)) return 'offline'
-  if (AsyncResult.isSuccess(result) && result.value.connectedAt !== undefined) return 'connected'
-  return 'connecting'
+  if (!AsyncResult.isSuccess(result)) return 'connecting'
+  if (result.value.connectedAt !== undefined) return 'connected'
+  return result.value.connections === 0 ? 'connecting' : 'offline'
 })
 
 export const sessionTrackAtom = Atom.family((session: string) =>
@@ -37,6 +40,8 @@ export const sessionTrackAtom = Atom.family((session: string) =>
 )
 
 export const revisionAtom = Atom.family((session: string) => Atom.make(get => get(sessionTrackAtom(session)).revision))
+
+export const sessionOpensAtom = Atom.family((session: string) => Atom.make(get => get(sessionTrackAtom(session)).opens))
 
 export const snapshotsSeqAtom = Atom.family((session: string) =>
   Atom.make(get => get(sessionTrackAtom(session)).snapshotsSeq),

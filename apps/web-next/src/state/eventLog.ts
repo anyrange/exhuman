@@ -44,6 +44,8 @@ export interface SessionTrack {
   readonly revision: number
   readonly stateHash: string | undefined
   readonly live: boolean
+  /** How often it was opened or recovered since this page connected. */
+  readonly opens: number
   readonly lastChange: StateChange | undefined
   readonly lastOutsideChange: StateChange | undefined
   readonly outsideBySection: Readonly<Partial<Record<SectionId, StateChange>>>
@@ -81,6 +83,7 @@ const emptyTrack: SessionTrack = {
   revision: 0,
   stateHash: undefined,
   live: true,
+  opens: 0,
   lastChange: undefined,
   lastOutsideChange: undefined,
   outsideBySection: {},
@@ -162,9 +165,11 @@ const bySection = (
   return next
 }
 
-export const reduceEvent = (log: EventLog, event: DaemonEvent): EventLog => {
+export const reduceEvent = (log: EventLog, event: DaemonEvent | {readonly type: 'lost'}): EventLog => {
   const seq = log.seq + 1
   switch (event.type) {
+    case 'lost':
+      return log.connectedAt === undefined ? log : {...log, seq, connectedAt: undefined}
     case 'hello':
       return {...log, seq, connectedAt: event.at, connections: log.connections + 1}
     case 'session.opened':
@@ -177,6 +182,7 @@ export const reduceEvent = (log: EventLog, event: DaemonEvent): EventLog => {
           ...track,
           revision: event.revision,
           live: true,
+          opens: track.opens + 1,
         })),
       }
     case 'session.closed':

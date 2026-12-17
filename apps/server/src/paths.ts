@@ -60,6 +60,10 @@ export function paths(home = exhHome()) {
 /** The web UI package and its build output (never committed). */
 export const webRoot = join(repoRoot, 'apps', 'web')
 export const webDist = join(webRoot, 'dist')
+/** The new web UI, served next to it at /next/. */
+export const webNextRoot = join(repoRoot, 'apps', 'web-next')
+export const webNextDist = join(webNextRoot, 'dist')
+export const contractsRoot = join(repoRoot, 'packages', 'contracts')
 
 export function applyAssetEnvironment(home = exhHome()): void {
   const p = paths(home)

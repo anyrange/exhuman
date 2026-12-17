@@ -5,26 +5,49 @@ import {readdir, stat} from 'node:fs/promises'
 import {join} from 'node:path'
 import {connect} from './client.ts'
 import {ExhError} from './errors.ts'
-import {webDist, webRoot} from './paths.ts'
+import {contractsRoot, webDist, webNextDist, webNextRoot, webRoot} from './paths.ts'
+
+interface WebUi {
+  /** Where the daemon serves it. */
+  path: string
+  root: string
+  dist: string
+  config: string
+  /** Folders whose changes make a build stale. */
+  sources: string[]
+}
+
+const UIS = {
+  current: {path: '/', root: webRoot, dist: webDist, config: 'vite.config.mjs', sources: [webRoot]},
+  next: {
+    path: '/next/',
+    root: webNextRoot,
+    dist: webNextDist,
+    config: 'vite.config.ts',
+    sources: [webNextRoot, join(contractsRoot, 'src')],
+  },
+} satisfies Record<string, WebUi>
 
 async function newest(dir: string): Promise<number> {
   let latest = 0
   for (const entry of await readdir(dir, {withFileTypes: true}).catch(() => [])) {
     if (entry.name === 'dist' || entry.name === 'node_modules' || entry.name === 'test') continue
+    // Written by the build itself.
+    if (entry.name === 'routeTree.gen.ts') continue
     const path = join(dir, entry.name)
     latest = Math.max(latest, entry.isDirectory() ? await newest(path) : (await stat(path)).mtimeMs)
   }
   return latest
 }
 
-/** True when apps/web/dist is missing or older than the UI sources. */
-export async function uiStale(): Promise<boolean> {
-  const built = await stat(join(webDist, 'index.html')).catch(() => null)
+/** True when the build is missing or older than its sources. */
+async function uiStale(ui: WebUi): Promise<boolean> {
+  const built = await stat(join(ui.dist, 'index.html')).catch(() => null)
   if (!built) return true
-  return (await newest(webRoot)) > built.mtimeMs
+  return Math.max(...(await Promise.all(ui.sources.map(newest)))) > built.mtimeMs
 }
 
-export async function buildUi({quiet = false} = {}): Promise<void> {
+async function buildUi(ui: WebUi): Promise<void> {
   let vite: typeof import('vite')
   try {
     vite = await import('vite')
@@ -35,15 +58,8 @@ export async function buildUi({quiet = false} = {}): Promise<void> {
       'Run `vp install` in the exhuman checkout, then `vp run build`.',
     )
   }
-  if (!quiet) process.stderr.write('Building the web UI (first run only)…\n')
-  await vite.build({configFile: join(webRoot, 'vite.config.mjs'), root: webRoot, logLevel: quiet ? 'silent' : 'warn'})
-}
-
-export async function ensureUi({build = true, quiet = false} = {}): Promise<boolean> {
-  if (!(await uiStale())) return false
-  if (!build) return false
-  await buildUi({quiet})
-  return true
+  process.stderr.write('Building the web UI (first run only)…\n')
+  await vite.build({configFile: join(ui.root, ui.config), root: ui.root, logLevel: 'warn'})
 }
 
 function openBrowser(url: string): boolean {
@@ -67,12 +83,16 @@ export async function openUi({
   session,
   open = true,
   build = true,
+  next = false,
 }: {
   session?: string | undefined
   open?: boolean
   build?: boolean
+  next?: boolean
 }) {
-  const built = await ensureUi({build})
+  const ui = next ? UIS.next : UIS.current
+  const built = build && (await uiStale(ui))
+  if (built) await buildUi(ui)
   const info = await connect()
   const res = await fetch(`${info!.url}/v1/ui/code`, {
     method: 'POST',
@@ -86,7 +106,7 @@ export async function openUi({
       data.error?.hint,
     )
   const fragment = new URLSearchParams({login: data.code, ...(session ? {session} : {})})
-  const url = `${info!.url}/#${fragment}`
+  const url = `${info!.url}${ui.path}#${fragment}`
   const opened = open ? openBrowser(url) : false
   return {url, session: session ?? null, opened, built}
 }

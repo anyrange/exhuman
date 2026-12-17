@@ -1,8 +1,9 @@
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import {Atom} from 'effect/reactivity'
-import {resolveBackend, type Backend} from '~/rpc/config'
+import {defaultSocketUrl, resolveBackend, type Backend} from '~/rpc/config'
 import {ExhClient, layerSocket} from '~/rpc/ExhClient'
+import {signIn, type Access} from '~/rpc/signIn'
 
 const randomLabel = () => {
   const bytes = new Uint8Array(4)
@@ -30,6 +31,11 @@ export const layerFor = (backend: Backend): Layer.Layer<ExhClient> =>
     : layerSocket(backend)
 
 export const BACKEND = configuredBackend()
+
+// Only the daemon that serves the page can sign it in. A socket somewhere else answers for itself.
+const signsIn = BACKEND._tag === 'socket' && BACKEND.url === defaultSocketUrl(globalThis.location?.origin ?? '')
+
+export const accessAtom = Atom.keepAlive(Atom.make(signsIn ? signIn : Effect.succeed<Access>('granted')))
 
 export const clientLayerAtom = Atom.keepAlive(Atom.readable(() => layerFor(BACKEND)))
 

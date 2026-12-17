@@ -4,6 +4,7 @@ import {AsyncResult, Atom} from 'effect/reactivity'
 import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
 import {ExhClient} from '~/rpc/ExhClient'
+import {reconnectsAtom, sessionOpensAtom} from './events'
 import {CLIENT_LABEL, exhRuntime} from './runtime'
 
 export type FrameRequestInput = typeof FrameRequest.Encoded
@@ -32,6 +33,9 @@ const payloadFor = (key: string, request: FrameRequestInput) =>
 
 export const viewportFramesAtom = Atom.family((key: string) =>
   exhRuntime.atom(get => {
+    // A stream ends with its connection and with its session's page. Open a new one after either.
+    get(reconnectsAtom)
+    get(sessionOpensAtom(splitKey(key).session))
     const request = get.once(viewportRequestAtom(key))
     return Stream.unwrap(
       Effect.gen(function* () {

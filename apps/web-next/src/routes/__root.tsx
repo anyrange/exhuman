@@ -6,6 +6,7 @@ import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from '~/
 import {TooltipProvider} from '~/components/ui/tooltip'
 import {applyTheme, themeAtom} from '~/lib/theme'
 import {SessionDialogHost} from '~/shell/session/SessionDialogHost'
+import {SignInGate} from '~/shell/SignInGate'
 import {Toasts} from '~/shell/Toasts'
 
 function ThemeSync() {
@@ -25,9 +26,11 @@ function RootLayout() {
   return (
     <TooltipProvider delay={400}>
       <ThemeSync />
-      <Outlet />
-      <SessionDialogHost />
-      <Toasts />
+      <SignInGate>
+        <Outlet />
+        <SessionDialogHost />
+        <Toasts />
+      </SignInGate>
     </TooltipProvider>
   )
 }
