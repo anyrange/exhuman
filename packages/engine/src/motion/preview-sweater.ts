@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {solveDrape, packDrape} from '../clothing/drape.ts'
 import {createTailored} from '../clothing/tailored.ts'
 import {encode, decodeMotion} from '../clothing/nedo.ts'

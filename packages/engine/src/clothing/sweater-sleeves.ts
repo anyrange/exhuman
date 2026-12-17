@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 import {clamp, smooth} from '../math/mesh.ts'
 
 const tau = Math.PI * 2

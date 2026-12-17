@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 // The launcher reads browser saves before loading the character engine.
 let dbPromise
 function database() {

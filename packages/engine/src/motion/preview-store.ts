@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {motionOutfit, beforePatternSolve} from './preview-outfit.ts'
 import {bodySurface} from '../head/body-surface.ts'
 import {motionSettings} from './preview-rest-settings.ts'

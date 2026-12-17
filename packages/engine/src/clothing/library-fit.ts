@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {bodyColliders} from './cloth-contact.ts'
 import {nightDesigns} from './night.ts'
 import {cutPanels, project} from './stretch-fit.ts'

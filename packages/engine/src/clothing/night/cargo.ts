@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B17)
 import {nickel} from './hipChain-hardware.ts'
 import {cargoPockets} from './cargo-pockets.ts'
 import {grid, bell, smooth, mix} from '../sand-finish.ts'

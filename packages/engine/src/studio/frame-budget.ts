@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 // A 60 Hz compositor, a 30 Hz clip or a paused tab is not a GPU timer.
 // Measure submission separately and poll completed GPU queries without
 // blocking. On devices with no timer query, check for outstanding work.

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 // Each worker has its own module instance. A nested worker can inherit the
 // verified tables from its parent before loading any character modules.
 export let inheritedTables

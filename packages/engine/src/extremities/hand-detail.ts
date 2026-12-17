@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {clamp, smooth, normals} from '../math/mesh.ts'
 import {handChart} from './hand-landmarks.ts'
 import {localNormals} from './local-normals.ts'

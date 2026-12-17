@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import * as T from 'three'
 
 // Shared with the mannequin cameras used by the generation service.

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 // A signed narrow band in portrait space. Rasterize the outermost front
 // and back of the dressed torso, including open knits and collar seams.
 // The same bytes drive the CPU constraints and the follower shader.

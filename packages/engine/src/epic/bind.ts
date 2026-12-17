@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 export function updateHelpers(data, positions, joints, round = Number) {
   const prev = joints.slice()
   for (const [i, src] of data.dependent) {

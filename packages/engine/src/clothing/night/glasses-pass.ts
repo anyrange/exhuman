@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 import {previewPart, regions} from './glasses.ts'
 
 // Even a slightly transmissive rim makes Three redraw the opaque scene

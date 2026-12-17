@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {previewOrder} from './strand-preview-order.ts'
 
 let order, slots

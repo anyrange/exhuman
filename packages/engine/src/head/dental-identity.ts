@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // Neutral crown detail, smile response and surface color have separate lifetimes.
 // Missing adjustments preserve the authored face and animation.
 const field = (id, label, min = -1, max = 1, step = 0.01) => ({id, label, min, max, step})

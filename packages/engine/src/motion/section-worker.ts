@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {inheritTables} from '../epic/worker-tables.ts'
 
 // Chrome can omit the service worker client ID for nested workers. Use

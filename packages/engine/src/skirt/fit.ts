@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 import {Vector3} from 'three'
 
 export const TAU = Math.PI * 2

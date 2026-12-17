@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 import {dentalSettings} from '../portrait/head-properties.ts'
 import {petite} from '../content/starter.ts'
 

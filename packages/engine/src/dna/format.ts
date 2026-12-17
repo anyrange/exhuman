@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 // DNA generation 2, version 5. All lengths, offsets, indices and floats
 // in a DNA file are big endian. Never trust an imported vector's length.
 const encode = new TextEncoder()

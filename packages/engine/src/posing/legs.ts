@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 // Solve the two load-bearing chains against a common horizontal plane. The
 // fitted model determines segment lengths, foot clearance and pelvic height.
 import {Vector3, Quaternion, Matrix4, Euler} from 'three'

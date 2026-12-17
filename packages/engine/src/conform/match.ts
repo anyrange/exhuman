@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 // The template's original polygon partition is stronger than a vertex count.
 // Accept either diagonal and either winding of every quad. Require exactly
 // one copy of each polygon. This rejects a wrong order and new hole fills

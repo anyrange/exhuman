@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {readRuntime} from '../epic/package-reader.ts'
 import {readIdentity} from '../epic/identity-files.ts'
 import {projectedState} from '../epic/projection.ts'

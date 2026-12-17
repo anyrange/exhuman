@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {updateHelpers} from './bind.ts'
 import {normals, extent} from '../math/mesh.ts'
 import {tapeSamples, readMeasures} from './tapes.ts'

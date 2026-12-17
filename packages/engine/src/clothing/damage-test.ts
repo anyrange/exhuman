@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 // A test belongs to the editor session. It can outlive a layer rebuild, but it
 // never enters the wardrobe, history, worker inputs or exported materials.
 const intact = Object.freeze([])

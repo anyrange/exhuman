@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {inheritedTables} from './worker-tables.ts'
 
 // Workers and the editor share the same data contract. Never import a local

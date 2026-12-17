@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {Vector3, Quaternion} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
 import {fingers} from './controls.ts'

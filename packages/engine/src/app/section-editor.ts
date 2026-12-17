@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch P2)
 import {surfaceControls} from '../survey/surface.ts'
 
 // Only migrate untouched values in previews saved before local sculpting.

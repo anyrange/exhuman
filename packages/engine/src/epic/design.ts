@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import asian from '../survey/asian.identity.json' with {type: 'json'}
 
 // A studio design may carry named symmetric channels in addition

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 import {Vector3} from 'three'
 import {bell, mix, smooth} from '../sand-finish.ts'
 import {installMetal} from '../metal.ts'

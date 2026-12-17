@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {createLockSolver, lockDt} from './motion.ts'
 import {packFan} from './friction.ts'
 import {shakeForce} from '../dynamics.ts'

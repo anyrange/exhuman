@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 export function makePressureField() {
   let areaSum = new Float64Array(0)
   let loadSum = new Float64Array(0)

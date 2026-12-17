@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch P2)
 import {createExportConsent} from '../epic/export-terms.ts'
 
 export const confirmExport = createExportConsent()

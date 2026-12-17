@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 import {Vector3} from 'three'
 
 // The two triangles on the sides of a vertical crease are (a,b,left)

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
 import {Vector3, CatmullRomCurve3} from 'three'
 import {installMetal} from '../metal.ts'
 import {neckline, tau} from './choker-fit.ts'

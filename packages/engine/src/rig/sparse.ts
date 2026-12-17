@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 // glTF 2.0 sparse VEC3 accessors avoid carrying millions of zeroes for
 // lower-body vertices in a morph target that moves a single eyelid.
 const align4 = n => Math.ceil(n / 4) * 4

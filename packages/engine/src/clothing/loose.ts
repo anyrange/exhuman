@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 import {clearLap} from './seated-pleats.ts'
 import {restFit} from './rest-fit.ts'
 import {

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 // Facial fitting units are millimetres, with height relative to the 1.6 m plane.
 import * as T from 'three'
 

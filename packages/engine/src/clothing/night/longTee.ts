@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 import {Vector3} from 'three'
 import {bodyColliders} from '../cloth-contact.ts'
 import {shoulderHeight} from '../jacket-builder.ts'

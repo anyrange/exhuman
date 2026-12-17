@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 import tables from '../epic/tables.ts'
 
 // The private service and Companion supply only verified catalog keys.

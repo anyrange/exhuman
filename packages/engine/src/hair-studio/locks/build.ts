@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {bakeExposure} from './exposure.ts'
 import {clusterLocks} from './cluster.ts'
 import {buildFrames} from './frames.ts'

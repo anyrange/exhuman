@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
 import {Vector3} from 'three'
 import {smooth} from '../math/mesh.ts'
 import {linearPng} from '../platform/linear-png.ts'

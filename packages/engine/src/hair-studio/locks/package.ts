@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 // Keep the source arrays attached. Artists can orbit the head while the
 // packer reduces the meshes, binds joints and compresses the ZIP.
 export async function packageHair(ctx, name, onProgress, signal, {target = 'mobile', animation = 'auto'} = {}) {

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 const clamp = (v, l, h) => Math.min(h, Math.max(l, v))
 // Box-constrained damped least squares. Gauss-Seidel in the small normal
 // system lets the other sliders compensate when one hits a limit.

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import {HEAD} from '../archive.ts'
 import {cable} from './path.ts'
 import {registerSkull} from './skull.ts'

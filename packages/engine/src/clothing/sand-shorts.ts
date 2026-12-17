@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 import {Vector3} from 'three'
 import {bodyColliders} from './cloth-contact.ts'
 import {grid, mix, smooth, bell, crease, settle, snap, tape, binding} from './sand-finish.ts'

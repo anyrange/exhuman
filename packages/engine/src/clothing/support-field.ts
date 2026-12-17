@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 // An open hanging panel must see the outside of the whole undergarment.
 // Closest-triangle projection alone can put it *inside* layered hems or
 // between pleats. Form a one-sided contact surface in the support frame.

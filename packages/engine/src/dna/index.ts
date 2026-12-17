@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 // Offline body DNA assembly. All skin, pose and shape data are
 // generated locally from the matching body rig. No upload or native bridge.
 import {projectedState} from '../epic/projection.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // One content-addressed attachment contains the UHV1 solve and the original
 // audio bytes. Channel names keep the clip independent of the current face.
 export const voiceRate = 16000,

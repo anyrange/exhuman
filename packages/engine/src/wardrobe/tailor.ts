@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {ClampToEdgeWrapping} from 'three'
 import {topology} from '../math/mesh.ts'
 import {creaseNormals} from './ease.ts'

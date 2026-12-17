@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 export {sampleMeasurements as tapeSamples} from './sampling.ts'
 export function samplePoints(tape, p, scale = 1) {
   const values = new Float32Array(3 * tape.length)

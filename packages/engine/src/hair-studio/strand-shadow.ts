@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import * as T from 'three'
 import {N, stride} from './curves.ts'
 import {densityGrid} from './locks/optics.ts'

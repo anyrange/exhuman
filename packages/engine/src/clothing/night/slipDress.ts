@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
 import {Vector3, CatmullRomCurve3, CanvasTexture, RepeatWrapping} from 'three'
 import {grid, mix, smooth, bell, settle, tape} from '../sand-finish.ts'
 import {bodyColliders} from '../cloth-contact.ts'

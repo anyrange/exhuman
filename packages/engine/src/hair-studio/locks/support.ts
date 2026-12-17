@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {cell, origin, size} from '../contact.ts'
 
 export const [supportWidth, supportHeight] = size

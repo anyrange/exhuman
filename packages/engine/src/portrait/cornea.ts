@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {setSlot, slotUniforms} from '../studio/material-slots.ts'
 import {eyeLook} from './eye-settings.ts'
 import {creatorEyesOn} from './creator-eyes.ts'

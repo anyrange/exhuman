@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 import {pullContourGLSL} from './pull-contour.ts'
 import {tearGLSL, applyTearsGLSL} from './shader-tears.ts'
 import {stockingFoldsGLSL} from './shader-folds.ts'

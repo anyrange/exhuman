@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 import {waistHeight} from './pattern-fit.ts'
 
 // Author seams with independent vertices so sharp turns retain a crease.

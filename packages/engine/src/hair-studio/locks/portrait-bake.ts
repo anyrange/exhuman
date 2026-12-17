@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {Color, Vector3} from 'three'
 import {strToU8} from 'fflate'
 import {N, accentMask, defaultAccent} from '../curves.ts'

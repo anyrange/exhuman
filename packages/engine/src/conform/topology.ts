@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {epicExportNotice} from '../app/export-notice.ts'
 import {assembly} from '../dna/archive.ts'
 import {faceLayout} from '../dna/face.ts'

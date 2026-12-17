@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {previewSurfaceMesh} from './preview-geometry.ts'
 import {BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, Quaternion, Vector3} from 'three'
 import {isBandStack, mandrelRadius as R} from '../content/accessories.ts'

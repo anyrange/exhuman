@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 // A drop-shoulder jumper. Draft in millimetres above the fitted waist. The
 // welt can be hitched up at the front without changing the armhole or neck.
 import {Quaternion, Vector3} from 'three'

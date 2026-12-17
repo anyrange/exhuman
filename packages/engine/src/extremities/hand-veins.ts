@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {veinPath} from './foot-veins.ts'
 
 // The dorsal chart runs from the wrist (0) to the MCP row (75).

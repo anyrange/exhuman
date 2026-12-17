@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 // Character archives use little-endian numbers.
 // Matrix data is Eigen column-major. File-facing functions accept only
 // the pinned template dimensions, never an allocation requested by a file.

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 // Read only the fabric's physical properties from the selected .zfab file.
 import {unzipSync} from 'fflate'
 

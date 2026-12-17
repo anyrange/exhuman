@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {guides} from './curves.ts'
 
 // Local thickness is a percentage of the material width. Keep the source

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {Euler, Quaternion, Vector3} from 'three'
 
 const deg = 180 / Math.PI

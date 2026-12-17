@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {motionToeInputs} from '../dynamics/air-toes.ts'
 import {surfaceFamily, isPullover} from '../clothing/definitions.ts'
 import {packVersion} from '../platform/host.ts'

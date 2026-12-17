@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 // Shape, pigment, cosmetic coverage and specular response are deliberately
 // independent. Rest-space distances travel with the skin through smiles.
 import * as T from 'three'

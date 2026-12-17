@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 // Joint deltas in degrees about the fitted local axes. X runs down a limb,
 // Y controls abduction and Z bends the elbow and knee in the DNA frames.
 import {templates, templateRotations} from './templates.ts'

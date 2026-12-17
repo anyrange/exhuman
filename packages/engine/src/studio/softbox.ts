@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 // The directional light uses a 2.8 m wide orthographic shadow frustum.
 // Three's PCF Soft path leaves shadowRadius unused. For this rig express it
 // as the filter radius in shadow texels at a 10 cm caster/receiver gap.

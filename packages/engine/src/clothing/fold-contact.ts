@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 // Vertex / triangle contact within an open rectangular cloth net. A
 // vertex may land between samples even when all pairs of particles are
 // separated. Project along the normal on its original side of the face.

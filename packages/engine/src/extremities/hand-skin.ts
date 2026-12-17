@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {handVeinGLSL} from './hand-veins.ts'
 import {handColorGLSL} from './hand-color.ts'
 

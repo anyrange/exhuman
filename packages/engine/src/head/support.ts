@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // Geometry in the calibrated head frame (mm). Joint 698 drives the lower
 // arch, 804 drives the jaw skin. They share a pivot in the rest archive.
 import {Matrix3, Vector3} from 'three'

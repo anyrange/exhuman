@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // A local preview owns its own pose buffers. The editable frame, DNA solve,
 // extractions and undo history remain available while it plays.
 import {airToes, keepAirToes} from '../dynamics/air-toes.ts'

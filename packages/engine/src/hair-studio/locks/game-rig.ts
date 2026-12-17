@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {Quaternion, Vector3} from 'three'
 import {N} from '../curves.ts'
 import {scalpOrigin} from '../scalp-field.ts'

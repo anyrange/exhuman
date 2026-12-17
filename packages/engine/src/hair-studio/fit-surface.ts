@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import {origin, cell, size} from './contact.ts'
 
 // Fitted body buffers are mutable. Compare to the last accepted rest shape,

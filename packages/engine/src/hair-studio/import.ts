@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import * as T from 'three'
 import {validFlowMap, unpackFlowMap, packFlowMap} from './flow-map.ts'
 import {readLocalGLB} from '../wardrobe/import.ts'

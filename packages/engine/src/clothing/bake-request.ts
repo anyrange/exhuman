@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {localFetch} from '../platform/companion.ts'
 import {garmentURL, rememberOptimizer} from './cloth-host.ts'
 import {usesPulloverGrid} from './definitions.ts'

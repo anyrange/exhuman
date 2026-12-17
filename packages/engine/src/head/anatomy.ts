@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // Distances in mm on the welded template. Each row is a local movement
 // field, with a center, three falloff distances, and a translation at center.
 // X is outward. Paired fields overlap smoothly at the facial midline.

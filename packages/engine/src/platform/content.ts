@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 import {contentFiles, libraryItems, libraryRoute, libraryStatusRoute} from '../../../setup/content-catalog.mjs'
 import files from '../../../setup/pack-files.json' with {type: 'json'}
 import {digest} from './digest.ts'

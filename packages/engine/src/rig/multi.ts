@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 import {BufferAttribute} from 'three'
 import {HEAD} from '../head/archive.ts'
 

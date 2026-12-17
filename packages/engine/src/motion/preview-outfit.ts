@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // Standing and streamed playback rebind stocking materials from the current
 // wardrobe. Keep other streamed garments conservative, including their drapes.
 // The veil bakes dye into vertex colours and the ribbon bakes opacity into shadows.

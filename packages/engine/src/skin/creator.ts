@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 // Preserve legacy skin settings when reopening older projects.
 import presets from './creator-presets.json' with {type: 'json'}
 export const regionOrder = ['Cheeks', 'Chin', 'Ears', 'Forehead', 'Lips', 'UnderEye', 'Nose', 'Scalp']

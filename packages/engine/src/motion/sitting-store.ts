@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // Long takes have a separate bounded cache so they cannot evict the
 // artist's short dynamic loops. Each section commits atomically.
 import {lockMotionLength, packLockMotion, unpackLockMotion} from '../hair-studio/locks/codec.ts'

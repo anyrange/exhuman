@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 import {tearMasksLow, stockingDetail} from './stocking-pack.ts'
 import {smooth} from '../math/mesh.ts'
 

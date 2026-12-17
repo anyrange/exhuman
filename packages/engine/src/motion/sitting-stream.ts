@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {sitting} from './sitting.ts'
 import {readRuntime} from '../epic/package-reader.ts'
 import tables from '../epic/tables.ts'

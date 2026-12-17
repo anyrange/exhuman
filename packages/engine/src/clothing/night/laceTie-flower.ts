@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 // One continuous piece of embroidered tulle. Draw the ground and then work
 // up from the open connecting bars to the much heavier clusters of buds.
 import {CanvasTexture, RepeatWrapping} from 'three'

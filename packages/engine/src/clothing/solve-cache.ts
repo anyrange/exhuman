@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {garmentKey, garmentURL, pulloverKey} from './cloth-host.ts'
 
 // Per-origin derived data, independent of the project and the much larger

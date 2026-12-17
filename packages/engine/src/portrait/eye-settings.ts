@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {appearanceControls} from './complexion.ts'
 import {checkedPair, creatorEyesOn, eyePresetFile, readEyePreset} from './creator-eyes.ts'
 

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import reference from './asian.pose.json' with {type: 'json'}
 import kawaii from './kawaii.pose.json' with {type: 'json'}
 

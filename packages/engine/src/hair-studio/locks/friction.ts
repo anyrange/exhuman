@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 // Head-local position friction on the lock envelope. The sample under a
 // lock may move sideways even when the distance field is unchanged. The
 // solver consumes one material displacement across all substeps of a key.

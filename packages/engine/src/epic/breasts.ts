@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {settleBreasts} from './breast-physics.ts'
 import {clamp, smooth} from '../math/mesh.ts'
 

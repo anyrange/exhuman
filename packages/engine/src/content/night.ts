@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 // Stable garment types and preset IDs. Recipes remain separate from the private
 // character mesh, so the same collection can be fitted on each installation.
 const piece = (type, name, slot, id = type) => ({id, type, name, slot})

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 import {normalizeMaterial, shaderDefaults} from './shader-settings.ts'
 
 // Keep the same thread and dye through the ankle, with a denser heel and a

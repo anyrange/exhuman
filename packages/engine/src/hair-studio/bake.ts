@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import * as T from 'three'
 import {zipSync, strToU8, unzipSync, strFromU8} from 'fflate'
 import {stride, N, validateGroom, accentMask} from './curves.ts'

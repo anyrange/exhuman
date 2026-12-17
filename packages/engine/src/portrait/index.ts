@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {eyeOverlays} from './eye-accessories.ts'
 import {inheritSource} from '../studio/material-slots.ts'
 import {eyeKeys} from './eye-settings.ts'

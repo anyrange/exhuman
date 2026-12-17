@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 // The measurement Jacobian has at most 30 rows. Use the matrix inversion
 // lemma to solve that smaller system, preserving the regularized optimum.
 import {clamp} from '../math/mesh.ts'

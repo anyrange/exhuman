@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {epicExportNotice, lipDetailNotice} from '../app/export-notice.ts'
 import {zipSync, strToU8} from 'fflate'
 import {catalog, materialSlot} from './material-slots.ts'

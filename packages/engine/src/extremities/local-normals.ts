@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {expand, normals} from '../math/mesh.ts'
 
 // A lifted point changes every corner of every incident triangle. For an

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B21)
 import * as T from 'three'
 import {garmentUniforms, shaderOptions, knitCoverage} from './shader.ts'
 import {sampleStockingFolds} from './shader-folds.ts'

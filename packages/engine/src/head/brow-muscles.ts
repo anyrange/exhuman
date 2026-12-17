@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {folded} from '../precision/solve/step.ts'
 import {HEAD} from './archive.ts'
 

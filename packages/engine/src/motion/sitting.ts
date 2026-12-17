@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {configure} from '../posing/poses.ts'
 import {digitAngles} from '../extremities/angles.ts'
 import {digitPose} from '../extremities/captured-toes.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {nativeIdentity} from './library.ts'
 import {HEAD} from './archive.ts'
 const regionNames = {

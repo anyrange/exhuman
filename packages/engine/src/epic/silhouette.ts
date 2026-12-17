@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 // Smooth radial offsets in millimetres at 2 cm intervals on the neutral body.
 export const silhouette = [
   0, 0, 0.413, 1.998, 3.444, 5.42, 5.144, 3.297, 1.427, 0.285, -0.21, -0.283, -0.223, -0.336, -0.988, -1.658, -1.99,

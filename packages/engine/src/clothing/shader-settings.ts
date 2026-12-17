@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 // These are preview materials. Their controls have no effect on the mechanical
 // fabric, its rest length, or its contacts.
 const presets = {

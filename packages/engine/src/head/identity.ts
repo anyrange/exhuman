@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {blendPatch, projectRegions} from '../conform/face-projection.ts'
 import {checkFaceSteps} from './operations.ts'
 import {Euler, Quaternion, Matrix4} from 'three'

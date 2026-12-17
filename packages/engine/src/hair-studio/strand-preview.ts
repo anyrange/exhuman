@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {previewOrder, initialSpans} from './strand-preview-order.ts'
 import {movingBudget, strandScale, sameScale} from './strand-budget.ts'
 

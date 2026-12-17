@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch P2)
 // Headless automation surface for exhuman (see README.md and apps/server/API.md).
 // The exhuman daemon opens editor.html?qa=1 in a headless browser, waits for the
 // editor's own ready signal and then imports this module. It installs

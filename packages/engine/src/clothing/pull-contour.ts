@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 import {Matrix4, Vector4, MathUtils} from 'three'
 
 const capacity = 64,

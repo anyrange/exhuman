@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 // Direction-matched MHR angles in radians. See scripts/body/poses.py.
 export const angles = {
   a: [0.01865, 0.06211, 0.03168, -0.23446, -0.21462, -0.38643, 0.00649, 0.00769, -0.01522],

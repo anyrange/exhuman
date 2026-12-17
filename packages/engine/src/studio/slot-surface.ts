@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {Vector4} from 'three'
 import {materialSlot, setSlot, slotUniforms} from './material-slots.ts'
 

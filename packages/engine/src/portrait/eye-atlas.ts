@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 // Local two-target bake. Albedo survives a glTF export, unlike view-dependent
 // corneal reflections and the dynamic tear line in cornea.js.
 import {eyeAsset, irisNumber, materialConstants as mc, creatorEyesOn} from './creator-eyes.ts'

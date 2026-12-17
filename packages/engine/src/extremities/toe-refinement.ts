@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 import {createPatch, reconstruct} from '../dynamics/refine.ts'
 import {layerTree} from '../clothing/cloth-contact.ts'
 import {smooth} from '../math/mesh.ts'

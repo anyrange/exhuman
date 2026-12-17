@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {meshPattern} from '../clothing/pattern.ts'
 import {isPullover} from '../clothing/definitions.ts'
 import {patternSurface, measurePattern} from '../clothing/loose.ts'

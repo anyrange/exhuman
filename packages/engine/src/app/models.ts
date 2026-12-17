@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {faceSettings} from '../head/catalog.ts'
 export {faceSettings}
 import {activeDetail} from '../epic/breasts.ts'

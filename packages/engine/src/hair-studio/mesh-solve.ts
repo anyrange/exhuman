@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 // The editor needs its opener connection to Companion. Only the threaded
 // solver needs an isolated window. Its one-job channel never leaves this site.
 export function meshSolve(mesh, params, progress, signal) {

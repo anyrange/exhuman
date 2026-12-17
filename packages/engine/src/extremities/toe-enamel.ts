@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 import {DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping} from 'three'
 
 // A seamless height field in the plate frame. One tile covers 24 mm on

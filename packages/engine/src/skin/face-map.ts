@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 // Three scalar channels in template space. The first is local pigment absorption,
 // the second is red chroma variation centered on 128. The third modulates
 // local roughness without writing any highlights into the pigment.

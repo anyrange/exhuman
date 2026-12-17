@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {readAthletic} from './package-reader.ts'
 import {poseDelta, surfacePreview} from './surface-preview.ts'
 import {normals, smooth} from '../math/mesh.ts'

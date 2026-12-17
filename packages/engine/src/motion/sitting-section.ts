@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // A persistent worker owns one fitted actor and outfit. Only its current
 // interval is in flight. The first key beyond each interval permits smooth
 // interpolation without requiring a second worker to finish first.

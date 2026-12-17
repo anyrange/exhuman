@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {N, stride} from './curves.ts'
 import {refinementRows, staggerEnd} from './lock-refine.ts'
 

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 // Reference coordinates (mm) unroll the instep toward the front of the ankle.
 // The arch is a collector between marginal veins. Tributaries approach between
 // metatarsals. The proximal network reconnects instead of recursively forking.

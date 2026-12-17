@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 // Orbital and upper facial anatomy from BodyParts3D 4.0. See public/licenses/BodyParts3D.txt for provenance.
 // Patient left, superior, anterior. Units are millimetres in the scleral midpoint frame.
 import {inflateSync} from 'fflate'

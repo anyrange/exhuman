@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 // Front envelope of the fitted face in the cutter's millimetre frame.
 // Rasterise only the upper cheeks, bridge and nose. The two surfaces
 // diverge below the nose, where the scarf hangs clear of the mouth.

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {HEAD, JOINTS} from './archive.ts'
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n))

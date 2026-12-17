@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {handColorGLSL} from './hand-color.ts'
 
 // Both material groups share the same skin-to-enamel response. In the

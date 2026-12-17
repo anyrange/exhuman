@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B17)
 import {Vector3, Quaternion} from 'three'
 import {bell, smooth} from '../sand-finish.ts'
 

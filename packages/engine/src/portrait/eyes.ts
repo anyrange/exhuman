@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import * as T from 'three'
 import {diameter, irisCentre} from './iris.ts'
 import {cornea} from './cornea.ts'

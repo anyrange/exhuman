@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch P2)
 import {h, div, span, attr, clamp, button} from './ui.ts'
 import {allExpressionPresets} from '../head/catalog.ts'
 import './gaze.css'

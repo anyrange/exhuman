@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {isCharacterFile, writeCharacterFile, writeRecords} from '../epic/package-writer.ts'
 import {epicExportNotice, lipDetailNotice} from './export-notice.ts'
 import {confirmExport} from './download.ts'

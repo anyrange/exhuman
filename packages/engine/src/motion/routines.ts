@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {Quaternion} from 'three'
 import {loadClip} from './clip.ts'
 import {eyeMotion, eyeChannels} from '../portrait/eye-motion.ts'

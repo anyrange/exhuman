@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 import {previewSurfaceMesh} from '../clothing/preview-geometry.ts'
 import * as T from 'three'
 import {bedResponse, enamelMaps} from './toe-enamel.ts'

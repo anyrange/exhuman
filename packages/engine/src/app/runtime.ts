@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {starter} from '../content/starter.ts'
 import {dnaKind, readIdentity, fingerprint} from '../epic/identity-files.ts'
 import {prepareEyeSurfaces} from '../portrait/eye-accessories.ts'

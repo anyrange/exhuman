@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {createToeRefinement} from '../extremities/toe-refinement.ts'
 import {createFootDetail} from '../extremities/foot-detail.ts'
 import {createHandDetail, raisedFingernails} from '../extremities/hand-detail.ts'

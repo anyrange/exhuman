@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // Adapt local, self-contained skeletal clips to Humanoit's fitted joint frames.
 import {Matrix4, LoadingManager, AnimationMixer, LoopOnce, Quaternion, Vector3, Euler} from 'three'
 import {createPoser} from '../posing/index.ts'

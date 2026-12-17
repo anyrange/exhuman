@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 import {smooth} from '../math/mesh.ts'
 
 // In neutral model space, a given distance along the chest is not the same

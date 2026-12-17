@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 // Pressure patches use two subdivision passes, the toe preview one.
 // The fitted vertices remain a prefix so rig and control IDs stay stable.
 import {normals} from '../math/mesh.ts'

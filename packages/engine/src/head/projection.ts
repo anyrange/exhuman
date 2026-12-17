@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // Recover the head frame from the actual welded body. A stored preset can
 // already carry a sculpted head, so measuring its width directly would
 // count that face twice. Recover only the four basis landmarks iteratively.

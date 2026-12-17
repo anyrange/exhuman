@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {CatmullRomCurve3, Vector3} from 'three'
 import {random, smooth, lerp} from '../portrait/surface.ts'
 

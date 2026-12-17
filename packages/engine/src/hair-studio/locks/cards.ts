@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {N, stride} from '../curves.ts'
 import {bakeAtlas, hybridCards} from './cards-atlas.ts'
 

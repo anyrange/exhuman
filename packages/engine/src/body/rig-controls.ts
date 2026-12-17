@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 // A single parameter may rotate multiple twist joints or translate several
 // vertebrae. Derive the mapping from the original sparse rig transformation.
 const axes = ['tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'log2Scale']

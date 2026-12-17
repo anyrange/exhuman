@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import {browMuscles} from '../brow-muscles.ts'
 import {folded} from '../../precision/solve/step.ts'
 import {register, buildCage, plane} from './cage.ts'

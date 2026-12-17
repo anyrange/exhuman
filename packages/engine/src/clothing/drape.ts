@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {bodySurface} from '../head/body-surface.ts'
 import {isPullover} from './definitions.ts'
 import {requestBake} from './bake-request.ts'

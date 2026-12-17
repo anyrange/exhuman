@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch P2)
 // One native solver per editor. Keep at most one running sample and the
 // latest requested targets. The main solver owns releases, undo and saves.
 export function measurementPreview() {

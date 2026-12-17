@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // Sculpt the periorbital region in the welded neutral frame. The general
 // face sculpt deliberately masks this region out. Inputs are per side.
 import {Matrix3, Vector3} from 'three'

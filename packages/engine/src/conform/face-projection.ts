@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {Matrix4, Quaternion} from 'three'
 
 // Bind the full precision fitting data to this editor's landmark rows.

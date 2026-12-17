@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 import {nightPresets} from '../content/night.ts'
 import silver from '../content/silver-jewelry.json' with {type: 'json'}
 import {accessoryPackage} from '../content/accessories.ts'

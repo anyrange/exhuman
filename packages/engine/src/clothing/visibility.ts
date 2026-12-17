@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 // The master switch hides a whole outfit without changing individual layers.
 // Hidden alternatives and files sitting in the import slots aren't worn.
 export function hasClothing({engine, wardrobe, attachments, look}) {

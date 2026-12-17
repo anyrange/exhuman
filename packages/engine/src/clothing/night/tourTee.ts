@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
 // A dropped-shoulder tour jersey with a shallow front tuck. Measurements are
 // millimetres in the fitting pose, scaled to the neck-to-waist distance.
 import {plaidContour} from './plaidMini-waist.ts'

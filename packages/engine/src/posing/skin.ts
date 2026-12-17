@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {readRuntime} from '../epic/package-reader.ts'
 // Shape-dependent skinning weights for the full 54,412-vertex body. Load the
 // extra coefficient table once and share it between independent pose instances.

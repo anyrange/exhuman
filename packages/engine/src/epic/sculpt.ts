@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 // Small additive anatomical refinements in the fitted bind pose. All weights
 // live in the original neutral coordinates and therefore survive reposing.
 import {shinGain, shinDisplacement} from './shin.ts'

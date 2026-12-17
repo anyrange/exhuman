@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 // Folded tape and hardware in the same local frame as the cut. Dimensions
 // are metres. The profile rolls around the edge and returns on the inside.
 import {Vector3} from 'three'

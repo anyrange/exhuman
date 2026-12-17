@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 import {profileField} from './profile.ts'
 import {shapeNeck} from './neck.ts'
 // Apply optional measurement offsets to the skeleton and skin before posing.

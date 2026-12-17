@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 // The outside of the foot rolls from the shin to the fifth metatarsal.
 // A chart projected onto the instep collapses this nearly vertical wall.
 // Use overlapping, oblique sections in the mirrored 3D rest frame instead.

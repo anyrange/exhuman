@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {stride, N, children} from './curves.ts'
 const {abs, min, max, sqrt, sin, cos} = Math
 const distance = (p, i) => sqrt((p[i] - p[i - 3]) ** 2 + (p[i + 1] - p[i - 2]) ** 2 + (p[i + 2] - p[i - 1]) ** 2)

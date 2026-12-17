@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import {cell, origin, size} from '../contact.ts'
 import {packSupport} from './support.ts'
 

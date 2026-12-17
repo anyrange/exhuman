@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 import {readRuntime} from '../epic/package-reader.ts'
 // Local, topology-only template. Load on demand so the body editor can
 // start without touching the DNA assembly tables.

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
 // A smooth envelope for both the pressed skirt and its detachable chain.
 // Measure only the waistband and fullest hip, then let the cloth hang clear
 // of the two legs. Depth is measured down from the fitting waist in metres.

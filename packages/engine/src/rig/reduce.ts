@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 // A portable WebGL skinned mesh has four influences. Fitting on the
 // animated surface keeps a small lip joint if it makes a large difference.
 // The primary DNA files retain the complete original weight tables.

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {displacement, poseTorso, shapeTorso} from './torso.ts'
 import {updateHelpers} from './bind.ts'
 import {fitSections} from '../survey/sections.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {shinGLSL} from '../epic/shin.ts'
 import {jewelryShadows} from '../clothing/jewelry-shadow.ts'
 import {receiveSoftbox} from './softbox.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {buildPatches} from './preview-patches.ts'
 
 self.onmessage = async ({data}) => {

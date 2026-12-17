@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import {N} from '../curves.ts'
 import {viewDirections, resolution, blockSize as step, blocksPerFiber as blocks} from './view-bins.ts'
 

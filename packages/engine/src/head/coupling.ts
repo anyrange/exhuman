@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {HEAD, JOINTS, LIDS} from './archive.ts'
 
 // Bind each branch to its nearest shared ancestor. Names are authoritative

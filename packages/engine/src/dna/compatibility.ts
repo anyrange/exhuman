@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 // The 18 older compatibility rigs share the same neutral vertex
 // order and bone hierarchy but can have other LOD membership and RBF rules.
 // Identify *all* non-descriptor layers before relaxing the normal checks.

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {Matrix3, Vector3} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
 import {HEAD, JOINTS} from './archive.ts'

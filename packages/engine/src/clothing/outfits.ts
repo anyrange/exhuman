@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {isTop, conflicts, garmentSlot} from './definitions.ts'
 import {normalizeWardrobe} from './wardrobe.ts'
 

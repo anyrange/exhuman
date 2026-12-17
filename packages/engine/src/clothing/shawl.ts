@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 export const shawlCourses = 12
 
 // A single rectangular shawl. Each station runs across the fabric from

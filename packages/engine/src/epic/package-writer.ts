@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 // Package writers produce bytes in memory. The caller controls the local save,
 // download gate and filename. None of these paths writes to the installed pack.
 export async function writeDNA(root, kind, model, state, {includeMetadata = true} = {}) {

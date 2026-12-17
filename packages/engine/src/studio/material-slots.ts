@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {Color, Vector4} from 'three'
 import epicTables from '../epic/tables.ts'
 const catalog = epicTables['studio/slot-index.json']

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 import {smooth} from './regions.ts'
 
 const bell = (x, c, r) => smooth(r, 0, Math.abs(x - c))

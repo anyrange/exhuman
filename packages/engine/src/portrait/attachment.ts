@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {normals} from '../math/mesh.ts'
 import {browWarp} from './brows.ts'
 // Bind brows orthographically to the forehead and hair radially to the

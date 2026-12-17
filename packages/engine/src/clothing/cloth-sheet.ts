@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {suspendedSheet} from './suspended-sheet.ts'
 import {shawlSolve} from './shawl-solve.ts'
 import {layerTree} from './cloth-contact.ts'

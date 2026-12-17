@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 // The optional metadata only restores editor controls. Native geometry,
 // joints, UVs, normal vectors, skinning and behavior always come first.
 const field = 'forma.body.v1'

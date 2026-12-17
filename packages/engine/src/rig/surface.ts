@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 import {BufferAttribute, Vector3} from 'three'
 import {normals} from '../math/mesh.ts'
 import {HEAD} from '../head/archive.ts'

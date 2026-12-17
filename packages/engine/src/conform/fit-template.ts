@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {assembly} from '../dna/archive.ts'
 import {optimizer} from './fit-step.ts'
 import {applySkin, residuals, solverCounts} from './fit-skeleton.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 // Import a .zmod block as editable 2D pattern pieces. The user can arrange
 // the pieces and sew any open edges after import.
 import {createGarment} from './wardrobe.ts'

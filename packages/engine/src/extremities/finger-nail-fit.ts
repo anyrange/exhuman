@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {Matrix3, Matrix4, Quaternion, Vector3} from 'three'
 import {beds} from './nails.ts'
 import {bedTriangles, bedHeight} from './nail-bed.ts'

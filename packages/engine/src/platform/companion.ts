@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 import {web} from './host.ts'
 
 // Keep the same entry points in the desktop editor, the web page and its

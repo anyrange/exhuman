@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {addPleats, hemCoverage} from './pleat-physics.ts'
 import {requestBake} from './bake-request.ts'
 import {garmentURL, rememberBackend, supportedBackend} from './cloth-host.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 // A panel hanging from one sewn edge. Integrate in world space. The
 // moving support only supplies positions along the seam and a tangent at
 // the seam. Everything past it is held up by the other threads or contact.

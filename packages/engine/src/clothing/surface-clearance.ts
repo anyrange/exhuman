@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 // A certificate that a moving sample is still clear of the same surface.
 // If the closest point is d metres away, moving the sample by less than
 // d - clearance cannot create contact. Invalidate all certificates if the

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import {hairline} from '../portrait/scalp.ts'
 
 const {min, max, round, abs, sqrt} = Math

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 import epicTables from '../epic/tables.ts'
 const poses = epicTables['rig/mapping.json']
 import {gzipSync, gunzipSync} from 'fflate'

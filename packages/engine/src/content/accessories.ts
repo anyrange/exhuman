@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 // Packages describe geometry, never executable code, URLs or filesystem paths.
 // Validate embedded project copies through the same boundary as new installs.
 import {z} from 'zod'

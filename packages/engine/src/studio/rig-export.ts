@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {portableTangents, shapeNormals} from '../rig/surface.ts'
 import {neutralStockings, stockingBinder, visibleGarments, garmentReport, isFittedStocking} from '../rig/garments.ts'
 import {bakeDental} from '../portrait/head-material.ts'

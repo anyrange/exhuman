@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {ShaderChunk} from 'three'
 import {keyDiameterLimit} from './close-light.ts'
 import {keyFlagReceiver} from './key-flag.ts'

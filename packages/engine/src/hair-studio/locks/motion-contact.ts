@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 // Work on the moving lock envelope, before individual hairs are expanded.
 // Use center, rail and chord probes in the same skull space as the rest fit.
 const {abs, max, min, sqrt} = Math

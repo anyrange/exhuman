@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {CanvasTexture, Matrix4, RepeatWrapping} from 'three'
 import {mandrelRadius as R} from '../content/accessories.ts'
 import {jewelryPattern} from './jewelry-design.ts'

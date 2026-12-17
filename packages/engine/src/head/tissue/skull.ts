@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 // Registration of the BodyParts3D atlas to the neutral head, in cage mm.
 // +x = subject left, +y superior, +z anterior. The pooled adult landmarks
 // from the 2023 T-table (doi:10.1007/s00414-023-03087-x, Table 3) are priors,

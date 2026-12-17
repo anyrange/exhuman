@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {animateIdentity} from '../motion/frame.ts'
 import {createDynamics} from './engine.ts'
 import {captureFrame, packFrames} from './cache.ts'

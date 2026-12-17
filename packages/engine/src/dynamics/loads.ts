@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {Vector3} from 'three'
 import {clamp, smooth} from './contact.ts'
 import {makePressureField} from './traction.ts'

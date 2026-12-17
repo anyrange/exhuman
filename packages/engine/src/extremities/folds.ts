@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 // Stabilize compression on the palm side of each hinge. Anchoring patches
 // to the source surface keeps pressure continuous as a bend is animated.
 import {Quaternion, Vector3} from 'three'

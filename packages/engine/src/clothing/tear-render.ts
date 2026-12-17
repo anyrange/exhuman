@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 import {tearMip} from './tear-mip.ts'
 import {
   Frustum,

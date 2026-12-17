@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 // Plate geometry is opt-in so older projects keep their original nail beds.
 export function addNailControls({shape, hands, fingers, feet, toes, labels, digitControls}) {
   const start = digitControls.length

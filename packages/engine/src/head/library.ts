@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {Quaternion, Euler} from 'three'
 
 export function nativeIdentity(db, id) {

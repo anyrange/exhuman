@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B21)
 import {BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Mesh, Vector3} from 'three'
 import {createGarmentMaterial, updateGarmentMaterial} from './shader.ts'
 

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // Hybrid keys optionally carry one unsigned spread byte per xyzt station.
 // The whole track must agree on the layout, including all-zero poses.
 export function validFan(fan, width) {

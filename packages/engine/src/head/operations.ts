@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // The transactor starts every gesture with the complete current
 // state. A blend is noncommutative with a transform or a PCA sculpt. Group
 // only adjacent operations that commute. Old documents keep their original

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {Matrix4, Quaternion, Vector3} from 'three'
 
 // Jacobi diagonalization of a real symmetric 4x4 matrix. The eigenvector

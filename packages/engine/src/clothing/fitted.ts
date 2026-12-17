@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B21)
 import {Box3, Group, Mesh, Sphere, Vector3, BufferAttribute, DynamicDrawUsage} from 'three'
 import {clamp, smooth, normals} from '../math/mesh.ts'
 import {bandEdge, bandCoordinate} from './contact.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 import {damageHold, damageRegions} from './definitions.ts'
 
 export const MAX_DAMAGE_MARKS = 128

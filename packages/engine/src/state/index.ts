@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 import {exportCreatorBody} from './body.ts'
 import {exportCreatorFace} from './face.ts'
 import {neutralState} from '../rig/schema.ts'

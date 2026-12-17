@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import * as T from 'three'
 import {normals} from '../math/mesh.ts'
 import {min, max, abs, clamp, mix, vec, draw, weights, release} from './core.ts'

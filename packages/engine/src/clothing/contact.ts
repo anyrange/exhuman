@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 // Material coordinates are in the neutral body, in metres.
 // The same coordinates cut the fitted shell and locate pressure on animated skin.
 import {clamp, smooth} from '../dynamics/contact.ts'

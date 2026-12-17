@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {templates} from './definitions.ts'
 import {nightDesigns} from './night.ts'
 import {equalBuffer, libraryPattern} from './library-fit.ts'

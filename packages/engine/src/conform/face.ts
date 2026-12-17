@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {alignParts} from './alignment.ts'
 import {writeDNA} from '../epic/package-writer.ts'
 import {readIdentity} from '../epic/identity-files.ts'

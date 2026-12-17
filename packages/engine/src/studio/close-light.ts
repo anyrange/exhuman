@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {MathUtils, SpotLight} from 'three'
 import {clearKeyFlag, keyFlagControls, updateKeyFlag} from './key-flag.ts'
 

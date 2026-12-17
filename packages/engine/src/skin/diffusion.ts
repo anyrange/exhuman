@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import * as T from 'three'
 
 // d'Eon et al., GPU Gems 3 ch. 14, six radial Gaussians. After projection

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {moods} from '../studio/rig-light.ts'
 import {solidBackdrop} from '../studio/stage.ts'
 import {preference} from './preferences.ts'

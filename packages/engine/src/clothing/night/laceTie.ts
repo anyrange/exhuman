@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 import {CatmullRomCurve3, Vector3} from 'three'
 import {grid, mix, smooth, bell, crease, settle, tape} from '../sand-finish.ts'
 import {shoulderHeight} from '../jacket-builder.ts'

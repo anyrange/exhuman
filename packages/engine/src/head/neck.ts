@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {HEAD, JOINTS} from './archive.ts'
 
 const ramp = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))

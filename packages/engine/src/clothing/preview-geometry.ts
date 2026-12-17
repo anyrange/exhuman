@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {Frustum, Sphere, Matrix4, Vector4} from 'three'
 import {previewIndexBuffer} from './preview-index.ts'
 

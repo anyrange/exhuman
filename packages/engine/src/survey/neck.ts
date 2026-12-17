@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 import {smooth} from '../math/mesh.ts'
 
 // Profile offsets are in mm. Optional fifth entry sets the minimum. Each row names

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {solveFace} from './face-solve.ts'
 self.onmessage = async ({data}) => {
   try {

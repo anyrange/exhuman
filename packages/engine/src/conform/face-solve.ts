@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {HEAD, JOINTS, TEETH, EYE, readHead} from '../head/archive.ts'
 import {readFaceFitModel} from './face-fit-model.ts'
 import {fitRegions} from './face-fit-regions.ts'

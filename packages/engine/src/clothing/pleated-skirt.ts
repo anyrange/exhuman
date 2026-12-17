@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 import {createPattern} from './pattern.ts'
 
 export function setPleats(item, enabled = true) {

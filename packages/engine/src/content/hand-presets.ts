@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {captureHands} from '../extremities/hand-presets.ts'
 
 // Local editor controls in the mirrored joint frames. Keep the arm pose,

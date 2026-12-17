@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 // Surface hinges for DNA meshes whose lesser toes have only two native
 // phalanges. All bands follow vertex identity, including in a rolled pose.
 import {Quaternion, Vector3} from 'three'

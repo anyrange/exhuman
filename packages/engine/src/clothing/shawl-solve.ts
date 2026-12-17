@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {Matrix4} from 'three'
 import {wrapInertia} from './wrap-inertia.ts'
 

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // Values are deformation weights, independent of the temporary inspection pose.
 import {toothModes} from './catalog.ts'
 const nativeKeys = {

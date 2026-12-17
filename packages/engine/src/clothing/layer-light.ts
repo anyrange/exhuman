@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {Box3, BufferAttribute, DynamicDrawUsage, Vector3} from 'three'
 import {normals as vertexNormals} from '../math/mesh.ts'
 import {nightPresets} from '../content/night.ts'

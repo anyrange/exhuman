@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {Color, MathUtils} from 'three'
 import {defaultAccent} from './curves.ts'
 

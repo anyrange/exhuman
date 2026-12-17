@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {smooth} from '../math/mesh.ts'
 import {pref} from '../app/preferences.ts'
 

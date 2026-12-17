@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 // Each instance is a two-triangle strip. The address uses 19 knot bits
 // and 10 phase/length bits. Bit 30 selects a view-independent 3D bend.
 export const portraitBudget = 149000,

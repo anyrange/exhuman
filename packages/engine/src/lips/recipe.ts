@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {controls, expressions, allExpressionPresets, allPresets} from '../head/catalog.ts'
 import {anatomy} from '../head/anatomy.ts'
 import {accents} from '../portrait/accents.ts'

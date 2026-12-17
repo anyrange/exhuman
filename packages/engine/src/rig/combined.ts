@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 // Attach the local facial hierarchy to a neutral body. Only the 27 shared
 // body names are reused. A facial joint always remains independently posed.
 import {fitDisplacements} from './alignment.ts'

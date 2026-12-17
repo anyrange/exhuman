@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import {mapSize} from './face-map.ts'
 import {random} from '../portrait/surface.ts'
 

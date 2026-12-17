@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 import {readRuntime} from '../epic/package-reader.ts'
 // Only load a lossless source record if an export can use it. The lighter
 // library snapshots quantize face detail and omit a few archive-only fields.

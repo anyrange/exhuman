@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {alignFlow} from './line-field.ts'
 import {N, stride, guides, sampleFibers, region, smoothLongLocks} from './curves.ts'
 import {smooth} from '../portrait/surface.ts'

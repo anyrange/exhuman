@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 import {DataTexture, LinearMipmapLinearFilter, LinearFilter, RepeatWrapping} from 'three'
 
 // One seamless repeat of three knit and three purl columns, eight courses.

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 import {followLap, constrainLap} from './seated-pleats.ts'
 import {Matrix4, Vector3} from 'three'
 import {bodyColliders} from './cloth-contact.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {smooth} from '../math/mesh.ts'
 
 // A circumference alone cannot describe the profile of an arm. In each

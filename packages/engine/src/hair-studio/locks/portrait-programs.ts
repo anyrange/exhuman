@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 // The player and editor share exactly the same coverage, light and tip
 // functions. Only animation sampling, compact paths and rail tangents differ.
 import {cardVertex, cardFragment, detailVertex, detailFragment, shadowVertex, shadowFragment} from './render-shaders.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {addNailControls} from './nail-controls.ts'
 // Left and right DNA joints have mirrored local frames. The same signed
 // local rotation therefore creates a visually mirrored gesture.

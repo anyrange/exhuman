@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch P2)
 import {stepper} from './nixie/stepper.js'
 import {
   createElement,

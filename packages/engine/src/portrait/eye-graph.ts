@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import epicTables from '../epic/tables.ts'
 const graph = epicTables['portrait/eye-graphs.json']
 export {graph}

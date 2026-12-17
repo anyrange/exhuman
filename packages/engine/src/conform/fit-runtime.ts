@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 const V = 54412,
   B = 342
 export function packModel(b) {

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 // Disposable geometry only. Never open the project, hairstyle or motion databases.
 const capacity = 128 * 1024 * 1024
 const maxEntries = 12

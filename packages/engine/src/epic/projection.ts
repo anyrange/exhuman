@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 function ungroundedHeight(body, raw) {
   const i = body.contours[0].vertex[0]
   let y = 0

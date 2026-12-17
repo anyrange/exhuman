@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import * as T from 'three'
 import {closeLight, lightSetting, tintKey, tintLamp, tintAmbient} from './close-light.ts'
 import {softboxRadius} from './softbox.ts'

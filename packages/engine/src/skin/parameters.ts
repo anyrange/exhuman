@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import {libraryItems} from '../../../setup/content-catalog.mjs'
 // One schema for the live material, older projects and both inspector layouts.
 const groups = {

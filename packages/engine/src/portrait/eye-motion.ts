@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {random, sat, smooth, lerp} from './surface.ts'
 
 // A shared clock for the pair. Targets are offsets in the native signed

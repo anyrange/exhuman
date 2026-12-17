@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import {scalpRadius} from '../portrait/scalp.ts'
 import {scalpField} from './scalp-field.ts'
 import {surfaceFit} from './fit-surface.ts'

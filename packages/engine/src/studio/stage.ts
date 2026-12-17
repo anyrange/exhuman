@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {tearDetail} from '../clothing/tear-render.ts'
 import {previewGeometry} from '../clothing/preview-geometry.ts'
 import * as T from 'three'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 import {toes as digitIds} from './controls.ts'
 import {ankleNormalGLSL, fineContourGLSL} from './dorsal-contours.ts'
 import {lateralGLSL} from './lateral-relief.ts'

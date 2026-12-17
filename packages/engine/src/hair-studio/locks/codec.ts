@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 // Random-access lock displacements, one independently transferable Int16
 // packet per key. Never quantize simulation state or feed it back to physics.
 // L1 header: magic, count, one tag per lock, followed by packed rows.

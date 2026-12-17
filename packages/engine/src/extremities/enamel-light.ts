@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {MathUtils, Vector3, Vector4} from 'three'
 
 // One close strip has parallax. Two curved plates facing the same direction

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {Quaternion, Vector3} from 'three'
 import {addRotation, principalQuaternion} from '../conform/alignment.ts'
 import {createSculpt} from './sculpt.ts'

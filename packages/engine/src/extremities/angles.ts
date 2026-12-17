@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {templateFor} from '../posing/templates.ts'
 import {smooth, clamp} from '../math/mesh.ts'
 import {controlsFor, fingers, toes} from './controls.ts'

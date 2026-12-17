@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import * as T from 'three'
 
 // Grow GPU buffers in blocks. Moving a tool changes the active triangle

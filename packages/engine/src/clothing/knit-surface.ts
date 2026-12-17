@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B21)
 import {BufferGeometry, BufferAttribute, Mesh} from 'three'
 import {releaseStitches} from './fitted-patch.ts'
 import {stockingDetail} from './stocking-pack.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import * as T from 'three'
 
 // Share a single texture between a figure and its comparison. Drop the last

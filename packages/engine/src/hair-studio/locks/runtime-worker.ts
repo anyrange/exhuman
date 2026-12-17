@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import {strFromU8, strToU8, zipSync} from 'fflate'
 import {N, stride, accentMask} from '../curves.ts'
 import {guideRootLengths, rootMaterial, rootPigmentGLSL} from '../root-pigment.ts'

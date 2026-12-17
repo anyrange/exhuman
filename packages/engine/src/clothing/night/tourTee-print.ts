@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
 // Two-colour poster for a fictional act. Draw in ink space, then break up
 // both passes together so the same worn fibres show through every colour.
 import {CanvasTexture, SRGBColorSpace} from 'three'

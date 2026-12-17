@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {Quaternion, Vector3} from 'three'
 
 // Hand-placed offsets are metres in the parent's rotating frame. Apply after

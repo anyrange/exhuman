@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch P2)
 import {clips as builtins, loadClip, labelOfClip, clipGroups} from '../motion/clip.ts'
 import {setupSitting, sittingView} from '../motion/sitting-setup.ts'
 import {sitting, seatedTrack} from '../motion/sitting.ts'

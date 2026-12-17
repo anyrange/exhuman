@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 // Data picked by the user stays distinct from the installed models. Decode
 // the bytes using the requested codec, never resolve a supplied filename.
 export {stateType} from '../state/binary.ts'

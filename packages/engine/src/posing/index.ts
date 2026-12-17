@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 // Fitted world-space FK with all the sparse skin weights intact.
 import {Matrix4, Quaternion, Vector3} from 'three'
 import {skinForShape} from './skin.ts'

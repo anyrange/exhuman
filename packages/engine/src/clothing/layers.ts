@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {surfaceFamily} from './definitions.ts'
 import {createCouture} from './couture.ts'
 import {createTailored} from './tailored.ts'

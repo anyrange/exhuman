@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 // One row per edited guide: guide ID, signed gather %, bend smoothing %,
 // maximum stagger in millimetres. A selection is never part of the recipe.
 export const refinementRows = groom => groom.edits?.find(e => e.op === 'Refine')?.locks

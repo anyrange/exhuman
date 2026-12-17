@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 import {writeDNA} from '../epic/package-writer.ts'
 import {loadRoutine} from '../motion/routines.ts'
 import {getAsset, saveAsset, normalizeProject} from '../app/storage.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {scalpOrigin} from './scalp-field.ts'
 import {N} from './curves.ts'
 export const dt = 1 / 120

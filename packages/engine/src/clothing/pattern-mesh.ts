@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 import {ShapeUtils, Vector2} from 'three'
 import {pleatedMesh} from './pattern-pleats.ts'
 import {sampleEdge, edgeLength, validatePattern} from './pattern.ts'

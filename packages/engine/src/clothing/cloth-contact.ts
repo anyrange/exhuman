@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 // Refittable triangle tree. Build in the posed frame, keep source indices and
 // draw order intact. Shared by body contact and lower layers.
 const {min, max, sqrt} = Math

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {validExposure, validBindings} from './view-bins.ts'
 import {bakeStorage, loadLocks, saveLocks} from './cache.ts'
 

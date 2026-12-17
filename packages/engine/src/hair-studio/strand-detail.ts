@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import * as T from 'three'
 import {N, guides} from './curves.ts'
 import {rootDefaults, rootLength, rootPigmentGLSL} from './root-pigment.ts'

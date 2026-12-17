@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 // One closed density surface feeds the opaque interior at every game LOD.
 // Sample the final cut fibers, including bends between the knots. Building
 // this from a scalp ellipsoid would fill the part and lose long silhouettes.

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 // A tension-only cable in the plane through its endpoints and the antero-
 // posterior axis. The upper convex hull gives the taut polyline over the
 // orbital rim. Differentiate contact height as well as planar interpolation

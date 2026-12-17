@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {applyLashSlot, setSlot, slotUniforms} from '../studio/material-slots.ts'
 import {lashColor} from './lash-color.ts'
 import * as T from 'three'

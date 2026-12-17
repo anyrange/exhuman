@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 // End-user downloads only. Local saves and checkpoints never pass through here.
 const agreementKey = 'humanoit.export.character.2026-12-10'
 export function createExportConsent() {

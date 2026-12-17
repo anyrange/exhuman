@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 // Patterns in millimetres in the upright fitting frame. The y coordinates
 // of the belt and head are registered to the fitted spine and cranium.
 import {drapeShawl, longWrapLayout, shawlCourses} from './shawl.ts'

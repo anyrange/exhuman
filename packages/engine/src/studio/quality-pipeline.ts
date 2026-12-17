@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {glassesPass} from '../clothing/night/glasses-pass.ts'
 import {frameBudget} from './frame-budget.ts'
 import * as T from 'three'

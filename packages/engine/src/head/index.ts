@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {pinnedVertices} from './sculpt.ts'
 import {createCoupling} from './coupling.ts'
 import {createWeld} from './weld.ts'

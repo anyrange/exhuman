@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // Linear interpolation cannot move a vertex outside the interpolated
 // bounds of the source keys. Cache each key once in the decoder worker.
 const cache = new WeakMap()

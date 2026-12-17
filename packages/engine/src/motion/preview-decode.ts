@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {envelope} from './preview-bounds.ts'
 import {restoreFaceKey} from './take.ts'
 import {blendContacts} from '../hair-studio/follower-contact.ts'

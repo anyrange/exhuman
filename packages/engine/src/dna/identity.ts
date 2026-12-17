@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 import {restoreHeadFrame} from '../head/projection.ts'
 import {poseTorso, shapeTorso} from '../epic/torso.ts'
 import {activeDetail} from '../epic/breasts.ts'

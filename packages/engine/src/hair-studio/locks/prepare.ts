@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 const revision = 5
 const pending = new Map()
 const fields = ['out', 'ids', 'keys', 'holds', 'zones', 'sourceLocks', 'inner', 'wisps']

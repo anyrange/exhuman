@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 // Body archetype pose interpolation. The generated parameters come
 // from the same manifest as the body archive. All distances are in radians.
 import {Quaternion, Euler} from 'three'

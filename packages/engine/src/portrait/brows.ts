@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import * as T from 'three'
 import {browY, browWidth} from './pigment.ts'
 import {sat, lerp, bell, smooth, random} from './surface.ts'

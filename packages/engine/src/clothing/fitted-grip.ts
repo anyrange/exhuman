@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B21)
 import {Box3, Triangle, Vector3} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
 import {gripCollider} from './cloth-contact.ts'

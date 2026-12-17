@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {motionOutfit} from '../motion/preview-outfit.ts'
 import {captureTake} from '../motion/take.ts'
 import {fitKey, fullFitKey} from '../clothing/drape.ts'

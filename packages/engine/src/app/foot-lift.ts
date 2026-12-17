@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {createLegLift} from '../extremities/lift.ts'
 import {createToeRelax} from '../extremities/relax.ts'
 import {restProfile} from '../extremities/rest-profile.ts'

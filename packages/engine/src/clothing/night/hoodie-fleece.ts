@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 // All fabric pieces use the same shader for a given set of texture slots.
 // Select the finish per draw so a first wear only links that program once.
 const piece = {plain: 0, body: 1, pocket: 2, ribbing: 3, stitching: 4, cord: 5}

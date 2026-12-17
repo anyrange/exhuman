@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import {surfaceFamily} from '../clothing/definitions.ts'
 import {fullFitKey} from '../clothing/drape.ts'
 import {createLayer} from '../clothing/layers.ts'

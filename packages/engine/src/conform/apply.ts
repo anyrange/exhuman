@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 // A template operation commits exactly once. Read, validate, fit and
 // round-trip each DNA first. A bad part cannot replace an open character.
 import {calculate, faceSettings} from '../app/models.ts'

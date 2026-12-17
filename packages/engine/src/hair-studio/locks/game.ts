@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {strToU8, zipSync} from 'fflate'
 import {N} from '../curves.ts'
 import {includeHairNotice} from '../export-terms.ts'

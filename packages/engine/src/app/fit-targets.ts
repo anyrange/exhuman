@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 // Old projects have no provenance. Treat every existing target as an artist pin.
 // Keep estimates in targets for the native solver and for backwards compatibility.
 export const estimated = (s, id) => s.targets[id] != null && s.fitTargets?.[id] === s.targets[id]

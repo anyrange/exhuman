@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {creatorOn, skinFor} from '../skin/creator.ts'
 import {eyeKeys} from '../portrait/eye-settings.ts'
 import {appearanceControls} from '../portrait/complexion.ts'

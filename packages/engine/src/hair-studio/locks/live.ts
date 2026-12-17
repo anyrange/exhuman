@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import {Matrix4, Quaternion, Vector3} from 'three'
 import {scalpOrigin} from '../scalp-field.ts'
 import {createLockSolver, lockDt} from './motion.ts'

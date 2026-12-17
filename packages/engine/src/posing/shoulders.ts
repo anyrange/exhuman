@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {drivers} from './solver-data.ts'
 
 // Match the *responses* to equivalent driver targets. The two arms keep

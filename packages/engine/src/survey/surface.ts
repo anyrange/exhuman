@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 import {fairTorso} from './fair.ts'
 import {contourWeights, shapeContours} from './contours.ts'
 import {smooth, topology} from '../math/mesh.ts'

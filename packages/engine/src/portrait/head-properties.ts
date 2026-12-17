@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {runtimeURL} from '../epic/package-reader.ts'
 import characters from './creator-character-data.json' with {type: 'json'}
 import {nativeTeeth} from '../head/teeth.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 // A knit spans the outer envelope of all five moving toes. Re-evaluate
 // support planes on the current skin. Sampling the same material rays in
 // a frame attached to the ball keeps the stitch order and UVs continuous.

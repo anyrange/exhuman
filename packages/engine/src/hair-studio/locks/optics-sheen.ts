@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {N} from '../curves.ts'
 
 // RG encode the signed normal/binormal components of a filtered unit tangent.

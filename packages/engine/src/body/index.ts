@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 import {translatePose} from '../posing/translate.ts'
 import {makeFairing} from './creases.ts'
 import {readArchive} from './archive.ts'

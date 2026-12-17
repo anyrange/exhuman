@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {Vector3} from 'three'
 import {createPatch} from '../dynamics/refine.ts'
 import {smooth} from '../math/mesh.ts'

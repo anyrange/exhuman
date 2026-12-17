@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {readRuntime} from '../epic/package-reader.ts'
 import {HEAD, JOINTS, LIDS} from '../head/archive.ts'
 

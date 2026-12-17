@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {normals as computeNormals} from '../math/mesh.ts'
 import {facePlayer} from '../motion/face-player.ts'
 import {HEAD} from '../head/archive.ts'

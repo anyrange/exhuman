@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 import {MeshStandardMaterial} from 'three'
 
 // The studio uses direct lights without an environment map. Add reflected

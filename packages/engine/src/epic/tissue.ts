@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 // Stable Neo-Hookean XPBD, in metres, seconds, kg and Pa. Each linear
 // tetrahedron carries a pair of coupled constraints. Solving the 2x2
 // system together cancels the opposing forces at rest even on coarse cages.

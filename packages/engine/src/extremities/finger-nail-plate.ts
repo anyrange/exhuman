@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {BufferGeometry, Float32BufferAttribute, Uint8BufferAttribute} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
 

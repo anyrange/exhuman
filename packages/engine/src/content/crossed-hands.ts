@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {applyHands} from '../extremities/hand-presets.ts'
 import {builtInHands} from './hand-presets.ts'
 

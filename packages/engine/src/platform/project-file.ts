@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 import {unzipSync} from 'fflate'
 
 const limit = 256e6

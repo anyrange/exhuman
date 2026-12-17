@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {fromScalp, earColliders} from './scalp-field.ts'
 import {fromContact} from './contact.ts'
 import {simulate, shakeForce, dt} from './dynamics.ts'

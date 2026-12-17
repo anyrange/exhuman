@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {BufferAttribute, Color, Vector3, Vector4} from 'three'
 import {cuticleShader} from './finger-cuticle.ts'
 import {clamp, smooth} from '../math/mesh.ts'

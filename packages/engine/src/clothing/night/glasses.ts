@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 import {BackSide, DoubleSide, MeshPhysicalMaterial, Vector3} from 'three'
 import {headFrame} from '../../head/projection.ts'
 

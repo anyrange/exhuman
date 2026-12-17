@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {fullFitKey} from './drape.ts'
 import {garmentBackend, pulloverOptimizer} from './cloth-host.ts'
 

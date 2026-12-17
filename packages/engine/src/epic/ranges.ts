@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 // These are ranges for editing the target. A fitted value may lie outside.
 export const bodyGroups = {
   Global: [28, 29, 27, 0],

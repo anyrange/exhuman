@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import * as T from 'three'
 import {contentImage} from '../platform/content.ts'
 import {libraryId, skinSamples} from './parameters.ts'

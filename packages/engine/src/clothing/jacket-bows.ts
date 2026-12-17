@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 import {Vector3} from 'three'
 
 const {PI, sin, cos} = Math

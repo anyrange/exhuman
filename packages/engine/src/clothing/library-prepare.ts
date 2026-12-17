@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {createGarmentPrograms} from './garment-programs.ts'
 import {hasContacts, prepareContacts} from './contact.ts'
 import {createDynamics} from '../dynamics/engine.ts'

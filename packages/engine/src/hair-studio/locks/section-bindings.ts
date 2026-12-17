@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import {N, stride} from '../curves.ts'
 import {localOffset} from './frames.ts'
 import {sectionRisks} from './contact-bends.ts'

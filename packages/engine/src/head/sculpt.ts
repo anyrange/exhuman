@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {Quaternion, Vector3} from 'three'
 
 // Solve (A^T W A + lambda I) x = A^T W d. Factor once per set of

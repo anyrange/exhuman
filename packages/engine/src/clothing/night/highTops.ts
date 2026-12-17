@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 // Black canvas high tops. The last is authored in millimetres, from toe to heel.
 // Each station describes the centre (then collar), eye stay, side and insole.
 import {Vector3} from 'three'

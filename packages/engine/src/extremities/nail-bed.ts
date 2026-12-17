@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {Vector3} from 'three'
 
 // Store only triangles incident to the nail mask. A curled neighboring

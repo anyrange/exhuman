@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {hairline} from './scalp.ts'
 import {abs, max, min, pow, lerp, smooth, spot, bell, sin, PI} from './surface.ts'
 

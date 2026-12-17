@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {softBodyMotion, cageMotion} from './soft-body.ts'
 import {poseDelta, surfacePreview} from './surface-preview.ts'
 import {normals} from '../math/mesh.ts'

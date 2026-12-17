@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 // A saved body stores both GUI coordinates and an
 // evaluated snapshot. The latter is authoritative for external posed scans.
 import {Matrix3, Matrix4, Quaternion} from 'three'

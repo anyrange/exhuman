@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // The portrait renderer expects detached parts in the local face frame.
 // Fit the neutral identity to the final body before adding expressions.
 import {Matrix4, Vector3} from 'three'

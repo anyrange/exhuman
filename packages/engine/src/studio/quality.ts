@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 // Embed profiles in the project so the same shot travels between computers.
 import epicTables from '../epic/tables.ts'
 const source = epicTables['studio/quality-presets.json']

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import {strandLookahead} from './strand-lookahead.ts'
 import * as T from 'three'
 import {

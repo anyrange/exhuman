@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {MeshoptSimplifier} from 'meshoptimizer/meshopt_simplifier.module.js'
 
 // Work in local vertex numbers. A sparse patch in a large garment must

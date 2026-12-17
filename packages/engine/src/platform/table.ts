@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 import {parse} from 'acorn'
 
 // Private pack tables are data. Never import or evaluate JavaScript from a picked folder.

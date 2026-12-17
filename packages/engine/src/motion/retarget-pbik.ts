@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // Position-based full body IK for the preview rig.
 // Units here are centimetres. PBIK does not scale out of these equations.
 import {Quaternion, Vector3} from 'three'

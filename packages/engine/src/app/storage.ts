@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {checkNeckFit} from '../survey/neck.ts'
 import {tx} from './project-library.ts'
 import {athleticKey} from '../epic/definition.ts'

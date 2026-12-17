@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {min, max, mix} from './core.ts'
 
 // Bound the fabric allowance by other nearby body surfaces, particularly

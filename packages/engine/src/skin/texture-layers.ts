@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 // Share one array sampler between chest and garment maps.
 import * as T from 'three'
 export const chestKeys = ['BaseColor', 'Normal', 'Cavity']

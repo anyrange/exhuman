@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {JOINTS} from './archive.ts'
 
 export const jointValues = JOINTS * 9

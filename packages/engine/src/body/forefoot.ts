@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 // Correct the continuous MHR forefoot cap in bind space. Toe axes terminate at
 // the medial-to-lateral toe break, with progressively shorter phalanges. Each
 // groove narrows the cap from both sides and recedes towards the metatarsal.

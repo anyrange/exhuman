@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // Absolute offsets from the fitted identity in the welded template frame (mm).
 // The kernels have finite support. Solve all handles together so overlaps
 // honour both edited targets and zero-displacement pins in the final mesh.

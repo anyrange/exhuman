@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 import {Reader, Writer, equalBytes, requireDNA} from './format.ts'
 
 // A lower-LOD point has a barycentric anchor and a displacement in the

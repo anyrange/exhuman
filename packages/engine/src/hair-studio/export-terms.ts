@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import {libraryItems} from '../../../setup/content-catalog.mjs'
 import {confirmExport} from '../app/download.ts'
 import {createExportNotice, epicExportNotice} from '../epic/export-terms.ts'

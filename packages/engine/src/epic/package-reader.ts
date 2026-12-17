@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 // Only packaged character files can be loaded through this adapter. Never use
 // a project name or an arbitrary filesystem path as a model source.
 import files from '../../../setup/pack-files.json' with {type: 'json'}

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {Matrix4, Quaternion} from 'three'
 import {N} from '../curves.ts'
 import {transportFrames} from './frames.ts'

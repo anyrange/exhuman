@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {captureFeet} from '../extremities/foot-presets.ts'
 
 // Portable foot settings only. The recipient keeps their body, skin library,

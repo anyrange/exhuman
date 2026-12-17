@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 import {layerTree} from './cloth-contact.ts'
 
 const surfaces = new WeakMap()

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {localLights} from '../studio/rig-light.ts'
 import {keyFlagControls} from '../studio/key-flag.ts'
 import {eyeKeys} from '../portrait/eye-settings.ts'

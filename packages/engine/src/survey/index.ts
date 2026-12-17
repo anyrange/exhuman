@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 import {survey, surveyTargets} from './targets.ts'
 import {sections, frame, point, sub, mid, mul, dot, unit, dist, extremum} from './slices.ts'
 import {measureFoot} from './foot.ts'

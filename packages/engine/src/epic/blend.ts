@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {clamp} from '../math/mesh.ts'
 import {solveDesign} from './design.ts'
 

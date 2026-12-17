@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 import {previewSurfaceMesh} from './preview-geometry.ts'
 import {nightDesigns} from './night.ts'
 import {templates, usesPulloverGrid} from './definitions.ts'

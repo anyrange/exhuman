@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 // A fitted foot can relax on top of an existing pose. Work in the current
 // joint frames so that a lifted, rolled or retargeted foot keeps its axes.
 import {Matrix4, Quaternion, Vector3} from 'three'

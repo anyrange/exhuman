@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 // Matching-topology body conformation. Input and results use Y-up centimetres,
 // before any heel correction. Only the packed rig defines basis or skin data.
 import {deform} from '../epic/shape.ts'

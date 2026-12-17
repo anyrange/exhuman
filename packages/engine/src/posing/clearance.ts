@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 // Fast, pose-dependent soft tissue contact for the fixed DNA topology.
 // All patch coordinates use the canonical material domain. Joint motion,
 // local compression and the collision plane come from the current fit.

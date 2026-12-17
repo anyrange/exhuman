@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 const f = Math.fround
 const lerp = (value, target, alpha) => f(value + f(f(alpha) * f(f(target) - value)))
 

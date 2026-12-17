@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {knitLength} from './preview-layout.ts'
 
 function describe({id, mesh}) {

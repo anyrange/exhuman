@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {lashTop, lashBottom} from './pigment.ts'
 import {smooth, bell, spot, sat} from './surface.ts'
 import {browTint} from './brows.ts'

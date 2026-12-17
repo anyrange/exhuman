@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
 import {plaidContour} from './plaidMini-waist.ts'
 
 const cloth = (name, fit = {}) => ({

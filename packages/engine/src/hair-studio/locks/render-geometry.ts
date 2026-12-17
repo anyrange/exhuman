@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import * as T from 'three'
 import {N, stride, accentMask} from '../curves.ts'
 import {guideRootLengths, lockRootLengths, packDye} from '../root-pigment.ts'

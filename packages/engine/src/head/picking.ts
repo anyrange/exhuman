@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {BufferAttribute, BufferGeometry, DoubleSide, Group, Ray, Vector3} from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
 import {follower} from '../portrait/surface.ts'

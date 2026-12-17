@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {runtimeURL} from '../epic/package-reader.ts'
 import epicTables from '../epic/tables.ts'
 const data = epicTables['portrait/creator-eye-data.json']

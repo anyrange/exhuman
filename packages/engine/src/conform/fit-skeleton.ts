@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 // Kinematics for the scan fitter. All distances are in cm except the rig's
 // corrective translations and the three root controls, which use metres.
 import {Quaternion, Matrix3, Matrix4, Vector3, Euler} from 'three'

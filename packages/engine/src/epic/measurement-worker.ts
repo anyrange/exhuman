@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {readRuntime} from './package-reader.ts'
 import {readEpic} from './archive.ts'
 import {createNativeBody} from './native.ts'

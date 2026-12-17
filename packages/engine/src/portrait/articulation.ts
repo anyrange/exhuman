@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {normals} from '../math/mesh.ts'
 import {applyLashSlot} from '../studio/material-slots.ts'
 import {hasHeadMaps, dentalMaterial, lashTint, lashCards} from './head-material.ts'

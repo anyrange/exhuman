@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {toes} from './controls.ts'
 
 export function digitPose(q) {

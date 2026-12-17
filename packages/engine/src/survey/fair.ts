@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 import {smooth, normals} from '../math/mesh.ts'
 
 // Fit a tangent plane by weighting nearby vertices in the undeformed mesh.

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {Euler, Matrix4, Quaternion, Vector3} from 'three'
 import {HEAD, JOINTS} from './archive.ts'
 import {faces, allExpressionPresets} from './catalog.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 import {readRuntime} from '../epic/package-reader.ts'
 // The PCA rig defines the LOD 0 diagonals. Combined DNA defines the three
 // lower levels. Triangulation never depends on the current sculpt.

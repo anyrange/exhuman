@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // The renderer reads the finish live. Use this same projection for warm
 // decoders and persisted loops, including chair and motion-capture pages.
 // Unknown settings default to affecting the bake.

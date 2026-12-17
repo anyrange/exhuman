@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
 // Width of an observed repeat (metres), relief, roughness variance,
 // micro-cavity contrast. These are grain samples, independent of the print.
 const swatches = {

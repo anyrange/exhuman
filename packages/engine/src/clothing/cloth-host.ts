@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {companionBackend, companionEnabled} from '../platform/companion.ts'
 import {web} from '../platform/host.ts'
 

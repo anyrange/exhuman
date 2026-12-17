@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 // Transfer one coherent surface per layer. A button shank, loose tuft or
 // individual stitch is not a second waistband. Excluding trim also keeps the
 // moving lower layer small enough to accompany the body in a single bake.

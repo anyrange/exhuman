@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 import {angles} from './pose-data.ts'
 
 const rows = {

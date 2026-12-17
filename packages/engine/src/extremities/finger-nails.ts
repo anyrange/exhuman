@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {previewSurfaceMesh} from '../clothing/preview-geometry.ts'
 import * as T from 'three'
 import {controlsFor} from './controls.ts'

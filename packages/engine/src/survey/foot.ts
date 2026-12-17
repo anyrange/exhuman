@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 import {frame, add, sub, mul, unit, dot, point} from './slices.ts'
 const horizontal = v => [v[0], 0, v[2]]
 const deg = 180 / Math.PI

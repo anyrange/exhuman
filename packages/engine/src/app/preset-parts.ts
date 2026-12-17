@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {digitControls} from '../extremities/index.ts'
 import {normalizeProject, labelOf} from './storage.ts'
 import {stateFor} from './runtime.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {Quaternion, Vector3} from 'three'
 
 // Fit a rigid map to weighted paired surface samples. The dominant

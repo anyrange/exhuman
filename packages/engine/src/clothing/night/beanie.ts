@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B17)
 import {Matrix4, Vector3} from 'three'
 import {HEAD} from '../../head/archive.ts'
 import {headFrame} from '../../head/projection.ts'

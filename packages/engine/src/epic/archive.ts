@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {readRuntime} from './package-reader.ts'
 import {applySkin4, topology} from '../math/mesh.ts'
 

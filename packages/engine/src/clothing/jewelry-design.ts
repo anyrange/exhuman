@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {jewelry} from './definitions.ts'
 import {back, mandrelRadius as R} from '../content/accessories.ts'
 

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 import {BackSide, BufferGeometry, DoubleSide, Mesh, WebGLRenderTarget} from 'three'
 import {nightDesigns} from './night.ts'
 import {receivesLayerLight} from './layer-light.ts'

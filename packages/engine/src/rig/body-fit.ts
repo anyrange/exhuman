@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 import {createPoser} from '../posing/index.ts'
 import {createRetargeter} from '../motion/retarget.ts'
 import {loadClip} from '../motion/clip.ts'

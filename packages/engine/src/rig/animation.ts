@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 import {facialTransfer} from './transfer.ts'
 import {
   AnimationClip,

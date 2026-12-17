@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {HEAD, LEFT, RIGHT, LIDS} from '../head/archive.ts'
 import {headFrame} from '../head/projection.ts'
 import {previewAttachments} from '../head/weld.ts'

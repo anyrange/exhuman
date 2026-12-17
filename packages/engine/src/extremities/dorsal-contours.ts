@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {lateralGain, lateralDisplacement} from './lateral-relief.ts'
 
 // Cross-sections in the same welded material chart as foot-detail.

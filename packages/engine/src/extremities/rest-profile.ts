@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 // Resting movement belongs to the character, separate from a keyed pose.
 // The lift tool previews the same defaults before opting into clip motion.
 export function restProfile(digits, side) {

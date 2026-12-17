@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 import {problem} from './project-file.ts'
 
 // Personal styles belong to the user's workspace. Both adapters expose the

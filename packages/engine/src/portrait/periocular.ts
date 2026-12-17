@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {sat, smooth} from './surface.ts'
 
 // Estimate how much of the sky is hidden by nearby skin in the posed

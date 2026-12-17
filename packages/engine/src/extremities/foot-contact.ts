@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 // A short-range, displacement-driven plantar contact model. Positions are
 // welded, in world metres. Floor height is independent of the camera. There
 // is no implicit re-registration or inferred weight on a lifted foot.

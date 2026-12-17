@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import {mapSize, unpackFaceMap} from './face-map.ts'
 import * as T from 'three'
 import {bodyPatchMap, bodyPatchGLSL} from './body-variation.ts'

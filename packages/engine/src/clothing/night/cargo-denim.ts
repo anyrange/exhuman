@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B17)
 // Use a per-material uniform for the cut piece. Compiling the entire cloth
 // and lighting shader for every kind of trim stalls the first wear.
 const piece = {whole: 0, pockets: 1, seams: 2, stitches: 3, waistband: 4}

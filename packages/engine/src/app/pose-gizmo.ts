@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch P2)
 import {boneTwist, poseDrag, mirrorRotation} from '../posing/ik.ts'
 import {Quaternion, Vector3} from 'three'
 import {clamp, div, pressed, span, tool} from './ui.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch P2)
 import {hasClothing} from '../clothing/visibility.ts'
 import {skinLibrary} from '../skin/parameters.ts'
 import {crossedHands} from '../content/crossed-hands.ts'

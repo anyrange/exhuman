@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {Reader, requireDNA, equalBytes} from '../../dna/format.ts'
 
 // Parse offsets from the known assembly archive only. Never take a size or

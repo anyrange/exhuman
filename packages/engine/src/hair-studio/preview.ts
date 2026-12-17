@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import {Matrix4, Object3D, Quaternion, Vector3} from 'three'
 import {follower} from '../portrait/surface.ts'
 import {projector} from '../portrait/attachment.ts'

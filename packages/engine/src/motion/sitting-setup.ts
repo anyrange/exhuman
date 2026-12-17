@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {sourceFootDetail} from '../extremities/foot-detail.ts'
 import plates from './sitting-polish.json' with {type: 'json'}
 

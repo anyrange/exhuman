@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch P2)
 // Preserve existing local preferences across the rebrand.
 const prefix = 'forma.ui.'
 export function pref(key, initial) {

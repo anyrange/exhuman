@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch P2)
 import {eyeMotion} from '../portrait/eye-motion.ts'
 import {div, span, choose, tool, pressed, clamp} from './ui.ts'
 import './gaze.css'

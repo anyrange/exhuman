@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // Coordinated jaw edits in the neutral frame, before expression skinning.
 // The archives contain facial joints and a dental mesh, not a measured skull.
 import {Matrix3, Vector3} from 'three'

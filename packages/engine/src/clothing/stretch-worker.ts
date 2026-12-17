@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {refitStretch} from './stretch-fit.ts'
 
 self.onmessage = ({data: {body, ref, item}}) => {

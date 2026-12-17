@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import {readBodyTile} from '../epic/package-reader.ts'
 import * as T from 'three'
 

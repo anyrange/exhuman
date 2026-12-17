@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {Vector3} from 'three'
 
 export const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x))

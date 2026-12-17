@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // Sample face curves and blend bone transforms in DNA axes.
 import {gunzipSync} from 'fflate'
 import {readRuntime} from '../epic/package-reader.ts'

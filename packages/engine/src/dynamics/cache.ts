@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 // Independent frame blocks. Playback needs the same fitted mesh and vertex order,
 // but no retargeter, constraints, clip file or running physics.
 import {deflateSync, inflateSync} from 'fflate'

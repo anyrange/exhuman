@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 import {nightDesigns} from './night.ts'
 import {surfaceProfile} from './night-surface.ts'
 import {textileURL} from './textile-pack.ts'

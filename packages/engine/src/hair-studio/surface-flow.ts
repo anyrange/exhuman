@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {hairline} from '../portrait/scalp.ts'
 import {earColliders, scalpOrigin} from './scalp-field.ts'
 import {random, lerp, smooth} from '../portrait/surface.ts'

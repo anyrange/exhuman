@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {normals} from '../math/mesh.ts'
 import {standardLens} from '../studio/optics.ts'
 import {createBind} from './bind.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // In mesh order, one dense mean absolute strain and then only the signed
 // values on the rest ankle support. A bare or non-knit layout costs no keys.
 export function knitLength(layout) {

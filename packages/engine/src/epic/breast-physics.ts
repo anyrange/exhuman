@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {Vector3} from 'three'
 import {clamp} from '../math/mesh.ts'
 import {makeCage, settleCages, cageMotion} from './soft-body.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 import {Color, Vector3, Quaternion, BufferAttribute, BufferGeometry, Group, Mesh} from 'three'
 import {normals} from '../math/mesh.ts'
 import {waistHeight} from './pattern-fit.ts'

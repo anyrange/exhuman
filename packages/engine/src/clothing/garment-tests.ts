@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 import {checkWardrobeSize} from '../app/storage.ts'
 import {damageRegions} from './definitions.ts'
 import {committedMarks, createDamageTest, damageRecord} from './damage-test.ts'

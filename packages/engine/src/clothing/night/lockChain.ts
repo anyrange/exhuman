@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 import {silver, necklace, charm} from './pendant-chain.ts'
 export {finish, clearance} from './pendant-chain.ts'
 

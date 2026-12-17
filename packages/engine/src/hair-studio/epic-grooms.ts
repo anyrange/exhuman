@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import catalog from '../../../setup/epic-grooms.json' with {type: 'json'}
 import {groomIndex, fetchRuntime, runtimeURL} from '../epic/package-reader.ts'
 

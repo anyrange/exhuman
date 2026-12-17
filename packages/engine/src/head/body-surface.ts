@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {HEAD} from './archive.ts'
 
 // The welded template starts with the portrait (including the collar seam).

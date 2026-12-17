@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 import {Vector3} from 'three'
 import {grid, smooth, bell} from '../sand-finish.ts'
 import {plaidContour} from './plaidMini-waist.ts'

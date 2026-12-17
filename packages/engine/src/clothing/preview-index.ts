@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {BufferAttribute, DynamicDrawUsage} from 'three'
 
 // Shadows and color alternate within a frame. Give each list its own

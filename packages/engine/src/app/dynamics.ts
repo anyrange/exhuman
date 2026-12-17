@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch P2)
 import {propertyNumber, propertyReadout} from './inspector.js'
 import * as T from 'three'
 import {createDynamics, profile} from '../dynamics/engine.ts'

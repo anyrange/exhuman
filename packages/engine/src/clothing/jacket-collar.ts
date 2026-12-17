@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 // Tailored collar stand, shoulder facing and crossed lapels. Each colour
 // change is a cut in the mesh, so the braid follows the same deformed edge
 // as the wool underneath it even at grazing angles.

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {previewHair} from '../hair-studio/preview.ts'
 
 // Section workers can finish in any order. Only the small lock state crosses

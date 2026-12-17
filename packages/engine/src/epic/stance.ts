@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {translatePose} from '../posing/translate.ts'
 
 // Short changes in angular alignment are enough to bring the knees together.

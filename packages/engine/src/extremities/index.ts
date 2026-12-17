@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 export {digitControls, digitPresets} from './controls.ts'
 import {createFolds} from './folds.ts'
 import {createWristRelief} from './wrist-relief.ts'

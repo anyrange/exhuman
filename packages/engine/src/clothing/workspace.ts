@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch P2)
 import {prepareLibrary} from './library-prepare.ts'
 import {garmentTests} from './garment-tests.ts'
 import {confirmResetTests} from './reset-dialog.js'

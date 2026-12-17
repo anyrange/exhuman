@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {Box3, Sphere} from 'three'
 import {normals} from '../math/mesh.ts'
 import {previewSurfaceMesh} from '../clothing/preview-geometry.ts'

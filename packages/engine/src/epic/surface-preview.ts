@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {normals} from '../math/mesh.ts'
 
 // A local sculpt moves points relative to an unchanged skeleton. Transform

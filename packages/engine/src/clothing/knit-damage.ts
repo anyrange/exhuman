@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B21)
 import {Triangle, Vector3} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
 import {MAX_DAMAGE_MARKS} from './damage-record.ts'

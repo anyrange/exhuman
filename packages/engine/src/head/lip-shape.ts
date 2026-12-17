@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // Cross sections in the welded template's rest frame. Positive y points
 // towards the nose and positive z projects towards the viewer. The new
 // fields share the anatomy layer's side weights and bind-space conversion.

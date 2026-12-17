@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 // The live viewport still owns the atlas, motion rig and dense buffers.
 // Structured clone keeps the shared views of a backing buffer together.
 export async function runtimeZip(files, bake, fibers, {signal, scalp} = {}) {

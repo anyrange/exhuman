@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {nightDesigns} from './night.ts'
 import {includedAccessories, conflicts, garmentSlot} from './definitions.ts'
 import {starter} from '../content/starter.ts'

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {creatorEyesOn} from './creator-eyes.ts'
 import {bakeEye, eyeTile} from './eye-atlas.ts'
 import {Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace} from 'three'

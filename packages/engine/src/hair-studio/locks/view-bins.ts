@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {N} from '../curves.ts'
 
 // Subdivide each face of an octahedron, sharing all edges and corners.

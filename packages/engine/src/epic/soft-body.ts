@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {Quaternion, Vector3} from 'three'
 import {tissue} from './tissue.ts'
 

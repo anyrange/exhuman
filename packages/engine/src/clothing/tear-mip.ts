@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 // One level of RGBA8 box filtering. Slice by rows so unpacking a new
 // stocking doesn't monopolize an interactive frame.
 export async function tearMip(bytes, width, yieldRows) {

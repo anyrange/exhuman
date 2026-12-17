@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 // Shared by rendering, placement, and pose workers. Load data, never JS,
 // from the optional local pack. Each span is skip, count, data.
 import tables from '../epic/tables.ts'

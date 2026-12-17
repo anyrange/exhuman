@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {smooth} from '../portrait/surface.ts'
 
 // Each segment votes for an unoriented line. Interpolate the six entries

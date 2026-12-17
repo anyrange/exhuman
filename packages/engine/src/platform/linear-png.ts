@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 import {strToU8, zlibSync} from 'fflate'
 
 // Write raw linear texels without a canvas color transform, alpha

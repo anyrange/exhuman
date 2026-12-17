@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 // A common optical response for the living cuticle geometry and the
 // surrounding hand in the skin shader. Work in linear RGB in both cases.
 const undertone = [-0.148, 0.014, 0.145],

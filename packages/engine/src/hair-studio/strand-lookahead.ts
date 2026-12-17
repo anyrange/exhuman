@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 // These views belong to the decoder's full outfit buffer. Transfer only
 // the two channels needed for sorting and recycle them with the result.
 function copyChannel(source, spare) {

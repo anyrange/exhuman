@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 // Local cosine-weighted obscurance from oriented skin patches. A symmetric
 // alternative to tracing rays per vertex (Bunnell, GPU Gems 2, ch. 14).
 // Input positions in metres, unit normals, all indexed by welded skin ID.

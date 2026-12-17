@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import * as T from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
 import {garmentUniforms, shaderOptions} from './shader.ts'

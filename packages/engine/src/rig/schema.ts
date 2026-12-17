@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 // The generated rig owns its DNA and optional expression archive. Source
 // files from the user are kept separately and survive removing the rig.
 import {clips} from '../motion/clip.ts'

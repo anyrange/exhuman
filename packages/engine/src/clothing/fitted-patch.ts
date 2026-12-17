@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B21)
 import {topology} from '../math/mesh.ts'
 
 // The two render vertices at a UV seam share one physical stitch. Walk

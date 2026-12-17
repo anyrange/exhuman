@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {fiberKey} from '../trim.ts'
 import {prepareLocks} from './prepare.ts'
 import {hybridHair} from './render.ts'

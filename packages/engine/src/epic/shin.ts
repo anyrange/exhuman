@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {smooth} from '../math/mesh.ts'
 
 // Broad relief on either side of the front of the lower leg. The angular

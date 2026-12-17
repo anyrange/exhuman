@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B21)
 import {BufferAttribute, Vector3} from 'three'
 import {portableTangents} from '../rig/surface.ts'
 

@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 import {refineSurface} from './surface.ts'
 import {smooth, extent, normals} from '../math/mesh.ts'
 import {tapeSamples, readMeasures} from '../epic/tapes.ts'

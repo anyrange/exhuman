@@ -1,3 +1,4 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import * as T from 'three'
 import {TAU, PI, min, max, abs, lerp, sin, cos, sqrt, sat, bell, smooth} from './surface.ts'
 
