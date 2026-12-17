@@ -390,10 +390,10 @@ export const faceCommands = [
           if (input.finish) m.applyFinish(s.look, input.finish)
           if (input.library) s.look.skinLibrary = input.library
           for (const [c, v] of entries) s.look[c.id] = v
-          ctx.stage.figure.surface.update(s.look)
-          ctx.stage.render()
         },
-        {scene: !!tone || !!input.library},
+        // A full redraw: the surface alone does not know what the worn clothes cover, and would
+        // paint the plain top back on.
+        {scene: true},
       )
       const look = ctx.s.look
       return {
