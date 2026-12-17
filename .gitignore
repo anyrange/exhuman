@@ -1,6 +1,7 @@
-# Local builds, caches and test output
 # Per-checkout exh state (vp run dev:env)
 .exh-home/
+
+# Local builds, caches and test output
 /tmp/
 node_modules/
 dist/
@@ -39,6 +40,7 @@ storageState.json
 .npmrc
 
 # Saved projects, recoveries and loose exports
+*.exhuman
 *.humanoit
 *.ultrahuman
 *.forma
