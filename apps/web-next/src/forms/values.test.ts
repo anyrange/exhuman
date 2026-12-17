@@ -92,6 +92,9 @@ describe("cli line", () => {
       cliLine(command("body.set"), { values: { waist: 70 }, pin: ["height", "hip"] }, "hero"),
     ).toBe("exh --session hero body.set waist=70 --pin height,hip");
     expect(cliLine(command("session.list"), {}, "hero")).toBe("exh session.list");
+    expect(cliLine(command("hair.color"), { color: "#7b4731" }, "hero")).toBe(
+      "exh --session hero hair.color --color '#7b4731'",
+    );
     expect(cliLine(command("snapshot.create"), { name: "before hair" }, "hero")).toBe(
       "exh --session hero snapshot.create --name 'before hair'",
     );

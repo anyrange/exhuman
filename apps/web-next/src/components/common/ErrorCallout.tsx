@@ -16,7 +16,7 @@ export function ErrorCallout({
         {error.title}
         <code className="font-mono text-2xs font-normal opacity-70">{error.tag}</code>
       </AlertTitle>
-      <AlertDescription className="flex flex-col gap-1.5">
+      <AlertDescription className="flex flex-col gap-1.5 [&_p:not(:last-child)]:mb-0">
         <p>{message}</p>
         {error.issues.length > 0 ? (
           <ul className="flex flex-col gap-0.5 font-mono text-2xs">

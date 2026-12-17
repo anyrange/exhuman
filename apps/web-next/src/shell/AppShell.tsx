@@ -86,7 +86,7 @@ export function AppShell({
   return (
     <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-background text-foreground">
       <TopBar session={session} />
-      <div className="grid min-h-0 grid-cols-[3.5rem_clamp(19rem,24vw,26rem)_minmax(0,1fr)]">
+      <div className="grid min-h-0 grid-cols-[3.5rem_clamp(20rem,23vw,30rem)_minmax(0,1fr)]">
         <Rail session={session} active={section} />
         {live ? (
           <>

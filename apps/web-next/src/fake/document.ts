@@ -284,13 +284,21 @@ type Handlers = {
   readonly [N in KnownCommandName]?: (ctx: Ctx, input: CommandInputDecoded<N>) => CommandOutput<N>;
 };
 
+const unknownItem = (command: string, path: string, kind: string, id: string, list: string) =>
+  new InvalidInput({
+    reason: `No ${kind} "${id}".`,
+    command,
+    issues: [{ path, message: `Unknown ${kind}` }],
+    hint: `See ${list} for the ids.`,
+  });
+
 const findGarment = (state: FakeState, ref: string) => {
   const garment = state.wardrobe.items.find(
     (item) =>
       item.id === ref || item.preset === ref || item.name.toLowerCase() === ref.toLowerCase(),
   );
   if (garment === undefined)
-    throw new NotFound({ resource: "file", id: ref, hint: "See clothing.list for garment ids." });
+    throw unknownItem("clothing", "garment", "garment", ref, "clothing.list");
   return garment;
 };
 
@@ -498,11 +506,7 @@ export const handlers: Handlers = {
   }),
   "hair.set": ({ state }, input) => {
     if (!HAIRSTYLES.includes(input.style) && input.style !== "none") {
-      throw new NotFound({
-        resource: "file",
-        id: input.style,
-        hint: "See catalog.list hairstyles.",
-      });
+      throw unknownItem("hair.set", "style", "hairstyle", input.style, "catalog.list hairstyles");
     }
     state.look.hairStyle = input.style;
     if (input.color !== undefined) state.look.hairColor = input.color;
@@ -525,11 +529,13 @@ export const handlers: Handlers = {
   "clothing.add": ({ state }, input) => {
     const known = GARMENTS.find((garment) => garment.preset === input.garment);
     if (known === undefined) {
-      throw new NotFound({
-        resource: "file",
-        id: input.garment,
-        hint: "See catalog.list garments.",
-      });
+      throw unknownItem(
+        "clothing.add",
+        "garment",
+        "garment",
+        input.garment,
+        "catalog.list garments",
+      );
     }
     const item: Garment = {
       id: garmentId(known.preset),
@@ -565,7 +571,7 @@ export const handlers: Handlers = {
   },
   "pose.set": ({ state }, input) => {
     if (input.pose !== undefined && !POSES.includes(input.pose)) {
-      throw new NotFound({ resource: "file", id: input.pose, hint: "See catalog.list poses." });
+      throw unknownItem("pose.set", "pose", "pose", input.pose, "catalog.list poses");
     }
     if (input.pose !== undefined) state.pose.name = input.pose;
     if (input.amount !== undefined) state.pose.amount = input.amount;

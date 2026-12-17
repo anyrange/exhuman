@@ -17,6 +17,11 @@ export interface TapeSliderProps {
 const percent = (value: number, min: number, max: number) =>
   max === min ? 0 : Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
 
+export const snap = (value: number, step: number) => {
+  const decimals = Math.max(0, Math.ceil(-Math.log10(step)));
+  return Number((Math.round(value / step) * step).toFixed(decimals));
+};
+
 const tickLayer = (color: string) => ({
   backgroundImage: `linear-gradient(to right, ${color} 1px, transparent 1px), linear-gradient(to right, ${color} 1px, transparent 1px)`,
   backgroundSize: "2.5% 30%, 12.5% 60%",
@@ -51,13 +56,13 @@ export function TapeSlider({
       step={step}
       disabled={disabled}
       thumbAlignment="center"
-      onValueChange={(next) => onChange(next)}
-      onValueCommitted={(next) => onCommit(next)}
+      onValueChange={(next) => onChange(snap(next, step))}
+      onValueCommitted={(next) => onCommit(snap(next, step))}
       className="w-full"
     >
       <Slider.Control className="group/tape relative flex h-5 w-full touch-none items-center select-none data-disabled:opacity-50">
         <Slider.Track className="relative h-3.5 w-full overflow-hidden rounded-[3px] bg-muted ring-1 ring-border ring-inset">
-          <Slider.Indicator className={cn("h-full", pinned ? "bg-tape" : "bg-tape/45")} />
+          <Slider.Indicator className={cn("h-full", pinned ? "bg-tape" : "bg-tape-solved")} />
           <span
             aria-hidden
             className="pointer-events-none absolute inset-0"

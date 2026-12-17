@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import { snap } from "./TapeSlider";
 import { makeLiveEdit } from "./useLiveEdit";
 
 const deferred = () => {
@@ -76,5 +77,13 @@ describe("live edit", () => {
     await flush();
     expect(sent).toHaveLength(1);
     expect(settled()).toBe(1);
+  });
+});
+
+describe("slider snapping", () => {
+  it("snaps to the step from zero, not from a live minimum", () => {
+    expect(snap(95.59, 0.5)).toBe(95.5);
+    expect(snap(-0.304, 0.01)).toBe(-0.3);
+    expect(snap(12.4, 1)).toBe(12);
   });
 });

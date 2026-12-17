@@ -182,7 +182,7 @@ export const rawFromInput = (
 };
 
 const quote = (text: string) =>
-  /^[\w.,:#=/@+-]+$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`;
+  /^[\w.,:=/@+-][\w.,:#=/@+-]*$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`;
 
 export const cliLine = (
   command: AnyCommand,

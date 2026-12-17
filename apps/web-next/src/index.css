@@ -29,6 +29,7 @@
   --tape: #e0a40c;
   --tape-ink: #7d5800;
   --tape-foreground: #1d1500;
+  --tape-solved: color-mix(in oklab, #e0a40c 42%, #e2e6e8);
   --stage: #283035;
   --stage-foreground: #c9d2d7;
   --fitted: #2f6f8f;
@@ -62,6 +63,7 @@
   --tape: #efbd2c;
   --tape-ink: #efbd2c;
   --tape-foreground: #1d1500;
+  --tape-solved: color-mix(in oklab, #efbd2c 30%, #1f2529);
   --stage: #0d1012;
   --stage-foreground: #9aa5ab;
   --fitted: #74b2d1;
@@ -98,6 +100,7 @@
   --color-tape: var(--tape);
   --color-tape-ink: var(--tape-ink);
   --color-tape-foreground: var(--tape-foreground);
+  --color-tape-solved: var(--tape-solved);
   --color-stage: var(--stage);
   --color-stage-foreground: var(--stage-foreground);
   --color-fitted: var(--fitted);

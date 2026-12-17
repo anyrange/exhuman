@@ -154,9 +154,9 @@ export function BodyRow({ control, session, revision, synced, touchedSeq }: Body
               }
             }}
           />
-          {control.unit !== "" ? (
-            <span className="pr-1.5 font-mono text-2xs text-muted-foreground">{control.unit}</span>
-          ) : null}
+          <span className="w-6 pr-1.5 text-right font-mono text-2xs text-muted-foreground">
+            {control.unit}
+          </span>
         </div>
       </div>
       <TapeSlider

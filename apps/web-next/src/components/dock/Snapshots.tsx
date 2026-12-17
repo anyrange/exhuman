@@ -28,20 +28,24 @@ function DiffList({ view }: { readonly view: DiffView }) {
       <p className="px-3 py-1 text-2xs text-muted-foreground">Identical to the current state.</p>
     );
   return (
-    <ul
-      className="flex flex-col px-3 py-1 font-mono text-2xs"
-      aria-label={`Differences from ${view.name}`}
-    >
-      {view.diff.map((entry) => (
-        <li key={entry.path} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
-          <span className="truncate">{entry.path}</span>
-          <span className="text-muted-foreground">
-            {formatValue(entry.to)} <span className="px-0.5">←</span>{" "}
-            <span className="text-foreground">{formatValue(entry.from)}</span>
-          </span>
-        </li>
-      ))}
-    </ul>
+    <table className="mx-3 mb-1.5 self-start font-mono text-2xs" aria-label={`Differences from ${view.name}`}>
+      <thead className="text-left text-muted-foreground">
+        <tr>
+          <th className="py-0.5 pr-6 font-normal">State path</th>
+          <th className="py-0.5 pr-6 font-normal">In {view.name}</th>
+          <th className="py-0.5 font-normal">Now</th>
+        </tr>
+      </thead>
+      <tbody>
+        {view.diff.map((entry) => (
+          <tr key={entry.path}>
+            <td className="pr-6">{entry.path}</td>
+            <td className="pr-6 text-muted-foreground">{formatValue(entry.from)}</td>
+            <td>{formatValue(entry.to)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

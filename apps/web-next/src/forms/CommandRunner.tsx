@@ -131,10 +131,10 @@ export function CommandRunner({
         >
           {cliLine(command, check.input, session)}
         </code>
+        {compact ? null : <Kbd className="shrink-0">⌘↵</Kbd>}
         <Button type="submit" size="sm" disabled={pending}>
           {pending ? <Spinner data-icon="inline-start" /> : <Play data-icon="inline-start" />}
           {submitLabel}
-          {compact ? null : <Kbd className="ml-1">⌘↵</Kbd>}
         </Button>
       </div>
       {outcome._tag === "Failed" ? (
