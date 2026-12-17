@@ -1,0 +1,23 @@
+{
+  "map": {
+    "modules": {
+      "scripts/qa/shape": "packages/engine/test/support/shape",
+      "scripts/precision/measure": "packages/engine/test/support/measure",
+      "scripts/skin/micro": "packages/engine/test/support/micro",
+      "scripts/clothing-cards/form": "packages/engine/test/support/form",
+      "vite.config": "packages/engine/vite.config"
+    },
+    "prefixes": {
+      "scripts/conform/custom/": "packages/engine/test/support/conform/",
+      "src/": "packages/engine/src/",
+      "public/": "packages/engine/public/",
+      "tests/": "packages/engine/test/",
+      "services/": "packages/setup/",
+      "exhuman/src/": "apps/server/src/",
+      "exhuman/bin/": "apps/server/bin/",
+      "exhuman/test/": "apps/server/test/",
+      "exhuman/web/": "apps/web/",
+      "exhuman/bench/": "bench/"
+    }
+  }
+}

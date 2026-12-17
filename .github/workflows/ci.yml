@@ -10,19 +10,25 @@ permissions:
 
 jobs:
   public:
-    name: Public tests and web build
+    name: Public tests and builds
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      # Node from .node-version, pnpm from packageManager, then a frozen install.
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
         with:
-          node-version: 24
-      - run: npm ci
-      - run: npm run licenses:check
-      - run: npm run packages:audit -- --source-only
-      - run: npm run test:public
-      - run: npm run build:web
-      - run: npm run packages:audit
+          node-version-file: .node-version
+          cache: true
+          run-install: |
+            args:
+              - --frozen-lockfile
+      - run: vp run licenses:check
+      - run: vp check
+      - run: vp run typecheck
+      - run: vp run assets:audit --source-only
+      - run: vp run test:public
+      - run: vp run build
+      - run: vp run assets:audit

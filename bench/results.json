@@ -1,0 +1,2305 @@
+{
+  "version": 1,
+  "date": "2026-12-17T13:30:14.121Z",
+  "quick": true,
+  "machine": {
+    "cpu": "Apple M4",
+    "cores": 10,
+    "memoryGb": 24,
+    "platform": "macOS 15.3",
+    "arch": "arm64",
+    "node": "v25.7.0",
+    "chrome": "Google Chrome 159.0.8154.59",
+    "commit": "b72af66",
+    "dirty": true,
+    "branch": "exhuman-core",
+    "loadAvgStart": [
+      3.6,
+      6.5,
+      5.3
+    ],
+    "loadAvgEnd": [
+      4.1,
+      5.1,
+      5
+    ]
+  },
+  "settings": {
+    "cheap": 8,
+    "expensive": 3,
+    "warmup": 2,
+    "out": "(scratch)",
+    "port": 5980,
+    "vitePort": 5990,
+    "sections": [
+      "lifecycle",
+      "commands",
+      "output",
+      "transport",
+      "scale",
+      "gpu",
+      "compare"
+    ]
+  },
+  "sections": [
+    {
+      "id": "lifecycle",
+      "title": "A. Lifecycle",
+      "rows": [
+        {
+          "id": "cli.version",
+          "label": "`exh --version` (CLI process start-up only)",
+          "includes": "fresh `node apps/server/bin/exh.mjs` process: Node start, TypeScript stripping, command registry import, exit",
+          "client": {
+            "n": 8,
+            "p50": 105.4,
+            "p95": 121.2,
+            "min": 102.7,
+            "max": 121.2,
+            "mean": 108
+          }
+        },
+        {
+          "id": "daemon.spawn",
+          "label": "cold `exh daemon.status` (spawns the daemon)",
+          "includes": "CLI start + detached daemon spawn + daemon.json + health poll (100 ms steps) + one HTTP call; no Vite, no Chrome",
+          "client": {
+            "n": 3,
+            "p50": 382.7,
+            "p95": 418.9,
+            "min": 353.5,
+            "max": 418.9,
+            "mean": 385
+          }
+        },
+        {
+          "id": "cold.open",
+          "label": "cold `exh session.open` (no daemon) → ready session",
+          "includes": "everything an agent waits for on a cold machine-warm disk: CLI start, daemon spawn, Vite dev server, Chrome launch, editor page load to its ready signal, hook install, first state read",
+          "client": {
+            "n": 3,
+            "p50": 3581,
+            "p95": 3818.9,
+            "min": 3537.7,
+            "max": 3818.9,
+            "mean": 3645.9
+          }
+        },
+        {
+          "id": "warm.open",
+          "label": "session.open (new session, engine warm)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist). New browser context + page, editor load, hook, first state read",
+          "client": {
+            "n": 3,
+            "p50": 2662.9,
+            "p95": 2707.9,
+            "min": 2554.5,
+            "max": 2707.9,
+            "mean": 2641.8
+          },
+          "server": {
+            "n": 3,
+            "p50": 2661.7,
+            "p95": 2707,
+            "min": 2553.6,
+            "max": 2707,
+            "mean": 2640.8
+          }
+        },
+        {
+          "id": "resume",
+          "label": "session.open of a parked session (resume from disk)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist). Page open + exact state restore from the journal + verification",
+          "client": {
+            "n": 3,
+            "p50": 3143.9,
+            "p95": 3213.5,
+            "min": 3137.9,
+            "max": 3213.5,
+            "mean": 3165.1
+          },
+          "server": {
+            "n": 3,
+            "p50": 3143,
+            "p95": 3212.5,
+            "min": 3136.9,
+            "max": 3212.5,
+            "mean": 3164.1
+          }
+        },
+        {
+          "id": "close",
+          "label": "session.close (park)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist). Persist + close the browser context",
+          "client": {
+            "n": 3,
+            "p50": 7.3,
+            "p95": 10.7,
+            "min": 6.6,
+            "max": 10.7,
+            "mean": 8.2
+          },
+          "server": {
+            "n": 3,
+            "p50": 6.2,
+            "p95": 9.5,
+            "min": 5.6,
+            "max": 9.5,
+            "mean": 7.1
+          }
+        },
+        {
+          "id": "save",
+          "label": "session.save (.humanoit project)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist). Editor bundles the project ZIP, base64 to the daemon, file write",
+          "client": {
+            "n": 8,
+            "p50": 2.3,
+            "p95": 3.4,
+            "min": 2.1,
+            "max": 3.4,
+            "mean": 2.7
+          },
+          "server": {
+            "n": 8,
+            "p50": 2,
+            "p95": 3,
+            "min": 1.9,
+            "max": 3,
+            "mean": 2.3
+          }
+        }
+      ],
+      "tables": [
+        {
+          "title": "Cold start breakdown (per run, then p50 / min / max over runs)",
+          "columns": [
+            "phase",
+            "source",
+            "p50 ms",
+            "min",
+            "max"
+          ],
+          "rows": [
+            [
+              "CLI start + daemon spawn + HTTP",
+              "cold total − session.open server time",
+              381,
+              355.7,
+              386.9
+            ],
+            [
+              "Vite dev server (in-process, backend mode)",
+              "engine.viteMs",
+              93,
+              88,
+              97
+            ],
+            [
+              "Chrome launch (headless, Metal)",
+              "engine.browserMs",
+              273,
+              270,
+              310
+            ],
+            [
+              "Editor page load → ready signal",
+              "openPhases.pageMs (goto, modules, character files, first solve)",
+              2786,
+              2776,
+              3054
+            ],
+            [
+              "Hook install + first state read",
+              "openPhases.hookMs",
+              18,
+              15,
+              28
+            ]
+          ]
+        },
+        {
+          "title": "Daemon memory (MB)",
+          "columns": [
+            "state",
+            "daemon RSS (node + Vite)",
+            "esbuild",
+            "Chrome browser",
+            "GPU proc RSS",
+            "GPU proc footprint",
+            "renderers",
+            "renderer RSS",
+            "total RSS",
+            "total footprint"
+          ],
+          "rows": [
+            [
+              "just started (no engine)",
+              122,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              122,
+              56
+            ],
+            [
+              "engine + 1 session",
+              644,
+              44,
+              216,
+              265,
+              896,
+              5,
+              2234,
+              3574,
+              3002
+            ],
+            [
+              "engine warm, 0 sessions (idle)",
+              644,
+              44,
+              214,
+              155,
+              395,
+              0,
+              0,
+              1220,
+              "-"
+            ]
+          ],
+          "note": "RSS from `ps`; footprint is macOS phys_footprint (`footprint`), which also counts GPU (IOAccelerator) memory that RSS misses."
+        }
+      ],
+      "notes": [
+        "From quick run q2 (reduced N)."
+      ],
+      "seconds": 45.139729040999995
+    },
+    {
+      "id": "commands",
+      "title": "B. Per-command latency (warm session)",
+      "rows": [
+        {
+          "id": "session.info",
+          "label": "session.info (daemon only, no page call)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 0.6,
+            "p95": 0.8,
+            "min": 0.6,
+            "max": 0.8,
+            "mean": 0.7
+          },
+          "server": {
+            "n": 8,
+            "p50": 0.2,
+            "p95": 0.3,
+            "min": 0.2,
+            "max": 0.3,
+            "mean": 0.2
+          }
+        },
+        {
+          "id": "state.get.path",
+          "label": "state.get --path name",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 2.2,
+            "p95": 2.7,
+            "min": 2.2,
+            "max": 2.7,
+            "mean": 2.3
+          },
+          "server": {
+            "n": 8,
+            "p50": 1.9,
+            "p95": 2.2,
+            "min": 1.8,
+            "max": 2.2,
+            "mean": 2
+          }
+        },
+        {
+          "id": "state.get.full",
+          "label": "state.get (whole state, depth 2)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 2.1,
+            "p95": 2.4,
+            "min": 2,
+            "max": 2.4,
+            "mean": 2.2
+          },
+          "server": {
+            "n": 8,
+            "p50": 1.8,
+            "p95": 2,
+            "min": 1.7,
+            "max": 2,
+            "mean": 1.9
+          }
+        },
+        {
+          "id": "body.params",
+          "label": "body.params",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 1.2,
+            "p95": 1.3,
+            "min": 1.2,
+            "max": 1.3,
+            "mean": 1.2
+          },
+          "server": {
+            "n": 8,
+            "p50": 0.9,
+            "p95": 1,
+            "min": 0.9,
+            "max": 1,
+            "mean": 0.9
+          }
+        },
+        {
+          "id": "body.measure",
+          "label": "body.measure",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 5.5,
+            "p95": 6,
+            "min": 5.2,
+            "max": 6,
+            "mean": 5.5
+          },
+          "server": {
+            "n": 8,
+            "p50": 5,
+            "p95": 5.4,
+            "min": 4.7,
+            "max": 5.4,
+            "mean": 5.1
+          }
+        },
+        {
+          "id": "catalog.list",
+          "label": "catalog.list (all kinds)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 10.8,
+            "p95": 11.6,
+            "min": 8.2,
+            "max": 11.6,
+            "mean": 10.1
+          },
+          "server": {
+            "n": 8,
+            "p50": 9.7,
+            "p95": 11,
+            "min": 7.5,
+            "max": 11,
+            "mean": 9.3
+          }
+        },
+        {
+          "id": "body.set.one",
+          "label": "body.set waist=… (one value)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 326.8,
+            "p95": 340.3,
+            "min": 20.7,
+            "max": 340.3,
+            "mean": 291.2
+          },
+          "server": {
+            "n": 8,
+            "p50": 326.2,
+            "p95": 339.7,
+            "min": 20.1,
+            "max": 339.7,
+            "mean": 290.6
+          }
+        },
+        {
+          "id": "body.set.many",
+          "label": "body.set waist, hip, chest, thigh (4 values)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 328,
+            "p95": 354.4,
+            "min": 20.3,
+            "max": 354.4,
+            "mean": 294
+          },
+          "server": {
+            "n": 8,
+            "p50": 327.3,
+            "p95": 353.8,
+            "min": 19.8,
+            "max": 353.8,
+            "mean": 293.4
+          }
+        },
+        {
+          "id": "body.set.pins",
+          "label": "body.set waist=… --pin height,hip",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 329.3,
+            "p95": 333.4,
+            "min": 21.1,
+            "max": 333.4,
+            "mean": 290.7
+          },
+          "server": {
+            "n": 8,
+            "p50": 328.7,
+            "p95": 332.8,
+            "min": 20.5,
+            "max": 332.8,
+            "mean": 290.1
+          }
+        },
+        {
+          "id": "face.set",
+          "label": "face.set noseLength, jawWidth",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 286.5,
+            "p95": 297.9,
+            "min": 20.3,
+            "max": 297.9,
+            "mean": 256.4
+          },
+          "server": {
+            "n": 8,
+            "p50": 285.9,
+            "p95": 297.4,
+            "min": 19.7,
+            "max": 297.4,
+            "mean": 255.8
+          }
+        },
+        {
+          "id": "face.expression",
+          "label": "face.expression smile / neutral",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 301.6,
+            "p95": 331.7,
+            "min": 38.7,
+            "max": 331.7,
+            "mean": 277.5
+          },
+          "server": {
+            "n": 8,
+            "p50": 300.8,
+            "p95": 331.1,
+            "min": 38,
+            "max": 331.1,
+            "mean": 276.8
+          }
+        },
+        {
+          "id": "hair.set",
+          "label": "hair.set (alternating the two studio grooms)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 397.9,
+            "p95": 411.8,
+            "min": 367.3,
+            "max": 411.8,
+            "mean": 395.5
+          },
+          "server": {
+            "n": 8,
+            "p50": 397.2,
+            "p95": 410.7,
+            "min": 366.7,
+            "max": 410.7,
+            "mean": 394.8
+          }
+        },
+        {
+          "id": "hair.color",
+          "label": "hair.color",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 21.7,
+            "p95": 22.2,
+            "min": 18.2,
+            "max": 22.2,
+            "mean": 21.3
+          },
+          "server": {
+            "n": 8,
+            "p50": 21.1,
+            "p95": 21.7,
+            "min": 17.7,
+            "max": 21.7,
+            "mean": 20.7
+          }
+        },
+        {
+          "id": "clothing.add",
+          "label": "clothing.add hoodie",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 310.3,
+            "p95": 329.6,
+            "min": 306.8,
+            "max": 329.6,
+            "mean": 315.5
+          },
+          "server": {
+            "n": 8,
+            "p50": 309.7,
+            "p95": 328.8,
+            "min": 306.3,
+            "max": 328.8,
+            "mean": 314.9
+          }
+        },
+        {
+          "id": "clothing.remove",
+          "label": "clothing.remove hoodie",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 34.5,
+            "p95": 41.9,
+            "min": 34,
+            "max": 41.9,
+            "mean": 35.7
+          },
+          "server": {
+            "n": 8,
+            "p50": 34,
+            "p95": 41,
+            "min": 33.4,
+            "max": 41,
+            "mean": 35.1
+          }
+        },
+        {
+          "id": "clothing.dye",
+          "label": "clothing.dye hoodie (whole garment)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 37,
+            "p95": 38.3,
+            "min": 30.6,
+            "max": 38.3,
+            "mean": 36.4
+          },
+          "server": {
+            "n": 8,
+            "p50": 36.5,
+            "p95": 37.8,
+            "min": 29.9,
+            "max": 37.8,
+            "mean": 35.8
+          }
+        },
+        {
+          "id": "pose.set",
+          "label": "pose.set contrapposto / relaxed",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 156.3,
+            "p95": 170,
+            "min": 20.3,
+            "max": 170,
+            "mean": 144.7
+          },
+          "server": {
+            "n": 8,
+            "p50": 155.7,
+            "p95": 169.3,
+            "min": 19.4,
+            "max": 169.3,
+            "mean": 144
+          }
+        },
+        {
+          "id": "undo",
+          "label": "undo (one body.set step)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 402.1,
+            "p95": 442,
+            "min": 392.8,
+            "max": 442,
+            "mean": 408.2
+          },
+          "server": {
+            "n": 8,
+            "p50": 401.6,
+            "p95": 441.4,
+            "min": 392.3,
+            "max": 441.4,
+            "mean": 407.7
+          }
+        },
+        {
+          "id": "redo",
+          "label": "redo (one body.set step)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 396.4,
+            "p95": 432.3,
+            "min": 391,
+            "max": 432.3,
+            "mean": 403.3
+          },
+          "server": {
+            "n": 8,
+            "p50": 395.8,
+            "p95": 431.8,
+            "min": 390.5,
+            "max": 431.8,
+            "mean": 402.8
+          }
+        },
+        {
+          "id": "snapshot.create",
+          "label": "snapshot.create",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 2.7,
+            "p95": 3.2,
+            "min": 2.6,
+            "max": 3.2,
+            "mean": 2.8
+          },
+          "server": {
+            "n": 8,
+            "p50": 2.4,
+            "p95": 2.8,
+            "min": 2.3,
+            "max": 2.8,
+            "mean": 2.5
+          }
+        },
+        {
+          "id": "snapshot.restore",
+          "label": "snapshot.restore (alternating two states)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 400.2,
+            "p95": 430.4,
+            "min": 367.1,
+            "max": 430.4,
+            "mean": 401.9
+          },
+          "server": {
+            "n": 8,
+            "p50": 399.7,
+            "p95": 429.9,
+            "min": 366.5,
+            "max": 429.9,
+            "mean": 401.3
+          }
+        },
+        {
+          "id": "batch.run10",
+          "label": "`run` batch of 10 edits (one journal step)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 5,
+            "p50": 3619.1,
+            "p95": 3695.5,
+            "min": 172.6,
+            "max": 3695.5,
+            "mean": 2946.3
+          },
+          "server": {
+            "n": 5,
+            "p50": 3618.4,
+            "p95": 3694.8,
+            "min": 171.5,
+            "max": 3694.8,
+            "mean": 2945.5
+          }
+        },
+        {
+          "id": "batch.separate10",
+          "label": "the same 10 edits as 10 separate calls (sum)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 5,
+            "p50": 3852.3,
+            "p95": 3959.7,
+            "min": 238,
+            "max": 3959.7,
+            "mean": 3146.2
+          },
+          "server": {
+            "n": 5,
+            "p50": 3846.5,
+            "p95": 3953.9,
+            "min": 231.9,
+            "max": 3953.9,
+            "mean": 3140.2
+          }
+        },
+        {
+          "id": "journal.shallow",
+          "label": "body.set with an almost empty journal (≤ 30 steps)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 336.1,
+            "p95": 355.4,
+            "min": 20.4,
+            "max": 355.4,
+            "mean": 298.1
+          },
+          "server": {
+            "n": 8,
+            "p50": 335.5,
+            "p95": 354.8,
+            "min": 19.8,
+            "max": 354.8,
+            "mean": 297.5
+          }
+        },
+        {
+          "id": "journal.deep",
+          "label": "body.set with a full journal (200 steps)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist)",
+          "client": {
+            "n": 8,
+            "p50": 383.6,
+            "p95": 426.9,
+            "min": 22.4,
+            "max": 426.9,
+            "mean": 346.3
+          },
+          "server": {
+            "n": 8,
+            "p50": 383,
+            "p95": 426.4,
+            "min": 21.9,
+            "max": 426.4,
+            "mean": 345.8
+          },
+          "values": {
+            "sessionFileMb": 10.7
+          }
+        }
+      ],
+      "tables": [],
+      "notes": [
+        "A batch of 10 edits took 3619.1 ms vs 3852.3 ms as 10 calls (p50): 1.1× — the batch reads and journals the state once instead of 10 times.",
+        "Session file with a full journal: 10.7 MB, rewritten on every journaled edit.",
+        "From quick run q1 (reduced N)."
+      ],
+      "seconds": 195.94960766699998
+    },
+    {
+      "id": "output",
+      "title": "C. Output: renders, frames, exports",
+      "rows": [
+        {
+          "id": "render.512x512",
+          "label": "render 512×512 PNG",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist). Editor photo path at that size + PNG encode in Chrome + base64 to the daemon + file write. Each PNG decoded and checked non-blank after timing",
+          "client": {
+            "n": 5,
+            "p50": 38.4,
+            "p95": 48.8,
+            "min": 32.3,
+            "max": 48.8,
+            "mean": 38.8
+          },
+          "server": {
+            "n": 5,
+            "p50": 37.5,
+            "p95": 48,
+            "min": 31.2,
+            "max": 48,
+            "mean": 37.9
+          },
+          "values": {
+            "bytes": 328074,
+            "distinctColors": 13153,
+            "foreground": 0.775
+          }
+        },
+        {
+          "id": "render.768x1024",
+          "label": "render 768×1024 PNG",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist). Editor photo path at that size + PNG encode in Chrome + base64 to the daemon + file write. Each PNG decoded and checked non-blank after timing",
+          "client": {
+            "n": 5,
+            "p50": 59,
+            "p95": 73.2,
+            "min": 53.3,
+            "max": 73.2,
+            "mean": 62.7
+          },
+          "server": {
+            "n": 5,
+            "p50": 58,
+            "p95": 71.2,
+            "min": 52.1,
+            "max": 71.2,
+            "mean": 60
+          },
+          "values": {
+            "bytes": 870102,
+            "distinctColors": 11688,
+            "foreground": 0.725
+          }
+        },
+        {
+          "id": "render.1024x1024",
+          "label": "render 1024×1024 PNG",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist). Editor photo path at that size + PNG encode in Chrome + base64 to the daemon + file write. Each PNG decoded and checked non-blank after timing",
+          "client": {
+            "n": 5,
+            "p50": 62.2,
+            "p95": 80.7,
+            "min": 57.8,
+            "max": 80.7,
+            "mean": 65.2
+          },
+          "server": {
+            "n": 5,
+            "p50": 61.4,
+            "p95": 79.6,
+            "min": 56.8,
+            "max": 79.6,
+            "mean": 64.3
+          },
+          "values": {
+            "bytes": 1155270,
+            "distinctColors": 11482,
+            "foreground": 0.775
+          }
+        },
+        {
+          "id": "render.2048x2048",
+          "label": "render 2048×2048 PNG",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist). Editor photo path at that size + PNG encode in Chrome + base64 to the daemon + file write. Each PNG decoded and checked non-blank after timing",
+          "client": {
+            "n": 5,
+            "p50": 161.4,
+            "p95": 183,
+            "min": 153.9,
+            "max": 183,
+            "mean": 165.1
+          },
+          "server": {
+            "n": 5,
+            "p50": 160.5,
+            "p95": 181.9,
+            "min": 153.3,
+            "max": 181.9,
+            "mean": 164.3
+          },
+          "values": {
+            "bytes": 3946550,
+            "distinctColors": 11267,
+            "foreground": 0.77
+          }
+        },
+        {
+          "id": "render.sheet",
+          "label": "render.sheet (5 views, 384×512 tiles)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist). Five renders + composition in the page + PNG encode + write; checked non-blank",
+          "client": {
+            "n": 3,
+            "p50": 211.4,
+            "p95": 222.4,
+            "min": 194.6,
+            "max": 222.4,
+            "mean": 209.4
+          },
+          "server": {
+            "n": 3,
+            "p50": 210.5,
+            "p95": 221.4,
+            "min": 193.8,
+            "max": 221.4,
+            "mean": 208.6
+          },
+          "values": {
+            "bytes": 1216747,
+            "width": 1920,
+            "height": 548
+          }
+        },
+        {
+          "id": "frame.draft",
+          "label": "frame route draft 384×512 JPEG, orbit of 20 frames",
+          "includes": "POST /v1/sessions/:name/frame, sequential (one in flight), client wall to last byte; server = X-Exh-Frame-Ms. JPEG markers checked per frame and size > 1.5× an empty-backdrop frame of the same size; one PNG frame decoded and checked non-blank",
+          "client": {
+            "n": 20,
+            "p50": 26.6,
+            "p95": 34.2,
+            "min": 16.8,
+            "max": 34.6,
+            "mean": 26.2
+          },
+          "server": {
+            "n": 20,
+            "p50": 25,
+            "p95": 33,
+            "min": 16,
+            "max": 34,
+            "mean": 25.2
+          },
+          "values": {
+            "fps": 37.1,
+            "meanBytes": 14938,
+            "emptyBackdropBytes": 3644,
+            "guardRejectsEmptyFrame": "no"
+          }
+        },
+        {
+          "id": "frame.full",
+          "label": "frame route full 768×1024 JPEG, orbit of 20 frames",
+          "includes": "POST /v1/sessions/:name/frame, sequential (one in flight), client wall to last byte; server = X-Exh-Frame-Ms. JPEG markers checked per frame and size > 1.5× an empty-backdrop frame of the same size; one PNG frame decoded and checked non-blank",
+          "client": {
+            "n": 20,
+            "p50": 32.5,
+            "p95": 35.4,
+            "min": 24.8,
+            "max": 36.3,
+            "mean": 32.3
+          },
+          "server": {
+            "n": 20,
+            "p50": 32,
+            "p95": 35,
+            "min": 24,
+            "max": 36,
+            "mean": 31.5
+          },
+          "values": {
+            "fps": 30.3,
+            "meanBytes": 36941,
+            "emptyBackdropBytes": 7534,
+            "guardRejectsEmptyFrame": "no"
+          }
+        },
+        {
+          "id": "frame.large",
+          "label": "frame route large 1152×1536 JPEG, orbit of 20 frames",
+          "includes": "POST /v1/sessions/:name/frame, sequential (one in flight), client wall to last byte; server = X-Exh-Frame-Ms. JPEG markers checked per frame and size > 1.5× an empty-backdrop frame of the same size; one PNG frame decoded and checked non-blank",
+          "client": {
+            "n": 20,
+            "p50": 39,
+            "p95": 78.4,
+            "min": 31.8,
+            "max": 79.7,
+            "mean": 42.4
+          },
+          "server": {
+            "n": 20,
+            "p50": 38,
+            "p95": 77,
+            "min": 31,
+            "max": 79,
+            "mean": 41.6
+          },
+          "values": {
+            "fps": 23.2,
+            "meanBytes": 66066,
+            "emptyBackdropBytes": 14338,
+            "guardRejectsEmptyFrame": "no"
+          }
+        },
+        {
+          "id": "export.glb",
+          "label": "export glb (default texture size 2048)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist). The editor's export code, file bytes base64 to the daemon, write, GLB summary; parsed again after timing",
+          "client": {
+            "n": 3,
+            "p50": 2267.6,
+            "p95": 2343.1,
+            "min": 2199.7,
+            "max": 2343.1,
+            "mean": 2270.2
+          },
+          "server": {
+            "n": 3,
+            "p50": 2266.2,
+            "p95": 2342.4,
+            "min": 2198.8,
+            "max": 2342.4,
+            "mean": 2269.1
+          },
+          "values": {
+            "bytes": 62206740,
+            "meshes": 9,
+            "skins": 3,
+            "joints": 342,
+            "materials": 18,
+            "images": 10
+          }
+        },
+        {
+          "id": "export.glb1024",
+          "label": "export glb --resolution 1024",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist). The editor's export code, file bytes base64 to the daemon, write, GLB summary; parsed again after timing",
+          "client": {
+            "n": 3,
+            "p50": 1269.6,
+            "p95": 1296.7,
+            "min": 1227.8,
+            "max": 1296.7,
+            "mean": 1264.7
+          },
+          "server": {
+            "n": 3,
+            "p50": 1269,
+            "p95": 1296,
+            "min": 1226.6,
+            "max": 1296,
+            "mean": 1263.9
+          },
+          "values": {
+            "bytes": 37812576,
+            "meshes": 9,
+            "skins": 3,
+            "joints": 342,
+            "materials": 18,
+            "images": 10
+          }
+        },
+        {
+          "id": "export.obj",
+          "label": "export obj",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist). The editor's export code, file bytes base64 to the daemon, write",
+          "client": {
+            "n": 3,
+            "p50": 986.7,
+            "p95": 1011.2,
+            "min": 960.7,
+            "max": 1011.2,
+            "mean": 986.2
+          },
+          "server": {
+            "n": 3,
+            "p50": 986,
+            "p95": 1010.6,
+            "min": 960.1,
+            "max": 1010.6,
+            "mean": 985.6
+          },
+          "values": {
+            "bytes": 52695240
+          }
+        },
+        {
+          "id": "export.csv",
+          "label": "export csv (measurements)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist). The editor's export code, file bytes base64 to the daemon, write",
+          "client": {
+            "n": 3,
+            "p50": 6.7,
+            "p95": 8,
+            "min": 6,
+            "max": 8,
+            "mean": 6.9
+          },
+          "server": {
+            "n": 3,
+            "p50": 6.1,
+            "p95": 7.5,
+            "min": 5.6,
+            "max": 7.5,
+            "mean": 6.4
+          },
+          "values": {
+            "bytes": 8737
+          }
+        },
+        {
+          "id": "export.project",
+          "label": "export project (.humanoit)",
+          "includes": "HTTP POST /v1/run on a kept-alive connection, client wall clock (request write → JSON parsed); server = X-Exh-Ms (daemon: validation, session queue, page work, journal + persist). The editor's export code, file bytes base64 to the daemon, write",
+          "client": {
+            "n": 3,
+            "p50": 1.9,
+            "p95": 2.5,
+            "min": 1.6,
+            "max": 2.5,
+            "mean": 2
+          },
+          "server": {
+            "n": 3,
+            "p50": 1.5,
+            "p95": 2,
+            "min": 1.3,
+            "max": 2,
+            "mean": 1.6
+          },
+          "values": {
+            "bytes": 5698
+          }
+        }
+      ],
+      "tables": [
+        {
+          "title": "Sustained frame rate during a simulated orbit",
+          "columns": [
+            "size",
+            "frames",
+            "frames/s",
+            "p50 ms",
+            "p95 ms",
+            "mean JPEG bytes"
+          ],
+          "rows": [
+            [
+              "draft 384×512",
+              20,
+              37.1,
+              26.6,
+              34.2,
+              14938
+            ],
+            [
+              "full 768×1024",
+              20,
+              30.3,
+              32.5,
+              35.4,
+              36941
+            ],
+            [
+              "large 1152×1536",
+              20,
+              23.2,
+              39,
+              78.4,
+              66066
+            ]
+          ]
+        },
+        {
+          "title": "Export sizes",
+          "columns": [
+            "format",
+            "p50 ms",
+            "bytes",
+            "meshes",
+            "skins",
+            "joints",
+            "images"
+          ],
+          "rows": [
+            [
+              "glb (default texture size 2048)",
+              2267.6,
+              62206740,
+              9,
+              3,
+              342,
+              10
+            ],
+            [
+              "glb --resolution 1024",
+              1269.6,
+              37812576,
+              9,
+              3,
+              342,
+              10
+            ],
+            [
+              "obj",
+              986.7,
+              52695240,
+              "",
+              "",
+              "",
+              ""
+            ],
+            [
+              "csv (measurements)",
+              6.7,
+              8737,
+              "",
+              "",
+              "",
+              ""
+            ],
+            [
+              "project (.humanoit)",
+              1.9,
+              5698,
+              "",
+              "",
+              "",
+              ""
+            ]
+          ]
+        }
+      ],
+      "notes": [
+        "From quick run q3 (reduced N)."
+      ],
+      "seconds": 31.539924041000003
+    },
+    {
+      "id": "transport",
+      "title": "D. Transport overhead (same cheap command)",
+      "rows": [
+        {
+          "id": "cli",
+          "label": "`exh -s … state.get name` (fresh CLI process per call)",
+          "includes": "process spawn → exit: Node start, TS stripping, registry import, daemon.json read, GET /v1/health, POST /v1/run, JSON print",
+          "client": {
+            "n": 8,
+            "p50": 173.8,
+            "p95": 227.4,
+            "min": 168.6,
+            "max": 227.4,
+            "mean": 180.8
+          }
+        },
+        {
+          "id": "http.keepalive",
+          "label": "HTTP POST /v1/run, kept-alive connection",
+          "includes": "request → parsed JSON on a pooled connection (Node fetch)",
+          "client": {
+            "n": 16,
+            "p50": 2.5,
+            "p95": 2.8,
+            "min": 2.3,
+            "max": 2.8,
+            "mean": 2.5
+          },
+          "server": {
+            "n": 16,
+            "p50": 2.2,
+            "p95": 2.5,
+            "min": 2.1,
+            "max": 2.5,
+            "mean": 2.2
+          }
+        },
+        {
+          "id": "http.fresh",
+          "label": "HTTP POST /v1/run, new TCP connection per call",
+          "includes": "connect + request → parsed JSON (node:http, agent: false)",
+          "client": {
+            "n": 16,
+            "p50": 2.8,
+            "p95": 4.3,
+            "min": 2.4,
+            "max": 4.3,
+            "mean": 3
+          },
+          "server": {
+            "n": 16,
+            "p50": 2.3,
+            "p95": 3.2,
+            "min": 2.1,
+            "max": 3.2,
+            "mean": 2.4
+          }
+        },
+        {
+          "id": "mcp",
+          "label": "MCP tool call `state_get` (persistent `exh mcp`, stdio)",
+          "includes": "SDK client callTool → result: JSON-RPC over stdio to `exh mcp`, which calls the daemon over HTTP",
+          "client": {
+            "n": 16,
+            "p50": 6.6,
+            "p95": 10.5,
+            "min": 4.5,
+            "max": 10.5,
+            "mean": 7.2
+          }
+        },
+        {
+          "id": "mcp.start",
+          "label": "MCP server start (spawn → initialize → tools/list)",
+          "includes": "one-off cost per agent session",
+          "client": {
+            "n": 3,
+            "p50": 183.3,
+            "p95": 188.5,
+            "min": 174.2,
+            "max": 188.5,
+            "mean": 182
+          }
+        },
+        {
+          "id": "http.health",
+          "label": "GET /v1/health (HTTP floor, no command)",
+          "includes": "kept-alive connection, no auth, no command dispatch",
+          "client": {
+            "n": 16,
+            "p50": 0.1,
+            "p95": 0.2,
+            "min": 0.1,
+            "max": 0.2,
+            "mean": 0.1
+          }
+        },
+        {
+          "id": "http.info",
+          "label": "HTTP `session.info` (no page call)",
+          "includes": "kept-alive; daemon-side only",
+          "client": {
+            "n": 16,
+            "p50": 0.8,
+            "p95": 1.5,
+            "min": 0.6,
+            "max": 1.5,
+            "mean": 0.9
+          },
+          "server": {
+            "n": 16,
+            "p50": 0.4,
+            "p95": 0.6,
+            "min": 0.3,
+            "max": 0.6,
+            "mean": 0.4
+          }
+        },
+        {
+          "id": "mcp.info",
+          "label": "MCP `invoke` session.info (no page call)",
+          "includes": "persistent MCP server; daemon-side only",
+          "client": {
+            "n": 16,
+            "p50": 3,
+            "p95": 4.2,
+            "min": 1.7,
+            "max": 4.2,
+            "mean": 3
+          }
+        }
+      ],
+      "tables": [
+        {
+          "title": "Same command (`state.get name`), by transport",
+          "columns": [
+            "path",
+            "p50 ms",
+            "p95 ms",
+            "overhead vs daemon time (p50)"
+          ],
+          "rows": [
+            [
+              "fresh `exh` CLI process",
+              173.8,
+              227.4,
+              "+171.6 ms"
+            ],
+            [
+              "MCP (persistent `exh mcp`)",
+              6.6,
+              10.5,
+              "+4.4 ms"
+            ],
+            [
+              "HTTP, new connection",
+              2.8,
+              4.3,
+              "+0.6 ms"
+            ],
+            [
+              "HTTP, kept-alive",
+              2.5,
+              2.8,
+              "+0.3 ms"
+            ],
+            [
+              "(daemon time, X-Exh-Ms)",
+              2.2,
+              2.5,
+              ""
+            ]
+          ]
+        }
+      ],
+      "notes": [
+        "From quick run q1 (reduced N)."
+      ],
+      "seconds": 5.932153874999989
+    },
+    {
+      "id": "scale",
+      "title": "E. Concurrency and scale",
+      "rows": [
+        {
+          "id": "scale.1.edit",
+          "label": "1 session(s): body.set under load",
+          "includes": "HTTP keep-alive, every session looping body.set + render 512×683 concurrently",
+          "client": {
+            "n": 4,
+            "p50": 369.2,
+            "p95": 466.9,
+            "min": 365.8,
+            "max": 466.9,
+            "mean": 395.6
+          },
+          "server": {
+            "n": 4,
+            "p50": 368.6,
+            "p95": 466.2,
+            "min": 365.2,
+            "max": 466.2,
+            "mean": 395
+          }
+        },
+        {
+          "id": "scale.1.render",
+          "label": "1 session(s): render 512×683 under load",
+          "includes": "same loop; last PNG of each session decoded and checked non-blank",
+          "client": {
+            "n": 4,
+            "p50": 35.5,
+            "p95": 45.5,
+            "min": 35,
+            "max": 45.5,
+            "mean": 39.1
+          },
+          "server": {
+            "n": 4,
+            "p50": 34.6,
+            "p95": 45,
+            "min": 34.5,
+            "max": 45,
+            "mean": 38.5
+          }
+        },
+        {
+          "id": "scale.2.edit",
+          "label": "2 session(s): body.set under load",
+          "includes": "HTTP keep-alive, every session looping body.set + render 512×683 concurrently",
+          "client": {
+            "n": 8,
+            "p50": 538.7,
+            "p95": 576.5,
+            "min": 515.8,
+            "max": 576.5,
+            "mean": 548.5
+          },
+          "server": {
+            "n": 8,
+            "p50": 538.2,
+            "p95": 576,
+            "min": 515,
+            "max": 576,
+            "mean": 547.8
+          }
+        },
+        {
+          "id": "scale.2.render",
+          "label": "2 session(s): render 512×683 under load",
+          "includes": "same loop; last PNG of each session decoded and checked non-blank",
+          "client": {
+            "n": 8,
+            "p50": 51.8,
+            "p95": 63.5,
+            "min": 38.2,
+            "max": 63.5,
+            "mean": 50.3
+          },
+          "server": {
+            "n": 8,
+            "p50": 50.8,
+            "p95": 62.7,
+            "min": 37.4,
+            "max": 62.7,
+            "mean": 49.5
+          }
+        },
+        {
+          "id": "scale.4.edit",
+          "label": "4 session(s): body.set under load",
+          "includes": "HTTP keep-alive, every session looping body.set + render 512×683 concurrently",
+          "client": {
+            "n": 16,
+            "p50": 893.3,
+            "p95": 1062.3,
+            "min": 799.4,
+            "max": 1062.3,
+            "mean": 910.7
+          },
+          "server": {
+            "n": 16,
+            "p50": 890.7,
+            "p95": 1061.4,
+            "min": 796.8,
+            "max": 1061.4,
+            "mean": 909.2
+          }
+        },
+        {
+          "id": "scale.4.render",
+          "label": "4 session(s): render 512×683 under load",
+          "includes": "same loop; last PNG of each session decoded and checked non-blank",
+          "client": {
+            "n": 16,
+            "p50": 81.2,
+            "p95": 110.4,
+            "min": 48,
+            "max": 110.4,
+            "mean": 78.4
+          },
+          "server": {
+            "n": 16,
+            "p50": 80.4,
+            "p95": 107.8,
+            "min": 47.2,
+            "max": 107.8,
+            "mean": 77.1
+          }
+        }
+      ],
+      "tables": [
+        {
+          "title": "Sessions open at once (each loop = body.set + render 512×683; 4 loops per session, all sessions concurrently)",
+          "columns": [
+            "sessions",
+            "open all at once ms",
+            "total RSS MB",
+            "total footprint MB",
+            "footprint per session MB",
+            "renderer RSS per session MB",
+            "GPU proc footprint MB",
+            "peak footprint MB",
+            "edit p50",
+            "edit p95",
+            "render p50",
+            "render p95",
+            "loops/s (all)",
+            "loops/s per session"
+          ],
+          "rows": [
+            [
+              1,
+              2856,
+              3704,
+              3323,
+              1024,
+              2404,
+              1086,
+              3463,
+              369.2,
+              466.9,
+              35.5,
+              45.5,
+              2.29,
+              2.29
+            ],
+            [
+              2,
+              3948,
+              3826,
+              4422,
+              1062,
+              1268,
+              1267,
+              4754,
+              538.7,
+              576.5,
+              51.8,
+              63.5,
+              3.32,
+              1.66
+            ],
+            [
+              4,
+              9058,
+              4796,
+              6488,
+              1047,
+              835,
+              1712,
+              6761,
+              893.3,
+              1062.3,
+              81.2,
+              110.4,
+              3.99,
+              1
+            ]
+          ],
+          "note": "Baseline with the engine warm and no sessions: 2695 MB RSS, 2299 MB footprint. \"Per session\" = (total − baseline) / sessions."
+        }
+      ],
+      "notes": [
+        "From quick run q2 (reduced N)."
+      ],
+      "seconds": 26.056989834
+    },
+    {
+      "id": "gpu",
+      "title": "F. GPU (Metal) vs software (SwiftShader)",
+      "rows": [
+        {
+          "id": "gpu.metal.open",
+          "label": "metal: session.open (engine warm)",
+          "includes": "HTTP keep-alive client wall; server = daemon time",
+          "client": {
+            "n": 3,
+            "p50": 3320.8,
+            "p95": 4007.6,
+            "min": 3289.7,
+            "max": 4007.6,
+            "mean": 3539.4
+          },
+          "server": {
+            "n": 3,
+            "p50": 3319.7,
+            "p95": 4005.6,
+            "min": 3288.6,
+            "max": 4005.6,
+            "mean": 3538
+          }
+        },
+        {
+          "id": "gpu.swiftshader.open",
+          "label": "swiftshader: session.open (engine warm)",
+          "includes": "HTTP keep-alive client wall; server = daemon time",
+          "client": {
+            "n": 3,
+            "p50": 14436.7,
+            "p95": 24178.1,
+            "min": 5300.8,
+            "max": 24178.1,
+            "mean": 14638.5
+          },
+          "server": {
+            "n": 3,
+            "p50": 14435.6,
+            "p95": 24177.1,
+            "min": 5299.1,
+            "max": 24177.1,
+            "mean": 14637.3
+          }
+        },
+        {
+          "id": "gpu.metal.bodySet",
+          "label": "metal: body.set (one value)",
+          "includes": "HTTP keep-alive client wall; server = daemon time",
+          "client": {
+            "n": 8,
+            "p50": 404.9,
+            "p95": 471.6,
+            "min": 25.4,
+            "max": 471.6,
+            "mean": 375.8
+          },
+          "server": {
+            "n": 8,
+            "p50": 404.2,
+            "p95": 470.8,
+            "min": 24.7,
+            "max": 470.8,
+            "mean": 375.2
+          }
+        },
+        {
+          "id": "gpu.swiftshader.bodySet",
+          "label": "swiftshader: body.set (one value)",
+          "includes": "HTTP keep-alive client wall; server = daemon time",
+          "client": {
+            "n": 8,
+            "p50": 2808.3,
+            "p95": 4703.2,
+            "min": 50.9,
+            "max": 4703.2,
+            "mean": 2824.3
+          },
+          "server": {
+            "n": 8,
+            "p50": 2807.1,
+            "p95": 4702.2,
+            "min": 49.5,
+            "max": 4702.2,
+            "mean": 2823.3
+          }
+        },
+        {
+          "id": "gpu.metal.render",
+          "label": "metal: render 768×1024 PNG",
+          "includes": "HTTP keep-alive client wall; server = daemon time",
+          "client": {
+            "n": 3,
+            "p50": 62.2,
+            "p95": 63.9,
+            "min": 45.2,
+            "max": 63.9,
+            "mean": 57.1
+          },
+          "server": {
+            "n": 3,
+            "p50": 61.6,
+            "p95": 63.2,
+            "min": 44.4,
+            "max": 63.2,
+            "mean": 56.4
+          }
+        },
+        {
+          "id": "gpu.swiftshader.render",
+          "label": "swiftshader: render 768×1024 PNG",
+          "includes": "HTTP keep-alive client wall; server = daemon time",
+          "client": {
+            "n": 3,
+            "p50": 4963.8,
+            "p95": 5348.8,
+            "min": 4714.2,
+            "max": 5348.8,
+            "mean": 5008.9
+          },
+          "server": {
+            "n": 3,
+            "p50": 4962.5,
+            "p95": 5347.2,
+            "min": 4713,
+            "max": 5347.2,
+            "mean": 5007.6
+          }
+        },
+        {
+          "id": "gpu.metal.frame",
+          "label": "metal: frame 384×512 JPEG (orbit)",
+          "includes": "HTTP keep-alive client wall; server = daemon time",
+          "client": {
+            "n": 10,
+            "p50": 23.7,
+            "p95": 30.4,
+            "min": 20.7,
+            "max": 30.4,
+            "mean": 25
+          },
+          "server": {
+            "n": 10,
+            "p50": 23,
+            "p95": 30,
+            "min": 20,
+            "max": 30,
+            "mean": 24.1
+          },
+          "values": {
+            "fps": 38.8
+          }
+        },
+        {
+          "id": "gpu.swiftshader.frame",
+          "label": "swiftshader: frame 384×512 JPEG (orbit)",
+          "includes": "HTTP keep-alive client wall; server = daemon time",
+          "client": {
+            "n": 10,
+            "p50": 3369.7,
+            "p95": 3789.8,
+            "min": 3203.3,
+            "max": 3789.8,
+            "mean": 3471.5
+          },
+          "server": {
+            "n": 10,
+            "p50": 3369,
+            "p95": 3788,
+            "min": 3202,
+            "max": 3788,
+            "mean": 3470
+          },
+          "values": {
+            "fps": 0.3
+          }
+        },
+        {
+          "id": "gpu.metal.glb",
+          "label": "metal: export glb (2048 textures)",
+          "includes": "HTTP keep-alive client wall; server = daemon time",
+          "client": {
+            "n": 3,
+            "p50": 2437.8,
+            "p95": 2610.3,
+            "min": 2335.1,
+            "max": 2610.3,
+            "mean": 2461.1
+          },
+          "server": {
+            "n": 3,
+            "p50": 2436.9,
+            "p95": 2609.5,
+            "min": 2334.3,
+            "max": 2609.5,
+            "mean": 2460.2
+          }
+        },
+        {
+          "id": "gpu.swiftshader.glb",
+          "label": "swiftshader: export glb (2048 textures)",
+          "includes": "HTTP keep-alive client wall; server = daemon time",
+          "client": {
+            "n": 3,
+            "p50": 32185.9,
+            "p95": 34036.2,
+            "min": 30532,
+            "max": 34036.2,
+            "mean": 32251.4
+          },
+          "server": {
+            "n": 3,
+            "p50": 32185.1,
+            "p95": 34034.6,
+            "min": 30531.3,
+            "max": 34034.6,
+            "mean": 32250.3
+          }
+        }
+      ],
+      "tables": [
+        {
+          "title": "Metal vs SwiftShader (p50 ms, client wall)",
+          "columns": [
+            "operation",
+            "Metal",
+            "SwiftShader",
+            "slowdown"
+          ],
+          "rows": [
+            [
+              "session.open (engine warm)",
+              3320.8,
+              14436.7,
+              "4.3×"
+            ],
+            [
+              "body.set (one value)",
+              404.9,
+              2808.3,
+              "6.9×"
+            ],
+            [
+              "render 768×1024 PNG",
+              62.2,
+              4963.8,
+              "79.8×"
+            ],
+            [
+              "frame 384×512 JPEG (orbit)",
+              23.7,
+              3369.7,
+              "142.2×"
+            ],
+            [
+              "export glb (2048 textures)",
+              2437.8,
+              32185.9,
+              "13.2×"
+            ],
+            [
+              "frame route frames/s",
+              38.8,
+              0.3,
+              "129.3× fewer"
+            ]
+          ],
+          "note": "Renderers: Metal = \"ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)\"; SwiftShader = \"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)\"."
+        }
+      ],
+      "notes": [
+        "From quick run q2 (reduced N)."
+      ],
+      "seconds": 360.15059925
+    },
+    {
+      "id": "compare",
+      "title": "G. Headline: one agent task, exhuman vs the upstream approach",
+      "rows": [
+        {
+          "id": "task.cli.warm",
+          "label": "exhuman: 7 `exh` CLI calls, warm daemon",
+          "includes": "the 7 `exh` lines of bench/task/exh-task.sh, each run as its own shell command (a fresh CLI process each), summed: open, body, hair, garment, dye, render 768×1024, export glb",
+          "client": {
+            "n": 3,
+            "p50": 9557.4,
+            "p95": 9722.1,
+            "min": 9461.9,
+            "max": 9722.1,
+            "mean": 9580.5
+          },
+          "values": {
+            "stdoutBytes": 4027
+          }
+        },
+        {
+          "id": "task.batch.warm",
+          "label": "exhuman: session.open + one `exh run` batch, warm daemon",
+          "includes": "the 2 `exh` lines of exh-batch.sh + task.json (render and export inside the batch), summed",
+          "client": {
+            "n": 3,
+            "p50": 10224.8,
+            "p95": 10403.7,
+            "min": 8565.2,
+            "max": 10403.7,
+            "mean": 9731.3
+          },
+          "values": {
+            "stdoutBytes": 1171232
+          }
+        },
+        {
+          "id": "task.http.warm",
+          "label": "exhuman: same 7 commands over one kept-alive HTTP connection",
+          "includes": "what `exh mcp` or any persistent client pays; no process starts",
+          "client": {
+            "n": 3,
+            "p50": 10924,
+            "p95": 12401.5,
+            "min": 10379.1,
+            "max": 12401.5,
+            "mean": 11234.9
+          }
+        },
+        {
+          "id": "task.cli.cold",
+          "label": "exhuman: 7 `exh` CLI calls, cold (no daemon)",
+          "includes": "first call spawns the daemon, Vite and Chrome",
+          "client": {
+            "n": 3,
+            "p50": 14107.2,
+            "p95": 16223.9,
+            "min": 12665.5,
+            "max": 16223.9,
+            "mean": 14332.2
+          }
+        },
+        {
+          "id": "task.upstream.warm",
+          "label": "upstream style: Playwright script, dev server already running",
+          "includes": "node upstream-task.mjs end to end: launch Chrome (Metal flags), load editor ?qa=1, forma edits, canvas screenshot, UI export download",
+          "client": {
+            "n": 3,
+            "p50": 9958.3,
+            "p95": 11847.7,
+            "min": 9937.7,
+            "max": 11847.7,
+            "mean": 10581.2
+          }
+        },
+        {
+          "id": "task.upstream.cold",
+          "label": "upstream style: start the dev server + the script",
+          "includes": "vite --mode backend start until /editor.html answers, then the script",
+          "client": {
+            "n": 3,
+            "p50": 10841.4,
+            "p95": 11755.7,
+            "min": 10678.1,
+            "max": 11755.7,
+            "mean": 11091.7
+          },
+          "values": {
+            "devServerStartP50": 220.6,
+            "firstDevServerStart": 167
+          }
+        },
+        {
+          "id": "look.cli",
+          "label": "exhuman: one more body.set + render 768×1024 via 2 CLI calls",
+          "includes": "two fresh `exh` processes on the live session; PNG checked",
+          "client": {
+            "n": 8,
+            "p50": 925.1,
+            "p95": 1062.6,
+            "min": 888.8,
+            "max": 1062.6,
+            "mean": 947
+          }
+        },
+        {
+          "id": "look.http",
+          "label": "exhuman: one more body.set + render 768×1024 over HTTP",
+          "includes": "two calls on a kept-alive connection; PNG checked",
+          "client": {
+            "n": 8,
+            "p50": 727.6,
+            "p95": 917.4,
+            "min": 597.7,
+            "max": 917.4,
+            "mean": 734.6
+          }
+        },
+        {
+          "id": "look.upstream",
+          "label": "upstream style: re-run the script to look at one more change",
+          "includes": "upstream-task.mjs with LOOK_ONLY=1 (launch, load, all edits, screenshot; no export), dev server running; PNG checked",
+          "client": {
+            "n": 3,
+            "p50": 6293.9,
+            "p95": 6429.9,
+            "min": 5476.7,
+            "max": 6429.9,
+            "mean": 6066.8
+          }
+        }
+      ],
+      "tables": [
+        {
+          "title": "Headline task: open the default character, set height and waist, hairstyle + colour, add a garment and dye it, render a front image, export a GLB",
+          "columns": [
+            "approach",
+            "p50 s",
+            "min s",
+            "max s",
+            "N",
+            "code an agent writes"
+          ],
+          "rows": [
+            [
+              "exhuman CLI, warm daemon (7 calls)",
+              "9.6",
+              "9.5",
+              "9.7",
+              3,
+              "8 shell lines"
+            ],
+            [
+              "exhuman `exh run` batch, warm daemon",
+              "10.2",
+              "8.6",
+              "10.4",
+              3,
+              "11 lines (2 commands + JSON)"
+            ],
+            [
+              "exhuman over one HTTP/MCP connection, warm",
+              "10.9",
+              "10.4",
+              "12.4",
+              3,
+              "7 tool calls"
+            ],
+            [
+              "exhuman CLI, cold (no daemon)",
+              "14.1",
+              "12.7",
+              "16.2",
+              3,
+              "8 shell lines"
+            ],
+            [
+              "upstream Playwright script, dev server running",
+              "10.0",
+              "9.9",
+              "11.8",
+              3,
+              "55 lines of JS"
+            ],
+            [
+              "upstream Playwright script + dev server start",
+              "10.8",
+              "10.7",
+              "11.8",
+              3,
+              "55 lines of JS + a server to run"
+            ]
+          ],
+          "note": "Both produce a front image and a rigged GLB from the same asset pack and the same editor code; every output was checked (PNG non-blank, GLB parsed: 9 meshes, 3 skins, 342 joints). The upstream screenshot is the editor canvas (590×756, with the ruler and view gizmo), exhuman's render is a clean 768×1024 photo. Upstream with QA-default Chrome flags (no GPU flags): 10.4 s."
+        },
+        {
+          "title": "Iteration: change one measurement and look at the result again (an agent's inner loop)",
+          "columns": [
+            "approach",
+            "p50 ms",
+            "p95 ms",
+            "N"
+          ],
+          "rows": [
+            [
+              "exhuman, 2 CLI calls on the live session",
+              925.1,
+              1062.6,
+              8
+            ],
+            [
+              "exhuman, 2 HTTP/MCP calls on the live session",
+              727.6,
+              917.4,
+              8
+            ],
+            [
+              "upstream style: run the script again (no live session)",
+              6293.9,
+              6429.9,
+              3
+            ]
+          ]
+        },
+        {
+          "title": "exhuman CLI, where the time goes (p50 ms per call, warm daemon)",
+          "columns": [
+            "call",
+            "p50 ms"
+          ],
+          "rows": [
+            [
+              "`session.open --preset asian --replace`",
+              2699.1
+            ],
+            [
+              "`body.set height=170 waist=64`",
+              563
+            ],
+            [
+              "`hair.set Hair_S_Casual --color '#3b2a20'`",
+              668.8
+            ],
+            [
+              "`clothing.add hoodie`",
+              512
+            ],
+            [
+              "`clothing.dye hoodie '#7a2e2e'`",
+              189.4
+            ],
+            [
+              "`render front --width 768 --height 1024 --out task.png`",
+              232
+            ],
+            [
+              "`export glb --out task.glb`",
+              4625.1
+            ]
+          ]
+        },
+        {
+          "title": "Upstream script, where the time goes (p50 ms per step, dev server running)",
+          "columns": [
+            "step",
+            "p50 ms"
+          ],
+          "rows": [
+            [
+              "launch Chrome",
+              229
+            ],
+            [
+              "load editor → ready",
+              3293
+            ],
+            [
+              "body + hair + garment edits",
+              1584
+            ],
+            [
+              "front view + canvas screenshot",
+              189
+            ],
+            [
+              "Export dialog → terms → GLB download",
+              4454
+            ]
+          ]
+        },
+        {
+          "title": "Capability: upstream MCP (`mcp/server.mjs`) vs exhuman MCP (`exh mcp`)",
+          "columns": [
+            "area",
+            "upstream MCP",
+            "exhuman"
+          ],
+          "rows": [
+            [
+              "tools",
+              "5: humanoit_pair, humanoit_inspect, humanoit_open_panel, humanoit_set_hair_color, humanoit_set_garment_color",
+              "33 direct tools + `invoke` for all 66 commands"
+            ],
+            [
+              "needs",
+              "an open editor tab, the user enables the assistant and pastes a one-time pairing code; Companion running",
+              "nothing: headless; the daemon starts on first call"
+            ],
+            [
+              "session / history",
+              "no (undo only through the editor UI)",
+              "6 commands session, 3 commands history, 5 commands snapshot, 1 commands batch"
+            ],
+            [
+              "body",
+              "no",
+              "6 commands"
+            ],
+            [
+              "face, skin, eyes, makeup",
+              "no",
+              "8 commands"
+            ],
+            [
+              "hair",
+              "colour of the applied hairstyle only",
+              "6 commands"
+            ],
+            [
+              "clothing",
+              "dye a worn garment (whole) only",
+              "7 commands"
+            ],
+            [
+              "pose / animation",
+              "no",
+              "7 commands"
+            ],
+            [
+              "scene / lighting",
+              "no",
+              "3 commands"
+            ],
+            [
+              "state + catalog",
+              "inspect: panel, hair colour, garment ids/colours",
+              "3 commands"
+            ],
+            [
+              "render images",
+              "no (never returns images)",
+              "render, render.sheet (PNG inline over MCP) + frame route"
+            ],
+            [
+              "export files",
+              "no (protocol accepts no files)",
+              "export: glb, obj, animation, csv, maps, faceMaps, assembly, project; session.save"
+            ]
+          ],
+          "note": "Upstream tool list from mcp/server.mjs + src/automation/protocol.js; exhuman counts from the command registry (apps/server/src/registry.ts) at run time."
+        }
+      ],
+      "notes": [
+        "From quick run q3 (reduced N)."
+      ],
+      "seconds": 305.783021291
+    }
+  ],
+  "note": "Merged from three --quick runs (N cheap=8, expensive=3, warm-up 2). The full run (N 25/6) was interrupted; E ran 1/2/4 sessions only (8 not run)."
+}

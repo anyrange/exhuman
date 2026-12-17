@@ -1,0 +1,92 @@
+// `exh ui`: build the web UI if needed, make sure the daemon runs, and open the
+// browser with a one-time login code in the URL fragment (see daemon/ui.ts).
+import {spawn} from 'node:child_process'
+import {readdir, stat} from 'node:fs/promises'
+import {join} from 'node:path'
+import {connect} from './client.ts'
+import {ExhError} from './errors.ts'
+import {webDist, webRoot} from './paths.ts'
+
+async function newest(dir: string): Promise<number> {
+  let latest = 0
+  for (const entry of await readdir(dir, {withFileTypes: true}).catch(() => [])) {
+    if (entry.name === 'dist' || entry.name === 'node_modules' || entry.name === 'test') continue
+    const path = join(dir, entry.name)
+    latest = Math.max(latest, entry.isDirectory() ? await newest(path) : (await stat(path)).mtimeMs)
+  }
+  return latest
+}
+
+/** True when apps/web/dist is missing or older than the UI sources. */
+export async function uiStale(): Promise<boolean> {
+  const built = await stat(join(webDist, 'index.html')).catch(() => null)
+  if (!built) return true
+  return (await newest(webRoot)) > built.mtimeMs
+}
+
+export async function buildUi({quiet = false} = {}): Promise<void> {
+  let vite: typeof import('vite')
+  try {
+    vite = await import('vite')
+  } catch {
+    throw new ExhError(
+      'setup_required',
+      'The web UI is not built and Vite is not installed.',
+      'Run `vp install` in the exhuman checkout, then `vp run build`.',
+    )
+  }
+  if (!quiet) process.stderr.write('Building the web UI (first run only)…\n')
+  await vite.build({configFile: join(webRoot, 'vite.config.mjs'), root: webRoot, logLevel: quiet ? 'silent' : 'warn'})
+}
+
+export async function ensureUi({build = true, quiet = false} = {}): Promise<boolean> {
+  if (!(await uiStale())) return false
+  if (!build) return false
+  await buildUi({quiet})
+  return true
+}
+
+function openBrowser(url: string): boolean {
+  const [cmd, args] =
+    process.platform === 'darwin'
+      ? ['open', [url]]
+      : process.platform === 'win32'
+        ? ['cmd', ['/c', 'start', '""', url]]
+        : ['xdg-open', [url]]
+  try {
+    const child = spawn(cmd as string, args as string[], {stdio: 'ignore', detached: true})
+    child.on('error', () => {})
+    child.unref()
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function openUi({
+  session,
+  open = true,
+  build = true,
+}: {
+  session?: string | undefined
+  open?: boolean
+  build?: boolean
+}) {
+  const built = await ensureUi({build})
+  const info = await connect()
+  const res = await fetch(`${info!.url}/v1/ui/code`, {
+    method: 'POST',
+    headers: {Authorization: `Bearer ${info!.token}`},
+  })
+  const data = (await res.json()) as {code?: string; error?: {code: any; message: string; hint?: string}}
+  if (!data.code)
+    throw new ExhError(
+      data.error?.code ?? 'internal',
+      data.error?.message ?? 'The daemon did not issue a login code.',
+      data.error?.hint,
+    )
+  const fragment = new URLSearchParams({login: data.code, ...(session ? {session} : {})})
+  const url = `${info!.url}/#${fragment}`
+  const opened = open ? openBrowser(url) : false
+  return {url, session: session ?? null, opened, built}
+}

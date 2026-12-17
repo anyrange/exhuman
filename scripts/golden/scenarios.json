@@ -1,0 +1,113 @@
+{
+  "cameras": {
+    "front": {"view": "front", "width": 512, "height": 512, "transparent": true},
+    "side": {"view": "left", "width": 512, "height": 512, "background": "#7f7f7f"},
+    "threeQuarter": {"view": "three-quarter", "width": 1024, "height": 1024, "background": "#202020"},
+    "head": {"view": "face", "width": 512, "height": 512, "transparent": true}
+  },
+  "scenarios": [
+    {
+      "name": "asian",
+      "preset": "asian",
+      "steps": [],
+      "checks": ["state", "measure", "params", "render:front", "render:threeQuarter", "render:head", "glb", "project"]
+    },
+    {
+      "name": "neutral",
+      "preset": "neutral",
+      "steps": [],
+      "checks": ["state", "measure", "params", "render:front", "render:side"]
+    },
+    {
+      "name": "body",
+      "preset": "asian",
+      "steps": [
+        {"command": "body.set", "input": {"values": {"waist": 64}, "pin": ["height"]}},
+        {"command": "body.set", "input": {"values": {"height": 170}}},
+        {"command": "body.detail", "input": {"region": "glutes", "values": {"projection": 15}}}
+      ],
+      "checks": ["state", "measure", "params", "render:front", "render:side", "glb"]
+    },
+    {
+      "name": "face",
+      "preset": "asian",
+      "steps": [
+        {"command": "face.set", "input": {"values": {"noseLength": 25, "jawWidth": -15, "eyeSize": 10}}},
+        {"command": "face.expression", "input": {"preset": "smile"}},
+        {"command": "eyes.preset", "input": {"index": 3}},
+        {"command": "skin.set", "input": {"tone": "#c68e6e", "finish": "Dewy"}},
+        {
+          "command": "makeup.set",
+          "input": {"layer": "Lips", "values": {"Type": "Natural", "Color": "#8a2b35", "Opacity": 0.6}}
+        }
+      ],
+      "checks": ["state", "measure", "render:head", "render:front"]
+    },
+    {
+      "name": "hair",
+      "preset": "asian",
+      "steps": [
+        {"command": "hair.set", "input": {"style": "waves"}},
+        {"command": "hair.color", "input": {"color": "#975b3d"}}
+      ],
+      "checks": ["state", "render:head", "render:threeQuarter"]
+    },
+    {
+      "name": "groom",
+      "preset": "neutral",
+      "steps": [{"command": "hair.set", "input": {"style": "Hair_S_Casual", "color": "#7b4731"}}],
+      "checks": ["state", "render:head", "render:side"]
+    },
+    {
+      "name": "clothing",
+      "preset": "asian",
+      "steps": [
+        {"command": "clothing.add", "input": {"garment": "hoodie", "color": "#3d5a80"}},
+        {"command": "clothing.add", "input": {"garment": "boots"}},
+        {"command": "clothing.dye", "input": {"garment": "boots", "color": "#222222"}}
+      ],
+      "checks": ["state", "render:front", "render:threeQuarter", "glb"]
+    },
+    {
+      "name": "look",
+      "preset": "neutral",
+      "steps": [{"command": "clothing.look", "input": {"look": "heather"}}],
+      "checks": ["state", "render:front", "render:side"]
+    },
+    {
+      "name": "pose",
+      "preset": "asian",
+      "steps": [
+        {"command": "pose.set", "input": {"pose": "contrapposto"}},
+        {"command": "pose.joint", "input": {"joint": "head", "rotation": [0, 15, 0]}},
+        {"command": "hands.set", "input": {"preset": "fist", "side": "right"}},
+        {"command": "feet.set", "input": {"preset": "tiptoe"}}
+      ],
+      "checks": ["state", "measure", "render:front", "render:side"]
+    },
+    {
+      "name": "scene",
+      "preset": "asian",
+      "steps": [
+        {"command": "scene.light", "input": {"mood": "daylight"}},
+        {"command": "scene.backdrop", "input": {"color": "#202020"}}
+      ],
+      "checks": ["state", "render:front", "render:threeQuarter"]
+    },
+    {
+      "name": "animation",
+      "preset": "asian",
+      "steps": [{"command": "animation.play", "input": {"clip": "Idle", "time": 1.5, "play": false}}],
+      "checks": ["state", "render:front", "render:side"]
+    },
+    {
+      "name": "roundtrip",
+      "preset": "neutral",
+      "steps": [
+        {"command": "face.set", "input": {"values": {"noseLength": -20}}},
+        {"command": "clothing.add", "input": {"garment": "sweater"}}
+      ],
+      "checks": ["state", "project", "reopen", "render:front"]
+    }
+  ]
+}

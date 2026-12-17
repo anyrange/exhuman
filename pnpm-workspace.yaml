@@ -1,0 +1,38 @@
+packages:
+  - apps/*
+  - packages/*
+  - bench
+
+catalog:
+  # The Effect family is pinned together, as in t3code.
+  '@effect/atom-react': 4.2.0
+  '@effect/platform-node': 4.2.0
+  '@effect/platform-node-shared': 4.2.0
+  '@effect/vitest': 4.2.0
+  effect: 4.2.0
+  '@fontsource/ibm-plex-mono': 5.3.2
+  '@fontsource/ibm-plex-sans': 5.3.0
+  '@modelcontextprotocol/sdk': 1.32.2
+  '@types/node': 24.19.5
+  '@types/react': 19.3.4
+  '@types/react-dom': 19.3.0
+  acorn: 8.19.2
+  clsx: 2.1.1
+  esbuild: 0.28.2
+  fflate: 0.8.4
+  lucide-react: 1.18.0
+  meshoptimizer: 0.25.0
+  playwright-core: 1.66.0
+  react: 19.2.7
+  react-dom: 19.2.7
+  typescript: 7.0.2
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4000
+  zod: 4.6.7
+  vite-plus: 1.11.0
+
+allowBuilds:
+  esbuild: true
+
+strictPeerDependencies: true
+overrides:
+  vite@*: 'catalog:'

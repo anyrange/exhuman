@@ -1,110 +1,222 @@
-<h1 align="center"><img src="docs/images/banner.webp" width="100%" alt="Humanoit — Shape, dress and animate 3D characters in your browser"></h1>
+# exhuman
 
-<div align="center">
+**Realistic 3D humans for agents.** `exh` is a headless CLI, MCP server and web UI
+for a full character editor. Shape a MetaHuman-style body and face, groom hair,
+dress, pose, render and export rigged GLBs, from a terminal or an agent, with exact
+undo, snapshots and named sessions.
 
-[![Code license MIT](https://img.shields.io/badge/code-MIT-388160?style=flat-square)](LICENSE)
-[![Editor built with Three.js](https://img.shields.io/badge/editor-Three.js-c47352?style=flat-square)](#your-first-character)
-[![Desktop Chrome and Edge](https://img.shields.io/badge/desktop-Chrome_%C2%B7_Edge-496eaa?style=flat-square)](#run-locally)
-[![Node.js 22.12 or newer](https://img.shields.io/badge/Node.js-22.12%2B-567846?style=flat-square)](#run-locally)
-[![GLB and OBJ export](https://img.shields.io/badge/export-GLB_%C2%B7_OBJ-82609d?style=flat-square)](#save-and-export)
+exhuman is a fork of [Humanoit](https://github.com/azakhary/humanoit) by Avetis
+Zakharyan. The character engine (body solver, face, hair, clothing, rendering and
+export) is his work and lives in [`packages/engine`](packages/engine). exhuman adds
+the agent-facing layer in [`apps/`](apps). See [Credits](#credits).
 
-[Run locally](#run-locally) · [First character](#your-first-character) · [Editor guide](docs/editor.md) · [Export](#save-and-export) · [Contribute](CONTRIBUTING.md)
-
-</div>
-
-## Three creative workflows. One browser tab.
-
-Think of the body and face controls in **MetaHuman Creator**, the strand grooming tools in **Ornatrix** and the pattern-based clothing design in **Marvelous Designer**. Humanoit brings these workflows together in one open-source 3D editor.
-
-Sculpt a smile. Comb and trim individual locks of hair. Draw a 2D pattern, sew the panels together and simulate how the fabric drapes. Then change the character’s proportions and check the fit again without moving files between apps.
-
-**One character. One project. One editor.**
-
-[![Humanoit’s Style workspace showing a blonde character in a knit sweater beside the skin controls](docs/images/editor.webp)](docs/images/editor.webp)
-
-<p align="center">
-<a href="docs/images/iris.webp"><img src="docs/images/iris.webp" width="32%" alt="A blue-grey iris, individual lashes and reflections along the lower eyelid"></a>
-<a href="docs/images/ribbon.webp"><img src="docs/images/ribbon.webp" width="21.6%" alt="A dark ribbon tied in a bow just above the knee"></a>
-<a href="docs/images/stance.webp"><img src="docs/images/stance.webp" width="24%" alt="A relaxed stance with one foot turned slightly outward and soft shadows on the floor"></a>
-<a href="docs/images/tiptoe.webp"><img src="docs/images/tiptoe.webp" width="17.2%" alt="Side view of a raised heel with the toes flexed against the floor"></a>
-</p>
-
-The editor runs in desktop Chrome or Edge. **Humanoit Companion is required**, even for the first character. It prepares the character files on your computer and runs optional tools such as [cloth simulation](docs/companion.md#optional-models-and-solvers). You choose where to save your projects.
-
-## Run locally
-
-Use **Node.js 22.12 or newer**. From the repository root, run
-
-```sh
-npm ci
-npm run dev
+```console
+$ exh --session hero session.open --preset asian
+$ exh --session hero body.set waist=62 hip=95 --pin height
+$ exh --session hero hair.set Hair_M_BobStraight --color '#2b1a12'
+$ exh --session hero clothing.add hoodie --color '#7a2e2e'
+$ exh --session hero pose.set contrapposto
+$ exh --session hero render.sheet --out hero.png
+$ exh --session hero export glb --out hero.glb
 ```
 
-Open [localhost:5848/editor](http://localhost:5848/editor). The first setup downloads up to about **440 MB** of editor files, plus the installer and any missing tools. No AI account is required.
+## Install
 
-1. **Start Companion.** Review **Show command**, copy the Terminal or PowerShell command and run it in a second terminal. Leave it open. If Companion is already running, go straight to **Connect**.
-2. **Connect and download.** Verify the editor address in the approval window, choose **Allow connection**, review the listed packages and terms, then choose **Download**.
-3. Choose your Projects folder from **Open** or **Save As**. With **Remember this connection** enabled, Humanoit reconnects until you choose **Disconnect** in **Settings → Integrations → Companion**. If Companion stops, use the same command to start the installed copy.
+You need **Node.js 24** (the version in [`.node-version`](.node-version); 22.18+
+works), [Vite+](https://viteplus.dev) (`vp`), **Google Chrome**, and about
+**800 MB** of disk for the character files. macOS on Apple silicon (Metal) is the
+main platform. Linux works with a GPU or with SwiftShader.
 
-[First launch and troubleshooting](docs/editor.md#first-launch) · [System requirements](docs/packages.md#what-a-new-computer-still-needs) · [What runs locally](docs/companion.md#what-runs-where)
+```sh
+git clone https://github.com/gagrstan/exhuman && cd exhuman
+vp install                                  # pnpm workspace install (pnpm comes from packageManager)
+ln -s "$PWD/apps/server/bin/exh.mjs" ~/.local/bin/exh   # or: alias exh="node $PWD/apps/server/bin/exh.mjs"
+exh setup                                   # prints the publisher terms; downloads nothing yet
+exh setup --accept-terms
+exh doctor
+```
 
-## Your first character
+`exh setup` downloads the character files from the publishers' own servers and
+converts them locally into `~/.exhuman/assets` (about 2 minutes). The body, head,
+rig, materials and grooms come from Epic Games' MetaHuman and Unreal Engine content
+and are governed by the **Unreal Engine EULA**. Setup prints those terms and will not
+download anything until you accept them (`--accept-terms`, or type `yes`). Nothing
+downloaded or derived from them is ever written into this repository.
+`exh setup --check` reports status without downloading. `--optional` also installs
+the optional add-ons (MediaPipe landmarks, BodyParts3D skull, lip relief scan).
 
-Start a new **Petite** project. In **Body → Params**, pin **Height** and adjust another measurement. Press <kbd>F</kbd> to frame the body, then hold <kbd>Alt</kbd> and drag to orbit. Each image below opens at full size.
+## Set up your agent
 
-<table>
-<tr>
-<td width="50%" valign="top">
-<a href="docs/images/face.webp"><img src="docs/images/face.webp" alt="Face sculpting landmarks with the nose tip selected" width="100%"></a>
-<br><b>01 · Sculpt the face</b>
-<p>In <b>Face → Sculpt</b>, turn on <b>Markers</b>. Drag the nose tip, then hold <kbd>Shift</kbd> and drag to change its depth. Try <b>Expression → Smile</b> to check the result.</p>
-</td>
-<td width="50%" valign="top">
-<a href="docs/images/hair.webp"><img src="docs/images/hair.webp" alt="Using the Tint brush to paint violet streaks into a blue bob" width="100%"></a>
-<br><b>02 · Groom the hair</b>
-<p>Choose <b>Bob Straight</b> in <b>Hair → Hairstyle</b>. Open <b>Edit hairstyle → Edit</b>, select <b>Strands → Tint</b> and choose an accent color. Click a lock to add a streak.</p>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<a href="docs/images/pattern.webp"><img src="docs/images/pattern.webp" alt="Front and back pattern panels beside the fitted 3D skirt and its pleat controls" width="100%"></a>
-<br><b>03 · Edit a garment pattern</b>
-<p>In <b>Clothing → Library</b>, add the <b>Foldover sweater</b> and <b>Knife-pleated skirt</b>. In <b>Outfit</b>, select the skirt and open <b>Pattern</b> to edit the panels. Select the sweater to <a href="docs/images/clothing.webp">change its color</a> under <b>Material → Dye</b>.</p>
-</td>
-<td width="50%" valign="top">
-<a href="docs/images/hand.webp"><img src="docs/images/hand.webp" alt="Hand wireframe with a measurement following the middle finger from the wrist to the fingertip" width="100%"></a>
-<br><b>04 · Check the proportions</b>
-<p>Choose <b>Hands → Pose → Fan</b>. In <b>Measure</b>, select <b>Wrist to tip · chain</b> and turn on <b>Show guide</b>. Switch to <b>Wire</b> to see where the measurement runs.</p>
-</td>
-</tr>
-</table>
+Paste this to your agent:
 
-To see your character move, open **Animation → Library** and play **Idle**. Pause and choose **Keep this frame** to keep editing the pose, or press <kbd>Esc</kbd> to restore the original pose.
+```text
+Set up exhuman, a headless 3D human character editor for agents:
+1. In the exhuman checkout run `vp install`, then `node apps/server/bin/exh.mjs doctor`
+   (or `exh doctor` if exh is on PATH).
+   If it reports missing assets, ask me to run `exh setup` and accept the
+   publisher terms myself. Do not accept them for me.
+2. Add the skill: copy skills/exhuman from the checkout into your skills folder.
+3. Connect: either use the `exh` CLI, or add an MCP server named "exhuman"
+   with the command `exh mcp --session <unique-name>`.
+4. Read `exh guide` (it is also the MCP server's instructions).
+```
 
-## Save and export
+## Quickstart
 
-Save the editable project first. Then choose **Export** in the top bar.
+```sh
+exh --session hero session.open --preset neutral   # starts the daemon on first use
+exh --session hero body.set height=178 waist=70
+exh --session hero render --view three-quarter --out hero.png
+exh --session hero undo
+exh --session hero session.save --path hero.exhuman
+exh ui --session hero                              # watch and edit the same session in a browser
+```
 
-| Choose | Result |
+### CLI
+
+```text
+exh [--session NAME] [--json] <command> [positional] [--option value] [key=value ...]
+exh <command> --help     exh describe [command] [--search text]     exh guide [topic]
+```
+
+- Output is JSON when piped or with `--json` (`--compact` for one line), and
+  readable text on a terminal. Errors are `{"error":{"code","message","hint"}}`
+  with exit code 2 for bad input or an unknown command, 1 otherwise.
+- Mutating commands return `{changed, revision, diff}` and are one undo step.
+- `--session NAME` or `EXH_SESSION` selects the session (default `default`).
+- `exh run steps.json` (or `-` for stdin) runs a JSON array of
+  `{"command","input"}` atomically.
+
+### MCP
+
+`exh mcp [--session NAME]` is a stdio MCP server. Its tools come from the same
+command spec as the CLI: direct tools for the common commands (`session_open`,
+`body_set`, `hair_set`, `clothing_add`, `pose_set`, `render`, `render_sheet`,
+`export`, `undo`, `snapshot_restore`, …) plus `describe` and `invoke` for the rest.
+`render` and `render_sheet` return the PNG inline and its path. MCP clients cannot
+accept publisher terms: the person runs `exh setup`.
+
+```json
+{"mcpServers": {"exhuman": {"command": "exh", "args": ["mcp", "--session", "my-character"]}}}
+```
+
+### Web UI
+
+`exh ui` starts the daemon if needed and opens the UI, a thin client of the same
+daemon the CLI and MCP use. Each session is the single source of truth, so you can
+watch an agent work and step in: characters, a daemon-rendered viewport, an
+inspector for body, face, hair, clothing, pose and scene, a timeline of every
+client's edits with undo history and snapshots, and a command palette (⌘K) that
+builds a form for every command. `exh ui --no-open` prints the sign-in link instead.
+
+## How it works
+
+```
+exh CLI ─┐                       ┌─ Vite (backend mode, in-process) ── packages/setup serves ~/.exhuman/assets
+exh mcp ─┼─ HTTP 127.0.0.1:5880 ─┤
+web UI  ─┘   (bearer token)      └─ headless Chrome (ANGLE/Metal) ── one page per session running
+              daemon                                                 packages/engine + window.exhuman
+```
+
+| Path | What it is |
 | --- | --- |
-| Editable project | A `.humanoit` file you can reopen with the wardrobe and character settings intact |
-| Rigged model | A GLB in the current pose with the visible wardrobe |
-| Animation rig | A neutral GLB with clips selected in **Pose → Rigging** |
-| Surface model | An OBJ of the posed geometry |
-| Measurements | A CSV of targets, fitted values and slider bounds |
-| Viewport image | A PNG from the current camera |
+| [`apps/server`](apps/server) | `exh` CLI, daemon, MCP server and the command specs ([API](apps/server/API.md)) |
+| [`apps/web`](apps/web) | Web UI (React), served by the daemon |
+| [`packages/engine`](packages/engine) | The character engine, from Humanoit, run headless in the daemon's page |
+| [`packages/setup`](packages/setup) | Package catalog, verified downloads and the asset middlewares, from Humanoit |
+| [`packages/contracts`](packages/contracts) | Shared schemas (Effect) |
+| [`bench`](bench) | Benchmarks ([results](bench/RESULTS.md)) |
+| [`scripts`](scripts) | Golden checks, equivalence checker, licence and asset audits |
 
-See the [editor guide](docs/editor.md) for shortcuts, cloth previews, texture maps and rig setup. Check the [terms for the assets you use](LICENSES.md) before sharing a project or export.
+- **One command spec** ([`apps/server/src/commands/`](apps/server/src/commands)):
+  each command is a zod input/output schema plus an implementation. CLI flags and
+  `--help`, `exh describe`, MCP tools and HTTP validation all come from it.
+- **Daemon** ([`apps/server/src/daemon/`](apps/server/src/daemon)): started by the
+  first command and stopped after 20 idle minutes. It runs the engine through
+  Vite's dev server in `backend` mode and one Chrome with a browser context per
+  session. Commands on a session are serialized. A crashed page does not take down
+  the daemon: the session reports `page_crashed` and reopens from its journal.
+- **Engine hook** ([`packages/engine/src/automation/headless.js`](packages/engine/src/automation/headless.js)):
+  `window.exhuman` wraps the editor context (edit, replace, restore, render, export,
+  project I/O) and waits on the editor's own ready signals. Commands call the same
+  functions the editor panels call, never UI clicks. Under `?qa` it also pins the
+  preview clock and random seeds so renders are reproducible.
+- **Exact history**: every mutation journals full before and after states (about
+  20 KB of JSON). Undo, redo and snapshot restore hand a stored state to the
+  editor's own restore path and verify the result. Sessions persist in
+  `~/.exhuman/sessions/<name>/` and resume exactly after a daemon restart.
+
+Environment: `EXH_HOME` (state root, default `~/.exhuman`), `EXH_ASSETS_DIR`
+(default `$EXH_HOME/assets`), `EXH_SESSION`, `EXH_PORT` and `EXH_VITE_PORT` (5880
+and 5890 for the default home, free ports otherwise), `EXH_GPU` (`metal` by default
+on macOS, `gl`, `swiftshader`, `default`), `EXH_CHROME_CHANNEL`, `EXH_CHROME_PATH`,
+`EXH_CHROME_ARGS`, `EXH_SESSION_IDLE`, `EXH_DAEMON_IDLE`, `EXH_ALLOWED_ORIGINS`.
+
+## Features
+
+| Area | Available | Not available (answers `unavailable`) |
+| --- | --- | --- |
+| Body | Presets, measurements with pins, fitted targets, regional detail, measurement report | Athletic muscle definition (library content) |
+| Face | Face controls, expressions, eyes, skin tone and finish, makeup layers | |
+| Hair | Hairstyles, Epic grooms, colour, groom settings, brows, lashes | Photo hair generation, strand brushes |
+| Clothing | Garment presets, looks, dye, fabric, fit parameters, accessories | Cloth settling and baking |
+| Pose | Pose presets, joints, hands, feet, the installed animation clips (Idle) | Dance and Sitting clips |
+| Scene | Light moods, backdrop, named views and explicit cameras | |
+| Output | PNG/JPEG/WebP renders, contact sheets, GLB, OBJ, CSV, maps, project files | Animation export (needs the interactive rig step) |
+| Sessions | Named sessions, undo/redo, snapshots and diffs, atomic step files, web UI | |
+
+Hand-drawn tools (sculpt markers, texture painting, 2D pattern editing) are
+interactive by nature. Their results live in the state, so `state.set` can still
+write them.
+
+## Performance
+
+Preliminary numbers from `vp run bench` on an Apple M4 (Metal). See
+[bench/RESULTS.md](bench/RESULTS.md) for every table, what each number includes and
+how to re-run it.
+
+| Operation | p50 |
+| --- | ---: |
+| Cold `exh session.open` (no daemon → ready session) | 3.6 s |
+| `session.open` with the daemon warm / resume a parked session | 2.7 s / 3.1 s |
+| Reads (`state.get`, `body.params`, `body.measure`) | 1–6 ms |
+| `body.set` / `face.set` / `hair.set` / `clothing.add` | 290–400 ms |
+| `render` 768×1024 / 2048×2048 PNG | 59 / 161 ms |
+| `export glb` (2048 textures) / `--resolution 1024` | 2.3 / 1.3 s |
+| Same cheap command over HTTP / MCP / a fresh CLI process | 2.5 / 6.6 / 174 ms |
 
 ## Development
 
-- **Test without character files** with `npm run test:public`. Run `npm test` for the full suite with local packages.
-- **Explore the code** in the [editor](src/app/), [hair tools](src/hair-studio/), [clothing tools](src/clothing/), [Companion](companion/) and [package catalog](services/package-catalog.mjs).
-- **Host the editor or connect an assistant** using the [browser and MCP guide](docs/browser-and-mcp.md). The [Companion guide](docs/companion.md) covers native tools and hardware support.
-- **Report a bug or send a change** using the [contribution guide](CONTRIBUTING.md). Please [report security issues privately](SECURITY.md).
+The workspace uses [Vite+](https://viteplus.dev) with pnpm. `vp install`,
+`vp check` (format, lint, type-aware lint), `vp test` and `vp build` are built in;
+the rest are tasks in [`vite.config.ts`](vite.config.ts):
 
-## License and credits
+```sh
+vp check                 # Oxfmt + Oxlint over the exhuman code
+vp run typecheck         # tsc over every package
+vp run test:public       # everything that runs without the character assets
+vp run test              # all unit tests, with the assets when installed
+vp run test:exh          # real CLI + daemon + MCP + web UI end to end (skips without assets or Chrome)
+vp run golden:check      # renders, GLBs and state against your local goldens
+vp run licenses:check && vp run assets:audit --source-only
+```
 
-Created and maintained by [Avetis Zakharyan](AUTHORS). Humanoit’s original code, documentation and three Soft Porcelain v1 texture maps use the [MIT License](LICENSE). Keep the copyright and permission notices in copies or substantial portions of the software or maps. A visible credit such as “Based on Humanoit by Avetis Zakharyan” is welcome and optional.
+`vp run dev:env && source .exh-home/env` gives a checkout its own `EXH_HOME` and
+free ports, so several checkouts can run daemons side by side. See
+[AGENTS.md](AGENTS.md) for the rules, especially about keeping character assets
+and anything rendered from them out of Git.
 
-[Third-party components and assets](LICENSES.md) have their own terms. The editor lists them under **About Humanoit → Licenses and credits**.
+## Credits
+
+exhuman is a fork of **[Humanoit](https://github.com/azakhary/humanoit)**, created
+and maintained by **Avetis Zakharyan**, forked at commit `8930d80`. Humanoit's
+code and documentation, and exhuman's additions, use the [MIT License](LICENSE).
+Keep both copyright lines and the permission notice in copies or substantial
+portions. [NOTICE](NOTICE) records the fork.
+
+[Third-party components and assets](LICENSES.md) have their own terms. The
+MetaHuman-derived character files that `exh setup` downloads, and renders or
+exports made from them, are governed by Epic Games' terms (Unreal Engine EULA).
+
+The Effect service conventions in [docs/internals](docs/internals) are adapted
+from [t3code](https://github.com/pingdotgg/t3code) (MIT).

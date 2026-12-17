@@ -1,0 +1,50 @@
+/* exhuman design tokens. Light and dark follow the system (color-scheme).
+   The palette is a photographer's grey card: neutral greys so the character's
+   own colours read true, one amber for measurement/selection marks (tailor's
+   tape) and one verdigris that always means "an agent did this". */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#e6e7e9, #131518);
+  --surface: light-dark(#f3f3f4, #1a1d21);
+  --surface-2: light-dark(#fbfbfb, #21252a);
+  --surface-sunk: light-dark(#ebecee, #16181b);
+  --ink: light-dark(#1a1d22, #e6e7e9);
+  --ink-2: light-dark(#4f555e, #a7adb5);
+  --ink-3: light-dark(#7d838c, #737a83);
+  --line: light-dark(#d5d8dc, #2a2e34);
+  --line-strong: light-dark(#bcc1c7, #3a3f47);
+  --tape: light-dark(#c4870a, #e2a92e);
+  --tape-ink: light-dark(#7d5500, #f0c060);
+  --tape-wash: light-dark(#f6e7c4, #3a2f17);
+  --agent: light-dark(#1f7f74, #4cc1b1);
+  --agent-wash: light-dark(#d6ece8, #173430);
+  --danger: light-dark(#b2372e, #ec6e62);
+  --danger-wash: light-dark(#f6dcd9, #3b1d1b);
+  --ok: light-dark(#2e7a4c, #5cc28a);
+  --stage: light-dark(#cfd1d5, #0d0f11);
+  --shadow: light-dark(0 10px 30px rgb(20 24 30 / 0.16), 0 12px 32px rgb(0 0 0 / 0.5));
+
+  --font: 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  /* Type scale (≈1.2): 11 / 12 / 13 / 15 / 18 / 22 */
+  --t-xs: 11px;
+  --t-sm: 12px;
+  --t-md: 13px;
+  --t-lg: 15px;
+  --t-xl: 18px;
+  --t-2xl: 22px;
+
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 10px;
+  --topbar: 44px;
+  --rail: 272px;
+  --inspector: 384px;
+}
+
+@media (min-width: 1700px) {
+  :root {
+    --rail: 300px;
+    --inspector: 420px;
+  }
+}

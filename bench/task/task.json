@@ -1,0 +1,8 @@
+[
+  {"command": "body.set", "input": {"values": {"height": 170, "waist": 64}}},
+  {"command": "hair.set", "input": {"style": "Hair_S_Casual", "color": "#3b2a20"}},
+  {"command": "clothing.add", "input": {"garment": "hoodie"}},
+  {"command": "clothing.dye", "input": {"garment": "hoodie", "color": "#7a2e2e"}},
+  {"command": "render", "input": {"view": "front", "width": 768, "height": 1024, "out": "batch.png"}},
+  {"command": "export", "input": {"format": "glb", "out": "batch.glb"}}
+]
