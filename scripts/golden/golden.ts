@@ -3,21 +3,50 @@
 // stored baseline. It talks to the daemon only over its HTTP API, so the same
 // harness checks any tree that ships an `exh` CLI.
 //
-//   node scripts/golden/golden.ts capture [--only a,b] [--fresh] [--exh path]
-//   node scripts/golden/golden.ts check   [--only a,b] [--fresh] [--exh path]
+//   node scripts/golden/golden.ts capture [--only a,b] [--exh path] [--settle ms] [--force]
+//   node scripts/golden/golden.ts check   [--only a,b] [--exh path] [--settle ms] [--against gpu-key]
+//
+// Every run starts its own daemon in a new temporary EXH_HOME on free ports and stops it
+// at the end, so it always tests the code in the tree, never a daemon that was already
+// running an older version of it. The character assets come from EXH_ASSETS_DIR.
+//
+// On the GPU that captured them, goldens must match exactly: the same renderer draws the
+// same bytes. `--against` compares with another GPU's goldens, where small pixel
+// differences are expected, using the tolerances below.
+//
+// `--settle` is for `--exh` trees from before the engine could say that its hair bake was
+// done (`h.settled()`): there a render races the bake, so wait this long first. This tree
+// must pass without it.
 //
 // Goldens hold renders and geometry derived from the licensed character, so they
 // live outside the checkout: $EXH_GOLDENS_DIR or ~/.exhuman/goldens/<gpu-key>/.
+// Outputs of each run go to the system's temporary folder.
 import {spawnSync} from 'node:child_process'
-import {cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs'
-import {homedir} from 'node:os'
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import {createServer} from 'node:net'
+import {homedir, tmpdir} from 'node:os'
 import {dirname, join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {parseArgs} from 'node:util'
 import {acquireGpuLock} from '../lib/gpu-lock.ts'
-import {decodePng, diffPixels, sha256, summarizeGlb, unzip} from './formats.ts'
+import {compareScenario} from './compare.ts'
+import {encodeNumbers, sha256, summarizeGlb, unzip} from './formats.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '../..')
+/** Bumped when what a golden records changes; a check refuses goldens of another version. */
+const FORMAT = 2
 
 interface Step {
   command: string
@@ -39,66 +68,66 @@ interface DaemonFile {
   token: string
 }
 
-const TOLERANCE = {
-  /** |Δ| for body numbers (cm, degrees, percents). */
-  number: 1e-4,
-  /** A pixel differs when its largest channel moves by more than this (0..255). */
-  pixelThreshold: 3,
-  /** Share of differing pixels allowed per render. */
-  pixelShare: 0.001,
-  /** Mean channel difference allowed per render (0..255 units). */
-  pixelMean: 0.5,
-}
+const USAGE = `usage: golden.ts capture [--only a,b] [--exh path/to/exh.mjs] [--settle ms] [--force]
+       golden.ts check   [--only a,b] [--exh path/to/exh.mjs] [--settle ms] [--against gpu-key]`
 
-const args = process.argv.slice(2)
-const mode = args[0]
-const flag = (name: string) => args.includes(`--${name}`)
-const option = (name: string) => {
-  const i = args.indexOf(`--${name}`)
-  return i >= 0 ? args[i + 1] : undefined
-}
-
-if (mode !== 'capture' && mode !== 'check') {
-  console.error(
-    'usage: golden.ts capture|check [--only a,b] [--fresh] [--keep] [--exh path/to/exh.mjs] [--allow-default-home]',
-  )
+function usage(message: string): never {
+  console.error(`golden: ${message}\n${USAGE}`)
   process.exit(2)
 }
 
-const defaultHome = join(homedir(), '.exhuman')
-const home = resolve(process.env.EXH_HOME || defaultHome)
-if (home === defaultHome && !flag('allow-default-home')) {
-  console.error(
-    "Refusing to drive the shared ~/.exhuman daemon. Set EXH_HOME to this worktree's home (see `vp run dev:env`), or pass --allow-default-home.",
-  )
-  process.exit(2)
-}
-const exh =
-  (option('exh') && resolve(option('exh')!)) ??
-  [join(repoRoot, 'apps/server/bin/exh.mjs'), join(repoRoot, 'exhuman/bin/exh.mjs')].find(path => existsSync(path))
-if (!exh) throw new Error('Cannot find the exh CLI; pass --exh <path>.')
-const goldensRoot = resolve(process.env.EXH_GOLDENS_DIR || join(defaultHome, 'goldens'))
+// Strict: a mistyped option or scenario name must not quietly check less.
+const {mode, options} = (() => {
+  try {
+    const {positionals, values} = parseArgs({
+      allowPositionals: true,
+      options: {
+        only: {type: 'string'},
+        exh: {type: 'string'},
+        settle: {type: 'string', default: '0'},
+        force: {type: 'boolean', default: false},
+        against: {type: 'string'},
+      },
+    })
+    if (positionals.length !== 1) throw new Error('expected one mode')
+    return {mode: positionals[0]!, options: values}
+  } catch (error) {
+    return usage((error as Error).message)
+  }
+})()
+if (mode !== 'capture' && mode !== 'check') usage(`unknown mode "${mode}"`)
+
+const exh = options.exh ? resolve(options.exh) : join(repoRoot, 'apps/server/bin/exh.mjs')
+const settle = Number(options.settle)
+if (!(settle >= 0)) usage(`--settle needs milliseconds, not "${options.settle}"`)
+if (!existsSync(exh)) usage(`no exh CLI at ${exh}`)
+const userHome = join(homedir(), '.exhuman')
+const assets = resolve(
+  process.env.EXH_ASSETS_DIR || join(process.env.EXH_HOME ? resolve(process.env.EXH_HOME) : userHome, 'assets'),
+)
+if (!existsSync(join(assets, 'packages')))
+  usage(`no character assets at ${assets}; run \`exh setup\` or set EXH_ASSETS_DIR`)
+const goldensRoot = resolve(process.env.EXH_GOLDENS_DIR || join(userHome, 'goldens'))
 const spec = JSON.parse(readFileSync(join(here, 'scenarios.json'), 'utf8')) as Spec
-const only = option('only')?.split(',')
+const only = options.only?.split(',').map(name => name.trim())
+const unknown = only?.filter(name => !spec.scenarios.some(s => s.name === name)) ?? []
+if (unknown.length)
+  usage(
+    `unknown scenario ${unknown.map(n => `"${n}"`).join(', ')}; known: ${spec.scenarios.map(s => s.name).join(', ')}`,
+  )
 const scenarios = spec.scenarios.filter(s => !only || only.includes(s.name))
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
-function readDaemon(): DaemonFile | undefined {
-  try {
-    return JSON.parse(readFileSync(join(home, 'daemon.json'), 'utf8')) as DaemonFile
-  } catch {
-    return undefined
-  }
-}
-
-async function healthy(d: DaemonFile) {
-  try {
-    return (await fetch(`${d.url}/v1/health`, {signal: AbortSignal.timeout(2000)})).ok
-  } catch {
-    return false
-  }
-}
+const freePort = () =>
+  new Promise<number>((done, fail) => {
+    const server = createServer()
+    server.once('error', fail)
+    server.listen(0, '127.0.0.1', () => {
+      const {port} = server.address() as {port: number}
+      server.close(() => done(port))
+    })
+  })
 
 const pidAlive = (pid: number) => {
   try {
@@ -109,25 +138,40 @@ const pidAlive = (pid: number) => {
   }
 }
 
-async function stopDaemon() {
-  const d = readDaemon()
-  if (!d || !(await healthy(d))) return
-  console.error(`golden: stopping daemon pid ${d.pid} in ${home}`)
-  await fetch(`${d.url}/v1/shutdown`, {method: 'POST', headers: {authorization: `Bearer ${d.token}`}}).catch(() => {})
-  for (let i = 0; i < 150 && pidAlive(d.pid); i++) await sleep(200)
-}
-
-let startedHere = false
-
-async function startDaemon(): Promise<DaemonFile> {
-  const existing = readDaemon()
-  if (existing && (await healthy(existing))) return existing
-  startedHere = true
-  const result = spawnSync(process.execPath, [exh!, 'daemon.status'], {env: process.env, encoding: 'utf8'})
-  if (result.status !== 0) throw new Error(`exh daemon.status failed: ${result.stderr || result.stdout}`)
-  const d = readDaemon()
-  if (!d || !(await healthy(d))) throw new Error('The daemon did not start; see its log in EXH_HOME.')
-  return d
+/** Start a daemon from `exh` in a new home. Nothing it needs comes from a home that exists already. */
+async function startDaemon() {
+  const home = mkdtempSync(join(tmpdir(), 'exh-golden-home-'))
+  // A tree from before EXH_ASSETS_DIR reads <home>/assets; the link serves both.
+  symlinkSync(assets, join(home, 'assets'))
+  const env: NodeJS.ProcessEnv = {...process.env, EXH_HOME: home, EXH_ASSETS_DIR: assets}
+  // Settings of the caller's own daemon and sessions must not reach this one. The ports are
+  // passed explicitly because an older tree would take the shared 5880/5890 instead.
+  for (const name of ['EXH_SESSION', 'EXH_PACKAGES_ROOT', 'EXH_EPIC_ROOT', 'EXH_IMPORT_ROOT']) delete env[name]
+  env.EXH_PORT = String(await freePort())
+  env.EXH_VITE_PORT = String(await freePort())
+  const log = join(home, 'daemon.log')
+  const read = () => JSON.parse(readFileSync(join(home, 'daemon.json'), 'utf8')) as DaemonFile
+  let info: DaemonFile | undefined
+  const stop = async () => {
+    try {
+      info ??= read()
+      const {pid, url, token} = info
+      await fetch(`${url}/v1/shutdown`, {method: 'POST', headers: {authorization: `Bearer ${token}`}}).catch(() => {})
+      for (let i = 0; i < 150 && pidAlive(pid); i++) await sleep(200)
+      if (pidAlive(pid)) process.kill(pid)
+    } catch {
+      // It never started.
+    }
+    rmSync(home, {recursive: true, force: true})
+  }
+  const result = spawnSync(process.execPath, [exh, 'daemon.status'], {env, encoding: 'utf8'})
+  if (result.status !== 0) {
+    const tail = existsSync(log) ? readFileSync(log, 'utf8').slice(-2000) : ''
+    await stop()
+    throw new Error(`exh daemon.status failed: ${result.stderr || result.stdout}\n${tail}`)
+  }
+  info = read()
+  return {info, log, stop}
 }
 
 let daemon: DaemonFile
@@ -177,27 +221,6 @@ function normalize(value: unknown, ids = new Map<string, string>()): unknown {
   return value
 }
 
-/** Paths where a and b differ; numbers within `tolerance` count as equal. */
-function differences(a: unknown, b: unknown, tolerance = 0, path = '', out: string[] = []): string[] {
-  if (out.length >= 12) return out
-  if (typeof a === 'number' && typeof b === 'number') {
-    if (!(Math.abs(a - b) <= tolerance) && !(Number.isNaN(a) && Number.isNaN(b)))
-      out.push(`${path || '.'}: ${a} → ${b}`)
-    return out
-  }
-  if (typeof a !== typeof b || Array.isArray(a) !== Array.isArray(b) || (a === null) !== (b === null)) {
-    out.push(`${path || '.'}: ${JSON.stringify(a)?.slice(0, 80)} → ${JSON.stringify(b)?.slice(0, 80)}`)
-    return out
-  }
-  if (a && typeof a === 'object') {
-    const keys = new Set([...Object.keys(a), ...Object.keys(b as object)])
-    for (const key of keys) differences((a as any)[key], (b as any)[key], tolerance, `${path}.${key}`, out)
-    return out
-  }
-  if (a !== b) out.push(`${path || '.'}: ${JSON.stringify(a)?.slice(0, 80)} → ${JSON.stringify(b)?.slice(0, 80)}`)
-  return out
-}
-
 async function runScenarios(outDir: string) {
   mkdirSync(join(outDir, 'renders'), {recursive: true})
   mkdirSync(join(outDir, 'files'), {recursive: true})
@@ -214,6 +237,7 @@ async function runScenarios(outDir: string) {
     for (const [i, step] of scenario.steps.entries()) {
       timings[`${i}:${step.command}`] = (await call(step.command, session, step.input)).ms
     }
+    if (settle) await sleep(settle)
     for (const check of scenario.checks) {
       const [kind, arg] = check.split(':') as [string, string | undefined]
       if (kind === 'state') checks.state = normalize(await sessionState(session))
@@ -233,7 +257,7 @@ async function runScenarios(outDir: string) {
         const file = join(outDir, 'files', `${scenario.name}.glb`)
         const {ms} = await call('export', session, {format: 'glb', out: file, resolution: 512})
         timings.glb = ms
-        checks.glb = summarizeGlb(readFileSync(file))
+        checks.glb = normalize(summarizeGlb(readFileSync(file)))
       } else if (kind === 'project' || kind === 'reopen') {
         const file = join(outDir, 'files', `${scenario.name}.project`)
         if (kind === 'project' || !existsSync(file)) {
@@ -280,47 +304,53 @@ async function runScenarios(outDir: string) {
   return record
 }
 
-function compare(golden: Record<string, any>, current: Record<string, any>, goldenDir: string, runDir: string) {
-  const failures: string[] = []
-  const lines: string[] = []
-  for (const scenario of scenarios) {
-    const g = golden[scenario.name]
-    const c = current[scenario.name]
-    if (!g) {
-      failures.push(`${scenario.name}: no golden (capture first)`)
-      continue
-    }
-    for (const check of scenario.checks) {
-      const key = check
-      let result: string
-      if (check.startsWith('render:')) {
-        const a = decodePng(readFileSync(join(goldenDir, g.checks[key].file)))
-        const b = decodePng(readFileSync(join(runDir, c.checks[key].file)))
-        const d = diffPixels(a, b, TOLERANCE.pixelThreshold)
-        const ok = d.sameSize && d.over <= TOLERANCE.pixelShare && d.mean <= TOLERANCE.pixelMean
-        result = `${ok ? 'ok  ' : 'FAIL'} ${scenario.name} ${check}: ${(d.over * 100).toFixed(4)}% px over ${TOLERANCE.pixelThreshold}/255, mean ${d.mean.toFixed(4)}, max ${d.max}${g.checks[key].sha256 === c.checks[key].sha256 ? ' (identical bytes)' : ''}`
-        if (!ok) failures.push(result)
-      } else {
-        const tolerance = check === 'measure' || check === 'params' ? TOLERANCE.number : 0
-        const diff = differences(g.checks[check], c.checks[check], tolerance)
-        result = `${diff.length ? 'FAIL' : 'ok  '} ${scenario.name} ${check}${diff.length ? `\n       ${diff.join('\n       ')}` : ''}`
-        if (diff.length) failures.push(result)
-      }
-      lines.push(result)
-    }
-    const slow = Object.entries(c.timings as Record<string, number>)
-      .filter(([k, ms]) => g.timings?.[k] > 20 && ms > g.timings[k] * 1.25)
-      .map(([k, ms]) => `${k} ${g.timings[k]}→${ms} ms`)
-    if (slow.length) lines.push(`info ${scenario.name} slower than golden by >25%: ${slow.join(', ')}`)
+const git = (tree: string, ...args: string[]) => {
+  const result = spawnSync('git', args, {cwd: tree, encoding: 'utf8'})
+  if (result.status !== 0) throw new Error(`git ${args[0]} failed in ${tree}: ${result.stderr}`)
+  return result.stdout.trim()
+}
+
+function capture(goldenDir: string, runDir: string, record: Record<string, any>, meta: Record<string, unknown>) {
+  const manifest = join(goldenDir, 'manifest.json')
+  const previous = existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : undefined
+  const line = `${meta.commit}${meta.dirty ? ' + local changes' : ''} ${meta.at} ${scenarios.map(s => s.name).join(',')}\n`
+  if (only && previous) {
+    if (previous.format !== FORMAT) throw new Error(`${goldenDir} has an old format; capture all scenarios.`)
+    // Merge a partial capture into the existing baseline.
+    Object.assign(previous.scenarios, record)
+    previous.meta = {...previous.meta, updated: [...(previous.meta.updated ?? []), meta]}
+    cpSync(join(runDir, 'renders'), join(goldenDir, 'renders'), {recursive: true})
+    writeFileSync(manifest, JSON.stringify(previous, null, 2))
+    writeFileSync(join(goldenDir, 'COMMIT'), line, {flag: 'a'})
+  } else {
+    if (existsSync(goldenDir)) renameSync(goldenDir, `${goldenDir}.replaced-${String(meta.at).replace(/[:.]/g, '-')}`)
+    mkdirSync(goldenDir, {recursive: true})
+    cpSync(join(runDir, 'renders'), join(goldenDir, 'renders'), {recursive: true})
+    writeFileSync(manifest, JSON.stringify({format: FORMAT, meta, scenarios: record}, null, 2))
+    writeFileSync(join(goldenDir, 'COMMIT'), line)
   }
-  return {failures, lines}
+  console.log(`golden: captured ${scenarios.length} scenarios from ${meta.commit} into ${goldenDir}`)
 }
 
 async function main() {
+  // Record the tree whose CLI and engine run, which can differ from this harness's tree (--exh).
+  const tree = dirname(exh)
+  const commit = git(tree, 'rev-parse', 'HEAD')
+  const dirty = git(tree, 'status', '--porcelain') !== ''
+  if (mode === 'capture' && dirty && !options.force)
+    usage(
+      `${git(tree, 'rev-parse', '--show-toplevel')} has local changes, so a capture would not belong to a commit; commit them or pass --force`,
+    )
+
   const release = await acquireGpuLock(`golden ${mode} (${repoRoot})`)
+  const runDir = mkdtempSync(join(tmpdir(), `exh-golden-${mode}-`))
+  let server: Awaited<ReturnType<typeof startDaemon>> | undefined
+  const interrupted = () => void server?.stop().finally(() => process.exit(130))
+  process.once('SIGINT', interrupted)
+  process.once('SIGTERM', interrupted)
   try {
-    if (flag('fresh')) await stopDaemon()
-    daemon = await startDaemon()
+    server = await startDaemon()
+    daemon = server.info
     const status = (await call('daemon.status', undefined, {gpu: true})).result
     const gpu = status.gpu ?? {}
     if (!gpu.renderer) throw new Error(`GPU probe failed: ${JSON.stringify(gpu)}`)
@@ -329,21 +359,11 @@ async function main() {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '')
       .slice(0, 120)
-    const goldenDir = join(goldensRoot, key)
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-    const runDir = join(home, 'golden-runs', `${stamp}-${mode}`)
-    // Record the tree whose CLI and engine ran, which can differ from this harness's tree (--exh).
-    const tree = dirname(exh!)
-    const commit = spawnSync('git', ['rev-parse', 'HEAD'], {cwd: tree, encoding: 'utf8'}).stdout.trim()
-    const dirty =
-      spawnSync('git', ['status', '--porcelain', '--untracked-files=no'], {
-        cwd: tree,
-        encoding: 'utf8',
-      }).stdout.trim() !== ''
     console.error(
-      `golden: ${mode} on ${gpu.renderer} (${gpu.gpuMode}), tree ${commit}${dirty ? ' + local changes' : ''}`,
+      `golden: ${mode} on ${gpu.renderer} (${gpu.gpuMode}), tree ${commit}${dirty ? ' + local changes' : ''}, daemon pid ${daemon.pid}`,
     )
-    const record = await runScenarios(runDir)
+    // Stored and fresh results must have the same shape, so both go through JSON.
+    const record = JSON.parse(JSON.stringify(encodeNumbers(await runScenarios(runDir)))) as Record<string, any>
     const meta = {
       commit,
       dirty,
@@ -351,48 +371,47 @@ async function main() {
       gpuMode: gpu.gpuMode,
       at: new Date().toISOString(),
       exh,
-      scenarios: scenarios.map(s => s.name),
+      settle,
     }
-    writeFileSync(
-      join(runDir, 'manifest.json'),
-      JSON.stringify({meta, tolerance: TOLERANCE, scenarios: record}, null, 2),
-    )
+    writeFileSync(join(runDir, 'manifest.json'), JSON.stringify({format: FORMAT, meta, scenarios: record}, null, 2))
     if (mode === 'capture') {
-      if (only && existsSync(join(goldenDir, 'manifest.json'))) {
-        // Merge a partial capture into the existing baseline.
-        const previous = JSON.parse(readFileSync(join(goldenDir, 'manifest.json'), 'utf8'))
-        Object.assign(previous.scenarios, record)
-        previous.meta = {...previous.meta, updated: [...(previous.meta.updated ?? []), meta]}
-        cpSync(join(runDir, 'renders'), join(goldenDir, 'renders'), {recursive: true})
-        writeFileSync(join(goldenDir, 'manifest.json'), JSON.stringify(previous, null, 2))
-      } else {
-        if (existsSync(goldenDir)) renameSync(goldenDir, `${goldenDir}.replaced-${stamp}`)
-        mkdirSync(goldenDir, {recursive: true})
-        cpSync(join(runDir, 'renders'), join(goldenDir, 'renders'), {recursive: true})
-        writeFileSync(
-          join(goldenDir, 'manifest.json'),
-          JSON.stringify({meta, tolerance: TOLERANCE, scenarios: record}, null, 2),
-        )
-      }
-      console.log(`golden: captured ${scenarios.length} scenarios into ${goldenDir}`)
+      capture(join(goldensRoot, key), runDir, record, meta)
       return 0
     }
+    const goldenDir = join(goldensRoot, options.against ?? key)
     if (!existsSync(join(goldenDir, 'manifest.json'))) {
-      console.error(`golden: no goldens for this GPU at ${goldenDir}; run capture first.`)
+      console.error(`golden: no goldens at ${goldenDir}; run capture first.`)
       return 1
     }
     const golden = JSON.parse(readFileSync(join(goldenDir, 'manifest.json'), 'utf8'))
-    const {failures, lines} = compare(golden.scenarios, record, goldenDir, runDir)
-    console.log(lines.join('\n'))
+    if (golden.format !== FORMAT) {
+      console.error(
+        `golden: ${goldenDir} has format ${golden.format ?? 1}, this harness needs ${FORMAT}; capture again.`,
+      )
+      return 1
+    }
+    const exact = goldenDir === join(goldensRoot, key)
+    const results = scenarios.flatMap(({name, checks}) =>
+      compareScenario({name, checks, golden: golden.scenarios[name], current: record[name], goldenDir, runDir, exact}),
+    )
+    const failures = results.filter(r => !r.ok)
+    if (!results.length) throw new Error('nothing was compared')
+    console.log(results.map(r => `${r.ok ? 'ok  ' : 'FAIL'} ${r.text}`).join('\n'))
+    for (const {name} of scenarios) {
+      const slow = Object.entries(record[name].timings as Record<string, number>)
+        .filter(([k, ms]) => golden.scenarios[name]?.timings?.[k] > 20 && ms > golden.scenarios[name].timings[k] * 1.25)
+        .map(([k, ms]) => `${k} ${golden.scenarios[name].timings[k]}→${ms} ms`)
+      if (slow.length) console.log(`info ${name} slower than golden by >25%: ${slow.join(', ')}`)
+    }
     console.log(
-      `\ngolden: compared against ${goldenDir} (captured from ${golden.meta.commit}${golden.meta.dirty ? ' + local changes' : ''} at ${golden.meta.at})`,
+      `\ngolden: compared ${results.length} checks ${exact ? 'exactly' : 'with cross-GPU tolerance'} against ${goldenDir}, captured from:\n  ${readFileSync(join(goldenDir, 'COMMIT'), 'utf8').trim().split('\n').join('\n  ')}`,
     )
     console.log(`golden: this run is in ${runDir}`)
     console.log(failures.length ? `golden: FAIL, ${failures.length} check(s) differ` : 'golden: PASS')
     return failures.length ? 1 : 0
   } finally {
-    // Leave a daemon that was already running; stop the one this run started unless --keep.
-    if (startedHere && !flag('keep')) await stopDaemon()
+    if (server && existsSync(server.log)) copyFileSync(server.log, join(runDir, 'daemon.log'))
+    await server?.stop()
     release()
   }
 }

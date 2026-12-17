@@ -21,9 +21,11 @@ export default defineConfig({
   run: {
     tasks: {
       typecheck: 'vp run -r typecheck && tsc -p scripts',
-      test: {command: 'vp run -r test', cache: false},
+      test: {command: 'vp run test:scripts && vp run -r test', cache: false},
+      'test:scripts': live('vp test run --dir scripts/test'),
       'test:public': {
-        command: 'vp run --filter @exhuman/engine test:public && vp run --filter exhuman --filter @exhuman/web test',
+        command:
+          'vp run test:scripts && vp run --filter @exhuman/engine test:public && vp run --filter exhuman --filter @exhuman/web test',
         cache: false,
       },
       'test:exh': live('vp run --filter exhuman test:exh'),
