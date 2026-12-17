@@ -1,7 +1,7 @@
 // Typed command names and inputs, derived from the daemon's own command spec
-// (exhuman/src/commands/*). Type-only imports: nothing from the daemon is
+// (apps/server/src/commands/*). Type-only imports: nothing from the daemon is
 // bundled into the UI, but renaming a command or changing its input schema
-// breaks `npm run typecheck` here instead of failing at runtime.
+// breaks `vp run typecheck` here instead of failing at runtime.
 import type {z} from 'zod'
 import type {bodyCommands} from '../../../server/src/commands/body.ts'
 import type {clothingCommands} from '../../../server/src/commands/clothing.ts'

@@ -1,6 +1,6 @@
 // Hosts the unchanged Humanoit editor for headless sessions: one Vite server in
 // developer backend mode (it serves the private character files through the
-// upstream services/* middlewares, with no Companion pairing) and one shared
+// upstream packages/setup middlewares, with no Companion pairing) and one shared
 // Chrome process. Each session gets its own browser context and page.
 import {join} from 'node:path'
 import {applyAssetEnvironment, engineRoot, preferredPorts} from '../paths.ts'

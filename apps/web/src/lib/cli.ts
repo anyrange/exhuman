@@ -1,6 +1,6 @@
 // "Copy as CLI" and "copy as MCP call" for any command + input: the same call an
-// agent would make. Mirrors exhuman/src/argv.ts (positional args, key=value
-// assignments, --kebab-case flags) and exhuman/src/mcp.ts (tool names).
+// agent would make. Mirrors apps/server/src/argv.ts (positional args, key=value
+// assignments, --kebab-case flags) and apps/server/src/mcp.ts (tool names).
 import type {CommandInfo} from '../api/types.ts'
 
 const SAFE = /^[\w@%+=:,./-][\w@%+=:,./#-]*$/

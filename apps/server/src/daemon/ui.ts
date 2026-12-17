@@ -1,4 +1,4 @@
-// The daemon serves the web UI (exhuman/web, built to exhuman/web/dist) at its
+// The daemon serves the web UI (apps/web, built to apps/web/dist) at its
 // own origin and authenticates it with a cookie instead of the bearer token:
 //
 //   1. `exh ui` (which can read daemon.json) asks POST /v1/ui/code for a
@@ -120,7 +120,7 @@ export async function serveUi(req: IncomingMessage, res: ServerResponse, pathnam
     res.writeHead(503, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'})
     res.end(
       '<!doctype html><meta charset="utf-8"><title>exhuman</title><body style="font:15px system-ui;margin:3rem">' +
-        '<h1 style="font-size:20px">The exhuman web UI is not built</h1><p>Run <code>exh ui</code> (it builds on first use) or <code>npm run build:ui</code> in the exhuman checkout.</p>',
+        '<h1 style="font-size:20px">The exhuman web UI is not built</h1><p>Run <code>exh ui</code> (it builds on first use) or <code>vp run build</code> in the exhuman checkout.</p>',
     )
     return true
   }

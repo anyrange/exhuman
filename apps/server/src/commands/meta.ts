@@ -98,7 +98,7 @@ export const metaCommands = [
     mcp: false,
     summary: 'Download and convert the private character files on this computer (requires --accept-terms), or --check.',
     description: [
-      "Reuses Humanoit's verified publisher downloads and local converters (packages/setup): ~440 MB from Epic's CDN and",
+      "Uses verified publisher downloads and local converters (packages/setup): ~440 MB from Epic's CDN and",
       'raw.githubusercontent.com, plus a private Python 3.12 environment for conversion. Files stay under ~/.exhuman/assets',
       '(EXH_HOME). Interrupted downloads resume from the verified cache. Progress is printed to stderr.',
       '--optional also installs MediaPipe landmark models, the BodyParts3D skull atlas and the lip relief scan.',

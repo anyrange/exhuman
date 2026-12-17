@@ -1,5 +1,5 @@
 // `exh setup`: prepare the private character files on this computer by reusing
-// upstream's verified download and conversion pipeline (services/*). No browser,
+// upstream's verified download and conversion pipeline (packages/setup). No browser,
 // no Companion pairing. Progress goes to stderr; results are returned as data.
 import {mkdir, readFile} from 'node:fs/promises'
 import {join} from 'node:path'

@@ -34,7 +34,7 @@ tools (`exh mcp`) when they are connected, otherwise the CLI. Both share session
 - Several dependent edits: `exh run steps.json` (atomic; rolls back on any failure).
 - Deliver: `session.save --path out.exhuman`, `export glb --out out.glb`.
 
-## Speed (measured, see exhuman/bench/RESULTS.md)
+## Speed (measured, see bench/RESULTS.md)
 
 - Keep one session per character and keep working in it: opening a session loads the
   editor (~2.7 s warm, ~3.6 s with no daemon). Edits then cost 20–400 ms, reads a few ms.

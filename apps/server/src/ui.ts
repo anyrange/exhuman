@@ -32,7 +32,7 @@ export async function buildUi({quiet = false} = {}): Promise<void> {
     throw new ExhError(
       'setup_required',
       'The web UI is not built and Vite is not installed.',
-      'Run `npm ci` in the exhuman checkout (dev dependencies included), then `npm run build:ui`.',
+      'Run `vp install` in the exhuman checkout, then `vp run build`.',
     )
   }
   if (!quiet) process.stderr.write('Building the web UI (first run only)…\n')

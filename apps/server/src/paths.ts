@@ -1,6 +1,6 @@
 // Every file exhuman owns lives under one state root. Upstream services read
 // their roots from documented environment variables when they are first
-// imported, so applyAssetEnvironment() must run before importing services/*.
+// imported, so applyAssetEnvironment() must run before importing packages/setup.
 import {homedir} from 'node:os'
 import {join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'

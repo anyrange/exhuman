@@ -3,7 +3,7 @@
 
 const GUIDE = `# exhuman agent guide
 
-exhuman (\`exh\`) drives the Humanoit character editor headlessly: a daemon keeps the
+exhuman (\`exh\`) drives a 3D character engine headlessly: a daemon keeps the
 editor open in headless Chrome, and every command edits, inspects, renders or exports
 one named session. Everything you can do is listed by \`exh describe\`; this guide is
 the workflow.

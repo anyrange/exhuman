@@ -1,7 +1,7 @@
 # exhuman daemon API (v1)
 
 The `exh` CLI, `exh mcp` and the web UI (`exh ui`) all talk to one local daemon
-over loopback HTTP. This page is the contract; `exhuman/src/daemon/server.ts` is
+over loopback HTTP. This page is the contract; `apps/server/src/daemon/server.ts` is
 the implementation.
 
 ## Finding and starting the daemon
@@ -86,7 +86,7 @@ Non-2xx responses carry `{"error": {"code", "message", "hint"?, "details"?}}`.
 `{"ok": true, "api": 1, "pid": 90509}`
 
 ### `GET /` and `/assets/*`
-The web UI (`exhuman/web`, built into `exhuman/web/dist` by `npm run build:ui`
+The web UI (`apps/web`, built into `apps/web/dist` by `vp run build`
 or on demand by `exh ui`). These static files need no auth; everything they do
 goes through the routes below. Without a build the daemon answers 503 with a
 hint to run `exh ui`.
