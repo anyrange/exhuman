@@ -44,7 +44,8 @@
     "test:exh": "node --test --test-concurrency=1 exhuman/test/integration/*.test.ts",
     "exh": "node exhuman/bin/exh.mjs",
     "build:ui": "vite build --config exhuman/web/vite.config.mjs",
-    "test:ui": "node --test --test-concurrency=1 exhuman/test/integration/ui.test.ts"
+    "test:ui": "node --test --test-concurrency=1 exhuman/test/integration/ui.test.ts",
+    "bench": "node exhuman/bench/run.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
