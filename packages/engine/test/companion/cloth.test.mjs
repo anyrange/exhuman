@@ -70,7 +70,7 @@ test('only an attached explicit preview can prompt, and worker cancellation dism
   assert.ok(owner.signal.aborted)
 })
 
-// COMPANION_BROWSER=1 node --test tests/companion/cloth.test.mjs
+// COMPANION_BROWSER=1 node --test test/companion/cloth.test.mjs
 // Real worker, bridge, NDJSON response stream, locks and IndexedDB. The
 // connection and one-particle native results are synthetic.
 if(process.env.COMPANION_BROWSER==='1')test('web cloth misses resume after pairing and hits need no connection',{timeout:30000},async t=>{

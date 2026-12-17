@@ -12,7 +12,7 @@ test('notice checks allow CRLF but still detect changed text',()=>{
 
 test('generated notices match installed runtime packages and scoped license',()=>{
   for(const [file,expected] of Object.entries(notices())){
-    assert.ok(sameNotice(read('public/licenses/'+file),expected),file+' is stale. Run npm run licenses:generate.')
+    assert.ok(sameNotice(read('public/licenses/'+file),expected),file+' is stale. Run vp run licenses:generate.')
   }
   const deps=read('public/licenses/Dependencies.txt')
   for(const pkg of Object.keys(JSON.parse(read('package.json')).dependencies)){

@@ -1,5 +1,5 @@
 // Offline consistency check for historical production records and live pins.
-// Run with node services/character/verify.mjs. No private installation needed.
+// Run with node packages/setup/character/verify.mjs. No private installation needed.
 import assert from 'node:assert/strict'
 import {posix} from 'node:path'
 import catalog from './provenance.json' with {type:'json'}
