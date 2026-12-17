@@ -25,3 +25,13 @@ export const dockAtom = Atom.make<DockState>({
 }).pipe(Atom.keepAlive);
 
 export const exportOpenAtom = Atom.make(false).pipe(Atom.keepAlive);
+
+export type SessionDialog =
+  | { readonly _tag: "Open"; readonly name?: string | undefined }
+  | { readonly _tag: "Save"; readonly session: string }
+  | { readonly _tag: "Reset"; readonly session: string; readonly preset: string }
+  | { readonly _tag: "Delete"; readonly session: string };
+
+export const sessionDialogAtom = Atom.make<SessionDialog | undefined>(undefined).pipe(
+  Atom.keepAlive,
+);

@@ -248,7 +248,10 @@ export const reduceEvent = (log: EventLog, event: DaemonEvent): EventLog => {
         repeats: 1,
       };
       const touchesSnapshots = event.ok && event.command.startsWith("snapshot.");
-      const touchesSessions = event.ok && event.command.startsWith("session.") && !event.readOnly;
+      const touchesSessions =
+        event.ok &&
+        event.command.startsWith("session.") &&
+        (!event.readOnly || WRITES.has(event.command));
       return {
         ...log,
         seq,

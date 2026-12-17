@@ -1,4 +1,4 @@
-import { useAtom, useAtomSet } from "@effect/atom-react";
+import { useAtom } from "@effect/atom-react";
 import {
   ExportFormat,
   exportCommand,
@@ -6,13 +6,13 @@ import {
   type CommandInput,
   type CommandOutput,
 } from "@exhuman/contracts";
-import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import { AsyncResult } from "effect/reactivity";
 import * as Schema from "effect/Schema";
-import { Download, PackageOpen } from "lucide-react";
+import { PackageOpen } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ErrorCallout } from "~/components/common/ErrorCallout";
+import { SavedFile } from "~/components/common/SavedFile";
 import { labelOf, useCatalog } from "~/components/inspector/catalog";
 import { CatalogNotice } from "~/components/inspector/CatalogNotice";
 import { Hint } from "~/components/inspector/Feedback";
@@ -32,74 +32,16 @@ import { Spinner } from "~/components/ui/spinner";
 import { cliLine } from "~/forms/values";
 import { failureOf, useCommand, useQuery } from "~/hooks/useCommand";
 import { describeError, errorMessage, type ClientError } from "~/rpc/errors";
-import { readFile } from "~/rpc/files";
-import { exhRuntime } from "~/state/runtime";
 import { exportOpenAtom } from "~/state/ui";
 import { exportInput, glbLine, hasRig, isTextured, saysUnavailable } from "./exportForm";
 
 type ExportOutput = CommandOutput<"export">;
 
-const downloadAtom = exhRuntime.fn(readFile, { concurrent: true });
-
 const isFormat = Schema.is(ExportFormat);
 
-const formatBytes = (bytes: number) =>
-  bytes < 1024
-    ? `${bytes} B`
-    : bytes < 1024 * 1024
-      ? `${(bytes / 1024).toFixed(1)} KB`
-      : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-
 function ExportResult({ output }: { readonly output: ExportOutput }) {
-  const download = useAtomSet(downloadAtom, { mode: "promiseExit" });
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string | undefined>(undefined);
-  const summary = glbLine(output.glb);
-
-  const save = async () => {
-    setBusy(true);
-    setFailed(undefined);
-    const exit = await download(output.path);
-    setBusy(false);
-    if (Exit.isFailure(exit)) {
-      const error = Cause.squash(exit.cause);
-      setFailed(
-        `The exported file could not be read${error instanceof Error ? `: ${errorMessage(error)}` : "."}`,
-      );
-      return;
-    }
-    const url = URL.createObjectURL(exit.value.blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = exit.value.header.name;
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
   return (
-    <div
-      role="status"
-      data-export-result
-      className="flex flex-col gap-2.5 rounded-md border bg-background p-3 text-xs"
-    >
-      <div className="flex items-center gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <code className="font-mono text-2xs break-all">{output.path}</code>
-          <span className="text-2xs text-muted-foreground">
-            {formatBytes(output.bytes)}
-            {summary !== undefined ? `, ${summary}` : ""}
-          </span>
-        </div>
-        <Button size="sm" onClick={() => void save()} disabled={busy}>
-          {busy ? <Spinner data-icon="inline-start" /> : <Download data-icon="inline-start" />}
-          Download
-        </Button>
-      </div>
-      {failed !== undefined ? (
-        <p role="alert" className="text-2xs text-destructive">
-          {failed}
-        </p>
-      ) : null}
+    <SavedFile path={output.path} bytes={output.bytes} detail={glbLine(output.glb)}>
       {output.notices.length > 0 ? (
         <div className="flex flex-col gap-1 border-t pt-2 text-2xs leading-snug">
           <h3 className="font-medium">Licence notice. Keep it with the file.</h3>
@@ -110,7 +52,7 @@ function ExportResult({ output }: { readonly output: ExportOutput }) {
           ))}
         </div>
       ) : null}
-    </div>
+    </SavedFile>
   );
 }
 

@@ -1,8 +1,8 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useRouterState } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
-import { useState, type ReactNode } from "react";
+import { lazy, type ReactNode } from "react";
 import { Viewport } from "~/components/viewport/Viewport";
 import { Dock } from "~/components/dock/Dock";
 import { Button } from "~/components/ui/button";
@@ -16,12 +16,18 @@ import {
 import { Spinner } from "~/components/ui/spinner";
 import { useCommand } from "~/hooks/useCommand";
 import { sessionInfoAtom } from "~/state/daemon";
-import { CommandPalette } from "./CommandPalette";
-import { ExportDialog } from "./ExportDialog";
+import { exportOpenAtom, paletteAtom, sessionDialogAtom } from "~/state/ui";
+import { Deferred } from "./Deferred";
 import { Rail } from "./Rail";
-import { OpenSessionDialog } from "./SessionSwitcher";
 import { TopBar } from "./TopBar";
 import { useShortcuts } from "./useShortcuts";
+
+const CommandPalette = lazy(() =>
+  import("./CommandPalette").then((module) => ({ default: module.CommandPalette })),
+);
+const ExportDialog = lazy(() =>
+  import("./ExportDialog").then((module) => ({ default: module.ExportDialog })),
+);
 
 function NotLive({
   session,
@@ -31,7 +37,7 @@ function NotLive({
   readonly status: string | undefined;
 }) {
   const { invoke, pending } = useCommand("resume");
-  const [opening, setOpening] = useState(false);
+  const setDialog = useAtomSet(sessionDialogAtom);
   const missing = status === undefined;
   return (
     <Empty className="col-span-2 border-0">
@@ -41,14 +47,14 @@ function NotLive({
         </EmptyTitle>
         <EmptyDescription>
           {missing
-            ? "Open a new character, or pick another session from the switcher."
+            ? "Start one with this name, or pick another session from the switcher."
             : "Its journal is kept on disk. Resume it to load the character in the editor again."}
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         {missing ? (
-          <Button size="sm" onClick={() => setOpening(true)}>
-            Open session
+          <Button size="sm" onClick={() => setDialog({ _tag: "Open", name: session })}>
+            New session
           </Button>
         ) : (
           <Button
@@ -61,7 +67,6 @@ function NotLive({
           </Button>
         )}
       </EmptyContent>
-      <OpenSessionDialog open={opening} onOpenChange={setOpening} />
     </Empty>
   );
 }
@@ -81,12 +86,14 @@ export function AppShell({
   const status = AsyncResult.isSuccess(info) ? info.value.status : undefined;
   const live = status === "ready";
   const missing = AsyncResult.isFailure(info) && Cause.squash(info.cause) instanceof Error;
+  const palette = useAtomValue(paletteAtom);
+  const exporting = useAtomValue(exportOpenAtom);
   useShortcuts(session, live);
 
   return (
     <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-background text-foreground">
       <TopBar session={session} />
-      <div className="grid min-h-0 grid-cols-[3.5rem_clamp(20rem,23vw,30rem)_minmax(0,1fr)]">
+      <div className="grid min-h-0 grid-cols-[3.5rem_clamp(22rem,26vw,30rem)_minmax(0,1fr)]">
         <Rail session={session} active={section} />
         {live ? (
           <>
@@ -106,8 +113,14 @@ export function AppShell({
           <NotLive session={session} status={missing ? undefined : status} />
         )}
       </div>
-      <CommandPalette session={live ? session : undefined} />
-      {live ? <ExportDialog session={session} /> : null}
+      <Deferred open={palette.open}>
+        <CommandPalette session={live ? session : undefined} />
+      </Deferred>
+      {live ? (
+        <Deferred open={exporting}>
+          <ExportDialog session={session} />
+        </Deferred>
+      ) : null}
     </div>
   );
 }

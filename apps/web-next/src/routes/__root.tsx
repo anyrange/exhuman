@@ -11,6 +11,7 @@ import {
 } from "~/components/ui/empty";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { applyTheme, themeAtom } from "~/lib/theme";
+import { SessionDialogHost } from "~/shell/session/SessionDialogHost";
 import { Toasts } from "~/shell/Toasts";
 
 function ThemeSync() {
@@ -31,6 +32,7 @@ function RootLayout() {
     <TooltipProvider delay={400}>
       <ThemeSync />
       <Outlet />
+      <SessionDialogHost />
       <Toasts />
     </TooltipProvider>
   );
