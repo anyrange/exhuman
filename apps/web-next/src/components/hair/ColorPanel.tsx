@@ -1,52 +1,43 @@
-import { useCommand } from "~/hooks/useCommand";
-import { PanelGroup } from "~/shell/SectionPanel";
-import { ColorField } from "./controls/ColorField";
-import type { Sync } from "./controls/useConfirmedValue";
-import type { Touched } from "./controls/useTouched";
+import { call, useSend } from "~/components/inspector/calls";
+import { ColorRow } from "~/components/inspector/ColorRow";
+import { ControlGroup } from "~/components/inspector/ControlGroup";
+import type { Touched } from "~/components/inspector/touched";
 import { HAIR_SWATCHES, type HairParams } from "./hair";
 
 export function ColorPanel({
   params,
   color,
-  session,
-  sync,
   touched,
 }: {
   readonly params: HairParams;
   readonly color: string;
-  readonly session: string;
-  readonly sync: Sync;
   readonly touched: Touched;
 }) {
-  const { invoke } = useCommand("hair:color");
+  const send = useSend("hair:color");
   return (
-    <PanelGroup title="Color">
-      <ColorField
-        name="hair.color"
+    <ControlGroup title="Color" touched={touched.at("color", "rootColor")}>
+      <ColorRow
+        id="color"
         label="Hair"
+        name="Hair color"
         value={color}
         swatches={HAIR_SWATCHES}
-        sync={sync}
         touched={touched.at("color")}
-        send={(next, coalesce) =>
-          invoke("hair.color", { color: next }, { session, quiet: true, coalesce })
-        }
+        send={(next, coalesce) => send(call("hair.color", { color: next }), coalesce)}
       />
       {params.groom.length > 0 ? (
-        <ColorField
-          name="hair.rootColor"
+        <ColorRow
+          id="rootColor"
           label="Roots"
+          name="Root color"
           value={params.rootColor}
           unset="default"
           swatches={HAIR_SWATCHES}
           reset={{ color, label: "Match the hair color" }}
-          sync={sync}
           touched={touched.at("rootColor")}
-          send={(rootColor, coalesce) =>
-            invoke("hair.color", { color, rootColor }, { session, quiet: true, coalesce })
-          }
+          send={(rootColor, coalesce) => send(call("hair.color", { color, rootColor }), coalesce)}
         />
       ) : null}
-    </PanelGroup>
+    </ControlGroup>
   );
 }

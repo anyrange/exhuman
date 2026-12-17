@@ -1,59 +1,80 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
-import { useQuery } from "~/hooks/useCommand";
-import { PlaceholderRows, SectionPanel } from "~/shell/SectionPanel";
-import { outsideBySectionAtom, revisionAtom } from "~/state/events";
+import { useMemo, useState } from "react";
+import { flushSync } from "react-dom";
+import { SectionControls, SectionFrame } from "~/components/inspector/SectionFrame";
+import { useSectionRead } from "~/components/inspector/scope";
+import { joinTouched, useTouched } from "~/components/inspector/touched";
+import { outsideBySectionAtom } from "~/state/events";
 import { BrowsPanel } from "./BrowsPanel";
 import { ColorPanel } from "./ColorPanel";
-import { OutsideNote } from "./controls/OutsideNote";
-import { SectionFailure } from "./controls/SectionFailure";
-import { useTouched } from "./controls/useTouched";
 import { GroomPanel } from "./GroomPanel";
-import { changeLabels, hairValues, styleName, type HairParams } from "./hair";
-import { LashesPanel } from "./LashesPanel";
+import {
+  changeLabels,
+  hairValues,
+  LASH_DYE,
+  styleName,
+  ZONES,
+  type HairParams,
+  type Zone,
+} from "./hair";
+import { lashDye, LashesPanel } from "./LashesPanel";
 import { StyleLibrary } from "./StyleLibrary";
+
+const LOOK = { path: "look", depth: 3 };
 
 function HairContent({
   params,
   session,
-  synced,
 }: {
   readonly params: HairParams;
   readonly session: string;
-  readonly synced: boolean;
 }) {
-  const revision = useAtomValue(revisionAtom(session));
   const outside = useAtomValue(outsideBySectionAtom(session)).hair;
-  const values = hairValues(params);
-  const touched = useTouched(values, JSON.stringify(values), outside);
-  const shared = { params, session, sync: { revision, synced }, touched };
+  const look = useSectionRead("state.get", LOOK, session);
+  const dye = look.output === undefined ? undefined : lashDye(look.output.value);
+  const touched = joinTouched(
+    useTouched(
+      useMemo(() => hairValues(params), [params]),
+      outside,
+    ),
+    useTouched(
+      useMemo(() => ({ [LASH_DYE]: dye ?? null }), [dye]),
+      outside,
+    ),
+  );
+  const [zone, setZone] = useState<Zone>("all");
+  const shared = { params, touched };
   return (
-    <>
-      {outside !== undefined ? (
-        <OutsideNote change={outside} names={changeLabels(touched.keys)} />
-      ) : null}
-      <StyleLibrary params={params} session={session} touched={touched.at("style")} />
+    <SectionControls
+      outside={outside}
+      touched={touched}
+      names={changeLabels(touched.latest)}
+      onReveal={(reveal, key) => {
+        const [area, part] = key.split(".");
+        const next = ZONES.find((entry) => entry.id === part)?.id;
+        if (area === "groom" && next !== undefined) flushSync(() => setZone(next));
+        reveal();
+      }}
+    >
+      <StyleLibrary params={params} touched={touched.at("style")} />
       {params.color !== null ? <ColorPanel {...shared} color={params.color} /> : null}
-      {params.groom.length > 0 ? <GroomPanel {...shared} /> : null}
+      {params.groom.length > 0 ? <GroomPanel {...shared} zone={zone} onZone={setZone} /> : null}
       <BrowsPanel {...shared} />
-      <LashesPanel {...shared} />
-    </>
+      <LashesPanel {...shared} dye={{ color: dye, confirmed: look.confirmed, session }} />
+    </SectionControls>
   );
 }
 
 export function HairSection({ session }: { readonly session: string }) {
-  const result = useQuery("hair.params", {}, session);
-  if (AsyncResult.isFailure(result)) {
-    return <SectionFailure sectionId="hair" title="Hair" session={session} cause={result.cause} />;
-  }
-  const params = AsyncResult.isSuccess(result) ? result.value.output : undefined;
+  const read = useSectionRead("hair.params", {}, session);
   return (
-    <SectionPanel title="Hair" meta={params !== undefined ? styleName(params) : undefined}>
-      {params === undefined ? (
-        <PlaceholderRows count={8} />
-      ) : (
-        <HairContent params={params} session={session} synced={!AsyncResult.isWaiting(result)} />
-      )}
-    </SectionPanel>
+    <SectionFrame
+      sectionId="hair"
+      session={session}
+      read={read}
+      meta={read.output === undefined ? undefined : styleName(read.output)}
+    >
+      {read.output !== undefined ? <HairContent params={read.output} session={session} /> : null}
+    </SectionFrame>
   );
 }

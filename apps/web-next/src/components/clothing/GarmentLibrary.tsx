@@ -1,86 +1,58 @@
 import type { WornGarment } from "@exhuman/contracts";
-import { EyeOff, Search } from "lucide-react";
+import { EyeOff } from "lucide-react";
 import { useState } from "react";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
-import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
-import { CatalogNotice } from "~/components/hair/controls/CatalogNotice";
-import type { Catalog } from "~/components/hair/controls/catalog";
-import { OptionTile } from "~/components/hair/controls/OptionTile";
-import { ControlError } from "~/components/hair/controls/TouchMark";
-import { useAction } from "~/components/hair/controls/useAction";
+import { call } from "~/components/inspector/calls";
+import type { Catalog } from "~/components/inspector/catalog";
+import { CatalogNotice } from "~/components/inspector/CatalogNotice";
+import { ControlGroup } from "~/components/inspector/ControlGroup";
+import { Hint, ProblemText } from "~/components/inspector/Feedback";
+import { OptionGrid } from "~/components/inspector/OptionGrid";
+import { FilterChips, SearchField } from "~/components/inspector/Toolbar";
+import { useAction } from "~/components/inspector/useAction";
 import { byCategory, CATEGORIES, filterGarments, type Category, type Garment } from "./clothing";
 import { GarmentPicture } from "./GarmentPicture";
 
-const FILTERS = ["All", ...CATEGORIES] as const;
+const FILTERS = CATEGORIES.map((name) => ({ name }));
 
 export function GarmentLibrary({
   garments,
   items,
-  session,
   onOpenWorn,
 }: {
   readonly garments: Catalog<Garment>;
   readonly items: ReadonlyArray<WornGarment>;
-  readonly session: string;
   readonly onOpenWorn: (id: string) => void;
 }) {
-  const action = useAction("clothing:add", session);
-  const [chosen, setChosen] = useState<string | undefined>(undefined);
+  const action = useAction("clothing:add");
   const [added, setAdded] = useState<
     | { readonly id: string; readonly name: string; readonly hidden: ReadonlyArray<string> }
     | undefined
   >(undefined);
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState<Category | "All">("All");
-  const groups = byCategory(filterGarments(garments.rows, search, category));
+  const [category, setCategory] = useState<Category | undefined>(undefined);
+  const groups = byCategory(filterGarments(garments.rows, search, category ?? "All"));
   const note = items.some((item) => item.id === added?.id) ? added : undefined;
+  const wornAs = (garment: string) => items.find((item) => item.preset === garment);
 
-  const add = async (garment: Garment) => {
-    if (action.pending) return;
-    setChosen(garment.id);
+  const choose = async (garment: string) => {
+    const worn = wornAs(garment);
+    if (worn !== undefined) return onOpenWorn(worn.id);
+    if (action.pending !== undefined) return;
     setAdded(undefined);
-    const exit = await action.run("clothing.add", { garment: garment.id });
+    const exit = await action.run(call("clothing.add", { garment }), garment);
     if (exit._tag === "Success") setAdded(exit.value.output);
   };
 
   return (
-    <section className="flex flex-col" aria-label="Library">
-      <div className="sticky top-0 z-10 flex flex-col gap-1.5 border-b bg-card px-3 pt-2.5 pb-2">
-        <h2 className="flex items-baseline gap-2 text-xs font-semibold">
-          Library
-          <span className="text-2xs font-normal text-muted-foreground">
-            {garments.rows.length} pieces
-          </span>
-        </h2>
-        <InputGroup>
-          <InputGroupAddon>
-            <Search />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            aria-label="Find a garment"
-            placeholder="Find a garment"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </InputGroup>
-        <ToggleGroup
-          size="sm"
-          spacing={0}
-          aria-label="Garment category"
-          className="-mx-1 flex-wrap"
-          value={[category]}
-          onValueChange={([next]) => {
-            const picked = FILTERS.find((entry) => entry === next);
-            if (picked !== undefined) setCategory(picked);
-          }}
-        >
-          {FILTERS.map((entry) => (
-            <ToggleGroupItem key={entry} value={entry} className="rounded-sm px-1.5">
-              {entry}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+    <ControlGroup title="Library" meta={`${garments.rows.length} pieces`}>
+      <div className="sticky top-0 z-10 -mx-3 flex flex-col gap-1.5 border-b bg-card px-3 pt-1 pb-2">
+        <SearchField label="Find a garment" value={search} onSearch={setSearch} />
+        <FilterChips
+          label="Garment category"
+          filters={FILTERS}
+          value={category}
+          onFilter={(next) => setCategory(CATEGORIES.find((entry) => entry === next))}
+        />
         {note !== undefined ? (
           <p role="status" className="text-2xs text-muted-foreground">
             <span className="text-foreground">{note.name}</span> added
@@ -96,51 +68,42 @@ export function GarmentLibrary({
             </button>
           </p>
         ) : null}
-        <ControlError message={action.error} />
+        <ProblemText problem={action.problem} />
       </div>
-      <div className="flex flex-col gap-3 px-3 pt-2.5">
+      <div className="flex flex-col gap-2 pt-2">
         <CatalogNotice catalog={garments} what="garments" />
         {groups.map((group) => (
-          <div
-            key={group.category}
-            role="group"
-            aria-label={group.category}
-            className="flex flex-col gap-1.5"
-          >
-            {category === "All" ? (
-              <p className="text-2xs text-muted-foreground">{group.category}</p>
-            ) : null}
-            <div className="grid grid-cols-3 gap-1.5">
-              {group.garments.map((garment) => {
-                const worn = items.find((item) => item.preset === garment.id);
-                return (
-                  <OptionTile
-                    key={garment.id}
-                    label={garment.name}
-                    title={
-                      worn === undefined ? `Add ${garment.name}` : `Worn. Adjust ${garment.name}`
-                    }
-                    picture={<GarmentPicture garment={garment} color={worn?.color ?? undefined} />}
-                    pictureClassName="aspect-[5/4] p-1.5"
-                    selected={worn?.visible === true}
-                    mark={worn?.visible === false ? <EyeOff /> : undefined}
-                    pending={action.pending && chosen === garment.id}
-                    onSelect={() => {
-                      if (worn === undefined) void add(garment);
-                      else onOpenWorn(worn.id);
-                    }}
-                  />
-                );
+          <div key={group.category} className="flex flex-col gap-1">
+            {category === undefined ? <p className="text-2xs">{group.category}</p> : null}
+            <OptionGrid
+              label={group.category}
+              columns={3}
+              picture="garment"
+              options={group.garments.map((garment) => {
+                const worn = wornAs(garment.id);
+                return {
+                  id: garment.id,
+                  label: garment.name,
+                  title:
+                    worn === undefined ? `Add ${garment.name}` : `Worn. Adjust ${garment.name}`,
+                  picture: <GarmentPicture garment={garment} color={worn?.color ?? undefined} />,
+                  mark: worn?.visible === false ? <EyeOff /> : undefined,
+                };
               })}
-            </div>
+              value={new Set(items.flatMap((item) => (item.visible ? (item.preset ?? []) : [])))}
+              pending={action.pending}
+              disabled={action.problem?.unavailable === true}
+              onSelect={(garment) => void choose(garment)}
+            />
           </div>
         ))}
         {garments.rows.length > 0 && groups.length === 0 ? (
-          <p className="text-2xs text-muted-foreground">
-            Nothing matches “{search}”{category === "All" ? "" : ` in ${category.toLowerCase()}`}.
-          </p>
+          <Hint>
+            Nothing matches “{search.trim()}”
+            {category === undefined ? "" : ` in ${category.toLowerCase()}`}.
+          </Hint>
         ) : null}
       </div>
-    </section>
+    </ControlGroup>
   );
 }

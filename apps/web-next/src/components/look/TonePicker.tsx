@@ -1,26 +1,16 @@
-import { OptionGrid } from "~/components/face/controls/OptionGrid";
-import type { Pick } from "~/components/face/controls/steps";
-import { call, useAction } from "~/components/face/controls/useControl";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
-import { cn } from "~/lib/utils";
 import type { SkinParams } from "@exhuman/contracts";
+import { call } from "~/components/inspector/calls";
+import { ProblemText } from "~/components/inspector/Feedback";
+import { OptionGrid } from "~/components/inspector/OptionGrid";
+import { SelectRow } from "~/components/inspector/SelectRow";
+import type { Pick } from "~/components/inspector/steps";
+import { useAction } from "~/components/inspector/useAction";
+import { cn } from "~/lib/utils";
 
-export function ToneSwatches({
-  skin,
-  session,
-}: {
-  readonly skin: SkinParams;
-  readonly session: string;
-}) {
-  const { run, error } = useAction("look:tone-swatch", session);
+export function ToneSwatches({ skin }: { readonly skin: SkinParams }) {
+  const action = useAction("skin:tone-swatch");
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1 py-0.5">
       <div
         role="group"
         aria-label="Skin tone"
@@ -36,7 +26,8 @@ export function ToneSwatches({
               aria-label={`Tone ${index + 1}, ${hex}`}
               title={`Tone ${index + 1}, ${hex}`}
               aria-pressed={active}
-              onClick={() => void run(call("skin.set", { tone: index }))}
+              disabled={action.problem?.unavailable === true}
+              onClick={() => void action.run(call("skin.set", { tone: index }), hex)}
               className={cn(
                 "relative outline-none first:rounded-l-sm last:rounded-r-sm hover:z-10 hover:scale-y-115 focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring",
                 active &&
@@ -47,11 +38,7 @@ export function ToneSwatches({
           );
         })}
       </div>
-      {error !== undefined ? (
-        <p role="alert" className="text-2xs text-destructive">
-          {error}
-        </p>
-      ) : null}
+      <ProblemText problem={action.problem} />
     </div>
   );
 }
@@ -59,24 +46,22 @@ export function ToneSwatches({
 export function FinishPicker({
   finishes,
   current,
-  session,
 }: {
   readonly finishes: ReadonlyArray<string>;
   readonly current: Pick | undefined;
-  readonly session: string;
 }) {
-  const { run, error } = useAction("look:finish", session);
+  const action = useAction("skin:finish");
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1 py-1">
       <span className="text-xs">Finish</span>
       <OptionGrid
         label="Finish"
-        columns={4}
-        options={finishes.map((id) => ({ id, name: id, label: id }))}
-        selected={finishes.find((id) => id === current?.id)}
+        options={finishes.map((id) => ({ id, label: id }))}
+        value={finishes.find((id) => id === current?.id)}
         adjusted={current?.adjusted ?? false}
-        error={error}
-        onPick={(finish) => void run(call("skin.set", { finish }))}
+        pending={action.pending}
+        problem={action.problem}
+        onSelect={(finish) => void action.run(call("skin.set", { finish }), finish)}
       />
     </div>
   );
@@ -84,48 +69,22 @@ export function FinishPicker({
 
 export function SurfacePicker({
   skin,
-  session,
+  touched,
 }: {
   readonly skin: SkinParams;
-  readonly session: string;
+  readonly touched: number | undefined;
 }) {
-  const { run, error } = useAction("look:surface", session);
+  const action = useAction("skin:library");
   return (
-    <div className="flex flex-col gap-1" data-control="skin:library">
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-2">
-        <label htmlFor="look-surface" className="text-xs">
-          Surface
-        </label>
-        <Select
-          items={skin.libraries}
-          value={skin.library}
-          onValueChange={(library) => {
-            if (library !== null && library !== skin.library) {
-              void run(call("skin.set", { library }));
-            }
-          }}
-        >
-          <SelectTrigger
-            id="look-surface"
-            aria-invalid={error !== undefined || undefined}
-            className="w-full"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.entries(skin.libraries).map(([id, label]) => (
-              <SelectItem key={id} value={id}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      {error !== undefined ? (
-        <p role="alert" className="text-2xs text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <SelectRow
+      id="skin:library"
+      label="Surface"
+      options={Object.entries(skin.libraries).map(([id, label]) => ({ id, label }))}
+      value={skin.library}
+      disabled={action.pending !== undefined}
+      problem={action.problem}
+      touched={touched}
+      onSelect={(library) => void action.run(call("skin.set", { library }), library)}
+    />
   );
 }

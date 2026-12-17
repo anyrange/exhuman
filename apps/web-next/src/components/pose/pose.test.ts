@@ -3,15 +3,14 @@ import * as Result from "effect/Result";
 import { describe, expect, it } from "vite-plus/test";
 import type { ActivityEntry } from "~/state/eventLog";
 import { FIGURES, figurePoints } from "./figure";
+import { digitValue, setKeys } from "~/components/digits/digits";
 import { playbackOf } from "./playback";
-import { changedNames } from "./PoseSection";
 import {
   activePreset,
   adjustedJoints,
+  changedNames,
   decodePoseState,
-  digitValue,
   hasAdjustments,
-  setCount,
   withAxis,
 } from "./state";
 
@@ -25,6 +24,8 @@ const raw = {
   digits: { grip: 40, left: {}, right: { grip: 0 } },
   look: "<12 keys>",
 };
+
+const HAND_KEYS = HAND_CONTROLS.map((control) => control.key);
 
 describe("pose state", () => {
   it("decodes the pruned editor state and ignores the rest of it", () => {
@@ -44,8 +45,8 @@ describe("pose state", () => {
     expect(digitValue(digits, "left", "grip")).toBe(40);
     expect(digitValue(digits, "right", "grip")).toBe(0);
     expect(digitValue(digits, "left", "pinch")).toBe(0);
-    expect(setCount(digits, "both", HAND_CONTROLS)).toBe(1);
-    expect(setCount(digits, "right", HAND_CONTROLS)).toBe(0);
+    expect(setKeys(digits, "both", HAND_KEYS)).toEqual(["grip"]);
+    expect(setKeys(digits, "right", HAND_KEYS)).toEqual([]);
   });
 
   it("recognises every hand preset from its values", () => {
@@ -86,6 +87,7 @@ const entry = (
   changed: [],
   diff: [],
   revision: undefined,
+  coalesce: undefined,
   repeats: 1,
   ...rest,
 });

@@ -1,33 +1,32 @@
 import { ChevronRight, Eye, EyeOff, X } from "lucide-react";
+import { call } from "~/components/inspector/calls";
+import { ProblemText, TouchFlash } from "~/components/inspector/Feedback";
+import { humanize } from "~/components/inspector/numbers";
+import { useAction } from "~/components/inspector/useAction";
 import { Button } from "~/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip";
-import { ControlError, TouchMark } from "~/components/hair/controls/TouchMark";
-import { useAction } from "~/components/hair/controls/useAction";
-import { humanize } from "~/components/hair/hair";
 import { cn } from "~/lib/utils";
 import { regionColor, type Garment } from "./clothing";
 import { GarmentEditor, type GarmentEditorProps } from "./GarmentEditor";
 import { GarmentPicture } from "./GarmentPicture";
 
-export const wornRowId = (id: string) => `worn-${id}`;
+export const wornControl = (id: string) => `worn.${id}`;
 
 export function WornGarmentRow({
   garment,
   shown,
   open,
   onOpenChange,
-  touchedTick,
   ...editor
 }: GarmentEditorProps & {
   readonly garment: Garment;
   readonly shown: boolean;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  readonly touchedTick: number | undefined;
 }) {
-  const { item, session } = editor;
-  const action = useAction(`worn:${item.id}`, session);
+  const { item, touched } = editor;
+  const action = useAction(`worn:${item.id}`);
   const dimmed = !item.visible || !shown;
   const colors = [...new Set(item.regions.flatMap((region) => regionColor(item, region) ?? []))];
   const detail = [
@@ -39,17 +38,23 @@ export function WornGarmentRow({
     <Collapsible
       open={open}
       onOpenChange={onOpenChange}
-      id={wornRowId(item.id)}
+      data-control={wornControl(item.id)}
       data-garment={item.preset ?? item.type}
       data-visible={item.visible}
-      render={<li className="relative scroll-mt-2 border-b border-border/60 last:border-b-0" />}
+      render={<li className="relative border-b border-border/60 last:border-b-0" />}
     >
       <div className="relative -mx-1.5 flex items-center gap-1 rounded-md px-1.5 py-1">
-        <TouchMark tick={touchedTick} />
+        <TouchFlash seq={touched.under(`${item.id}/`)} />
         <CollapsibleTrigger
           aria-label={`${open ? "Close" : "Adjust"} ${item.name}`}
           className="relative flex min-w-0 flex-1 items-center gap-2 rounded-md py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         >
+          <ChevronRight
+            className={cn(
+              "size-2.5 shrink-0 text-muted-foreground transition-transform",
+              open && "rotate-90",
+            )}
+          />
           <span
             className={cn(
               "grid size-9 shrink-0 place-items-center overflow-hidden rounded-sm bg-muted/60 p-0.5 ring-1 ring-border ring-inset",
@@ -63,7 +68,7 @@ export function WornGarmentRow({
               {item.name}
             </span>
             <span className="flex items-center gap-1.5 text-2xs text-muted-foreground">
-              <span className="truncate">{detail.join(" · ")}</span>
+              <span className="truncate">{detail.join(", ")}</span>
               <span className="flex shrink-0 gap-0.5" aria-hidden>
                 {colors.slice(0, 5).map((color) => (
                   <span
@@ -75,12 +80,6 @@ export function WornGarmentRow({
               </span>
             </span>
           </span>
-          <ChevronRight
-            className={cn(
-              "size-3.5 shrink-0 text-muted-foreground transition-transform",
-              open && "rotate-90",
-            )}
-          />
         </CollapsibleTrigger>
         <Tooltip>
           <TooltipTrigger
@@ -89,9 +88,11 @@ export function WornGarmentRow({
                 variant="ghost"
                 size="icon-sm"
                 aria-label={item.visible ? `Hide ${item.name}` : `Show ${item.name}`}
-                disabled={action.pending}
+                disabled={action.pending !== undefined}
                 onClick={() =>
-                  void action.run("clothing.visible", { garment: item.id, visible: !item.visible })
+                  void action.run(
+                    call("clothing.visible", { garment: item.id, visible: !item.visible }),
+                  )
                 }
               />
             }
@@ -107,8 +108,8 @@ export function WornGarmentRow({
                 variant="ghost"
                 size="icon-sm"
                 aria-label={`Remove ${item.name}`}
-                disabled={action.pending}
-                onClick={() => void action.run("clothing.remove", { garment: item.id })}
+                disabled={action.pending !== undefined}
+                onClick={() => void action.run(call("clothing.remove", { garment: item.id }))}
               />
             }
           >
@@ -117,8 +118,8 @@ export function WornGarmentRow({
           <TooltipContent>Take off</TooltipContent>
         </Tooltip>
       </div>
-      <ControlError message={action.error} />
-      <CollapsibleContent className="pb-2">
+      <ProblemText problem={action.problem} />
+      <CollapsibleContent className="pb-1.5">
         <GarmentEditor {...editor} />
       </CollapsibleContent>
     </Collapsible>

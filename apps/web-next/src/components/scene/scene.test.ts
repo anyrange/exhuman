@@ -1,8 +1,14 @@
 import { LIGHT_CONTROLS, NAMED_VIEWS, type LightControl } from "@exhuman/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { framingOf, requestFor } from "./framing";
-import { changedLights, groupLights, initialLight, lightStep, moodGradient } from "./lights";
-import { sceneNames } from "./SceneSection";
+import {
+  changedLights,
+  groupLights,
+  initialLight,
+  lightStep,
+  moodGradient,
+  sceneNames,
+} from "./lights";
 
 const controls: ReadonlyArray<LightControl> = Object.entries(LIGHT_CONTROLS).map(
   ([key, { initial, ...control }]) => ({ key, ...control, value: initial }),

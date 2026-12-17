@@ -1,25 +1,17 @@
-import { AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
-import { useCommand, useQuery } from "~/hooks/useCommand";
-import { useCatalog } from "./controls/catalog";
-import { linearToHex } from "./controls/color";
-import { ColorField } from "./controls/ColorField";
-import { FoldGroup } from "./controls/FoldGroup";
-import { ControlError, TouchMark } from "./controls/TouchMark";
-import { useAction } from "./controls/useAction";
-import type { Sync } from "./controls/useConfirmedValue";
-import type { Touched } from "./controls/useTouched";
-import { ValueRow } from "./controls/ValueRow";
-import { HAIR_SWATCHES, humanize, lashDefault, lashLabel, type HairParams } from "./hair";
+import { call, useSend } from "~/components/inspector/calls";
+import { useCatalog } from "~/components/inspector/catalog";
+import { linearToHex } from "~/components/inspector/color";
+import { ColorRow } from "~/components/inspector/ColorRow";
+import { ControlGroup } from "~/components/inspector/ControlGroup";
+import { humanize } from "~/components/inspector/numbers";
+import { SectionScopeContext, type SectionScope } from "~/components/inspector/scope";
+import { SelectRow } from "~/components/inspector/SelectRow";
+import type { Touched } from "~/components/inspector/touched";
+import { useAction } from "~/components/inspector/useAction";
+import { ValueRow } from "~/components/inspector/ValueRow";
+import { HAIR_SWATCHES, LASH_DYE, lashDefault, lashLabel, type HairParams } from "./hair";
 
 const LashState = Schema.Struct({
   creatorLashes: Schema.Struct({ DyeColor: Schema.Array(Schema.Finite) }),
@@ -33,109 +25,93 @@ export const lashDye = (look: unknown): string =>
     onSome: (state) => linearToHex(state.creatorLashes.DyeColor),
   });
 
+// hair.params leaves the dye out, so it comes from a read of its own.
+export interface Dye extends SectionScope {
+  readonly color: string | undefined;
+}
+
 interface LashesProps {
   readonly params: HairParams;
-  readonly session: string;
-  readonly sync: Sync;
   readonly touched: Touched;
 }
 
-function ShapeSelect({ params, session, touched }: LashesProps) {
+function ShapeRow({ params, touched }: LashesProps) {
   const { shape, shapes } = params.lashes;
-  const catalog = useCatalog(session, "lashes");
-  const action = useAction("lashes:shape", session);
+  const catalog = useCatalog("lashes");
+  const action = useAction("lashes:shape");
   const names = new Map(catalog.rows.map((row) => [row.id, row.name]));
-  const items = shapes.map((value) => ({ value, label: names.get(value) ?? humanize(value) }));
   return (
-    <div className="relative -mx-1.5 rounded-md px-1.5 py-1.5" data-control="lashes.shape">
-      <TouchMark tick={touched.at("lashes.shape")} />
-      <div className="relative flex items-center justify-between gap-2 text-xs">
-        <span id="lash-shape">Shape</span>
-        <Select
-          items={items}
-          value={shape}
-          disabled={action.pending}
-          onValueChange={(next) => {
-            if (next !== null && next !== shape) void action.run("lashes.set", { shape: next });
-          }}
-        >
-          <SelectTrigger
-            size="sm"
-            aria-labelledby="lash-shape"
-            aria-invalid={action.error !== undefined || undefined}
-            className="w-40"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {items.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </div>
-      <ControlError message={action.error} />
-    </div>
+    <SelectRow
+      id="lashes.shape"
+      label="Shape"
+      options={shapes.map((id) => ({ id, label: names.get(id) ?? humanize(id) }))}
+      value={shape}
+      disabled={action.pending !== undefined}
+      problem={action.problem}
+      touched={touched.at("lashes.shape")}
+      onSelect={(next) => void action.run(call("lashes.set", { shape: next }), next)}
+    />
   );
 }
 
-function LashControls(props: LashesProps) {
-  const { params, session, sync, touched } = props;
-  const { invoke } = useCommand("lashes");
-  const look = useQuery("state.get", { path: "look", depth: 3 }, session);
-  const { values, range } = params.lashes;
+function DyeRow({
+  color,
+  touched,
+}: {
+  readonly color: string;
+  readonly touched: number | undefined;
+}) {
+  const send = useSend(LASH_DYE);
   return (
-    <>
-      <ShapeSelect {...props} />
-      {AsyncResult.isSuccess(look) ? (
-        <ColorField
-          name="lashes.dye"
-          label="Dye"
-          value={lashDye(look.value.output.value)}
-          swatches={HAIR_SWATCHES}
-          reset={{ color: NO_DYE, label: "Remove the dye" }}
-          sync={{ ...sync, synced: !AsyncResult.isWaiting(look) }}
-          touched={undefined}
-          send={(color, coalesce) =>
-            invoke("lashes.set", { color }, { session, quiet: true, coalesce })
-          }
-        />
+    <ColorRow
+      id={LASH_DYE}
+      label="Dye"
+      name="Lash dye"
+      value={color}
+      swatches={HAIR_SWATCHES}
+      reset={{ color: NO_DYE, label: "Remove the dye" }}
+      touched={touched}
+      send={(next, coalesce) => send(call("lashes.set", { color: next }), coalesce)}
+    />
+  );
+}
+
+export function LashesPanel({ params, touched, dye }: LashesProps & { readonly dye: Dye }) {
+  const send = useSend("lashes");
+  const { shape, values, range } = params.lashes;
+  return (
+    <ControlGroup
+      title="Lashes"
+      meta={humanize(shape)}
+      defaultOpen={false}
+      touched={touched.under("lashes.")}
+    >
+      <ShapeRow params={params} touched={touched} />
+      {dye.color !== undefined ? (
+        <SectionScopeContext value={dye}>
+          <DyeRow color={dye.color} touched={touched.at(LASH_DYE)} />
+        </SectionScopeContext>
       ) : null}
       {Object.entries(values).map(([key, value]) => {
         const initial = lashDefault(key);
         return (
           <ValueRow
             key={key}
-            name={`lashes.${key}`}
+            id={`lashes.${key}`}
             label={lashLabel(key)}
+            name={`Lash ${lashLabel(key).toLowerCase()}`}
             value={value}
             min={range[0]}
             max={range[1]}
             step={0.01}
-            emphasised={initial !== undefined && initial !== value}
-            reset={
-              initial === undefined ? undefined : { value: initial, label: `Default (${initial})` }
-            }
-            sync={sync}
+            rest={initial === undefined ? undefined : { value: initial }}
             touched={touched.at(`lashes.${key}`)}
             send={(next, coalesce) =>
-              invoke("lashes.set", { values: { [key]: next } }, { session, quiet: true, coalesce })
+              send(call("lashes.set", { values: { [key]: next } }), coalesce)
             }
           />
         );
       })}
-    </>
-  );
-}
-
-export function LashesPanel(props: LashesProps) {
-  return (
-    <FoldGroup title="Lashes" meta={humanize(props.params.lashes.shape)}>
-      <LashControls {...props} />
-    </FoldGroup>
+    </ControlGroup>
   );
 }

@@ -1,55 +1,75 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { call } from "~/components/inspector/calls";
+import { useCatalog } from "~/components/inspector/catalog";
+import { ControlGroup } from "~/components/inspector/ControlGroup";
+import { Hint } from "~/components/inspector/Feedback";
+import { revealControl } from "~/components/inspector/panelScroll";
+import { SectionControls, SectionFrame } from "~/components/inspector/SectionFrame";
+import { useSectionRead, useSectionScope } from "~/components/inspector/scope";
+import { useTouched } from "~/components/inspector/touched";
+import { useAction } from "~/components/inspector/useAction";
 import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Switch } from "~/components/ui/switch";
-import { useCatalog } from "~/components/hair/controls/catalog";
-import { OutsideNote } from "~/components/hair/controls/OutsideNote";
-import { SectionFailure } from "~/components/hair/controls/SectionFailure";
-import { ControlError } from "~/components/hair/controls/TouchMark";
-import { useAction } from "~/components/hair/controls/useAction";
-import { useTouched } from "~/components/hair/controls/useTouched";
-import { useQuery } from "~/hooks/useCommand";
-import { PanelGroup, PlaceholderRows, SectionPanel } from "~/shell/SectionPanel";
-import { outsideBySectionAtom, revisionAtom } from "~/state/events";
+import { useCommand } from "~/hooks/useCommand";
+import { outsideBySectionAtom } from "~/state/events";
 import { changedItems, clothingValues, garmentOf, type Wardrobe } from "./clothing";
 import { GarmentLibrary } from "./GarmentLibrary";
 import { OutfitLibrary } from "./OutfitLibrary";
-import { WornGarmentRow, wornRowId } from "./WornGarmentRow";
+import { WornGarmentRow, wornControl } from "./WornGarmentRow";
+
+const REGION_KEY = /^(.+)\/([^/]+)\/(?:color|fabric|fit\..+)$/;
 
 function ClothingContent({
   wardrobe,
   session,
-  synced,
 }: {
   readonly wardrobe: Wardrobe;
   readonly session: string;
-  readonly synced: boolean;
 }) {
-  const revision = useAtomValue(revisionAtom(session));
   const outside = useAtomValue(outsideBySectionAtom(session)).clothing;
-  const values = clothingValues(wardrobe);
-  const touched = useTouched(values, JSON.stringify(values), outside);
-  const garments = useCatalog(session, "garments");
-  const fabrics = useCatalog(session, "fabrics").rows.map((fabric) => fabric.id);
-  const removeAll = useAction("clothing:remove-all", session);
+  const touched = useTouched(
+    useMemo(() => clothingValues(wardrobe), [wardrobe]),
+    outside,
+  );
+  const garments = useCatalog("garments");
+  const fabrics = useCatalog("fabrics").rows.map((fabric) => fabric.id);
+  const removeAll = useAction("clothing:remove-all");
   const [open, setOpen] = useState<string | undefined>(undefined);
+  const [regions, setRegions] = useState<Readonly<Record<string, string>>>({});
+  const root = useRef<HTMLDivElement>(null);
   const { items, shown } = wardrobe;
   const hidden = items.filter((item) => !item.visible).length;
 
-  const openWorn = (id: string) => {
-    setOpen(id);
-    document.getElementById(wornRowId(id))?.scrollIntoView({ block: "start" });
+  const openWorn = (id: string, region?: string) => {
+    flushSync(() => {
+      setOpen(id);
+      if (region !== undefined) setRegions({ ...regions, [id]: region });
+    });
+    revealControl(root.current, wornControl(id));
   };
 
   return (
-    <>
-      {outside !== undefined ? (
-        <OutsideNote change={outside} names={changedItems(touched.keys, items)} />
-      ) : null}
-      <PanelGroup
+    <SectionControls
+      root={root}
+      outside={outside}
+      touched={touched}
+      names={changedItems(touched.latest, items)}
+      onReveal={(reveal) => {
+        const target = touched.latest.find((key) =>
+          items.some((item) => key.startsWith(`${item.id}/`)),
+        );
+        if (target === undefined) return reveal();
+        const [, id = target.split("/")[0] ?? "", region] = REGION_KEY.exec(target) ?? [];
+        openWorn(id, region);
+      }}
+    >
+      <ControlGroup
         title="Wearing"
+        touched={touched.any.length > 0 ? outside?.seq : undefined}
+        problem={removeAll.problem}
         meta={
           items.length === 0
             ? undefined
@@ -57,72 +77,60 @@ function ClothingContent({
               ? `outermost first${hidden > 0 ? `, ${hidden} hidden` : ""}`
               : "all clothing is hidden"
         }
+        action={
+          items.length === 0 ? undefined : (
+            <Button
+              variant="ghost"
+              size="xs"
+              disabled={removeAll.pending !== undefined}
+              onClick={() => void removeAll.run(call("clothing.remove", { garment: "all" }))}
+            >
+              Take everything off
+            </Button>
+          )
+        }
       >
         {items.length === 0 ? (
-          <p className="text-2xs text-muted-foreground">
-            Nothing worn. Pick an outfit or add pieces from the library.
-          </p>
+          <Hint>Nothing worn. Pick an outfit or add pieces from the library.</Hint>
         ) : (
-          <>
-            <ul className="flex flex-col">
-              {items.map((item) => (
-                <WornGarmentRow
-                  key={item.id}
-                  item={item}
-                  garment={garmentOf(item, garments.rows)}
-                  shown={shown}
-                  session={session}
-                  sync={{ revision, synced }}
-                  touched={touched}
-                  touchedTick={touched.under(`${item.id}/`)}
-                  fabrics={fabrics}
-                  ranges={wardrobe.fitRanges}
-                  open={open === item.id}
-                  onOpenChange={(next) => setOpen(next ? item.id : undefined)}
-                />
-              ))}
-            </ul>
-            <div className="flex flex-col items-start gap-1 pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={removeAll.pending}
-                onClick={() => void removeAll.run("clothing.remove", { garment: "all" })}
-              >
-                Take everything off
-              </Button>
-              <ControlError message={removeAll.error} />
-            </div>
-          </>
+          <ul className="flex flex-col">
+            {items.map((item) => (
+              <WornGarmentRow
+                key={item.id}
+                item={item}
+                garment={garmentOf(item, garments.rows)}
+                shown={shown}
+                touched={touched}
+                fabrics={fabrics}
+                ranges={wardrobe.fitRanges}
+                open={open === item.id}
+                onOpenChange={(next) => setOpen(next ? item.id : undefined)}
+                region={regions[item.id]}
+                onRegion={(region) => setRegions({ ...regions, [item.id]: region })}
+              />
+            ))}
+          </ul>
         )}
-      </PanelGroup>
-      <OutfitLibrary wardrobe={wardrobe} garments={garments} session={session} />
-      <GarmentLibrary garments={garments} items={items} session={session} onOpenWorn={openWorn} />
-    </>
+      </ControlGroup>
+      <OutfitLibrary wardrobe={wardrobe} garments={garments} />
+      <GarmentLibrary garments={garments} items={items} onOpenWorn={(id) => openWorn(id)} />
+    </SectionControls>
   );
 }
 
-function ShowClothing({ shown, session }: { readonly shown: boolean; readonly session: string }) {
-  const action = useAction("clothing:shown", session);
+function ShowClothing({ shown }: { readonly shown: boolean }) {
+  const { session } = useSectionScope();
+  const { invoke, pending } = useCommand(`${session}:clothing:shown`);
   return (
     <Label className="flex items-center gap-2 text-xs font-normal">
-      {action.error !== undefined ? (
-        <span
-          role="alert"
-          className="max-w-40 truncate text-2xs text-destructive"
-          title={action.error}
-        >
-          {action.error}
-        </span>
-      ) : null}
       Show
       <Switch
         size="sm"
         aria-label="Show clothing"
         checked={shown}
-        disabled={action.pending}
+        disabled={pending}
         onCheckedChange={(visible) =>
-          void action.run("clothing.visible", { garment: "all", visible })
+          void invoke("clothing.visible", { garment: "all", visible }, { session })
         }
       />
     </Label>
@@ -130,43 +138,20 @@ function ShowClothing({ shown, session }: { readonly shown: boolean; readonly se
 }
 
 export function ClothingSection({ session }: { readonly session: string }) {
-  const result = useQuery("clothing.list", { regions: true }, session);
-  if (AsyncResult.isFailure(result)) {
-    return (
-      <SectionFailure
-        sectionId="clothing"
-        title="Clothing"
-        session={session}
-        cause={result.cause}
-      />
-    );
-  }
-  const wardrobe = AsyncResult.isSuccess(result) ? result.value.output : undefined;
+  const read = useSectionRead("clothing.list", { regions: true }, session);
+  const wardrobe = read.output;
+  const worn = wardrobe?.items.length ?? 0;
   return (
-    <SectionPanel
-      title="Clothing"
-      meta={
-        wardrobe === undefined
-          ? undefined
-          : wardrobe.items.length === 0
-            ? "nothing worn"
-            : `${wardrobe.items.length} worn`
-      }
+    <SectionFrame
+      sectionId="clothing"
+      session={session}
+      read={read}
+      meta={wardrobe === undefined ? undefined : worn === 0 ? "nothing worn" : `${worn} worn`}
       actions={
-        wardrobe !== undefined && wardrobe.items.length > 0 ? (
-          <ShowClothing shown={wardrobe.shown} session={session} />
-        ) : undefined
+        wardrobe !== undefined && worn > 0 ? <ShowClothing shown={wardrobe.shown} /> : undefined
       }
     >
-      {wardrobe === undefined ? (
-        <PlaceholderRows count={8} />
-      ) : (
-        <ClothingContent
-          wardrobe={wardrobe}
-          session={session}
-          synced={!AsyncResult.isWaiting(result)}
-        />
-      )}
-    </SectionPanel>
+      {wardrobe !== undefined ? <ClothingContent wardrobe={wardrobe} session={session} /> : null}
+    </SectionFrame>
   );
 }

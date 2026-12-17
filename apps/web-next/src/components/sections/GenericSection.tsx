@@ -10,7 +10,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/component
 import { CommandRunner } from "~/forms/CommandRunner";
 import { useQuery } from "~/hooks/useCommand";
 import { describeError, errorMessage } from "~/rpc/errors";
-import { PanelGroup, PlaceholderRows, SectionPanel } from "~/shell/SectionPanel";
+import { PanelGroup, PlaceholderRows, SectionBody, SectionPanel } from "~/shell/SectionPanel";
 import { sectionById } from "~/shell/sections";
 
 function ParamsView({
@@ -77,26 +77,28 @@ export function GenericSection({
   if (section === undefined) return null;
   return (
     <SectionPanel title={section.label} meta={`${section.commands.length} commands`}>
-      {notice !== undefined ? (
-        <div className="p-3 pb-0">
-          <Alert>
-            <AlertDescription>{notice}</AlertDescription>
-          </Alert>
+      <SectionBody>
+        {notice !== undefined ? (
+          <div className="p-3 pb-0">
+            <Alert>
+              <AlertDescription>{notice}</AlertDescription>
+            </Alert>
+          </div>
+        ) : null}
+        {section.params !== undefined ? (
+          <PanelGroup
+            title="Current values"
+            meta={<code className="font-mono">{section.params}</code>}
+          >
+            <ParamsView name={section.params} session={session} />
+          </PanelGroup>
+        ) : null}
+        <div className="flex flex-col">
+          {section.commands.map((name, index) => (
+            <CommandCard key={name} name={name} session={session} open={index === 0} />
+          ))}
         </div>
-      ) : null}
-      {section.params !== undefined ? (
-        <PanelGroup
-          title="Current values"
-          meta={<code className="font-mono">{section.params}</code>}
-        >
-          <ParamsView name={section.params} session={session} />
-        </PanelGroup>
-      ) : null}
-      <div className="flex flex-col">
-        {section.commands.map((name, index) => (
-          <CommandCard key={name} name={name} session={session} open={index === 0} />
-        ))}
-      </div>
+      </SectionBody>
     </SectionPanel>
   );
 }

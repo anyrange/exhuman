@@ -1,7 +1,9 @@
 import type { FaceExpression } from "@exhuman/contracts";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { Button } from "~/components/ui/button";
-import { call, useControl } from "./controls/useControl";
+import { call, useSend } from "~/components/inspector/calls";
+import { ProblemText } from "~/components/inspector/Feedback";
+import { useLiveEdit } from "~/components/inspector/useLiveEdit";
 
 type Gaze = readonly [number, number];
 
@@ -53,19 +55,12 @@ function Eye({ gaze: [x, y] }: { readonly gaze: Gaze }) {
   );
 }
 
-export function GazePad({
-  gaze,
-  session,
-}: {
-  readonly gaze: FaceExpression["gaze"];
-  readonly session: string;
-}) {
-  const edit = useControl<Gaze>({
-    site: "face:gaze",
-    session,
-    params: "face.params",
+export function GazePad({ gaze }: { readonly gaze: FaceExpression["gaze"] }) {
+  const send = useSend("face.gaze");
+  const edit = useLiveEdit<Gaze>({
+    name: "face.gaze",
     value: [gaze.x, gaze.y],
-    toCall: (value) => call("face.expression", { gaze: value }),
+    send: (value, coalesce) => send(call("face.expression", { gaze: value }), coalesce),
   });
   const [x, y] = edit.shown;
 
@@ -123,11 +118,7 @@ export function GazePad({
           </div>
         ) : null}
       </div>
-      {edit.error !== undefined ? (
-        <p role="alert" className="text-2xs text-destructive">
-          {edit.error}
-        </p>
-      ) : null}
+      <ProblemText problem={edit.problem} />
     </div>
   );
 }

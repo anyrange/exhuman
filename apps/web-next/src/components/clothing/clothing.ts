@@ -1,8 +1,7 @@
-import type { CommandOutput, WornGarment } from "@exhuman/contracts";
-import type { CatalogRow } from "~/components/hair/controls/catalog";
-import type { Swatch } from "~/components/hair/controls/ColorField";
-import type { Values } from "~/components/hair/controls/useTouched";
-import { humanize } from "~/components/hair/hair";
+import type { CatalogRow, CommandOutput, WornGarment } from "@exhuman/contracts";
+import type { Swatch } from "~/components/inspector/ColorRow";
+import { humanize } from "~/components/inspector/numbers";
+import type { Values } from "~/components/inspector/touched";
 
 export type Wardrobe = CommandOutput<"clothing.list">;
 export type Garment = CatalogRow<"garments">;

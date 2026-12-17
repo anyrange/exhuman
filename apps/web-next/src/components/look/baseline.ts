@@ -1,6 +1,6 @@
 import { AsyncResult, Atom } from "effect/reactivity";
 import * as Option from "effect/Option";
-import type { Values } from "~/components/face/controls/touched";
+import type { Values } from "~/components/inspector/touched";
 import { commandQueryAtom } from "~/state/commands";
 import { lookValues } from "./model";
 

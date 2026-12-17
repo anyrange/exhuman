@@ -1,24 +1,26 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { FaceParams, Side } from "@exhuman/contracts";
-import { AsyncResult } from "effect/reactivity";
 import { RotateCcw, SlidersHorizontal } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Button } from "~/components/ui/button";
+import { ControlGroup, GroupReset } from "~/components/inspector/ControlGroup";
+import { scrollPanelToTop } from "~/components/inspector/panelScroll";
+import { HeaderAction, SectionControls, SectionFrame } from "~/components/inspector/SectionFrame";
+import { useSectionRead } from "~/components/inspector/scope";
+import { SidePicker } from "~/components/inspector/Segments";
+import {
+  FilterChips,
+  NoMatches,
+  SearchField,
+  Toolbar,
+  ToolbarTabs,
+} from "~/components/inspector/Toolbar";
+import { useTouched, type Touched } from "~/components/inspector/touched";
+import { useAction } from "~/components/inspector/useAction";
+import { useSteps } from "~/components/inspector/useSteps";
 import { Tabs, TabsContent } from "~/components/ui/tabs";
 import { Toggle } from "~/components/ui/toggle";
-import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
-import { useQuery } from "~/hooks/useCommand";
-import { PlaceholderRows, SectionPanel } from "~/shell/SectionPanel";
 import { outsideBySectionAtom } from "~/state/events";
-import { ControlGroup } from "./controls/ControlGroup";
-import { ControlToolbar } from "./controls/ControlToolbar";
-import { OutsideBanner } from "./controls/OutsideBanner";
-import { revealControl, scrollPanelToTop } from "./controls/panelScroll";
-import { ParamsFailure } from "./controls/ParamsFailure";
-import { touchedBy, useTouched } from "./controls/touched";
-import { useAction } from "./controls/useControl";
-import { useSteps } from "./controls/useSteps";
 import { ExpressionPresets } from "./ExpressionPresets";
 import { FaceRow } from "./FaceRow";
 import { GazePad } from "./GazePad";
@@ -36,53 +38,18 @@ import {
   type FaceView,
 } from "./model";
 
-const SIDES: ReadonlyArray<{ readonly id: Side; readonly label: string; readonly name: string }> = [
-  { id: "both", label: "L+R", name: "Edit both sides" },
-  { id: "left", label: "L", name: "Edit the left side" },
-  { id: "right", label: "R", name: "Edit the right side" },
-];
-
-function SidePicker({
-  side,
-  onSide,
-}: {
-  readonly side: Side;
-  readonly onSide: (side: Side) => void;
-}) {
-  return (
-    <ToggleGroup
-      spacing={0}
-      variant="outline"
-      aria-label="Side"
-      value={[side]}
-      onValueChange={(next) => {
-        const picked = SIDES.find((entry) => entry.id === next[0]);
-        if (picked !== undefined) onSide(picked.id);
-      }}
-    >
-      {SIDES.map((entry) => (
-        <ToggleGroupItem key={entry.id} value={entry.id} aria-label={entry.name} title={entry.name}>
-          {entry.label}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  );
-}
-
 function FaceGroupPanel({
   group,
-  session,
   side,
   touched,
   searching,
 }: {
   readonly group: FaceGroup;
-  readonly session: string;
   readonly side: Side;
-  readonly touched: Readonly<Record<string, number>>;
+  readonly touched: Touched;
   readonly searching: boolean;
 }) {
-  const { run, error } = useAction(`face:${group.id}:reset`, session);
+  const action = useAction(`face:${group.id}:reset`);
   const set = group.controls.filter(isSet);
   const reset = resetFace(set);
   return (
@@ -90,17 +57,19 @@ function FaceGroupPanel({
       title={group.name}
       context={searching ? FACE_KINDS.find((entry) => entry.id === group.kind)?.label : undefined}
       meta={set.length > 0 ? `${set.length} of ${group.controls.length} set` : undefined}
-      reset={reset === undefined ? undefined : { label: "Reset", run: () => void run(reset) }}
-      error={error}
+      touched={touched.at(...group.controls.map((control) => control.id))}
+      problem={action.problem}
+      action={
+        reset === undefined ? undefined : (
+          <GroupReset
+            disabled={action.pending !== undefined}
+            onReset={() => void action.run(reset)}
+          />
+        )
+      }
     >
       {group.controls.map((control) => (
-        <FaceRow
-          key={control.id}
-          control={control}
-          session={session}
-          side={side}
-          touchedSeq={touched[control.id]}
-        />
+        <FaceRow key={control.id} control={control} side={side} touched={touched.at(control.id)} />
       ))}
     </ControlGroup>
   );
@@ -111,6 +80,8 @@ const marksFor = (controls: ReadonlyArray<FaceControl>, view: FaceView) =>
     name: group.name,
     marked: group.controls.some(isSet),
   }));
+
+const EVERYTHING = { group: undefined, query: "", onlySet: false } as const;
 
 function FaceContent({
   controls,
@@ -125,29 +96,18 @@ function FaceContent({
   const steps = useSteps(session);
   const values = useMemo(() => faceValues(controls), [controls]);
   const touched = useTouched(values, outside);
-  const [view, setView] = useState<FaceView>({
-    kind: "shape",
-    group: undefined,
-    query: "",
-    onlySet: false,
-  });
+  const [view, setView] = useState<FaceView>({ kind: "shape", ...EVERYTHING });
   const [side, setSide] = useState<Side>("both");
   const root = useRef<HTMLDivElement>(null);
   const look = (next: Partial<FaceView>) => {
     setView({ ...view, ...next });
     scrollPanelToTop(root.current);
   };
-  const reveal = (control: FaceControl) => {
-    flushSync(() => setView({ kind: control.kind, group: undefined, query: "", onlySet: false }));
-    revealControl(root.current, control.id);
-  };
 
   const searching = view.query.trim() !== "";
   const groups = visibleGroups(controls, view);
-  const touchedControls = controls.filter((control) => touched[control.id] !== undefined);
-  const latestIds = touchedBy(touched, outside);
-  const latest = touchedControls.filter((control) => latestIds.includes(control.id));
-  const [firstTouched] = latest;
+  const named = new Map(controls.map((control) => [control.id, control]));
+  const filters = marksFor(controls, view);
   const showPresets =
     expression !== undefined &&
     view.kind === "expression" &&
@@ -156,29 +116,43 @@ function FaceContent({
     !view.onlySet;
 
   return (
-    <Tabs
-      ref={root}
-      data-horizontal
-      value={view.kind}
-      onValueChange={(next) => {
-        const kind = FACE_KINDS.find((entry) => entry.id === next)?.id;
-        if (kind !== undefined) look({ kind, group: undefined, query: "" });
+    <SectionControls
+      root={root}
+      outside={outside}
+      touched={touched}
+      names={touched.latest.flatMap((id) => named.get(id)?.label ?? [])}
+      onReveal={(reveal, id) => {
+        const kind = named.get(id)?.kind;
+        if (kind === undefined) return;
+        flushSync(() => setView({ kind, ...EVERYTHING }));
+        reveal();
       }}
-      className="flex flex-col gap-0"
     >
-      <ControlToolbar
-        tabs={FACE_KINDS.map((kind) => ({
-          ...kind,
-          count: controls.filter((control) => control.kind === kind.id).length,
-          touched:
-            kind.id !== view.kind && touchedControls.some((control) => control.kind === kind.id),
-        }))}
-        query={view.query}
-        onQuery={(query) => look({ query })}
-        searchLabel="Find a face control"
-        trailing={
-          <>
+      <Tabs
+        value={view.kind}
+        onValueChange={(next) => {
+          const kind = FACE_KINDS.find((entry) => entry.id === next)?.id;
+          if (kind !== undefined) look({ kind, group: undefined, query: "" });
+        }}
+        className="flex flex-col gap-0"
+      >
+        <Toolbar>
+          <ToolbarTabs
+            tabs={FACE_KINDS.map((kind) => ({
+              ...kind,
+              count: controls.filter((control) => control.kind === kind.id).length,
+              touched:
+                kind.id !== view.kind && touched.any.some((id) => named.get(id)?.kind === kind.id),
+            }))}
+          />
+          <div className="flex items-center gap-1.5">
+            <SearchField
+              label="Find a face control"
+              value={view.query}
+              onSearch={(query) => look({ query })}
+            />
             <Toggle
+              size="sm"
               variant="outline"
               pressed={view.onlySet}
               onPressedChange={(onlySet) => look({ onlySet })}
@@ -189,124 +163,73 @@ function FaceContent({
               Set
             </Toggle>
             {view.kind === "anatomy" || searching ? (
-              <SidePicker side={side} onSide={setSide} />
+              <SidePicker label="Anatomy side" side={side} onSide={setSide} />
             ) : null}
-          </>
-        }
-        groups={marksFor(controls, view)}
-        group={view.group}
-        onGroup={(group) => look({ group })}
-        banner={
-          outside !== undefined ? (
-            <OutsideBanner
-              change={outside}
-              names={latest.map((control) => control.label)}
-              onShow={firstTouched === undefined ? undefined : () => reveal(firstTouched)}
-            />
-          ) : null
-        }
-      />
-      <TabsContent value={view.kind}>
-        {showPresets ? (
-          <>
-            <ControlGroup title="Preset">
-              <ExpressionPresets
-                presets={expression.presets}
-                current={currentExpression(controls, steps)}
-                session={session}
-              />
-            </ControlGroup>
-            <ControlGroup title="Gaze">
-              <GazePad gaze={expression.gaze} session={session} />
-            </ControlGroup>
-          </>
-        ) : null}
-        {groups.map((group) => (
-          <FaceGroupPanel
-            key={group.id}
-            group={group}
-            session={session}
-            side={side}
-            touched={touched}
-            searching={searching}
-          />
-        ))}
-        {groups.length === 0 ? (
-          <div className="flex flex-col items-start gap-2 p-3 text-xs text-muted-foreground">
-            {searching
-              ? `No face control matches “${view.query.trim()}”.`
-              : "Nothing is set here yet."}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => look({ query: "", onlySet: false, group: undefined })}
-            >
-              Show all controls
-            </Button>
           </div>
-        ) : null}
-      </TabsContent>
-    </Tabs>
-  );
-}
-
-function ResetFace({
-  controls,
-  session,
-}: {
-  readonly controls: ReadonlyArray<FaceControl>;
-  readonly session: string;
-}) {
-  const { run, error, pending } = useAction("face:reset", session);
-  const reset = resetFace(controls);
-  return (
-    <>
-      {error !== undefined ? (
-        <span role="alert" className="text-2xs text-destructive">
-          {error}
-        </span>
-      ) : null}
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={reset === undefined || pending}
-        onClick={() => {
-          if (reset !== undefined) void run(reset);
-        }}
-      >
-        <RotateCcw data-icon="inline-start" />
-        Reset face
-      </Button>
-    </>
+          {searching || filters.length < 2 ? null : (
+            <FilterChips
+              label="Region"
+              filters={filters}
+              value={view.group}
+              onFilter={(group) => look({ group })}
+            />
+          )}
+        </Toolbar>
+        <TabsContent value={view.kind}>
+          {showPresets ? (
+            <>
+              <ControlGroup title="Preset">
+                <ExpressionPresets
+                  presets={expression.presets}
+                  current={currentExpression(controls, steps)}
+                />
+              </ControlGroup>
+              <ControlGroup title="Gaze">
+                <GazePad gaze={expression.gaze} />
+              </ControlGroup>
+            </>
+          ) : null}
+          {groups.map((group) => (
+            <FaceGroupPanel
+              key={group.id}
+              group={group}
+              side={side}
+              touched={touched}
+              searching={searching}
+            />
+          ))}
+          {groups.length === 0 ? (
+            <NoMatches onClear={() => look(EVERYTHING)}>
+              {searching
+                ? `No face control matches “${view.query.trim()}”.`
+                : "Nothing is set here yet."}
+            </NoMatches>
+          ) : null}
+        </TabsContent>
+      </Tabs>
+    </SectionControls>
   );
 }
 
 export function FaceSection({ session }: { readonly session: string }) {
-  const result = useQuery("face.params", {}, session);
-  const params = AsyncResult.isSuccess(result) ? result.value.output : undefined;
-  const controls = useMemo(
-    () => (params === undefined ? undefined : faceControls(params)),
-    [params],
-  );
-
-  if (AsyncResult.isFailure(result)) {
-    return <ParamsFailure cause={result.cause} sectionId="face" title="Face" session={session} />;
-  }
+  const read = useSectionRead("face.params", {}, session);
+  const params = read.output;
+  const controls = useMemo(() => (params === undefined ? [] : faceControls(params)), [params]);
   return (
-    <SectionPanel
-      title="Face"
+    <SectionFrame
+      sectionId="face"
+      session={session}
+      read={read}
       meta={
-        controls === undefined
+        params === undefined
           ? undefined
           : `${controls.length} controls, ${controls.filter(isSet).length} set`
       }
-      actions={controls === undefined ? null : <ResetFace controls={controls} session={session} />}
+      actions={<HeaderAction icon={RotateCcw} label="Reset face" call={resetFace(controls)} />}
     >
-      {controls === undefined ? (
-        <PlaceholderRows count={10} />
-      ) : (
-        <FaceContent controls={controls} expression={params?.expression} session={session} />
-      )}
-    </SectionPanel>
+      {params !== undefined ? (
+        <FaceContent controls={controls} expression={params.expression} session={session} />
+      ) : null}
+    </SectionFrame>
   );
 }

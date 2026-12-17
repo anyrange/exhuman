@@ -3,13 +3,13 @@ import * as Effect from "effect/Effect";
 import * as FrameRenderer from "~/fake/FrameRenderer";
 import { layerClient } from "~/fake/layer";
 import { invoke } from "~/rpc/commands";
-import { changedKeys } from "./controls/useTouched";
+import { humanize } from "~/components/inspector/numbers";
+import { changedKeys } from "~/components/inspector/touched";
 import {
   changeLabels,
   groomGroups,
   groomSpec,
   hairValues,
-  humanize,
   overriddenZones,
   styleGroups,
   styleName,

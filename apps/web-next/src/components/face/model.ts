@@ -1,8 +1,13 @@
 import type { FaceParams, Side } from "@exhuman/contracts";
-import { stepForSpan } from "./controls/numbers";
-import { matches } from "./controls/search";
-import { currentPick, inputOf, type HistoryStep, type StepRole } from "./controls/steps";
-import { asOneStep, call, type Call } from "./controls/useControl";
+import { stepForSpan } from "~/components/inspector/numbers";
+import { matches } from "~/components/inspector/search";
+import {
+  currentPick,
+  inputOf,
+  type HistoryStep,
+  type StepRole,
+} from "~/components/inspector/steps";
+import { asOneStep, call, type Call } from "~/components/inspector/calls";
 
 export type FaceKind = "shape" | "anatomy" | "expression";
 

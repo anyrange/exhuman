@@ -1,27 +1,15 @@
 import { useAtom, useAtomSet } from "@effect/atom-react";
-import { labelOf, type CatalogEntry } from "~/components/pose/parts/catalog";
-import { ChoiceGrid } from "~/components/pose/parts/ChoiceGrid";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
-import { VIEWER_ID } from "~/components/viewport/Viewport";
-import { PanelGroup } from "~/shell/SectionPanel";
-import { viewportKey, viewportRequestAtom, viewportUpdateAtom } from "~/state/viewport";
+import { labelOf, useCatalog } from "~/components/inspector/catalog";
+import { CatalogNotice } from "~/components/inspector/CatalogNotice";
+import { ControlGroup } from "~/components/inspector/ControlGroup";
+import { OptionGrid } from "~/components/inspector/OptionGrid";
+import { SelectRow } from "~/components/inspector/SelectRow";
+import { VIEWER_ID, viewportKey, viewportRequestAtom, viewportUpdateAtom } from "~/state/viewport";
 import { framingOf, isAngle, isCrop, requestFor, type Framing } from "./framing";
 
-export function FramingPanel({
-  session,
-  views,
-  crops,
-}: {
-  readonly session: string;
-  readonly views: ReadonlyArray<CatalogEntry>;
-  readonly crops: ReadonlyArray<CatalogEntry>;
-}) {
+export function FramingPanel({ session }: { readonly session: string }) {
+  const views = useCatalog("views");
+  const crops = useCatalog("crops");
   const key = viewportKey(session, VIEWER_ID);
   const [request, setRequest] = useAtom(viewportRequestAtom(key));
   const update = useAtomSet(viewportUpdateAtom);
@@ -38,41 +26,30 @@ export function FramingPanel({
   };
 
   return (
-    <PanelGroup title="Framing" meta={framing === undefined ? "free camera" : "this viewport only"}>
-      <div className="flex flex-col gap-2" data-control="scene-framing">
-        <ChoiceGrid
-          label="View angle"
-          columns={4}
-          value={framing?.angle}
-          choices={views.map((view) => ({ id: view.id, label: labelOf(view) }))}
-          onSelect={(angle) => {
-            if (isAngle(angle)) frame({ angle });
-          }}
-        />
-        <div className="flex items-center justify-between gap-2">
-          <label htmlFor="scene-crop" className="text-xs">
-            Crop
-          </label>
-          <Select
-            value={framing?.crop ?? null}
-            items={crops.map((crop) => ({ value: crop.id, label: labelOf(crop) }))}
-            onValueChange={(crop) => {
-              if (isCrop(crop)) frame({ crop });
-            }}
-          >
-            <SelectTrigger id="scene-crop" size="sm" className="w-36">
-              <SelectValue placeholder="Free camera" />
-            </SelectTrigger>
-            <SelectContent>
-              {crops.map((crop) => (
-                <SelectItem key={crop.id} value={crop.id}>
-                  {labelOf(crop)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-    </PanelGroup>
+    <ControlGroup
+      title="Framing"
+      meta={framing === undefined ? "free camera" : "this viewport only"}
+    >
+      <CatalogNotice catalog={views} what="view angles" />
+      <OptionGrid
+        id="scene.angle"
+        label="View angle"
+        options={views.rows.map((view) => ({ id: view.id, label: labelOf(view) }))}
+        value={framing?.angle}
+        onSelect={(angle) => {
+          if (isAngle(angle)) frame({ angle });
+        }}
+      />
+      <SelectRow
+        id="scene.crop"
+        label="Crop"
+        options={crops.rows.map((crop) => ({ id: crop.id, label: labelOf(crop) }))}
+        value={framing?.crop ?? null}
+        placeholder="Free camera"
+        onSelect={(crop) => {
+          if (isCrop(crop)) frame({ crop });
+        }}
+      />
+    </ControlGroup>
   );
 }

@@ -1,68 +1,70 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { BodyControl, BodyParams } from "@exhuman/contracts";
-import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { PinOff } from "lucide-react";
-import { useState } from "react";
-import { ErrorCallout } from "~/components/common/ErrorCallout";
-import { SourceMark } from "~/components/common/SourceMark";
-import { Button } from "~/components/ui/button";
-import { useCommand, useQuery } from "~/hooks/useCommand";
-import { describeError, errorMessage, UnexpectedOutput } from "~/rpc/errors";
-import { clockTime } from "~/lib/time";
-import { outsideBySectionAtom, revisionAtom } from "~/state/events";
-import type { StateChange } from "~/state/eventLog";
-import { PanelGroup, PlaceholderRows, SectionPanel } from "~/shell/SectionPanel";
-import { GenericSection } from "~/components/sections/GenericSection";
+import { useMemo } from "react";
+import { Digits, digitId, digitValues } from "~/components/digits/digits";
+import { ShapePanel } from "~/components/digits/ShapePanel";
+import { FOOT_SHAPES, HAND_SHAPES, shapeRow } from "~/components/digits/shapes";
+import { call } from "~/components/inspector/calls";
+import { ControlGroup } from "~/components/inspector/ControlGroup";
+import { Hint } from "~/components/inspector/Feedback";
+import {
+  HeaderAction,
+  ReadFailure,
+  SectionControls,
+  SectionFrame,
+} from "~/components/inspector/SectionFrame";
+import { SectionScopeContext, useSectionRead } from "~/components/inspector/scope";
+import { joinTouched, useTouched, type Touched } from "~/components/inspector/touched";
+import { outsideBySectionAtom } from "~/state/events";
 import { BodyRow } from "./BodyRow";
 import { DetailRegionPanel, MuscleDefinitionPanel } from "./DetailRegionPanel";
-import { formatMeasure, groupControls, stepFor } from "./params";
+import {
+  bodyNames,
+  bodyValues,
+  DETAIL_REGIONS,
+  formatMeasure,
+  groupControls,
+  measureId,
+  namesInPaths,
+  stepFor,
+} from "./params";
 
-const touchedIds = (change: StateChange | undefined) => {
-  const ids = new Set<number>();
-  for (const path of change?.changed ?? []) {
-    const [top, id] = path.split(".");
-    if (top === "targets" && id !== undefined) ids.add(Number(id));
+const SHAPES = [...HAND_SHAPES, ...FOOT_SHAPES];
+const SHAPE_NAMES = new Map(
+  SHAPES.map((control) => [
+    digitId(shapeRow(control.key)),
+    shapeRow(control.key) === control.key
+      ? `${control.group} ${control.label.toLowerCase()}`
+      : "Polish color",
+  ]),
+);
+
+// The three channels of a polish color count as one control.
+export const shapeValues = (digits: Digits) => {
+  const values: Record<string, string> = {};
+  for (const [id, value] of Object.entries(
+    digitValues(
+      digits,
+      SHAPES.map((control) => control.key),
+    ),
+  )) {
+    const row = shapeRow(id);
+    values[row] = row === id ? String(value) : `${values[row] ?? ""} ${value}`;
   }
-  return ids;
+  return values;
 };
-
-function OutsideChange({
-  change,
-  controls,
-}: {
-  readonly change: StateChange;
-  readonly controls: ReadonlyArray<BodyControl>;
-}) {
-  const ids = touchedIds(change);
-  const names = controls.filter((control) => ids.has(control.id)).map((control) => control.label);
-  return (
-    <div
-      className="flex items-center gap-2 border-b bg-source-mcp/8 px-3 py-1.5 text-2xs"
-      role="status"
-    >
-      <SourceMark source={change.source} client={change.client} className="shrink-0" />
-      <span className="min-w-0 truncate">
-        <code className="font-mono">{change.command}</code>
-        {names.length > 0 ? (
-          <span className="text-muted-foreground"> changed {names.join(", ")}</span>
-        ) : null}
-      </span>
-      <span className="ml-auto shrink-0 font-mono text-muted-foreground">
-        {clockTime(change.at)}
-      </span>
-    </div>
-  );
-}
 
 function Diagnostics({ controls }: { readonly controls: ReadonlyArray<BodyControl> }) {
   return (
-    <PanelGroup title="Diagnostics" meta="read only">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
+    <ControlGroup title="Diagnostics" meta="read only">
+      <dl className="grid grid-cols-2 gap-x-4">
         {controls.map((control) => (
-          <div key={control.key} className="flex items-baseline justify-between gap-2 text-xs">
-            <dt className="truncate text-muted-foreground">{control.label}</dt>
-            <dd className="font-mono text-2xs">
+          <div key={control.key} className="flex min-h-6 items-center justify-between gap-2">
+            <dt className="text-xs leading-tight text-muted-foreground">{control.label}</dt>
+            <dd className="shrink-0 font-mono text-2xs">
               {formatMeasure(control.value, stepFor(control))}
               {control.unit !== "" ? (
                 <span className="text-muted-foreground"> {control.unit}</span>
@@ -71,128 +73,142 @@ function Diagnostics({ controls }: { readonly controls: ReadonlyArray<BodyContro
           </div>
         ))}
       </dl>
-    </PanelGroup>
+    </ControlGroup>
+  );
+}
+
+const decodeDigits = Schema.decodeUnknownOption(Digits);
+const DIGITS = { path: "digits", depth: 3 };
+
+function Extremities({ digits, touched }: { readonly digits: Digits; readonly touched: Touched }) {
+  return (
+    <>
+      <ShapePanel
+        title="Hands"
+        command="hands.set"
+        controls={HAND_SHAPES}
+        digits={digits}
+        touched={touched}
+      />
+      <ShapePanel
+        title="Feet"
+        command="feet.set"
+        controls={FOOT_SHAPES}
+        digits={digits}
+        touched={touched}
+      />
+    </>
   );
 }
 
 function BodyContent({
   params,
   session,
-  synced,
 }: {
   readonly params: BodyParams;
   readonly session: string;
-  readonly synced: boolean;
 }) {
-  const revision = useAtomValue(revisionAtom(session));
   const outside = useAtomValue(outsideBySectionAtom(session)).body;
-  const [mountedSeq] = useState(() => outside?.seq ?? 0);
-  const fresh = outside !== undefined && outside.seq > mountedSeq ? outside : undefined;
-  const touched = touchedIds(fresh);
+  const shapes = useSectionRead("state.get", DIGITS, session);
+  const digits = useMemo(
+    () => Option.getOrUndefined(decodeDigits(shapes.output?.value ?? undefined)),
+    [shapes.output],
+  );
+  const measured = useTouched(
+    useMemo(() => bodyValues(params), [params]),
+    outside,
+  );
+  const shaped = useTouched(
+    useMemo(() => (digits === undefined ? {} : shapeValues(digits)), [digits]),
+    outside,
+  );
+  const names = bodyNames(params);
+  const touched = joinTouched(measured, shaped);
   const editable = params.controls.filter((control) => !control.readOnly);
   const diagnostics = params.controls.filter((control) => control.readOnly);
+  const { detail } = params;
   return (
-    <>
-      {outside !== undefined ? <OutsideChange change={outside} controls={params.controls} /> : null}
+    <SectionControls
+      outside={outside}
+      touched={touched}
+      names={
+        touched.latest.length > 0
+          ? touched.latest.flatMap((key) => names.get(key) ?? SHAPE_NAMES.get(key) ?? [])
+          : namesInPaths(params, outside?.changed ?? [])
+      }
+    >
       {groupControls(editable).map((group) => {
         const pinned = group.controls.filter((control) => control.pinned).length;
         return (
-          <PanelGroup
+          <ControlGroup
             key={group.name}
             title={group.name}
             meta={pinned > 0 ? `${pinned} pinned` : undefined}
+            touched={measured.at(...group.controls.map((control) => measureId(control.key)))}
           >
-            <div className="flex flex-col">
-              {group.controls.map((control) => (
-                <BodyRow
-                  key={control.key}
-                  control={control}
-                  session={session}
-                  revision={revision}
-                  synced={synced}
-                  touchedSeq={
-                    fresh !== undefined && touched.has(control.id) ? fresh.seq : undefined
-                  }
-                />
-              ))}
-            </div>
-          </PanelGroup>
+            {group.controls.map((control) => (
+              <BodyRow
+                key={control.key}
+                control={control}
+                touched={measured.at(measureId(control.key))}
+              />
+            ))}
+          </ControlGroup>
         );
       })}
-      {params.detail?.breasts !== undefined ? (
-        <DetailRegionPanel
-          title="Breasts"
-          region="breasts"
-          detail={params.detail.breasts}
-          session={session}
-        />
+      {DETAIL_REGIONS.map(({ id, title }) => {
+        const region = detail?.[id];
+        return region === undefined ? null : (
+          <DetailRegionPanel
+            key={id}
+            title={title}
+            region={id}
+            detail={region}
+            touched={measured}
+          />
+        );
+      })}
+      {detail?.muscleDefinition !== undefined ? (
+        <MuscleDefinitionPanel definition={detail.muscleDefinition} touched={measured} />
       ) : null}
-      {params.detail?.glutes !== undefined ? (
-        <DetailRegionPanel
-          title="Glutes"
-          region="glutes"
-          detail={params.detail.glutes}
-          session={session}
-        />
-      ) : null}
-      {params.detail?.muscleDefinition !== undefined ? (
-        <MuscleDefinitionPanel definition={params.detail.muscleDefinition} />
+      {digits !== undefined ? (
+        <SectionScopeContext value={{ session, confirmed: shapes.confirmed }}>
+          <Extremities digits={digits} touched={shaped} />
+        </SectionScopeContext>
+      ) : shapes.failure !== undefined ? (
+        <ControlGroup title="Hands and feet">
+          <ReadFailure error={shapes.failure} />
+        </ControlGroup>
+      ) : shapes.output !== undefined ? (
+        <ControlGroup title="Hands and feet">
+          <Hint>Their shape could not be read from the character’s state.</Hint>
+        </ControlGroup>
       ) : null}
       {diagnostics.length > 0 ? <Diagnostics controls={diagnostics} /> : null}
-    </>
+    </SectionControls>
   );
 }
 
 export function BodySection({ session }: { readonly session: string }) {
-  const result = useQuery("body.params", {}, session);
-  const unpin = useCommand("body:unpin-all");
-  const params = AsyncResult.isSuccess(result) ? result.value.output : undefined;
-  const failure = AsyncResult.isFailure(result) ? Cause.squash(result.cause) : undefined;
+  const read = useSectionRead("body.params", {}, session);
+  const params = read.output;
+  const measurements = params?.controls.filter((control) => !control.readOnly).length ?? 0;
   const pinned = params?.pinnedCount ?? 0;
-
-  if (failure instanceof UnexpectedOutput) {
-    return (
-      <GenericSection
-        sectionId="body"
-        session={session}
-        notice={`body.params returned controls this panel cannot read: ${failure.detail}`}
-      />
-    );
-  }
-
   return (
-    <SectionPanel
-      title="Body"
-      meta={
-        params !== undefined
-          ? `${params.controls.filter((control) => !control.readOnly).length} measurements, ${pinned} pinned`
-          : undefined
-      }
+    <SectionFrame
+      sectionId="body"
+      session={session}
+      read={read}
+      meta={params === undefined ? undefined : `${measurements} measurements, ${pinned} pinned`}
       actions={
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={pinned === 0 || unpin.pending}
-          onClick={() => void unpin.invoke("body.unpin-all", {}, { session })}
-        >
-          <PinOff data-icon="inline-start" />
-          Clear pins
-        </Button>
+        <HeaderAction
+          icon={PinOff}
+          label="Clear pins"
+          call={pinned === 0 ? undefined : call("body.unpin-all", {})}
+        />
       }
     >
-      {AsyncResult.isFailure(result) ? (
-        <div className="p-3">
-          {failure instanceof Error ? (
-            <ErrorCallout error={describeError(failure)} message={errorMessage(failure)} />
-          ) : (
-            <p className="text-xs text-destructive">{String(failure)}</p>
-          )}
-        </div>
-      ) : params === undefined ? (
-        <PlaceholderRows count={8} />
-      ) : (
-        <BodyContent params={params} session={session} synced={!AsyncResult.isWaiting(result)} />
-      )}
-    </SectionPanel>
+      {params !== undefined ? <BodyContent params={params} session={session} /> : null}
+    </SectionFrame>
   );
 }

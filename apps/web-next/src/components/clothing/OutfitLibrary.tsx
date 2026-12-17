@@ -1,10 +1,9 @@
-import { useState } from "react";
-import { CatalogNotice } from "~/components/hair/controls/CatalogNotice";
-import { useCatalog, type Catalog } from "~/components/hair/controls/catalog";
-import { OptionTile } from "~/components/hair/controls/OptionTile";
-import { ControlError } from "~/components/hair/controls/TouchMark";
-import { useAction } from "~/components/hair/controls/useAction";
-import { PanelGroup } from "~/shell/SectionPanel";
+import { call } from "~/components/inspector/calls";
+import { useCatalog, type Catalog } from "~/components/inspector/catalog";
+import { CatalogNotice } from "~/components/inspector/CatalogNotice";
+import { ControlGroup } from "~/components/inspector/ControlGroup";
+import { OptionGrid } from "~/components/inspector/OptionGrid";
+import { useAction } from "~/components/inspector/useAction";
 import { wornLook, type Garment, type Look, type Wardrobe } from "./clothing";
 import { GarmentPicture } from "./GarmentPicture";
 
@@ -38,42 +37,34 @@ function LookPicture({
 export function OutfitLibrary({
   wardrobe,
   garments,
-  session,
 }: {
   readonly wardrobe: Wardrobe;
   readonly garments: Catalog<Garment>;
-  readonly session: string;
 }) {
-  const looks = useCatalog(session, "looks");
-  const action = useAction("clothing:look", session);
-  const [chosen, setChosen] = useState<string | undefined>(undefined);
-  const current = wornLook(wardrobe.items, looks.rows);
+  const looks = useCatalog("looks");
+  const action = useAction("clothing:look");
   const names = new Map(garments.rows.map((garment) => [garment.id, garment.name]));
   return (
-    <PanelGroup title="Outfits" meta="replace everything worn">
-      <div className="flex flex-col gap-1.5">
-        <CatalogNotice catalog={looks} what="outfits" />
-        <div className="grid grid-cols-3 gap-1.5">
-          {looks.rows.map((look) => (
-            <OptionTile
-              key={look.id}
-              label={look.name}
-              detail={`${look.garments.length} pieces`}
-              title={look.garments.map((id) => names.get(id) ?? id).join(", ")}
-              picture={<LookPicture look={look} garments={garments.rows} />}
-              pictureClassName="aspect-[5/4]"
-              selected={current?.id === look.id}
-              pending={action.pending && chosen === look.id}
-              onSelect={() => {
-                if (action.pending) return;
-                setChosen(look.id);
-                void action.run("clothing.look", { look: look.id });
-              }}
-            />
-          ))}
-        </div>
-        <ControlError message={action.error} />
-      </div>
-    </PanelGroup>
+    <ControlGroup title="Outfits" meta="replace everything worn">
+      <CatalogNotice catalog={looks} what="outfits" />
+      <OptionGrid
+        label="Outfits"
+        columns={3}
+        picture="garment"
+        options={looks.rows.map((look) => ({
+          id: look.id,
+          label: look.name,
+          detail: `${look.garments.length} pieces`,
+          title: look.garments.map((id) => names.get(id) ?? id).join(", "),
+          picture: <LookPicture look={look} garments={garments.rows} />,
+        }))}
+        value={wornLook(wardrobe.items, looks.rows)?.id}
+        pending={action.pending}
+        problem={action.problem}
+        onSelect={(look) => {
+          if (action.pending === undefined) void action.run(call("clothing.look", { look }), look);
+        }}
+      />
+    </ControlGroup>
   );
 }

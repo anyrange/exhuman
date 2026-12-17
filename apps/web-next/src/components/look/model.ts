@@ -1,14 +1,14 @@
 import type { LookParams, MakeupLayer } from "@exhuman/contracts";
-import { humanize } from "~/components/face/controls/numbers";
-import { matches } from "~/components/face/controls/search";
+import { humanize } from "~/components/inspector/numbers";
+import { matches } from "~/components/inspector/search";
 import {
   currentPick,
   inputOf,
   type HistoryStep,
   type StepRole,
-} from "~/components/face/controls/steps";
-import type { Values } from "~/components/face/controls/touched";
-import { asOneStep, call, type Call } from "~/components/face/controls/useControl";
+} from "~/components/inspector/steps";
+import type { Values } from "~/components/inspector/touched";
+import { asOneStep, call, type Call } from "~/components/inspector/calls";
 import { FOUNDATION_SHADES, isShadeColor } from "./foundation";
 
 export type LookTab = "skin" | "eyes" | "makeup";
@@ -281,7 +281,7 @@ export const revertLook = (
   const values: Record<string, string | number | boolean> = {};
   for (const control of controls) {
     const value = baseline[control.id];
-    if (value === undefined || !wasEdited(control, baseline)) continue;
+    if (value === undefined || value === null || !wasEdited(control, baseline)) continue;
     if (control.target._tag === "Tone") return lookEdit(control.target, value);
     values[control.target.key] = value;
   }

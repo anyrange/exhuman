@@ -1,68 +1,48 @@
-import type { DetailControl, DetailRegion, MuscleDefinition } from "@exhuman/contracts";
+import type { DetailControl, DetailRegion, MuscleDefinition, Side } from "@exhuman/contracts";
 import { useState } from "react";
-import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
-import { useCommand } from "~/hooks/useCommand";
-import { PanelGroup } from "~/shell/SectionPanel";
-import { TapeSlider } from "./TapeSlider";
-import { useLiveEdit } from "./useLiveEdit";
+import { call, useSend } from "~/components/inspector/calls";
+import { ControlGroup, GroupReset } from "~/components/inspector/ControlGroup";
+import { Hint } from "~/components/inspector/Feedback";
+import { SidePicker } from "~/components/inspector/Segments";
+import type { Touched } from "~/components/inspector/touched";
+import { useAction } from "~/components/inspector/useAction";
+import { ValueRow } from "~/components/inspector/ValueRow";
+import { detailId, type DetailRegionId } from "./params";
 
-type Side = "both" | "left" | "right";
-
-const valueOn = (control: DetailControl, side: Side) =>
-  (side === "right" ? control.right : control.left) ?? 0;
+const REST = { value: 0 };
 
 function DetailRow({
   control,
   side,
   region,
-  session,
+  title,
+  touched,
 }: {
   readonly control: DetailControl;
   readonly side: Side;
-  readonly region: "breasts" | "glutes";
-  readonly session: string;
+  readonly region: DetailRegionId;
+  readonly title: string;
+  readonly touched: number | undefined;
 }) {
-  const { invoke } = useCommand(`detail:${region}:${control.key}`);
-  const [local, setLocal] = useState<number | undefined>(undefined);
-  const live = useLiveEdit(
-    async (value, gesture) => {
-      await invoke(
-        "body.detail",
-        { region, values: { [control.key]: value }, side },
-        { session, coalesce: `detail.${region}.${control.key}.${gesture}` },
-      );
-    },
-    () => setLocal(undefined),
-  );
-  const shown = local ?? valueOn(control, side);
-  const split = control.left !== control.right && side === "both";
+  const id = detailId(region, control.key);
+  const send = useSend(id);
   return (
-    <div className="flex flex-col gap-1 py-1">
-      <div className="flex items-center justify-between text-xs">
-        <span>{control.label}</span>
-        <span className="font-mono text-2xs text-muted-foreground">
-          {split
-            ? `L ${control.left ?? 0} R ${control.right ?? 0}`
-            : `${Math.round(shown)}${control.unit}`}
-        </span>
-      </div>
-      <TapeSlider
-        label={`${region} ${control.label}`}
-        value={shown}
-        min={control.min}
-        max={control.max}
-        step={1}
-        pinned
-        onChange={(value) => {
-          setLocal(value);
-          live.change(value);
-        }}
-        onCommit={(value) => {
-          setLocal(value);
-          live.commit(value);
-        }}
-      />
-    </div>
+    <ValueRow
+      id={id}
+      label={control.label}
+      name={`${title} ${control.label.toLowerCase()}`}
+      value={null}
+      sides={{ left: control.left ?? 0, right: control.right ?? 0, editing: side }}
+      min={control.min}
+      max={control.max}
+      step={1}
+      unit={control.unit}
+      rest={REST}
+      touched={touched}
+      send={(value, coalesce) =>
+        send(call("body.detail", { region, values: { [control.key]: value }, side }), coalesce)
+      }
+    />
   );
 }
 
@@ -70,73 +50,90 @@ export function DetailRegionPanel({
   title,
   region,
   detail,
-  session,
+  touched,
 }: {
   readonly title: string;
-  readonly region: "breasts" | "glutes";
+  readonly region: DetailRegionId;
   readonly detail: DetailRegion;
-  readonly session: string;
+  readonly touched: Touched;
 }) {
   const [side, setSide] = useState<Side>("both");
+  const reset = useAction(`body.${region}.reset`);
+  const set = detail.controls.filter((control) => control.left || control.right);
   return (
-    <PanelGroup
+    <ControlGroup
       title={title}
-      meta={
-        <ToggleGroup
-          size="sm"
-          spacing={0}
-          variant="outline"
-          className="ml-1 inline-flex align-middle"
-          value={[side]}
-          onValueChange={(next) => {
-            const value = next[0];
-            if (value === "both" || value === "left" || value === "right") setSide(value);
-          }}
-        >
-          <ToggleGroupItem value="both" className="h-5 px-1.5 text-2xs">
-            Both
-          </ToggleGroupItem>
-          <ToggleGroupItem value="left" className="h-5 px-1.5 text-2xs">
-            Left
-          </ToggleGroupItem>
-          <ToggleGroupItem value="right" className="h-5 px-1.5 text-2xs">
-            Right
-          </ToggleGroupItem>
-        </ToggleGroup>
+      meta={set.length > 0 ? `${set.length} of ${detail.controls.length} set` : undefined}
+      touched={touched.under(`body.${region}.`)}
+      problem={reset.problem}
+      action={
+        set.length > 0 ? (
+          <GroupReset
+            disabled={reset.pending !== undefined}
+            onReset={() =>
+              void reset.run(
+                call("body.detail", {
+                  region,
+                  values: Object.fromEntries(set.map((control) => [control.key, 0])),
+                  side: "both",
+                }),
+              )
+            }
+          />
+        ) : undefined
       }
     >
+      <div className="pb-1">
+        <SidePicker label={`${title} side`} side={side} fill onSide={setSide} />
+      </div>
       {detail.controls.map((control) => (
         <DetailRow
-          key={control.key}
+          key={`${control.key}.${side}`}
           control={control}
           side={side}
           region={region}
-          session={session}
+          title={title}
+          touched={touched.at(detailId(region, control.key))}
         />
       ))}
-    </PanelGroup>
+    </ControlGroup>
   );
 }
 
-export function MuscleDefinitionPanel({ definition }: { readonly definition: MuscleDefinition }) {
+export function MuscleDefinitionPanel({
+  definition,
+  touched,
+}: {
+  readonly definition: MuscleDefinition;
+  readonly touched: Touched;
+}) {
+  const send = useSend("body.muscleDefinition");
   return (
-    <PanelGroup title="Muscle definition" meta={definition.available ? undefined : "unavailable"}>
-      <div className="flex flex-col gap-1.5">
-        <TapeSlider
-          label="Muscle definition"
-          value={definition.value}
-          min={definition.min}
-          max={definition.max}
-          step={1}
-          pinned={false}
-          disabled={!definition.available}
-          onChange={() => undefined}
-          onCommit={() => undefined}
-        />
-        {definition.reason !== undefined ? (
-          <p className="text-2xs leading-snug text-muted-foreground">{definition.reason}</p>
-        ) : null}
-      </div>
-    </PanelGroup>
+    <ControlGroup
+      title="Muscle definition"
+      meta={definition.available ? undefined : "unavailable"}
+      touched={touched.at("body.muscleDefinition")}
+    >
+      <ValueRow
+        id="body.muscleDefinition"
+        label="Amount"
+        name="Muscle definition"
+        value={definition.value}
+        min={definition.min}
+        max={definition.max}
+        step={1}
+        unit="%"
+        rest={REST}
+        disabled={!definition.available}
+        touched={touched.at("body.muscleDefinition")}
+        send={(amount, coalesce) =>
+          send(
+            call("body.detail", { region: "muscleDefinition", values: { value: amount } }),
+            coalesce,
+          )
+        }
+      />
+      {definition.reason !== undefined ? <Hint>{definition.reason}</Hint> : null}
+    </ControlGroup>
   );
 }

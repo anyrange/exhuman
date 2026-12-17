@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { decodeCatalog } from "~/components/hair/controls/catalog";
-import { changedKeys } from "~/components/hair/controls/useTouched";
+import { rowsOf } from "~/components/inspector/catalog";
+import { changedKeys } from "~/components/inspector/touched";
 import * as FrameRenderer from "~/fake/FrameRenderer";
 import { layerClient } from "~/fake/layer";
 import { invoke } from "~/rpc/commands";
@@ -30,10 +30,10 @@ const readClothes = invoke("clothing.list", { regions: true }, web).pipe(
   Effect.map((result) => result.output),
 );
 const readGarments = invoke("catalog.list", { kind: "garments" }, web).pipe(
-  Effect.flatMap((result) => decodeCatalog("garments", result.output)),
+  Effect.map((result) => rowsOf("garments", result.output) ?? []),
 );
 const readLooks = invoke("catalog.list", { kind: "looks" }, web).pipe(
-  Effect.flatMap((result) => decodeCatalog("looks", result.output)),
+  Effect.map((result) => rowsOf("looks", result.output) ?? []),
 );
 
 const garment = (id: string, type: string, slot: string | null, name = id) => ({

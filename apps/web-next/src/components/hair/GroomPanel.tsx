@@ -1,16 +1,11 @@
 import type { GroomControl } from "@exhuman/contracts";
-import { RotateCcw } from "lucide-react";
-import { useState } from "react";
-import { Button } from "~/components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
-import { useCommand } from "~/hooks/useCommand";
-import { PanelGroup } from "~/shell/SectionPanel";
-import { FoldGroup } from "./controls/FoldGroup";
-import { ControlError, TouchMark } from "./controls/TouchMark";
-import { useAction } from "./controls/useAction";
-import type { Sync } from "./controls/useConfirmedValue";
-import type { Touched } from "./controls/useTouched";
-import { ValueRow } from "./controls/ValueRow";
+import { call, useSend } from "~/components/inspector/calls";
+import { ControlGroup, GroupReset } from "~/components/inspector/ControlGroup";
+import { ControlRow } from "~/components/inspector/ControlRow";
+import { Segments } from "~/components/inspector/Segments";
+import type { Touched } from "~/components/inspector/touched";
+import { useAction } from "~/components/inspector/useAction";
+import { ValueRow } from "~/components/inspector/ValueRow";
 import {
   groomGroups,
   groomSpec,
@@ -23,8 +18,6 @@ import {
 
 interface GroomProps {
   readonly params: HairParams;
-  readonly session: string;
-  readonly sync: Sync;
   readonly touched: Touched;
 }
 
@@ -32,18 +25,17 @@ function GroomRow({
   control,
   zone,
   params,
-  session,
-  sync,
   touched,
 }: GroomProps & { readonly control: GroomControl; readonly zone: Zone }) {
-  const name = `groom.${zone}.${control.key}`;
-  const { invoke } = useCommand(name);
+  const id = `groom.${zone}.${control.key}`;
+  const send = useSend(id);
   const spec = groomSpec(control.key);
   const { value, inherited, overridden } = zoneValue(params, zone, control);
   return (
     <ValueRow
-      name={name}
+      id={id}
       label={spec.label}
+      name={zone === "all" ? spec.label : `${zone} ${spec.label.toLowerCase()}`}
       note={
         spec.hybridOnly && params.renderMode === "strands" ? "hybrid rendering only" : undefined
       }
@@ -52,141 +44,128 @@ function GroomRow({
       min={control.min}
       max={control.max}
       step={spec.step}
-      emphasised={overridden}
-      reset={
-        overridden && inherited !== null
-          ? { value: inherited, label: `Match the whole head (${inherited}${spec.unit})` }
-          : undefined
+      rest={
+        inherited === null
+          ? undefined
+          : { value: inherited, label: `Match the whole head (${inherited}${spec.unit})` }
       }
-      sync={sync}
-      touched={
-        touched.at(zone === "all" || !overridden ? `groom.all.${control.key}` : name) ??
-        touched.at(name)
-      }
+      touched={overridden ? touched.at(id) : touched.at(id, `groom.all.${control.key}`)}
       send={(next, coalesce) =>
-        invoke(
-          "hair.groom",
-          { values: { [control.key]: next }, zone },
-          { session, quiet: true, coalesce },
-        )
+        send(call("hair.groom", { values: { [control.key]: next }, zone }), coalesce)
       }
     />
   );
 }
 
-function RenderModeToggle({ params, session, touched }: GroomProps) {
-  const action = useAction("hair:renderMode", session);
+const RENDER_MODES = [
+  { id: "hybrid", label: "Hybrid" },
+  { id: "strands", label: "Strands" },
+] as const;
+
+function RenderModeRow({ params, touched }: GroomProps) {
+  const action = useAction("hair:render-mode");
   return (
-    <div className="relative -mx-1.5 rounded-md px-1.5 py-1.5" data-control="hair.renderMode">
-      <TouchMark tick={touched.at("renderMode")} />
-      <div className="relative flex items-center justify-between gap-2 text-xs">
-        Rendering
-        <ToggleGroup
-          size="sm"
-          spacing={0}
-          variant="outline"
-          aria-label="Strand rendering"
-          disabled={action.pending}
-          value={params.renderMode === null ? [] : [params.renderMode]}
-          onValueChange={([next]) => {
-            if (next === "strands" || next === "hybrid")
-              void action.run("hair.groom", { renderMode: next });
-          }}
-        >
-          <ToggleGroupItem value="hybrid">Hybrid</ToggleGroupItem>
-          <ToggleGroupItem value="strands">Strands</ToggleGroupItem>
-        </ToggleGroup>
+    <ControlRow
+      id="renderMode"
+      label="Rendering"
+      problem={action.problem}
+      touched={touched.at("renderMode")}
+    >
+      <div className="col-span-2">
+        <Segments
+          label="Strand rendering"
+          segments={RENDER_MODES}
+          value={RENDER_MODES.find((mode) => mode.id === params.renderMode)?.id}
+          fill
+          disabled={action.pending !== undefined || action.problem?.unavailable === true}
+          onSelect={(renderMode) => void action.run(call("hair.groom", { renderMode }))}
+        />
       </div>
-      <ControlError message={action.error} />
-    </div>
+    </ControlRow>
   );
 }
+
+const touchedIn = (controls: ReadonlyArray<GroomControl>, touched: Touched) =>
+  touched.at(
+    ...controls.flatMap((control) => ZONES.map((zone) => `groom.${zone.id}.${control.key}`)),
+  );
 
 function ShapeGroup({
   controls,
+  zone,
+  onZone,
   ...props
-}: GroomProps & { readonly controls: ReadonlyArray<GroomControl> }) {
-  const [zone, setZone] = useState<Zone>("all");
+}: GroomProps & {
+  readonly controls: ReadonlyArray<GroomControl>;
+  readonly zone: Zone;
+  readonly onZone: (zone: Zone) => void;
+}) {
   const own = overriddenZones(props.params);
-  const action = useAction("hair:reset-groom", props.session);
+  const action = useAction("hair:reset-groom");
   const { style, color } = props.params;
+  const styleId = style.id;
   return (
-    <PanelGroup
+    <ControlGroup
       title="Shape"
-      meta={zone === "all" ? "whole head" : `${zone} only, the rest follows the whole head`}
+      meta={zone === "all" ? "whole head" : `${zone} only`}
+      touched={touchedIn(controls, props.touched)}
+      problem={action.problem}
+      action={
+        styleId === null ? undefined : (
+          <GroupReset
+            label="Reset groom"
+            disabled={action.pending !== undefined}
+            onReset={() =>
+              void action.run(
+                call("hair.set", { style: styleId, ...(color !== null ? { color } : {}) }),
+              )
+            }
+          />
+        )
+      }
     >
-      <ToggleGroup
-        size="sm"
-        spacing={0}
-        variant="outline"
-        aria-label="Part of the head"
-        className="mb-1 w-full"
-        value={[zone]}
-        onValueChange={([next]) => {
-          const picked = ZONES.find((entry) => entry.id === next);
-          if (picked !== undefined) setZone(picked.id);
-        }}
-      >
-        {ZONES.map((entry) => (
-          <ToggleGroupItem key={entry.id} value={entry.id} className="flex-1">
-            {entry.label}
-            {own.has(entry.id) ? (
-              <span
-                role="img"
-                aria-label="has its own values"
-                className="size-1.5 rounded-full bg-tape"
-              />
-            ) : null}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <div className="flex flex-col">
-        {controls.map((control) => (
-          <GroomRow key={`${zone}.${control.key}`} {...props} control={control} zone={zone} />
-        ))}
+      <div className="pb-1">
+        <Segments
+          label="Part of the head"
+          segments={ZONES.map((entry) => ({
+            ...entry,
+            mark: own.has(entry.id) ? "has its own values" : undefined,
+          }))}
+          value={zone}
+          fill
+          onSelect={onZone}
+        />
       </div>
-      {style.id !== null ? (
-        <div className="flex flex-col items-start gap-1 pt-1">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={action.pending}
-            onClick={() => {
-              if (style.id !== null)
-                void action.run("hair.set", {
-                  style: style.id,
-                  ...(color !== null ? { color } : {}),
-                });
-            }}
-          >
-            <RotateCcw data-icon="inline-start" />
-            Reset groom to {style.name ?? style.id}
-          </Button>
-          <ControlError message={action.error} />
-        </div>
-      ) : null}
-    </PanelGroup>
+      {controls.map((control) => (
+        <GroomRow key={`${zone}.${control.key}`} {...props} control={control} zone={zone} />
+      ))}
+    </ControlGroup>
   );
 }
 
-export function GroomPanel(props: GroomProps) {
+export function GroomPanel({
+  zone,
+  onZone,
+  ...props
+}: GroomProps & { readonly zone: Zone; readonly onZone: (zone: Zone) => void }) {
   return groomGroups(props.params.groom).map(({ name, controls }) =>
     name === "Shape" ? (
-      <ShapeGroup key={name} {...props} controls={controls} />
+      <ShapeGroup key={name} {...props} controls={controls} zone={zone} onZone={onZone} />
     ) : (
-      <FoldGroup
+      <ControlGroup
         key={name}
         title={name}
         defaultOpen={name === "Strands"}
         meta={controls.map((control) => groomSpec(control.key).label.toLowerCase()).join(", ")}
+        touched={touchedIn(controls, props.touched)}
       >
         {name === "Strands" && props.params.renderMode !== null ? (
-          <RenderModeToggle {...props} />
+          <RenderModeRow {...props} />
         ) : null}
         {controls.map((control) => (
           <GroomRow key={control.key} {...props} control={control} zone="all" />
         ))}
-      </FoldGroup>
+      </ControlGroup>
     ),
   );
 }

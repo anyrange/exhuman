@@ -1,20 +1,25 @@
 import type { EyeParams } from "@exhuman/contracts";
-import { useCatalogNames } from "~/components/face/controls/catalog";
-import { OptionGrid } from "~/components/face/controls/OptionGrid";
-import type { Pick } from "~/components/face/controls/steps";
-import { call, useAction } from "~/components/face/controls/useControl";
+import { call } from "~/components/inspector/calls";
+import { useCatalog } from "~/components/inspector/catalog";
+import { CatalogNotice } from "~/components/inspector/CatalogNotice";
+import { Hint } from "~/components/inspector/Feedback";
+import { OptionGrid } from "~/components/inspector/OptionGrid";
+import type { Pick } from "~/components/inspector/steps";
+import { useAction } from "~/components/inspector/useAction";
 
 export function EyePresets({
   eyes,
   current,
-  session,
+  touched,
 }: {
   readonly eyes: EyeParams;
   readonly current: Pick | undefined;
-  readonly session: string;
+  readonly touched: number | undefined;
 }) {
-  const names = useCatalogNames("eyes", session);
-  const { run, error } = useAction("look:eye-preset", session);
+  const catalog = useCatalog("eyes");
+  const names = new Map(catalog.rows.map((row) => [Number(row.id), row.name]));
+  const preset = useAction("eyes:preset");
+  const source = useAction("eyes:procedural");
   const ids = Array.from({ length: eyes.presets }, (_, index) => index + 1);
   const numbered = ids.every((id) => /^(Preset )?\d+$/.test(names.get(id) ?? String(id)));
   const iris = eyes.fields.find((field) => field.type === "color");
@@ -22,31 +27,38 @@ export function EyePresets({
   return (
     <div className="flex flex-col gap-1.5">
       <OptionGrid
+        id="eyes:source"
         label="Eye preset"
         columns={numbered ? 6 : 3}
-        options={ids.map((id) => ({
-          id,
-          name: names.get(id) ?? `Preset ${id}`,
-          label: numbered ? <span className="font-mono">{id}</span> : names.get(id),
-        }))}
-        selected={ids.find((id) => id === current?.id)}
-        error={error}
-        onPick={(index) => void run(call("eyes.preset", { index }))}
+        options={ids.map((id) => {
+          const name = names.get(id) ?? `Preset ${id}`;
+          return numbered ? { id, name, label: String(id) } : { id, label: name };
+        })}
+        value={ids.find((id) => id === current?.id)}
+        pending={preset.pending}
+        problem={preset.problem}
+        touched={touched}
+        onSelect={(index) => void preset.run(call("eyes.preset", { index }), String(index))}
       />
       {iris !== undefined ? (
         <OptionGrid
           label="Eye source"
           columns={1}
-          options={[{ id: "studio", name: "Procedural eyes", label: "Procedural eyes" }]}
-          selected={creator ? undefined : "studio"}
-          onPick={() => void run(call("eyes.set", { values: { [iris.key]: iris.value } }))}
+          options={[{ id: "studio", label: "Procedural eyes" }]}
+          value={creator ? undefined : "studio"}
+          pending={source.pending}
+          problem={source.problem}
+          onSelect={(id) =>
+            void source.run(call("eyes.set", { values: { [iris.key]: iris.value } }), id)
+          }
         />
       ) : null}
-      <p className="text-2xs leading-snug text-muted-foreground">
+      {catalog.failure !== undefined ? <CatalogNotice catalog={catalog} what="eye names" /> : null}
+      <Hint>
         {creator
           ? "A preset is on. Changing a procedural control below replaces it."
           : "The procedural controls below are on. Picking a preset replaces them."}
-      </p>
+      </Hint>
     </div>
   );
 }

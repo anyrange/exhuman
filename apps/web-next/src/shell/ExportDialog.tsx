@@ -11,12 +11,14 @@ import * as Exit from "effect/Exit";
 import { AsyncResult } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { Download, PackageOpen } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ErrorCallout } from "~/components/common/ErrorCallout";
-import { entriesOf, labelOf, useCatalog } from "~/components/pose/parts/catalog";
-import { ChoiceGrid } from "~/components/pose/parts/ChoiceGrid";
-import { ReadFailure } from "~/components/pose/parts/SectionFrame";
-import { Segments } from "~/components/pose/parts/Segments";
+import { labelOf, useCatalog } from "~/components/inspector/catalog";
+import { CatalogNotice } from "~/components/inspector/CatalogNotice";
+import { Hint } from "~/components/inspector/Feedback";
+import { OptionGrid } from "~/components/inspector/OptionGrid";
+import { NEVER, SectionScopeContext } from "~/components/inspector/scope";
+import { Segments } from "~/components/inspector/Segments";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -123,7 +125,7 @@ function ExportForm({
   readonly error: { readonly format: ExportFormat; readonly cause: ClientError } | undefined;
   readonly onExport: (input: CommandInput<"export">) => void;
 }) {
-  const formats = useCatalog("exports", session);
+  const formats = useCatalog("exports");
   const keys = useQuery("state.get", { keys: true }, session);
   const [format, setFormat] = useState<ExportFormat>("glb");
   const [resolution, setResolution] = useState(2048);
@@ -131,7 +133,6 @@ function ExportForm({
   const rigless = AsyncResult.isSuccess(keys) && !hasRig(keys.value.output.value);
   const input = exportInput({ format, resolution, out });
 
-  if (AsyncResult.isFailure(formats)) return <ReadFailure error={Cause.squash(formats.cause)} />;
   return (
     <form
       className="flex min-w-0 flex-col gap-3"
@@ -142,13 +143,14 @@ function ExportForm({
     >
       <div className="flex flex-col gap-1.5">
         <span className="text-xs font-medium">Format</span>
-        <ChoiceGrid
+        <CatalogNotice catalog={formats} what="export formats" />
+        <OptionGrid
           label="Export format"
           columns={2}
           align="start"
           value={format}
           disabled={pending}
-          choices={entriesOf(formats)
+          options={formats.rows
             .filter((entry) => isFormat(entry.id))
             .map((entry) => ({
               id: entry.id,
@@ -162,10 +164,10 @@ function ExportForm({
           }}
         />
         {rigless ? (
-          <p className="text-2xs leading-snug text-muted-foreground" data-unavailable>
+          <Hint>
             Animation export is off because this character has no animation rig. The rigged model
             (GLB) exports the current pose with its skeleton.
-          </p>
+          </Hint>
         ) : null}
       </div>
       {isTextured(format) ? (
@@ -175,7 +177,10 @@ function ExportForm({
             label="Texture size"
             disabled={pending}
             value={String(resolution)}
-            choices={TEXTURE_RESOLUTIONS.map((size) => ({ id: String(size), label: String(size) }))}
+            segments={TEXTURE_RESOLUTIONS.map((size) => ({
+              id: String(size),
+              label: String(size),
+            }))}
             onSelect={(size) => setResolution(Number(size))}
           />
         </div>
@@ -201,7 +206,7 @@ function ExportForm({
         >
           {cliLine(exportCommand, input, session)}
         </code>
-        <Button type="submit" size="sm" disabled={pending || !AsyncResult.isSuccess(formats)}>
+        <Button type="submit" size="sm" disabled={pending || formats.rows.length === 0}>
           {pending ? (
             <Spinner data-icon="inline-start" />
           ) : (
@@ -222,6 +227,7 @@ function ExportForm({
 function SessionExport({ session }: { readonly session: string }) {
   const [open, setOpen] = useAtom(exportOpenAtom);
   const { invoke, pending } = useCommand("export");
+  const scope = useMemo(() => ({ session, confirmed: NEVER }), [session]);
   const [output, setOutput] = useState<ExportOutput | undefined>(undefined);
   const [error, setError] = useState<
     { readonly format: ExportFormat; readonly cause: ClientError } | undefined
@@ -245,12 +251,14 @@ function SessionExport({ session }: { readonly session: string }) {
             The daemon writes the file on its machine. Download it here when it is done.
           </DialogDescription>
         </DialogHeader>
-        <ExportForm
-          session={session}
-          pending={pending}
-          error={error}
-          onExport={(input) => void run(input)}
-        />
+        <SectionScopeContext value={scope}>
+          <ExportForm
+            session={session}
+            pending={pending}
+            error={error}
+            onExport={(input) => void run(input)}
+          />
+        </SectionScopeContext>
         {output !== undefined ? <ExportResult key={output.path} output={output} /> : null}
       </DialogContent>
     </Dialog>

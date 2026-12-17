@@ -1,22 +1,22 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { LookParams } from "@exhuman/contracts";
-import { AsyncResult } from "effect/reactivity";
-import { ChevronRight } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ControlGroup } from "~/components/face/controls/ControlGroup";
-import { ControlToolbar } from "~/components/face/controls/ControlToolbar";
-import { OutsideBanner } from "~/components/face/controls/OutsideBanner";
-import { revealControl, scrollPanelToTop } from "~/components/face/controls/panelScroll";
-import { ParamsFailure } from "~/components/face/controls/ParamsFailure";
-import { touchedBy, useTouched, type Values } from "~/components/face/controls/touched";
-import { useAction } from "~/components/face/controls/useControl";
-import { useSteps } from "~/components/face/controls/useSteps";
-import { Button } from "~/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "~/components/ui/collapsible";
+import { ControlGroup, GroupReset } from "~/components/inspector/ControlGroup";
+import { scrollPanelToTop } from "~/components/inspector/panelScroll";
+import { SectionControls, SectionFrame } from "~/components/inspector/SectionFrame";
+import { useSectionRead } from "~/components/inspector/scope";
+import {
+  FilterChips,
+  NoMatches,
+  SearchField,
+  Toolbar,
+  ToolbarTabs,
+} from "~/components/inspector/Toolbar";
+import { useTouched, type Touched, type Values } from "~/components/inspector/touched";
+import { useAction } from "~/components/inspector/useAction";
+import { useSteps } from "~/components/inspector/useSteps";
 import { Tabs, TabsContent } from "~/components/ui/tabs";
-import { useQuery } from "~/hooks/useCommand";
-import { PlaceholderRows, SectionPanel } from "~/shell/SectionPanel";
 import { outsideBySectionAtom } from "~/state/events";
 import { lookBaselineAtom } from "./baseline";
 import { EyePresets } from "./EyePresets";
@@ -41,10 +41,9 @@ import {
 import { FinishPicker, SurfacePicker, ToneSwatches } from "./TonePicker";
 
 interface RowsContext {
-  readonly session: string;
   readonly tone: string;
   readonly baseline: Values | undefined;
-  readonly touched: Readonly<Record<string, number>>;
+  readonly touched: Touched;
 }
 
 function Rows({
@@ -58,12 +57,42 @@ function Rows({
     <LookRow
       key={control.id}
       control={control}
-      session={context.session}
       tone={context.tone}
       baselines={context.baseline}
-      touchedSeq={context.touched[control.id]}
+      touched={context.touched.at(control.id)}
     />
   ));
+}
+
+const touchedIn = (controls: ReadonlyArray<LookControl>, { touched }: RowsContext) =>
+  touched.at(...controls.map((control) => control.id));
+
+function MakeupRows({
+  group,
+  context,
+}: {
+  readonly group: LookGroup;
+  readonly context: RowsContext;
+}) {
+  const leads = (control: LookControl) => control._tag === "Toggle" || control._tag === "Choice";
+  const rest = group.controls.filter((control) => !leads(control));
+  const worn = isWorn(group);
+  return (
+    <>
+      <Rows controls={group.controls.filter(leads)} context={context} />
+      <ControlGroup
+        key={worn ? "worn" : "off"}
+        level="row"
+        context={group.name}
+        title="Settings"
+        meta={worn ? undefined : "not worn"}
+        defaultOpen={worn}
+        touched={touchedIn(rest, context)}
+      >
+        <Rows controls={rest} context={context} />
+      </ControlGroup>
+    </>
+  );
 }
 
 function LookGroupPanel({
@@ -75,43 +104,28 @@ function LookGroupPanel({
   readonly context: RowsContext;
   readonly searching: boolean;
 }) {
-  const { run, error } = useAction(`look:${group.id}:revert`, context.session);
+  const action = useAction(`look:${group.id}:revert`);
   const revert = revertLook(group.controls, context.baseline);
   const edited = group.controls.filter((control) => wasEdited(control, context.baseline)).length;
-  const main = group.controls.filter(
-    (control) => control._tag === "Toggle" || control._tag === "Choice",
-  );
-  const rest = group.controls.filter(
-    (control) => control._tag !== "Toggle" && control._tag !== "Choice",
-  );
-  const worn = isWorn(group);
-  const changed = rest.some((control) => context.touched[control.id] !== undefined);
-  const [open, setOpen] = useState<boolean | undefined>(undefined);
   return (
     <ControlGroup
       title={group.name}
       context={searching ? LOOK_TABS.find((entry) => entry.id === group.tab)?.label : undefined}
       meta={edited > 0 ? `${edited} edited` : undefined}
-      reset={revert === undefined ? undefined : { label: "Put back", run: () => void run(revert) }}
-      error={error}
+      touched={touchedIn(group.controls, context)}
+      problem={action.problem}
+      action={
+        revert === undefined ? undefined : (
+          <GroupReset
+            label="Put back"
+            disabled={action.pending !== undefined}
+            onReset={() => void action.run(revert)}
+          />
+        )
+      }
     >
       {group.tab === "makeup" && !searching ? (
-        <>
-          <Rows controls={main} context={context} />
-          <Collapsible
-            open={open ?? (worn || changed)}
-            onOpenChange={setOpen}
-            className="group/settings"
-          >
-            <CollapsibleTrigger className="flex h-6 items-center gap-1 text-2xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50">
-              <ChevronRight className="size-3 transition-transform group-data-[open]/settings:rotate-90" />
-              {worn ? "Settings" : "Settings, not worn"}
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <Rows controls={rest} context={context} />
-            </CollapsibleContent>
-          </Collapsible>
-        </>
+        <MakeupRows group={group} context={context} />
       ) : (
         <Rows controls={group.controls} context={context} />
       )}
@@ -137,145 +151,137 @@ function LookContent({
   const [region, setRegion] = useState<string | undefined>(undefined);
   const [query, setQuery] = useState("");
   const root = useRef<HTMLDivElement>(null);
-  const top = () => scrollPanelToTop(root.current);
 
-  const context: RowsContext = { session, tone: params.skin?.tone ?? "#000000", baseline, touched };
+  const context: RowsContext = { tone: params.skin?.tone ?? "#000000", baseline, touched };
   const searching = query.trim() !== "";
   const tabGroups = groupLook(controls.filter((control) => control.tab === tab));
   const groups = searching
     ? findLook(controls, query)
     : tabGroups.filter((group) => region === undefined || group.name === region);
-  const touchedIds = Object.keys(touched);
-  const latest = touchedBy(touched, outside);
-  const [firstTouched] = latest;
-  const labelOf = (id: string) => {
+  const nameOf = (id: string) => {
     const control = controls.find((entry) => entry.id === id);
     if (control === undefined) return EXTRA_LABELS[id] ?? id;
-    return control.tab === "makeup" ? `${control.group} ${control.label}` : control.label;
+    return control.tab === "makeup"
+      ? `${control.group} ${control.label.toLowerCase()}`
+      : control.label;
   };
-
-  const show = (id: string) => {
-    const next = LOOK_TABS.find((entry) => id.startsWith(`${entry.id}:`))?.id ?? "skin";
-    flushSync(() => {
-      setTab(next);
-      setRegion(undefined);
-      setQuery("");
-    });
-    revealControl(root.current, id);
+  const open = (next: LookTab) => {
+    setTab(next);
+    setRegion(undefined);
+    setQuery("");
   };
 
   return (
-    <Tabs
-      ref={root}
-      data-horizontal
-      value={tab}
-      onValueChange={(next) => {
-        const picked = LOOK_TABS.find((entry) => entry.id === next)?.id;
-        if (picked === undefined) return;
-        setTab(picked);
-        setRegion(undefined);
-        setQuery("");
-        top();
+    <SectionControls
+      root={root}
+      outside={outside}
+      touched={touched}
+      names={touched.latest.map(nameOf)}
+      onReveal={(reveal, id) => {
+        const next = LOOK_TABS.find((entry) => id.startsWith(`${entry.id}:`))?.id ?? "skin";
+        flushSync(() => open(next));
+        reveal();
       }}
-      className="flex flex-col gap-0"
     >
-      <ControlToolbar
-        tabs={LOOK_TABS.map((entry) => ({
-          ...entry,
-          touched: entry.id !== tab && touchedIds.some((id) => id.startsWith(`${entry.id}:`)),
-        }))}
-        query={query}
-        onQuery={(next) => {
-          setQuery(next);
-          top();
+      <Tabs
+        value={tab}
+        onValueChange={(next) => {
+          const picked = LOOK_TABS.find((entry) => entry.id === next)?.id;
+          if (picked === undefined) return;
+          open(picked);
+          scrollPanelToTop(root.current);
         }}
-        searchLabel="Find a skin, eye or makeup control"
-        groups={
-          tab === "skin"
-            ? tabGroups.map((group) => ({
+        className="flex flex-col gap-0"
+      >
+        <Toolbar>
+          <ToolbarTabs
+            tabs={LOOK_TABS.map((entry) => ({
+              ...entry,
+              count: controls.filter((control) => control.tab === entry.id).length,
+              touched: entry.id !== tab && touched.any.some((id) => id.startsWith(`${entry.id}:`)),
+            }))}
+          />
+          <SearchField
+            label="Find a skin, eye or makeup control"
+            value={query}
+            onSearch={(next) => {
+              setQuery(next);
+              scrollPanelToTop(root.current);
+            }}
+          />
+          {searching || tabGroups.length < 2 ? null : (
+            <FilterChips
+              label="Group"
+              filters={tabGroups.map((group) => ({
                 name: group.name,
                 marked: group.controls.some((control) => wasEdited(control, baseline)),
-              }))
-            : []
-        }
-        group={region}
-        onGroup={(next) => {
-          setRegion(next);
-          top();
-        }}
-        banner={
-          outside !== undefined ? (
-            <OutsideBanner
-              change={outside}
-              names={latest.map(labelOf)}
-              onShow={firstTouched === undefined ? undefined : () => show(firstTouched)}
+              }))}
+              value={region}
+              onFilter={(next) => {
+                setRegion(next);
+                scrollPanelToTop(root.current);
+              }}
             />
-          ) : null
-        }
-      />
-      <TabsContent value={tab}>
-        {!searching && tab === "eyes" && params.eyes !== undefined ? (
-          <ControlGroup title="Presets">
-            <EyePresets
-              eyes={params.eyes}
-              current={currentEyePreset(params.eyes, steps)}
-              session={session}
-            />
-          </ControlGroup>
-        ) : null}
-        {groups.map((group) =>
-          !searching && group.name === TONE_GROUP && params.skin !== undefined ? (
-            <ControlGroup key={group.id} title={group.name}>
-              <div className="flex flex-col gap-2 pt-0.5">
-                <ToneSwatches skin={params.skin} session={session} />
-                <Rows controls={group.controls} context={context} />
-                <FinishPicker
-                  finishes={params.skin.finishes}
-                  current={currentFinish(steps)}
-                  session={session}
-                />
-                <SurfacePicker skin={params.skin} session={session} />
-              </div>
+          )}
+        </Toolbar>
+        <TabsContent value={tab}>
+          {!searching && tab === "eyes" && params.eyes !== undefined ? (
+            <ControlGroup title="Presets" touched={touched.at("eyes:source")}>
+              <EyePresets
+                eyes={params.eyes}
+                current={currentEyePreset(params.eyes, steps)}
+                touched={touched.at("eyes:source")}
+              />
             </ControlGroup>
-          ) : (
-            <LookGroupPanel key={group.id} group={group} context={context} searching={searching} />
-          ),
-        )}
-        {groups.length === 0 ? (
-          <div className="flex flex-col items-start gap-2 p-3 text-xs text-muted-foreground">
-            {`Nothing matches “${query.trim()}”.`}
-            <Button variant="outline" size="sm" onClick={() => setQuery("")}>
-              Show all controls
-            </Button>
-          </div>
-        ) : null}
-      </TabsContent>
-    </Tabs>
+          ) : null}
+          {groups.map((group) =>
+            !searching && group.name === TONE_GROUP && params.skin !== undefined ? (
+              <ControlGroup
+                key={group.id}
+                title={group.name}
+                touched={touched.at("skin:tone", "skin:library")}
+              >
+                <ToneSwatches skin={params.skin} />
+                <Rows controls={group.controls} context={context} />
+                <FinishPicker finishes={params.skin.finishes} current={currentFinish(steps)} />
+                <SurfacePicker skin={params.skin} touched={touched.at("skin:library")} />
+              </ControlGroup>
+            ) : (
+              <LookGroupPanel
+                key={group.id}
+                group={group}
+                context={context}
+                searching={searching}
+              />
+            ),
+          )}
+          {groups.length === 0 ? (
+            <NoMatches onClear={() => setQuery("")}>
+              {`Nothing matches “${query.trim()}”.`}
+            </NoMatches>
+          ) : null}
+        </TabsContent>
+      </Tabs>
+    </SectionControls>
   );
 }
 
 export function LookSection({ session }: { readonly session: string }) {
-  const result = useQuery("look.params", {}, session);
-  const params = AsyncResult.isSuccess(result) ? result.value.output : undefined;
-  const controls = useMemo(
-    () => (params === undefined ? undefined : lookControls(params)),
-    [params],
-  );
-  if (AsyncResult.isFailure(result)) {
-    return (
-      <ParamsFailure cause={result.cause} sectionId="look" title="Skin & eyes" session={session} />
-    );
-  }
+  const read = useSectionRead("look.params", {}, session);
+  const params = read.output;
+  const controls = useMemo(() => (params === undefined ? [] : lookControls(params)), [params]);
+  const baseline = useAtomValue(lookBaselineAtom(session));
+  const edited = controls.filter((control) => wasEdited(control, baseline)).length;
   return (
-    <SectionPanel
-      title="Skin & eyes"
-      meta={controls === undefined ? undefined : `${controls.length} controls`}
+    <SectionFrame
+      sectionId="look"
+      session={session}
+      read={read}
+      meta={params === undefined ? undefined : `${controls.length} controls, ${edited} edited`}
     >
-      {params === undefined || controls === undefined ? (
-        <PlaceholderRows count={10} />
-      ) : (
+      {params !== undefined ? (
         <LookContent params={params} controls={controls} session={session} />
-      )}
-    </SectionPanel>
+      ) : null}
+    </SectionFrame>
   );
 }

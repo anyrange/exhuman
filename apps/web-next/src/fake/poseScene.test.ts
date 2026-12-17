@@ -1,12 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
-import {
-  activePreset,
-  decodePoseState,
-  digitValue,
-  POSE_STATE_DEPTH,
-} from "~/components/pose/state";
+import { digitValue } from "~/components/digits/digits";
+import { activePreset, decodePoseState, POSE_STATE_DEPTH } from "~/components/pose/state";
 import { HAND_CONTROLS, HAND_PRESETS } from "@exhuman/contracts";
 import { glbLine } from "~/shell/exportForm";
 import { invoke } from "~/rpc/commands";

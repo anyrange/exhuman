@@ -1,7 +1,12 @@
-import { LASH_DEFAULTS, type CommandOutput, type GroomControl } from "@exhuman/contracts";
-import type { CatalogRow } from "./controls/catalog";
-import type { Swatch } from "./controls/ColorField";
-import type { Values } from "./controls/useTouched";
+import {
+  LASH_DEFAULTS,
+  type CatalogRow,
+  type CommandOutput,
+  type GroomControl,
+} from "@exhuman/contracts";
+import type { Swatch } from "~/components/inspector/ColorRow";
+import { humanize } from "~/components/inspector/numbers";
+import type { Values } from "~/components/inspector/touched";
 
 export type HairParams = CommandOutput<"hair.params">;
 export type Hairstyle = CatalogRow<"hairstyles">;
@@ -13,15 +18,6 @@ export const ZONES: ReadonlyArray<{ readonly id: Zone; readonly label: string }>
   { id: "sides", label: "Sides" },
   { id: "back", label: "Back" },
 ];
-
-export const humanize = (key: string) => {
-  const words = key
-    .replace(/[-_]+/g, " ")
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .trim()
-    .toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-};
 
 interface GroomSpec {
   readonly label: string;
@@ -150,6 +146,8 @@ export const hairValues = (params: HairParams): Values => ({
     Object.entries(params.lashes.values).map(([key, value]) => [`lashes.${key}`, value] as const),
   ),
 });
+
+export const LASH_DYE = "lashes.dye";
 
 const PLAIN: Readonly<Record<string, string>> = {
   style: "style",
