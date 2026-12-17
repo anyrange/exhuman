@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { GenericSection } from "~/components/sections/GenericSection";
+import { BodySection } from "~/components/body/BodySection";
 
 function Body() {
   const { session } = Route.useParams();
-  return <GenericSection key={session} sectionId="body" session={session} />;
+  return <BodySection key={session} session={session} />;
 }
 
 export const Route = createFileRoute("/s/$session/body")({ component: Body });
