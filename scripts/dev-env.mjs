@@ -5,7 +5,9 @@
 // the daemon log inside this checkout (git-ignored). The daemon then asks the OS for
 // free ports and records them in daemon.json, so worktrees never collide with each
 // other or with the default daemon on 5880/5890. EXH_ASSETS_DIR points at the
-// character assets you already installed with `exh setup`; the daemon only reads them.
+// character assets you already installed with `exh setup`. The daemon only reads them,
+// but `exh setup` writes there, so running it in this environment changes the assets
+// every checkout shares.
 import {existsSync, mkdirSync, writeFileSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {join, resolve} from 'node:path'

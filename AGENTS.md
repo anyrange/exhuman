@@ -55,16 +55,17 @@ commands, everything else is a task in [`vite.config.ts`](vite.config.ts), run w
 | `vp check` / `vp check --fix` | Oxfmt formatting, Oxlint (type-aware) over the exhuman code |
 | `vp run typecheck` | `tsc` in every package |
 | `vp run test` | All unit tests; engine tests use the assets when installed |
+| `vp run test:scripts` | Tests of the golden comparison, the GPU lock and the equivalence checker |
 | `vp run test:public` | Everything that runs without assets (what CI runs) |
 | `vp run test:exh` | CLI, daemon, MCP and web UI end to end; skips without assets or Chrome |
 | `vp run test:ui` | Only the web UI browser smoke test |
 | `vp run build` | Build the engine and the web UI |
 | `vp run bench` | Benchmarks (`--quick` for a short run) |
 | `vp run golden:capture` / `golden:check` | Capture or compare goldens (renders, GLBs, state) |
-| `vp run check:equivalence` | Prove a move or reformat changed no code |
+| `vp run check:equivalence --commit <ref>` | Prove a move or reformat changed no code |
 | `vp run licenses:check` / `licenses:generate` | Check or regenerate the shipped dependency notices |
-| `vp run assets:audit` | Asset audit; `--source-only` skips the build outputs |
-| `vp run assets:snapshot` | Refresh the audit's snapshot of public assets |
+| `vp run assets:audit` | Asset audit of the source and both builds; `--source-only` skips the builds |
+| `vp run assets:snapshot` | Audit, then write a copy of the source without Git history to `output/source-*` for review |
 | `vp run dev:env` | Write this checkout's `EXH_HOME` and assets folder to `.exh-home/env` |
 | `vp run exh <command>` | Run the CLI from the checkout |
 
@@ -82,24 +83,37 @@ source .exh-home/env      # EXH_HOME=<checkout>/.exh-home, EXH_ASSETS_DIR=~/.exh
 
 With a non-default `EXH_HOME` the daemon and its Vite server take free ports (recorded in
 `$EXH_HOME/daemon.json`); only `~/.exhuman` uses 5880 and 5890. `EXH_PORT` and `EXH_VITE_PORT`
-pin them. Assets are read from `EXH_ASSETS_DIR`, never copied or modified. Only stop daemons you
-started (`exh daemon.stop` with your `EXH_HOME`).
+pin them. The daemon only reads `EXH_ASSETS_DIR`; `exh setup` installs into it, so with the
+environment above it would change the assets every checkout shares. Only stop daemons you started
+(`exh daemon.stop` with your `EXH_HOME`).
+
+Golden runs, `test:exh` and the benchmark ignore your `EXH_HOME`: each starts a daemon of its own in
+a temporary home, so it tests the code as it is now and not a daemon from before your edit. They
+take turns through a lock in `~/.exhuman/locks`, because there is one GPU.
 
 ## The three gates
 
 Run these before every commit, in order:
 
 1. **`vp check`** and **`vp run typecheck`**: formatting, lint and types.
-2. **`vp run test:public`** (and `vp run test` when you have the assets): no new failures. With
-   assets, a known set of upstream engine tests fails; compare against it, do not grow it. Engine
-   tests that read the assets must be detectable (their imports reach `src/epic/tables.js`, or the
+2. **`vp run test:public`** (and `vp run test` when you have the assets). With assets, the engine
+   tests in [`known-failures.json`](packages/engine/test/support/known-failures.json) already
+   failed before the workspace restructure; the run fails on any other failure and on a listed test that passes, so remove
+   tests from the list when you fix them and never add one. Engine tests that read the assets must be detectable (their imports reach `src/epic/tables.js`, or the
    file has a `// @needs-assets` line), so the suite stays green without them.
 3. **`vp run assets:audit --source-only`** (plus `vp run licenses:check` when dependencies or
    notices change). For packaging changes, build and run `vp run assets:audit` to check the outputs.
 
 Changes to the engine, the page hook or rendering also need **`vp run golden:check`** against your
-goldens, and `vp run test:exh` for daemon, MCP or web UI changes. State in the commit message when
-goldens had to be re-captured and why.
+goldens, and `vp run test:exh` for daemon, MCP or web UI changes. On the GPU that captured them,
+goldens must match exactly; `--against <gpu-key>` compares with another GPU's within a tolerance.
+Capture from a clean tree (`golden:capture` refuses a dirty one), and state in the commit message
+when goldens had to be re-captured and why.
+
+Commits that only move, reformat or add types need **`vp run check:equivalence --commit <ref>`**.
+Without `--commit` it compares your working tree with `--base`, `EXH_EQUIV_BASE` or the merge base
+with `origin/main`, which only passes while the whole branch is mechanical. It is not a gate for
+commits that change behaviour. See [its README](scripts/equivalence/README.md).
 
 ## Commits
 
