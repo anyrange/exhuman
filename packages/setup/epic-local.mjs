@@ -75,7 +75,7 @@ export async function epicRequest(req,res,next){
     return res.end(req.method==='HEAD'?undefined:bytes)
   }catch{
     res.writeHead(404)
-    res.end('Private character data unavailable')
+    return res.end('Private character data unavailable')
   }
 }
 export const epicLocal={
