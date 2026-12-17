@@ -1,0 +1,33 @@
+/* The viewport: the render fills it; controls float at its edges. */
+.viewport { position: relative; min-width: 0; min-height: 0; background: var(--stage); overflow: hidden; display: grid; }
+.viewport-stage { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; display: grid; place-items: center; }
+.viewport-stage:active { cursor: grabbing; }
+.viewport-stage:focus-visible { outline: 2px solid var(--tape); outline-offset: -2px; }
+.viewport-stage.is-hidden { visibility: hidden; }
+.viewport-img { position: absolute; left: 0; top: 0; user-select: none; pointer-events: none; }
+.viewport-img:not([src]) { visibility: hidden; }
+.viewport-bar {
+  position: absolute; z-index: 2; top: 12px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: var(--r-lg);
+  background: color-mix(in oklab, var(--surface) 88%, transparent); backdrop-filter: blur(8px);
+  border: 1px solid var(--line); box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
+}
+.viewport-bar .choices { margin: 0; background: transparent; }
+.viewport-wait { position: absolute; inset: auto 0 50% 0; text-align: center; color: #c9ccd2; font-size: var(--t-md); }
+.viewport-error { color: #f3a49b; padding: 0 40px; }
+.viewport-spinner { position: absolute; right: 14px; top: 16px; }
+.viewport-stats {
+  position: absolute; z-index: 2; right: 12px; bottom: 10px; display: flex; gap: 10px;
+  font-size: var(--t-xs); color: rgb(226 230 236 / 0.72); text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); pointer-events: none;
+}
+.presence {
+  position: absolute; z-index: 2; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px);
+  padding: 6px 10px; border-radius: var(--r-lg); font-size: var(--t-sm);
+  background: color-mix(in oklab, var(--surface) 92%, transparent); border: 1px solid var(--agent);
+  box-shadow: 0 0 0 3px var(--agent-wash); animation: presence-in 0.25s ease-out;
+}
+.presence-who { color: var(--agent); font-weight: 600; }
+.presence-what { color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes presence-in { from { opacity: 0; transform: translateY(6px); } }
+.sheet { position: absolute; inset: 56px 16px 16px; display: grid; place-items: center; }
+.sheet img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--r-md); }
