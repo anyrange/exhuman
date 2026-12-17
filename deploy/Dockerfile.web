@@ -1,0 +1,9 @@
+# The release bundle inlines the server modules. Local builds copy them separately.
+FROM node:22-slim
+WORKDIR /app
+COPY deploy/*.mjs ./deploy/
+COPY output/web/ ./output/web/
+ENV HUMANOIT_WEB_HOST=0.0.0.0 PORT=8080
+USER node
+EXPOSE 8080
+CMD ["node","deploy/web.mjs"]

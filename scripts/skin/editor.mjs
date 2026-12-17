@@ -1,0 +1,57 @@
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+import {readFileSync,mkdirSync} from 'node:fs'
+import {skinControls,views} from '../../src/skin/parameters.js'
+const out='output/skin/'
+mkdirSync(out,{recursive:true})
+const browser=await chromium.launch({channel:'chrome'})
+try{
+ const page=await browser.newPage({viewport:{width:1360,height:900},reducedMotion:'reduce'})
+ page.setDefaultTimeout(10000)
+ const errors=[]
+ page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
+ page.on('console',e=>{if(e.type()==='error'||e.text().includes('GL_INVALID')){console.error(e.text());errors.push(e.text())}})
+ await page.goto((process.env.URL||'http://127.0.0.1:5848/')+'?panel=skin&tab=Style&tool=Skin&focus=head')
+ const panel=page.locator('.skin-panel')
+ await panel.waitFor()
+ const snap=name=>page.screenshot({path:out+name+'.png'})
+ await snap('editor')
+ await panel.getByText('Macro',{exact:true}).click()
+ await snap('editor-macro')
+ await panel.getByText('Face',{exact:true}).click()
+ const find=label=>panel.getByLabel(label,{exact:true})
+ assert.equal(await panel.locator('input[type=range]').count(),skinControls.length)
+ await find('Skin tone #955f44').click()
+ await find('Skin finish').selectOption('Freckled')
+ await panel.getByText('Subsurface scattering',{exact:true}).click()
+ await find('Diffusion scale value').fill('2.5')
+ await find('Diffusion scale value').press('Enter')
+ await snap('editor-detail')
+ await find('Melanin').press('ArrowRight')
+ const dl=page.waitForEvent('download')
+ await panel.getByText('Save skin').click()
+ const path=await (await dl).path()
+ const saved=JSON.parse(readFileSync(path))
+ assert.equal(saved.skin.skin,'#955f44')
+ assert.equal(saved.skin.skinRadius,2.5)
+ assert.equal(saved.skin.skinMelanin,1)
+ await panel.getByText('Reset skin').click()
+ assert.equal(await find('Melanin').inputValue(),'0')
+ await panel.locator('input[type=file]').setInputFiles(path)
+ await page.waitForFunction(()=>document.getElementById('sk-skinRadius').value==='2.5')
+ for(const name of views){
+   await find('Inspect skin').selectOption(name)
+   if(['Thickness','Scattering','Oil'].includes(name))await snap(name)
+ }
+ const advanced=!!await page.locator('.mode-tabs').count()
+ await page.reload()
+ if(advanced)await page.getByRole('button',{name:'Style',exact:true}).click()
+ await panel.waitFor()
+ assert.equal(await find('Inspect skin').inputValue(),'Shaded')
+ assert.equal(await find('Diffusion scale').inputValue(),'2.5')
+ assert.equal(await find('Skin finish').inputValue(),'Freckled')
+ await page.setViewportSize({width:390,height:844})
+ await snap('mobile')
+ assert.deepEqual(errors,[])
+ console.log('Skin inspector, save/import, diagnostics and reload passed',skinControls.length)
+}finally{await browser.close()}

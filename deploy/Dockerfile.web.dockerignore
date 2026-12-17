@@ -1,0 +1,6 @@
+**
+!deploy/web.mjs
+!deploy/coffee.mjs
+!deploy/usage.mjs
+!deploy/usage-page.mjs
+!output/web/**

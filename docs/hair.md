@@ -1,0 +1,62 @@
+# Edit and reuse a hairstyle
+
+Open **Hair → Hairstyle → Library** and choose a style. **Edit hairstyle** opens the strand controls. If the hair covers the screen while you work, hold <kbd>Alt</kbd> and drag to orbit.
+
+## Match a front and side photo
+
+1. In **Edit**, choose **Strands** and open **Photo overlay**. Use **Open photo** to choose a JPEG, PNG or WebP. If two views share a picture, choose **Left half** or **Right half**. Each half remembers its own alignment.
+2. Set the camera first. Choose **Align points**. Click two recognizable points in the photo and the corresponding two points on the model, in the same order. For a front view, try the outside corners of the eyes. Use points far enough apart to make the alignment stable.
+3. Set opacity near 50%. Hide and show the photo to check the hairline. Check where each crest sits relative to the eyes, then the angle at which the hair turns toward the temple. A matching outline can still hide a different comb direction.
+4. Return to the other camera and repeat. The photo stays in the current editor session. It does not enter the project, thumbnail, export or generation service.
+
+When generating from a portrait, **Use portrait colors** appears during review if the solver has enough color information. It starts off. Toggle it to compare the suggested hair and root colors before applying. Some results also include an accent. Strong colored lighting can resemble a dye or root transition. Review the result under your character’s lights. See [Companion setup](companion.md#optional-models-and-solvers) for the local solver.
+
+To reuse an existing look, apply a library hairstyle with **Detailed strands** before opening **Generate**. In the new portrait’s review, enable **Use current finish**. This copies global strand thickness, gloss, shading, tip fullness, hairline softness and colors. Combine it with **Use portrait colors** to prefer the new photo’s pigment and root pattern. The new cut keeps its own curves, trim and motion. Hand-painted locks and group selections belong to the original curves.
+
+## Isolate a lock
+
+Paint with **Select** to pick the visible hair. Use **Single guide** for one lock or adjust **Radius** and **Brush depth** to include neighbors. Hold <kbd>Shift</kbd> to add to a selection. **Remove** subtracts guides. Name the selection in **Lock groups** and choose **Save group**. **Show selected guides** draws the paths over the character.
+
+The current **Section** and **Lock group** both restrict which guides a brush can affect. If the brush appears inactive, check the count. To edit the whole style again, choose **All** and **All guides**. Saved groups can overlap. Updating or deleting a group leaves earlier edits in place.
+
+| Goal | Control | Gesture |
+| --- | --- | --- |
+| Lift a crest or correct a slope | Sculpt | Start over the area and drag. The influence falls off toward the edge of the circle. |
+| Change a part | Part | Start on the part. Drag right to spread the two sides, left to bring them together, or up to lift both. The effect fades along the locks. |
+| Redirect a lock | Shape | Start on a visible strand and trace toward the tip. Turn the head to adjust depth from another view. |
+| Remove a few stray hairs | Cut | Use a small radius and shallow cut depth. Click or sweep over the strays. |
+| Cut an edge | Scissors | Draw a line through the ends and release to cut at the marks. |
+
+**Through layers** includes hidden locks under the Sculpt or Part circle. Select the intended group first. Press <kbd>Esc</kbd> before releasing to cancel a gesture. Shape edits stay attached at the roots. The preview moves the guides and the editor fits the followers against the character on release.
+
+## Tune the selected fibers
+
+In **Refine locks**, stage the settings and choose **Apply**. Only adjusted fields replace mixed values. Use the × button to discard the pending change. **Clear** removes refinements on those guides.
+
+- **Local thickness** scales individual fibers relative to the global width. Use it to fill a sparse fringe without adding strands. In Hybrid this changes the fine hairs. Coverage cards keep their existing fill.
+- **Gather** moves followers closer to their guide. Negative values spread them. **Soften bends** smooths tight corners. **Stagger tips** shortens the ends by varying amounts, limited to a fifth of each strand. Earlier scissor cuts remain in effect.
+- **Roots** paints a length offset relative to **Finish → Root length**. Zero restores the global length. For a group, **Apply to selection** sets the offset with a repeatable variation. The fill also reaches hidden guides. Tint, Untint and Pin can fill a selection using **Strength**.
+- In **Roots**, enable **Trace root line** to draw across the hair where the dark color should be halfway through its transition. Follow the photo from one temple to the other. Use **Brush depth** to reach additional layers. On release, each guide takes the median length from the visible fibers you crossed, up to 120 mm. The trace is one undo step. Press <kbd>Esc</kbd> during a stroke to cancel.
+- **Detailed strands** enables the root color controls. **Root blend** governs the length of the color transition. In Strands, **Hairline softness** controls how quickly each fiber becomes visible above the scalp, **Self-shadow** controls the darkening between layers and **Tip fullness** keeps thickness farther down the lock.
+- **Edit → Finish → Adaptive viewport** reduces the triangles drawn in **Strands**. It starts on for dense, detailed imports made of individual fibers. The editor keeps up to 498,000 hair triangles during motion or a turn, then refines a stationary view to at most 298,000. The count below the display controls covers hair alone. Turn this off to inspect the original detail. Brushes, simulation, photos, library portraits and exports retain their original data. Saving the hairstyle keeps your choice.
+
+Use Undo for a single action. After reopening a file, **Reset edits** can remove a category of changes from the selected guides. For example, choose **Shape, Sculpt and Part** to restore their shape while keeping color, trimming and pins. Resetting the whole category removes all those strokes in the selection. A new source solve replaces the guide assignments. Save a copy before solving again.
+
+## Check motion
+
+In **Motion**, choose a section and run **Shake test**. If short strands slip across the face, try **Balance pins**. This adds support near the head while leaving the ends free and preserving stronger pins. **Rest** stops the test and turns off wind. Check the shoulders in profile after changing the length or clothing. Changes to shape, cuts and pins can require a new hair bake.
+
+## Save and find a copy
+
+| Destination | How to use it |
+| --- | --- |
+| Current project | Save the project to keep the editable style with this character. The project includes its imported curves. |
+| Browser library | Choose **Back to library → Save to library** to keep a named copy for other projects in this browser. |
+| Editable file | Choose **Bake → Save editable style** for a `.hair` file. With a MetaHuman character open, use **Import file** or drop the file onto the viewport. Use Undo to return to the previous style. Keep any included terms with the file. |
+| Workspace library | Choose **Bake → Workspace copy · ZIP**. Extract the `.hair` and `.jpg` together into the **Hairstyles** subfolder of your projects folder. The preview uses a neutral mannequin. Keep the filenames paired, for example `Hairstyles/Waves.hair` and `Hairstyles/Waves.jpg`. |
+
+The local editor reads **Projects/Hairstyles**. Reopen the library after adding the first file. In the web editor, go to **Hair → Hairstyle → Library → Workspace hairstyles** and select **Choose Projects folder**. Select the folder that holds your projects, one level above **Hairstyles**. If the browser remembers the folder but needs permission, select **Allow access**. Use **Refresh workspace hairstyles** after adding files, even if the connected folder was empty.
+
+A standalone `.hair` also works. Its optional JPEG must be at most 512,000 bytes. The editor loads each archive when you select it. Editing the character or saving a browser copy leaves the workspace file untouched. Styles carry the hair settings. The receiving project retains its own lights and camera.
+
+Use a current editor for files with saved groups and newer brush operations. Keep private or restricted hairstyles and thumbnails in your own workspace and follow the terms of the source assets.

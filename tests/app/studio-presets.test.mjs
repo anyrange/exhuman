@@ -1,0 +1,70 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {presets as momentum} from '../../src/body/parameters.js'
+import {stateFor} from '../../src/app/runtime.js'
+import {defaultKeys} from '../../src/app/dual-blend.js'
+import {designControls} from '../../src/epic/design.js'
+import {poses,presets} from '../../src/epic/index.js'
+import {order,poseChoices,presetsFor,project} from '../../src/app/models.js'
+import {catalog} from '../../src/app/project-catalog.js'
+import {labelOf,normalizeProject} from '../../src/app/storage.js'
+
+test('Studio offers only Petite and starts new MetaHuman projects with it',async()=>{
+  const cards=await catalog('templates')
+  assert.deepEqual(cards.map(row=>row.name),['Petite'])
+  assert.equal(project().name,'Petite 01')
+  assert.equal(labelOf('asian'),'Petite')
+  assert.deepEqual(order,['asian'])
+  assert.deepEqual(Object.keys(presets),order)
+  assert.deepEqual(Object.keys(designControls),order)
+  assert.deepEqual(Object.keys(momentum),[])
+  assert.deepEqual(presetsFor('momentum'),[])
+  assert.deepEqual(defaultKeys({presetChoices:()=>order.map(id=>[id,labelOf(id)])}),['asian'])
+  assert.equal(stateFor(undefined,'epic').pose,'asianFitted')
+  assert.deepEqual(presetsFor('epic'),['asian'])
+  assert.equal(project().preset,'asian')
+  assert.equal(project(undefined,'momentum').preset,'neutral')
+})
+
+test('Petite starts with 0.70 teeth whiteness and preserves saved edits',()=>{
+  const state=stateFor('asian','epic')
+  assert.equal(state.look.creatorDental.Whiteness,.70)
+  state.look.creatorDental.Whiteness=0
+  assert.equal(normalizeProject(state).look.creatorDental.Whiteness,0)
+  assert.equal(stateFor('neutral','epic').look.creatorDental,undefined)
+})
+
+test('pose pickers omit only Sitting while saved seated projects still load',()=>{
+  const {sitting,...remaining}=poses
+  assert.equal(sitting,'Sitting')
+  assert.deepEqual(poseChoices(poses),Object.entries(remaining))
+  assert.equal(normalizeProject({...project(),pose:'sitting'}).pose,'sitting')
+})
+
+test('retired bodies cannot be opened as templates, saves or blend sources',()=>{
+  const legacy=['petite','muse','dancer','athlete','balanced','power','statuesque','soft','compact','classic']
+  for(const preset of legacy){
+    assert.equal(stateFor(preset,'epic').preset,'asian')
+    for(const engine of ['epic','momentum'])
+      assert.throws(()=>normalizeProject({engine,preset}),/unavailable preset/)
+    assert.throws(()=>normalizeProject({...project(),layers:[{sources:[{key:preset,weight:1}]}]}),/unavailable preset/)
+  }
+  const old={...project(),blend:{key:'athlete',amount:0,region:'Whole'}}
+  assert.deepEqual(normalizeProject(old).blend,project().blend)
+  old.blend.amount=50
+  assert.throws(()=>normalizeProject(old),/unavailable preset/)
+  assert.throws(()=>normalizeProject({preset:'unknown'}),/unavailable preset/)
+})
+
+test('a fitted profile with its own station grid survives repeated saves without legacy shaping',()=>{
+  const sections={units:1000,armOffset:0,rows:[[0,0,0,0],[460,-3,1,0],[673,-4,-1,0],[1000,0,0,0]]}
+  const input={preset:'asian',custom:true,clean:false,detail:{sections}}
+  const state=normalizeProject(normalizeProject(input))
+  assert.deepEqual(state.detail,{sections})
+  assert.equal(state.custom,true)
+  assert.equal(state.clean,false)
+  assert.notEqual(state.detail.sections.rows,sections.rows)
+  for(const broken of [{units:0},{armOffset:100},{rows:[[0,0,0,0],[0,0,0,0]]}]){
+    assert.throws(()=>normalizeProject({...input,detail:{sections:{...sections,...broken}}}),/Invalid/)
+  }
+})

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Humanoit Editor</title>
+<link rel="icon" type="image/png" sizes="64x64" href="./humanoit-favicon.png">
+</head>
+<body style="background:#1c1a18">
+<script type="module">
+// Old face bookmarks enter the character editor in this same tab.
+const old=new URLSearchParams(location.search)
+const next=new URL('./editor.html',location.href)
+const q=next.searchParams
+const tab=old.get('tab'),region=old.get('region')
+q.set('tab',tab==='Look'?'Style':'Face')
+q.set('tool',({Pose:'Expression',Look:'Makeup',Measure:'Measure',Shape:'Shape'})[tab]||'Precision')
+if(region||tab==='Points'||tab==='Photo'){
+  q.set('tool','Precision')
+  q.set('precision',region||(tab==='Photo'?'Reference':'Points'))
+}
+if(region==='Eyes'&&tab!=='Points'&&tab!=='Photo'){
+  q.set('tab','Eyes')
+  q.set('tool',tab==='Pose'?'Motion':tab==='Look'?'Iris':'Shape')
+  q.delete('precision')
+}
+for(const k of ['motion','balance'])if(old.has(k))q.set(k,old.get(k))
+q.set('focus',region==='Eyes'?'eyes':region==='Lips'?'mouth':'head')
+location.replace(next.href)
+</script>
+</body>
+</html>

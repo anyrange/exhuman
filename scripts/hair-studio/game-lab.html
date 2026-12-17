@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'">
+<link rel="icon" href="data:,">
+<title>Hair viewer · Humanoit</title>
+<style>
+*{box-sizing:border-box}body{color-scheme:dark;--line:#3b3633;--muted:#b1a8a1;--peach:#ffb492;--text:#f3eee8;background:#161514;color:var(--text);margin:0;font:14px/1.5 system-ui,sans-serif;accent-color:var(--peach)}
+main{max-width:1520px;margin:auto;padding:clamp(14px,2vw,26px) clamp(14px,3vw,40px) clamp(14px,3vw,40px)}header,.bar,.pair,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding-bottom:20px}.brand{font-size:11px;font-weight:650;text-transform:uppercase;color:var(--peach);letter-spacing:.16em}
+h1,h2,p,fieldset{margin:0}h1{font-size:clamp(23px,3vw,33px);letter-spacing:-.04em;font-weight:570}h2{font-size:15px;font-weight:620}
+button,select,.file{font:inherit;font-weight:520;font-size:13px;cursor:pointer;color:inherit;background:#302d2a;border:1px solid #4b4440;border-radius:7px;min-height:36px;padding:7px 12px}
+button:hover,select:hover,.file:hover{border-color:#ac9a8e}button:disabled,fieldset:disabled,.file:has(:disabled){opacity:.49;cursor:default}
+.primary,.file{background:var(--peach);color:#29170f;border-color:transparent;font-weight:650}.file{position:relative;overflow:hidden;flex-shrink:0}
+.file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.file:focus-within,:focus-visible{outline:2px solid #fff;outline-offset:3px}
+canvas{display:block;width:100%;aspect-ratio:16/9;touch-action:none}.stage span{position:absolute;pointer-events:none;color:#eee;font-size:12px;left:12px;top:12px;background:#141312a6;border-radius:5px;padding:6px 10px;text-transform:capitalize;backdrop-filter:blur(6px)}
+#curtain{position:absolute;inset:0;display:grid;place-items:center;background:#211e1df5;color:var(--peach)}
+.metrics{display:flex;justify-content:space-between;align-items:start;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.metrics span{color:var(--muted);font-size:12px}.metrics b{color:var(--text);display:block;font-variant-numeric:tabular-nums;font-weight:500;font-size:clamp(17px,2.1vw,26px);letter-spacing:-.04em}
+.bar{padding:12px 0}.bar input{flex:1;min-width:0;min-height:24px}.bar output{font-size:12px;font-variant-numeric:tabular-nums}
+aside{display:grid;gap:18px}fieldset{padding:0;border:0;min-width:0;display:grid;gap:13px}.pair select{width:60%}.pair,.actions{font-size:13px}label{display:flex;align-items:center;gap:5px}
+small,p,details{font-size:13px;color:var(--muted)}details{padding:16px 0;border-top:1px solid var(--line);margin-top:15px}summary{cursor:pointer;color:var(--text)}
+li{margin:6px 0}ol{padding-left:22px}code{overflow-wrap:anywhere;color:var(--text)}#error{color:#ffac92}#progress{margin-top:6px;font-size:13px;color:var(--peach)}.actions button{flex:1}
+table{border-collapse:collapse;width:100%;text-align:right;font-variant-numeric:tabular-nums;font-size:13px;margin:12px 0}th,td{padding:8px 5px;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--muted)}th:first-child,td:first-child{text-align:left}
+[hidden]{display:none!important}#results{padding:16px 0}#results .actions button{flex:initial}
+.grid{display:grid;align-items:start;grid-template-columns:minmax(0,1fr) 268px;gap:clamp(18px,2.2vw,32px)}
+.stage{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#625850,#3d3836 53%,#242325 100%);border-radius:12px}
+#title{overflow-wrap:anywhere;font-size:19px;font-weight:550;letter-spacing:-.02em}#clip{margin-top:2px}
+aside fieldset{border-top:1px solid var(--line);padding-top:16px}
+.shots{display:flex;gap:4px}.shots button{padding-inline:6px;flex:1;white-space:nowrap}
+#compare{background:transparent;color:var(--peach);font-weight:550}
+#compare[aria-pressed=true]{background:var(--peach);color:#29170f}
+#clock{width:62px;text-align:right}#play{min-width:72px}
+#hint{font-size:12px}#switches{font-size:12px;line-height:1.55}
+#performance{margin-top:20px}#performance .actions{max-width:340px;margin:12px 0}
+#performance p{margin-top:10px}
+#progress:empty{display:none}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr);gap:18px}aside{grid-template-columns:repeat(2,minmax(0,1fr))}aside section{grid-column:1/-1}.metrics span{font-size:11px}}
+@media(max-width:605px){aside{grid-template-columns:1fr;gap:12px}.brand{font-size:9px}button,select,.file{min-height:40px;padding:7px 10px}.bar{gap:7px}.bar output{font-size:11px}.metrics span:last-child{display:none}aside fieldset{gap:9px;padding-top:12px}.pair select{width:58%}header{padding-bottom:14px}}
+@media(max-width:440px){table{font-size:11px}th,td{padding:7px 2px}}
+</style>
+</head>
+<body><main>
+<header><div><div class="brand">Humanoit · Hair Studio</div><h1>Hair viewer</h1></div><label class="file">Open game ZIP<input type="file" id="file" accept=".zip,application/zip" aria-label="Open game ZIP"></label></header>
+<div class="grid">
+<div>
+<div class="stage"><canvas id="view" aria-label="Hair preview. Drag to orbit and pinch to zoom."></canvas><span id="lod">Local preview</span><div id="curtain" hidden>Measuring with hair on and off…</div></div>
+<fieldset id="playback" disabled><div class="bar"><button id="play" type="button">Pause</button><input type="range" id="time" min="0" max="1" step="0.001" value="0" aria-label="Clip time"><output id="clock">0.00 s</output></div></fieldset>
+<p id="hint">Choose the ZIP from Hair Studio’s game export. Files stay on this device.</p><p id="error" role="alert"></p>
+<div id="progress" role="status"></div>
+</div>
+<aside>
+<section><h2 id="title">No hairstyle loaded</h2><p id="clip">The preview uses the exported animation.</p></section>
+<fieldset id="settings">
+<div class="shots" role="group" aria-label="Camera framing"><button id="head">Head</button><button id="crown">Crown</button><button id="reset">Whole cut</button></div>
+<label class="pair">Detail<select id="level"><option value="auto">Automatic</option><option value="portrait" id="portrait" hidden disabled>Portrait</option><option value="near">Near</option><option value="mid">Mid</option><option value="crowd">Crowd</option></select></label>
+<label class="pair" id="playerRow" hidden>Portrait<select id="player"><option value="glb">Portable GLB</option><option value="native">Console · baked</option></select></label>
+<button id="compare" type="button" aria-pressed="false" aria-keyshortcuts="N" hidden>Compare Near</button>
+<p id="switches"></p>
+</fieldset>
+<fieldset id="display">
+<label class="pair">Characters<select id="count"><option>1</option><option>4</option><option>12</option></select></label>
+<label class="pair">Render size<select id="size"><option value="720">1280 × 720</option><option value="native">Native</option></select></label>
+<div class="pair"><label><input type="checkbox" id="body" checked>Mannequin</label><label><input type="checkbox" id="spin">Turntable</label></div>
+<div class="pair"><label><input type="checkbox" id="hair" checked>Show hair</label><small id="resolution"></small></div>
+</fieldset>
+</aside></div>
+<details id="performance"><summary>Rendering stats and paired benchmark</summary>
+<div class="metrics">
+<span>FPS<b id="fps">—</b></span><span>Frame · ms<b id="frame">—</b></span><span>Draw calls<b id="calls">—</b></span><span>Triangles<b id="tris">—</b></span><span>Head · px<b id="pixels">—</b></span>
+</div>
+<p>Compare the same clip and camera with hair on and off. Keep this tab visible.</p>
+<div class="actions"><button class="primary" id="run" disabled>Measure 60 pairs</button><button id="stop" hidden>Stop</button></div>
+<p id="timer"></p>
+<section id="results" hidden><div class="actions"><h2>Last measurement</h2><button id="save">Save JSON</button></div><p id="conditions"></p>
+<table><thead><tr><th>Time · ms</th><th>On p50</th><th>On p95</th><th>Off p50</th><th>Off p95</th><th>Δ p50</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="summary"></p><p>Δ is the median of paired differences. Frame intervals include browser scheduling and display refresh. CPU submission includes animation and draw submission. GPU timing measures rendering only. Small negative differences can reflect noise.</p></section>
+<details><summary>How to test on a phone</summary><ol>
+<li>From the Humanoit directory, run <code>node scripts/hair-studio/game-bench.mjs --serve --host=YOUR_LAN_IP</code> on a trusted private network. Open its printed address on the phone. The server exposes only the bundled lab. Stop it with Ctrl+C when done.</li>
+<li>Transfer the game ZIP to the phone and choose it above. Use the same camera, size, level and count for each comparison. Native uses the on-screen canvas at device pixel ratio. Automatic uses a 20 cm projected head diameter with 8% hysteresis.</li>
+<li>Record the phone, OS, browser, power mode and refresh rate. Close other tabs. Run three passes at 720p and again at native resolution. Repeat after ten minutes of continuous playback to check for thermal slowdown. Save each JSON report.</li>
+<li>Compare frame p95 against the intended frame budget. A 60 Hz display has 16.67 ms per frame. GPU times may be unavailable on some phones. Desktop and headless results apply only to their own environments.</li>
+</ol></details></details>
+</main><script type="module" src="./game-lab.js"></script></body></html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self' data:">
+<title>Ribbon lab · Humanoit Hair Studio</title>
+<link rel="stylesheet" href="friction-lab.css">
+<main>
+  <header>
+    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 26C4 7 19 2 29 5M8 28C8 14 19 7 29 5M13 29C14 19 20 12 29 5M19 29C18 21 26 15 29 5"/></svg>Hair Studio <span>Ribbon lab</span></div>
+    <button id="guides" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 5c9 1 5 13 14 14"/><circle cx="5" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="19" r="2"/></svg>Guides</button>
+  </header>
+  <div class="intro">
+    <div><h1>Hair on a table</h1><p>Drag either clamp sideways to move both locks. Watch how far the tips trail the roots.</p></div>
+    <div class="choice" role="group" aria-label="Hair shape">
+      <button id="straight" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M6 3v18m6-18v18m6-18v18"/></svg>Straight</button>
+      <button id="curl" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 3c18 3 7 8 3 7S8 4 15 9s-5 11-8 7 15-2 6 5"/></svg>Curls</button>
+    </div>
+  </div>
+  <div class="comparison">
+    <section>
+      <div class="head"><h2>No friction</h2><div class="metric">Tip lag <output id="lag0">—</output></div></div>
+      <canvas id="surface0" aria-label="A lock on a frictionless table. Drag horizontally to record a pull."></canvas>
+    </section>
+    <section>
+      <div class="head"><h2>With friction</h2><div class="metric">Tip lag <output id="lag1">—</output></div></div>
+      <canvas id="surface1" aria-label="The same lock with ordinary contact friction. Drag horizontally to record a pull."></canvas>
+    </section>
+  </div>
+  <div class="transport">
+    <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M6 3v18l15-9Z"/></svg></button>
+    <button id="reset" aria-label="Restore the example" title="Restore the example"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg></button>
+    <input type="range" id="time" aria-label="Scrub the recorded pull" step="1" min="0" value="0">
+    <output id="clock" for="time"></output>
+    <div class="metric">Root travel <output id="travel"></output></div>
+  </div>
+  <footer>
+    <span id="take" role="status">Example pull</span>
+    <span>Top view · 5 cm grid · 60 simulation steps/s</span>
+  </footer>
+  <details>
+    <summary>How the experiment works <svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></summary>
+    <p>The Hair Studio solver moves seven guides with 24 points each. Their length, angle and height above the table vary slightly. Fine lines follow the guides to show the shape of the bundle. Turn on Guides to see the simulated paths.</p>
+    <p>The clamps follow the same recorded motion. The left surface has zero grip. The right uses the editor’s default friction. Contact can hold some sections back while others slide. Curls retain a coil around a constrained axis.</p>
+    <p>Tip lag is the average horizontal distance the tips fall behind their starting offsets from the roots. A negative value means they lead the roots. This synthetic test isolates sliding contact. It omits head acceleration and does not measure the stretch of individual fibers.</p>
+  </details>
+</main>
+<script type="module" src="friction-lab.js"></script>
+</html>

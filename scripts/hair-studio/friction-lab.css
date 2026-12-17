@@ -1,0 +1,78 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--sub:#abadb6;--line:#303037;--gold:#f3d092}
+body{margin:0;color:#f6f5f1;background:#101114;font:14px/1.45 Geist,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(92%,1080px);margin:auto;padding:clamp(20px,4.5vh,56px) 0 28px}
+svg{height:18px;width:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{border:0;background:none;color:var(--sub);cursor:pointer;font:inherit;font-weight:500;padding:0;touch-action:manipulation}
+button:hover,summary:hover{color:white}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:3px}
+header,button,.intro,.choice,.head,.brand,.metric,.transport,footer,summary{display:flex;align-items:center;gap:9px}
+header,.intro,.head,footer{justify-content:space-between}
+header{padding-bottom:18px;border-bottom:1px solid var(--line)}
+.brand{font-size:18px;font-weight:575;letter-spacing:-.55px}
+.brand svg{width:30px;height:30px;stroke-width:1.55;color:var(--gold)}
+.brand span{font-size:16px;margin-left:8px;padding-left:17px;border-left:1px solid #404147;letter-spacing:-.3px;color:var(--sub);font-weight:430}
+#guides{font-size:13px;padding:8px 11px;border:1px solid #38393f;border-radius:8px;color:#e0e1e4}
+#guides[aria-pressed=true]{color:#98e7e6;background:#173033;border-color:#40686a}
+.intro{margin:24px 0;gap:18px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,3.1vw,36px);letter-spacing:-1.3px;line-height:1.22;font-weight:545}
+p{color:var(--sub);margin-top:7px;text-wrap:pretty}
+.choice{gap:2px;background:#0a0b0e;padding:3px;border-radius:11px;border:1px solid var(--line)}
+.choice button{padding:8px 16px;font-size:13px;gap:7px;justify-content:center;border-radius:8px}
+.choice button[aria-pressed=true]{color:#fff;background:#303136}
+.choice svg{width:16px;height:16px}
+.comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+section{overflow:hidden;border-radius:15px;border:1px solid var(--line);background:#17181d}
+.head{padding:16px 21px;border-bottom:1px solid var(--line)}
+h2{font-size:16px;font-weight:550;letter-spacing:-.4px}
+.metric{font-size:13px;color:var(--sub)}
+.metric output{color:#f4f4f7;font-size:15px;letter-spacing:-.2px;font-weight:550}
+section+section .metric output{color:var(--gold)}
+canvas{display:block;width:100%;height:clamp(325px,min(53svh,48vw),560px);touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.transport{gap:15px;padding:20px 0}
+.transport button{justify-content:center;flex:none;width:32px;height:34px}
+#play{height:40px;width:40px;background:var(--gold);color:#17181b;border-radius:50%}
+#play svg{fill:currentColor;stroke:none;width:19px;height:19px}
+#reset svg{width:21px;height:21px}
+#time{flex:1;min-width:10px;cursor:pointer;accent-color:var(--gold);margin:0 3px 0 0;height:34px}
+#clock{width:114px;white-space:nowrap;color:#d2d3d8;font-size:13px}
+.transport .metric{border-left:1px solid #404147;padding-left:22px}
+#travel{min-width:64px;text-align:right}
+footer{font-size:12px;color:var(--sub);padding:15px 0;border-top:1px solid var(--line)}
+details{font-size:13px}
+summary{list-style:none;width:fit-content;color:#d7d8dc;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary svg{width:16px;height:16px}
+details[open] svg{transform:rotate(180deg)}
+details p{max-width:85ch;line-height:1.65;margin:12px 0}
+@media(max-width:760px){
+  main{width:calc(100% - 32px);padding-top:16px}
+  .intro{flex-wrap:wrap;margin:18px 0}
+  .choice{width:100%}.choice button{flex:1}
+  .comparison{gap:8px}
+  .head{padding:10px 12px;display:block}
+  h2{font-size:14px}
+  .metric,.metric output{font-size:12px}
+  .metric{gap:6px;margin-top:3px}
+  .transport{gap:10px;flex-wrap:wrap;padding:14px 0}
+  .transport .metric{border:0;padding:0;margin:0}
+  #travel{min-width:0;text-align:left}
+  #clock{font-size:12px;width:auto}
+  footer{flex-wrap:wrap;font-size:11px;gap:5px}
+  canvas{height:50vw}
+  section{border-radius:11px}
+}
+@media(max-width:530px){
+  main{width:calc(100% - 24px)}
+  .brand{font-size:15px;gap:6px}.brand span{font-size:13px;margin-left:4px;padding-left:10px}
+  .brand svg{width:23px;height:23px}
+  #guides{font-size:12px;gap:6px;padding:6px 9px}
+  #play{height:35px;width:35px}
+  .transport .metric{width:100%}
+  .transport{gap:8px}
+  .intro{gap:12px;font-size:13px}
+  canvas{height:56vw}
+  #clock{font-size:11px}
+}

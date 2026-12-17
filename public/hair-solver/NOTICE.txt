@@ -1,0 +1,4 @@
+AnyHair by DSH Studio. Copyright 2026 DSH Studio.
+https://github.com/baitouwuya/any-hair/tree/cd15edd88e174b45b95415b825800dbc7daa8569
+Apache License 2.0, included in LICENSE. Unmodified solver-worker.js, mesh_to_groom*.js and WASM from web/public/wasm.
+The application also uses the same revision's web/src/alembicExport.ts and types.ts.

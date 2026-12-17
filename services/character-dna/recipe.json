@@ -1,0 +1,20 @@
+{
+  "inputs": [
+    "Engine/Plugins/MetaHuman/MetaHumanCharacter/Content/Body/IdentityTemplate/bodies_mask.json",
+    "Engine/Plugins/MetaHuman/MetaHumanCharacter/Content/Body/IdentityTemplate/body_joint_mapping.json",
+    "Engine/Plugins/MetaHuman/MetaHumanCharacter/Content/Body/IdentityTemplate/body_model.dna",
+    "Engine/Plugins/MetaHuman/MetaHumanCharacter/Content/Body/IdentityTemplate/combined_lod_generation.binary",
+    "Engine/Plugins/MetaHuman/MetaHumanCharacter/Content/Body/IdentityTemplate/rbf_model.binary",
+    "Engine/Plugins/MetaHuman/MetaHumanCharacter/Content/Face/IdentityTemplate/asset_generation.binary",
+    "Engine/Plugins/MetaHuman/MetaHumanCharacter/Content/Face/IdentityTemplate/face_lod_generation.binary",
+    "Engine/Plugins/MetaHuman/MetaHumanCoreTechLib/Content/ArchetypeDNA/SKM_Body.dna",
+    "Engine/Plugins/MetaHuman/MetaHumanCoreTechLib/Content/ArchetypeDNA/SKM_Face.dna",
+    "Engine/Plugins/MetaHuman/MetaHumanCoreTechLib/Content/ArchetypeDNA/body_head_combined.dna"
+  ],
+  "outputs": [
+    "Runtime/dna/assembly-v1.bin",
+    "Runtime/dna/face-v1.bin",
+    "Runtime/epic/state-lods.bin",
+    "Tables/posing/solver-data.js"
+  ]
+}

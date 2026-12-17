@@ -1,0 +1,61 @@
+import {chromium} from 'playwright-core'
+import {mkdir} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+
+const root=process.env.HUMANOIT_URL||'http://127.0.0.1:5848/'
+const out='output/qa/toe-plates'
+await mkdir(out,{recursive:true})
+const browser=await chromium.launch({channel:'chrome'})
+const p=await browser.newPage({viewport:{width:1440,height:962},reducedMotion:'reduce'})
+p.setDefaultTimeout(16000)
+const errors=[]
+p.on('pageerror',e=>{errors.push(e.message);console.error(e)})
+p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}})
+const select=label=>p.locator('.tool-panel').getByRole('button',{name:label,exact:true}).click()
+const plate=()=>p.getByText('Raised nail plates',{exact:true}).click()
+const count=()=>p.evaluate(()=>forma.stage.figure.mesh.getObjectByName('Toe nail plates')?.children.length??0)
+const wait=n=>p.waitForFunction(n=>(forma.stage.figure.mesh.getObjectByName('Toe nail plates')?.children.length??0)===n,n)
+try{
+  await p.goto(new URL('editor.html?qa=1&motion=off&preset=asian&tab=Feet&tool=Shape',root).href)
+  await p.waitForFunction(()=>window.forma?.model?.restPositions&&document.documentElement.dataset.ready==='true'&&!forma.loading)
+  assert.equal(await count(),0)
+  await select('Mirrored')
+  const edge=p.getByLabel('Big toe Free edge value',{exact:true})
+  assert.equal(await edge.isEnabled(),false)
+  await plate()
+  await wait(10)
+  assert.equal(await edge.isEnabled(),true)
+  await p.screenshot({path:out+'/plates.jpg',quality:94})
+  await select('Right')
+  await edge.fill('1.5')
+  await edge.press('Enter')
+  assert.equal(await p.evaluate(()=>forma.s.digits.right.bigtoeNailEdge),1.5)
+  await plate()
+  await wait(5)
+  await p.getByRole('button',{name:'Undo (⌘Z)',exact:true}).click()
+  await wait(10)
+  await p.getByRole('button',{name:'Redo (⇧⌘Z)',exact:true}).click()
+  await wait(5)
+  const parents=await p.evaluate(async()=>{
+    const {glb}=await import('/src/studio/rig-export.js')
+    const bytes=await glb(forma.stage,'Plate test',512)
+    const length=new DataView(bytes.buffer,bytes.byteOffset).getUint32(12,true)
+    const {nodes}=JSON.parse(new TextDecoder().decode(bytes.subarray(20,20+length)))
+    const parents=nodes.filter(n=>/ nail$/.test(n.name)).map(n=>nodes.find(p=>p.children?.includes(nodes.indexOf(n))).name)
+    return parents.sort()
+  })
+  assert.deepEqual(parents,['bigtoe','indextoe','middletoe','ringtoe','littletoe'].map(n=>n+'_02_l').sort())
+  const saved=await p.evaluate(()=>forma.s.digits)
+  await p.locator('.top-save').click()
+  await p.waitForFunction(()=>!forma.loading)
+  await p.reload()
+  await p.waitForFunction(()=>window.forma?.model?.restPositions&&document.documentElement.dataset.ready==='true'&&!forma.loading)
+  assert.deepEqual(await p.evaluate(()=>forma.s.digits),saved)
+  await wait(5)
+  assert.deepEqual(errors,[])
+  console.log('PASS · Toe plates, mirroring, per-side geometry undo/redo, GLB parenting and saved reload')
+}catch(e){
+  console.log(await p.evaluate(()=>({tools:document.querySelector('.tool-panel')?.innerText?.slice(0,580),digits:window.forma?.s?.digits})))
+  await p.screenshot({path:out+'/failure.jpg'})
+  throw e
+}finally{await browser.close()}

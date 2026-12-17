@@ -1,0 +1,31 @@
+name: Bug report
+description: Report a problem with the editor, a package, an export or Companion.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues, use **Security → Report a vulnerability**. Remove keys, pairing codes, private paths and personal data from screenshots and logs.
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce this?
+      description: Start from a new project if possible. Include the tool, preset and any packages needed.
+      placeholder: |
+        1. Open a new Petite project.
+        2. Choose…
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+      description: Include the exact error or a screenshot if you can share it safely.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include OS, browser, hosted site or localhost, and editor version or commit. Add GPU and Companion version if relevant.
+    validations:
+      required: true
