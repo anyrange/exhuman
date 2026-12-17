@@ -3,11 +3,11 @@
 import {execFile} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {promisify} from 'node:util'
-import {homedir} from 'node:os'
 import {isAbsolute,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {lstat,writeFile} from 'node:fs/promises'
 import files from '../pack-files.json' with {type:'json'}
+import {assetsDir} from '../exh-home.mjs'
 import pins from '../character-pins.json' with {type:'json'}
 import {SetupError} from '../character-download.mjs'
 import {compressHead} from './archive.mjs'
@@ -37,10 +37,10 @@ export async function checkPython({signal,modules=['numpy','scipy']}={}){
   signal?.throwIfAborted()
   const ready=verifiedPython()
   if(ready&&modules.every(name=>['numpy','scipy'].includes(name)))return {available:true,python:ready}
-  const explicit=process.env.HUMANOIT_CHARACTER_PYTHON
+  const explicit=process.env.EXH_CHARACTER_PYTHON
   if(explicit&&!isAbsolute(explicit))
-    return {available:false,reason:'HUMANOIT_CHARACTER_PYTHON requires an absolute path.'}
-  const momentum=process.env.MHR_ASSETS_DEST||join(homedir(),'Humanoit','PrivateAssets','Models','Momentum')
+    return {available:false,reason:'EXH_CHARACTER_PYTHON requires an absolute path.'}
+  const momentum=process.env.MHR_ASSETS_DEST||join(assetsDir(),'models','momentum')
   const candidates=explicit?[explicit]:[
     join(momentum,'venv',windows?'Scripts/python.exe':'bin/python'),windows?'python.exe':'python3'
   ]
@@ -53,7 +53,7 @@ export async function checkPython({signal,modules=['numpy','scipy']}={}){
     }catch{signal?.throwIfAborted()}
   }
   const needs=modules.length?' with '+modules.join(' and '):''
-  return {available:false,reason:'Set HUMANOIT_CHARACTER_PYTHON to a Python 3.10+ interpreter'+needs+' and restart the local service.'}
+  return {available:false,reason:'Set EXH_CHARACTER_PYTHON to a Python 3.10+ interpreter'+needs+' and restart the local service.'}
 }
 
 export async function checkHead({signal}={}){

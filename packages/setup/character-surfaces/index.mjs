@@ -26,7 +26,7 @@ export async function checkSurfaces({signal}={}){
     return {available:true}
   }catch(error){
     signal?.throwIfAborted()
-    return {available:false,reason:error.message.startsWith('Set HUMANOIT_')?error.message:
+    return {available:false,reason:error.message.startsWith('Set EXH_')?error.message:
       'Materials require the licensed Oodle decoder and Python with NumPy, SciPy and WebP-enabled Pillow.'}
   }
 }

@@ -74,7 +74,7 @@ test('a substituted material of the expected size fails before any table is crea
 
 // Opt in with a directory of original input files, named as in the recipe.
 // No network is required and the source directory is read only.
-const inputs=process.env.HUMANOIT_MATERIALS_TEST_INPUTS
+const inputs=process.env.EXH_MATERIALS_TEST_INPUTS
 test('a conflicting table preserves existing files and discards the partial batch',{skip:!inputs},async t=>{
   const {root,outputs}=await staging(t)
   const sources=Object.fromEntries(names.map(name=>[name,resolve(inputs,name)]))

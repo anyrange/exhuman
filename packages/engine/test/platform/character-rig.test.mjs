@@ -59,7 +59,7 @@ test('rig conversion preserves existing files and rejects duplicate paths or can
 
 // Supply the private, licensed source cache to exercise the real conversion.
 // The sample files, request and outputs stay outside the checkout.
-const cache=process.env.HUMANOIT_RIG_TEST_INPUTS
+const cache=process.env.EXH_RIG_TEST_INPUTS
 test('the full rig reproduces the pinned binary archives and literal tables from local inputs',
   {skip:!cache},async t=>{
     const {outputs,run,dir}=await sandbox(t)

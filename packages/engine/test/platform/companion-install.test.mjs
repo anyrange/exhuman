@@ -47,8 +47,8 @@ test('checking a new Companion neither requires nor creates a local source or in
   assert.deepEqual(await (await get(characterBase)).json(),{present:[],installed:[]})
   assert.deepEqual(await (await get(packageBase)).json(),{present:[],installed:[]})
   assert.deepEqual(await readdir(home),[])
-  assert.equal(companionPaths(home,{HUMANOIT_EPIC_ROOT:source}).source,undefined)
-  assert.equal(companionPaths(home,{HUMANOIT_IMPORT_ROOT:home}).source,home)
+  assert.equal(companionPaths(home,{EXH_EPIC_ROOT:source}).source,undefined)
+  assert.equal(companionPaths(home,{EXH_IMPORT_ROOT:home}).source,home)
 })
 
 test('managed data alone passes the startup check and local table reader',async t=>{

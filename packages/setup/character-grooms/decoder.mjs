@@ -8,17 +8,17 @@ import {homedir} from 'node:os'
 import {isAbsolute,join} from 'node:path'
 import {fetchSources,privateDirectory,SetupError} from '../character-download.mjs'
 import {companionPaths} from '../companion-install.mjs'
+import {assetsDir} from '../exh-home.mjs'
 import {conversionEnv,verifiedPython} from '../character-tools/python.mjs'
 import {pythonFailure} from '../character-tools/results.mjs'
 import pins from './decoder-pins.json' with {type:'json'}
 
 const win=process.platform==='win32'
-const home=homedir()
 const folder='decoder-'+pins.version
 const name='Oodle '+pins.version
 const mac=process.platform==='darwin'
 const record=process.arch==='x64'||(mac&&process.arch==='arm64')?pins.inputs[process.platform]:null
-const missing='Set HUMANOIT_GROOM_OODLE to the licensed '+name+' library or clear the override and retry Download.'
+const missing='Set EXH_GROOM_OODLE to the licensed '+name+' library or clear the override and retry Download.'
 const pending='Choose Download in the editor to install and verify '+name+' after reviewing the publisher terms.'
 const unsupported='The local texture and hairstyle decoder is unavailable for this platform.'
 
@@ -33,7 +33,7 @@ async function verifiedBytes(file,signal){
 async function localDecoder(signal){
   signal?.throwIfAborted()
   if(!record)throw new SetupError(unsupported)
-  const override=process.env.HUMANOIT_GROOM_OODLE
+  const override=process.env.EXH_GROOM_OODLE
   if(override)return verifiedBytes(override,signal)
   const dir=join(companionPaths().root,folder)
   const current=await lstat(dir).catch(()=>null)
@@ -50,7 +50,7 @@ export async function checkDecoder({signal}={}){
     signal?.throwIfAborted()
   }
   if(!record)return {available:false,reason:unsupported}
-  return {available:false,reason:process.env.HUMANOIT_GROOM_OODLE?missing:pending}
+  return {available:false,reason:process.env.EXH_GROOM_OODLE?missing:pending}
 }
 
 // Only run from approved setup. Reuse the character downloader's bounded
@@ -58,7 +58,7 @@ export async function checkDecoder({signal}={}){
 export async function installDecoder({signal=new AbortController().signal,progress=()=>{}}={}){
   const status=await checkDecoder({signal})
   if(status.available)return status
-  if(!record||process.env.HUMANOIT_GROOM_OODLE)throw new SetupError(status.reason)
+  if(!record||process.env.EXH_GROOM_OODLE)throw new SetupError(status.reason)
   const {root}=companionPaths()
   try{
     signal.throwIfAborted()
@@ -72,7 +72,7 @@ export async function installDecoder({signal=new AbortController().signal,progre
   }catch(error){
     signal.throwIfAborted()
     if(error instanceof SetupError)throw error
-    throw new SetupError('Could not download or verify '+name+'. Retry Download or set HUMANOIT_GROOM_OODLE to the licensed library.')
+    throw new SetupError('Could not download or verify '+name+'. Retry Download or set EXH_GROOM_OODLE to the licensed library.')
   }
 }
 
@@ -86,9 +86,9 @@ export async function stageDecoder(dir){
 
 export function runCharacterPython(script,args,{cwd,signal,input}){
   signal?.throwIfAborted()
-  const configured=verifiedPython()||process.env.HUMANOIT_CHARACTER_PYTHON
-  if(configured&&!isAbsolute(configured))throw Error('HUMANOIT_CHARACTER_PYTHON requires an absolute path.')
-  const venv=join(home,'Humanoit','PrivateAssets','Models','Momentum','venv',win?'Scripts/python.exe':'bin/python')
+  const configured=verifiedPython()||process.env.EXH_CHARACTER_PYTHON
+  if(configured&&!isAbsolute(configured))throw Error('EXH_CHARACTER_PYTHON requires an absolute path.')
+  const venv=join(assetsDir(),'models','momentum','venv',win?'Scripts/python.exe':'bin/python')
   const python=configured||(existsSync(venv)?venv:win?'python.exe':'python3')
   const env={PATH:process.env.PATH,HOME:cwd,TMPDIR:cwd,LANG:'en_US.UTF-8'}
   if(win)Object.assign(env,{SystemRoot:process.env.SystemRoot,USERPROFILE:cwd,TEMP:cwd,TMP:cwd})
@@ -99,7 +99,7 @@ export function runCharacterPython(script,args,{cwd,signal,input}){
       if(signal?.aborted)return reject(signal.reason)
       if(!err)return resolve(stdout)
       if(err.code==='ENOENT'||stderr?.includes('ModuleNotFoundError'))
-        return reject(Error('Set HUMANOIT_CHARACTER_PYTHON to Python 3.12 or 3.13 with NumPy 2.5.5 and SciPy 1.18.1. Textures also require Pillow 13.0.0 with WebP.'))
+        return reject(Error('Set EXH_CHARACTER_PYTHON to Python 3.12 or 3.13 with NumPy 2.5.5 and SciPy 1.18.1. Textures also require Pillow 13.0.0 with WebP.'))
       const group=script.includes('character-surfaces')?'Materials and makeup':
         script.includes('character-dna')?(args[0]==='handles'?'Sculpt handles':'DNA and posing'):'Studio hairstyles'
       reject(pythonFailure(group,{...err,stderr}))

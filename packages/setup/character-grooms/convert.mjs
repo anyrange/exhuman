@@ -29,8 +29,8 @@ export async function checkGroom({signal}={}){
     return {available:true}
   }catch(error){
     signal?.throwIfAborted()
-    return {available:false,reason:error.message.startsWith('Set HUMANOIT_')?error.message:
-      'Supply a licensed decoder with HUMANOIT_GROOM_OODLE and a compatible Python environment with HUMANOIT_CHARACTER_PYTHON.'}
+    return {available:false,reason:error.message.startsWith('Set EXH_')?error.message:
+      'Supply a licensed decoder with EXH_GROOM_OODLE and a compatible Python environment with EXH_CHARACTER_PYTHON.'}
   }
 }
 

@@ -8,10 +8,10 @@ if(process.env.CLOTH_DRAFT==='1')test('Edit and undo garment pattern changes on 
   try{
     const page=await browser.newPage({viewport:{width:1580,height:990}}),errors=[]
     page.on('pageerror',e=>errors.push(e.message))
-    const base=process.env.HUMANOIT_URL||'http://127.0.0.1:5848/'
+    const base=process.env.EXH_URL||'http://127.0.0.1:5848/'
     await page.goto(new URL('?preset=asian&pose=asianFitted&tab=Style&tool=Clothing',base).href,{waitUntil:'domcontentloaded'})
-    await page.waitForFunction(()=>!!window.ultrahuman)
-    assert.deepEqual(await page.evaluate(()=>[window.ultrahuman.s.preset,window.ultrahuman.s.pose]),['asian','asianFitted'])
+    await page.waitForFunction(()=>!!window.exh)
+    assert.deepEqual(await page.evaluate(()=>[window.exh.s.preset,window.exh.s.pose]),['asian','asianFitted'])
     const pane=page.locator('.draft-pane')
     const click=(name,location=pane)=>location.getByRole('button',{name,exact:true}).click()
     const edge=(panel,i,t=.5)=>page.evaluate(([id,index,t])=>{
@@ -20,8 +20,8 @@ if(process.env.CLOTH_DRAFT==='1')test('Edit and undo garment pattern changes on 
       return [pt.x,pt.y]
     },[panel,i,t])
     const hit=async(...args)=>page.mouse.click(...await edge(...args))
-    const pattern=()=>page.evaluate(()=>window.ultrahuman.s.wardrobe.items[0].pattern)
-    const fabrics=()=>page.evaluate(()=>Object.fromEntries(Object.entries(window.ultrahuman.s.wardrobe.items[0].regions).map(([id,r])=>[id,r.fabric])))
+    const pattern=()=>page.evaluate(()=>window.exh.s.wardrobe.items[0].pattern)
+    const fabrics=()=>page.evaluate(()=>Object.fromEntries(Object.entries(window.exh.s.wardrobe.items[0].regions).map(([id,r])=>[id,r.fabric])))
     const fill=async(name,v)=>{
       const field=pane.getByRole('spinbutton',{name})
       await field.fill(String(v));await field.press('Enter')
@@ -36,8 +36,8 @@ if(process.env.CLOTH_DRAFT==='1')test('Edit and undo garment pattern changes on 
     await click('Split')
     assert.equal((await pattern()).panels[0].points.length,7)
     await page.keyboard.press('Control+z')
-    await page.waitForFunction(()=>window.ultrahuman.s.wardrobe.items[0].pattern.panels[0].points.length===6)
-    await page.waitForFunction(()=>!window.ultrahuman.loading)
+    await page.waitForFunction(()=>window.exh.s.wardrobe.items[0].pattern.panels[0].points.length===6)
+    await page.waitForFunction(()=>!window.exh.loading)
     await click('Sew')
     await hit('front',3);await hit('back',3)
     const seams=(await pattern()).seams

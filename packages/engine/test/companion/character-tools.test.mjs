@@ -42,7 +42,7 @@ test('CLI diagnostics stay offline and reject invalid commands and bad overrides
   const env={HOME:home,USERPROFILE:home,SystemRoot:process.env.SystemRoot,PATH:process.env.PATH}
   await assert.rejects(run(process.execPath,[cli,'--check'],{env}),/missing or incomplete|Automatic Python setup/)
   await assert.rejects(run(process.execPath,[cli,'--install','--other'],{env}),/Use setup.mjs/)
-  env.HUMANOIT_CHARACTER_PYTHON='relative'
+  env.EXH_CHARACTER_PYTHON='relative'
   await assert.rejects(run(process.execPath,[cli,'--install','--with-decoder'],{env}),/absolute Python path/)
   assert.deepEqual(await readdir(home),[])
 })
@@ -80,7 +80,7 @@ test('truncated installer cannot publish an interpreter or reach the optional de
   `
   await assert.rejects(run(process.execPath,['--input-type=module','--eval',code],{
     cwd:fileURLToPath(new URL('../..',import.meta.url)),env:{
-      HOME:root,USERPROFILE:root,SystemRoot:process.env.SystemRoot,HUMANOIT_PACKAGES_ROOT:root
+      HOME:root,USERPROFILE:root,SystemRoot:process.env.SystemRoot,EXH_PACKAGES_ROOT:root
     }
   }),/integrity check|Automatic Python setup/)
   for(const folder of await readdir(root)){

@@ -932,7 +932,7 @@ export async function start(choice){
     ctx.events()
     if(warning&&(choice||requestedFile)&&!custom)ctx.files.show(true)
     if(warning)ctx.notify(warning,true)
-    if(import.meta.env.MODE!=='web'&&(import.meta.env.DEV||params.has('qa')))window.humanoit=window.ultrahuman=window.forma=ctx
+    if(import.meta.env.MODE!=='web'&&(import.meta.env.DEV||params.has('qa')))window.exh=ctx
     ctx.dom.root.inert=false
     loading.remove()
     document.documentElement.dataset.ready='true'

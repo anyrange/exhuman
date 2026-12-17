@@ -32,7 +32,7 @@ test('decoder archives are pinned to the same release as the character inputs',(
 async function fixture(t){
   const root=await mkdtemp(join(tmpdir(),'humanoit-decoder-'))
   t.after(()=>rm(root,{recursive:true,force:true}))
-  for(const [key,value] of Object.entries({HUMANOIT_PACKAGES_ROOT:root,HUMANOIT_GROOM_OODLE:''})){
+  for(const [key,value] of Object.entries({EXH_PACKAGES_ROOT:root,EXH_GROOM_OODLE:''})){
     const old=process.env[key]
     t.after(()=>{if(old===undefined)delete process.env[key];else process.env[key]=old})
     process.env[key]=value
@@ -55,7 +55,7 @@ test('only explicit setup downloads a decoder and it rechecks cached bytes befor
   const status=await checkDecoder()
   assert.equal(status.available,false)
   assert.match(status.reason,/Choose Download/)
-  await assert.rejects(stageDecoder(root),/HUMANOIT_GROOM_OODLE/)
+  await assert.rejects(stageDecoder(root),/EXH_GROOM_OODLE/)
   assert.equal(mock.mock.callCount(),0)
   const messages=[]
   assert.deepEqual(await installDecoder({progress:event=>messages.push(event.message)}),{available:true})
@@ -67,7 +67,7 @@ test('only explicit setup downloads a decoder and it rechecks cached bytes befor
   await installDecoder()
   assert.equal(mock.mock.callCount(),1)
   await writeFile(file,Buffer.alloc(data.length))
-  await assert.rejects(stageDecoder(root),/HUMANOIT_GROOM_OODLE/)
+  await assert.rejects(stageDecoder(root),/EXH_GROOM_OODLE/)
   await installDecoder()
   assert.equal(mock.mock.callCount(),2)
   await stageDecoder(root)
@@ -76,9 +76,9 @@ test('only explicit setup downloads a decoder and it rechecks cached bytes befor
 
 test('a bad override, cancellation, linked folder or wrong archive cannot install a decoder',{skip},async t=>{
   const {root,dir,mock}=await fixture(t)
-  process.env.HUMANOIT_GROOM_OODLE='relative'
-  await assert.rejects(installDecoder(),/HUMANOIT_GROOM_OODLE/)
-  delete process.env.HUMANOIT_GROOM_OODLE
+  process.env.EXH_GROOM_OODLE='relative'
+  await assert.rejects(installDecoder(),/EXH_GROOM_OODLE/)
+  delete process.env.EXH_GROOM_OODLE
   await assert.rejects(installDecoder({signal:AbortSignal.abort()}),{name:'AbortError'})
   const outside=join(root,'outside')
   await mkdir(outside)

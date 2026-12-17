@@ -20,7 +20,7 @@ export function motionPlayback(ctx){
   const voice=voiceLibrary(ctx)
   const voicePage=()=>ctx.tab==='Animation'&&ctx.sub==='Voice'
   const clips={...builtins}
-  const demos=typeof __HUMANOIT_MOTION_DEMOS__==='undefined'?[]:__HUMANOIT_MOTION_DEMOS__
+  const demos=typeof __EXH_MOTION_DEMOS__==='undefined'?[]:__EXH_MOTION_DEMOS__
   if(demos.includes('Sitting.bin'))clips.Sitting=sitting
   if(demos.includes('Dance.glb')){
     clips.SunDance={label:'Dance · toe contact',length:41.43333,fps:30,frames:1244,planted:true,rightToe:true}

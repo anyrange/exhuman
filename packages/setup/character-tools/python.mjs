@@ -9,6 +9,6 @@ export function conversionEnv(env=process.env){
 let selected
 export function useCharacterPython(python){selected=python}
 export function verifiedPython(){
-  const override=process.env.HUMANOIT_CHARACTER_PYTHON
+  const override=process.env.EXH_CHARACTER_PYTHON
   if(!override||selected===override)return selected
 }

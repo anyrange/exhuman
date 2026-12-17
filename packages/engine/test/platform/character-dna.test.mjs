@@ -18,8 +18,8 @@ async function stage(t,recipe){
 }
 
 for(const [id,recipe,check,convert,inputs] of [
-  ['dna',dna,checkDna,convertDna,process.env.HUMANOIT_DNA_TEST_INPUTS],
-  ['handles',handles,checkHandles,convertHandles,process.env.HUMANOIT_HANDLES_TEST_INPUTS]
+  ['dna',dna,checkDna,convertDna,process.env.EXH_DNA_TEST_INPUTS],
+  ['handles',handles,checkHandles,convertHandles,process.env.EXH_HANDLES_TEST_INPUTS]
 ]){
   const names=recipe.inputs.map(path=>basename(path))
 
@@ -86,7 +86,7 @@ for(const [id,recipe,check,convert,inputs] of [
   })
 }
 
-const inputs=process.env.HUMANOIT_DNA_TEST_INPUTS
+const inputs=process.env.EXH_DNA_TEST_INPUTS
 test('DNA setup rolls back earlier writes when a later output already exists',{skip:!inputs},async t=>{
   const {dir,outputs}=await stage(t,dna)
   const sources=Object.fromEntries(dna.inputs.map(path=>[basename(path),resolve(inputs,basename(path))]))

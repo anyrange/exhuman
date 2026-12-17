@@ -61,7 +61,7 @@ test('surface installation rejects ambiguous destinations and respects cancellat
 
 // This opt-in test works with the downloaded input directory. It never
 // contacts a publisher or loads executable code from the source folder.
-const inputs=process.env.HUMANOIT_SURFACES_TEST_INPUTS
+const inputs=process.env.EXH_SURFACES_TEST_INPUTS
 test('licensed surface inputs convert to every installed format with the original SHA-256',
   {skip:!inputs},async t=>{
     const status=await checkSurfaces()

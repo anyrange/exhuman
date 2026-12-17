@@ -182,7 +182,7 @@ if(process.env.HAIR_BROWSER==='1')test('hair creation panel',async t=>{
       mount();attach('paste')
     })
     await click('Use photo directly')
-    await page.getByText(/HUMANOIT_SAFE_HAIR_HOME/).waitFor()
+    await page.getByText(/EXH_SAFE_HAIR_HOME/).waitFor()
     assert.ok(await button('Generate 3D Hair').isDisabled())
     await page.evaluate(()=>{services.safeHair=true;dispatchEvent(new Event('humanoit-keys-changed'))})
     await click('Generate 3D Hair')

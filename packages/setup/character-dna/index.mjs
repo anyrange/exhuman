@@ -29,8 +29,8 @@ async function probe(mode,{signal}={}){
     return {available:true}
   }catch(error){
     signal?.throwIfAborted()
-    const reason=/HUMANOIT_GROOM_OODLE|unavailable for this platform/.test(error.message)?error.message:
-      'Set HUMANOIT_CHARACTER_PYTHON to an absolute Python 3.10+ path with NumPy and restart the local service.'
+    const reason=/EXH_GROOM_OODLE|unavailable for this platform/.test(error.message)?error.message:
+      'Set EXH_CHARACTER_PYTHON to an absolute Python 3.10+ path with NumPy and restart the local service.'
     return {available:false,reason}
   }
 }

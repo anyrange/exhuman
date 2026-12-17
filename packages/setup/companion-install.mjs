@@ -2,11 +2,12 @@
 // extras are read-only mounts. Neither is needed to download character data.
 import {homedir} from 'node:os'
 import {join} from 'node:path'
+import {assetsDir} from './exh-home.mjs'
 
 export function companionPaths(home=homedir(),env=process.env){
-  const base=join(home,'Humanoit','PrivateAssets')
-  const root=env.HUMANOIT_PACKAGES_ROOT||join(base,'Companion','Packages')
+  const base=assetsDir(env,home)
+  const root=env.EXH_PACKAGES_ROOT||join(base,'packages')
   // Explicit developer mounts are read only. Never replace a supplied pack.
-  if(env.HUMANOIT_EPIC_ROOT)return {pack:env.HUMANOIT_EPIC_ROOT,root}
-  return {pack:join(base,'Companion','Imported'),root,source:env.HUMANOIT_IMPORT_ROOT||join(base,'Epic')}
+  if(env.EXH_EPIC_ROOT)return {pack:env.EXH_EPIC_ROOT,root}
+  return {pack:join(base,'imported'),root,source:env.EXH_IMPORT_ROOT||join(base,'epic')}
 }

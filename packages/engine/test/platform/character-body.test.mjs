@@ -12,7 +12,7 @@ import {rig} from '../../../setup/character-body/rig.mjs'
 import {characterPackages,managedFolder} from '../../../setup/character-catalog.mjs'
 
 const key='Runtime/epic/form-v1.bin'
-const fixture=process.env.HUMANOIT_TEST_BODY_DNA
+const fixture=process.env.EXH_TEST_BODY_DNA
 async function temp(t){
   const root=await mkdtemp(join(tmpdir(),'humanoit-body-'))
   t.after(()=>rm(root,{recursive:true,force:true}))
@@ -80,7 +80,7 @@ test('the packed basis inserts morph channels before inherited skin translations
 // Use a developer-supplied licensed fixture only. This test never downloads
 // external content and never reads or modifies a user's prepared installation.
 test('an isolated body install produces the original FRMA payload and reuses it offline',
-  {skip:!fixture&&'Set HUMANOIT_TEST_BODY_DNA to a licensed body_model.dna'},async t=>{
+  {skip:!fixture&&'Set EXH_TEST_BODY_DNA to a licensed body_model.dna'},async t=>{
     const {installCharacter}=await import('../../../setup/character-install.mjs')
     const {readMountedFile}=await import('../../../setup/package-store.mjs')
     const {readEpic}=await import('../../src/epic/archive.js')

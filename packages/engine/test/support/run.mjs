@@ -7,7 +7,7 @@
 // none      run only the asset-free tests (CI, clean clones)
 // required  fail when the assets are missing
 //
-// Assets come from $HUMANOIT_EPIC_ROOT when it is already set. Otherwise the runner
+// Assets come from $EXH_EPIC_ROOT when it is already set. Otherwise the runner
 // looks in $EXH_ASSETS_DIR, then $EXH_HOME/assets, then ~/.exhuman/assets, and links
 // the installed character package into a temporary read-only view. Nothing is
 // copied and nothing is written next to the assets.
@@ -40,15 +40,17 @@ process.on('SIGINT', () => process.exit(130))
 const env = {...process.env}
 const source = mode === 'none' ? null : findAssets()
 if (source) {
-  env.HUMANOIT_EPIC_ROOT = source.epic
-  if (source.packages) env.HUMANOIT_PACKAGES_ROOT = source.packages
+  env.EXH_EPIC_ROOT = source.epic
+  if (source.packages) env.EXH_PACKAGES_ROOT = source.packages
   env.EXH_TEST_ASSETS = '1'
 } else {
   if (mode === 'required') fail('the character assets are not installed; run `exh setup` or set EXH_ASSETS_DIR')
-  // Point the loaders at empty folders so a stray ~/Humanoit install cannot leak in.
+  // Point the loaders at empty folders so an installed ~/.exhuman cannot leak in.
   const empty = scratch('exh-no-assets-')
-  env.HUMANOIT_EPIC_ROOT = join(empty, 'epic')
-  env.HUMANOIT_PACKAGES_ROOT = join(empty, 'packages')
+  delete env.EXH_ASSETS_DIR
+  env.EXH_HOME = join(empty, 'home')
+  env.EXH_EPIC_ROOT = join(empty, 'epic')
+  env.EXH_PACKAGES_ROOT = join(empty, 'packages')
   env.EXH_TEST_ASSETS = '0'
 }
 
@@ -69,10 +71,10 @@ const result = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ..
 process.exitCode = result.status ?? 1
 
 function findAssets() {
-  if (process.env.HUMANOIT_EPIC_ROOT) {
-    const epic = process.env.HUMANOIT_EPIC_ROOT
+  if (process.env.EXH_EPIC_ROOT) {
+    const epic = process.env.EXH_EPIC_ROOT
     if (!existsSync(join(epic, 'Runtime'))) return null
-    return {epic, packages: process.env.HUMANOIT_PACKAGES_ROOT, label: epic}
+    return {epic, packages: process.env.EXH_PACKAGES_ROOT, label: epic}
   }
   const assets =
     process.env.EXH_ASSETS_DIR || join(process.env.EXH_HOME || join(homedir(), '.exhuman'), 'assets')

@@ -102,7 +102,7 @@ test('cancellation stops face setup before probing Python or writing a staging f
 
 // Point this at an authorized input directory with the 12 basenames from
 // character-pins.json. The test does not acquire data or execute input code.
-const dir=process.env.HUMANOIT_HEAD_TEST_INPUTS
+const dir=process.env.EXH_HEAD_TEST_INPUTS
 test('the head converter reproduces the exact installed archive and rejects tampering',
   {skip:!dir},async t=>{
     const {root,output}=await stage(t)

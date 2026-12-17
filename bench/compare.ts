@@ -67,9 +67,9 @@ function node(
 async function devServer(ctx: Ctx, port: number) {
   const env = {
     ...process.env,
-    HUMANOIT_PACKAGES_ROOT: join(ctx.assets, 'packages'),
-    HUMANOIT_EPIC_ROOT: join(ctx.assets, 'epic'),
-    HUMANOIT_IMPORT_ROOT: join(ctx.assets, 'epic'),
+    EXH_PACKAGES_ROOT: join(ctx.assets, 'packages'),
+    EXH_EPIC_ROOT: join(ctx.assets, 'epic'),
+    EXH_IMPORT_ROOT: join(ctx.assets, 'epic'),
   }
   const t0 = now()
   const engine = join(repo, 'packages', 'engine')
@@ -306,7 +306,7 @@ export async function compareSection(ctx: Ctx) {
       id: 'task.upstream.warm',
       label: 'upstream style: Playwright script, dev server already running',
       includes:
-        'node upstream-task.mjs end to end: launch Chrome (Metal flags), load editor ?qa=1, forma edits, canvas screenshot, UI export download',
+        'node upstream-task.mjs end to end: launch Chrome (Metal flags), load editor ?qa=1, window.exh edits, canvas screenshot, UI export download',
       client: s(upWarm),
     },
     {

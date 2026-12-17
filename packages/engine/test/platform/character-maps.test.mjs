@@ -11,7 +11,7 @@ import {readMountedFile} from '../../../setup/package-store.mjs'
 
 const bodyKey='Runtime/epic/form-v1.bin'
 const keys=['Runtime/studio/epic.ao','Runtime/studio/epic.skin']
-const fixture=process.env.HUMANOIT_TEST_MAPS_BODY
+const fixture=process.env.EXH_TEST_MAPS_BODY
 
 async function sandbox(t){
   const dir=await mkdtemp(join(tmpdir(),'humanoit-maps-test-'))
@@ -70,7 +70,7 @@ test('cancellation stops the shading tool before checking or creating files',asy
 })
 
 test('an isolated offline bake matches the original map hashes and reuses both files',
-  {skip:!fixture&&'Set HUMANOIT_TEST_MAPS_BODY to a verified form-v1.bin'},async t=>{
+  {skip:!fixture&&'Set EXH_TEST_MAPS_BODY to a verified form-v1.bin'},async t=>{
     const {dir,pack,root,outputs}=await sandbox(t)
     const body=await readFile(fixture),path=join(pack,bodyKey)
     await mkdir(dirname(path),{recursive:true})

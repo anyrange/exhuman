@@ -1,7 +1,7 @@
 // The headline agent task done the upstream way, in the style of scripts/qa/exports.mjs:
 // launch Chrome, load the editor (?qa=1) from a running dev server, edit through
-// window.forma, screenshot the canvas, and export the GLB through the UI's download path.
-// Needs `vite --mode backend --port $PORT` running with the HUMANOIT_* asset roots.
+// window.exh, screenshot the canvas, and export the GLB through the UI's download path.
+// Needs `vite --mode backend --port $PORT` running with the EXH_* asset roots.
 // Lines ending in //timing are benchmark instrumentation, not part of the task.
 import {chromium} from 'playwright-core'
 import {mkdir} from 'node:fs/promises'
@@ -17,14 +17,14 @@ try{
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   // The editor has no single "done" signal: wait out loading, pending edits and clothing bakes.
-  const idle=()=>page.waitForFunction(()=>window.forma&&!forma.loading&&!forma.pending&&!forma.clothing?.baking&&document.documentElement.dataset.ready==='true',null,{polling:50})
+  const idle=()=>page.waitForFunction(()=>window.exh&&!exh.loading&&!exh.pending&&!exh.clothing?.baking&&document.documentElement.dataset.ready==='true',null,{polling:50})
   await page.goto(url)
   await idle()
   mark('ready') //timing
   // Height and waist: the Body → Params sliders write solver targets keyed by control id.
   await page.evaluate(()=>{
-    const id=label=>forma.body.controls.find(c=>c.label===label).id
-    forma.edit(s=>{s.targets[id('Height')]=170;s.targets[id('Waist')]=64},'commit',{measure:true})
+    const id=label=>exh.body.controls.find(c=>c.label===label).id
+    exh.edit(s=>{s.targets[id('Height')]=170;s.targets[id('Waist')]=64},'commit',{measure:true})
   })
   await idle()
   // Hairstyle and colour: the Hair library replaces the state with the groom settings.
@@ -32,11 +32,11 @@ try{
     const {installedGrooms}=await import('/src/hair-studio/epic-grooms.js')
     const {settings}=await import('/src/hair-studio/curves.js')
     const groom=(await installedGrooms()).find(g=>g.cut==='Hair_S_Casual')
-    const next=forma.snapshot()
+    const next=exh.snapshot()
     Object.assign(next.look,{hair:'studio',groom:{...structuredClone(settings(groom.cut)),title:groom.name,libraryId:groom.id,recentId:''},
       hairColor:'#3b2a20',showHair:true,head:'none',shade:'studio'})
     delete next.attachments.groom
-    await forma.replace(next,{fit:false,keep:true,id:forma.saveId})
+    await exh.replace(next,{fit:false,keep:true,id:exh.saveId})
   })
   await idle()
   // Garment and dye: Clothing → Library card, then the region colour picker.
@@ -44,13 +44,13 @@ try{
     const {addGarmentPreset}=await import('/src/clothing/atelier.js')
     const {editRegion}=await import('/src/clothing/wardrobe.js')
     let id
-    forma.edit(s=>{id=addGarmentPreset(s,'hoodie').id},'commit',{panel:true})
-    forma.edit(s=>{editRegion(s.wardrobe.items.find(i=>i.id===id),'whole','material','color','#7a2e2e')},'commit',{panel:true})
+    exh.edit(s=>{id=addGarmentPreset(s,'hoodie').id},'commit',{panel:true})
+    exh.edit(s=>{editRegion(s.wardrobe.items.find(i=>i.id===id),'whole','material','color','#7a2e2e')},'commit',{panel:true})
   })
   await idle()
   mark('edits') //timing
   // Front view, then a screenshot of the viewport canvas.
-  await page.evaluate(()=>{forma.focus('full',false);forma.view.orient('front',false)})
+  await page.evaluate(()=>{exh.focus('full',false);exh.view.orient('front',false)})
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
   await page.locator('.canvas-host canvas').screenshot({path:out+'/upstream.png'})
   mark('screenshot') //timing

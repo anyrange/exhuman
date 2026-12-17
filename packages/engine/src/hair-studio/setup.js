@@ -112,7 +112,7 @@ export function hairSetup(signal,onStatus){
     state.textContent=ready?('Ready'+(device?' · '+device:'')):
       working?'Installing…':error||phase==='error'?'Check setup':canInstall?'Optional':'Unavailable'
     const upgrade=web?'Update Humanoit Companion to use SAFE-Hair. Quit the old app, disconnect, then choose Connect to get the latest version.':
-      'Set HUMANOIT_SAFE_HAIR_HOME to the local SAFE-Hair folder and restart the hair service.'
+      'Set EXH_SAFE_HAIR_HOME to the local SAFE-Hair folder and restart the hair service.'
     const text=error||details?.message||(ready?'SAFE-Hair runs on this computer.':
       !details?upgrade:working?'Setting up SAFE-Hair on this computer…':canInstall?
         'Install SAFE-Hair to turn portraits into editable strands on this computer.':'SAFE-Hair is unavailable on this computer.')

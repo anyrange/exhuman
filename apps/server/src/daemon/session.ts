@@ -22,7 +22,7 @@ const READY_CHECK = `(() => {
   const loading = document.querySelector('#loading h2')
   if (loading && /could not open/i.test(loading.textContent)) return 'error:' + (document.querySelector('#loading span')?.textContent || loading.textContent)
   if (document.querySelector('.pack-message')) return 'error:' + document.querySelector('.pack-message').textContent.trim().slice(0, 300)
-  if (window.forma && !window.forma.loading && document.documentElement.dataset.ready === 'true') return 'ready'
+  if (window.exh && !window.exh.loading && document.documentElement.dataset.ready === 'true') return 'ready'
   return ''
 })()`
 
@@ -186,9 +186,7 @@ export class Session {
       throw new ExhError('engine_error', `The editor failed to start: ${message}`)
     }
     const tHook = Date.now()
-    await this.page.evaluate(
-      `import('/src/automation/headless.js').then(m => { m.install(window.forma); return true })`,
-    )
+    await this.page.evaluate(`import('/src/automation/headless.js').then(m => { m.install(window.exh); return true })`)
     this.status = 'ready'
     this.crashReason = ''
     this.lastState = await this.readState()

@@ -30,21 +30,21 @@ test('bad source bytes, unlisted styles and pre-cancelled jobs fail before the d
 
 test('the decoder must match the exact licensed library before staging or loading',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'humanoit-decoder-test-'))
-  const original=process.env.HUMANOIT_GROOM_OODLE
+  const original=process.env.EXH_GROOM_OODLE
   t.after(async()=>{
-    if(original===undefined)delete process.env.HUMANOIT_GROOM_OODLE
-    else process.env.HUMANOIT_GROOM_OODLE=original
+    if(original===undefined)delete process.env.EXH_GROOM_OODLE
+    else process.env.EXH_GROOM_OODLE=original
     await rm(dir,{force:true,recursive:true})
   })
   const path=join(dir,'invalid')
   const bytes=({darwin:1239584,linux:685360,win32:637952})[process.platform]??100
   await writeFile(path,Buffer.alloc(bytes))
-  process.env.HUMANOIT_GROOM_OODLE=path
+  process.env.EXH_GROOM_OODLE=path
   await assert.rejects(stageDecoder(dir))
   assert.deepEqual(await readdir(dir),['invalid'])
   const status=await checkGroom()
   assert.equal(status.available,false)
-  assert.match(status.reason,/HUMANOIT_GROOM_OODLE/)
+  assert.match(status.reason,/EXH_GROOM_OODLE/)
   assert.ok(!status.reason.includes(dir))
 })
 

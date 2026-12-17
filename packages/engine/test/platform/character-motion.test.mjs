@@ -59,7 +59,7 @@ test('cancellation and invalid motion destinations preserve existing files',asyn
 })
 
 // Local, authorized source directory or JSON basename-to-path map. No network.
-const fixture=process.env.HUMANOIT_MOTION_TEST_INPUTS
+const fixture=process.env.EXH_MOTION_TEST_INPUTS
 async function inputs(){
   return fixture.endsWith('.json')?JSON.parse(await readFile(fixture,'utf8')):
     Object.fromEntries(group.inputs.map(name=>[name,resolve(fixture,name)]))
