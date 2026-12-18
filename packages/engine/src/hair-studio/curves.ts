@@ -192,6 +192,33 @@ export function validateGroom(g, hasWig) {
 export function region(x, z) {
   return z > 0.048 ? 1 : abs(x) > 0.05 && z > -0.052 ? 2 : 3
 }
+// exhuman: zone values fade across a band around the region borders. Switching them per strand
+// left a hard seam (a bald notch above the ears with a short or tight sides zone).
+const zoneBand = 0.012
+export function zoneWeights(x, z) {
+  const fringe = smooth(0.048 - zoneBand, 0.048 + zoneBand, z)
+  const sides =
+    (1 - fringe) * smooth(0.05 - zoneBand, 0.05 + zoneBand, abs(x)) * smooth(-0.052 - zoneBand, -0.052 + zoneBand, z)
+  return {1: fringe, 2: sides, 3: 1 - fringe - sides}
+}
+export function zoneOptions(s, x, z) {
+  const own = s.zones
+  if (!own || !Object.keys(own).length) return s
+  const weights = zoneWeights(x, z),
+    opts = {...s}
+  for (const [zone, values] of Object.entries(own))
+    for (const [k, v] of Object.entries(values ?? {}))
+      if (weights[zone] && Number.isFinite(v) && Number.isFinite(s[k])) opts[k] += weights[zone] * (v - s[k])
+  return opts
+}
+// exhuman: negative volume tightens a strand toward the head, never through it. The scalp is
+// approximated by the head ellipsoid scaled through the strand's own root; a point keeps at least
+// scalpGap above it, so a short, tight zone lies flat instead of sinking under the skin.
+const scalpGap = 0.003
+export const headRadius = (x, y, z) => Math.hypot(x / 0.09, (y - 1.61) / 0.121, (z - 0.01) / 0.109)
+export function inwardRoom(root, x, y, z) {
+  return max(0, (headRadius(x, y, z) - root) * 0.1 - scalpGap)
+}
 
 // A longitude sweep sends the left and right of the hairline around opposite
 // sides of the head. The two center locks must instead pass over the crown.
@@ -633,7 +660,8 @@ export function style(base, s, roots) {
       side = Math.sign(src[p + 15]) || 1,
       zone = region(src[p + 15], src[p + 17])
     zones[i] = zone
-    const opts = {...s, ...s.zones?.[zone]}
+    const opts = zoneOptions(s, src[p + 15], src[p + 17])
+    const root = headRadius(roots[3 * i], roots[3 * i + 1], roots[3 * i + 2])
     const phase = rng() * 6.28
     holds[i] = opts.hold / 100
     let length = opts.length / 100
@@ -670,8 +698,9 @@ export function style(base, s, roots) {
         const point = base.strandOnly && length === 1 ? src[k + d] : src[a] + (src[a + 3] - src[a]) * mix
         out[k + d] = point + (roots[3 * i + d] - src[p + d]) * (base.closeCrop ? 1 : 1 - smooth(0, 0.29, t))
       }
-      const r = opts.curl * 0.00022 * smooth(0, 0.44, t),
-        b = opts.volume * 0.00039 * smooth(0, 0.2, t)
+      const r = opts.curl * 0.00022 * smooth(0, 0.44, t)
+      let b = opts.volume * 0.00039 * smooth(0, 0.2, t)
+      if (b < 0) b = -min(-b, inwardRoom(root, out[k], out[k + 1], out[k + 2]))
       out[k] += b * side + sin(phase + u * 16) * r + opts.part * 0.00045 * sin(PI * t) ** 2 * (1 - u)
       out[k + 1] += b * 0.8 * sin(PI * t)
       out[k + 2] += cos(phase + u * 16) * r + b * Math.sign(out[k + 2]) * 0.48
