@@ -119,12 +119,30 @@ const source=checkout?git('ls-files','-co','--exclude-standard','-z').filter(p=>
 // A tracked file can reappear despite a private path in the repository's
 // ignore rules. Keep the release check independent of personal Git settings.
 const trackedIgnored=checkout?new Set(git('ls-files','-ci','--exclude-per-directory=.gitignore','-z')):new Set()
+// The README's pictures are the one exception to "no renders or screenshots of the character"
+// (AGENTS.md): exactly the files listed by name in readme-images.txt, with exactly the listed bytes.
+// Every other file in docs/images fails, whether Git ignores it or not.
+const imageDir='docs/images/',imageList='scripts/audit/readme-images.txt'
+const readmeImages=new Map(existsSync(imageList)?regular(imageList).toString().split(/\r?\n/).map(line=>line.trim()).filter(line=>line&&!line.startsWith('#')).map(line=>line.split(/\s+/)):[])
+for(const [name,digest] of readmeImages)if(!/^[\w.-]+\.webp$/.test(name)||!/^[a-f0-9]{64}$/.test(digest??''))throw Error('Invalid README image entry · '+name)
+const readmeImage=path=>{
+  const name=path.slice(imageDir.length)
+  if(!readmeImages.has(name))return unsafe.add('Unlisted README image · '+path)
+  if(sha(regular(path))!==readmeImages.get(name))unsafe.add('Changed README image · '+path)
+}
 for(const path of source){
+  if(path.startsWith(imageDir)){
+    readmeImage(path)
+    sourceHashes.set(path,sha(regular(path)))
+    continue
+  }
   const asset=path.startsWith(publicDir)?path.slice(publicDir.length):undefined
   if(forbidden(path)||trackedIgnored.has(path)||asset&&!publicFiles.has(asset))unsafe.add(path)
   sourceHashes.set(path,inspect(path,regular(path),asset))
 }
 for(const asset of publicFiles)if(!sourceHashes.has(publicDir+asset))unsafe.add('Missing public source · '+asset)
+if(existsSync(imageDir))for(const path of walk(imageDir.slice(0,-1)))if(!sourceHashes.has(path))readmeImage(path)
+for(const name of readmeImages.keys())if(!existsSync(imageDir+name))unsafe.add('Missing README image · '+imageDir+name)
 console.log('Working tree · '+source.length+' candidate files')
 
 const builtFile=/^(?:editor\.html|index\.html|favicon\.svg|theme\.js|assets\/[^/]+\.(?:js|css|woff2?|wasm))$/

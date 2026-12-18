@@ -28,6 +28,12 @@ Unreal Engine content under the Unreal Engine EULA. Users install it on their ow
 - Nothing installed by `exh setup`, and nothing made from it, enters Git, a build, a test fixture
   or a commit message: no renders, screenshots of the character, GLBs or other exports, project
   files (`.exhuman`, `.humanoit`), goldens, converted tables or embedded data.
+- The one exception, decided by the owner: the README's pictures in [`docs/images/`](docs/images), a
+  dozen reviewed WebP renders and screenshots. Each is listed by name in `.gitignore` and by name
+  and SHA-256 in [`scripts/audit/readme-images.txt`](scripts/audit/readme-images.txt); the asset
+  audit fails on any other file there, on changed bytes and on a listed file that is missing. To
+  add or replace one, look at it at full size (no debug overlays, error banners, personal paths or
+  tokens), then update both lists in the same commit. Nothing else made from the assets qualifies.
 - Goldens live in `~/.exhuman/goldens/<gpu-renderer-key>/`, test outputs in the OS temp folder or
   your own `EXH_HOME`, never in the checkout. Use synthetic fixtures for tests.
 - Never add an MCP or HTTP path that accepts publisher terms on the user's behalf.
@@ -40,7 +46,8 @@ Unreal Engine content under the Unreal Engine EULA. Users install it on their ow
   the third-party notices and the asset pins and digests intact.
 
 `vp run assets:audit` rejects known private files and patterns (including `.exh-home/`, `goldens/`,
-`renders/`, `exports/` and `.exhuman` files), but always review the rights of new inputs yourself.
+`renders/`, `exports/`, `.exhuman` files and unlisted images in `docs/images/`), but always review
+the rights of new inputs yourself.
 
 ## Commands
 

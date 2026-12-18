@@ -60,12 +60,42 @@ test('private filenames, unlisted media, generated tables and embedded data bloc
   assert.equal(existsSync(join(root,'output')),false)
 })
 
-test('documentation images are unreviewed binaries',t=>{
+test('documentation images must be listed README images',t=>{
   const {put,run}=fixture(t)
   put('docs/images/unreviewed.webp',Buffer.from('RIFF\0\0\0\0WEBPVP8 '))
   const result=run('--source-only')
   assert.notEqual(result.status,0)
-  assert.ok(result.stderr.includes('Unreviewed binary · docs/images/unreviewed.webp'),result.stderr)
+  assert.ok(result.stderr.includes('Unlisted README image · docs/images/unreviewed.webp'),result.stderr)
+})
+
+test('only the README images listed by name and digest pass',t=>{
+  const {root,put,run}=fixture(t)
+  const picture=Buffer.from('RIFF\0\0\0\0WEBPVP8 reviewed')
+  put('scripts/audit/readme-images.txt','# reviewed\nhero.webp '+hash(picture)+'\n')
+  put('docs/images/hero.webp',picture)
+  const listed=run('--source-only')
+  assert.equal(listed.status,0,listed.stderr)
+  // The same picture elsewhere is still an unreviewed binary.
+  put('docs/hero.webp',picture)
+  assert.match(run('--source-only').stderr,/Unreviewed binary · docs\/hero\.webp/)
+  rmSync(join(root,'docs/hero.webp'))
+  // An extra picture next to the listed one fails, whatever its type.
+  put('docs/images/extra.webp',picture)
+  put('docs/images/frame.png','image')
+  const extra=run('--source-only')
+  assert.notEqual(extra.status,0)
+  assert.match(extra.stderr,/Unlisted README image · docs\/images\/extra\.webp/)
+  assert.match(extra.stderr,/Unlisted README image · docs\/images\/frame\.png/)
+})
+
+test('a changed or missing README image fails',t=>{
+  const {root,put,run}=fixture(t)
+  const picture=Buffer.from('RIFF\0\0\0\0WEBPVP8 reviewed')
+  put('scripts/audit/readme-images.txt','hero.webp '+hash(picture)+'\n')
+  put('docs/images/hero.webp',Buffer.from('RIFF\0\0\0\0WEBPVP8 swapped'))
+  assert.match(run('--source-only').stderr,/Changed README image · docs\/images\/hero\.webp/)
+  rmSync(join(root,'docs/images/hero.webp'))
+  assert.match(run('--source-only').stderr,/Missing README image · docs\/images\/hero\.webp/)
 })
 
 test('renamed raw dependencies and licensed input copies in the source or a build fail',t=>{
