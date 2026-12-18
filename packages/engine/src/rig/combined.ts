@@ -1,4 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {EpicArchive} from '../types/engine.ts'
+import type {HeadSettings} from '../types/state.ts'
+import type {
+  ExpressionShape,
+  FaceBinding,
+  FacialTransfer,
+  HeadedEngine,
+  HeadLayout,
+  Influence,
+  PosedRigBase,
+  RawControls,
+  RigAssembly,
+  RigFrame,
+  RigSpace,
+} from '../types/B03.ts'
 // Attach the local facial hierarchy to a neutral body. Only the 27 shared
 // body names are reused. A facial joint always remains independently posed.
 import {fitDisplacements} from './alignment.ts'
@@ -7,12 +21,13 @@ import {follower} from '../portrait/surface.ts'
 import {HEAD, LEFT, RIGHT, LIDS, LASH} from '../head/archive.ts'
 import {headFrame} from '../head/index.ts'
 
-const jointMap = (body, names) => Int32Array.from(names, n => body.jointNames.indexOf(n))
+const jointMap = (body: Pick<EpicArchive, 'jointNames'>, names: string[]): Int32Array =>
+  Int32Array.from(names, n => body.jointNames.indexOf(n))
 // The portrait follower refits its four landmarks for each expression.
 // Uncoupled eyes, teeth and lash cards move by that small change of basis
 // in addition to their local sculpt. Keep this in the exported shape too.
-function accessoryFrames(b, m, space) {
-  const frames = new WeakMap(),
+function accessoryFrames(b: EpicArchive, m: RigFrame, space: RigSpace): (delta: Float32Array) => T.Matrix4 {
+  const frames = new WeakMap<Float32Array, T.Matrix4>(),
     group = new T.Group(),
     align = follower(b.anchor, group)
   const surface = new Float32Array(HEAD * 3),
@@ -22,7 +37,7 @@ function accessoryFrames(b, m, space) {
     v = u.clone()
   let index = 0
   return delta => {
-    if (frames.has(delta)) return frames.get(delta)
+    if (frames.has(delta)) return frames.get(delta)!
     const anchor = anchors[(index ^= 1)]
     for (const id of [9958, 15954, 2949, 2970]) {
       const j = 3 * id
@@ -36,7 +51,7 @@ function accessoryFrames(b, m, space) {
     return frame
   }
 }
-function basis(b, m, face) {
+function basis(b: EpicArchive, m: RigFrame, face: FaceBinding): RigSpace {
   const group = new T.Group()
   follower(b.anchor, group)(m.positions, m.head.anchor)
   const a = face.transform
@@ -57,15 +72,20 @@ function basis(b, m, face) {
   const faceEnd = m.rest.attachmentTransform ? LIDS : HEAD
   return {frame, orient, scale, model: group.matrix, root, faceEnd}
 }
-export function joinRig(base, b, m, settings) {
-  if (!m.head || m.head.inspectTeeth || m.head.raw.some(Boolean))
+export function joinRig(
+  base: PosedRigBase,
+  b: HeadedEngine,
+  m: RigFrame,
+  settings: Partial<HeadSettings>,
+): RigAssembly {
+  if (!m.head || m.head.inspectTeeth || (m.head.raw as Float32Array).some(Boolean))
     throw Error('The neutral head is required for rig assembly.')
-  const face = b.head.binding(settings)
+  const face: FaceBinding = b.head.binding(settings)
   const {bones, root} = base,
     count = bones.length
   const map = jointMap(b, face.jointNames),
-    unique = [],
-    reused = []
+    unique: number[] = [],
+    reused: number[] = []
   const space = basis(b, m, face)
   const expressionFrame = accessoryFrames(b, m, space)
   const p = new T.Vector3(),
@@ -136,7 +156,7 @@ export function joinRig(base, b, m, settings) {
   const values = new Float32Array(870 * 9)
   // The source rig applies translations in centimetres and incremental XYZ
   // Euler angles in degrees after the neutral rotations.
-  const bridges = new Map()
+  const bridges = new Map<number, {rotation: T.Quaternion; factor: number}>()
   for (const i of unique) {
     const k = map[face.parents[i]]
     if (k >= count) continue
@@ -147,7 +167,7 @@ export function joinRig(base, b, m, settings) {
     bridges.set(i, {rotation: r.multiply(q).normalize().clone(), factor: 1 / scale.x})
   }
   const correct = fitDisplacements(bones, map, unique, count, space, face, m, skeleton)
-  function expression(raw, transfer) {
+  function expression(raw: RawControls, transfer?: FacialTransfer): void {
     const d = face.channels(raw, values)
     for (const i of unique) {
       const j = i * 9,
@@ -166,13 +186,13 @@ export function joinRig(base, b, m, settings) {
   }
   // Source skin weights are not sorted. Gather each sparse row once, add
   // repeated joint IDs, then keep the four strongest for Three's skinning.
-  const cache = new Array(LIDS + LASH)
-  const full = new Array(LIDS + LASH)
+  const cache: Influence[][] = new Array(LIDS + LASH)
+  const full: Influence[][] = new Array(LIDS + LASH)
   let trimmed = 0
-  function influences(id) {
+  function influences(id: number): Influence[] {
     if (cache[id]) return cache[id]
-    const row = new Map()
-    const add = (k, v) => {
+    const row = new Map<number, number>()
+    const add = (k: number, v: number): void => {
       if (v > 0) row.set(k, v + (row.get(k) || 0))
     }
     const mask = id < HEAD ? face.mask[id] : 1
@@ -195,11 +215,11 @@ export function joinRig(base, b, m, settings) {
     const sum = top.reduce((s, item) => s + item[1], 0)
     if (order.length > 4) trimmed++
     for (const k of top) k[1] /= sum
-    return (cache[id] = top)
+    return (cache[id] = top as Influence[])
   }
-  const mapping = new Map(),
-    bodyRows = []
-  function skin(g, name, shapes) {
+  const mapping = new Map<string, Int32Array>(),
+    bodyRows: (Influence[] | null)[] = []
+  function skin(g: T.BufferGeometry, name: string, shapes?: ExpressionShape[] | null): boolean {
     const ids = layouts(name, g, m, b)
     if (!ids) return false
     const n = g.attributes.position.count
@@ -222,7 +242,7 @@ export function joinRig(base, b, m, settings) {
       const fixed = ids.some(id => id >= 0 && id < space.faceEnd)
       const rot = new T.Matrix3().setFromMatrix4(space.root)
       const ref = new T.Vector3()
-      const attrs = []
+      const attrs: T.BufferAttribute[] = []
       for (const {name: key, delta} of shapes) {
         const frame = fixed ? null : expressionFrame(delta)
         const a = new Float32Array(n * 3)
@@ -241,7 +261,7 @@ export function joinRig(base, b, m, settings) {
               else if (id < RIGHT) ref.fromArray(m.head.eyeLeft, j - 3 * LEFT)
               else ref.fromArray(m.head.eyeRight, j - 3 * RIGHT)
             } else ref.fromArray(m.head.lashes, j - 3 * LIDS)
-            p.fromArray(delta, j).add(ref).applyMatrix4(frame).sub(ref.applyMatrix4(space.model))
+            p.fromArray(delta, j).add(ref).applyMatrix4(frame!).sub(ref.applyMatrix4(space.model))
             if (p.lengthSq() > 1e-14) p.toArray(a, 3 * i)
           }
         }
@@ -275,18 +295,18 @@ export function joinRig(base, b, m, settings) {
     },
   }
 }
-function faceParentMatrix(face, i) {
+function faceParentMatrix(face: FaceBinding, i: number): number[] {
   const j = 9 * face.parents[i],
     a = face.bindRot
   return [a[j], a[j + 3], a[j + 6], 0, a[j + 1], a[j + 4], a[j + 7], 0, a[j + 2], a[j + 5], a[j + 8], 0, 0, 0, 0, 1]
 }
 
-function layouts(name, g, m, b) {
+function layouts(name: string, g: T.BufferGeometry, m: RigFrame, b: EpicArchive): Int32Array | undefined {
   const count = g.attributes.position.count
-  const from = (key, start) => Int32Array.from(key, v => v + start)
+  const from = (key: ArrayLike<number>, start: number): Int32Array => Int32Array.from(key, v => v + start)
   if (name === 'Fitted body') return Int32Array.from(b.baseIndex, id => (id < HEAD ? id : -1))
-  if (name === 'Teeth') return from(m.head.layout.teethAtlas.vertex, HEAD)
-  if (name === 'Eyelash cards') return from(m.head.layout.lashAtlas.vertex, LIDS)
+  if (name === 'Teeth') return from((m.head.layout as HeadLayout).teethAtlas.vertex, HEAD)
+  if (name === 'Eyelash cards') return from((m.head.layout as HeadLayout).lashAtlas.vertex, LIDS)
   if (name === 'Left eye' || name === 'Right eye')
     return Int32Array.from({length: count}, (_, i) => i + (name === 'Left eye' ? LEFT : RIGHT))
   if (name === 'Individual brow hairs' || name === 'Articulated lashes') {

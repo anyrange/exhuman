@@ -1,4 +1,5 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {HeadSettings} from '../types/state.ts'
+import type {HeadPart, HeadedEngine, PreviewPose, ReduceOptions, RigAssembly, RigFrame, RigSpace} from '../types/B03.ts'
 // A portable WebGL skinned mesh has four influences. Fitting on the
 // animated surface keeps a small lip joint if it makes a large difference.
 // The primary DNA files retain the complete original weight tables.
@@ -10,7 +11,7 @@ const limit = 24
 // Minimise w'Gw subject to sum(w)=1, w>=0 and support size <=4.
 // Eliminate the first weight, then use Schur complements of each leading
 // minor. Testing the lower-dimensional faces handles boundary minimisers.
-export function bestFour(G, n, w = new Float64Array(limit)) {
+export function bestFour(G: Float64Array, n: number, w = new Float64Array(limit)): Float64Array {
   let best = Infinity,
     x = 0,
     y = 0,
@@ -110,7 +111,7 @@ export function bestFour(G, n, w = new Float64Array(limit)) {
   if (L >= 0) w[L] = t
   return w
 }
-function vertices(m, space) {
+function vertices(m: RigFrame, space: RigSpace): Float32Array {
   const out = new Float32Array((LIDS + LASH) * 3),
     p = new Vector3()
   out.set(m.positions.subarray(0, 3 * HEAD))
@@ -119,7 +120,7 @@ function vertices(m, space) {
     ['eyeLeft', LEFT],
     ['eyeRight', RIGHT],
     ['lashes', LIDS],
-  ]) {
+  ] as [key: HeadPart, offset: number][]) {
     const positions = m.head[key]
     for (let i = 0; i < positions.length; i += 3)
       p.fromArray(positions, i)
@@ -128,13 +129,19 @@ function vertices(m, space) {
   }
   return out
 }
-export async function reduceWeights(rig, b, m, settings, options = {}) {
+export async function reduceWeights(
+  rig: RigAssembly,
+  b: HeadedEngine,
+  m: RigFrame,
+  settings: Partial<HeadSettings>,
+  options: ReduceOptions = {},
+): Promise<{changed: number; omitted: number}> {
   const {progress, lambda = 1, fit = 0.85, metric} = options
   const raw = poses.map(entry => poseRaw(b.head.rawControls, entry.channels))
   const count = raw.length,
     dim = 3 * count,
     stride = 12 * count
-  const pose = b.head.previewPose(settings),
+  const pose = b.head.previewPose(settings) as PreviewPose,
     neutral = pose(new Float32Array(263)),
     target = new Float32Array(neutral.length)
   const ref = new Float32Array(neutral.length * count),
@@ -159,9 +166,9 @@ export async function reduceWeights(rig, b, m, settings, options = {}) {
         const e = mat.multiplyMatrices(rig.bones[i].matrixWorld, rig.skeleton.boneInverses[i]).elements
         for (let r = 0; r < 3; r++) {
           const j = i * stride + 12 * frame + 4 * r
-          posesWorld[j] = (e[r] - (r === 0)) * 1000
-          posesWorld[j + 1] = (e[r + 4] - (r === 1)) * 1000
-          posesWorld[j + 2] = (e[r + 8] - (r === 2)) * 1000
+          posesWorld[j] = (e[r] - ((r === 0) as unknown as number)) * 1000
+          posesWorld[j + 1] = (e[r + 4] - ((r === 1) as unknown as number)) * 1000
+          posesWorld[j + 2] = (e[r + 8] - ((r === 2) as unknown as number)) * 1000
           posesWorld[j + 3] = e[r + 12] * 1000
         }
       }

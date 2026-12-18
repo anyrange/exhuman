@@ -1,21 +1,21 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {DNADescriptor, DNADirectory, DNAInput, DNALayer} from '../types/B03.ts'
 // DNA generation 2, version 5. All lengths, offsets, indices and floats
 // in a DNA file are big endian. Never trust an imported vector's length.
 const encode = new TextEncoder()
 const decode = new TextDecoder('utf-8', {fatal: true})
 export const FILE_LIMIT = 32 * 1024 * 1024
-export function requireDNA(ok, message) {
+export function requireDNA(ok: unknown, message: string): asserts ok {
   if (!ok) throw new Error('Body DNA · ' + message)
 }
-export function equalBytes(a, b) {
+export function equalBytes(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
   if (a.length !== b.length) return false
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
   return true
 }
-export async function fileBytes(input) {
-  if (typeof input?.arrayBuffer === 'function') {
-    requireDNA(input.size > 0 && input.size <= FILE_LIMIT, 'Choose a body DNA file under 32 MB.')
-    input = await input.arrayBuffer()
+export async function fileBytes(input: DNAInput): Promise<Uint8Array> {
+  if (typeof (input as Blob | null)?.arrayBuffer === 'function') {
+    requireDNA((input as Blob).size > 0 && (input as Blob).size <= FILE_LIMIT, 'Choose a body DNA file under 32 MB.')
+    input = await (input as Blob).arrayBuffer()
   }
   const bytes = ArrayBuffer.isView(input)
     ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
@@ -27,31 +27,34 @@ export async function fileBytes(input) {
 }
 
 export class Reader {
-  constructor(bytes) {
+  declare bytes: Uint8Array
+  declare view: DataView
+  declare p: number
+  constructor(bytes: Uint8Array) {
     this.bytes = bytes
     this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     this.p = 0
   }
-  take(size) {
+  take(size: number): Uint8Array {
     const end = this.p + size
     requireDNA(end <= this.bytes.length, 'Truncated or damaged file.')
     const begin = this.p
     this.p = end
     return this.bytes.subarray(begin, end)
   }
-  u16() {
+  u16(): number {
     const p = this.p
     this.p += 2
     if (this.p > this.bytes.length) throw new Error('Body DNA · Missing 16-bit value.')
     return this.view.getUint16(p)
   }
-  u32() {
+  u32(): number {
     const p = this.p
     this.p += 4
     if (this.p > this.bytes.length) throw new Error('Body DNA · Missing 32-bit value.')
     return this.view.getUint32(p)
   }
-  float(limit = 1e4) {
+  float(limit = 1e4): number {
     const p = this.p
     this.p += 4
     if (this.p > this.bytes.length) throw new Error('Body DNA · Missing float.')
@@ -59,15 +62,15 @@ export class Reader {
     requireDNA(Math.abs(value) <= limit, 'Invalid coordinate, weight or rotation.')
     return value
   }
-  text(max = 1024) {
+  text(max = 1024): string {
     const size = this.u32()
     requireDNA(size <= max, 'Text entry exceeds the safety limit.')
     return decode.decode(this.take(size))
   }
-  expect(n, what = 'vector') {
+  expect(n: number, what = 'vector'): void {
     requireDNA(this.u32() === n, 'Wrong ' + what + ' count.')
   }
-  xyz(n, limit = 1e4) {
+  xyz(n: number, limit = 1e4): Float32Array {
     const data = new Float32Array(n * 3)
     for (let j = 0; j < 3; j++) {
       this.expect(n, 'XYZ coordinate')
@@ -75,18 +78,21 @@ export class Reader {
     }
     return data
   }
-  done() {
+  done(): void {
     requireDNA(this.p === this.bytes.length, 'Unexpected bytes at end of layer.')
   }
 }
 
 export class Writer {
+  declare bytes: Uint8Array<ArrayBuffer>
+  declare view: DataView
+  declare p: number
   constructor(size = 1024) {
     this.bytes = new Uint8Array(size)
     this.view = new DataView(this.bytes.buffer)
     this.p = 0
   }
-  grow(n) {
+  grow(n: number): void {
     if (n + this.p <= this.bytes.length) return
     requireDNA(n + this.p <= FILE_LIMIT, 'Result too large.')
     const next = new Uint8Array(Math.max(this.bytes.length * 2, this.p + n))
@@ -94,32 +100,32 @@ export class Writer {
     this.bytes = next
     this.view = new DataView(next.buffer)
   }
-  raw(b) {
+  raw(b: ArrayLike<number>): void {
     this.grow(b.length)
     this.bytes.set(b, this.p)
     this.p += b.length
   }
-  u16(n) {
+  u16(n: number): void {
     this.grow(2)
     this.view.setUint16(this.p, n)
     this.p += 2
   }
-  u32(n) {
+  u32(n: number): void {
     this.grow(4)
     this.view.setUint32(this.p, n)
     this.p += 4
   }
-  float(v) {
+  float(v: number): void {
     this.grow(4)
     this.view.setFloat32(this.p, v)
     this.p += 4
   }
-  text(t) {
+  text(t: string): void {
     const x = encode.encode(t)
     this.u32(x.length)
     this.raw(x)
   }
-  xyz(v, ids) {
+  xyz(v: ArrayLike<number>, ids?: ArrayLike<number> | null): void {
     const n = ids ? ids.length : v.length / 3
     this.grow(12 * n + 12)
     for (let c = 0; c < 3; c++) {
@@ -127,20 +133,20 @@ export class Writer {
       for (let i = 0; i < n; i++) this.float(v[(ids ? ids[i] : i) * 3 + c])
     }
   }
-  result() {
+  result(): Uint8Array<ArrayBuffer> {
     return this.bytes.subarray(0, this.p)
   }
 }
 
-export function directory(bytes) {
+export function directory(bytes: Uint8Array): DNADirectory {
   const r = new Reader(bytes)
   requireDNA(decode.decode(r.take(3)) === 'DNA', 'This is not an Epic DNA file.')
   const version = r.u16() + '.' + r.u16()
   requireDNA(version === '2.5', 'Expected MetaHuman body DNA 2.5. Received ' + version + '.')
   const count = r.u32(),
-    layers = new Map()
+    layers = new Map<string, DNALayer>()
   requireDNA(count >= 4 && count <= 32, 'Invalid section count.')
-  const spans = []
+  const spans: [begin: number, end: number][] = []
   for (let i = 0; i < count; i++) {
     const key = decode.decode(r.take(4)),
       revision = r.u32(),
@@ -158,7 +164,7 @@ export function directory(bytes) {
   }
   return {version, layers}
 }
-export function assemble(parts, values) {
+export function assemble(parts: Record<string, number>, values: Record<string, Uint8Array>): Uint8Array<ArrayBuffer> {
   let offset = 11 + 16 * Object.keys(parts).length
   const w = new Writer(offset + Object.keys(parts).reduce((sum, key) => sum + values[key].length, 0))
   w.raw(encode.encode('DNA'))
@@ -176,12 +182,12 @@ export function assemble(parts, values) {
   return w.result()
 }
 
-export function descriptor(data, expectedLods = 4) {
+export function descriptor(data: Uint8Array, expectedLods = 4): DNADescriptor {
   const r = new Reader(data)
   const name = r.text(4096),
     identity = r.take(6),
     n = r.u32(),
-    meta = new Map()
+    meta = new Map<string, string>()
   requireDNA(n <= 256, 'Too many descriptor fields.')
   for (let i = 0; i < n; i++) {
     const key = r.text(),
@@ -204,7 +210,12 @@ export function descriptor(data, expectedLods = 4) {
   r.done()
   return {name, identity, meta, units, axes, lods, complexity, database, settings: data.subarray(start)}
 }
-export function writeDescriptor(source, name, metadata, expectedLods = 4) {
+export function writeDescriptor(
+  source: Uint8Array,
+  name: string,
+  metadata: Map<string, string>,
+  expectedLods = 4,
+): Uint8Array<ArrayBuffer> {
   const {identity, settings} = descriptor(source, expectedLods)
   const w = new Writer()
   w.text(name)

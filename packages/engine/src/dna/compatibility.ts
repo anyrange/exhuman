@@ -1,13 +1,17 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {SparseSkin} from '../types/geometry.ts'
+import type {AssemblyTable, DNALayer} from '../types/B03.ts'
 // The 18 older compatibility rigs share the same neutral vertex
 // order and bone hierarchy but can have other LOD membership and RBF rules.
 // Identify *all* non-descriptor layers before relaxing the normal checks.
 import {fixedHashes} from './fixed-hashes.ts'
 import {Writer} from './format.ts'
 
-export async function fixedIdentity(layers, table) {
+export async function fixedIdentity(
+  layers: Map<string, DNALayer>,
+  table: Pick<AssemblyTable, 'parts'>,
+): Promise<string | null> {
   if (!globalThis.crypto?.subtle) return null
-  const w = new Writer(layers.get('geom').payload.length + 160000)
+  const w = new Writer(layers.get('geom')!.payload.length + 160000)
   for (const key of ['defn', 'bhvr', 'geom', 'mlbh', 'rbfb', 'rbfe', 'jbmd', 'twsw']) {
     const part = layers.get(key)
     if (!part || part.revision !== table.parts[key]) return null
@@ -16,13 +20,13 @@ export async function fixedIdentity(layers, table) {
   }
   const digest = await globalThis.crypto.subtle.digest('SHA-256', w.result())
   const key = Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, '0')).join('')
-  return fixedHashes[key] ?? null
+  return (fixedHashes as Record<string, string>)[key] ?? null
 }
 
 // Fixed templates sometimes include complex legacy rows with many zero
 // entries. The viewport keeps every original entry. When editing a shape,
 // adapt to the current 12/8/8/4 influence limits for newly written files.
-export function modernSkin(source, count) {
+export function modernSkin(source: SparseSkin, count: number): SparseSkin {
   const offsets = new Uint32Array(count + 1),
     weights = new Float32Array(12 * count),
     jointIds = new Uint16Array(12 * count)

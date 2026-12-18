@@ -1,4 +1,27 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {HeadRuntime} from '../types/engine.ts'
+import type {NumericArray} from '../types/geometry.ts'
+import type {
+  DNADescriptor,
+  DNAInput,
+  DNALayer,
+  DNARoot,
+  EyeAccessoryFit,
+  EyeAccessoryPart,
+  FaceExportOptions,
+  FaceFit,
+  FaceHead,
+  FaceImportOptions,
+  FaceLayers,
+  FaceLayout,
+  FaceMeshData,
+  FaceOriginal,
+  FaceSkeleton,
+  FaceSnapshot,
+  FaceSnapshotField,
+  FaceTable,
+  HeadOptions,
+  ImportedFace,
+} from '../types/B03.ts'
 import {readRuntime} from '../epic/package-reader.ts'
 // Local face DNA 2.5. Export neutral identity plus the complete
 // native control rig. No pose, expression or body alignment is baked in.
@@ -21,17 +44,17 @@ import {fitEyes} from './face-eyes.ts'
 
 const key = 'forma.face.v1',
   bones = 870
-const active = ['head', 'teeth', null, 'eyeLeft', 'eyeRight', null, 'eyelashes']
-const snapshotFields = ['head', 'teeth', 'eyeLeft', 'eyeRight', 'eyelashes', 'joints']
+const active: (FaceSnapshotField | null)[] = ['head', 'teeth', null, 'eyeLeft', 'eyeRight', null, 'eyelashes']
+const snapshotFields: FaceSnapshotField[] = ['head', 'teeth', 'eyeLeft', 'eyeRight', 'eyelashes', 'joints']
 // External neutrals may contain edited LODs, normals or tear lines.
 // Keep validated native layers until a change actually alters the fit.
-const originals = new WeakMap(),
-  aliases = new WeakMap()
+const originals = new WeakMap<HeadRuntime, Map<string, FaceOriginal>>(),
+  aliases = new WeakMap<HeadRuntime, Map<string, string>>()
 const sourceKey = 'forma.face.neutral.v1'
 const counts = [24049, 4246, 770, 770, 2144, bones]
 const sourceSize = counts.reduce((n, k) => n + 12 + 12 * k, 0)
-function originalLayers(rig, id, fit) {
-  const source = originals.get(rig)?.get(id)
+function originalLayers(rig: HeadRuntime, id: string | undefined, fit: FaceSnapshot): FaceLayers | null {
+  const source = originals.get(rig)?.get(id!)
   if (!source?.layers) return null
   for (const key of snapshotFields) {
     const a = source.snapshot[key],
@@ -40,25 +63,31 @@ function originalLayers(rig, id, fit) {
   }
   return source.layers
 }
-function remember(rig, id, snapshot, layers, t) {
+function remember(
+  rig: HeadRuntime,
+  id: string,
+  snapshot: FaceSnapshot,
+  layers: Map<string, DNALayer> | null,
+  t: FaceTable,
+): void {
   let items = originals.get(rig)
   if (!items) originals.set(rig, (items = new Map()))
   if (items.has(id)) return
-  const copy = Object.fromEntries(snapshotFields.map(k => [k, snapshot[k].slice()]))
-  let validated = null
+  const copy = Object.fromEntries(snapshotFields.map(k => [k, snapshot[k].slice()])) as FaceSnapshot
+  let validated: FaceLayers | null = null
   if (layers) {
-    validated = Object.fromEntries(['geom', 'defn', 'jbmd'].map(k => [k, Uint8Array.from(layers.get(k).payload)]))
-    if (equalBytes(layers.get('desc').payload, t.desc)) validated.desc = t.desc
+    validated = Object.fromEntries(['geom', 'defn', 'jbmd'].map(k => [k, Uint8Array.from(layers.get(k)!.payload)]))
+    if (equalBytes(layers.get('desc')!.payload, t.desc)) validated.desc = t.desc
   }
   items.set(id, {snapshot: copy, layers: validated})
 }
-function encodeSource(snapshot) {
+function encodeSource(snapshot: FaceSnapshot): Uint8Array<ArrayBuffer> {
   const w = new Writer(sourceSize)
   for (const k of snapshotFields) w.xyz(snapshot[k])
   requireDNA(w.p === sourceSize, 'Invalid source face size.')
   return w.result()
 }
-function base64(bytes) {
+function base64(bytes: Uint8Array): string {
   let s = ''
   for (let i = 0; i < bytes.length; i += 16384) s += String.fromCharCode(...bytes.subarray(i, i + 16384))
   return btoa(s)
@@ -67,8 +96,13 @@ function base64(bytes) {
 // neutral would apply the sculpt a second time on an independent machine.
 // Embed a bounded copy of the original six neutral arrays only when needed.
 // The content address is derived locally from geometry, never a filename.
-async function portableState(rig, state, retained, meta) {
-  const record = originals.get(rig)?.get(state.preset)
+async function portableState(
+  rig: HeadRuntime,
+  state: FaceHead,
+  retained: FaceLayers | null,
+  meta: Map<string, string>,
+): Promise<FaceHead> {
+  const record = originals.get(rig)?.get(state.preset!)
   if (!record) return state
   const bytes = encodeSource(record.snapshot),
     digest = await hash(bytes)
@@ -76,46 +110,53 @@ async function portableState(rig, state, retained, meta) {
   const id = 'dna:' + digest
   let index = aliases.get(rig)
   if (!index) aliases.set(rig, (index = new Map()))
-  index.set(id, state.preset)
+  index.set(id, state.preset!)
   if (!retained) meta.set(sourceKey, base64(bytes))
   return {...state, preset: id}
 }
-async function resolveState(rig, head, desc, snapshot, layers, t) {
+async function resolveState(
+  rig: HeadRuntime,
+  head: FaceHead,
+  desc: DNADescriptor,
+  snapshot: FaceSnapshot,
+  layers: Map<string, DNALayer>,
+  t: FaceTable,
+): Promise<FaceHead | null> {
   const expected = head.preset
   if (!expected?.startsWith('dna:')) return head
   const id = aliases.get(rig)?.get(expected) ?? expected
   if (rig.hasIdentity?.(id)) return {...head, preset: id}
   if (!rig.registerNeutral || !/^dna:[0-9a-f]{64}$/.test(expected)) return null
   const encoded = desc.meta.get(sourceKey)
-  let bytes
+  let bytes: Uint8Array<ArrayBuffer>
   if (encoded !== undefined) {
     if (encoded.length !== Math.ceil(sourceSize / 3) * 4) return null
     bytes = Uint8Array.from(atob(encoded), ch => ch.charCodeAt(0))
   } else bytes = encodeSource(snapshot)
   if (bytes.length !== sourceSize || 'dna:' + (await hash(bytes)) !== expected) return null
   const r = new Reader(bytes)
-  const base = Object.fromEntries(snapshotFields.map((key, i) => [key, r.xyz(counts[i], 1000)]))
+  const base = Object.fromEntries(snapshotFields.map((key, i) => [key, r.xyz(counts[i], 1000)])) as FaceSnapshot
   r.done()
   rig.registerNeutral(expected, base)
   remember(rig, expected, base, encoded === undefined ? layers : null, t)
   return head
 }
-let loaded
-async function readArchive() {
+let loaded: Promise<FaceTable> | null
+async function readArchive(): Promise<FaceTable> {
   const bytes = await readRuntime('dna/face-v1.bin')
   const raw = gunzipSync(bytes)
   const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength)
   const size = view.getUint32(4, true),
     start = 8 + ((size + 3) & ~3)
   requireDNA(view.getUint32(0) === 0x46464131 && start < raw.byteLength, 'Invalid face archive.')
-  const t = JSON.parse(new TextDecoder().decode(raw.subarray(8, 8 + size)))
+  const t: FaceTable = JSON.parse(new TextDecoder().decode(raw.subarray(8, 8 + size)))
   requireDNA(t.version === 1 && t.meshes?.length === 50 && t.meshes[0].count === 24049, 'Wrong face revision.')
   const types = {u1: Uint8Array, u2: Uint16Array, f4: Float32Array}
   for (const [name, [type, offset, count]] of Object.entries(t.arrays)) {
     t[name] = new types[type](raw.buffer, raw.byteOffset + start + offset, count)
   }
   t.faces = t.meshes.map((mesh, i) => {
-    const reader = new Reader(t['topology' + i])
+    const reader = new Reader(t['topology' + i] as Uint8Array)
     const ids = new Uint32Array(reader.u32())
     for (let j = 0; j < ids.length; j++) ids[j] = reader.u32()
     reader.expect(ids.length)
@@ -132,32 +173,32 @@ async function readArchive() {
   })
   return t
 }
-function assembly() {
+function assembly(): Promise<FaceTable> {
   return (loaded ??= readArchive().catch(error => {
     loaded = null
     throw error
   }))
 }
-function checkFit(p, n, label) {
+function checkFit(p: NumericArray | null | undefined, n: number, label: string): void {
   requireDNA(p?.length === 3 * n, label + ' has the wrong vertex count.')
   for (let i = 0; i < p.length; i++)
     requireDNA(Math.abs(p[i]) < 1000, label + ' is outside the supported coordinate range.')
 }
-function positions(t, fit) {
-  const p = []
+function positions(t: FaceTable, fit: FaceSnapshot): Float32Array[] {
+  const p: Float32Array[] = []
   for (let i = 0; i < 9; i++) {
     const f = t.meshes[i]
-    p[i] = active[i] ? fit[active[i]] : transfer(t, i, fit[active[f.driver]])
+    p[i] = active[i] ? fit[active[i]!] : transfer(t, i, fit[active[f.driver!]!])
     checkFit(p[i], f.count, f.name)
   }
   fitEyes(t, p)
-  for (let i = 9; i < t.meshes.length; i++) p[i] = transfer(t, i, p[t.meshes[i].driver])
+  for (let i = 9; i < t.meshes.length; i++) p[i] = transfer(t, i, p[t.meshes[i].driver!])
   // Match the engine's order. All LODs derive from unsnapped LOD 0.
   // Only then lock cartilage and the eye shell to the matching surface.
   for (let i = 0; i < t.meshes.length; i++) {
     const f = t.meshes[i]
     if (f.snap === undefined) continue
-    const pair = t['pair' + i],
+    const pair = t['pair' + i] as Uint16Array,
       src = p[f.snap],
       dst = p[i]
     for (let k = 0; k < pair.length; k += 2) {
@@ -170,7 +211,7 @@ function positions(t, fit) {
   }
   return p
 }
-function geometry(t, fit) {
+function geometry(t: FaceTable, fit: FaceSnapshot): Uint8Array<ArrayBuffer> {
   const p = positions(t, fit)
   const w = new Writer(4 + t.meshes.reduce((n, m) => n + 4 + m.bytes, 0))
   w.u32(p.length)
@@ -179,14 +220,14 @@ function geometry(t, fit) {
     const start = w.p
     w.u32(f.bytes)
     w.xyz(p[i])
-    w.raw(t['uv' + i])
+    w.raw(t['uv' + i] as Uint8Array)
     w.xyz(polygonNormals(p[i], t.faces[i]))
-    w.raw(t['topology' + i])
+    w.raw(t['topology' + i] as Uint8Array)
     requireDNA(w.p === start + 4 + f.bytes, 'Unexpected ' + f.name + ' size.')
   }
   return w.result()
 }
-function definition(t, fit) {
+function definition(t: FaceTable, fit: FaceFit): Uint8Array<ArrayBuffer> {
   const p = new Float32Array(3 * bones)
   requireDNA(fit.bindLocal.length === 9 * bones, 'Expected 870 neutral face joints.')
   for (let i = 0; i < bones; i++) {
@@ -206,26 +247,29 @@ function definition(t, fit) {
   w.xyz(t.rotation)
   return w.result()
 }
-async function model(b, options) {
+async function model(b: DNARoot, options: HeadOptions): Promise<HeadRuntime> {
   requireDNA(b?.engine === 'epic' && b.enableHead, 'Open the MetaHuman head editor to use face DNA.')
   if (!b.head) await b.enableHead(options)
   requireDNA(b.head?.neutral, 'Missing face calibration model.')
   return b.head
 }
-function readMesh(t, data) {
+function readMesh(t: FaceTable, data: Uint8Array): FaceMeshData[] {
   const r = new Reader(data)
   r.expect(t.meshes.length, 'facial mesh')
   const meshes = t.meshes.map(({name, lod, count, bytes}, i) => {
     r.expect(bytes, name + ' record size')
     const positions = r.xyz(count, 1000)
-    requireDNA(equalBytes(r.take(t['uv' + i].length), t['uv' + i]), 'The ' + name + ' texture layout is incompatible.')
+    requireDNA(
+      equalBytes(r.take((t['uv' + i] as Uint8Array).length), t['uv' + i] as Uint8Array),
+      'The ' + name + ' texture layout is incompatible.',
+    )
     const normals = r.xyz(count, 1.001)
     for (let j = 0; j < normals.length; j += 3) {
       const d = normals[j] ** 2 + normals[j + 1] ** 2 + normals[j + 2] ** 2
       requireDNA(Math.abs(d - 1) < 0.01, 'The ' + name + ' normal table is invalid.')
     }
     requireDNA(
-      equalBytes(r.take(t['topology' + i].length), t['topology' + i]),
+      equalBytes(r.take((t['topology' + i] as Uint8Array).length), t['topology' + i] as Uint8Array),
       'The ' + name + ' topology or skin weights are incompatible.',
     )
     return {name, lod, positions, normals}
@@ -233,7 +277,7 @@ function readMesh(t, data) {
   r.done()
   return meshes
 }
-function readSkeleton(t, data) {
+function readSkeleton(t: FaceTable, data: Uint8Array): FaceSkeleton {
   const prefix = data.length === t.definition.length + 6 * (bones * 4 + 4) ? t.definition : t.originalPrefix
   const r = new Reader(data)
   requireDNA(equalBytes(r.take(prefix.length), prefix), 'Expected the matching 870-joint MetaHuman facial rig.')
@@ -241,7 +285,7 @@ function readSkeleton(t, data) {
     rotation = r.xyz(bones, 720)
   r.done()
   const joints = new Float64Array(translations.length)
-  const rotations = [],
+  const rotations: Quaternion[] = [],
     q = new Quaternion(),
     v = new Vector3(),
     e = new Euler(),
@@ -267,10 +311,10 @@ function readSkeleton(t, data) {
   checkFit(joints, bones, 'Face joint')
   return {joints: Float32Array.from(joints), translations, rotation}
 }
-function valid(value) {
+function valid(value: unknown): boolean {
   return !!value && typeof value === 'object' && !Array.isArray(value) && settings(value)
 }
-function fits(fit, snapshot) {
+function fits(fit: FaceSnapshot, snapshot: FaceSnapshot): boolean {
   for (const key of snapshotFields) {
     const x = fit[key],
       y = snapshot[key],
@@ -280,13 +324,19 @@ function fits(fit, snapshot) {
   }
   return true
 }
-async function restore(desc, layers, rig, snapshot, t) {
+async function restore(
+  desc: DNADescriptor,
+  layers: Map<string, DNALayer>,
+  rig: HeadRuntime,
+  snapshot: FaceSnapshot,
+  t: FaceTable,
+): Promise<FaceHead | null> {
   const text = desc.meta.get(key)
   if (!text || text.length > 65536) return null
   try {
     const {head, hashes} = JSON.parse(text)
     if (!valid(head)) return null
-    const actual = await Promise.all(['geom', 'defn'].map(k => hash(layers.get(k).payload)))
+    const actual = await Promise.all(['geom', 'defn'].map(k => hash(layers.get(k)!.payload)))
     if (!actual.every((h, i) => h === hashes?.[i])) return null
     const resolved = await resolveState(rig, head, desc, snapshot, layers, t)
     return resolved && fits(rig.neutral(resolved), snapshot) ? resolved : null
@@ -294,16 +344,19 @@ async function restore(desc, layers, rig, snapshot, t) {
     return null
   }
 }
-async function faceTask(task) {
+async function faceTask<T>(task: () => Promise<T>): Promise<T> {
   try {
     return await task()
   } catch (error) {
-    if (/^Body DNA · /.test(error.message))
-      throw Error(error.message.replace(/^Body DNA · /, 'Face DNA · ').replace(/body DNA/g, 'face DNA'))
+    if (/^Body DNA · /.test((error as Error).message))
+      throw Error((error as Error).message.replace(/^Body DNA · /, 'Face DNA · ').replace(/body DNA/g, 'face DNA'))
     throw error
   }
 }
-export async function exportFaceDNA(b, {head = {}, name = 'MetaHuman Face', includeMetadata = true, headOptions} = {}) {
+export async function exportFaceDNA(
+  b: DNARoot,
+  {head = {}, name = 'MetaHuman Face', includeMetadata = true, headOptions}: FaceExportOptions = {},
+): Promise<Uint8Array<ArrayBuffer>> {
   return faceTask(async () => {
     const state = structuredClone(head)
     const [t, rig] = await Promise.all([assembly(), model(b, headOptions)])
@@ -311,10 +364,10 @@ export async function exportFaceDNA(b, {head = {}, name = 'MetaHuman Face', incl
       requireDNA(rig.hasIdentity?.(state.preset), 'The source face needs to be reopened first.')
     const fit = rig.neutral(state)
     const source = originalLayers(rig, state.preset, fit)
-    const layers = {...t, ...(source ?? {defn: definition(t, fit), geom: geometry(t, fit)})}
-    const metadata = new Map()
+    const layers: Record<string, unknown> = {...t, ...(source ?? {defn: definition(t, fit), geom: geometry(t, fit)})}
+    const metadata = new Map<string, string>()
     if (includeMetadata && valid(state)) {
-      const hashes = await Promise.all(['geom', 'defn'].map(k => hash(layers[k])))
+      const hashes = await Promise.all(['geom', 'defn'].map(k => hash(layers[k] as Uint8Array)))
       const portable = await portableState(rig, state, source, metadata)
       const text = JSON.stringify({head: portable, hashes})
       if (text.length <= 65536) metadata.set(key, text)
@@ -325,32 +378,38 @@ export async function exportFaceDNA(b, {head = {}, name = 'MetaHuman Face', incl
       source?.desc && !metadata.size && display === descriptor(source.desc, 8).name
         ? source.desc
         : writeDescriptor(t.desc, display, metadata, 8)
-    return assemble(t.parts, layers)
+    return assemble(t.parts, layers as Record<string, Uint8Array>)
   })
 }
-export async function importFaceDNA(b, file, {headOptions, inspect = false} = {}) {
-  return faceTask(async () => {
+export async function importFaceDNA(
+  b: DNARoot,
+  file: DNAInput,
+  {headOptions, inspect = false}: FaceImportOptions = {},
+  // any: epic/identity-files.ts (B01) returns this in one union with the body importers, and
+  // presets/epic.ts reads body fields from it without narrowing on `kind`
+): Promise<any> {
+  return faceTask(async (): Promise<ImportedFace> => {
     const bytes = await fileBytes(file)
     const {version, layers} = directory(bytes)
-    const desc = descriptor(layers.get('desc').payload, 8),
+    const desc = descriptor(layers.get('desc')!.payload, 8),
       t = await assembly()
     for (const k of ['bhvr', 'mlbh', 'rbfb', 'rbfe', 'jbmd', 'twsw']) {
       const layer = layers.get(k)
       requireDNA(
         layer?.revision === t.parts[k] &&
-          (equalBytes(layer.payload, t[k]) || (k === 'jbmd' && equalBytes(layer.payload, t.shortJbmd))),
+          (equalBytes(layer.payload, t[k] as Uint8Array) || (k === 'jbmd' && equalBytes(layer.payload, t.shortJbmd))),
         'This file needs a different MetaHuman face behavior model.',
       )
     }
-    const skeleton = readSkeleton(t, layers.get('defn').payload)
-    const meshes = readMesh(t, layers.get('geom').payload)
-    const snapshot = {joints: skeleton.joints}
+    const skeleton = readSkeleton(t, layers.get('defn')!.payload)
+    const meshes = readMesh(t, layers.get('geom')!.payload)
+    const snapshot = {joints: skeleton.joints} as FaceSnapshot
     active.forEach((key, i) => {
       if (key) snapshot[key] = meshes[i].positions
     })
     const name = displayName(desc.name || file?.name?.replace(/\.dna$/i, '') || 'MetaHuman Face')
-    let head = null,
-      identity = null,
+    let head: FaceHead | null = null,
+      identity: string | null = null,
       hasState = false
     if (!inspect) {
       const rig = await model(b, headOptions)
@@ -360,7 +419,7 @@ export async function importFaceDNA(b, file, {headOptions, inspect = false} = {}
       if (!head && rig.registerNeutral) {
         const digest = await hash(bytes)
         requireDNA(digest, 'Open the editor on localhost or HTTPS to register an imported face.')
-        identity = rig.registerNeutral('dna:' + digest, snapshot)
+        identity = rig.registerNeutral('dna:' + digest, snapshot) as string
         remember(rig, identity, snapshot, layers, t)
         head = {preset: identity}
       }
@@ -387,20 +446,25 @@ export async function importFaceDNA(b, file, {headOptions, inspect = false} = {}
 
 // Immutable LOD 0 layout data for the template importer. This exposes
 // neither the stored rig's behavior nor any mutable imported face.
-export async function faceLayout(key) {
+export async function faceLayout(key: FaceSnapshotField | null): Promise<FaceLayout> {
   const t = await assembly(),
     id = active.indexOf(key)
   if (id < 0 || !key) throw Error('Unsupported face part')
-  return {name: t.meshes[id].name, count: t.meshes[id].count, uv: t['uv' + id], layout: t['topology' + id]}
+  return {
+    name: t.meshes[id].name,
+    count: t.meshes[id].count,
+    uv: t['uv' + id] as Uint8Array,
+    layout: t['topology' + id] as Uint8Array,
+  }
 }
 
 // The two thin eye surfaces share the same lid anchors and tear-duct
 // constraints as the DNA writer. Prepare them lazily for material previews.
-export async function eyeAccessoryFit() {
+export async function eyeAccessoryFit(): Promise<EyeAccessoryFit> {
   const t = await assembly()
-  function part(i) {
-    const r = new Reader(t['uv' + i]),
-      layout = new Reader(t['topology' + i]),
+  function part(i: number): EyeAccessoryPart {
+    const r = new Reader(t['uv' + i] as Uint8Array),
+      layout = new Reader(t['topology' + i] as Uint8Array),
       n = r.u32()
     const coord = new Float32Array(n * 2)
     for (let j = 0; j < n; j++) coord[2 * j] = r.float()
@@ -409,7 +473,7 @@ export async function eyeAccessoryFit() {
     r.done()
     const ids = new Uint16Array(n),
       uv = new Float32Array(2 * n),
-      triangles = []
+      triangles: number[] = []
     layout.expect(n)
     for (let j = 0; j < n; j++) ids[j] = layout.u32()
     layout.expect(n)
@@ -432,8 +496,12 @@ export async function eyeAccessoryFit() {
     }
     return {ids, uv, triangles: Uint16Array.from(triangles)}
   }
-  function fit(anchor, left, right) {
-    const p = []
+  function fit(
+    anchor: Float32Array,
+    left: Float32Array,
+    right: Float32Array,
+  ): {shell: Float32Array; tear: Float32Array} {
+    const p: Float32Array[] = []
     p[0] = anchor
     p[3] = left
     p[4] = right

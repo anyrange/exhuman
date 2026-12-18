@@ -1,19 +1,20 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {NumericArray} from '../types/geometry.ts'
+import type {EyeMesh, EyeShape, FaceTable, RadialCast} from '../types/B03.ts'
 // Facial accessory fit. The archive supplies sparse lid anchors,
 // per-vertex influence weights, mean-value mesh and tear duct pairs.
 // This browser implementation uses two Gauss–Newton steps per eye,
 // each solved by a diagonally preconditioned 20-step conjugate gradient.
 import {Quaternion, Vector3} from 'three'
 import {requireDNA} from './format.ts'
-const v = (p, i) => new Vector3().fromArray(p, 3 * i)
-const vector = n => new Float64Array(n)
-const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x))
-const dot = (a, b) => {
+const v = (p: NumericArray, i: number): Vector3 => new Vector3().fromArray(p, 3 * i)
+const vector = (n: number): Float64Array => new Float64Array(n)
+const clamp = (x: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, x))
+const dot = (a: NumericArray, b: NumericArray): number => {
   let s = 0
   for (let i = 0; i < a.length; i++) s += a[i] * b[i]
   return s
 }
-const mean = p => {
+const mean = (p: NumericArray): Vector3 => {
   const center = new Vector3()
   for (let i = 0; i < p.length; i += 3) {
     center.x += p[i]
@@ -25,11 +26,11 @@ const mean = p => {
 
 // Mixed Voronoi areas keep small, irregular triangles around the lid
 // from dominating the constraint energy and the sampled normal.
-function mesh(p, tris, needLaplacian = false) {
+function mesh(p: NumericArray, tris: ArrayLike<number>, needLaplacian = false): EyeMesh {
   const count = p.length / 3
   const normals = Array.from({length: count}, () => new Vector3())
   const area = vector(count)
-  const rows = needLaplacian && Array.from({length: count}, () => new Map())
+  const rows = needLaplacian && Array.from({length: count}, () => new Map<number, number>())
   for (let i = 0; i < tris.length; i += 3) {
     const ids = [tris[i], tris[i + 1], tris[i + 2]]
     const x = ids.map(j => v(p, j)),
@@ -77,7 +78,7 @@ function mesh(p, tris, needLaplacian = false) {
 
 // Invert each triangle in the center-relative frame. The inverse applied to
 // a ray gives its unnormalized barycentric weights. Their sum gives 1/range.
-function radial(p, faces) {
+function radial(p: NumericArray, faces: ArrayLike<number>): RadialCast {
   const center = mean(p)
   const {normals} = mesh(p, faces)
   const inv = vector(faces.length * 3)
@@ -106,9 +107,9 @@ function radial(p, faces) {
     const {x, y, z} = ray
     let hit = -1,
       far = 0,
-      u,
-      v1,
-      w
+      u!: number,
+      v1!: number,
+      w!: number
     for (let k = 0; k < inv.length; k += 9) {
       const a = inv[k] * x + inv[k + 1] * y + inv[k + 2] * z
       if (a < -1e-8) continue
@@ -134,19 +135,19 @@ function radial(p, faces) {
 
 // Assemble sparse residual rows, then apply JᵀJ without a dense matrix.
 // Each unknown set contains individual XYZ deltas and one 6-DoF rigid step.
-function leastSquares(n) {
-  const ids = [],
-    coefficients = [],
+function leastSquares(n: number) {
+  const ids: number[] = [],
+    coefficients: number[] = [],
     ends = [0],
     rhs = vector(n),
     diagonal = vector(n)
-  const variable = (id, w) => {
+  const variable = (id: number, w: number): void => {
     if (w) {
       ids.push(id)
       coefficients.push(w)
     }
   }
-  function residual(error) {
+  function residual(error: number): void {
     for (let i = ends[ends.length - 1]; i < ids.length; i++) {
       const w = coefficients[i],
         j = ids[i]
@@ -155,7 +156,7 @@ function leastSquares(n) {
     }
     ends.push(ids.length)
   }
-  function solve() {
+  function solve(): Float64Array {
     const x = vector(n),
       r = rhs.slice(),
       p = vector(n),
@@ -190,21 +191,21 @@ function leastSquares(n) {
   return {variable, residual, solve}
 }
 const basis = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]
-const cache = new WeakMap()
-function optimize(t, i, side, target, cast) {
+const cache = new WeakMap<Float32Array, EyeShape>()
+function optimize(t: FaceTable, i: number, side: number, target: Float32Array, cast: RadialCast): void {
   const suffix = i + '_' + side
-  const ids = t['side' + suffix],
-    points = t['points' + suffix],
-    weights = t['weight' + suffix]
-  const match = t['match' + suffix],
-    params = t.meshes[i].eye
+  const ids = t['side' + suffix] as Uint16Array,
+    points = t['points' + suffix] as Float32Array,
+    weights = t['weight' + suffix] as Float32Array
+  const match = t['match' + suffix] as Uint16Array,
+    params = t.meshes[i].eye!
   const n = points.length,
     curr = Float64Array.from(points),
     offset = vector(n)
   let shape = cache.get(points)
   if (!shape) {
-    const rest = radial(t['eye' + side], t['faces' + side])
-    shape = mesh(points, t['tris' + suffix], true)
+    const rest = radial(t['eye' + side] as Float32Array, t['faces' + side] as Uint16Array)
+    shape = mesh(points, t['tris' + suffix] as Uint16Array, true) as EyeShape
     shape.depth = vector(ids.length)
     for (let j = 0; j < ids.length; j++)
       if (weights[j]) {
@@ -217,7 +218,7 @@ function optimize(t, i, side, target, cast) {
   for (let pass = 0; pass < 2; pass++) {
     const system = leastSquares(n + 6),
       center = mean(curr)
-    const add = (id, point, normal, error, weight) => {
+    const add = (id: number, point: Vector3, normal: Vector3, error: number, weight: number): void => {
       const scale = Math.sqrt(weight)
       const r = point.clone().sub(center).cross(normal)
       for (let k = 0; k < 3; k++) {
@@ -273,22 +274,22 @@ function optimize(t, i, side, target, cast) {
   for (let j = 0; j < ids.length; j++) v(curr, j).toArray(target, 3 * ids[j])
 }
 
-export function fitEyes(t, p) {
+export function fitEyes(t: FaceTable, p: Float32Array[]): void {
   const casts = [radial(p[4], t.faces0), radial(p[3], t.faces1)]
   for (const i of [5, 7]) {
     const original = p[i].slice()
     for (let j = 0; j < 2; j++) optimize(t, i, j, p[i], casts[j])
-    for (const id of t['locks' + i]) v(original, id).toArray(p[i], 3 * id)
+    for (const id of t['locks' + i] as Uint16Array) v(original, id).toArray(p[i], 3 * id)
   }
   const shell = p[5],
     edge = p[7],
-    normals = []
+    normals: Vector3[] = []
   for (const side of [0, 1]) {
     const key = '5_' + side,
-      ids = t['side' + key]
+      ids = t['side' + key] as Uint16Array
     const subset = vector(ids.length * 3)
     for (let i = 0; i < ids.length; i++) v(shell, ids[i]).toArray(subset, i * 3)
-    const fitted = mesh(subset, t['tris' + key]).normals
+    const fitted = mesh(subset, t['tris' + key] as Uint16Array).normals
     for (let i = 0; i < ids.length; i++) normals[ids[i]] = fitted[i]
   }
   // Paired inner corners have independent, authored correction shares.
@@ -300,8 +301,8 @@ export function fitEyes(t, p) {
       y = v(edge, b)
     const gap = x.clone().sub(y).dot(normal)
     if (gap < 0) {
-      x.addScaledVector(normal, -gap * t.meshes[5].eye.tear).toArray(shell, a * 3)
-      y.addScaledVector(normal, gap * t.meshes[7].eye.tear).toArray(edge, b * 3)
+      x.addScaledVector(normal, -gap * t.meshes[5].eye!.tear).toArray(shell, a * 3)
+      y.addScaledVector(normal, gap * t.meshes[7].eye!.tear).toArray(edge, b * 3)
     }
   }
 }

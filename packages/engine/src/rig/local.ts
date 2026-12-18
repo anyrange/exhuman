@@ -1,4 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {EpicFrame} from '../types/frame.ts'
+import type {EditorState, RigSettings} from '../types/state.ts'
+import type {DocumentSlice, MotionSlice, RuntimeSlice, StageSlice} from '../types/context.ts'
+import type {AssetReader, HeadedEngine, MotionClip, RigFrame, RigUi} from '../types/B03.ts'
 import {writeDNA} from '../epic/package-writer.ts'
 import {loadRoutine} from '../motion/routines.ts'
 import {getAsset, saveAsset, normalizeProject} from '../app/storage.ts'
@@ -9,9 +12,9 @@ import {glb, posedRig} from '../studio/rig-export.ts'
 import {joinRig} from './combined.ts'
 import {withBakedHair} from '../hair-studio/bake.ts'
 
-function progress(ctx) {
+function progress(ctx: Pick<RigUi, 'dom'>): (label: string) => Promise<void> {
   let tick = 0
-  return async label => {
+  return async (label: string): Promise<void> => {
     ctx.dom.busy.textContent = label
     if (performance.now() - tick > 65) {
       await new Promise(resolve => setTimeout(resolve, 8))
@@ -19,19 +22,26 @@ function progress(ctx) {
     }
   }
 }
-async function attach(s, key, bytes, name) {
+async function attach(s: EditorState, key: string, bytes: Uint8Array, name: string): Promise<void> {
   s.attachments[key] = await saveAsset(bytes, name, {bytes: bytes.byteLength})
 }
-export async function buildRig(ctx, mode) {
+export async function buildRig(
+  ctx: RigUi &
+    Pick<DocumentSlice, 's' | 'snapshot' | 'replace' | 'saveId' | 'notify' | 'resolution'> &
+    Pick<RuntimeSlice, 'runtime' | 'fitIdentity' | 'library'> &
+    Pick<StageSlice, 'stage' | 'draw'> &
+    Pick<MotionSlice, 'motion'>,
+  mode: RigSettings['mode'],
+): Promise<void> {
   if (!modes.includes(mode) || ctx.s.engine !== 'epic') throw Error('Choose a supported MetaHuman rig.')
   const step = progress(ctx)
   ctx.motion.stop()
   const s = detachRig(ctx.snapshot())
   const neutral = neutralState(s),
-    b = ctx.runtime.root
+    b = ctx.runtime.root as HeadedEngine
   try {
-    const m = ctx.fitIdentity(false, neutral)
-    const rig = joinRig(posedRig(b, m), b, m, neutral.head)
+    const m = ctx.fitIdentity(false, neutral) as EpicFrame
+    const rig = joinRig(posedRig(b, m), b, m as RigFrame, neutral.head)
     rig.skeleton.dispose()
     await step('Calibrating the neutral body…')
     const body = await writeDNA(b, 'body', m, neutral)
@@ -51,7 +61,11 @@ export async function buildRig(ctx, mode) {
       options: {multi: !!ctx.rigMulti, reel: false, clip: null},
     }
     // The same validation path used on reopen catches nonportable recipes.
-    await checkRig(normalizeProject(s, ctx.library), getAsset)
+    await checkRig(
+      // @ts-expect-error app/storage.ts (H1) is untyped: normalizeProject's inferred result is not an EditorState
+      normalizeProject(s, ctx.library),
+      getAsset as AssetReader,
+    )
   } finally {
     ctx.draw()
     ctx.repaint()
@@ -59,19 +73,29 @@ export async function buildRig(ctx, mode) {
   await ctx.replace(s, {fit: false, keep: true, id: ctx.saveId, tab: 'Pose', sub: 'Rigging'})
   ctx.notify('Rig ready · ' + (mode === 'shapes' ? '1,185 joints and 51 expressions' : '1,185 joints'))
 }
-export async function removeRig(ctx) {
+export async function removeRig(ctx: Pick<DocumentSlice, 'snapshot' | 'replace' | 'saveId' | 'notify'>): Promise<void> {
   const doc = detachRig(ctx.snapshot())
   await ctx.replace(doc, {fit: false, keep: true, id: ctx.saveId})
   ctx.notify('Rig removed. Shape editing is available again.')
 }
-export async function exportAnimation(ctx, name, onGarments) {
+export async function exportAnimation(
+  ctx: RigUi &
+    Pick<DocumentSlice, 's' | 'snapshot' | 'replace' | 'saveId' | 'notify' | 'resolution'> &
+    Pick<RuntimeSlice, 'runtime' | 'fitIdentity' | 'library'> &
+    Pick<StageSlice, 'stage' | 'draw'> &
+    Pick<MotionSlice, 'motion'>,
+  name: string,
+  onGarments?: unknown,
+): Promise<Awaited<ReturnType<typeof glb>>> {
   const s = ctx.snapshot()
   if (!s.rig) throw Error('Build a rig in Pose → Rigging first.')
-  await checkRig(s, getAsset)
+  await checkRig(s, getAsset as AssetReader)
   const state = neutralState(s),
     step = progress(ctx)
   await step('Reading the fitted rig…')
-  const shapes = s.attachments.rigShapes ? decodeShapes(await getAsset(s.attachments.rigShapes.id)) : null
+  const shapes = s.attachments.rigShapes
+    ? decodeShapes(await (getAsset as AssetReader)(s.attachments.rigShapes.id))
+    : null
   const source = s.rig.options?.clip
   const motion = source?.id ? {clip: await loadClip(source.id), start: source.start, end: source.end} : null
   try {
@@ -82,7 +106,8 @@ export async function exportAnimation(ctx, name, onGarments) {
         ctx.stage,
         name,
         ctx.resolution || 2048,
-        {state, shapes, motion, multi: s.rig.options?.multi, reel: s.rig.options?.reel, progress: step},
+        {state, shapes, motion, multi: s.rig!.options?.multi, reel: s.rig!.options?.reel, progress: step},
+        // @ts-expect-error studio/rig-export.ts (B11) is untyped: glb's inferred options omit `onGarments`
         {onGarments},
       ),
     )
@@ -94,11 +119,19 @@ export async function exportAnimation(ctx, name, onGarments) {
 
 // Voice bakes target the fitted neutral head. A temporary export rig keeps
 // the user's authored pose, rig settings and existing attachments intact.
-export async function exportVoice(ctx, name, clip) {
+export async function exportVoice(
+  ctx: RigUi &
+    Pick<DocumentSlice, 's' | 'snapshot' | 'replace' | 'saveId' | 'notify' | 'resolution'> &
+    Pick<RuntimeSlice, 'runtime' | 'fitIdentity' | 'library'> &
+    Pick<StageSlice, 'stage' | 'draw'> &
+    Pick<MotionSlice, 'motion'>,
+  name: string,
+  clip: MotionClip,
+): Promise<Awaited<ReturnType<typeof glb>>> {
   const state = neutralState(ctx.snapshot()),
     step = progress(ctx)
   const fps = clip.length <= 109 ? 50 : 30
-  const speechBody = await loadRoutine('quiet'),
+  const speechBody = await (loadRoutine as (id: string) => Promise<MotionClip>)('quiet'),
     voice = clip
   clip = {
     ...voice,

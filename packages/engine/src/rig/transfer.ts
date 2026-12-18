@@ -1,4 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {HeadSettings} from '../types/state.ts'
+import type {
+  FacialTransfer,
+  HeadedEngine,
+  HeadPart,
+  PreviewPose,
+  RawControls,
+  RigAssembly,
+  RigFrame,
+} from '../types/B03.ts'
 // Fit a translation correction to the original facial preview. Rotations,
 // scales, the bind pose and the DNA stay unchanged. This conversion is local
 // to a baked animation. The base pose evaluator remains the source of truth.
@@ -9,9 +18,9 @@ import {follower} from '../portrait/surface.ts'
 // Sparse LDL' of the fixed skin-weight normal matrix. Factor once per clip,
 // then solve three translation components at each key. Damping limits the
 // motion of nearly redundant or weakly weighted joints.
-export function factorSkin(matrix, n) {
-  const indices = [],
-    values = [],
+export function factorSkin(matrix: Float64Array, n: number): (rhs: Float64Array) => Float64Array {
+  const indices: number[] = [],
+    values: number[] = [],
     start = new Uint32Array(n + 1)
   const inv = new Float64Array(n),
     active = new Uint16Array(n)
@@ -70,13 +79,18 @@ export function factorSkin(matrix, n) {
     return rhs
   }
 }
-export function facialTransfer(rig, b, m, settings) {
+export function facialTransfer(
+  rig: RigAssembly,
+  b: HeadedEngine,
+  m: RigFrame,
+  settings: Partial<HeadSettings>,
+): FacialTransfer {
   const N = LIDS + LASH,
     n = rig.bones.length - rig.count
   const matrix = new Float64Array(n * n),
     offsets = new Uint32Array(N + 1)
-  const keys = [],
-    values = []
+  const keys: number[] = [],
+    values: number[] = []
   for (let i = 0; i < N; i++) {
     const row = rig.multi ? rig.multi.face(i) : rig.influences(i)
     for (const [joint, w] of row) {
@@ -95,11 +109,11 @@ export function facialTransfer(rig, b, m, settings) {
   const u = new Vector3(),
     v = u.clone(),
     trans = new Matrix4()
-  const pose = b.head.previewPose(settings),
+  const pose = b.head.previewPose(settings) as PreviewPose,
     source = pose(new Float32Array(263)),
     dst = source.slice()
   const rot = new Matrix3().setFromMatrix4(rig.space.root)
-  const extra = [
+  const extra: [key: HeadPart, start: number][] = [
     ['teeth', HEAD],
     ['eyeLeft', LEFT],
     ['eyeRight', RIGHT],
@@ -119,7 +133,7 @@ export function facialTransfer(rig, b, m, settings) {
         .applyMatrix4(rig.space.model)
         .toArray(points, k + start * 3)
   }
-  function desired(raw) {
+  function desired(raw: RawControls): void {
     // follower caches its reference by object identity. Alternate buffers
     // like the live animation player so each expression gets a fresh frame.
     const anchor = anchors[(index ^= 1)]
@@ -141,7 +155,7 @@ export function facialTransfer(rig, b, m, settings) {
     }
   }
   const palette = new Float64Array(n * 12)
-  return function (raw, world, corrections) {
+  return function (raw: RawControls, world: Matrix4[], corrections: Vector3[]): void {
     if (!raw.some(Boolean)) return
     desired(raw)
     for (let i = 0; i < n; i++) {
@@ -150,9 +164,9 @@ export function facialTransfer(rig, b, m, settings) {
       const a = trans.multiplyMatrices(world[id], rig.skeleton.boneInverses[id]).elements
       for (let row = 0; row < 3; row++) {
         const j = 12 * i + 4 * row
-        palette[j] = a[row] - (row === 0)
-        palette[j + 1] = a[row + 4] - (row === 1)
-        palette[j + 2] = a[row + 8] - (row === 2)
+        palette[j] = a[row] - ((row === 0) as unknown as number)
+        palette[j + 1] = a[row + 4] - ((row === 1) as unknown as number)
+        palette[j + 2] = a[row + 8] - ((row === 2) as unknown as number)
         palette[j + 3] = a[row + 12] + delta.getComponent(row)
       }
     }

@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
 // SHA-256 of the 18 FixedCompatibility rig and surface layers.
 export const fixedHashes = {
   ac7e42e239bf7c130c389be4074afc5a6e3bd613673b914dc082c2f5cbda1b99: 'f_med_nrw',

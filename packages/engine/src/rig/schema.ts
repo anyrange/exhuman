@@ -1,4 +1,5 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {DigitSide, Digits, EditorState, RigSettings} from '../types/state.ts'
+import type {AssetReader, DigitControl, RigDocument} from '../types/B03.ts'
 // The generated rig owns its DNA and optional expression archive. Source
 // files from the user are kept separately and survive removing the rig.
 import {clips} from '../motion/clip.ts'
@@ -10,8 +11,9 @@ export const rigTypes = [
   ['shapes', 'Joints and shapes'],
 ]
 const hex = /^[0-9a-f]{64}$/
-export const isRigged = s => s?.rig?.version === 1 && modes.includes(s.rig.mode)
-export function validateRig(s) {
+export const isRigged = (s: Pick<EditorState, 'rig'> | null | undefined): s is {rig: RigSettings} =>
+  s?.rig?.version === 1 && modes.includes(s.rig.mode)
+export function validateRig(s: EditorState): void {
   if (s.rig == null) {
     if (rigSlots.some(k => s.attachments[k])) throw Error('Unexpected generated rig attachment.')
     return
@@ -22,7 +24,7 @@ export function validateRig(s) {
     const item = s.attachments[k]
     if (
       expected !== !!item ||
-      (item && (!hex.test(item.id) || !Number.isSafeInteger(item.bytes) || item.bytes < 100 || item.bytes > 100e6))
+      (item && (!hex.test(item.id) || !Number.isSafeInteger(item.bytes) || item.bytes! < 100 || item.bytes! > 100e6))
     )
       throw Error('Invalid generated rig attachment.')
   }
@@ -50,20 +52,20 @@ export function validateRig(s) {
     }
   }
 }
-export function detachRig(s) {
+export function detachRig<S extends Pick<EditorState, 'attachments'> & {rig?: unknown}>(s: S): S {
   delete s.rig
   for (const key of rigSlots) delete s.attachments[key]
   return s
 }
-const poses = digitControls.filter(c => c.kind === 'pose').map(c => c.id)
-function stripPose(d) {
+const poses = (digitControls as DigitControl[]).filter(c => c.kind === 'pose').map(c => c.id)
+function stripPose(d: Digits | DigitSide | undefined): void {
   if (!d) return
   delete d.relax
   for (const k of poses) delete d[k]
 }
 // An A-pose bind must have zero expression, finger curls, gestures, offsets
 // and locomotion. All identity dimensions and imported sources survive.
-export function neutralState(s) {
+export function neutralState(s: Omit<EditorState, 'rig'>): EditorState {
   const out = detachRig(structuredClone(s))
   out.pose = 'a'
   out.amount = 100
@@ -81,7 +83,7 @@ export function neutralState(s) {
 }
 // Identity-only comparison for preventing stale attachments. A changed
 // material, pose, camera, or garment is independent of neutral rig data.
-export function identityKey(s) {
+export function identityKey(s: Omit<EditorState, 'rig'>): string {
   const {
     preset,
     targets,
@@ -109,7 +111,7 @@ export function identityKey(s) {
     'bounds',
     'tissue',
   ])
-    delete head[k]
+    delete (head as Record<string, unknown>)[k]
   if (head.teeth) delete head.teeth.jawOpen
   return JSON.stringify(
     {
@@ -140,19 +142,19 @@ export function identityKey(s) {
         : item,
   )
 }
-export const blocksRigEdit = (s, tab, sub) =>
+export const blocksRigEdit = (s: EditorState, tab: string, sub: string): boolean =>
   isRigged(s) &&
   ((tab === 'Body' && sub !== 'Measure') ||
     (tab === 'Face' && !['Expression', 'Measure', 'Features'].includes(sub)) ||
     (tab === 'Eyes' && sub === 'Shape') ||
     ((tab === 'Hands' || tab === 'Feet') && sub === 'Shape'))
 export const lockMessage = 'Remove the rig in Pose → Rigging before changing the neutral shape.'
-export async function rigSignature(s) {
+export async function rigSignature(s: RigDocument): Promise<string> {
   const text = JSON.stringify([1, s.rig.mode, identityKey(s), ...rigSlots.map(k => s.attachments[k]?.id)])
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
   return Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('')
 }
-export async function checkRig(s, read) {
+export async function checkRig(s: EditorState, read: AssetReader): Promise<void> {
   validateRig(s)
   if (!isRigged(s)) return
   if (s.rig.signature !== (await rigSignature(s)))

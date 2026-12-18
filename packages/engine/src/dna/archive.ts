@@ -1,18 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {AssemblyTable} from '../types/B03.ts'
 import {readRuntime} from '../epic/package-reader.ts'
 // Local, topology-only template. Load on demand so the body editor can
 // start without touching the DNA assembly tables.
 import {gunzipSync} from 'fflate'
 import {Reader, requireDNA} from './format.ts'
-let ready
+let ready: Promise<AssemblyTable> | null
 
-export function unpackAssembly(input) {
+export function unpackAssembly(input: Uint8Array): AssemblyTable {
   const raw = gunzipSync(input)
   const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength)
   const size = view.getUint32(4, true),
     offset = 8 + ((size + 3) & ~3)
   requireDNA(view.getUint32(0) === 0x46424131 && offset < raw.byteLength, 'Invalid assembly archive.')
-  const table = JSON.parse(new TextDecoder().decode(raw.subarray(8, 8 + size)))
+  const table: AssemblyTable = JSON.parse(new TextDecoder().decode(raw.subarray(8, 8 + size)))
   requireDNA(table.version === 1 && table.counts.join() === '54412,13575,4597,1239', 'Incorrect assembly revision.')
   const types = {u2: Uint16Array, f4: Float32Array, u1: Uint8Array}
   for (const [name, [type, start, length]] of Object.entries(table.arrays)) {
@@ -21,7 +21,7 @@ export function unpackAssembly(input) {
   // Map each original polygon to welded positions. Deriving the face list
   // from the actual layouts preserves both quad and triangle topology.
   table.faces = table.counts.map((n, lod) => {
-    const r = new Reader(table['combined' + lod + 'Topology']),
+    const r = new Reader(table['combined' + lod + 'Topology'] as Uint8Array),
       count = r.u32(),
       indices = new Uint32Array(count)
     for (let i = 0; i < count; i++) indices[i] = r.u32()
@@ -40,7 +40,7 @@ export function unpackAssembly(input) {
   })
   return table
 }
-export async function assembly() {
+export async function assembly(): Promise<AssemblyTable> {
   if (!ready)
     ready = readRuntime('dna/assembly-v1.bin')
       .then(unpackAssembly)

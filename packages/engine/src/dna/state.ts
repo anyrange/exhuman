@@ -1,26 +1,31 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {EpicEngine} from '../types/engine.ts'
+import type {EpicFrame} from '../types/frame.ts'
+import type {EditorState} from '../types/state.ts'
+import type {DNADescriptor, DNALayer, RestoredEditor} from '../types/B03.ts'
 // The optional metadata only restores editor controls. Native geometry,
 // joints, UVs, normal vectors, skinning and behavior always come first.
 const field = 'forma.body.v1'
-const record = v => v && typeof v === 'object' && !Array.isArray(v)
-const finite = (value, bound) => Number.isFinite(value) && Math.abs(value) <= bound
-const vector = (a, n, bound) => Array.isArray(a) && a.length === n && a.every(v => finite(v, bound))
-const safeText = t => typeof t === 'string' && t.length <= 128 && !/[<>\x00-\x1f\x7f]/.test(t)
-const nativeKey = t => typeof t === 'string' && /^ue:[A-Za-z0-9_-]{1,95}$/.test(t)
-const linkedFace = t => typeof t === 'string' && /^dna:[0-9a-f]{64}$/.test(t)
-const safeKey = k =>
+const record = (v: unknown) => v && typeof v === 'object' && !Array.isArray(v)
+const finite = (value: unknown, bound: number): boolean => Number.isFinite(value) && Math.abs(value as number) <= bound
+const vector = (a: unknown, n: number, bound: number): boolean =>
+  Array.isArray(a) && a.length === n && a.every(v => finite(v, bound))
+const safeText = (t: unknown): boolean => typeof t === 'string' && t.length <= 128 && !/[<>\x00-\x1f\x7f]/.test(t)
+const nativeKey = (t: unknown): boolean => typeof t === 'string' && /^ue:[A-Za-z0-9_-]{1,95}$/.test(t)
+const linkedFace = (t: unknown): boolean => typeof t === 'string' && /^dna:[0-9a-f]{64}$/.test(t)
+const safeKey = (k: string): boolean =>
   nativeKey(k) || linkedFace(k) || (/^[A-Za-z0-9][\w.-]{0,95}$/.test(k) && !['constructor', 'prototype'].includes(k))
-export function settings(value, depth = 0) {
+export function settings(value: unknown, depth = 0): boolean {
   if (depth > 8) return false
   if (Array.isArray(value)) return value.length <= 1024 && value.every(t => settings(t, depth + 1))
-  if (record(value)) return Object.entries(value).every(([key, t]) => safeKey(key) && settings(t, depth + 1))
+  if (record(value))
+    return Object.entries(value as Record<string, unknown>).every(([key, t]) => safeKey(key) && settings(t, depth + 1))
   return (
     value === null ||
     typeof value === 'boolean' ||
     finite(value, 1e5) ||
     nativeKey(value) ||
     linkedFace(value) ||
-    (safeText(value) && /^[a-zA-Z0-9 #._-]*$/.test(value))
+    (safeText(value) && /^[a-zA-Z0-9 #._-]*$/.test(value as string))
   )
 }
 const fields = [
@@ -56,7 +61,7 @@ const fields = [
   'camera',
   'material',
 ]
-export function displayName(value) {
+export function displayName(value: unknown): string {
   return (
     String(value ?? '')
       .replace(/[<>\x00-\x1f\x7f]/g, '')
@@ -64,7 +69,8 @@ export function displayName(value) {
       .slice(0, 96) || 'MetaHuman Body'
   )
 }
-function projectState(b, s) {
+// any: s is parsed JSON metadata, validated field by field below
+function projectState(b: EpicEngine, s: any): EditorState | null {
   if (
     !record(s) ||
     s.engine !== 'epic' ||
@@ -103,7 +109,7 @@ function projectState(b, s) {
     s.poseOffsets != null &&
     (!record(s.poseOffsets) ||
       !Object.entries(s.poseOffsets).every(
-        ([k, v]) => b.jointNames.includes(k) && vector(v, 6, 4) && v.slice(3).every(x => x > -0.99),
+        ([k, v]) => b.jointNames.includes(k) && vector(v, 6, 4) && (v as number[]).slice(3).every(x => x > -0.99),
       ))
   )
     return null
@@ -120,7 +126,7 @@ function projectState(b, s) {
   for (const key of ['ranges', 'poseAngles', 'camera', 'material']) if (!settings(s[key] ?? null)) return null
   if (s.scale !== undefined && !finite(s.scale, 1000)) return null
   if (s.bodyDelta !== undefined && (!finite(s.bodyDelta, 1) || s.bodyDelta < 0)) return null
-  const state = Object.fromEntries(fields.filter(k => Object.hasOwn(s, k)).map(k => [k, s[k]]))
+  const state = Object.fromEntries(fields.filter(k => Object.hasOwn(s, k)).map(k => [k, s[k]])) as EditorState
   // Standalone body DNA carries no wardrobe assets. Preserve an explicit
   // empty attachment map for projects created without external assets.
   if (record(s.attachments) && !Object.keys(s.attachments).length) state.attachments = {}
@@ -132,28 +138,37 @@ function projectState(b, s) {
   if (embedded) state.blend.raw = s.blend.raw
   return state
 }
-export async function hash(data) {
+export async function hash(data: Uint8Array): Promise<string | null> {
   if (!globalThis.crypto?.subtle) return null
-  return Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', data)), v =>
+  return Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', data as BufferSource)), v =>
     v.toString(16).padStart(2, '0'),
   ).join('')
 }
-export async function metadata(b, m, state, layers) {
-  const result = new Map()
+export async function metadata(
+  b: EpicEngine,
+  m: Pick<EpicFrame, 'rest' | 'raw'>,
+  state: EditorState | undefined,
+  layers: Record<string, unknown>,
+): Promise<Map<string, string>> {
+  const result = new Map<string, string>()
   const prior = Array.from(m.rest?.x ?? b.fitter.fitter.fromRaw(m.raw))
   if (!vector(prior, b.fitter.fitter.D, 100)) return result
-  const hashes = await Promise.all(['defn', 'geom', 'bhvr'].map(k => hash(layers[k])))
+  const hashes = await Promise.all(['defn', 'geom', 'bhvr'].map(k => hash(layers[k] as Uint8Array)))
   const text = JSON.stringify({hashes, prior, state: projectState(b, state)})
   if (text.length < 65536) result.set(field, text)
   return result
 }
-export async function restore(b, descriptor, layers) {
+export async function restore(
+  b: EpicEngine,
+  descriptor: DNADescriptor,
+  layers: Map<string, DNALayer>,
+): Promise<RestoredEditor> {
   const raw = descriptor.meta.get(field)
   if (!raw || raw.length > 65536) return {}
   try {
     const data = JSON.parse(raw)
     if (!vector(data.prior, b.fitter.fitter.D, 100)) return {}
-    const hashes = await Promise.all(['defn', 'geom', 'bhvr'].map(k => hash(layers.get(k).payload)))
+    const hashes = await Promise.all(['defn', 'geom', 'bhvr'].map(k => hash(layers.get(k)!.payload)))
     if (!hashes.every((v, i) => v === data.hashes[i])) return {}
     return {prior: data.prior, state: projectState(b, data.state)}
   } catch {

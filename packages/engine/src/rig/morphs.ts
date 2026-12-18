@@ -1,6 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {HeadRuntime} from '../types/engine.ts'
+import type {HeadSettings} from '../types/state.ts'
+import type {ExpressionPose, ExpressionShape, PreviewPose, RigProgress} from '../types/B03.ts'
 import epicTables from '../epic/tables.ts'
-const poses = epicTables['rig/mapping.json']
+const poses: ExpressionPose[] = epicTables['rig/mapping.json']
 import {gzipSync, gunzipSync} from 'fflate'
 import {LIDS, LASH} from '../head/archive.ts'
 export {poses}
@@ -9,7 +11,7 @@ export const shapeVersion = 1,
 const header = 16,
   bytes = header + 4 * shapeStride * poses.length
 const tag = 0x41524b31
-export function poseRaw(rawControls, channels, amount = 1) {
+export function poseRaw(rawControls: string[], channels: Record<string, number>, amount = 1): Float32Array {
   const raw = new Float32Array(263)
   for (const [key, v] of Object.entries(channels)) {
     const index = rawControls.indexOf(key)
@@ -18,8 +20,12 @@ export function poseRaw(rawControls, channels, amount = 1) {
   }
   return raw
 }
-export async function fittedShapes(head, settings, progress) {
-  const pose = head.previewPose(settings)
+export async function fittedShapes(
+  head: HeadRuntime,
+  settings: Partial<HeadSettings>,
+  progress?: RigProgress,
+): Promise<Uint8Array> {
+  const pose = head.previewPose(settings) as PreviewPose
   const neutral = pose(new Float32Array(263))
   const buffer = new ArrayBuffer(bytes)
   const view = new DataView(buffer)
@@ -43,9 +49,13 @@ export async function fittedShapes(head, settings, progress) {
   }
   return gzipSync(new Uint8Array(buffer), {level: 1, mtime: 0})
 }
-export function decodeShapes(data) {
-  const packed = new Uint8Array(data.buffer || data, data.byteOffset || 0, data.byteLength)
-  const bad = () => {
+export function decodeShapes(data: Uint8Array | ArrayBuffer): ExpressionShape[] {
+  const packed = new Uint8Array(
+    (data as Uint8Array).buffer || data,
+    (data as Uint8Array).byteOffset || 0,
+    data.byteLength,
+  )
+  const bad = (): never => {
     throw Error('Incompatible expression shape data. Rebuild the local rig.')
   }
   if (packed.length < 32 || new DataView(packed.buffer, packed.byteOffset).getUint32(packed.length - 4, true) !== bytes)

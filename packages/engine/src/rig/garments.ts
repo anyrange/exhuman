@@ -1,18 +1,26 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {BufferGeometry, Mesh, Object3D} from 'three'
+import type {EpicArchive, EpicEngine} from '../types/engine.ts'
+import type {BodyFrame} from '../types/frame.ts'
+import type {EditorState, GarmentItem} from '../types/state.ts'
+import type {GarmentOwner, GarmentReport, StockingBinder, StockingLayer, StockingShell} from '../types/B03.ts'
 import {BufferAttribute} from 'three'
 import {surfaceFamily, templates} from '../clothing/definitions.ts'
 import {createFitted} from '../clothing/fitted.ts'
 
-export function isFittedStocking(item) {
+export function isFittedStocking(item: GarmentItem): boolean {
   return templates[item.type]?.coverage === 'fittedStockings' && surfaceFamily(item) === 'fitted'
 }
-export function visibleGarments(state) {
+export function visibleGarments(state: Pick<EditorState, 'look' | 'wardrobe'> | null | undefined): GarmentItem[] {
   return state?.look?.clothing === false ? [] : (state?.wardrobe?.items.filter(item => item.visible !== false) ?? [])
 }
 
 // The final four-weight palette may differ from the original DNA. Read it
 // after fitting and reduction, collapsing the body's UV seam copies by ID.
-export function stockingBinder(body, surface, jointCount) {
+export function stockingBinder(
+  body: Pick<EpicArchive, 'anchor' | 'baseIndex'>,
+  surface: BufferGeometry,
+  jointCount: number,
+): StockingBinder {
   const {skinIndex, skinWeight} = surface.attributes
   const row = new Int32Array(body.anchor.length / 3).fill(-1)
   if (
@@ -26,20 +34,20 @@ export function stockingBinder(body, surface, jointCount) {
     throw Error('Missing final body weights for the neutral stocking.')
   for (let i = 0; i < body.baseIndex.length; i++) row[body.baseIndex[i]] = 4 * i
 
-  return (geometry, shell) => {
+  return (geometry: BufferGeometry, shell: StockingShell): void => {
     const {count, support, baseVertex} = shell
     if (!support || !count || baseVertex.length !== geometry.attributes.position.count)
       throw Error('The stocking requires an unrefined neutral shell.')
     const {primary, other, third, wB, wC, derived} = support
     const joints = new Uint16Array(baseVertex.length * 4),
       weights = new Float32Array(joints.length)
-    const totals = new Map()
+    const totals = new Map<number, number>()
     // Generated cuff intersections and edge midpoints can refer to earlier
     // intersections. Keep every joint until the final vertex is resolved.
-    function accumulate(i, scale) {
+    function accumulate(i: number, scale: number): void {
       const b = wB[i],
         c = wC[i]
-      function add(id, factor) {
+      function add(id: number, factor: number): void {
         if (!Number.isFinite(factor) || factor < -1e-5) throw Error('Invalid stocking support weight.')
         if (factor <= 0) return
         if (derived[i]) {
@@ -88,23 +96,33 @@ export function stockingBinder(body, surface, jointCount) {
 
 // Build on the fitted identity only. Never copy a displayed pose, a pulled
 // mesh, or a pressure refinement into the neutral inverse bind.
-export function neutralStockings(body, frame, items, visit) {
-  const layers = [],
+export function neutralStockings(
+  body: EpicEngine,
+  frame: BodyFrame,
+  items: GarmentItem[],
+  visit: (item: GarmentItem, mesh: Object3D, shell: StockingShell, inactiveMarks: number) => void,
+): void {
+  const layers: StockingLayer[] = [],
     neutral = {...frame, refinement: null, seated: false, rightToe: false}
   for (const item of items.slice().reverse()) {
     if (!isFittedStocking(item)) continue
     const runtime = createFitted(body, item)
     try {
+      // @ts-expect-error clothing/fitted.ts (B21) is untyped: update's `layers` (default `[]`) is inferred as never[]
       runtime.update(neutral, item, 0, '', layers)
       const shell = runtime.shell,
-        mesh = runtime.group.children.find(obj => obj.geometry === shell?.geometry)
+        mesh = runtime.group.children.find(obj => (obj as Mesh).geometry === shell?.geometry)
       if (!mesh || !shell) throw Error('Missing fitted stocking surface.')
       visit(item, mesh, shell, runtime.inactiveMarks?.length ?? 0)
       const {left, right, top, bottom, thickness} = runtime.cloth
       layers.push({left, right, top, bottom, thickness})
     } catch (error) {
       throw Error(
-        'Cannot bind “' + item.name + '”. ' + error.message + ' Check its fit or hide this layer before exporting.',
+        'Cannot bind “' +
+          item.name +
+          '”. ' +
+          (error as Error).message +
+          ' Check its fit or hide this layer before exporting.',
         {cause: error},
       )
     } finally {
@@ -115,10 +133,10 @@ export function neutralStockings(body, frame, items, visit) {
 
 // List the meshes that actually survived compaction and material baking.
 // A requested supported layer may never silently disappear from the file.
-export function garmentReport(items, owners, mode) {
-  const included = [],
-    omitted = [],
-    seen = new Set()
+export function garmentReport(items: GarmentItem[], owners: GarmentOwner[], mode: string): GarmentReport {
+  const included: GarmentReport['included'] = [],
+    omitted: GarmentReport['omitted'] = [],
+    seen = new Set<string>()
   for (const {id, name, type, inactiveMarks} of owners) {
     if (seen.has(id)) continue
     seen.add(id)

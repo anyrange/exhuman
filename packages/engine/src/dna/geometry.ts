@@ -1,12 +1,15 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {EpicArchive} from '../types/engine.ts'
+import type {EpicFrame} from '../types/frame.ts'
+import type {NumericArray, SparseSkin} from '../types/geometry.ts'
+import type {AssemblyTable, DNAMesh, DNAVariant, PackedTable} from '../types/B03.ts'
 import {Reader, Writer, equalBytes, requireDNA} from './format.ts'
 
 // A lower-LOD point has a barycentric anchor and a displacement in the
 // tangent / bitangent / normal frame of that exact LOD-0 driver triangle.
-export function transfer(archive, lod, p) {
-  const ids = archive['ids' + lod],
-    w = archive['w' + lod],
-    offset = archive['delta' + lod]
+export function transfer(archive: PackedTable, lod: number, p: NumericArray): Float32Array {
+  const ids = archive['ids' + lod] as Uint16Array,
+    w = archive['w' + lod] as Float32Array,
+    offset = archive['delta' + lod] as Float32Array
   const out = new Float32Array(ids.length)
   for (let k = 0; k < ids.length; k += 3) {
     const a = 3 * ids[k],
@@ -45,7 +48,7 @@ export function transfer(archive, lod, p) {
 
 // Accumulate polygon area normals before selecting headless body indices.
 // Paired seam normals then agree in the separate and combined files.
-export function polygonNormals(p, faces) {
+export function polygonNormals(p: NumericArray, faces: ArrayLike<number>): Float32Array {
   const out = new Float32Array(p.length)
   for (let k = 0; k < faces.length; k += 4) {
     const i = faces[k] * 3,
@@ -79,8 +82,8 @@ export function polygonNormals(p, faces) {
   return out
 }
 
-export function checkSkin(skin, n) {
-  const {offsets, jointIds, weights} = skin ?? {}
+export function checkSkin(skin: SparseSkin | null | undefined, n: number): void {
+  const {offsets, jointIds, weights} = skin ?? ({} as SparseSkin)
   requireDNA(
     offsets?.length === n + 1 &&
       offsets[0] === 0 &&
@@ -109,9 +112,14 @@ export function checkSkin(skin, n) {
   }
 }
 
-export function reduceSkin(archive, lod, skin, parents) {
-  const ids = archive['ids' + lod],
-    w = archive['w' + lod],
+export function reduceSkin(
+  archive: AssemblyTable,
+  lod: number,
+  skin: SparseSkin,
+  parents: ArrayLike<number>,
+): SparseSkin {
+  const ids = archive['ids' + lod] as Uint16Array,
+    w = archive['w' + lod] as Float32Array,
     rules = archive.jointRules[lod - 1]
   const n = ids.length / 3,
     limit = archive.limits[lod]
@@ -119,8 +127,8 @@ export function reduceSkin(archive, lod, skin, parents) {
     weights = new Float32Array(n * limit),
     jointIds = new Uint16Array(n * limit)
   const local = new Float64Array(342),
-    active = []
-  const snap = archive['seam' + lod],
+    active: number[] = []
+  const snap = archive['seam' + lod] as Uint16Array,
     match = new Int32Array(n).fill(-1)
   for (let j = 0; j < snap.length; j += 2) match[snap[j]] = snap[j + 1]
   let cursor = 0
@@ -162,7 +170,7 @@ export function reduceSkin(archive, lod, skin, parents) {
   return {offsets, weights: weights.subarray(0, cursor), jointIds: jointIds.subarray(0, cursor)}
 }
 
-function writeSkin(w, skin, ids, n, limit) {
+function writeSkin(w: Writer, skin: SparseSkin, ids: ArrayLike<number> | null, n: number, limit: number): void {
   const {offsets, jointIds, weights} = skin
   w.u16(limit)
   w.u32(n)
@@ -176,7 +184,12 @@ function writeSkin(w, skin, ids, n, limit) {
     for (let j = start; j < end; j++) w.u16(jointIds[j])
   }
 }
-export function writeGeometry(b, m, archive, variant) {
+export function writeGeometry(
+  b: Pick<EpicArchive, 'parents'>,
+  m: Pick<EpicFrame, 'restPositions' | 'skin'>,
+  archive: AssemblyTable,
+  variant: DNAVariant,
+): Uint8Array<ArrayBuffer> {
   const w = new Writer(variant === 'combined' ? 8000000 : 5000000)
   requireDNA(m.restPositions?.length === 3 * 54412, 'Expected 54,412 welded neutral positions.')
   const rest = Float32Array.from(m.restPositions, v => v * 100)
@@ -187,16 +200,16 @@ export function writeGeometry(b, m, archive, variant) {
   checkSkin(m.skin, 54412)
   w.u32(4)
   for (let lod = 0; lod < 4; lod++) {
-    const ids = variant === 'body' ? archive['bodyIndex' + lod] : null
+    const ids = variant === 'body' ? (archive['bodyIndex' + lod] as Uint16Array) : null
     const pos = lod === 0 ? rest : transfer(archive, lod, rest)
     const n = polygonNormals(pos, archive.faces[lod])
     const skin = lod === 0 ? m.skin : reduceSkin(archive, lod, m.skin, b.parents)
     const size = w.p
     w.u32(0)
     w.xyz(pos, ids)
-    w.raw(archive[variant + lod + 'UV'])
+    w.raw(archive[variant + lod + 'UV'] as Uint8Array)
     w.xyz(n, ids)
-    w.raw(archive[variant + lod + 'Topology'])
+    w.raw(archive[variant + lod + 'Topology'] as Uint8Array)
     writeSkin(w, skin, ids, ids?.length ?? pos.length / 3, archive.limits[lod])
     w.u32(0) // No facial blend shapes in either body archetype.
     w.view.setUint32(size, w.p - size - 4)
@@ -204,7 +217,7 @@ export function writeGeometry(b, m, archive, variant) {
   return w.result()
 }
 
-function readSkin(r, n, expected, fixed) {
+function readSkin(r: Reader, n: number, expected: number, fixed: string | null): SparseSkin {
   const limit = r.u16()
   requireDNA(fixed || limit === expected, 'Invalid skin maximum for this LOD.')
   r.expect(n, 'skin vertex')
@@ -242,20 +255,25 @@ function readSkin(r, n, expected, fixed) {
   return {offsets, jointIds: jointIds.subarray(0, cursor), weights: weights.subarray(0, cursor)}
 }
 
-export function readGeometry(data, archive, variant, fixed) {
+export function readGeometry(
+  data: Uint8Array,
+  archive: AssemblyTable,
+  variant: DNAVariant,
+  fixed: string | null,
+): DNAMesh[] {
   const r = new Reader(data),
-    meshes = []
+    meshes: DNAMesh[] = []
   r.expect(4, 'LOD mesh')
   for (let lod = 0; lod < 4; lod++) {
     const part = new Reader(r.take(r.u32()))
-    const count = variant === 'body' ? archive['bodyIndex' + lod].length : archive.counts[lod]
+    const count = variant === 'body' ? (archive['bodyIndex' + lod] as Uint16Array).length : archive.counts[lod]
     const positions = part.xyz(count, 1000)
-    const uv = archive[variant + lod + 'UV']
+    const uv = archive[variant + lod + 'UV'] as Uint8Array
     // The original UV and face layout are required for body-to-vertex
     // correspondence. Reject a re-indexed mesh even if its count matches.
     requireDNA(equalBytes(part.take(uv.length), uv) || fixed, 'Unexpected UV layout at LOD ' + lod + '.')
     const normals = part.xyz(count, 1.01)
-    const topology = archive[variant + lod + 'Topology']
+    const topology = archive[variant + lod + 'Topology'] as Uint8Array
     requireDNA(
       equalBytes(part.take(topology.length), topology) || fixed,
       'Unexpected face topology at LOD ' + lod + '.',
