@@ -144,15 +144,13 @@ leg-widths.json
 !/packages/engine/public/thumbs/momentum-power.jpg
 !/packages/engine/public/thumbs/momentum-soft.jpg
 !/packages/engine/public/thumbs/momentum-statuesque.jpg
-# The README's reviewed pictures, each also listed with its digest in scripts/audit/readme-images.txt.
+# The reviewed pictures of the README and docs/, each also listed with its digest in scripts/audit/readme-images.txt.
 !/docs/images/banner.webp
 !/docs/images/ui-dark.webp
-!/docs/images/ui-light.webp
-!/docs/images/step-body.webp
-!/docs/images/step-face.webp
-!/docs/images/step-hair.webp
-!/docs/images/step-outfit.webp
-!/docs/images/step-pose.webp
+!/docs/images/first-01-body.webp
+!/docs/images/first-02-face.webp
+!/docs/images/first-03-clothing.webp
+!/docs/images/first-04-pose.webp
 !/docs/images/sheet.webp
 !/docs/images/closeups.webp
 !/docs/images/restyle.webp

@@ -1,5 +1,6 @@
 // `vp dev --mode daemon`: the dev server in front of the running daemon, so the page has hot reload
-// and the real character. /v1 is proxied, and sign-in works as it does on the daemon's own page.
+// and the real character. /v1 and the garment pictures at /thumbs are proxied, and sign-in works as
+// it does on the daemon's own page.
 import {readFileSync} from 'node:fs'
 import type {ClientRequest, IncomingMessage} from 'node:http'
 import {homedir} from 'node:os'
@@ -43,7 +44,10 @@ export const daemonProxy = (): Plugin => {
           server.on('proxyReqWs', passOn)
         },
       }
-      return {server: {proxy: {'/v1': proxy}}, define: {'import.meta.env.VITE_EXH_BACKEND': JSON.stringify('socket')}}
+      return {
+        server: {proxy: {'/v1': proxy, '/thumbs': proxy}},
+        define: {'import.meta.env.VITE_EXH_BACKEND': JSON.stringify('socket')},
+      }
     },
     configureServer(server) {
       const printLink = async () => {

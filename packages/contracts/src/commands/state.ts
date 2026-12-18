@@ -28,6 +28,10 @@ export const CatalogKind = Schema.Literals(CATALOG_KINDS)
 export type CatalogKind = typeof CatalogKind.Type
 
 const IdRow = Schema.Struct({id: Schema.String})
+const Picture = Schema.NullOr(Schema.String).annotate({
+  description:
+    'Path of a rendered WebP picture on the daemon, such as /thumbs/garments/boots.webp; null when there is none',
+})
 const NamedRow = Schema.Struct({id: Schema.String, name: Schema.String})
 
 /** One row per thing you can pick, as `catalog.list <kind>` reports it. */
@@ -47,11 +51,13 @@ export const CATALOG_ROWS = {
     type: Schema.String,
     slot: Schema.NullOr(Schema.String),
     accessory: Schema.Boolean,
+    picture: Picture,
   }),
   looks: Schema.Struct({
     id: Schema.String,
     name: Schema.String,
     garments: Schema.Array(Schema.String).annotate({description: 'Garment preset ids'}),
+    picture: Picture,
   }),
   poses: NamedRow,
   clips: Schema.Struct({id: Schema.String, seconds: Schema.NullOr(Schema.Finite)}),

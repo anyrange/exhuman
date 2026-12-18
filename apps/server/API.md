@@ -94,6 +94,16 @@ The web UI (`apps/web`, built into `apps/web/dist` by `vp run build` or on deman
 a strict CSP and `X-Frame-Options: DENY`; everything the page does goes through the sign-in
 routes and `/v1/rpc`. Without a build the daemon answers 503 with a hint to run `exh ui`.
 
+### `GET /thumbs/garments/<name>.webp` (no auth)
+Rendered pictures of the garments and outfits, for the web UI's Clothing library; `catalog.list
+garments` and `catalog.list looks` give each row's path as `picture` (`null` when there is none).
+They come with the Humanoit import (`packages/engine/public/thumbs/garments`), so they need no
+assets. The same rules as the UI's static files: no auth, `GET` and `HEAD` only, loopback `Host`
+and allowed `Origin`. Names are letters, digits, `-` and `_` (`boots`, `look-1`, `boots-side`);
+anything else, and a missing picture, is `404`, and a malformed percent escape `400`. Answers
+`image/webp` with an `ETag` (`304` on a matching `If-None-Match`) and `Cache-Control: public,
+max-age=86400`.
+
 ### `GET /next/*` (until the next release)
 The UI's old home. Answers `307` to the same path and query at `/` (`/next/s/hero/hair` →
 `/s/hero/hair`), so open tabs and old sign-in links still work: browsers keep the `#login=…`

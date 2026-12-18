@@ -86,7 +86,10 @@ export const flatOf = (garment: Cut): Flat => {
   }
 }
 
-export const garmentOf = (item: WornGarment, catalog: ReadonlyArray<Garment>): Garment => {
+export const garmentOf = (
+  item: Pick<WornGarment, 'preset' | 'type' | 'name'>,
+  catalog: ReadonlyArray<Garment>,
+): Garment => {
   const known =
     catalog.find(garment => garment.id === item.preset) ?? catalog.find(garment => garment.type === item.type)
   return (
@@ -96,6 +99,7 @@ export const garmentOf = (item: WornGarment, catalog: ReadonlyArray<Garment>): G
       type: item.type,
       slot: null,
       accessory: false,
+      picture: null,
     }
   )
 }

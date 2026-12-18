@@ -484,7 +484,9 @@ export const clothingCatalogs = {
     type,
     slot,
     accessory: accessory === true,
+    // No daemon serves pictures here: the drawings stand in.
+    picture: null,
   })),
-  looks: LOOKS,
+  looks: LOOKS.map(look => ({...look, picture: null})),
   fabrics: FABRICS.map(id => ({id})),
 }

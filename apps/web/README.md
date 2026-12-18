@@ -52,9 +52,9 @@ The query string counts only under `vp dev`, where it wins over the build variab
 it and never contains the fake: `vite/noFake.ts` fails the build if a module of `src/fake` gets in.
 `src/rpc/ExhClient.ts` owns the connection; nothing else opens one.
 
-The Clothing library draws each garment. To show pictures instead, build with `VITE_EXH_THUMBS_URL`
-set to a folder of `<garment id>.webp` files (`<type>.webp` for garments without a slot). A picture
-that does not load falls back to its drawing.
+The Clothing library shows the rendered picture `catalog.list` names for each garment and outfit
+(`picture`, served by the daemon at `/thumbs/garments/`). A drawing stands in while a picture loads,
+when it fails and when there is none: in the fake daemon, and for accessories from installed packs.
 
 ## Layout
 
@@ -139,9 +139,8 @@ once the daemon does its part. Types are written as the decoded output.
 - **`scene.params`**: the resolved `floor: boolean`. It is `null` until someone sets it.
 - **`body.params`**: `step` and `decimals` on every control, and the same for `detail`. The UI picks
   them from the unit.
-- **`catalog.list`**: `looks[].picture` and `garments[].picture`:
-  `{path: string; width: number; height: number} | null`, with the same for `hairstyles`, `poses`,
-  `eyes`, `skins` and `finishes`. And `presets` without a session: the first session has to be started
+- **`catalog.list`**: `picture: string | null` (as `garments` and `looks` have) for `hairstyles`,
+  `poses`, `eyes`, `skins` and `finishes`. And `presets` without a session: the first session has to be started
   before this can be asked, so `src/shell/session/sessions.ts` names the presets.
 
 ### Commands and events
@@ -155,7 +154,5 @@ once the daemon does its part. Types are written as the decoded output.
 
 ### Serving
 
-- Thumbnails over HTTP from the daemon, such as `GET /v1/thumbs/<kind>/<id>.webp`, with an ETag and
-  a 404 when an asset is not installed. `VITE_EXH_THUMBS_URL` is the stopgap.
 - A page served from elsewhere cannot connect: a browser cannot add an `Authorization` header to a
   WebSocket, and the daemon takes its cookie only from its own pages. That needs a short-lived ticket.
