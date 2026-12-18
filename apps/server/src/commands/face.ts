@@ -306,7 +306,10 @@ export const faceCommands = [
       }
       await h.edit(
         (s: any) => {
-          s.look.eyeSource = 'studio'
+          // Without Creator eyes the procedural source is the default; a project file drops the
+          // redundant 'studio' on read, so writing it would make a reopened project hash differently.
+          if (s.look.creatorEyes) s.look.eyeSource = 'studio'
+          else delete s.look.eyeSource
           for (const [k, v] of Object.entries(input.values)) m.paintEye(s.look, input.side, k, v)
           s.look.shade = 'studio'
         },

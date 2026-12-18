@@ -108,13 +108,12 @@ export class Session {
   /** Serialize work on this session. */
   enqueue<T>(fn: () => Promise<T>): Promise<T> {
     this.pending += 1
-    const run = this.queue.then(fn, fn)
-    this.queue = run
-      .catch(() => {})
-      .finally(() => {
-        this.pending -= 1
-        this.lastUsed = Date.now()
-      })
+    // Settle the caller only after the count drops, so info() right after an awaited job is idle.
+    const run = this.queue.then(fn, fn).finally(() => {
+      this.pending -= 1
+      this.lastUsed = Date.now()
+    })
+    this.queue = run.catch(() => {})
     return run
   }
 
