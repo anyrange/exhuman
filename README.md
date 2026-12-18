@@ -154,16 +154,12 @@ UI show up everywhere at once. [docs/web-ui.md](docs/web-ui.md)
 
 ## Credits and licences
 
-exhuman is a fork of **[Humanoit](https://github.com/azakhary/humanoit)**, created and maintained
-by **Avetis Zakharyan**, forked at commit `8930d80`. The character engine in
-[`packages/engine`](packages/engine) and the setup code in [`packages/setup`](packages/setup) are
-his work. Humanoit's code and documentation, and exhuman's additions, use the
-[MIT License](LICENSE); keep both copyright lines and the permission notice in copies or substantial
-portions. [NOTICE](NOTICE) records the fork.
+exhuman is a fork of [Humanoit](https://github.com/azakhary/humanoit).
+
+Humanoit's code and documentation, and exhuman's additions, use the [MIT License](LICENSE); keep
+both copyright lines and the permission notice in copies or substantial portions. [NOTICE](NOTICE)
+records the fork.
 
 [Third-party components and assets](LICENSES.md) have their own terms. The MetaHuman-derived
 character files that `exh setup` downloads, and every render or export made from them (the pictures
 in this README included), are governed by Epic Games' terms (Unreal Engine EULA).
-
-The Effect service conventions in [docs/internals](docs/internals) are adapted from
-[t3code](https://github.com/pingdotgg/t3code) (MIT).
