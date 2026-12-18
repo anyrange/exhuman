@@ -10,6 +10,7 @@ import type {PoseResult} from '../types/frame.ts'
 import type {NumericArray} from '../types/geometry.ts'
 import type {TissueSettings} from '../types/state.ts'
 import type {
+  Cage,
   CageBinding,
   CagePoint,
   Displace,
@@ -109,7 +110,7 @@ export function torsoPreview(
   const bent = model.skinMatrices && rotation.angleTo(bind) > Math.PI / 90
   function posed(sculpt: SculptedRest, positions: Float32Array): void {
     if (!bent) return
-    const cages = chest ? sculpt.breastCages : sculpt.gluteCages
+    const cages = (chest ? sculpt.breastCages : sculpt.gluteCages) as Cage[] | null | undefined
     if (cages) cageMotion(body, model.rest, cages, joint)!.apply({...model, positions})
   }
   const offset = new Float32Array(delta.length),

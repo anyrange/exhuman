@@ -318,8 +318,8 @@ export function cageMotion(
 // Cages on different joints have independent transforms and integration
 // histories. Both act on the freshly skinned positions before normals.
 export function softBodyMotion(body: Pick<EpicArchive, 'jointNames'>, rest: SculptedRest) {
-  const chest = cageMotion(body, rest, rest.breastCages, 'spine_04')
-  const hips = cageMotion(body, rest, rest.gluteCages, 'pelvis')
+  const chest = cageMotion(body, rest, rest.breastCages as Cage[] | null | undefined, 'spine_04')
+  const hips = cageMotion(body, rest, rest.gluteCages as Cage[] | null | undefined, 'pelvis')
   if (!chest || !hips) return chest || hips
   return {
     apply(frame: CageFrame, time?: number, seek?: boolean): void {

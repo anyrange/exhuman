@@ -67,5 +67,5 @@ export function settleBreasts(
 }
 
 export function breastMotion(body: Pick<EpicArchive, 'jointNames'>, rest: SculptedRest) {
-  return cageMotion(body, rest, rest.breastCages, 'spine_04')
+  return cageMotion(body, rest, rest.breastCages as Cage[] | null | undefined, 'spine_04')
 }

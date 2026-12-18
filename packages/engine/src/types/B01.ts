@@ -2,19 +2,19 @@
 // Creator preset library. Phase 1c merges them into the shared files.
 import type {Vector3} from 'three'
 import type {
-  BodyTargets,
   EpicArchive,
   EpicEngine,
   EpicSolveOptions,
   IdentityFile,
   NativeBody,
+  PoseId,
   ProgressCallback,
   ShapeFitter,
 } from './engine.ts'
-import type {EpicFrame, RawCoefficients, RestShape, TapeSamples} from './frame.ts'
+import type {EpicFrame, HeadFrame, RawCoefficients, RestShape, TapeSamples} from './frame.ts'
 import type {SparseSkin} from './geometry.ts'
 import type {MeasurementWorkerRequest} from './workers.ts'
-import type {BodyDetail, HeadSettings, TissuePhysics} from './state.ts'
+import type {BodyDetail, CreatorBodyFile, HeadSettings} from './state.ts'
 
 // ---------------------------------------------------------------------------------------------
 // epic/sampling.ts, epic/tapes.ts
@@ -41,11 +41,6 @@ export interface HalfEdges {
  * Flattened because the handler tests `data.root` rather than a discriminant.
  */
 export type MeasurementWorkerMessage = {root?: string} & Exclude<MeasurementWorkerRequest, {root: string}>
-
-/** The head runtime's library of Creator face presets, as the epic solve probes it. */
-export interface HeadPresetIndex {
-  nativePresets?: Record<string, unknown>
-}
 
 // ---------------------------------------------------------------------------------------------
 // epic/package-reader.ts
@@ -454,10 +449,11 @@ export interface SculptAmounts {
 // ---------------------------------------------------------------------------------------------
 // Sculpted rest shapes and the measurement drag
 
-/** A rest shape after the sculpt passes (`epic/sculpt.ts`, `epic/torso.ts`). */
+/**
+ * A rest shape after the sculpt passes (`epic/sculpt.ts`, `epic/torso.ts`). Its `breastCages` and
+ * `gluteCages` hold `Cage[] | null`; they stay `unknown` as in `RestShape` so any rest flows in.
+ */
 export type SculptedRest = RestShape & {
-  breastCages?: Cage[] | null
-  gluteCages?: Cage[] | null
   /** Positions before the torso sculpt (`shapeTorso`). */
   torsoBase?: Float32Array
   /** Normals the muscle definition displaced along (`epic/sculpt.ts`). */
@@ -483,7 +479,7 @@ export interface MeasurementPreview {
   skin?: SparseSkin
   posed?: Displace
   bind?: Displace
-  cages?: {breastCages?: Cage[] | null; gluteCages?: Cage[] | null}
+  cages?: {breastCages?: unknown; gluteCages?: unknown}
 }
 
 /** `options.posePreview` as the epic solve reads it. */
@@ -497,6 +493,10 @@ export interface EpicEvaluateOptions extends Omit<EpicSolveOptions, 'measurement
   measurementPreview?: MeasurementPreview
   posePreview?: EpicPosePreview
   detail?: BodyDetail
+  /** Weld the face to the body (`head/weld.ts`); read by blended identities. */
+  coupledFace?: boolean
+  /** Solve the body state only, without the head (`state/index.ts` `creatorFiles`). */
+  bodyStateOnly?: boolean
 }
 
 /** `loadEpic` options. */
@@ -553,8 +553,8 @@ export interface PresetEntry {
   deltaSHA256?: string
   version?: unknown
   model?: unknown
-  scale?: number
-  floor?: boolean
+  scale: number
+  floor: boolean
   source?: string
   faceId?: string | null
   head?: HeadSettings
@@ -612,18 +612,11 @@ export interface MixOptions {
   head?: HeadSettings
 }
 
-/** The identity files a blend reads and produces. */
-export type BlendFile = IdentityFile & BlendIdentity
-
 /** `previewRig`: the shared poser and fold finisher. */
 export interface PreviewRig {
   pose: EpicPoser
-  // any: extremities/folds.ts createFolds is untyped (B09)
-  finish: (...args: any[]) => any
+  finish: ReturnType<typeof import('../extremities/folds.ts').createFolds>
 }
-
-/** The bodies `presets/epic.ts` accepts: the epic engine (not a momentum root). */
-export type PresetBody = EpicEngine
 
 /** A capture's surface and bind as `reconstruct` returns them. */
 export interface Reconstructed {
@@ -637,5 +630,57 @@ export interface ResidualFree {
   restJoints: Float32Array
 }
 
-/** `createIdentity` editor options as the preset library passes them. */
-export type HeadedTargets = BodyTargets
+/**
+ * `head/index.ts` (B06, untyped) `apply` as the preset library calls it: its inferred signature
+ * makes every argument required, though `settings` and `inspectTeeth` have defaults.
+ */
+export type HeadApply = (
+  rest: {positions: Float32Array},
+  settings?: Partial<HeadSettings>,
+  inspectTeeth?: boolean,
+  preview?: unknown,
+) => {head: HeadFrame}
+
+/** The head runtime's library of Creator face presets, as `epic/projection.ts` and the blends probe it. */
+export interface HeadPresetIndex {
+  nativePresets?: Record<string, unknown>
+}
+
+/** `capture`: an identity file whose Creator state the importer fills in (`state/body.ts`). */
+export type CapturedIdentity = Omit<IdentityFile, 'creatorState'> & {creatorState?: CreatorBodyFile['creatorState']}
+
+/** `mix`: one evaluated blend layer. */
+export interface BlendMixResult {
+  source: IdentityFile
+  active: ActiveDonor<IdentityFile>[]
+  raw: Float32Array
+  result: BlendedFields
+  shape: boolean
+  selection: RegionSelection
+}
+
+/** A blend source row: an opened identity and its weight. */
+export interface BlendSourceRow {
+  file: IdentityFile
+  weight?: number | null
+}
+
+export type BlendMix = (source: IdentityFile, sources: BlendSourceRow[], options: MixOptions) => BlendMixResult | null
+
+/** `dragFields` `sample`: blended controls and the rest fields of one drag position. */
+export interface DragSample {
+  raw: RawCoefficients
+  scale: number
+  positions: Float32Array
+  restJoints: Float32Array
+}
+
+/** `dragFields`: the blend's endpoints, linear in the donor weights when `linear`. */
+export interface DragFields {
+  linear: boolean
+  sample(sources: DonorWeight[]): DragSample
+  controls(sources: DonorWeight[]): {raw: RawCoefficients; scale: number}
+}
+
+/** `dragPose`: poses one drag sample with the drag's fixed sculpt and binding. */
+export type DragRender = (sample: DragSample, poseId: PoseId, options: EpicEvaluateOptions) => EpicFrame
