@@ -1,14 +1,16 @@
-// The garment and outfit pictures (daemon/thumbs.ts). The pictures are tracked in Git, so this
-// needs neither the assets nor Chrome.
+// The garment and outfit pictures (daemon/thumbs.ts), and the names catalog.list gives them. The
+// pictures are tracked in Git, so this needs neither the assets nor Chrome.
 import type {Server} from 'node:http'
 import type {AddressInfo} from 'node:net'
-import {mkdtemp, rm} from 'node:fs/promises'
+import {mkdtemp, readdir, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterAll, beforeAll, describe, expect, it} from 'vite-plus/test'
+import {nightLooks, nightPresets} from '../../../packages/engine/src/content/night.ts'
+import {stateCommands} from '../src/commands/state.ts'
 import {Manager} from '../src/daemon/manager.ts'
 import {startServer} from '../src/daemon/server.ts'
-import {serveThumb, thumbName} from '../src/daemon/thumbs.ts'
+import {garmentThumbs, serveThumb, thumbName} from '../src/daemon/thumbs.ts'
 
 const TOKEN = 'a-token-only-the-tests-know'
 let home = ''
@@ -97,5 +99,63 @@ describe('GET /thumbs/garments/<name>.webp', () => {
     expect(thumbName('/thumbs/garments/look-6-side.webp')).toBe('look-6-side.webp')
     expect(thumbName('/thumbs/garments/..%2fboots.webp')).toBeNull()
     expect(() => thumbName('/thumbs/garments/%E0%A4%A.webp')).toThrow(URIError)
+  })
+})
+
+describe('catalog.list pictures', () => {
+  const catalog = stateCommands.find(spec => spec.name === 'catalog.list')
+  const empty = {
+    installedGrooms: async () => [],
+    cuts: {},
+    poseChoices: () => [],
+    clips: {},
+    expressionPresets: {},
+    eyePresets: [],
+    skinLibrary: {},
+    tones: [],
+    finishes: {},
+    moods: {},
+    views: {},
+    crops: {},
+    lashes: [],
+    digitPresets: {},
+    fabrics: {},
+  }
+  const list = async (kind: 'garments' | 'looks', modules: Record<string, unknown>) => {
+    const h = {idle: async () => {}, ctx: {body: {poses: {}}}, modules: {...empty, ...modules}}
+    // The page function is untyped (it runs in the editor page); these are the rows it builds.
+    const output = (await catalog?.page?.(h, {kind})) as Record<string, Array<{id: string; picture: string | null}>>
+    return output[kind] ?? []
+  }
+  const presets = [
+    ...nightPresets,
+    {id: 'pleats', type: 'skirt', name: 'Knife-pleated skirt'},
+    {id: 'silverRing', type: 'silverRing', name: 'Silver ring', accessory: {design: {}}},
+    {id: 'packRing', type: 'accessory', name: 'A ring from a pack', accessory: {design: {}}},
+  ]
+
+  it('names garments as the Humanoit library does: id with a slot, type without, none for pack accessories', async () => {
+    const rows = await list('garments', {garmentPresets: presets, nightLooks: []})
+    const byId = new Map(rows.map(row => [row.id, row.picture]))
+    expect(byId.get('plaidInk')).toBe('/thumbs/garments/plaidInk.webp')
+    expect(byId.get('pleats')).toBe('/thumbs/garments/skirt.webp')
+    expect(byId.get('silverRing')).toBe('/thumbs/garments/silverRing.webp')
+    expect(byId.get('packRing')).toBeNull()
+  })
+
+  it('has a picture in the folder for every garment and look it names', async () => {
+    const files = new Set(await readdir(garmentThumbs))
+    const rows = [
+      ...(await list('garments', {garmentPresets: presets, nightLooks})),
+      ...(await list('looks', {garmentPresets: presets, nightLooks})),
+    ]
+    for (const {id, picture} of rows) {
+      if (picture === null) continue
+      expect(picture, id).toMatch(/^\/thumbs\/garments\//)
+      expect(files.has(thumbName(picture) ?? ''), `${id}: ${picture}`).toBe(true)
+    }
+    expect((await list('looks', {garmentPresets: [], nightLooks})).map(look => look.picture)).toEqual(
+      nightLooks.map(look => `/thumbs/garments/look-${look.ref}.webp`),
+    )
   })
 })

@@ -131,6 +131,10 @@ export const stateCommands = [
       await h.idle()
       const {ctx, modules: m} = h
       const grooms = await m.installedGrooms()
+      // The rendered pictures the daemon serves (daemon/thumbs.ts), named as Humanoit's Clothing
+      // panel names them: a garment with a slot by its id, one without by its type, a look by its
+      // number. Accessories from installed packs have none; the engine draws those.
+      const picture = (name: string) => `/thumbs/garments/${encodeURIComponent(name)}.webp`
       const all: Record<string, unknown[]> = {
         presets: [
           {id: 'asian', name: 'Petite (starter body + outfit)'},
@@ -145,8 +149,14 @@ export const stateCommands = [
           type: p.type,
           slot: p.slot ?? null,
           accessory: !!p.accessory,
+          picture: p.type === 'accessory' ? null : picture(p.slot ? p.id : p.type),
         })),
-        looks: m.nightLooks.map((l: any) => ({id: l.name.toLowerCase(), name: l.name, garments: l.ids})),
+        looks: m.nightLooks.map((l: any) => ({
+          id: l.name.toLowerCase(),
+          name: l.name,
+          garments: l.ids,
+          picture: picture(`look-${l.ref}`),
+        })),
         poses: m
           .poseChoices(ctx.body.poses)
           .map(([id, label]: any) => ({id, name: typeof label === 'string' ? label : (label?.label ?? id)})),

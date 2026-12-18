@@ -30,12 +30,13 @@ const readLooks = invoke('catalog.list', {kind: 'looks'}, web).pipe(
   Effect.map(result => rowsOf('looks', result.output) ?? []),
 )
 
-const garment = (id: string, type: string, slot: string | null, name = id) => ({
+const garment = (id: string, type: string, slot: string | null, name = id, picture: string | null = null) => ({
   id,
   name,
   type,
   slot,
   accessory: slot === null && type === id,
+  picture,
 })
 
 describe('garment catalog', () => {
@@ -108,7 +109,7 @@ describe('worn garments', () => {
       yield* invoke('clothing.remove', {garment: 'tights'}, web)
       assert.isUndefined(wornLook((yield* readClothes).items, looks))
       yield* invoke('clothing.remove', {garment: 'all'}, web)
-      assert.isUndefined(wornLook([], [{id: 'bare', name: 'Bare', garments: []}]))
+      assert.isUndefined(wornLook([], [{id: 'bare', name: 'Bare', garments: [], picture: null}]))
     }).pipe(Effect.provide(layer())),
   )
 

@@ -146,10 +146,10 @@ describe('catalog.list', () => {
 
   it('reads one kind as rows and drops what the contract does not name', () => {
     const exit = decode({
-      garments: [{id: 'tee', name: 'Tee', type: 'tee', slot: 'top', accessory: false, internal: 1}],
+      garments: [{id: 'tee', name: 'Tee', type: 'tee', slot: 'top', accessory: false, picture: null, internal: 1}],
     })
     assert.deepStrictEqual(Exit.getSuccess(exit).pipe(Option.getOrUndefined), {
-      garments: [{id: 'tee', name: 'Tee', type: 'tee', slot: 'top', accessory: false}],
+      garments: [{id: 'tee', name: 'Tee', type: 'tee', slot: 'top', accessory: false, picture: null}],
     })
   })
 
