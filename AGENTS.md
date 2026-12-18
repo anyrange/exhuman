@@ -73,6 +73,7 @@ commands, everything else is a task in [`vite.config.ts`](vite.config.ts), run w
 | `vp run licenses:check` / `licenses:generate` | Check or regenerate the shipped dependency notices |
 | `vp run assets:audit` | Asset audit of the source and both builds (engine, web UI); `--source-only` skips the builds |
 | `vp run assets:snapshot` | Audit, then write a copy of the source without Git history to `output/source-*` for review |
+| `vp run readme:builtin` | Rewrite the README's Built in section from `exh catalog.list` (needs the assets and a daemon; `--check` compares) |
 | `vp run dev:env` | Write this checkout's `EXH_HOME` and assets folder to `.exh-home/env` |
 | `vp run exh <command>` | Run the CLI from the checkout |
 

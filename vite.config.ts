@@ -42,6 +42,7 @@ export default defineConfig({
       'golden:capture': live('node scripts/golden/golden.ts capture'),
       'golden:check': live('node scripts/golden/golden.ts check'),
       'check:equivalence': live('node scripts/equivalence/run.mjs'),
+      'readme:builtin': live('node scripts/readme/builtin.ts'),
       'licenses:check': 'node scripts/licenses.mjs --check',
       'licenses:generate': live('node scripts/licenses.mjs'),
       'assets:audit': live('node scripts/package-audit.mjs'),
