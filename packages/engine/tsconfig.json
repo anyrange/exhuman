@@ -31,12 +31,13 @@
     "allowJs": true,
     "checkJs": false
   },
-  // test/types holds the compiler-checked key lists of the state types (test/types/state-keys.ts).
+  // test/types holds compiler-checked assertions about the shared types (state key lists, type checks).
   "include": ["src/**/*.ts", "test/types/**/*.ts"],
   "exclude": [
     // Worker entry points: tsconfig.worker.json.
     "src/**/*-worker.ts",
     "src/hair-studio/locks/worker.ts",
+    "test/types/**/*worker*.ts",
     // Upstream UI kit (NixieFX), deleted in phase 2 with the editor shell.
     "src/app/nixie/**"
   ]
