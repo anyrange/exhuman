@@ -24,7 +24,9 @@ const ENGINE_FMT_IGNORE = [
   'packages/engine/src/hair-studio/alembicExport.ts',
   'packages/engine/src/hair-studio/types.ts',
 ]
-// The engine stays out of lint until it is typed.
+// The engine stays out of lint through phase 1 (ENGINE-PORT-PLAN §4.4): the typing batches may
+// change types only, and fixing lint findings would change code. Phase 2 (its first milestone,
+// P2-M1) narrows this to what stays upstream and fixes the findings in reviewed commits.
 const ENGINE_LINT_IGNORE = ['packages/engine/**']
 const GENERATED = ['**/dist/**', '**/node_modules/**', '**/output/**', 'pnpm-lock.yaml', 'bench/results.json']
 
@@ -50,6 +52,10 @@ export default defineConfig({
       'golden:capture': live('node scripts/golden/golden.ts capture'),
       'golden:check': live('node scripts/golden/golden.ts check'),
       'check:equivalence': live('node scripts/equivalence/run.mjs'),
+      // Engine port (ENGINE-PORT-PLAN §4): untyped files per batch, and every relative
+      // specifier names a file (the equivalence checker compares them without extensions).
+      'port:status': live('node scripts/port/status.mjs'),
+      'check:specifiers': live('node scripts/port/check-specifiers.mjs'),
       'licenses:check': 'node scripts/licenses.mjs --check',
       'licenses:generate': live('node scripts/licenses.mjs'),
       'assets:audit': live('node scripts/package-audit.mjs'),
