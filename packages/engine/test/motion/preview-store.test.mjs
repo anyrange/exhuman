@@ -56,7 +56,7 @@ test('changing the ribbon generator invalidates cached motion with identical out
   assert.equal(before,await version())
   const path=join(engine,bow)
   const source=await readFile(path,'utf8')
-  await writeFile(path,source.replace('const x=long?', 'const x=long?1+'))
+  await writeFile(path,source.replace('const x = long ? ', 'const x = long ? 1 + '))
   input.bakeVersion=await version()
   assert.notEqual(before,input.bakeVersion)
   assert.notEqual(key,await previewKey(input,{}))
