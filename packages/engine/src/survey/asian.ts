@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 // Native design targets. Some require expanded ranges for manual entry.
 // Measurements are in cm, except for the last three semantic controls.
 export const asianPreset = {

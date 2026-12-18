@@ -1,4 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
+import type {EpicArchive} from '../types/engine.ts'
+import type {RestShape} from '../types/frame.ts'
+import type {BodyDetail} from '../types/state.ts'
+import type {SectionTable, SurfaceBody} from '../types/B02.ts'
 import {refineSurface} from './surface.ts'
 import {smooth, extent, normals} from '../math/mesh.ts'
 import {tapeSamples, readMeasures} from '../epic/tapes.ts'
@@ -6,7 +9,7 @@ import {tapeSamples, readMeasures} from '../epic/tapes.ts'
 // Catmull-Rom interpolation of a small table of measurements. Distances
 // down from the crown and anterior offsets are fractions of model height.
 // Lateral and sagittal gains are percentages, independent of the pose.
-export function validateSections({units, rows, armOffset}) {
+export function validateSections({units, rows, armOffset}: SectionTable): void {
   if (
     !Number.isFinite(units) ||
     !(units > 0) ||
@@ -26,7 +29,7 @@ export function validateSections({units, rows, armOffset}) {
     throw Error('Invalid body section measurements')
   if (!Number.isFinite(armOffset) || Math.abs(armOffset) > units * 0.08) throw Error('Invalid arm depth')
 }
-function profile({units, rows}) {
+function profile({units, rows}: SectionTable): Float32Array {
   const last = rows.length - 1
   const table = new Float32Array(2001 * 3)
   for (let k = 0, i = 0; k <= 2000; k++) {
@@ -48,8 +51,12 @@ function profile({units, rows}) {
   return table
 }
 
-export function fitSections(data, rest, detail) {
-  const shape = detail.sections
+export function fitSections(
+  data: SurfaceBody & Pick<EpicArchive, 'jointNames'>,
+  rest: RestShape,
+  detail: BodyDetail,
+): RestShape {
+  const shape = detail.sections as SectionTable
   validateSections(shape)
   const field = profile(shape)
   const positions = rest.positions.slice(),
@@ -57,11 +64,11 @@ export function fitSections(data, rest, detail) {
   const [bottom, top] = extent(positions),
     height = top - bottom
   const {anchor, jointNames} = data
-  const joint = k => 3 * jointNames.indexOf(k)
+  const joint = (k: string): number => 3 * jointNames.indexOf(k)
   const legs = ['_l', '_r'].map(s => [joint('thigh' + s), joint('calf' + s), joint('foot' + s)])
-  const width = (detail.sectionWidth ?? 100) / 100,
-    depth = (detail.sectionDepth ?? 100) / 100
-  function warp(p, i, arm) {
+  const width = ((detail.sectionWidth as number | undefined) ?? 100) / 100,
+    depth = ((detail.sectionDepth as number | undefined) ?? 100) / 100
+  function warp(p: Float32Array, i: number, arm: number): void {
     const x = p[i],
       y = p[i + 1],
       z = p[i + 2],
@@ -72,7 +79,7 @@ export function fitSections(data, rest, detail) {
       lo = Math.min(1999, Math.floor(row))
     const k = lo * 3,
       t = row - lo
-    const sample = j => field[k + j] + t * (field[k + 3 + j] - field[k + j])
+    const sample = (j: number): number => field[k + j] + t * (field[k + 3 + j] - field[k + j])
     const [hip, knee, ankle] = legs[+(x < 0)]
     const base = rest.joints
     const [a, b] = y > base[knee + 1] ? [hip, knee] : [knee, ankle]

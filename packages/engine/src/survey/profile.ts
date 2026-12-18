@@ -1,7 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
+import type {EpicArchive} from '../types/engine.ts'
+import type {RestShape} from '../types/frame.ts'
+import type {ProfileOffset, ProfileOffsetRow} from '../types/B02.ts'
 import {smooth} from '../math/mesh.ts'
 
-export const profileOffsets = {
+export const profileOffsets: Record<string, ProfileOffsetRow> = {
   waistDepth: ['Waist forward', -22, 22],
   lumbarCurve: ['Lumbar arch', -14, 14],
   thighDepth: ['Upper thigh forward', -20, 20],
@@ -11,12 +13,16 @@ export const profileOffsets = {
   neckBlend: ['Nape transition', -10, 10],
 }
 
-const bell = (x, r) => Math.exp(-((x / r) ** 2))
+const bell = (x: number, r: number): number => Math.exp(-((x / r) ** 2))
 // Work in the unposed body. Use the same centerline field for skin and
 // joints, but keep the local rear surface corrections off the skeleton.
-export function profileField(data, rest, config) {
+export function profileField(
+  data: Pick<EpicArchive, 'jointNames'>,
+  rest: Pick<RestShape, 'joints'>,
+  config: Readonly<Record<string, number>>,
+): ProfileOffset | undefined {
   if (!Object.keys(profileOffsets).some(id => config[id])) return
-  function value(id) {
+  function value(id: string): number {
     const [, min, max] = profileOffsets[id]
     return Number.isFinite(config[id]) ? Math.max(min, Math.min(max, config[id])) : 0
   }
@@ -27,12 +33,12 @@ export function profileField(data, rest, config) {
   const shoulder = value('shoulderDepth'),
     root = value('shoulderRoot'),
     nape = value('neckBlend')
-  const height = id => rest.joints[3 * data.jointNames.indexOf(id) + 1] * 1000
+  const height = (id: string): number => rest.joints[3 * data.jointNames.indexOf(id) + 1] * 1000
   const hip = height('thigh_l'),
     leg = hip - height('calf_l'),
     trunk = height('neck_01') - hip
   if (!(leg > 100 && trunk > 150)) return
-  return (y, z, arm, ax, ay, joint) => {
+  return (y: number, z: number, arm: number, ax: number, ay: number, joint: boolean): number => {
     const core = 1 - arm
     const up = (y - hip) / trunk,
       down = (hip - y) / leg

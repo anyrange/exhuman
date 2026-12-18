@@ -1,10 +1,10 @@
 // Batch B02 (body, survey, skirt): shapes local to the momentum body rig, the anthropometric
 // survey and the pleated skirt. Phase 1c merges them into the shared files.
 import type {Vector3} from 'three'
-import type {EpicArchive, ProgressCallback} from './engine.ts'
+import type {EngineKey, EpicArchive, ProgressCallback} from './engine.ts'
 import type {TapeSamples} from './frame.ts'
 import type {NumericArray, Vec2, Vec3} from './geometry.ts'
-import type {JointAngles} from './state.ts'
+import type {BodySections, JointAngles} from './state.ts'
 
 // ---------------------------------------------------------------------------------------------
 // body/archive.ts, body/rig.ts
@@ -165,6 +165,9 @@ export interface BodyLandmarks {
 
 /** The archive fields the survey reads. */
 export type SurveyBody = Pick<EpicArchive, 'anchor' | 'triangles' | 'jointIds' | 'offsets' | 'jointNames'>
+
+/** An engine root as `measureSurvey` checks it: only an epic root can be measured. */
+export type SurveyEngine = SurveyBody & {engine: EngineKey}
 
 /** The body parts `survey/slices.ts` `sections` cuts. */
 export type SurveyGroupId = 'torso' | 'leg' | 'foot' | 'arm' | 'hand' | 'head'
@@ -328,12 +331,11 @@ export interface TangentRow {
 /** `[distance down from crown, width %, depth %, forward shift]`. */
 export type SectionRow = [level: number, width: number, depth: number, shift: number]
 
-/** `detail.sections` as `validateSections` checks it. */
-export interface SectionTable {
+/** `detail.sections` as `validateSections` checks it (the shared `BodySections` leaves it open). */
+export interface SectionTable extends BodySections {
   units: number
   rows: SectionRow[]
   armOffset: number
-  surface?: Readonly<Record<string, unknown>>
 }
 
 // ---------------------------------------------------------------------------------------------

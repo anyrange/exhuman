@@ -1,10 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
+import type {EditorState, TissuePhysics, TissueSettings} from '../types/state.ts'
 import {dentalSettings} from '../portrait/head-properties.ts'
 import {petite} from '../content/starter.ts'
 
 // Initialize the full fit only for a new Petite project.
 // Reopening a save or adding missing torso regions must preserve prior edits.
-export function petiteCard(s, recipe = petite) {
+export function petiteCard(s: EditorState, recipe = petite): EditorState {
   s.look.creatorDental = dentalSettings({Whiteness: recipe.whiteness})
   s.look.skinBodyDefinition = recipe.skinBodyDefinition
   // The nine measurements used to fit Petite belong to the starting
@@ -16,8 +16,12 @@ export function petiteCard(s, recipe = petite) {
   return applyPetiteFit(s)
 }
 
-export function applyPetiteFit(s) {
-  const both = (values, physics) => ({left: {...values}, right: {...values}, physics})
+export function applyPetiteFit(s: EditorState): EditorState {
+  const both = (values: Record<string, number>, physics: TissuePhysics): TissueSettings => ({
+    left: {...values},
+    right: {...values},
+    physics,
+  })
   s.detail.breasts ??= both({lift: 9, upper: 13, lower: -18, roundness: 20}, {firmness: 55, damping: 42, support: 38})
   s.detail.glutes ??= both(
     {

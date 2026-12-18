@@ -1,10 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
+import type {Vec3} from '../types/geometry.ts'
+import type {
+  SurveyEngine,
+  SurveyMesh,
+  SurveyOptions,
+  SurveySection,
+  SurveyTargetOptions,
+  SurveyValues,
+} from '../types/B02.ts'
 import {survey, surveyTargets} from './targets.ts'
 import {sections, frame, point, sub, mid, mul, dot, unit, dist, extremum} from './slices.ts'
 import {measureFoot} from './foot.ts'
 export {survey, surveyTargets, sources} from './targets.ts'
 
-export function measureSurvey(b, m, {space = 'posed', diagnostics} = {}) {
+export function measureSurvey(
+  b: SurveyEngine,
+  m: SurveyMesh,
+  {space = 'posed', diagnostics}: SurveyOptions = {},
+): SurveyValues {
   if (space === 'bind') m = {positions: m.restPositions ?? m.positions, joints: m.restJoints ?? m.joints}
   else if (space !== 'posed') throw new RangeError('Use posed or bind space')
   if (b.engine !== 'epic' || m.positions.length !== b.anchor.length || m.joints.length !== 3 * b.jointNames.length)
@@ -12,9 +24,9 @@ export function measureSurvey(b, m, {space = 'posed', diagnostics} = {}) {
   const group = sections(b),
     p = m.positions,
     j = m.joints
-  const P = id => point(p, id)
-  const J = name => point(j, b.jointNames.indexOf(name))
-  const values = Object.fromEntries(survey.map(r => [r.id, null]))
+  const P = (id: number): Vec3 => point(p, id)
+  const J = (name: string): Vec3 => point(j, b.jointNames.indexOf(name))
+  const values: SurveyValues = Object.fromEntries(survey.map(r => [r.id, null]))
   let floor = Infinity,
     crown = -Infinity
   for (let i = 1; i < p.length; i += 3) {
@@ -68,7 +80,7 @@ export function measureSurvey(b, m, {space = 'posed', diagnostics} = {}) {
   const x = unit(across),
     direction = sub(hand.normal, mul(x, dot(hand.normal, x)))
   const knuckles = frame(group.hand, p, mid(J('index_01_l'), J('pinky_01_l')), direction, x).cut(0)
-  const depths = []
+  const depths: number[] = []
   for (let i = 1; i < metacarpal.hull.length; i++) {
     const [x0, y0] = metacarpal.hull[i - 1],
       [x1, y1] = metacarpal.hull[i]
@@ -92,7 +104,7 @@ export function measureSurvey(b, m, {space = 'posed', diagnostics} = {}) {
   const trunk = torso.cut(waistY)
   const upperTape = upper.cut(midarm)
   if (diagnostics) {
-    const properties = ({level, left, right, lo, hi, width, depth, girth}) => ({
+    const properties = ({level, left, right, lo, hi, width, depth, girth}: SurveySection) => ({
       level,
       left,
       right,
@@ -178,19 +190,19 @@ export function measureSurvey(b, m, {space = 'posed', diagnostics} = {}) {
   })
   return values
 }
-export function surveyReport(b, m, options = {}) {
+export function surveyReport(b: SurveyEngine, m: SurveyMesh, options: SurveyOptions & SurveyTargetOptions = {}) {
   const values = measureSurvey(b, m, options),
     targets = surveyTargets(options)
   return survey.map(r => {
     const value = values[r.id],
       target = targets[r.id]
-    const delta = value === null ? null : value - target
+    const delta = value === null ? null : value - target!
     return {
       ...r,
       value,
       target,
       delta,
-      percent: delta === null || Math.abs(target) < 1e-9 ? null : (100 * delta) / Math.abs(target),
+      percent: delta === null || Math.abs(target!) < 1e-9 ? null : (100 * delta) / Math.abs(target!),
     }
   })
 }

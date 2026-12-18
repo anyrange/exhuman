@@ -1,4 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
+import type {EpicArchive} from '../types/engine.ts'
+import type {RestShape} from '../types/frame.ts'
+import type {Vec3} from '../types/geometry.ts'
+import type {BodyDetail} from '../types/state.ts'
+import type {SurfaceBody} from '../types/B02.ts'
 import {profileField} from './profile.ts'
 import {shapeNeck} from './neck.ts'
 // Apply optional measurement offsets to the skeleton and skin before posing.
@@ -7,9 +11,9 @@ import {smooth, extent, normals} from '../math/mesh.ts'
 import {tapeSamples, readMeasures} from '../epic/tapes.ts'
 import {point, unit, sub, cross} from './slices.ts'
 
-const bell = (x, c, r) => smooth(r, 0, Math.abs(x - c))
-function handFrame(data, rest, suffix) {
-  const joint = key => point(rest.joints, data.jointNames.indexOf(key + suffix))
+const bell = (x: number, c: number, r: number): number => smooth(r, 0, Math.abs(x - c))
+function handFrame(data: Pick<EpicArchive, 'jointNames'>, rest: Pick<RestShape, 'joints'>, suffix: string) {
+  const joint = (key: string): Vec3 => point(rest.joints, data.jointNames.indexOf(key + suffix))
   const wrist = joint('hand'),
     palm = joint('middle_01')
   const along = unit(sub(palm, wrist)),
@@ -17,7 +21,13 @@ function handFrame(data, rest, suffix) {
   return {wrist, palm, along, normal, ankle: joint('foot')}
 }
 
-export function applySurveyCorrection(data, rest, detail, remeasure = true, neckFit) {
+export function applySurveyCorrection(
+  data: SurfaceBody & Pick<EpicArchive, 'jointNames'>,
+  rest: RestShape,
+  detail: Pick<BodyDetail, 'survey'> | undefined,
+  remeasure = true,
+  neckFit?: Readonly<Record<string, number>>,
+): RestShape {
   const config = detail?.survey ?? {}
   if (!neckFit?.length && !neckFit?.width && !Object.values(config).some(Boolean)) return rest
   const {
@@ -43,7 +53,7 @@ export function applySurveyCorrection(data, rest, detail, remeasure = true, neck
     joints = rest.joints.slice()
   const {anchor} = data
   const profile = profileField(data, rest, config)
-  function move(out, i, ax, ay, armJoint = false, joint = false) {
+  function move(out: Float32Array, i: number, ax: number, ay: number, armJoint = false, joint = false): void {
     const x = out[i] * 1000,
       y = out[i + 1] * 1000,
       z = out[i + 2] * 1000

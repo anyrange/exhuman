@@ -1,5 +1,5 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 // AIST 1997–98, young female cohort, page 2. Source columns by AIST ID.
+import type {SurveyItemRow, SurveyTargetOptions, SurveyValues} from '../types/B02.ts'
 export const sources = {
   statistics: 'https://www.airc.aist.go.jp/dhrt/97-98_Statistics.pdf#page=2',
   definitions: 'https://www.airc.aist.go.jp/dhrt/97-98_ListOfMeasurement.pdf',
@@ -56,7 +56,7 @@ const stats = [
   [92, 107, 233.5, 16, 196.4, 257.7, 204.9, 237.3, 255.1],
   [72, 107, 210.8, 16, 160.2, 245, 182, 212.7, 234.1],
 ]
-const items = {
+const items: Record<number, SurveyItemRow> = {
   6: ['age', 'Age', 'unsupported', 'Chronological age is not encoded in a mesh.', 'years'],
   11: ['mass', 'Mass', 'unsupported', 'The model has no density or tissue composition.', 'kg'],
   12: ['height', 'Stature', 'direct', 'Vertical floor-to-crown height in the standing pose.'],
@@ -176,7 +176,7 @@ for (const [id, name] of [
   [91, 'Subscapular'],
   [92, 'Iliac'],
   [72, 'Calf'],
-])
+] as const)
   items[id] = [
     'skinfold' + id,
     name + ' skinfold',
@@ -188,12 +188,13 @@ const raw = stats.map(([id, n, mean, sd, min, max, p5, median, p95]) => {
   const [key, label, status, method, unit = 'mm'] = items[id]
   return {id, key, label, status, method, unit, n, mean, sd, min, max, p5, median, p95}
 })
-const linear = (a, b, t) => a + (b - a) * t
-const percentile = (r, p) => (p < 50 ? linear(r.p5, r.median, (p - 5) / 45) : linear(r.median, r.p95, (p - 50) / 45))
-export function surveyTargets(options = {}) {
+const linear = (a: number, b: number, t: number): number => a + (b - a) * t
+const percentile = (r: {p5: number; median: number; p95: number}, p: number): number =>
+  p < 50 ? linear(r.p5, r.median, (p - 5) / 45) : linear(r.median, r.p95, (p - 50) / 45)
+export function surveyTargets(options: number | SurveyTargetOptions = {}): SurveyValues {
   if (typeof options === 'number') options = {percentile: options}
   const {height = 1540, percentile: p, angles = 'median'} = options
-  const h = raw.find(r => r.id === 12)
+  const h = raw.find(r => r.id === 12)!
   if (p !== undefined && (!Number.isFinite(p) || p < 5 || p > 95))
     throw new RangeError('Percentile must be between 5 and 95')
   if (p === undefined && (!Number.isFinite(height) || height < h.p5 || height > h.p95))

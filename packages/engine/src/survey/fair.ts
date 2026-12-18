@@ -1,16 +1,16 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
+import type {SurfaceBody, TangentRow} from '../types/B02.ts'
 import {smooth, normals} from '../math/mesh.ts'
 
 // Fit a tangent plane by weighting nearby vertices in the undeformed mesh.
 // Keep the tangent coordinates fixed while relaxing changes in curvature.
-const cache = new WeakMap()
-function tangentWeights(data) {
+const cache = new WeakMap<SurfaceBody, TangentRow[]>()
+function tangentWeights(data: SurfaceBody): TangentRow[] {
   const {
     anchor: a,
     topology: {offsets, neighbors},
   } = data
   const n = normals(a, data.triangles)
-  const rows = []
+  const rows: TangentRow[] = []
   for (let i = 0; i < a.length; i += 3) {
     const x = Math.abs(a[i]),
       y = a[i + 1],
@@ -25,15 +25,15 @@ function tangentWeights(data) {
     const shoulder = smooth(1.245, 1.35, y) * smooth(1.49, 1.42, y) * smooth(0.028, 0.092, x) * smooth(0.265, 0.207, x)
     if (!chest && !lower && !shoulder) continue
     const v = i / 3,
-      idx = [],
-      raw = []
+      idx: number[] = [],
+      raw: number[] = []
     let total = 0
     // Mean value coordinates balance irregular triangle sizes.
-    const contributions = new Map()
+    const contributions = new Map<number, number>()
     for (let j = offsets[v]; j < offsets[v + 1]; j += 2) {
       const j0 = neighbors[j] * 3,
         j1 = neighbors[j + 1] * 3
-      function tangent(k) {
+      function tangent(k: number): number[] {
         const dx = a[k] - a[i],
           dy = a[k + 1] - y,
           dz = a[k + 2] - z
@@ -60,7 +60,7 @@ function tangentWeights(data) {
   cache.set(data, rows)
   return rows
 }
-export function fairTorso(data, p, bust, hip, cap) {
+export function fairTorso(data: SurfaceBody, p: Float32Array, bust: number, hip: number, cap: number): void {
   if (!bust && !hip && !cap) return
   const rows = cache.get(data) || tangentWeights(data)
   const source = p.slice()

@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 // Defaults solely for reading older projects with authored section edits.
 export const legacyDetail = {
   length: -48,

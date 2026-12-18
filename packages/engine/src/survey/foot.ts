@@ -1,15 +1,20 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
+import type {NumericArray, Vec3} from '../types/geometry.ts'
+import type {JointPoint, SurveyGroup, SurveyMesh} from '../types/B02.ts'
 import {frame, add, sub, mul, unit, dot, point} from './slices.ts'
-const horizontal = v => [v[0], 0, v[2]]
+const horizontal = (v: NumericArray): Vec3 => [v[0], 0, v[2]]
 const deg = 180 / Math.PI
-export function measureFoot(group, m, J) {
+export function measureFoot(
+  group: SurveyGroup,
+  m: Pick<SurveyMesh, 'positions'>,
+  J: JointPoint,
+): Record<number, number> {
   const p = m.positions
   const second = J('indextoe_02_l'),
     ankle = J('foot_l')
   const aim = unit(horizontal(sub(second, ankle)))
   const transverse = unit([aim[2], 0, -aim[0]])
-  let heel = null,
-    tip = null,
+  let heel: Vec3 | null = null,
+    tip: Vec3 | null = null,
     back = Infinity,
     front = -Infinity
   for (const i of group.vertices) {
@@ -24,12 +29,12 @@ export function measureFoot(group, m, J) {
       tip = q
     }
   }
-  const axis = unit(horizontal(sub(tip, heel)))
-  const f = frame(group, p, heel, axis, transverse)
+  const axis = unit(horizontal(sub(tip!, heel!)))
+  const f = frame(group, p, heel!, axis, transverse)
   const length = Math.max(...f.s)
   const heelSection = f.cut(0.16 * length)
-  const medial = dot(sub(J('bigtoe_01_l'), heel), axis)
-  const lateral = dot(sub(J('littletoe_01_l'), heel), axis)
+  const medial = dot(sub(J('bigtoe_01_l'), heel!), axis)
+  const lateral = dot(sub(J('littletoe_01_l'), heel!), axis)
   let a = medial,
     b = lateral,
     x = Infinity,
@@ -49,7 +54,7 @@ export function measureFoot(group, m, J) {
   const width = y - x,
     slant = a - b
   const normal = add(mul(f.x, slant), mul(axis, width))
-  const ball = frame(group, p, add(heel, add(mul(axis, a), mul(f.x, x))), normal, f.x).cut(0)
+  const ball = frame(group, p, add(heel!, add(mul(axis, a), mul(f.x, x))), normal, f.x).cut(0)
   let inside = Infinity,
     outside = -Infinity
   for (let i = 0; i < f.s.length; i++) {
