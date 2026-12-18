@@ -1,4 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
+import type {MomentumFrameBuffers, MomentumSolveOptions} from '../types/engine.ts'
+import type {Extent, NumericArray} from '../types/geometry.ts'
+import type {MomentumArchive, NumberList, ReadArchiveOptions, RigState} from '../types/B02.ts'
 import {translatePose} from '../posing/translate.ts'
 import {makeFairing} from './creases.ts'
 import {readArchive} from './archive.ts'
@@ -10,7 +12,7 @@ import {configure, normalized} from './parameters.ts'
 import {sculpt} from './shape.ts'
 export {controls, defaults, presets, poses} from './parameters.ts'
 
-function expand(src, indices, out, scale = 1, dy = 0) {
+function expand(src: NumericArray, indices: NumericArray, out: Float32Array, scale = 1, dy = 0): void {
   for (let j = 0, i = 0; j < indices.length; j++, i += 3) {
     const k = 3 * indices[j]
     out[i] = src[k] * scale
@@ -18,7 +20,7 @@ function expand(src, indices, out, scale = 1, dy = 0) {
     out[i + 2] = src[k + 2] * scale
   }
 }
-function normals(v, tri, n) {
+function normals(v: NumericArray, tri: NumericArray, n: Float32Array): void {
   n.fill(0)
   for (let i = 0; i < tri.length; i += 3) {
     const a = tri[i] * 3,
@@ -50,7 +52,7 @@ function normals(v, tri, n) {
     n[i + 2] *= k
   }
 }
-function bounds(v, crownOnly = false, base = v) {
+function bounds(v: NumericArray, crownOnly = false, base: NumericArray = v): Extent {
   let min = Infinity,
     max = -Infinity
   for (let i = 1; i < v.length; i += 3) {
@@ -60,7 +62,7 @@ function bounds(v, crownOnly = false, base = v) {
   }
   return [min, max]
 }
-function resultBuffers(count) {
+function resultBuffers(count: number): MomentumFrameBuffers {
   return {
     positions: new Float32Array(3 * count),
     normals: new Float32Array(3 * count),
@@ -76,12 +78,19 @@ function resultBuffers(count) {
     parameters: new Float32Array(204),
   }
 }
-function storeState(input, j, r, s, scale, dy) {
+function storeState(
+  input: RigState,
+  j: Float32Array,
+  r: Float32Array,
+  s: Float32Array,
+  scale: number,
+  dy: number,
+): void {
   for (let i = 0; i < 127 * 3; i++) j[i] = input.joints[i] * scale + (i % 3 === 1 ? dy : 0)
   r.set(input.rotations)
   s.set(input.scales)
 }
-function checkCoefficients(values, length, name, partial = false) {
+function checkCoefficients(values: NumericArray, length: number, name: string, partial = false): void {
   if (
     (!Array.isArray(values) && !ArrayBuffer.isView(values)) ||
     !Number.isInteger(values?.length) ||
@@ -94,7 +103,7 @@ function checkCoefficients(values, length, name, partial = false) {
   }
 }
 
-function createBody(data) {
+function createBody(data: MomentumArchive) {
   const {indices, base, baseIndex, uv, parents, jointNames, parameterNames, limits} = data
   const vertexCount = baseIndex.length
   const anchor = new Float32Array(vertexCount * 3)
@@ -117,7 +126,7 @@ function createBody(data) {
   regions.toenails = Float32Array.from(baseIndex, i => forefoot.nail[i])
   const landmarks = makeLandmarks(anchor)
   const rigControls = describeRig(data)
-  const sole = []
+  const sole: number[] = []
   for (let i = 0; i < base.length; i += 3) if (base[i + 1] < 2) sole.push(i)
   const state = createRig(data)
   const {alignLips, fair} = makeFairing(data, weldedIndices)
@@ -128,10 +137,16 @@ function createBody(data) {
     rest = new Float32Array(base.length),
     v = new Float32Array(base.length),
     n = new Float32Array(base.length)
-  let cache = null,
+  let cache: string | null = null,
     scale = 1,
     floor = 0
-  const finish = (positions, rig, scale, dy, computeNormals = true) => {
+  const finish = (
+    positions: Float32Array,
+    rig: RigState,
+    scale: number,
+    dy: number,
+    computeNormals = true,
+  ): MomentumFrameBuffers => {
     expand(positions, baseIndex, m.positions, scale, dy)
     if (computeNormals) {
       normals(positions, weldedIndices, n)
@@ -141,11 +156,11 @@ function createBody(data) {
     return m
   }
   function evaluateRaw(
-    identity = new Float32Array(45),
-    parameters = new Float32Array(204),
-    expressions,
+    identity: NumericArray = new Float32Array(45),
+    parameters: NumericArray = new Float32Array(204),
+    expressions?: NumericArray,
     correctives = true,
-  ) {
+  ): MomentumFrameBuffers {
     checkCoefficients(identity, 45, 'identity')
     checkCoefficients(parameters, 204, 'model')
     if (expressions) checkCoefficients(expressions, 72, 'face')
@@ -164,7 +179,7 @@ function createBody(data) {
     return finish(v, state.posed, 0.01, 0)
   }
   function evaluate(
-    values,
+    values: Readonly<Record<string, number>>,
     pose = 'a',
     {
       correctives = true,
@@ -175,13 +190,13 @@ function createBody(data) {
       posePreview,
       identityDelta,
       computeNormals = true,
-    } = {},
-  ) {
+    }: MomentumSolveOptions = {},
+  ): MomentumFrameBuffers {
     if (expressions) checkCoefficients(expressions, 72, 'face')
     if (identityDelta) checkCoefficients(identityDelta, 45, 'identity')
     if (poseDeltas) {
       checkCoefficients(poseDeltas, 130, 'pose', true)
-      if (!poseDeltas.some(Boolean)) poseDeltas = undefined
+      if (!(poseDeltas as NumberList).some(Boolean)) poseDeltas = undefined
     }
     const u = normalized(values)
     const headScale = 1 + 0.123 * u.headSize
@@ -244,7 +259,7 @@ function createBody(data) {
       const roll = Math.abs(angle) > 0.00015 ? angle : 0
       if (posePreview) posePreview.roll = roll
       m.parameters[5] += roll
-    } else if (balance) m.parameters[5] += posePreview.roll
+    } else if (balance) m.parameters[5] += posePreview!.roll!
     // Keep all bone weights during interaction. Evaluate the full neural
     // corrective surface and crease smoothing once at the end of the drag.
     const refine = correctives && !posePreview
@@ -275,7 +290,7 @@ function createBody(data) {
   }
 }
 
-export async function loadBody(options = {}) {
+export async function loadBody(options: ReadArchiveOptions = {}): Promise<ReturnType<typeof createBody>> {
   const data = await readArchive(options)
   const body = createBody(data)
   options.onProgress?.(1)

@@ -1,8 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 // JS evaluation of the Momentum Human Rig v1.2.2 (Meta Platforms, Apache-2.0).
 // This port uses sparse rows, reduced-precision direction vectors, and an affine
 // skinning palette. The raw solver operates in centimetres to match MHR units.
-function states() {
+import type {NumericArray, Vec3} from '../types/geometry.ts'
+import type {JointAngles} from '../types/state.ts'
+import type {MomentumArchive, MomentumRig, RigState} from '../types/B02.ts'
+function states(): RigState {
   return {
     joints: new Float64Array(127 * 3),
     rotations: new Float64Array(127 * 4),
@@ -10,7 +12,18 @@ function states() {
   }
 }
 
-function mulQ(a, b, c, d, x, y, z, w, r, i) {
+function mulQ(
+  a: number,
+  b: number,
+  c: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  r: Float64Array,
+  i: number,
+): void {
   const s = d * x + a * w + b * z - c * y,
     t = d * y - a * z + b * w + c * x,
     u = d * z + a * y - b * x + c * w,
@@ -22,7 +35,16 @@ function mulQ(a, b, c, d, x, y, z, w, r, i) {
   r[i + 3] = v * norm
 }
 
-function jointState(archive, params, state, features, local, headScale, angles, poseEuler) {
+function jointState(
+  archive: MomentumArchive,
+  params: NumericArray,
+  state: RigState,
+  features: Float64Array | null,
+  local: Float64Array,
+  headScale: number,
+  angles: JointAngles | null | undefined,
+  poseEuler: Float64Array | null | undefined,
+): void {
   const {joints, rotations: r, scales} = state
   const {paramData, paramRow, paramCol, preRot, parents, offset} = archive
   local.fill(0)
@@ -37,7 +59,7 @@ function jointState(archive, params, state, features, local, headScale, angles, 
     const x = offset[k] + local[i],
       y = offset[k + 1] + local[i + 1],
       z = offset[k + 2] + local[i + 2]
-    const manual = angles?.[archive.jointNames[j]]
+    const manual = angles?.[archive.jointNames[j]] as Vec3 | undefined
     if (manual) for (let c = 0; c < 3; c++) local[i + 3 + c] += (manual[c] * Math.PI) / 180
     if (poseEuler) for (let c = 0; c < 3; c++) poseEuler[k + c] = local[i + 3 + c]
     const ax = local[i + 3],
@@ -103,7 +125,7 @@ function jointState(archive, params, state, features, local, headScale, angles, 
   }
 }
 
-function palette(state, inv, M) {
+function palette(state: RigState, inv: NumericArray, M: Float64Array): void {
   const {joints, rotations: r, scales} = state
   for (let j = 0; j < 127; j++) {
     const i = j * 8,
@@ -142,11 +164,14 @@ function palette(state, inv, M) {
   }
 }
 
-function packed(data, key) {
-  const ranges = data[key + 'Ranges'],
-    offsets = data[key + 'Offsets'],
-    scales = data[key + 'Scales'],
-    values = data[key + 'Data']
+function packed(
+  data: MomentumArchive,
+  key: 'shapes' | 'pose',
+): (coefficients: NumericArray, out: Float32Array, from?: number) => void {
+  const ranges = data[key + 'Ranges'] as NumericArray,
+    offsets = data[key + 'Offsets'] as NumericArray,
+    scales = data[key + 'Scales'] as NumericArray,
+    values = data[key + 'Data'] as NumericArray
   const start = new Uint32Array(scales.length)
   let p = 0
   for (let j = 0; j < scales.length; j++) {
@@ -154,7 +179,7 @@ function packed(data, key) {
     for (let i = offsets[j]; i < offsets[j + 1]; i += 2) p += ranges[i + 1] - ranges[i]
   }
   if (p !== values.length) throw new Error('Unexpected packed vector length')
-  return function apply(coefficients, out, from = 0) {
+  return function apply(coefficients: NumericArray, out: Float32Array, from = 0): void {
     for (let row = 0; row < coefficients.length; row++) {
       const c = coefficients[row]
       if (!c) continue
@@ -169,7 +194,7 @@ function packed(data, key) {
   }
 }
 
-export function createRig(data) {
+export function createRig(data: MomentumArchive): MomentumRig {
   const {base, weights, jointIds, inverse, nnRow, nnCol, nnData} = data
   const M = new Float64Array(127 * 12),
     local = new Float64Array(127 * 7)
@@ -183,7 +208,7 @@ export function createRig(data) {
   const identityMesh = new Float32Array(base.length),
     lastIdentity = new Float32Array(45)
   identityMesh.set(base)
-  function blend(identity, expression, output) {
+  function blend(identity: NumericArray, expression: NumericArray | undefined, output: Float32Array): void {
     // The 45 identity components are independent of movement and expression.
     let dirty = false
     for (let i = 0; i < 45; i++)
@@ -199,7 +224,14 @@ export function createRig(data) {
     output.set(identityMesh)
     if (expression) applyShapes(expression, output, 45)
   }
-  function state(params, rig, correctives = false, headScale = 1, angles, poseEuler) {
+  function state(
+    params: NumericArray,
+    rig: RigState,
+    correctives = false,
+    headScale = 1,
+    angles?: JointAngles | null,
+    poseEuler?: Float64Array,
+  ): void {
     jointState(data, params, rig, correctives ? features : null, local, headScale, angles, poseEuler)
     if (correctives) {
       hidden.fill(0)
@@ -207,7 +239,13 @@ export function createRig(data) {
       for (let i = 0; i < hidden.length; i++) if (hidden[i] < 0) hidden[i] = 0
     }
   }
-  function skin(state, input, out, correctives = false, override = null) {
+  function skin(
+    state: RigState,
+    input: Float32Array,
+    out: Float32Array,
+    correctives = false,
+    override: NumericArray | null = null,
+  ): void {
     if (correctives) {
       corrected.set(input)
       applyPose(hidden, corrected)

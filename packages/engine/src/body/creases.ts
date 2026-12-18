@@ -1,16 +1,23 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
+import type {NumericArray} from '../types/geometry.ts'
+import type {MomentumArchive} from '../types/B02.ts'
 import {smooth} from './regions.ts'
 
 // The high-resolution MHR scan has compressible creases on its canonical
 // mesh. A fairing pass works on the welded topology before any UV seams are
 // reintroduced, to avoid little folds when an arm rotates towards the ribs.
-export function makeFairing({base, weights, jointIds}, triangles) {
+export function makeFairing(
+  {base, weights, jointIds}: Pick<MomentumArchive, 'base' | 'weights' | 'jointIds'>,
+  triangles: NumericArray,
+): {
+  alignLips: (shape: Float32Array) => void
+  fair: (vertices: Float32Array, params: NumericArray, passes?: number) => void
+} {
   const n = base.length / 3
   const mask = new Float32Array(n),
     fold = new Float32Array(n)
-  const active = [],
-    lipShift = []
-  const bell = (v, r) => smooth(1, 0.38, Math.abs(v) / r)
+  const active: number[] = [],
+    lipShift: [i: number, shift: number][] = []
+  const bell = (v: number, r: number): number => smooth(1, 0.38, Math.abs(v) / r)
   for (let i = 0; i < n; i++) {
     const x = Math.abs(base[3 * i]),
       y = base[3 * i + 1],
@@ -35,24 +42,24 @@ export function makeFairing({base, weights, jointIds}, triangles) {
     mask[i] = w
     active.push(i)
   }
-  const links = Array.from({length: n}, (_, i) => (mask[i] ? [] : null))
+  const links = Array.from({length: n}, (_, i): number[] | null => (mask[i] ? [] : null))
   for (let i = 0; i < triangles.length; i += 3) {
     for (let j = 0; j < 3; j++) {
       const a = triangles[i + j]
-      if (mask[a]) links[a].push(triangles[i + ((j + 1) % 3)] * 3)
+      if (mask[a]) links[a]!.push(triangles[i + ((j + 1) % 3)] * 3)
     }
   }
   const indices = Int32Array.from(active, i => 3 * i)
-  const coords = Int32Array.from(active.flatMap(i => links[i]))
+  const coords = Int32Array.from(active.flatMap(i => links[i]!))
   const offsets = new Int32Array(active.length + 1)
   const blends = Float32Array.from(active, i => mask[i])
   const articulated = active.flatMap((v, i) => (fold[v] ? [[i, fold[v]]] : []))
-  for (let i = 0; i < active.length; i++) offsets[i + 1] = offsets[i] + links[active[i]].length
+  for (let i = 0; i < active.length; i++) offsets[i + 1] = offsets[i] + links[active[i]]!.length
   const temp = new Float32Array(3 * active.length)
-  function alignLips(shape) {
+  function alignLips(shape: Float32Array): void {
     for (const [i, v] of lipShift) shape[i] += v
   }
-  function fair(vertices, params, passes = 18) {
+  function fair(vertices: Float32Array, params: NumericArray, passes = 18): void {
     // Compression starts at the hip and popliteal folds only under flexion.
     for (const [i, k] of articulated) {
       const flex =

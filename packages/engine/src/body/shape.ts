@@ -1,7 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
+import type {NumericArray} from '../types/geometry.ts'
+import type {BodyAmounts} from '../types/B02.ts'
 import {smooth} from './regions.ts'
 
-const bell = (x, c, r) => smooth(r, 0, Math.abs(x - c))
+const bell = (x: number, c: number, r: number): number => smooth(r, 0, Math.abs(x - c))
 
 // axisX and axisZ locate the centre of each leg cross section in centimetres.
 // Samples start at y = 2 cm and repeat every 3 cm.
@@ -19,7 +20,7 @@ const longCalf = [
   0, 0, 4.8, 8.4, 9.2, 0.1, -6.2, -7.6, -6.2, -4.1, -1.4, 1, 2.5, 4.5, 6.5, 5.1, -1.1, -7.2, -6.1, -2.6, 0.9, 3.1, 4.4,
   2.5, 0.1, 0, 0, 0, 0, 0, 0, 0,
 ]
-function cubic(ring, y) {
+function cubic(ring: number[], y: number): number {
   const s = Math.max(1, Math.min((y - 2) / 3, ring.length - 2.001)),
     k = Math.floor(s),
     t = s - k
@@ -32,7 +33,12 @@ function cubic(ring, y) {
 
 // Local shape edits follow the anatomical axes of limbs. Applied in bind space
 // after identity reconstruction and before MHR correctives and skinning.
-export function sculpt(v, base, regions, u) {
+export function sculpt(
+  v: Float32Array,
+  base: NumericArray,
+  regions: Readonly<Record<string, Float32Array>>,
+  u: BodyAmounts,
+): void {
   const {muscle: M, frame: F} = u
   const calfFit = smooth(0.05, 0.68, -u.thighLength) * smooth(0.05, 0.79, u.legLength)
   for (let i = 0, j = 0; i < v.length; i += 3, j++) {
