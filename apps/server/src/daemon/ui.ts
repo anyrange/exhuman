@@ -127,7 +127,16 @@ function uiFile(pathname: string): {dist: string; rel: string; flag: string} | n
 /** Serve the built UIs: / and /assets/*, and everything below /next/. Returns false for any other path. */
 export async function serveUi(req: IncomingMessage, res: ServerResponse, pathname: string): Promise<boolean> {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false
-  const ui = uiFile(pathname)
+  let ui: ReturnType<typeof uiFile>
+  try {
+    ui = uiFile(pathname)
+  } catch (error) {
+    // decodeURIComponent on a broken escape such as %E0%A4%A: the client's mistake.
+    if (!(error instanceof URIError)) throw error
+    res.writeHead(400, {'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store'})
+    res.end('Bad request: the path has a malformed percent escape.')
+    return true
+  }
   if (!ui) return false
   const {dist, rel} = ui
   const file = join(dist, rel)

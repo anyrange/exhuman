@@ -75,3 +75,12 @@ test('the new UI lives below /next/ and never serves a file outside its build', 
     assert.equal((await ask(other)).served, false, other)
   assert.equal((await ask('/next/', 'POST')).served, false)
 })
+
+test('a path with a broken percent escape is a bad request, not a server error', async () => {
+  for (const pathname of ['/next/%E0%A4%A', '/next/assets/%E0%A4%A.js', '/assets/%E0%A4%A.js']) {
+    let status = 0
+    const res = {writeHead: (code: number) => (status = code), end: () => {}} as any
+    assert.equal(await ui.serveUi({method: 'GET', headers: {}} as any, res, pathname), true, pathname)
+    assert.equal(status, 400, pathname)
+  }
+})
