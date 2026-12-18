@@ -2,25 +2,32 @@
 // Prove that a mechanical change (a move, a reformat, a types-only port) changed no code.
 //
 //   node scripts/equivalence/run.mjs --commit REF            that commit against its parent
+//   node scripts/equivalence/run.mjs --mode NAME             a mode from config.json (see the README)
 //   node scripts/equivalence/run.mjs [--base REF] [--head REF] [files...]
 //
 // Options: --map FILE, --new a,b (files that are expected to have no original),
-// --gone a,b (originals that are expected to have no port), --json.
+// --gone a,b (originals that are expected to have no port), --config FILE, --if-changed,
+// --json.
 //
-// The originals come from --base, else EXH_EQUIV_BASE, else the merge base with
-// origin/main. The ports come from --head, else the working tree. With no files given,
-// every code file that differs between the two is checked. `map` in config.json (or --map)
-// says where original paths moved to; paths it does not name are expected in place.
+// The originals come from --base, else the mode's base, else EXH_EQUIV_BASE, else the merge
+// base with origin/main. The ports come from --head, else the mode's head, else the working
+// tree. With no files given, every code file that differs between the two is checked (within
+// the mode's scope). `map` in config.json (or --map, or the mode's map) says where original
+// paths moved to; paths it does not name are expected in place.
 //
 // It fails when a pair differs, a port has no original, an original has no port, or there
-// is nothing to compare: a run that checked nothing proves nothing.
+// is nothing to compare: a run that checked nothing proves nothing. --if-changed turns the
+// last case into a pass when nothing at all differs within the scope (for CI on changes that
+// do not touch the ported files).
 import {execFileSync, spawnSync} from 'node:child_process'
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {createRequire, stripTypeScriptTypes} from 'node:module'
 import {tmpdir} from 'node:os'
 import {dirname, join, relative, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
 
+process.removeAllListeners('warning') // stripTypeScriptTypes is "experimental" on some Node lines
 const here = dirname(fileURLToPath(import.meta.url))
 const root = process.env.EXH_EQUIV_ROOT ? resolve(process.env.EXH_EQUIV_ROOT) : resolve(here, '../..')
 
@@ -37,9 +44,12 @@ const {values: options, positionals} = (() => {
         base: {type: 'string'},
         head: {type: 'string'},
         commit: {type: 'string'},
+        mode: {type: 'string'},
+        config: {type: 'string'},
         map: {type: 'string'},
         new: {type: 'string', default: ''},
         gone: {type: 'string', default: ''},
+        'if-changed': {type: 'boolean', default: false},
         json: {type: 'boolean', default: false},
       },
     })
@@ -48,6 +58,12 @@ const {values: options, positionals} = (() => {
   }
 })()
 if (options.commit && (options.base || options.head)) fail('use --commit or --base/--head, not both', 2)
+if (options.commit && options.mode) fail('use --commit or --mode, not both', 2)
+
+const config = JSON.parse(readFileSync(options.config ? resolve(options.config) : join(here, 'config.json'), 'utf8'))
+const mode = options.mode ? config.modes?.[options.mode] : {}
+if (!mode)
+  fail(`no mode ${options.mode} in the config; modes: ${Object.keys(config.modes ?? {}).join(', ') || 'none'}`, 2)
 
 const git = (...args) => {
   const result = spawnSync('git', args, {cwd: root, encoding: 'buffer', maxBuffer: 1 << 28})
@@ -61,14 +77,20 @@ const commit = ref => {
     return undefined
   }
 }
+const missing = (ref, what) =>
+  fail(
+    `no commit ${ref}${what ? ` (${what})` : ''}. ` +
+      'A shallow clone has no history: fetch it (git fetch --unshallow, or fetch-depth: 0 in CI)',
+    2,
+  )
 
-const head = options.commit ?? options.head
-if (head && !commit(head)) fail(`no commit ${head}`, 2)
+const head = options.commit ?? options.head ?? mode.head
+if (head && !commit(head)) missing(head, options.mode && !options.head ? `head of mode ${options.mode}` : '')
 let base
 if (options.commit) base = commit(`${options.commit}^`) ?? fail(`${options.commit} has no parent`, 2)
 else {
-  const named = options.base || process.env.EXH_EQUIV_BASE
-  if (named) base = commit(named) ?? fail(`no commit ${named}`, 2)
+  const named = options.base || mode.base || process.env.EXH_EQUIV_BASE
+  if (named) base = commit(named) ?? missing(named, options.mode && !options.base ? `base of mode ${options.mode}` : '')
   else {
     if (!commit('origin/main')) fail('there is no origin/main; pass --base REF or --commit REF', 2)
     base = git('merge-base', 'origin/main', head ?? 'HEAD')
@@ -76,12 +98,19 @@ else {
       .trim()
   }
 }
-const label = `${base.slice(0, 9)}..${head ?? 'working tree'}`
+const label = `${base.slice(0, 9)}..${head ? head.slice(0, 9) : 'working tree'}`
 
-const {map} = options.map ? {map: JSON.parse(readFileSync(resolve(options.map), 'utf8'))} : readConfig()
-function readConfig() {
-  return JSON.parse(readFileSync(join(here, 'config.json'), 'utf8'))
-}
+const map = options.map
+  ? JSON.parse(readFileSync(resolve(options.map), 'utf8'))
+  : {...(mode.map ?? config.map), served: config.served ?? {}}
+/** Declared literal rewrites: inline, or the `literals` of a JSON file in the repository. */
+const literals =
+  typeof mode.literals === 'string'
+    ? JSON.parse(readFileSync(join(root, mode.literals), 'utf8')).literals
+    : (mode.literals ?? {})
+const scope = mode.scope ?? []
+const inScope = path => !scope.length || scope.some(prefix => path.startsWith(prefix))
+const typesOnlyNew = mode.newTypesOnly ?? []
 const list = text => new Set(text.split(',').filter(Boolean))
 const expectedNew = list(options.new)
 const expectedGone = list(options.gone)
@@ -133,10 +162,14 @@ if (positionals.length) {
   }
 } else {
   const range = head ? [base, head] : [base]
-  const changed = new Set(lines(git('diff', '-z', '--no-renames', '--name-only', ...range)))
-  if (!head) for (const path of after) if (!before.has(path)) changed.add(path)
+  const changed = new Set(lines(git('diff', '-z', '--no-renames', '--name-only', ...range)).filter(inScope))
+  if (!head) for (const path of after) if (!before.has(path) && inScope(path)) changed.add(path)
   ports = [...after].filter(path => changed.has(path) && isCode(path))
   gone = [...before].filter(path => changed.has(path) && isCode(path) && !after.has(path) && !portOf(path))
+  if (!changed.size && options['if-changed']) {
+    console.error(`equivalence: PASS, nothing ${scope.length ? `in ${scope.join(', ')} ` : ''}differs in ${label}`)
+    process.exit(0)
+  }
 }
 
 const work = mkdtempSync(join(tmpdir(), 'exh-equivalence-'))
@@ -146,17 +179,64 @@ const put = (side, path, bytes) => {
   mkdirSync(dirname(file), {recursive: true})
   writeFileSync(file, bytes)
 }
+/** The contents of many files at one commit, read by one `git cat-file --batch`. */
+function show(ref, paths) {
+  const input = paths.map(path => `${ref}:${path}\n`).join('')
+  const result = spawnSync('git', ['cat-file', '--batch'], {cwd: root, input, maxBuffer: 1 << 30})
+  if (result.status !== 0) throw new Error(`git cat-file: ${result.stderr.toString().trim()}`)
+  const out = result.stdout
+  const files = new Map()
+  let at = 0
+  for (const path of paths) {
+    const end = out.indexOf(10, at)
+    const header = out.subarray(at, end).toString()
+    const size = Number(/^\S+ blob (\d+)$/.exec(header)?.[1] ?? NaN)
+    if (!Number.isInteger(size)) throw new Error(`git cat-file ${ref}:${path}: ${header}`)
+    files.set(path, out.subarray(end + 1, end + 1 + size))
+    at = end + 1 + size + 1
+  }
+  return files
+}
+const portFiles = head ? show(head, ports) : null
+const read = port => (portFiles ? portFiles.get(port) : readFileSync(join(root, port)))
+
+// A new file under newTypesOnly passes when nothing of it survives type stripping
+// (declarations, type exports and `import type` only): it adds no code.
+const acorn = createRequire(import.meta.url)('acorn')
+function typesOnly(port) {
+  if (!/\.[mc]?ts$/.test(port) || !typesOnlyNew.some(prefix => port.startsWith(prefix))) return false
+  try {
+    const js = stripTypeScriptTypes(read(port).toString(), {mode: 'strip'})
+    const program = acorn.parse(js, {ecmaVersion: 'latest', sourceType: 'module'})
+    return program.body.every(
+      node =>
+        node.type === 'EmptyStatement' ||
+        (node.type === 'ExportNamedDeclaration' && !node.declaration && !node.source && !node.specifiers.length),
+    )
+  } catch {
+    return false
+  }
+}
+
 const pairs = []
 const orphans = []
+const declarations = []
 for (const port of ports) {
   const original = originalOf(port)
   if (!original) {
-    orphans.push(port)
+    if (typesOnly(port)) declarations.push(port)
+    else orphans.push(port)
     continue
   }
-  put('orig', original, git('show', `${base}:${original}`))
-  put('port', port, head ? git('show', `${head}:${port}`) : readFileSync(join(root, port)))
   pairs.push([original, port])
+}
+const originals = show(
+  base,
+  pairs.map(([original]) => original),
+)
+for (const [original, port] of pairs) {
+  put('orig', original, originals.get(original))
+  put('port', port, read(port))
 }
 
 const problems = []
@@ -170,17 +250,34 @@ const report = (files, expected, text) => {
 }
 report(orphans, expectedNew, `no original at ${base.slice(0, 9)}`)
 report(gone, expectedGone, `in ${base.slice(0, 9)} but with no port`)
+if (declarations.length)
+  console.error(`equivalence: ${declarations.length} new file(s) with types only:\n  ${declarations.join('\n  ')}`)
+
+// Every declared literal rewrite must belong to a checked file (the checker then makes sure it applied).
+const pairLiterals = {}
+for (const [original, port] of pairs) {
+  const rules = literals[port] ?? literals[original]
+  if (rules) pairLiterals[port] = rules
+}
+const stale = Object.keys(literals).filter(path => !pairs.some(pair => pair.includes(path)))
+if (stale.length && !positionals.length) {
+  problems.push(`${stale.length} file(s) with declared literal rewrites were not checked`)
+  console.error(`equivalence: declared literal rewrites for files that were not checked:\n  ${stale.join('\n  ')}`)
+}
 
 if (!pairs.length) {
-  problems.push(
-    `nothing to compare in ${label}. Pass --commit REF for one mechanical commit, --base REF for a range, or the files to check`,
-  )
+  if (!declarations.length && !orphans.length && !gone.length)
+    problems.push(
+      `nothing to compare in ${label}. Pass --commit REF for one mechanical commit, --base REF for a range, or the files to check`,
+    )
 } else {
-  console.error(`equivalence: ${pairs.length} pair(s) in ${label}`)
+  console.error(`equivalence: ${pairs.length} pair(s) in ${label}${scope.length ? ` within ${scope.join(', ')}` : ''}`)
   writeFileSync(join(work, 'pairs.json'), JSON.stringify(pairs))
   writeFileSync(join(work, 'map.json'), JSON.stringify(map))
+  writeFileSync(join(work, 'literals.json'), JSON.stringify(pairLiterals))
   const checker = [join(here, 'check-equivalence.mjs'), '--pairs', join(work, 'pairs.json')]
-  checker.push('--map', join(work, 'map.json'), '--orig-root', join(work, 'orig'), '--port-root', join(work, 'port'))
+  checker.push('--map', join(work, 'map.json'), '--literals', join(work, 'literals.json'))
+  checker.push('--orig-root', join(work, 'orig'), '--port-root', join(work, 'port'))
   if (options.json) checker.push('--json')
   try {
     process.stdout.write(
@@ -192,4 +289,9 @@ if (!pairs.length) {
   }
 }
 if (problems.length) fail(`FAIL: ${problems.join('; ')}`)
-console.error(`equivalence: PASS, ${pairs.length} pair(s) are equivalent`)
+const declared = Object.keys(pairLiterals).length
+console.error(
+  `equivalence: PASS, ${pairs.length} pair(s) are equivalent` +
+    (declared ? `, ${declared} of them with declared literal rewrites` : '') +
+    (declarations.length ? `; ${declarations.length} new file(s) hold types only` : ''),
+)

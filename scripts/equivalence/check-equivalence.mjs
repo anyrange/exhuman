@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Type-only port equivalence checker.
 //
-//   node check-equivalence.mjs --pairs pairs.json [--map map.json] [--json]
+//   node check-equivalence.mjs --pairs pairs.json [--map map.json] [--literals literals.json] [--json]
 //   node check-equivalence.mjs <orig.js> <port.ts> [--orig-root DIR --port-root DIR] [--map map.json]
 //
 // Usually run through run.mjs, which takes the originals from a git ref.
@@ -15,9 +15,15 @@
 //   * JSX is compiled to calls, and text children are compared joined;
 //   * module specifiers, which are compared as canonical module ids: relative
 //     specifiers are resolved against each file's own location (bare and
-//     root-absolute specifiers are compared verbatim), the extension
-//     (.js/.mjs/.jsx/.ts/.mts/.tsx) is dropped, and the original id is passed
-//     through the map (exact entries first, then longest prefix) before comparing.
+//     root-absolute specifiers are compared verbatim unless the map's `served` names
+//     their URL prefix), the extension (.js/.mjs/.jsx/.ts/.mts/.tsx) is dropped, and
+//     the original id is passed through the map (exact entries first, then longest
+//     prefix) before comparing.
+// Declared literal rewrites (--literals: {portPath: [[from, to], ...]}) are applied to the
+// original's string literals, template chunks and regular expressions before comparing:
+// path strings that are not specifiers but must follow a rename (code evaluated in a page,
+// a file a test reads). Each declared rewrite must apply at least once, so a stale or wrong
+// declaration fails instead of hiding a difference.
 // Anything else — a changed operator, a reordered statement, an added guard, a
 // renamed binding, an import of a type that survives stripping — is reported with
 // the first differing AST path and both source lines.
@@ -46,23 +52,33 @@ const flag = name => {
   return false
 }
 const mapFile = opt('--map'),
-  pairsFile = opt('--pairs')
+  pairsFile = opt('--pairs'),
+  literalsFile = opt('--literals')
 const origRoot = resolve(opt('--orig-root', '.')),
   portRoot = resolve(opt('--port-root', '.'))
 const asJson = flag('--json')
 const map = mapFile ? JSON.parse(readFileSync(mapFile, 'utf8')) : {}
 const exact = map.modules ?? {},
   prefixes = Object.entries(map.prefixes ?? {}).sort((a, b) => b[0].length - a[0].length)
+// URL prefixes a dev server maps to repository folders: {"/src/": "packages/engine/src/"}.
+const served = Object.entries(map.served ?? {}).sort((a, b) => b[0].length - a[0].length)
+const literals = literalsFile ? JSON.parse(readFileSync(literalsFile, 'utf8')) : {}
 
 const EXT = /\.(?:[mc]?[jt]sx?)$/
 function canonical(spec, file, root, side) {
   if (typeof spec !== 'string') return spec
   const [path, query] = spec.split('?')
   // Bare packages and root-absolute URLs ('/src/x.js', served by the dev server from
-  // its own root, not this repository's) are compared verbatim.
-  if (!path.startsWith('.')) return spec
-  const abs = resolve(dirname(file), path)
-  let id = relative(root, abs).split('\\').join('/').replace(EXT, '')
+  // its own root, not this repository's) are compared verbatim, unless the map says
+  // which repository folder serves the URL prefix.
+  const server = path.startsWith('/') && served.find(([prefix]) => path.startsWith(prefix))
+  if (!path.startsWith('.') && !server) return spec
+  let id = server
+    ? (server[1] + path.slice(server[0].length)).replace(EXT, '')
+    : relative(root, resolve(dirname(file), path))
+        .split('\\')
+        .join('/')
+        .replace(EXT, '')
   if (side === 'orig') {
     if (exact[id]) id = exact[id]
     else
@@ -101,15 +117,26 @@ function joinText(children) {
 }
 
 const DROP = new Set(['start', 'end', 'loc', 'range', 'raw', 'sourceType'])
+/** The original's text with the declared literal rewrites applied (counted per rule). */
+function rewrite(text, ctx) {
+  if (!ctx.rules || typeof text !== 'string') return text
+  for (const rule of ctx.rules) {
+    if (!text.includes(rule.from)) continue
+    text = text.split(rule.from).join(rule.to)
+    rule.applied++
+  }
+  return text
+}
 function normalise(node, ctx) {
   if (Array.isArray(node)) return node.map(n => normalise(n, ctx))
   if (!node || typeof node !== 'object') return node
   if (node.type === 'Literal') {
-    if (node.regex) return {type: 'Literal', regex: node.regex.pattern + '/' + node.regex.flags}
+    if (node.regex) return {type: 'Literal', regex: rewrite(node.regex.pattern, ctx) + '/' + node.regex.flags}
     if (node.bigint !== undefined) return {type: 'Literal', bigint: node.bigint}
-    return {type: 'Literal', value: node.value}
+    return {type: 'Literal', value: rewrite(node.value, ctx)}
   }
-  if (node.type === 'TemplateElement') return {type: 'TemplateElement', cooked: node.value.cooked, tail: node.tail}
+  if (node.type === 'TemplateElement')
+    return {type: 'TemplateElement', cooked: rewrite(node.value.cooked, ctx), tail: node.tail}
   // Whether jsx or jsxs is imported only follows from the number of children.
   if (ctx.jsx && node.type === 'ImportDeclaration' && node.source.value === 'react/jsx-runtime')
     node.specifiers = node.specifiers.filter(s => !/^jsxs?$/.test(s.imported?.name))
@@ -237,7 +264,7 @@ function firstDiff(a, b, na, nb, path = '$') {
   return {path, a, b, reason: 'node differs: ' + (na?.type ?? typeof na) + ' vs ' + (nb?.type ?? typeof nb)}
 }
 
-export function checkPair(origPath, portPath) {
+export function checkPair(origPath, portPath, declared = []) {
   const origCode = readFileSync(origPath, 'utf8'),
     portCode = readFileSync(portPath, 'utf8')
   const jsx = /\.[jt]sx$/.test(portPath) || /\.[jt]sx$/.test(origPath)
@@ -267,8 +294,17 @@ export function checkPair(origPath, portPath) {
   } catch (e) {
     return {ok: false, port: portPath, reason: 'stripped port does not parse: ' + e.message}
   }
-  const na = normalise(A, {file: origPath, root: origRoot, side: 'orig', jsx})
+  const rules = declared.map(([from, to]) => ({from, to, applied: 0}))
+  const na = normalise(A, {file: origPath, root: origRoot, side: 'orig', jsx, rules})
   const nb = normalise(B, {file: portPath, root: portRoot, side: 'port', jsx})
+  const unused = rules.filter(rule => !rule.applied)
+  if (unused.length)
+    return {
+      ok: false,
+      orig: origPath,
+      port: portPath,
+      reason: 'declared literal rewrite did not apply: ' + unused.map(rule => JSON.stringify(rule.from)).join(', '),
+    }
   const d = firstDiff(A, B, na, nb)
   // type-annotation metrics (cheap regex; the TS AST is not needed for a budget signal)
   const metrics = {
@@ -279,7 +315,7 @@ export function checkPair(origPath, portPath) {
     nonNull: (portCode.match(/[\w\])]!(?=[.[)\s,;]|$)/gm) || []).length,
     suppress: (portCode.match(/@ts-(ignore|expect-error|nocheck)/g) || []).length,
   }
-  if (!d) return {ok: true, orig: origPath, port: portPath, metrics}
+  if (!d) return {ok: true, orig: origPath, port: portPath, metrics, ...(rules.length ? {literals: rules.length} : {})}
   const line = (code, node) =>
     node?.loc ? node.loc.start.line + ': ' + code.split('\n')[node.loc.start.line - 1].trim().slice(0, 140) : '?'
   return {
@@ -301,7 +337,8 @@ if (!pairs.length) {
   console.error('check-equivalence: no pairs to check')
   process.exit(1)
 }
-const results = pairs.map(([o, p]) => checkPair(o, p))
+const rulesFor = port => literals[relative(portRoot, port).split('\\').join('/')] ?? []
+const results = pairs.map(([o, p]) => checkPair(o, p, rulesFor(p)))
 if (asJson) console.log(JSON.stringify(results, null, 1))
 else
   for (const r of results) {
