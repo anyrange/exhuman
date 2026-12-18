@@ -64,7 +64,12 @@ cannot hide a difference.
 
 The checker drops extensions from specifiers, so it cannot tell `./x.js` from `./x.ts`.
 `vp run check:specifiers` closes that gap: every relative specifier in the engine and in the
-code that imports it must name a file.
+code that imports it must name a file. Where Node resolves the code (the engine, its tests, the
+setup package, the server, the contracts, the scripts) that means the exact file. Under a
+tsconfig with `"moduleResolution": "Bundler"` (the web apps, which only Vite and Vitest load) an
+extensionless specifier may name `.ts`, `.tsx`, `.d.ts` or `index.ts`/`index.tsx`, and a
+root-absolute `<script src>` in an HTML file may name a file in the app's `public/` folder. A
+wrong extension fails everywhere.
 
 ## When to run it
 

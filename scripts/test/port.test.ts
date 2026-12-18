@@ -56,6 +56,56 @@ test('a specifier left on the old extension fails, wherever it is', () => {
   }
 })
 
+test('extensionless specifiers resolve only where a bundler resolves them', () => {
+  const bundler = JSON.stringify({compilerOptions: {moduleResolution: 'Bundler'}})
+  const app = {
+    'tsconfig.base.json': JSON.stringify({compilerOptions: {moduleResolution: 'NodeNext'}}),
+    'apps/web/tsconfig.base.json': bundler,
+    // The nearest tsconfig decides, following `extends`.
+    'apps/web/tsconfig.json': JSON.stringify({extends: './tsconfig.base.json'}),
+    'apps/web/src/a.ts':
+      "import {b} from './b'\nimport {c} from './c'\nimport {d} from './d'\nexport const a = [b, c, d]\n",
+    'apps/web/src/b.ts': 'export const b = 1\n',
+    'apps/web/src/c.tsx': 'export const c = 1\n',
+    'apps/web/src/d/index.ts': 'export const d = 1\n',
+    // Vite serves the app's public/ folder at its root.
+    'apps/web/index.html': '<script src="/theme.js"></script><script type="module" src="/src/a.ts"></script>\n',
+    'apps/web/public/theme.js': 'document.documentElement.dataset.theme = "dark"\n',
+  }
+  const ok = run(scratch(app), 'check-specifiers.mjs')
+  assert.ok(ok.ok, ok.text)
+  assert.match(ok.text, /PASS, 5 relative specifiers in 6 files/)
+  for (const [files, what] of [
+    // A wrong extension fails even under bundler resolution.
+    [{'apps/web/src/a.ts': "import {b} from './b.js'\nexport const a = b\n"}, /static specifier ".\/b.js"/],
+    [{'apps/web/src/a.ts': "import {x} from './x'\nexport const a = x\n"}, /static specifier ".\/x"/],
+    [{'apps/web/index.html': '<script src="/missing.js"></script>\n'}, /script specifier "\/missing.js"/],
+    // Node resolves the server and the scripts: their tsconfig says NodeNext.
+    [
+      {
+        'apps/server/tsconfig.json': JSON.stringify({extends: '../../tsconfig.base.json'}),
+        'apps/server/src/a.ts': "import {b} from './b'\nexport const a = b\n",
+        'apps/server/src/b.ts': 'export const b = 1\n',
+      },
+      /apps\/server\/src\/a.ts: static specifier ".\/b"/,
+    ],
+    // The engine's tsconfig says Bundler for Vite, but Node loads its sources in the tests.
+    [
+      {
+        'packages/engine/tsconfig.json': bundler,
+        'packages/engine/src/a.ts': "import {b} from './b'\nexport const a = b\n",
+        'packages/engine/src/b.ts': 'export const b = 1\n',
+      },
+      /packages\/engine\/src\/a.ts: static specifier ".\/b"/,
+    ],
+  ] as const) {
+    const bad = run(scratch({...app, ...files}), 'check-specifiers.mjs')
+    assert.ok(!bad.ok, bad.text)
+    assert.match(bad.text, what)
+    assert.match(bad.text, /FAIL, 1 of/)
+  }
+})
+
 test('the @ts-nocheck count may fall but not rise', () => {
   const header = (batch: string) => `// @ts-nocheck -- phase-1 untyped; remove when typed (batch ${batch})\n`
   const files = {
