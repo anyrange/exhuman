@@ -1,5 +1,6 @@
 // @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 import {Vector3} from 'three'
+import {plaidContour} from './plaidMini-waist.ts'
 import {bodyColliders} from '../cloth-contact.ts'
 import {shoulderHeight} from '../jacket-builder.ts'
 import {grid, settle, tape, smooth, mix, bell, crease} from '../sand-finish.ts'
@@ -143,6 +144,9 @@ export function cut(b, body, frame, item) {
   const crown = shoulderHeight(body, frame, b.waist, mm) + (mesh ? 3 : 10)
   const fit = item.regions.whole.fit,
     armFit = item.regions.sleeves.fit
+  // The cropped pattern ends above the hips. Extended hems must follow
+  // the seat and leave room for the waistband, including at the side seams.
+  const atHip = !mesh && fit.length > 100 ? plaidContour(body, frame, b.waist) : null
   const ease = fit.ease * 0.58,
     armEase = armFit.ease * 0.41
   const panels = [],
@@ -203,6 +207,13 @@ export function cut(b, body, frame, item) {
           let x = r * w,
             y = h,
             z = mix(mid, tip + face * ease, sqrt(1 - r ** (front ? 2.45 + 1.35 * bell((h - 135) / 56) : 2.6)))
+          if (atHip && h < -34) {
+            const blend = smooth((-h - 34) / 74)
+            const hip = atHip(front ? a : PI - a, -h * mm)
+            const gap = 10 + Math.max(0, ease)
+            x = mix(x, hip.x / mm + (gap - 6) * r, blend)
+            z = mix(z, hip.z / mm + face * gap * cos(a), blend)
+          }
           if (j > low) {
             const k = PI * 0.5 * Math.min(i / neck, 1),
               l = Math.max(0, (i - neck) / (n - neck))
@@ -221,6 +232,7 @@ export function cut(b, body, frame, item) {
       // Tension bridges the centre of the chest and the small of the back.
       // Draw in the sides so a fitted dress can sit over the shoulders.
       torso.fitWeight = (u, v) =>
+        (atHip ? smooth(((torso[Math.round(v * rows)][0].p.y - b.waist) / mm + 94) / 60) : 1) *
         (0.96 - 0.9 * bell((v - 0.4) / 0.185) * bell(u / 0.24)) *
         smooth((13 - ease) / 14) *
         (mesh ? 1 : 1 - 0.94 * smooth((u - 0.81) / 0.19) * smooth((v - 0.77) / 0.22))

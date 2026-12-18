@@ -3,6 +3,7 @@
 // welt can be hitched up at the front without changing the armhole or neck.
 import {Quaternion, Vector3} from 'three'
 import {mix, smooth, bell, crease} from '../sand-finish.ts'
+import {yokeEase} from './yoke.ts'
 import {shoulderHeight} from '../jacket-builder.ts'
 export {finish} from './knitCrew-yarn.ts'
 
@@ -110,6 +111,7 @@ export function cut(b, body, frame, item) {
   const {ease, height} = item.regions.whole.fit,
     tuck = height / 100,
     extra = 0.5 * ease
+  const yoke = yokeEase(frame.positions, b.waist, mm)
   const crown = shoulderHeight(body, frame, b.waist, mm) + 12
   const drops = [-1, 1].map(sign => abs(joint(sign > 0 ? 'upperarm_l' : 'upperarm_r').x) / mm + 70 + extra * 0.6)
   const under = 149,
@@ -120,10 +122,16 @@ export function cut(b, body, frame, item) {
       const a = s * PI * 0.5,
         c = cos(a),
         r = sin(a)
+      // The inner return needs room over the trapezius on a broad neck.
+      const lift = 12 * yoke.neck * (1 - c * c)
       const raised = (front ? 34 : 20) * c * (1 - 0.94 * bell(c / 0.18))
-      const h = crown + 6 - raised + t * (3 + (front ? 17 : 11) * c) - 3 * bell(c / 0.24)
+      const h = crown + 6 + lift - raised + t * (3 + (front ? 17 : 11) * c) - 3 * bell(c / 0.24)
       const depth = front ? 107 : 91
-      return world((93 - 23 * t + turn) * r, h + turn * (1 - 0.65 * c), 5 + face * (depth - 20 * t + turn) * c)
+      return world(
+        (93 - (23 - 5 * yoke.neck) * t + turn) * r,
+        h + turn * (1 - 0.65 * c),
+        5 + face * (depth - 20 * t + turn) * c,
+      )
     }
     // A raised rolled lip returns to the inside of the neck.
     strip(
@@ -211,7 +219,9 @@ export function cut(b, body, frame, item) {
       // bow and downward migration of the knit as it settles.
       const z0 = 2 + 23 * hip
       const bridge = -0.5 * bell((h - 33) / 65) * c * c
-      const depth = front ? 174 + shape.bust - 6.5 * hip + bridge : -76 - 14 * hip - shape.rear * hip
+      const depth = front
+        ? 174 + shape.bust - 6.5 * hip + bridge
+        : -76 - 18 * yoke.back * smooth(h / 149) - 14 * hip - shape.rear * hip
       const z1 = mix(z0, depth + face * extra, sqrt(max(0, 1 - abs(r) ** (front ? 3.1 : 2.5))))
       const release = smooth(v / 0.43),
         wrap = sin(min(1, v / 0.151) * PI * 0.5)
@@ -273,7 +283,7 @@ export function cut(b, body, frame, item) {
         x = mix(x, sx, t) - sign * 5 * arc * seam
         y = mix(y, sy, span)
         const rise = smooth((d - 0.06) / 0.3)
-        const loft = mix(front ? 4 + rise * 24 : 16 + rise * 20, 79 + extra * 0.4, seam)
+        const loft = mix(front ? 4 + rise * 24 : 16 + rise * 20 + yoke.back * (16 - 7 * rise), 79 + extra * 0.4, seam)
         z = mix(z, sz, mix(t * t, t, seam)) + face * arc * loft * mix(smooth(t / 0.58), 1, seam)
         if (!front) z -= 9 * arc * bell((t - 0.215) / 0.24) * (1 - seam)
         z +=
