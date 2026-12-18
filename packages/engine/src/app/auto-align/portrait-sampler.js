@@ -1,11 +1,11 @@
 import {Matrix4,Scene,Vector3,WebGLRenderTarget,SRGBColorSpace} from 'three'
 import {cameraForReference} from '../reference-camera.js'
-import {makeLight} from '../../studio/rig-light.js'
-import {createFigure} from '../../studio/figure.js'
-import {keepFrame} from '../../studio/stage.js'
-import {currentQuality} from '../../studio/quality.js'
-import {anatomy} from '../../head/anatomy.js'
-import {getAsset} from '../storage.js'
+import {makeLight} from '../../studio/rig-light.ts'
+import {createFigure} from '../../studio/figure.ts'
+import {keepFrame} from '../../studio/stage.ts'
+import {currentQuality} from '../../studio/quality.ts'
+import {anatomy} from '../../head/anatomy.ts'
+import {getAsset} from '../storage.ts'
 
 // Transform the board's calibrated projection to the detector's pixel grid.
 // MediaPipe rounds width to four pixels. Use the original aspect ratio when

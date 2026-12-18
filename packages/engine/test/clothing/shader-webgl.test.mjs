@@ -3,6 +3,8 @@ import {addonPath} from '../../../setup/addon-path.mjs'
 // No app server, existing tabs or project state required.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {stripTypeScriptTypes} from 'node:module'
 import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright-core'
 
@@ -13,24 +15,27 @@ if(process.env.CLOTH_WEBGL==='1')test('WebGL2 fabric coverage, lighting, maps an
     page.on('pageerror',error=>errors.push(error.message))
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
     const files=new Map()
-    for(const file of ['shader.js','pull-contour.js','shader-tears.js','shader-folds.js','shader-glsl.js','shader-settings.js','shader-wool.js','shader-twill.js','three.module.js','three.core.js']){
+    for(const file of ['shader.ts','pull-contour.ts','shader-tears.ts','shader-folds.ts','shader-glsl.ts','shader-settings.ts','shader-wool.ts','shader-twill.ts','three.module.js','three.core.js']){
       const root=file.startsWith('three.')?'node_modules/three/build':'src/clothing'
       files.set('/'+file,fileURLToPath(new URL('../../'+root+'/'+file,import.meta.url)))
     }
     await page.route('**/*',route=>{
       const path=new URL(route.request().url()).pathname
-      if(path==='/stocking-pack.js')return route.fulfill({contentType:'text/javascript',body:'export const stockingDetail=true'})
+      if(path==='/stocking-pack.ts')return route.fulfill({contentType:'text/javascript',body:'export const stockingDetail=true'})
       if(path==='/stockings/stocking-folds.png'||path==='/stockings/stocking-weave.png')return route.fulfill({contentType:'image/png',
         path:addonPath(path.slice(1))})
       if(path==='/')return route.fulfill({contentType:'text/html',body:
         '<link rel="icon" href="data:,"><script type="importmap">{"imports":{"three":"/three.module.js"}}</script>'})
-      if(files.has(path))return route.fulfill({contentType:'text/javascript',path:files.get(path)})
+      // The sources are TypeScript: Chrome gets them with their types stripped, as from Vite.
+      if(files.has(path))return route.fulfill(path.endsWith('.ts')?
+        {contentType:'text/javascript',body:stripTypeScriptTypes(readFileSync(files.get(path),'utf8'))}:
+        {contentType:'text/javascript',path:files.get(path)})
       return route.abort()
     })
     await page.goto('http://fabric.test/')
     const data=await page.evaluate(async()=>{
       const T=await import('three')
-      const {shaderOptions,createGarmentMaterial,updateGarmentMaterial,garmentUniforms}=await import('/shader.js')
+      const {shaderOptions,createGarmentMaterial,updateGarmentMaterial,garmentUniforms}=await import('/shader.ts')
       const renderer=new T.WebGLRenderer({alpha:true})
       renderer.setSize(96,96)
       renderer.shadowMap.enabled=true

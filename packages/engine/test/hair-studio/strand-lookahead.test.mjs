@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
-import {N} from '../../src/hair-studio/curves.js'
-import {initialSpans,previewOrder} from '../../src/hair-studio/strand-preview-order.js'
-import {strandLookahead} from '../../src/hair-studio/strand-lookahead.js'
+import {N} from '../../src/hair-studio/curves.ts'
+import {initialSpans,previewOrder} from '../../src/hair-studio/strand-preview-order.ts'
+import {strandLookahead} from '../../src/hair-studio/strand-lookahead.ts'
 
 test('prefetched depth order matches live sorting and rejects stale poses, views and plans',async t=>{
   const previous={Worker:globalThis.Worker,self:globalThis.self}
@@ -12,7 +12,7 @@ test('prefetched depth order matches live sorting and rejects stale poses, views
   })
   let client,pending,closed
   globalThis.self={postMessage(data,transfer){client.onmessage({data:structuredClone(data,{transfer})})}}
-  await import('../../src/hair-studio/strand-order-worker.js')
+  await import('../../src/hair-studio/strand-order-worker.ts')
   globalThis.Worker=class{
     constructor(){client=this}
     postMessage(data,transfer){pending=structuredClone(data,{transfer})}

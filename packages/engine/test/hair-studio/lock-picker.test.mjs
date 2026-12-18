@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {N,stride,settings,validateGroom} from '../../src/hair-studio/curves.js'
+import {N,stride,settings,validateGroom} from '../../src/hair-studio/curves.ts'
 import {brush,cutSweep} from '../../src/hair-studio/brush.js'
 import {projectLocks,pickLocks,lockSweep,hairLayer} from '../../src/hair-studio/lock-picker.js'
 import {crossings,scissors} from '../../src/hair-studio/scissors.js'
-import {commitTrim,trimFibers} from '../../src/hair-studio/trim.js'
+import {commitTrim,trimFibers} from '../../src/hair-studio/trim.ts'
 
 function testView(...locks){
   const points=new Float32Array(locks.length*stride),ids=new Uint16Array(locks.length)

@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
-import {topology} from '../../src/math/mesh.js'
-import {toeSections} from '../../src/extremities/toe-sections.js'
-import {controlsFor,toes} from '../../src/extremities/controls.js'
+import {topology} from '../../src/math/mesh.ts'
+import {toeSections} from '../../src/extremities/toe-sections.ts'
+import {controlsFor,toes} from '../../src/extremities/controls.ts'
 
 // Off-center elliptical cross sections. Deliberately vary the radii,
 // centerline, sample density and toe length between the sections.

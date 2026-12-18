@@ -1,4 +1,4 @@
-import {HEAD} from '../../head/archive.js'
+import {HEAD} from '../../head/archive.ts'
 
 // The detector's nose and chin points can be inside or outside the
 // silhouette in profile. Look for a coherent background-to-face edge

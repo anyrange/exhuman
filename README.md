@@ -343,7 +343,7 @@ web UI ───── WebSocket /v1/rpc ─────────┘         
   session run one at a time. A crashed page reports `page_crashed` and reopens from its journal; the
   daemon stays up. The CLI and MCP talk HTTP with a bearer token; the web UI talks Effect RPC over the
   `/v1/rpc` WebSocket with a cookie.
-- **The engine hook** ([`packages/engine/src/automation/headless.js`](packages/engine/src/automation/headless.js))
+- **The engine hook** ([`packages/engine/src/automation/headless.ts`](packages/engine/src/automation/headless.ts))
   exposes `window.exhuman`: commands call the functions the editor's panels call and wait on the
   editor's own ready signals, never on clicks or sleeps. Under `?qa` it pins the clock and random
   seeds, so renders repeat exactly.

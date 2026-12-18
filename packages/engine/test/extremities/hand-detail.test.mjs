@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,Color} from 'three'
-import {checkedHandDetail,createHandDetail,sourceHandDetail} from '../../src/extremities/hand-detail.js'
-import {handFrame,handSamples} from '../../src/extremities/hand-landmarks.js'
-import {handTone} from '../../src/extremities/hand-color.js'
-import {localNormals} from '../../src/extremities/local-normals.js'
-import {normals} from '../../src/math/mesh.js'
-import {fingers} from '../../src/extremities/controls.js'
+import {checkedHandDetail,createHandDetail,sourceHandDetail} from '../../src/extremities/hand-detail.ts'
+import {handFrame,handSamples} from '../../src/extremities/hand-landmarks.ts'
+import {handTone} from '../../src/extremities/hand-color.ts'
+import {localNormals} from '../../src/extremities/local-normals.ts'
+import {normals} from '../../src/math/mesh.ts'
+import {fingers} from '../../src/extremities/controls.ts'
 
 // Two straight, synthetic hands. The fixture uses centimetres for the
 // rest joints and metres for the independent skin and normal buffers.

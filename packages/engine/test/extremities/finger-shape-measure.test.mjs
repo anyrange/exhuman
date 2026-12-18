@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Quaternion,Vector3} from 'three'
-import {topology} from '../../src/math/mesh.js'
-import {fingers,toes} from '../../src/extremities/controls.js'
-import {markerPosition,measureExtremity,measurementCSV,sampleMetric} from '../../src/extremities/measure.js'
+import {topology} from '../../src/math/mesh.ts'
+import {fingers,toes} from '../../src/extremities/controls.ts'
+import {markerPosition,measureExtremity,measurementCSV,sampleMetric} from '../../src/extremities/measure.ts'
 
 // Rectangular tapered sections on a bent chain. The two sample planes fall
 // between rings, with different orientations and no vertices on either plane.

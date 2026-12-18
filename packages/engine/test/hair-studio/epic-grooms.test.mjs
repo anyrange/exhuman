@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {bindEpicRoots,decodeEpicGroom,prepareEpicGroom} from '../../src/hair-studio/epic-grooms.js'
-import {children,cuts,N,preset,settings,stride,style,validateGroom} from '../../src/hair-studio/curves.js'
+import {bindEpicRoots,decodeEpicGroom,prepareEpicGroom} from '../../src/hair-studio/epic-grooms.ts'
+import {children,cuts,N,preset,settings,stride,style,validateGroom} from '../../src/hair-studio/curves.ts'
 import catalog from '../../../setup/epic-grooms.json' with {type:'json'}
 import runtime from '../../../setup/epic-runtime.json' with {type:'json'}
 

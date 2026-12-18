@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createDentalModel,jointValues} from '../../src/head/dental-model.js'
+import {createDentalModel,jointValues} from '../../src/head/dental-model.ts'
 
 // Two regions overlap at joint zero. Only the first influences the jaw.
 const model=Float32Array.from([

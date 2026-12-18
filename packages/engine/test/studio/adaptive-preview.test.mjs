@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PlaneGeometry} from 'three'
-import {buildPatches} from '../../src/clothing/preview-patches.js'
-import {choosePatch} from '../../src/clothing/preview-geometry.js'
-import {frameBudget,pressureController} from '../../src/studio/frame-budget.js'
-import {tearMip} from '../../src/clothing/tear-mip.js'
-import {spanBudget,strandScale,sameScale,movingBudget} from '../../src/hair-studio/strand-budget.js'
-import {envelope} from '../../src/motion/preview-bounds.js'
+import {buildPatches} from '../../src/clothing/preview-patches.ts'
+import {choosePatch} from '../../src/clothing/preview-geometry.ts'
+import {frameBudget,pressureController} from '../../src/studio/frame-budget.ts'
+import {tearMip} from '../../src/clothing/tear-mip.ts'
+import {spanBudget,strandScale,sameScale,movingBudget} from '../../src/hair-studio/strand-budget.ts'
+import {envelope} from '../../src/motion/preview-bounds.ts'
 
 test('a material split preserves both sides of its boundary across refinement',async()=>{
   const panel=new PlaneGeometry(1,1,32,64)
@@ -116,7 +116,7 @@ test('only sustained GPU overload can use the final HiDPI reduction',()=>{
 
 test('camera-only indices are restored after each group and never used for shadows or stills',async t=>{
   const {Scene,Mesh,MeshBasicMaterial,PerspectiveCamera}=await import('three')
-  const {previewSurfaceMesh,previewGeometry}=await import('../../src/clothing/preview-geometry.js')
+  const {previewSurfaceMesh,previewGeometry}=await import('../../src/clothing/preview-geometry.ts')
   const panel=new PlaneGeometry(1,1,32,64),count=panel.index.count/2
   const material=new MeshBasicMaterial()
   panel.addGroup(0,count,0)

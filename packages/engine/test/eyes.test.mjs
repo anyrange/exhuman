@@ -3,17 +3,17 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {resolveAsset} from '../../setup/epic-paths.mjs'
 import {Vector3,ShaderLib,BufferGeometry,BufferAttribute} from 'three'
-import {contactSurface} from '../src/studio/contact-surface.js'
-import {createPatch,reconstruct} from '../src/dynamics/refine.js'
-import {eyePreview} from '../src/portrait/eye-preview.js'
-import {eyeMotion} from '../src/portrait/eye-motion.js'
-import {normals,expand} from '../src/math/mesh.js'
-import {irisEditor} from '../src/portrait/iris.js'
-import {cornea} from '../src/portrait/cornea.js'
-import {defaults} from '../src/portrait/complexion.js'
+import {contactSurface} from '../src/studio/contact-surface.ts'
+import {createPatch,reconstruct} from '../src/dynamics/refine.ts'
+import {eyePreview} from '../src/portrait/eye-preview.ts'
+import {eyeMotion} from '../src/portrait/eye-motion.ts'
+import {normals,expand} from '../src/math/mesh.ts'
+import {irisEditor} from '../src/portrait/iris.ts'
+import {cornea} from '../src/portrait/cornea.ts'
+import {defaults} from '../src/portrait/complexion.ts'
 import {applyFace,faceDocument,parseFace} from '../src/precision/document.js'
-import {readEpic} from '../src/epic/archive.js'
-import {loadHead} from '../src/head/index.js'
+import {readEpic} from '../src/epic/archive.ts'
+import {loadHead} from '../src/head/index.ts'
 
 const read=name=>readFileSync(resolveAsset('public/'+name))
 const data=await readEpic({bytes:read('epic/form-v1.bin')})
@@ -122,7 +122,7 @@ test('raising the fold preserves the upper lash line',()=>{
 })
 
 test('socket shading responds to movement and does not accumulate over repeated poses',async()=>{
-  const {periocular}=await import('../src/portrait/periocular.js')
+  const {periocular}=await import('../src/portrait/periocular.ts')
   const finish={tint:new Float32Array(data.anchor.length).fill(1)}
   const socket=periocular(data,finish)
   const open=fit({})
@@ -210,7 +210,7 @@ test('idle closes the visible lids and lifts the cheeks over a clothing contact 
 })
 
 test('preview pose respects asymmetric gaze, manual blinks and expression layers',async()=>{
-  const {eyeChannels}=await import('../src/portrait/eye-motion.js')
+  const {eyeChannels}=await import('../src/portrait/eye-motion.ts')
   const settings={preset:'kai',anatomy:{left:{lidUpper:77},right:{lidLower:-65}},
     expression:{smile:.4,blinkR:1,widen:.15},rawExpression:{eyeLookLeftL:.3,eyeLookLeftR:.1}}
   const authored=head.apply({positions:data.anchor},settings).head
@@ -251,8 +251,8 @@ test('procedural detail is repeatable, affects the iris only and wraps at a full
 })
 
 test('painting both sides preserves unrelated differences through eye preset and face transfer',async()=>{
-  const {eyeLook,paintEye,materialPreset,readMaterialPreset,applyMaterialPreset}=await import('../src/portrait/eye-settings.js')
-  const {defaultEyes,eyePresetFile}=await import('../src/portrait/creator-eyes.js')
+  const {eyeLook,paintEye,materialPreset,readMaterialPreset,applyMaterialPreset}=await import('../src/portrait/eye-settings.ts')
+  const {defaultEyes,eyePresetFile}=await import('../src/portrait/creator-eyes.ts')
   const look={eyeColor:'#612913'}
   paintEye(look,'right','eyeColor','#344559')
   paintEye(look,'right','eyePupil',80)

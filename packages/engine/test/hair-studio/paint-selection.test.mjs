@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {settings,accentMask,validateGroom} from '../../src/hair-studio/curves.js'
+import {settings,accentMask,validateGroom} from '../../src/hair-studio/curves.ts'
 import {paintSelectedGuides,paintSelection} from '../../src/hair-studio/paint-selection.js'
 
 const styled={zones:Uint8Array.of(1,1,2,3,2,2),holds:Float32Array.of(.8,.2,.95,.1,.1,.1)}

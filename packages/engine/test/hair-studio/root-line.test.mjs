@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {N,stride,settings,validateGroom} from '../../src/hair-studio/curves.js'
+import {N,stride,settings,validateGroom} from '../../src/hair-studio/curves.ts'
 import {brush,paintRoots} from '../../src/hair-studio/brush.js'
 import {rootLine} from '../../src/hair-studio/root-line.js'
-import {pigmentSampler,rootLength} from '../../src/hair-studio/root-pigment.js'
-import {commitTrim,trimFibers} from '../../src/hair-studio/trim.js'
+import {pigmentSampler,rootLength} from '../../src/hair-studio/root-pigment.ts'
+import {commitTrim,trimFibers} from '../../src/hair-studio/trim.ts'
 
 function scene(...locks){
   const points=new Float32Array(locks.length*stride),out=new Float32Array(points.length)

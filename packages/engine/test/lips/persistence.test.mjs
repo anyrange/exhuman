@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {packLipMap,unpackLipMap} from '../../src/lips/map.js'
-import {project} from '../../src/app/models.js'
-import {bundle,readProject,normalizeProject,checkedFace} from '../../src/app/storage.js'
-import {restoreTab} from '../../src/app/reset.js'
-import {captureFace,useFace} from '../../src/app/face-recipe.js'
-import {packFaceMap,mapSize} from '../../src/skin/face-map.js'
+import {packLipMap,unpackLipMap} from '../../src/lips/map.ts'
+import {project} from '../../src/app/models.ts'
+import {bundle,readProject,normalizeProject,checkedFace} from '../../src/app/storage.ts'
+import {restoreTab} from '../../src/app/reset.ts'
+import {captureFace,useFace} from '../../src/app/face-recipe.ts'
+import {packFaceMap,mapSize} from '../../src/skin/face-map.ts'
 import {skinValues,readSkinFile} from '../../src/skin/file.js'
 import {applyFace,faceDocument,parseFace} from '../../src/precision/document.js'
-import {newSlotSet} from '../../src/studio/material-slots.js'
-import {materialView} from '../../src/studio/figure.js'
+import {newSlotSet} from '../../src/studio/material-slots.ts'
+import {materialView} from '../../src/studio/figure.ts'
 
 const data=Uint8Array.from({length:512*256*4},(_,i)=>i%256)
 const lipMap=packLipMap(data,'generated')

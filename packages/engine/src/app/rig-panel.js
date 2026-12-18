@@ -1,11 +1,11 @@
-import {rigTypes,isRigged,rigSlots} from '../rig/schema.js'
-import {poses} from '../rig/morphs.js'
-import {clips,labelOfClip} from '../motion/clip.js'
-import {h,div,span,button,icon,tool,info,titleRow,section,select,toggle,attr,slider,download,clamp} from './ui.js'
+import {rigTypes,isRigged,rigSlots} from '../rig/schema.ts'
+import {poses} from '../rig/morphs.ts'
+import {clips,labelOfClip} from '../motion/clip.ts'
+import {h,div,span,button,icon,tool,info,titleRow,section,select,toggle,attr,slider,download,clamp} from './ui.ts'
 import './rig-panel.css'
 
 const remove=ctx=>ctx.task('Removing the local rig…',async()=>{
-  const {removeRig}=await import('../rig/local.js')
+  const {removeRig}=await import('../rig/local.ts')
   await removeRig(ctx)
 })
 const status=(name,ready)=>div('rig-state'+(ready?' bound':''),icon(ready?'LockKeyhole':'LockKeyholeOpen',15),h('strong','',name))
@@ -82,7 +82,7 @@ function animationOptions(ctx,shapes){
   }
   if(shapes)content.append(toggle('Include expression review clip',!!settings.reel,v=>assign({reel:v},false)))
   content.append(button('Export animation rig',()=>ctx.task('Preparing animation rig…',async()=>{
-    const {exportAsset}=await import('./export.js')
+    const {exportAsset}=await import('./export.ts')
     await exportAsset(ctx,'animation')
   }),'Download','primary fill'))
   return content
@@ -100,7 +100,7 @@ export function rigPanel(ctx){
       group.append(h('label','rig-option',box,div('',h('strong','',label),span('',id==='shapes'?'Adds 51 fitted expressions to the GLB.':'Lightest export for skeletal animation.'))))
     }
     const create=()=>ctx.task('Building the local rig…',async()=>{
-      const {buildRig}=await import('../rig/local.js')
+      const {buildRig}=await import('../rig/local.ts')
       return ctx.eyes.still(()=>buildRig(ctx,ctx.rigType||'shapes'))
     })
     panel.append(div('pad stack',status('Editable shape',false),titleRow('Build a local rig'),

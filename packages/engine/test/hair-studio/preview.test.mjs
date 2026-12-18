@@ -1,9 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {rig} from '../support/shape.mjs'
-import {N,settings} from '../../src/hair-studio/curves.js'
-import {previewHair} from '../../src/hair-studio/preview.js'
-import {scalpField} from '../../src/hair-studio/scalp-field.js'
+import {N,settings} from '../../src/hair-studio/curves.ts'
+import {previewHair} from '../../src/hair-studio/preview.ts'
+import {scalpField} from '../../src/hair-studio/scalp-field.ts'
 
 const body=await rig(),head={anchor:body.anchor}
 test('fitted scalp expels a submerged point and leaves clear strands alone',()=>{

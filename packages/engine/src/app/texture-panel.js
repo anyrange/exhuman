@@ -1,9 +1,9 @@
-import {channels,tiles,textureSlots,bitmap} from '../studio/overrides.js'
-import {chestKeys,fabricKeys} from '../skin/texture-layers.js'
-import {saveAsset} from './storage.js'
+import {channels,tiles,textureSlots,bitmap} from '../studio/overrides.ts'
+import {chestKeys,fabricKeys} from '../skin/texture-layers.ts'
+import {saveAsset} from './storage.ts'
 import {materialNav,materialPanel} from './material-panel.js'
-import {inheritSource} from '../studio/material-slots.js'
-import {attr,button,div,info,readFile,section,span,toggle,component,tool} from './ui.js'
+import {inheritSource} from '../studio/material-slots.ts'
+import {attr,button,div,info,readFile,section,span,toggle,component,tool} from './ui.ts'
 import './texture-panel.css'
 
 const label={BaseColor:'Base color',Roughness:'Roughness',Normal:'Normal',Cavity:'Cavity',Occlusion:'Occlusion',Mask:'Mask'}
@@ -72,7 +72,7 @@ export function texturePanel(ctx){
     ])
   )
   box.append(div('pad stack',button('Export material maps',()=>ctx.task('Baking textures…',async()=>{
-    const {exportAsset}=await import('./export.js')
+    const {exportAsset}=await import('./export.ts')
     await exportAsset(ctx,'maps')
   }),'Download','secondary fill'),info('The export includes the integrated outfit and uses OpenGL normals. Maps remain editable in the project.')))
   return box

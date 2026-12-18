@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {HEAD,JOINTS} from '../../src/head/archive.js'
-import {checkSmoothing,smoothingLayer,smoothingStroke,smoothZone} from '../../src/head/smoothing.js'
-import {pinnedVertices} from '../../src/head/sculpt.js'
+import {HEAD,JOINTS} from '../../src/head/archive.ts'
+import {checkSmoothing,smoothingLayer,smoothingStroke,smoothZone} from '../../src/head/smoothing.ts'
+import {pinnedVertices} from '../../src/head/sculpt.ts'
 
 function fixture(){
   const mask=new Float32Array(HEAD),anchor=new Float32Array(HEAD*3),faces=[]

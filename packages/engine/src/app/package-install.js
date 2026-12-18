@@ -1,11 +1,11 @@
 import {libraryRoute} from '../../../setup/content-catalog.mjs'
 import files from '../../../setup/pack-files.json' with {type:'json'}
 import {matchesHash,managed,modelRoute} from '../../../setup/package-catalog.mjs'
-import {localFetch,ensureCompanion} from '../platform/companion.js'
+import {localFetch,ensureCompanion} from '../platform/companion.ts'
 import {packageStatus,nativePack} from '../platform/packages.js'
-import {digest} from '../platform/digest.js'
-import {attr,h} from './ui.js'
-import {web} from '../platform/host.js'
+import {digest} from '../platform/digest.ts'
+import {attr,h} from './ui.ts'
+import {web} from '../platform/host.ts'
 import './packages.css'
 
 export const packageSize=n=>n>=1e6?(n/1e6).toFixed(1)+' MB':Math.ceil(n/1e3)+' KB'

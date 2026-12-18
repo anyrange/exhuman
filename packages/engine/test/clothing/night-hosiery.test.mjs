@@ -5,11 +5,11 @@ import {registerHooks} from 'node:module'
 // Placement only uses the knit chart. Supply a synthetic detail flag so this
 // exercises the marked design with no optional packages or body data.
 const hooks=registerHooks({load(url,ctx,next){
-  if(url.endsWith('/clothing/stocking-pack.js'))return {format:'module',shortCircuit:true,
+  if(url.endsWith('/clothing/stocking-pack.ts'))return {format:'module',shortCircuit:true,
     source:'export const stockingDetail=true,tearMasksLow=new Uint8Array(0)'}
   return next(url,ctx)
 }})
-const {dyeNightTights}=await import('../../src/clothing/night-hosiery.js')
+const {dyeNightTights}=await import('../../src/clothing/night-hosiery.ts')
 hooks.deregister()
 
 function cylinders(radius=.06){

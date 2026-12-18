@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {measureExtremity,markerPosition,sampleMetric,solveMeasurement,measurementCSV} from '../../src/extremities/measure.js'
+import {measureExtremity,markerPosition,sampleMetric,solveMeasurement,measurementCSV} from '../../src/extremities/measure.ts'
 import {rig} from '../support/shape.mjs'
-import {project,calculate} from '../../src/app/models.js'
+import {project,calculate} from '../../src/app/models.ts'
 const b=await rig()
 test('Section samples track posed surfaces, but changing the pose cannot shorten a measured bone',()=>{
   const s=project('asian')

@@ -1,9 +1,9 @@
 import {Vector3} from 'three'
-import {createNativeBody} from '../epic/native.js'
-import {solveDesign} from '../epic/design.js'
-import {deform} from '../epic/shape.js'
-import {asianPreset} from '../survey/asian.js'
-import {headFrame} from '../head/index.js'
+import {createNativeBody} from '../epic/native.ts'
+import {solveDesign} from '../epic/design.ts'
+import {deform} from '../epic/shape.ts'
+import {asianPreset} from '../survey/asian.ts'
+import {headFrame} from '../head/index.ts'
 
 // The same bind as the body editor, in Face Studio's fixed camera
 // frame. The head itself is applied only once, after this rigid + scale fit.

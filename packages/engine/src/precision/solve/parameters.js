@@ -1,8 +1,8 @@
 // All automatic fits write the same named values as the two inspectors.
 // Each variable is travel relative to a snapshot, including preset defaults.
-import {controls,allPresets} from '../../head/catalog.js'
-import {folded} from './step.js'
-import {anatomy} from '../../head/anatomy.js'
+import {controls,allPresets} from '../../head/catalog.ts'
+import {folded} from './step.ts'
+import {anatomy} from '../../head/anatomy.ts'
 export function sliders(h,split=false,includeGroom=false){
   const out=[]
   function add(key,label,region,initial,side,shape){

@@ -1,9 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {openPreview} from '../../src/motion/preview-cache.js'
-import {previewDecoder} from '../../src/motion/preview-decode.js'
-import {previewKey} from '../../src/motion/preview-store.js'
-import {sitting} from '../../src/motion/sitting.js'
+import {openPreview} from '../../src/motion/preview-cache.ts'
+import {previewDecoder} from '../../src/motion/preview-decode.ts'
+import {previewKey} from '../../src/motion/preview-store.ts'
+import {sitting} from '../../src/motion/sitting.ts'
 
 const vector=()=>new Float32Array(3)
 const body={anchor:vector(),triangles:new Uint32Array()}

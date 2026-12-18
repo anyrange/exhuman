@@ -1,12 +1,12 @@
 import {packagesPage} from './packages.js'
-import {attr,button,choose,div,fmt,h,info,pressed,select,span,titleRow,toggle} from '../ui.js'
-import {captureSizes,textureSizes,units} from '../preferences.js'
+import {attr,button,choose,div,fmt,h,info,pressed,select,span,titleRow,toggle} from '../ui.ts'
+import {captureSizes,textureSizes,units} from '../preferences.ts'
 import {companionPage} from './companion.js'
-import {web} from '../../platform/host.js'
+import {web} from '../../platform/host.ts'
 import {cameraPanel} from '../camera-panel.js'
 import {bindColors} from '../nixie/color.js'
-import {routines} from '../../motion/routines.js'
-import {defaultTint} from '../../studio/base-layer.js'
+import {routines} from '../../motion/routines.ts'
+import {defaultTint} from '../../studio/base-layer.ts'
 
 function option(label,control,help){
   return div('setting-row',div('',h('h3','',label),help&&info(help)),control)

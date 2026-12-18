@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Color,MathUtils,Scene,Vector3} from 'three'
-import {defaultRimElevation,makeLight,moods} from '../../src/studio/rig-light.js'
-import {project} from '../../src/app/models.js'
-import {captureFace,useFace} from '../../src/app/face-recipe.js'
-import {bundle,readProject} from '../../src/app/storage.js'
+import {defaultRimElevation,makeLight,moods} from '../../src/studio/rig-light.ts'
+import {project} from '../../src/app/models.ts'
+import {captureFace,useFace} from '../../src/app/face-recipe.ts'
+import {bundle,readProject} from '../../src/app/storage.ts'
 
 const authored={rimIndependent:true,rimAngle:-73,rimElevation:-35,rimPower:38,rimColor:'#d68455'}
 const direction=l=>l.position.clone().sub(l.target.position).normalize()

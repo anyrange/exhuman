@@ -1,16 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {rig,read} from '../support/shape.mjs'
-import {project,calculate} from '../../src/app/models.js'
-import {stateFor} from '../../src/app/runtime.js'
-import {applyPetiteFit} from '../../src/survey/petite-fit.js'
+import {project,calculate} from '../../src/app/models.ts'
+import {stateFor} from '../../src/app/runtime.ts'
+import {applyPetiteFit} from '../../src/survey/petite-fit.ts'
 import petiteRaw from '../../src/survey/petite.raw.json' with {type:'json'}
-import {normalizeProject,bundle,readProject} from '../../src/app/storage.js'
-import {gluteControls} from '../../src/epic/glutes.js'
-import {softBodyMotion} from '../../src/epic/soft-body.js'
-import {readClip} from '../../src/motion/clip.js'
-import {animateIdentity} from '../../src/motion/frame.js'
-import {exportBodyDNA,importBodyDNA} from '../../src/dna/index.js'
+import {normalizeProject,bundle,readProject} from '../../src/app/storage.ts'
+import {gluteControls} from '../../src/epic/glutes.ts'
+import {softBodyMotion} from '../../src/epic/soft-body.ts'
+import {readClip} from '../../src/motion/clip.ts'
+import {animateIdentity} from '../../src/motion/frame.ts'
+import {exportBodyDNA,importBodyDNA} from '../../src/dna/index.ts'
 
 const b=await rig(),a=b.anchor
 const preset=()=>stateFor('asian','epic')

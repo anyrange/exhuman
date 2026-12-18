@@ -1,7 +1,7 @@
 import {Color} from 'three'
-import {div,h,span,button,tool,toggle,row,slider,section,pressed,attr} from './ui.js'
-import {makeupTypes,makeupAsset,makeupFor,checkedMakeup,namedMakeup,skinLinear,shiftFoundation,hasMakeup} from '../portrait/makeup.js'
-import {prepareMakeup,masksReady} from '../portrait/makeup-material.js'
+import {div,h,span,button,tool,toggle,row,slider,section,pressed,attr} from './ui.ts'
+import {makeupTypes,makeupAsset,makeupFor,checkedMakeup,namedMakeup,skinLinear,shiftFoundation,hasMakeup} from '../portrait/makeup.ts'
+import {prepareMakeup,masksReady} from '../portrait/makeup-material.ts'
 import './makeup-panel.css'
 
 const hex=value=>'#'+new Color(...value).getHexString()

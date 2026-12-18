@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {head,rest} from '../support/measure.mjs'
-import {anatomy} from '../../src/head/anatomy.js'
+import {anatomy} from '../../src/head/anatomy.ts'
 import {faceDocument,parseFace} from '../../src/precision/document.js'
 const preset='lena'
 const cfg=(values)=>({preset,anatomy:{left:values,right:values}})

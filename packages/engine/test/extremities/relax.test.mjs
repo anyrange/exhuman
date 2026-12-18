@@ -1,9 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Quaternion,Vector3} from 'three'
-import {createToeRelax} from '../../src/extremities/relax.js'
-import {toes} from '../../src/extremities/controls.js'
-import {normals} from '../../src/math/mesh.js'
+import {createToeRelax} from '../../src/extremities/relax.ts'
+import {toes} from '../../src/extremities/controls.ts'
+import {normals} from '../../src/math/mesh.ts'
 
 import {fixture} from './toe-fixture.mjs'
 

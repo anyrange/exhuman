@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {shinDisplacement,shinGain} from '../../src/epic/shin.js'
-import {localControls} from '../../src/epic/sculpt.js'
-import {activeDetail} from '../../src/epic/breasts.js'
+import {shinDisplacement,shinGain} from '../../src/epic/shin.ts'
+import {localControls} from '../../src/epic/sculpt.ts'
+import {activeDetail} from '../../src/epic/breasts.ts'
 
 test('shin definition is bounded, opt-in, and follows the body sculpt switch',()=>{
   assert.deepEqual(localControls.find(c=>c[0]==='shinDefinition').slice(2),[0,100])

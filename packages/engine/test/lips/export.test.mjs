@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {crc32,inflateSync} from 'node:zlib'
 import {unzipSync,strFromU8} from 'fflate'
-import {packLipMap} from '../../src/lips/map.js'
+import {packLipMap} from '../../src/lips/map.ts'
 import {exportLipMaps} from '../../src/lips/export.js'
 
 function pixels(png,channels){

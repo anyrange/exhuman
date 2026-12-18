@@ -1,8 +1,8 @@
 import {approximateHead,selectSection} from './head-target.js'
 import {Matrix4,Vector3,Quaternion} from 'three'
 import {alignCustom} from './custom/index.js'
-import {units} from './apply.js'
-import {rigFromFile} from './body.js'
+import {units} from './apply.ts'
+import {rigFromFile} from './body.ts'
 import {reduceScan} from './scan.js'
 
 export const registrationDefaults=()=>({

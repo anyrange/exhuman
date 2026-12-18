@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,Vector3,Matrix4,Float32BufferAttribute} from 'three'
-import {bedHeight,bedTriangles,fitBedRim,clearBed,fitLivingFold} from '../../src/extremities/nail-bed.js'
-import {beds} from '../../src/extremities/nails.js'
-import {toes} from '../../src/extremities/controls.js'
-import {createToePlates} from '../../src/extremities/toe-plates.js'
+import {bedHeight,bedTriangles,fitBedRim,clearBed,fitLivingFold} from '../../src/extremities/nail-bed.ts'
+import {beds} from '../../src/extremities/nails.ts'
+import {toes} from '../../src/extremities/controls.ts'
+import {createToePlates} from '../../src/extremities/toe-plates.ts'
 
 test('rim projection follows just the selected nail in its fitted frame',()=>{
   const foot={triangles:[0,1,2, 3,4,5]},maps=[{mask:[0]},{mask:[4]}]

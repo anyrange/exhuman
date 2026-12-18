@@ -1,15 +1,44 @@
 {
-  // Plan §4.4: the engine is upstream JavaScript being typed in place, so it uses the
-  // workspace base without noUncheckedIndexedAccess and exactOptionalPropertyTypes.
-  // There are no .ts files yet; the typecheck task joins when the first one lands.
+  // Phase 1 of the engine port (ENGINE-PORT-PLAN §4.4): the workspace base (strict,
+  // erasableSyntaxOnly, verbatimModuleSyntax, allowImportingTsExtensions, noImplicitOverride)
+  // with the two flags the plan defers stated here:
+  //   noUncheckedIndexedAccess   off in phase 1. Typed-array hot loops would need a `!` on
+  //                              nearly every index. Phase 1c may turn it on per directory for
+  //                              non-numeric modules (state, catalogs, normalizers), never for
+  //                              math/, posing/, head/tissue/ or clothing/ hot loops.
+  //   exactOptionalPropertyTypes off in phase 1. On from phase 2 for the new Effect code in
+  //                              src/host/** (its own tsconfig.host.json).
+  // Every ported file starts with `// @ts-nocheck` until its batch types it
+  // (`vp run port:status` counts them). Phase 1c removes the last one; the plan's end state
+  // is no @ts-nocheck and noImplicitAny everywhere (strict already includes it).
+  //
+  // verbatimModuleSyntax must stay on: Vite reads it from this file and then keeps imports
+  // that only run for their side effects. Off, Vite would drop unused imports from .ts files.
+  //
+  // The engine is bundled by Vite (its tests import the sources in Node by their full file
+  // names), so modules resolve like a bundler: ?raw/?url queries, JSON, Vite virtual
+  // modules. Worker entry points are checked by tsconfig.worker.json with the WebWorker lib.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
     "noUncheckedIndexedAccess": false,
     "exactOptionalPropertyTypes": false,
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": [],
+    // The ported files still import upstream JavaScript (UI and parked modules) until phase 2
+    // deletes it; TypeScript reads those for their exports but does not check them.
     "allowJs": true,
     "checkJs": false
   },
-  "include": ["src/**/*.ts"]
+  // test/types holds compiler-checked assertions about the shared types (state key lists, type checks).
+  "include": ["src/**/*.ts", "test/types/**/*.ts"],
+  "exclude": [
+    // Worker entry points: tsconfig.worker.json.
+    "src/**/*-worker.ts",
+    "src/hair-studio/locks/worker.ts",
+    "test/types/**/*worker*.ts",
+    // Upstream UI kit (NixieFX), deleted in phase 2 with the editor shell.
+    "src/app/nixie/**"
+  ]
 }

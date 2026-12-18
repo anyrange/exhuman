@@ -1,5 +1,5 @@
-import {sourceFootDetail,footFields,toeToneIds,toeJointIds} from '../extremities/foot-detail.js'
-import {attr,div,button,info,slider,section,pressed,tool,titleRow,toggle} from './ui.js'
+import {sourceFootDetail,footFields,toeToneIds,toeJointIds} from '../extremities/foot-detail.ts'
+import {attr,div,button,info,slider,section,pressed,tool,titleRow,toggle} from './ui.ts'
 
 // Keep the side-specific trunk and junction offsets when applying a look.
 // These are local material and relief settings, independent of body skin tone.

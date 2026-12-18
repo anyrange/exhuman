@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {unzipSync,zipSync,strFromU8} from 'fflate'
-import {bundle,readProject} from '../../src/app/storage.js'
-import {restoreTab} from '../../src/app/reset.js'
-import {project} from '../../src/app/models.js'
-import {applyPetiteFit} from '../../src/survey/petite-fit.js'
-import {addGarment,createWardrobe} from '../../src/clothing/wardrobe.js'
+import {bundle,readProject} from '../../src/app/storage.ts'
+import {restoreTab} from '../../src/app/reset.ts'
+import {project} from '../../src/app/models.ts'
+import {applyPetiteFit} from '../../src/survey/petite-fit.ts'
+import {addGarment,createWardrobe} from '../../src/clothing/wardrobe.ts'
 
 function outfit(){
   const s=applyPetiteFit(project('asian'))

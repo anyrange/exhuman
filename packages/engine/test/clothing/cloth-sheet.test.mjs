@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {clothSheet} from '../../src/clothing/cloth-sheet.js'
-import {supportField} from '../../src/clothing/support-field.js'
+import {clothSheet} from '../../src/clothing/cloth-sheet.ts'
+import {supportField} from '../../src/clothing/support-field.ts'
 import {Quaternion,Vector3} from 'three'
 
 test('free cloth falls under gravity, moves relative to the support and carries its embroidery',()=>{
@@ -109,7 +109,7 @@ test('support follows reused skin and clothing buffers and lets a sheet leave th
 })
 
 test('a refitted skin tree follows in-place changes even after repeated identical frames',async()=>{
-  const {bodyColliders}=await import('../../src/clothing/cloth-contact.js')
+  const {bodyColliders}=await import('../../src/clothing/cloth-contact.ts')
   const body={triangles:new Uint32Array([0,1,2])}
   const frame={positions:new Float32Array([-.2,.9,0,.2,.9,0,0,1.2,0])}
   const at=z=>bodyColliders(body,frame)[0].tree.closest(0,1,z,.01,null)

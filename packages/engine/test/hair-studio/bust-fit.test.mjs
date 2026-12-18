@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import {sampleBust,isolateHair,bustFit,mannequinYaw} from '../../src/hair-studio/key.js'
-import {mannequin} from '../../src/hair-studio/mannequin.js'
+import {mannequin} from '../../src/hair-studio/mannequin.ts'
 
 function fit({hideJaw=false,tail=false,crest=0,side=false,magenta=false,units=.001,shift=[0,0,0],yaw=0,crop=false}={}){
   const group=mannequin(new T.MeshBasicMaterial({color:magenta?0xff00ff:0x00ff00}))

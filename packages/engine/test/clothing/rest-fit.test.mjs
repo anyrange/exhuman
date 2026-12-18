@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {restFit,restQueue} from '../../src/clothing/rest-fit.js'
+import {restFit,restQueue} from '../../src/clothing/rest-fit.ts'
 
 const pose=[0,0,0,1],key='1'.repeat(24)
 const saved={key,rotations:pose}
@@ -106,7 +106,7 @@ test('finishing during Save reuses the completed bake after the lock clears',asy
 })
 
 test('a pre-update drape migrates only when the original full mesh still matches',async()=>{
-  const {fullFitKey}=await import('../../src/clothing/drape.js')
+  const {fullFitKey}=await import('../../src/clothing/drape.ts')
   const points=new Float32Array([1,0,0])
   const previous={...saved,key:fullFitKey(points)+key.slice(8),offsets:'AAAAAAAA'}
   const rest=restFit()

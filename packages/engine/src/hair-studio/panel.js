@@ -1,15 +1,15 @@
-import {div,h,button,info,titleRow,choose,slider,picker,select,row,toggle,section,readFile,attr} from '../app/ui.js'
-import {saveAsset} from '../app/storage.js'
-import {settings,regions,stride,defaultAccent} from './curves.js'
-import {detailDefaults} from './strand-detail.js'
-import {adaptiveStrands} from './strand-preview.js'
-import {encodeAsset,fitDefaults,readWig,solve,finishSolve} from './import.js'
+import {div,h,button,info,titleRow,choose,slider,picker,select,row,toggle,section,readFile,attr} from '../app/ui.ts'
+import {saveAsset} from '../app/storage.ts'
+import {settings,regions,stride,defaultAccent} from './curves.ts'
+import {detailDefaults} from './strand-detail.ts'
+import {adaptiveStrands} from './strand-preview.ts'
+import {encodeAsset,fitDefaults,readWig,solve,finishSolve} from './import.ts'
 import {createPanel,steps} from './create.js'
 import {applyStyle,libraryPanel,readHairFile,rememberPreview,saveRow} from './library.js'
 import {example} from './example.js'
 import {scissors} from './scissors.js'
-import {cutBounds} from './trim.js'
-import {rootHold} from './flow.js'
+import {cutBounds} from './trim.ts'
+import {rootHold} from './flow.ts'
 import {brush} from './brush.js'
 import {balancePins} from './balance-pins.js'
 import {shapeTool} from './lock-shape.js'
@@ -520,7 +520,7 @@ export function hairPanel(ctx,colors){
         for(const p of prefs)p.disabled=true
         hint.textContent='Preparing hair…'
         try{
-          const {bake}=await import('./bake.js')
+          const {bake}=await import('./bake.ts')
           await bake(ctx,type,{onProgress:text=>{hint.textContent=text},signal:abort.signal,
             target:ui.gameTarget,animation:ui.gameMotion})
         }catch(e){if(e.name!=='AbortError')throw e}

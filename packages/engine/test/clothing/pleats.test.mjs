@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {rig} from '../support/shape.mjs'
-import {calculate,project} from '../../src/app/models.js'
-import {applyPetiteFit} from '../../src/survey/petite-fit.js'
-import {createGarment} from '../../src/clothing/wardrobe.js'
-import {applyKnifePleats} from '../../src/clothing/pleated-skirt.js'
-import {meshPattern,normalizePattern} from '../../src/clothing/pattern.js'
-import {garmentInput} from '../../src/clothing/nedo.js'
-import {drapeKey} from '../../src/clothing/drape.js'
+import {calculate,project} from '../../src/app/models.ts'
+import {applyPetiteFit} from '../../src/survey/petite-fit.ts'
+import {createGarment} from '../../src/clothing/wardrobe.ts'
+import {applyKnifePleats} from '../../src/clothing/pleated-skirt.ts'
+import {meshPattern,normalizePattern} from '../../src/clothing/pattern.ts'
+import {garmentInput} from '../../src/clothing/nedo.ts'
+import {drapeKey} from '../../src/clothing/drape.ts'
 const body=await rig(),frame=calculate(body,applyPetiteFit(project('asian')))
 function make(settings={}){
   const item=applyKnifePleats(createGarment('skirt'))

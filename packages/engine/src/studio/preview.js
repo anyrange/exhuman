@@ -1,7 +1,7 @@
-import {createPortrait} from '../portrait/index.js'
+import {createPortrait} from '../portrait/index.ts'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import {smooth,extent} from '../math/mesh.js'
+import {smooth,extent} from '../math/mesh.ts'
 
 export function preview(host,body) {
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(26,1,.02,50)

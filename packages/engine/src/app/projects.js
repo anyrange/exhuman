@@ -1,8 +1,8 @@
 import {launcher,saveAs,unsavedChanges} from './nixie/project-dialogs.js'
-import {bundle,readProject,listProjects,rememberSavedProject,normalizeProject,saveOutfit,forkProjectHistory,projectExtension} from './storage.js'
-import {engineFor,stateFor} from './runtime.js'
-import {resetPoint} from './reset.js'
-import {thumbnail} from './photo.js'
+import {bundle,readProject,listProjects,rememberSavedProject,normalizeProject,saveOutfit,forkProjectHistory,projectExtension} from './storage.ts'
+import {engineFor,stateFor} from './runtime.ts'
+import {resetPoint} from './reset.ts'
+import {thumbnail} from './photo.ts'
 import {projectStore,recordVisit} from './project-catalog.js'
 const selection='humanoit.workspace'
 

@@ -4,7 +4,7 @@ import {endianness} from 'node:os'
 import {dirname,isAbsolute,resolve} from 'node:path'
 import {probes} from './bake.mjs'
 import {gunzipSync} from 'node:zlib'
-import {normals} from '../../engine/src/math/mesh.js'
+import {normals} from '../../engine/src/math/mesh.ts'
 import {validate} from '../package-store.mjs'
 import files from '../pack-files.json' with {type:'json'}
 import recipe from './recipe.json' with {type:'json'}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {preset,stride,guides} from '../../src/hair-studio/curves.js'
+import {preset,stride,guides} from '../../src/hair-studio/curves.ts'
 
 // Probe transverse slices of the crown. The old azimuth sweep left a
 // continuous empty channel from the hairline to the gathering point.

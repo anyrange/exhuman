@@ -1,15 +1,15 @@
 import {showAbout} from './about.js'
 import {settingsDialog} from './settings/dialog.js'
-import {legacyDraft,assemblyIncludesProject,projectTypes} from './storage.js'
+import {legacyDraft,assemblyIncludesProject,projectTypes} from './storage.ts'
 import {applyStyle,readHairFile} from '../hair-studio/library.js'
-import {hairstyleLimit} from '../platform/hairstyles.js'
-import {isRigged} from '../rig/schema.js'
-import {$,all,div,h,span,attr,icon,button,tool,select,info,titleRow,download,slug,readFile} from './ui.js'
-import {engines,faceSettings} from './models.js'
-import {stateFor} from './runtime.js'
+import {hairstyleLimit} from '../platform/hairstyles.ts'
+import {isRigged} from '../rig/schema.ts'
+import {$,all,div,h,span,attr,icon,button,tool,select,info,titleRow,download,slug,readFile} from './ui.ts'
+import {engines,faceSettings} from './models.ts'
+import {stateFor} from './runtime.ts'
 import {sharedKey,draftKey,parseFace,applyFace,faceDocument} from '../precision/document.js'
 
-import {presetChoices} from './preset-parts.js'
+import {presetChoices} from './preset-parts.ts'
 let popup
 export function dismiss(){
   if(popup){popup.remove();popup=null}
@@ -187,7 +187,7 @@ export function bindDialogs(ctx){
     const {main,close}=modal('Export '+ctx.s.name,{cls:'export-window'})
     const save=(name,description,ico,fn)=>main.append(action(name,description,ico,()=>{close();fn()}))
     const send=kind=>()=>ctx.task('Preparing export…',async()=>{
-      const {exportAsset}=await import('./export.js')
+      const {exportAsset}=await import('./export.ts')
       await exportAsset(ctx,kind)
     })
     const size=button(ctx.resolution+' px',()=>{

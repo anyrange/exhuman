@@ -1,7 +1,7 @@
 import {protectedPoints,displaced} from '../solve/parameters.js'
-import {allPresets} from '../../head/catalog.js'
+import {allPresets} from '../../head/catalog.ts'
 import {links,proportions} from './geometry.js'
-import {step,folded} from '../solve/step.js'
+import {step,folded} from '../solve/step.ts'
 
 export function measureHead(rig,data,h){
   const p=rig.apply({positions:data.anchor},{...h,expression:{},rawExpression:{}}).head.anchor

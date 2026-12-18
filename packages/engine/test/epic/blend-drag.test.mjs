@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {rig} from '../support/shape.mjs'
-import {bindRuntime,stateFor} from '../../src/app/runtime.js'
-import {loadEpicPresets} from '../../src/presets/epic.js'
+import {bindRuntime,stateFor} from '../../src/app/runtime.ts'
+import {loadEpicPresets} from '../../src/presets/epic.ts'
 
 const root=await rig(),library=await loadEpicPresets(root)
 const layer=(region,weight)=>({region,symmetry:true,type:'Both',sources:[{key:'asian',weight},{key:'neutral',weight:0}]})
@@ -67,7 +67,7 @@ test('preparing design donors leaves the displayed pose buffers intact and match
   const s=stateFor('neutral','epic')
   const c={s,library,body:root,runtime:{root,library}}
   bindRuntime(c)
-  const {project,calculate}=await import('../../src/app/models.js')
+  const {project,calculate}=await import('../../src/app/models.ts')
   const live=calculate(root,c.s),before=live.positions.slice()
   c.s.layers=[layer('bicep_l',.3)]
   const plan=await c.planBlend()

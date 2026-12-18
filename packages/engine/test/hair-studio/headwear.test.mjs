@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector4} from 'three'
-import {underLayer} from '../../src/clothing/definitions.js'
-import {createGarment} from '../../src/clothing/wardrobe.js'
-import {fitHeadwear} from '../../src/hair-studio/headwear.js'
-import {settings,stride} from '../../src/hair-studio/curves.js'
-import {strands} from '../../src/hair-studio/render.js'
+import {underLayer} from '../../src/clothing/definitions.ts'
+import {createGarment} from '../../src/clothing/wardrobe.ts'
+import {fitHeadwear} from '../../src/hair-studio/headwear.ts'
+import {settings,stride} from '../../src/hair-studio/curves.ts'
+import {strands} from '../../src/hair-studio/render.ts'
 
 test('the visible cuff fits over strands transiently and respects fit changes',()=>{
   const groom=settings('waves'),src=new Float32Array(stride)

@@ -1,8 +1,8 @@
-import {browMuscles} from '../../head/brow-muscles.js'
-import {browEnvelope,browStyle} from '../../portrait/brows.js'
-import {projector} from '../../portrait/attachment.js'
-import {step} from '../../precision/solve/step.js'
-import {readFile} from '../ui.js'
+import {browMuscles} from '../../head/brow-muscles.ts'
+import {browEnvelope,browStyle} from '../../portrait/brows.ts'
+import {projector} from '../../portrait/attachment.ts'
+import {step} from '../../precision/solve/step.ts'
+import {readFile} from '../ui.ts'
 
 const muscles=browMuscles.map(([id])=>id)
 const sum=a=>a.reduce((s,x)=>s+x,0)
@@ -263,7 +263,7 @@ export async function pickBrowMotion(ctx){
     }
     window.addEventListener('keydown',cancel,true)
     try{
-      const [{getAsset},{detect}]=await Promise.all([import('../storage.js'),import('./detect.js')])
+      const [{getAsset},{detect}]=await Promise.all([import('../storage.ts'),import('./detect.js')])
       const measure=async blob=>{
         const image=new Image()
         image.src=URL.createObjectURL(blob)

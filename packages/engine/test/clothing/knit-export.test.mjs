@@ -2,12 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {rig} from '../support/shape.mjs'
-import {project,calculate} from '../../src/app/models.js'
-import {createFitted} from '../../src/clothing/fitted.js'
-import {addGarmentPreset} from '../../src/clothing/atelier.js'
-import {garmentMaterials,compactGarment} from '../../src/clothing/export.js'
-import {createGarmentMaterial,garmentUniforms,knitCoverage} from '../../src/clothing/shader.js'
-import {growDamage} from '../../src/clothing/knit-damage.js'
+import {project,calculate} from '../../src/app/models.ts'
+import {createFitted} from '../../src/clothing/fitted.ts'
+import {addGarmentPreset} from '../../src/clothing/atelier.ts'
+import {garmentMaterials,compactGarment} from '../../src/clothing/export.ts'
+import {createGarmentMaterial,garmentUniforms,knitCoverage} from '../../src/clothing/shader.ts'
+import {growDamage} from '../../src/clothing/knit-damage.ts'
 
 function sheet(){
   const g=new T.BufferGeometry()

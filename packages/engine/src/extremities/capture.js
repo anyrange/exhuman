@@ -1,9 +1,9 @@
 // Evaluate the same local angles, fitted axes, corrective skin and pad finish
 // as the editor. Keep the ankle in the fitted rest frame until registration.
-import {createPoser} from '../posing/index.js'
-import {digitAngles} from './angles.js'
-import {createFolds} from './folds.js'
-import {createFootContact} from './foot-contact.js'
+import {createPoser} from '../posing/index.ts'
+import {digitAngles} from './angles.ts'
+import {createFolds} from './folds.ts'
+import {createFootContact} from './foot-contact.ts'
 
 export function createFootCapture(body,source){
   const rest=source.rest??source

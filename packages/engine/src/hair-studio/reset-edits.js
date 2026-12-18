@@ -1,6 +1,6 @@
-import {button,info,section,select} from '../app/ui.js'
-import {regions,stride} from './curves.js'
-import {setGuideWidth} from './guide-width.js'
+import {button,info,section,select} from '../app/ui.ts'
+import {regions,stride} from './curves.ts'
+import {setGuideWidth} from './guide-width.ts'
 
 const categories={
   Shape:'Shape, Sculpt and Part',Comb:'Comb and Grab',Puff:'Puff',Smooth:'Smooth',Grow:'Grow',

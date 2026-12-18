@@ -1,11 +1,11 @@
 import {smoothingPanel} from './face-smoothing.js'
 import {lipTools,lipMaterialPanel} from '../lips/panel.js'
-import {anatomy} from '../head/anatomy.js'
+import {anatomy} from '../head/anatomy.ts'
 import {regionalPresets} from '../precision/region-presets.js'
-import {button,choose,div,section,slider,titleRow,clamp} from './ui.js'
+import {button,choose,div,section,slider,titleRow,clamp} from './ui.ts'
 import {pointPanel} from './precision-points.js'
 import {referencePanel} from './precision-reference.js'
-import {gazePad,setGaze} from './gaze.js'
+import {gazePad,setGaze} from './gaze.ts'
 import './precision-panel.css'
 
 const sides=['left','right']

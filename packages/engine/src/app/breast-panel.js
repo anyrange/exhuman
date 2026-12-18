@@ -1,6 +1,6 @@
-import {gluteControls,gluteSettings} from '../epic/glutes.js'
-import {breastControls,breastSettings,physicsControls,physicsSettings} from '../epic/breasts.js'
-import {button,choose,div,fmt,slider,span,toggle} from './ui.js'
+import {gluteControls,gluteSettings} from '../epic/glutes.ts'
+import {breastControls,breastSettings,physicsControls,physicsSettings} from '../epic/breasts.ts'
+import {button,choose,div,fmt,slider,span,toggle} from './ui.ts'
 
 export function torsoPanel(ctx,measurements,pin,factor,lower){
   const key=lower?'glutes':'breasts',label=lower?'Glute':'Breast'

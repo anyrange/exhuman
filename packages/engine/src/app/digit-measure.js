@@ -1,7 +1,7 @@
 import './digit-measure.css'
 import {checkFingerNails} from './finger-nail-check.js'
-import {measureExtremity,measurementCSV,sampleMetric,solveMeasurement,markerPosition} from '../extremities/measure.js'
-import {h,div,span,button,attr,toggle,choose,info,titleRow,fmt,download,slug} from './ui.js'
+import {measureExtremity,measurementCSV,sampleMetric,solveMeasurement,markerPosition} from '../extremities/measure.ts'
+import {h,div,span,button,attr,toggle,choose,info,titleRow,fmt,download,slug} from './ui.ts'
 
 const names=['Length','Width','Depth']
 const sideNames=[['left','Left'],['both','Mirrored'],['right','Right']]

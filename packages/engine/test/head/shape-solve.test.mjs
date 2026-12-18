@@ -5,7 +5,7 @@ import {MeshBVH} from 'three-mesh-bvh'
 import {data,pose} from '../support/measure.mjs'
 import {fitSurface} from '../../src/precision/solve/fit.js'
 import {point} from '../../src/precision/solve/surface.js'
-import {HEAD} from '../../src/head/archive.js'
+import {HEAD} from '../../src/head/archive.ts'
 function target(head){
  const p=pose(head),g=new BufferGeometry(),v=new Float32Array(3*HEAD),t=[]
  for(let i=0;i<HEAD;i++)point(p,i).toArray(v,3*i)

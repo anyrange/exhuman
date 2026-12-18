@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {captureHands,validateHands,applyHands,sameHands} from '../../src/extremities/hand-presets.js'
-import {handFields} from '../../src/extremities/hand-detail.js'
-import {captureFeet,validateFeet} from '../../src/extremities/foot-presets.js'
-import {digitControls} from '../../src/extremities/controls.js'
-import {project} from '../../src/app/models.js'
-import {normalizeProject} from '../../src/app/storage.js'
+import {captureHands,validateHands,applyHands,sameHands} from '../../src/extremities/hand-presets.ts'
+import {handFields} from '../../src/extremities/hand-detail.ts'
+import {captureFeet,validateFeet} from '../../src/extremities/foot-presets.ts'
+import {digitControls} from '../../src/extremities/controls.ts'
+import {project} from '../../src/app/models.ts'
+import {normalizeProject} from '../../src/app/storage.ts'
 
 const field=handFields[0]
 const source=()=>({

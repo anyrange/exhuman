@@ -1,8 +1,8 @@
-import {crownControls,smileControls,enamelControls,dentalPresets,setDentalPreset} from '../head/dental-identity.js'
-import {isRigged,lockMessage} from '../rig/schema.js'
+import {crownControls,smileControls,enamelControls,dentalPresets,setDentalPreset} from '../head/dental-identity.ts'
+import {isRigged,lockMessage} from '../rig/schema.ts'
 import {Color} from 'three'
-import {div,h,span,button,tool,toggle,row,slider,section,pressed,attr,choose,titleRow,clamp,fmt,info} from './ui.js'
-import {headAsset,lashTypes,dentalDefaults,lashDefaults} from '../portrait/head-properties.js'
+import {div,h,span,button,tool,toggle,row,slider,section,pressed,attr,choose,titleRow,clamp,fmt,info} from './ui.ts'
+import {headAsset,lashTypes,dentalDefaults,lashDefaults} from '../portrait/head-properties.ts'
 import './dental-panel.css'
 
 const label=id=>id==='none'?'None':id==='default'?'Natural':id.replace(/([a-z])([A-Z])/g,'$1 $2')

@@ -1,6 +1,6 @@
-import {anatomy} from '../head/anatomy.js'
+import {anatomy} from '../head/anatomy.ts'
 import {regionalPresets} from './region-presets.js'
-import {button,div,pressed,h,clamp} from '../app/ui.js'
+import {button,div,pressed,h,clamp} from '../app/ui.ts'
 
 let region='Overall',side='Both'
 const sides=['left','right']

@@ -1,5 +1,5 @@
-import {handFields,sourceHandDetail} from '../extremities/hand-detail.js'
-import {div,slider,section,tool,titleRow,toggle} from './ui.js'
+import {handFields,sourceHandDetail} from '../extremities/hand-detail.ts'
+import {div,slider,section,tool,titleRow,toggle} from './ui.ts'
 
 const sides=ctx=>ctx.side==='both'?['left','right']:[ctx.side]
 function setHand(state,side,detail){

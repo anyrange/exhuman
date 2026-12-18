@@ -2,10 +2,10 @@ import {contentLibrary} from './content.js'
 import {libraryRoute} from '../../../../setup/content-catalog.mjs'
 import {groups,models} from '../../../../setup/package-catalog.mjs'
 import {packageStatus,nativePack} from '../../platform/packages.js'
-import {web} from '../../platform/host.js'
-import {currentCompanion} from '../../platform/companion.js'
+import {web} from '../../platform/host.ts'
+import {currentCompanion} from '../../platform/companion.ts'
 import {hairSetup} from '../../hair-studio/setup.js'
-import {attr,button,div,h,info,span} from '../ui.js'
+import {attr,button,div,h,info,span} from '../ui.ts'
 
 export function packagesPage(){
   const lifetime=new AbortController(),{signal}=lifetime

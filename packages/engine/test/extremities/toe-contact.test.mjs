@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createToeSurfaceContact,webLimit} from '../../src/extremities/toe-contact.js'
+import {createToeSurfaceContact,webLimit} from '../../src/extremities/toe-contact.ts'
 
 // Two welded patches with outward normals facing one another. A smooth
 // bump in one wall approaches the middle of a triangle in the other.
@@ -74,8 +74,8 @@ test('deep pressure refits the triangle contact until the crossing clears',()=>{
 })
 
 test('plantar load has a stable per-pose pressure map and releases off the floor',async()=>{
-  const {createFootRig}=await import('../../src/extremities/foot-rig.js')
-  const {toes}=await import('../../src/extremities/controls.js')
+  const {createFootRig}=await import('../../src/extremities/foot-rig.ts')
+  const {toes}=await import('../../src/extremities/controls.ts')
   const jointNames=['l','r'].flatMap(side=>['foot','ball',...toes.flatMap(id=>[id+'_01',id+'_02'])].map(id=>id+'_'+side))
   const jointBase=jointNames.flatMap(()=>[0,0,0]),jointRotation=jointNames.flatMap(()=>[0,0,0,1])
   const anchor=[.1,0,.14,-.1,0,.14]

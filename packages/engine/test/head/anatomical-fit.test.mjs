@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {head as rig,data,rest} from '../support/measure.mjs'
-import {anatomy} from '../../src/head/anatomy.js'
+import {anatomy} from '../../src/head/anatomy.ts'
 import {faceDocument,parseFace} from '../../src/precision/document.js'
 import {fitRF,groups} from '../../src/precision/balance/rf.js'
-import {browStyle,browEnvelope} from '../../src/portrait/brows.js'
+import {browStyle,browEnvelope} from '../../src/portrait/brows.ts'
 import {displaced,sliders} from '../../src/precision/solve/parameters.js'
 
 const both=values=>({anatomy:{left:values,right:{...values}}})

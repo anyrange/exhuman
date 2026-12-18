@@ -5,12 +5,12 @@ import {ShaderLib,SRGBColorSpace} from 'three'
 
 // Exercise both swatched jersey and the unswatched collar without any assets.
 const tables=registerHooks({load(url,ctx,next){
-  if(url.endsWith('/epic/tables.js'))return {format:'module',shortCircuit:true,
+  if(url.endsWith('/epic/tables.ts'))return {format:'module',shortCircuit:true,
     source:"export default {textiles:['Addons/textiles/jersey.png']}"}
   return next(url,ctx)
 }})
-const {addGarmentPreset}=await import('../../src/clothing/atelier.js')
-const {createGarmentMaterial}=await import('../../src/clothing/shader.js')
+const {addGarmentPreset}=await import('../../src/clothing/atelier.ts')
+const {createGarmentMaterial}=await import('../../src/clothing/shader.ts')
 tables.deregister()
 
 const item=addGarmentPreset({look:{}},'tourTee')

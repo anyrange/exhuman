@@ -2,9 +2,11 @@ import {addonPath} from '../../../setup/addon-path.mjs'
 // CLOTH_WEBGL=1 node --test tests/clothing/knit-webgl.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {stripTypeScriptTypes} from 'node:module'
 import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright-core'
-import {knitCoverage} from '../../src/clothing/shader-settings.js'
+import {knitCoverage} from '../../src/clothing/shader-settings.ts'
 
 if(process.env.CLOTH_WEBGL==='1')test('revised sheerness, reverse face and cast shadow agree on lift and damage',async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true})
@@ -14,19 +16,22 @@ if(process.env.CLOTH_WEBGL==='1')test('revised sheerness, reverse face and cast 
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
     await page.route('**/*',route=>{
       const path=new URL(route.request().url()).pathname
-      if(path==='/stocking-pack.js')return route.fulfill({contentType:'text/javascript',body:'export const stockingDetail=true'})
+      if(path==='/stocking-pack.ts')return route.fulfill({contentType:'text/javascript',body:'export const stockingDetail=true'})
       if(path==='/stockings/stocking-folds.png'||path==='/stockings/stocking-weave.png')return route.fulfill({contentType:'image/png',
         path:addonPath(path.slice(1))})
       if(path==='/')return route.fulfill({contentType:'text/html',body:
         '<link rel="icon" href="data:,"><script type="importmap">{"imports":{"three":"/three.module.js"}}</script>'})
-      if(!/^\/(three\.(module|core)|pull-contour|shader(-glsl|-tears|-folds|-settings|-twill|-wool)?)\.js$/.test(path))return route.abort()
+      if(!/^\/(three\.(module|core)\.js|(pull-contour|shader(-glsl|-tears|-folds|-settings|-twill|-wool)?)\.ts)$/.test(path))return route.abort()
       const root=path.startsWith('/three.')?'node_modules/three/build':'src/clothing'
-      return route.fulfill({contentType:'text/javascript',path:fileURLToPath(new URL('../../'+root+path,import.meta.url))})
+      const file=fileURLToPath(new URL('../../'+root+path,import.meta.url))
+      // The sources are TypeScript: Chrome gets them with their types stripped, as from Vite.
+      return route.fulfill(path.endsWith('.ts')?{contentType:'text/javascript',body:stripTypeScriptTypes(readFileSync(file,'utf8'))}:
+        {contentType:'text/javascript',path:file})
     })
     await page.goto('http://fabric.test/')
     const result=await page.evaluate(async()=>{
       const T=await import('three')
-      const {createGarmentMaterial,updateGarmentMaterial,garmentUniforms,syncKnitShadow,disposeKnitShadow}=await import('/shader.js')
+      const {createGarmentMaterial,updateGarmentMaterial,garmentUniforms,syncKnitShadow,disposeKnitShadow}=await import('/shader.ts')
       const renderer=new T.WebGLRenderer({alpha:true}),gl=renderer.getContext()
       renderer.setSize(64,64)
       renderer.shadowMap.enabled=true

@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DoubleSide,FrontSide,ShaderLib} from 'three'
-import {createWardrobe,addGarment,packWardrobe,normalizeWardrobe} from '../../src/clothing/wardrobe.js'
-import {applySheerKnit} from '../../src/clothing/stocking-material.js'
+import {createWardrobe,addGarment,packWardrobe,normalizeWardrobe} from '../../src/clothing/wardrobe.ts'
+import {applySheerKnit} from '../../src/clothing/stocking-material.ts'
 import {
   createGarmentMaterial,updateGarmentMaterial,garmentUniforms,
   normalizeMaterial,shaderDefaults,materialControls,shaderOptions
-} from '../../src/clothing/shader.js'
+} from '../../src/clothing/shader.ts'
 
 test('sheer knit preserves fit and contact and serializes separate toe and heel materials',()=>{
   const wardrobe=createWardrobe(),item=addGarment(wardrobe,'stocking',{side:'left'})

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {HEAD,JOINTS} from '../../src/head/archive.js'
-import {precisionLayer,maxPoints} from '../../src/head/precision.js'
+import {HEAD,JOINTS} from '../../src/head/archive.ts'
+import {precisionLayer,maxPoints} from '../../src/head/precision.ts'
 import {newPoints} from '../../src/precision/features.js'
 
 function fixture(){

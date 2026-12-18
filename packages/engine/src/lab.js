@@ -1,6 +1,6 @@
 import './style.css'
-import {getEngine,project,calculate} from './app/models.js'
-import {createStage} from './studio/stage.js'
+import {getEngine,project,calculate} from './app/models.ts'
+import {createStage} from './studio/stage.ts'
 const root=document.querySelector('#app')
 root.innerHTML='<div id="stage" style="grid-row:1/-1;grid-column:1/-1"><div id="view"></div></div>'
 const engine=new URLSearchParams(location.search).get('engine')||'epic'

@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {rig} from '../support/shape.mjs'
-import {calculate,project} from '../../src/app/models.js'
-import {applyPetiteFit} from '../../src/survey/petite-fit.js'
-import {createGarment} from '../../src/clothing/wardrobe.js'
-import {createTailored} from '../../src/clothing/tailored.js'
-import {previewInput} from '../../src/motion/preview-input.js'
+import {calculate,project} from '../../src/app/models.ts'
+import {applyPetiteFit} from '../../src/survey/petite-fit.ts'
+import {createGarment} from '../../src/clothing/wardrobe.ts'
+import {createTailored} from '../../src/clothing/tailored.ts'
+import {previewInput} from '../../src/motion/preview-input.ts'
 
 test('Dynamic keeps the editor cut when transferring a fitted body to the worker',async t=>{
   const body=await rig(),s=applyPetiteFit(project('asian')),model=calculate(body,s)
@@ -25,7 +25,7 @@ test('Dynamic keeps the editor cut when transferring a fitted body to the worker
 })
 
 test('Dynamic takes the settled sweater without mutating the saved drape or using a stale preview',async()=>{
-  const {previewOutfit}=await import('../../src/motion/preview-input.js')
+  const {previewOutfit}=await import('../../src/motion/preview-input.ts')
   const saved={key:'old'},preview={key:'current',rotations:[0,0,0,1]}
   const item={id:'top',type:'sweater',visible:true,drape:saved}
   const s={wardrobe:{items:[item]},look:{}}
@@ -41,7 +41,7 @@ test('Dynamic takes the settled sweater without mutating the saved drape or usin
 })
 
 test('Dynamic settles a missing sweater once and reuses the result for the same pose',async t=>{
-  const {prepareSweater}=await import('../../src/motion/preview-sweater.js')
+  const {prepareSweater}=await import('../../src/motion/preview-sweater.ts')
   const body=await rig(),model=calculate(body,applyPetiteFit(project('asian')))
   const item=createGarment('sweater')
   let requests=0
@@ -61,7 +61,7 @@ test('Dynamic settles a missing sweater once and reuses the result for the same 
 })
 
 test('the viewport checkbox preserves the equipped legacy cuff and settled wardrobe',async()=>{
-  const {previewOutfit}=await import('../../src/motion/preview-input.js')
+  const {previewOutfit}=await import('../../src/motion/preview-input.ts')
   const state={look:{stockings:48,stockTop:54,clothing:true},wardrobe:{items:[]}}
   const equipped=previewOutfit(state)
   assert.ok(equipped.cuff>0)

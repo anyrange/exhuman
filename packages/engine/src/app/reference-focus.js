@@ -1,5 +1,5 @@
 import {Box3,Vector3} from 'three'
-import {clamp} from './ui.js'
+import {clamp} from './ui.ts'
 
 // Center a crop in the calibrated photo's coordinates. At 1 px/m and a
 // 2-by-2 viewport, projected X and Y are the offsets from the photo origin

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {prepareLibrary} from '../../src/clothing/library-prepare.js'
+import {prepareLibrary} from '../../src/clothing/library-prepare.ts'
 
 // Manual animation frames keep click order independent of wall-clock time.
 // An active motion preview leaves geometry to the live solver. A renderer

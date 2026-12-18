@@ -1,8 +1,8 @@
-import {isRigged} from '../rig/schema.js'
-import {labelOfClip} from '../motion/clip.js'
+import {isRigged} from '../rig/schema.ts'
+import {labelOfClip} from '../motion/clip.ts'
 import {sequenceCatalog,sequenceInfo,sequencePair,templateIds,faceCSV,faceCSVTemplate,playRate} from '../motion/sequences.js'
-import {readMotion} from '../motion/external.js'
-import {attr,button,choose,div,download,h,icon,info,pressed,readFile,row,section,select,span,tool} from './ui.js'
+import {readMotion} from '../motion/external.ts'
+import {attr,button,choose,div,download,h,icon,info,pressed,readFile,row,section,select,span,tool} from './ui.ts'
 
 export function motionWorkflow(ctx,change){
   return div('pad sequence-choice',choose('Motion workflow',[['library','Preview'],['sequence','Creator sequences']],

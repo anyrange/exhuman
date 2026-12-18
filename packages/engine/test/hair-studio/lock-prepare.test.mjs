@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {N,stride} from '../../src/hair-studio/curves.js'
-import {buildLocks} from '../../src/hair-studio/locks/build.js'
-import {bakeStorage,expiredLocks,saveLocks} from '../../src/hair-studio/locks/cache.js'
-import {lockKey,prepareLocks} from '../../src/hair-studio/locks/prepare.js'
-import {validBindings} from '../../src/hair-studio/locks/view-bins.js'
+import {N,stride} from '../../src/hair-studio/curves.ts'
+import {buildLocks} from '../../src/hair-studio/locks/build.ts'
+import {bakeStorage,expiredLocks,saveLocks} from '../../src/hair-studio/locks/cache.ts'
+import {lockKey,prepareLocks} from '../../src/hair-studio/locks/prepare.ts'
+import {validBindings} from '../../src/hair-studio/locks/view-bins.ts'
 
 function fixture(n=64){
   const out=new Float32Array(stride*n)
@@ -84,7 +84,7 @@ test('the worker still returns a complete bake when IndexedDB refuses quota',asy
   globalThis.indexedDB={open(){throw new DOMException('','QuotaExceededError')}}
   const messages=[]
   globalThis.self={postMessage:(data,transfer)=>messages.push(structuredClone(data,{transfer}))}
-  await import('../../src/hair-studio/locks/worker.js')
+  await import('../../src/hair-studio/locks/worker.ts')
   const input=fixture()
   await self.onmessage({data:{key:'example',input}})
   const {bake}=messages.pop()

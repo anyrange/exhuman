@@ -1,10 +1,10 @@
 import {libraryItems} from '../../../../setup/content-catalog.mjs'
 import {accessorySettings} from './accessories.js'
 import {loadAccessories} from '../../content/accessory-library.js'
-import {starter} from '../../content/starter.js'
-import {libraryStatus,librarySupport,markLibrarySeen} from '../../platform/content.js'
+import {starter} from '../../content/starter.ts'
+import {libraryStatus,librarySupport,markLibrarySeen} from '../../platform/content.ts'
 import {packageSize,terms,transferPackage} from '../package-install.js'
-import {attr,button,div,h,info,span} from '../ui.js'
+import {attr,button,div,h,info,span} from '../ui.ts'
 
 function updateGuide(signal){
   const body=div(''),guide=h('details','content-package',h('summary','','How to update Companion'),

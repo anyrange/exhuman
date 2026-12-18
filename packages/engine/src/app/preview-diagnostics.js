@@ -1,5 +1,5 @@
 import {watchPreview} from '../studio/preview-stats.js'
-import {attr,div,icon,pressed,span,tool} from './ui.js'
+import {attr,div,icon,pressed,span,tool} from './ui.ts'
 
 export function previewDiagnostics(ctx){
   const label='Preview diagnostics'

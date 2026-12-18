@@ -2,17 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {strToU8,zipSync,unzipSync} from 'fflate'
-import {N,stride,guides,children,settings,style,validateGroom} from '../../src/hair-studio/curves.js'
-import {commitTrim,trimFibers} from '../../src/hair-studio/trim.js'
+import {N,stride,guides,children,settings,style,validateGroom} from '../../src/hair-studio/curves.ts'
+import {commitTrim,trimFibers} from '../../src/hair-studio/trim.ts'
 import {shapeStroke,commitShape} from '../../src/hair-studio/shape-stroke.js'
 import {shapeTool} from '../../src/hair-studio/lock-shape.js'
 import {sculptStroke} from '../../src/hair-studio/sculpt.js'
 import {pickLocks} from '../../src/hair-studio/lock-picker.js'
-import {bake,readStyle} from '../../src/hair-studio/bake.js'
-import {simulate,dt,shakeForce} from '../../src/hair-studio/dynamics.js'
-import {earColliders,fromScalp} from '../../src/hair-studio/scalp-field.js'
-import {fromContact,size} from '../../src/hair-studio/contact.js'
-import {motionSettings} from '../../src/motion/preview-rest-settings.js'
+import {bake,readStyle} from '../../src/hair-studio/bake.ts'
+import {simulate,dt,shakeForce} from '../../src/hair-studio/dynamics.ts'
+import {earColliders,fromScalp} from '../../src/hair-studio/scalp-field.ts'
+import {fromContact,size} from '../../src/hair-studio/contact.ts'
+import {motionSettings} from '../../src/motion/preview-rest-settings.ts'
 
 const near=(a,b,tol=.02)=>assert.ok(Math.abs(a-b)<tol,a+' vs '+b)
 const at=(x,y)=>({x,y})
@@ -168,7 +168,7 @@ test('the strand worker matches a local simulation after Shape and buffer reuse'
   t.after(()=>{if(prev)Object.defineProperty(globalThis,'self',prev);else delete globalThis.self})
   let pose,clock=0
   globalThis.self={postMessage:(data,transfer)=>{pose=structuredClone(data,{transfer})}}
-  await import('../../src/hair-studio/strand-worker.js')
+  await import('../../src/hair-studio/strand-worker.ts')
   self.onmessage({data:structuredClone({styled,kick,scalp,contact})})
   const {stiffness,damping,wind}=groom
   for(const until of [.1,.3]){

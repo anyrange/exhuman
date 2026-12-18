@@ -1,13 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {presets as momentum} from '../../src/body/parameters.js'
-import {stateFor} from '../../src/app/runtime.js'
+import {presets as momentum} from '../../src/body/parameters.ts'
+import {stateFor} from '../../src/app/runtime.ts'
 import {defaultKeys} from '../../src/app/dual-blend.js'
-import {designControls} from '../../src/epic/design.js'
-import {poses,presets} from '../../src/epic/index.js'
-import {order,poseChoices,presetsFor,project} from '../../src/app/models.js'
+import {designControls} from '../../src/epic/design.ts'
+import {poses,presets} from '../../src/epic/index.ts'
+import {order,poseChoices,presetsFor,project} from '../../src/app/models.ts'
 import {catalog} from '../../src/app/project-catalog.js'
-import {labelOf,normalizeProject} from '../../src/app/storage.js'
+import {labelOf,normalizeProject} from '../../src/app/storage.ts'
 
 test('Studio offers only Petite and starts new MetaHuman projects with it',async()=>{
   const cards=await catalog('templates')

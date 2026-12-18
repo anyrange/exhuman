@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {buildFrames} from '../../src/hair-studio/locks/frames.js'
-import {gameShake} from '../../src/hair-studio/locks/game-clip.js'
-import {clipFor} from '../../src/hair-studio/locks/game-rig.js'
-import {scalpField} from '../../src/hair-studio/scalp-field.js'
-import {size} from '../../src/hair-studio/contact.js'
+import {buildFrames} from '../../src/hair-studio/locks/frames.ts'
+import {gameShake} from '../../src/hair-studio/locks/game-clip.ts'
+import {clipFor} from '../../src/hair-studio/locks/game-rig.ts'
+import {scalpField} from '../../src/hair-studio/scalp-field.ts'
+import {size} from '../../src/hair-studio/contact.ts'
 
 test('Shake snapshots a fan byte per station and preserves the phone motion clip',()=>{
   const out=new Float32Array(72)

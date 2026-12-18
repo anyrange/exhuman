@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {N} from './curves.js'
-import {fiberKey,commitTrim} from './trim.js'
+import {N} from './curves.ts'
+import {fiberKey,commitTrim} from './trim.ts'
 
 // Capture opaque surfaces once per drag. Depth follows the active camera,
 // including orthographic views. Exclude transparent hair and helper overlays.

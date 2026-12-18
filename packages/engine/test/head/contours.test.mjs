@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {browEnvelope,browStyle} from '../../src/portrait/brows.js'
-import {createAnatomy} from '../../src/head/anatomy.js'
-import {HEAD,JOINTS} from '../../src/head/archive.js'
+import {browEnvelope,browStyle} from '../../src/portrait/brows.ts'
+import {createAnatomy} from '../../src/head/anatomy.ts'
+import {HEAD,JOINTS} from '../../src/head/archive.ts'
 
 test('neck taper narrows the upper side and widens the base without moving the opposite side or jaw',()=>{
   const anchor=new Float32Array(HEAD*3),mask=new Float32Array(HEAD)

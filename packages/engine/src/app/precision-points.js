@@ -1,8 +1,8 @@
 import {propertyNumber} from './inspector.js'
-import {isRigged} from '../rig/schema.js'
+import {isRigged} from '../rig/schema.ts'
 import {curves,groups,definition,locationName,newPoints} from '../precision/features.js'
-import {maxPoints} from '../head/precision.js'
-import {button,choose,div,info,pressed,section,select,slider,titleRow,toggle,clamp} from './ui.js'
+import {maxPoints} from '../head/precision.ts'
+import {button,choose,div,info,pressed,section,select,slider,titleRow,toggle,clamp} from './ui.ts'
 
 const points=ctx=>ctx.s.head.precision?.points??{}
 const layer=s=>s.head.precision??={version:1,strength:1,points:{}}

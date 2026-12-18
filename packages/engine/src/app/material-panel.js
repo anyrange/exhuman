@@ -1,10 +1,10 @@
-import {catalog,levels,slotKeys,slotFile,slotTitle,materialFiles,newSlotSet,localMaterial,resolveInstance,materialDocument,readMaterialDocument,allowRough,allowMetal,allowSpec} from '../studio/material-slots.js'
+import {catalog,levels,slotKeys,slotFile,slotTitle,materialFiles,newSlotSet,localMaterial,resolveInstance,materialDocument,readMaterialDocument,allowRough,allowMetal,allowSpec} from '../studio/material-slots.ts'
 import {readInstance,materialFileLimit} from '../studio/material-instance.js'
-import {graphFields} from '../portrait/eye-graph.js'
-import epicTables from '../epic/tables.js'
+import {graphFields} from '../portrait/eye-graph.ts'
+import epicTables from '../epic/tables.ts'
 const surfaces=epicTables['portrait/eye-instances.json']
-import {getAsset,saveAsset} from './storage.js'
-import {attr,h,button,choose,component,div,download,info,readFile,row,section,select,slug,span,toggle,tool} from './ui.js'
+import {getAsset,saveAsset} from './storage.ts'
+import {attr,h,button,choose,component,div,download,info,readFile,row,section,select,slug,span,toggle,tool} from './ui.ts'
 import './material-panel.css'
 
 const settings=s=>s.look.creatorMaterials??=newSlotSet()

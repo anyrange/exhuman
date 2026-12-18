@@ -1,8 +1,8 @@
-import {views,crops} from '../studio/view.js'
-import {routines} from '../motion/routines.js'
+import {views,crops} from '../studio/view.ts'
+import {routines} from '../motion/routines.ts'
 import {controlFinder} from './control-finder.js'
 import {referenceBoard} from './reference-board.js'
-import {$,attr,button,choose,div,icon,pressed,select,span,tool} from './ui.js'
+import {$,attr,button,choose,div,icon,pressed,select,span,tool} from './ui.ts'
 
 /**
  * A mode owns its camera and contributes controls to the shared viewport.

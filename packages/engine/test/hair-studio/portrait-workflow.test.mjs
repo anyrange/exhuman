@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {cutBounds,cutSource} from '../../src/hair-studio/trim.js'
-import {N,stride} from '../../src/hair-studio/curves.js'
+import {cutBounds,cutSource} from '../../src/hair-studio/trim.ts'
+import {N,stride} from '../../src/hair-studio/curves.ts'
 
 test('source trim stops at first crossing, preserves knots, and resets without changing the original',()=>{
   const fibers=new Float32Array(2*stride)

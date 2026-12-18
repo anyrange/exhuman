@@ -1,7 +1,7 @@
 import {Quaternion,Raycaster,Vector3} from 'three'
-import {prepareHandle} from '../head/handle-math.js'
-import {clamp} from './ui.js'
-import epicTables from '../epic/tables.js'
+import {prepareHandle} from '../head/handle-math.ts'
+import {clamp} from './ui.ts'
+import epicTables from '../epic/tables.ts'
 const layout=epicTables['head/handle-layout.json']
 
 const basis=[new Vector3(1,0,0),new Vector3(0,1,0),new Vector3(0,0,1)]

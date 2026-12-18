@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {rig,read} from '../support/shape.mjs'
-import {calculate,project} from '../../src/app/models.js'
-import {normalizeProject} from '../../src/app/storage.js'
-import {breastMotion} from '../../src/epic/breast-physics.js'
-import {physicsSettings} from '../../src/epic/breasts.js'
-import {readClip} from '../../src/motion/clip.js'
-import {animateIdentity} from '../../src/motion/frame.js'
-import {exportBodyDNA,importBodyDNA} from '../../src/dna/index.js'
+import {calculate,project} from '../../src/app/models.ts'
+import {normalizeProject} from '../../src/app/storage.ts'
+import {breastMotion} from '../../src/epic/breast-physics.ts'
+import {physicsSettings} from '../../src/epic/breasts.ts'
+import {readClip} from '../../src/motion/clip.ts'
+import {animateIdentity} from '../../src/motion/frame.ts'
+import {exportBodyDNA,importBodyDNA} from '../../src/dna/index.ts'
 
 const b=await rig(),center=b.contours[2].vertex[0]*3,spine=b.jointNames.indexOf('spine_04')
 function setup(config={},size=35,key='asian'){

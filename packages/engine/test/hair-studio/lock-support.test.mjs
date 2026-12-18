@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,Matrix4} from 'three'
-import {createLockField} from '../../src/hair-studio/locks/field.js'
-import {projectSpan,projectSupport,supportBytes,supportHeight,supportWidth} from '../../src/hair-studio/locks/support.js'
+import {createLockField} from '../../src/hair-studio/locks/field.ts'
+import {projectSpan,projectSupport,supportBytes,supportHeight,supportWidth} from '../../src/hair-studio/locks/support.ts'
 
 function box(x,y,z,w=.3,h=.25,d=.155){
   const g=new BoxGeometry(w,h,d).translate(x,y,z)

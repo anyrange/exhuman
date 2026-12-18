@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {resolveAsset} from '../../../setup/epic-paths.mjs'
 import * as T from 'three'
-import {loadEpic} from '../../src/epic/index.js'
-import {loadPoseSkin} from '../../src/posing/skin.js'
-import {createPortrait} from '../../src/portrait/index.js'
+import {loadEpic} from '../../src/epic/index.ts'
+import {loadPoseSkin} from '../../src/posing/skin.ts'
+import {createPortrait} from '../../src/portrait/index.ts'
 
 const poseSkin=await loadPoseSkin({bytes:readFileSync(resolveAsset('public/posing/skin-v1.bin'))})
 const body=await loadEpic({poseSkin,bytes:readFileSync(resolveAsset('public/epic/form-v1.bin'))})

@@ -1,5 +1,5 @@
 import {customDefaults,refinementDefaults,scheduleKeys,faceDefaults,faceScheduleKeys} from '../conform/custom/index.js'
-import {h,div,span,select,attr,button,toggle,info,fmt} from './ui.js'
+import {h,div,span,select,attr,button,toggle,info,fmt} from './ui.ts'
 
 export function numeric(label,initial,change,{min=0,max=1000,step='any',integer=false}={}){
   const input=attr(h('input','scan-num'),{type:'number','aria-label':label,step,min,max})

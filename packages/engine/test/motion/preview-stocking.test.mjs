@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGarment} from '../../src/clothing/wardrobe.js'
-import {motionOutfit} from '../../src/motion/preview-outfit.js'
-import {previewBodyKey} from '../../src/motion/preview-store.js'
+import {createGarment} from '../../src/clothing/wardrobe.ts'
+import {motionOutfit} from '../../src/motion/preview-outfit.ts'
+import {previewBodyKey} from '../../src/motion/preview-store.ts'
 
 const mark={id:1,kind:'run',side:'l',region:'leg',point:[.1,.4,0],normal:[0,0,1],
   tangent:[0,1,0],width:.01,length:.04,progress:.25,seed:42}

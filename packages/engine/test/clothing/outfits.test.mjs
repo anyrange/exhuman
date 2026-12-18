@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {changeTop,wearOutfit} from '../../src/clothing/outfits.js'
-import {addGarmentPreset,garmentPresets,presetRegions} from '../../src/clothing/atelier.js'
-import {addGarment,createWardrobe,normalizeWardrobe,packWardrobe,resetRegion,selectedGarment} from '../../src/clothing/wardrobe.js'
+import {changeTop,wearOutfit} from '../../src/clothing/outfits.ts'
+import {addGarmentPreset,garmentPresets,presetRegions} from '../../src/clothing/atelier.ts'
+import {addGarment,createWardrobe,normalizeWardrobe,packWardrobe,resetRegion,selectedGarment} from '../../src/clothing/wardrobe.ts'
 
 // Older saved looks can still include a hidden alternative top.
 function studioOutfit(top){

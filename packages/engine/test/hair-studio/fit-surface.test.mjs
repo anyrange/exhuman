@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Matrix4} from 'three'
-import {surfaceFit} from '../../src/hair-studio/fit-surface.js'
+import {surfaceFit} from '../../src/hair-studio/fit-surface.ts'
 
 function layer(){
   return {positions:new Float32Array([0,1.200499,0,.02,1.24,.05,.01,1.22,.03]),index:new Uint32Array([0,1,2])}

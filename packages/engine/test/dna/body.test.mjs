@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Quaternion} from 'three'
 import {rig} from '../support/shape.mjs'
-import {project,calculate} from '../../src/app/models.js'
-import {createCorrectives} from '../../src/posing/correctives.js'
-import {importBodyDNA,exportBodyDNA,sniffDNA} from '../../src/dna/index.js'
-import {directory,descriptor,equalBytes} from '../../src/dna/format.js'
-import {readGeometry} from '../../src/dna/geometry.js'
-import {assembly} from '../../src/dna/archive.js'
+import {project,calculate} from '../../src/app/models.ts'
+import {createCorrectives} from '../../src/posing/correctives.ts'
+import {importBodyDNA,exportBodyDNA,sniffDNA} from '../../src/dna/index.ts'
+import {directory,descriptor,equalBytes} from '../../src/dna/format.ts'
+import {readGeometry} from '../../src/dna/geometry.ts'
+import {assembly} from '../../src/dna/archive.ts'
 
 const b=await rig(),tables=await assembly()
 const state=project('asian'),base=calculate(b,state)

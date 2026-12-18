@@ -1,0 +1,11 @@
+{
+  // Dedicated worker entry points (`new Worker(new URL('./x.ts', import.meta.url))`), checked
+  // with the WebWorker library instead of the DOM (ENGINE-PORT-PLAN §4.4). Modules they
+  // import are checked here too, so code shared with the page must type under both.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "WebWorker"]
+  },
+  "include": ["src/**/*-worker.ts", "src/hair-studio/locks/worker.ts", "src/types/ambient.d.ts", "test/types/**/*worker*.ts"],
+  "exclude": []
+}

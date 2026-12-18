@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {checkVoice,readVoice,voiceSlot,waveform} from '../../src/motion/voice.js'
+import {checkVoice,readVoice,voiceSlot,waveform} from '../../src/motion/voice.ts'
 
 function pack(names=['jawOpen','blink']){
   const channels=Buffer.from(JSON.stringify(names))

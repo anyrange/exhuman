@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {N,stride,settings} from '../../src/hair-studio/curves.js'
-import {strands} from '../../src/hair-studio/render.js'
-import {hairThumbnail} from '../../src/hair-studio/mannequin.js'
+import {N,stride,settings} from '../../src/hair-studio/curves.ts'
+import {strands} from '../../src/hair-studio/render.ts'
+import {hairThumbnail} from '../../src/hair-studio/mannequin.ts'
 
 function fixture(){
   const groom={...settings('custom'),density:4,edits:[{op:'Tint',hits:[[1,1]]}]}

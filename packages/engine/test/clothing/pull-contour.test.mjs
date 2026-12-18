@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,Float32BufferAttribute,Mesh,OrthographicCamera,PerspectiveCamera,PlaneGeometry} from 'three'
-import {bindPullContour} from '../../src/clothing/pull-contour.js'
-import {createGarmentMaterial,garmentUniforms} from '../../src/clothing/shader.js'
+import {bindPullContour} from '../../src/clothing/pull-contour.ts'
+import {createGarmentMaterial,garmentUniforms} from '../../src/clothing/shader.ts'
 
 function probe(t,geometry){
   const material=createGarmentMaterial({shader:'hosiery',knitVersion:2},{type:'stocking',region:'leg'})

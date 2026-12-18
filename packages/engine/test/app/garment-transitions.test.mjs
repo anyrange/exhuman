@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGarment} from '../../src/clothing/wardrobe.js'
-import {garmentTests} from '../../src/clothing/garment-tests.js'
+import {createGarment} from '../../src/clothing/wardrobe.ts'
+import {garmentTests} from '../../src/clothing/garment-tests.ts'
 
 const opening={id:1,kind:'opening',side:'l',region:'leg',point:[.1,.4,0],normal:[0,0,1],
   tangent:[0,1,0],width:.02,length:.05,progress:1,seed:1}

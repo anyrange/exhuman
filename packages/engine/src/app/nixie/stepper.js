@@ -1,6 +1,6 @@
 // NixieFX ParticleEditorWidgets: relative drag across the field, click to
 // type. Retain the native range for keyboard support and the model bindings.
-import {div,tool} from '../ui.js'
+import {div,tool} from '../ui.ts'
 
 export function stepper(track,value,units,label,nudge,unitsPerPixel){
   const left=tool('ChevronLeft','Decrease '+label,()=>nudge(-1),'pg-stepper-arrow')

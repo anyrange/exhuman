@@ -1,6 +1,6 @@
 // Adapted from NixieFX ColorPicker and DraggableFloatingPanel. Native color
 // inputs remain the binding, so presets, undo and skin previews stay in sync.
-import {attr,button,clamp,div,h,span,tool} from '../ui.js'
+import {attr,button,clamp,div,h,span,tool} from '../ui.ts'
 let copied
 export function bindColors(root){
   for(const input of root.querySelectorAll('input[type=color]')){

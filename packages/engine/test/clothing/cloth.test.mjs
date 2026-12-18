@@ -1,9 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {garmentInput,solveGarments,weld} from '../../src/clothing/nedo.js'
-import {bodyColliders} from '../../src/clothing/cloth-contact.js'
-import {project} from '../../src/clothing/stretch-fit.js'
-import {createGarment} from '../../src/clothing/wardrobe.js'
+import {garmentInput,solveGarments,weld} from '../../src/clothing/nedo.ts'
+import {bodyColliders} from '../../src/clothing/cloth-contact.ts'
+import {project} from '../../src/clothing/stretch-fit.ts'
+import {createGarment} from '../../src/clothing/wardrobe.ts'
 
 const triangle=new Float32Array([0,0,0,1,0,0,0,1,0])
 const body={anchor:triangle,triangles:[0,1,2]}

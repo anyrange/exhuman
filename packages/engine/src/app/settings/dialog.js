@@ -1,4 +1,4 @@
-import {attr,button,div,h,icon,info,span} from '../ui.js'
+import {attr,button,div,h,icon,info,span} from '../ui.ts'
 import {settingsSession} from './session.js'
 import {settingsPages} from './pages.js'
 import './settings.css'

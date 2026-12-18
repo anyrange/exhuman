@@ -1,8 +1,8 @@
-import {smooth} from '../portrait/surface.js'
+import {smooth} from '../portrait/surface.ts'
 import {readPortraitPigment} from '../platform/portrait-pigment.js'
-import {guides,N,stride} from './curves.js'
-import {groupFibers} from './flow.js'
-import {earColliders,scalpOrigin} from './scalp-field.js'
+import {guides,N,stride} from './curves.ts'
+import {groupFibers} from './flow.ts'
+import {earColliders,scalpOrigin} from './scalp-field.ts'
 
 const follicles=32768,count=20000
 const {atan2,sqrt,min,max,floor}=Math

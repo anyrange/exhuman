@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Quaternion,Vector3} from 'three'
-import {topology} from '../../src/math/mesh.js'
-import {controlsFor,digitControls,fingers} from '../../src/extremities/controls.js'
-import {fingerProportions,fingerSections,thumbWeb} from '../../src/extremities/finger-shape.js'
+import {topology} from '../../src/math/mesh.ts'
+import {controlsFor,digitControls,fingers} from '../../src/extremities/controls.ts'
+import {fingerProportions,fingerSections,thumbWeb} from '../../src/extremities/finger-shape.ts'
 
 const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-8,x+' vs '+y)
 const v=(z,x=0,y=0)=>new Vector3(x,y,z)

@@ -5,12 +5,12 @@ import {ShaderLib} from 'three'
 
 // Exercise the editor's swatch defines without reading any installed pack.
 const hooks=registerHooks({load(url,context,next){
-  if(url.endsWith('/epic/tables.js'))return {format:'module',shortCircuit:true,
+  if(url.endsWith('/epic/tables.ts'))return {format:'module',shortCircuit:true,
     source:"export default {textiles:['Addons/textiles/canvas.png','Addons/textiles/woven.png']}"}
   return next(url,context)
 }})
-const {addGarmentPreset}=await import('../../src/clothing/atelier.js')
-const {createGarmentMaterial}=await import('../../src/clothing/shader.js')
+const {addGarmentPreset}=await import('../../src/clothing/atelier.ts')
+const {createGarmentMaterial}=await import('../../src/clothing/shader.ts')
 hooks.deregister()
 
 test('high-tops share a program per fabric configuration and keep independent finishes',()=>{

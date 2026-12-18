@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {surfaceFibers} from '../../src/hair-studio/surface-flow.js'
-import {children,style,N,stride,settings} from '../../src/hair-studio/curves.js'
-import {encodeAsset,decodeAsset,fitDefaults,finishSolve} from '../../src/hair-studio/import.js'
-import {trimFibers} from '../../src/hair-studio/trim.js'
-import {scalpOrigin,earColliders} from '../../src/hair-studio/scalp-field.js'
+import {surfaceFibers} from '../../src/hair-studio/surface-flow.ts'
+import {children,style,N,stride,settings} from '../../src/hair-studio/curves.ts'
+import {encodeAsset,decodeAsset,fitDefaults,finishSolve} from '../../src/hair-studio/import.ts'
+import {trimFibers} from '../../src/hair-studio/trim.ts'
+import {scalpOrigin,earColliders} from '../../src/hair-studio/scalp-field.ts'
 import {isolateHair} from '../../src/hair-studio/key.js'
 
 // Independent spherical fixtures. Rotate the raised edge, the fade and

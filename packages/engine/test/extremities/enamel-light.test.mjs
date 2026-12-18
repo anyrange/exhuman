@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {MeshPhysicalMaterial,ShaderLib,Vector3} from 'three'
-import {enamelLight} from '../../src/extremities/enamel-light.js'
-import {shadeNail} from '../../src/extremities/nail-contact.js'
+import {enamelLight} from '../../src/extremities/enamel-light.ts'
+import {shadeNail} from '../../src/extremities/nail-contact.ts'
 
 function build(material){
   const shader={uniforms:{},vertexShader:ShaderLib.physical.vertexShader,fragmentShader:ShaderLib.physical.fragmentShader}

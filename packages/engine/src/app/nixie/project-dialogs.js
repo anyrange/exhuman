@@ -1,7 +1,7 @@
 // Adapted from NixieFX src/editor/projects/ProjectWorkspace.tsx.
 // Keep the launcher, project rows and forms native to Humanoit's dialog stack.
 import {catalog,chooseFolder,projectStore} from '../project-catalog.js'
-import {h,span,div,icon,tool,button,attr,readFile} from '../ui.js'
+import {h,span,div,icon,tool,button,attr,readFile} from '../ui.ts'
 import {showAbout} from '../about.js'
 import './projects.css'
 

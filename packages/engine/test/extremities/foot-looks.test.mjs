@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {veinLooks,applyVeinLook,surfaceLooks,applyFootLook,copyFootSurface,resetFootSurface} from '../../src/app/foot-detail-panel.js'
-import {sourceFootDetail,checkedFootDetail} from '../../src/extremities/foot-detail.js'
+import {sourceFootDetail,checkedFootDetail} from '../../src/extremities/foot-detail.ts'
 
 test('all three foot looks survive validation and preserve the side-specific vascular offsets',()=>{
   const state={look:{skin:'#a37756',shade:'clay'}}

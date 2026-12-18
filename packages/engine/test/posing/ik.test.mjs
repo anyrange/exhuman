@@ -4,10 +4,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Quaternion,Vector3} from 'three'
 import {rig} from '../support/shape.mjs'
-import {loadBody,presets} from '../../src/body/index.js'
-import {project,calculate} from '../../src/app/models.js'
-import {identityKey} from '../../src/rig/schema.js'
-import {boneTwist,poseDrag,mirrorRotation,pairedJoint} from '../../src/posing/ik.js'
+import {loadBody,presets} from '../../src/body/index.ts'
+import {project,calculate} from '../../src/app/models.ts'
+import {identityKey} from '../../src/rig/schema.ts'
+import {boneTwist,poseDrag,mirrorRotation,pairedJoint} from '../../src/posing/ik.ts'
 
 const side=new Vector3(1,0,0)
 const near=(a,b,tol=.000002)=>assert(Math.abs(a-b)<tol,a+' != '+b)

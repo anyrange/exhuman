@@ -1,13 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {rig} from '../support/shape.mjs'
-import {calculate,project} from '../../src/app/models.js'
-import {applyPetiteFit} from '../../src/survey/petite-fit.js'
-import {bodyColliders} from '../../src/clothing/cloth-contact.js'
-import {jacketBuilder} from '../../src/clothing/jacket-builder.js'
-import {sweaterBody,bindSweaterCollar} from '../../src/clothing/sweater-body.js'
-import {createGarment} from '../../src/clothing/wardrobe.js'
-import {createPoser} from '../../src/posing/index.js'
+import {calculate,project} from '../../src/app/models.ts'
+import {applyPetiteFit} from '../../src/survey/petite-fit.ts'
+import {bodyColliders} from '../../src/clothing/cloth-contact.ts'
+import {jacketBuilder} from '../../src/clothing/jacket-builder.ts'
+import {sweaterBody,bindSweaterCollar} from '../../src/clothing/sweater-body.ts'
+import {createGarment} from '../../src/clothing/wardrobe.ts'
+import {createPoser} from '../../src/posing/index.ts'
 
 const body=await rig(),ref=calculate(body,applyPetiteFit(project('asian')))
 const item=createGarment('sweater'),builder=jacketBuilder(ref)

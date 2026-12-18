@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {footFields} from '../../src/extremities/foot-detail.js'
-import {footVeinRoutes,veinSpan} from '../../src/extremities/foot-veins.js'
+import {footFields} from '../../src/extremities/foot-detail.ts'
+import {footVeinRoutes,veinSpan} from '../../src/extremities/foot-veins.ts'
 
 test('vein walls remain regular around bends even at maximum width',()=>{
   // In the material chart a normal offset of r pinches into a cusp

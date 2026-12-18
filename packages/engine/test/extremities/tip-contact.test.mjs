@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Quaternion,Vector3} from 'three'
-import {createFootRig} from '../../src/extremities/foot-rig.js'
-import {toes} from '../../src/extremities/controls.js'
+import {createFootRig} from '../../src/extremities/foot-rig.ts'
+import {toes} from '../../src/extremities/controls.ts'
 
 // Synthetic opposed edges on either side of each distal shaft. Start with
 // 1 mm of air between them, then simulate two tips turning into that gap.

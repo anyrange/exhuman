@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import {readLocalGLB} from '../wardrobe/import.js'
-import {button,div,h,info,attr,select,row,titleRow} from '../app/ui.js'
+import {readLocalGLB} from '../wardrobe/import.ts'
+import {button,div,h,info,attr,select,row,titleRow} from '../app/ui.ts'
 import {sampleBust,isolateHair,bustFit,mannequinYaw,defaultThreshold} from './key.js'
 
 // Ignore the keyed mannequin and use the median to suppress baked highlights.

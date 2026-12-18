@@ -33,7 +33,7 @@ const LASH_SHAPES = [
   'LongThickCurl',
   'default',
 ]
-// The editor's lash groom defaults (portrait/head-properties.js lashDefaults).
+// The editor's lash groom defaults (portrait/head-properties.ts lashDefaults).
 const LASH_DEFAULTS: Record<string, number> = {
   UpperLength: 0.5,
   LowerLength: 0.5,

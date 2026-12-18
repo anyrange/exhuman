@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Matrix4,Vector3} from 'three'
-import {createLockField} from '../../src/hair-studio/locks/field.js'
+import {createLockField} from '../../src/hair-studio/locks/field.ts'
 
 // Oversize so in-plane motion does not even change the silhouette.
 function panel(z,id){

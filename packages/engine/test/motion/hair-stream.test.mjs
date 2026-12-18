@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {streamHair,joinStreamHair} from '../../src/motion/sitting-hair.js'
-import {buildFrames} from '../../src/hair-studio/locks/frames.js'
-import {settings} from '../../src/hair-studio/curves.js'
-import {packStreamHair,prepareStreamBody} from '../../src/motion/sitting-store.js'
-import {unpackLockMotion} from '../../src/hair-studio/locks/codec.js'
+import {streamHair,joinStreamHair} from '../../src/motion/sitting-hair.ts'
+import {buildFrames} from '../../src/hair-studio/locks/frames.ts'
+import {settings} from '../../src/hair-studio/curves.ts'
+import {packStreamHair,prepareStreamBody} from '../../src/motion/sitting-store.ts'
+import {unpackLockMotion} from '../../src/hair-studio/locks/codec.ts'
 
 const vec=x=>Float32Array.of(x,0,0)
 const input={body:{anchor:vec(0)},model:{head:{}},groom:{rig:{}}}

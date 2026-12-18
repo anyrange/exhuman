@@ -1,5 +1,5 @@
-import {cameraDefaults} from '../reference-data.js'
-import {standardLens} from '../../studio/optics.js'
+import {cameraDefaults} from '../reference-data.ts'
+import {standardLens} from '../../studio/optics.ts'
 
 // Search in inverse distance (zero is orthographic). Pitch changes the
 // horizon. Evaluate both with the body locked to avoid explaining a lens

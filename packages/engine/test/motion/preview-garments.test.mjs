@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGarment} from '../../src/clothing/wardrobe.js'
-import {solveKey} from '../../src/clothing/solve-cache.js'
-import {solveDrape} from '../../src/clothing/drape.js'
-import {encode,decodeMotion,solveGarments} from '../../src/clothing/nedo.js'
-import {previewBodyKey,patternBaseKey} from '../../src/motion/preview-store.js'
-import {previewOutfit} from '../../src/motion/preview-input.js'
-import {motionOutfit} from '../../src/motion/preview-outfit.js'
+import {createGarment} from '../../src/clothing/wardrobe.ts'
+import {solveKey} from '../../src/clothing/solve-cache.ts'
+import {solveDrape} from '../../src/clothing/drape.ts'
+import {encode,decodeMotion,solveGarments} from '../../src/clothing/nedo.ts'
+import {previewBodyKey,patternBaseKey} from '../../src/motion/preview-store.ts'
+import {previewOutfit} from '../../src/motion/preview-input.ts'
+import {motionOutfit} from '../../src/motion/preview-outfit.ts'
 
 function example(){
   const skirt=createGarment('skirt')

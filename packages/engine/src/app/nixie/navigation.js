@@ -1,7 +1,7 @@
 // DOM port of NixieFX's ViewportNavigationGizmo. Project the world basis
 // using the active Three camera whenever the stage renders.
-import {attr,button,div} from '../ui.js'
-import {views} from '../../studio/view.js'
+import {attr,button,div} from '../ui.ts'
+import {views} from '../../studio/view.ts'
 const axes=[['x','#ee5a6b','left','right'],['y','#93d13f','top','bottom'],['z','#4a96ec','front','back']]
 function svg(tag,cls,props){
   const el=document.createElementNS('http://www.w3.org/2000/svg',tag)

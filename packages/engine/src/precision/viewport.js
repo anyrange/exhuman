@@ -1,14 +1,14 @@
-import {loadDental} from '../head/dental.js'
-import {prepareHeadMaterials} from '../portrait/head-material.js'
+import {loadDental} from '../head/dental.ts'
+import {prepareHeadMaterials} from '../portrait/head-material.ts'
 import {previewBody} from './preview-body.js'
-import {eyePreview} from '../portrait/eye-preview.js'
+import {eyePreview} from '../portrait/eye-preview.ts'
 import * as T from 'three'
 import {createScatter} from './scatter.js'
-import {readEpic} from '../epic/archive.js'
-import {loadHead} from '../head/index.js'
-import {createSurface,studioLook} from '../studio/fabric.js'
-import {createPortrait} from '../portrait/index.js'
-import {makeLight} from '../studio/rig-light.js'
+import {readEpic} from '../epic/archive.ts'
+import {loadHead} from '../head/index.ts'
+import {createSurface,studioLook} from '../studio/fabric.ts'
+import {createPortrait} from '../portrait/index.ts'
+import {makeLight} from '../studio/rig-light.ts'
 
 export function portraitLighting(lights,look){
   // Face Studio uses lighter shadows than the full-body stage in every mood.

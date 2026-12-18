@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
-import {N,stride} from '../../src/hair-studio/curves.js'
-import {viewDirections,viewWeights,validExposure,resolution,blockSize,blocksPerFiber} from '../../src/hair-studio/locks/view-bins.js'
-import {bakeExposure,exposureClassifier} from '../../src/hair-studio/locks/exposure.js'
-import {sectionSelection,packedTangent} from '../../src/hair-studio/locks/render-sections.js'
+import {N,stride} from '../../src/hair-studio/curves.ts'
+import {viewDirections,viewWeights,validExposure,resolution,blockSize,blocksPerFiber} from '../../src/hair-studio/locks/view-bins.ts'
+import {bakeExposure,exposureClassifier} from '../../src/hair-studio/locks/exposure.ts'
+import {sectionSelection,packedTangent} from '../../src/hair-studio/locks/render-sections.ts'
 
 test('each lattice vertex selects itself, including the six poles, and weights reconstruct the camera',()=>{
   const directions=viewDirections(),ids=new Int16Array(3),weights=new Float64Array(3)

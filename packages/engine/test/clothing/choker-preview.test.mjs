@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,BufferGeometry,Mesh,OrthographicCamera,PerspectiveCamera,Vector3} from 'three'
-import {preparePreview} from '../../src/clothing/night/choker.js'
-import {cord,cordSides,tau} from '../../src/clothing/night/choker-fit.js'
+import {preparePreview} from '../../src/clothing/night/choker.ts'
+import {cord,cordSides,tau} from '../../src/clothing/night/choker-fit.ts'
 
 // Synthetic closed cords, with a different bend on each strand.
 function fixture(){

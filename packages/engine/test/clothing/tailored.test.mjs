@@ -1,12 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {rig} from '../support/shape.mjs'
-import {calculate,project} from '../../src/app/models.js'
-import {applyPetiteFit} from '../../src/survey/petite-fit.js'
-import {createGarment} from '../../src/clothing/wardrobe.js'
-import {createTailored} from '../../src/clothing/tailored.js'
-import {addGarmentPreset} from '../../src/clothing/atelier.js'
-import {bundle,readProject} from '../../src/app/storage.js'
+import {calculate,project} from '../../src/app/models.ts'
+import {applyPetiteFit} from '../../src/survey/petite-fit.ts'
+import {createGarment} from '../../src/clothing/wardrobe.ts'
+import {createTailored} from '../../src/clothing/tailored.ts'
+import {addGarmentPreset} from '../../src/clothing/atelier.ts'
+import {bundle,readProject} from '../../src/app/storage.ts'
 
 const body=await rig()
 test('a saved sweater with the former waist chain loads as knit only',()=>{

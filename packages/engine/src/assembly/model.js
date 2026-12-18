@@ -1,7 +1,7 @@
 // Read the writer's finished DNA, including any source layers preserved from
 // imports. Every level uses the bind pose, joint list, normals, and weights
 // actually stored there. No decimation of the viewport mesh takes place.
-import {Reader,directory,descriptor,requireDNA} from '../dna/format.js'
+import {Reader,directory,descriptor,requireDNA} from '../dna/format.ts'
 
 function count(r,max){
   const n=r.u32()

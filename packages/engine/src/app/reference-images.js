@@ -1,6 +1,6 @@
-import {getAsset,saveAsset} from './storage.js'
-import {readFile,attr,button,h,div,span,clamp} from './ui.js'
-import {slot,facePlacement} from './reference-data.js'
+import {getAsset,saveAsset} from './storage.ts'
+import {readFile,attr,button,h,div,span,clamp} from './ui.ts'
+import {slot,facePlacement} from './reference-data.ts'
 
 const accept='image/png,image/jpeg,image/webp'
 async function decode(bytes){

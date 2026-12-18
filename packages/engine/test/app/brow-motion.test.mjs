@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {head,rest,data} from '../support/measure.mjs'
 import {fitBrowMotion} from '../../src/app/auto-align/fit-brow-motion.js'
-import {browMuscles} from '../../src/head/brow-muscles.js'
+import {browMuscles} from '../../src/head/brow-muscles.ts'
 
 const ctx={body:{head,anchor:data.anchor}}
 const pose=h=>head.apply(rest,h).head.anchor.slice()

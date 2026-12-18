@@ -1,7 +1,7 @@
-import {ensureCompanion,localFetch} from '../platform/companion.js'
-import {attr,button,div,download,h,icon,info,pressed,readFile,select,slug,span,titleRow,toggle,tool} from './ui.js'
-import {getAsset,saveAsset} from './storage.js'
-import {readVoice,voiceSlot,voiceRate,voiceFps,maxVoiceBytes,maxVoiceSeconds,waveform} from '../motion/voice.js'
+import {ensureCompanion,localFetch} from '../platform/companion.ts'
+import {attr,button,div,download,h,icon,info,pressed,readFile,select,slug,span,titleRow,toggle,tool} from './ui.ts'
+import {getAsset,saveAsset} from './storage.ts'
+import {readVoice,voiceSlot,voiceRate,voiceFps,maxVoiceBytes,maxVoiceSeconds,waveform} from '../motion/voice.ts'
 import './voice.css'
 
 const accept='audio/*,.wav,.mp3,.m4a,.ogg,.flac,.aac,.webm'
@@ -53,14 +53,14 @@ export function voiceLibrary(ctx){
   async function exportTake(){
     const studio=ctx.stage.figure.studio
     const groom=studio?.root.visible?ctx.s.look.groom:null
-    const {confirmHairExport,includeHairNotice}=await import('../hair-studio/export-terms.js')
+    const {confirmHairExport,includeHairNotice}=await import('../hair-studio/export-terms.ts')
     if(!await confirmHairExport(groom,studio?.asset,studio?.assetId))return
     const item=current()
     ctx.motion.stop()
     await ctx.task('Exporting voice animation…',async()=>{
       const clip=await load()
       const {zipSync}=await import('fflate')
-      const {exportVoice}=await import('../rig/local.js')
+      const {exportVoice}=await import('../rig/local.ts')
       const name=slug(basename(item.name))
       const glb=await ctx.eyes.still(()=>exportVoice(ctx,name,clip))
       const ext=item.name.match(/\.(wav|mp3|m4a|ogg|flac|aac|webm|opus|aif|aiff)$/i)?.[0]||'.audio'

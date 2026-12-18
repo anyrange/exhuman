@@ -4,11 +4,11 @@ import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {Quaternion,Vector3} from 'three'
 import {rig} from '../support/shape.mjs'
-import {loadBody,presets} from '../../src/body/index.js'
-import {project,calculate} from '../../src/app/models.js'
-import {bundle,readProject,normalizeProject} from '../../src/app/storage.js'
-import {restoreTab} from '../../src/app/reset.js'
-import {neutralState} from '../../src/rig/schema.js'
+import {loadBody,presets} from '../../src/body/index.ts'
+import {project,calculate} from '../../src/app/models.ts'
+import {bundle,readProject,normalizeProject} from '../../src/app/storage.ts'
+import {restoreTab} from '../../src/app/reset.ts'
+import {neutralState} from '../../src/rig/schema.ts'
 
 const bytes=file=>readFileSync(addonPath(file))
 const vec=(buffer,index)=>new Vector3().fromArray(buffer,3*index)

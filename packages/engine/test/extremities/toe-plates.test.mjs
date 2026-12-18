@@ -4,10 +4,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {resolveAsset} from '../../../setup/epic-paths.mjs'
 import * as T from 'three'
-import {readEpic} from '../../src/epic/archive.js'
-import {createNailMask} from '../../src/extremities/nails.js'
-import {digitControls,controlsFor} from '../../src/extremities/controls.js'
-import {createToePlates,syncToePlates,disposeToePlates} from '../../src/extremities/toe-plates.js'
+import {readEpic} from '../../src/epic/archive.ts'
+import {createNailMask} from '../../src/extremities/nails.ts'
+import {digitControls,controlsFor} from '../../src/extremities/controls.ts'
+import {createToePlates,syncToePlates,disposeToePlates} from '../../src/extremities/toe-plates.ts'
 
 const bytes=readFileSync(resolveAsset('public/epic/form-v1.bin'))
 const body=await readEpic({bytes})

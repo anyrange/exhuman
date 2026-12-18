@@ -1,10 +1,10 @@
 import './style.css'
-import {download} from './app/download.js'
+import {download} from './app/download.ts'
 import {previewSkin} from './skin/preview.js'
-import {names,lookFor,presetsFor,defaultPresetFor,poseChoices} from './app/models.js'
-import {loadEpic,groups,poses,presets} from './epic/index.js'
-import {createStage,keepFrame} from './studio/stage.js'
-import {defaultRanges} from './epic/ranges.js'
+import {names,lookFor,presetsFor,defaultPresetFor,poseChoices} from './app/models.ts'
+import {loadEpic,groups,poses,presets} from './epic/index.ts'
+import {createStage,keepFrame} from './studio/stage.ts'
+import {defaultRanges} from './epic/ranges.ts'
 const $=s=>document.querySelector(s)
 const title=s=>names[s]??s[0].toUpperCase()+s.slice(1)
 async function start(){

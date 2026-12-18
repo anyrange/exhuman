@@ -2,12 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {data,head,rest} from '../support/measure.mjs'
 import {faceDocument,parseFace} from '../../src/precision/document.js'
-import {project} from '../../src/app/models.js'
-import {normalizeProject} from '../../src/app/storage.js'
-import {captureFace,useFace} from '../../src/app/face-recipe.js'
-import {HEAD} from '../../src/head/archive.js'
-import {poseFromFit} from '../../src/head/index.js'
-import {setDentalPreset,dentalPresets,smileControls,crownControls} from '../../src/head/dental-identity.js'
+import {project} from '../../src/app/models.ts'
+import {normalizeProject} from '../../src/app/storage.ts'
+import {captureFace,useFace} from '../../src/app/face-recipe.ts'
+import {HEAD} from '../../src/head/archive.ts'
+import {poseFromFit} from '../../src/head/index.ts'
+import {setDentalPreset,dentalPresets,smileControls,crownControls} from '../../src/head/dental-identity.ts'
 
 const face={preset:'lena'}
 const show=cfg=>head.apply(rest,{...face,...cfg}).head

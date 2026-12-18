@@ -4,11 +4,11 @@ import {registerHooks} from 'node:module'
 
 // Exercise the editor path with a synthetic catalog and no local package.
 const hooks=registerHooks({load(url,ctx,next){
-  if(url.endsWith('/epic/tables.js'))return {format:'module',shortCircuit:true,
+  if(url.endsWith('/epic/tables.ts'))return {format:'module',shortCircuit:true,
     source:"export default {textiles:['Addons/textiles/fleece.png']}"}
   return next(url,ctx)
 }})
-const {createGarmentMaterial,updateGarmentMaterial,garmentUniforms}=await import('../../src/clothing/shader.js')
+const {createGarmentMaterial,updateGarmentMaterial,garmentUniforms}=await import('../../src/clothing/shader.ts')
 hooks.deregister()
 
 function editor(t){

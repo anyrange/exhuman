@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import {wigFit} from '../../src/hair-studio/wig-fit.js'
+import {wigFit} from '../../src/hair-studio/wig-fit.ts'
 
 function openCap({turn=0,units=1,offset=0,wide=false,closed=false}={}){
   const points=[],faces=[]

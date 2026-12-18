@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {profileNames,qualitySet,isBuiltIn,currentQuality,changeProfile,verifiedQuality,renderDimensions} from '../src/studio/quality.js'
+import {profileNames,qualitySet,isBuiltIn,currentQuality,changeProfile,verifiedQuality,renderDimensions} from '../src/studio/quality.ts'
 test('Creator profiles carry their viewport and post process defaults',()=>{
  const q=qualitySet()
  assert.equal(currentQuality(q).name,'Epic')

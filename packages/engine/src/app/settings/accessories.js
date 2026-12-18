@@ -1,7 +1,7 @@
-import {includedAccessories} from '../../clothing/definitions.js'
-import {maxAccessoryBytes,parseAccessories} from '../../content/accessories.js'
+import {includedAccessories} from '../../clothing/definitions.ts'
+import {maxAccessoryBytes,parseAccessories} from '../../content/accessories.ts'
 import {browserAccessories} from '../../content/accessory-library.js'
-import {attr,button,div,download,info,readFile,span} from '../ui.js'
+import {attr,button,div,download,info,readFile,span} from '../ui.ts'
 
 export function accessorySettings(signal){
   const library=browserAccessories()

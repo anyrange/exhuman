@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {strToU8} from 'fflate'
-import {project} from '../../src/app/models.js'
-import {bundle,projectFiles,readProject} from '../../src/app/storage.js'
-import {guides,N,settings} from '../../src/hair-studio/curves.js'
+import {project} from '../../src/app/models.ts'
+import {bundle,projectFiles,readProject} from '../../src/app/storage.ts'
+import {guides,N,settings} from '../../src/hair-studio/curves.ts'
 import {commitShape} from '../../src/hair-studio/shape-stroke.js'
 
 test('a project with dense sculpt passes survives a portable save without dropping edits',async()=>{

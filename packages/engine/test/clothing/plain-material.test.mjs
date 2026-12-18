@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import test from 'node:test'
-import {nightPresets} from '../../src/content/night.js'
+import {nightPresets} from '../../src/content/night.ts'
 
 const hooks=registerHooks({load(url,ctx,next){
-  if(url.endsWith('/epic/tables.js'))return {format:'module',shortCircuit:true,source:'export default {}'}
+  if(url.endsWith('/epic/tables.ts'))return {format:'module',shortCircuit:true,source:'export default {}'}
   return next(url,ctx)
 }})
-const {addGarmentPreset}=await import('../../src/clothing/atelier.js')
-const {createGarmentMaterial,updateGarmentMaterial,garmentUniforms,shaderOptions}=await import('../../src/clothing/shader.js')
+const {addGarmentPreset}=await import('../../src/clothing/atelier.ts')
+const {createGarmentMaterial,updateGarmentMaterial,garmentUniforms,shaderOptions}=await import('../../src/clothing/shader.ts')
 hooks.deregister()
 
 test('only silk and sheer knit use the hosiery surface, regardless of garment and diagnostic',()=>{

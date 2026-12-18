@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {preference,savePreferences} from '../../src/app/preferences.js'
+import {preference,savePreferences} from '../../src/app/preferences.ts'
 
 function storage(t){
   const descriptor=Object.getOwnPropertyDescriptor(globalThis,'localStorage')

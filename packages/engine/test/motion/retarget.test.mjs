@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Euler,Matrix4,Quaternion,Vector3} from 'three'
 import {read,rig} from '../support/shape.mjs'
-import {loadEpicPresets} from '../../src/presets/epic.js'
-import {calculate,project} from '../../src/app/models.js'
-import {readClip,clips} from '../../src/motion/clip.js'
-import {profile} from '../../src/motion/retarget-data.js'
-import {createRetargeter,prepareRetargetPass} from '../../src/motion/retarget.js'
+import {loadEpicPresets} from '../../src/presets/epic.ts'
+import {calculate,project} from '../../src/app/models.ts'
+import {readClip,clips} from '../../src/motion/clip.ts'
+import {profile} from '../../src/motion/retarget-data.ts'
+import {createRetargeter,prepareRetargetPass} from '../../src/motion/retarget.ts'
 
 const b=await rig()
 const library=await loadEpicPresets(b)

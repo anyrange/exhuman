@@ -1,15 +1,15 @@
-import {stockingDetail} from './stocking-pack.js'
-import {presetRegions} from './atelier.js'
-import {setPleats} from './pleated-skirt.js'
+import {stockingDetail} from './stocking-pack.ts'
+import {presetRegions} from './atelier.ts'
+import {setPleats} from './pleated-skirt.ts'
 // Bind against the active document at each read. A save replaces the checkpoint
 // while this inspector stays mounted. Imported items may have no checkpoint.
-import {attr,button,div,h,info,pressed,readFile,row,section,select,slider,span,toggle,tool} from '../app/ui.js'
-import {defaultRegion,editRegion,maxBandHeight,maxIndentation,packWardrobe} from './wardrobe.js'
-import {materialControls,shaderOptions,stockingFoldSlot} from './shader-settings.js'
-import {damageHold,damageRegions,surfaceFamily,templates} from './definitions.js'
-import {canUpgradeSheerKnit,upgradeSheerKnit} from './stocking-material.js'
-import {isBandStack} from '../content/accessories.js'
-import {toes} from '../extremities/controls.js'
+import {attr,button,div,h,info,pressed,readFile,row,section,select,slider,span,toggle,tool} from '../app/ui.ts'
+import {defaultRegion,editRegion,maxBandHeight,maxIndentation,packWardrobe} from './wardrobe.ts'
+import {materialControls,shaderOptions,stockingFoldSlot} from './shader-settings.ts'
+import {damageHold,damageRegions,surfaceFamily,templates} from './definitions.ts'
+import {canUpgradeSheerKnit,upgradeSheerKnit} from './stocking-material.ts'
+import {isBandStack} from '../content/accessories.ts'
+import {toes} from '../extremities/controls.ts'
 
 const find=(state,id)=>state?.wardrobe?.items.find(item=>item.id===id)
 const field=(key,label,min,max,step=1,unit='%',initial=0)=>({key,label,min,max,step,unit,default:initial})
