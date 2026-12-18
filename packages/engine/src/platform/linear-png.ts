@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 import {strToU8, zlibSync} from 'fflate'
 
 // Write raw linear texels without a canvas color transform, alpha
@@ -7,7 +6,7 @@ const crcTable = Uint32Array.from({length: 256}, (_, i) => {
   for (let j = 0; j < 8; j++) i = (i >>> 1) ^ (i & 1 ? 0xedb88320 : 0)
   return i
 })
-export function linearPng(pixels, width, height, channels = 1) {
+export function linearPng(pixels: Uint8Array, width: number, height: number, channels = 1): Uint8Array {
   if (
     !Number.isSafeInteger(width) ||
     width < 1 ||
@@ -25,7 +24,7 @@ export function linearPng(pixels, width, height, channels = 1) {
     view = new DataView(out.buffer)
   out.set([137, 80, 78, 71, 13, 10, 26, 10])
   let pos = 8
-  function chunk(name, data) {
+  function chunk(name: string, data: Uint8Array): void {
     view.setUint32(pos, data.length)
     out.set(strToU8(name), pos + 4)
     out.set(data, pos + 8)

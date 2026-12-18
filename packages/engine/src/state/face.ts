@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 // Convert between editor units and the stored patch state.
 // Translations are mm relative to each region's centroid in the editor.
 // The file stores absolute cm, plus a unit quaternion in xyzw order.
@@ -8,8 +7,17 @@ import {bodyNormals} from './normals.ts'
 export {bodyNormals}
 import {readFaceState, writeFaceState} from './binary.ts'
 import {originalBytes, fingerprint, originalName} from './source.ts'
+import type {
+  CreatorRoot,
+  DecodedFace,
+  EncodedFace,
+  FaceDatabase,
+  FacePatchState,
+  FaceStateRecord,
+  HeadSettings,
+} from '../types/state.ts'
 
-export function decodeFace(db, id, s) {
+export function decodeFace(db: FaceDatabase, id: string, s: FaceStateRecord): DecodedFace {
   if (!/^dna:[a-f0-9]{64}$/.test(id)) throw Error('Invalid face archive identifier.')
   if (s.markers.length > 512) throw Error('The sculpt tool handles up to 512 landmarks.')
   if (s.factor < 0 || s.factor > 2) throw Error('This face detail scale is outside the supported range.')
@@ -31,7 +39,13 @@ export function decodeFace(db, id, s) {
   return {id, patches, markers: s.markers, archive: true}
 }
 
-export function encodeFace(db, states, delta, landmarks, h) {
+export function encodeFace(
+  db: FaceDatabase,
+  states: FacePatchState[],
+  delta: Float32Array,
+  landmarks: Array<{vertex: number}>,
+  h: HeadSettings,
+): EncodedFace {
   const evaluated = db.mean.map((v, i) => v + delta[i])
   const symmetry = h.symmetry !== false
   const markers = landmarks.map(m => m.vertex)
@@ -78,7 +92,11 @@ export function encodeFace(db, states, delta, landmarks, h) {
   return {version: 3, patches, points, evaluated, markers, factor, symmetry, evaluateBody: true, orientation: 0}
 }
 
-export async function importCreatorFace(b, bytes, metadata = {}) {
+export async function importCreatorFace(
+  b: CreatorRoot,
+  bytes: Uint8Array<ArrayBuffer>,
+  metadata: {id?: string; name?: string} = {},
+): Promise<{id: string; head: HeadSettings; name: string}> {
   const s = readFaceState(bytes),
     hash = await fingerprint(bytes)
   if (metadata.id && metadata.id !== hash) throw Error('Face file digest mismatch.')
@@ -89,8 +107,14 @@ export async function importCreatorFace(b, bytes, metadata = {}) {
   head.detailScale = s.factor
   return {id, head, name: originalName(hash, 'face') || metadata.name?.replace(/\.[^.]+$/, '') || 'Imported face'}
 }
-const equal = (a, b) => a.length === b.length && a.every((value, i) => value === b[i])
-export async function exportCreatorFace(b, h, positions, source) {
+const equal = (a: Float32Array | readonly number[], b: ArrayLike<number>): boolean =>
+  a.length === b.length && a.every((value, i) => value === b[i])
+export async function exportCreatorFace(
+  b: CreatorRoot,
+  h: HeadSettings,
+  positions: ArrayLike<number>,
+  source: Uint8Array | ArrayBuffer | null,
+): Promise<Uint8Array> {
   const data = await b.head.archiveFace(h)
   const original = source || (await originalBytes(h.preset, 'face'))
   const wrapper = await bodyNormals(b, positions)

@@ -1,11 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 import {unzipSync} from 'fflate'
+import type {Unzipped} from 'fflate'
+import type {ProjectDocument} from '../types/state.ts'
 
 const limit = 256e6
 const extensions = /\.(exhuman|humanoit|ultrahuman|forma)$/i
-const problem = (status, message) => Object.assign(Error(message), {status})
+const problem = (status: number, message: string): Error & {status: number} => Object.assign(Error(message), {status})
 const conflict = () => problem(409, 'The project changed on disk. Reopen it or save a copy with a different name.')
-function valid(file) {
+function valid(file: unknown): boolean {
   return (
     typeof file === 'string' &&
     extensions.test(file) &&
@@ -16,7 +17,7 @@ function valid(file) {
     !/^(con|prn|aux|nul|com\d|lpt\d)\./i.test(file)
   )
 }
-function thumbnail(bytes) {
+function thumbnail(bytes: Unzipped): Uint8Array | undefined {
   const jpg = bytes['thumbnail.jpg']
   if (jpg && (jpg.length > 512000 || jpg[0] !== 255 || jpg[1] !== 216)) throw problem(400, 'Invalid project thumbnail.')
   return jpg
@@ -24,9 +25,9 @@ function thumbnail(bytes) {
 
 // A failed or incomplete transfer must never replace a working project.
 // Match the archive budgets and attachment checks in src/app/storage.js.
-async function validate(bytes, digest) {
+async function validate(bytes: Uint8Array, digest: (bytes: Uint8Array) => Promise<string>): Promise<boolean> {
   try {
-    const limits = {
+    const limits: Record<string, number> = {
       'project.json': 2.7e6,
       'faces.json': 48e6,
       'wardrobe.json': 32e6,
@@ -46,13 +47,13 @@ async function validate(bytes, digest) {
         return true
       },
     })
-    const doc = JSON.parse(new TextDecoder().decode(files['project.json']))
+    const doc: Partial<ProjectDocument> = JSON.parse(new TextDecoder().decode(files['project.json']))
     if (!doc.preset && !doc.targets) throw Error()
     for (const [file, key] of [
       ['faces.json', 'faceLibraryHash'],
       ['lips.json', 'lipLibraryHash'],
       ['wardrobe.json', 'wardrobeHash'],
-    ]) {
+    ] as const) {
       if ((files[file] || doc[key] !== undefined) && (await digest(files[file])) !== doc[key]) throw Error()
     }
     for (const {id} of Object.values(doc.attachments || {})) {

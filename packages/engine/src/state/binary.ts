@@ -1,4 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
+import type {BodyStateRecord, FaceStateRecord} from '../types/state.ts'
+
+/** Bytes of a Creator state file: a typed array, a view or a whole buffer. */
+interface Bytes {
+  buffer?: ArrayBufferLike
+  byteOffset?: number
+  byteLength: number
+}
+
 // Character archives use little-endian numbers.
 // Matrix data is Eigen column-major. File-facing functions accept only
 // the pinned template dimensions, never an allocation requested by a file.
@@ -35,53 +43,56 @@ export const faceCounts = [
 ]
 const strings = new TextDecoder('utf-8', {fatal: true}),
   encoder = new TextEncoder()
-const check = (ok, label = 'data') => {
+const check = (ok: boolean, label = 'data'): void => {
   if (!ok) throw Error('Unsupported or damaged Creator state · ' + label)
 }
-const view = data => new Uint8Array(data.buffer ?? data, data.byteOffset || 0, data.byteLength)
+const view = (data: Bytes): Uint8Array =>
+  new Uint8Array(data.buffer ?? (data as ArrayBuffer), data.byteOffset || 0, data.byteLength)
 const little = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1
-export function stateType(input) {
+export function stateType(input: Bytes): 'body' | 'face' | null {
   const a = view(input)
   if (a.length < 8) return null
   const tag = new DataView(a.buffer, a.byteOffset, a.length).getUint32(0, true)
   return tag === bodyMagic ? 'body' : tag === faceMagic ? 'face' : null
 }
 class Reader {
+  declare a: Uint8Array
+  declare v: DataView
   pos = 0
-  constructor(bytes) {
+  constructor(bytes: Bytes) {
     this.a = view(bytes)
     this.v = new DataView(this.a.buffer, this.a.byteOffset, this.a.length)
     check(this.a.length <= 6e6 && little, 'buffer length')
   }
-  at(n) {
+  at(n: number): number {
     const p = this.pos
     check(p + n <= this.a.length, 'truncated file')
     this.pos += n
     return p
   }
-  u() {
+  u(): number {
     return this.v.getUint32(this.at(4), true)
   }
-  byte() {
+  byte(): number {
     return this.v.getUint8(this.at(1))
   }
-  flag() {
+  flag(): boolean {
     const v = this.byte()
     check(v <= 1, 'boolean')
     return !!v
   }
-  f(limit = 1000) {
+  f(limit = 1000): number {
     const v = this.v.getFloat32(this.at(4), true)
     check(Math.abs(v) <= limit, 'numeric range')
     return v
   }
-  string() {
+  string(): string {
     const n = this.u()
     check(n > 0 && n <= 256, 'string')
     const p = this.at(n)
     return strings.decode(this.a.subarray(p, p + n))
   }
-  vec(n, limit = 1000) {
+  vec(n: number, limit = 1000): Float32Array {
     const p = this.at(4 * n)
     const out = new Float32Array(n)
     new Uint8Array(out.buffer).set(this.a.subarray(p, p + n * 4))
@@ -91,13 +102,13 @@ class Reader {
     )
     return out
   }
-  matrix(rows, cols, optional = false, limit = 1000) {
+  matrix(rows: number, cols: number, optional = false, limit = 1000): Float32Array {
     const h = this.u(),
       w = this.u()
     check(h === rows && (w === cols || (optional && !w)), 'matrix ' + h + ' × ' + w)
     return this.vec(h * w, limit)
   }
-  array(max, limit) {
+  array(max: number, limit: number): number[] {
     const n = this.u()
     check(n <= max, 'index count')
     const a = Array.from({length: n}, () => this.u())
@@ -107,7 +118,7 @@ class Reader {
     )
     return a
   }
-  done() {
+  done(): void {
     check(this.pos === this.a.length, 'unexpected trailing data')
   }
 }
@@ -115,45 +126,45 @@ class Writer {
   data = new Uint8Array(3200000)
   dv = new DataView(this.data.buffer)
   pos = 0
-  u(n) {
+  u(n: number): void {
     this.dv.setUint32(this.pos, n, true)
     this.pos += 4
   }
-  byte(n) {
+  byte(n: number | boolean): void {
     this.dv.setUint8(this.pos, +n)
     this.pos++
   }
-  f(v) {
+  f(v: number): void {
     this.dv.setFloat32(this.pos, v, true)
     this.pos += 4
   }
-  raw(bytes) {
+  raw(bytes: ArrayLike<number>): void {
     this.data.set(bytes, this.pos)
     this.pos += bytes.length
   }
-  string(s) {
+  string(s: string): void {
     const a = encoder.encode(s)
     this.u(a.length)
     this.raw(a)
   }
-  matrix(a, rows) {
+  matrix(a: ArrayLike<number>, rows: number): void {
     this.u(rows)
     this.u(a.length / rows)
     this.floats(a)
   }
-  floats(a) {
+  floats(a: ArrayLike<number>): void {
     this.raw(view(a instanceof Float32Array ? a : Float32Array.from(a)))
   }
-  array(a) {
+  array(a: number[]): void {
     this.u(a.length)
     for (const k of a) this.u(k)
   }
-  output() {
+  output(): Uint8Array {
     return this.data.slice(0, this.pos)
   }
 }
 // The body identity appends the body type after the shape data.
-export function readBodyState(data) {
+export function readBodyState(data: Bytes): BodyStateRecord {
   const r = new Reader(data)
   check(r.u() === bodyMagic, 'body header')
   const version = r.u()
@@ -162,8 +173,8 @@ export function readBodyState(data) {
   const gui = r.matrix(580, 1, false, 499)
   const count = r.u()
   check(r.u() === 0 && count <= 30, 'targets')
-  const targets = [],
-    names = new Set()
+  const targets: Array<[string, number]> = [],
+    names = new Set<string>()
   for (let i = 0; i < count; i++) {
     const name = r.string(),
       v = r.f()
@@ -207,7 +218,7 @@ export function readBodyState(data) {
     type,
   }
 }
-export function writeBodyState(s) {
+export function writeBodyState(s: BodyStateRecord): Uint8Array {
   const w = new Writer()
   w.u(bodyMagic)
   w.u(s.version)
@@ -235,7 +246,7 @@ export function writeBodyState(s) {
   return bytes
 }
 // The mesh wrapper appends orientation, normals and LOD counts.
-export function readFaceState(data) {
+export function readFaceState(data: Bytes): FaceStateRecord {
   const r = new Reader(data)
   check(r.u() === faceMagic, 'face header')
   const version = r.u()
@@ -268,7 +279,7 @@ export function readFaceState(data) {
   r.done()
   return {version, patches, points, markers, factor, symmetry, evaluateBody, orientation, normals, lods}
 }
-export function writeFaceState(s) {
+export function writeFaceState(s: FaceStateRecord): Uint8Array {
   const w = new Writer()
   w.u(faceMagic)
   w.u(s.version)
