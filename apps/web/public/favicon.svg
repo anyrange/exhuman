@@ -1,1 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#172027"/><rect x="5" y="19" width="22" height="7" rx="1.5" fill="#efbd2c"/><path d="M9 19v3.5M13 19v2M17 19v3.5M21 19v2M25 19v3.5" stroke="#1d1500" stroke-width="1.4"/><circle cx="16" cy="9.5" r="3.6" fill="none" stroke="#dbe1e4" stroke-width="2"/></svg>
+<svg id="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <title>exhuman</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      svg:not(:target) { filter: invert(1); }
+    }
+  </style>
+  <defs>
+    <linearGradient id="ink" x2="0" y2="1">
+      <stop stop-color="#383e48"/>
+      <stop offset="1" stop-color="#101216"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#363c46"/>
+      <stop offset=".42" stop-color="#101216"/>
+      <stop offset=".5" stop-color="#030406"/>
+      <stop offset=".7" stop-color="#292d35"/>
+      <stop offset="1" stop-color="#131519"/>
+    </linearGradient>
+  </defs>
+  <circle cx="64" cy="20" r="13" fill="url(#ink)"/>
+  <g fill="none" stroke-width="11" stroke-linecap="round">
+    <path stroke="url(#fold)" d="M21 48C59 65 68 78 86 108C97 127 116 112 103 94C84 68 84 50 97 30"/>
+    <path stroke="url(#ink)" d="M21 48C1 39 12 13 31 30C55 52 73 52 97 30C116 13 127 39 107 48C69 65 60 78 42 108C31 127 12 112 25 94C44 68 44 50 31 30"/>
+  </g>
+</svg>

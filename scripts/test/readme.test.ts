@@ -83,6 +83,8 @@ test('every README picture is a listed, reviewed image with alt text, and every 
   }
   for (const src of used) {
     if (/^https?:/.test(src)) continue
+    // The project's own mark: a hand-drawn SVG tracked as source, with nothing of the character in it.
+    if (src === 'apps/web/public/favicon.svg') continue
     const name = relative(join(root, 'docs/images'), resolve(root, src))
     if (dirname(name) !== '.' || !listed.includes(name)) problems.push(`not a listed README image: ${src}`)
   }

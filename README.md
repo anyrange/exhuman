@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="apps/web/public/favicon.svg" width="72" height="72" alt="The exhuman mark: a figure drawn as one looping ribbon, arms and legs spread in an X">
+</p>
+
+<p align="center">
   <img src="docs/images/banner.webp" width="880" alt="Four exhuman characters standing side by side on a dark stage, each with its own body, skin tone, hairstyle and outfit, next to the exhuman wordmark">
 </p>
 

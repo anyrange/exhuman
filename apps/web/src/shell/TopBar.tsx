@@ -19,11 +19,7 @@ export function Wordmark() {
       to="/"
       className="flex items-center gap-1.5 rounded-sm px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
     >
-      <svg viewBox="0 0 20 20" className="size-4" aria-hidden>
-        <rect x="1" y="12" width="18" height="6" rx="1.2" className="fill-tape" />
-        <path d="M4 12v3M7.5 12v2M11 12v3M14.5 12v2" className="stroke-tape-foreground" strokeWidth="1.1" />
-        <circle cx="10" cy="5.5" r="3" className="fill-none stroke-foreground" strokeWidth="1.6" />
-      </svg>
+      <img src={`${import.meta.env.BASE_URL}favicon.svg#mark`} className="size-5 dark:invert" alt="" />
       <span className="text-sm font-semibold tracking-tight">exhuman</span>
     </Link>
   )
