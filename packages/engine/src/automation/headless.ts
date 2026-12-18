@@ -32,7 +32,7 @@ import {breastControls, physicsControls, physicsSettings, breastSettings} from '
 import {gluteControls, gluteSettings} from '../epic/glutes.ts'
 import {makeupTypes, makeupFor, checkedMakeup, skinLinear, shiftFoundation} from '../portrait/makeup.ts'
 import {prepareMakeup, masksReady} from '../portrait/makeup-material.ts'
-import {prepareEyeMaps, hasEyeMaps} from '../portrait/eye-atlas.ts'
+import {prepareEyeMaps, hasEyeMaps, irisColors} from '../portrait/eye-atlas.ts'
 import {applyMaterialPreset, eyeLook} from '../portrait/eye-settings.ts'
 import {setGaze} from '../app/gaze.ts'
 import {anatomy} from '../head/anatomy.ts'
@@ -42,6 +42,7 @@ import {accents} from '../portrait/accents.ts'
 import {packWardrobe} from '../clothing/wardrobe.ts'
 import {Color} from 'three'
 import {setClock} from '../platform/clock.ts'
+import {hex, irisSwatch} from './eye-names.ts'
 
 // The user accepts the publisher terms with `exh setup --accept-terms`; exhuman
 // returns the notice with every covered export instead of opening this dialog.
@@ -113,6 +114,7 @@ export const modules = {
   masksReady,
   prepareEyeMaps,
   hasEyeMaps,
+  irisColors,
   applyMaterialPreset,
   eyeLook,
   setGaze,
@@ -124,6 +126,16 @@ export const modules = {
     ...appearanceControls,
     ...accents.map(c => ({...c, type: 'range', min: 0, max: 100, step: 1, default: 0})),
   ].filter(c => c.group === 'Lips'),
+  // A Creator eye preset in words: its iris colours from the installed chart and a colour name.
+  async eyeSwatch(entry) {
+    const iris = entry.EyeLeft.Iris
+    const {primary, secondary} = await irisColors(iris)
+    return {
+      ...irisSwatch(primary, secondary, iris.ColorBlend, iris.BlendMethod),
+      primary: hex(primary),
+      secondary: hex(secondary),
+    }
+  },
   // #rrggbb (sRGB) → linear [r,g,b,1], the format Creator makeup and lash dye use.
   linearColor: hex => [...new Color(hex).toArray(), 1],
   // linear [r,g,b(,a)] → #rrggbb (sRGB), for reporting those colors back.

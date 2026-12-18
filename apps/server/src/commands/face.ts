@@ -342,7 +342,7 @@ export const faceCommands = [
     group: 'face',
     scope: 'session',
     readOnly: false,
-    summary: 'Apply one of the MetaHuman Creator eye presets (1-based index from catalog.list eyes).',
+    summary: 'Apply one of the MetaHuman Creator eye presets (1-based index; catalog.list eyes names each colour).',
     input: z.object({index: z.number().int().min(1)}),
     output: z.object({index: z.number(), name: z.string().nullable()}),
     positional: ['index'],

@@ -303,7 +303,7 @@ export const eyesPreset = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: 'Apply one of the MetaHuman Creator eye presets (1-based index from catalog.list eyes).',
+  summary: 'Apply one of the MetaHuman Creator eye presets (1-based index; catalog.list eyes names each colour).',
   input: Schema.Struct({index: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))}),
   output: Schema.Struct({index: Schema.Int, name: Schema.NullOr(Schema.String)}),
   positional: ['index'],

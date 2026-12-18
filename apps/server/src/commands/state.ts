@@ -162,7 +162,16 @@ export const stateCommands = [
           .map(([id, label]: any) => ({id, name: typeof label === 'string' ? label : (label?.label ?? id)})),
         clips: Object.entries(m.clips).map(([id, c]: any) => ({id, seconds: c.length ?? null})),
         expressions: Object.entries(m.expressionPresets).map(([id, e]: any) => ({id, name: e.label ?? id})),
-        eyes: m.eyePresets.map((e: any, i: number) => ({id: i + 1, name: e.name ?? e.Name ?? `Preset ${i + 1}`})),
+        // Only the eyes catalog reads the colour chart (half a megabyte, once per page).
+        eyes:
+          input.kind === 'eyes'
+            ? await Promise.all(
+                m.eyePresets.map(async (e: any, i: number) => {
+                  const swatch = await m.eyeSwatch(e)
+                  return {id: i + 1, label: e.label ?? `Preset ${i + 1}`, ...swatch}
+                }),
+              )
+            : m.eyePresets.map((e: any, i: number) => ({id: i + 1, label: e.label ?? `Preset ${i + 1}`})),
         skins: Object.entries(m.skinLibrary).map(([id, name]) => ({id, name})),
         tones: m.tones.map((hex: string, i: number) => ({id: i, color: hex})),
         finishes: Object.keys(m.finishes).map(id => ({id})),
