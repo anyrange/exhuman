@@ -113,6 +113,20 @@ other's edits. The contracts README lists every RPC and the route it stands for.
   one, and either `Authorization: Bearer <token>` or the web UI's cookie. `?token=` does not work
   here. The cookie counts only when `Origin` is the daemon's own, because browsers do not apply the
   same-origin policy to WebSockets. A refused upgrade gets the usual JSON error as an HTTP response.
+- **From a browser** only the cookie works, and only with the daemon's own `Origin` (a page it
+  served): a browser cannot set `Authorization` on a WebSocket. `EXH_ALLOWED_ORIGINS` does not apply
+  to the socket; it lets a page from another origin past the `Origin` check, but that page still has
+  no credential the socket takes.
+  Programs that hold the token (Node, the CLI, an MCP host) connect with the header.
+- **Limits.** One connection may hold 16 `Events.Subscribe` and `Viewport.Open` streams; the next
+  fails with `TooManyStreams`. A subscriber that falls 1024 events behind loses the oldest and gets an
+  `events.dropped` event instead, after which it should read again whatever it shows.
+- **Viewports** draw only a session that is open. `Viewport.Open` waits while its session is parked,
+  ends without an error when it is closed or parked, and never opens one. `Viewport.Frame` opens a
+  parked session, as `POST /v1/sessions/:name/frame` does.
+- **Results.** A command whose output does not fit the contract still answers, marked
+  `outputMismatch: true`, with its output as the daemon made it and its change (left out only if the
+  change summary is what does not fit); the daemon logs the mismatch. It ran; do not run it again.
 - **Terms.** Nothing here can accept publisher terms. `Setup.Status` and `Setup.Watch` only report.
   `Setup.Watch` looks every 5 s at which file groups are installed; it cannot see the progress
   of a download.

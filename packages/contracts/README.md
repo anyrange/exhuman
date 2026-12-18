@@ -43,10 +43,18 @@ import { ExhRpcs, EngineRpcs, findCommand, decodeCommandInput, mcpTools } from "
 **MCP.**
 - `mcpTools()` returns the tool list: the 31 commands marked `mcp: true`, then `describe` and `invoke`. Names come from `toolName`.
 - `mcpToolCommand(name)` maps a tool back to its command.
-- Before running any command for an agent, call `personOnlyViolation(command, input)`. It returns `TermsRequired` when input sets a field only the person may set (today, `setup --accept-terms`).
+- Before running any command for an agent, call `personOnlyViolation(command, input)`. It returns `TermsRequired` when input sets a field only the person may set (today, `setup --accept-terms`). The MCP server in `apps/server` still works from the zod spec and refuses `setup --accept-terms` itself, in `mcp.ts`.
 - For `render` and `render.sheet` (`returnsImage`), pass `includeImage: true`. The image arrives in `InvokeResult.attachments` as raw bytes; MCP base64-encodes it into image content.
 
-**Daemon (server).** Implement the group with `ExhRpcs.toLayer(...)` or `ExhRpcs.of({...})`, and serve it with `RpcServer.layer` over a WebSocket or HTTP protocol. Use `RpcSerialization.layerSchemaBinary()` (raw bytes, 16 MiB frames) or `layerJson`. The daemon does this in [`apps/server/src/rpc`](../../apps/server/src/rpc) at `/v1/rpc`: JSON by default, schema binary with `?serialization=binary` (see [API.md](../../apps/server/API.md#get-v1rpc-websocket)). Until the command bodies are ported, its `Command.Invoke` runs the legacy handlers and decodes their results with these schemas. `Command.Invoke` handles a request like this:
+**Daemon (server).** Implement the group with `ExhRpcs.toLayer(...)` or `ExhRpcs.of({...})`, and serve it with `RpcServer.layer` over a WebSocket or HTTP protocol. Use `RpcSerialization.layerSchemaBinary()` (raw bytes, 16 MiB frames) or `layerJson`. The daemon does this in [`apps/server/src/rpc`](../../apps/server/src/rpc) at `/v1/rpc`: JSON by default, schema binary with `?serialization=binary` (see [API.md](../../apps/server/API.md#get-v1rpc-websocket)). Until the command bodies are ported, its `Command.Invoke` does this:
+
+1. Refuse input that sets a person-only field, with `personOnlyViolation` (`TermsRequired`), before anything runs.
+2. Hand the request to the daemon's command runner (`Manager.run`), the one the HTTP API uses. It refuses commands that run in the CLI (`scope: "local"`, `setup` among them), validates the input with the command's zod spec (so `InvalidInput` carries zod's messages), queues the command on its session, journals edits and announces them.
+3. Split the journal's change summary off the result, then decode the output with `command.output` and encode it back, so keys the contract does not declare are not sent.
+4. When the output or the change summary does not fit the contract, log it and set `outputMismatch: true`: an output that does not fit is sent as the plain JSON the daemon made, a summary that does not fit is left out. The command ran and may have changed the character; failing would make a client run it again.
+5. Return `{output, change, outputMismatch?, attachments, ms}`.
+
+`decodeCommandInput` is not called yet: the zod spec validates until the commands are ported. A ported `Command.Invoke` should:
 
 1. Look up the command with `findCommand`; fail with `UnknownCommand` if there is none.
 2. Refuse `runsIn: "cli"` commands, using `runsInDaemon`.
@@ -105,7 +113,7 @@ There are 67 commands: 36 `page`, 25 `daemon` and 6 `cli`. Each `defineCommand` 
 | `POST /v1/sessions/:name/frame` | `Viewport.Frame {session, viewer, request}` → `Frame` or `null` (superseded, formerly 204). The `X-Exh-Camera`, `X-Exh-Frame-Ms` and `X-Exh-Revision` headers become `Frame.camera`, `renderMs` and `revision`. |
 | (new) | `Viewport.Open` (a stream of frames, latest wins) and `Viewport.Update` (new camera or size for that viewer) |
 | `DELETE /v1/sessions/:name` | Command `session.close`, via `Command.Invoke` |
-| `GET /v1/events`, `GET /v1/sessions/:name/events` | `Events.Subscribe {session?, types?}`, a stream of `DaemonEvent` beginning with `hello` |
+| `GET /v1/events`, `GET /v1/sessions/:name/events` | `Events.Subscribe {session?, types?}`, a stream of `DaemonEvent` beginning with `hello`. A subscriber that falls behind by 1024 events loses the oldest and gets `events.dropped` in their place, which means: read everything again. |
 | `GET /v1/files?path=&download=1` | `Files.Read {path}`, a stream of `FileHeader`, then `FileChunk`s (≤ 1 MiB); error `NotFound` (`file` or `foreignFile`). The client names downloads from the header. |
 | `POST /v1/shutdown` | Command `daemon.stop`, via `Command.Invoke` |
 | (new) | `Daemon.Status` → `DaemonStatus` (same data as the `daemon.status` command) |
@@ -135,7 +143,7 @@ Every tool maps to a command through `toolName`, and runs through `Command.Invok
 | `body_measure` | `body.measure` | `render` | `render` (image attachment) |
 | `face_params` | `face.params` | `render_sheet` | `render.sheet` (image attachment) |
 | `export` | `export` | `describe` | `describeCommand`/`searchCommands`, or `Command.List` over RPC |
-| | | `invoke` | `Command.Invoke`, after `personOnlyViolation` |
+| | | `invoke` | `Command.Invoke`, which applies `personOnlyViolation` |
 
 ### `ExhRpcs`
 
@@ -144,12 +152,12 @@ Every tool maps to a command through `toolName`, and runs through `Command.Invok
 | `Daemon.Health` | — | `Health` | — |
 | `Daemon.Status` | — | `DaemonStatus` | — |
 | `Command.List` | `{search?}` | `CommandList` | — |
-| `Command.Invoke` | `InvokeRequest` | `InvokeResult` | `CommandError` |
+| `Command.Invoke` | `InvokeRequest` | `InvokeResult` (with `outputMismatch: true` when the output does not fit the contract) | `CommandError` |
 | `Session.Get` | `{session}` | `SessionInfo` | `SessionNotFound` |
 | `Session.GetState` | `{session}` | `SessionState` | `CommandError` |
-| `Events.Subscribe` | `{session?, types?}` | stream of `DaemonEvent` | — |
+| `Events.Subscribe` | `{session?, types?}` | stream of `DaemonEvent` | `TooManyStreams` |
 | `Viewport.Frame` | `ViewportRequest` | `Frame \| null` | `CommandError` |
-| `Viewport.Open` | `ViewportRequest` | stream of `Frame` | `CommandError` |
+| `Viewport.Open` | `ViewportRequest` | stream of `Frame`; waits while the session is parked, ends when it closes, never opens it | `CommandError`, `TooManyStreams` |
 | `Viewport.Update` | `ViewportRequest` | void | `CommandError` |
 | `Files.Read` | `{path}` | stream of `FilePart` | `NotFound` |
 | `Setup.Status` | — | `SetupStatus` | — |
@@ -189,6 +197,7 @@ Every code the daemon returns (`apps/server/src/errors.ts`) has a tagged class w
 | `SessionExists` | `session_exists` | `session`, `live`, `hint?` |
 | `SessionBusy` | `session_busy` | `session`, `queued`, `hint?` |
 | `EngineBusy` | `session_busy` | `operation` |
+| `TooManyStreams` | `session_busy` | `rpc`, `limit`, `hint?` (one connection may hold 16 event and viewport streams) |
 | `EngineCrashed` | `page_crashed` | `session`, `reason`, `hint?` |
 | `EngineFailure` | `engine_error` | `reason` (≤ 2000 chars), `stage` (start/command/restore/render/export/project), `command?`, `hint?` |
 | `FeatureUnavailable` | `unavailable` | `feature`, `reason`, `hint?` |
@@ -199,13 +208,13 @@ Every code the daemon returns (`apps/server/src/errors.ts`) has a tagged class w
 | `Unauthorized` | `unauthorized` | `reason` (token/host/origin/loginCode/codeNeedsToken), `origin?`, `hint?` |
 | `InternalError` | `internal` | `operation`, `cause?` |
 
-`CommandError` is the union a command run can produce. `ExhError` adds `EngineBusy`, `DaemonUnreachable` and `Unauthorized`. The last two belong to the client and the transport, so they appear in no RPC's error schema.
+`CommandError` is the union a command run can produce. `ExhError` adds `EngineBusy`, `TooManyStreams`, `DaemonUnreachable` and `Unauthorized`. The last two belong to the client and the transport, so they appear in no RPC's error schema.
 
 ## Licence terms
 
 No RPC and no MCP tool can accept the publisher terms.
 - `setup` has `runsIn: "cli"`, so the daemon refuses it.
-- `acceptTerms` is declared `personOnly`, so MCP and other agent paths get `TermsRequired` from `personOnlyViolation`.
+- `acceptTerms` is declared `personOnly`. `Command.Invoke` refuses it with `TermsRequired` from `personOnlyViolation`, before the command reaches the daemon's runner; the MCP server refuses it itself (`mcp.ts`).
 - `Setup.Status` and `Setup.Watch` only report.
 
 `test/contracts.test.ts` checks that no payload in either RPC group, and no MCP tool schema, has a person-only field.
