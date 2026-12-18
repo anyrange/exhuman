@@ -62,7 +62,8 @@ commands, everything else is a task in [`vite.config.ts`](vite.config.ts), run w
 | `vp run build` | Build the engine and the web UI |
 | `vp run bench` | Benchmarks (`--quick` for a short run) |
 | `vp run golden:capture` / `golden:check` | Capture or compare goldens (renders, GLBs, state) |
-| `vp run check:equivalence --commit <ref>` | Prove a move or reformat changed no code |
+| `vp run check:equivalence --commit <ref>` | Prove a move or reformat changed no code (`--mode port` for typing batches) |
+| `vp run port:status` / `check:specifiers` | Engine port: `@ts-nocheck` files per batch (`--check` fails if the count rises); every relative specifier names a file |
 | `vp run licenses:check` / `licenses:generate` | Check or regenerate the shipped dependency notices |
 | `vp run assets:audit` | Asset audit of the source and both builds; `--source-only` skips the builds |
 | `vp run assets:snapshot` | Audit, then write a copy of the source without Git history to `output/source-*` for review |
@@ -100,7 +101,7 @@ Run these before every commit, in order:
    tests in [`known-failures.json`](packages/engine/test/support/known-failures.json) already failed
    before the workspace restructure. The run fails on any other failure and on a listed test that
    passes, so remove tests from the list when you fix them and never add one. Engine tests that read
-   the assets must be detectable (their imports reach `src/epic/tables.js`, or the file has a
+   the assets must be detectable (their imports reach `src/epic/tables.ts`, or the file has a
    `// @needs-assets` line), so the suite stays green without them.
 3. **`vp run assets:audit --source-only`** (plus `vp run licenses:check` when dependencies or
    notices change). For packaging changes, build and run `vp run assets:audit` to check the outputs.
@@ -114,7 +115,9 @@ when goldens had to be re-captured and why.
 Commits that only move, reformat or add types need **`vp run check:equivalence --commit <ref>`**.
 Without `--commit` it compares your working tree with `--base`, `EXH_EQUIV_BASE` or the merge base
 with `origin/main`, which only passes while the whole branch is mechanical. It is not a gate for
-commits that change behaviour. See [its README](scripts/equivalence/README.md).
+commits that change behaviour. See [its README](scripts/equivalence/README.md). Engine typing
+batches use **`vp run check:equivalence --mode port`** (against the phase-1a tree) and
+**`vp run port:status --check`**; see [the port README](scripts/port/README.md).
 
 ## Commits
 
@@ -127,9 +130,15 @@ body says why.
 ## Engine and upstream code
 
 - `packages/engine` and `packages/setup` are Humanoit's code. Prefer small hooks (like
-  [`src/automation/headless.js`](packages/engine/src/automation/headless.js) or
-  [`src/platform/clock.js`](packages/engine/src/platform/clock.js)) over edits. Never reformat them:
-  they are excluded from `vp fmt` and `vp lint`.
+  [`src/automation/headless.ts`](packages/engine/src/automation/headless.ts) or
+  [`src/platform/clock.ts`](packages/engine/src/platform/clock.ts)) over edits. Never reformat the
+  upstream style by hand: `packages/setup` and the engine's JavaScript, tests and public files are
+  excluded from `vp fmt`, and the whole engine from `vp lint`.
+- The engine port ([plan](scripts/port/README.md)): the 592 kept engine sources are TypeScript,
+  formatted, and start with `// @ts-nocheck -- phase-1 untyped; remove when typed (batch Bxx)`. A
+  typing batch removes that line from its own files and adds types only: never an expression,
+  statement, binding, default, import or export. `vp run check:equivalence --mode port` is the
+  judge; a real bug gets a `// TODO(port): ...` note, not a fix.
 - Engine tests stay on `node:test` (see below); run them with `vp run --filter @exhuman/engine test`.
   They run from `packages/engine`, and many paths in them are relative to it.
 
