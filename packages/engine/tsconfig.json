@@ -31,11 +31,12 @@
     "allowJs": true,
     "checkJs": false
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "test/types/**/*.ts"],
   "exclude": [
     // Worker entry points: tsconfig.worker.json.
     "src/**/*-worker.ts",
     "src/hair-studio/locks/worker.ts",
+    "test/types/**/*worker*.ts",
     // Upstream UI kit (NixieFX), deleted in phase 2 with the editor shell.
     "src/app/nixie/**"
   ]

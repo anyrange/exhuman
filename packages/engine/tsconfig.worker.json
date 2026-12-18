@@ -6,6 +6,6 @@
   "compilerOptions": {
     "lib": ["ESNext", "WebWorker"]
   },
-  "include": ["src/**/*-worker.ts", "src/hair-studio/locks/worker.ts"],
+  "include": ["src/**/*-worker.ts", "src/hair-studio/locks/worker.ts", "src/types/ambient.d.ts", "test/types/**/*worker*.ts"],
   "exclude": []
 }
