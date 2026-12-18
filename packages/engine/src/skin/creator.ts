@@ -62,4 +62,5 @@ export function namedSkin(key: unknown): CreatorSkin | null {
   return src ? checkedSkin(src) : null
 }
 export const skinFor = (look: Look, id: unknown) => look.creatorSkin || namedSkin(id) || checkedSkin()
-export const creatorOn = (look: Look | null | undefined): boolean => look?.skinSource === 'creator' && !!look.creatorSkin
+export const creatorOn = (look: Look | null | undefined): boolean =>
+  look?.skinSource === 'creator' && !!look.creatorSkin
