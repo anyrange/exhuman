@@ -1,10 +1,26 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
+import type {EpicArchive} from '../types/engine.ts'
+import type {
+  ActiveDonor,
+  BlendIdentity,
+  BlendedFields,
+  BodyResiduals,
+  RegionMasks,
+  RegionSelection,
+} from '../types/B01.ts'
+
 const f = Math.fround
-const lerp = (value, target, alpha) => f(value + f(f(alpha) * f(f(target) - value)))
+const lerp = (value: number, target: number, alpha: number): number => f(value + f(f(alpha) * f(f(target) - value)))
 
 // Control and scale edits use the current value, so donor order matters.
 // Displacements always use the original rest frame as their reference.
-export function blendFields(masks, source, base, active, selection, type) {
+export function blendFields(
+  masks: RegionMasks,
+  source: BlendIdentity,
+  base: BodyResiduals,
+  active: ActiveDonor[],
+  selection: RegionSelection,
+  type: string,
+): BlendedFields {
   const {table, ids, weights} = masks
   const shape = type !== 'Skeleton',
     skeleton = type !== 'Shape'
@@ -44,15 +60,33 @@ export function blendFields(masks, source, base, active, selection, type) {
   return {raw, v, j, seam, scale, floor: base.floor}
 }
 
-export function createRegions(b) {
+export function createRegions(
+  b: EpicArchive,
+): (
+  masks: RegionMasks,
+  source: BlendIdentity,
+  base: BodyResiduals,
+  active: ActiveDonor[],
+  region: string,
+  symmetry: boolean,
+  type: string,
+) => BlendedFields | null {
   const nv = b.vertexCount * 3,
     nj = b.jointNames.length * 3,
     nr = b.rawNames.length
-  function validate(file, {v, j, seam}) {
+  function validate(file: BlendIdentity, {v, j, seam}: BodyResiduals): void {
     if (file.raw.length !== nr || v.length !== nv || j.length !== nj || (seam.length && seam.length !== nv))
       throw Error('Invalid regional inputs')
   }
-  return (masks, source, base, active, region, symmetry, type) => {
+  return (
+    masks: RegionMasks,
+    source: BlendIdentity,
+    base: BodyResiduals,
+    active: ActiveDonor[],
+    region: string,
+    symmetry: boolean,
+    type: string,
+  ) => {
     if (
       !active.length ||
       active.length > 3 ||

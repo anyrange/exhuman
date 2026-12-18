@@ -1,5 +1,16 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 // These are ranges for editing the target. A fitted value may lie outside.
+import type {
+  ContourBound,
+  EpicArchive,
+  EpicContour,
+  RangeEndpoints,
+  RangeLimits,
+  RangeSettings,
+  ShapeFitter,
+} from '../types/engine.ts'
+import type {NumericArray} from '../types/geometry.ts'
+import type {ContourTargets} from '../types/B01.ts'
+
 export const bodyGroups = {
   Global: [28, 29, 27, 0],
   'Upper Torso': [21, 23, 14, 1, 2, 3, 20],
@@ -10,14 +21,15 @@ export const bodyGroups = {
   Diagnostics: [22, 5],
 }
 export const defaultRanges = {scaleByHeight: true, unlock: false, multiplier: 2.5, showMeasurements: true}
-const lerp = ([a, b], t) => a + (b - a) * t
-const bounded = (x, lo, hi) => Math.max(lo, Math.min(hi, x))
-const pair = r => (r && Number.isFinite(r.lower) && Number.isFinite(r.upper) ? [r.lower, r.upper] : null)
+const lerp = ([a, b]: [number, number], t: number): number => a + (b - a) * t
+const bounded = (x: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, x))
+const pair = (r: ContourBound | undefined): [number, number] | null =>
+  r && Number.isFinite(r.lower) && Number.isFinite(r.upper) ? [r.lower, r.upper] : null
 
-function endpoints(c, id, probe) {
+function endpoints(c: EpicContour, id: number, probe: (id: number) => [number, number]): RangeEndpoints {
   const fixed = Number.isFinite(c.minInputValue) && Number.isFinite(c.maxInputValue)
-  let min = c.minInputValue,
-    max = c.maxInputValue
+  let min = c.minInputValue!,
+    max = c.maxInputValue!
   let low = pair(c.minVariableInputRange),
     high = pair(c.maxVariableInputRange)
   if (low && high) {
@@ -32,13 +44,13 @@ function endpoints(c, id, probe) {
   }
   return {min, max, low, high, metric: c.type !== 'Semantic', origin: fixed ? 'DNA' : 'global sweep'}
 }
-export function createRanges(data, shape) {
+export function createRanges(data: EpicArchive, shape: ShapeFitter) {
   // Missing values are inferred by exercising each *global GUI* channel
   // separately at +5 and -5. A semantic score is a dot product on raw
   // channels, so the common case needs no extra surface evaluations.
   const {G, D, toRaw} = shape.fitter
-  const sweep = new Map()
-  function probe(id) {
+  const sweep = new Map<number, [number, number]>()
+  function probe(id: number): [number, number] {
     if (!sweep.size) {
       const missing = data.contours
         .map((c, i) => ({...c, id: i}))
@@ -58,16 +70,16 @@ export function createRanges(data, shape) {
           for (const c of missing) {
             let value = 0
             if (c.type === 'Semantic') {
-              for (let k = 0; k < c.weights.length; k++) value += raw[k] * c.weights[k]
+              for (let k = 0; k < c.weights!.length; k++) value += raw[k] * c.weights![k]
               value *= 1.5
-            } else value = m.values[c.id]
-            const range = sweep.get(c.id)
+            } else value = m!.values[c.id]
+            const range = sweep.get(c.id)!
             range[0] = Math.min(range[0], value)
             range[1] = Math.max(range[1], value)
           }
         }
     }
-    return sweep.get(id)
+    return sweep.get(id)!
   }
   const table = data.contours.map((c, id) => endpoints(c, id, probe))
   const index = data.contours.findIndex(c => c.name.toLowerCase() === 'height')
@@ -88,7 +100,11 @@ export function createRanges(data, shape) {
       }
     }),
   )
-  function ranges(values = shape.neutral, targets = {}, settings = {}) {
+  function ranges(
+    values: NumericArray = shape.neutral,
+    targets: ContourTargets = {},
+    settings: RangeSettings = {},
+  ): RangeLimits[] {
     const {scaleByHeight, unlock, multiplier, scale = 1} = {...defaultRanges, ...settings}
     const height = targets[index] ?? values[index],
       low = table[index].low[0] * scale,

@@ -1,11 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {inheritedTables} from './worker-tables.ts'
+import type {NodeProbeGlobal} from '../types/engine.ts'
+
+declare const DedicatedWorkerGlobalScope: (abstract new () => object) | undefined
 
 // Workers and the editor share the same data contract. Never import a local
 // asset directly into a browser bundle.
 const url = '/api/humanoit/epic-tables'
 async function readTables() {
-  if (globalThis.process?.versions?.node) {
+  if ((globalThis as NodeProbeGlobal).process?.versions?.node) {
     const loader = '../../../setup/epic-data.mjs'
     return (await import(/* @vite-ignore */ loader)).loadTables()
   }

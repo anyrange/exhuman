@@ -13,6 +13,7 @@ import type {
 } from './engine.ts'
 import type {EpicFrame, RawCoefficients, RestShape, TapeSamples} from './frame.ts'
 import type {SparseSkin} from './geometry.ts'
+import type {MeasurementWorkerRequest} from './workers.ts'
 import type {BodyDetail, HeadSettings, TissuePhysics} from './state.ts'
 
 // ---------------------------------------------------------------------------------------------
@@ -30,6 +31,20 @@ export interface HalfEdges {
   first: Int32Array
   /** Twin half-edge, `-1` on a border. */
   opposite: Int32Array
+}
+
+// ---------------------------------------------------------------------------------------------
+// epic/measurement-worker.ts
+
+/**
+ * A request as the worker reads it: `root` on the first message, the solve fields on the rest.
+ * Flattened because the handler tests `data.root` rather than a discriminant.
+ */
+export type MeasurementWorkerMessage = {root?: string} & Exclude<MeasurementWorkerRequest, {root: string}>
+
+/** The head runtime's library of Creator face presets, as the epic solve probes it. */
+export interface HeadPresetIndex {
+  nativePresets?: Record<string, unknown>
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -506,8 +521,14 @@ export interface SurfacePreviewFrame {
 // ---------------------------------------------------------------------------------------------
 // Posing callbacks
 
+/** Poser options: the epic options with joint angles as plain arrays (`epic/stance.ts` builds them). */
+export interface PoserOptions extends Omit<EpicEvaluateOptions, 'angles' | 'manualAngles'> {
+  angles?: Record<string, number[] | number>
+  manualAngles?: Record<string, number[] | number>
+}
+
 /** The stance-corrected poser (`posing/index.ts` `createPoser`, wrapped by `stanceSolver`). */
-export type EpicPoser = (rest: RestShape, poseId: string, options: EpicEvaluateOptions) => EpicPoseOut
+export type EpicPoser = (rest: RestShape, poseId: string, options: PoserOptions) => EpicPoseOut
 
 /** What the poser returns, as the epic modules read it. */
 export interface EpicPoseOut {

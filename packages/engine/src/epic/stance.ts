@@ -1,9 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {translatePose} from '../posing/translate.ts'
+import type {EpicArchive} from '../types/engine.ts'
+import type {RestShape} from '../types/frame.ts'
+import type {EpicPoseOut, EpicPoser, PoserOptions} from '../types/B01.ts'
 
 // Short changes in angular alignment are enough to bring the knees together.
 // Fit the adduction to the available inner-thigh space on each identity.
-export const referenceAngles = Object.fromEntries(
+export const referenceAngles: Record<string, number[]> = Object.fromEntries(
   ['_l', '_r'].flatMap(s => [
     ['upperarm' + s, [0, -4, 0]],
     ['thigh' + s, [0, 7.22, 0]],
@@ -12,27 +14,27 @@ export const referenceAngles = Object.fromEntries(
   ]),
 )
 
-export function stanceSolver(data, pose) {
-  const ids = []
+export function stanceSolver(data: EpicArchive, pose: EpicPoser): EpicPoser {
+  const ids: number[] = []
   const pelvis = 3 * data.jointNames.indexOf('thigh_l')
   for (let i = 0; i < data.anchor.length; i += 3) {
     const h = data.anchor[i + 1]
     if (h > 0.23 && h < 0.754 && Math.abs(data.anchor[i]) < 0.135) ids.push(i)
   }
   const narrow = Int32Array.from(ids)
-  const cache = new WeakMap()
-  return (rest, id, options) => {
+  const cache = new WeakMap<RestShape, {delta: number; mode: string}>()
+  return (rest: RestShape, id: string, options: PoserOptions) => {
     const out = apply(rest, id, options)
     if (options.translations && Object.keys(options.translations).length) translatePose(data, out, options.translations)
     return out
   }
-  function apply(rest, id, options) {
+  function apply(rest: RestShape, id: string, options: PoserOptions): EpicPoseOut {
     const study = id === 'study',
       amount = options.amount ?? 1
     const room = Math.min(5, Math.max(0, (rest.values[7] - 103) * 0.46))
     if (!study && (!room || !['relaxed', 'stride', 'contrapposto'].includes(id))) return pose(rest, id, options)
     const custom = options.angles || {}
-    const angles = {}
+    const angles: Record<string, number[]> = {}
     if (study) for (const key in referenceAngles) angles[key] = referenceAngles[key].map(x => x * amount)
     for (const side of ['_l', '_r']) {
       if (!study) angles['upperarm' + side] = [0, 0, 0]
@@ -51,7 +53,7 @@ export function stanceSolver(data, pose) {
       }
     }
     const manualLeg = study && Object.keys(custom).some(k => /^(thigh|calf|foot|pelvis)/.test(k))
-    function applyAngle(delta, withEdits = true) {
+    function applyAngle(delta: number, withEdits = true): EpicPoseOut {
       if (study)
         for (const s of ['_l', '_r']) {
           angles['thigh' + s][1] = 7.22 * amount - delta
@@ -61,7 +63,7 @@ export function stanceSolver(data, pose) {
       const combined = {...angles}
       for (const [key, value] of Object.entries(withEdits ? custom : {})) {
         const from = angles[key] || [0, 0, 0]
-        combined[key] = value.map((v, i) => v + from[i])
+        combined[key] = (value as number[]).map((v, i) => v + from[i])
       }
       return pose(rest, study ? 'relaxed' : id, {...options, manualAngles: withEdits ? custom : {}, angles: combined})
     }
