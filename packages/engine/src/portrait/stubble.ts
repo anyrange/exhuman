@@ -22,13 +22,13 @@ export interface StubbleOptions {
   skin?: Rgb
   [key: string]: unknown
 }
-const colorOf = (options: StubbleOptions): Rgb | undefined =>
+export const colorOf = (options: StubbleOptions): Rgb | undefined =>
   typeof options.stubbleColor === 'string' && /^#[0-9a-f]{6}$/i.test(options.stubbleColor)
     ? new Color(options.stubbleColor)
     : options.hairColor
 
 const sat = (x: number) => Math.min(1, Math.max(0, x))
-const level = (options: StubbleOptions, key: string, fallback: number) => {
+export const level = (options: StubbleOptions, key: string, fallback: number) => {
   const value = options[key]
   return typeof value === 'number' && Number.isFinite(value) ? sat(value * 0.01) : fallback
 }
@@ -43,7 +43,7 @@ export function stubbleMasks(anchor: ArrayLike<number>, count = 24049): number[]
     const x = Math.abs(anchor[i]! * 1000),
       y = anchor[i + 1]! * 1000 - 1600,
       z = anchor[i + 2]! * 1000
-    if (y > -15 || y < -175 || x > 80 || z < 5) continue
+    if (y > -15 || y < -175 || x > 70 || z < 5 || (x > 58 && z < 35)) continue
     // Keep the vermilion and the mouth corners clean.
     let lips = 0
     if (x < 31 && z > 80 && y < -45 && y > -85) {
@@ -54,7 +54,7 @@ export function stubbleMasks(anchor: ArrayLike<number>, count = 24049): number[]
     // The lower border of the jaw, from below the ear lobe (z 25, y -75) to under the chin
     // (z 115, y -108); below it is the neck.
     const border = -66 - 0.37 * z
-    const face = smooth(border - 3, border + 2, y)
+    const face = smooth(border - 8, border + 6, y)
     // The beard's upper edge across the cheek: from the sideburn (z 25, y -28) down to the
     // corner of the mouth (z 100, y -60).
     const cheekLine = -17.3 - 0.427 * z
@@ -62,9 +62,12 @@ export function stubbleMasks(anchor: ArrayLike<number>, count = 24049): number[]
     const top = -41 - 0.55 * Math.max(0, x - 11)
     const mustache =
       open * smooth(top + 2.5, top - 2.5, y) * smooth(-74, -64, y) * smooth(30, 22, x) * smooth(85, 100, z)
-    const chin = open * smooth(-66, -72, y) * smooth(30, 20, x) * smooth(60, 85, z) * face
+    // The bare patches flanking the soul patch soften into the chin.
+    const tuft = smooth(10, 3, x)
+    const chin =
+      open * smooth(-68, -76, y) * smooth(35, 13, x) * smooth(60, 85, z) * face * Math.max(tuft, smooth(-78, -96, y))
     // The side of the face in front of the ear, above the jaw border.
-    const side = smooth(14, 24, x) * smooth(12, 24, z) * face * open
+    const side = smooth(14, 28, x) * smooth(12, 33, z) * face * open
     // The cheeks thin out toward the line; the jaw below is full.
     const lower = smooth(cheekLine - 4, cheekLine - 18, y)
     const jaw = side * lower
