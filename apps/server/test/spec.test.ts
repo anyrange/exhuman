@@ -167,6 +167,7 @@ test('editor-side errors are classified', async () => {
   const {classifyPageError, pageErrorMessage} = await import('../src/errors.ts')
   assert.equal(classifyPageError('Waist must be within 60.87–138.7 cm for this body').code, 'invalid_input')
   assert.equal(classifyPageError('Unknown hairstyle "x". Studio: a').code, 'invalid_input')
+  assert.equal(classifyPageError('lipColor takes a #hex color.').code, 'invalid_input')
   assert.equal(
     classifyPageError('Muscle definition needs the optional Athletic body source, which is not installed.').code,
     'unavailable',

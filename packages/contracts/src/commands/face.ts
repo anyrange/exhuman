@@ -225,9 +225,36 @@ export const MakeupParams = Schema.Struct({
 })
 export type MakeupParams = typeof MakeupParams.Type
 
+const lipField = {key: Schema.String, label: Schema.String}
+
+export const LipColorField = Schema.Struct({
+  ...lipField,
+  type: Schema.Literal('color'),
+  default: HexColor,
+  value: Schema.String.annotate({description: '#hex'}),
+})
+export type LipColorField = typeof LipColorField.Type
+
+export const LipRangeField = Schema.Struct({
+  ...lipField,
+  type: Schema.Literal('range'),
+  min: Schema.Finite,
+  max: Schema.Finite,
+  default: Schema.Finite,
+  value: Schema.Finite,
+})
+export type LipRangeField = typeof LipRangeField.Type
+
+export const LipParams = Schema.Struct({
+  map: Schema.Boolean.annotate({description: 'Whether the lips have a photo-fitted map (lipMapStrength applies)'}),
+  controls: Schema.Array(Schema.Union([LipColorField, LipRangeField])),
+})
+export type LipParams = typeof LipParams.Type
+
 export const LookParams = Schema.Struct({
   skin: Schema.optionalKey(SkinParams),
   eyes: Schema.optionalKey(EyeParams),
+  lips: Schema.optionalKey(LipParams),
   makeup: Schema.optionalKey(MakeupParams),
 })
 export type LookParams = typeof LookParams.Type
@@ -239,11 +266,11 @@ export const lookParams = defineCommand({
   runsIn: 'page',
   readOnly: true,
   summary:
-    'Skin, eye and makeup controls with ranges and current values (colors as #hex), plus the tone, finish and type choices.',
+    'Skin, eye, lip and makeup controls with ranges and current values (colors as #hex), plus the tone, finish and type choices.',
   description:
-    "Everything skin.set, eyes.set and makeup.set accept. Skin controls are grouped as in the editor's Skin panel; makeup colors are converted from the editor's linear values to #hex.",
+    "Everything skin.set, eyes.set, lips.set and makeup.set accept. Skin controls are grouped as in the editor's Skin panel; makeup colors are converted from the editor's linear values to #hex.",
   input: Schema.Struct({
-    section: Schema.Literals(['skin', 'eyes', 'makeup', 'all']).pipe(withDefault('all')),
+    section: Schema.Literals(['skin', 'eyes', 'lips', 'makeup', 'all']).pipe(withDefault('all')),
   }),
   output: LookParams,
   positional: ['section'],
@@ -311,6 +338,34 @@ export const skinSet = defineCommand({
   ],
 })
 
+export const lipsSet = defineCommand({
+  name: 'lips.set',
+  group: 'face',
+  scope: 'session',
+  runsIn: 'page',
+  readOnly: false,
+  summary:
+    'Base lip look (not makeup): lipColor, lipLowerColor (#hex); lipTint, lipGloss, lipCorners, lipDefinition, ... (0..100).',
+  description: [
+    "The Face → Lips panel's surface controls; makeup.set Lips paints a makeup layer on top of these.",
+    'Colors (#hex): lipColor, lipLowerColor. Ranges 0..100: lipLowerMix (how much the lower lip takes lipLowerColor),',
+    'lipTint (saturation of the lip color), lipGloss, lipGradient, lipFeather (edge softness), lipScattering,',
+    'lipDefinition (fold definition), lipCorners (corner fade), lipFine (relief), lipMapStrength (photo-fitted lips only),',
+    'lipBounce, lipDepth (inner lip shading), lowerLipShade (shadow below the lip). Current values: look.params lips.',
+  ].join('\n'),
+  input: Schema.Struct({
+    values: Schema.Record(Schema.String, Schema.Union([Schema.Finite, HexColor])),
+  }),
+  output: Schema.Struct({
+    lips: Schema.Record(Schema.String, Schema.Union([Schema.Finite, Schema.String])),
+  }),
+  assignments: 'values',
+  examples: [
+    {cli: '--session hero lips.set lipTint=4 lipGloss=12', input: {values: {lipTint: 4, lipGloss: 12}}},
+    {cli: '--session hero lips.set lipColor=#a0675f lipLowerColor=#a86f66 lipCorners=70'},
+  ],
+})
+
 export const MakeupLayer = Schema.Literals(['Foundation', 'Eyes', 'Blush', 'Lips'])
 export type MakeupLayer = typeof MakeupLayer.Type
 
@@ -355,5 +410,6 @@ export const faceCommands = [
   eyesSet,
   eyesPreset,
   skinSet,
+  lipsSet,
   makeupSet,
 ] as const

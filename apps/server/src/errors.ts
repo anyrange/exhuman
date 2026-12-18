@@ -101,7 +101,7 @@ export function classifyPageError(message: string): ExhError {
     )
   }
   if (
-    /^(Unknown |No garment|Region "|Give |Eye preset index|Invalid path|Apply a hairstyle)|must be within|cannot be set per zone|does not exist on|read-only diagnostic/.test(
+    /^(Unknown |No garment|Region "|Give |Eye preset index|Invalid path|Apply a hairstyle)|must be within|takes a #hex color|cannot be set per zone|does not exist on|read-only diagnostic/.test(
       message,
     )
   ) {

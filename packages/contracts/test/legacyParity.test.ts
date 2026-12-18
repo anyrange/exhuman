@@ -126,9 +126,10 @@ const shapeOf = (input: JsonSchema | undefined): Shape => {
   }
   if (Array.isArray(input.type)) {
     const types: ReadonlyArray<unknown> = input.type
-    const nonNull = types.filter(type => type !== 'null')
-    const [first] = nonNull
-    const inner = shapeOf({...input, type: first})
+    // zod writes a union of primitives as one type list (["number", "string"]); Effect as anyOf.
+    const nonNull = types.filter(type => type !== 'null').map(type => shapeOf({...input, type}))
+    const [only] = nonNull
+    const inner: Shape = nonNull.length === 1 && only !== undefined ? only : {kind: 'union', members: nonNull}
     return types.includes('null') ? {kind: 'nullable', inner} : inner
   }
   switch (input.type) {

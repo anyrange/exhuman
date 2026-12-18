@@ -22,7 +22,7 @@ tools (`exh mcp`) when they are connected, otherwise the CLI. Both share session
 
 ## Work loop
 
-- Inspect: `body.params`, `face.params`, `hair.params`, `look.params` (skin, eyes, makeup),
+- Inspect: `body.params`, `face.params`, `hair.params`, `look.params` (skin, eyes, lips, makeup),
   `scene.params`, `clothing.list`, `state.get <path>`.
 - Before exploring alternatives: `snapshot.create <name>`.
 - Edit with typed commands: `body.set waist=64 --pin height`, `hair.set Hair_S_Casual --color '#7b4731'`,

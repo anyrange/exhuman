@@ -37,6 +37,8 @@ import {applyMaterialPreset, eyeLook} from '../portrait/eye-settings.ts'
 import {setGaze} from '../app/gaze.ts'
 import {anatomy} from '../head/anatomy.ts'
 import {lashDefaults} from '../portrait/head-properties.ts'
+import {appearanceControls} from '../portrait/complexion.ts'
+import {accents} from '../portrait/accents.ts'
 import {packWardrobe} from '../clothing/wardrobe.ts'
 import {Color} from 'three'
 import {setClock} from '../platform/clock.ts'
@@ -117,6 +119,11 @@ export const modules = {
   anatomy,
   lashDefaults,
   packWardrobe,
+  // The Lips panel's controls: the base lip look plus its two shading accents (default 0).
+  lipControls: [
+    ...appearanceControls,
+    ...accents.map(c => ({...c, type: 'range', min: 0, max: 100, step: 1, default: 0})),
+  ].filter(c => c.group === 'Lips'),
   // #rrggbb (sRGB) → linear [r,g,b,1], the format Creator makeup and lash dye use.
   linearColor: hex => [...new Color(hex).toArray(), 1],
   // linear [r,g,b(,a)] → #rrggbb (sRGB), for reporting those colors back.
