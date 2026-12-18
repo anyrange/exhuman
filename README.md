@@ -109,6 +109,9 @@ inspector for body, face, hair, clothing, pose and scene, a timeline of every
 client's edits with undo history and snapshots, and a command palette (⌘K) that
 builds a form for every command. `exh ui --no-open` prints the sign-in link instead.
 
+`exh ui --next` opens the [new web UI](apps/web-next/README.md) on the same daemon and the same
+sessions. It is still being built and will replace the current one.
+
 ## How it works
 
 ```
@@ -122,6 +125,7 @@ web UI  ─┘   (bearer token)      └─ headless Chrome (ANGLE/Metal) ──
 | --- | --- |
 | [`apps/server`](apps/server) | `exh` CLI, daemon, MCP server and the command specs ([API](apps/server/API.md)) |
 | [`apps/web`](apps/web) | Web UI (React), served by the daemon |
+| [`apps/web-next`](apps/web-next) | The new web UI, served at `/next/` (`exh ui --next`) |
 | [`packages/engine`](packages/engine) | The character engine, from Humanoit, run headless in the daemon's page |
 | [`packages/setup`](packages/setup) | Package catalog, verified downloads and the asset middlewares, from Humanoit |
 | [`packages/contracts`](packages/contracts) | Shared schemas (Effect) |

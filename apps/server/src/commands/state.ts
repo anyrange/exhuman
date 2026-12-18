@@ -38,6 +38,8 @@ export const stateCommands = [
           'not_found',
           `No value at "${input.path}".`,
           'Use `state.get --keys true` on the parent path.',
+          undefined,
+          {kind: 'missing', resource: 'statePath', id: input.path},
         )
       const out = input.keys && value && typeof value === 'object' ? Object.keys(value) : prune(value, input.depth)
       return {path: input.path ?? '$', value: out, stateHash: stateHash(state)}
@@ -154,7 +156,11 @@ export const stateCommands = [
         skins: Object.entries(m.skinLibrary).map(([id, name]) => ({id, name})),
         tones: m.tones.map((hex: string, i: number) => ({id: i, color: hex})),
         finishes: Object.keys(m.finishes).map(id => ({id})),
-        lights: Object.keys(m.moods).map(id => ({id})),
+        lights: Object.entries(m.moods).map(([id, mood]: any) => ({
+          id,
+          name: mood.name ?? id,
+          gradient: mood.bg ?? null,
+        })),
         views: Object.entries(m.views).map(([id, name]) => ({id, name})),
         crops: Object.entries(m.crops).map(([id, name]) => ({id, name})),
         lashes: m.lashes.map((l: any) => ({id: l.id, name: l.label ?? l.id})).concat([{id: 'none', name: 'None'}]),

@@ -60,6 +60,79 @@ const digitsPage = async (h: any, input: any) => {
 
 export const poseCommands = [
   command({
+    name: 'pose.params',
+    group: 'pose',
+    scope: 'session',
+    readOnly: true,
+    summary: 'The pose with its strength, the adjusted joints, every hand and foot control, and the clip on show.',
+    description:
+      'Everything pose.set, pose.joint, hands.set, feet.set and animation.play accept, with current values. joints has the common joints and any other that was adjusted: rotation in degrees, translation in cm.',
+    input: z.object({}),
+    output: z.object({
+      pose: z.string(),
+      amount: z.number(),
+      correctives: z.boolean(),
+      offsets: z.boolean(),
+      joints: z.array(z.any()),
+      hands: z.any(),
+      feet: z.any(),
+      clip: z.any(),
+    }),
+    examples: [{cli: '--session hero pose.params'}],
+    page: async (h: any) => {
+      await h.idle()
+      const {ctx, modules: m} = h
+      const s = ctx.s
+      const round = (v: number) => Math.round(v * 1e4) / 1e4
+      const common = new Map<string, string>(m.epicPoseControls)
+      const ids = new Set([...common.keys(), ...Object.keys(s.angles), ...Object.keys(s.translations)])
+      const digits = (area: string) => ({
+        controls: m.digitControls
+          .filter((c: any) => c.area === area && c.kind === 'pose')
+          .map((c: any) => ({
+            key: c.id,
+            label: c.label,
+            group: c.group,
+            unit: c.unit,
+            min: c.min,
+            max: c.max,
+            step: c.step,
+            left: s.digits.left?.[c.id] ?? s.digits[c.id] ?? 0,
+            right: s.digits.right?.[c.id] ?? s.digits[c.id] ?? 0,
+          })),
+        presets: Object.entries(m.digitPresets)
+          .filter(([, p]: any) => p.area === area)
+          .map(([id, p]: any) => ({id, label: p.label ?? id, values: p.values})),
+      })
+      const {motion} = ctx
+      return {
+        pose: s.pose,
+        amount: s.amount,
+        correctives: s.correctives,
+        offsets: !!s.poseOffsets,
+        joints: [...ids].map(id => ({
+          id,
+          label: common.get(id) ?? id,
+          side: id.endsWith('_l') ? 'left' : id.endsWith('_r') ? 'right' : null,
+          common: common.has(id),
+          rotation: (s.angles[id] ?? [0, 0, 0]).map(round),
+          translation: (s.translations[id] ?? [0, 0, 0]).map((v: number) => round(v * 100)),
+        })),
+        hands: digits('Hands'),
+        feet: digits('Feet'),
+        clip:
+          motion?.active && !motion.dynamic
+            ? {
+                id: motion.id,
+                time: round(motion.time),
+                seconds: m.clips[motion.id]?.length ?? null,
+                playing: !!motion.playing,
+              }
+            : null,
+      }
+    },
+  }),
+  command({
     name: 'pose.set',
     group: 'pose',
     scope: 'session',
@@ -106,7 +179,7 @@ export const poseCommands = [
     readOnly: false,
     summary: 'Rotate a joint (degrees, local XYZ) on top of the pose; optionally mirror to the other side.',
     description:
-      'Joints: head, neck_01, spine_04 (chest), spine_02, pelvis, and clavicle/upperarm/lowerarm/hand/thigh/calf/foot/ball with _l/_r, plus any rig joint name. --translation (cm) moves a joint.',
+      'Joints: head, neck_01, spine_04 (chest), spine_02, pelvis, and clavicle/upperarm/lowerarm/hand/thigh/calf/foot/ball with _l/_r, plus any rig joint name. --translation (cm) moves a joint. --mirror copies the rotation to the other side, not the translation.',
     input: z.object({
       joint: z.string(),
       rotation: z.array(z.number().min(-180).max(180)).length(3).optional().describe('[x,y,z] degrees'),
@@ -272,5 +345,18 @@ for (const def of poseCommands) {
     const page = def.page!
     def.run = async (env: any, input: any) =>
       env.page(page as any, {...(input as object), __digits: digitsPage.toString()}) as any
+  }
+}
+
+// Playback is view state, so no journal step announces it.
+for (const def of poseCommands) {
+  if (def.name === 'animation.play' || def.name === 'animation.stop') {
+    const page = def.page!
+    def.run = async (env: any, input: any) => {
+      const result: any = await env.page(page as any, input)
+      const clip = def.name === 'animation.play' ? {id: result.clip, time: result.time, playing: result.playing} : null
+      env.session.emit('playback.changed', {clip})
+      return result
+    }
   }
 }

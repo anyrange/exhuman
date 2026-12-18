@@ -77,28 +77,33 @@ async function main() {
   }
 
   // Park idle sessions (their state stays on disk and resumes on next use), then stop when idle.
-  setInterval(async () => {
-    const now = Date.now()
-    // Parking removes sessions from the map: iterate over a copy.
-    // oxlint-disable-next-line unicorn/no-useless-spread
-    for (const session of [...manager.sessions.values()]) {
-      if (session.busy || !manager.sessionIdleSeconds) continue
-      if (now - session.lastUsed > manager.sessionIdleSeconds * 1000) {
-        log(`[${session.name}] parking after ${manager.sessionIdleSeconds}s idle`)
-        await session.persist().catch(() => {})
-        await session.close().catch(() => {})
-        manager.sessions.delete(session.name)
+  setInterval(
+    async () => {
+      const now = Date.now()
+      // Parking removes sessions from the map: iterate over a copy.
+      // oxlint-disable-next-line unicorn/no-useless-spread
+      for (const session of [...manager.sessions.values()]) {
+        // A page that is still starting is not idle: parking it would close it under session.open.
+        if (session.busy || session.status === 'starting' || !manager.sessionIdleSeconds) continue
+        if (now - session.lastUsed > manager.sessionIdleSeconds * 1000) {
+          log(`[${session.name}] parking after ${manager.sessionIdleSeconds}s idle`)
+          await manager
+            .park(session.name)
+            .catch((error: unknown) => log(`[${session.name}] parking failed: ${String(error)}`))
+        }
       }
-    }
-    if (
-      manager.idleShutdownSeconds &&
-      !manager.sessions.size &&
-      !manager.viewers &&
-      now - manager.lastActivity > manager.idleShutdownSeconds * 1000
-    ) {
-      await manager.shutdown(`idle for ${manager.idleShutdownSeconds}s`)
-    }
-  }, 15000).unref()
+      if (
+        manager.idleShutdownSeconds &&
+        !manager.sessions.size &&
+        !manager.viewers &&
+        now - manager.lastActivity > manager.idleShutdownSeconds * 1000
+      ) {
+        await manager.shutdown(`idle for ${manager.idleShutdownSeconds}s`)
+      }
+      // Look often enough that a short EXH_SESSION_IDLE (as in the tests) is kept to.
+    },
+    Math.min(15_000, Math.max(1_000, (manager.sessionIdleSeconds || 30) * 500)),
+  ).unref()
 
   process.on('SIGTERM', () => manager.shutdown('SIGTERM'))
   process.on('SIGINT', () => manager.shutdown('SIGINT'))

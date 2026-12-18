@@ -1,6 +1,6 @@
 // Session lifecycle, history, snapshots and batches.
-import {readFile, writeFile} from 'node:fs/promises'
-import {isAbsolute, resolve} from 'node:path'
+import {access, mkdir, readFile, writeFile} from 'node:fs/promises'
+import {dirname, isAbsolute, resolve} from 'node:path'
 import {z} from 'zod'
 import {ExhError} from '../errors.ts'
 import {diffValues, sameState, stateHash} from '../journal.ts'
@@ -20,6 +20,13 @@ const sessionInfo = z
     snapshots: z.array(z.string()),
   })
   .passthrough()
+
+const noSnapshot = (name: string) =>
+  new ExhError('not_found', `No snapshot "${name}".`, 'List them with `exh snapshot.list`.', undefined, {
+    kind: 'missing',
+    resource: 'snapshot',
+    id: name,
+  })
 
 const abs = (path: string, cwd?: string) => (isAbsolute(path) ? path : resolve(cwd || process.cwd(), path))
 
@@ -63,6 +70,8 @@ export const sessionCommands = [
           'session_exists',
           `Session "${name}" already exists.`,
           `Resume it with \`exh session.open --name ${name}\`, or start over with --replace true.`,
+          undefined,
+          {kind: 'sessionExists', session: name, live: manager.sessions.has(name)},
         )
       }
       const t0 = Date.now()
@@ -73,7 +82,11 @@ export const sessionCommands = [
       if (input.path) {
         const path = abs(input.path, env.cwd)
         const bytes = await readFile(path).catch(() => {
-          throw new ExhError('not_found', `Cannot read ${path}.`)
+          throw new ExhError('not_found', `Cannot read ${path}.`, undefined, undefined, {
+            kind: 'missing',
+            resource: 'projectFile',
+            id: path,
+          })
         })
         await session.enqueue(async () => {
           await session.evaluate((h: any, b64: string) => h.openProject(b64), bytes.toString('base64'))
@@ -131,7 +144,12 @@ export const sessionCommands = [
     examples: [{cli: 'session.close hero'}, {cli: 'session.close hero --forget true'}],
     async run(env, input) {
       const name = input.name ?? env.sessionName
-      if (!name) throw new ExhError('no_session', 'Which session?', 'Pass a name or --session.')
+      if (!name)
+        throw new ExhError('no_session', 'Which session?', 'Pass a name or --session.', undefined, {
+          kind: 'session',
+          session: null,
+          reason: 'notSelected',
+        })
       const closed = await env.services.close(name, {forget: input.forget})
       return {closed, forgotten: input.forget}
     },
@@ -163,20 +181,25 @@ export const sessionCommands = [
     mcp: true,
     summary: 'Write the character as a .exhuman project file (a ZIP that Humanoit can also open).',
     description:
-      'The file contains project.json plus any attached assets, exactly as Humanoit\'s "Editable project" export. Reopen with `session.open --path`.',
+      'The file contains project.json plus any attached assets, exactly as Humanoit\'s "Editable project" export. Creates the folder and replaces a file that is there. Reopen with `session.open --path`.',
     input: z.object({path: filePath.describe('Destination .exhuman file')}),
-    output: z.object({path: z.string(), bytes: z.number(), stateHash: z.string()}),
+    output: z.object({path: z.string(), bytes: z.number(), stateHash: z.string(), replaced: z.boolean()}),
     positional: ['path'],
     examples: [{cli: '--session hero session.save ./hero.exhuman'}],
     async run(env, input) {
       const path = abs(input.path, env.cwd)
       const {base64} = (await env.page((h: any) => h.saveProject())) as {base64: string}
       const bytes = Buffer.from(base64, 'base64')
+      const replaced = await access(path).then(
+        () => true,
+        () => false,
+      )
+      await mkdir(dirname(path), {recursive: true})
       await writeFile(path, bytes)
       env.session.meta.savedPath = path
       env.services.files.add(path)
       await env.session.persist()
-      return {path, bytes: bytes.length, stateHash: stateHash(env.session.state)}
+      return {path, bytes: bytes.length, stateHash: stateHash(env.session.state), replaced}
     },
   }),
   command({
@@ -198,7 +221,12 @@ export const sessionCommands = [
     examples: [{cli: '--session hero undo'}, {cli: '--session hero undo 3'}],
     async run(env, input) {
       const done = await env.session.undo(input.steps, env.client)
-      if (!done.length) throw new ExhError('not_found', 'Nothing to undo.')
+      if (!done.length)
+        throw new ExhError('not_found', 'Nothing to undo.', undefined, undefined, {
+          kind: 'missing',
+          resource: 'undo',
+          id: env.session.name,
+        })
       return {
         undone: done.map((e: any) => ({revision: e.revision, command: e.command})),
         revision: env.session.journal.revision,
@@ -225,7 +253,12 @@ export const sessionCommands = [
     examples: [{cli: '--session hero redo'}],
     async run(env, input) {
       const done = await env.session.redo(input.steps, env.client)
-      if (!done.length) throw new ExhError('not_found', 'Nothing to redo.')
+      if (!done.length)
+        throw new ExhError('not_found', 'Nothing to redo.', undefined, undefined, {
+          kind: 'missing',
+          resource: 'redo',
+          id: env.session.name,
+        })
       return {
         redone: done.map((e: any) => ({revision: e.revision, command: e.command})),
         revision: env.session.journal.revision,
@@ -311,8 +344,9 @@ export const sessionCommands = [
     examples: [{cli: '--session hero snapshot.restore before-hair'}],
     async run(env, input) {
       const snap = env.session.journal.snapshots.get(input.name)
-      if (!snap) throw new ExhError('not_found', `No snapshot "${input.name}".`, 'List them with `exh snapshot.list`.')
+      if (!snap) throw noSnapshot(input.name)
       await env.session.restoreState(snap.state)
+      env.session.emit('snapshot.restored', {name: snap.name})
       const now = env.session.state
       return {name: snap.name, stateHash: stateHash(now), exact: sameState(now, snap.state)}
     },
@@ -330,6 +364,7 @@ export const sessionCommands = [
     async run(env, input) {
       const deleted = env.session.journal.snapshots.delete(input.name)
       await env.session.persist()
+      if (deleted) env.session.emit('snapshot.deleted', {name: input.name})
       return {deleted}
     },
   }),
@@ -345,7 +380,7 @@ export const sessionCommands = [
     examples: [{cli: '--session hero snapshot.diff before-hair'}],
     async run(env, input) {
       const snap = env.session.journal.snapshots.get(input.name)
-      if (!snap) throw new ExhError('not_found', `No snapshot "${input.name}".`)
+      if (!snap) throw noSnapshot(input.name)
       const now = await env.session.readState()
       return {equal: sameState(now, snap.state), diff: diffValues(snap.state, now, 6, '', input.limit)}
     },
@@ -385,6 +420,7 @@ export const sessionCommands = [
           results.push({command: step.command, result: await env.call(step.command, step.input)})
         } catch (error) {
           if (error instanceof ExhError) {
+            error.step = {index: i + 1, command: step.command}
             error.message = `Step ${i + 1} (${step.command}) failed: ${error.message}. The whole batch was rolled back.`
             throw error
           }
