@@ -1,28 +1,32 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {settleBreasts} from './breast-physics.ts'
 import {clamp, smooth} from '../math/mesh.ts'
+import type {EpicArchive} from '../types/engine.ts'
+import type {BodyDetail, EditorState, TissuePhysics, TissueSettings} from '../types/state.ts'
+import type {BreastPatch, CageBindingCache, SculptedRest, TissueControl, TissueControlRow} from '../types/B01.ts'
 
-export const breastControls = [
-  ['size', 'Size', -30, 45, '%', 'Grow around the existing centers. Spacing stays fixed.'],
-  ['projection', 'Projection', -12, 20, 'mm', 'Move the front surface forward or back.'],
-  ['width', 'Width', -25, 25, '%', 'Widen or narrow the base around each center.'],
-  ['roundness', 'Roundness', -100, 100, '%', 'Change the transition from a tapered profile to a rounded one.'],
-  ['upper', 'Upper fullness', -100, 100, '%', 'Shape the upper curve toward the collarbone.'],
-  ['lower', 'Lower fullness', -100, 100, '%', 'Adjust fullness above the lower fold.'],
-  ['lift', 'Lift', -15, 20, 'mm', 'Move the whole shape up or down.'],
-  ['spacing', 'Spacing', -22, 22, 'mm', 'Change the total span. Each side moves by half the setting.'],
+export const breastControls = (
   [
-    'gravity',
-    'Gravity',
-    -100,
-    100,
-    '%',
-    'Shift fullness downward and lower the tip. Negative values give more support.',
-  ],
-].map(([id, label, min, max, unit, tip]) => ({id, label, min, max, unit, tip, step: unit === 'mm' ? 0.5 : 1}))
+    ['size', 'Size', -30, 45, '%', 'Grow around the existing centers. Spacing stays fixed.'],
+    ['projection', 'Projection', -12, 20, 'mm', 'Move the front surface forward or back.'],
+    ['width', 'Width', -25, 25, '%', 'Widen or narrow the base around each center.'],
+    ['roundness', 'Roundness', -100, 100, '%', 'Change the transition from a tapered profile to a rounded one.'],
+    ['upper', 'Upper fullness', -100, 100, '%', 'Shape the upper curve toward the collarbone.'],
+    ['lower', 'Lower fullness', -100, 100, '%', 'Adjust fullness above the lower fold.'],
+    ['lift', 'Lift', -15, 20, 'mm', 'Move the whole shape up or down.'],
+    ['spacing', 'Spacing', -22, 22, 'mm', 'Change the total span. Each side moves by half the setting.'],
+    [
+      'gravity',
+      'Gravity',
+      -100,
+      100,
+      '%',
+      'Shift fullness downward and lower the tip. Negative values give more support.',
+    ],
+  ] as TissueControlRow[]
+).map(([id, label, min, max, unit, tip]) => ({id, label, min, max, unit, tip, step: unit === 'mm' ? 0.5 : 1}))
 
 // These Params edits stay independent of the optional Sculpt stack.
-export function activeDetail(s) {
+export function activeDetail(s: Pick<EditorState, 'custom' | 'detail'>): BodyDetail {
   if (s.custom !== false) return s.detail
   const {breasts, glutes, muscleDefinition} = s.detail || {}
   return {...(breasts && {breasts}), ...(glutes && {glutes}), ...(muscleDefinition && {muscleDefinition})}
@@ -32,16 +36,20 @@ export const physicsControls = [
   {id: 'firmness', label: 'Firmness', default: 50, tip: 'Resistance to shape change. Softer tissue stretches further.'},
   {id: 'damping', label: 'Damping', default: 35, tip: 'How quickly motion settles after a change of direction.'},
   {id: 'support', label: 'Support', default: 10, tip: 'Additional restraint from a supportive layer.'},
-]
-export function physicsSettings(input) {
+] as const
+export function physicsSettings(input: Partial<TissuePhysics> | null | undefined): TissuePhysics {
   return Object.fromEntries(
-    physicsControls.map(c => [c.id, Number.isFinite(input?.[c.id]) ? clamp(input[c.id], 0, 100) : c.default]),
-  )
+    physicsControls.map(c => [c.id, Number.isFinite(input?.[c.id]) ? clamp(input![c.id]!, 0, 100) : c.default]),
+  ) as unknown as TissuePhysics
 }
-export const breastSettings = input => regionSettings(input, breastControls)
-export function regionSettings(input, controls) {
-  const result = {}
-  for (const side of ['left', 'right']) {
+export const breastSettings = (input: TissueSettings | null | undefined): TissueSettings | null =>
+  regionSettings(input, breastControls)
+export function regionSettings(
+  input: TissueSettings | null | undefined,
+  controls: TissueControl[],
+): TissueSettings | null {
+  const result: TissueSettings = {}
+  for (const side of ['left', 'right'] as const) {
     for (const {id, min, max} of controls) {
       const v = input?.[side]?.[id]
       if (Number.isFinite(v) && v) (result[side] ??= {})[id] = clamp(v, min, max)
@@ -58,11 +66,11 @@ export function regionSettings(input, controls) {
 // The span endpoints are anatomical landmarks, not the front-most vertices.
 // Use an oblique tangent across each cup and a longer fade above the apex.
 // A smooth edge at the sternum keeps the opposite side completely stationary.
-const cache = new WeakMap()
-function patches(data) {
-  if (cache.has(data)) return cache.get(data)
+const cache = new WeakMap<EpicArchive, BreastPatch[]>()
+function patches(data: EpicArchive): BreastPatch[] {
+  if (cache.has(data)) return cache.get(data)!
   const a = data.anchor
-  const result = data.contours[2].vertex.map(v => {
+  const result = data.contours[2].vertex!.map<BreastPatch>(v => {
     const center = v * 3,
       sign = Math.sign(a[center]),
       points = []
@@ -92,7 +100,12 @@ function patches(data) {
   return result
 }
 
-export function shapeBreasts(data, rest, input, bindings) {
+export function shapeBreasts(
+  data: EpicArchive,
+  rest: SculptedRest,
+  input: TissueSettings | null | undefined,
+  bindings?: CageBindingCache,
+): SculptedRest {
   const settings = breastSettings(input)
   if (!settings) return rest
   const physics = settings.physics && settings.physics.enabled !== false

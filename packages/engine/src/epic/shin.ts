@@ -1,24 +1,25 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {smooth} from '../math/mesh.ts'
+import type {SculptAmounts} from '../types/B01.ts'
 
 // Broad relief on either side of the front of the lower leg. The angular
 // coordinate follows the neutral cross-section of each shin. Distances are
 // measured on the reference body so a subsequent pose cannot move the detail.
-export function shinGain(detail) {
+export function shinGain(detail: SculptAmounts | null | undefined): number {
   const v = detail?.shinDefinition
-  return Number.isFinite(v) ? Math.max(0, Math.min(100, v)) * 0.01 : 0
+  return Number.isFinite(v) ? Math.max(0, Math.min(100, v!)) * 0.01 : 0
 }
 
-function bell(x) {
+function bell(x: number): number {
   return Math.exp(-x * x)
 }
 
 // Return radial displacement in metres. Positive u points outwards on
 // either leg. Leave the calf, knee, ankle and the joint centres alone.
-export function shinDisplacement(y, u, v, gain) {
+export function shinDisplacement(y: number, u: number, v: number, gain: number): number {
   if (!gain || y <= 0.11 || y >= 0.43 || v <= 0) return 0
   const a = (Math.atan2(u, v) * 180) / Math.PI
-  const band = (angle, radius, center, length) => bell((a - angle) / radius) * bell((y - center) / length)
+  const band = (angle: number, radius: number, center: number, length: number): number =>
+    bell((a - angle) / radius) * bell((y - center) / length)
   const outer = 0.93 * band(26, 18, 0.23, 0.082) + 0.73 * band(61, 16, 0.23, 0.092) - 1.67 * band(46, 13, 0.235, 0.055)
   const inner =
     0.51 * band(-23, 16, 0.235, 0.048) -

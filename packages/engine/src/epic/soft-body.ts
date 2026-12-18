@@ -1,11 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {Quaternion, Vector3} from 'three'
 import {tissue} from './tissue.ts'
+import type {EpicArchive} from '../types/engine.ts'
+import type {NumericArray} from '../types/geometry.ts'
+import type {
+  Cage,
+  CageBinding,
+  CageBindingCache,
+  CageFrame,
+  CagePoint,
+  CageSpec,
+  SculptedRest,
+  TissueNode,
+} from '../types/B01.ts'
 
-const vec = () => new Vector3()
+const vec = (): Vector3 => new Vector3()
 const N = 8,
   L = N + 1
-const indices = []
+const indices: number[][] = []
 // Two layers of triangular prisms. Split shared faces using vertex order
 // so that the tetrahedra on either side have the same diagonal.
 for (let layer = 0; layer < 2; layer++)
@@ -20,7 +31,10 @@ for (let layer = 0; layer < 2; layer++)
 
 // The caller supplies a local frame and the material patch. Keep the
 // particles in body space until the driving joint moves.
-export function makeCage({apex, normal, tangent, width, height, depth, points, sign, ...material}, bindingCache) {
+export function makeCage(
+  {apex, normal, tangent, width, height, depth, points, sign, ...material}: CageSpec,
+  bindingCache?: CageBindingCache,
+): Cage {
   const root = apex.clone().addScaledVector(normal, -depth)
   const rest = []
   for (let k = 0; k < 3; k++) {
@@ -39,7 +53,16 @@ export function makeCage({apex, normal, tangent, width, height, depth, points, s
   return {rest, root, normal, sign, bindings, depth, height, ...material}
 }
 
-function bindPatch(points, rest, root, tangent, normal, width, height, depth) {
+function bindPatch(
+  points: CagePoint[],
+  rest: Vector3[],
+  root: Vector3,
+  tangent: Vector3,
+  normal: Vector3,
+  width: number,
+  height: number,
+  depth: number,
+): CageBinding[] {
   // Interpolate material displacements instead of snapping the render mesh
   // to a coarse proxy. The attached border fades to the original skin.
   // Project each cage node once, using this sculpt's dimensions and axes.
@@ -48,7 +71,7 @@ function bindPatch(points, rest, root, tangent, normal, width, height, depth) {
     return {u: d.dot(tangent) / width, h: d.y / height, z: d.dot(normal) / depth}
   })
   return points.map(({i, edge, u, h}) => {
-    const weights = new Array(nodes.length)
+    const weights = new Array<number>(nodes.length)
     let sum = 0
     for (let j = 0; j < nodes.length; j++) {
       const node = nodes[j],
@@ -64,7 +87,7 @@ function bindPatch(points, rest, root, tangent, normal, width, height, depth) {
   })
 }
 
-function solver(c) {
+function solver(c: Cage) {
   const sim = tissue(c.rest, indices, L)
   const {nodes} = sim
   const delta = nodes.map(vec),
@@ -76,7 +99,7 @@ function solver(c) {
     mid = vec(),
     lateral = vec(),
     up = vec()
-  function step(dt, q, t, settle) {
+  function step(dt: number, q: Quaternion, t: Vector3, settle: boolean): void {
     const drag = 1 - Math.exp(-(settle ? 48 : c.damping) * dt)
     normal.copy(c.normal).applyQuaternion(q)
     lateral.set(c.sign, 0, 0).applyQuaternion(q)
@@ -121,21 +144,21 @@ function solver(c) {
       if (y < -c.height * 1.14) p.pos.addScaledVector(up, -c.height * 1.14 - y)
     }
   }
-  function finish(dt) {
+  function finish(dt: number): void {
     sim.preserveVolume()
     for (const p of nodes)
       if (!p.pinned) {
         p.velocity.subVectors(p.pos, p.old).divideScalar(dt)
       }
   }
-  function reset(q, t) {
+  function reset(q: Quaternion, t: Vector3): void {
     for (let i = 0; i < nodes.length; i++) {
       const p = nodes[i]
       p.pos.copy(goal[i].copy(p.rest).applyQuaternion(q).add(t))
       p.velocity.setScalar(0)
     }
   }
-  function offsets() {
+  function offsets(): Vector3[] {
     for (let i = L; i < nodes.length; i++) delta[i].subVectors(nodes[i].pos, goal[i])
     return delta
   }
@@ -144,16 +167,16 @@ function solver(c) {
 
 // Opposing medial particles share a unilateral separation constraint.
 // Limit the contact radii to their authored clearance at rest.
-function pair(cages) {
+function pair(cages: Cage[]) {
   const sims = cages.map(solver),
-    contacts = [],
+    contacts: {a: TissueNode; b: TissueNode; r: number}[] = [],
     axis = vec()
   for (const a of sims[0].nodes.slice(L))
     for (const b of sims[1].nodes.slice(L)) {
       const distance = a.rest.distanceTo(b.rest)
       if (distance < 0.095) contacts.push({a, b, r: Math.min(0.035, distance * 0.98)})
     }
-  function step(dt, q, t, settle = false) {
+  function step(dt: number, q: Quaternion, t: Vector3, settle = false): void {
     for (const s of sims) s.step(dt, q, t, settle)
     for (const {a, b, r} of contacts) {
       const length = axis.subVectors(a.pos, b.pos).length()
@@ -164,14 +187,14 @@ function pair(cages) {
     }
     for (const s of sims) s.finish(dt)
   }
-  function reset(q, t) {
+  function reset(q: Quaternion, t: Vector3): void {
     for (const s of sims) s.reset(q, t)
     for (let i = 0; i < 50; i++) step(1 / 180, q, t, true)
   }
   return {reset, step, sims}
 }
 
-function transfer(c, p, delta, q, bind) {
+function transfer(c: Cage, p: Float32Array, delta: Vector3[], q: Quaternion, bind: boolean): void {
   const d = vec(),
     v = vec(),
     local = vec()
@@ -180,7 +203,7 @@ function transfer(c, p, delta, q, bind) {
     for (let j = 0; j < pt.weights.length; j++) {
       const i = L + j
       v.copy(delta[i])
-      if (!bind) v.sub(local.copy(c.upright[i]).applyQuaternion(q))
+      if (!bind) v.sub(local.copy(c.upright![i]).applyQuaternion(q))
       d.addScaledVector(v, pt.weights[j])
     }
     // The cage already lowers the surface. A second shear proportional
@@ -198,7 +221,7 @@ function transfer(c, p, delta, q, bind) {
   }
 }
 
-export function settleCages(p, cages) {
+export function settleCages(p: Float32Array, cages: Cage[]): Cage[] {
   const q = new Quaternion(),
     zero = vec()
   const system = pair(cages)
@@ -212,7 +235,12 @@ export function settleCages(p, cages) {
 
 // Each playback owns its particles. Seeking, loop cuts and teleports start
 // at the new pose's equilibrium, never carrying an impulse across the cut.
-export function cageMotion(body, rest, cages, joint) {
+export function cageMotion(
+  body: Pick<EpicArchive, 'jointNames'>,
+  rest: {rotations: NumericArray; joints: NumericArray},
+  cages: Cage[] | null | undefined,
+  joint: string,
+) {
   if (!cages) return null
   const driver = body.jointNames.indexOf(joint)
   const bind = new Quaternion()
@@ -228,8 +256,8 @@ export function cageMotion(body, rest, cages, joint) {
     t = vec(),
     rotation = new Quaternion(),
     translation = vec()
-  let last, dir
-  function apply(frame, time = 0, seek = false) {
+  let last: number | undefined, dir: number | undefined
+  function apply(frame: CageFrame, time = 0, seek = false): void {
     q.fromArray(frame.rotations, 4 * driver)
       .normalize()
       .multiply(bind)
@@ -237,7 +265,7 @@ export function cageMotion(body, rest, cages, joint) {
       .applyQuaternion(q)
       .negate()
       .add(translation.fromArray(frame.joints, 3 * driver))
-    const elapsed = time - last,
+    const elapsed = time - last!,
       dt = Math.abs(elapsed)
     if (
       last === undefined ||
@@ -258,7 +286,7 @@ export function cageMotion(body, rest, cages, joint) {
         system.step(dt / count, rotation, translation)
       }
     }
-    for (let i = 0; i < cages.length; i++) transfer(cages[i], frame.positions, sim[i].offsets(), q, false)
+    for (let i = 0; i < cages!.length; i++) transfer(cages![i], frame.positions, sim[i].offsets(), q, false)
     last = time
     lastQ.copy(q)
     lastT.copy(t)
@@ -266,15 +294,15 @@ export function cageMotion(body, rest, cages, joint) {
   // A contact track can restore the state immediately before a sample.
   // old is scratch, overwritten at the start of each integration step.
   const vectors = [lastT, ...sim.flatMap(s => [...s.goal, ...s.nodes.flatMap(p => [p.pos, p.velocity])])]
-  function snapshot() {
+  function snapshot(): Float64Array | null {
     if (last === undefined) return null
     const data = new Float64Array(6 + vectors.length * 3)
-    data.set([last, dir])
+    data.set([last, dir!])
     lastQ.toArray(data, 2)
     vectors.forEach((v, i) => v.toArray(data, 6 + 3 * i))
     return data
   }
-  function restore(data) {
+  function restore(data: Float64Array | null | undefined): void {
     if (!data) {
       last = undefined
       return
@@ -289,17 +317,17 @@ export function cageMotion(body, rest, cages, joint) {
 
 // Cages on different joints have independent transforms and integration
 // histories. Both act on the freshly skinned positions before normals.
-export function softBodyMotion(body, rest) {
+export function softBodyMotion(body: Pick<EpicArchive, 'jointNames'>, rest: SculptedRest) {
   const chest = cageMotion(body, rest, rest.breastCages, 'spine_04')
   const hips = cageMotion(body, rest, rest.gluteCages, 'pelvis')
   if (!chest || !hips) return chest || hips
   return {
-    apply(frame, time, seek) {
+    apply(frame: CageFrame, time?: number, seek?: boolean): void {
       chest.apply(frame, time, seek)
       hips.apply(frame, time, seek)
     },
     snapshot: () => [chest.snapshot(), hips.snapshot()],
-    restore(state) {
+    restore(state: (Float64Array | null)[] | null | undefined): void {
       chest.restore(state?.[0])
       hips.restore(state?.[1])
     },

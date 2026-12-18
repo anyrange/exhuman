@@ -1,7 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 // End-user downloads only. Local saves and checkpoints never pass through here.
+import type {ExportDocument, SessionStore} from '../types/B01.ts'
+
+declare const document: ExportDocument
+declare const sessionStorage: SessionStore
+
 const agreementKey = 'humanoit.export.character.2026-12-10'
-export function createExportConsent() {
+export function createExportConsent(): () => boolean | Promise<boolean> {
   return createExportNotice(
     agreementKey,
     'Character package terms',
@@ -15,10 +19,10 @@ export function createExportConsent() {
 }
 
 // Each notice uses its own versioned key and fixed, application-owned text.
-export function createExportNotice(key, title, content) {
+export function createExportNotice(key: string, title: string, content: string): () => boolean | Promise<boolean> {
   let accepted = false,
-    pending
-  return function confirmExport() {
+    pending: Promise<boolean> | null | undefined
+  return function confirmExport(): boolean | Promise<boolean> {
     if (accepted) return true
     try {
       if (sessionStorage.getItem(key) === 'accepted') return true
@@ -36,7 +40,7 @@ export function createExportNotice(key, title, content) {
       </form>`
     document.body.append(dialog)
     dialog.showModal()
-    pending = new Promise(resolve => {
+    pending = new Promise<boolean>(resolve => {
       dialog.onclose = () => {
         accepted = dialog.returnValue === 'agree'
         if (accepted)

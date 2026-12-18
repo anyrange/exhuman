@@ -1,9 +1,21 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 // The measurement Jacobian has at most 30 rows. Use the matrix inversion
 // lemma to solve that smaller system, preserving the regularized optimum.
 import {clamp} from '../math/mesh.ts'
+import type {EpicArchive} from '../types/engine.ts'
+import type {TapeSamples} from '../types/frame.ts'
+import type {NumericArray} from '../types/geometry.ts'
+import type {
+  ContourTargets,
+  FitLayout,
+  FitOptions,
+  FitRow,
+  JacobianSegment,
+  MeasuredRaw,
+  Tape,
+  TapePoint,
+} from '../types/B01.ts'
 
-function cholesky(a, b, n) {
+function cholesky(a: Float64Array, b: Float64Array, n: number): Float64Array {
   for (let i = 0; i < n; i++) {
     const ii = i * n
     for (let j = 0; j <= i; j++) {
@@ -21,17 +33,17 @@ function cholesky(a, b, n) {
   return b
 }
 
-function layout(data) {
+function layout(data: EpicArchive): FitLayout {
   const {rawNames, globalCount, hierarchy, contours} = data
-  const ids = new Map(),
-    regions = new Map()
+  const ids = new Map<string, number>(),
+    regions = new Map<string, Set<number>>()
   const map = Uint16Array.from(rawNames, (name, i) => {
     const key = name.replace('_r_', '_l_')
     if (!ids.has(key)) ids.set(key, ids.size)
     const region = name.slice(6, name.lastIndexOf('_'))
     if (!regions.has(region)) regions.set(region, new Set())
-    regions.get(region).add(ids.get(key))
-    return ids.get(key)
+    regions.get(region)!.add(ids.get(key)!)
+    return ids.get(key)!
   })
   const D = ids.size + globalCount,
     G = ids.size
@@ -43,13 +55,13 @@ function layout(data) {
   const steps = hierarchy.map(([measurements, parts], index) => {
     for (let k = 0; k < contours.length; k++) if (measurements.includes(contours[k].name)) stage[k] = index
     if (parts.some(p => !regions.has(p))) return all
-    return Uint16Array.from(new Set(parts.flatMap(part => [...regions.get(part)])))
+    return Uint16Array.from(new Set(parts.flatMap(part => [...regions.get(part)!])))
   })
   // In the source data shoulder height is read-only. The independent
   // extended mode can fit it using the body's vertical channels as well.
   return {D, G, penalty, map, steps, stage, all}
 }
-function segmentJacobian(data, layout, from, to) {
+function segmentJacobian(data: EpicArchive, layout: FitLayout, from: TapePoint, to: TapePoint): JacobianSegment {
   const {D, G, map} = layout
   const {basisOffsets, basisIds, basis, globalBasis, globalCount, base} = data
   const diff = new Float64Array(D * 3)
@@ -83,8 +95,8 @@ function segmentJacobian(data, layout, from, to) {
       }
     }
   }
-  const idx = [],
-    d = []
+  const idx: number[] = [],
+    d: number[] = []
   for (let i = 0; i < D; i++) {
     const q = 3 * i
     if (diff[q] || diff[q + 1] || diff[q + 2]) {
@@ -94,22 +106,22 @@ function segmentJacobian(data, layout, from, to) {
   }
   return {x, y, z, idx: Uint16Array.from(idx), d: Float64Array.from(d)}
 }
-function buildRow(data, layout, k, tape) {
+function buildRow(data: EpicArchive, layout: FitLayout, k: number, tape: Tape): FitRow {
   const {type, weights} = data.contours[k]
   const {map, D, G} = layout
   const j = new Float64Array(D)
   if (type === 'Semantic') {
-    for (let i = 0; i < weights.length; i++) {
-      j[map[i]] += weights[i]
-      for (let g = 0; g < data.globalCount; g++) j[G + g] += weights[i] * data.globalBasis[i * data.globalCount + g]
+    for (let i = 0; i < weights!.length; i++) {
+      j[map[i]] += weights![i]
+      for (let g = 0; g < data.globalCount; g++) j[G + g] += weights![i] * data.globalBasis[i * data.globalCount + g]
     }
     return {k, j, semantic: true}
   }
-  const segments = []
+  const segments: JacobianSegment[] = []
   for (let q = 1; q < tape.length; q++) segments.push(segmentJacobian(data, layout, tape[q - 1], tape[q]))
   return {k, j, segments, axis: type === 'Axis'}
 }
-function evaluateRow(row, x, J, offset) {
+function evaluateRow(row: FitRow, x: NumericArray, J: Float64Array, offset: number): number {
   let value = 0
   if (row.semantic) {
     const {j} = row
@@ -117,7 +129,7 @@ function evaluateRow(row, x, J, offset) {
     for (let i = 0; i < x.length; i++) value += j[i] * x[i]
   } else {
     J.fill(0, offset, offset + x.length)
-    for (const seg of row.segments) {
+    for (const seg of row.segments!) {
       const {d, idx} = seg
       let vx = seg.x,
         vy = seg.y,
@@ -146,12 +158,12 @@ function evaluateRow(row, x, J, offset) {
   return value
 }
 
-export function makeFitter(data, reference) {
+export function makeFitter(data: EpicArchive, reference: TapeSamples) {
   const info = layout(data),
     {D, G, penalty, steps, stage, map} = info
   const {globalBasis, globalCount, rawNames} = data
   const referenceRows = reference.map((t, i) => buildRow(data, info, i, t))
-  function toRaw(x) {
+  function toRaw(x: NumericArray): Float64Array {
     const raw = new Float64Array(rawNames.length)
     for (let i = 0; i < raw.length; i++) {
       let v = x[map[i]]
@@ -166,13 +178,13 @@ export function makeFitter(data, reference) {
       for (let j = 0; j <= i; j++)
         gram[i * globalCount + j] += globalBasis[row * globalCount + i] * globalBasis[row * globalCount + j]
   }
-  function globalFor(raw) {
+  function globalFor(raw: NumericArray): Float64Array {
     const proj = new Float64Array(globalCount)
     for (let i = 0; i < raw.length; i++)
       for (let g = 0; g < globalCount; g++) proj[g] += globalBasis[i * globalCount + g] * raw[i]
     return cholesky(gram.slice(), proj, globalCount)
   }
-  function fromRaw(raw) {
+  function fromRaw(raw: NumericArray): Float64Array {
     const x = new Float64Array(D)
     const projection = globalFor(raw)
     x.set(projection, G)
@@ -183,7 +195,7 @@ export function makeFitter(data, reference) {
     }
     return x
   }
-  function solve(targets, options = {}) {
+  function solve(targets: ContourTargets, options: FitOptions = {}): {x: Float64Array; raw: Float64Array} {
     const {
       priorWeight = 1,
       semanticWeight = 10,
@@ -194,7 +206,7 @@ export function makeFitter(data, reference) {
       extended = false,
     } = options
     const x = initial ? Float64Array.from(initial) : new Float64Array(D)
-    const rows = []
+    const rows: (FitRow & {target: number; stage: number})[] = []
     for (let i = 0; i < data.contours.length; i++) {
       if (!Number.isFinite(targets[i]) || (!extended && stage[i] < 0)) continue
       const row = samples === reference ? referenceRows[i] : buildRow(data, info, i, samples[i])
@@ -211,7 +223,7 @@ export function makeFitter(data, reference) {
       rhs = new Float64Array(n),
       K = new Float64Array(n * n)
     for (let i = 0; i < D; i++) inv[i] = 1 / (penalty[i] * priorWeight + 0.01)
-    function step(active, count) {
+    function step(active: Uint16Array, count: number): void {
       for (let k = 0; k < active.length; k++) {
         const c = active[k]
         bias[c] = penalty[c] * priorWeight * inv[c] * ((prior?.[c] || 0) - x[c])
@@ -267,11 +279,16 @@ export function makeFitter(data, reference) {
   // Fat is a linear score over *both* shape and joint coefficients. Move
   // only paired surface modes, keeping the heel, head and shoulder/neck
   // landmarks fixed. Work in deltas to preserve asymmetric imported priors.
-  const surface = new Set()
+  const surface = new Set<number>()
   for (let k = 0; k < data.shapeCount; k++) {
     if (!/^local_(foot|head|neck|shoulders)_/.test(rawNames[k])) surface.add(map[k])
   }
-  function adjustFat(anchor, target, pins, evaluate) {
+  function adjustFat(
+    anchor: MeasuredRaw,
+    target: number,
+    pins: ContourTargets,
+    evaluate: (raw: Float32Array) => MeasuredRaw,
+  ): MeasuredRaw {
     // Height, shoulder height and the neck tapes are fixed by the mask.
     // Preserve the other two semantic scores, even when unpinned.
     const tapes = Object.keys(pins)
@@ -296,7 +313,7 @@ export function makeFitter(data, reference) {
         const k = ids[i],
           g = gradients[i]
         if (i < 3) g.set(referenceRows[k].j)
-        else evaluateRow(buildRow(data, info, k, state.samples[k]), x, g, 0)
+        else evaluateRow(buildRow(data, info, k, state.samples[k]), x!, g, 0)
         for (let l = 0; l <= i; l++) {
           // Regularize tape lengths (cm) more than the dimensionless scores.
           let sum = i === l ? (i < 3 ? 1e-10 : 1e-4) : 0

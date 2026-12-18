@@ -1,32 +1,34 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {readAthletic} from './package-reader.ts'
 import {poseDelta, surfacePreview} from './surface-preview.ts'
 import {normals, smooth} from '../math/mesh.ts'
 import {readBodyState} from '../state/binary.ts'
+import type {EpicArchive} from '../types/engine.ts'
+import type {BodyStateRecord} from '../types/state.ts'
+import type {SculptAmounts, SculptedFrame, SurfacePreviewFrame} from '../types/B01.ts'
 
 // This key belongs to Body Blend alone. Never register it as a character.
 export const athleticKey = 'body:athletic'
 
-export async function loadAthleticBody(body) {
+export async function loadAthleticBody(body: EpicArchive): Promise<Uint8Array<ArrayBuffer> | null> {
   try {
     const bytes = await readAthletic()
     prepareDefinition(body, bytes)
     return bytes
   } catch (error) {
-    console.warn(error.message)
+    console.warn((error as Error).message)
     return null
   }
 }
 
 // Store only a signed distance per vertex. Matching topology lets each body
 // keep its own tangents, proportions and joints while taking local relief.
-const fields = new WeakMap()
-const bell = (x, width) => Math.exp(-((x / width) ** 2))
+const fields = new WeakMap<Float32Array, Float32Array>()
+const bell = (x: number, width: number): number => Math.exp(-((x / width) ** 2))
 // A fitted residual only contains what the original solver left out.
 // On a different build a crease can otherwise sit on a flat abdomen.
 // Supply the broad paired rectus volumes in template metres, with shallow
 // separations and a gradual transition into the obliques and lower belly.
-function abdominalForm(x, y) {
+function abdominalForm(x: number, y: number): number {
   const t = y - 0.004 * Math.sin((x - 0.028) * 40)
   const mid = smooth(0.945, 1.016, y) * smooth(1.205, 1.165, y)
   const width = 0.039 + 0.01 * smooth(1.02, 1.155, y)
@@ -41,11 +43,14 @@ function abdominalForm(x, y) {
   const edge = 2.6 * bell(flank - 0.025, 0.023) - 2.8 * bell(flank, 0.015)
   return 0.001 * (pairs * rows + mid * (edge - 2.55 * center))
 }
-function extract(body, {positions, v, scale, delta}) {
+function extract(
+  body: EpicArchive,
+  {positions, v, scale, delta}: Pick<BodyStateRecord, 'positions' | 'v' | 'scale' | 'delta'>,
+): Float32Array {
   const {offsets, neighbors} = body.topology
   const normal = normals(positions, body.triangles)
   const depth = new Float32Array(body.vertexCount)
-  const active = []
+  const active: number[] = []
   const {anchor: a, regions: r} = body
   for (let i = 0; i < depth.length; i++) {
     const k = 3 * i,
@@ -86,10 +91,14 @@ function extract(body, {positions, v, scale, delta}) {
   }
   return depth
 }
-export function prepareDefinition(body, bytes) {
+export function prepareDefinition(body: EpicArchive, bytes: Uint8Array): void {
   fields.set(body.anchor, extract(body, readBodyState(bytes)))
 }
-export function applyDefinition(body, p, {muscleDefinition: amount}) {
+export function applyDefinition(
+  body: EpicArchive,
+  p: Float32Array,
+  {muscleDefinition: amount}: SculptAmounts,
+): Float32Array | undefined {
   if (!amount) return
   const field = fields.get(body.anchor)
   if (!field) throw Error('This project requires the local Athletic body data.')
@@ -108,10 +117,15 @@ export function applyDefinition(body, p, {muscleDefinition: amount}) {
 // During a drag the pose and the fitted body are fixed. Skin the change in
 // relief once, excluding joint translations, then scale it from the original
 // displayed surface so reversing the slider never accumulates distortion.
-export function definitionPreview(body, model, displayed, start = 0) {
+export function definitionPreview(
+  body: EpicArchive,
+  model: SculptedFrame,
+  displayed: Float32Array,
+  start = 0,
+): (amount?: number) => SurfacePreviewFrame {
   const field = fields.get(body.anchor)
   if (!field) throw Error('This project requires the local Athletic body data.')
-  const n = model.rest.definitionNormals ?? model.rest.normals
+  const n = model.rest.definitionNormals ?? model.rest.normals!
   const delta = new Float32Array(displayed.length)
   for (let i = 0; i < field.length; i++) {
     if (!field[i]) continue

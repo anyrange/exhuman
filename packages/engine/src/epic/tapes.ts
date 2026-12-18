@@ -1,6 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 export {sampleMeasurements as tapeSamples} from './sampling.ts'
-export function samplePoints(tape, p, scale = 1) {
+import type {EpicArchive} from '../types/engine.ts'
+import type {TapeSamples} from '../types/frame.ts'
+import type {NumericArray} from '../types/geometry.ts'
+import type {Tape} from '../types/B01.ts'
+export function samplePoints(tape: Tape, p: NumericArray, scale = 1): Float32Array {
   const values = new Float32Array(3 * tape.length)
   let shift = 0
   for (const sample of tape) {
@@ -10,11 +13,16 @@ export function samplePoints(tape, p, scale = 1) {
   return values
 }
 
-export function readMeasures(data, samples, p, raw) {
+export function readMeasures(
+  data: Pick<EpicArchive, 'contours'>,
+  samples: TapeSamples,
+  p: NumericArray,
+  raw: NumericArray,
+): number[] {
   return data.contours.map((def, i) => {
     if (def.type === 'Semantic') {
       let score = 0
-      for (let j = 0; j < raw.length; j++) score += def.weights[j] * raw[j]
+      for (let j = 0; j < raw.length; j++) score += def.weights![j] * raw[j]
       return score
     }
     const pts = samplePoints(samples[i], p)

@@ -1,33 +1,40 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 // Sample along a directed half-edge walk. In particular a ray
 // leaving the skin can stop on an edge even if a nearby face projects closer.
 // Single precision is significant at the branch between a vertex and an edge.
+import type {EpicArchive} from '../types/engine.ts'
+import type {NumericArray} from '../types/geometry.ts'
+import type {HalfEdges, Tape, TapePoint} from '../types/B01.ts'
+
 const f = Math.fround
-const sub = (a, b) => [f(a[0] - b[0]), f(a[1] - b[1]), f(a[2] - b[2])]
-const dot = (a, b) => f(f(f(a[0] * b[0]) + f(a[1] * b[1])) + f(a[2] * b[2]))
-const cross = (a, b) => [
+const sub = (a: NumericArray, b: NumericArray): number[] => [f(a[0] - b[0]), f(a[1] - b[1]), f(a[2] - b[2])]
+const dot = (a: NumericArray, b: NumericArray): number => f(f(f(a[0] * b[0]) + f(a[1] * b[1])) + f(a[2] * b[2]))
+const cross = (a: NumericArray, b: NumericArray): number[] => [
   f(f(a[1] * b[2]) - f(a[2] * b[1])),
   f(f(a[2] * b[0]) - f(a[0] * b[2])),
   f(f(a[0] * b[1]) - f(a[1] * b[0])),
 ]
-const along = (a, d, t) => [f(a[0] + f(d[0] * t)), f(a[1] + f(d[1] * t)), f(a[2] + f(d[2] * t))]
-const weighted = (a, b, t) => [
+const along = (a: NumericArray, d: NumericArray, t: number): number[] => [
+  f(a[0] + f(d[0] * t)),
+  f(a[1] + f(d[1] * t)),
+  f(a[2] + f(d[2] * t)),
+]
+const weighted = (a: NumericArray, b: NumericArray, t: number): number[] => [
   f(f(a[0] * f(1 - t)) + f(t * b[0])),
   f(f(a[1] * f(1 - t)) + f(t * b[1])),
   f(f(a[2] * f(1 - t)) + f(t * b[2])),
 ]
-const normalized = a => {
+const normalized = (a: NumericArray): number[] => {
   const n = f(Math.sqrt(dot(a, a))) || 1
   return [f(a[0] / n), f(a[1] / n), f(a[2] / n)]
 }
-const point = (arr, i) => [arr[i * 3], arr[i * 3 + 1], arr[i * 3 + 2]]
-const single = i => [i, i, i, 1, 0, 0]
-const edges = new WeakMap()
-const next = i => (i % 3 === 2 ? i - 2 : i + 1)
-const prev = i => (i % 3 === 0 ? i + 2 : i - 1)
-function halfEdges(body) {
+const point = (arr: NumericArray, i: number): number[] => [arr[i * 3], arr[i * 3 + 1], arr[i * 3 + 2]]
+const single = (i: number): TapePoint => [i, i, i, 1, 0, 0]
+const edges = new WeakMap<Uint32Array, HalfEdges>()
+const next = (i: number): number => (i % 3 === 2 ? i - 2 : i + 1)
+const prev = (i: number): number => (i % 3 === 0 ? i + 2 : i - 1)
+function halfEdges(body: Pick<EpicArchive, 'triangles' | 'vertexCount'>): HalfEdges {
   const t = body.triangles
-  if (edges.has(t)) return edges.get(t)
+  if (edges.has(t)) return edges.get(t)!
   const n = body.vertexCount,
     first = new Int32Array(n).fill(-1),
     opposite = new Int32Array(t.length).fill(-1)
@@ -53,9 +60,15 @@ function halfEdges(body) {
   return he
 }
 
-function nearest({t, first, opposite}, p, id, o, direction) {
+function nearest(
+  {t, first, opposite}: HalfEdges,
+  p: NumericArray,
+  id: number,
+  o: NumericArray,
+  direction: NumericArray,
+): TapePoint {
   const dir = normalized(direction)
-  function dist(v) {
+  function dist(v: NumericArray): number {
     const diff = sub(v, along(o, dir, dot(sub(v, o), dir)))
     return dot(diff, diff)
   }
@@ -66,7 +79,7 @@ function nearest({t, first, opposite}, p, id, o, direction) {
   let nextEdge = e,
     nextVertex = true,
     nextPoint = bc
-  function segment(i) {
+  function segment(i: number): boolean {
     const ia = t[i],
       ib = t[next(i)],
       a = point(p, ia),
@@ -85,7 +98,7 @@ function nearest({t, first, opposite}, p, id, o, direction) {
     nextEdge = u >= 1 ? next(i) : i
     return true
   }
-  function face(i) {
+  function face(i: number): void {
     const ia = t[i],
       ib = t[next(i)],
       ic = t[prev(i)]
@@ -149,31 +162,35 @@ function nearest({t, first, opposite}, p, id, o, direction) {
   return bc
 }
 
-export function sampleMeasurements(data, p, n) {
+export function sampleMeasurements(
+  data: Pick<EpicArchive, 'contours' | 'triangles' | 'vertexCount'>,
+  p: NumericArray,
+  n: NumericArray,
+): Tape[] {
   const he = halfEdges(data)
   return data.contours.map(({type, vertex: v, normal}) => {
     if (type === 'Semantic') return []
-    if (type === 'IndexedLine' || type === 'Axis') return v.map(single)
+    if (type === 'IndexedLine' || type === 'Axis') return v!.map(single)
     const plane = normal?.map(f)
     if (type === 'Circumference') {
-      const origin = point(p, v[0])
-      const tape = v.map(id => {
+      const origin = point(p, v![0])
+      const tape = v!.map(id => {
         const a = point(p, id),
           b = point(n, id)
-        const o = along(a, plane, -dot(sub(a, origin), plane))
-        const dir = sub(along([0, 0, 0], plane, dot(b, plane)), b)
+        const o = along(a, plane!, -dot(sub(a, origin), plane!))
+        const dir = sub(along([0, 0, 0], plane!, dot(b, plane!)), b)
         return nearest(he, p, id, o, dir)
       })
       tape.push(tape[0])
       return tape
     }
-    const steps = Math.floor(16 / (v.length - 1))
-    const dir = normalized(plane?.some(Boolean) ? plane : along(point(n, v[0]), point(n, v.at(-1)), 1))
-    const tape = []
-    let start = v[0]
-    for (let q = 1; q < v.length; q++) {
-      const a = point(p, v[q - 1]),
-        d = sub(point(p, v[q]), a)
+    const steps = Math.floor(16 / (v!.length - 1))
+    const dir = normalized(plane?.some(Boolean) ? plane : along(point(n, v![0]), point(n, v!.at(-1)!), 1))
+    const tape: Tape = []
+    let start = v![0]
+    for (let q = 1; q < v!.length; q++) {
+      const a = point(p, v![q - 1]),
+        d = sub(point(p, v![q]), a)
       for (let j = 0; j < steps; j++) {
         const bc = nearest(he, p, start, along(a, d, f(j / (steps - 1))), dir)
         start = bc[0]
