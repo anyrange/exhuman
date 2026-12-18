@@ -66,7 +66,7 @@ commands, everything else is a task in [`vite.config.ts`](vite.config.ts), run w
 | `vp check` / `vp check --fix` | Oxfmt formatting, Oxlint (type-aware) over the exhuman code |
 | `vp run typecheck` | `tsc` in every package |
 | `vp run test` | All unit tests; engine tests use the assets when installed |
-| `vp run test:scripts` | Tests of the golden comparison, the GPU lock, the equivalence checker, and the links and pictures of the README and `docs/` |
+| `vp run test:scripts` | Tests of the golden comparison, the GPU lock, the equivalence checker, the installer's checks, and the links and pictures of the README and `docs/` |
 | `vp run test:public` | Everything that runs without assets (what CI runs) |
 | `vp run test:exh` | CLI, daemon, MCP and web UI end to end; skips without assets or Chrome |
 | `vp run test:ui` | Only the web UI browser smoke test |
