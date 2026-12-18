@@ -107,6 +107,8 @@ export function makeLook({ids}, body) {
 function configure(item, kind, knitVersion = 2) {
   if (kind === 'knitTuck') item.regions.whole.fit.height = 100
   else if (kind === 'plaidInk') nightDesigns.plaidMini.inkPlaid(item)
+  // exhuman: the plain tee reaches the hips instead of cropping above the waist.
+  else if (kind === 'plainTee') item.regions.whole.fit.length = 150
   else if (kind === 'garter') {
     setFabric(item, 'whole', 'satin')
     editRegion(item, 'whole', 'material', 'shader', 'woven')

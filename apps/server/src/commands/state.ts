@@ -149,7 +149,8 @@ export const stateCommands = [
           type: p.type,
           slot: p.slot ?? null,
           accessory: !!p.accessory,
-          picture: p.type === 'accessory' ? null : picture(p.slot ? p.id : p.type),
+          // The plain tee is an exhuman preset without a rendered picture.
+          picture: p.type === 'accessory' || p.id === 'plainTee' ? null : picture(p.slot ? p.id : p.type),
         })),
         looks: m.nightLooks.map((l: any) => ({
           id: l.name.toLowerCase(),
