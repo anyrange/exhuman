@@ -44,7 +44,13 @@ exh --session hero brows.set --color '#2a1a12' --density 80
 exh --session hero render face-three-quarter --width 720 --height 960 --out hair.png
 ```
 
-Web UI: **Hair**, with Style, Color, Brows and Lashes.
+Stubble or a beard shadow, and the scalp shade under a short cut:
+
+```sh
+exh --session hero stubble.set --amount 40 --scalp 70
+```
+
+Web UI: **Hair**, with Style, Color, Brows and Lashes. Stubble is CLI and MCP only.
 
 ## 4. Clothing
 

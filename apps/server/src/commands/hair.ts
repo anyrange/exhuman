@@ -22,6 +22,9 @@ const GROOM_KEYS: Record<string, [number, number]> = {
   friction: [0, 150],
 }
 const ZONE_KEYS = ['length', 'curl', 'part', 'volume', 'hold']
+// Procedural stubble (portrait/stubble.ts): look.stubble<Zone>, with these defaults.
+const STUBBLE_ZONES: Record<string, number> = {mustache: 100, chin: 100, jaw: 100, cheeks: 70, neck: 45}
+const stubbleKey = (zone: string) => 'stubble' + zone[0]!.toUpperCase() + zone.slice(1)
 
 const LASH_SHAPES = [
   'none',
@@ -116,6 +119,15 @@ export const hairCommands = [
           length: look.browLength ?? null,
           softness: look.browSoftness ?? null,
           ranges: {density: [0, 100], length: [0, 100], softness: [0, 100]},
+        },
+        stubble: {
+          amount: look.stubble ?? 0,
+          color: look.stubbleColor ?? 'hair',
+          scalp: look.scalpShade ?? 0,
+          zones: Object.fromEntries(
+            Object.entries(STUBBLE_ZONES).map(([zone, d]) => [zone, look[stubbleKey(zone)] ?? d]),
+          ),
+          range: [0, 100],
         },
         lashes: {
           shape: s.head?.lashes ?? 'default',
@@ -343,6 +355,63 @@ export const hairCommands = [
       })
       const l = ctx.s.look
       return {brows: {color: l.browColor, density: l.browDensity, length: l.browLength, softness: l.browSoftness}}
+    },
+  }),
+  command({
+    name: 'stubble.set',
+    group: 'hair',
+    scope: 'session',
+    readOnly: false,
+    summary:
+      'Stubble and beard shadow: --amount 0..100, --color #hex or hair, zones mustache, chin, jaw, cheeks, neck (0..100), and --scalp shade under short hair.',
+    description: [
+      'A procedural layer on the skin (no grooms or extra assets): amount is the overall density, from a',
+      'five-o-clock shadow (~25) through stubble (~50) to a dense short beard (~85). The colour follows the',
+      'scalp hair unless set. Zone values scale each area; defaults mustache 100, chin 100, jaw 100, cheeks 70,',
+      'neck 45. --amount 0 removes it.',
+      '--scalp 0..100 (independent of amount) tints the scalp inside the hairline with the hair colour: the',
+      'skin under a fade, a buzz cut or a sparse short groom (a fade or a sparse short groom).',
+    ].join('\n'),
+    input: z.object({
+      amount: z.number().min(0).max(100).optional(),
+      scalp: z.number().min(0).max(100).optional().describe('Hair shade on the scalp under short hair'),
+      color: z
+        .union([hexColor, z.literal('hair')])
+        .optional()
+        .describe('#hex, or "hair" to follow the hair colour'),
+      values: z.record(z.string(), z.number().min(0).max(100)).default({}),
+    }),
+    output: z.object({stubble: z.any()}),
+    assignments: 'values',
+    examples: [
+      {cli: '--session hero stubble.set --amount 45', input: {amount: 45}},
+      {cli: '--session hero stubble.set --amount 60 --color #2a2019 cheeks=40 neck=20'},
+      {cli: '--session hero stubble.set --scalp 60'},
+    ],
+    page: async (h: any, input: any) => {
+      await h.idle()
+      const {ctx} = h
+      const zones = ['mustache', 'chin', 'jaw', 'cheeks', 'neck']
+      const key = (zone: string) => 'stubble' + zone[0]!.toUpperCase() + zone.slice(1)
+      for (const k of Object.keys(input.values))
+        if (!zones.includes(k)) throw Error('Unknown stubble zone "' + k + '". Valid: ' + zones.join(', '))
+      await h.edit((s: any) => {
+        if (input.amount != null) s.look.stubble = input.amount
+        if (input.scalp != null) s.look.scalpShade = input.scalp
+        if (input.color === 'hair') delete s.look.stubbleColor
+        else if (input.color) s.look.stubbleColor = input.color
+        for (const [k, v] of Object.entries(input.values)) s.look[key(k)] = v
+        s.look.shade = 'studio'
+      })
+      const l = ctx.s.look
+      return {
+        stubble: {
+          amount: l.stubble ?? 0,
+          color: l.stubbleColor ?? 'hair',
+          scalp: l.scalpShade ?? 0,
+          ...Object.fromEntries(zones.map(z => [z, l[key(z)] ?? null])),
+        },
+      }
     },
   }),
   command({

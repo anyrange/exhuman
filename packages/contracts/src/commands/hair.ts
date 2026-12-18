@@ -93,6 +93,23 @@ export const Brows = Schema.Struct({
 })
 export type Brows = typeof Brows.Type
 
+const StubbleColor = Schema.String.annotate({description: '#hex, or "hair" when it follows the hair colour'})
+
+export const Stubble = Schema.Struct({
+  amount: Schema.Finite,
+  color: StubbleColor,
+  scalp: Schema.Finite.annotate({description: 'Hair shade on the scalp under short hair'}),
+  zones: Schema.Struct({
+    mustache: Schema.Finite,
+    chin: Schema.Finite,
+    jaw: Schema.Finite,
+    cheeks: Schema.Finite,
+    neck: Schema.Finite,
+  }),
+  range: Range,
+})
+export type Stubble = typeof Stubble.Type
+
 export const Lashes = Schema.Struct({
   shape: Schema.String,
   shapes: Schema.Array(Schema.String),
@@ -131,6 +148,7 @@ export const hairParams = defineCommand({
     groom: Schema.Array(GroomControl),
     zones: Schema.NullOr(GroomZones),
     brows: Brows,
+    stubble: Schema.optionalKey(Stubble),
     lashes: Lashes,
   }),
   examples: [{cli: '--session hero hair.params'}],
@@ -255,6 +273,52 @@ export const browsSet = defineCommand({
   examples: [{cli: '--session hero brows.set --color #2a1d18 --density 80'}],
 })
 
+export const stubbleSet = defineCommand({
+  name: 'stubble.set',
+  group: 'hair',
+  scope: 'session',
+  runsIn: 'page',
+  readOnly: false,
+  summary:
+    'Stubble and beard shadow: --amount 0..100, --color #hex or hair, zones mustache, chin, jaw, cheeks, neck (0..100), and --scalp shade under short hair.',
+  description: [
+    'A procedural layer on the skin (no grooms or extra assets): amount is the overall density, from a',
+    'five-o-clock shadow (~25) through stubble (~50) to a dense short beard (~85). The colour follows the',
+    'scalp hair unless set. Zone values scale each area; defaults mustache 100, chin 100, jaw 100, cheeks 70,',
+    'neck 45. --amount 0 removes it.',
+    '--scalp 0..100 (independent of amount) tints the scalp inside the hairline with the hair colour: the',
+    'skin under a fade, a buzz cut or a sparse short groom (a fade or a sparse short groom).',
+  ].join('\n'),
+  input: Schema.Struct({
+    amount: Schema.optionalKey(Percent),
+    scalp: Schema.optionalKey(Percent.annotate({description: 'Hair shade on the scalp under short hair'})),
+    color: Schema.optionalKey(
+      Schema.Union([HexColor, Schema.Literal('hair')]).annotate({
+        description: '#hex, or "hair" to follow the hair colour',
+      }),
+    ),
+    values: Schema.Record(Schema.String, Percent).pipe(withDefault({})),
+  }),
+  output: Schema.Struct({
+    stubble: Schema.Struct({
+      amount: Schema.Finite,
+      color: StubbleColor,
+      scalp: Schema.Finite,
+      mustache: Schema.NullOr(Schema.Finite),
+      chin: Schema.NullOr(Schema.Finite),
+      jaw: Schema.NullOr(Schema.Finite),
+      cheeks: Schema.NullOr(Schema.Finite),
+      neck: Schema.NullOr(Schema.Finite),
+    }).annotate({description: 'Zone values are null until set'}),
+  }),
+  assignments: 'values',
+  examples: [
+    {cli: '--session hero stubble.set --amount 45', input: {amount: 45}},
+    {cli: '--session hero stubble.set --amount 60 --color #2a2019 cheeks=40 neck=20'},
+    {cli: '--session hero stubble.set --scalp 60'},
+  ],
+})
+
 export const lashesSet = defineCommand({
   name: 'lashes.set',
   group: 'hair',
@@ -287,4 +351,4 @@ export const lashesSet = defineCommand({
   examples: [{cli: '--session hero lashes.set LongCurl Curl=0.7'}],
 })
 
-export const hairCommands = [hairParams, hairSet, hairColor, hairGroom, browsSet, lashesSet] as const
+export const hairCommands = [hairParams, hairSet, hairColor, hairGroom, browsSet, stubbleSet, lashesSet] as const
