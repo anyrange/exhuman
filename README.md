@@ -16,7 +16,7 @@ same session in a browser and watch or edit.
 ## Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/gagrstan/exhuman/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/anyrange/exhuman/main/install.sh | sh
 exh setup                 # prints the publisher terms; downloads nothing yet
 exh setup --accept-terms  # a person runs this after reading them
 exh doctor
@@ -33,9 +33,9 @@ Paste this to your agent:
 
 ```text
 Set up exhuman, a headless 3D human character editor for agents
-(https://github.com/gagrstan/exhuman):
+(https://github.com/anyrange/exhuman):
 1. Install it:
-   curl -fsSL https://raw.githubusercontent.com/gagrstan/exhuman/main/install.sh | sh
+   curl -fsSL https://raw.githubusercontent.com/anyrange/exhuman/main/install.sh | sh
 2. Add the skill: copy ~/.local/share/exhuman/skills/exhuman into your
    skills folder. Check that "exhuman" is listed.
 3. Connect it: use the exh CLI, or add the MCP server "exhuman" with the
