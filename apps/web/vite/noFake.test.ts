@@ -2,7 +2,7 @@ import {join} from 'node:path'
 import {describe, expect, it} from '@effect/vitest'
 import {fakeModulesIn} from './noFake'
 
-const src = (...parts: Array<string>) => join('/work', 'apps', 'web-next', 'src', ...parts)
+const src = (...parts: Array<string>) => join('/work', 'apps', 'web', 'src', ...parts)
 
 describe('the production build check', () => {
   it('finds a module of the fake daemon in any chunk', () => {

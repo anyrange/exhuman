@@ -58,8 +58,8 @@ export function paths(home = exhHome()) {
 }
 
 /** The web UI package and its build output (never committed), served at /next/. */
-export const webNextRoot = join(repoRoot, 'apps', 'web-next')
-export const webNextDist = join(webNextRoot, 'dist')
+export const webRoot = join(repoRoot, 'apps', 'web')
+export const webDist = join(webRoot, 'dist')
 export const contractsRoot = join(repoRoot, 'packages', 'contracts')
 
 export function applyAssetEnvironment(home = exhHome()): void {

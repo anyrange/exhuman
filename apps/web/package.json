@@ -1,5 +1,5 @@
 {
-  "name": "@exhuman/web-next",
+  "name": "@exhuman/web",
   "version": "0.1.0",
   "private": true,
   "description": "The next exhuman web UI, served by the daemon at /next/ (exh ui --next)",

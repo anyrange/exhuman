@@ -1,4 +1,4 @@
-// The daemon serves the web UI (apps/web-next, built to apps/web-next/dist) below /next/
+// The daemon serves the web UI (apps/web, built to apps/web/dist) below /next/
 // at its own origin, and authenticates it with a cookie instead of the bearer token:
 //
 //   1. `exh ui` (which can read daemon.json) asks POST /v1/ui/code for a
@@ -17,7 +17,7 @@ import {createReadStream} from 'node:fs'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import type {IncomingMessage, ServerResponse} from 'node:http'
 import {extname, join, normalize, sep} from 'node:path'
-import {paths, webNextDist} from '../paths.ts'
+import {paths, webDist} from '../paths.ts'
 
 const CODE_TTL_MS = 120_000
 const COOKIE_DAYS = 30
@@ -116,7 +116,7 @@ function uiFile(pathname: string): {dist: string; rel: string} | null {
   const rel = normalize(decodeURIComponent(pathname.slice('/next/'.length)))
   // Its other addresses (/next/s/hero/hair) are routes of the page.
   const isFile = rel.startsWith(`assets${sep}`) || rel === 'favicon.svg' || rel === 'theme.js'
-  return {dist: webNextDist, rel: isFile ? rel : 'index.html'}
+  return {dist: webDist, rel: isFile ? rel : 'index.html'}
 }
 
 /** Serve the built UI: everything below /next/. Returns false for any other path. */

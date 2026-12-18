@@ -5,7 +5,7 @@ import {readdir, stat} from 'node:fs/promises'
 import {join} from 'node:path'
 import {connect} from './client.ts'
 import {ExhError} from './errors.ts'
-import {contractsRoot, webNextDist, webNextRoot} from './paths.ts'
+import {contractsRoot, webDist, webRoot} from './paths.ts'
 
 interface WebUi {
   /** Where the daemon serves it. */
@@ -19,10 +19,10 @@ interface WebUi {
 
 const UI: WebUi = {
   path: '/next/',
-  root: webNextRoot,
-  dist: webNextDist,
+  root: webRoot,
+  dist: webDist,
   config: 'vite.config.ts',
-  sources: [webNextRoot, join(contractsRoot, 'src')],
+  sources: [webRoot, join(contractsRoot, 'src')],
 }
 
 async function newest(dir: string): Promise<number> {

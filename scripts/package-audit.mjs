@@ -128,7 +128,7 @@ for(const asset of publicFiles)if(!sourceHashes.has(publicDir+asset))unsafe.add(
 console.log('Working tree · '+source.length+' candidate files')
 
 const builtFile=/^(?:editor\.html|index\.html|favicon\.svg|theme\.js|assets\/[^/]+\.(?:js|css|woff2?|wasm))$/
-const builds=process.argv.includes('--source-only')?[]:['packages/engine/dist','apps/web-next/dist']
+const builds=process.argv.includes('--source-only')?[]:['packages/engine/dist','apps/web/dist']
 for(const root of builds){
   if(!existsSync(root)){
     // A snapshot copies the source only, so it has no use for a build.
