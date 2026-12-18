@@ -99,8 +99,9 @@ describe('the asset terms', () => {
       body: JSON.stringify({command: 'setup', input}),
     })
     const refused = (await http.json()) as {error: {code: string; message: string}}
-    expect(error._tag).toBe('InvalidInput')
-    expect(error.message).toBe(refused.error.message)
+    // The socket answers as MCP does, before it looks where the command runs, so an agent gets the hint.
+    expect(error._tag).toBe('TermsRequired')
+    expect(error.message).toBe('Only the person using this computer can accept the publisher terms.')
     expect(refused.error.code).toBe('invalid_input')
   })
 

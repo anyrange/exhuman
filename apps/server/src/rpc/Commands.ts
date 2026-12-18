@@ -4,6 +4,7 @@ import {
   commandDescriptor,
   findCommand,
   InternalError,
+  personOnlyViolation,
   returnsImage,
   searchCommands,
   type Attachment,
@@ -61,8 +62,12 @@ const make = Effect.gen(function* () {
 
   const invoke = Effect.fn('Commands.invoke')(function* (request: InvokeRequest) {
     const started = performance.now()
-    // The manager validates, queues, journals and announces, and refuses what it refuses over HTTP:
-    // `setup` and the other local commands never run in the daemon, so no client can accept terms.
+    const command = findCommand(request.command)
+    // The manager refuses `setup` and the other local commands, so no client can accept the terms.
+    // This guard says no again, by the contract's own list, in case that ever changes.
+    const refused = command === undefined ? undefined : personOnlyViolation(command, request.input)
+    if (refused !== undefined) return yield* refused
+    // The manager validates, queues, journals and announces, as it does over HTTP.
     const raw = yield* attempting(manager, request, () =>
       manager.run({
         command: request.command,
@@ -74,7 +79,6 @@ const make = Effect.gen(function* () {
       }),
     )
     const ms = performance.now() - started
-    const command = findCommand(request.command)
     if (command === undefined) return yield* new InternalError({operation: request.command})
     const mismatch = internal(manager, `${command.name} output`)
 
