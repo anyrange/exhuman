@@ -10,8 +10,7 @@ for the daemon API.
 | Path | What it is | Rules |
 | --- | --- | --- |
 | [`apps/server`](apps/server) | `exh` CLI, daemon, MCP server, command specs | TypeScript, run by Node type stripping |
-| [`apps/web`](apps/web) | Web UI served by the daemon | React; see [web UI](docs/internals/web-ui.md) |
-| [`apps/web-next`](apps/web-next) | The new web UI, served at `/next/` (`exh ui --next`) | React, Effect atoms; see its [README](apps/web-next/README.md) |
+| [`apps/web`](apps/web) | Web UI served by the daemon at `/` (`exh ui`) | React, Effect atoms; see [web UI](docs/internals/web-ui.md) and its [README](apps/web/README.md) |
 | [`packages/engine`](packages/engine) | The character engine from Humanoit, run headless in the daemon's page | Upstream code: surgical hooks only |
 | [`packages/setup`](packages/setup) | Package catalog, verified downloads, asset middlewares, from Humanoit | Upstream code: surgical hooks only |
 | [`packages/contracts`](packages/contracts) | Schemas shared by the daemon, the engine host and the web UI | Effect |
@@ -29,6 +28,12 @@ Unreal Engine content under the Unreal Engine EULA. Users install it on their ow
 - Nothing installed by `exh setup`, and nothing made from it, enters Git, a build, a test fixture
   or a commit message: no renders, screenshots of the character, GLBs or other exports, project
   files (`.exhuman`, `.humanoit`), goldens, converted tables or embedded data.
+- The one exception, decided by the owner: the README's pictures in [`docs/images/`](docs/images), a
+  dozen reviewed WebP renders and screenshots. Each is listed by name in `.gitignore` and by name
+  and SHA-256 in [`scripts/audit/readme-images.txt`](scripts/audit/readme-images.txt); the asset
+  audit fails on any other file there, on changed bytes and on a listed file that is missing. To
+  add or replace one, look at it at full size (no debug overlays, error banners, personal paths or
+  tokens), then update both lists in the same commit. Nothing else made from the assets qualifies.
 - Goldens live in `~/.exhuman/goldens/<gpu-renderer-key>/`, test outputs in the OS temp folder or
   your own `EXH_HOME`, never in the checkout. Use synthetic fixtures for tests.
 - Never add an MCP or HTTP path that accepts publisher terms on the user's behalf.
@@ -41,7 +46,8 @@ Unreal Engine content under the Unreal Engine EULA. Users install it on their ow
   the third-party notices and the asset pins and digests intact.
 
 `vp run assets:audit` rejects known private files and patterns (including `.exh-home/`, `goldens/`,
-`renders/`, `exports/` and `.exhuman` files), but always review the rights of new inputs yourself.
+`renders/`, `exports/`, `.exhuman` files and unlisted images in `docs/images/`), but always review
+the rights of new inputs yourself.
 
 ## Commands
 
@@ -66,8 +72,9 @@ commands, everything else is a task in [`vite.config.ts`](vite.config.ts), run w
 | `vp run check:equivalence --commit <ref>` | Prove a move or reformat changed no code (`--mode port` for typing batches) |
 | `vp run port:status` / `check:specifiers` | Engine port: `@ts-nocheck` files per batch (`--check` fails if the count rises); every relative specifier names a file |
 | `vp run licenses:check` / `licenses:generate` | Check or regenerate the shipped dependency notices |
-| `vp run assets:audit` | Asset audit of the source and both builds; `--source-only` skips the builds |
+| `vp run assets:audit` | Asset audit of the source and both builds (engine, web UI); `--source-only` skips the builds |
 | `vp run assets:snapshot` | Audit, then write a copy of the source without Git history to `output/source-*` for review |
+| `vp run readme:builtin` | Rewrite the README's Built in section from `exh catalog.list` (needs the assets and a daemon; `--check` compares) |
 | `vp run dev:env` | Write this checkout's `EXH_HOME` and assets folder to `.exh-home/env` |
 | `vp run exh <command>` | Run the CLI from the checkout |
 
@@ -182,7 +189,7 @@ body says why.
   `t.mock` in 20, subtests, `t.diagnostic`, `t.signal`, `t.plan` and 26 `skip` options), and it
   would put a second runner's semantics under upstream tests. Use `skipWithoutAssets` from
   `test/support/assets.mjs` for a single asset-dependent test.
-- **Apps** (`apps/server/test`, `apps/web/test`): Vitest through `vp test`
+- **Apps** (`apps/server/test`, tests next to the code in `apps/web/src`): Vitest through `vp test`
   (`import {describe, it, expect} from 'vite-plus/test'`). Unit tests must not need assets, Chrome
   or a daemon. End-to-end tests go in `apps/server/test/integration/`, use their own `EXH_HOME`,
   skip cleanly without assets or Chrome, and write outputs outside the checkout.

@@ -1,22 +1,23 @@
-// Browser smoke test of the web UI against the real daemon: sign in through
-// `exh ui`, edit from the inspector, see a CLI edit arrive live, undo, run a
-// palette command and download an export. Needs the character assets and
-// Chrome; skips cleanly without them. Run with `vp run test:ui`.
-// Nothing it produces is written inside the repository.
+// The web UI in Chrome against the real daemon, at /: sign in through `exh ui`, edit from the
+// inspector, see a CLI edit arrive live, undo, run a palette command, download an export, and
+// follow an old /next/ sign-in link. Needs the character assets and Chrome; skips cleanly without
+// them. Run with `vp run test:ui`. Nothing it produces is written inside the repository.
 import assert from 'node:assert/strict'
 import {execFile} from 'node:child_process'
-import {afterAll, beforeAll, test} from 'vite-plus/test'
 import {fileURLToPath} from 'node:url'
+import type {Browser, Page} from 'playwright-core'
+import {afterAll, beforeAll, test} from 'vite-plus/test'
+import {missingRequirement} from '../support/live.ts'
 
 const bin = fileURLToPath(new URL('../../bin/exh.mjs', import.meta.url))
 const S = `uitest-${process.pid}`
 let skip: string | false = false
-let browser: any
+let browser: Browser | undefined
 
-function exh(args: string[]): Promise<any> {
+function exh(args: Array<string>): Promise<any> {
   return new Promise((resolve, reject) => {
     execFile(process.execPath, [bin, '--json', ...args], {maxBuffer: 64 << 20}, (error, stdout) => {
-      let json: any = null
+      let json: unknown = null
       try {
         json = JSON.parse(stdout)
       } catch {
@@ -29,100 +30,125 @@ function exh(args: string[]): Promise<any> {
 }
 
 beforeAll(async () => {
-  if (process.env.EXH_SKIP_INTEGRATION) {
-    skip = 'EXH_SKIP_INTEGRATION is set'
-    return
-  }
-  try {
-    const {checkSetup} = await import('../../src/setup.ts')
-    if (!(await checkSetup()).ready) {
-      skip = 'character assets are not installed (exh setup)'
-      return
-    }
-    const {launchChrome} = await import('../../src/daemon/engine.ts')
-    browser = (await launchChrome()).browser
-  } catch (error) {
-    skip = `Chrome or setup is not available: ${(error as Error).message.split('\n')[0]}`
-  }
-})
+  skip = await missingRequirement()
+  if (skip) return
+  const {launchChrome} = await import('../../src/daemon/engine.ts')
+  browser = (await launchChrome()).browser
+}, 180_000)
 
 afterAll(async () => {
   await browser?.close()
   if (!skip) await exh(['session.close', S, '--forget']).catch(() => {})
 })
 
-test('the web UI edits, follows the CLI, undoes and exports', {timeout: 600_000}, async t => {
-  if (skip) return t.skip(skip)
+/** The journal revision the top bar shows. */
+const shownRevision = async (page: Page) =>
+  Number(
+    (
+      await page
+        .getByRole('banner')
+        .getByText(/^rev \d+$/)
+        .innerText()
+    ).replace('rev ', ''),
+  )
+
+/** Wait until the top bar shows at least `revision` and the viewport has drawn it. */
+const drawn = (page: Page, revision: number) =>
+  page.waitForFunction(
+    (want: number) => {
+      const top = [...document.querySelectorAll('header span')].find(e => /^rev \d+$/.test(e.textContent ?? ''))
+      const frame = document.querySelector('img[alt^="Character preview at revision"]')?.getAttribute('alt')
+      const at = (text: string | null | undefined) => Number(/\d+$/.exec(text ?? '')?.[0] ?? -1)
+      return at(top?.textContent) >= want && at(frame) >= at(top?.textContent)
+    },
+    revision,
+    {timeout: 60_000},
+  )
+
+test('the web UI at / edits, follows the CLI, undoes and exports', {timeout: 600_000}, async t => {
+  if (skip || !browser) return t.skip(skip || 'no browser')
   await exh(['session.open', S, '--preset', 'asian', '--replace'])
-  // `exh ui` builds the UI when needed and hands back a one-time sign-in link.
+  // `exh ui` builds the UI when needed and hands back a one-time sign-in link at /.
   const {url} = await exh(['--session', S, 'ui', '--no-open'])
   assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/#login=[\w-]+&session=/)
+  const origin = new URL(url).origin
 
   const context = await browser.newContext({viewport: {width: 1440, height: 900}, acceptDownloads: true})
   const page = await context.newPage()
-  const failures: string[] = []
-  page.on('pageerror', (e: Error) => failures.push(e.message))
+  const failures: Array<string> = []
+  page.on('pageerror', e => failures.push(e.message))
   await page.goto(url)
-  await page.waitForSelector('.viewport-img[src]', {timeout: 60_000})
+  await page.locator('img[alt^="Character preview"]').waitFor({timeout: 60_000})
   assert.ok(!page.url().includes('login='), 'the sign-in code is removed from the address bar')
-  const quiet = () => page.waitForFunction(() => !document.querySelector('.topbar-busy'), null, {timeout: 60_000})
+  assert.equal(new URL(page.url()).pathname, `/s/${S}/body`)
 
   // Inspector edit → journal entry attributed to the web client.
-  await page.getByRole('tab', {name: 'Body', exact: true}).click()
-  const height = page.getByLabel('Height value', {exact: true})
+  const height = page.getByRole('textbox', {name: 'Height value', exact: true})
   await height.fill('160')
   await height.press('Enter')
-  await quiet()
+  await drawn(page, 1)
   const history = await exh(['--session', S, 'history', '--limit', '1'])
   assert.equal(history.undo[0].command, 'body.set')
-  assert.equal(history.undo[0].client, 'web')
+  assert.match(history.undo[0].client, /^web(\.|$)/)
 
-  // CLI edit → inspector and activity update without a reload.
-  await page.getByRole('tab', {name: 'Hair', exact: true}).click()
-  await page.getByRole('radio', {name: 'Short Casual'}).click()
-  await quiet()
-  const src = await page.locator('.viewport-img').getAttribute('src')
+  // CLI edits → the inspector, the viewport and the activity feed follow without a reload.
+  await page.getByRole('navigation', {name: 'Sections'}).getByRole('link', {name: 'Hair', exact: true}).click()
+  await page.getByRole('group', {name: 'Studio grooms'}).getByRole('button', {name: 'Short Casual'}).click()
+  await page.getByRole('button', {name: 'Short Casual', pressed: true}).waitFor({timeout: 60_000})
+  const before = await shownRevision(page)
+  await drawn(page, before)
   await exh(['--session', S, 'hair.color', '#6b3b2a'])
   await page.waitForFunction(
-    () => [...document.querySelectorAll<HTMLInputElement>('.field-color input.mono')].some(i => i.value === '#6b3b2a'),
+    () =>
+      (document.querySelector('input[aria-label="Hair color hex"]') as HTMLInputElement | null)?.value === '#6b3b2a',
     null,
     {timeout: 30_000},
   )
-  await page.waitForFunction(
-    (before: string) => document.querySelector('.viewport-img')?.getAttribute('src') !== before,
-    src,
-    {timeout: 30_000},
-  )
-  assert.match(await page.locator('.act').first().innerText(), /CLI\s+hair\.color/)
+  await drawn(page, before + 1)
+  const feed = page.getByRole('list', {name: 'Activity'}).getByRole('listitem').first()
+  assert.match(await feed.innerText(), /cli[\s\S]*hair\.color/)
 
   // Undo from the top bar reverts the CLI edit.
-  await page.getByRole('button', {name: 'Undo (⌘Z)'}).click()
-  await quiet()
+  await page.getByRole('button', {name: 'Undo', exact: true}).click()
+  await drawn(page, before + 2)
   const color = await exh(['--session', S, 'state.get', '--path', 'look.hairColor'])
   assert.notEqual(color.value, '#6b3b2a')
 
   // Palette: a generated form runs a command.
-  await page.getByRole('button', {name: /Commands/}).click()
-  await page.getByLabel('Search commands').fill('session.info')
-  await page.locator('#cmd-session\\.info').click()
+  await page.getByRole('button', {name: /Run a command/}).click()
+  await page.keyboard.type('session.info')
+  await page.getByRole('option', {name: /^session\.info/}).click()
   await page.getByRole('button', {name: 'Run', exact: true}).click()
-  await page.waitForSelector('.runner-result')
-  assert.match(await page.locator('.runner-result').innerText(), /"revision"/)
+  const result = page.getByRole('dialog').locator('[data-result]')
+  await result.waitFor({timeout: 30_000})
+  assert.match(await result.innerText(), /Done in \d+ ms/)
+  assert.match(await result.innerText(), new RegExp(S))
   await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({state: 'detached', timeout: 10_000})
 
   // Export a measurements CSV (fast, no textures) and download it.
-  await page.getByRole('tab', {name: 'Export', exact: true}).click()
-  await page.getByRole('radio', {name: /Measurements/}).click()
-  await page.getByRole('button', {name: 'Export', exact: true}).click()
-  await page.waitForSelector('.export-result', {timeout: 120_000})
+  await page.getByRole('banner').getByRole('button', {name: 'Export', exact: true}).click()
+  const dialog = page.getByRole('dialog', {name: /^Export/})
+  await dialog.getByRole('button', {name: 'Measurements (CSV)'}).click()
+  await dialog.getByRole('button', {name: 'Export', exact: true}).click()
+  await dialog.locator('[data-saved-file]').waitFor({timeout: 120_000})
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('link', {name: 'Download'}).click(),
+    dialog.getByRole('button', {name: /Download/}).click(),
   ])
-  const stream = await download.createReadStream()
   let body = ''
-  for await (const chunk of stream) body += chunk
+  for await (const chunk of await download.createReadStream()) body += chunk
   assert.ok(body.split('\n').length > 3, 'the CSV has rows')
+
+  // An old sign-in link below /next/ still signs in, and lands at /.
+  const old = await exh(['--session', S, 'ui', '--no-open'])
+  const second = await browser.newContext({viewport: {width: 1280, height: 800}})
+  const tab = await second.newPage()
+  tab.on('pageerror', e => failures.push(e.message))
+  await tab.goto(old.url.replace(`${origin}/#`, `${origin}/next/#`))
+  await tab.locator('img[alt^="Character preview"]').waitFor({timeout: 60_000})
+  assert.equal(new URL(tab.url()).pathname, `/s/${S}/body`)
+  await second.close()
 
   assert.deepEqual(failures, [])
   await context.close()

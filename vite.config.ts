@@ -49,16 +49,17 @@ export default defineConfig({
       'test:scripts': live('vp test run --dir scripts/test'),
       'test:public': {
         command:
-          'vp run test:scripts && vp run --filter @exhuman/engine test:public && vp run --filter exhuman --filter @exhuman/web --filter @exhuman/contracts --filter @exhuman/web-next test',
+          'vp run test:scripts && vp run --filter @exhuman/engine test:public && vp run --filter exhuman --filter @exhuman/contracts --filter @exhuman/web test',
         cache: false,
       },
       'test:exh': live('vp run --filter exhuman test:exh'),
       'test:ui': live('vp run --filter exhuman test:ui'),
-      build: 'vp run --filter @exhuman/engine --filter @exhuman/web --filter @exhuman/web-next build',
+      build: 'vp run --filter @exhuman/engine --filter @exhuman/web build',
       bench: live('vp run --filter @exhuman/bench bench'),
       'golden:capture': live('node scripts/golden/golden.ts capture'),
       'golden:check': live('node scripts/golden/golden.ts check'),
       'check:equivalence': live('node scripts/equivalence/run.mjs'),
+      'readme:builtin': live('node scripts/readme/builtin.ts'),
       // Engine port (ENGINE-PORT-PLAN §4): untyped files per batch, and every relative
       // specifier names a file (the equivalence checker compares them without extensions).
       'port:status': live('node scripts/port/status.mjs'),
@@ -98,7 +99,7 @@ export default defineConfig({
     overrides: [
       {
         // The contracts and the new UI are written to stricter rules than the code they replace.
-        files: ['packages/contracts/**', 'apps/web-next/**', 'apps/server/src/rpc/**'],
+        files: ['packages/contracts/**', 'apps/web/**', 'apps/server/src/rpc/**'],
         plugins: ['eslint', 'oxc', 'react', 'typescript', 'unicorn'],
         rules: {
           'oxc/no-accumulating-spread': 'error',

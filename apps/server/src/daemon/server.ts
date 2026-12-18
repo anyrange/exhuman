@@ -1,12 +1,8 @@
-// The daemon's loopback HTTP API (documented in exhuman/API.md). The CLI, the
-// MCP server and the web UI all speak it. Auth: a random bearer token stored in
-// ~/.exhuman/daemon.json (mode 0600); SSE/image URLs may pass ?token= instead.
-import {createReadStream} from 'node:fs'
+// The daemon's loopback HTTP API (documented in apps/server/API.md). The CLI and the MCP
+// server speak it; the web UI signs in here and then uses the /v1/rpc WebSocket. Auth: a
+// random bearer token stored in ~/.exhuman/daemon.json (mode 0600), or the web UI's cookie.
 import {createServer, type IncomingMessage, type Server, type ServerResponse} from 'node:http'
-import {basename, extname} from 'node:path'
 import {ExhError, HTTP_STATUS, toErrorBody} from '../errors.ts'
-import {commands} from '../registry.ts'
-import {jsonSchema} from '../spec.ts'
 import {FRAME_MIME, frameInput} from '../commands/output.ts'
 import {serveRpc} from '../rpc/server.ts'
 import {authorize, checkHostAndOrigin} from './auth.ts'
@@ -14,18 +10,6 @@ import type {Manager} from './manager.ts'
 import {issueCode, redeemCode, serveUi, sessionCookie} from './ui.ts'
 
 export const API_VERSION = 1
-const MIME: Record<string, string> = {
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.glb': 'model/gltf-binary',
-  '.obj': 'text/plain',
-  '.csv': 'text/csv',
-  '.zip': 'application/zip',
-  '.exhuman': 'application/zip',
-  '.humanoit': 'application/zip',
-  '.json': 'application/json',
-}
 
 async function body(req: IncomingMessage, limit = 32 * 1024 * 1024): Promise<any> {
   const chunks: Buffer[] = []
@@ -62,7 +46,7 @@ export async function startServer(manager: Manager, token: string, port: number)
     if (origin && origin !== `http://${req.headers.host}`) {
       res.setHeader('Access-Control-Allow-Origin', origin)
       res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type')
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
       res.setHeader('Access-Control-Expose-Headers', 'X-Exh-Camera, X-Exh-Frame-Ms, X-Exh-Revision, X-Exh-Ms')
       res.setHeader('Vary', 'Origin')
       if (req.method === 'OPTIONS') {
@@ -73,7 +57,7 @@ export async function startServer(manager: Manager, token: string, port: number)
     }
     if (url.pathname === '/v1/health') return send(200, {ok: true, api: API_VERSION, pid: process.pid})
     try {
-      if (!url.pathname.startsWith('/v1/') && (await serveUi(req, res, url.pathname))) return
+      if (!url.pathname.startsWith('/v1/') && (await serveUi(req, res, url.pathname, url.search))) return
       if (req.method === 'POST' && url.pathname === '/v1/ui/login') {
         const request = await body(req, 4096)
         if (!redeemCode(request.code))
@@ -84,39 +68,15 @@ export async function startServer(manager: Manager, token: string, port: number)
     } catch (error) {
       return fail(error)
     }
-    const via = await authorize(req, url, token)
+    const via = await authorize(req, token)
     if (via instanceof ExhError) return fail(via)
     manager.lastActivity = Date.now()
     try {
       const parts = url.pathname.split('/').filter(Boolean)
-      if (req.method === 'GET' && url.pathname === '/v1/commands') {
-        return send(200, {
-          commands: commands.map(c => ({
-            name: c.name,
-            group: c.group,
-            summary: c.summary,
-            description: c.description,
-            scope: c.scope,
-            readOnly: c.readOnly,
-            positional: c.positional ?? [],
-            assignments: c.assignments ?? null,
-            mcp: !!c.mcp,
-            journaled: c.scope === 'session' && (c.journal ?? !c.readOnly),
-            examples: (c.examples ?? []).map(e => ({cli: `exh ${e.cli}`, ...(e.input ? {input: e.input} : {})})),
-            notices: c.notices ?? [],
-            inputSchema: jsonSchema(c.input),
-            outputSchema: jsonSchema(c.output, 'output'),
-          })),
-        })
-      }
       if (req.method === 'GET' && url.pathname === '/v1/ui/me') return send(200, {ok: true, api: API_VERSION, via})
       if (req.method === 'POST' && url.pathname === '/v1/ui/code') {
         if (via !== 'token') throw new ExhError('unauthorized', 'Login codes need the daemon token.')
         return send(200, issueCode())
-      }
-      if (req.method === 'POST' && url.pathname === '/v1/ui/logout') {
-        res.setHeader('Set-Cookie', `exh_ui_${req.socket.localPort}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`)
-        return send(200, {ok: true})
       }
       if (req.method === 'POST' && url.pathname === '/v1/run') {
         const request = await body(req)
@@ -131,25 +91,14 @@ export async function startServer(manager: Manager, token: string, port: number)
           delete result.imageBase64
         return send(200, {result})
       }
-      if (req.method === 'GET' && url.pathname === '/v1/sessions') return send(200, {sessions: await manager.list()})
-      if (parts[0] === 'v1' && parts[1] === 'sessions' && parts[2]) {
+      if (parts[0] === 'v1' && parts[1] === 'sessions' && parts[2] && parts.length === 4) {
         const name = decodeURIComponent(parts[2])
-        if (req.method === 'GET' && parts.length === 3) {
-          const s = manager.sessions.get(name)
-          if (!s) throw new ExhError('no_session', `Session "${name}" is not live.`)
-          return send(200, {session: s.info()})
-        }
         if (req.method === 'GET' && parts[3] === 'state') {
           const s = await manager.session(name)
           return send(200, {state: await s.enqueue(() => s.readState())})
         }
-        if (req.method === 'GET' && parts[3] === 'events') return stream(req, res, manager, name)
         if (req.method === 'POST' && parts[3] === 'frame') return frame(req, res, manager, name)
-        if (req.method === 'DELETE' && parts.length === 3) return send(200, {closed: await manager.close(name)})
       }
-      if (req.method === 'GET' && url.pathname === '/v1/events') return stream(req, res, manager, null)
-      if (req.method === 'GET' && url.pathname === '/v1/files')
-        return file(res, manager, url.searchParams.get('path') || '', url.searchParams.has('download'))
       if (req.method === 'POST' && url.pathname === '/v1/shutdown') {
         send(200, {stopping: true})
         setTimeout(() => manager.shutdown('api'), 50)
@@ -204,37 +153,4 @@ async function frame(req: IncomingMessage, res: ServerResponse, manager: Manager
     'X-Exh-Revision': String(image.revision),
   })
   res.end(image.bytes)
-}
-
-function stream(req: IncomingMessage, res: ServerResponse, manager: Manager, session: string | null) {
-  manager.viewers += 1
-  res.writeHead(200, {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive'})
-  res.write(`event: hello\ndata: ${JSON.stringify({session, at: new Date().toISOString()})}\n\n`)
-  const listener = (event: any) => {
-    if (session && event.session !== session) return
-    res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
-  }
-  manager.events.on('event', listener)
-  const ping = setInterval(() => res.write(': ping\n\n'), 15000)
-  req.on('close', () => {
-    clearInterval(ping)
-    manager.events.off('event', listener)
-    manager.viewers -= 1
-    manager.lastActivity = Date.now()
-  })
-}
-
-async function file(res: ServerResponse, manager: Manager, path: string, download = false) {
-  const {path: target, size} = await manager.producedFile(path)
-  const disposition = download
-    ? {'Content-Disposition': `attachment; filename="${basename(target).replace(/[^\w.-]+/g, '_')}"`}
-    : {}
-  res.writeHead(200, {
-    'Content-Type': MIME[extname(target)] ?? 'application/octet-stream',
-    'Content-Length': size,
-    'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
-    ...disposition,
-  })
-  createReadStream(target).pipe(res)
 }

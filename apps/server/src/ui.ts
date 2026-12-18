@@ -5,7 +5,7 @@ import {readdir, stat} from 'node:fs/promises'
 import {join} from 'node:path'
 import {connect} from './client.ts'
 import {ExhError} from './errors.ts'
-import {contractsRoot, webDist, webNextDist, webNextRoot, webRoot} from './paths.ts'
+import {contractsRoot, webDist, webRoot} from './paths.ts'
 
 interface WebUi {
   /** Where the daemon serves it. */
@@ -17,16 +17,13 @@ interface WebUi {
   sources: string[]
 }
 
-const UIS = {
-  current: {path: '/', root: webRoot, dist: webDist, config: 'vite.config.mjs', sources: [webRoot]},
-  next: {
-    path: '/next/',
-    root: webNextRoot,
-    dist: webNextDist,
-    config: 'vite.config.ts',
-    sources: [webNextRoot, join(contractsRoot, 'src')],
-  },
-} satisfies Record<string, WebUi>
+const UI: WebUi = {
+  path: '/',
+  root: webRoot,
+  dist: webDist,
+  config: 'vite.config.ts',
+  sources: [webRoot, join(contractsRoot, 'src')],
+}
 
 async function newest(dir: string): Promise<number> {
   let latest = 0
@@ -83,14 +80,12 @@ export async function openUi({
   session,
   open = true,
   build = true,
-  next = false,
 }: {
   session?: string | undefined
   open?: boolean
   build?: boolean
-  next?: boolean
 }) {
-  const ui = next ? UIS.next : UIS.current
+  const ui = UI
   const built = build && (await uiStale(ui))
   if (built) await buildUi(ui)
   const info = await connect()

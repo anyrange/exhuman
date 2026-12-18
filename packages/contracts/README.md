@@ -75,7 +75,7 @@ Key the handler map by command name and check it against `allCommands` at startu
 - Decode `result.output` with `findCommand(name).output` to get `CommandOutput<N>`.
 - `Events.Subscribe` replaces `EventSource`.
 - `Viewport.Open` plus `Viewport.Update` replace the frame polling.
-- The form and help UI can keep using `Command.List`, whose descriptors match `/v1/commands` plus `runsIn`, `batchable` and `personOnly`.
+- The form and help UI can keep using `Command.List`, whose descriptors carry `runsIn`, `batchable` and `personOnly` besides the schemas.
 
 **Engine (page).** The page implements `EngineRpcs`; the daemon is its client over whatever page transport the engine port chooses.
 - `Command.Run` is keyed by command name. It covers every `runsIn: "page"` command, plus the page half of daemon commands that read the editor: body.measure, hair.params, clothing.list, scene.params.
@@ -100,21 +100,24 @@ There are 67 commands: 36 `page`, 25 `daemon` and 6 `cli`. Each `defineCommand` 
 
 ### HTTP routes
 
-| Current route | Contract |
+Routes marked *removed* were used only by the old web UI and are gone from the daemon; the RPC is
+the way to reach them now.
+
+| Route | Contract |
 |---|---|
 | `GET /v1/health` (no auth) | `Daemon.Health` → `Health`. A plain HTTP probe should stay for discovery before a client connects. |
-| `GET /` and `/assets/*` | Static web UI over HTTP; not an RPC. |
-| `POST /v1/ui/login`, `POST /v1/ui/code`, `GET /v1/ui/me`, `POST /v1/ui/logout` | Stay HTTP. They set and clear cookies and gate the connection, which RPC cannot. |
-| `GET /v1/commands` | `Command.List {search?}` → `{api, commands: CommandDescriptor[]}` |
+| `GET /`, `/s/*` and `/assets/*` | Static web UI over HTTP; not an RPC. |
+| `POST /v1/ui/login`, `POST /v1/ui/code`, `GET /v1/ui/me` | Stay HTTP. They set cookies and gate the connection, which RPC cannot. (`POST /v1/ui/logout`: removed.) |
+| `GET /v1/commands` (removed) | `Command.List {search?}` → `{api, commands: CommandDescriptor[]}` |
 | `POST /v1/run` | `Command.Invoke` → `InvokeResult`; error `CommandError`. The `X-Exh-Ms` header becomes `InvokeResult.ms`. |
-| `GET /v1/sessions` | Command `session.list`, via `Command.Invoke` |
-| `GET /v1/sessions/:name` | `Session.Get {session}` → `SessionInfo`; error `SessionNotFound` (`notFound`). Unlike the route, it also reports a parked session, with the status `parked`, and does not open it. |
+| `GET /v1/sessions` (removed) | Command `session.list`, via `Command.Invoke` |
+| `GET /v1/sessions/:name` (removed) | `Session.Get {session}` → `SessionInfo`; error `SessionNotFound` (`notFound`). Unlike the route, it also reports a parked session, with the status `parked`, and does not open it. |
 | `GET /v1/sessions/:name/state` | `Session.GetState {session}` → `{state, revision, stateHash}` |
 | `POST /v1/sessions/:name/frame` | `Viewport.Frame {session, viewer, request}` → `Frame` or `null` (superseded, formerly 204). The `X-Exh-Camera`, `X-Exh-Frame-Ms` and `X-Exh-Revision` headers become `Frame.camera`, `renderMs` and `revision`. |
 | (new) | `Viewport.Open` (a stream of frames, latest wins) and `Viewport.Update` (new camera or size for that viewer) |
-| `DELETE /v1/sessions/:name` | Command `session.close`, via `Command.Invoke` |
-| `GET /v1/events`, `GET /v1/sessions/:name/events` | `Events.Subscribe {session?, types?}`, a stream of `DaemonEvent` beginning with `hello`. A subscriber that falls behind by 1024 events loses the oldest and gets `events.dropped` in their place, which means: read everything again. |
-| `GET /v1/files?path=&download=1` | `Files.Read {path}`, a stream of `FileHeader`, then `FileChunk`s (≤ 1 MiB); error `NotFound` (`file` or `foreignFile`). The client names downloads from the header. |
+| `DELETE /v1/sessions/:name` (removed) | Command `session.close`, via `Command.Invoke` |
+| `GET /v1/events`, `GET /v1/sessions/:name/events` (removed) | `Events.Subscribe {session?, types?}`, a stream of `DaemonEvent` beginning with `hello`. A subscriber that falls behind by 1024 events loses the oldest and gets `events.dropped` in their place, which means: read everything again. |
+| `GET /v1/files?path=&download=1` (removed) | `Files.Read {path}`, a stream of `FileHeader`, then `FileChunk`s (≤ 1 MiB); error `NotFound` (`file` or `foreignFile`). The client names downloads from the header. |
 | `POST /v1/shutdown` | Command `daemon.stop`, via `Command.Invoke` |
 | (new) | `Daemon.Status` → `DaemonStatus` (same data as the `daemon.status` command) |
 | (new) | `Setup.Status` → `SetupStatus`, and `Setup.Watch`, a stream of `SetupProgress` (read-only) |

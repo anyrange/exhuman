@@ -89,6 +89,54 @@ describe('who may open the socket', () => {
   })
 })
 
+describe('the HTTP routes', () => {
+  const http = (path: string, init: RequestInit = {}) => fetch(`${own()}${path}`, init)
+
+  it('keep what the CLI, MCP, benchmarks and goldens use', async () => {
+    expect((await http('/v1/health')).status).toBe(200)
+    const run = await http('/v1/run', {
+      method: 'POST',
+      headers: bearer,
+      // gpu: false, because the probe starts Chrome and a unit test must not need one.
+      body: JSON.stringify({command: 'daemon.status', input: {gpu: false}}),
+    })
+    expect(run.status).toBe(200)
+    expect((await http('/v1/ui/me', {headers: bearer})).status).toBe(200)
+    expect((await http('/v1/ui/code', {method: 'POST', headers: bearer})).status).toBe(200)
+  })
+
+  it('no longer have the ones only the old web UI used; the socket replaces them', async () => {
+    const gone: Array<[string, string]> = [
+      ['GET', '/v1/commands'],
+      ['GET', '/v1/sessions'],
+      ['GET', '/v1/sessions/hero'],
+      ['DELETE', '/v1/sessions/hero'],
+      ['GET', '/v1/events'],
+      ['GET', '/v1/sessions/hero/events'],
+      ['GET', '/v1/files?path=/etc/hosts'],
+      ['POST', '/v1/ui/logout'],
+    ]
+    for (const [method, path] of gone) {
+      const answer = await http(path, {method, headers: bearer})
+      expect(answer.status, `${method} ${path}`).toBe(404)
+      expect(((await answer.json()) as {error: {code: string}}).error.code).toBe('not_found')
+    }
+  })
+
+  it('never take the token from the URL', async () => {
+    const answer = await http(`/v1/ui/me?token=${TOKEN}`)
+    expect(answer.status).toBe(401)
+  })
+
+  it('answer the cookie only on the same origin', async () => {
+    expect((await http('/v1/ui/me', {headers: {cookie, 'sec-fetch-site': 'same-origin'}})).status).toBe(200)
+    expect((await http('/v1/ui/me', {headers: {cookie, 'sec-fetch-site': 'same-site'}})).status).toBe(401)
+    expect(
+      (await http('/v1/ui/code', {method: 'POST', headers: {cookie, 'sec-fetch-site': 'same-origin'}})).status,
+    ).toBe(401)
+  })
+})
+
 describe('the asset terms', () => {
   it('cannot be accepted over RPC, or over HTTP', async () => {
     const input = {acceptTerms: true}

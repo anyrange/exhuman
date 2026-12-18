@@ -56,5 +56,5 @@ tools (`exh mcp`) when they are connected, otherwise the CLI. Both share session
   Relay the `notices` returned by `export` to the person.
 - Close sessions you no longer need: `session.close` (add `--forget` to delete them).
 - The person can watch and edit the same session in a browser: suggest
-  `exh ui --session <name>`. Their edits appear in `history` (client `web`) and change
+  `exh ui --session <name>`. Their edits appear in `history` (client `web.<tab>`) and change
   the state under you, so re-read values (`*.params`, `state.get`) before relative edits.

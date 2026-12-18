@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const read=file=>readFileSync(join(root,file),'utf8')
 // The packages whose production dependencies were the root's before the workspace split.
-const browserPackages=['packages/engine','packages/setup','apps/web','apps/web-next']
+const browserPackages=['packages/engine','packages/setup','apps/web']
 const output='packages/engine/public/licenses'
 // Git can check out notices with CRLF while npm supplies LF (or vice versa).
 export const sameNotice=(a,b)=>a.replaceAll('\r\n','\n')===b.replaceAll('\r\n','\n')

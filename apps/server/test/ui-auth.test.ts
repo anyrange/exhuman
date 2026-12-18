@@ -49,35 +49,67 @@ test('signed cookies authorize same-origin requests only', async () => {
   assert.equal(await ui.cookieAuthorized(request({host, cookie: forged, 'sec-fetch-site': 'same-origin'}), 5880), false)
 })
 
-// Whether or not the UIs are built here: 503 is the page that says how to build them.
-test('the new UI lives below /next/ and never serves a file outside its build', async () => {
-  const ask = async (pathname: string, method = 'HEAD') => {
-    let status = 0
-    let headers: Record<string, unknown> = {}
-    const res = {
-      writeHead: (code: number, values: Record<string, unknown>) => {
-        status = code
-        headers = values
-      },
-      end: () => {},
-    } as any
-    const served = await ui.serveUi({method, headers: {}} as any, res, pathname)
-    return {served, status, type: headers['Content-Type'], cache: headers['Cache-Control']}
-  }
-  for (const page of ['/next', '/next/', '/next/s/hero/hair', '/next/assets/..%2f..%2fpackage.json']) {
+// Whether or not the UI is built here: 503 is the page that says how to build it.
+const ask = async (pathname: string, method = 'HEAD', search = '') => {
+  let status = 0
+  let headers: Record<string, unknown> = {}
+  const res = {
+    writeHead: (code: number, values: Record<string, unknown> = {}) => {
+      status = code
+      headers = values
+    },
+    end: () => {},
+  } as any
+  const served = await ui.serveUi({method, headers: {}} as any, res, pathname, search)
+  return {served, status, type: headers['Content-Type'], cache: headers['Cache-Control'], location: headers.Location}
+}
+
+test('the UI lives at / and never serves a file outside its build', async () => {
+  for (const page of ['/', '/index.html', '/s', '/s/hero', '/s/hero/hair']) {
     const answer = await ask(page)
     assert.equal(answer.served, true, page)
     assert.ok([200, 503].includes(answer.status), page)
     assert.match(String(answer.type), /^text\/html/, page)
     assert.equal(answer.cache, 'no-store', page)
   }
-  for (const other of ['/next/assets/missing.js', '/nextdoor', '/assets/..%2f..%2fpackage.json', '/v1/health'])
+  for (const other of [
+    '/assets/missing.js',
+    '/assets/..%2f..%2fpackage.json',
+    '/assets/..%2f..%2f..%2fserver%2fpackage.json',
+    '/package.json',
+    '/sessions',
+    '/v1/health',
+    '/v1/rpc',
+  ])
     assert.equal((await ask(other)).served, false, other)
+  assert.equal((await ask('/', 'POST')).served, false)
+})
+
+test('the old addresses below /next/ redirect to the same place at /, for one release', async () => {
+  const moves: Array<[string, string, string]> = [
+    ['/next', '', '/'],
+    ['/next/', '', '/'],
+    ['/next/s/hero/hair', '', '/s/hero/hair'],
+    ['/next/', '?backend=socket', '/?backend=socket'],
+    ['/next/assets/index-abc.js', '', '/assets/index-abc.js'],
+  ]
+  for (const [pathname, search, location] of moves) {
+    const answer = await ask(pathname, 'GET', search)
+    assert.equal(answer.served, true, pathname)
+    assert.equal(answer.status, 307, pathname)
+    assert.equal(answer.location, location, pathname)
+    assert.equal(answer.cache, 'no-store', pathname)
+  }
+  // Never to another host: `//host` and `/\host` are other hosts to a browser.
+  for (const pathname of ['/next//evil.example', '/next/\\evil.example', '/next/\\/evil.example', '/next///'])
+    assert.match(String((await ask(pathname, 'GET')).location), /^\/(?![/\\])/, pathname)
+  assert.equal(ui.movedFromNext('/next//evil.example/x'), '/evil.example/x')
+  for (const other of ['/nextdoor', '/s/next', '/v1/next']) assert.equal(ui.movedFromNext(other), null, other)
   assert.equal((await ask('/next/', 'POST')).served, false)
 })
 
 test('a path with a broken percent escape is a bad request, not a server error', async () => {
-  for (const pathname of ['/next/%E0%A4%A', '/next/assets/%E0%A4%A.js', '/assets/%E0%A4%A.js']) {
+  for (const pathname of ['/assets/%E0%A4%A.js']) {
     let status = 0
     const res = {writeHead: (code: number) => (status = code), end: () => {}} as any
     assert.equal(await ui.serveUi({method: 'GET', headers: {}} as any, res, pathname), true, pathname)
