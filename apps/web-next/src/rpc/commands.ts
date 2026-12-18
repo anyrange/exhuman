@@ -32,10 +32,22 @@ export interface Invoked<A> extends Omit<InvokeResult, 'output'> {
   readonly output: A
 }
 
-const requestFor = (command: string, input: unknown, options: InvokeOptions) =>
+/**
+ * The input as JSON would carry it: keys whose value is undefined are left out, and undefined in an
+ * array is null. Forms and spreads leave such keys behind; HTTP dropped them, the contract refuses them.
+ */
+export const asJson = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(item => (item === undefined ? null : asJson(item)))
+  if (value === null || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return value
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, item]) => (item === undefined ? [] : [[key, asJson(item)] as const])),
+  )
+}
+
+export const requestFor = (command: string, input: unknown, options: InvokeOptions) =>
   Schema.decodeUnknownEffect(InvokeRequest)({
     command,
-    input,
+    input: asJson(input),
     client: options.client,
     ...(options.session !== undefined ? {session: options.session} : {}),
     ...(options.coalesce !== undefined ? {coalesce: options.coalesce} : {}),
