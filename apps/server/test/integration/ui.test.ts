@@ -1,6 +1,6 @@
 // The web UI in Chrome against the real daemon, at /: sign in through `exh ui`, edit from the
-// inspector, see a CLI edit arrive live, undo, run a palette command, download an export, and
-// follow an old /next/ sign-in link. Needs the character assets and Chrome; skips cleanly without
+// inspector, see a CLI edit arrive live, undo, run a palette command, see a garment picture,
+// download an export, and follow an old /next/ sign-in link. Needs the character assets and Chrome; skips cleanly without
 // them. Run with `vp run test:ui`. Nothing it produces is written inside the repository.
 import assert from 'node:assert/strict'
 import {execFile} from 'node:child_process'
@@ -126,6 +126,17 @@ test('the web UI at / edits, follows the CLI, undoes and exports', {timeout: 600
   await page.keyboard.press('Escape')
   await page.getByRole('dialog').waitFor({state: 'detached', timeout: 10_000})
 
+  // Clothing shows the daemon's rendered pictures of garments and outfits.
+  await page.getByRole('navigation', {name: 'Sections'}).getByRole('link', {name: 'Clothing', exact: true}).click()
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll<HTMLImageElement>('img[src^="/thumbs/garments/"]')].some(
+        image => image.complete && image.naturalWidth > 0,
+      ),
+    null,
+    {timeout: 60_000},
+  )
+
   // Export a measurements CSV (fast, no textures) and download it.
   await page.getByRole('banner').getByRole('button', {name: 'Export', exact: true}).click()
   const dialog = page.getByRole('dialog', {name: /^Export/})
@@ -139,17 +150,6 @@ test('the web UI at / edits, follows the CLI, undoes and exports', {timeout: 600
   let body = ''
   for await (const chunk of await download.createReadStream()) body += chunk
   assert.ok(body.split('\n').length > 3, 'the CSV has rows')
-
-  // Clothing shows the daemon's rendered pictures of garments and outfits.
-  await page.getByRole('navigation', {name: 'Sections'}).getByRole('link', {name: 'Clothing', exact: true}).click()
-  await page.waitForFunction(
-    () =>
-      [...document.querySelectorAll<HTMLImageElement>('img[src^="/thumbs/garments/"]')].some(
-        image => image.complete && image.naturalWidth > 0,
-      ),
-    null,
-    {timeout: 60_000},
-  )
 
   // An old sign-in link below /next/ still signs in, and lands at /.
   const old = await exh(['--session', S, 'ui', '--no-open'])
