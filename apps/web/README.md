@@ -9,23 +9,24 @@ agents edit.
 On the real character, with the assets installed (`exh setup`):
 
 ```sh
-exh ui --next                    # builds it if needed, opens http://127.0.0.1:5880/next/ signed in
-exh --session hero ui --next     # straight into one session
+exh ui                    # builds it if needed, opens http://127.0.0.1:5880/ signed in
+exh --session hero ui     # straight into one session
 ```
 
-The daemon serves the build at `/next/`; the current UI stays at `/`. From a checkout, use
-`vp run exh ui --next` after `source .exh-home/env`, so that it starts this checkout's own daemon.
-After a source change, run `vp run --filter @exhuman/web-next build` and reload.
+The daemon serves the build at `/` (the old address `/next/` redirects there for one release). From
+a checkout, use `vp run exh ui` after `source .exh-home/env`, so that it starts this checkout's own
+daemon. `exh ui` rebuilds when a source is newer than the build; `vp run --filter @exhuman/web build`
+does it by hand.
 
 To work on it, from the workspace root:
 
 ```sh
 vp install
-source .exh-home/env && vp run --filter @exhuman/web-next dev:daemon   # live reload on your daemon
-vp run --filter @exhuman/web-next dev                                  # live reload on the fake daemon
-vp run --filter @exhuman/web-next test                                 # no daemon or assets needed
-vp run --filter @exhuman/web-next typecheck
-vp run --filter @exhuman/web-next build                                # dist/
+source .exh-home/env && vp run --filter @exhuman/web dev:daemon   # live reload on your daemon
+vp run --filter @exhuman/web dev                                  # live reload on the fake daemon
+vp run --filter @exhuman/web test                                 # no daemon or assets needed
+vp run --filter @exhuman/web typecheck
+vp run --filter @exhuman/web build                                # dist/
 ```
 
 Both dev servers listen on http://127.0.0.1:6420 (`PORT` changes it). `dev:daemon` finds the daemon

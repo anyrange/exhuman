@@ -28,7 +28,7 @@ the workflow.
 - Sessions are serialized: commands on one session run one at a time; different
   sessions run in parallel.
 - A person may have the same session open in the web UI (\`exh ui --session NAME\`)
-  and edit it while you work; their steps show up in \`history\` with client "web".
+  and edit it while you work; their steps show up in \`history\` with client "web.<tab>".
 
 ## Look before and after you edit
 

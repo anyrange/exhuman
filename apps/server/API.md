@@ -1,9 +1,9 @@
 # exhuman daemon API (v1)
 
-The `exh` CLI, `exh mcp` and the web UI (`exh ui`) all talk to one local daemon
-over loopback HTTP. This page is the contract; `apps/server/src/daemon/server.ts` is
-the implementation. The new web UI (`exh ui --next`) uses the [WebSocket](#get-v1rpc-websocket)
-instead.
+The `exh` CLI, `exh mcp` and the web UI (`exh ui`) all talk to one local daemon.
+The CLI and MCP use loopback HTTP; the web UI signs in over HTTP and then uses the
+[WebSocket](#get-v1rpc-websocket), which any program holding the token can use too. This page is
+the contract; `apps/server/src/daemon/server.ts` and `apps/server/src/rpc/` are the implementation.
 
 ## Finding and starting the daemon
 
@@ -16,16 +16,16 @@ instead.
 - Any `exh` command starts it if it is not running (`exh daemon status` is a cheap
   way). It listens on `127.0.0.1:5880` (`EXH_PORT`), or a random port if 5880 is
   taken — always read `url` from `daemon.json`.
-- It stops after 20 idle minutes (`EXH_DAEMON_IDLE` seconds; an open event stream,
-  such as a web UI tab, counts as activity) or on
+- It stops after 20 idle minutes (`EXH_DAEMON_IDLE` seconds; an open event or viewport
+  stream on the socket, such as a web UI tab, counts as activity) or on
   `POST /v1/shutdown` / `exh daemon stop`. Sessions survive restarts (they are
   parked on disk and resume on first use).
 
 ## Security
 
-- Every route except `GET /v1/health` needs the token: `Authorization: Bearer <token>`,
-  or `?token=<token>` (for `EventSource` and `<img src>`, which cannot set headers).
-  The WebSocket is stricter; see [`GET /v1/rpc`](#get-v1rpc-websocket).
+- Every route except `GET /v1/health` and the web UI's files needs the token:
+  `Authorization: Bearer <token>`. It is never read from the URL (`?token=`), which ends up in
+  logs and history. The WebSocket is stricter; see [`GET /v1/rpc`](#get-v1rpc-websocket).
 - Only loopback `Host` headers are accepted (DNS-rebinding guard).
 - Requests carrying an `Origin` header are rejected unless the origin is listed in
   `EXH_ALLOWED_ORIGINS` (comma-separated, set in the daemon's environment, e.g.
@@ -44,8 +44,7 @@ The token never enters the browser, a URL query string or a log line:
 1. `exh ui` reads `daemon.json` and calls `POST /v1/ui/code` (bearer token only)
    for a one-time code: `{"code": "…", "expiresAt": "…"}`. A code works once,
    for 120 s, and only in the daemon process that issued it.
-2. It opens `http://127.0.0.1:5880/#login=<code>&session=<name>` (`/next/#login=…` with
-   `--next`). The part after
+2. It opens `http://127.0.0.1:5880/#login=<code>&session=<name>`. The part after
    `#` is a URL fragment: browsers never send it to the server, so it cannot
    appear in access or proxy logs.
 3. The page posts the code to `POST /v1/ui/login` `{"code"}` and receives an
@@ -64,8 +63,8 @@ The token never enters the browser, a URL query string or a log line:
    strict CSP and `X-Frame-Options: DENY`.
 
 `GET /v1/ui/me` reports `{ok, api, via: "cookie" | "token"}` (401 when signed
-out); `POST /v1/ui/logout` clears the cookie. A tab that loses its cookie shows
-"run `exh ui` again".
+out). A tab that loses its cookie shows "run `exh ui` again". To sign every browser out,
+delete `ui-key`.
 
 ## Errors
 
@@ -88,17 +87,17 @@ Non-2xx responses carry `{"error": {"code", "message", "hint"?, "details"?}}`.
 ### `GET /v1/health` (no auth)
 `{"ok": true, "api": 1, "pid": 90509}`
 
-### `GET /` and `/assets/*`
-The web UI (`apps/web`, built into `apps/web/dist` by `vp run build`
-or on demand by `exh ui`). These static files need no auth; everything they do
-goes through the routes below. Without a build the daemon answers 503 with a
-hint to run `exh ui`.
+### `GET /`, `/s/*` and `/assets/*`
+The web UI (`apps/web`, built into `apps/web/dist` by `vp run build` or on demand by `exh ui`).
+`/` and every path below `/s/` answer with the page, so its links can be reloaded; `/assets/*`,
+`/favicon.svg` and `/theme.js` are its files. These static files need no auth and are served with
+a strict CSP and `X-Frame-Options: DENY`; everything the page does goes through the sign-in
+routes and `/v1/rpc`. Without a build the daemon answers 503 with a hint to run `exh ui`.
 
-### `GET /next/*`
-The new web UI (`apps/web-next`, built into `apps/web-next/dist` by `vp run build` or on
-demand by `exh ui --next`). It is served like the old one, with the same sign-in, cookie and CSP.
-Every path below `/next/` that is not a file answers with the page, so its links can be
-reloaded. It talks to the daemon only through `/v1/rpc` and the sign-in routes.
+### `GET /next/*` (until the next release)
+The UI's old home. Answers `307` to the same path and query at `/` (`/next/s/hero/hair` →
+`/s/hero/hair`), so open tabs and old sign-in links still work: browsers keep the `#login=…`
+fragment across the redirect. Leading slashes are dropped, so the target is always this origin.
 
 ### `GET /v1/rpc` (WebSocket)
 The `ExhRpcs` contract of [`packages/contracts`](../../packages/contracts) as Effect RPC over a
@@ -132,14 +131,9 @@ other's edits. The contracts README lists every RPC and the route it stands for.
   of a download.
 
 [`test/support/rpcClient.ts`](test/support/rpcClient.ts) is a small client for Node with the token,
-and [`ExhClient.ts`](../web-next/src/rpc/ExhClient.ts) is the browser's.
-
-### `GET /v1/commands`
-Every command from the spec: `{commands: [{name, group, summary, description, scope, readOnly, journaled, positional, assignments, mcp, examples, notices, inputSchema, outputSchema}]}`.
-`mcp` says whether the command is also an MCP tool; `journaled` whether it is an undoable edit.
-Schemas are JSON Schema (draft 2020-12). Build forms from `inputSchema`.
-`scope` is `session` (needs a session), `daemon` (sessions, daemon status) or
-`local` (CLI-only: guide, describe, setup, doctor, daemon.logs — not runnable here).
+and [`ExhClient.ts`](../web/src/rpc/ExhClient.ts) is the browser's. `Command.List` describes every
+command with its JSON Schema input and output, `Events.Subscribe` streams the events below, and
+`Files.Read` streams a file the daemon wrote.
 
 ### `POST /v1/run`
 Run one command. Body:
@@ -162,17 +156,18 @@ Run one command. Body:
 - Response: `{"result": …}` — the command's output. The `X-Exh-Ms` header carries the time spent in the daemon (validation, queue, page work, journal), so clients can tell transport overhead from work. Mutating session commands add
   `{changed: [paths], revision, diff: [{path, from, to}]}`.
 - `render` / `render.sheet` return `{path, width, height, bytes, camera, …}`; with
-  `"includeImage": true` the PNG is also inlined as `imageBase64`. Otherwise fetch
-  it with `/v1/files`.
+  `"includeImage": true` the PNG is also inlined as `imageBase64`. Otherwise read
+  the file at `path` (the daemon runs on this machine), or stream it with `Files.Read` on the socket.
 - Commands on one session run strictly one after another (queued); different
   sessions run in parallel.
 - Batch: `{"command": "run", "session": "hero", "input": {"commands": [{"command": "hair.set", "input": {"style": "Hair_S_Casual"}}, …]}}`
   is atomic — one journal step, fully rolled back on any failure.
 
-Common calls for a web UI:
+Common calls:
 
 | goal | command |
 |---|---|
+| list | `session.list` |
 | open / create | `session.open` `{name, preset: "asian"\|"neutral", replace?}` or `{name, path}` |
 | close | `session.close` `{name, forget?}` |
 | current values | `body.params`, `face.params`, `clothing.list`, `state.get {path, depth}` |
@@ -183,14 +178,6 @@ Common calls for a web UI:
 | preview | `POST /v1/sessions/:name/frame` (below), or `render {view \| camera, width, height, transparent, background}` |
 | daemon, GPU, setup | `daemon.status {gpu: true, setup: true}` |
 | files | `export {format, out?}`, `session.save {path}` |
-
-### `GET /v1/sessions`
-`{sessions: [{name, status, busy, queued, preset, characterName, revision, undo, redo, snapshots, stateHash, createdAt, lastUsed, openMs, source, savedPath}]}`.
-`status` is `starting | ready | crashed | closed | parked`. Parked sessions are on
-disk; any command resumes them (about 3–4 s).
-
-### `GET /v1/sessions/:name`
-Info for a live session (`no_session` if parked or unknown).
 
 ### `GET /v1/sessions/:name/state`
 The full editor state JSON (~20 KB) of the session, resuming it if parked.
@@ -217,18 +204,13 @@ no journal entry and no `render` event. Body (all optional):
   Measured on an M4 (Metal): 384×512 JPEG ≈ 35 ms, 784×856 ≈ 40–60 ms,
   1152×1536 ≈ 50 ms round trip; the first frame after a resize ≈ 110–160 ms.
 
-### `DELETE /v1/sessions/:name`
-Close (park) a session. Use `session.close {forget: true}` through `/v1/run` to
-delete its stored state too.
+### `POST /v1/shutdown`
+Parks all sessions and stops the daemon.
 
-### `GET /v1/events` and `GET /v1/sessions/:name/events`
-Server-Sent Events for all sessions or one. A `hello` event arrives first, then
-one event per change; `: ping` comments every 15 s.
+## Events
 
-```
-event: state.changed
-data: {"type":"state.changed","session":"hero","revision":11,"at":"…","stateHash":"2f63ae80fa70e4a4","command":"hair.color","client":"cli","changed":["look.hairColor"]}
-```
+`Events.Subscribe {session?, types?}` on [the socket](#get-v1rpc-websocket) streams them: a `hello`
+event first, then one event per change.
 
 | event | extra fields |
 |---|---|
@@ -243,32 +225,17 @@ data: {"type":"state.changed","session":"hero","revision":11,"at":"…","stateHa
 | `render` | `path`, `view` |
 | `export` | `path`, `format` |
 
-A preview pane can request a new `frame` when `state.changed` arrives. The
-`command` events make an activity feed: they show reads and failures too, which
-`state.changed` does not. Open event streams count as daemon activity.
+The `command` events make an activity feed: they show reads and failures too, which
+`state.changed` does not. A preview can draw a new frame when `state.changed` arrives
+(`Viewport.Open` does that by itself).
 
-```js
-const {url, token} = daemon // from daemon.json, via your local server
-const events = new EventSource(`${url}/v1/sessions/hero/events?token=${token}`)
-events.addEventListener('state.changed', async () => {
-  const res = await fetch(`${url}/v1/run`, {
-    method: 'POST',
-    headers: {Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'},
-    body: JSON.stringify({command: 'render', session: 'hero', input: {view: 'front', width: 512, height: 683}}),
-  })
-  const {result} = await res.json()
-  img.src = `${url}/v1/files?path=${encodeURIComponent(result.path)}&token=${token}`
-})
-```
+## Removed routes
 
-### `GET /v1/files?path=<absolute path>`
-Streams a file the daemon produced (renders, exports, saves) or anything under
-`~/.exhuman/renders` and `~/.exhuman/exports`. Content types: png, jpeg, webp,
-glb, obj, csv, zip, exhuman, humanoit. Other paths are refused. Add `&download=1` for a
-`Content-Disposition: attachment` header (a browser download keeps the file name).
-
-### `POST /v1/shutdown`
-Parks all sessions and stops the daemon.
+Only the old web UI used these; they answer 404 now. Each has an RPC on the socket:
+`GET /v1/commands` → `Command.List`; `GET /v1/sessions` → command `session.list`; `GET` and
+`DELETE /v1/sessions/:name` → `Session.Get`, command `session.close`; `GET /v1/events` and
+`/v1/sessions/:name/events` → `Events.Subscribe`; `GET /v1/files` → `Files.Read`;
+`POST /v1/ui/logout` → delete `ui-key`. HTTP no longer reads `?token=`.
 
 ## Notes for clients
 
@@ -277,5 +244,5 @@ Parks all sessions and stops the daemon.
 - `setup` (downloads under publisher terms) is deliberately not runnable over
   HTTP or MCP. The person must run `exh setup --accept-terms` themselves.
 - The API is versioned by path (`/v1`) and `api` in `daemon.json`/health.
-- `?token=` in a URL works for clients that cannot set headers, but URLs end up
-  in logs and history; the web UI never uses it.
+- Send the token in the `Authorization` header; a URL with the token would end up in logs and
+  history, so no route reads it from there.

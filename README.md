@@ -102,33 +102,30 @@ accept publisher terms: the person runs `exh setup`.
 
 ### Web UI
 
-`exh ui` starts the daemon if needed and opens the UI, a thin client of the same
-daemon the CLI and MCP use. Each session is the single source of truth, so you can
-watch an agent work and step in: characters, a daemon-rendered viewport, an
-inspector for body, face, hair, clothing, pose and scene, a timeline of every
-client's edits with undo history and snapshots, and a command palette (⌘K) that
-builds a form for every command. `exh ui --no-open` prints the sign-in link instead.
-
-`exh ui --next` opens the [new web UI](apps/web-next/README.md) on the same daemon and the same
-sessions. It is still being built and will replace the current one.
+`exh ui` starts the daemon if needed and opens the [web UI](apps/web/README.md), a thin
+client of the same daemon the CLI and MCP use, over its WebSocket. Each session is the single
+source of truth, so you can watch an agent work and step in: a section rail (Body, Face, Skin,
+Hair, Clothing, Pose, Scene) with an inspector for each, a daemon-rendered viewport you can orbit,
+an activity feed of every client's edits with undo history and snapshots, export, and a command
+palette (⌘K) that builds a form for every command. `exh ui --no-open` prints the sign-in link
+instead.
 
 ## How it works
 
 ```
-exh CLI ─┐                       ┌─ Vite (backend mode, in-process) ── packages/setup serves ~/.exhuman/assets
-exh mcp ─┼─ HTTP 127.0.0.1:5880 ─┤
-web UI  ─┘   (bearer token)      └─ headless Chrome (ANGLE/Metal) ── one page per session running
-              daemon                                                 packages/engine + window.exhuman
+exh CLI ─┬─ HTTP  127.0.0.1:5880/v1/run ─┐            ┌─ Vite (backend mode, in-process) ── packages/setup serves ~/.exhuman/assets
+exh mcp ─┘   (bearer token)              ├─ daemon ───┤
+web UI ───── WebSocket /v1/rpc ──────────┘            └─ headless Chrome (ANGLE/Metal) ── one page per session running
+             (cookie; ExhRpcs contract)                                                    packages/engine + window.exhuman
 ```
 
 | Path | What it is |
 | --- | --- |
 | [`apps/server`](apps/server) | `exh` CLI, daemon, MCP server and the command specs ([API](apps/server/API.md)) |
-| [`apps/web`](apps/web) | Web UI (React), served by the daemon |
-| [`apps/web-next`](apps/web-next) | The new web UI, served at `/next/` (`exh ui --next`) |
+| [`apps/web`](apps/web) | Web UI (React, Effect atoms), served by the daemon at `/` |
 | [`packages/engine`](packages/engine) | The character engine, from Humanoit, run headless in the daemon's page |
 | [`packages/setup`](packages/setup) | Package catalog, verified downloads and the asset middlewares, from Humanoit |
-| [`packages/contracts`](packages/contracts) | Shared schemas (Effect) |
+| [`packages/contracts`](packages/contracts) | Shared schemas and the `ExhRpcs` contract (Effect) |
 | [`bench`](bench) | Benchmarks ([results](bench/RESULTS.md)) |
 | [`scripts`](scripts) | Golden checks, equivalence checker, licence and asset audits |
 
