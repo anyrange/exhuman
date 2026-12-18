@@ -4,8 +4,8 @@ import {CatalogNotice} from '~/components/inspector/CatalogNotice'
 import {ControlGroup} from '~/components/inspector/ControlGroup'
 import {OptionGrid} from '~/components/inspector/OptionGrid'
 import {useAction} from '~/components/inspector/useAction'
-import {wornLook, type Garment, type Look, type Wardrobe} from './clothing'
-import {GarmentPicture} from './GarmentPicture'
+import {flatOf, wornLook, type Garment, type Look, type Wardrobe} from './clothing'
+import {GarmentFlat, Pictured} from './GarmentPicture'
 
 const PICTURED = 4
 
@@ -14,14 +14,17 @@ function LookPicture({look, garments}: {readonly look: Look; readonly garments: 
     .flatMap(id => garments.find(garment => garment.id === id) ?? [])
     .toReversed()
     .slice(0, PICTURED)
+  // Until the outfit's own picture is there (or when it has none), its last pieces stand for it.
   return (
-    <span className="absolute inset-1.5 grid grid-cols-2 grid-rows-2 gap-1">
-      {pieces.map(garment => (
-        <span key={garment.id} className="flex min-h-0 min-w-0 items-center justify-center overflow-hidden">
-          <GarmentPicture garment={garment} />
-        </span>
-      ))}
-    </span>
+    <Pictured src={look.picture}>
+      <span className="absolute inset-1.5 grid grid-cols-2 grid-rows-2 gap-1">
+        {pieces.map(garment => (
+          <span key={garment.id} className="flex min-h-0 min-w-0 items-center justify-center overflow-hidden">
+            <GarmentFlat flat={flatOf(garment)} />
+          </span>
+        ))}
+      </span>
+    </Pictured>
   )
 }
 
@@ -41,7 +44,7 @@ export function OutfitLibrary({
       <OptionGrid
         label="Outfits"
         columns={3}
-        picture="garment"
+        picture="outfit"
         options={looks.rows.map(look => ({
           id: look.id,
           label: look.name,

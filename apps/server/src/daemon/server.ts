@@ -7,6 +7,7 @@ import {FRAME_MIME, frameInput} from '../commands/output.ts'
 import {serveRpc} from '../rpc/server.ts'
 import {authorize, checkHostAndOrigin} from './auth.ts'
 import type {Manager} from './manager.ts'
+import {serveThumb} from './thumbs.ts'
 import {issueCode, redeemCode, serveUi, sessionCookie} from './ui.ts'
 
 export const API_VERSION = 1
@@ -57,7 +58,11 @@ export async function startServer(manager: Manager, token: string, port: number)
     }
     if (url.pathname === '/v1/health') return send(200, {ok: true, api: API_VERSION, pid: process.pid})
     try {
-      if (!url.pathname.startsWith('/v1/') && (await serveUi(req, res, url.pathname, url.search))) return
+      if (!url.pathname.startsWith('/v1/')) {
+        // The UI's static files and the garment pictures it shows: no auth, like any page's files.
+        if (await serveUi(req, res, url.pathname, url.search)) return
+        if (await serveThumb(req, res, url.pathname)) return
+      }
       if (req.method === 'POST' && url.pathname === '/v1/ui/login') {
         const request = await body(req, 4096)
         if (!redeemCode(request.code))

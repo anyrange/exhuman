@@ -119,7 +119,7 @@ const source=checkout?git('ls-files','-co','--exclude-standard','-z').filter(p=>
 // A tracked file can reappear despite a private path in the repository's
 // ignore rules. Keep the release check independent of personal Git settings.
 const trackedIgnored=checkout?new Set(git('ls-files','-ci','--exclude-per-directory=.gitignore','-z')):new Set()
-// The README's pictures are the one exception to "no renders or screenshots of the character"
+// The pictures of the README and docs/ are the one exception to "no renders or screenshots of the character"
 // (AGENTS.md): exactly the files listed by name in readme-images.txt, with exactly the listed bytes.
 // Every other file in docs/images fails, whether Git ignores it or not.
 const imageDir='docs/images/',imageList='scripts/audit/readme-images.txt'

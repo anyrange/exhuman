@@ -54,7 +54,7 @@ export function WornGarmentRow({
           />
           <span
             className={cn(
-              'grid size-9 shrink-0 place-items-center overflow-hidden rounded-sm bg-muted/60 p-0.5 ring-1 ring-border ring-inset',
+              'relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-sm bg-muted/60 p-0.5 ring-1 ring-border ring-inset',
               dimmed && 'opacity-45',
             )}
           >

@@ -1,9 +1,9 @@
 # Working on exhuman
 
-exhuman gives agents realistic 3D humans: the `exh` CLI, its daemon, an MCP server and a web UI
-drive a headless character engine. The engine is a fork of Humanoit (see [NOTICE](NOTICE)). Read
-the [README](README.md#how-it-works) for the architecture and [`apps/server/API.md`](apps/server/API.md)
-for the daemon API.
+exhuman is a 3D human character editor for agents: the `exh` CLI, its daemon, an MCP server and a
+web UI drive a headless character engine. The engine is a fork of Humanoit (see [NOTICE](NOTICE)).
+The architecture is in [docs/architecture.md](docs/architecture.md), the daemon API in
+[`apps/server/API.md`](apps/server/API.md), and the user docs in [`docs/`](docs/README.md).
 
 ## Repository map
 
@@ -17,6 +17,8 @@ for the daemon API.
 | [`bench`](bench) | Benchmarks and [results](bench/RESULTS.md) | |
 | [`scripts`](scripts) | Golden harness, equivalence checker, licence and asset audits, `dev-env` | |
 | [`skills/exhuman`](skills/exhuman) | The agent skill shipped to users | |
+| [`install.sh`](install.sh) | The one-line installer: clone or update, install dependencies, link `exh` | POSIX `sh`, no `sudo`; never runs `exh setup` or accepts terms; `shellcheck` clean |
+| [`docs`](docs) | User docs ([index](docs/README.md)) and the pictures in `docs/images/` | `docs/built-in.md` and the README's Built in table are generated |
 | [`docs/internals`](docs/internals) | Conventions: [Effect services](docs/internals/effect-services.md), [web UI](docs/internals/web-ui.md) | |
 
 ## Never commit Epic-derived files
@@ -28,12 +30,14 @@ Unreal Engine content under the Unreal Engine EULA. Users install it on their ow
 - Nothing installed by `exh setup`, and nothing made from it, enters Git, a build, a test fixture
   or a commit message: no renders, screenshots of the character, GLBs or other exports, project
   files (`.exhuman`, `.humanoit`), goldens, converted tables or embedded data.
-- The one exception, decided by the owner: the README's pictures in [`docs/images/`](docs/images), a
-  dozen reviewed WebP renders and screenshots. Each is listed by name in `.gitignore` and by name
+- The one exception: the pictures of the README and `docs/` in [`docs/images/`](docs/images), at
+  most 12 reviewed WebP renders and screenshots. Each is listed by name in `.gitignore` and by name
   and SHA-256 in [`scripts/audit/readme-images.txt`](scripts/audit/readme-images.txt); the asset
-  audit fails on any other file there, on changed bytes and on a listed file that is missing. To
-  add or replace one, look at it at full size (no debug overlays, error banners, personal paths or
-  tokens), then update both lists in the same commit. Nothing else made from the assets qualifies.
+  audit fails on any other file there, on changed bytes and on a listed file that is missing, and
+  `vp run test:scripts` fails on a listed picture that neither the README nor a page in `docs/`
+  uses. To add or replace one, look at it at full size (no debug overlays, error banners, personal
+  paths or tokens), then update both lists in the same commit. Nothing else made from the assets
+  qualifies.
 - Goldens live in `~/.exhuman/goldens/<gpu-renderer-key>/`, test outputs in the OS temp folder or
   your own `EXH_HOME`, never in the checkout. Use synthetic fixtures for tests.
 - Never add an MCP or HTTP path that accepts publisher terms on the user's behalf.
@@ -62,7 +66,7 @@ commands, everything else is a task in [`vite.config.ts`](vite.config.ts), run w
 | `vp check` / `vp check --fix` | Oxfmt formatting, Oxlint (type-aware) over the exhuman code |
 | `vp run typecheck` | `tsc` in every package |
 | `vp run test` | All unit tests; engine tests use the assets when installed |
-| `vp run test:scripts` | Tests of the golden comparison, the GPU lock and the equivalence checker |
+| `vp run test:scripts` | Tests of the golden comparison, the GPU lock, the equivalence checker, the installer's checks, and the links and pictures of the README and `docs/` |
 | `vp run test:public` | Everything that runs without assets (what CI runs) |
 | `vp run test:exh` | CLI, daemon, MCP and web UI end to end; skips without assets or Chrome |
 | `vp run test:ui` | Only the web UI browser smoke test |
@@ -74,7 +78,7 @@ commands, everything else is a task in [`vite.config.ts`](vite.config.ts), run w
 | `vp run licenses:check` / `licenses:generate` | Check or regenerate the shipped dependency notices |
 | `vp run assets:audit` | Asset audit of the source and both builds (engine, web UI); `--source-only` skips the builds |
 | `vp run assets:snapshot` | Audit, then write a copy of the source without Git history to `output/source-*` for review |
-| `vp run readme:builtin` | Rewrite the README's Built in section from `exh catalog.list` (needs the assets and a daemon; `--check` compares) |
+| `vp run readme:builtin` | Rewrite `docs/built-in.md` and the README's Built in table from `exh catalog.list` (needs the assets and a daemon; `--check` compares) |
 | `vp run dev:env` | Write this checkout's `EXH_HOME` and assets folder to `.exh-home/env` |
 | `vp run exh <command>` | Run the CLI from the checkout |
 
@@ -106,9 +110,9 @@ Run these before every commit, in order:
 
 1. **`vp check`** and **`vp run typecheck`**: formatting, lint and types.
 2. **`vp run test:public`** (and `vp run test` when you have the assets). With assets, the engine
-   tests in [`known-failures.json`](packages/engine/test/support/known-failures.json) already failed
-   before the workspace restructure. The run fails on any other failure and on a listed test that
-   passes, so remove tests from the list when you fix them and never add one. Engine tests that read
+   tests in [`known-failures.json`](packages/engine/test/support/known-failures.json) are known
+   failures. The run fails on any other failure and on a listed test that passes, so remove tests
+   from the list when you fix them and never add one. Engine tests that read
    the assets must be detectable (their imports reach `src/epic/tables.ts`, or the file has a
    `// @needs-assets` line), so the suite stays green without them.
 3. **`vp run assets:audit --source-only`** (plus `vp run licenses:check` when dependencies or
@@ -184,10 +188,10 @@ body says why.
 ## Tests
 
 - **Engine** (`packages/engine/test`): `node:test`, run by
-  [`test/support/run.mjs`](packages/engine/test/support/run.mjs). We kept `node:test` instead of
-  moving 338 files to Vitest: the swap is not mechanical (104 `t.after` calls in 74 files, 42
-  `t.mock` in 20, subtests, `t.diagnostic`, `t.signal`, `t.plan` and 26 `skip` options), and it
-  would put a second runner's semantics under upstream tests. Use `skipWithoutAssets` from
+  [`test/support/run.mjs`](packages/engine/test/support/run.mjs). They stay on `node:test`, not
+  Vitest: moving the 338 files is not mechanical (104 `t.after` calls in 74 files, 42 `t.mock` in
+  20, subtests, `t.diagnostic`, `t.signal`, `t.plan` and 26 `skip` options), and it would put a
+  second runner's semantics under upstream tests. Use `skipWithoutAssets` from
   `test/support/assets.mjs` for a single asset-dependent test.
 - **Apps** (`apps/server/test`, tests next to the code in `apps/web/src`): Vitest through `vp test`
   (`import {describe, it, expect} from 'vite-plus/test'`). Unit tests must not need assets, Chrome
