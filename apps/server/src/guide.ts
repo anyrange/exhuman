@@ -77,7 +77,7 @@ changed with small before/after values. Each one is one undo step.
 ## Render
 
 - \`render --view front|back|left|right|three-quarter|face|face-three-quarter|face-left|
-  face-right|eyes|hands|feet|torso|top\` or \`--camera '{"position":[x,y,z],"target":[x,y,z]}'\`
+  face-right|face-back|eyes|hands|feet|torso|top\` or \`--camera '{"position":[x,y,z],"target":[x,y,z]}'\`
   (metres). \`--width/--height\` in pixels (default 768x1024), \`--transparent\`,
   \`--background '#ffffff'\`, \`--out path.png\` (default ~/.exhuman/renders/<session>/).
 - \`render.sheet --views front,three-quarter,face\` for a contact sheet.

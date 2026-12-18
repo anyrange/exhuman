@@ -93,6 +93,7 @@ export const NAMED_VIEWS = {
   'face-three-quarter': {view: 'threeQuarter', crop: 'head'},
   'face-left': {view: 'left', crop: 'head'},
   'face-right': {view: 'right', crop: 'head'},
+  'face-back': {view: 'back', crop: 'head'},
   eyes: {view: 'front', crop: 'eyes'},
   hands: {view: 'front', crop: 'handPair'},
   feet: {view: 'threeQuarter', crop: 'feet'},
