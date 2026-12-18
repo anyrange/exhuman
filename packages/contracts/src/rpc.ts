@@ -55,6 +55,10 @@ export type Attachment = typeof Attachment.Type
 
 export const InvokeResult = Schema.Struct({
   output: Schema.Unknown.annotate({description: "The command's encoded output"}),
+  outputMismatch: Schema.optionalKey(Schema.Boolean).annotate({
+    description:
+      'Set when the output did not match the contract. The command ran (and `change` says what it changed); `output` is then the plain JSON the daemon produced.',
+  }),
   change: Schema.optionalKey(ChangeSummary),
   attachments: Schema.Array(Attachment),
   ms: Schema.Finite.annotate({

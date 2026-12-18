@@ -15,11 +15,12 @@ import {
 } from '@exhuman/contracts'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
 import * as Layer from 'effect/Layer'
 import * as Predicate from 'effect/Predicate'
 import * as Schema from 'effect/Schema'
 import * as DaemonHost from './DaemonHost.ts'
-import {attempting, internal} from './errors.ts'
+import {attempting} from './errors.ts'
 import {decodeWire, jsonValue} from './wire.ts'
 
 export class Commands extends Context.Service<
@@ -60,6 +61,12 @@ const make = Effect.gen(function* () {
     Effect.sync(() => ({api: API_VERSION, commands: searchCommands(search).map(commandDescriptor)}) as const),
   )
 
+  /** Log, loudly, that a result does not fit the contract. */
+  const mismatch = (command: string, part: string, cause: unknown) =>
+    manager.log(
+      `rpc ${command}: the ${part} does not match the contract, so it is sent as the daemon made it. Fix the contract or the command. ${String(cause)}`,
+    )
+
   const invoke = Effect.fn('Commands.invoke')(function* (request: InvokeRequest) {
     const started = performance.now()
     const command = findCommand(request.command)
@@ -80,16 +87,20 @@ const make = Effect.gen(function* () {
     )
     const ms = performance.now() - started
     if (command === undefined) return yield* new InternalError({operation: request.command})
-    const mismatch = internal(manager, `${command.name} output`)
 
     const {output: plain, image} = takeImage(Predicate.isObject(raw) ? {...raw} : {result: raw})
     const {output, change} = command.journaled ? splitChange(plain) : {output: plain, change: undefined}
     if (command.name === 'run') output.results = withoutImages(output.results)
 
-    // Through the contract and back: what it does not declare is not sent, and a value it
-    // describes wrongly fails here, in the daemon, where it can be fixed.
-    const typed = yield* decodeWire(command.output)(output).pipe(Effect.mapError(mismatch))
-    const encoded = yield* Schema.encodeUnknownEffect(command.output)(typed).pipe(Effect.mapError(mismatch))
+    // Through the contract and back: what it does not declare is not sent. A value it describes
+    // wrongly must not turn a command that ran, and may have changed the character, into a failure
+    // (a client would run it again), so the plain output goes out instead, marked.
+    const checked = yield* Effect.exit(
+      decodeWire(command.output)(output).pipe(Effect.flatMap(Schema.encodeUnknownEffect(command.output))),
+    )
+    if (Exit.isFailure(checked)) mismatch(command.name, 'output', checked.cause)
+    const summary = change === undefined ? undefined : yield* Effect.exit(decodeChange(change))
+    if (summary !== undefined && Exit.isFailure(summary)) mismatch(command.name, 'change summary', summary.cause)
 
     const attachments: ReadonlyArray<Attachment> =
       image !== undefined && request.includeImage === true && returnsImage(command)
@@ -101,9 +112,11 @@ const make = Effect.gen(function* () {
             },
           ]
         : []
+    const matched = Exit.isSuccess(checked) && (summary === undefined || Exit.isSuccess(summary))
     return {
-      output: jsonValue(encoded),
-      ...(change === undefined ? {} : {change: yield* decodeChange(change).pipe(Effect.mapError(mismatch))}),
+      output: jsonValue(Exit.isSuccess(checked) ? checked.value : output),
+      ...(summary !== undefined && Exit.isSuccess(summary) ? {change: summary.value} : {}),
+      ...(matched ? {} : {outputMismatch: true}),
       attachments,
       ms,
     }
