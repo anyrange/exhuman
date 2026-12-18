@@ -1,17 +1,25 @@
-// The README without the assets: every relative link and anchor resolves, every picture is a
-// reviewed one with alt text, and the "Built in" section has the shape its generator writes. The
-// lists in that section come from the engine, which needs the assets; the integration suite
+// The README and the pages in docs/ without the assets: every relative link and anchor resolves,
+// every picture is a reviewed one with alt text, and the built-in lists have the shape their
+// generator writes. The lists come from the engine, which needs the assets; the integration suite
 // (`vp run test:exh`) checks them against `exh catalog.list`.
 import assert from 'node:assert/strict'
-import {existsSync, readFileSync, statSync} from 'node:fs'
+import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs'
 import {dirname, join, relative, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {test} from 'vite-plus/test'
 import {CATALOG_KINDS} from '../../packages/contracts/src/commands/state.ts'
-import {currentSection, KINDS, render, replaceSection, type Catalog} from '../readme/builtin.ts'
+import {currentSection, FULL, KINDS, render, replaceSection, summary, SUMMARY, type Catalog} from '../readme/builtin.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const readme = readFileSync(join(root, 'README.md'), 'utf8')
+const builtIn = readFileSync(join(root, 'docs/built-in.md'), 'utf8')
+/** The README and every Markdown page directly in docs/ (docs/internals has no pictures). */
+const pages = [
+  'README.md',
+  ...readdirSync(join(root, 'docs'))
+    .filter(name => name.endsWith('.md'))
+    .map(name => `docs/${name}`),
+]
 const listed = readFileSync(join(root, 'scripts/audit/readme-images.txt'), 'utf8')
   .split('\n')
   .map(line => line.trim())
@@ -50,46 +58,50 @@ function targets(text: string): Array<string> {
   ]
 }
 
-test('every relative link and anchor in the README resolves', () => {
+test('every relative link and anchor in the README and docs/ resolves', () => {
   const missing: Array<string> = []
-  for (const target of targets(readme)) {
-    if (/^(https?:|mailto:)/.test(target)) continue
-    const [path = '', anchor] = target.split('#')
-    const file = path ? resolve(root, decodeURIComponent(path)) : join(root, 'README.md')
-    if (!file.startsWith(root) || !existsSync(file)) {
-      missing.push(target)
-      continue
+  for (const page of pages) {
+    const here = join(root, page)
+    for (const target of targets(readFileSync(here, 'utf8'))) {
+      if (/^(https?:|mailto:)/.test(target)) continue
+      const [path = '', anchor] = target.split('#')
+      const file = path ? resolve(dirname(here), decodeURIComponent(path)) : here
+      if (!file.startsWith(root) || !existsSync(file)) {
+        missing.push(`${page}: ${target}`)
+        continue
+      }
+      if (anchor === undefined) continue
+      if (!file.endsWith('.md') || statSync(file).isDirectory()) continue
+      if (/^L\d+/.test(anchor)) continue
+      if (!anchors(readFileSync(file, 'utf8')).has(anchor)) missing.push(`${page}: ${target}`)
     }
-    if (anchor === undefined) continue
-    if (!file.endsWith('.md') || statSync(file).isDirectory()) continue
-    if (/^L\d+/.test(anchor)) continue
-    if (!anchors(readFileSync(file, 'utf8')).has(anchor)) missing.push(target)
   }
-  assert.deepEqual(missing, [], `README.md links that do not resolve: ${missing.join(', ')}`)
+  assert.deepEqual(missing, [], `links that do not resolve: ${missing.join(', ')}`)
 })
 
-test('every README picture is a listed, reviewed image with alt text, and every listed image is used', () => {
-  const body = prose(readme)
+test('every picture is a listed, reviewed image with alt text, and every listed image is used', () => {
   const used = new Set<string>()
   const problems: Array<string> = []
-  for (const [tag] of body.matchAll(/<img\b[^>]*>/g)) {
-    const src = /\ssrc="([^"]+)"/.exec(tag)?.[1] ?? ''
-    if (!/\salt="[^"]{8,}"/.test(tag)) problems.push(`no alt text: ${src}`)
-    used.add(src)
+  for (const page of pages) {
+    const body = prose(readFileSync(join(root, page), 'utf8'))
+    const sources: Array<string> = []
+    for (const [tag] of body.matchAll(/<img\b[^>]*>/g)) {
+      const src = /\ssrc="([^"]+)"/.exec(tag)?.[1] ?? ''
+      if (!/\salt="[^"]{8,}"/.test(tag)) problems.push(`${page}: no alt text: ${src}`)
+      sources.push(src)
+    }
+    for (const [, alt, src] of body.matchAll(/!\[([^\]]*)\]\(([^)\s]+)/g)) {
+      if ((alt ?? '').length < 8) problems.push(`${page}: no alt text: ${src}`)
+      sources.push(src ?? '')
+    }
+    for (const src of sources) {
+      if (/^https?:/.test(src)) continue
+      const name = relative(join(root, 'docs/images'), resolve(root, dirname(page), src))
+      if (dirname(name) !== '.' || !listed.includes(name)) problems.push(`${page}: not a listed image: ${src}`)
+      used.add(name)
+    }
   }
-  for (const [, alt, src] of body.matchAll(/!\[([^\]]*)\]\(([^)\s]+)/g)) {
-    if ((alt ?? '').length < 8) problems.push(`no alt text: ${src}`)
-    used.add(src ?? '')
-  }
-  for (const src of used) {
-    if (/^https?:/.test(src)) continue
-    // The project's own mark: a hand-drawn SVG tracked as source, with nothing of the character in it.
-    if (src === 'apps/web/public/favicon.svg') continue
-    const name = relative(join(root, 'docs/images'), resolve(root, src))
-    if (dirname(name) !== '.' || !listed.includes(name)) problems.push(`not a listed README image: ${src}`)
-  }
-  for (const name of listed)
-    if (!used.has(`docs/images/${name}`)) problems.push(`listed but not in the README: ${name}`)
+  for (const name of listed) if (!used.has(name)) problems.push(`listed but used nowhere: ${name}`)
   assert.deepEqual(problems, [])
 })
 
@@ -100,12 +112,16 @@ test('the README pictures are small', () => {
   assert.deepEqual(big, [])
 })
 
-test('the Built in section covers every catalog kind and has its generated shape', () => {
+test('the built-in lists cover every catalog kind and have their generated shape', () => {
   assert.deepEqual([...KINDS].sort(), [...CATALOG_KINDS].sort())
-  const section = currentSection(readme)
-  assert.ok(section, 'README.md has no Built in section between its markers')
-  assert.match(section, /^\| What \| Built in \(CLI id\) \|$/m)
-  assert.match(section, /<summary>All \d+ garments/)
+  const full = currentSection(builtIn, FULL)
+  assert.ok(full, 'docs/built-in.md has no lists between its markers')
+  assert.match(full, /^\| What \| Built in \(CLI id\) \|$/m)
+  assert.match(full, /<summary>All \d+ garments/)
+  const short = currentSection(readme, SUMMARY)
+  assert.ok(short, 'README.md has no Built in table between its markers')
+  assert.match(short, /^\| What \| Count \| For example \(CLI id\) \|$/m)
+  assert.match(short, /^\| Garments \| \d+ \| /m)
 })
 
 test('the Built in generator lists every row and replaces only its section', () => {
@@ -126,8 +142,15 @@ test('the Built in generator lists every row and replaces only its section', () 
   assert.match(section, /1 tone \(`0` light to `0` deep/)
   assert.match(section, /1 eye preset \(`1` to `1`/)
   assert.match(section, /1 finish: The finishes-one;/)
-  const page = `# Title\n\nbefore\n\n${currentSection(readme)}\n\nafter\n`
+  const page = `# Title\n\nbefore\n\n${currentSection(builtIn)}\n\nafter\n`
   const next = replaceSection(page, section)
   assert.equal(currentSection(next), section)
   assert.ok(next.startsWith('# Title\n\nbefore\n\n') && next.endsWith('\n\nafter\n'))
+  // The short table has its own markers, so writing one section leaves the other alone.
+  const short = summary(catalog as unknown as Catalog)
+  assert.match(short, /^\| Garments \| 3 \| The tee `tee`, The boots `boots`, The bow `bow` \|$/m)
+  assert.match(short, /^\| Hand and foot poses \| 2 \| /m)
+  const both = replaceSection(`${section}\n\n${SUMMARY.start}\n${SUMMARY.end}\n`, short, SUMMARY)
+  assert.equal(currentSection(both, SUMMARY), short)
+  assert.equal(currentSection(both, FULL), section)
 })

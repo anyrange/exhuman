@@ -1,0 +1,20 @@
+# exhuman docs
+
+## Use it
+
+- [Install](install.md): requirements, the installer, the character files, environment variables
+- [Your first character](first-character.md): six steps from a neutral body to an exported GLB
+- [Built in](built-in.md): every starting character, hairstyle, garment, pose and light mood
+- [Save and export](export.md): every export format, and the terms exports stay under
+- [CLI](cli.md): output, errors, sessions and step files
+- [MCP](mcp.md): the MCP server and its tools
+- [Web UI](web-ui.md): `exh ui` and what it shows
+- [Daemon API](../apps/server/API.md): the HTTP and WebSocket API under all three
+
+## Work on it
+
+- [How it works](architecture.md): the daemon, the engine hook, features, known limits and performance
+- [Development](development.md): commands, tests, pictures and the generated lists
+- [AGENTS.md](../AGENTS.md): the rules for working in this repository
+- [Effect services](internals/effect-services.md) and [web UI conventions](internals/web-ui.md)
+- [Benchmarks](../bench/RESULTS.md)

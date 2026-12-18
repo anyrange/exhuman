@@ -1,0 +1,75 @@
+# How it works
+
+```
+exh CLI ─┬─ HTTP 127.0.0.1:5880/v1/run ─┐            ┌─ Vite (backend mode, in-process) ── serves ~/.exhuman/assets
+exh mcp ─┘  (bearer token)              ├─ daemon ───┤
+web UI ───── WebSocket /v1/rpc ─────────┘            └─ headless Chrome (ANGLE/Metal) ── one page per session,
+             (cookie; ExhRpcs contract)                                                   running packages/engine
+```
+
+| Path | What it is |
+| --- | --- |
+| [`apps/server`](../apps/server) | `exh` CLI, daemon, MCP server and the command specs ([API](../apps/server/API.md)) |
+| [`apps/web`](../apps/web) | The web UI (React, Effect atoms), served by the daemon at `/` |
+| [`packages/engine`](../packages/engine) | The character engine, run headless in the daemon's page |
+| [`packages/setup`](../packages/setup) | Package catalog, verified downloads and the asset middlewares |
+| [`packages/contracts`](../packages/contracts) | Shared schemas and the `ExhRpcs` contract (Effect) |
+| [`bench`](../bench) | Benchmarks ([results](../bench/RESULTS.md)) |
+| [`scripts`](../scripts) | Golden checks, equivalence checker, licence and asset audits, the built-in lists generator |
+
+- **One spec per command** ([`apps/server/src/commands/`](../apps/server/src/commands)): a zod
+  input and output schema and an implementation. CLI flags and `--help`, `exh describe`, MCP tools
+  and HTTP and RPC validation all come from it.
+- **The daemon** ([`apps/server/src/daemon/`](../apps/server/src/daemon)) runs the engine through
+  Vite's dev server in backend mode and one Chrome with a browser context per session. Commands on
+  a session run one at a time. A crashed page reports `page_crashed` and reopens from its journal;
+  the daemon stays up. The CLI and MCP talk HTTP with a bearer token. The web UI talks Effect RPC
+  over the `/v1/rpc` WebSocket with a cookie.
+- **The engine hook** ([`packages/engine/src/automation/headless.ts`](../packages/engine/src/automation/headless.ts))
+  exposes `window.exhuman`. Commands call the functions the editor's panels call and wait on the
+  editor's own ready signals, never on clicks or sleeps. Under `?qa` it pins the clock and random
+  seeds, so renders repeat exactly.
+- **History**: every edit journals the full state before and after (about 20 KB of JSON). Undo,
+  redo and snapshot restore hand a stored state back to the editor and verify it. Sessions live in
+  `~/.exhuman/sessions/<name>/`.
+
+## Features
+
+| Area | Available | Not available (answers `unavailable`) |
+| --- | --- | --- |
+| Body | Presets, measurements with pins, fitted targets, regional detail, measurement report | Athletic muscle definition (library content) |
+| Face | Shape sliders, anatomy rows, expressions, gaze, eyes, skin tone and finish, makeup layers | |
+| Hair | Epic grooms and procedural cuts, colour and roots, groom settings, brows, lashes | Photo hair generation, strand brushes |
+| Clothing | Looks, garments and accessories, dye, fabrics, fit values | Cloth settling and baking |
+| Pose | Pose presets, joints, hand and foot poses, the installed clip (Idle) | Dance and Sitting clips |
+| Scene | Light moods and controls, backdrop, named views, crops and explicit cameras | |
+| Output | PNG renders and contact sheets, GLB, OBJ, CSV, texture maps, assembly ZIP, projects | Animation GLB (needs the interactive rig step) |
+| Sessions | Named sessions, undo and redo, snapshots and diffs, atomic step files, web UI | |
+
+Hand-drawn tools (sculpt markers, texture painting, 2D pattern editing) are interactive. Their
+results live in the state, so `state.set` can still write them.
+
+## Known limits
+
+- **Cloth does not settle.** Garments follow the body and the pose through their fit values, but
+  the cloth simulation that drapes and bakes them is unavailable headlessly. Loose pieces can look
+  stiff in strong poses.
+- **Body edits take 0.3–0.4 s.** Each body change re-solves the body against every pinned target,
+  so dragging a body slider in the web UI updates in steps.
+- **One animation clip.** Only Idle (45 s) is installed. Animation export needs a rig built in the
+  interactive editor.
+
+## Performance
+
+Preliminary numbers from `vp run bench` on an Apple M4 (Metal). [bench/RESULTS.md](../bench/RESULTS.md)
+has every table, what each number includes and how to run it again.
+
+| Operation | p50 |
+| --- | ---: |
+| Cold `exh session.open` (no daemon → ready session) | 3.6 s |
+| `session.open` with the daemon warm / resume a parked session | 2.7 s / 3.1 s |
+| Reads (`state.get`, `body.params`, `body.measure`) | 1–6 ms |
+| `body.set` / `face.set` / `hair.set` / `clothing.add` | 290–400 ms |
+| `render` 768×1024 / 2048×2048 PNG | 59 / 161 ms |
+| `export glb` (2048 textures) / `--resolution 1024` | 2.3 / 1.3 s |
+| Same cheap command over HTTP / MCP / a fresh CLI process | 2.5 / 6.6 / 174 ms |
