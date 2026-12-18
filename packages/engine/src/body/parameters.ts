@@ -1,4 +1,4 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
+import type {BodyAmounts} from '../types/B02.ts'
 import {angles} from './pose-data.ts'
 
 const rows = {
@@ -74,8 +74,8 @@ export const poses = Object.freeze({
   squat: 'Squat',
   reach: 'Reach',
 })
-export function normalized(values) {
-  const u = {}
+export function normalized(values: Readonly<Record<string, number>>): BodyAmounts {
+  const u: BodyAmounts = {}
   for (const {id, min, max, default: reset} of controls) {
     const value = values?.[id]
     u[id] = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : reset
@@ -84,7 +84,7 @@ export function normalized(values) {
   return u
 }
 
-export function configure(u, pose, p, id) {
+export function configure(u: BodyAmounts, pose: string, p: Float32Array, id: Float32Array): Float32Array {
   p.fill(0)
   id.fill(0)
   const F = u.frame,
@@ -151,20 +151,20 @@ export function configure(u, pose, p, id) {
         cushion,
     ),
   )
-  const opening = {
+  const opening: Record<string, number> = {
     a: Math.max(0, 0.84 * (room - 0.145)),
     relaxed: room,
     forward: room + 0.058,
     backward: room + 0.006,
     squat: Math.max(0, (room - 0.148) * 1.37),
   }
-  const arm = (right, left = right) => {
+  const arm = (right: string, left = right): void => {
     p.set(angles[right], 31)
     p.set(angles[left], 41)
     p[34] += opening[right] || 0
     p[44] += opening[left] || 0
   }
-  const legs = (right, left = right) => {
+  const legs = (right: string, left = right): void => {
     p.set(angles[right], 50)
     p.set(angles[left], 59)
   }

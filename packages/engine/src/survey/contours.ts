@@ -1,11 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
+import type {ContourWeights, SurfacePatch} from '../types/B02.ts'
 import {smooth} from '../math/mesh.ts'
 
 // In neutral model space, a given distance along the chest is not the same
 // as the distance out from the midline. Weight by both depth and breadth
 // to redistribute the anterior surface without widening the rib cage.
-const bell = (x, center, radius) => Math.exp(-(((x - center) / radius) ** 2))
-export function contourWeights(x, y, z) {
+const bell = (x: number, center: number, radius: number): number => Math.exp(-(((x - center) / radius) ** 2))
+export function contourWeights(x: number, y: number, z: number): ContourWeights {
   const front = smooth(0.006, 0.097, z)
   const rear = smooth(0.005, -0.067, z)
   const upper = front * bell(y, 1.245, 0.078)
@@ -44,7 +44,11 @@ export function contourWeights(x, y, z) {
     lumbar: rear * bell(y, 0.924, 0.07) * bell(x, 0.05, 0.094),
   }
 }
-export function shapeContours(pt, p, values) {
+export function shapeContours(
+  pt: Pick<SurfacePatch, 'i' | 'contours' | 'backOnly'>,
+  p: Float32Array,
+  values: Readonly<Record<string, number>>,
+): void {
   const {i, contours: w} = pt
   p[i + 2] += w.scapula * values.scapula
   p[i + 1] -= 0.46 * w.drop * values.scapula

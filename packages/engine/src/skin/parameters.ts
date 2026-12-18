@@ -1,7 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import {libraryItems} from '../../../setup/content-catalog.mjs'
+import type {SkinControl, SkinControlRow, SkinGroup, SkinSample, SkinSettings} from '../types/B07.ts'
+import type {Look} from '../types/state.ts'
 // One schema for the live material, older projects and both inspector layouts.
-const groups = {
+const groups: Record<string, SkinControlRow[]> = {
   'Library detail': [
     ['skinTileWidth', 'Tile width', 110, 'Width of the repeating skin sample.', 40, 210, 1, 'mm'],
     ['skinTileBump', 'Bump blend', 65, 'Blend the library bumps with the original pores.'],
@@ -162,7 +163,7 @@ const groups = {
     ['skinSpots', 'Larger spots', 4, 'Irregular patches of concentrated pigment.'],
   ],
 }
-export const skinGroups = Object.entries(groups).map(([name, list]) => ({
+export const skinGroups: SkinGroup[] = Object.entries(groups).map(([name, list]) => ({
   name,
   controls: list.map(([id, label, initial, tip, min = 0, max = 100, step = 1, unit = '%']) => ({
     id,
@@ -175,22 +176,22 @@ export const skinGroups = Object.entries(groups).map(([name, list]) => ({
     unit,
   })),
 }))
-export const skinControls = skinGroups.flatMap(g => g.controls)
-export const skinDefaults = Object.fromEntries(skinControls.map(c => [c.id, c.default]))
+export const skinControls: SkinControl[] = skinGroups.flatMap(g => g.controls)
+export const skinDefaults: SkinSettings = Object.fromEntries(skinControls.map(c => [c.id, c.default]))
 // Both relief choices use the same three files and share a GPU texture.
-export const skinSamples = new Map(
+export const skinSamples = new Map<string, SkinSample>(
   libraryItems
     .filter(item => item.kind === 'skin')
-    .flatMap(item => [
+    .flatMap((item): [string, SkinSample][] => [
       [item.id, {item, gray: false, label: item.title}],
       [item.id + '-gray', {item, gray: true, label: item.title + ' · Gray bumps'}],
     ]),
 )
-export const skinLibrary = {
+export const skinLibrary: Record<string, string> = {
   procedural: 'Procedural',
   ...Object.fromEntries(Array.from(skinSamples, ([id, {label}]) => [id, label])),
 }
-export function libraryId(id) {
+export function libraryId(id: unknown): string {
   if (id === undefined) return 'procedural'
   if (typeof id !== 'string' || !Object.hasOwn(skinLibrary, id)) throw Error('Unknown skin library item.')
   return id
@@ -213,7 +214,7 @@ export const tones = [
   '#332222',
   '#26191a',
 ]
-export const finishes = {
+export const finishes: Record<string, Record<string, number>> = {
   Natural: {},
   'Soft matte': {skinOil: 7, skinZone: 10, skinRoughness: 69, skinSpecular: 39, skinDry: 27, skinFuzz: 38},
   Dewy: {skinOil: 64, skinGloss: 55, skinDry: 3, skinRoughness: 42, skinZone: 46, skinSweat: 15},
@@ -253,16 +254,16 @@ export const views = [
   'Micro relief',
   'Detail fade',
 ]
-export function readSkin(look) {
-  const result = {}
+export function readSkin(look: Look): SkinSettings {
+  const result: SkinSettings = {}
   for (const c of skinControls) {
     const v = look[c.id]
-    result[c.id] = Number.isFinite(v) ? Math.max(c.min, Math.min(c.max, v)) : c.default
+    result[c.id] = Number.isFinite(v) ? Math.max(c.min, Math.min(c.max, v as number)) : c.default
     if (c.id === 'skinBodyTexture' || c.id === 'skinPatchSeed') result[c.id] = Math.round(result[c.id])
   }
   return result
 }
-export function applyFinish(look, key) {
+export function applyFinish(look: Look, key: string): void {
   // Leave the individual's underlying complexion and optical profile alone.
   for (const g of skinGroups)
     if (

@@ -1,8 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 // Humanoit v1. An aligned, compressed set of typed arrays. See scripts/body/pack.py.
+import type {MomentumArchive, ReadArchiveOptions} from '../types/B02.ts'
 const classes = {u8: Uint8Array, i16: Int16Array, u16: Uint16Array, u32: Uint32Array, f32: Float32Array}
 
-function unpack(buffer) {
+function unpack(buffer: ArrayBuffer): MomentumArchive {
   const view = new DataView(buffer)
   if (view.getUint32(0) !== 0x464d5231) throw new Error('Invalid body model header')
   const headerSize = view.getUint32(4, true)
@@ -15,7 +15,9 @@ function unpack(buffer) {
     jointNames: json.jointNames,
     parameterNames: json.parameterNames,
   })
-  for (const [name, [kind, offset, count]] of Object.entries(json.arrays)) {
+  for (const [name, [kind, offset, count]] of Object.entries(
+    json.arrays as Record<string, [kind: keyof typeof classes, offset: number, count: number]>,
+  )) {
     if (
       !Object.hasOwn(classes, kind) ||
       !Number.isSafeInteger(count) ||
@@ -39,11 +41,11 @@ function unpack(buffer) {
   return object
 }
 
-export async function readArchive({url, onProgress, signal, bytes} = {}) {
+export async function readArchive({url, onProgress, signal, bytes}: ReadArchiveOptions = {}): Promise<MomentumArchive> {
   onProgress?.(0)
-  let source
+  let source: ReadableStream<Uint8Array<ArrayBuffer>>
   if (bytes) {
-    source = new Response(bytes).body
+    source = new Response(bytes).body!
   } else {
     const response = await fetch(url ?? new URL('body/momentum.fmr', document.baseURI), {signal})
     if (!url && response.status === 404)
@@ -52,8 +54,8 @@ export async function readArchive({url, onProgress, signal, bytes} = {}) {
     const total = Number(response.headers.get('Content-Length')) || 42592437
     let seen = 0,
       prior = -1
-    source = response.body.pipeThrough(
-      new TransformStream({
+    source = response.body!.pipeThrough(
+      new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
         transform(chunk, ctrl) {
           seen += chunk.length
           const part = Math.min(90, Math.floor((90 * seen) / total))

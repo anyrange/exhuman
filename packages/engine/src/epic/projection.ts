@@ -1,6 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
-function ungroundedHeight(body, raw) {
-  const i = body.contours[0].vertex[0]
+import type {BodyTargets, EpicEngine, EpicSolveOptions, PoseId} from '../types/engine.ts'
+import type {EpicFrame, RestShape} from '../types/frame.ts'
+import type {NumericArray} from '../types/geometry.ts'
+import type {HeadSettings} from '../types/state.ts'
+import type {HeadPresetIndex, ProjectionEntry} from '../types/B01.ts'
+
+function ungroundedHeight(body: EpicEngine, raw: NumericArray): number {
+  const i = body.contours[0].vertex![0]
   let y = 0
   for (let j = body.basisOffsets[i]; j < body.basisOffsets[i + 1]; j++) {
     y = Math.fround(y + Math.fround(body.basis[3 * j + 1] * raw[body.basisIds[j]]))
@@ -14,18 +19,21 @@ function ungroundedHeight(body, raw) {
 // EvaluateState applies scale to both vertices and joint translations,
 // then optionally places the heel on the origin. One preset disables that
 // step, so undo the projection's heel adjustment for its two evaluations.
-export function projectedState(body, entry) {
-  const scale = entry.scale,
+export function projectedState(body: EpicEngine, entry: ProjectionEntry) {
+  const scale = entry.scale!,
     id = entry.faceId ?? 'ue:' + entry.name
   if (!(scale > 0 && Number.isFinite(scale))) throw Error('Invalid stored uniform scale.')
-  let previous, positions, joints
-  function evaluate(targets, pose, options) {
-    const projected = {}
+  let previous: RestShape | undefined, positions!: Float32Array, joints!: Float32Array
+  function evaluate(targets: BodyTargets, pose: PoseId, options: EpicSolveOptions): EpicFrame {
+    const projected: BodyTargets = {}
     for (const [key, value] of Object.entries(targets)) {
       if (!Number.isFinite(value)) continue
-      projected[key] = body.contours[key]?.type === 'Semantic' ? value : Math.fround(value / scale)
+      projected[key] = body.contours[key as `${number}`]?.type === 'Semantic' ? value : Math.fround(value / scale)
     }
-    const head = options.head ?? entry.head ?? (body.head?.nativePresets?.[id] ? {preset: id} : undefined)
+    const head =
+      options.head ??
+      entry.head ??
+      ((body.head as HeadPresetIndex | undefined)?.nativePresets?.[id] ? ({preset: id} as HeadSettings) : undefined)
     const m = body.evaluate(projected, pose, {...options, head})
     if (m.rest !== previous) {
       const y = entry.floor ? 0 : ungroundedHeight(body, m.raw)

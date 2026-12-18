@@ -1,15 +1,24 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {Vector3} from 'three'
 import {clamp} from '../math/mesh.ts'
 import {makeCage, settleCages, cageMotion} from './soft-body.ts'
+import type {EpicArchive} from '../types/engine.ts'
+import type {TissuePhysics, TissueSettings} from '../types/state.ts'
+import type {BreastPatch, Cage, CageBindingCache, SculptedRest} from '../types/B01.ts'
 
-function cage(surface, patch, settings, base, bindings) {
+function cage(
+  surface: Float32Array,
+  patch: BreastPatch,
+  settings: TissueSettings,
+  base: Float32Array,
+  bindings: CageBindingCache | undefined,
+): Cage {
   const {center, sign, side, points} = patch
   const controls = settings[side] || {},
-    cfg = settings.physics
+    cfg = settings.physics as TissuePhysics
   const apex = new Vector3().fromArray(surface, center)
   const foot = points.reduce((best, p) => (p.foldDistance < best.foldDistance ? p : best))
-  const depthAt = p => 0.89 * (p[center + 2] - p[foot.i + 2]) + 0.45 * sign * (p[center] - p[foot.i])
+  const depthAt = (p: Float32Array): number =>
+    0.89 * (p[center + 2] - p[foot.i + 2]) + 0.45 * sign * (p[center] - p[foot.i])
   const growth = depthAt(surface) - depthAt(base)
   const depth = clamp(0.027 + depthAt(surface), 0.031, 0.111)
   const span = clamp(Math.abs(base[center]), 0.064, 0.115)
@@ -44,13 +53,19 @@ function cage(surface, patch, settings, base, bindings) {
   )
 }
 
-export function settleBreasts(p, patches, settings, base, bindings) {
+export function settleBreasts(
+  p: Float32Array,
+  patches: BreastPatch[],
+  settings: TissueSettings,
+  base: Float32Array,
+  bindings: CageBindingCache | undefined,
+): Cage[] {
   return settleCages(
     p,
     patches.map(patch => cage(p, patch, settings, base, bindings)),
   )
 }
 
-export function breastMotion(body, rest) {
-  return cageMotion(body, rest, rest.breastCages, 'spine_04')
+export function breastMotion(body: Pick<EpicArchive, 'jointNames'>, rest: SculptedRest) {
+  return cageMotion(body, rest, rest.breastCages as Cage[] | null | undefined, 'spine_04')
 }

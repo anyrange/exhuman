@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 // Small additive anatomical refinements in the fitted bind pose. All weights
 // live in the original neutral coordinates and therefore survive reposing.
 import {shinGain, shinDisplacement} from './shin.ts'
@@ -7,6 +6,9 @@ import {applyDefinition} from './definition.ts'
 import {smooth, clamp, normals} from '../math/mesh.ts'
 import {tapeSamples, readMeasures} from './tapes.ts'
 import {silhouette} from './silhouette.ts'
+import type {EpicArchive} from '../types/engine.ts'
+import type {NumericArray} from '../types/geometry.ts'
+import type {SculptAmounts, SculptedRest} from '../types/B01.ts'
 export const localControls = [
   ['contour', 'Reference contour', 0, 100],
   ['shinDefinition', 'Shin definition', 0, 100],
@@ -23,7 +25,7 @@ export const localControls = [
   ['abdomen', 'Abdomen'],
   ['hands', 'Hand size'],
 ]
-const cubic = (values, x) => {
+const cubic = (values: NumericArray, x: number): number => {
   const i = Math.floor(x),
     u = x - i
   const a = values[i - 1] || 0,
@@ -32,7 +34,7 @@ const cubic = (values, x) => {
     d = values[i + 2] || 0
   return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (-a + 3 * b - 3 * c + d)))
 }
-export function legCoordinates(data) {
+export function legCoordinates(data: EpicArchive): Float32Array {
   // Find the medial axis of the neutral shin and thigh in 1 cm sections.
   const p = data.anchor,
     N = 82
@@ -64,20 +66,32 @@ export function legCoordinates(data) {
       a = rows[Math.floor(h)],
       b = rows[Math.ceil(h)]
     const u = h - Math.floor(h)
-    const t = k => a[k] * (1 - u) + b[k] * u
+    const t = (k: 'x0' | 'x1' | 'z0' | 'z1'): number => a[k] * (1 - u) + b[k] * u
     axis[j] = clamp((2 * Math.abs(p[i]) - t('x0') - t('x1')) / (t('x1') - t('x0')), -1, 1)
     axis[j + 1] = clamp((2 * p[i + 2] - t('z0') - t('z1')) / (t('z1') - t('z0')), -1, 1)
   }
   return axis
 }
-const bell = (v, c, w) => Math.exp(-(((v - c) / w) ** 2))
-export function createSculptor(data) {
+const bell = (v: number, c: number, w: number): number => Math.exp(-(((v - c) / w) ** 2))
+export function createSculptor(
+  data: EpicArchive,
+): (
+  rest: SculptedRest,
+  detail?: SculptAmounts,
+  testProfile?: NumericArray | null,
+  remeasure?: boolean,
+) => SculptedRest {
   const axis = legCoordinates(data),
     anchor = data.anchor
   const ids = ['foot_l', 'foot_r', 'hand_l', 'hand_r', 'head'].map(name => data.jointNames.indexOf(name) * 3)
   const factors = new Float32Array(data.vertexCount)
   for (let i = 0; i < factors.length; i++) factors[i] = cubic(silhouette, anchor[3 * i + 1] * 50)
-  return function refine(rest, detail = {}, testProfile = null, remeasure = true) {
+  return function refine(
+    rest: SculptedRest,
+    detail: SculptAmounts = {},
+    testProfile: NumericArray | null = null,
+    remeasure = true,
+  ): SculptedRest {
     if (!testProfile && !Object.values(detail).some(v => v)) return rest
     const p = rest.positions.slice(),
       joints = rest.joints.slice()
@@ -94,11 +108,11 @@ export function createSculptor(data) {
       abd = (detail.abdomen || 0) * 0.01
     const shin = shinGain(detail)
     const origin = rest.joints
-    function resize(a, i, side, k, w) {
+    function resize(a: Float32Array, i: number, side: number, k: number, w: number): void {
       let j = ids[k + side]
       for (let c = 0; c < 3; c++) a[i + c] += (a[i + c] - origin[j + c]) * w
     }
-    const foot = (a, i, side, mask) => {
+    const foot = (a: Float32Array, i: number, side: number, mask: number): void => {
       const j = ids[side]
       const z = a[i + 2] - origin[j + 2],
         x = a[i] - origin[j] - (side ? -1 : 1) * z * 0.15

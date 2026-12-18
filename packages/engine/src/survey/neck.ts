@@ -1,9 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
+import type {NumericArray} from '../types/geometry.ts'
+import type {NeckSectionRow} from '../types/B02.ts'
 import {smooth} from '../math/mesh.ts'
 
 // Profile offsets are in mm. Optional fifth entry sets the minimum. Each row names
 // the measurement whose pin disables its automatic adjustment.
-export const neckSections = [
+export const neckSections: NeckSectionRow[] = [
   ['throatTop', 'Under the jaw', 10, 10],
   ['throatBase', 'Lower throat', 12, 9],
   ['neckChest', 'Throat to collarbone', 14, 9],
@@ -20,11 +21,11 @@ export const neckSections = [
 // Smooth, overlapping cubic basis functions in template space. Moving
 // one section has a continuous slope through both adjacent sections.
 // Keep the deformation on the skin, clear of the jaw, arms and spine.
-function band(y, center, radius) {
+function band(y: number, center: number, radius: number): number {
   const t = Math.abs(y - center) / radius
   return t >= 2 ? 0 : t < 1 ? 1 - 1.5 * t * t + 0.75 * t * t * t : 0.25 * (2 - t) ** 3
 }
-export function shapeNeck(anchor, p, config) {
+export function shapeNeck(anchor: NumericArray, p: Float32Array, config: Readonly<Record<string, number>>): void {
   const values = neckSections.map(([key, , limit, , min = -limit]) =>
     Math.max(min, Math.min(limit, Number(config[key]) || 0)),
   )
@@ -83,7 +84,7 @@ export const neckFitControls = [
   {id: 'width', label: 'Neck width', min: -18, max: 18, unit: '%'},
 ]
 
-export function checkNeckFit(fit) {
+export function checkNeckFit(fit: unknown): void {
   if (fit === undefined) return
   if (
     !fit ||

@@ -1,5 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
-export function updateHelpers(data, positions, joints, round = Number) {
+import type {EpicArchive} from '../types/engine.ts'
+import type {NumericArray} from '../types/geometry.ts'
+
+export function updateHelpers(
+  data: Pick<EpicArchive, 'dependent' | 'surface'>,
+  positions: NumericArray,
+  joints: Float32Array,
+  round: (x: number) => number = Number,
+): void {
   const prev = joints.slice()
   for (const [i, src] of data.dependent) {
     for (let c = 0; c < 3; c++) {
@@ -13,10 +20,12 @@ export function updateHelpers(data, positions, joints, round = Number) {
 
 // Evaluate every helper from the same incoming skeleton. This also lets
 // callers rebind in place after a surface edit without accumulating offsets.
-export function createBind(data) {
+export function createBind(
+  data: Pick<EpicArchive, 'vertexCount' | 'jointNames' | 'dependent' | 'surface'>,
+): (positions: NumericArray, joints: Float32Array) => void {
   const nv = 3 * data.vertexCount,
     nj = 3 * data.jointNames.length
-  return (positions, joints) => {
+  return (positions: NumericArray, joints: Float32Array) => {
     if (positions.length !== nv || joints.length !== nj) throw Error('Invalid bind dimensions')
     updateHelpers(data, positions, joints, Math.fround)
   }

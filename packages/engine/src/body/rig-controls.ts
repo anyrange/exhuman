@@ -1,8 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 // A single parameter may rotate multiple twist joints or translate several
 // vertebrae. Derive the mapping from the original sparse rig transformation.
+import type {MomentumArchive, RigControl} from '../types/B02.ts'
 const axes = ['tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'log2Scale']
-const ranges = [
+const ranges: [end: number, group: string][] = [
   [6, 'Root'],
   [24, 'Spine'],
   [30, 'Head and neck'],
@@ -19,12 +19,14 @@ const ranges = [
   [204, 'Left fingers'],
 ]
 
-export function describeRig(data) {
+export function describeRig(
+  data: Pick<MomentumArchive, 'parameterNames' | 'limits' | 'jointNames' | 'paramRow' | 'paramCol' | 'paramData'>,
+): readonly RigControl[] {
   const {parameterNames, limits, jointNames, paramRow, paramCol, paramData} = data
-  const out = parameterNames.map((name, index) => {
+  const out = parameterNames.map((name, index): RigControl => {
     const min = limits[2 * index],
       max = limits[2 * index + 1]
-    const group = ranges.find(([end]) => index < end)[1]
+    const group = ranges.find(([end]) => index < end)![1]
     const unit =
       index < 3 ? 'dm' : index < 130 || index === 151 ? 'rad' : index === 144 || index === 145 ? 'log2' : 'coefficient'
     return {index, name, group, unit, min, max, locked: min === max, targets: []}

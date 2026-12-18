@@ -1,4 +1,4 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
+import type {RGB, SkinSettings} from '../types/B07.ts'
 // Scott Prahl, OMLC (Gratzer/Kollias). Molar extinction, 400–700 nm by 10 nm.
 // https://omlc.org/spectra/hemoglobin/summary.html
 const oxy = [
@@ -14,13 +14,13 @@ const deoxy = [
 // Equal-energy illuminant. All distances below are in millimetres.
 const bands = oxy.map((o, i) => {
   const w = 400 + 10 * i
-  const bell = (m, a, b) => Math.exp(-0.5 * ((w - m) * (w < m ? a : b)) ** 2)
+  const bell = (m: number, a: number, b: number) => Math.exp(-0.5 * ((w - m) * (w < m ? a : b)) ** 2)
   const x = 1.056 * bell(599.8, 0.0264, 0.0323) + 0.362 * bell(442, 0.0624, 0.0374) - 0.065 * bell(501.1, 0.049, 0.0382)
   const y = 0.821 * bell(568.8, 0.0213, 0.0247) + 0.286 * bell(530.9, 0.0613, 0.0322)
   const z = 1.217 * bell(437, 0.0845, 0.0278) + 0.681 * bell(459, 0.0385, 0.0725)
   return {x, y, z, eu: 6.6e10 * w ** -3.33, ph: 2.9e14 * w ** -4.75, o, h: deoxy[i]}
 })
-function integrate(melanin, pheo, depth, blood, oxygen) {
+function integrate(melanin: number, pheo: number, depth: number, blood: number, oxygen: number): RGB {
   let X = 0,
     Y = 0,
     Z = 0
@@ -40,7 +40,7 @@ function integrate(melanin, pheo, depth, blood, oxygen) {
   ]
 }
 // Relative to the selected albedo, not an inverse fit of a person's anatomy.
-export function spectralGain(s, red) {
+export function spectralGain(s: SkinSettings, red: number): RGB {
   const m = 0.036 + 0.145 * (1 - red) ** 3
   const ref = integrate(m, 0.18, 0.08, 0.012, 0.76)
   const mel = s.skinMelanin / 100
@@ -60,5 +60,5 @@ export function spectralGain(s, red) {
   const ratio = rgb.map((v, i) => Math.log(Math.max(0.006, v / ref[i])))
   const mean = 0.27 * ratio[0] + 0.63 * ratio[1] + 0.1 * ratio[2]
   const chroma = 0.56 / (1 + 0.64 * Math.abs(mean))
-  return ratio.map((v, i) => Math.exp(mean + chroma * (v - mean) + tint[i]))
+  return ratio.map((v, i) => Math.exp(mean + chroma * (v - mean) + tint[i])) as RGB
 }

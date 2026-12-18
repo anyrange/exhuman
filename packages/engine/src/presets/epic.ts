@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {readRuntime} from '../epic/package-reader.ts'
 import {readIdentity} from '../epic/identity-files.ts'
 import {projectedState} from '../epic/projection.ts'
@@ -13,23 +12,69 @@ import {createPoser} from '../posing/index.ts'
 import {stanceSolver} from '../epic/stance.ts'
 import {digitAngles} from '../extremities/angles.ts'
 import {createFolds} from '../extremities/folds.ts'
+import type {
+  BodyTargets,
+  EpicArchive,
+  EpicContour,
+  EpicEngine,
+  FromFrameOptions,
+  HeadRuntime,
+  IdentityFile,
+  NodeFsSlice,
+  NodePathSlice,
+  NodeProbeGlobal,
+  PoseId,
+  PresetLibrary,
+} from '../types/engine.ts'
+import type {EpicFrame, HeadFrame, RawCoefficients, RestShape} from '../types/frame.ts'
+import type {NumericArray, SparseSkin} from '../types/geometry.ts'
+import type {CreatorRoot, HeadSettings} from '../types/state.ts'
+import type {
+  ActiveDonor,
+  BlendIdentity,
+  BlendMix,
+  BlendSourceRow,
+  BodyResiduals,
+  CaptureData,
+  CapturedIdentity,
+  CaptureDescription,
+  DonorWeight,
+  DragFields,
+  DragRender,
+  DragSample,
+  EpicEvaluateOptions,
+  EpicPoseOut,
+  HeadApply,
+  HeadPresetIndex,
+  MixOptions,
+  PresetEntry,
+  PresetReadOptions,
+  PreviewRig,
+  Reconstructed,
+  RegionMasks,
+  RegionRow,
+  RegionSelection,
+  ResidualFree,
+} from '../types/B01.ts'
 
-function check(ok, reason) {
+declare const window: unknown
+
+function check(ok: unknown, reason: string): asserts ok {
   if (!ok) throw new Error('Creator presets · ' + reason)
 }
-async function read(filename, {signal, directory} = {}) {
+async function read(filename: string, {signal, directory}: PresetReadOptions = {}): Promise<Uint8Array<ArrayBuffer>> {
   // Explicit offline index-building input stays outside the package API.
-  if (directory && typeof window === 'undefined' && globalThis.process?.versions?.node) {
+  if (directory && typeof window === 'undefined' && (globalThis as NodeProbeGlobal).process?.versions?.node) {
     const module = 'node:fs/promises',
       paths = 'node:path'
-    const {readFile} = await import(/* @vite-ignore */ module)
-    const {join} = await import(/* @vite-ignore */ paths)
+    const {readFile}: NodeFsSlice = await import(/* @vite-ignore */ module)
+    const {join}: NodePathSlice = await import(/* @vite-ignore */ paths)
     return new Uint8Array(await readFile(join(directory, filename), {signal}))
   }
   return readRuntime('presets/' + filename, {signal})
 }
 
-function compatible(body) {
+function compatible(body: EpicEngine): void {
   check(
     body?.engine === 'epic' &&
       body.vertexCount === 54412 &&
@@ -38,7 +83,7 @@ function compatible(body) {
     'A matching MetaHuman body rig is required.',
   )
 }
-function unpackSnapshot(bytes) {
+function unpackSnapshot(bytes: Uint8Array) {
   // Three position components per vertex, world-space joint transforms, the
   // full serialized GUI (including 136 pose channels) and 429 shape channels.
   const length = 54412 * 3 + 342 * 7 + 580 + 429
@@ -49,7 +94,7 @@ function unpackSnapshot(bytes) {
   const storage = new Float32Array(bytes.buffer, bytes.byteOffset + 4, length)
   check(storage.every(Number.isFinite), 'Non-finite snapshot values.')
   let i = 0
-  const take = n => storage.subarray(i, (i += n))
+  const take = (n: number): Float32Array => storage.subarray(i, (i += n))
   const positions = take(54412 * 3)
   const restJoints = Float32Array.from(take(342 * 3), v => v * 0.01)
   const restRotations = take(342 * 4),
@@ -61,18 +106,28 @@ function unpackSnapshot(bytes) {
 // Measurement targets use centimetres at the UI
 // boundary. The inverse fit runs before the stored uniform scale is applied.
 // Anatomical semantic axes have no units and never receive that factor.
-function savedTargets(body, entry) {
-  const active = {}
+function savedTargets(
+  // any: state/body.ts passes the epic root as its CreatorRoot view (types/state.ts), which has no contour array
+  body: any,
+  entry: {targets?: Record<string, number> | null; scale?: number},
+): BodyTargets {
+  const active: BodyTargets = {}
   for (const [key, target] of Object.entries(entry.targets ?? {})) {
-    const i = body.contours.findIndex(row => row.name === key || (key === 'Chest' && row.name === 'Bust'))
+    const i = body.contours.findIndex(
+      (row: EpicContour) => row.name === key || (key === 'Chest' && row.name === 'Bust'),
+    )
     check(i >= 0, 'Unknown archived measurement ' + key)
-    active[i] = body.contours[i].type === 'Semantic' ? target : Math.fround(target * entry.scale)
+    active[i] = body.contours[i].type === 'Semantic' ? target : Math.fround(target * entry.scale!)
   }
   return active
 }
 // Shared with the offline index builder to ensure that the measurements in
 // the picker are calculated through the identical browser evaluation path.
-export async function loadEpicPresetFile(body, entry, options = {}) {
+export async function loadEpicPresetFile(
+  body: EpicEngine,
+  entry: PresetEntry,
+  options: PresetReadOptions = {},
+): Promise<IdentityFile> {
   compatible(body)
   const {name, kind} = entry
   check(/^[a-zA-Z0-9_-]+$/.test(name) && ['preset', 'fixed'].includes(kind), 'Invalid preset identifier.')
@@ -80,9 +135,9 @@ export async function loadEpicPresetFile(body, entry, options = {}) {
     verified(name + '.bin', entry.size, entry.sha256, options),
     entry.deltaSize ? readDeltas(entry, options) : null,
   ])
-  let file, raw
+  let file, raw: Float32Array
   if (kind === 'fixed') {
-    file = await readIdentity(body, 'body', bytes)
+    file = await readIdentity(body as unknown as CreatorRoot, 'body', bytes)
     check(file.info.fixed === name, 'Incorrect compatibility body.')
     raw = Float32Array.from(body.fitter.fitter.toRaw(file.prior))
   } else {
@@ -139,7 +194,7 @@ export async function loadEpicPresetFile(body, entry, options = {}) {
   return loaded
 }
 
-export async function loadEpicPresets(body, options = {}) {
+export async function loadEpicPresets(body: EpicEngine, options: PresetReadOptions = {}): Promise<PresetLibrary> {
   compatible(body)
   const maskBytes = await read('regions-v1.bin', options)
   const unavailable = () => {
@@ -157,21 +212,21 @@ export async function loadEpicPresets(body, options = {}) {
 }
 
 // Blend masks retain the separate left and right weights at full precision.
-const blendStates = new WeakMap()
+const blendStates = new WeakMap<object, BodyResiduals>()
 const groupPatterns = {
   Torso: /^(back|gluteus|groin|pelvis|shoulders|spine_03|spine_04)$/,
   Arms: /^(bicep|elbow|forearm|hand|wrist)_[lr]$/,
   Legs: /^(calf|foot|knee|thigh)_[lr]$/,
   Neck: /^(neck_01|head)$/,
 }
-function readRegions(bytes) {
+function readRegions(bytes: Uint8Array): RegionMasks {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   check(v.getUint32(0) === 0x4d495831, 'Unsupported regional blend data.')
   const size = v.getUint32(4, true),
     n = v.getUint32(8, true),
     start = 12 + ((size + 3) & ~3)
   check(bytes.byteLength === start + 6 * n, 'Incomplete blend masks.')
-  const table = JSON.parse(new TextDecoder().decode(bytes.subarray(12, 12 + size)))
+  const table: Record<string, RegionRow> = JSON.parse(new TextDecoder().decode(bytes.subarray(12, 12 + size)))
   const weights = new Float32Array(bytes.buffer, bytes.byteOffset + start, n)
   const ids = new Uint16Array(bytes.buffer, bytes.byteOffset + start + n * 4, n)
   const keys = Object.keys(table)
@@ -182,13 +237,13 @@ function readRegions(bytes) {
   for (const row of Object.values(table)) {
     check(row.offset >= 0 && row.count > 0 && row.offset + row.count <= n, 'Invalid regional mask size.')
   }
-  function select(region, symmetry) {
-    const chosen = new Set()
+  function select(region: string | string[], symmetry: boolean): RegionSelection {
+    const chosen = new Set<string>()
     const names = Array.isArray(region) ? region : [region]
     if (names.includes('Whole')) return {regions: keys, global: true}
     for (const name of names) {
       if (Object.hasOwn(groupPatterns, name)) {
-        for (const part of keys) if (groupPatterns[name].test(part)) chosen.add(part)
+        for (const part of keys) if ((groupPatterns as Record<string, RegExp>)[name].test(part)) chosen.add(part)
       } else {
         check(Object.hasOwn(table, name), 'Unknown blend region ' + name)
         chosen.add(name)
@@ -200,7 +255,12 @@ function readRegions(bytes) {
   return {table, weights, ids, keys, select}
 }
 
-async function verified(filename, size, hash, options) {
+async function verified(
+  filename: string,
+  size: number | undefined,
+  hash: string | undefined,
+  options: PresetReadOptions,
+): Promise<Uint8Array<ArrayBuffer>> {
   const compressed = await read(filename, options)
   check(compressed.byteLength === size, 'Incomplete snapshot for ' + filename)
   if (globalThis.crypto?.subtle) {
@@ -210,9 +270,9 @@ async function verified(filename, size, hash, options) {
       'Incorrect archive for ' + filename,
     )
   }
-  return gunzipSync(compressed)
+  return gunzipSync(compressed) as Uint8Array<ArrayBuffer>
 }
-async function readDeltas(entry, options) {
+async function readDeltas(entry: PresetEntry, options: PresetReadOptions): Promise<BodyResiduals> {
   const bytes = await verified(entry.name + '.delta.bin', entry.deltaSize, entry.deltaSHA256, options)
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const n = 54412 * 3,
@@ -230,7 +290,7 @@ async function readDeltas(entry, options) {
     scale: entry.scale,
   }
 }
-function coreJoints(body, raw) {
+function coreJoints(body: EpicArchive, raw: NumericArray): Float32Array {
   const p = body.jointBase.slice()
   const n = raw.length - body.shapeCount
   for (let i = 0; i < p.length; i++) {
@@ -244,7 +304,11 @@ function coreJoints(body, raw) {
 // Fixed DNA and user-edited frames have no serialized PCA residual fields.
 // Invert the surface and joint evaluators in the model's centimetre space.
 // Static snapshots use their original offsets directly, avoiding inversion.
-function residuals(body, file) {
+function residuals(
+  // any: state/body.ts passes the epic root as its CreatorRoot view (types/state.ts), which has no archive arrays
+  body: any,
+  file: BlendIdentity,
+): BodyResiduals {
   let state = blendStates.get(file)
   if (state) return state
   check(
@@ -267,7 +331,12 @@ function residuals(body, file) {
   blendStates.set(file, state)
   return state
 }
-function withoutResidual(body, raw, offset) {
+function withoutResidual(
+  // any: state/body.ts passes the epic root as its CreatorRoot view (types/state.ts), which has no archive arrays
+  body: any,
+  raw: NumericArray,
+  offset: BodyResiduals,
+): ResidualFree {
   const {positions, restJoints} = reconstruct(body, raw, {
     ...offset,
     v: new Float32Array(offset.v.length),
@@ -275,7 +344,14 @@ function withoutResidual(body, raw, offset) {
   })
   return {restPositions: Float32Array.from(positions, v => v * 0.01), restJoints}
 }
-function reconstruct(body, raw, offset, positions = deform(body, raw), strength = 1) {
+function reconstruct(
+  // any: state/body.ts passes the epic root as its CreatorRoot view (types/state.ts), which has no archive arrays
+  body: any,
+  raw: NumericArray,
+  offset: BodyResiduals,
+  positions: Float32Array = deform(body, raw),
+  strength = 1,
+): Reconstructed {
   const joints = coreJoints(body, raw)
   for (let k = 0; k < positions.length; k++) positions[k] += strength * offset.v[k]
   for (let k = 0; k < offset.seam.length; k++) positions[k] += offset.seam[k]
@@ -297,10 +373,15 @@ function reconstruct(body, raw, offset, positions = deform(body, raw), strength 
   joints.fill(0, 0, 3)
   return {positions, restJoints: joints}
 }
-function copySkin(skin) {
+function copySkin(skin: SparseSkin): SparseSkin {
   return {offsets: skin.offsets.slice(), weights: skin.weights.slice(), jointIds: skin.jointIds.slice()}
 }
-function capture(body, description, data) {
+function capture(
+  // any: state/body.ts passes the epic root as its CreatorRoot view (types/state.ts), which has no solver
+  body: any,
+  description: CaptureDescription,
+  data: CaptureData,
+): CapturedIdentity {
   const {id, name, kind, faceId, scale, floor, head} = description
   const {raw, positions, restJoints, restRotations} = data
   const sourceRaw = Array.from(raw),
@@ -340,7 +421,11 @@ function capture(body, description, data) {
     },
   }
 }
-function fromFrame(body, m, {id = 'frame', name = id, faceId = null, head, scale = 1, floor} = {}) {
+function fromFrame(
+  body: EpicEngine,
+  m: EpicFrame,
+  {id = 'frame', name = id, faceId = null, head, scale = 1, floor}: FromFrameOptions = {},
+): IdentityFile {
   check(
     m?.restPositions?.length === 54412 * 3 &&
       m.restJoints?.length === 342 * 3 &&
@@ -349,7 +434,7 @@ function fromFrame(body, m, {id = 'frame', name = id, faceId = null, head, scale
       m.skin,
     'A complete fitted model is required to capture a frame.',
   )
-  const heel = body.contours[0].vertex[0] * 3 + 1
+  const heel = body.contours[0].vertex![0] * 3 + 1
   const desc = {
     id,
     name,
@@ -372,20 +457,21 @@ function fromFrame(body, m, {id = 'frame', name = id, faceId = null, head, scale
 // inverse solve on that mesh would be unnecessary, slow, and less precise.
 // Reuse the standard poser across slider updates and instantiate a separate
 // editable baseline only when the user changes the resulting shape.
-const previewRigs = new WeakMap()
-function previewRig(body) {
+const previewRigs = new WeakMap<EpicEngine, PreviewRig>()
+function previewRig(body: EpicEngine): PreviewRig {
   if (!previewRigs.has(body))
     previewRigs.set(body, {
+      // @ts-expect-error posing/index.ts (B04) is untyped: its inferred createPoser requires `corrections` and returns a narrower frame
       pose: stanceSolver(body, createPoser(body)),
       finish: createFolds(body),
     })
-  return previewRigs.get(body)
+  return previewRigs.get(body)!
 }
-function differs(value) {
+function differs(value: unknown): boolean {
   if (value && typeof value === 'object') return Object.values(value).some(differs)
   return !!value
 }
-function isBaseHead(head, source) {
+function isBaseHead(head: HeadSettings | undefined, source: {head?: HeadSettings; faceId?: string | null}): boolean {
   if (!head || head === source.head) return true
   if (source.head) return JSON.stringify(head) === JSON.stringify(source.head)
   if ((head.preset || 'neutral') !== (source.faceId || 'neutral')) return false
@@ -411,30 +497,34 @@ function isBaseHead(head, source) {
     'added',
     'removed',
   ]) {
-    if (differs(head[key])) return false
+    if (differs((head as Record<string, unknown>)[key])) return false
   }
-  return ['globalDelta', 'detailScale', 'scale'].every(key => (head[key] ?? 1) === 1)
+  return (['globalDelta', 'detailScale', 'scale'] as const).every(key => (head[key] ?? 1) === 1)
 }
 // The welded face belongs to the 54,412-vertex body. Eyes, teeth and lashes
 // have separate topology. Interpolate their template-frame positions as well,
 // otherwise a closed mouth can show the previous character's teeth.
-const faceMixtures = new WeakMap()
-const faceTemplates = new WeakMap()
-const attachmentKeys = ['anchor', 'teeth', 'eyeLeft', 'eyeRight', 'lashes']
-function template(body, preset) {
-  const head = body.head
+const faceMixtures = new WeakMap<object, Map<string, number>>()
+const faceTemplates = new WeakMap<HeadRuntime, Map<string, HeadFrame>>()
+const attachmentKeys = ['anchor', 'teeth', 'eyeLeft', 'eyeRight', 'lashes'] as const
+function template(body: EpicEngine, preset: string): HeadFrame {
+  const head = body.head!
   let cache = faceTemplates.get(head)
   if (!cache) {
     cache = new Map()
     faceTemplates.set(head, cache)
   }
-  if (!cache.has(preset)) cache.set(preset, head.apply({positions: body.anchor}, {preset}).head)
-  return cache.get(preset)
+  if (!cache.has(preset)) cache.set(preset, (head.apply as HeadApply)({positions: body.anchor}, {preset}).head)
+  return cache.get(preset)!
 }
-function mixture(file) {
+function mixture(file: {faceId?: string | null}): Map<string, number> {
   return faceMixtures.get(file) ?? new Map([[file.faceId ?? 'neutral', 1]])
 }
-function mixFaces(source, active, enabled) {
+function mixFaces(
+  source: {faceId?: string | null},
+  active: {file: {faceId?: string | null}; alpha: number}[],
+  enabled: boolean,
+): Map<string, number> {
   const out = new Map(mixture(source))
   if (!enabled) return out
   for (const {file, alpha} of active) {
@@ -444,13 +534,17 @@ function mixFaces(source, active, enabled) {
   for (const [key, w] of out) if (w === 0) out.delete(key)
   return out
 }
-function blendAttachments(body, desc, composition) {
-  let head, base, mixed
-  function values() {
+function blendAttachments(
+  body: EpicEngine,
+  desc: {faceId?: string | null},
+  composition: Map<string, number>,
+): (edited: HeadFrame | null | undefined) => HeadFrame | null | undefined {
+  let head: HeadRuntime | undefined, base!: HeadFrame, mixed!: HeadFrame
+  function values(): void {
     if (head === body.head) return
     head = body.head
     base = template(body, desc.faceId ?? 'neutral')
-    const parts = Array.from(composition, ([name, w]) => [template(body, name), w])
+    const parts = Array.from(composition, ([name, w]): [HeadFrame, number] => [template(body, name), w])
     if (parts.length === 1) {
       mixed = parts[0][0]
       return
@@ -465,7 +559,7 @@ function blendAttachments(body, desc, composition) {
       mixed[key] = dst
     }
   }
-  function attach(edited) {
+  function attach(edited: HeadFrame | null | undefined): HeadFrame | null | undefined {
     if (!body.head) return edited
     values()
     if (!edited || edited === base) return mixed
@@ -482,7 +576,12 @@ function blendAttachments(body, desc, composition) {
   }
   return attach
 }
-function blendFile(body, desc, data, composition) {
+function blendFile(
+  body: EpicEngine,
+  desc: CaptureDescription,
+  data: CaptureData & Reconstructed,
+  composition: Map<string, number>,
+): IdentityFile {
   const attach = blendAttachments(body, desc, composition)
   const {pose, finish} = previewRig(body)
   const {raw, positions: cm, restJoints: joints, restRotations: rotations} = data
@@ -500,12 +599,17 @@ function blendFile(body, desc, data, composition) {
   const globals = Float32Array.from(space.globalFor(raw))
   const rest = {x, raw, positions, joints, rotations, normals: n, samples, values, stature, globals}
   const skin = copySkin(pose(rest, 'a', {}).skin)
-  let regular
-  function evaluate(targets = {}, poseId = 'a', opts = {}) {
+  let regular: IdentityFile | undefined
+  function evaluate(targets: BodyTargets = {}, poseId: PoseId = 'a', opts: EpicEvaluateOptions = {}): EpicFrame {
     const {blend, prior, sourceRaw, ...options} = opts
     // The integration may forward the source's blend descriptor, raw basis
     // and prior. Applying them again would overwrite the new starting body.
-    const h = options.head ?? desc.head ?? (body.head?.nativePresets?.[faceId] ? {preset: faceId} : undefined)
+    const h =
+      options.head ??
+      desc.head ??
+      ((body.head as HeadPresetIndex | undefined)?.nativePresets?.[faceId!]
+        ? ({preset: faceId} as HeadSettings)
+        : undefined)
     const joined = !!(options.coupledFace && h && body.head?.direct)
     if (
       (regular && !joined && !options.bodyStateOnly) ||
@@ -520,17 +624,17 @@ function blendFile(body, desc, data, composition) {
       regular ??= capture(body, desc, {...data, skin})
       const frame = regular.evaluate(targets, poseId, options)
       if (frame.head?.coupled || options.bodyStateOnly) return frame
-      const head = attach(frame.head)
+      const head = attach(frame.head) as HeadFrame | undefined
       return {...frame, head, rest: {...frame.rest, head}}
     }
     // With no subsequent body edits we already have the exact reconstructed
     // surface. Avoid refitting a second identity on every pointer sample.
-    const projected = joined ? body.head.couple(rest, h, !!options.inspectTeeth, options.posePreview?.face) : rest
+    const projected = joined ? body.head!.couple(rest, h, !!options.inspectTeeth, options.posePreview?.face) : rest
     const head = joined
       ? projected.head
       : options.bodyStateOnly
         ? undefined
-        : attach(desc.head && body.head ? body.head.apply(rest, desc.head).head : null)
+        : attach(desc.head && body.head ? (body.head.apply as HeadApply)(rest, desc.head).head : null)
     const posed = options.digits
       ? {...options, angles: digitAngles(options.digits, options.angles, poseId, options.amount)}
       : options
@@ -593,16 +697,24 @@ function blendFile(body, desc, data, composition) {
 // selected controls. Evaluate each endpoint once, including joint-driven
 // surface displacement. Controls lerp in donor order, while authored
 // residuals add relative to the starting body (see mix below).
-function dragFields(body, masks, base, donors, op, mix, strength) {
+function dragFields(
+  body: EpicEngine,
+  masks: RegionMasks,
+  base: IdentityFile,
+  donors: IdentityFile[],
+  op: MixOptions,
+  mix: BlendMix,
+  strength: number,
+): DragFields {
   const {regions, global} = masks.select(op.region ?? 'Whole', op.symmetry ?? true)
-  const channels = []
+  const channels: number[] = []
   for (const name of regions) {
     const row = masks.table[name]
     if (op.type !== 'Skeleton') channels.push(...row.shape)
     if (op.type !== 'Shape') channels.push(...row.skeleton)
   }
   const original = residuals(body, base)
-  const fields = (raw, offset, points) => {
+  const fields = (raw: NumericArray, offset: BodyResiduals, points?: Float32Array): Float32Array => {
     const {positions, restJoints} = reconstruct(body, raw, {...offset, scale: 1}, points, strength)
     // Store both fields together so a single pass blends surface and bind.
     const out = new Float32Array(positions.length + restJoints.length)
@@ -615,7 +727,7 @@ function dragFields(body, masks, base, donors, op, mix, strength) {
   const endpoints = donors.map(file => {
     const raw = base.raw.slice()
     for (const i of channels) raw[i] = file.raw[i]
-    const {result} = mix(base, [{file, weight: 1}], op)
+    const {result} = mix(base, [{file, weight: 1}], op)!
     const points = deform(body, raw)
     const target = fields(raw, original, points.slice())
     const extra = fields(raw, result, points)
@@ -629,7 +741,7 @@ function dragFields(body, masks, base, donors, op, mix, strength) {
   })
   const f = Math.fround,
     out = new Float32Array(start.length)
-  function controls(sources) {
+  function controls(sources: DonorWeight[]): {raw: RawCoefficients; scale: number} {
     const raw = base.raw.slice()
     let scale = original.scale
     for (let k = 0; k < sources.length; k++) {
@@ -641,7 +753,7 @@ function dragFields(body, masks, base, donors, op, mix, strength) {
     }
     return {raw, scale}
   }
-  function sample(sources) {
+  function sample(sources: DonorWeight[]): DragSample {
     out.set(start)
     // Collapse the ordered lerps into scalar contributions before touching
     // the mesh. A later source attenuates earlier controls, not residuals.
@@ -663,9 +775,9 @@ function dragFields(body, masks, base, donors, op, mix, strength) {
 // A gesture owns its own fixed sculpt offsets. Reconstruct the actual regional
 // mix and pose it using the starting skin binding for this drag. The
 // settled soft tissue and the face tooling run again on the exact release.
-function dragPose(body, file, frame, strength) {
+function dragPose(body: EpicEngine, file: IdentityFile, frame: EpicFrame, strength: number): DragRender {
   const {pose, finish} = previewRig(body)
-  const delta = (a, b) => {
+  const delta = (a: NumericArray, b: NumericArray): Float32Array => {
     const out = new Float32Array(a.length)
     for (let i = 0; i < out.length; i++) out[i] = a[i] - b[i]
     return out
@@ -673,7 +785,7 @@ function dragPose(body, file, frame, strength) {
   const previewSkin = copySkin(frame.skin)
   // Body delta scales the authored residual, leaving the seam in place.
   // Remove that same baseline before measuring the fixed sculpt.
-  let reference = file
+  let reference: {restPositions: Float32Array; restJoints: Float32Array} = file
   if (strength !== 1) {
     const {positions, restJoints} = reconstruct(body, file.raw, residuals(body, file), undefined, strength)
     for (let i = 0; i < positions.length; i++) positions[i] *= 0.01
@@ -682,11 +794,12 @@ function dragPose(body, file, frame, strength) {
   const surface = delta(frame.restPositions, reference.restPositions)
   const bind = delta(frame.restJoints, reference.restJoints)
   const normal = new Float32Array(surface.length)
-  let settled
-  return ({raw, scale, positions, restJoints}, poseId, options) => {
+  let settled: Float32Array | undefined
+  return ({raw, scale, positions, restJoints}: DragSample, poseId: PoseId, options: EpicEvaluateOptions): EpicFrame => {
     const {digits, angles, amount, ground} = options
     const posed = digits ? {...options, angles: digitAngles(digits, angles, poseId, amount)} : options
-    const place = rest => finish(pose(rest, poseId, {...posed, previewSkin}), digits, {rest, ground})
+    const place = (rest: RestShape): EpicPoseOut =>
+      finish(pose(rest, poseId, {...posed, previewSkin}), digits, {rest, ground})
     // Measure once against the same poser, including its grounding and folds.
     settled ??= delta(frame.positions, place(frame.rest).positions)
     for (let i = 0; i < positions.length; i++) positions[i] = positions[i] * scale + surface[i]
@@ -713,12 +826,19 @@ function dragPose(body, file, frame, strength) {
 // regional drags. Bake each posed endpoint only when its sector is visited.
 // The shader normalizes interpolated normals. Release always runs the poser
 // again with the final correctives, binding and measured soft tissue.
-function posedTargets(body, donors, sample, controls, render, initial) {
-  const keys = ['positions', 'normals', 'joints', 'restPositions', 'restJoints']
-  const copy = frame => Object.fromEntries(keys.map(k => [k, frame[k].slice()]))
-  const targets = new Map()
-  let start, live
-  return (sources, poseId, options) => {
+function posedTargets(
+  body: EpicEngine,
+  donors: IdentityFile[],
+  sample: DragFields['sample'],
+  controls: DragFields['controls'],
+  render: DragRender,
+  initial: EpicFrame | null,
+) {
+  const keys = ['positions', 'normals', 'joints', 'restPositions', 'restJoints'] as const
+  const copy = (frame: EpicFrame) => Object.fromEntries(keys.map(k => [k, frame[k].slice()]))
+  const targets = new Map<IdentityFile, Record<string, Float32Array>>()
+  let start: Record<string, Float32Array> | undefined, live!: EpicFrame
+  return (sources: DonorWeight[], poseId: PoseId, options: EpicEvaluateOptions): EpicFrame => {
     if (!start) {
       const zero = initial ?? render(sample([]), poseId, options)
       start = copy(zero)
@@ -755,11 +875,11 @@ function posedTargets(body, donors, sample, controls, render, initial) {
   }
 }
 
-function blendEditor(body, masks) {
+function blendEditor(body: EpicEngine, masks: RegionMasks) {
   const {table, keys, select} = masks
-  function mix(source, sources, options) {
+  function mix(source: IdentityFile, sources: BlendSourceRow[], options: MixOptions) {
     const {type = 'Both', region = 'Whole', symmetry = true, sourceFrame} = options
-    const active = []
+    const active: ActiveDonor<IdentityFile>[] = []
     for (const row of sources) {
       const w = row?.weight
       if (w === undefined || w === null || w === 0) continue
@@ -781,26 +901,34 @@ function blendEditor(body, masks) {
       })
     const base = residuals(body, source)
     const result =
-      body.native?.blendRegions?.(masks, source, base, active, region, symmetry, type) ??
+      body.native?.blendRegions?.(masks, source, base, active, region as string, symmetry, type) ??
       blendFields(masks, source, base, active, selection, type)
     return {source, active, raw: result.raw, result, shape: type !== 'Skeleton', selection}
   }
-  function previewBlend(base, file, frame, donors, op, strength = 1) {
+  function previewBlend(
+    base: IdentityFile,
+    file: IdentityFile,
+    frame: EpicFrame,
+    donors: IdentityFile[],
+    op: MixOptions,
+    strength = 1,
+  ) {
     const {linear, sample, controls} = dragFields(body, masks, base, donors, op, mix, strength)
     const render = dragPose(body, file, frame, strength)
     // Scale changes and multi-source authored offsets require the full
     // field mix. Whole-body edits can also change stance and foot contact.
     if (linear && op.region !== 'Whole')
       return posedTargets(body, donors, sample, controls, render, file === base ? frame : null)
-    return (sources, poseId, options) => render(sample(sources), poseId, options)
+    return (sources: DonorWeight[], poseId: PoseId, options: EpicEvaluateOptions) =>
+      render(sample(sources), poseId, options)
   }
-  function blend(base, sources = [], options = {}) {
+  function blend(base: IdentityFile, sources: BlendSourceRow[] = [], options: MixOptions = {}): IdentityFile {
     const fields = mix(base, sources, options)
     if (!fields) return base
     const {source, active, raw, result, shape, selection} = fields
     // All 29 source body states carry the same neutral patch vector.
     // Their facial detail lives in the vertex deltas.
-    const data = reconstruct(body, raw, result)
+    const data: Reconstructed & Pick<CaptureData, 'zeroDelta'> = reconstruct(body, raw, result)
     data.zeroDelta = () => withoutResidual(body, raw, result)
     const description = {
       id: source.id,
@@ -821,7 +949,7 @@ function blendEditor(body, masks) {
     regions: keys,
     landmarks: Object.fromEntries(keys.map(k => [k, table[k].landmark ?? -1])),
     groups: ['Whole', ...Object.keys(groupPatterns)],
-    fromFrame: (m, opts) => fromFrame(body, m, opts),
+    fromFrame: (m: EpicFrame, opts?: FromFrameOptions) => fromFrame(body, m, opts),
     blend,
     previewBlend,
   }

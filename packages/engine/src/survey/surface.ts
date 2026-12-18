@@ -1,9 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
+import type {SurfaceBody, SurfaceControlRow, SurfacePatch} from '../types/B02.ts'
 import {fairTorso} from './fair.ts'
 import {contourWeights, shapeContours} from './contours.ts'
 import {smooth, topology} from '../math/mesh.ts'
 
-export const surfaceControls = [
+export const surfaceControls: SurfaceControlRow[] = [
   ['shoulderSlope', 'Shoulder slope', -10, 10],
   ['shoulderLine', 'Collar to shoulder', -8, 12],
   ['scapula', 'Shoulder blade contour', -12, 32],
@@ -30,14 +30,14 @@ export const surfaceControls = [
 
 // Neutral-space masks never move across the mesh as the pose or section
 // widths change. Use the two original tape endpoints to locate the bust.
-const cache = new WeakMap()
-function patches(data) {
-  if (cache.has(data)) return cache.get(data)
+const cache = new WeakMap<SurfaceBody, SurfacePatch[]>()
+function patches(data: SurfaceBody): SurfacePatch[] {
+  if (cache.has(data)) return cache.get(data)!
   const {anchor: a, vertexCount, triangles} = data
   const {neighbors, offsets} = topology(vertexCount, triangles)
-  const centers = data.contours[2].vertex.map(v => a[3 * v + 1])
+  const centers = data.contours[2].vertex!.map(v => a[3 * v + 1])
   const center = (centers[0] + centers[1]) / 2
-  const list = []
+  const list: SurfacePatch[] = []
   for (let v = 0; v < vertexCount; v++) {
     const i = v * 3,
       x = Math.abs(a[i]),
@@ -55,8 +55,8 @@ function patches(data) {
     const area = Math.max(slope, 0.56 * torso, 0.71 * shoulder, chest, 0.85 * seat, belly)
     if (!area && !(z < 0.02 && y > 1.26 && y < 1.49 && x < 0.21)) continue
     const weight = area * smooth(0.006, 0.045, Math.max(x, (y - 0.8) * 0.45))
-    const ids = [],
-      weights = []
+    const ids: number[] = [],
+      weights: number[] = []
     let sum = 0
     for (let j = offsets[v]; j < offsets[v + 1]; j++) {
       const k = 3 * neighbors[j]
@@ -89,10 +89,10 @@ function patches(data) {
 
 // Sculpt only the surface. No change to the fitted skeleton or pose.
 // Smoothing uses fixed neutral edge weights, independently per axis.
-export function refineSurface(data, p, settings) {
-  const values = {}
+export function refineSurface(data: SurfaceBody, p: Float32Array, settings: Readonly<Record<string, unknown>>): void {
+  const values: Record<string, number> = {}
   for (const [id, , min, max] of surfaceControls) {
-    const n = settings[id] ?? 0
+    const n = (settings[id] ?? 0) as number
     if (!Number.isFinite(n) || n < min || n > max) throw Error('Invalid surface control ' + id)
     values[id] = n * 0.001
   }

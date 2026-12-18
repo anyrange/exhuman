@@ -1,12 +1,16 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 // These masks live in model space and follow all poses. Hem distances use
 // smooth scalar coordinates so that interpolated pixels meet at a clean edge.
-export function smooth(a, b, x) {
+import type {NumericArray} from '../types/geometry.ts'
+import type {BodyLandmarks, MomentumArchive} from '../types/B02.ts'
+export function smooth(a: number, b: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
 
-export function makeRegions(data) {
+export function makeRegions(data: Pick<MomentumArchive, 'base' | 'weights' | 'jointIds' | 'baseIndex'>): {
+  map: Record<string, Float32Array>
+  regions: Record<string, Float32Array>
+} {
   const {base, weights, jointIds, baseIndex} = data
   const names = [
     'shirt',
@@ -80,9 +84,9 @@ export function makeRegions(data) {
   return {map, regions}
 }
 
-export function makeLandmarks(anchor) {
+export function makeLandmarks(anchor: NumericArray): BodyLandmarks {
   // Landmark indices address final render vertices, including UV splits.
-  const choose = (x, y, z) => {
+  const choose = (x: number, y: number, z: number): number => {
     let best = Infinity,
       hit = 0
     for (let i = 0; i < anchor.length; i += 3) {
@@ -105,12 +109,12 @@ export function makeLandmarks(anchor) {
     lowerLip: choose(0, 155.24, 14.2),
     sternum: choose(0, 132, 13),
     navel: choose(0, 105, 17),
-  }
+  } as BodyLandmarks
   for (const [side, sign] of [
     ['left', 1],
     ['right', -1],
-  ]) {
-    const point = (x, y, z) => choose(x * sign, y, z)
+  ] as const) {
+    const point = (x: number, y: number, z: number): number => choose(x * sign, y, z)
     result[side] = {
       eyeInner: point(1.84, 162.17, 11.74),
       eyeOuter: point(4.6, 162.25, 11.12),

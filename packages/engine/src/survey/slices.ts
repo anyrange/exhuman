@@ -1,24 +1,41 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
-export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-export const mul = (v, s) => [v[0] * s, v[1] * s, v[2] * s]
-export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-export const length = v => Math.sqrt(dot(v, v))
-export const unit = v => mul(v, 1 / Math.max(1e-10, length(v)))
-export const dist = (a, b) => length(sub(a, b))
-export const mid = (a, b) => mul(add(a, b), 0.5)
-export const point = (p, id) => [p[3 * id] * 1000, p[3 * id + 1] * 1000, p[3 * id + 2] * 1000]
-const X = [1, 0, 0],
-  Y = [0, 1, 0],
-  zero = [0, 0, 0]
-const registry = new WeakMap()
-export function sections(b) {
-  if (registry.has(b)) return registry.get(b)
+import type {NumericArray, Vec2, Vec3} from '../types/geometry.ts'
+import type {
+  SurveyBody,
+  SurveyFrame,
+  SurveyGroup,
+  SurveyGroupDraft,
+  SurveyGroups,
+  SurveySection,
+  SurveySectionField,
+} from '../types/B02.ts'
+export const add = (a: NumericArray, b: NumericArray): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+export const sub = (a: NumericArray, b: NumericArray): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+export const mul = (v: NumericArray, s: number): Vec3 => [v[0] * s, v[1] * s, v[2] * s]
+export const dot = (a: NumericArray, b: NumericArray): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+export const cross = (a: NumericArray, b: NumericArray): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+]
+export const length = (v: NumericArray): number => Math.sqrt(dot(v, v))
+export const unit = (v: NumericArray): Vec3 => mul(v, 1 / Math.max(1e-10, length(v)))
+export const dist = (a: NumericArray, b: NumericArray): number => length(sub(a, b))
+export const mid = (a: NumericArray, b: NumericArray): Vec3 => mul(add(a, b), 0.5)
+export const point = (p: NumericArray, id: number): Vec3 => [
+  p[3 * id] * 1000,
+  p[3 * id + 1] * 1000,
+  p[3 * id + 2] * 1000,
+]
+const X: Vec3 = [1, 0, 0],
+  Y: Vec3 = [0, 1, 0],
+  zero: Vec3 = [0, 0, 0]
+const registry = new WeakMap<SurveyBody, SurveyGroups>()
+export function sections(b: SurveyBody): SurveyGroups {
+  if (registry.has(b)) return registry.get(b)!
   const {anchor, triangles, jointIds, offsets, jointNames} = b
   const ids = ['torso', 'leg', 'foot', 'arm', 'hand', 'head']
   const n = anchor.length / 3
-  const result = Object.fromEntries(ids.map(k => [k, {vertices: [], edges: []}]))
+  const result: Record<string, SurveyGroupDraft> = Object.fromEntries(ids.map(k => [k, {vertices: [], edges: []}]))
   const flags = new Uint8Array(n)
   for (let i = 0; i < n; i++) {
     const x = anchor[3 * i],
@@ -36,7 +53,7 @@ export function sections(b) {
     for (let c = 0; c < f.length; c++)
       if (f[c]) {
         flags[i] |= 1 << c
-        result[ids[c]].vertices.push(i)
+        ;(result[ids[c]].vertices as number[]).push(i)
       }
   }
   for (let i = 0; i < triangles.length; i += 3) {
@@ -45,7 +62,7 @@ export function sections(b) {
         c = triangles[i + ((k + 1) % 3)]
       if (a >= c) continue
       const mask = flags[a] & flags[c]
-      for (let j = 0; j < ids.length; j++) if (mask & (1 << j)) result[ids[j]].edges.push(a, c)
+      for (let j = 0; j < ids.length; j++) if (mask & (1 << j)) (result[ids[j]].edges as number[]).push(a, c)
     }
   }
   for (const group of Object.values(result)) {
@@ -54,37 +71,43 @@ export function sections(b) {
     group.edges = Uint32Array.from(group.edges, i => remap[i])
     group.vertices = Uint32Array.from(group.vertices)
   }
-  registry.set(b, result)
-  return result
+  registry.set(b, result as SurveyGroups)
+  return result as SurveyGroups
 }
-function turn(a, b, c) {
+function turn(a: NumericArray, b: NumericArray, c: NumericArray): number {
   return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 }
-function profile(points, level) {
+function profile(points: Vec2[], level: number): SurveySection | null {
   if (points.length < 3) return null
   points.sort((a, b) => a[0] - b[0] || a[1] - b[1])
-  const hull = []
+  const hull: Vec2[] = []
   let lo = Infinity,
     hi = -Infinity
   for (const p of points) {
     if (p[1] < lo) lo = p[1]
     if (p[1] > hi) hi = p[1]
-    while (hull.length >= 2 && turn(hull.at(-2), hull.at(-1), p) <= 0) hull.pop()
+    while (hull.length >= 2 && turn(hull.at(-2)!, hull.at(-1)!, p) <= 0) hull.pop()
     hull.push(p)
   }
   const pivot = hull.length
   for (let k = points.length - 2; k >= 0; k--) {
     const p = points[k]
-    while (hull.length > pivot && turn(hull.at(-2), hull.at(-1), p) <= 0) hull.pop()
+    while (hull.length > pivot && turn(hull.at(-2)!, hull.at(-1)!, p) <= 0) hull.pop()
     hull.push(p)
   }
   let girth = 0
   for (let i = 1; i < hull.length; i++) girth += Math.hypot(hull[i][0] - hull[i - 1][0], hull[i][1] - hull[i - 1][1])
   const left = points[0][0],
-    right = points.at(-1)[0]
+    right = points.at(-1)![0]
   return {level, left, right, lo, hi, width: right - left, depth: hi - lo, girth, hull}
 }
-export function frame(group, p, origin = zero, n = Y, across = X) {
+export function frame(
+  group: SurveyGroup,
+  p: NumericArray,
+  origin: NumericArray = zero,
+  n: NumericArray = Y,
+  across: NumericArray = X,
+): SurveyFrame {
   const normal = unit(n),
     y = unit(cross(across, normal)),
     x = unit(cross(normal, y))
@@ -101,9 +124,9 @@ export function frame(group, p, origin = zero, n = Y, across = X) {
     v[i] = a * y[0] + b * y[1] + c * y[2]
     s[i] = a * normal[0] + b * normal[1] + c * normal[2]
   }
-  function sweep(levels) {
+  function sweep(levels: number[]): SurveySection[] {
     const order = [...levels].sort((a, b) => a - b)
-    const cuts = order.map(() => []),
+    const cuts = order.map((): Vec2[] => []),
       e = group.edges
     for (let k = 0; k < e.length; k += 2) {
       const a = e[k],
@@ -123,16 +146,16 @@ export function frame(group, p, origin = zero, n = Y, across = X) {
         cuts[i].push([u[a] + (u[b] - u[a]) * t, v[a] + (v[b] - v[a]) * t])
       }
     }
-    return cuts.map((pts, i) => profile(pts, order[i])).filter(Boolean)
+    return cuts.map((pts, i) => profile(pts, order[i])).filter(Boolean) as SurveySection[]
   }
-  function cut(level) {
+  function cut(level: number): SurveySection {
     return sweep([level])[0]
   }
-  function run(a, b, N = 24) {
+  function run(a: number, b: number, N = 24): SurveySection[] {
     return sweep(Array.from({length: N + 1}, (_, i) => a + ((b - a) * i) / N))
   }
   return {u, v, s, x, y, normal, sweep, cut, run}
 }
-export function extremum(rows, field, sign = 1) {
+export function extremum(rows: SurveySection[], field: SurveySectionField, sign = 1): SurveySection {
   return rows.reduce((a, b) => (sign * b[field] > sign * a[field] ? b : a))
 }

@@ -1,11 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import {readBodyTile} from '../epic/package-reader.ts'
 import * as T from 'three'
+import type {IUniform} from 'three'
+import type {BodyDetail, BodyDetailEntry, BodyTextureSlot} from '../types/B07.ts'
 
 // Share the private 2K body tile between the character and comparisons.
 // Keep the procedural material usable on installations without the skin pack.
-const tiles = new Map()
-async function load(index) {
+const tiles = new Map<number, BodyDetailEntry>()
+async function load(index: number): Promise<T.DataTexture> {
   const pixels = await readBodyTile(index)
   if (pixels.length !== 2048 * 2048 * 4) throw Error('Invalid body detail map')
   const texture = new T.DataTexture(pixels, 2048, 2048, T.RGBAFormat)
@@ -17,7 +18,7 @@ async function load(index) {
   texture.needsUpdate = true
   return texture
 }
-export async function acquireBodyDetail(index = 2) {
+export async function acquireBodyDetail(index = 2): Promise<BodyDetail | null> {
   if (!Number.isInteger(index) || index < 0 || index > 8) throw Error('Invalid body texture index')
   let entry = tiles.get(index)
   if (!entry) {
@@ -41,7 +42,7 @@ export async function acquireBodyDetail(index = 2) {
     release() {
       if (released) return
       released = true
-      if (--entry.owners === 0) {
+      if (--entry!.owners === 0) {
         tiles.delete(index)
         texture.dispose()
       }
@@ -51,12 +52,16 @@ export async function acquireBodyDetail(index = 2) {
 
 // Keep the previous tile visible until the new one is ready. A rapid
 // selection change or closing the viewport must never publish a stale map.
-export function bodyTextureSlot(initial, uniform, notify) {
-  let current = initial,
+export function bodyTextureSlot(
+  initial: BodyDetail,
+  uniform: IUniform<T.Texture | null>,
+  notify: (message: string) => void,
+): BodyTextureSlot {
+  let current: BodyDetail | null = initial,
     requested = initial.index,
     version = 0
   return {
-    async select(index) {
+    async select(index: number) {
       if (!current || index === requested) return
       requested = index
       const ticket = ++version

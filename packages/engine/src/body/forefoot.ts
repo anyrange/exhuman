@@ -1,8 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
 // Correct the continuous MHR forefoot cap in bind space. Toe axes terminate at
 // the medial-to-lateral toe break, with progressively shorter phalanges. Each
 // groove narrows the cap from both sides and recedes towards the metatarsal.
 // This preserves the original single watertight surface and all bone weights.
+import type {NumericArray} from '../types/geometry.ts'
 const breaks = [
   [18.86, 12.79, 0.089, 1.03, 0.445, 4.3],
   [20.48, 12.28, 0.178, 0.961, 0.412, 4.0],
@@ -16,15 +16,19 @@ const toes = [
   [22.68, 10.69, 0.32, 0.725, 1.1],
   [23.98, 9.04, 0.442, 0.69, 1.0],
 ]
-const sq = x => x * x
-function gate(x) {
+const sq = (x: number): number => x * x
+function gate(x: number): number {
   const v = Math.max(0, Math.min(1, x))
   return v * v * (3 - 2 * v)
 }
-export function makeForefoot(base) {
+export function makeForefoot(base: NumericArray): {
+  groove: Float32Array
+  nail: Float32Array
+  refine: (shape: Float32Array) => void
+} {
   const groove = new Float32Array(base.length / 3)
   const nail = new Float32Array(base.length / 3)
-  const corrections = []
+  const corrections: [i: number, dx: number, dy: number, dz: number][] = []
   for (let i = 0; i < base.length; i += 3) {
     const x = Math.abs(base[i]),
       y = base[i + 1],
@@ -59,7 +63,7 @@ export function makeForefoot(base) {
     }
     if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 1e-6) corrections.push([i, dx * Math.sign(base[i]), dy, dz])
   }
-  function refine(shape) {
+  function refine(shape: Float32Array): void {
     for (const [i, dx, dy, dz] of corrections) {
       shape[i] += dx
       shape[i + 1] += dy

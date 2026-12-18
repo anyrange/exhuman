@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {displacement, poseTorso, shapeTorso} from './torso.ts'
 import {updateHelpers} from './bind.ts'
 import {fitSections} from '../survey/sections.ts'
@@ -13,6 +12,10 @@ import {createSculptor} from './sculpt.ts'
 import {createShape} from './shape.ts'
 import {createPoser, loadPoseSkin, createBindCleanup} from '../posing/index.ts'
 import {normals} from '../math/mesh.ts'
+import type {BodyTargets, EpicEngine, HeadRuntime, NativeBody, PoseId, ProgressCallback} from '../types/engine.ts'
+import type {RestShape} from '../types/frame.ts'
+import type {NumericArray} from '../types/geometry.ts'
+import type {EpicEvaluateOptions, LoadEpicOptions, SculptedRest} from '../types/B01.ts'
 
 import {asianPreset} from '../survey/asian.ts'
 export const presets = Object.freeze({asian: asianPreset})
@@ -31,13 +34,14 @@ export const poses = {
   ...Object.fromEntries(Object.entries(templates).map(([id, v]) => [id, v.label])),
 }
 export const groups = bodyGroups
-export async function loadEpic(options = {}) {
+export async function loadEpic(options: LoadEpicOptions = {}): Promise<EpicEngine> {
   const [data, poseSkin] = await Promise.all([
     readEpic({...options, onProgress: f => options.onProgress?.(f * 0.8)}),
     options.poseSkin || (!options.bytes ? loadPoseSkin() : null),
   ])
   data.poseSkin = poseSkin
   const fitter = createShape(data),
+    // @ts-expect-error posing/index.ts (B04) is untyped: its inferred createPoser requires `corrections` and returns a narrower frame
     pose = stanceSolver(data, createPoser(data)),
     refine = createSculptor(data),
     clean = createBindCleanup(data)
@@ -46,17 +50,17 @@ export async function loadEpic(options = {}) {
   const solve = identityMixer(data, fitter, presets)
   const normal = new Float32Array(data.base.length)
   let key = '',
-    rest,
-    head,
-    loadingHead,
+    rest!: SculptedRest,
+    head: HeadRuntime | undefined,
+    loadingHead: Promise<HeadRuntime> | null | undefined,
     fitKey = '',
-    base,
+    base!: RestShape,
     anatomyKey = '',
-    anatomy,
-    digitKey,
-    digitRest
-  let native, loadingNative
-  async function enableReference() {
+    anatomy!: SculptedRest,
+    digitKey: string | undefined,
+    digitRest!: SculptedRest
+  let native: NativeBody | undefined, loadingNative: Promise<NativeBody> | null | undefined
+  async function enableReference(): Promise<NativeBody> {
     if (native) return native
     loadingNative ??= import('./native.ts')
       .then(mod => mod.createNativeBody(data, {shape: fitter, rangeFor: ranges}))
@@ -71,7 +75,7 @@ export async function loadEpic(options = {}) {
       })
     return loadingNative
   }
-  async function enableHead(config = {}) {
+  async function enableHead(config: {onProgress?: ProgressCallback} = {}): Promise<HeadRuntime> {
     if (head) return head
     loadingHead ??= import('../head/index.ts')
       .then(mod => mod.loadHead(data, config))
@@ -88,10 +92,10 @@ export async function loadEpic(options = {}) {
   }
   // Blending only needs the neutral fields of a Studio design. In particular
   // don't pose a donor into the live editor's reusable skin and vertex arrays.
-  function designRest(source, sourceRaw) {
+  function designRest(source: string, sourceRaw?: NumericArray | null): RestShape {
     return solve({}, {source, sourceRaw, reference: true, native})
   }
-  function evaluate(values, poseId = 'relaxed', options = {}) {
+  function evaluate(values: BodyTargets, poseId: PoseId = 'relaxed', options: EpicEvaluateOptions = {}) {
     const {reference = false} = options
     const identity = JSON.stringify([
       values,

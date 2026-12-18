@@ -1,9 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {normals} from '../math/mesh.ts'
 import {standardLens} from '../studio/optics.ts'
 import {createBind} from './bind.ts'
 import {createRegions} from './regions.ts'
 import {makeFitter} from './solve.ts'
+import type {EpicArchive} from '../types/engine.ts'
+import type {NumericArray} from '../types/geometry.ts'
 
 const f = Math.fround
 
@@ -12,8 +13,8 @@ function cameraSettings() {
   const half = defaults[3] / 2,
     radians = f(Math.PI / 180),
     degrees = f(180 / f(Math.PI))
-  const field = mm => (mm > 1e-8 ? f(2 * degrees * f(Math.atan(f(half / f(mm))))) : 0)
-  function focal(fov) {
+  const field = (mm: number): number => (mm > 1e-8 ? f(2 * degrees * f(Math.atan(f(half / f(mm))))) : 0)
+  function focal(fov: number): number {
     const angle = f((Math.max(0, Math.min(179, f(fov))) * radians) / 2)
     return f(half / Math.max(1e-8, f(Math.tan(angle))))
   }
@@ -22,7 +23,7 @@ function cameraSettings() {
 
 // The pad interpolates the two adjacent donors by angle. Marker size
 // changes only the central dead zone, which is one pixel at radius 150.
-function blendWeights(x, y, size = 1) {
+function blendWeights(x: number, y: number, size = 1): number[] {
   if (![x, y, size].every(Number.isFinite) || !(size > 0)) throw new RangeError('Invalid manipulator position')
   const weights = [0, 0, 0],
     radius = Math.hypot(x, y)
@@ -36,16 +37,16 @@ function blendWeights(x, y, size = 1) {
   return weights
 }
 
-const validControl = x => Number.isFinite(x) && Math.abs(x) < 500
-function archiveControls(b, fitter) {
+const validControl = (x: number): boolean => Number.isFinite(x) && Math.abs(x) < 500
+function archiveControls(b: EpicArchive, fitter: ReturnType<typeof makeFitter> | undefined) {
   const {globalCount: m, globalBasis: basis} = b,
     n = b.rawNames.length
-  function check(values, count) {
+  function check(values: Float32Array | number[], count: number): void {
     if (values.length !== count || !values.every(validControl)) throw Error('Incompatible body state control layout.')
   }
   // The saved local channels include independent left and right residuals.
   // Only the shared global projection is needed from the measurement fit.
-  function archiveGui(values) {
+  function archiveGui(values: Float32Array | number[]): Float32Array {
     check(values, n)
     fitter ??= makeFitter(b, [])
     const gui = new Float32Array(n + m)
@@ -58,7 +59,7 @@ function archiveControls(b, fitter) {
     }
     return gui
   }
-  function archiveRaw(values) {
+  function archiveRaw(values: Float32Array | number[]): Float32Array {
     check(values, n + m)
     const gui = values instanceof Float32Array ? values : Float32Array.from(values)
     const raw = gui.slice(0, n)
@@ -70,15 +71,15 @@ function archiveControls(b, fitter) {
   return {archiveGui, archiveRaw}
 }
 
-export function bodyExtras(b, fitter) {
-  function archiveNormals(lod, points, triangles) {
+export function bodyExtras(b: EpicArchive, fitter?: ReturnType<typeof makeFitter>) {
+  function archiveNormals(lod: number, points: NumericArray, triangles: NumericArray | null | undefined): Float32Array {
     if (
       ![0, 1, 2, 3].includes(lod) ||
       points.length !== [b.vertexCount, 13575, 4597, 1239][lod] * 3 ||
       (triangles?.length || 0) !== [0, 81438, 27570, 7422][lod]
     )
       throw Error('Incompatible body normals layout.')
-    return normals(points, lod ? triangles : b.triangles)
+    return normals(points, lod ? triangles! : b.triangles)
   }
   return {
     camera: cameraSettings(),

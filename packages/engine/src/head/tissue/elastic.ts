@@ -1,7 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
+import type {NumericArray} from '../../types/geometry.ts'
+import type {CorrectionPair, EnergyFunction, EquilibriumResult} from '../../types/B07.ts'
 // All positions in millimetres. Resistance is relative, not calibrated in Pa.
 // Six times the signed volume, with columns b-a, c-a, d-a.
-export function determinant(p, a, b, c, d) {
+export function determinant(p: NumericArray, a: number, b: number, c: number, d: number): number {
   const x = p[b] - p[a],
     y = p[b + 1] - p[a + 1],
     z = p[b + 2] - p[a + 2]
@@ -17,7 +18,7 @@ export function determinant(p, a, b, c, d) {
 // Each edge stores point offsets, rest length and stiffness. Each tetrahedron
 // stores four point offsets, reciprocal rest determinant and K * V0 / 2.
 // Derivatives of the determinant are oriented opposite-face area vectors.
-export function potential(p, g, edges, tets) {
+export function potential(p: NumericArray, g: Float64Array, edges: NumericArray, tets: NumericArray): number {
   let E = 0
   g.fill(0)
   for (let j = 0; j < edges.length; j += 4) {
@@ -87,18 +88,23 @@ export function potential(p, g, edges, tets) {
   return E
 }
 
-function dot(a, b) {
+function dot(a: NumericArray, b: NumericArray): number {
   let value = 0
   for (let i = 0; i < a.length; i++) value += a[i] * b[i]
   return value
 }
-function add(a, b, f) {
+function add(a: Float64Array, b: NumericArray, f: number): void {
   for (let i = 0; i < a.length; i++) a[i] += b[i] * f
 }
 
 // Jacobi approximation of the rest curvature. Thin skin cells have
 // much larger stiffness through their thickness than in the tangent plane.
-export function inverseDiagonal(p, edges, tets, sliding) {
+export function inverseDiagonal(
+  p: NumericArray,
+  edges: NumericArray,
+  tets: NumericArray,
+  sliding: number,
+): Float64Array {
   const diag = new Float64Array(p.length).fill(0.15)
   for (let j = 0; j < edges.length; j += 4) {
     const a = edges[j],
@@ -142,13 +148,13 @@ export function inverseDiagonal(p, edges, tets, sliding) {
 
 // Quasistatic L-BFGS with Armijo backtracking. Begin from the fitted rest
 // configuration on every call so reversing an edit cannot leave hysteresis.
-export function equilibrium(rest, diag, energy) {
+export function equilibrium(rest: Float64Array, diag: NumericArray, energy: EnergyFunction): EquilibriumResult {
   let p = rest.slice(),
     g = rest.slice(),
     next = rest.slice(),
     grad = rest.slice()
   const dir = rest.slice(),
-    history = []
+    history: CorrectionPair[] = []
   let E = energy(p, g),
     iterations = 0,
     scale = 0.5
@@ -164,7 +170,7 @@ export function equilibrium(rest, diag, energy) {
     for (const r of history) add(dir, r.step, r.alpha - dot(r.change, dir) / r.sy)
     const decrease = dot(g, dir)
     if (decrease <= 1e-8 * initial) break
-    let trial,
+    let trial: number,
       step = 1
     do {
       for (let i = 0; i < p.length; i++) next[i] = p[i] - step * dir[i]
@@ -173,7 +179,7 @@ export function equilibrium(rest, diag, energy) {
       step *= 0.5
     } while (step >= 1e-5)
     if (step < 1e-5) break
-    const h = history.length === 5 ? history.shift() : {step: rest.slice(), change: rest.slice()}
+    const h = (history.length === 5 ? history.shift() : {step: rest.slice(), change: rest.slice()}) as CorrectionPair
     for (let i = 0; i < p.length; i++) {
       h.step[i] = next[i] - p[i]
       h.change[i] = grad[i] - g[i]

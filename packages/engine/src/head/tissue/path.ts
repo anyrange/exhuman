@@ -1,10 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
+import type {CableMeasure, SurfaceCast} from '../../types/B07.ts'
 // A tension-only cable in the plane through its endpoints and the antero-
 // posterior axis. The upper convex hull gives the taut polyline over the
 // orbital rim. Differentiate contact height as well as planar interpolation
 // so tension follows the wrapping surface as the insertion moves.
 const steps = 24
-export function cable(front) {
+export function cable(front: SurfaceCast): CableMeasure {
   const height = new Float64Array(steps + 1),
     hull = new Uint8Array(steps + 1)
   const nx = height.slice(),
@@ -63,14 +63,14 @@ export function cable(front) {
       previous = vertical
     }
     if (!g) return length
-    if (length <= target) return 0
-    const force = stiffness * (length - target)
+    if (length <= target!) return 0
+    const force = stiffness! * (length - target!)
     g[a] += force * (derivative[0] - dx * planar)
     g[a + 1] += force * (derivative[1] - dy * planar)
     g[a + 2] += force * derivative[2]
     g[b] += force * (derivative[3] + dx * planar)
     g[b + 1] += force * (derivative[4] + dy * planar)
     g[b + 2] += force * previous
-    return 0.5 * force * (length - target)
+    return 0.5 * force * (length - target!)
   }
 }

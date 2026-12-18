@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 // Registration of the BodyParts3D atlas to the neutral head, in cage mm.
 // +x = subject left, +y superior, +z anterior. The pooled adult landmarks
 // from the 2023 T-table (doi:10.1007/s00414-023-03087-x, Table 3) are priors,
@@ -6,22 +5,24 @@
 import {skullAtlas, skullLandmarks as marks} from './atlas/index.ts'
 import {Triangle, Vector3} from 'three'
 import {HEAD, LEFT, RIGHT, LIDS} from '../archive.ts'
+import type {NumericArray} from '../../types/geometry.ts'
+import type {Globe, RegisteredSkull, SkullBones, SkullFit, SurfaceCast} from '../../types/B07.ts'
 
-let sourceAtlas
+let sourceAtlas: SkullBones | undefined
 const glabella = 5.5,
   nasion = 6,
   supra = 7,
   infra = 6.5,
   zygion = 7.5
-const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x))
-const mean = (l, r) => (l + r) / 2
+const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
+const mean = (l: number, r: number) => (l + r) / 2
 
 // Piecewise affine landmark map with positive diagonal derivatives. Preserve
 // the atlas eye sockets and the part boundaries shared between bones.
-function fit(rest) {
-  const coord = (i, k) => rest[3 * i + k] * 1000 - (k === 1 ? 1600 : 0)
-  const mid = (i, j, k) => mean(coord(i, k), coord(j, k))
-  const spread = (i, j) => (coord(i, 0) - coord(j, 0)) * 0.5
+function fit(rest: NumericArray): SkullFit {
+  const coord = (i: number, k: number) => rest[3 * i + k] * 1000 - (k === 1 ? 1600 : 0)
+  const mid = (i: number, j: number, k: number) => mean(coord(i, k), coord(j, k))
+  const spread = (i: number, j: number) => (coord(i, 0) - coord(j, 0)) * 0.5
   const x0 = mid(9921, 15919, 0)
   const xEye = mean(spread(5003, 1932), spread(22907, 19894))
   const eye = mean(marks.leftEye[0], -marks.rightEye[0])
@@ -46,7 +47,7 @@ function fit(rest) {
     ),
   )
   const y0 = yTop - top * sy
-  function point(x, y, z) {
+  function point(x: number, y: number, z: number) {
     const u = clamp(x, -eye, eye)
     return [x0 + inner * u + outer * (x - u), y0 + y * sy + Math.max(0, y - top) * (syForehead - sy), z0 + z * sz]
   }
@@ -58,7 +59,7 @@ function fit(rest) {
 // front surface or smearing tissue into an empty orbit.
 const R = 88,
   N = 2 * R + 1
-function project(x, y, z, center) {
+function project(x: number, y: number, z: number, center: number[]): number[] {
   x -= center[0]
   y -= center[1]
   z -= center[2]
@@ -66,7 +67,7 @@ function project(x, y, z, center) {
     scale = R / Math.max(0.01, r + z)
   return [R + scale * x, R + scale * y, r]
 }
-function envelope(positions, triangles, center) {
+function envelope(positions: NumericArray, triangles: NumericArray, center: number[]): Float32Array {
   const range = new Float32Array(N * N),
     chart = new Float32Array(positions.length)
   for (let i = 0; i < positions.length; i += 3) {
@@ -109,7 +110,12 @@ function envelope(positions, triangles, center) {
   return range
 }
 
-function registrationField(surface, bone, center, skin) {
+function registrationField(
+  surface: Float32Array,
+  bone: Float32Array,
+  center: number[],
+  skin: Float32Array,
+): (x: number, y: number, z: number) => number[] {
   // On the exterior envelope, solve a membrane-regularized radial offset
   // field with unilateral skin clearance. Decline deep cavity matches.
   const target = new Float32Array(N * N),
@@ -175,11 +181,11 @@ function registrationField(surface, bone, center, skin) {
 // Build a small XY index for front-facing skin-to-bone casts. The first
 // hit is exact on the registered triangles. A ray through a sinus or orbit
 // must never anchor a muscle to the posterior wall.
-function caster(bones) {
+function caster(bones: SkullBones): SurfaceCast {
   const size = 6,
     stride = 36
-  const index = Array.from({length: stride * stride}, () => [])
-  const bucket = x => Math.floor(x / size) + stride / 2
+  const index: number[][][] = Array.from({length: stride * stride}, () => [])
+  const bucket = (x: number) => Math.floor(x / size) + stride / 2
   for (const {positions: p, triangles: t} of Object.values(bones))
     for (let i = 0; i < t.length; i += 3) {
       const a = t[i] * 3,
@@ -227,7 +233,7 @@ function caster(bones) {
 // The rendered globe is larger than the atlas eye on some stylized heads.
 // Reserve its full neutral envelope. The narrower skin-only API used in
 // inspection estimates the centre from the lids and both canthi instead.
-function globe(rest, skin, first, end, ids) {
+function globe(rest: NumericArray, skin: Float32Array, first: number, end: number, ids: number[]): Globe {
   if (rest.length < 3 * end) {
     const [outside, inside, upper, lower] = ids
     return {
@@ -252,7 +258,7 @@ function globe(rest, skin, first, end, ids) {
     r = Math.max(r, Math.hypot(rest[i] * 1000 - x, rest[i + 1] * 1000 - 1600 - y, rest[i + 2] * 1000 - z))
   return {x, y, z, r, estimated: false}
 }
-function socket(p, i, eye) {
+function socket(p: Float32Array, i: number, eye: Globe): void {
   const x = p[i] - eye.x,
     y = p[i + 1] - eye.y,
     z = p[i + 2] - eye.z
@@ -270,7 +276,7 @@ function socket(p, i, eye) {
 // The chord of a coarse orbital triangle can still graze a moving globe
 // even when all three corners clear it. Check the whole triangle. Share any
 // correction as a smooth radial dilation across all bones at that socket.
-function clearChords(bones, eye) {
+function clearChords(bones: SkullBones, eye: Globe): void {
   const center = new Vector3(eye.x, eye.y, eye.z),
     nearest = new Vector3(),
     tri = new Triangle()
@@ -311,13 +317,13 @@ function clearChords(bones, eye) {
     }
 }
 
-export function registerSkull(rest, triangles = []) {
+export function registerSkull(rest: NumericArray, triangles: NumericArray = []): RegisteredSkull {
   const {point, center} = fit(rest)
   const skin = new Float32Array(HEAD * 3)
   for (let i = 0; i < skin.length; i++) skin[i] = rest[i] * 1000 - (i % 3 === 1 ? 1600 : 0)
   const surface = envelope(skin, triangles, center)
   const tops = new Float32Array(N * N),
-    bones = {}
+    bones: SkullBones = {}
   for (const [name, {positions: source, triangles: faces}] of Object.entries((sourceAtlas ??= skullAtlas()))) {
     const positions = new Float32Array(source.length)
     for (let i = 0; i < positions.length; i += 3) positions.set(point(source[i], source[i + 1], source[i + 2]), i)
@@ -338,7 +344,7 @@ export function registerSkull(rest, triangles = []) {
     }
   for (const eye of eyes) clearChords(bones, eye)
   const front = caster(bones)
-  const depth = (x, y, z) => {
+  const depth = (x: number, y: number, z: number) => {
     const hit = front(x, y)
     if (hit == null) return null
     // A ray through the eye can hit the posterior orbital wall. It is

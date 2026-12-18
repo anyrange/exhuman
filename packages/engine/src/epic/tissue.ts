@@ -1,13 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 // Stable Neo-Hookean XPBD, in metres, seconds, kg and Pa. Each linear
 // tetrahedron carries a pair of coupled constraints. Solving the 2x2
 // system together cancels the opposing forces at rest even on coarse cages.
 // Macklin & Müller, MIG 2021, equations 8, 12–15 and Algorithm 1.
 import {Vector3} from 'three'
-const vec = () => new Vector3()
-const vectors = n => Array.from({length: n}, vec)
+import type {TissueElement, TissueNode} from '../types/B01.ts'
+const vec = (): Vector3 => new Vector3()
+const vectors = (n: number): Vector3[] => Array.from({length: n}, vec)
 
-function element(nodes, ids) {
+function element(nodes: TissueNode[], ids: number[]): TissueElement {
   const [o, a, b, c] = ids.map(i => nodes[i].rest)
   const x = a.clone().sub(o),
     y = b.clone().sub(o),
@@ -24,8 +24,8 @@ function element(nodes, ids) {
   return {points, grad: [vec().sub(u).sub(v).sub(w), u, v, w], volume, ld: 0, lh: 0}
 }
 
-export function tissue(rest, indices, fixed) {
-  const nodes = rest.map((r, i) => ({
+export function tissue(rest: Vector3[], indices: number[][], fixed: number) {
+  const nodes = rest.map((r, i): TissueNode => ({
     rest: r,
     pos: r.clone(),
     old: r.clone(),
@@ -41,7 +41,7 @@ export function tissue(rest, indices, fixed) {
     d = vectors(4),
     h = vectors(4)
   // F = Ds Dm^-1. grad contains the barycentric shape gradients.
-  function gradient(e) {
+  function gradient(e: TissueElement): number {
     x.setScalar(0)
     y.setScalar(0)
     z.setScalar(0)
@@ -57,7 +57,7 @@ export function tissue(rest, indices, fixed) {
     w.crossVectors(x, y)
     return x.dot(u)
   }
-  function project(e, mu, bulk, dt) {
+  function project(e: TissueElement, mu: number, bulk: number, dt: number): void {
     const J = gradient(e)
     const D = Math.sqrt(x.lengthSq() + y.lengthSq() + z.lengthSq()) || 1e-12
     const ad = 1 / (mu * e.volume * dt * dt),
@@ -86,7 +86,7 @@ export function tissue(rest, indices, fixed) {
       if (p.inv) p.pos.addScaledVector(d[i], p.inv * dl).addScaledVector(h[i], p.inv * hl)
     }
   }
-  function step(dt, mu, iterations = 3) {
+  function step(dt: number, mu: number, iterations = 3): void {
     for (const e of elements) e.ld = e.lh = 0
     for (let pass = 0; pass < iterations; pass++) {
       for (let j = 0; j < elements.length; j++) {
@@ -97,7 +97,7 @@ export function tissue(rest, indices, fixed) {
   }
   // Local compressibility still allows a soft cage to lose volume as
   // a whole. Project its integrated volume with a single hard constraint.
-  function preserveVolume() {
+  function preserveVolume(): void {
     for (const p of nodes) p.volumeGrad.setScalar(0)
     let error = 0,
       denom = 0

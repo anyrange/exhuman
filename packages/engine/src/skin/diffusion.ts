@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import * as T from 'three'
 
 // d'Eon et al., GPU Gems 3 ch. 14, six radial Gaussians. After projection
@@ -15,12 +14,12 @@ const profile = [
 ]
 const width = 129,
   height = 65
-let pixels
-export function integrateProfile() {
+let pixels: Uint16Array | undefined
+export function integrateProfile(): Uint16Array {
   const data = new Uint16Array(width * height * 4)
   for (let j = 0; j < height; j++) {
     const curvature = 1.5 * (j / (height - 1)) ** 2
-    const samples = []
+    const samples: number[][] = []
     for (const [sigma, r, g, b] of profile) {
       for (let i = -32; i <= 32; i++) {
         const t = i / 8,
@@ -55,7 +54,7 @@ export function integrateProfile() {
   }
   return data
 }
-export function diffusionMap() {
+export function diffusionMap(): T.DataTexture {
   const texture = new T.DataTexture((pixels ??= integrateProfile()), width, height, T.RGBAFormat, T.HalfFloatType)
   texture.magFilter = texture.minFilter = T.LinearFilter
   texture.name = 'Skin diffusion • cosine × curvature'

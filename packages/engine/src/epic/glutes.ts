@@ -1,39 +1,44 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B01)
 import {Vector3} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
 import {regionSettings} from './breasts.ts'
 import {makeCage, settleCages} from './soft-body.ts'
+import type {EpicArchive} from '../types/engine.ts'
+import type {TissuePhysics, TissueSettings} from '../types/state.ts'
+import type {Cage, CageBindingCache, GlutePatch, SculptedRest, TissueControlRow} from '../types/B01.ts'
 
-export const gluteControls = [
-  ['size', 'Size', -30, 40, '%', 'Add depth and breadth around the existing centers.'],
-  ['projection', 'Projection', -16, 25, 'mm', 'Change rear depth without widening the hips.'],
-  ['roundness', 'Roundness', -100, 100, '%', 'Curve the middle of the side profile without widening the hips.'],
-  ['spread', 'Fullness position', -100, 100, '%', 'Transfer fullness from the center toward the outer hip.'],
-  ['turn', 'Lower arc', -100, 100, '%', 'Move the lower fullness outward independently of the upper half.'],
-  ['width', 'Hip width', -14, 14, 'mm', 'Change the outer silhouette on each side.'],
-  ['high', 'High hip', -12, 12, 'mm', 'Fill or taper the upper curve below the waist.'],
-  ['dip', 'Hip dip', -12, 12, 'mm', 'Blend the transition from the pelvis to the outer thigh.'],
-  ['upper', 'Upper fullness', -100, 100, '%', 'Shape the slope below the lower back.'],
-  ['lower', 'Lower fullness', -100, 100, '%', 'Shape the surface above the thigh.'],
-  ['lift', 'Lift', -15, 18, 'mm', 'Raise or lower the rear volume around its attachment.'],
-  ['transition', 'Inner thigh', 0, 12, 'mm', 'Taper the inside of each upper thigh under the fold.'],
-  ['adductor', 'Thigh fullness', 0, 16, 'mm', 'Fill the inner thigh below the hem while preserving the leg joints.'],
-  ['fold', 'Fold definition', -100, 100, '%', 'Sharpen or soften the inner crease into the thigh.'],
-  ['gravity', 'Gravity', -100, 100, '%', 'Change downward loading. Negative values give more support.'],
-].map(([id, label, min, max, unit, tip]) => ({id, label, min, max, unit, tip, step: unit === 'mm' ? 0.5 : 1}))
-export const gluteSettings = input => regionSettings(input, gluteControls)
-const bell = (v, width) => Math.exp(-((v / width) ** 2))
-const cache = new WeakMap()
+export const gluteControls = (
+  [
+    ['size', 'Size', -30, 40, '%', 'Add depth and breadth around the existing centers.'],
+    ['projection', 'Projection', -16, 25, 'mm', 'Change rear depth without widening the hips.'],
+    ['roundness', 'Roundness', -100, 100, '%', 'Curve the middle of the side profile without widening the hips.'],
+    ['spread', 'Fullness position', -100, 100, '%', 'Transfer fullness from the center toward the outer hip.'],
+    ['turn', 'Lower arc', -100, 100, '%', 'Move the lower fullness outward independently of the upper half.'],
+    ['width', 'Hip width', -14, 14, 'mm', 'Change the outer silhouette on each side.'],
+    ['high', 'High hip', -12, 12, 'mm', 'Fill or taper the upper curve below the waist.'],
+    ['dip', 'Hip dip', -12, 12, 'mm', 'Blend the transition from the pelvis to the outer thigh.'],
+    ['upper', 'Upper fullness', -100, 100, '%', 'Shape the slope below the lower back.'],
+    ['lower', 'Lower fullness', -100, 100, '%', 'Shape the surface above the thigh.'],
+    ['lift', 'Lift', -15, 18, 'mm', 'Raise or lower the rear volume around its attachment.'],
+    ['transition', 'Inner thigh', 0, 12, 'mm', 'Taper the inside of each upper thigh under the fold.'],
+    ['adductor', 'Thigh fullness', 0, 16, 'mm', 'Fill the inner thigh below the hem while preserving the leg joints.'],
+    ['fold', 'Fold definition', -100, 100, '%', 'Sharpen or soften the inner crease into the thigh.'],
+    ['gravity', 'Gravity', -100, 100, '%', 'Change downward loading. Negative values give more support.'],
+  ] as TissueControlRow[]
+).map(([id, label, min, max, unit, tip]) => ({id, label, min, max, unit, tip, step: unit === 'mm' ? 0.5 : 1}))
+export const gluteSettings = (input: TissueSettings | null | undefined): TissueSettings | null =>
+  regionSettings(input, gluteControls)
+const bell = (v: number, width: number): number => Math.exp(-((v / width) ** 2))
+const cache = new WeakMap<EpicArchive, GlutePatch[]>()
 
 // Material coordinates on the unposed mesh. The lower attachment runs
 // down and out, then fades before reaching the side of the thigh.
-function patches(body) {
-  if (cache.has(body)) return cache.get(body)
+function patches(body: EpicArchive): GlutePatch[] {
+  if (cache.has(body)) return cache.get(body)!
   const a = body.anchor
-  const result = [1, -1].map(sign => {
+  const result = [1, -1].map<GlutePatch>(sign => {
     const points = [],
       mobile = []
-    let center,
+    let center!: number,
       best = Infinity
     for (let i = 0; i < a.length; i += 3) {
       const x = sign * a[i] * 1000,
@@ -90,8 +95,14 @@ function patches(body) {
   return result
 }
 
-function gluteCage(p, base, {sign, side, center, mobile}, settings, bindings) {
-  const cfg = settings.physics,
+function gluteCage(
+  p: Float32Array,
+  base: Float32Array,
+  {sign, side, center, mobile}: GlutePatch,
+  settings: TissueSettings,
+  bindings: CageBindingCache | undefined,
+): Cage {
+  const cfg = settings.physics as TissuePhysics,
     edit = settings[side] || {}
   const apex = new Vector3().fromArray(p, center)
   const normal = new Vector3(0.22 * sign, 0, -0.975).normalize()
@@ -120,7 +131,12 @@ function gluteCage(p, base, {sign, side, center, mobile}, settings, bindings) {
   )
 }
 
-export function shapeGlutes(body, rest, input, bindings) {
+export function shapeGlutes(
+  body: EpicArchive,
+  rest: SculptedRest,
+  input: TissueSettings | null | undefined,
+  bindings?: CageBindingCache,
+): SculptedRest {
   const settings = gluteSettings(input)
   if (!settings) return rest
   const physics = settings.physics && settings.physics.enabled !== false
