@@ -17,10 +17,15 @@ export interface BackendSources {
 
 export const defaultSocketUrl = (origin: string) => `${origin.replace(/^http/, 'ws')}/v1/rpc`
 
+/**
+ * Which daemon the page talks to. The query string only counts in development: a built page, served
+ * by the daemon to a person, always talks to the daemon that served it, or to the one it was built
+ * for, and never to the fake.
+ */
 export const resolveBackend = ({search, origin, env, dev}: BackendSources): Backend => {
-  const params = new URLSearchParams(search)
+  const params = dev ? new URLSearchParams(search) : new URLSearchParams()
   const backend = params.get('backend') ?? env.backend ?? (dev ? 'fake' : 'socket')
-  if (backend === 'fake') return {_tag: 'fake'}
+  if (dev && backend === 'fake') return {_tag: 'fake'}
   const serialization = (params.get('serialization') ?? env.serialization) === 'binary' ? 'binary' : 'json'
   return {
     _tag: 'socket',

@@ -4,6 +4,7 @@ import {tanstackRouter} from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
 import {defineConfig, type Plugin} from 'vite-plus'
 import {daemonProxy} from './vite/daemon'
+import {noFakeInBuild} from './vite/noFake'
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
@@ -26,6 +27,7 @@ export default defineConfig(({command, mode}) => ({
     react(),
     tailwindcss(),
     escapeNul,
+    noFakeInBuild,
     mode === 'daemon' ? daemonProxy() : undefined,
   ],
   resolve: {
@@ -65,7 +67,7 @@ export default defineConfig(({command, mode}) => ({
     },
   },
   test: {
-    include: ['src/**/*.test.{ts,tsx}', 'test/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'test/**/*.test.{ts,tsx}', 'vite/**/*.test.ts'],
     environment: 'node',
   },
 }))

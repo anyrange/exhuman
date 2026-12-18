@@ -25,10 +25,14 @@ export const configuredBackend = (): Backend =>
     dev: import.meta.env.DEV,
   })
 
-export const layerFor = (backend: Backend): Layer.Layer<ExhClient> =>
-  backend._tag === 'fake'
+export const layerFor = (backend: Backend): Layer.Layer<ExhClient> => {
+  if (backend._tag === 'socket') return layerSocket(backend)
+  // resolveBackend picks the fake only in development. DEV is a constant in a build, so the fake
+  // and its import are left out of it.
+  return import.meta.env.DEV
     ? Layer.unwrap(Effect.promise(() => import('~/fake/layer')).pipe(Effect.map(module => module.layerBrowser)))
-    : layerSocket(backend)
+    : Layer.effect(ExhClient, Effect.die(new globalThis.Error('The fake daemon is only in development builds.')))
+}
 
 export const BACKEND = configuredBackend()
 

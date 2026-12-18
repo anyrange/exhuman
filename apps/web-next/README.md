@@ -43,12 +43,13 @@ The backend is chosen once, at load:
 
 | Setting       | Query string                 | Build variable           | Default                                            |
 | ------------- | ---------------------------- | ------------------------ | -------------------------------------------------- |
-| Backend       | `?backend=fake` or `=socket` | `VITE_EXH_BACKEND`       | `fake` in `dev`, `socket` in `dev:daemon` and builds |
+| Backend       | `?backend=fake` or `=socket` | `VITE_EXH_BACKEND`       | `fake` in `dev`, `socket` in `dev:daemon`; builds: always `socket` |
 | WebSocket URL | `?rpc=ws://host:port/v1/rpc` | `VITE_EXH_RPC_URL`       | `ws(s)://<page origin>/v1/rpc`                     |
 | Encoding      | `?serialization=binary`      | `VITE_EXH_SERIALIZATION` | `json`                                             |
 
-The query string wins over the build variable. `src/rpc/ExhClient.ts` owns the connection; nothing
-else opens one.
+The query string counts only under `vp dev`, where it wins over the build variable. A build ignores
+it and never contains the fake: `vite/noFake.ts` fails the build if a module of `src/fake` gets in.
+`src/rpc/ExhClient.ts` owns the connection; nothing else opens one.
 
 The Clothing library draws each garment. To show pictures instead, build with `VITE_EXH_THUMBS_URL`
 set to a folder of `<garment id>.webp` files (`<type>.webp` for garments without a slot). A picture
