@@ -16,7 +16,7 @@ const sources = [
   'packages/engine/src',
   'packages/engine/public',
   'packages/engine/editor.html',
-  'packages/engine/vite.config.js',
+  'packages/engine/vite.engine.js',
   'packages/engine/package.json',
   'packages/setup',
   'packages/npm/package.json',

@@ -92,7 +92,9 @@ export class EngineHost {
     process.chdir(engineRoot)
     try {
       this.vite = await createServer({
-        configFile: join(engineRoot, 'vite.config.js'),
+        // The editor's config without its vp wrapper (vite.config.js): the published CLI ships
+        // plain Vite only. Vite bundles it, so its TypeScript imports load from node_modules too.
+        configFile: join(engineRoot, 'vite.engine.js'),
         root: engineRoot,
         mode: 'backend',
         logLevel: 'warn',

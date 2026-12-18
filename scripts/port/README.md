@@ -70,3 +70,16 @@ Lint stays off for the engine through phase 1 (lint fixes would change code); ph
 `vp run port:status` prints the `@ts-nocheck` files per batch and in total.
 [`nocheck-budget.json`](nocheck-budget.json) is the committed count; `--check` (CI) fails when a
 batch or the total is higher. After batches merge, lower it with `vp run port:status --update`.
+
+### Behaviour changes during the port
+
+The port checker compares intentional engine changes against the Git blobs listed in
+`modes.port.originalBlobs` in [the equivalence config](../equivalence/config.json).
+Each entry pins one file after a behaviour change. The checker still compares the entire
+file, including new modules, and rejects a deletion or a revert to the phase-1a version.
+All other files keep the phase-1a baseline. A typing batch must leave the pins alone.
+
+For a separate behaviour change, review the diff and run the engine tests and goldens.
+Use `git rev-parse HEAD:packages/engine/src/path/to/file.ts` on the behaviour commit
+to get that file's blob ID. Keep the blob reachable in Git history. An explicit
+`--base` compares against that tree without applying the pins.

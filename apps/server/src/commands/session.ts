@@ -90,7 +90,9 @@ export const sessionCommands = [
         })
         await session.enqueue(async () => {
           await session.evaluate((h: any, b64: string) => h.openProject(b64), bytes.toString('base64'))
-          await session.readState()
+          const state = await session.readState()
+          // The project names its own starting body; the page was booted from the default one.
+          if (typeof state.preset === 'string') session.meta.preset = state.preset
           session.meta.source = path
           session.journal.clear()
           await session.persist()

@@ -225,7 +225,12 @@ export function createTailored(body, item, {refresh, identity, prepared} = {}) {
     const geo = new BufferGeometry()
     const materials = next.groups.map(({name, start, count}, i) => {
       geo.addGroup(start, count, i)
-      return createGarmentMaterial(item.regions[name].material, {region: name, type: item.type, refresh})
+      return createGarmentMaterial(item.regions[name].material, {
+        region: name,
+        type: item.type,
+        preset: item.preset,
+        refresh,
+      })
     })
     clear()
     cut = next

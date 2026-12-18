@@ -53,5 +53,8 @@ export const starter = {
     {id: 'tights', type: 'stocking', name: 'Sheer tights'},
     {id: 'garter', type: 'ribbon', name: 'Satin garter'},
     ...nightPresets,
+    // exhuman: the tour tee's cut, full length and without the print (atelier.ts, tourTee-print.ts).
+    // Not an After Hours card, so it needs no product shot.
+    {id: 'plainTee', type: 'tourTee', name: 'Plain tee', slot: 'top'},
   ],
 }

@@ -2,6 +2,7 @@
 import {lashTop, lashBottom} from './pigment.ts'
 import {smooth, bell, spot, sat} from './surface.ts'
 import {browTint} from './brows.ts'
+import {createStubble} from './stubble.ts'
 
 // Evaluate cosmetic masks on the unposed template so they stay attached to
 // the skin through changes of identity, closed lids and facial expressions.
@@ -69,11 +70,13 @@ export function createAccents(anchor, pigment) {
       masks.push([i, liner, shadow, brow, crease, lip, jaw, warmth, chin])
   }
   const tint = pigment.tint.slice()
+  // exhuman: procedural stubble shares this tint (portrait/stubble.ts).
+  const stubble = createStubble(anchor)
   let last
   function update(options, dirty, style) {
     const values = accents.map(k => sat((options[k.id] || 0) * 0.01))
     const [a, b, c, d, e, f, g, h] = values
-    const key = values.join('/') + '/' + style.key
+    const key = values.join('/') + '/' + style.key + '/' + stubble.key(options)
     if (key === last && !dirty) return false
     last = key
     tint.set(pigment.tint)
@@ -97,6 +100,7 @@ export function createAccents(anchor, pigment) {
         tint[i + 2] *= Math.exp(-1.01 * dye)
       }
     }
+    stubble.apply(tint, options)
     return true
   }
   return {tint, update}

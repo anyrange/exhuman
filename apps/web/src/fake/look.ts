@@ -177,7 +177,12 @@ export const initialLook = (): FakeLook => ({
 export const LOOK_CATALOG = {
   eyes: Array.from({length: EYE_PRESETS}, (_, index) => ({
     id: index + 1,
+    label: `Preset ${index + 1}`,
     name: `Preset ${index + 1}`,
+    color: '#6b5a4a',
+    centre: null,
+    primary: '#6b5a4a',
+    secondary: '#6b5a4a',
   })),
   skins: Object.entries(LIBRARIES).map(([id, name]) => ({id, name})),
   tones: TONES.map((color, id) => ({id, color})),

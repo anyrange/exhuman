@@ -82,7 +82,8 @@ afterAll(async () => {
 
 test('edit, undo, snapshot, batch rollback, save/reopen, render and export', async t => {
   if (skip) return t.skip(skip)
-  const open = await ok(['session.open', A, '--preset', 'asian', '--replace'])
+  // Neutral, not the default preset, so a reopen that falls back to the default shows.
+  const open = await ok(['session.open', A, '--preset', 'neutral', '--replace'])
   assert.equal(open.status, 'ready')
 
   const params = await ok(['-s', A, 'body.params'])
@@ -96,12 +97,13 @@ test('edit, undo, snapshot, batch rollback, save/reopen, render and export', asy
   assert.ok(set.diff.length > 0)
   const hair = await ok(['-s', A, 'hair.set', 'Hair_S_Casual', '--color', '#7b4731'])
   assert.ok(hair.changed.length > 0)
+  await ok(['-s', A, 'eyes.set', 'eyeColor=#3b6a8a'])
   const edited = (await ok(['-s', A, 'session.info'])).stateHash
   assert.notEqual(edited, start)
 
-  // Undo twice returns to the exact start; redo twice to the exact edit.
-  assert.equal((await ok(['-s', A, 'undo', '--steps', '2'])).stateHash, start)
-  assert.equal((await ok(['-s', A, 'redo', '--steps', '2'])).stateHash, edited)
+  // Undoing the three edits returns to the exact start; redoing them to the exact edit.
+  assert.equal((await ok(['-s', A, 'undo', '--steps', '3'])).stateHash, start)
+  assert.equal((await ok(['-s', A, 'redo', '--steps', '3'])).stateHash, edited)
 
   // A failing batch leaves the session untouched.
   const batch = JSON.stringify([
@@ -127,6 +129,9 @@ test('edit, undo, snapshot, batch rollback, save/reopen, render and export', asy
   assert.equal(saved.stateHash, edited)
   const reopened = await ok(['session.open', B, '--path', project, '--replace'])
   assert.equal(reopened.stateHash, edited)
+  assert.equal(reopened.preset, 'neutral')
+  assert.equal(reopened.busy, false)
+  assert.equal(reopened.queued, 0)
 
   // Render: a real PNG of the requested size.
   const png = join(dir, 'face.png')

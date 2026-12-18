@@ -155,3 +155,25 @@ test('the port mode checks only its scope and accepts new files that hold types 
   assert.ok(run('--mode', 'port', '--if-changed', '--config', config({port: empty})).ok)
   assert.match(run('--mode', 'nope', '--config', config({port})).text, /no mode nope/)
 })
+
+test('pinned engine originals accept typing but detect reverts, edits and deletions', () => {
+  const path = 'feature/engine.ts'
+  const added = 'feature/added.ts'
+  const base = commit({[path]: 'export const count = 1\n'})
+  const feature = commit({[path]: 'export const count = 2\n', [added]: 'export const ok = true\n'})
+  const originalBlobs = Object.fromEntries([path, added].map(file => [file, git('rev-parse', feature + ':' + file)]))
+  const check = (head: string) =>
+    run(
+      '--mode',
+      'feature',
+      '--config',
+      config({feature: {base, head, scope: ['feature/'], originalBlobs}}),
+      '--if-changed',
+    )
+  const typed = check(commit({[path]: 'export const count: number = 2\n'}))
+  assert.ok(typed.ok, typed.text)
+  assert.match(typed.text, /2 pair/)
+  assert.match(check(commit({[path]: 'export const count = 1\n'})).text, /value differs/)
+  assert.match(check(commit({[path]: 'export const count = 3\n'})).text, /value differs/)
+  assert.match(check(commit({[path]: 'export const count = 2\n', [added]: null})).text, /no port/)
+})

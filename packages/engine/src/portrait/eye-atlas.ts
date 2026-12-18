@@ -48,6 +48,27 @@ export async function prepareEyeMaps(pair) {
   if (!baker || baker.lost()) baker = makeBaker()
 }
 export const prepareLookEyes = look => (creatorEyesOn(look) ? prepareEyeMaps(look.creatorEyes) : null)
+// exhuman: the two iris colours an eye picks from the colour chart, as sRGB [0..1] triples, for
+// describing presets. Samples the chart at the centre tap of paint() and applies the global
+// saturation and tint like pigmentFibre; it ignores the masks, so it is a swatch, not a bake.
+export async function irisColors(iris) {
+  const chart = await request('picker', 512 * 256 * 4)
+  const linear = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+  const srgb = c => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)
+  const pick = (u, v) => {
+    const x = Math.min(511, Math.max(0, Math.round(u * 512 - 0.5))),
+      y = Math.min(255, Math.max(0, Math.round(v * 256 - 0.5)))
+    const rgb = [0, 1, 2].map(d => linear(chart[(y * 512 + x) * 4 + d] / 255))
+    const grey = 0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2]
+    return rgb.map((c, d) =>
+      srgb(Math.min(1, Math.max(0, (grey + (c - grey) * iris.GlobalSaturation) * iris.GlobalTint[d]))),
+    )
+  }
+  return {
+    primary: pick(iris.PrimaryColorU, iris.PrimaryColorV),
+    secondary: pick(iris.SecondaryColorU, iris.SecondaryColorV),
+  }
+}
 
 const vertex = `#version 300 es
 void main(){

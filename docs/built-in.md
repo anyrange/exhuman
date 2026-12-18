@@ -9,7 +9,7 @@ web UI; the ids in code are what the CLI and MCP take.
 | Starting characters | Petite (starter body + outfit) `asian`, Neutral MetaHuman body `neutral` |
 | Hairstyles | 2 studio grooms: Bob Straight `Hair_M_BobStraight`, Short Casual `Hair_S_Casual`. 7 procedural cuts: `silk`, `bob`, `waves`, Curls `coils`, Ponytail `tail`, `braid`, `cascade` |
 | Complete outfits | 6 looks: `heather`, `plum`, `washed`, `bias`, `tour`, `midnight` |
-| Garments | 36: 9 tops, 7 bottoms, 2 dresses, 4 shoes, 14 accessories (listed below) |
+| Garments | 37: 10 tops, 7 bottoms, 2 dresses, 4 shoes, 14 accessories (listed below) |
 | Fabrics | 11: `wool` `woven` `jersey` `denim` `satin` `velvet` `leather` `lace` `rib` `hosiery` `silk` |
 | Body poses | 11: Studio `study`, `relaxed`, A-pose `a`, T-pose `t`, `contrapposto`, `stride`, `squat`, `reach`, Petite · Reference `asianReference`, Petite · Fitted `asianFitted`, `kawaii` |
 | Hand and foot poses | 6 hand poses: `open` `fist` `pinch` `point` `hold` `fan`; 6 foot poses: `splayed` `toesUp` `curled` `tiptoe` `pointed` `ballet` |
@@ -22,11 +22,11 @@ web UI; the ids in code are what the CLI and MCP take.
 | Exports | 8: `glb` `obj` `animation` `csv` `maps` `faceMaps` `assembly` `project` |
 
 <details>
-<summary>All 36 garments, grouped as in the web UI's Clothing library</summary>
+<summary>All 37 garments, grouped as in the web UI's Clothing library</summary>
 
 | Group | Garments (CLI id) |
 | --- | --- |
-| Tops | Sand crop top `sandTop`, Foldover sweater `sweater`, Slouch knit `knitCrew`, Plum flannel `checkShirt`, Washed hoodie `hoodie`, Black long sleeve `longTee`, Mesh long sleeve `meshTop`, Tour tee `tourTee`, Floral tie top `laceTie` |
+| Tops | Sand crop top `sandTop`, Foldover sweater `sweater`, Slouch knit `knitCrew`, Plum flannel `checkShirt`, Washed hoodie `hoodie`, Black long sleeve `longTee`, Mesh long sleeve `meshTop`, Tour tee `tourTee`, Floral tie top `laceTie`, Plain tee `plainTee` |
 | Bottoms | Sand track shorts `sandShorts`, Knife-pleated skirt `pleats`, Sheer tights `tights`, Heather plaid skirt `plaidMini`, Ink plaid skirt `plaidInk`, Denim cutoffs `cutoff`, Cargo jeans `cargo` |
 | Dresses | Lace slip dress `slipDress`, Handkerchief dress `plaidDress` |
 | Shoes | Lace-up boots `boots`, Double-buckle boots `buckles`, Harness boots `strider`, Canvas high-tops `highTops` |

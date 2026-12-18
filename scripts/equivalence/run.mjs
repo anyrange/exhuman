@@ -120,6 +120,13 @@ const EXTENSIONS = ['.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.tsx']
 const isCode = path => CODE.test(path) && !path.endsWith('.d.ts')
 const lines = buffer => buffer.toString().split('\0').filter(Boolean)
 const before = new Set(lines(git('ls-tree', '-rz', '--name-only', base)))
+// An intentional behaviour change supplies a new original for just that path.
+// Always compare it, even if the port reverted to the old tree or was deleted.
+const originalsByPath = new Map(Object.entries(options.base ? {} : (mode.originalBlobs ?? {})))
+for (const [path, blob] of originalsByPath) {
+  if (!inScope(path) || !isCode(path) || !/^[a-f0-9]{40}$/.test(blob)) fail('invalid pinned original for ' + path, 2)
+  before.add(path)
+}
 const after = new Set(
   head
     ? lines(git('ls-tree', '-rz', '--name-only', head))
@@ -163,6 +170,7 @@ if (positionals.length) {
 } else {
   const range = head ? [base, head] : [base]
   const changed = new Set(lines(git('diff', '-z', '--no-renames', '--name-only', ...range)).filter(inScope))
+  for (const path of originalsByPath.keys()) changed.add(path)
   if (!head) for (const path of after) if (!before.has(path) && inScope(path)) changed.add(path)
   ports = [...after].filter(path => changed.has(path) && isCode(path))
   gone = [...before].filter(path => changed.has(path) && isCode(path) && !after.has(path) && !portOf(path))
@@ -232,10 +240,11 @@ for (const port of ports) {
 }
 const originals = show(
   base,
-  pairs.map(([original]) => original),
+  pairs.map(([original]) => original).filter(path => !originalsByPath.has(path)),
 )
 for (const [original, port] of pairs) {
-  put('orig', original, originals.get(original))
+  const blob = originalsByPath.get(original)
+  put('orig', original, blob ? git('cat-file', 'blob', blob) : originals.get(original))
   put('port', port, read(port))
 }
 

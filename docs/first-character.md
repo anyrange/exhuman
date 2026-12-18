@@ -44,7 +44,15 @@ exh --session hero brows.set --color '#2a1a12' --density 80
 exh --session hero render face-three-quarter --width 720 --height 960 --out hair.png
 ```
 
-Web UI: **Hair**, with Style, Color, Brows and Lashes.
+For a short men's cut, fade the nape and the sides and shade the scalp under them, then add stubble:
+
+```sh
+exh --session hero hair.set Hair_S_Casual --color '#1a1310'
+exh --session hero hair.groom taper=75
+exh --session hero stubble.set --amount 40 --scalp 70
+```
+
+Web UI: **Hair**, with Style, Color, Brows and Lashes. Taper and stubble are CLI and MCP only.
 
 ## 4. Clothing
 

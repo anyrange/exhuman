@@ -64,7 +64,14 @@ export const CATALOG_ROWS = {
   expressions: NamedRow,
   eyes: Schema.Struct({
     id: Schema.Int.annotate({description: 'The index `eyes.preset` takes, from 1'}),
-    name: Schema.String,
+    label: Schema.String.annotate({description: "The preset's own label"}),
+    name: Schema.String.annotate({description: 'The iris colour in words, such as brown, hazel or grey-blue'}),
+    color: Schema.String.annotate({description: 'The iris colour as #hex'}),
+    centre: Schema.NullOr(Schema.String).annotate({
+      description: 'The colour at the pupil as #hex, for radial irises; null otherwise',
+    }),
+    primary: Schema.String.annotate({description: "The preset's primary iris colour as #hex"}),
+    secondary: Schema.String.annotate({description: "The preset's secondary iris colour as #hex"}),
   }),
   skins: NamedRow,
   tones: Schema.Struct({

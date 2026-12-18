@@ -340,9 +340,12 @@ const topstitch = /* glsl */ `
   }
 `
 
-export function finish(material, region, {precompile} = {}) {
+export function finish(material, region, {precompile, preset} = {}) {
+  // exhuman: the plain tee preset (content/night.ts) is the same cotton without the print.
   const ink =
-    region === 'front' && (typeof OffscreenCanvas !== 'undefined' || typeof document !== 'undefined')
+    preset !== 'plainTee' &&
+    region === 'front' &&
+    (typeof OffscreenCanvas !== 'undefined' || typeof document !== 'undefined')
       ? texture(precompile)
       : null
   const base = material.onBeforeCompile,

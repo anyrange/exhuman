@@ -4,6 +4,7 @@
 import {plaidContour} from './plaidMini-waist.ts'
 import {Quaternion, Vector3} from 'three'
 import {bodyColliders} from '../cloth-contact.ts'
+import {yokeEase} from './yoke.ts'
 import {shoulderHeight} from '../jacket-builder.ts'
 import {grid, mix, smooth, bell, crease, settle, tape} from '../sand-finish.ts'
 
@@ -32,6 +33,7 @@ export function cut(b, body, frame, item) {
   const {whole, sleeves} = item.regions
   const ease = whole.fit.ease * 0.5
   const drop = (whole.fit.length - 100) * 2.1
+  const yoke = yokeEase(frame.positions, b.waist, mm)
   const crown = shoulderHeight(body, frame, b.waist, mm) + 12
   const atHip = plaidContour(body, frame, b.waist)
   const parts = [],
@@ -71,7 +73,7 @@ export function cut(b, body, frame, item) {
           const slack = smooth((h + 55) / 66)
           const span = shoulder + 13 - 6 * bell((h - 11) / 110) + ease + slack * 1.4
           const chest = 172 + 11 * bell((h - 153) / 86) + 8 * bell((h - 10) / 51) - slack * 4.5 * bell((h - 75) / 101)
-          const back = -72 - 6 * smooth((h + 31) / 127) + 6 * slack
+          const back = -72 - 26 * yoke.back * smooth((h - 10) / 130) - 6 * smooth((h + 31) / 127) + 6 * slack
           const depth = mix(
             mid,
             (front ? chest : back) + face * ease,
@@ -103,12 +105,16 @@ export function cut(b, body, frame, item) {
             const opening = (Math.min(1, i / neck) * PI) / 2,
               across = Math.max(0, (i - neck) / (n - neck))
             const x = 73 * sin(opening) + (shoulder + 18 - 73) * across
-            const y = mix(335, crown - 9, across) - (front ? 36 : 21) * cos(opening)
+            // Keep the yoke above the deltoids and bridge the shoulder blades before
+            // the contact pass. Deeply buried panels can snap to the chest instead.
+            const y =
+              mix(335 + yoke.back * Math.max(0, crown - 325), crown - 9 + 9 * yoke.back, across) -
+              (front ? 36 : 21) * cos(opening)
             const z = 4 + face * (front ? 92 : 71) * cos(opening)
             const sleeve = smooth((u - 0.38) / 0.62)
             p.x = mix(p.x, x, t) + 3 * sin(PI * t) * sleeve
             p.y = mix(h, y, mix(t, 0.5 - 0.5 * cos(PI * t), sleeve))
-            p.z = mix(p.z, z, t) + face * sin(PI * t) * mix(front ? 23 : 6, 68 + ease * 0.42, sleeve)
+            p.z = mix(p.z, z, t) + face * sin(PI * t) * mix(front ? 23 : 6 + 36 * yoke.back, 68 + ease * 0.42, sleeve)
           }
           return new Vector3(sign * p.x * mm, b.waist + p.y * mm, p.z * mm)
         },

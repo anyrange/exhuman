@@ -189,11 +189,16 @@ export const faceCommands = [
     scope: 'session',
     readOnly: true,
     summary:
-      'Skin, eye and makeup controls with ranges and current values (colors as #hex), plus the tone, finish and type choices.',
+      'Skin, eye, lip and makeup controls with ranges and current values (colors as #hex), plus the tone, finish and type choices.',
     description:
-      "Everything skin.set, eyes.set and makeup.set accept. Skin controls are grouped as in the editor's Skin panel; makeup colors are converted from the editor's linear values to #hex.",
-    input: z.object({section: z.enum(['skin', 'eyes', 'makeup', 'all']).default('all')}),
-    output: z.object({skin: z.any().optional(), eyes: z.any().optional(), makeup: z.any().optional()}),
+      "Everything skin.set, eyes.set, lips.set and makeup.set accept. Skin controls are grouped as in the editor's Skin panel; makeup colors are converted from the editor's linear values to #hex.",
+    input: z.object({section: z.enum(['skin', 'eyes', 'lips', 'makeup', 'all']).default('all')}),
+    output: z.object({
+      skin: z.any().optional(),
+      eyes: z.any().optional(),
+      lips: z.any().optional(),
+      makeup: z.any().optional(),
+    }),
     positional: ['section'],
     examples: [{cli: '--session hero look.params'}, {cli: '--session hero look.params makeup'}],
     page: async (h: any, input: any) => {
@@ -262,6 +267,19 @@ export const faceCommands = [
           })),
         }
       }
+      if (want('lips')) {
+        out.lips = {
+          map: !!look.lipMap,
+          controls: m.lipControls.map((c: any) => ({
+            key: c.id,
+            label: c.label,
+            type: c.type,
+            ...(c.type === 'color' ? {} : {min: c.min, max: c.max}),
+            default: c.default,
+            value: look[c.id] ?? c.default,
+          })),
+        }
+      }
       if (want('makeup')) {
         const current = m.makeupFor(look)
         const plain = (v: any) =>
@@ -306,7 +324,10 @@ export const faceCommands = [
       }
       await h.edit(
         (s: any) => {
-          s.look.eyeSource = 'studio'
+          // Without Creator eyes the procedural source is the default; a project file drops the
+          // redundant 'studio' on read, so writing it would make a reopened project hash differently.
+          if (s.look.creatorEyes) s.look.eyeSource = 'studio'
+          else delete s.look.eyeSource
           for (const [k, v] of Object.entries(input.values)) m.paintEye(s.look, input.side, k, v)
           s.look.shade = 'studio'
         },
@@ -321,7 +342,7 @@ export const faceCommands = [
     group: 'face',
     scope: 'session',
     readOnly: false,
-    summary: 'Apply one of the MetaHuman Creator eye presets (1-based index from catalog.list eyes).',
+    summary: 'Apply one of the MetaHuman Creator eye presets (1-based index; catalog.list eyes names each colour).',
     input: z.object({index: z.number().int().min(1)}),
     output: z.object({index: z.number(), name: z.string().nullable()}),
     positional: ['index'],
@@ -403,6 +424,45 @@ export const faceCommands = [
           ...Object.fromEntries(entries.map(([c]) => [c.id, look[c.id]])),
         },
       }
+    },
+  }),
+  command({
+    name: 'lips.set',
+    group: 'face',
+    scope: 'session',
+    readOnly: false,
+    summary:
+      'Base lip look (not makeup): lipColor, lipLowerColor (#hex); lipTint, lipGloss, lipCorners, lipDefinition, ... (0..100).',
+    description: [
+      "The Face → Lips panel's surface controls; makeup.set Lips paints a makeup layer on top of these.",
+      'Colors (#hex): lipColor, lipLowerColor. Ranges 0..100: lipLowerMix (how much the lower lip takes lipLowerColor),',
+      'lipTint (saturation of the lip color), lipGloss, lipGradient, lipFeather (edge softness), lipScattering,',
+      'lipDefinition (fold definition), lipCorners (corner fade), lipFine (relief), lipMapStrength (photo-fitted lips only),',
+      'lipBounce, lipDepth (inner lip shading), lowerLipShade (shadow below the lip). Current values: look.params lips.',
+    ].join('\n'),
+    input: z.object({values: z.record(z.string(), z.union([z.number(), hexColor]))}),
+    output: z.object({lips: z.record(z.string(), z.union([z.number(), z.string()]))}),
+    assignments: 'values',
+    examples: [
+      {cli: '--session hero lips.set lipTint=4 lipGloss=12', input: {values: {lipTint: 4, lipGloss: 12}}},
+      {cli: '--session hero lips.set lipColor=#a0675f lipLowerColor=#a86f66 lipCorners=70'},
+    ],
+    page: async (h: any, input: any) => {
+      await h.idle()
+      const {ctx, modules: m} = h
+      const controls = new Map(m.lipControls.map((c: any) => [c.id, c]))
+      for (const [k, v] of Object.entries(input.values)) {
+        const c: any = controls.get(k)
+        if (!c) throw Error('Unknown lip control "' + k + '". Valid: ' + [...controls.keys()].join(', '))
+        if (c.type === 'color' && typeof v !== 'string') throw Error(k + ' takes a #hex color.')
+        if (c.type !== 'color' && (typeof v !== 'number' || v < c.min || v > c.max))
+          throw Error(k + ' must be within ' + c.min + '–' + c.max + '.')
+      }
+      await h.edit((s: any) => {
+        for (const [k, v] of Object.entries(input.values)) s.look[k] = v
+        s.look.shade = 'studio'
+      })
+      return {lips: Object.fromEntries(Object.keys(input.values).map(k => [k, ctx.s.look[k]]))}
     },
   }),
   command({

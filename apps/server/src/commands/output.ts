@@ -12,7 +12,9 @@ export const EPIC_NOTICE = [
 
 const VIEWS = ['front', 'back', 'left', 'right', 'threeQuarter', 'top', 'bottom'] as const
 const CROPS = ['full', 'far', 'head', 'eyes', 'mouth', 'torso', 'hips', 'handPair', 'hands', 'legs', 'feet'] as const
-const NAMED: Record<string, {view: string; crop: string}> = {
+// The same table as NAMED_VIEWS in @exhuman/contracts (a test keeps them equal); importing the
+// contracts here would double the CLI's start-up time.
+export const NAMED: Record<string, {view: string; crop: string}> = {
   front: {view: 'front', crop: 'full'},
   back: {view: 'back', crop: 'full'},
   left: {view: 'left', crop: 'full'},
@@ -23,6 +25,7 @@ const NAMED: Record<string, {view: string; crop: string}> = {
   'face-three-quarter': {view: 'threeQuarter', crop: 'head'},
   'face-left': {view: 'left', crop: 'head'},
   'face-right': {view: 'right', crop: 'head'},
+  'face-back': {view: 'back', crop: 'head'},
   eyes: {view: 'front', crop: 'eyes'},
   hands: {view: 'front', crop: 'handPair'},
   feet: {view: 'threeQuarter', crop: 'feet'},
