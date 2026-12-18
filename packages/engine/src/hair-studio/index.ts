@@ -434,6 +434,7 @@ export function hairStudio(body, parent) {
       geometryEdits,
       s.endHeight,
       s.tipVariation,
+      s.taper,
     ])
     const layers = m.preview ? null : surfaces(m)
     const signature = layers ? surfaceFit(fitKey, layers, matrix) : fitKey

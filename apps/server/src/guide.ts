@@ -54,8 +54,8 @@ changed with small before/after values. Each one is one undo step.
 - Face: \`face.set key=value\`, \`face.expression smile\`, \`eyes.set\`, \`eyes.preset\`,
   \`skin.set --tone '#c58c6b'\`, \`lips.set lipColor=#a0675f lipTint=5\` (the base lips),
   \`makeup.set --layer Lips --color '#9b2f3f'\` (a makeup layer on top).
-- Hair: \`hair.set Hair_S_Casual --color '#7b4731'\`, \`hair.color\`, \`hair.groom\`,
-  \`brows.set\`, \`lashes.set\`.
+- Hair: \`hair.set Hair_S_Casual --color '#7b4731'\`, \`hair.color\`, \`hair.groom\`
+  (\`taper=70\` fades the nape and the sides), \`brows.set\`, \`lashes.set\`.
   \`stubble.set --amount 45\` for stubble or a beard shadow, \`--scalp 60\` for the skin
   under a fade or a buzz cut. \`hair.set none\` removes hair.
 - Clothing: \`clothing.add hoodie --color '#3d5a80'\`, \`clothing.look plum\`,

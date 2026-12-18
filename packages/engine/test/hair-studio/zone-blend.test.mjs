@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import * as curves from '../../src/hair-studio/curves.ts'
 import {guides,stride,N,settings,preset,style,zoneOptions,zoneWeights,headRadius} from '../../src/hair-studio/curves.ts'
 
 const base=preset('waves')
@@ -42,4 +43,40 @@ test('negative volume tightens a strand without pulling it under the scalp',()=>
     }
   }
   assert.ok(moved>0,'the sides zone moved toward the head')
+})
+
+test('taper cuts the nape and the sides above the ears, not the crown or the fringe',()=>{
+  const {taperCut}=curves
+  assert.equal(taperCut(0,0,1.5,-0.08),0)
+  assert.equal(taperCut(undefined,0,1.5,-0.08),0)
+  // Nape, above the ear, crown, front hairline.
+  const nape=taperCut(100,0,1.53,-0.09),ear=taperCut(100,0.075,1.6,0),crown=taperCut(100,0,1.73,-0.02),front=taperCut(100,0,1.69,0.1)
+  assert.ok(nape>0.8&&nape<=0.85)
+  assert.ok(ear>0.3&&ear<nape)
+  assert.equal(crown,0)
+  assert.equal(front,0)
+  assert.ok(Math.abs(taperCut(50,0,1.53,-0.09)-nape/2)<1e-12)
+})
+
+test('a tapered groom keeps the crown and shortens the lowest strands',()=>{
+  // The preset's guides grow from the top of the head. Bind them higher (crown) and at the nape.
+  const moved=(dy,dz)=>roots.map((v,i)=>v+(i%3===1?dy:i%3===2?dz:0))
+  // Past t=0.29 the shift from the authored root has faded out, so the span measures the cut.
+  const span=(out,i)=>{
+    const p=i*stride
+    let d=0
+    for(let j=Math.ceil(0.3*(N-1))+1;j<N;j++)d+=Math.hypot(out[p+3*j]-out[p+3*j-3],out[p+3*j+1]-out[p+3*j-2],out[p+3*j+2]-out[p+3*j-1])
+    return d
+  }
+  const crown=moved(0.06,-0.04),nape=moved(-0.17,-0.1)
+  const same=style(base,settings(),crown),kept=style(base,{...settings(),taper:80},crown)
+  assert.deepEqual(kept.out,same.out)
+  const flat=style(base,settings(),nape),short=style(base,{...settings(),taper:80},nape)
+  for(let i=0;i<guides;i++)assert.ok(span(short.out,i)<0.6*span(flat.out,i))
+})
+
+test('validateGroom accepts a taper within 0..100 only',()=>{
+  const ok={...settings(),taper:60}
+  curves.validateGroom(ok,false)
+  assert.throws(()=>curves.validateGroom({...settings(),taper:140},false))
 })

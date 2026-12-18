@@ -20,6 +20,7 @@ export const GROOM_RANGES = {
   damping: [1, 100],
   wind: [-100, 100],
   friction: [0, 150],
+  taper: [0, 100],
 } as const satisfies Record<string, readonly [number, number]>
 
 export const GROOM_ZONE_KEYS = ['length', 'curl', 'part', 'volume', 'hold'] as const
@@ -218,7 +219,8 @@ export const hairGroom = defineCommand({
     .map(([key, [min, max]]) => `${key} ${min}..${max}`)
     .join(
       ', ',
-    )}. With --zone fringe|sides|back only ${GROOM_ZONE_KEYS.join('/')} apply to that zone. renderMode: strands|hybrid.`,
+    )}. With --zone fringe|sides|back only ${GROOM_ZONE_KEYS.join('/')} apply to that zone. renderMode: strands|hybrid.
+taper (0 = off) shortens the hair at the nape and above the ears toward a fade; the crown and the fringe keep their length.`,
   input: Schema.Struct({
     values: Schema.Record(Schema.String, Schema.Finite).pipe(withDefault({})),
     zone: Schema.Literals(['all', 'fringe', 'sides', 'back']).pipe(withDefault('all')),
@@ -245,6 +247,7 @@ export const hairGroom = defineCommand({
   examples: [
     {cli: '--session hero hair.groom length=120 curl=40 volume=20'},
     {cli: '--session hero hair.groom length=70 --zone fringe'},
+    {cli: '--session hero hair.groom taper=70'},
     {cli: '--session hero hair.groom --zone fringe --clear length'},
   ],
 })
@@ -287,7 +290,7 @@ export const stubbleSet = defineCommand({
     'scalp hair unless set. Zone values scale each area; defaults mustache 100, chin 100, jaw 100, cheeks 70,',
     'neck 45. --amount 0 removes it.',
     '--scalp 0..100 (independent of amount) tints the scalp inside the hairline with the hair colour: the',
-    'skin under a fade, a buzz cut or a sparse short groom (a fade or a sparse short groom).',
+    'skin under a fade, a buzz cut or a sparse short groom (pair it with hair.groom taper).',
   ].join('\n'),
   input: Schema.Struct({
     amount: Schema.optionalKey(Percent),

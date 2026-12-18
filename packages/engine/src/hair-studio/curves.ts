@@ -94,6 +94,8 @@ export function validateGroom(g, hasWig) {
     for (const [field, v] of Object.entries(zone)) check(Object.hasOwn(limits, field) && num(v, ...limits[field]))
   }
   check(g.coverage === undefined || num(g.coverage, 0, 150))
+  // exhuman: the taper (taperCut below).
+  check(g.taper === undefined || num(g.taper, 0, 100))
   check(g.friction === undefined || num(g.friction, 0, 150))
   check(g.renderMode === undefined || g.renderMode === 'hybrid' || g.renderMode === 'strands')
   check(g.accent === undefined || (typeof g.accent === 'string' && /^#[a-f0-9]{6}$/i.test(g.accent)))
@@ -218,6 +220,15 @@ const scalpGap = 0.003
 export const headRadius = (x, y, z) => Math.hypot(x / 0.09, (y - 1.61) / 0.121, (z - 0.01) / 0.109)
 export function inwardRoom(root, x, y, z) {
   return max(0, (headRadius(x, y, z) - root) * 0.1 - scalpGap)
+}
+// exhuman: taper (0..100) shortens the strands rooted low on the head, at the nape and above
+// the ears, toward a clipper fade. The crown and the fringe keep their length. Returns the share
+// of the strand to cut at a root (x, y, z), 0..0.85. Cut strands also lose their curl and lift.
+export function taperCut(taper, x, y, z) {
+  if (!taper) return 0
+  const low = 1 - smooth(-0.05, 0.065, y - 1.61)
+  const front = smooth(0.035, 0.08, z)
+  return 0.85 * min(1, taper / 100) * low * (1 - front)
 }
 
 // A longitude sweep sends the left and right of the hairline around opposite
@@ -664,7 +675,8 @@ export function style(base, s, roots) {
     const root = headRadius(roots[3 * i], roots[3 * i + 1], roots[3 * i + 2])
     const phase = rng() * 6.28
     holds[i] = opts.hold / 100
-    let length = opts.length / 100
+    const cutback = taperCut(s.taper, roots[3 * i], roots[3 * i + 1], roots[3 * i + 2])
+    let length = (opts.length / 100) * (1 - cutback)
     for (const [e, f] of edits.get(i) || []) {
       if (e.op === 'Cut') length *= 1 - 0.41 * f
       if (e.op === 'Grow') length *= 1 + 0.22 * f
@@ -698,8 +710,9 @@ export function style(base, s, roots) {
         const point = base.strandOnly && length === 1 ? src[k + d] : src[a] + (src[a + 3] - src[a]) * mix
         out[k + d] = point + (roots[3 * i + d] - src[p + d]) * (base.closeCrop ? 1 : 1 - smooth(0, 0.29, t))
       }
-      const r = opts.curl * 0.00022 * smooth(0, 0.44, t)
+      const r = opts.curl * 0.00022 * smooth(0, 0.44, t) * (1 - cutback)
       let b = opts.volume * 0.00039 * smooth(0, 0.2, t)
+      if (b > 0) b *= 1 - cutback
       if (b < 0) b = -min(-b, inwardRoom(root, out[k], out[k + 1], out[k + 2]))
       out[k] += b * side + sin(phase + u * 16) * r + opts.part * 0.00045 * sin(PI * t) ** 2 * (1 - u)
       out[k + 1] += b * 0.8 * sin(PI * t)

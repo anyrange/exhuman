@@ -20,6 +20,7 @@ const GROOM_KEYS: Record<string, [number, number]> = {
   damping: [1, 100],
   wind: [-100, 100],
   friction: [0, 150],
+  taper: [0, 100],
 }
 const ZONE_KEYS = ['length', 'curl', 'part', 'volume', 'hold']
 // Procedural stubble (portrait/stubble.ts): look.stubble<Zone>, with these defaults.
@@ -257,7 +258,8 @@ export const hairCommands = [
       .map(([k, [a, b]]) => `${k} ${a}..${b}`)
       .join(
         ', ',
-      )}. With --zone fringe|sides|back only ${ZONE_KEYS.join('/')} apply to that zone. renderMode: strands|hybrid.`,
+      )}. With --zone fringe|sides|back only ${ZONE_KEYS.join('/')} apply to that zone. renderMode: strands|hybrid.
+taper (0 = off) shortens the hair at the nape and above the ears toward a fade; the crown and the fringe keep their length.`,
     input: z.object({
       values: z.record(z.string(), z.number()).default({}),
       zone: z.enum(['all', 'fringe', 'sides', 'back']).default('all'),
@@ -272,6 +274,7 @@ export const hairCommands = [
     examples: [
       {cli: '--session hero hair.groom length=120 curl=40 volume=20'},
       {cli: '--session hero hair.groom length=70 --zone fringe'},
+      {cli: '--session hero hair.groom taper=70'},
       {cli: '--session hero hair.groom --zone fringe --clear length'},
     ],
     page: async (h: any, input: any) => {
@@ -296,6 +299,7 @@ export const hairCommands = [
         damping: [1, 100],
         wind: [-100, 100],
         friction: [0, 150],
+        taper: [0, 100],
       }
       const zones: Record<string, string> = {fringe: '1', sides: '2', back: '3'}
       for (const [k, v] of Object.entries(input.values) as [string, number][]) {
@@ -370,7 +374,7 @@ export const hairCommands = [
       'scalp hair unless set. Zone values scale each area; defaults mustache 100, chin 100, jaw 100, cheeks 70,',
       'neck 45. --amount 0 removes it.',
       '--scalp 0..100 (independent of amount) tints the scalp inside the hairline with the hair colour: the',
-      'skin under a fade, a buzz cut or a sparse short groom (a fade or a sparse short groom).',
+      'skin under a fade, a buzz cut or a sparse short groom (pair it with hair.groom taper).',
     ].join('\n'),
     input: z.object({
       amount: z.number().min(0).max(100).optional(),

@@ -42,6 +42,7 @@ const BASE: Record<GroomKey, number> = {
   damping: 16,
   wind: 0,
   friction: 100,
+  taper: 0,
 }
 
 interface Style {
