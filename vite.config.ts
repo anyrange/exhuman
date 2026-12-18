@@ -36,6 +36,7 @@ export default defineConfig({
         cache: false,
       },
       'test:exh': live('vp run --filter exhuman test:exh'),
+      'test:ui': live('vp run --filter exhuman test:ui'),
       build: 'vp run --filter @exhuman/engine --filter @exhuman/web build',
       bench: live('vp run --filter @exhuman/bench bench'),
       'golden:capture': live('node scripts/golden/golden.ts capture'),

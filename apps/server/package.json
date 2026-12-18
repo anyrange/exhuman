@@ -11,7 +11,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vp test run --project unit",
-    "test:exh": "vp test run --project integration"
+    "test:exh": "vp test run --project integration",
+    "test:ui": "vp test run --project integration test/integration/ui.test.ts"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
