@@ -12,7 +12,8 @@ Import with `import type {…} from '../types/x.ts'`, never an inline `type` mod
 | `workers.ts` | `<Name>Request` / `<Name>Response` per worker; handlers take `MessageEvent<…Request>` |
 | `three-ext.ts` | `userData` per object kind (`ObjectUserData`, `GeometryUserData`, `CameraUserData`, …), `Uniforms<T>` |
 | `context.ts` | `ctx` by owner: `DocumentSlice`, `RuntimeSlice`, `StageSlice`, `WardrobeSlice`, `MotionSlice`; take the narrowest `Pick<…>` you read |
-| `state-link.ts` | `EditorState`, `Look`, `Viewpoint`, `CameraOptics`; becomes a re-export of F-B's `state.ts` at merge |
+| `state.ts` | The project document: `EditorState`, `Look`, `Wardrobe`, `Head`, `Viewpoint`, `CameraOptics` and the rest of the saved state |
+| `state-link.ts` | Re-export of the four state names the files above use (`EditorState`, `Look`, `Viewpoint`, `CameraOptics`) |
 | `ambient.d.ts` | `?raw`, `virtual:dynamic-version`, `import.meta.env` (optional: the engine also runs under Node) |
 
 ## Rules
@@ -34,7 +35,6 @@ Import with `import type {…} from '../types/x.ts'`, never an inline `type` mod
 
 | Shape | Why |
 | --- | --- |
-| `EditorState` and friends (`state-link.ts`) | Bridged to `models.project()`, whose inferred type is narrow (`targets: {}`, `prior: null`); F-B's `state.ts` replaces it |
 | `HeadFrame.brows`, `.raw`, `.layout`; `RestShape.surveyCorrection`, cages | Owned by head/epic batches (B06, B01); shapes are internal to them |
 | `FrameOverlays` sub-objects (`blendPreview`, `garmentPressure`, `airToePose`, `dynamics.*` except `loads`) | Produced and read inside one batch each (B04, B12, P2 editor code) |
 | `EpicSolveOptions.detail`, `measurementPreview`, `posePreview` | Built by the P2 editor code phase 2 rewrites |
