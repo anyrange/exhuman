@@ -11,7 +11,7 @@
 ## The installer
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/gagrstan/exhuman/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/anyrange/exhuman/main/install.sh | sh
 ```
 
 [`install.sh`](../install.sh) checks Git and Node.js, clones the repository into
@@ -24,7 +24,7 @@ version that `package.json` pins, through corepack or `npm exec`. Run it again t
 | --- | --- | --- |
 | `EXH_INSTALL_DIR` | `~/.local/share/exhuman` | Where the checkout goes |
 | `EXH_BIN_DIR` | `~/.local/bin` | Where `exh` is linked |
-| `EXH_INSTALL_REPO` | `https://github.com/gagrstan/exhuman` | The Git repository to clone |
+| `EXH_INSTALL_REPO` | `https://github.com/anyrange/exhuman` | The Git repository to clone |
 | `EXH_INSTALL_REF` | the default branch | A branch or tag to install |
 
 The installer does not download the character files and never accepts their terms.
@@ -32,7 +32,7 @@ The installer does not download the character files and never accepts their term
 ## From a checkout
 
 ```sh
-git clone https://github.com/gagrstan/exhuman && cd exhuman
+git clone https://github.com/anyrange/exhuman && cd exhuman
 vp install
 ln -s "$PWD/apps/server/bin/exh.mjs" ~/.local/bin/exh   # or: alias exh="node $PWD/apps/server/bin/exh.mjs"
 ```

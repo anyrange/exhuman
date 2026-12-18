@@ -1,11 +1,11 @@
 #!/bin/sh
 # Install or update exhuman from GitHub, then link the `exh` command.
 #
-#   curl -fsSL https://raw.githubusercontent.com/gagrstan/exhuman/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/anyrange/exhuman/main/install.sh | sh
 #
 # EXH_INSTALL_DIR  where the checkout goes   (default ~/.local/share/exhuman)
 # EXH_BIN_DIR      where `exh` is linked     (default ~/.local/bin)
-# EXH_INSTALL_REPO the Git repository        (default https://github.com/gagrstan/exhuman)
+# EXH_INSTALL_REPO the Git repository        (default https://github.com/anyrange/exhuman)
 # EXH_INSTALL_REF  a branch or tag           (default: the repository's default branch)
 #
 # It does not download the character files and never accepts their terms: run `exh setup` after.
@@ -13,7 +13,7 @@ set -eu
 
 dir=${EXH_INSTALL_DIR:-$HOME/.local/share/exhuman}
 bin=${EXH_BIN_DIR:-$HOME/.local/bin}
-repo=${EXH_INSTALL_REPO:-https://github.com/gagrstan/exhuman}
+repo=${EXH_INSTALL_REPO:-https://github.com/anyrange/exhuman}
 ref=${EXH_INSTALL_REF:-}
 
 fail() {
