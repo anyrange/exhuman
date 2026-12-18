@@ -1,4 +1,19 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {EpicEvaluateOptions, ResidualFree, SculptedRest} from '../types/B01.ts'
+import type {BodyTargets, EpicEngine, PoseId} from '../types/engine.ts'
+import type {EpicFrame, RestShape} from '../types/frame.ts'
+import type {NumericArray, SparseSkin} from '../types/geometry.ts'
+import type {EditorState, TissueSettings} from '../types/state.ts'
+import type {
+  AssemblyTable,
+  DNAIdentity,
+  DNALayer,
+  DNAVariant,
+  IdentityEditor,
+  IdentityMesh,
+  IdentityOptions,
+  IdentityRig,
+  RetainedNative,
+} from '../types/B03.ts'
 import {restoreHeadFrame} from '../head/projection.ts'
 import {poseTorso, shapeTorso} from '../epic/torso.ts'
 import {activeDetail} from '../epic/breasts.ts'
@@ -15,7 +30,7 @@ import {tapeSamples, readMeasures} from '../epic/tapes.ts'
 import {requireDNA} from './format.ts'
 import {modernSkin} from './compatibility.ts'
 
-function solvePositiveDefinite(a, x) {
+function solvePositiveDefinite(a: Float64Array, x: Float64Array): Float64Array {
   const n = x.length
   for (let i = 0; i < n; i++) {
     const row = i * n
@@ -34,7 +49,7 @@ function solvePositiveDefinite(a, x) {
   return x
 }
 
-function estimatePrior(body, p, ids) {
+function estimatePrior(body: EpicEngine, p: NumericArray, ids: ArrayLike<number> | null): number[] {
   // Sparse normal equations in the same centimetres used by the
   // measurement basis. A final free vertical translation absorbs grounding.
   const {base, basis, basisIds, basisOffsets} = body
@@ -73,7 +88,7 @@ function estimatePrior(body, p, ids) {
   return Array.from(prior)
 }
 
-function mergedSkin(base, subset, lookup) {
+function mergedSkin(base: SparseSkin, subset: SparseSkin, lookup: Int32Array): SparseSkin {
   const offsets = new Uint32Array(lookup.length + 1)
   let n = 0
   for (let i = 0; i < lookup.length; i++) {
@@ -96,7 +111,14 @@ function mergedSkin(base, subset, lookup) {
   return {offsets, jointIds, weights}
 }
 
-function fillHead(b, baseline, rig, lookup, p, exact) {
+function fillHead(
+  b: EpicEngine,
+  baseline: EpicFrame,
+  rig: IdentityRig,
+  lookup: Int32Array,
+  p: Float32Array,
+  exact: boolean,
+): void {
   // A separate SKM_Body file contains no face. Fit a preview-only head
   // from the same identity and align it to the actual imported head joint.
   const id = b.jointNames.indexOf('head')
@@ -128,9 +150,9 @@ function fillHead(b, baseline, rig, lookup, p, exact) {
   // Diffuse only the mismatch around the join. Body vertices, including
   // every seam vertex, remain Dirichlet boundary conditions throughout.
   const {neighbors, offsets} = b.topology
-  const queue = [],
+  const queue: number[] = [],
     seen = new Uint8Array(lookup.length)
-  function extend(i) {
+  function extend(i: number): void {
     for (let k = offsets[i]; k < offsets[i + 1]; k++) {
       const j = neighbors[k]
       if (lookup[j] < 0 && !seen[j]) {
@@ -171,7 +193,7 @@ function fillHead(b, baseline, rig, lookup, p, exact) {
   for (const i of queue) for (let k = 3 * i; k < 3 * i + 3; k++) p[k] += residual[k]
 }
 
-function stateOptions(s, prior) {
+function stateOptions(s: EditorState | null, prior: number[]): IdentityOptions {
   if (!s) return {source: 'neutral', prior, reference: true, detail: {}}
   return structuredClone({
     reference: s.reference,
@@ -187,12 +209,12 @@ function stateOptions(s, prior) {
     scale: s.scale,
   })
 }
-function maxError(a, b) {
+function maxError(a: NumericArray, b: NumericArray): number {
   let e = 0
   for (let k = 0; k < a.length; k++) e = Math.max(e, Math.abs(a[k] - b[k]))
   return e
 }
-function sameSkin(a, b) {
+function sameSkin(a: SparseSkin, b: SparseSkin): boolean {
   return (
     a.weights.length === b.weights.length &&
     maxError(a.weights, b.weights) < 2e-7 &&
@@ -200,7 +222,13 @@ function sameSkin(a, b) {
     maxError(a.offsets, b.offsets) === 0
   )
 }
-function displaced(source, fitted, initial, intensity, endpoint) {
+function displaced(
+  source: Float32Array,
+  fitted: Float32Array,
+  initial: Float32Array,
+  intensity: number,
+  endpoint: Float32Array | undefined,
+): Float32Array {
   if (initial === fitted && intensity === 1) return source
   const p = new Float32Array(source.length)
   if (intensity === 1) {
@@ -215,11 +243,17 @@ function displaced(source, fitted, initial, intensity, endpoint) {
   return p
 }
 
-export function createIdentity(b, rig, mesh, archive, editor) {
-  const ids = rig.variant === 'body' ? archive.bodyIndex0 : null
+export function createIdentity(
+  b: EpicEngine,
+  rig: IdentityRig,
+  mesh: IdentityMesh,
+  archive: AssemblyTable | null,
+  editor: IdentityEditor,
+): DNAIdentity {
+  const ids = rig.variant === 'body' ? (archive!.bodyIndex0 as Uint16Array) : null
   const [low, high] = extent(mesh.positions)
   requireDNA(high - low > 30 && high - low < 400, 'Unrecognized body stature.')
-  const prior = editor.prior ?? estimatePrior(b, mesh.positions, ids)
+  const prior = (editor.prior as number[] | undefined) ?? estimatePrior(b, mesh.positions, ids)
   const state = editor.state ?? null
   const initial = stateOptions(state, prior)
   if (editor.sourceRaw) initial.sourceRaw = editor.sourceRaw
@@ -258,12 +292,22 @@ export function createIdentity(b, rig, mesh, archive, editor) {
       evaluate: (targets = state?.targets ?? {}, id = 'a', opts = {}) => b.evaluate(targets, id, {...initial, ...opts}),
     }
 
+  // @ts-expect-error posing/index.ts (B04) is untyped: its inferred createPoser returns a narrower frame
   const pose = stanceSolver(b, createPoser({...b, ...skin, poseSkin: null}, rig.corrections))
   // b.evaluate already handles rest sculpting. Build only the posing helpers.
   const digits = {angles: digitAngles, finish: createFolds(b)}
   const normal = new Float32Array(restPositions.length)
-  let previous, cache, lastDelta, zero, unshaped, shapeKey
-  function evaluate(targets = state?.targets ?? {}, id = 'a', opts = {}) {
+  let previous: RestShape | null,
+    cache: SculptedRest,
+    lastDelta: number,
+    zero: ResidualFree | undefined,
+    unshaped: SculptedRest,
+    shapeKey: string | null
+  function evaluate(
+    targets: BodyTargets = state?.targets ?? {},
+    id: PoseId = 'a',
+    opts: EpicEvaluateOptions = {},
+  ): EpicFrame {
     const options = {...initial, ...opts}
     const joined = editor.calibrateHead && opts.coupledFace && opts.head && b.head?.direct
     // A body has its own saved head vertices. Keep them while
@@ -344,7 +388,14 @@ export function createIdentity(b, rig, mesh, archive, editor) {
     }
     const key = JSON.stringify([breasts, glutes, !!preview])
     if (key !== shapeKey) {
-      cache = shapeTorso(b, unshaped, breasts, glutes, b.native, preview)
+      cache = shapeTorso(
+        b,
+        unshaped,
+        breasts as TissueSettings | undefined,
+        glutes as TissueSettings | undefined,
+        b.native,
+        preview,
+      )
       shapeKey = key
     }
     const posed = options.digits
@@ -376,24 +427,28 @@ export function createIdentity(b, rig, mesh, archive, editor) {
 // Imported external DNA may carry behavior and lower LOD offsets that do
 // not belong to this editor's regression space. Keep those validated native
 // layers intact when the user only changes a pose, name or export settings.
-const origins = new WeakMap()
-function sameArray(a, b) {
+const origins = new WeakMap<EpicFrame, RetainedNative>()
+function sameArray(a: NumericArray, b: NumericArray): boolean {
   if (a.length !== b.length) return false
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
   return true
 }
-export function retainNative(identity, variant, layers) {
+export function retainNative<I extends DNAIdentity & {fixed?: string | null}>(
+  identity: I,
+  variant: DNAVariant,
+  layers: Map<string, DNALayer>,
+): I {
   if (identity.exactFit) return identity
   const evaluate = identity.evaluate
-  const native = {
+  const native: RetainedNative = {
     variant,
     restPositions: identity.restPositions.slice(),
     restJoints: identity.restJoints.slice(),
     restRotations: identity.restRotations.slice(),
     skin: structuredClone(identity.skin),
   }
-  for (const key of ['defn', 'geom', 'bhvr', 'rbfb', 'rbfe', 'jbmd', 'twsw', 'mlbh'])
-    native[key] = Uint8Array.from(layers.get(key).payload)
+  for (const key of ['defn', 'geom', 'bhvr', 'rbfb', 'rbfe', 'jbmd', 'twsw', 'mlbh'] as const)
+    native[key] = Uint8Array.from(layers.get(key)!.payload)
   native.fixed = identity.fixed
   identity.evaluate = (...args) => {
     const frame = evaluate(...args)
@@ -402,18 +457,18 @@ export function retainNative(identity, variant, layers) {
   }
   return identity
 }
-export function preservedLayers(frame, variant) {
+export function preservedLayers(frame: EpicFrame, variant: DNAVariant): RetainedNative | null {
   const source = origins.get(frame)
   if (!source || source.variant !== variant) return null
-  for (const key of ['restPositions', 'restJoints', 'restRotations']) {
+  for (const key of ['restPositions', 'restJoints', 'restRotations'] as const) {
     if (!sameArray(source[key], frame[key])) return null
   }
-  for (const key of ['offsets', 'jointIds', 'weights']) {
+  for (const key of ['offsets', 'jointIds', 'weights'] as const) {
     if (!sameArray(source.skin[key], frame.skin[key])) return null
   }
   return source
 }
 
-export function exportedSkin(frame, retained) {
+export function exportedSkin(frame: EpicFrame, retained: RetainedNative | null): SparseSkin {
   return !retained && origins.get(frame)?.fixed ? modernSkin(frame.skin, 54412) : frame.skin
 }

@@ -1,4 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {EpicArchive} from '../types/engine.ts'
+import type {EpicFrame} from '../types/frame.ts'
+import type {AssemblyTable, BehaviorMap, DNARig} from '../types/B03.ts'
 import {Quaternion, Euler, Vector3, Matrix4} from 'three'
 import {balanceShoulders} from '../posing/shoulders.ts'
 import {gunzipSync} from 'fflate'
@@ -15,9 +17,9 @@ const definitionSize = 6 * (4 + boneCount * 4)
 // expands them to four references to a single empty row. Both encode the
 // same zero blend-shape and animated-map channels. Write the latter so a
 // native read and rewrite reproduces every byte of the assembled file.
-const cache = new WeakMap()
-function nativePrefix(prefix) {
-  if (cache.has(prefix)) return cache.get(prefix)
+const cache = new WeakMap<Uint8Array, Uint8Array<ArrayBuffer>>()
+function nativePrefix(prefix: Uint8Array): Uint8Array {
+  if (cache.has(prefix)) return cache.get(prefix)!
   const r = new Reader(prefix)
   r.take(r.u32() * 2)
   const lists = r.u32()
@@ -38,7 +40,11 @@ function nativePrefix(prefix) {
   cache.set(prefix, w.result())
   return w.result()
 }
-export function writeDefinition(body, m, prefix) {
+export function writeDefinition(
+  body: Pick<EpicArchive, 'parents'>,
+  m: Pick<EpicFrame, 'restJoints' | 'restRotations'>,
+  prefix: Uint8Array,
+): Uint8Array<ArrayBuffer> {
   prefix = nativePrefix(prefix)
   const w = new Writer(prefix.length + definitionSize)
   w.raw(prefix)
@@ -81,10 +87,20 @@ export function writeDefinition(body, m, prefix) {
   w.xyz(r)
   return w.result()
 }
-export function readDefinition(body, data, archive, fixed) {
+export function readDefinition(
+  body: Pick<EpicArchive, 'parents' | 'jointRotation'>,
+  data: Uint8Array,
+  archive: AssemblyTable,
+  fixed: string | null,
+): DNARig {
   const prefix = data.subarray(0, data.length - definitionSize)
-  const matches = field => equalBytes(prefix, field) || equalBytes(prefix, nativePrefix(field))
-  const variant = fixed || matches(archive.combinedDef) ? 'combined' : matches(archive.bodyDef) ? 'body' : null
+  const matches = (field: Uint8Array) => equalBytes(prefix, field) || equalBytes(prefix, nativePrefix(field))
+  const variant =
+    fixed || matches(archive.combinedDef as Uint8Array)
+      ? 'combined'
+      : matches(archive.bodyDef as Uint8Array)
+        ? 'body'
+        : null
   requireDNA(variant, 'Expected the matching 342-joint MetaHuman body hierarchy and mesh definitions.')
   const r = new Reader(data.subarray(prefix.length))
   const t = r.xyz(boneCount, 1000),
@@ -125,8 +141,8 @@ export function readDefinition(body, data, archive, fixed) {
 
 // The precomposed pose regression already used by the viewport is in
 // metres and radians. Native joint groups store centimetres and degrees.
-let map
-function buildMap() {
+let map: BehaviorMap | undefined
+function buildMap(): BehaviorMap {
   const bytes = gunzipSync(Uint8Array.from(atob(packed), x => x.charCodeAt(0)))
   const rows = new Uint16Array(bytes.buffer, bytes.byteOffset, count)
   const cols = new Uint16Array(bytes.buffer, bytes.byteOffset + 2 * count, count)
@@ -135,13 +151,16 @@ function buildMap() {
   for (let k = 0; k < count; k++) slots[rows[k] * 215 + cols[k]] = k * 16
   return {slots, coefficients, rows, cols}
 }
-export function visitGroups(data, callback) {
+export function visitGroups(
+  data: Uint8Array,
+  callback: (row: number, col: number, offset: number, value: number) => void,
+): void {
   const r = new Reader(data)
   requireDNA(r.u16() === 0, 'Unexpected PSD controls.')
   for (let i = 0; i < 9; i++) r.expect(0, 'conditional control')
   requireDNA(r.u16() === 3078 && r.u16() === 390, 'Unrecognized joint matrix.')
   r.expect(72, 'joint group')
-  function indices(max) {
+  function indices(max: number): number[] {
     const n = r.u32()
     requireDNA(n <= max, 'Invalid joint matrix size.')
     return Array.from({length: n}, () => r.u16())
@@ -166,7 +185,11 @@ export function visitGroups(data, callback) {
     indices(342)
   }
 }
-export function writeBehavior(source, globals, rig = null) {
+export function writeBehavior(
+  source: Uint8Array,
+  globals: Float32Array | null | undefined,
+  rig: EpicArchive | null = null,
+): Uint8Array {
   requireDNA(
     globals?.length === 15 && globals.every(v => Math.abs(v) < 1000),
     'Expected 15 valid global body controls.',
@@ -182,7 +205,7 @@ export function writeBehavior(source, globals, rig = null) {
   }
   if (rig) balanceShoulders(rig, map.rows, map.cols, values)
   visitGroups(data, (row, col, offset) => {
-    const k = map.slots[row * 215 + col]
+    const k = map!.slots[row * 215 + col]
     const value = k < 0 ? 0 : values[k / 16]
     const dof = row % 9
     const native = value * (dof < 3 ? 100 : dof < 6 ? 1 / radians : 1)
@@ -191,7 +214,7 @@ export function writeBehavior(source, globals, rig = null) {
   })
   return data
 }
-export function checkBehavior(bytes, source) {
+export function checkBehavior(bytes: Uint8Array, source: Uint8Array): void {
   requireDNA(bytes.length === source.length, 'Unexpected body behavior table.')
   const template = Uint8Array.from(bytes)
   visitGroups(bytes, (_row, _col, k) => {
