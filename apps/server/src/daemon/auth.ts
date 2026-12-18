@@ -43,18 +43,17 @@ const sameToken = (token: string, given: string) => {
 
 const bearer = (req: IncomingMessage) => req.headers.authorization?.replace(/^Bearer\s+/i, '')
 
-/** How an HTTP request proved itself, or the error to answer with. EventSource and <img> may pass ?token=. */
-export async function authorize(req: IncomingMessage, url: URL, token: string): Promise<'token' | 'cookie' | ExhError> {
-  if (sameToken(token, bearer(req) ?? url.searchParams.get('token') ?? '')) return 'token'
+/** How an HTTP request proved itself, or the error to answer with. Never ?token=: URLs end up in logs. */
+export async function authorize(req: IncomingMessage, token: string): Promise<'token' | 'cookie' | ExhError> {
+  if (sameToken(token, bearer(req) ?? '')) return 'token'
   if (await cookieAuthorized(req, req.socket.localPort ?? 0)) return 'cookie'
   return missingToken()
 }
 
 /**
  * The same checks for a WebSocket upgrade, but stricter where a socket differs from a request:
- * - No ?token=. A URL ends up in logs and history; every client that has the token can send a header.
- * - A cookie needs an Origin that is the daemon's own. Browsers always send one on an upgrade, and
- *   the same-origin policy does not cover WebSockets, so this is what stops another local page.
+ * a cookie needs an Origin that is the daemon's own. Browsers always send one on an upgrade, and the
+ * same-origin policy does not cover WebSockets, so this is what stops another local page.
  */
 export async function authorizeUpgrade(req: IncomingMessage, token: string): Promise<ExhError | null> {
   const refused = checkHostAndOrigin(req)
