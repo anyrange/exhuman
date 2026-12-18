@@ -31,7 +31,8 @@
     "allowJs": true,
     "checkJs": false
   },
-  "include": ["src/**/*.ts"],
+  // test/types holds the compiler-checked key lists of the state types (test/types/state-keys.ts).
+  "include": ["src/**/*.ts", "test/types/**/*.ts"],
   "exclude": [
     // Worker entry points: tsconfig.worker.json.
     "src/**/*-worker.ts",

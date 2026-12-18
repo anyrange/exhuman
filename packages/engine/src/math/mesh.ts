@@ -1,6 +1,14 @@
 // @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
+// Typed (F-B), but the header stays: apps/server, apps/web and bench reach this file through
+// packages/setup/character-maps/index.mjs and check it under noUncheckedIndexedAccess, which the
+// engine tsconfig rules out for math/ hot loops (a `!` on every index). Remove it once those
+// projects stop checking it.
 // All runtime geometry uses right-handed, Y-up coordinates and faces +Z.
-export function normals(positions, triangles, out = new Float32Array(positions.length)) {
+export function normals(
+  positions: ArrayLike<number>,
+  triangles: ArrayLike<number>,
+  out: Float32Array = new Float32Array(positions.length),
+): Float32Array {
   out.fill(0)
   for (let k = 0; k < triangles.length; k += 3) {
     const i = 3 * triangles[k],
@@ -36,7 +44,11 @@ export function normals(positions, triangles, out = new Float32Array(positions.l
   }
   return out
 }
-export function expand(src, map, out = new Float32Array(map.length * 3)) {
+export function expand(
+  src: ArrayLike<number>,
+  map: ArrayLike<number>,
+  out: Float32Array = new Float32Array(map.length * 3),
+): Float32Array {
   for (let i = 0, j = 0; i < map.length; i++, j += 3) {
     const k = 3 * map[i]
     out[j] = src[k]
@@ -45,7 +57,7 @@ export function expand(src, map, out = new Float32Array(map.length * 3)) {
   }
   return out
 }
-export function extent(pos, axis = 1) {
+export function extent(pos: ArrayLike<number>, axis = 1): [number, number] {
   let lo = Infinity,
     hi = -Infinity
   for (let i = axis; i < pos.length; i += 3) {
@@ -54,7 +66,7 @@ export function extent(pos, axis = 1) {
   }
   return [lo, hi]
 }
-export function topology(n, triangles) {
+export function topology(n: number, triangles: ArrayLike<number>): {offsets: Uint32Array; neighbors: Uint32Array} {
   // Two neighbors per incident face, kept in winding order.
   const offsets = new Uint32Array(n + 1)
   for (let k = 0; k < triangles.length; k++) offsets[triangles[k] + 1] += 2
@@ -74,7 +86,12 @@ export function topology(n, triangles) {
   }
   return {offsets, neighbors}
 }
-export function applySkin4(data) {
+export function applySkin4(data: {
+  jointIds: ArrayLike<number>
+  weights: ArrayLike<number>
+  offsets: ArrayLike<number>
+  baseIndex: ArrayLike<number>
+}): {skinIndices: Uint16Array; skinWeights: Float32Array} {
   const {jointIds, weights, offsets, baseIndex} = data
   const skinIndices = new Uint16Array(4 * baseIndex.length),
     skinWeights = new Float32Array(skinIndices.length)
@@ -92,8 +109,8 @@ export function applySkin4(data) {
   }
   return {skinIndices, skinWeights}
 }
-export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
-export function smooth(a, b, x) {
+export const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v))
+export function smooth(a: number, b: number, x: number): number {
   const u = clamp((x - a) / (b - a), 0, 1)
   return u * u * (3 - 2 * u)
 }

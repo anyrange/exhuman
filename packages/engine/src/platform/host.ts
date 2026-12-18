@@ -1,9 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
+/** `import.meta.env` exists only when Vite serves or builds the page; Node test runs have none. */
+export interface ViteImportMeta {
+  env?: {MODE?: string; BASE_URL?: string}
+}
+
 // The build target sets the trust boundary, including on a localhost preview.
-export const web = import.meta.env?.MODE === 'web'
+export const web = (import.meta as ViteImportMeta).env?.MODE === 'web'
 
 // Runtime inputs replace the developer machine's private build-time hashes.
-export let packVersion
-export function setPackVersion(version) {
+export let packVersion: string | undefined
+export function setPackVersion(version: string | undefined): void {
   packVersion = version
 }

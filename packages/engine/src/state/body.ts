@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 // A saved body stores both GUI coordinates and an
 // evaluated snapshot. The latter is authoritative for external posed scans.
 import {Matrix3, Matrix4, Quaternion} from 'three'
@@ -6,12 +5,42 @@ import {captureState, residuals, reconstruct, withoutResidual, savedTargets} fro
 import {faceSettings} from '../head/catalog.ts'
 import {readBodyState, writeBodyState, bones} from './binary.ts'
 import {originalBytes, originalName, fingerprint} from './source.ts'
+import type {
+  BodyStateRecord,
+  BodyTargets,
+  CreatorBodyFile,
+  CreatorRoot,
+  EditorState,
+  FittedBody,
+} from '../types/state.ts'
 
-const cm = a => Float32Array.from(a, x => x * 100)
-const near = (a, b, t) => a?.length === b?.length && a.every((x, i) => Math.abs(x - b[i]) <= t)
-const closePins = (a, b) =>
+/** encodeBody() options: the stored scale and pins, and the delta endpoints of a partial delta. */
+interface EncodeBodyOptions {
+  scale?: number
+  targets?: BodyTargets
+  /** 0..1. */
+  delta?: number
+  unit?: FittedBody | null
+  zero?: FittedBody | null
+  /** Creator body type; 18 = archive. */
+  type?: number
+}
+/** presets/epic.ts residuals(): non-PCA offsets of a frame, cm. */
+interface BodyResiduals {
+  v: Float32Array
+  j: Float32Array
+  seam: Float32Array
+  floor: boolean
+}
+/** An imported Creator body: a captured identity plus its source record. */
+type ImportedBody = ReturnType<typeof captureState> & Pick<CreatorBodyFile, 'creatorState'>
+
+const cm = (a: ArrayLike<number>): Float32Array => Float32Array.from(a, x => x * 100)
+const near = (a: Float32Array | readonly number[], b: ArrayLike<number> | undefined, t: number): boolean =>
+  a?.length === b?.length && a.every((x, i) => Math.abs(x - b![i]) <= t)
+const closePins = (a: BodyTargets, b: BodyTargets): boolean =>
   Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => Math.abs(a[k] - b[k]) <= 1e-6)
-function linear(rotations) {
+function linear(rotations: ArrayLike<number>): Float32Array {
   const out = new Float32Array(bones * 9)
   const mat = new Matrix3(),
     q = new Quaternion(),
@@ -22,7 +51,7 @@ function linear(rotations) {
   }
   return out
 }
-function rotations(b, axes) {
+function rotations(b: CreatorRoot, axes: ArrayLike<number>): Float32Array {
   const out = new Float32Array(bones * 4),
     mat = new Matrix3(),
     r = new Matrix4()
@@ -37,7 +66,7 @@ function rotations(b, axes) {
   }
   return out
 }
-function endpoints(b, raw, s) {
+function endpoints(b: CreatorRoot, raw: Float32Array, s: BodyStateRecord) {
   const initial = {positions: s.positions, restJoints: s.joints.map(v => v * 0.01)}
   if (s.delta === 1) return {unit: initial, zero: () => withoutResidual(b, raw, s)}
   const max = reconstruct(b, raw, s),
@@ -56,7 +85,11 @@ function endpoints(b, raw, s) {
   }
   return {unit, zero: () => min}
 }
-export async function importCreatorBody(b, bytes, metadata = {}) {
+export async function importCreatorBody(
+  b: CreatorRoot,
+  bytes: Uint8Array<ArrayBuffer>,
+  metadata: {id?: string; name?: string} = {},
+): Promise<ImportedBody> {
   const s = readBodyState(bytes),
     hash = await fingerprint(bytes)
   if (metadata.id && metadata.id !== hash) throw Error('Body file digest mismatch.')
@@ -77,19 +110,24 @@ export async function importCreatorBody(b, bytes, metadata = {}) {
     scale: s.scale,
     floor: s.floor,
   }
-  const file = captureState(b, entry, data)
+  const file: ImportedBody = captureState(b, entry, data)
   const targets = Object.fromEntries(s.targets)
   file.savedTargets = savedTargets(b, {targets, scale: s.scale})
   file.creatorState = {delta: s.delta, type: s.type, posed: s.evaluatePose, gui: s.gui}
   return file
 }
-export function encodeBody(b, m, {scale = 1, targets = {}, delta = 1, unit = null, zero = null, type = 18} = {}) {
+export function encodeBody(
+  b: CreatorRoot,
+  m: FittedBody,
+  {scale = 1, targets = {}, delta = 1, unit = null, zero = null, type = 18}: EncodeBodyOptions = {},
+): BodyStateRecord {
   const gui = new Float32Array(580)
   gui.set(b.native.archiveGui(m.raw))
   // Respect the small rounding in the actual GUI → raw pass when solving
   // offsets. Repeating this conversion on open must not add another fit.
   const raw = b.native.archiveRaw(gui.subarray(0, 444))
-  const offset = frame => residuals(b, {restPositions: frame.restPositions, restJoints: frame.restJoints, raw, scale})
+  const offset = (frame: FittedBody): BodyResiduals =>
+    residuals(b, {restPositions: frame.restPositions, restJoints: frame.restJoints, raw, scale})
   let {v, j, seam, floor} = offset(m)
   if (unit && zero) {
     const full = offset(unit),
@@ -108,7 +146,7 @@ export function encodeBody(b, m, {scale = 1, targets = {}, delta = 1, unit = nul
       delta = 1
     }
   } else delta = 1
-  const pins = Object.entries(targets).map(([i, value]) => {
+  const pins = Object.entries(targets).map(([i, value]): [string, number] => {
     const c = b.contours[i]
     if (!c) throw Error('Unknown body constraint.')
     return [c.name, c.type === 'Semantic' ? value : value / scale]
@@ -133,7 +171,7 @@ export function encodeBody(b, m, {scale = 1, targets = {}, delta = 1, unit = nul
     type,
   }
 }
-export function bodySnapshot(m) {
+export function bodySnapshot(m: FittedBody): FittedBody {
   return {
     raw: Float32Array.from(m.raw),
     restPositions: m.restPositions.slice(),
@@ -141,10 +179,16 @@ export function bodySnapshot(m) {
     restRotations: m.restRotations.slice(),
   }
 }
-export async function exportCreatorBody(b, s, file, fit, source) {
+export async function exportCreatorBody(
+  b: CreatorRoot,
+  s: EditorState,
+  file: CreatorBodyFile | null | undefined,
+  fit: (state: EditorState) => FittedBody,
+  source: Uint8Array | ArrayBuffer | null,
+): Promise<Uint8Array> {
   const original = file?.kind === 'preset' || !!file?.creatorState
   if (original && s.bodyDelta === (file.creatorState?.delta ?? 1) && closePins(s.targets, file.savedTargets)) {
-    const m = fit({...s, head: file.baselineHead ?? faceSettings(file.faceId)})
+    const m = fit({...s, head: file.baselineHead ?? faceSettings(file.faceId!)})
     if (
       near(m.raw, file.raw, 1e-6) &&
       near(m.restPositions, file.restPositions, 2e-7) &&
@@ -162,7 +206,7 @@ export async function exportCreatorBody(b, s, file, fit, source) {
   // when baking the body and when initializing an imported snapshot.
   const state = {...s, head: faceSettings()}
   const frame = bodySnapshot(fit(state))
-  const opts = {
+  const opts: EncodeBodyOptions = {
     scale: file?.scale || 1,
     targets: s.targets,
     delta: s.bodyDelta ?? 1,

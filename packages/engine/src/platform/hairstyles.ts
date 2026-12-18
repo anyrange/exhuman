@@ -1,12 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
 import {problem} from './project-file.ts'
+
+/** What a workspace adapter reports for one file of the Hairstyles folder. */
+interface HairstyleStat {
+  /** Bytes. */
+  size: number
+  /** Modification time, ms since the epoch. */
+  updated: number
+  /** Opaque revision the adapter checks before reading. */
+  version?: string
+  [key: string]: unknown
+}
 
 // Personal styles belong to the user's workspace. Both adapters expose the
 // same flat, read-only collection without mounting the Projects directory.
 export const hairstylesFolder = 'Hairstyles'
 const extension = /\.hair$/i
-export const hairstylePreview = file => file.replace(extension, '.jpg')
-export const validHairstyle = file =>
+export const hairstylePreview = (file: string): string => file.replace(extension, '.jpg')
+export const validHairstyle = (file: unknown): boolean =>
   typeof file === 'string' &&
   extension.test(file) &&
   !file.startsWith('.') &&
@@ -15,13 +25,17 @@ export const validHairstyle = file =>
   !/^(con|prn|aux|nul|com\d|lpt\d)\./i.test(file) &&
   new TextEncoder().encode(file).length <= 255
 
-export const hairstyleLimit = preview => (preview ? 512000 : 130e6)
-export const hairstyleChanged = () =>
+export const hairstyleLimit = (preview: boolean): number => (preview ? 512000 : 130e6)
+export const hairstyleChanged = (): Error & {status: number} =>
   problem(409, 'This hairstyle changed. Reopen the hair library to load the latest copy.')
 
 // List metadata only. Opening the library must not read hundreds of MB of
 // geometry. A missing preview never hides an otherwise usable style.
-export async function hairstyleRows(names, inspect, folderId) {
+export async function hairstyleRows(
+  names: AsyncIterable<string> | Iterable<string>,
+  inspect: (file: string) => HairstyleStat | null | undefined | Promise<HairstyleStat | null | undefined>,
+  folderId?: string,
+): Promise<Array<HairstyleStat & {file: string; name: string; hasThumbnail: boolean; folderId?: string}>> {
   const rows = []
   for await (const file of names) {
     if (!validHairstyle(file)) continue
@@ -34,7 +48,7 @@ export async function hairstyleRows(names, inspect, folderId) {
   return rows.sort((a, b) => b.updated - a.updated || a.file.localeCompare(b.file))
 }
 
-export function checkHairstyle(style, version) {
+export function checkHairstyle(style: HairstyleStat | null | undefined, version: string | undefined): void {
   if (!style) throw problem(404, 'Hairstyle not found.')
   if (style.size > hairstyleLimit(false)) throw problem(413, 'Choose a hairstyle under 130 MB.')
   if (!version || version !== style.version) throw hairstyleChanged()
@@ -42,7 +56,7 @@ export function checkHairstyle(style, version) {
 
 // Full archive, recipe and wig validation belongs to the regular .hair
 // importer. Reject obvious file swaps before passing bytes to any decoder.
-export function hairstyleBytes(bytes, preview) {
+export function hairstyleBytes(bytes: Uint8Array, preview: boolean): Uint8Array {
   if (bytes.byteLength > hairstyleLimit(preview)) throw problem(413, 'Hairstyle file too large.')
   if (preview) {
     if (bytes[0] !== 255 || bytes[1] !== 216) throw problem(400, 'Invalid hairstyle thumbnail.')

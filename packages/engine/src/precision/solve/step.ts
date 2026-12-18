@@ -1,13 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
-const clamp = (v, l, h) => Math.min(h, Math.max(l, v))
+const clamp = (v: number, l: number, h: number): number => Math.min(h, Math.max(l, v))
 // Box-constrained damped least squares. Gauss-Seidel in the small normal
 // system lets the other sliders compensate when one hits a limit.
-export function step(cols, rhs, x, params, penalty) {
+export function step(
+  cols: ArrayLike<number>[],
+  rhs: ArrayLike<number>,
+  x: ArrayLike<number>,
+  params: ArrayLike<{lo: number; hi: number}>,
+  penalty: number,
+): Float64Array {
   const n = x.length,
     d = new Float64Array(n),
     g = new Float64Array(n)
   const H = Array.from(x, () => new Float64Array(n))
-  const dot = (a, b) => {
+  const dot = (a: ArrayLike<number>, b: ArrayLike<number>): number => {
     let v = 0
     for (let i = 0; i < a.length; i++) v += a[i] * b[i]
     return v
@@ -24,8 +29,8 @@ export function step(cols, rhs, x, params, penalty) {
     }
   return d
 }
-export function folded(t, p, q) {
-  const normal = (a, i, j, k) => {
+export function folded(t: ArrayLike<number>, p: ArrayLike<number>, q: ArrayLike<number>): boolean {
+  const normal = (a: ArrayLike<number>, i: number, j: number, k: number): [number, number, number] => {
     const x = a[j] - a[i],
       y = a[j + 1] - a[i + 1],
       z = a[j + 2] - a[i + 2]
