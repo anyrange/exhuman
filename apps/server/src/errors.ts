@@ -24,16 +24,36 @@ export interface ErrorBody {
   details?: unknown
 }
 
+/**
+ * What an error is about, for callers that react to it rather than print it. The RPC server
+ * builds the contract's typed errors from these; the HTTP body, the CLI and MCP do not carry them.
+ */
+export type ErrorFacts =
+  | {kind: 'input'; command: string; issues: {path: string; message: string}[]}
+  | {kind: 'session'; session: string | null; reason: 'notSelected' | 'notFound' | 'notLive' | 'notOpen'}
+  | {kind: 'sessionExists'; session: string; live: boolean}
+  | {kind: 'crash'; session: string; reason: string}
+  | {
+      kind: 'missing'
+      resource: 'snapshot' | 'statePath' | 'file' | 'foreignFile' | 'projectFile' | 'undo' | 'redo'
+      id: string
+    }
+  | {kind: 'setup'; reason: string}
+
 export class ExhError extends Error {
   code: ErrorCode
   hint?: string | undefined
   details?: unknown
+  facts?: ErrorFacts | undefined
+  /** The step of a `run` batch that failed, counted from 1. */
+  step?: {index: number; command: string} | undefined
 
-  constructor(code: ErrorCode, message: string, hint?: string, details?: unknown) {
+  constructor(code: ErrorCode, message: string, hint?: string, details?: unknown, facts?: ErrorFacts) {
     super(message)
     this.code = code
     this.hint = hint
     this.details = details
+    this.facts = facts
   }
 
   toJSON(): ErrorBody {

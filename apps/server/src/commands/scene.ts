@@ -40,6 +40,7 @@ export const sceneCommands = [
           unit,
           min,
           max,
+          default: initial,
           value: look[key] ?? initial,
         })),
         floor: look.floor ?? null,

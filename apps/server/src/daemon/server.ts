@@ -2,17 +2,16 @@
 // MCP server and the web UI all speak it. Auth: a random bearer token stored in
 // ~/.exhuman/daemon.json (mode 0600); SSE/image URLs may pass ?token= instead.
 import {createReadStream} from 'node:fs'
-import {stat} from 'node:fs/promises'
 import {createServer, type IncomingMessage, type Server, type ServerResponse} from 'node:http'
-import {basename, extname, resolve, sep} from 'node:path'
-import {timingSafeEqual} from 'node:crypto'
+import {basename, extname} from 'node:path'
 import {ExhError, HTTP_STATUS, toErrorBody} from '../errors.ts'
-import {paths} from '../paths.ts'
 import {commands} from '../registry.ts'
 import {jsonSchema} from '../spec.ts'
-import {FRAME_MIME, frameInput, renderFrame} from '../commands/output.ts'
+import {FRAME_MIME, frameInput} from '../commands/output.ts'
+import {serveRpc} from '../rpc/server.ts'
+import {authorize, checkHostAndOrigin} from './auth.ts'
 import type {Manager} from './manager.ts'
-import {cookieAuthorized, issueCode, redeemCode, serveUi, sessionCookie} from './ui.ts'
+import {issueCode, redeemCode, serveUi, sessionCookie} from './ui.ts'
 
 export const API_VERSION = 1
 const MIME: Record<string, string> = {
@@ -26,13 +25,6 @@ const MIME: Record<string, string> = {
   '.exhuman': 'application/zip',
   '.humanoit': 'application/zip',
   '.json': 'application/json',
-}
-
-function allowedOrigins(): string[] {
-  return (process.env.EXH_ALLOWED_ORIGINS || '')
-    .split(',')
-    .map(s => s.trim())
-    .filter(Boolean)
 }
 
 async function body(req: IncomingMessage, limit = 32 * 1024 * 1024): Promise<any> {
@@ -51,14 +43,7 @@ async function body(req: IncomingMessage, limit = 32 * 1024 * 1024): Promise<any
   }
 }
 
-export function startServer(manager: Manager, token: string, port: number): Promise<Server> {
-  const tokenBytes = Buffer.from(token)
-  const bearer = (req: IncomingMessage, url: URL) => {
-    const header = req.headers.authorization?.replace(/^Bearer\s+/i, '') ?? url.searchParams.get('token') ?? ''
-    const given = Buffer.from(header)
-    return given.length === tokenBytes.length && timingSafeEqual(given, tokenBytes)
-  }
-
+export async function startServer(manager: Manager, token: string, port: number): Promise<Server> {
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url || '/', 'http://127.0.0.1')
     const send = (status: number, data: unknown) => {
@@ -71,21 +56,10 @@ export function startServer(manager: Manager, token: string, port: number): Prom
       if (err.code === 'internal') manager.log(`internal error: ${(error as Error)?.stack || err.message}`)
       send(HTTP_STATUS[err.code] ?? 500, {error: err})
     }
-    // DNS-rebinding guard: only loopback Host headers; browsers only from allowed origins.
-    const host = req.headers.host ?? ''
-    if (!/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host))
-      return fail(new ExhError('unauthorized', 'Loopback host required.'))
+    const refused = checkHostAndOrigin(req)
+    if (refused) return fail(refused)
     const origin = req.headers.origin
-    const self = `http://${host}`
-    if (origin && origin !== self) {
-      if (!allowedOrigins().includes(origin))
-        return fail(
-          new ExhError(
-            'unauthorized',
-            `Origin ${origin} is not allowed.`,
-            'Use the built-in UI (`exh ui`), or set EXH_ALLOWED_ORIGINS for another web client.',
-          ),
-        )
+    if (origin && origin !== `http://${req.headers.host}`) {
       res.setHeader('Access-Control-Allow-Origin', origin)
       res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type')
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
@@ -110,16 +84,8 @@ export function startServer(manager: Manager, token: string, port: number): Prom
     } catch (error) {
       return fail(error)
     }
-    const viaToken = bearer(req, url)
-    const viaCookie = !viaToken && (await cookieAuthorized(req, req.socket.localPort ?? 0))
-    if (!viaToken && !viaCookie)
-      return fail(
-        new ExhError(
-          'unauthorized',
-          'Missing or wrong daemon token.',
-          'Read the token from ~/.exhuman/daemon.json, or open the web UI with `exh ui`.',
-        ),
-      )
+    const via = await authorize(req, url, token)
+    if (via instanceof ExhError) return fail(via)
     manager.lastActivity = Date.now()
     try {
       const parts = url.pathname.split('/').filter(Boolean)
@@ -143,10 +109,9 @@ export function startServer(manager: Manager, token: string, port: number): Prom
           })),
         })
       }
-      if (req.method === 'GET' && url.pathname === '/v1/ui/me')
-        return send(200, {ok: true, api: API_VERSION, via: viaToken ? 'token' : 'cookie'})
+      if (req.method === 'GET' && url.pathname === '/v1/ui/me') return send(200, {ok: true, api: API_VERSION, via})
       if (req.method === 'POST' && url.pathname === '/v1/ui/code') {
-        if (!viaToken) throw new ExhError('unauthorized', 'Login codes need the daemon token.')
+        if (via !== 'token') throw new ExhError('unauthorized', 'Login codes need the daemon token.')
         return send(200, issueCode())
       }
       if (req.method === 'POST' && url.pathname === '/v1/ui/logout') {
@@ -157,7 +122,7 @@ export function startServer(manager: Manager, token: string, port: number): Prom
         const request = await body(req)
         if (typeof request.command !== 'string')
           throw new ExhError('invalid_input', 'Body must be {command, input?, session?, cwd?, client?, coalesce?}.')
-        if (viaCookie && !request.client) request.client = 'web'
+        if (via === 'cookie' && !request.client) request.client = 'web'
         const t0 = performance.now()
         const result: any = await manager.run(request)
         // Time spent in the daemon (validation, queue wait, page work, journal), so clients can see transport overhead.
@@ -195,10 +160,18 @@ export function startServer(manager: Manager, token: string, port: number): Prom
       fail(error)
     }
   })
-  return new Promise((resolveServer, reject) => {
-    server.once('error', reject)
-    server.listen(port, '127.0.0.1', () => resolveServer(server))
-  })
+  const rpc = await serveRpc(server, manager, token)
+  try {
+    await new Promise<void>((listening, reject) => {
+      server.once('error', reject)
+      server.listen(port, '127.0.0.1', listening)
+    })
+  } catch (error) {
+    await rpc.close()
+    throw error
+  }
+  server.once('close', () => void rpc.close())
+  return server
 }
 
 /**
@@ -216,26 +189,21 @@ async function frame(req: IncomingMessage, res: ServerResponse, manager: Manager
     )
   }
   const viewer = typeof request.viewer === 'string' ? request.viewer.slice(0, 64) : 'default'
-  const session = await manager.session(name)
-  const t0 = Date.now()
-  const image = await session.frame(viewer, () =>
-    renderFrame(manager.env(session, {command: 'frame', session: name}), parsed.data),
-  )
+  const image = await manager.frame(name, viewer, () => parsed.data)
   if (!image) {
     res.writeHead(204, {'Cache-Control': 'no-store'})
     res.end()
     return
   }
-  const bytes = Buffer.from(image.base64, 'base64')
   res.writeHead(200, {
-    'Content-Type': FRAME_MIME[parsed.data.format],
-    'Content-Length': bytes.length,
+    'Content-Type': FRAME_MIME[image.format],
+    'Content-Length': image.bytes.length,
     'Cache-Control': 'no-store',
     'X-Exh-Camera': JSON.stringify(image.camera),
-    'X-Exh-Frame-Ms': String(Date.now() - t0),
-    'X-Exh-Revision': String(session.journal.revision),
+    'X-Exh-Frame-Ms': String(image.ms),
+    'X-Exh-Revision': String(image.revision),
   })
-  res.end(bytes)
+  res.end(image.bytes)
 }
 
 function stream(req: IncomingMessage, res: ServerResponse, manager: Manager, session: string | null) {
@@ -257,19 +225,13 @@ function stream(req: IncomingMessage, res: ServerResponse, manager: Manager, ses
 }
 
 async function file(res: ServerResponse, manager: Manager, path: string, download = false) {
-  const target = resolve(path)
-  const home = paths()
-  const inside = [home.renders, home.exports].some(root => target.startsWith(root + sep))
-  if (!manager.files.has(target) && !inside)
-    throw new ExhError('not_found', 'Only files produced by this daemon can be fetched.')
-  const info = await stat(target).catch(() => null)
-  if (!info?.isFile()) throw new ExhError('not_found', `No file at ${target}.`)
+  const {path: target, size} = await manager.producedFile(path)
   const disposition = download
     ? {'Content-Disposition': `attachment; filename="${basename(target).replace(/[^\w.-]+/g, '_')}"`}
     : {}
   res.writeHead(200, {
     'Content-Type': MIME[extname(target)] ?? 'application/octet-stream',
-    'Content-Length': info.size,
+    'Content-Length': size,
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     ...disposition,

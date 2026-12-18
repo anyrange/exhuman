@@ -11,6 +11,7 @@ for the daemon API.
 | --- | --- | --- |
 | [`apps/server`](apps/server) | `exh` CLI, daemon, MCP server, command specs | TypeScript, run by Node type stripping |
 | [`apps/web`](apps/web) | Web UI served by the daemon | React; see [web UI](docs/internals/web-ui.md) |
+| [`apps/web-next`](apps/web-next) | The new web UI, served at `/next/` (`exh ui --next`) | React, Effect atoms; see its [README](apps/web-next/README.md) |
 | [`packages/engine`](packages/engine) | The character engine from Humanoit, run headless in the daemon's page | Upstream code: surgical hooks only |
 | [`packages/setup`](packages/setup) | Package catalog, verified downloads, asset middlewares, from Humanoit | Upstream code: surgical hooks only |
 | [`packages/contracts`](packages/contracts) | Schemas shared by the daemon, the engine host and the web UI | Effect |

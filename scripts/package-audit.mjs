@@ -79,12 +79,12 @@ function inspect(name,bytes,asset){
     if(expected&&expected!==hash)unsafe.add('Changed public asset · '+name)
     if(resources.has(asset)||/\.(?:png|webp|jpg)$/i.test(asset))return hash
   }
-  if(/^(?:packages\/engine|apps\/web)\/dist\/assets\/vision_wasm_internal-[\w-]+\.wasm$/.test(name)){
+  if(/^(?:packages\/engine|apps\/web(?:-next)?)\/dist\/assets\/vision_wasm_internal-[\w-]+\.wasm$/.test(name)){
     if(hash!==sha(readFileSync('packages/engine/node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm')))
       unsafe.add('Unrecognized vision runtime · '+name)
     return hash
   }
-  if(/^(?:packages\/engine|apps\/web)\/dist\/assets\/[^/]+\.woff2?$/.test(name)&&/^wO(?:FF|F2)$/.test(bytes.toString('ascii',0,4)))return hash
+  if(/^(?:packages\/engine|apps\/web(?:-next)?)\/dist\/assets\/[^/]+\.woff2?$/.test(name)&&/^wO(?:FF|F2)$/.test(bytes.toString('ascii',0,4)))return hash
   if(bytes.includes(0)||/\.(?:bin|wasm|exe|dylib|dll|png|webp|jpe?g|tiff?|psd|dng|mp4|mov|wav|mp3)$/i.test(name))
     unsafe.add('Unreviewed binary · '+name)
   else{
@@ -127,8 +127,8 @@ for(const path of source){
 for(const asset of publicFiles)if(!sourceHashes.has(publicDir+asset))unsafe.add('Missing public source · '+asset)
 console.log('Working tree · '+source.length+' candidate files')
 
-const builtFile=/^(?:editor\.html|index\.html|assets\/[^/]+\.(?:js|css|woff2?|wasm))$/
-const builds=process.argv.includes('--source-only')?[]:['packages/engine/dist','apps/web/dist']
+const builtFile=/^(?:editor\.html|index\.html|favicon\.svg|theme\.js|assets\/[^/]+\.(?:js|css|woff2?|wasm))$/
+const builds=process.argv.includes('--source-only')?[]:['packages/engine/dist','apps/web/dist','apps/web-next/dist']
 for(const root of builds){
   if(!existsSync(root)){
     // A snapshot copies the source only, so it has no use for a build.

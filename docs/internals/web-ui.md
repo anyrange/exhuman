@@ -6,6 +6,9 @@ thing: the UI keeps no state of its own about a character. It sends the same com
 sends and redraws when the daemon says something changed. Parts of this page follow ideas from
 [t3code](https://github.com/pingdotgg/t3code); see [LICENSES.md](../../LICENSES.md#ideas-and-documentation).
 
+This page is about the current UI. The one that will replace it, [`apps/web-next`](../../apps/web-next/README.md)
+(`exh ui --next`), talks to the daemon over the `/v1/rpc` WebSocket and has its own README.
+
 ## Where things are
 
 | Folder | Holds |
