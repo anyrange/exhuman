@@ -2,7 +2,7 @@
 # in Git (see AGENTS.md). One line per file in docs/images: its name, then its SHA-256. The asset
 # audit fails on a file that is not listed, on changed bytes and on a listed file that is missing.
 # Add a line only for a picture someone has reviewed, and allow the same name in .gitignore.
-banner.webp a411fd6e0ec0072aa3793b112a36bac8b357f170f99ba871bcb5a01b6b4a0184
+banner.webp 9623e94a9f5f3e7f44e4baba3f16577c41f38b409a2d44be1b5ac8ce907aa4c2
 ui-dark.webp 41d0d1df20161b3b8b07faff1a74ae97ea49fcb46c2834bd5dcb2d93fde96833
 first-01-body.webp 123ead224e27c57d2c34f1581e8982a0d7d594e35aa7a03de9d6663a833cbb70
 first-02-face.webp d4843a059bde7b9174925770db0ac86dd02e697683e2cc84ae0da35caeee4ad1
