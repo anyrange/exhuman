@@ -1,4 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
+import type {EpicArchive} from '../types/engine.ts'
+import type {NumericArray} from '../types/geometry.ts'
+import type {SkirtBasis, SkirtFit, SkirtFrame, SkirtGuide} from '../types/B02.ts'
 import {Vector3} from 'three'
 
 export const TAU = Math.PI * 2
@@ -6,7 +8,7 @@ const sin = Math.sin,
   cos = Math.cos,
   min = Math.min,
   max = Math.max
-export function smooth(a, b, t) {
+export function smooth(a: number, b: number, t: number): number {
   t = max(0, min(1, (t - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
@@ -16,17 +18,20 @@ const rays = 80,
 const sx = Float64Array.from({length: rays}, (_, i) => sin((i * TAU) / rays))
 const sz = Float64Array.from({length: rays}, (_, i) => cos((i * TAU) / rays))
 const invCos = Float64Array.from({length: rays / 2 - 1}, (_, i) => 1 / cos(((i + 1 - rays / 4) * TAU) / rays))
-const V = () => new Vector3()
-const get = (p, i) => V().fromArray(p, 3 * i)
+const V = (): Vector3 => new Vector3()
+const get = (p: NumericArray, i: number): Vector3 => V().fromArray(p, 3 * i)
 
 // The neutral coordinates identify connected surfaces by topology, independent
 // of height, shape and pose. Edges are stored once, not once per triangle.
-function edges(body, long) {
+function edges(
+  body: Pick<EpicArchive, 'anchor' | 'triangles'>,
+  long: boolean,
+): {trunk: Int32Array; arms: Int32Array; ids: Int32Array} {
   const {anchor, triangles} = body
-  const seen = new Set(),
-    trunk = [],
-    arms = [],
-    ids = []
+  const seen = new Set<number>(),
+    trunk: number[] = [],
+    arms: number[] = [],
+    ids: number[] = []
   const zone = new Uint8Array(anchor.length / 3)
   for (let i = 0; i < zone.length; i++) {
     const x = Math.abs(anchor[3 * i]),
@@ -50,7 +55,7 @@ function edges(body, long) {
 
 // Sample the body's actual waist measurement through its barycentric cuts.
 // The hem follows the average heading of the thighs rather than world down.
-function guide(m, bones, length, long) {
+function guide(m: SkirtFrame, bones: Readonly<Record<string, number>>, length: number, long: boolean): SkirtGuide {
   const {positions: p, joints: j} = m
   const waist = m.samples[4].map(([i, k, l, a, b, c]) =>
     get(p, i).multiplyScalar(a).addScaledVector(get(p, k), b).addScaledVector(get(p, l), c),
@@ -92,7 +97,7 @@ function guide(m, bones, length, long) {
   const span = top.distanceTo(hip) + hip.distanceTo(finish)
   const mid = top.distanceTo(hip) / max(0.001, span)
   const offset = hip.clone().sub(top.clone().lerp(finish, mid))
-  function frame(t, out) {
+  function frame(t: number, out: SkirtBasis): SkirtBasis {
     const {n, x, z, o} = out
     n.copy(up).lerp(bottomUp, t).normalize()
     z.crossVectors(side, n).normalize()
@@ -106,8 +111,12 @@ function guide(m, bones, length, long) {
   return {frame, top, finish, span, scale, up, bottomUp, flex, seat: long ? 1 - smooth(0.22, 0.9, up.dot(shin)) : 0}
 }
 
-export const basis = () => ({n: V(), x: V(), z: V(), o: V()})
-export function makeFit(body, bones, long = false) {
+export const basis = (): SkirtBasis => ({n: V(), x: V(), z: V(), o: V()})
+export function makeFit(
+  body: Pick<EpicArchive, 'anchor' | 'triangles'>,
+  bones: Readonly<Record<string, number>>,
+  long = false,
+): SkirtFit {
   const {trunk, arms, ids} = edges(body, long)
   const count = body.anchor.length / 3
   const first = new Float64Array(count),
@@ -121,7 +130,7 @@ export function makeFit(body, bones, long = false) {
     limit = new Float64Array(rows * rays)
   const temp = new Float64Array(rows * rays)
 
-  function update(m, length, volume = 0) {
+  function update(m: SkirtFrame, length: number, volume = 0): SkirtGuide {
     const profile = guide(m, bones, length, long),
       p = m.positions
     const {scale, top, finish, up, bottomUp} = profile
@@ -140,7 +149,7 @@ export function makeFit(body, bones, long = false) {
       const changes = a > 0 !== a + (rows - 1) * d > 0
       split[i] = changes ? min(rows, max(1, d > 0 ? Math.floor(-a / d) + 1 : Math.ceil(-a / d))) : rows
     }
-    function intersect(a, b, low, high, hand) {
+    function intersect(a: number, b: number, low: number, high: number, hand: boolean): void {
       for (let j = low; j < high; j++) {
         const start = j * rays,
           {x, z, o} = planes[j]
@@ -273,7 +282,7 @@ export function makeFit(body, bones, long = false) {
     }
     return profile
   }
-  function radial(t, a, gather) {
+  function radial(t: number, a: number, gather: number): number {
     const row = max(0, min(rows - 1.0001, t * levels)),
       j = row | 0,
       b = row - j

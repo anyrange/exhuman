@@ -1,10 +1,10 @@
 // Batch B02 (body, survey, skirt): shapes local to the momentum body rig, the anthropometric
 // survey and the pleated skirt. Phase 1c merges them into the shared files.
-import type {Vector3} from 'three'
+import type {Color, Vector3} from 'three'
 import type {EngineKey, EpicArchive, ProgressCallback} from './engine.ts'
 import type {TapeSamples} from './frame.ts'
 import type {NumericArray, Vec2, Vec3} from './geometry.ts'
-import type {BodySections, JointAngles} from './state.ts'
+import type {BodySections, JointAngles, ShadeMode} from './state.ts'
 
 // ---------------------------------------------------------------------------------------------
 // body/archive.ts, body/rig.ts
@@ -355,6 +355,38 @@ export interface SkirtBasis {
   x: Vector3
   z: Vector3
   o: Vector3
+}
+
+/** The hang of the skirt for one frame (`skirt/fit.ts` `guide`), metres. */
+export interface SkirtGuide {
+  /** Fills `out` with the ring plane at `t` (0 at the waist, 1 at the hem). */
+  frame(t: number, out: SkirtBasis): SkirtBasis
+  top: Vector3
+  finish: Vector3
+  span: number
+  /** Stature relative to 174 cm, clamped. */
+  scale: number
+  up: Vector3
+  bottomUp: Vector3
+  /** Hip flexion, 0 standing. */
+  flex: number
+  seat: number
+}
+
+/** `skirt/fit.ts` `makeFit`: the support envelope of a body, refitted per frame. */
+export interface SkirtFit {
+  update(m: SkirtFrame, length: number, volume?: number): SkirtGuide
+  /** Radius at height `t` and angle `a`; `gather` adds that much of the fold room. */
+  radial(t: number, a: number, gather: number): number
+}
+
+/** `skirt/index.ts` `update` style. */
+export interface SkirtStyle {
+  mode?: ShadeMode
+  color?: Color
+  trim?: Color
+  /** -1 (shortest) to 1 (longest). */
+  length?: number
 }
 
 /** A pattern row: metres from the waist (`s`, negative from the hem) or a fraction of the body panel (`panel`). */

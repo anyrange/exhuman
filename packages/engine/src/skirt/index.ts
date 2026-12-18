@@ -1,4 +1,5 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B02)
+import type {EpicArchive} from '../types/engine.ts'
+import type {SkirtFrame, SkirtRow, SkirtStyle} from '../types/B02.ts'
 import * as T from 'three'
 import {normals} from '../math/mesh.ts'
 import {TAU, basis, makeFit, smooth} from './fit.ts'
@@ -36,7 +37,7 @@ const clay = new T.Color('#b3aba4'),
 
 // Tangent-space cotton twill with a small diagonal float in every fourth
 // pick. The texture is local, mipmapped, and survives a normal glTF export.
-function twill() {
+function twill(): {map: T.DataTexture; normalMap: T.DataTexture} {
   const size = 256,
     bytes = new Uint8Array(4 * size * size),
     grain = new Uint8Array(bytes.length)
@@ -81,9 +82,9 @@ function twill() {
 
 // Rows in metres from the waist, then fractional body panels, then metres
 // from the hem. Close pairs at each edge roll the narrow contrasting bands.
-function pattern() {
-  const rows = []
-  const mm = (s, h = 0, value = 1, stripe = 0) => rows.push({s: s * 0.001, h: h * 0.001, value, stripe})
+function pattern(): SkirtRow[] {
+  const rows: SkirtRow[] = []
+  const mm = (s: number, h = 0, value = 1, stripe = 0): number => rows.push({s: s * 0.001, h: h * 0.001, value, stripe})
   mm(0, 0.1, 0.68)
   mm(0.8, 1.4, 0.97)
   mm(2.4, 1.7, 1.13)
@@ -131,7 +132,7 @@ function pattern() {
 const rows = pattern(),
   count = width * rows.length
 
-function build() {
+function build(): T.BufferGeometry {
   const g = new T.BufferGeometry()
   for (const [key, n, kind] of [
     ['position', 3],
@@ -140,11 +141,11 @@ function build() {
     ['uv', 2],
     ['skinIndex', 4, 1],
     ['skinWeight', 4],
-  ]) {
+  ] as [name: string, size: number, kind?: number][]) {
     const data = kind ? new Uint16Array(n * count) : new Float32Array(n * count)
     g.setAttribute(key, new T.BufferAttribute(data, n).setUsage(T.DynamicDrawUsage))
   }
-  const tri = []
+  const tri: number[] = []
   for (let y = 0; y < rows.length - 1; y++)
     for (let x = 0; x < width - 1; x++) {
       const a = y * width + x,
@@ -155,7 +156,7 @@ function build() {
   return g
 }
 
-export function createSkirt(body) {
+export function createSkirt(body: Pick<EpicArchive, 'anchor' | 'triangles' | 'jointNames'>) {
   const group = new T.Group()
   group.name = 'Pleated dance skirt'
   const bones = Object.fromEntries(body.jointNames.map((name, i) => [name, i]))
@@ -184,7 +185,7 @@ export function createSkirt(body) {
   const tone = new T.Color(),
     normalVec = new T.Vector3()
 
-  function update(m, style = {}) {
+  function update(m: SkirtFrame, style: SkirtStyle = {}): void {
     const {mode = 'studio', color = defaults.color, trim = defaults.trim} = style
     const length = max(-1, min(1, style.length ?? 0))
     const profile = fit.update(m, length)
@@ -198,9 +199,9 @@ export function createSkirt(body) {
       const {s, h, panel, value, stripe} = rows[j]
       const t = panel
         ? (0.045 * scale + panel * (span - 0.085 * scale)) / span
-        : s < 0
-          ? 1 + (s * scale) / span
-          : (s * scale) / span
+        : s! < 0
+          ? 1 + (s! * scale) / span
+          : (s! * scale) / span
       const drop = max(0, (t * span - 0.045 * scale) / (span - 0.045 * scale))
       const ease = smooth(0, 0.28, drop)
       const spread = ease * (0.312 + 0.679 * smooth(0.08, 1, drop))
@@ -248,7 +249,7 @@ export function createSkirt(body) {
         skinWeight.setXYZW(k, 1 - spine - under, spine, under * left, under * (1 - left))
       }
     }
-    normals(p, geometry.index.array, normal.array)
+    normals(p, geometry.index!.array, normal.array as Float32Array)
     for (let j = 0; j < rows.length; j++) {
       const a = j * width,
         b = a + width - 1
@@ -262,7 +263,7 @@ export function createSkirt(body) {
     geometry.computeBoundingBox()
     geometry.computeBoundingSphere()
   }
-  function dispose() {
+  function dispose(): void {
     group.remove(mesh)
     geometry.dispose()
     surface.map.dispose()
