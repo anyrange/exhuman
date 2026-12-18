@@ -130,8 +130,11 @@ export interface BodyTextureSlot {
 // ---------------------------------------------------------------------------------------------
 // skin/texture-layers.ts
 
-/** A decoded image `buildLayers` can draw (`studio/overrides.ts` `items`). */
-export type LayerImage = HTMLImageElement | HTMLCanvasElement | ImageBitmap | OffscreenCanvas
+/**
+ * A decoded image `buildLayers` can draw (`studio/overrides.ts` `items`). Written without DOM
+ * element names: the tissue modules reach this file from worker entry points too.
+ */
+export type LayerImage = CanvasImageSource & {width: number; height: number}
 /** `buildLayers`: empty when no slot has an image. */
 export interface CustomLayers {
   map?: DataArrayTexture

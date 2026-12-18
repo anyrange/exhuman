@@ -1,8 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import {HEAD} from '../archive.ts'
 import {cable} from './path.ts'
 import {registerSkull} from './skull.ts'
 import {determinant} from './elastic.ts'
+import type {NumericArray} from '../../types/geometry.ts'
+import type {Fibre, SurfaceCast, TissueBinding, TissueCage, TissueSource} from '../../types/B07.ts'
 
 // Material coordinates in the undeformed template in mm, with y=0 at 1.6 m.
 // Each column runs from the sliding deep fascia up through the active layer,
@@ -13,25 +14,25 @@ export const cols = 23,
 const firstY = -30,
   firstX = -66,
   h = 6
-const clamp = (v, max = 1) => Math.max(0, Math.min(max, v))
-const ramp = v => clamp(v) ** 2 * (3 - 2 * clamp(v))
-const slot = (x, y) => ((y - firstY) * cols + x - firstX) / h
-const point = (x, y, layer) => 3 * (slot(x, y) + plane * layer)
-const opening = (x, y) => ((Math.abs(x) - 33) / 18) ** 2 + ((y - 6) / 10) ** 2 < 1
+const clamp = (v: number, max = 1) => Math.max(0, Math.min(max, v))
+const ramp = (v: number) => clamp(v) ** 2 * (3 - 2 * clamp(v))
+const slot = (x: number, y: number) => ((y - firstY) * cols + x - firstX) / h
+const point = (x: number, y: number, layer: number) => 3 * (slot(x, y) + plane * layer)
+const opening = (x: number, y: number) => ((Math.abs(x) - 33) / 18) ** 2 + ((y - 6) / 10) ** 2 < 1
 
 // A cubic B-spline transfers a piecewise linear cage displacement onto
 // the dense face without exposing a tetrahedral seam in the skin normals.
-function cubic(t) {
+function cubic(t: number): number[] {
   return [(1 - t) ** 3 / 6, (4 - 6 * t * t + 3 * t ** 3) / 6, (1 + 3 * t + 3 * t * t - 3 * t ** 3) / 6, t ** 3 / 6]
 }
-export function register({anchor, triangles}) {
-  const bind = [],
-    ids = [],
-    weights = [],
-    lidGuard = [],
-    faces = [],
+export function register({anchor, triangles}: TissueSource): TissueBinding {
+  const bind: number[] = [],
+    ids: number[] = [],
+    weights: number[] = [],
+    lidGuard: number[] = [],
+    faces: number[] = [],
     affected = new Uint8Array(HEAD)
-  const cells = Array.from({length: plane}, () => [])
+  const cells: {i: number; z: number; w: number}[][] = Array.from({length: plane}, () => [])
   for (let i = 0; i < HEAD; i++) {
     const x = anchor[i * 3] * 1000,
       y = anchor[i * 3 + 1] * 1000 - 1600,
@@ -77,7 +78,7 @@ export function register({anchor, triangles}) {
   }
   // Track the exterior skin in template coordinates. The forward depth
   // test excludes the inner surface of eyelids and the nasal cavity.
-  const samples = cells.map((cell, i) => {
+  const samples = cells.map((cell, i): [number, number][] => {
     if (!cell.length) throw Error('Missing upper face registration sample ' + i)
     const high = Math.max(...cell.map(p => p.z))
     const surface = cell.filter(p => p.z > high - 6)
@@ -98,7 +99,7 @@ export function register({anchor, triangles}) {
 
 // A shell estimate from the fitted neutral, rather than an inferred subject
 // scan. Low-pass registration avoids copying fine wrinkles into the support.
-function support({anchor, samples}, rest) {
+function support({anchor, samples}: TissueBinding, rest: NumericArray): Float64Array {
   const surface = new Float64Array(3 * plane)
   for (let i = 0; i < plane; i++) {
     surface[i * 3] = firstX + h * (i % cols)
@@ -121,12 +122,12 @@ function support({anchor, samples}, rest) {
   return surface
 }
 
-function attachMuscles(p, atlas, cast) {
-  const fibres = []
+function attachMuscles(p: number[], atlas: Float64Array, cast: SurfaceCast): Fibre[] {
+  const fibres: Fibre[] = []
   // Immutable copies of bony origins and superior aponeurosis. Intermediate
   // path points are free tissue nodes. Endpoints insert into the skin side.
-  function path(id, ratio, stiffness, nodes, anchorEnd = false) {
-    let a
+  function path(id: string, ratio: number, stiffness: number, nodes: number[][], anchorEnd = false) {
+    let a!: number
     for (let i = 0; i < nodes.length; i++) {
       const [x, y, d] = nodes[i]
       let b = point(x, y, d)
@@ -151,7 +152,7 @@ function attachMuscles(p, atlas, cast) {
         p.push(p[b], y0, z)
         b = p.length - 3
       }
-      if (i > 0) fibres.push({id, a, b, ratio, stiffness})
+      if (i > 0) fibres.push({id, a, b, ratio, stiffness} as Fibre)
       a = b
     }
   }
@@ -219,7 +220,7 @@ function attachMuscles(p, atlas, cast) {
 // Near a socket the first triangle along a ray can jump abruptly from
 // the orbital wall to the rim. Continue the exterior over the edge with
 // bounded slopes for line search. Retain exact mesh casts for the origins.
-function contactField(front) {
+function contactField(front: SurfaceCast): SurfaceCast {
   const h = 1.5,
     w = 105,
     r = 85
@@ -263,15 +264,15 @@ function contactField(front) {
   }
 }
 
-export function buildCage(binding, rest) {
+export function buildCage(binding: TissueBinding, rest: NumericArray): TissueCage {
   const shell = support(binding, rest)
-  const p = new Array(plane * 12),
+  const p: number[] = new Array(plane * 12),
     normals = new Float64Array(plane * 3)
-  const cells = [],
-    edges = [],
-    surface = [],
-    fixed = new Set(),
-    links = new Set()
+  const cells: number[] = [],
+    edges: number[] = [],
+    surface: number[] = [],
+    fixed = new Set<number>(),
+    links = new Set<number>()
   const skull = registerSkull(rest, binding.triangles)
   const front = contactField(skull.front)
   const atlas = new Float64Array(plane).fill(NaN),
@@ -348,7 +349,7 @@ export function buildCage(binding, rest) {
       length = Math.hypot(f, g, k)
     normals.set([f / length, g / length, k / length], a)
   }
-  function link(a, b) {
+  function link(a: number, b: number) {
     const key = Math.min(a, b) * p.length + Math.max(a, b)
     if (links.has(key)) return
     links.add(key)
@@ -358,7 +359,7 @@ export function buildCage(binding, rest) {
     const len = Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2])
     edges.push(a, b, len, (stiffness * 6) / len)
   }
-  function tet(a, b, c, d, layer) {
+  function tet(a: number, b: number, c: number, d: number, layer: number) {
     let volume = determinant(p, a, b, c, d)
     if (volume < 0) {
       ;[b, c] = [c, b]

@@ -1,8 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 // Orbital and upper facial anatomy from BodyParts3D 4.0. See public/licenses/BodyParts3D.txt for provenance.
 // Patient left, superior, anterior. Units are millimetres in the scleral midpoint frame.
 import {inflateSync} from 'fflate'
 import tables from '../../../epic/tables.ts'
+import type {SkullBones} from '../../../types/B07.ts'
 
 // Eyes are fitted sphere centres. Remaining landmarks were estimated from sections of
 // the source meshes and serve as registration hints, not clinical observations.
@@ -23,11 +23,11 @@ export const skullLandmarks = {
   rightInfraorbital: [-29.81, -24.04, 9.92],
 }
 
-export function skullAtlas() {
+export function skullAtlas(): SkullBones {
   const data = tables['Addons/anatomy/atlas.json']
   if (!data) throw Error('Tissue simulation needs the Facial anatomy package. See Settings → Packages.')
-  const packed = JSON.parse(data)
-  const bones = {}
+  const packed = JSON.parse(data) as Record<string, [count: number, encoded: string]>
+  const bones: SkullBones = {}
   for (const [name, [count, encoded]] of Object.entries(packed)) {
     const bytes = inflateSync(Uint8Array.from(atob(encoded), c => c.charCodeAt(0)))
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)

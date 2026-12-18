@@ -1,12 +1,21 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import {browMuscles} from '../brow-muscles.ts'
 import {folded} from '../../precision/solve/step.ts'
 import {register, buildCage, plane} from './cage.ts'
 import {equilibrium, potential, determinant, inverseDiagonal} from './elastic.ts'
+import type {NumericArray} from '../../types/geometry.ts'
+import type {
+  Tissue,
+  TissueBinding,
+  TissueCage,
+  TissueExpression,
+  TissueInspection,
+  TissueSolve,
+  TissueSource,
+} from '../../types/B07.ts'
 
-const amount = (expr, id) => Math.min(1, Math.max(0, Number(expr?.[id]) || 0))
+const amount = (expr: TissueExpression, id: string) => Math.min(1, Math.max(0, Number(expr?.[id]) || 0))
 
-function solve(cage, expr) {
+function solve(cage: TissueCage, expr: TissueExpression): TissueSolve {
   const {fibres, rest, edges, tets, normals, fixed} = cage
   const links = new Float64Array(edges.length + 4 * fibres.length)
   links.set(edges)
@@ -26,7 +35,7 @@ function solve(cage, expr) {
     slope = new Float64Array(2)
   const crossed = new Uint16Array(plane),
     slopes = new Float64Array(2 * plane)
-  function constrain(p) {
+  function constrain(p: Float64Array) {
     contact.set(p)
     let n = 0
     for (let i = 0; i < normals.length; i += 3) {
@@ -41,7 +50,7 @@ function solve(cage, expr) {
     }
     return n
   }
-  const result = equilibrium(rest, diag, (p, g) => {
+  const result: TissueSolve = equilibrium(rest, diag, (p, g) => {
     const n = constrain(p)
     let energy = potential(contact, g, edges, tets)
     for (let i = edges.length; i < count; i += 4)
@@ -102,7 +111,7 @@ function solve(cage, expr) {
   return result
 }
 
-function displacement(binding, rest, p) {
+function displacement(binding: TissueBinding, rest: NumericArray, p: NumericArray): Float64Array {
   const {bind, ids, weights} = binding,
     delta = new Float64Array(bind.length * 3)
   for (let i = 0; i < bind.length; i++)
@@ -113,12 +122,16 @@ function displacement(binding, rest, p) {
   return delta
 }
 
-function transfer({faces, bind, lidGuard}, delta, posed) {
+function transfer(
+  {faces, bind, lidGuard}: TissueBinding,
+  delta: Float64Array,
+  posed: Float32Array,
+): {scale: number; guard: number} {
   // A valid simulation cell need not guarantee a valid triangle on an
   // exceptionally thin or already displaced face. Keep safety local to
   // this added motion, leaving the eye, jaw and other authored poses intact.
   const out = posed.slice()
-  function valid(scale, guard = 0) {
+  function valid(scale: number, guard = 0) {
     for (let i = 0; i < bind.length; i++) {
       const j = bind[i],
         weight = scale * (1 - guard * (1 - lidGuard[i]))
@@ -147,9 +160,13 @@ function transfer({faces, bind, lidGuard}, delta, posed) {
   return {scale, guard}
 }
 
-export function createTissue(data) {
-  let binding, cage, lastRest, cache, key
-  function evaluate(rest, expression) {
+export function createTissue(data: TissueSource): Tissue {
+  let binding: TissueBinding,
+    cage: TissueCage,
+    lastRest: Float32Array | undefined,
+    cache: TissueSolve | null | undefined,
+    key: string | undefined
+  function evaluate(rest: Float32Array, expression: TissueExpression): TissueSolve {
     binding ??= register(data)
     const same = lastRest && lastRest.length === rest.length && lastRest.every((v, i) => v === rest[i])
     if (!same) {
@@ -165,14 +182,14 @@ export function createTissue(data) {
     }
     return cache
   }
-  function deform(rest, posed, expression) {
+  function deform(rest: Float32Array, posed: Float32Array, expression: TissueExpression): Float32Array {
     if (!browMuscles.some(([id]) => amount(expression, id))) return posed
     const {delta} = evaluate(rest, expression)
-    transfer(binding, delta, posed)
+    transfer(binding, delta!, posed)
     return posed
   }
   // Inspection uses copies, so a diagnostic cannot change a later solve.
-  function inspect(rest, expression, posed = rest) {
+  function inspect(rest: Float32Array, expression: TissueExpression, posed = rest): TissueInspection {
     const {p, initial, energy, iterations, residual, delta, contactCount, correction, contactScale} = evaluate(
       rest,
       expression,
@@ -191,7 +208,7 @@ export function createTissue(data) {
       after += v
     }
     const skin = posed.slice(),
-      {scale, guard} = transfer(binding, delta, skin)
+      {scale, guard} = transfer(binding, delta!, skin)
     return {
       p: p.slice(),
       reference: cage.rest.slice(),
@@ -200,7 +217,7 @@ export function createTissue(data) {
       normals: cage.normals.slice(),
       atlas: cage.atlas.slice(),
       fibres: fibres.map(({id, a, b, length}) => {
-        const route = [],
+        const route: number[] = [],
           travel = cage.measure(p, a, b, route)
         return {id, a, b, route, activation: amount(expression, id), strain: travel / length - 1}
       }),
