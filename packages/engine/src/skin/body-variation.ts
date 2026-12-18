@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import {mapSize} from './face-map.ts'
 import {random} from '../portrait/surface.ts'
 
@@ -8,8 +7,8 @@ import {random} from '../portrait/surface.ts'
 const tiles = 8,
   pitch = mapSize / tiles,
   n = pitch - 2
-let tile
-export function bodyPatchMap() {
+let tile: Uint8Array | undefined
+export function bodyPatchMap(): Uint8Array {
   if (tile) return tile
   const rng = random(152023)
   const bytes = new Uint8Array(mapSize * mapSize * 4)

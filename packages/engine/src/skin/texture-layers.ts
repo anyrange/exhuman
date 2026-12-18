@@ -1,6 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 // Share one array sampler between chest and garment maps.
 import * as T from 'three'
+import type {CustomLayerSet, CustomLayerSlot, CustomLayerUniforms, CustomLayers, LayerImage} from '../types/B07.ts'
 export const chestKeys = ['BaseColor', 'Normal', 'Cavity']
 export const fabricKeys = ['BaseColor', 'Normal', 'Mask']
 export const layerSlots = [
@@ -8,16 +8,16 @@ export const layerSlots = [
   ...fabricKeys.map(k => 'mapBodyUnderwear' + k),
   ...fabricKeys.slice(0, 2).map(k => 'mapChestUnderwear' + k),
 ]
-export function buildLayers(items, maxSize) {
+export function buildLayers(items: Record<string, LayerImage>, maxSize: number): CustomLayers {
   const layers = layerSlots.filter(id => items[id])
   if (!layers.length) return {}
   const depth = layers.length
   const size = Math.min(maxSize, 2048, Math.max(...layers.map(k => Math.max(items[k].width, items[k].height))))
   const pixels = new Uint8Array(size * size * 4 * depth),
-    indices = {}
+    indices: Record<string, number> = {}
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
-  const g = canvas.getContext('2d', {alpha: false, willReadFrequently: true})
+  const g = canvas.getContext('2d', {alpha: false, willReadFrequently: true})!
   g.imageSmoothingQuality = 'high'
   for (const [i, k] of layers.entries()) {
     indices[k] = i
@@ -34,24 +34,24 @@ export function buildLayers(items, maxSize) {
   map.needsUpdate = true
   return {map, indices, size}
 }
-export function createLayers() {
-  const uniforms = {
+export function createLayers(): CustomLayerSet {
+  const uniforms: CustomLayerUniforms = {
     customLayers: {value: null},
     customChest: {value: new T.Vector3(-1, -1, -1)},
     customKnit: {value: new T.Vector3(-1, -1, -1)},
     customCollar: {value: new T.Vector2(-1, -1)},
     customBlend: {value: 0},
   }
-  let current = {}
-  function use(next = {}) {
+  let current: CustomLayers = {}
+  function use(next: CustomLayers = {}) {
     if (current.map !== next.map) current.map?.dispose()
     current = next
     uniforms.customLayers.value = current.map ?? null
     const ids = layerSlots.map(k => current.indices?.[k] ?? -1)
     for (const [i, k] of ['customChest', 'customKnit', 'customCollar'].entries())
-      uniforms[k].value.fromArray(ids, i * 3)
+      uniforms[k as CustomLayerSlot].value.fromArray(ids, i * 3)
   }
-  function update(strength) {
+  function update(strength: number) {
     uniforms.customBlend.value = current.map ? strength : 0
   }
   return {uniforms, use, update}

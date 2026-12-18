@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import {mapSize, unpackFaceMap} from './face-map.ts'
 import * as T from 'three'
 import {bodyPatchMap, bodyPatchGLSL} from './body-variation.ts'
@@ -8,8 +7,10 @@ import {diffusionMap} from './diffusion.ts'
 import {spectralGain} from './spectrum.ts'
 import {readSkin} from './parameters.ts'
 import {fetchRuntime} from '../epic/package-reader.ts'
+import type {ComplexionSlice, SkinMaterial, SkinSettings, SkinUniforms, SkinVectorUniform} from '../types/B07.ts'
+import type {Look} from '../types/state.ts'
 
-export async function opticsAttribute(engine, n) {
+export async function opticsAttribute(engine: string, n: number): Promise<T.BufferAttribute> {
   const res =
     engine === 'epic'
       ? await fetchRuntime('studio/epic.skin')
@@ -23,13 +24,13 @@ export async function opticsAttribute(engine, n) {
   }
   return new T.BufferAttribute(data, 2)
 }
-export function skinMaterial(complexion) {
+export function skinMaterial(complexion: ComplexionSlice): SkinMaterial {
   const lut = diffusionMap(),
     color = new T.Color()
   const map = complexion.uniforms.dermis.value
-  let stamp,
+  let stamp: string | undefined,
     patchesLoaded = false
-  const uniforms = {skinDiffusion: {value: lut}}
+  const uniforms = {skinDiffusion: {value: lut}} as SkinUniforms
   for (const key of [
     'Photo',
     'Coverage',
@@ -45,9 +46,9 @@ export function skinMaterial(complexion) {
     'Specks',
     'Patches',
   ]) {
-    uniforms['skin' + key] = {value: new T.Vector4()}
+    uniforms[('skin' + key) as SkinVectorUniform] = {value: new T.Vector4()}
   }
-  function update(look) {
+  function update(look: Look): SkinSettings {
     const s = readSkin(look)
     if (!patchesLoaded && (s.skinPatchTone || s.skinPatchFlush)) {
       map.image.data.set(bodyPatchMap(), 8 * mapSize * mapSize)

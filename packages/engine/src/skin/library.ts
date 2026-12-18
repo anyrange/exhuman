@@ -1,11 +1,29 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import * as T from 'three'
 import {contentImage} from '../platform/content.ts'
 import {libraryId, skinSamples} from './parameters.ts'
+import type {NumericArray} from '../types/geometry.ts'
+import type {
+  LibraryItem,
+  LibrarySlot,
+  LoadedSample,
+  PackedSample,
+  SampleHandle,
+  SampleLoader,
+  SampleMaps,
+  SharedSample,
+  SkinSample,
+  SkinSettings,
+} from '../types/B07.ts'
 
 // Overlap opposite edges in both directions. Layer 0 holds sRGB + roughness,
 // layer 1 holds the authored normal XY and a second slope from gray.
-export function packSample(color, gray, normal, size, overlap) {
+export function packSample(
+  color: NumericArray,
+  gray: NumericArray,
+  normal: NumericArray,
+  size: number,
+  overlap: number,
+): PackedSample {
   if (
     !Number.isInteger(size) ||
     !Number.isInteger(overlap) ||
@@ -55,22 +73,22 @@ export function packSample(color, gray, normal, size, overlap) {
   return {data: new Uint8Array(pixels.buffer), width, mean}
 }
 
-async function readMap(key) {
+async function readMap(key: string): Promise<Uint8ClampedArray> {
   const image = await createImageBitmap(await contentImage(key), {colorSpaceConversion: 'none'})
   try {
     if (image.width !== 2048 || image.height !== 2048) throw Error('Invalid skin map.')
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 2048
-    const g = canvas.getContext('2d')
+    const g = canvas.getContext('2d')!
     g.drawImage(image, 0, 0)
     return g.getImageData(0, 0, 2048, 2048).data
   } finally {
     image.close()
   }
 }
-async function loadSample(item) {
+async function loadSample(item: LibraryItem): Promise<LoadedSample> {
   const maps = await Promise.all(item.keys.map(readMap))
-  const {data, width, mean} = packSample(...maps, 2048, 144)
+  const {data, width, mean} = packSample(...(maps as SampleMaps), 2048, 144)
   const texture = new T.DataArrayTexture(data, width, width, 2)
   texture.name = item.title
   texture.wrapS = texture.wrapT = T.RepeatWrapping
@@ -82,8 +100,8 @@ async function loadSample(item) {
 }
 
 // Share the upload across comparison figures. No files are read for ordinary skin.
-const shared = new Map()
-function acquire(item) {
+const shared = new Map<LibraryItem, SharedSample>()
+function acquire(item: LibraryItem): Promise<SampleHandle> {
   const entry = shared.get(item) ?? {pending: loadSample(item), users: 0}
   shared.set(item, entry)
   entry.users++
@@ -104,18 +122,18 @@ function acquire(item) {
   )
 }
 
-export function librarySlot(notify, load = acquire) {
-  const uniforms = {
+export function librarySlot(notify: (message: string) => void, load: SampleLoader = acquire): LibrarySlot {
+  const uniforms: LibrarySlot['uniforms'] = {
     skinSampleMap: {value: null},
     skinSample: {value: new T.Vector4()},
     skinSampleMean: {value: new T.Vector4()},
     skinSampleMode: {value: new T.Vector4()},
   }
-  let current,
-    requested,
-    settings,
-    selected,
-    retainedItem,
+  let current: SampleHandle | null | undefined,
+    requested: Promise<void> | null | undefined,
+    settings: SkinSettings,
+    selected: SkinSample | undefined,
+    retainedItem: LibraryItem | undefined,
     disposed = false,
     failed = false
   function apply() {
@@ -134,7 +152,7 @@ export function librarySlot(notify, load = acquire) {
     current = null
     uniforms.skinSampleMap.value = null
   }
-  function update(id, s) {
+  function update(id: unknown, s: SkinSettings) {
     if (disposed) return
     selected = skinSamples.get(libraryId(id))
     settings = s
@@ -157,7 +175,7 @@ export function librarySlot(notify, load = acquire) {
     if (current || requested || failed) return
     start(selected.item)
   }
-  function start(item) {
+  function start(item: LibraryItem) {
     notify('Loading ' + item.title + '…')
     const job = load(item)
       .then(
@@ -192,10 +210,10 @@ export function librarySlot(notify, load = acquire) {
   async function ready() {
     while (requested) await requested
     if (failed)
-      throw Error(selected.item.title + ' is unavailable. Download it in Packages or choose Procedural before baking.')
+      throw Error(selected!.item.title + ' is unavailable. Download it in Packages or choose Procedural before baking.')
   }
-  function retry(event) {
-    if (!failed || event.detail !== selected?.item.id) return
+  function retry(event: Event) {
+    if (!failed || (event as CustomEvent<string>).detail !== selected?.item.id) return
     failed = false
     start(selected.item)
   }

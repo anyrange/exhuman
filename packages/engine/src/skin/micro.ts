@@ -1,11 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B07)
 import * as T from 'three'
+import type {MicroHandle} from '../types/B07.ts'
 
 // Share a single texture between a figure and its comparison. Drop the last
 // GPU handle and backing array when the final material is disposed.
 let owners = 0,
-  pending
-async function load() {
+  pending: Promise<T.DataTexture> | null | undefined
+async function load(): Promise<T.DataTexture> {
   const response = await fetch((import.meta.env?.BASE_URL || './') + 'studio/micro-normal.bin')
   const bytes = new Uint8Array(await response.arrayBuffer())
   if (!response.ok || bytes.length !== 1024 * 1024 * 4) throw Error('Invalid baked skin micro-normal map')
@@ -19,7 +19,7 @@ async function load() {
   tex.needsUpdate = true
   return tex
 }
-export async function acquireMicro() {
+export async function acquireMicro(): Promise<MicroHandle> {
   pending ??= load().catch(e => {
     pending = null
     throw e
