@@ -40,6 +40,9 @@ export function functionSource(fn: Function): string {
   return src.replace(/^(async\s+)?/, m => `${m}function `)
 }
 
+/** How long close() waits for queued work before it closes the page anyway. */
+const CLOSE_WAIT_MS = 10_000
+
 export class Session {
   name: string
   meta: SessionMeta
@@ -61,6 +64,8 @@ export class Session {
   private viewport = {width: 1024, height: 1024}
   /** Latest preview-frame ticket per viewer (see frame()). */
   private frameTickets = new Map<string, number>()
+  /** Set once close() is called: frames still waiting in the queue give up instead of drawing. */
+  private closing = false
 
   constructor(
     name: string,
@@ -211,9 +216,31 @@ export class Session {
     await context?.close().catch(() => {})
   }
 
+  /**
+   * Close the page after the work already queued, so a frame or command in flight never sees its
+   * page vanish. A page that hangs must not keep the session open, so wait at most CLOSE_WAIT_MS.
+   */
   async close() {
-    this.status = 'closed'
-    await this.closePage()
+    if (this.status === 'closed') return
+    this.closing = true
+    const shut = async () => {
+      if (this.status === 'closed') return
+      this.status = 'closed'
+      await this.closePage()
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = await Promise.race([
+      this.enqueue(shut).then(
+        () => false,
+        () => false,
+      ),
+      new Promise<boolean>(resolve => (timer = setTimeout(() => resolve(true), CLOSE_WAIT_MS))),
+    ])
+    clearTimeout(timer)
+    if (late) {
+      this.log(`[${this.name}] closing without waiting for its queue, which is still busy after ${CLOSE_WAIT_MS} ms`)
+      await shut()
+    }
     this.emit('session.closed')
   }
 
@@ -344,7 +371,7 @@ export class Session {
     this.frameTickets.set(viewer, ticket)
     if (this.frameTickets.size > 64) this.frameTickets.delete(this.frameTickets.keys().next().value!)
     return this.enqueue(async () => {
-      if (this.frameTickets.get(viewer) !== ticket) return null
+      if (this.closing || this.frameTickets.get(viewer) !== ticket) return null
       return render()
     })
   }

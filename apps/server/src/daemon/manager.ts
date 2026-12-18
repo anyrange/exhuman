@@ -214,22 +214,47 @@ export class Manager {
    * One preview frame of a session, or null when a newer request with the same `viewer` replaced
    * it in the queue. `input` is read when the frame's turn comes, so a viewer that moves its
    * camera while an edit runs gets the camera it wants by then.
+   *
+   * With `reopen: false` a session that is not open gives null too: a viewport that watches a
+   * session must never be the reason it opens. Otherwise a parked session resumes, as for any
+   * request, and one that closes while its frame waits is reported as not open.
    */
-  async frame(name: string, viewer: string, input: () => FrameInput) {
+  async frame(name: string, viewer: string, input: () => FrameInput, {reopen = true}: {reopen?: boolean} = {}) {
     this.lastActivity = Date.now()
-    const session = await this.session(name)
+    const session = reopen ? await this.session(name) : this.sessions.get(name)
+    if (session === undefined || (!reopen && session.status !== 'ready')) return null
     const t0 = Date.now()
-    return session.frame(viewer, async () => {
-      const request = input()
-      const image = await renderFrame(this.env(session, {command: 'frame', session: name}), request)
-      return {
-        ...image,
-        format: request.format,
-        bytes: Buffer.from(image.base64, 'base64'),
-        revision: session.journal.revision,
-        ms: Date.now() - t0,
-      }
-    })
+    try {
+      return await session.frame(viewer, async () => {
+        const request = input()
+        const image = await renderFrame(this.env(session, {command: 'frame', session: name}), request)
+        return {
+          ...image,
+          format: request.format,
+          bytes: Buffer.from(image.base64, 'base64'),
+          revision: session.journal.revision,
+          ms: Date.now() - t0,
+        }
+      })
+    } catch (error) {
+      if (session.status !== 'closed') throw error
+      if (!reopen) return null
+      throw new ExhError('no_session', `Session "${name}" closed before its frame was drawn.`, undefined, undefined, {
+        kind: 'session',
+        session: name,
+        reason: 'notOpen',
+      })
+    }
+  }
+
+  /** Park a session: its state stays on disk and it resumes on next use. */
+  async park(name: string) {
+    const session = this.sessions.get(name)
+    if (session === undefined) return false
+    await session
+      .persist()
+      .catch((error: unknown) => this.log(`[${name}] could not persist before parking: ${String(error)}`))
+    return this.close(name)
   }
 
   // --- files ------------------------------------------------------------------------

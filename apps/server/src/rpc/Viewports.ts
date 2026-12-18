@@ -1,11 +1,14 @@
 import {
   Frame,
   type CommandError,
+  type DaemonEvent,
+  type TooManyStreams,
   type FrameRequest,
   type SessionName,
   type ViewerId,
   type ViewportRequest,
 } from '@exhuman/contracts'
+import type * as Cause from 'effect/Cause'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -15,6 +18,7 @@ import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
 import {frameInput} from '../commands/output.ts'
 import * as DaemonHost from './DaemonHost.ts'
+import * as Events from './Events.ts'
 import {attempting, internal} from './errors.ts'
 import {jsonValue} from './wire.ts'
 
@@ -23,15 +27,18 @@ export class Viewports extends Context.Service<
   {
     /** One frame, or null when a newer request from the same viewer replaced it. */
     readonly frame: (request: ViewportRequest) => Effect.Effect<Frame | null, CommandError>
-    /** A frame now, and another whenever the character or the request changes. */
-    readonly open: (request: ViewportRequest) => Stream.Stream<Frame, CommandError>
+    /**
+     * A frame now, and another whenever the character or the request changes. Only an open session
+     * is drawn: the stream waits while it is parked, and ends when it closes. It never opens one.
+     */
+    readonly open: (request: ViewportRequest, connection: number) => Stream.Stream<Frame, CommandError | TooManyStreams>
     /** Change what an open viewer shows. Does nothing when the viewer is not open. */
     readonly update: (request: ViewportRequest) => Effect.Effect<void>
   }
 >()('exh/rpc/Viewports') {}
 
 interface Viewer {
-  readonly wake: Queue.Queue<void>
+  readonly wake: Queue.Queue<void, Cause.Done>
   request: FrameRequest
   /** Set when the picture changed in a way that neither the request nor the revision shows. */
   stale: boolean
@@ -45,6 +52,7 @@ const decodeFrame = Schema.decodeUnknownEffect(Frame)
 
 const make = Effect.gen(function* () {
   const manager = yield* DaemonHost.DaemonHost
+  const events = yield* Events.Events
   const viewers = new Map<string, Viewer>()
   const keyOf = (session: SessionName, viewer: ViewerId) => `${session}\n${viewer}`
 
@@ -52,10 +60,10 @@ const make = Effect.gen(function* () {
     session: SessionName,
     ticket: string,
     request: () => FrameRequest,
-    unsettled: Effect.Effect<void> = Effect.void,
+    {unsettled = Effect.void, reopen = true}: {unsettled?: Effect.Effect<void>; reopen?: boolean} = {},
   ) =>
     attempting(manager, {command: 'frame', session}, () =>
-      manager.frame(session, ticket, () => frameInput.parse(request())),
+      manager.frame(session, ticket, () => frameInput.parse(request()), {reopen}),
     ).pipe(
       Effect.flatMap(image =>
         image === null
@@ -76,36 +84,42 @@ const make = Effect.gen(function* () {
     render(session, viewer, () => request),
   )
 
-  const open = ({session, viewer: viewerId, request: first}: ViewportRequest) =>
+  const open = ({session, viewer: viewerId, request: first}: ViewportRequest, connection: number) =>
     Stream.unwrap(
       Effect.gen(function* () {
+        yield* events.claim(connection, 'Viewport.Open')
+        // A session that does not exist at all is an error; a parked one is drawn once it opens.
+        if (!manager.sessions.has(session))
+          yield* attempting(manager, {command: 'Viewport.Open', session}, () => manager.info(session))
         const key = keyOf(session, viewerId)
         // One pending wake-up is enough: whoever takes it renders the newest request.
-        const viewer: Viewer = {wake: yield* Queue.sliding<void>(1), request: first, stale: true}
+        const viewer: Viewer = {wake: yield* Queue.sliding<void, Cause.Done>(1), request: first, stale: true}
         let shown: {readonly request: FrameRequest; readonly revision: number} | undefined
+        const live = () => manager.sessions.get(session)
 
-        const onEvent = (event: unknown) => {
-          if (!Predicate.hasProperty(event, 'session') || event.session !== session) return
-          if (!Predicate.hasProperty(event, 'type')) return
+        const onEvent = (event: DaemonEvent) => {
+          if (event.session !== session) return
+          if (event.type === 'session.closed') {
+            Queue.endUnsafe(viewer.wake)
+            return
+          }
           if (event.type === 'session.opened' || event.type === 'session.crashed') viewer.stale = true
           else if (event.type === 'command') {
             // Edits announce themselves with `state.changed`. A command that changes the picture but
             // not the state (animation.play) only shows here, with the revision standing still.
-            const viewOnly = Predicate.hasProperty(event, 'readOnly') && event.readOnly === false
-            if (!viewOnly || manager.sessions.get(session)?.journal.revision !== shown?.revision) return
+            if (event.readOnly !== false || live()?.journal.revision !== shown?.revision) return
             viewer.stale = true
           } else if (event.type !== 'state.changed') return
           Queue.offerUnsafe(viewer.wake, undefined)
         }
+        yield* events.watch(onEvent)
         yield* Effect.acquireRelease(
           Effect.sync(() => {
             viewers.set(key, viewer)
             manager.viewers += 1
-            manager.events.on('event', onEvent)
           }),
           () =>
             Effect.sync(() => {
-              manager.events.off('event', onEvent)
               manager.viewers -= 1
               manager.lastActivity = Date.now()
               // A reload can open the same viewer again before the old stream ends.
@@ -129,8 +143,10 @@ const make = Effect.gen(function* () {
 
         // Runs once per frame, so it has no span of its own.
         const next = Effect.suspend(() => {
-          const live = manager.sessions.get(session)
-          if (!viewer.stale && shown?.request === viewer.request && shown.revision === live?.journal.revision)
+          const current = live()
+          // A parked or starting session is drawn once it is open (session.opened wakes the viewer).
+          if (current?.status !== 'ready') return Effect.succeed(null)
+          if (!viewer.stale && shown?.request === viewer.request && shown.revision === current.journal.revision)
             return Effect.succeed(null)
           let used = viewer.request
           const take = () => {
@@ -138,7 +154,7 @@ const make = Effect.gen(function* () {
             used = viewer.request
             return used
           }
-          return render(session, `open ${viewerId}`, take, again).pipe(
+          return render(session, `open ${viewerId}`, take, {unsettled: again, reopen: false}).pipe(
             Effect.tap(result =>
               Effect.sync(() => {
                 if (result !== null) shown = {request: used, revision: result.revision}

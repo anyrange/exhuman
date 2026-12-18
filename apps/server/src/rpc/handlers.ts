@@ -28,7 +28,7 @@ const handlers = ExhRpcs.toLayer(
       'Session.GetState': ({session}) => sessions.state(session),
       'Events.Subscribe': (filter, {client}) => events.subscribe(filter, client.id),
       'Viewport.Frame': request => viewports.frame(request),
-      'Viewport.Open': request => viewports.open(request),
+      'Viewport.Open': (request, {client}) => viewports.open(request, client.id),
       'Viewport.Update': request => viewports.update(request),
       'Files.Read': ({path}) => files.read(path),
       'Setup.Status': () => setup.status,
@@ -39,6 +39,7 @@ const handlers = ExhRpcs.toLayer(
 
 /** The handlers with every service they use. Only the DaemonHost is left to provide. */
 export const layer = handlers.pipe(
-  Layer.provide([Commands.layer, Events.layer, Files.layer, Sessions.layer, Status.layer, Viewports.layer]),
+  Layer.provide([Commands.layer, Files.layer, Sessions.layer, Status.layer, Viewports.layer]),
+  Layer.provide(Events.layer),
   Layer.provide(Setup.layer),
 )

@@ -139,7 +139,7 @@ export const ViewportFrameRpc = Rpc.make('Viewport.Frame', {
 export const ViewportOpenRpc = Rpc.make('Viewport.Open', {
   payload: ViewportRequest,
   success: Frame,
-  error: CommandError,
+  error: Schema.Union([CommandError, TooManyStreams]),
   stream: true,
 })
 
