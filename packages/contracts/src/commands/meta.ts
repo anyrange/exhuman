@@ -148,9 +148,6 @@ export const ui = defineCommand({
     build: Schema.Boolean.annotate({
       description: 'Build the UI first if it is missing or older than its sources',
     }).pipe(withDefault(true)),
-    next: Schema.Boolean.annotate({
-      description: 'Open the new web UI (served at /next/) instead of the current one',
-    }).pipe(withDefault(false)),
   }),
   output: Schema.Struct({
     url: Schema.String,
@@ -158,7 +155,7 @@ export const ui = defineCommand({
     opened: Schema.Boolean,
     built: Schema.Boolean,
   }),
-  examples: [{cli: 'ui'}, {cli: '--session hero ui'}, {cli: 'ui --no-open'}, {cli: '--session hero ui --next'}],
+  examples: [{cli: 'ui'}, {cli: '--session hero ui'}, {cli: 'ui --no-open'}],
 })
 
 export const daemonLogs = defineCommand({

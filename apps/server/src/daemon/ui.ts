@@ -1,9 +1,9 @@
-// The daemon serves the web UI (apps/web, built to apps/web/dist) below /next/
-// at its own origin, and authenticates it with a cookie instead of the bearer token:
+// The daemon serves the web UI (apps/web, built to apps/web/dist) at its own origin, and
+// authenticates it with a cookie instead of the bearer token:
 //
 //   1. `exh ui` (which can read daemon.json) asks POST /v1/ui/code for a
 //      one-time login code (single use, 120 s) and opens
-//      http://127.0.0.1:5880/#login=<code>&session=<name> (or /next/#...).
+//      http://127.0.0.1:5880/#login=<code>&session=<name>.
 //   2. The fragment never reaches the server or its logs. The page exchanges
 //      the code at POST /v1/ui/login for an HttpOnly, SameSite=Strict cookie
 //      and removes the fragment from the address bar and history.
@@ -110,21 +110,45 @@ const notBuilt = () =>
   '<!doctype html><meta charset="utf-8"><title>exhuman</title><body style="font:15px system-ui;margin:3rem">' +
   `<h1 style="font-size:20px">The exhuman web UI is not built</h1><p>Run <code>exh ui</code> (it builds on first use) or <code>vp run build</code> in the exhuman checkout.</p>`
 
-/** The file a UI path stands for, or null when the path is not the UI's. */
-function uiFile(pathname: string): {dist: string; rel: string} | null {
-  if (pathname !== '/next' && !pathname.startsWith('/next/')) return null
-  const rel = normalize(decodeURIComponent(pathname.slice('/next/'.length)))
-  // Its other addresses (/next/s/hero/hair) are routes of the page.
-  const isFile = rel.startsWith(`assets${sep}`) || rel === 'favicon.svg' || rel === 'theme.js'
-  return {dist: webDist, rel: isFile ? rel : 'index.html'}
+/** The build file a UI path stands for, or null when the path is not the UI's. */
+function uiFile(pathname: string): string | null {
+  // The page's own addresses (/, /s/hero/hair) all answer with the page; its router takes over.
+  if (pathname === '/' || pathname === '/index.html' || pathname === '/s' || pathname.startsWith('/s/'))
+    return 'index.html'
+  if (pathname === '/favicon.svg' || pathname === '/theme.js') return pathname.slice(1)
+  if (pathname.startsWith('/assets/')) return normalize(decodeURIComponent(pathname.slice(1)))
+  return null
 }
 
-/** Serve the built UI: everything below /next/. Returns false for any other path. */
-export async function serveUi(req: IncomingMessage, res: ServerResponse, pathname: string): Promise<boolean> {
+/**
+ * Where an address of the UI's old home below /next/ lives now, or null for any other path. The UI
+ * moved to / in 0.1; the redirect keeps open tabs and old links working for one release. The fragment
+ * (a sign-in code) is not sent to the server, and browsers carry it over to the new address.
+ */
+export function movedFromNext(pathname: string, search = ''): string | null {
+  if (pathname !== '/next' && !pathname.startsWith('/next/')) return null
+  // Strip every leading slash and backslash: `/next//evil.example` must not become `//evil.example`,
+  // which a browser reads as another host.
+  return `/${pathname.slice('/next'.length).replace(/^[/\\]+/, '')}${search}`
+}
+
+/** Serve the built UI at /, and redirect its old addresses below /next/. Returns false for any other path. */
+export async function serveUi(
+  req: IncomingMessage,
+  res: ServerResponse,
+  pathname: string,
+  search = '',
+): Promise<boolean> {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false
-  let ui: ReturnType<typeof uiFile>
+  const moved = movedFromNext(pathname, search)
+  if (moved !== null) {
+    res.writeHead(307, {Location: moved, 'Cache-Control': 'no-store', 'Content-Length': 0})
+    res.end()
+    return true
+  }
+  let rel: string | null
   try {
-    ui = uiFile(pathname)
+    rel = uiFile(pathname)
   } catch (error) {
     // decodeURIComponent on a broken escape such as %E0%A4%A: the client's mistake.
     if (!(error instanceof URIError)) throw error
@@ -132,10 +156,9 @@ export async function serveUi(req: IncomingMessage, res: ServerResponse, pathnam
     res.end('Bad request: the path has a malformed percent escape.')
     return true
   }
-  if (!ui) return false
-  const {dist, rel} = ui
-  const file = join(dist, rel)
-  if (!file.startsWith(dist + sep)) return false
+  if (rel === null) return false
+  const file = join(webDist, rel)
+  if (!file.startsWith(webDist + sep)) return false
   const info = await stat(file).catch(() => null)
   if (!info?.isFile()) {
     if (rel !== 'index.html') return false

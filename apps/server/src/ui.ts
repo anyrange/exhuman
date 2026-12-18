@@ -18,7 +18,7 @@ interface WebUi {
 }
 
 const UI: WebUi = {
-  path: '/next/',
+  path: '/',
   root: webRoot,
   dist: webDist,
   config: 'vite.config.ts',

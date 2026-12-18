@@ -1,4 +1,4 @@
-// Signing in to the daemon that serves this page. `exh ui --next` opens the page with a one-time code
+// Signing in to the daemon that serves this page. `exh ui` opens the page with a one-time code
 // in the URL fragment. It is exchanged for an HttpOnly cookie before anything connects; the socket's
 // upgrade request then carries that cookie. The daemon's token never reaches the browser.
 import * as Effect from 'effect/Effect'

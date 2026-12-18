@@ -34,8 +34,8 @@ export function SignInGate({children}: {readonly children: ReactNode}) {
         <EmptyHeader>
           <EmptyTitle>Sign in from the terminal</EmptyTitle>
           <EmptyDescription>
-            Run <code className="font-mono">exh ui --next</code>. It opens this page signed in. Each link works once,
-            for two minutes.
+            Run <code className="font-mono">exh ui</code>. It opens this page signed in. Each link works once, for two
+            minutes.
           </EmptyDescription>
         </EmptyHeader>
       </Empty>

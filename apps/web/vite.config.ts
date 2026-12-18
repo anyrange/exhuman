@@ -19,9 +19,7 @@ const escapeNul: Plugin = {
   },
 }
 
-export default defineConfig(({command, mode}) => ({
-  // The daemon serves the build here, next to the current UI at /.
-  base: command === 'build' ? '/next/' : '/',
+export default defineConfig(({mode}) => ({
   plugins: [
     process.env.VITEST ? undefined : tanstackRouter({target: 'react', autoCodeSplitting: true, quoteStyle: 'double'}),
     react(),

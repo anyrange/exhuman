@@ -57,7 +57,7 @@ export function paths(home = exhHome()) {
   }
 }
 
-/** The web UI package and its build output (never committed), served at /next/. */
+/** The web UI package and its build output (never committed), served at /. */
 export const webRoot = join(repoRoot, 'apps', 'web')
 export const webDist = join(webRoot, 'dist')
 export const contractsRoot = join(repoRoot, 'packages', 'contracts')

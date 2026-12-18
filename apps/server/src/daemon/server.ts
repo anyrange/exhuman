@@ -73,7 +73,7 @@ export async function startServer(manager: Manager, token: string, port: number)
     }
     if (url.pathname === '/v1/health') return send(200, {ok: true, api: API_VERSION, pid: process.pid})
     try {
-      if (!url.pathname.startsWith('/v1/') && (await serveUi(req, res, url.pathname))) return
+      if (!url.pathname.startsWith('/v1/') && (await serveUi(req, res, url.pathname, url.search))) return
       if (req.method === 'POST' && url.pathname === '/v1/ui/login') {
         const request = await body(req, 4096)
         if (!redeemCode(request.code))
