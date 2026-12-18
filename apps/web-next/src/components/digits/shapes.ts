@@ -1,4 +1,4 @@
-// No command reports these controls. They restate the shape half of packages/engine/src/extremities/controls.js;
+// No command reports these controls. They restate the shape half of packages/engine/src/extremities/controls.ts;
 // shapes.test.ts fails when the two drift.
 export interface ShapeControl {
   readonly key: string
