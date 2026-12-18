@@ -27,7 +27,7 @@ function fixture(t){
   }
   put('scripts/audit/public-assets.txt','NOTICE.txt\n')
   put('packages/engine/public/NOTICE.txt','Citations')
-  for(const build of ['packages/engine/dist','apps/web/dist','apps/web-next/dist'])put(build+'/NOTICE.txt','Citations')
+  for(const build of ['packages/engine/dist','apps/web-next/dist'])put(build+'/NOTICE.txt','Citations')
   const run=(...args)=>spawnSync(process.execPath,[script,...args],{cwd:root,env,encoding:'utf8'})
   return {root,put,run,env}
 }

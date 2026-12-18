@@ -1,5 +1,5 @@
-// The daemon serves the web UI (apps/web, built to apps/web/dist) at its
-// own origin, and the new one (apps/web-next) below /next/, and authenticates it with a cookie instead of the bearer token:
+// The daemon serves the web UI (apps/web-next, built to apps/web-next/dist) below /next/
+// at its own origin, and authenticates it with a cookie instead of the bearer token:
 //
 //   1. `exh ui` (which can read daemon.json) asks POST /v1/ui/code for a
 //      one-time login code (single use, 120 s) and opens
@@ -17,7 +17,7 @@ import {createReadStream} from 'node:fs'
 import {readFile, stat, writeFile} from 'node:fs/promises'
 import type {IncomingMessage, ServerResponse} from 'node:http'
 import {extname, join, normalize, sep} from 'node:path'
-import {paths, webDist, webNextDist} from '../paths.ts'
+import {paths, webNextDist} from '../paths.ts'
 
 const CODE_TTL_MS = 120_000
 const COOKIE_DAYS = 30
@@ -106,25 +106,20 @@ const STATIC_MIME: Record<string, string> = {
 const CSP =
   "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
-const notBuilt = (flag: string) =>
+const notBuilt = () =>
   '<!doctype html><meta charset="utf-8"><title>exhuman</title><body style="font:15px system-ui;margin:3rem">' +
-  `<h1 style="font-size:20px">The exhuman web UI is not built</h1><p>Run <code>exh ui${flag}</code> (it builds on first use) or <code>vp run build</code> in the exhuman checkout.</p>`
+  `<h1 style="font-size:20px">The exhuman web UI is not built</h1><p>Run <code>exh ui</code> (it builds on first use) or <code>vp run build</code> in the exhuman checkout.</p>`
 
-/** The file a UI path stands for, or null when the path belongs to neither UI. */
-function uiFile(pathname: string): {dist: string; rel: string; flag: string} | null {
-  if (pathname === '/next' || pathname.startsWith('/next/')) {
-    const rel = normalize(decodeURIComponent(pathname.slice('/next/'.length)))
-    // Its other addresses (/next/s/hero/hair) are routes of the page.
-    const isFile = rel.startsWith(`assets${sep}`) || rel === 'favicon.svg' || rel === 'theme.js'
-    return {dist: webNextDist, rel: isFile ? rel : 'index.html', flag: ' --next'}
-  }
-  if (pathname !== '/' && pathname !== '/index.html' && !pathname.startsWith('/assets/') && pathname !== '/favicon.svg')
-    return null
-  const rel = pathname === '/' ? 'index.html' : normalize(decodeURIComponent(pathname.slice(1)))
-  return {dist: webDist, rel, flag: ''}
+/** The file a UI path stands for, or null when the path is not the UI's. */
+function uiFile(pathname: string): {dist: string; rel: string} | null {
+  if (pathname !== '/next' && !pathname.startsWith('/next/')) return null
+  const rel = normalize(decodeURIComponent(pathname.slice('/next/'.length)))
+  // Its other addresses (/next/s/hero/hair) are routes of the page.
+  const isFile = rel.startsWith(`assets${sep}`) || rel === 'favicon.svg' || rel === 'theme.js'
+  return {dist: webNextDist, rel: isFile ? rel : 'index.html'}
 }
 
-/** Serve the built UIs: / and /assets/*, and everything below /next/. Returns false for any other path. */
+/** Serve the built UI: everything below /next/. Returns false for any other path. */
 export async function serveUi(req: IncomingMessage, res: ServerResponse, pathname: string): Promise<boolean> {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false
   let ui: ReturnType<typeof uiFile>
@@ -145,7 +140,7 @@ export async function serveUi(req: IncomingMessage, res: ServerResponse, pathnam
   if (!info?.isFile()) {
     if (rel !== 'index.html') return false
     res.writeHead(503, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'})
-    res.end(notBuilt(ui.flag))
+    res.end(notBuilt())
     return true
   }
   const html = rel === 'index.html'

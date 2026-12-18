@@ -235,7 +235,7 @@ export const metaCommands = [
     examples: [{cli: 'ui'}, {cli: '--session hero ui'}, {cli: 'ui --no-open'}, {cli: '--session hero ui --next'}],
     async run(env, input) {
       const {openUi} = await import('../ui.ts')
-      return openUi({session: env.sessionName, open: input.open, build: input.build, next: input.next})
+      return openUi({session: env.sessionName, open: input.open, build: input.build})
     },
   }),
   command({
