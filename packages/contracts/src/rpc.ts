@@ -4,7 +4,7 @@ import * as RpcGroup from 'effect/rpc/RpcGroup'
 import {type CommandInput, type KnownCommandName} from './commands/index.ts'
 import {DaemonStatus, Health} from './daemon.ts'
 import {CommandDescriptor} from './derive.ts'
-import {CommandError, NotFound, SessionNotFound} from './errors.ts'
+import {CommandError, NotFound, SessionNotFound, TooManyStreams} from './errors.ts'
 import {DaemonEvent, DaemonEventType} from './events.ts'
 import {FilePart, FileRequest} from './files.ts'
 import {
@@ -124,6 +124,7 @@ export const EventsSubscribeRpc = Rpc.make('Events.Subscribe', {
     types: Schema.optionalKey(Schema.Array(DaemonEventType)),
   },
   success: DaemonEvent,
+  error: TooManyStreams,
   stream: true,
 })
 

@@ -143,6 +143,19 @@ export class EngineBusy extends Schema.TaggedError<EngineBusy>()('EngineBusy', {
   }
 }
 
+export class TooManyStreams extends Schema.TaggedError<TooManyStreams>()('TooManyStreams', {
+  rpc: Schema.String,
+  limit: Schema.Int,
+  hint: Hint,
+}) {
+  get code(): ErrorCode {
+    return 'session_busy'
+  }
+  override get message() {
+    return `This connection already has ${this.limit} ${this.rpc} streams open, the most it may.`
+  }
+}
+
 export class EngineCrashed extends Schema.TaggedError<EngineCrashed>()('EngineCrashed', {
   session: Schema.String,
   reason: Schema.String,
@@ -327,6 +340,7 @@ export const ExhError = Schema.Union([
   SessionExists,
   SessionBusy,
   EngineBusy,
+  TooManyStreams,
   EngineCrashed,
   EngineFailure,
   FeatureUnavailable,

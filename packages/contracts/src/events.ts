@@ -15,6 +15,16 @@ export const HelloEvent = Schema.Struct({
   at: IsoDateTime,
 })
 
+export const EventsDroppedEvent = Schema.Struct({
+  type: Schema.Literal('events.dropped'),
+  session: Schema.NullOr(Schema.String),
+  at: IsoDateTime,
+  dropped: Schema.Int.annotate({description: 'How many events this subscriber missed'}),
+}).annotate({
+  description:
+    'The subscriber read too slowly, so its oldest events were dropped. Read again what the dropped events would have said.',
+})
+
 export const SessionOpenedEvent = Schema.Struct({
   type: Schema.Literal('session.opened'),
   ...sessionFields,
@@ -110,6 +120,7 @@ export const ExportEvent = Schema.Struct({
 
 export const DaemonEvent = Schema.Union([
   HelloEvent,
+  EventsDroppedEvent,
   SessionOpenedEvent,
   SessionRecoveredEvent,
   SessionClosedEvent,
@@ -127,6 +138,7 @@ export type DaemonEvent = typeof DaemonEvent.Type
 
 export const DAEMON_EVENT_TYPES = [
   'hello',
+  'events.dropped',
   'session.opened',
   'session.recovered',
   'session.closed',

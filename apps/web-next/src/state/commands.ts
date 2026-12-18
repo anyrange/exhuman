@@ -3,7 +3,7 @@ import * as Effect from 'effect/Effect'
 import {AsyncResult, Atom} from 'effect/reactivity'
 import {commandOf, invokeAny, type Invoked} from '~/rpc/commands'
 import {UnexpectedOutput, type ClientError} from '~/rpc/errors'
-import {playbackSeqAtom, reconnectsAtom, revisionAtom, sessionsSeqAtom, snapshotsSeqAtom} from './events'
+import {playbackSeqAtom, reconnectsAtom, resyncsAtom, revisionAtom, sessionsSeqAtom, snapshotsSeqAtom} from './events'
 import {CLIENT_LABEL, exhRuntime} from './runtime'
 
 interface QueryKey {
@@ -20,6 +20,8 @@ const queryFamily = Atom.family((key: string) => {
   const {command: name, session, input}: QueryKey = JSON.parse(key)
   const constant = CONSTANT.has(name)
   const query = exhRuntime.atom(get => {
+    // Events were dropped: whatever they said is unknown, so every read is made again.
+    get(resyncsAtom)
     if (constant) get(reconnectsAtom)
     else if (session !== undefined) get(revisionAtom(session))
     if (session !== undefined && name.startsWith('snapshot.')) get(snapshotsSeqAtom(session))

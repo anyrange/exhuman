@@ -7,6 +7,7 @@ import {
   CommandError,
   DaemonUnreachable,
   EngineBusy,
+  TooManyStreams,
   EngineCrashed,
   EngineError,
   EngineFailure,
@@ -50,6 +51,7 @@ const fixtures: ReadonlyArray<ExhError> = [
   new SessionExists({session: 'hero', live: false, hint: 'Pass --replace true.'}),
   new SessionBusy({session: 'hero', queued: 3}),
   new EngineBusy({operation: 'render'}),
+  new TooManyStreams({rpc: 'Events.Subscribe', limit: 8}),
   new EngineCrashed({
     session: 'hero',
     reason: 'Target closed',

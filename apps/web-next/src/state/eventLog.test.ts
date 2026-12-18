@@ -193,6 +193,16 @@ describe('event log reducer', () => {
     expect(reduceEvent(lost, hello)).toMatchObject({connectedAt: at, connections: 2})
   })
 
+  it('counts the times the daemon dropped events, so that every read is made again', () => {
+    const log = reduce([
+      {type: 'hello', session: null, at},
+      {type: 'events.dropped', session: null, at, dropped: 1024},
+    ])
+    expect(log.resyncs).toBe(1)
+    expect(log.sessionsSeq).toBe(1)
+    expect(log.connectedAt).toBe(at)
+  })
+
   it('reads the sessions again after a save, which moves the saved path', () => {
     const save = command({command: 'session.save', readOnly: true, input: {path: '/a'}})
     const log = reduce([save])

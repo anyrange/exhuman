@@ -53,6 +53,8 @@ export const playbackSeqAtom = Atom.family((session: string) =>
 
 export const sessionsSeqAtom = Atom.make(get => get(eventLogAtom).sessionsSeq)
 
+export const resyncsAtom = Atom.make(get => get(eventLogAtom).resyncs)
+
 export const lastOutsideChangeAtom = Atom.family((session: string) =>
   Atom.make(get => get(sessionTrackAtom(session)).lastOutsideChange),
 )

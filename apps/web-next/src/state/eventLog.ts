@@ -64,6 +64,8 @@ export interface EventLog {
   readonly reads: ReadonlyArray<ActivityEntry>
   readonly sessions: Readonly<Record<string, SessionTrack>>
   readonly sessionsSeq: number
+  /** How often the daemon dropped events this page read too slowly. Every read is stale then. */
+  readonly resyncs: number
 }
 
 export const ACTIVITY_LIMIT = 300
@@ -78,6 +80,7 @@ export const emptyLog = (self: string): EventLog => ({
   reads: [],
   sessions: {},
   sessionsSeq: 0,
+  resyncs: 0,
 })
 
 const emptyTrack: SessionTrack = {
@@ -174,6 +177,8 @@ export const reduceEvent = (log: EventLog, event: DaemonEvent | {readonly type: 
       return log.connectedAt === undefined ? log : {...log, seq, connectedAt: undefined}
     case 'hello':
       return {...log, seq, connectedAt: event.at, connections: log.connections + 1}
+    case 'events.dropped':
+      return {...log, seq, resyncs: log.resyncs + 1, sessionsSeq: log.sessionsSeq + 1}
     case 'session.opened':
     case 'session.recovered':
       return {
