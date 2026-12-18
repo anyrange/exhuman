@@ -97,7 +97,8 @@ describe('the HTTP routes', () => {
     const run = await http('/v1/run', {
       method: 'POST',
       headers: bearer,
-      body: JSON.stringify({command: 'daemon.status'}),
+      // gpu: false, because the probe starts Chrome and a unit test must not need one.
+      body: JSON.stringify({command: 'daemon.status', input: {gpu: false}}),
     })
     expect(run.status).toBe(200)
     expect((await http('/v1/ui/me', {headers: bearer})).status).toBe(200)
