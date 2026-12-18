@@ -1,4 +1,15 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {KeyframeTrack, Mesh, Object3D} from 'three'
+import type {EpicArchive} from '../types/engine.ts'
+import type {EditorState} from '../types/state.ts'
+import type {
+  AnimationSource,
+  HeadedEngine,
+  PosedSkeleton,
+  RigAssembly,
+  RigFrame,
+  RigProgress,
+  TrackRow,
+} from '../types/B03.ts'
 import {facialTransfer} from './transfer.ts'
 import {
   AnimationClip,
@@ -13,7 +24,11 @@ import {poses} from './morphs.ts'
 
 // Convert the preview's global body matrices back to the local bone channels
 // expected by glTF. Helpers and animated scales are part of the pose.
-export function setBodyPose(assembly, b, m) {
+export function setBodyPose(
+  assembly: Pick<RigAssembly, 'count' | 'bones'>,
+  b: Pick<EpicArchive, 'parents'>,
+  m: PosedSkeleton,
+): void {
   const q = new Quaternion(),
     p = new Vector3()
   for (let i = 0; i < assembly.count; i++) {
@@ -41,10 +56,13 @@ export function setBodyPose(assembly, b, m) {
     bone.scale.setScalar((m.scales?.[i] || 1) / sp)
   }
 }
-function trackTable(rig, n) {
-  const rows = []
+function trackTable(
+  rig: Pick<RigAssembly, 'bones' | 'bind'>,
+  n: number,
+): {record(frame: number): void; complete(name: string, times: Float32Array): AnimationClip} {
+  const rows: TrackRow[] = []
   for (const [id, bone] of rig.bones.entries()) {
-    for (const key of ['position', 'quaternion', 'scale']) {
+    for (const key of ['position', 'quaternion', 'scale'] as const) {
       const prop = bone[key],
         d = key === 'quaternion' ? 4 : 3
       rows.push({
@@ -58,7 +76,7 @@ function trackTable(rig, n) {
       })
     }
   }
-  function record(frame) {
+  function record(frame: number): void {
     for (const row of rows) {
       const {prop, d, data, first} = row,
         k = frame * d
@@ -77,8 +95,8 @@ function trackTable(rig, n) {
           }
     }
   }
-  function complete(name, times) {
-    const tracks = []
+  function complete(name: string, times: Float32Array): AnimationClip {
+    const tracks: KeyframeTrack[] = []
     for (const {d, name: key, data, variable} of rows) {
       if (!variable) continue
       const Track = d === 4 ? QuaternionKeyframeTrack : VectorKeyframeTrack
@@ -89,7 +107,7 @@ function trackTable(rig, n) {
   }
   return {record, complete}
 }
-export function resetAssembly(rig) {
+export function resetAssembly(rig: Pick<RigAssembly, 'bones' | 'bind' | 'root'>): void {
   for (const [i, b] of rig.bones.entries()) {
     const a = rig.bind[i]
     b.position.copy(a.position)
@@ -98,7 +116,14 @@ export function resetAssembly(rig) {
   }
   rig.root.updateMatrixWorld(true)
 }
-export async function animation(rig, b, m, state, source, progress) {
+export async function animation(
+  rig: RigAssembly,
+  b: HeadedEngine,
+  m: RigFrame,
+  state: EditorState,
+  source: AnimationSource,
+  progress?: RigProgress,
+): Promise<AnimationClip> {
   const {clip, start = 0, end = clip.length, fps = clip.fps} = source
   if (
     !Number.isFinite(start) ||
@@ -132,13 +157,13 @@ export async function animation(rig, b, m, state, source, progress) {
 }
 // A separate, deterministic test reel. These weights use the fitted shapes
 // on the neutral face. They are never layered onto the same joint motion.
-export function shapeReel(group) {
+export function shapeReel(group: Object3D): AnimationClip {
   const times = Float32Array.from({length: poses.length * 2 + 1}, (_, i) => i * 0.35)
   const data = new Float32Array(times.length * poses.length)
   for (let i = 0; i < poses.length; i++) data[(2 * i + 1) * poses.length + i] = 1
-  const tracks = []
+  const tracks: NumberKeyframeTrack[] = []
   group.traverse(o => {
-    if (o.morphTargetInfluences?.length === poses.length)
+    if ((o as Mesh).morphTargetInfluences?.length === poses.length)
       tracks.push(new NumberKeyframeTrack(o.uuid + '.morphTargetInfluences', times, data))
   })
   return new AnimationClip('Expression review', times.at(-1), tracks)

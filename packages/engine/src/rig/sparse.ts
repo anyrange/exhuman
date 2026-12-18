@@ -1,9 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {GlbChunks} from '../types/B03.ts'
 // glTF 2.0 sparse VEC3 accessors avoid carrying millions of zeroes for
 // lower-body vertices in a morph target that moves a single eyelid.
-const align4 = n => Math.ceil(n / 4) * 4
-const word = (a, i) => new DataView(a.buffer, a.byteOffset, a.byteLength).getUint32(i, true)
-export function chunks(a) {
+const align4 = (n: number): number => Math.ceil(n / 4) * 4
+const word = (a: Uint8Array, i: number): number => new DataView(a.buffer, a.byteOffset, a.byteLength).getUint32(i, true)
+export function chunks(a: Uint8Array): GlbChunks {
   const n = word(a, 12),
     start = n + 28
   if (
@@ -18,13 +18,13 @@ export function chunks(a) {
   const json = JSON.parse(new TextDecoder().decode(a.subarray(20, 20 + n)))
   return {json, bin: a.subarray(start)}
 }
-export function writeGlb(json, bin) {
+export function writeGlb(json: unknown, bin: Uint8Array): Uint8Array<ArrayBuffer> {
   const str = new TextEncoder().encode(JSON.stringify(json)),
     n = align4(str.length),
     b = align4(bin.byteLength)
   const out = new Uint8Array(n + 28 + b),
     v = new DataView(out.buffer)
-  const put = (k, value) => v.setUint32(k, value, true)
+  const put = (k: number, value: number): void => v.setUint32(k, value, true)
   put(0, 0x46546c67)
   put(4, 2)
   put(8, out.length)
@@ -37,7 +37,7 @@ export function writeGlb(json, bin) {
   out.set(bin, 28 + n)
   return out
 }
-export function compactGlb(bytes) {
+export function compactGlb(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
   const {json, bin} = chunks(bytes)
   // glTF skinning is in world space. Keep skinned meshes at scene level so
   // importers never expect a parent transform to change a bound vertex.
@@ -54,13 +54,13 @@ export function compactGlb(bytes) {
   }
   const views = json.bufferViews
   const contents = views.map(q => bin.subarray(q.byteOffset || 0, (q.byteOffset || 0) + q.byteLength))
-  const ids = new Set()
+  const ids = new Set<number>()
   for (const mesh of json.meshes)
     for (const p of mesh.primitives)
       for (const target of p.targets || []) for (const id of Object.values(target)) ids.add(id)
   for (const id of ids) {
     const a = json.accessors[id],
-      k = a.bufferView,
+      k = a.bufferView!,
       v = views[k]
     if (
       a.type !== 'VEC3' ||
@@ -101,13 +101,13 @@ export function compactGlb(bytes) {
   }
   // All tracks of the same clip often share time samples. Reuse identical
   // input accessors and keep original view numbering for textures and skins.
-  const clocks = new Map(),
-    aliases = new Map()
+  const clocks = new Map<string, number>(),
+    aliases = new Map<number, number>()
   for (const animation of json.animations || [])
     for (const sampler of animation.samplers) {
       const id = sampler.input,
         a = json.accessors[id],
-        k = a.bufferView
+        k = a.bufferView!
       const data = contents[k],
         key = [a.count, a.min?.[0], a.max?.[0]].join('/')
       const earlier = clocks.get(key)

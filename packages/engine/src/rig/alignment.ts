@@ -1,11 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {Bone, Skeleton} from 'three'
+import type {FrameCore} from '../types/frame.ts'
+import type {DisplacementCorrection, FaceBinding, FacialTransfer, RawControls, RigSpace} from '../types/B03.ts'
 // The welded surface and the local face template use different
 // reference frames. Match expression displacement at the weighted center of
 // each bone, without moving any bind joint or changing the DNA.
 import {Vector3, Matrix3, Matrix4} from 'three'
 import {HEAD} from '../head/archive.ts'
 
-export function fitDisplacements(bones, map, unique, count, space, face, m, skeleton) {
+export function fitDisplacements(
+  bones: Bone[],
+  map: Int32Array,
+  unique: number[],
+  count: number,
+  space: RigSpace,
+  face: FaceBinding,
+  m: Pick<FrameCore, 'positions'>,
+  skeleton: Skeleton,
+): DisplacementCorrection {
   const world = bones.map(b => b.matrixWorld.clone())
   const ref = world.map(() => new Vector3()),
     src = world.map(() => new Vector3())
@@ -45,7 +56,7 @@ export function fitDisplacements(bones, map, unique, count, space, face, m, skel
     tmp = new Matrix3(),
     v = new Vector3(),
     d = new Vector3()
-  return function correct(raw, transfer) {
+  return function correct(raw: RawControls, transfer?: FacialTransfer): void {
     for (const i of unique) {
       const k = map[i],
         p = parent[i],

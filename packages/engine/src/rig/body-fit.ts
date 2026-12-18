@@ -1,4 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {Bone} from 'three'
+import type {EpicPoser, PoserOptions} from '../types/B01.ts'
+import type {EpicEngine} from '../types/engine.ts'
+import type {EpicFrame} from '../types/frame.ts'
+import type {EditorState} from '../types/state.ts'
+import type {Influence, MotionClip, MotionMetric, RigAssembly} from '../types/B03.ts'
 import {createPoser} from '../posing/index.ts'
 import {createRetargeter} from '../motion/retarget.ts'
 import {loadClip} from '../motion/clip.ts'
@@ -7,27 +12,45 @@ import {digitPresets} from '../extremities/controls.ts'
 import {HEAD} from '../head/archive.ts'
 import {bestFour} from './reduce.ts'
 
-const gestures = {stride: 'fist', squat: 'hold', contrapposto: 'pinch', reach: 'point', relaxed: 'fan', t: 'open'}
+const gestures: Record<string, string> = {
+  stride: 'fist',
+  squat: 'hold',
+  contrapposto: 'pinch',
+  reach: 'point',
+  relaxed: 'fan',
+  t: 'open',
+}
 const idleSamples = 5
-const fingerJoint = name => /^(thumb|index|middle|ring|pinky)_/.test(name)
+const fingerJoint = (name: string): boolean => /^(thumb|index|middle|ring|pinky)_/.test(name)
 
 // The native pose sweeps barely bend the fingers. Reuse their even samples
 // for extension and the final sample for a different gesture on each sweep.
 // Keep wrists, arms and toes on their original trajectories.
-export function fitFingerAngles(id, step) {
+export function fitFingerAngles(id: string, step: number): PoserOptions['angles'] {
   if (step % 2) return
   const key = step === 8 ? gestures[id] : 'open'
-  const angles = digitAngles(digitPresets[key].values, undefined, id, step / 8)
-  return Object.fromEntries(Object.entries(angles).filter(([name]) => fingerJoint(name)))
+  const angles = digitAngles(digitPresets[key as keyof typeof digitPresets].values, undefined, id, step / 8)
+  return Object.fromEntries(Object.entries(angles as Record<string, number[]>).filter(([name]) => fingerJoint(name)))
 }
 
 // Body motions distinguish two nearby bind joints that appear identical in
 // expression space. Use original retargeting and corrective palettes.
-export async function bodyMotionBasis(b, m, state, progress, load = loadClip) {
+export async function bodyMotionBasis(
+  b: EpicEngine,
+  m: EpicFrame,
+  state: EditorState,
+  progress?: (fraction: number) => unknown,
+  load: (id: string) => Promise<MotionClip> = loadClip,
+): Promise<Float64Array[]> {
   const idle = await load('Idle')
-  const basis = []
-  const pose = createPoser({...b, ...m.skin, poseSkin: null})
-  const options = {clearance: false, correctives: true, detail: state.custom ? state.detail : null}
+  const basis: Float64Array[] = []
+  // @ts-expect-error posing/index.ts (B04) is untyped: its inferred createPoser requires `corrections` and returns a narrower frame
+  const pose: EpicPoser = createPoser({...b, ...m.skin, poseSkin: null})
+  const options = {
+    clearance: false,
+    correctives: true,
+    detail: (state.custom ? state.detail : null) as PoserOptions['detail'],
+  }
   // Exercise shoulders, legs and spine across six native poses and retain
   // subtle motion from Idle. Copy the palette before the next evaluation.
   const poses = Object.keys(gestures)
@@ -35,7 +58,7 @@ export async function bodyMotionBasis(b, m, state, progress, load = loadClip) {
   for (const id of poses) {
     for (let step = 1; step <= 8; step++) {
       const angles = fitFingerAngles(id, step)
-      basis.push(pose(m.rest, id, {...options, amount: step / 8, angles}).skinMatrices.slice())
+      basis.push(pose(m.rest, id, {...options, amount: step / 8, angles}).skinMatrices!.slice())
     }
     await progress?.(basis.length / count)
   }
@@ -46,14 +69,14 @@ export async function bodyMotionBasis(b, m, state, progress, load = loadClip) {
     const keys = sample((idle.length * (i + 0.23)) / idleSamples)
     channels.fill(0)
     convert(keys.rotations, keys.translations, channels)
-    basis.push(pose(m.rest, 'a', {...options, channels}).skinMatrices.slice())
+    basis.push(pose(m.rest, 'a', {...options, channels}).skinMatrices!.slice())
   }
   await progress?.(1)
   return basis
 }
 
 const cap = 24
-export function motionMetric(rig, m, basis) {
+export function motionMetric(rig: RigAssembly, m: EpicFrame, basis: Float64Array[]): MotionMetric {
   const column = basis.length * 3,
     width = basis.length * 12
   const fingers = rig.bones.map(b => fingerJoint(b.name))
@@ -66,12 +89,12 @@ export function motionMetric(rig, m, basis) {
   // Facial joints inherit body movement from their first shared ancestor.
   const parent = new Int32Array(rig.bones.length)
   const map = new Map(rig.bones.map((b, i) => [b, i]))
-  for (const [i, bone] of rig.bones.entries()) parent[i] = i < rig.count ? i : parent[map.get(bone.parent)]
+  for (const [i, bone] of rig.bones.entries()) parent[i] = i < rig.count ? i : parent[map.get(bone.parent as Bone)!]
   const diff = new Float64Array(column * cap),
     target = new Float64Array(column)
   const G = new Float64Array(cap * cap),
     w = new Float64Array(cap)
-  function add(idx, row, n, matrix, factor = 1) {
+  function add(idx: number, row: Influence[], n: number, matrix: Float64Array, factor = 1): boolean {
     if (n > cap) throw Error('Too many independent skin influences.')
     const x = m.positions[idx * 3],
       y = m.positions[idx * 3 + 1],
@@ -104,7 +127,7 @@ export function motionMetric(rig, m, basis) {
       }
     return true
   }
-  function mix(idx, full) {
+  function mix(idx: number, full: Influence[]): Influence[] {
     if (idx >= HEAD) return full
     const start = s.offsets[idx],
       end = s.offsets[idx + 1]
@@ -114,23 +137,23 @@ export function motionMetric(rig, m, basis) {
     return result
   }
   const rows = rig.bodyRows
-  function fit(idx) {
+  function fit(idx: number): Influence[] | null {
     const start = s.offsets[idx],
       end = s.offsets[idx + 1]
     const n = end - start
     if (n <= 4) return null
-    const row = []
+    const row: Influence[] = []
     for (let j = start; j < end; j++) row.push([s.jointIds[j], s.weights[j]])
     for (let i = 0; i < n; i++)
       for (let j = 0; j <= i; j++) G[i * n + j] = G[j * n + i] = (i === j ? 1 : 0) - row[i][1] - row[j][1]
     add(idx, row, n, G)
     bestFour(G, n, w)
-    const out = []
+    const out: Influence[] = []
     for (let j = 0; j < n; j++) if (w[j] > 0) out.push([row[j][0], w[j]])
     if (out.length < 1 || out.length > 4) throw Error('Could not reduce this body vertex.')
     return out.sort((a, b) => b[1] - a[1])
   }
-  async function body(progress) {
+  async function body(progress?: (fraction: number) => unknown): Promise<number> {
     let changed = 0
     for (let id = HEAD, n = s.offsets.length - 1; id < n; id++) {
       if (progress && id % 4096 === 0) await progress((id - HEAD) / (n - HEAD))

@@ -1,11 +1,11 @@
 // Batch B03 (dna, rig): shapes local to the DNA codecs and the local rig builders.
 // Phase 1c merges them into the shared files.
-import type {Vector3} from 'three'
+import type {Bone, BufferGeometry, Matrix4, Object3D, Quaternion, Skeleton, Vector3} from 'three'
 import type {SparseSkin} from './geometry.ts'
 import type {EpicEvaluateOptions, ResidualFree} from './B01.ts'
-import type {BodyTargets, EpicEngine, PoseId} from './engine.ts'
-import type {EpicFrame} from './frame.ts'
-import type {CreatorRoot, EditorState, HeadSettings} from './state.ts'
+import type {BodyTargets, EpicEngine, HeadRuntime, PoseId} from './engine.ts'
+import type {EpicFrame, HeadFrame} from './frame.ts'
+import type {CreatorRoot, EditorState, HeadSettings, RigSettings} from './state.ts'
 
 // ---------------------------------------------------------------------------------------------
 // dna/format.ts
@@ -426,4 +426,374 @@ export interface ImportedBody extends DNAIdentity {
     solvers: number
     hasState: boolean
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// rig/sparse.ts: the parts of a glTF 2.0 document the compactor reads and rewrites
+
+export interface GltfNode {
+  name?: string
+  matrix?: number[]
+  translation?: number[]
+  rotation?: number[]
+  scale?: number[]
+  children?: number[]
+  skin?: number
+  mesh?: number
+}
+
+export interface GltfScene {
+  name?: string
+  nodes: number[]
+}
+
+export interface GltfBufferView {
+  buffer: number
+  byteOffset?: number
+  byteLength: number
+  byteStride?: number
+}
+
+export interface GltfAccessor {
+  bufferView?: number
+  byteOffset?: number
+  /** 5123 unsigned short, 5125 unsigned int, 5126 float. */
+  componentType: number
+  count: number
+  /** `'SCALAR'`, `'VEC3'`, … */
+  type: string
+  min?: number[]
+  max?: number[]
+  sparse?: {
+    count: number
+    indices: {bufferView: number; componentType: number}
+    values: {bufferView: number}
+  }
+}
+
+export interface GltfPrimitive {
+  /** Morph targets: attribute name → accessor. */
+  targets?: Record<string, number>[]
+}
+
+export interface GltfAnimationSampler {
+  input: number
+  output: number
+}
+
+export interface GltfDocument {
+  scene?: number
+  scenes: GltfScene[]
+  nodes: GltfNode[]
+  meshes: {primitives: GltfPrimitive[]}[]
+  accessors: GltfAccessor[]
+  bufferViews: GltfBufferView[]
+  buffers: {byteLength: number}[]
+  animations?: {samplers: GltfAnimationSampler[]}[]
+  [key: string]: unknown
+}
+
+/** `chunks(glb)`: the JSON and binary chunks of a binary glTF. */
+export interface GlbChunks {
+  json: GltfDocument
+  bin: Uint8Array
+}
+
+// ---------------------------------------------------------------------------------------------
+// rig/morphs.ts
+
+/** One entry of `rig/mapping.json`: an expression and its raw face controls. */
+export interface ExpressionPose {
+  name: string
+  /** Raw control name → value in [0, 1]. */
+  channels: Record<string, number>
+}
+
+/** A decoded expression shape (`decodeShapes`): the displacement of the face, teeth, eyes and lashes, metres. */
+export interface ExpressionShape {
+  name: string
+  delta: Float32Array
+}
+
+/**
+ * `head.previewPose(settings)` (`head/index.ts` `poseFromFit`, B06): face, teeth, eye and lash
+ * positions for raw controls, written into `out` when given. Its inferred type makes `out` required.
+ */
+export type PreviewPose = (raw: ArrayLike<number>, out?: Float32Array) => Float32Array
+
+/** Reports `(done, total)` while a long rig step runs. */
+export type RigProgress = (done: number, total: number) => unknown
+
+// ---------------------------------------------------------------------------------------------
+// rig/combined.ts, rig/alignment.ts, rig/transfer.ts, rig/reduce.ts, rig/multi.ts
+
+/** Raw face controls (263): a sampled clip frame or a mapped expression (`poseRaw`). */
+export type RawControls = Float32Array | number[]
+
+/** An epic frame with its fitted head (`joinRig` throws without one). */
+export type RigFrame = EpicFrame & {head: HeadFrame}
+
+/** The epic root once the head runtime is loaded. */
+export type HeadedEngine = EpicEngine & {readonly head: HeadRuntime}
+
+/** The head parts `HeadFrame` carries after the face surface, as `[key, first vertex]`. */
+export type HeadPart = 'teeth' | 'eyeLeft' | 'eyeRight' | 'lashes'
+
+/** `HeadFrame.layout` as the rig reads it: the atlas vertex of each teeth and lash render vertex. */
+export interface HeadLayout {
+  teethAtlas: {vertex: ArrayLike<number>}
+  lashAtlas: {vertex: ArrayLike<number>}
+}
+
+/** A row-major 3×4 affine transform. */
+export type Affine3x4 = [
+  n11: number,
+  n12: number,
+  n13: number,
+  n14: number,
+  n21: number,
+  n22: number,
+  n23: number,
+  n24: number,
+  n31: number,
+  n32: number,
+  n33: number,
+  n34: number,
+]
+
+/** `head.binding(settings)` (`head/index.ts`, B06) as the rig reads it: the local 870-joint face rig. */
+export interface FaceBinding {
+  jointNames: string[]
+  parents: ArrayLike<number>
+  /** Neutral joint positions, three per joint. */
+  joints: ArrayLike<number>
+  /** Nine floats per joint: a row-major 3×3 bind rotation. */
+  bindRot: ArrayLike<number>
+  /** Nine floats per joint: parent-relative translation, Euler degrees, scale. */
+  bindLocal: ArrayLike<number>
+  /** Neutral face surface, DNA units. */
+  head: ArrayLike<number>
+  /** The DNA → portrait transform. */
+  transform: Affine3x4
+  skinOffsets: ArrayLike<number>
+  skinIds: ArrayLike<number>
+  skinWeights: ArrayLike<number>
+  /** Face weight per head vertex (1 inside the face, fading into the neck). */
+  mask: ArrayLike<number>
+  /** Joint channels (nine per joint) of raw face controls, written into `out`. */
+  channels(raw: ArrayLike<number>, out: Float32Array): ArrayLike<number>
+}
+
+/** `basis` in `rig/combined.ts`: the frames that place the local face rig on the body. */
+export interface RigSpace {
+  /** DNA units → body space. */
+  frame: Matrix4
+  orient: Quaternion
+  scale: number
+  /** The portrait follower's model matrix. */
+  model: Matrix4
+  /** The fitted head frame. */
+  root: Matrix4
+  /** Vertices below this id ride the skinned face; the rest follow the portrait frame. */
+  faceEnd: number
+}
+
+/** One skin influence: `[joint, weight]`. */
+export type Influence = [joint: number, weight: number]
+
+/** A bone's bind transform. */
+export interface BoneBind {
+  position: Vector3
+  quaternion: Quaternion
+  scale: Vector3
+}
+
+/** `posedRig(b, m)` (`studio/rig-export.ts`, B11): the body skeleton the face is joined to. */
+export interface PosedRigBase {
+  root: Object3D
+  bones: Bone[]
+  skeleton: Skeleton
+}
+
+/** `facialTransfer`: fits face joint translations to the preview per frame (`corrections` by bone). */
+export type FacialTransfer = (raw: RawControls, world: Matrix4[], corrections: Vector3[]) => void
+
+/** `fitDisplacements`: poses the face joints for raw controls, then corrects their translations. */
+export type DisplacementCorrection = (raw: RawControls, transfer?: FacialTransfer) => void
+
+/** `joinRig`: the body skeleton with the local face rig attached. */
+export interface RigAssembly {
+  root: Object3D
+  bones: Bone[]
+  skeleton: Skeleton
+  bind: BoneBind[]
+  /** Body bone count: face bones follow. */
+  count: number
+  /** Face joint → bone index. */
+  map: Int32Array
+  /** Face joints with a bone of their own. */
+  unique: number[]
+  /** Face joints shared with the body (27). */
+  reused: number[]
+  expression(raw: RawControls, transfer?: FacialTransfer): void
+  skin(g: BufferGeometry, name: string, shapes?: ExpressionShape[] | null): boolean
+  space: RigSpace
+  /** Mesh name → face vertex id per render vertex (`-1` for body vertices). */
+  mapping: Map<string, Int32Array>
+  /** Every influence of a face vertex, strongest first. */
+  full: Influence[][]
+  /** The four strongest influences of a face vertex, normalized (cached and reused). */
+  influences(id: number): Influence[]
+  /** Reduced body rows (`motionMetric` `body`), by welded vertex. */
+  bodyRows: (Influence[] | null)[]
+  readonly stats: {joints: number; body: number; face: number; shared: number; trimmed: number}
+  /** Set by the exporter for multi-weight rigs (`multiWeightLayout`). */
+  multi?: MultiWeightLayout
+}
+
+/** `multiWeightLayout`: more than four influences per vertex, in extra glTF weight sets. */
+export interface MultiWeightLayout {
+  apply(g: BufferGeometry, name: string): void
+  face(id: number): Influence[]
+  readonly maximum: number
+  readonly sets: number
+}
+
+/** `reduceWeights` options. */
+export interface ReduceOptions {
+  progress?: (fraction: number) => unknown
+  lambda?: number
+  fit?: number
+  metric?: MotionMetric
+}
+
+// ---------------------------------------------------------------------------------------------
+// rig/body-fit.ts, rig/animation.ts
+
+/** `motionMetric`: body motion samples that keep nearby joints apart when reducing weights. */
+export interface MotionMetric {
+  body(progress?: (fraction: number) => unknown): Promise<number>
+  mix(idx: number, full: Influence[]): Influence[]
+  add(idx: number, row: Influence[], n: number, matrix: Float64Array, factor?: number): boolean
+  rows: (Influence[] | null)[]
+}
+
+/** One frame of a motion clip's sampler (`motion/clip.ts`, B12). */
+export interface ClipKeys {
+  raw: RawControls
+  rotations?: unknown
+  translations?: unknown
+}
+
+/** A motion clip (`motion/clip.ts` `loadClip`, `motion/routines.ts` `loadRoutine`, B12) as the rig reads it. */
+export interface MotionClip {
+  id: string
+  /** Seconds. */
+  length: number
+  fps: number
+  /** The clip drives the body too, not only the face. */
+  body?: boolean
+  planted?: boolean
+  sampler(): (t: number) => ClipKeys
+}
+
+/** `animation(…, source)`: the clip range to bake. */
+export interface AnimationSource {
+  clip: MotionClip
+  start?: number
+  end?: number
+  fps?: number
+}
+
+/** A posed skeleton as `setBodyPose` reads it: world joints and rotations, or local TRS. */
+export interface PosedSkeleton {
+  joints: ArrayLike<number>
+  rotations: ArrayLike<number>
+  /** 10 floats per joint (T, R, S) when captured. */
+  localTRS?: ArrayLike<number> | null
+  scales?: ArrayLike<number>
+}
+
+/** A row of `trackTable`: one animated bone channel. */
+export interface TrackRow {
+  prop: Vector3 | Quaternion
+  key: 'position' | 'quaternion' | 'scale'
+  d: number
+  name: string
+  first: number[]
+  data: Float32Array
+  variable: boolean
+}
+
+// ---------------------------------------------------------------------------------------------
+// rig/garments.ts
+
+/** The neutral shell of a fitted stocking (`clothing/fitted.ts`, B21) as the binder reads it. */
+export interface StockingShell {
+  count: number
+  baseVertex: ArrayLike<number>
+  geometry?: BufferGeometry
+  support: {
+    primary: ArrayLike<number>
+    other: ArrayLike<number>
+    third: ArrayLike<number>
+    wB: ArrayLike<number>
+    wC: ArrayLike<number>
+    /** Truthy for generated vertices, which refer to earlier ones. */
+    derived: ArrayLike<unknown>
+  } | null
+}
+
+/** Binds one neutral stocking geometry to the final body weights. */
+export type StockingBinder = (geometry: BufferGeometry, shell: StockingShell) => void
+
+/** A garment mesh that survived the export (`garmentReport` owners). */
+export interface GarmentOwner {
+  id: string
+  name: string
+  type: string
+  inactiveMarks?: number
+}
+
+/** `garmentReport`. */
+export interface GarmentReport {
+  mode: string
+  included: GarmentOwner[]
+  omitted: {id: string; name: string; type: string; reason: string}[]
+}
+
+// ---------------------------------------------------------------------------------------------
+// rig/schema.ts, rig/local.ts
+
+/**
+ * One entry of `extremities/controls.ts` `digitControls` (B09), as the rig reads it. Its inferred
+ * type is `never[]`: the module fills the array after declaring it empty.
+ */
+export interface DigitControl {
+  id: string
+  /** `'pose'` for gesture controls, `'shape'` for identity controls. */
+  kind: string
+}
+
+/** A document whose rig may be only a mode (`rigSignature` of a rig being built). */
+export type RigDocument = Omit<EditorState, 'rig'> & {rig: Pick<RigSettings, 'mode'>}
+
+/** UI members of `ctx` the rig commands (`rig/local.ts`) read; phase 2 replaces them. */
+export interface RigUi {
+  dom: {busy: {textContent: string | null}}
+  /** The rigging panel's multi-weight switch. */
+  rigMulti?: boolean
+  repaint(): void
+}
+
+/** `app/storage.ts` `getAsset` (H1): the bytes of a stored attachment. */
+export type AssetReader = (id: string) => Promise<ArrayBuffer | Uint8Array>
+
+/** The cloth bounds a fitted stocking leaves for the next layer (`createFitted(...).cloth`, B21). */
+export interface StockingLayer {
+  left: unknown
+  right: unknown
+  top: unknown
+  bottom: unknown
+  thickness: unknown
 }

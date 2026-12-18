@@ -1,11 +1,17 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B03)
+import type {BufferGeometry} from 'three'
+import type {EpicArchive} from '../types/engine.ts'
+import type {FrameCore} from '../types/frame.ts'
 import {BufferAttribute, Vector3} from 'three'
 import {normals} from '../math/mesh.ts'
 import {HEAD} from '../head/archive.ts'
 
 // Calculate normal deltas on the welded source topology. The exported UV
 // split copies are identical, including the seams around the ears and lips.
-export function shapeNormals(g, b, m) {
+export function shapeNormals(
+  g: BufferGeometry,
+  b: Pick<EpicArchive, 'baseIndex' | 'triangles'>,
+  m: Pick<FrameCore, 'positions'>,
+): void {
   if (!g.morphAttributes.position?.length) return
   const ids = b.baseIndex,
     base = m.positions,
@@ -36,7 +42,7 @@ export function shapeNormals(g, b, m) {
 }
 // Three's default tangent builder yields a zero for degenerate UV triangles.
 // Fall back to an orthogonal frame there to avoid invalid glTF tangents.
-export function portableTangents(g) {
+export function portableTangents(g: BufferGeometry): void {
   if (!g.index || !g.attributes.normal || !g.attributes.uv) return
   g.computeTangents()
   const t = g.attributes.tangent,
