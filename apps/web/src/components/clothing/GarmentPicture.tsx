@@ -1,7 +1,6 @@
-import {useState} from 'react'
+import {useState, type ReactNode} from 'react'
 import {cn} from '~/lib/utils'
 import {flatOf, type Flat, type Garment} from './clothing'
-import {thumbnailUrl} from './thumbnails'
 
 interface Drawing {
   readonly outline: string
@@ -104,21 +103,51 @@ export function GarmentFlat({flat, color}: {readonly flat: Flat; readonly color?
   )
 }
 
+export type PictureState = 'none' | 'loading' | 'loaded' | 'failed'
+
+interface Settled {
+  readonly src: string
+  readonly loaded: boolean
+}
+
+/** Where a picture stands: a settled answer only counts for the address it came from. */
+export const pictureState = (src: string | null, settled: Settled | undefined): PictureState =>
+  src === null ? 'none' : settled?.src !== src ? 'loading' : settled.loaded ? 'loaded' : 'failed'
+
+/**
+ * A rendered picture from the daemon over its drawing. The drawing shows while the picture loads
+ * and stays when there is none or it fails, so the tile never changes size. The parent is
+ * `relative` and sets the size; the picture fills it, on the surface the renders stand on.
+ */
+export function Pictured({src, children}: {readonly src: string | null; readonly children: ReactNode}) {
+  const [settled, setSettled] = useState<Settled | undefined>(undefined)
+  const state = pictureState(src, settled)
+  return (
+    <>
+      {state === 'loaded' ? null : children}
+      {src !== null && state !== 'failed' ? (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onLoad={() => setSettled({src, loaded: true})}
+          onError={() => setSettled({src, loaded: false})}
+          className={cn(
+            'absolute inset-0 size-full bg-photo object-contain dark:brightness-[0.82]',
+            state === 'loaded' ? 'opacity-100' : 'opacity-0',
+          )}
+        />
+      ) : null}
+    </>
+  )
+}
+
 export function GarmentPicture({garment, color}: {readonly garment: Garment; readonly color?: string | undefined}) {
-  const url = thumbnailUrl(garment)
-  const [failed, setFailed] = useState<string | undefined>(undefined)
-  if (url !== undefined && failed !== url) {
-    return (
-      <img
-        src={url}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        draggable={false}
-        onError={() => setFailed(url)}
-        className="size-full object-cover"
-      />
-    )
-  }
-  return <GarmentFlat flat={flatOf(garment)} color={color} />
+  return (
+    <Pictured src={garment.picture}>
+      <GarmentFlat flat={flatOf(garment)} color={color} />
+    </Pictured>
+  )
 }

@@ -40,6 +40,8 @@
   --source-mcp: #6a4fcf;
   --success: #2f7d4f;
   --warning: #a86a00;
+  /* The light grey the garment and outfit renders stand on (apps/server/src/daemon/thumbs.ts). */
+  --photo: #e3e1dc;
   --radius: 0.375rem;
 }
 
@@ -100,6 +102,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-tape: var(--tape);
+  --color-photo: var(--photo);
   --color-tape-ink: var(--tape-ink);
   --color-tape-foreground: var(--tape-foreground);
   --color-tape-solved: var(--tape-solved);

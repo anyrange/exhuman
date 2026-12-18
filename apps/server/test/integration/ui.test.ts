@@ -140,6 +140,17 @@ test('the web UI at / edits, follows the CLI, undoes and exports', {timeout: 600
   for await (const chunk of await download.createReadStream()) body += chunk
   assert.ok(body.split('\n').length > 3, 'the CSV has rows')
 
+  // Clothing shows the daemon's rendered pictures of garments and outfits.
+  await page.getByRole('navigation', {name: 'Sections'}).getByRole('link', {name: 'Clothing', exact: true}).click()
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll<HTMLImageElement>('img[src^="/thumbs/garments/"]')].some(
+        image => image.complete && image.naturalWidth > 0,
+      ),
+    null,
+    {timeout: 60_000},
+  )
+
   // An old sign-in link below /next/ still signs in, and lands at /.
   const old = await exh(['--session', S, 'ui', '--no-open'])
   const second = await browser.newContext({viewport: {width: 1280, height: 800}})

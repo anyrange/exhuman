@@ -29,7 +29,9 @@ const PICTURE = {
   swatch: 'h-7',
   figure: 'h-12 pt-1',
   bust: 'h-15 pt-1',
-  garment: 'aspect-[5/4] p-1.5',
+  // The shape of the rendered garment and outfit pictures, so they fill the tile.
+  garment: 'aspect-[11/10] p-1.5',
+  outfit: 'aspect-[3/4] p-1.5',
 } as const
 
 export type OptionColumns = keyof typeof COLUMNS

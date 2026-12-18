@@ -18,7 +18,9 @@ import {
   regionFabric,
   wornLook,
 } from './clothing'
-import {thumbnailUrl} from './thumbnails'
+import {createElement} from 'react'
+import {renderToStaticMarkup} from 'react-dom/server'
+import {GarmentPicture, pictureState} from './GarmentPicture'
 
 const web = {client: 'web.test', session: 'hero'}
 const layer = () => layerClient({latency: 0, sessions: [{name: 'hero', preset: 'asian'}]}, FrameRenderer.layerStub)
@@ -68,12 +70,38 @@ describe('garment catalog', () => {
       assert.deepStrictEqual(filterGarments(garments, 'boot', 'Tops'), [])
     }).pipe(Effect.provide(layer())),
   )
+})
 
-  it('builds thumbnail addresses from the id, or the type for slotless garments', () => {
-    const base = 'http://127.0.0.1/thumbs/'
-    assert.strictEqual(thumbnailUrl(garment('tee', 'tee', 'top'), base), 'http://127.0.0.1/thumbs/tee.webp')
-    assert.strictEqual(thumbnailUrl(garment('plaid', 'skirt', null), base), 'http://127.0.0.1/thumbs/skirt.webp')
-    assert.isUndefined(thumbnailUrl(garment('tee', 'tee', 'top'), undefined))
+describe('garment pictures', () => {
+  const boots = '/thumbs/garments/boots.webp'
+  const draw = (item: ReturnType<typeof garment>) =>
+    renderToStaticMarkup(createElement(GarmentPicture, {garment: item}))
+
+  it('takes the picture the daemon names for the garment a worn piece came from', () => {
+    const catalog = [garment('boots', 'boots', 'feet', 'Lace-up boots', boots)]
+    const worn = {preset: 'boots', type: 'boots', name: 'Lace-up boots'}
+    assert.strictEqual(garmentOf(worn, catalog).picture, boots)
+    const imported = {preset: null, type: 'custom', name: 'Imported coat'}
+    assert.isNull(garmentOf(imported, catalog).picture)
+  })
+
+  it('counts a load or a failure only for the address it came from', () => {
+    assert.strictEqual(pictureState(null, undefined), 'none')
+    assert.strictEqual(pictureState(boots, undefined), 'loading')
+    assert.strictEqual(pictureState(boots, {src: boots, loaded: true}), 'loaded')
+    assert.strictEqual(pictureState(boots, {src: boots, loaded: false}), 'failed')
+    assert.strictEqual(pictureState(boots, {src: '/thumbs/garments/cargo.webp', loaded: true}), 'loading')
+  })
+
+  it('shows the drawing under a hidden picture until it loads, and only the drawing without one', () => {
+    const loading = draw(garment('boots', 'boots', 'feet', 'Lace-up boots', boots))
+    assert.include(loading, '<svg')
+    assert.match(loading, /<img[^>]*src="\/thumbs\/garments\/boots\.webp"/)
+    assert.match(loading, /<img[^>]*alt=""/)
+    assert.match(loading, /<img[^>]*class="[^"]*absolute inset-0[^"]*opacity-0/)
+    const none = draw(garment('packRing', 'accessory', null))
+    assert.include(none, '<svg')
+    assert.notInclude(none, '<img')
   })
 })
 
