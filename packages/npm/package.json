@@ -1,0 +1,63 @@
+{
+  "name": "@anyrange/exhuman",
+  "version": "0.1.0",
+  "description": "3D character editor for agents with the exh CLI, MCP server and web UI",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anyrange/exhuman.git",
+    "directory": "packages/npm"
+  },
+  "bin": {
+    "exh": "dist/apps/server/bin/exh.mjs"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "LICENSES.md",
+    "NOTICE"
+  ],
+  "type": "module",
+  "imports": {
+    "#contracts": "./dist/packages/contracts/src/index.js"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "prepack": "node ../../scripts/pack.mjs"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource/ibm-plex-mono": "catalog:",
+    "@fontsource/ibm-plex-sans": "catalog:",
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "@fontsource/michroma": "5.3.0",
+    "@mediapipe/tasks-vision": "0.10.35",
+    "@modelcontextprotocol/sdk": "catalog:",
+    "acorn": "catalog:",
+    "clsx": "catalog:",
+    "effect": "catalog:",
+    "esbuild": "catalog:",
+    "fflate": "catalog:",
+    "lucide": "0.554.0",
+    "lucide-react": "catalog:",
+    "meshoptimizer": "catalog:",
+    "pako": "2.1.0",
+    "playwright-core": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "tailwind-merge": "3.6.0",
+    "three": "0.181.2",
+    "three-mesh-bvh": "0.9.5",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "zod": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

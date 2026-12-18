@@ -16,5 +16,5 @@
 - [How it works](architecture.md): the daemon, the engine hook, features, known limits and performance
 - [Development](development.md): commands, tests, pictures and the generated lists
 - [AGENTS.md](../AGENTS.md): the rules for working in this repository
-- [Effect services](internals/effect-services.md) and [web UI conventions](internals/web-ui.md)
+- [Effect services](internals/effect-services.md), [web UI conventions](internals/web-ui.md) and [releasing](internals/releasing.md)
 - [Benchmarks](../bench/RESULTS.md)

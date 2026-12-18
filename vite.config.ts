@@ -70,6 +70,9 @@ export default defineConfig({
       'assets:snapshot': live('node scripts/package-audit.mjs snapshot'),
       'dev:env': live('node scripts/dev-env.mjs'),
       exh: live('node apps/server/bin/exh.mjs'),
+      changeset: live('vp exec changeset'),
+      version: live('vp exec changeset version && vp install --lockfile-only && vp fmt'),
+      release: live('node scripts/release.ts'),
     },
   },
   fmt: {

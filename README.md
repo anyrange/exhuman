@@ -15,6 +15,8 @@ same session in a browser and watch or edit.
 
 ## Install
 
+With Node.js 24 and Chrome installed, run `npm install -g @anyrange/exhuman` or use the source installer below.
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/anyrange/exhuman/main/install.sh | sh
 exh setup                 # prints the publisher terms; downloads nothing yet

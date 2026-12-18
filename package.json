@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "devDependencies": {
+    "@changesets/cli": "^3.2.0",
     "@types/node": "catalog:",
     "acorn": "catalog:",
     "typescript": "catalog:",

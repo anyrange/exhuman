@@ -41,6 +41,8 @@ async function newest(dir: string): Promise<number> {
 async function uiStale(ui: WebUi): Promise<boolean> {
   const built = await stat(join(ui.dist, 'index.html')).catch(() => null)
   if (!built) return true
+  // The npm distribution ships a prebuilt UI without its build config.
+  if (!(await stat(join(ui.root, ui.config)).catch(() => null))) return false
   return Math.max(...(await Promise.all(ui.sources.map(newest)))) > built.mtimeMs
 }
 

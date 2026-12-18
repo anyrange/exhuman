@@ -3,10 +3,21 @@
 ## Requirements
 
 - **Node.js 24** (the version in [`.node-version`](../.node-version)); 22.18 or later works.
-- **Git**.
+- **Git** for the source installer or a checkout.
 - **Google Chrome**. The daemon runs the engine in headless Chrome.
 - About **800 MB** of disk for the character files.
 - macOS on Apple silicon (Metal) is the main platform. Linux works with a GPU or with SwiftShader.
+
+## npm
+
+```sh
+npm install -g @anyrange/exhuman
+exh setup
+```
+
+The package includes the CLI, daemon, MCP server and prebuilt web UI. Character files are
+downloaded separately after you review and accept the terms. To update, run
+`npm install -g @anyrange/exhuman@latest`.
 
 ## The installer
 

@@ -1,2 +1,4 @@
-// One place for the exhuman version (CLI --version, MCP server info, daemon.status).
-export const VERSION = '0.1.0'
+// Changesets updates the distribution manifest for both checkout and npm installs.
+import manifest from '../../../packages/npm/package.json' with {type: 'json'}
+
+export const VERSION = manifest.version

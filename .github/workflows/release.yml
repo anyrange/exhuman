@@ -1,0 +1,110 @@
+# The one workflow: checks every pull request and push to main, and releases from main. npm trusts
+# this file by its name (`release.yml`) to publish the package: renaming it breaks releases.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  public:
+    name: Public tests and builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The equivalence checker reads the originals of the engine port from history.
+          fetch-depth: 0
+      # Node from .node-version, pnpm from packageManager, then a frozen install.
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: .node-version
+          cache: true
+          run-install: |
+            args:
+              - --frozen-lockfile
+      - run: vp run licenses:check
+      - run: vp check
+      - run: vp run typecheck
+      # Engine port (ENGINE-PORT-PLAN §4): no file gains @ts-nocheck, every relative specifier
+      # names a file, the phase-1a commits are mechanical, and engine sources changed since the
+      # phase-1a tree differ from it in types only.
+      - run: vp run port:status --check
+      - run: vp run check:specifiers
+      - run: vp run check:equivalence --mode phase-1a
+      - run: vp run check:equivalence --mode port --if-changed
+      - run: vp run assets:audit --source-only
+      - run: vp run test:public
+      - run: vp run build
+      - run: vp run assets:audit
+      - name: Smoke test the npm distribution
+        run: |
+          (cd packages/npm && vp pm pack --pack-destination "$RUNNER_TEMP")
+          npm install --global --prefix "$RUNNER_TEMP/installed" "$RUNNER_TEMP"/*.tgz
+          export EXH_HOME="$RUNNER_TEMP/exh-home"
+          cli="$RUNNER_TEMP/installed/bin/exh"
+          "$cli" --version
+          "$cli" guide > /dev/null
+          trap '"$cli" daemon.stop' EXIT
+          "$cli" ui --no-open > /dev/null
+
+  release:
+    name: Release
+    needs: public
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # the version branch, tags and GitHub releases
+      pull-requests: write # the "version packages" pull request
+      id-token: write # npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: .node-version
+          cache: true
+          run-install: |
+            args:
+              - --frozen-lockfile
+
+      # With changesets on main: opens or updates the "version packages" pull request.
+      # Without (that pull request was merged): publishes the versions npm does not have yet,
+      # tags them and creates their GitHub releases.
+      - uses: changesets/action@v1
+        with:
+          version: vp run version
+          publish: vp run release
+          title: 'chore: version packages'
+          commit: 'chore: version packages'
+          # The action finds what was published in `changeset publish`'s output, which changesets 3
+          # no longer prints in the shape it reads: the next step tags and releases instead.
+          createGithubReleases: false
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # npm authenticates this workflow by trusted publishing (OIDC): no token.
+
+      # `changeset publish` tags what it published, in this checkout: push those tags and make
+      # their GitHub releases, with the version's section of the changelog as the notes.
+      - name: Push tags and create GitHub releases
+        run: |
+          for tag in $(git tag --points-at HEAD); do
+            git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null && continue
+            git push origin "refs/tags/$tag"
+            version="${tag##*@}"
+            awk -v v="$version" '$0 == "## " v {on=1; next} /^## / {on=0} on' packages/npm/CHANGELOG.md > notes.md
+            gh release create "$tag" --title "$tag" --notes-file notes.md --verify-tag
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}

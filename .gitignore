@@ -202,3 +202,7 @@ Addons/
 *.uasset
 *.fmr
 *.fmo
+
+/packages/npm/LICENSE
+/packages/npm/NOTICE
+/packages/npm/LICENSES.md
