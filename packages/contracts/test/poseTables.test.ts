@@ -1,5 +1,5 @@
-// The pose tables restate what the editor defines in packages/engine/src/extremities/controls.js
-// and packages/engine/src/app/models.js. This fails when either side drifts.
+// The pose tables restate what the editor defines in packages/engine/src/extremities/controls.ts
+// and packages/engine/src/app/models.ts. This fails when either side drifts.
 import {readFileSync} from 'node:fs'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import {assert, describe, it} from '@effect/vitest'
@@ -31,8 +31,8 @@ interface EditorDigits {
 }
 
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url))
-const digitsFile = `${repoRoot}packages/engine/src/extremities/controls.js`
-const modelsFile = `${repoRoot}packages/engine/src/app/models.js`
+const digitsFile = `${repoRoot}packages/engine/src/extremities/controls.ts`
+const modelsFile = `${repoRoot}packages/engine/src/app/models.ts`
 
 const presetsFor = (editor: EditorDigits, area: string) =>
   Object.fromEntries(
@@ -59,8 +59,9 @@ describe('digit tables', () => {
 describe('joint table', () => {
   it("names the editor's posable joints", () => {
     const source = readFileSync(modelsFile, 'utf8')
-    const block = source.slice(source.indexOf('epicPoseControls=['), source.indexOf('momentumPose'))
-    const pairs = [...block.matchAll(/\['([a-z_0-9]+)','([A-Z][a-z]+)'\]/g)]
+    // The engine source is formatted (phase 1a of the port): allow any spacing.
+    const block = source.slice(source.search(/epicPoseControls\s*=\s*\[/), source.indexOf('momentumPose'))
+    const pairs = [...block.matchAll(/\['([a-z_0-9]+)',\s*'([A-Z][a-z]+)'\]/g)]
     const expected = pairs.flatMap(([, id = '', label = '']) =>
       POSE_JOINTS.some(joint => joint.id === id)
         ? [[id, label]]

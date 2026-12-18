@@ -1,4 +1,4 @@
-import {tx} from '../app/project-library.js'
+import {tx} from '../app/project-library.ts'
 
 // Share the browser's recipe store with outfits, lips and faces. Distinct
 // key ranges keep projects and existing foot presets intact. Thumbnails

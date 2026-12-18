@@ -1,6 +1,6 @@
-import {directory,Reader,Writer,requireDNA} from '../../dna/format.js'
-import {skinForShape} from '../../posing/skin.js'
-import {writePosedTargets} from './posed-rbf.js'
+import {directory,Reader,Writer,requireDNA} from '../../dna/format.ts'
+import {skinForShape} from '../../posing/skin.ts'
+import {writePosedTargets} from './posed-rbf.ts'
 
 const f=Math.fround,rad2deg=f(180/Math.PI),bones=342
 function check(array,n,label){
@@ -74,7 +74,7 @@ export async function exportPosedBodyDNA(b,fit,name='Custom_Posed',{compensate=f
   local.xyz(fit.posedDefinition.subarray(0,3*bones))
   local.xyz(fit.posedDefinition.subarray(3*bones))
   const targets=fit.posedTargets.slice(),activations=fit.posedActivations.slice()
-  const {exportBodyDNA}=await import('../../dna/index.js')
+  const {exportBodyDNA}=await import('../../dna/index.ts')
   const bytes=await exportBodyDNA(b,frame,{variant:'combined',name,includeMetadata:false})
   const {layers}=directory(bytes),definition=layers.get('defn').payload
   if(!compensate)definition.set(local.result(),definition.length-local.p)

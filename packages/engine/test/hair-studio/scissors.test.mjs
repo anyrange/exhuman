@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {N,stride,settings,style,validateGroom} from '../../src/hair-studio/curves.js'
-import {trimFibers,fiberKey,commitTrim} from '../../src/hair-studio/trim.js'
+import {N,stride,settings,style,validateGroom} from '../../src/hair-studio/curves.ts'
+import {trimFibers,fiberKey,commitTrim} from '../../src/hair-studio/trim.ts'
 import {crossings} from '../../src/hair-studio/scissors.js'
-import {followerContacts} from '../../src/hair-studio/follower-contact.js'
+import {followerContacts} from '../../src/hair-studio/follower-contact.ts'
 
 const base={src:new Float32Array(stride)}
 const line=(x,depth=1)=>Float32Array.from({length:stride},(_,i)=>[x,Math.floor(i/3)*2,depth][i%3])

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import {N,stride,settings} from '../../src/hair-studio/curves.js'
-import {strands} from '../../src/hair-studio/render.js'
-import {createStrandShadows} from '../../src/hair-studio/strand-shadow.js'
+import {N,stride,settings} from '../../src/hair-studio/curves.ts'
+import {strands} from '../../src/hair-studio/render.ts'
+import {createStrandShadows} from '../../src/hair-studio/strand-shadow.ts'
 
 function fixture(t){
   const count=24,groom={...settings('custom'),density:count,strandDetail:true}

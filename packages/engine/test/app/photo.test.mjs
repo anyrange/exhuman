@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {capture,photo,thumbnail} from '../../src/app/photo.js'
+import {capture,photo,thumbnail} from '../../src/app/photo.ts'
 
 function scene(t){
   const calls=[]

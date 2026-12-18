@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,DirectionalLight,Float32BufferAttribute,Group,Mesh,PerspectiveCamera,Scene,Vector3} from 'three'
-import {createFloor} from '../../src/studio/floor.js'
-import {cameraTools} from '../../src/studio/view.js'
+import {createFloor} from '../../src/studio/floor.ts'
+import {cameraTools} from '../../src/studio/view.ts'
 
 function geometry(points){
   const g=new BufferGeometry()

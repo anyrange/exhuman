@@ -1,4 +1,4 @@
-import {step,folded} from './step.js'
+import {step,folded} from './step.ts'
 export {step,folded}
 import {Vector3} from 'three'
 import {sliders,adjusted,protectedPoints,displaced,motionGuard} from './parameters.js'

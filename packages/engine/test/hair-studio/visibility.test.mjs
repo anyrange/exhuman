@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {project,presetsFor} from '../../src/app/models.js'
-import {nativeProject,normalizeProject,bundle,readProject} from '../../src/app/storage.js'
-import {settings} from '../../src/hair-studio/curves.js'
+import {project,presetsFor} from '../../src/app/models.ts'
+import {nativeProject,normalizeProject,bundle,readProject} from '../../src/app/storage.ts'
+import {settings} from '../../src/hair-studio/curves.ts'
 
 test('new projects have no hairstyle unless their source supplies one',()=>{
   for(const id of presetsFor('epic'))assert.equal(project(id).look.hair,'none',id)

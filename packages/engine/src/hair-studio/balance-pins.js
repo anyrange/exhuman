@@ -1,6 +1,6 @@
-import {smooth} from '../math/mesh.js'
-import {N,stride} from './curves.js'
-import {scalpOrigin} from './scalp-field.js'
+import {smooth} from '../math/mesh.ts'
+import {N,stride} from './curves.ts'
+import {scalpOrigin} from './scalp-field.ts'
 
 // Fitted guide positions use metres in the portrait frame. Follow the part
 // supported by the head, stopping at the first exit so a loose curl cannot

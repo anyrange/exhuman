@@ -2,12 +2,12 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {resolveAsset} from '../../../setup/epic-paths.mjs'
-import {readBodyState,writeBodyState,readFaceState,writeFaceState,stateType} from '../../src/state/binary.js'
-import {importCreatorBody,exportCreatorBody} from '../../src/state/body.js'
-import {importCreatorFace,exportCreatorFace} from '../../src/state/face.js'
-import {loadEpic} from '../../src/epic/index.js'
-import {calculate,project} from '../../src/app/models.js'
-import {reconstruct} from '../../src/presets/epic.js'
+import {readBodyState,writeBodyState,readFaceState,writeFaceState,stateType} from '../../src/state/binary.ts'
+import {importCreatorBody,exportCreatorBody} from '../../src/state/body.ts'
+import {importCreatorFace,exportCreatorFace} from '../../src/state/face.ts'
+import {loadEpic} from '../../src/epic/index.ts'
+import {calculate,project} from '../../src/app/models.ts'
+import {reconstruct} from '../../src/presets/epic.ts'
 // Build the legacy archive versions from a local editable character.
 const fixture=await loadEpic({bytes:readFileSync(resolveAsset('public/epic/form-v1.bin'))})
 await fixture.enableReference()

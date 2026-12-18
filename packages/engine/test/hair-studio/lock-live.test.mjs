@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Matrix4} from 'three'
-import {createLiveLocks} from '../../src/hair-studio/locks/live.js'
+import {createLiveLocks} from '../../src/hair-studio/locks/live.ts'
 
 function live(contact){
   const frames={centers:new Float32Array(72),tangents:new Float32Array(72),normals:new Float32Array(72),

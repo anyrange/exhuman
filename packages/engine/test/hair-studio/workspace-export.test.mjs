@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {strFromU8,unzipSync} from 'fflate'
-import {bake,readStyle} from '../../src/hair-studio/bake.js'
-import {guides,settings,stride} from '../../src/hair-studio/curves.js'
-import {fitDefaults,decodeAsset} from '../../src/hair-studio/import.js'
-import {strands} from '../../src/hair-studio/render.js'
-import {hairstylePreview,hairstyleRows,validHairstyle} from '../../src/platform/hairstyles.js'
+import {bake,readStyle} from '../../src/hair-studio/bake.ts'
+import {guides,settings,stride} from '../../src/hair-studio/curves.ts'
+import {fitDefaults,decodeAsset} from '../../src/hair-studio/import.ts'
+import {strands} from '../../src/hair-studio/render.ts'
+import {hairstylePreview,hairstyleRows,validHairstyle} from '../../src/platform/hairstyles.ts'
 
 // Exercise the real mannequin pass with one synthetic lock, a renderer stub
 // and marker bytes from a fake JPEG encoder. No project or GPU is needed.

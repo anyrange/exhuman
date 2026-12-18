@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {rig} from '../support/shape.mjs'
-import {stateFor} from '../../src/app/runtime.js'
-import {project,calculate} from '../../src/app/models.js'
+import {stateFor} from '../../src/app/runtime.ts'
+import {project,calculate} from '../../src/app/models.ts'
 import {contactDetector} from '../body/contact.mjs'
 
 const b=await rig()

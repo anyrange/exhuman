@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {rig} from '../support/shape.mjs'
-import {project,calculate} from '../../src/app/models.js'
-import {normalizeProject} from '../../src/app/storage.js'
-import {designControls} from '../../src/epic/design.js'
+import {project,calculate} from '../../src/app/models.ts'
+import {normalizeProject} from '../../src/app/storage.ts'
+import {designControls} from '../../src/epic/design.ts'
 const b=await rig(),native=b.native
 // Independent check of the local (unit-gain) and bilateral GUI mapping.
 function prior(key){

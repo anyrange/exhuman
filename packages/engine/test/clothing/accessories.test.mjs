@@ -6,12 +6,12 @@ import {tmpdir} from 'node:os'
 import {importContent,libraryStore} from '../../../setup/content-store.mjs'
 import {contentItems} from '../../../setup/content-catalog.mjs'
 import files from '../../../setup/pack-files.json' with {type:'json'}
-import {accessoryFormat,accessoryPackage,parseAccessories} from '../../src/content/accessories.js'
+import {accessoryFormat,accessoryPackage,parseAccessories} from '../../src/content/accessories.ts'
 import {accessoryLibrary,verifiedAccessories} from '../../src/content/accessory-library.js'
-import {accessoryPresets,addAccessory,wearAccessorySet} from '../../src/clothing/atelier.js'
-import {includedAccessories,surfaceFamily} from '../../src/clothing/definitions.js'
-import {jewelryDesign} from '../../src/clothing/jewelry-design.js'
-import {createGarment,duplicateGarment,normalizeWardrobe,packWardrobe,resetRegion} from '../../src/clothing/wardrobe.js'
+import {accessoryPresets,addAccessory,wearAccessorySet} from '../../src/clothing/atelier.ts'
+import {includedAccessories,surfaceFamily} from '../../src/clothing/definitions.ts'
+import {jewelryDesign} from '../../src/clothing/jewelry-design.ts'
+import {createGarment,duplicateGarment,normalizeWardrobe,packWardrobe,resetRegion} from '../../src/clothing/wardrobe.ts'
 
 function fixture(){
   return {format:accessoryFormat,id:'sample',version:1,title:'Sample',designs:[

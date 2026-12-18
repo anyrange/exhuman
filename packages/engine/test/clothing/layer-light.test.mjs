@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,Mesh,MeshStandardMaterial,PlaneGeometry,Vector3} from 'three'
-import {createLayerLight} from '../../src/clothing/layer-light.js'
-import {previewDecoder} from '../../src/motion/preview-decode.js'
+import {createLayerLight} from '../../src/clothing/layer-light.ts'
+import {previewDecoder} from '../../src/motion/preview-decode.ts'
 
 function panel(type,size,n,depth){
   const g=new PlaneGeometry(size,size,n,n)

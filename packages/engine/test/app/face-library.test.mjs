@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {unzipSync,zipSync} from 'fflate'
-import {project} from '../../src/app/models.js'
-import {captureFace,useFace,sameFace,presetCards,selectedFace} from '../../src/app/face-recipe.js'
-import {bundle,readProject,normalizeProject,checkedFace} from '../../src/app/storage.js'
-import {packFaceMap,mapSize} from '../../src/skin/face-map.js'
+import {project} from '../../src/app/models.ts'
+import {captureFace,useFace,sameFace,presetCards,selectedFace} from '../../src/app/face-recipe.ts'
+import {bundle,readProject,normalizeProject,checkedFace} from '../../src/app/storage.ts'
+import {packFaceMap,mapSize} from '../../src/skin/face-map.ts'
 
 const card=(s,name)=>checkedFace({...captureFace(s),name,id:crypto.randomUUID(),thumb:'data:image/jpeg;base64,QQ=='})
 test('swapping identities preserves the expression, body, hair, wardrobe, camera and references',()=>{

@@ -1,12 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {createPatch,reconstruct} from '../../src/dynamics/refine.js'
-import {normals} from '../../src/math/mesh.js'
-import {toes} from '../../src/extremities/controls.js'
-import {beds} from '../../src/extremities/nails.js'
-import {syncToePlates,disposeToePlates} from '../../src/extremities/toe-plates.js'
-import {createToeRefinement} from '../../src/extremities/toe-refinement.js'
+import {createPatch,reconstruct} from '../../src/dynamics/refine.ts'
+import {normals} from '../../src/math/mesh.ts'
+import {toes} from '../../src/extremities/controls.ts'
+import {beds} from '../../src/extremities/nails.ts'
+import {syncToePlates,disposeToePlates} from '../../src/extremities/toe-plates.ts'
+import {createToeRefinement} from '../../src/extremities/toe-refinement.ts'
 
 // Ten independent shallow curved grids. Each triangle also has its own UVs.
 function subject(){

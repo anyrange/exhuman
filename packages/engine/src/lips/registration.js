@@ -1,5 +1,5 @@
-import {lipField} from '../portrait/vermilion.js'
-import {lipMapWidth as W,lipMapHeight as H} from './map.js'
+import {lipField} from '../portrait/vermilion.ts'
+import {lipMapWidth as W,lipMapHeight as H} from './map.ts'
 
 // Compensate for horizontal surface motion caused by pose, camera roll
 // and perspective foreshortening. Keep the observed top and bottom of

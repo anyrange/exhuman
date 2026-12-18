@@ -2,7 +2,7 @@
 // components. Keep Humanoit's edit transactions outside the donor code.
 import {createRoot} from 'react-dom/client'
 import {ColorPicker} from './vfx-editor/editor/components/ColorPicker'
-import {div,span} from '../ui.js'
+import {div,span} from '../ui.ts'
 import './picker.css'
 
 export function nixiePicker(ctx,label,read,write){

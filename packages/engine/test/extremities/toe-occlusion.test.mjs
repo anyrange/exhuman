@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createFootDetail} from '../../src/extremities/foot-detail.js'
-import {createToeOcclusion} from '../../src/extremities/toe-occlusion.js'
+import {createFootDetail} from '../../src/extremities/foot-detail.ts'
+import {createToeOcclusion} from '../../src/extremities/toe-occlusion.ts'
 
 // Two synthetic skin patches in the canonical forefoot chart.
 function walls(spacing=.0025,steps=Math.ceil(.015/spacing)){

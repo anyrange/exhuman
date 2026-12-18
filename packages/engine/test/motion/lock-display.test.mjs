@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {openPreview,previewIndex,dynamicPose} from '../../src/motion/preview-cache.js'
-import {previewDecoder} from '../../src/motion/preview-decode.js'
+import {openPreview,previewIndex,dynamicPose} from '../../src/motion/preview-cache.ts'
+import {previewDecoder} from '../../src/motion/preview-decode.ts'
 
 const vector=x=>Float32Array.of(x,0,0)
 const triangle=x=>Float32Array.of(x,0,0,x,1,0,x,0,1)

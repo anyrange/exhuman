@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {N} from '../../src/hair-studio/curves.js'
-import {bakeOptics,neutralSheen} from '../../src/hair-studio/locks/optics.js'
-import {bakeSheen} from '../../src/hair-studio/locks/optics-sheen.js'
+import {N} from '../../src/hair-studio/curves.ts'
+import {bakeOptics,neutralSheen} from '../../src/hair-studio/locks/optics.ts'
+import {bakeSheen} from '../../src/hair-studio/locks/optics-sheen.ts'
 
 function bundle(angles,spacing=.002){
   const count=N*angles.length,field=()=>new Float32Array(3*count)

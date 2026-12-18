@@ -1,9 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from '../extremities/toe-fixture.mjs'
-import {airToes,keepAirToes} from '../../src/dynamics/air-toes.js'
-import {previewInput} from '../../src/motion/preview-input.js'
-import {previewBodyKey} from '../../src/motion/preview-store.js'
+import {airToes,keepAirToes} from '../../src/dynamics/air-toes.ts'
+import {previewInput} from '../../src/motion/preview-input.ts'
+import {previewBodyKey} from '../../src/motion/preview-store.ts'
 
 const request=()=>({enabled:true,curl:[4,16,24,28,14],tip:45})
 const distance=(a,b)=>a.reduce((m,x,i)=>Math.max(m,Math.abs(x-b[i])),0)

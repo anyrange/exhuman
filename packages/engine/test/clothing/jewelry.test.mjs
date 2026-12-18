@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3,Quaternion,MeshStandardMaterial} from 'three'
-import {wearSilverSet,addGarmentPreset} from '../../src/clothing/atelier.js'
-import {surfaceFamily,supportsTool} from '../../src/clothing/definitions.js'
-import {addGarment,createGarment,createWardrobe,duplicateGarment,editRegion,normalizeWardrobe,packWardrobe} from '../../src/clothing/wardrobe.js'
-import {createLayer} from '../../src/clothing/layers.js'
-import {bandOcclusionAt,jewelryShadows} from '../../src/clothing/jewelry-shadow.js'
-import {jewelryDesign} from '../../src/clothing/jewelry-design.js'
-import {fingers,toes} from '../../src/extremities/controls.js'
-import {previewOutfit} from '../../src/motion/preview-input.js'
+import {wearSilverSet,addGarmentPreset} from '../../src/clothing/atelier.ts'
+import {surfaceFamily,supportsTool} from '../../src/clothing/definitions.ts'
+import {addGarment,createGarment,createWardrobe,duplicateGarment,editRegion,normalizeWardrobe,packWardrobe} from '../../src/clothing/wardrobe.ts'
+import {createLayer} from '../../src/clothing/layers.ts'
+import {bandOcclusionAt,jewelryShadows} from '../../src/clothing/jewelry-shadow.ts'
+import {jewelryDesign} from '../../src/clothing/jewelry-design.ts'
+import {fingers,toes} from '../../src/extremities/controls.ts'
+import {previewOutfit} from '../../src/motion/preview-input.ts'
 
 test('silver set adds four independent layers in one operation and survives a project round trip',()=>{
   const state={look:{clothing:false}}

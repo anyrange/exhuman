@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {rig} from '../support/shape.mjs'
-import {breastControls} from '../../src/epic/breasts.js'
-import {calculate,project} from '../../src/app/models.js'
-import {normalizeProject,nativeProject} from '../../src/app/storage.js'
-import {loadEpicPresets} from '../../src/presets/epic.js'
-import {exportBodyDNA,importBodyDNA} from '../../src/dna/index.js'
+import {breastControls} from '../../src/epic/breasts.ts'
+import {calculate,project} from '../../src/app/models.ts'
+import {normalizeProject,nativeProject} from '../../src/app/storage.ts'
+import {loadEpicPresets} from '../../src/presets/epic.ts'
+import {exportBodyDNA,importBodyDNA} from '../../src/dna/index.ts'
 
 const b=await rig(),centers=b.contours[2].vertex.map(v=>3*v)
 const both=values=>({left:values,right:{...values}})

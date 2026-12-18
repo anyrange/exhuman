@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {zipSync} from 'fflate'
-import {readZfab,applyZfab,physicalPreview} from '../../src/clothing/wardrobe-zfab.js'
-import {addGarment,createWardrobe,normalizeWardrobe,packWardrobe,setFabric} from '../../src/clothing/wardrobe.js'
+import {readZfab,applyZfab,physicalPreview} from '../../src/clothing/wardrobe-zfab.ts'
+import {addGarment,createWardrobe,normalizeWardrobe,packWardrobe,setFabric} from '../../src/clothing/wardrobe.ts'
 
 // A minimal independent test swatch. The preview contains a false ZIP marker.
 const u32=n=>{const b=Buffer.alloc(4);b.writeUInt32LE(n);return b}

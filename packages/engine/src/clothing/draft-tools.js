@@ -1,6 +1,6 @@
 // The draft uses millimetres with positive Y pointing down. Keep the curve,
 // its grading marks and interior pins together under each 2D transformation.
-import {edgeLength, sampleEdge} from './pattern.js'
+import {edgeLength, sampleEdge} from './pattern.ts'
 
 export function panelBounds(panel) {
   let x=Infinity,y=Infinity,u=-Infinity,v=-Infinity

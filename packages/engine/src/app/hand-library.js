@@ -1,11 +1,11 @@
-import {starter} from '../content/starter.js'
-import {crossedHands} from '../content/crossed-hands.js'
-import {applyHands,captureHands,sameHands} from '../extremities/hand-presets.js'
+import {starter} from '../content/starter.ts'
+import {crossedHands} from '../content/crossed-hands.ts'
+import {applyHands,captureHands,sameHands} from '../extremities/hand-presets.ts'
 import {deleteHands,listHands,renameHands,saveHands} from '../platform/hand-library.js'
 import {digitLibrary} from './digit-library.js'
 import {handThumbnail} from './hand-thumbnail.js'
-import {stateFor} from './runtime.js'
-import {button} from './ui.js'
+import {stateFor} from './runtime.ts'
+import {button} from './ui.ts'
 
 export function handLibrary(ctx){
   const library=digitLibrary(ctx,'hand',{

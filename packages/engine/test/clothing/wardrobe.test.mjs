@@ -4,8 +4,8 @@ import {
   templates,fabrics,createWardrobe,createGarment,addGarment,duplicateGarment,
   selectedGarment,moveGarment,removeGarment,setFabric,editRegion,
   syncRegions,resetRegion,resetGarment,defaultRegion,normalizeWardrobe,packWardrobe
-} from '../../src/clothing/wardrobe.js'
-import {mirrorPanel} from '../../src/clothing/pattern.js'
+} from '../../src/clothing/wardrobe.ts'
+import {mirrorPanel} from '../../src/clothing/pattern.ts'
 
 test('legacy projects stay unchanged; each template survives JSON and packed project round trips',()=>{
   assert.equal(normalizeWardrobe(),undefined)

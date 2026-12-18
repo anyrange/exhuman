@@ -1,12 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {rig,read} from '../support/shape.mjs'
-import {calculate,project as template} from '../../src/app/models.js'
-import {garmentField} from '../../src/studio/fabric.js'
-import {updateHelpers} from '../../src/epic/bind.js'
-import {surfaceControls} from '../../src/survey/surface.js'
+import {calculate,project as template} from '../../src/app/models.ts'
+import {garmentField} from '../../src/studio/fabric.ts'
+import {updateHelpers} from '../../src/epic/bind.ts'
+import {surfaceControls} from '../../src/survey/surface.ts'
 // Exercise the legacy section editor against its original calibrated input.
-import {legacyDetail} from '../../src/survey/legacy.js'
+import {legacyDetail} from '../../src/survey/legacy.ts'
 const sectionMeasurements={0:168.16,1:82,3:65,4:63.8,6:77,7:87,10:30,11:50,12:32,13:33,
   15:27.3,16:22.5,17:24,18:22,19:15.7,21:33,25:22.2,26:18,27:-1.3,28:1.35,29:-.3}
 const b=await rig()
@@ -103,7 +103,7 @@ function backProfile(body,{positions:p,joints:j}){
   return {depths:Array.from(profile.filter((_,i)=>i%10===0)),peak:profile.indexOf(Math.max(...profile))}
 }
 
-import {mergeSections} from '../../src/app/section-editor.js'
+import {mergeSections} from '../../src/app/section-editor.ts'
 test('The back slopes away from the neck before reaching its maximum depth',()=>{
   // Art direction for the obscured profile, not a general anatomical rule.
   for(const pose of ['a','relaxed','t'])for(const targets of [{},{1:85}]){

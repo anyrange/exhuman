@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {N,stride,guides,settings,style,children,validateGroom} from '../../src/hair-studio/curves.js'
-import {fitDefaults,encodeAsset,decodeAsset,validateGroomAsset} from '../../src/hair-studio/import.js'
-import {commitTrim,trimFibers} from '../../src/hair-studio/trim.js'
-import {lockInput} from '../../src/hair-studio/locks/session.js'
-import {simulate} from '../../src/hair-studio/dynamics.js'
+import {N,stride,guides,settings,style,children,validateGroom} from '../../src/hair-studio/curves.ts'
+import {fitDefaults,encodeAsset,decodeAsset,validateGroomAsset} from '../../src/hair-studio/import.ts'
+import {commitTrim,trimFibers} from '../../src/hair-studio/trim.ts'
+import {lockInput} from '../../src/hair-studio/locks/session.ts'
+import {simulate} from '../../src/hair-studio/dynamics.ts'
 
 const count=20000
 function recipe(){

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createLockSolver,lockDt,smoothLockSeam} from '../../src/hair-studio/locks/motion.js'
+import {createLockSolver,lockDt,smoothLockSeam} from '../../src/hair-studio/locks/motion.ts'
 
 const N=24,zero={x:0,y:0,z:0}
 function bundle(kinds=['straight','straight'],holds=[0,0]){

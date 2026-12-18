@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene,Color,Vector3,MathUtils} from 'three'
-import {makeLight} from '../../src/studio/rig-light.js'
+import {makeLight} from '../../src/studio/rig-light.ts'
 
 test('a local key holds its aim and illuminance through a change in distance',()=>{
   const scene=new Scene(),rig=makeLight(scene)

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createPattern,cutPanel,sampleEdge,edgeLength,validatePattern} from '../../src/clothing/pattern.js'
+import {createPattern,cutPanel,sampleEdge,edgeLength,validatePattern} from '../../src/clothing/pattern.ts'
 import {
   panelBounds,transformPanel,edgeParameter,setLength,seamLength,
   nextPanelId,dropPanel,reversedSeam

@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {restoreNailPolish,restoreTab} from '../../src/app/reset.js'
-import {checkedSkin} from '../../src/skin/creator.js'
+import {restoreNailPolish,restoreTab} from '../../src/app/reset.ts'
+import {checkedSkin} from '../../src/skin/creator.ts'
 
 test('Feet reset restores shared procedural nail polish without touching other materials',()=>{
   const base={digits:{left:{},right:{}},detail:{},look:{nailColor:'#ffbbcc',nailTint:42,skin:'#ffeedd'}}

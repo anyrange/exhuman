@@ -1,5 +1,5 @@
-import {starter} from '../content/starter.js'
-import {applyFeet,captureFeet,sameFeet} from '../extremities/foot-presets.js'
+import {starter} from '../content/starter.ts'
+import {applyFeet,captureFeet,sameFeet} from '../extremities/foot-presets.ts'
 import {deleteFeet,listFeet,renameFeet,saveFeet} from '../platform/foot-library.js'
 import {digitLibrary} from './digit-library.js'
 import {footThumbnail} from './foot-thumbnail.js'

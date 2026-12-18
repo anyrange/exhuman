@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {N,stride} from '../../src/hair-studio/curves.js'
-import {dt,simulate,shakeForce} from '../../src/hair-studio/dynamics.js'
-import {fromScalp,scalpOrigin} from '../../src/hair-studio/scalp-field.js'
+import {N,stride} from '../../src/hair-studio/curves.ts'
+import {dt,simulate,shakeForce} from '../../src/hair-studio/dynamics.ts'
+import {fromScalp,scalpOrigin} from '../../src/hair-studio/scalp-field.ts'
 
 // A small synthetic head with a broad shoulder below the nape. Adjacent
 // rays can meet the neck or the shoulder at very different distances.

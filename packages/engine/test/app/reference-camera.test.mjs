@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {cameraForReference} from '../../src/app/reference-camera.js'
-import {cameraDefaults,registration,validateReference,registerFace,referenceSlots} from '../../src/app/reference-data.js'
+import {cameraDefaults,registration,validateReference,registerFace,referenceSlots} from '../../src/app/reference-data.ts'
 
 const compose=cameraForReference()
 const settings={...cameraDefaults,frame:1.6,pivot:.8}

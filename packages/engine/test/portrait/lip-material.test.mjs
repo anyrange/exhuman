@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Color,DataTexture,NoColorSpace,RGBAFormat} from 'three'
-import {packLipMap} from '../../src/lips/map.js'
-import {lipTextures} from '../../src/portrait/vermilion.js'
-import {complexionUniforms} from '../../src/portrait/complexion.js'
+import {packLipMap} from '../../src/lips/map.ts'
+import {lipTextures} from '../../src/portrait/vermilion.ts'
+import {complexionUniforms} from '../../src/portrait/complexion.ts'
 
 test('a personal lip map owns one linear texture, reused until changed and removed on reset',()=>{
   const scan=new DataTexture(),a=lipTextures(scan),b=lipTextures(new DataTexture())

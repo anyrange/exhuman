@@ -1,6 +1,6 @@
 // Re-index and decimate a procedural reach before fitting.
 // No matching template surface indices are handed to the optimizer.
-import {createPoser} from '../../../src/posing/index.js'
+import {createPoser} from '../../../src/posing/index.ts'
 import {synthetic} from './fixture.mjs'
 
 export async function articulated(b,amount=1){

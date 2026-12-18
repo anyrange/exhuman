@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {rig} from '../support/shape.mjs'
-import {stateFor} from '../../src/app/runtime.js'
-import {calculate} from '../../src/app/models.js'
-import {torsoPreview} from '../../src/epic/torso.js'
+import {stateFor} from '../../src/app/runtime.ts'
+import {calculate} from '../../src/app/models.ts'
+import {torsoPreview} from '../../src/epic/torso.ts'
 
 const body=await rig()
 

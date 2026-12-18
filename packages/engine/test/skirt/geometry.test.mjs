@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import {resolveAsset} from '../../../setup/epic-paths.mjs'
 import { Color } from 'three'
-import { loadEpic, presets } from '../../src/epic/index.js'
-import { loadPoseSkin } from '../../src/posing/skin.js'
-import { createSkirt } from '../../src/skirt/index.js'
+import { loadEpic, presets } from '../../src/epic/index.ts'
+import { loadPoseSkin } from '../../src/posing/skin.ts'
+import { createSkirt } from '../../src/skirt/index.ts'
 
 const file=path=>readFile(resolveAsset('public/'+path))
 const body=await loadEpic({bytes:await file('epic/form-v1.bin'),

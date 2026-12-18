@@ -2,10 +2,10 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {resolveAsset} from '../../../setup/epic-paths.mjs'
-import {loadEpic} from '../../src/epic/index.js'
-import {loadPoseSkin} from '../../src/posing/index.js'
-import {normalizeProject} from '../../src/app/storage.js'
-import {checkedFootDetail,createFootDetail,sourceFootDetail} from '../../src/extremities/foot-detail.js'
+import {loadEpic} from '../../src/epic/index.ts'
+import {loadPoseSkin} from '../../src/posing/index.ts'
+import {normalizeProject} from '../../src/app/storage.ts'
+import {checkedFootDetail,createFootDetail,sourceFootDetail} from '../../src/extremities/foot-detail.ts'
 
 const bytes=file=>readFileSync(resolveAsset('public/'+file))
 const poseSkin=await loadPoseSkin({bytes:bytes('posing/skin-v1.bin')})
@@ -83,7 +83,7 @@ test('lateral folds follow forefoot bend and release in neutral',()=>{
 })
 
 test('dorsal vessel paths share junctions, include loops and taper into the skin',async()=>{
-  const {footVeinRoutes,footVeinGLSL}=await import('../../src/extremities/foot-veins.js')
+  const {footVeinRoutes,footVeinGLSL}=await import('../../src/extremities/foot-veins.ts')
   const links=new Map()
   let segments=0
   for(const route of footVeinRoutes){
@@ -146,7 +146,7 @@ test('vascular color and relief follow tension and contact without changing the 
 })
 
 test('playback foot shading matches a full body normal pass at the displacement boundary',async()=>{
-  const {normals}=await import('../../src/math/mesh.js')
+  const {normals}=await import('../../src/math/mesh.ts')
   const layer=createFootDetail({body,mesh})
   const positions=body.anchor.slice()
   const source=normals(positions,body.triangles),out=source.slice()

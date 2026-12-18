@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {read,rig} from '../support/shape.mjs'
-import {createNativeBody} from '../../src/epic/native.js'
-import {project,calculate} from '../../src/app/models.js'
-import {normalizeProject} from '../../src/app/storage.js'
-import {identityKey} from '../../src/rig/schema.js'
+import {createNativeBody} from '../../src/epic/native.ts'
+import {project,calculate} from '../../src/app/models.ts'
+import {normalizeProject} from '../../src/app/storage.ts'
+import {identityKey} from '../../src/rig/schema.ts'
 
 const body=await rig()
 const reference=await createNativeBody(body)

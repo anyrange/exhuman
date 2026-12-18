@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {head,rest,data} from '../support/measure.mjs'
-import {folded} from '../../src/precision/solve/step.js'
-import {browMuscles} from '../../src/head/brow-muscles.js'
-import {createTissue} from '../../src/head/tissue/index.js'
-import {registerSkull} from '../../src/head/tissue/skull.js'
-import {cable} from '../../src/head/tissue/path.js'
-import {potential,determinant} from '../../src/head/tissue/elastic.js'
+import {folded} from '../../src/precision/solve/step.ts'
+import {browMuscles} from '../../src/head/brow-muscles.ts'
+import {createTissue} from '../../src/head/tissue/index.ts'
+import {registerSkull} from '../../src/head/tissue/skull.ts'
+import {cable} from '../../src/head/tissue/path.ts'
+import {potential,determinant} from '../../src/head/tissue/elastic.ts'
 
 const solver=createTissue(data)
 const fit=(preset,expression={},tissue=false)=>head.apply(rest,{preset,expression,tissue}).head

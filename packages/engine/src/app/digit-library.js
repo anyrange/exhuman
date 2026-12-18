@@ -1,4 +1,4 @@
-import {attr,button,div,h,icon,info,pressed,span,title,titleRow,toggle,tool} from './ui.js'
+import {attr,button,div,h,icon,info,pressed,span,title,titleRow,toggle,tool} from './ui.ts'
 import './digit-library.css'
 
 export function digitLibrary(ctx,part,{items,capture,same,apply,thumbnail,list,save,rename,remove}){

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {pulloverKey,solvedOptimizer,rememberOptimizer,pulloverOptimizer} from '../../src/clothing/cloth-host.js'
-import {restFit} from '../../src/clothing/rest-fit.js'
-import {requestBake} from '../../src/clothing/bake-request.js'
+import {pulloverKey,solvedOptimizer,rememberOptimizer,pulloverOptimizer} from '../../src/clothing/cloth-host.ts'
+import {restFit} from '../../src/clothing/rest-fit.ts'
+import {requestBake} from '../../src/clothing/bake-request.ts'
 
 test('a pullover probe never relabels a legacy or unrelated cloth result',async t=>{
   let optimizer

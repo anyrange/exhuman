@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { rig } from '../support/shape.mjs'
-import { stateFor } from '../../src/app/runtime.js'
-import { calculate } from '../../src/app/models.js'
-import { applySurveyCorrection } from '../../src/survey/correct.js'
+import { stateFor } from '../../src/app/runtime.ts'
+import { calculate } from '../../src/app/models.ts'
+import { applySurveyCorrection } from '../../src/survey/correct.ts'
 const body = await rig()
 test('A shoulder adjustment leaves every toe, ankle and foot joint in place', () => {
   const base = body.fitter.fit(body.presets.asian)
@@ -24,8 +24,8 @@ test('A shoulder adjustment leaves every toe, ankle and foot joint in place', ()
   assert.ok(toes >= 12 && hands >= 100)
 })
 
-import { survey, surveyTargets, measureSurvey, surveyReport } from '../../src/survey/index.js'
-import { frame } from '../../src/survey/slices.js'
+import { survey, surveyTargets, measureSurvey, surveyReport } from '../../src/survey/index.ts'
+import { frame } from '../../src/survey/slices.ts'
 
 test('AIST p5, median and p95 round-trip all static rows and reject extrapolation', () => {
   assert.equal(survey.length, 50)
@@ -94,7 +94,7 @@ test('The fitted Petite has 42 supported estimates against the survey reference'
   assert.equal(body.evaluate({}, 'a', { reference: true }).rest.surveyCorrection, undefined)
 })
 
-import { neckSections, shapeNeck } from '../../src/survey/neck.js'
+import { neckSections, shapeNeck } from '../../src/survey/neck.ts'
 test('Independent profile offsets stay on their side of the neck and fade before the jaw, arms and torso', () => {
   const { anchor } = body
   for (const [key, , limit] of neckSections) {

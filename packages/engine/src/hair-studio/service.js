@@ -1,4 +1,4 @@
-import {localFetch} from '../platform/companion.js'
+import {localFetch} from '../platform/companion.ts'
 
 export async function hairRequest(route,body,signal){
   // Polls and later steps in a batch must never prompt for pairing or retry a paid submission.

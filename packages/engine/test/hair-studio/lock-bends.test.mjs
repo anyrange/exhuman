@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry} from 'three'
-import {N,stride} from '../../src/hair-studio/curves.js'
-import {createLockField} from '../../src/hair-studio/locks/field.js'
-import {sectionLayout} from '../../src/hair-studio/locks/render-sections.js'
-import {guardTip,projectBend,sectionRisks} from '../../src/hair-studio/locks/contact-bends.js'
+import {N,stride} from '../../src/hair-studio/curves.ts'
+import {createLockField} from '../../src/hair-studio/locks/field.ts'
+import {sectionLayout} from '../../src/hair-studio/locks/render-sections.ts'
+import {guardTip,projectBend,sectionRisks} from '../../src/hair-studio/locks/contact-bends.ts'
 
 test('a short span over a fold can bend without lifting the original knots',()=>{
   const g=new BoxGeometry(.004,.08,.124).translate(0,1.32,0)

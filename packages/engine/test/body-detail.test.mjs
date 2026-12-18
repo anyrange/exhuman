@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {packBodyDetail} from '../../setup/body-detail.mjs'
-import {acquireBodyDetail} from '../src/skin/body-detail.js'
-import {applyFinish} from '../src/skin/parameters.js'
+import {acquireBodyDetail} from '../src/skin/body-detail.ts'
+import {applyFinish} from '../src/skin/parameters.ts'
 import {readSkinFile,skinValues} from '../src/skin/file.js'
-import {captureFace,useFace} from '../src/app/face-recipe.js'
-import {project} from '../src/app/models.js'
-import {stateFor} from '../src/app/runtime.js'
-import {normalizeProject} from '../src/app/storage.js'
+import {captureFace,useFace} from '../src/app/face-recipe.ts'
+import {project} from '../src/app/models.ts'
+import {stateFor} from '../src/app/runtime.ts'
+import {normalizeProject} from '../src/app/storage.ts'
 
 test('only new Petite projects start with subtle body texture',()=>{
   const s=stateFor('asian','epic')
@@ -58,7 +58,7 @@ test('body definition survives face and finish changes, including an explicit ze
 })
 
 test('only the latest texture choice publishes, even after a late response or disposal',async t=>{
-  const {bodyTextureSlot}=await import('../src/skin/body-detail.js')
+  const {bodyTextureSlot}=await import('../src/skin/body-detail.ts')
   const finish=new Map()
   t.mock.method(globalThis,'fetch',async url=>new Promise(resolve=>{
     finish.set(Number(url.split('/').pop()),()=>resolve({ok:true,arrayBuffer:()=>new ArrayBuffer(2048*2048*4)}))

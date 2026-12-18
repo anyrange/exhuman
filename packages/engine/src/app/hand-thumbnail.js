@@ -1,7 +1,7 @@
 import * as T from 'three'
-import {applyHands} from '../extremities/hand-presets.js'
-import {createHandDetail} from '../extremities/hand-detail.js'
-import {syncFingerNails,disposeFingerNails} from '../extremities/finger-nails.js'
+import {applyHands} from '../extremities/hand-presets.ts'
+import {createHandDetail} from '../extremities/hand-detail.ts'
+import {syncFingerNails,disposeFingerNails} from '../extremities/finger-nails.ts'
 import {digitThumbnail,fitThumbnail} from './digit-thumbnail.js'
 
 // Use a consistent dorsal view, even when fingers curl out of the plane.

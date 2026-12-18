@@ -1,7 +1,7 @@
 import {solve} from '../app/auto-align/solve.js'
 import {sliders,adjusted,protectedPoints,displaced,motionGuard} from '../precision/solve/parameters.js'
-import {folded} from '../precision/solve/step.js'
-import {allExpressionPresets} from '../head/catalog.js'
+import {folded} from '../precision/solve/step.ts'
+import {allExpressionPresets} from '../head/catalog.ts'
 import {lipProjection} from './fit-projection.js'
 export {projectLips} from './fit-projection.js'
 

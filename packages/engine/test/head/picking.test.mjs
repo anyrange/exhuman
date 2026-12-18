@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Ray,Vector3} from 'three'
 import {head,rest} from '../support/measure.mjs'
-import {LIDS} from '../../src/head/archive.js'
+import {LIDS} from '../../src/head/archive.ts'
 
 const picker=await head.enablePicking()
 const neutral=head.apply(rest,{})

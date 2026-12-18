@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene} from 'three'
-import {project} from '../../src/app/models.js'
-import {bundle,readProject,checkedFace} from '../../src/app/storage.js'
-import {captureFace,useFace} from '../../src/app/face-recipe.js'
-import {keyDiameterLimit} from '../../src/studio/close-light.js'
+import {project} from '../../src/app/models.ts'
+import {bundle,readProject,checkedFace} from '../../src/app/storage.ts'
+import {captureFace,useFace} from '../../src/app/face-recipe.ts'
+import {keyDiameterLimit} from '../../src/studio/close-light.ts'
 import {portraitLighting} from '../../src/precision/viewport.js'
-import {makeLight,moods} from '../../src/studio/rig-light.js'
+import {makeLight,moods} from '../../src/studio/rig-light.ts'
 
 const settings={
   keyColor:'#fFaA22',fillColor:'#663344',ambientColor:'#ab01F2',backdrop:'#030204',

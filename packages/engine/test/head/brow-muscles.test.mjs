@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {head,rest,data} from '../support/measure.mjs'
-import {browMuscles} from '../../src/head/brow-muscles.js'
-import {folded} from '../../src/precision/solve/step.js'
+import {browMuscles} from '../../src/head/brow-muscles.ts'
+import {folded} from '../../src/precision/solve/step.ts'
 const pose=h=>head.apply(rest,h).head
 const base=pose({})
 const delta=(q,v,k=1)=>1000*(q.anchor[3*v+k]-base.anchor[3*v+k])

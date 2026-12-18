@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,Float32BufferAttribute,Mesh,Raycaster,Sphere,Vector3} from 'three'
-import {isDynamicFrame,updateBodyBounds} from '../../src/studio/figure.js'
-import {updateFloorShadow} from '../../src/studio/stage.js'
+import {isDynamicFrame,updateBodyBounds} from '../../src/studio/figure.ts'
+import {updateFloorShadow} from '../../src/studio/stage.ts'
 
 const live={routinePreview:true,hairPlayback:true}
 const exact={preview:{group:{}}}

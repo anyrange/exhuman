@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {HEAD} from '../../src/head/archive.js'
-import {fitFingerAngles,motionMetric} from '../../src/rig/body-fit.js'
+import {HEAD} from '../../src/head/archive.ts'
+import {fitFingerAngles,motionMetric} from '../../src/rig/body-fit.ts'
 
 const poses=['stride','squat','contrapposto','reach','relaxed','t']
 const samples=poses.flatMap(id=>Array.from({length:8},(_,i)=>fitFingerAngles(id,i+1)))

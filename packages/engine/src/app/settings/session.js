@@ -1,6 +1,6 @@
-import {currentCompanion} from '../../platform/companion.js'
-import {pref,preference,savePreferences} from '../preferences.js'
-import {baseColor,studioTint,previewLayers} from '../../studio/base-layer.js'
+import {currentCompanion} from '../../platform/companion.ts'
+import {pref,preference,savePreferences} from '../preferences.ts'
+import {baseColor,studioTint,previewLayers} from '../../studio/base-layer.ts'
 
 // Keep the scope boundary explicit. Credentials never enter either snapshot.
 export function settingsSession(ctx){

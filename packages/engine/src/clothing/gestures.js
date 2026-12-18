@@ -1,5 +1,5 @@
 import {Plane,Raycaster,Vector2,Vector3} from 'three'
-import {supportsTool,surfaceFamily} from './definitions.js'
+import {supportsTool,surfaceFamily} from './definitions.ts'
 
 // Work in the figure's local space. The comparison view translates its group.
 // Capture only a hit on visible clothing so empty space retains orbit and pan.

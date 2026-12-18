@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {rig} from '../support/shape.mjs'
-import {project,calculate} from '../../src/app/models.js'
-import {applyPetiteFit} from '../../src/survey/petite-fit.js'
-import {createTailored} from '../../src/clothing/tailored.js'
-import {createGarment} from '../../src/clothing/wardrobe.js'
-import {bodyColliders} from '../../src/clothing/cloth-contact.js'
-import {waistHeight} from '../../src/clothing/pattern-fit.js'
+import {project,calculate} from '../../src/app/models.ts'
+import {applyPetiteFit} from '../../src/survey/petite-fit.ts'
+import {createTailored} from '../../src/clothing/tailored.ts'
+import {createGarment} from '../../src/clothing/wardrobe.ts'
+import {bodyColliders} from '../../src/clothing/cloth-contact.ts'
+import {waistHeight} from '../../src/clothing/pattern-fit.ts'
 
 const body=await rig()
 function fit(size,offset=14){
@@ -47,7 +47,7 @@ test('clearance changes the front cut even when the fitted chest is large',()=>{
 })
 
 test('a drape from the rectangular block cannot be applied to a recut front with the same indices',async()=>{
-  const {cutKey,drapeKey}=await import('../../src/clothing/drape.js')
+  const {cutKey,drapeKey}=await import('../../src/clothing/drape.ts')
   const item=createGarment('sweater'),cut={indices:[0,1,2],positions:[0,0,0,1,0,0,0,1,0]}
   const rest=[0,0,0]
   const before=drapeKey(cutKey(rest,cut,item.type),item)
@@ -56,8 +56,8 @@ test('a drape from the rectangular block cannot be applied to a recut front with
 })
 
 test('the turned neckline clears a large chest before the fallback projection',async()=>{
-  const {jacketBuilder}=await import('../../src/clothing/jacket-builder.js')
-  const {sweaterBody}=await import('../../src/clothing/sweater-body.js')
+  const {jacketBuilder}=await import('../../src/clothing/jacket-builder.ts')
+  const {sweaterBody}=await import('../../src/clothing/sweater-body.ts')
   const state=applyPetiteFit(project('asian'))
   state.detail.breasts.left.size=state.detail.breasts.right.size=45
   const model=calculate(body,state),builder=jacketBuilder(model)

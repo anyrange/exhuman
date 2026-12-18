@@ -1,5 +1,5 @@
-import {toes} from '../../src/extremities/controls.js'
-import {normals} from '../../src/math/mesh.js'
+import {toes} from '../../src/extremities/controls.ts'
+import {normals} from '../../src/math/mesh.ts'
 
 // Synthetic mirrored 2-link rays. Two nail samples, an interphalangeal
 // blend and a moving pad per ray. No reference geometry or DNA needed.

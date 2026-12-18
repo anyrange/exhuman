@@ -11,9 +11,9 @@ import {libraryStore} from '../../../setup/content-store.mjs'
 import {packageHandler} from '../../../setup/package-service.mjs'
 import {libraryProtocol,libraryItems,contentManifest,contentOrigin,manifestRecord,libraryObjects,objectName,
   libraryRoute,libraryStatusRoute} from '../../../setup/content-catalog.mjs'
-import {starter} from '../../src/content/starter.js'
-import {names} from '../../src/app/studio-presets.js'
-import {presets} from '../../src/head/catalog.js'
+import {starter} from '../../src/content/starter.ts'
+import {names} from '../../src/app/studio-presets.ts'
+import {presets} from '../../src/head/catalog.ts'
 
 const pin=data=>({bytes:data.length,sha256:createHash('sha256').update(data).digest('hex')})
 async function listen(t,server){

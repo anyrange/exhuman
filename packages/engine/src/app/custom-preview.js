@@ -5,7 +5,7 @@ import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {customKeypoints} from '../conform/custom/index.js'
 import {deltaPreview} from '../conform/custom-target.js'
-import {div,span,h,attr,tool,fmt} from './ui.js'
+import {div,span,h,attr,tool,fmt} from './ui.ts'
 
 const point=(a,i)=>new T.Vector3().fromArray(a,i*3)
 const ramp=['#345589','#2eb9ac','#e2dc6e','#ff7542','#e03243'].map(x=>new T.Color(x))

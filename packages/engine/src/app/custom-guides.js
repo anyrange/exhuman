@@ -1,6 +1,6 @@
 import {projectScanPoint} from '../conform/custom/camera.js'
 import {moveCurve,curveLabel,markId,markKey,markType,viewPoints,viewCamera,viewportRect,indexedMarks,targetPixel} from '../conform/viewpoints.js'
-import {attr,div,clamp} from './ui.js'
+import {attr,div,clamp} from './ui.ts'
 import {lockedView} from './custom-views.js'
 
 const node=(tag,attrs)=>attr(document.createElementNS('http://www.w3.org/2000/svg',tag),attrs)

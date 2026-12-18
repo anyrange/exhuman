@@ -19,5 +19,25 @@
       "exhuman/web/": "apps/web/",
       "exhuman/bench/": "bench/"
     }
+  },
+  "served": {
+    "/src/": "packages/engine/src/"
+  },
+  "modes": {
+    "phase-1a": {
+      "description": "Proof of the engine port phase 1a (ENGINE-PORT-PLAN \u00a74.1): the rename, specifier, format and header commits against the commit before the rename. That commit adds the port script and makes two tests and the test runner accept .ts or .js; its tree holds every original byte-identical to main at fd45bc7. vite.config.ts (the fmt ignore list the format step narrows) is configuration and outside the scope.",
+      "base": "ffb8401bb0d8c444b1365cb678f2b0e9621fca40",
+      "head": "5fbe08d556f5addb3aa7cc5ca66f869da896c5f7",
+      "map": {},
+      "scope": ["packages/", "apps/", "bench/", "scripts/"],
+      "literals": "scripts/port/phase-1a.json"
+    },
+    "port": {
+      "description": "Phase 1b typing batches (ENGINE-PORT-PLAN \u00a74.1): the engine sources in the working tree against the phase-1a tree. Only packages/engine/src is compared; new files under src/types/ must hold types only.",
+      "base": "5fbe08d556f5addb3aa7cc5ca66f869da896c5f7",
+      "map": {},
+      "scope": ["packages/engine/src/"],
+      "newTypesOnly": ["packages/engine/src/types/"]
+    }
   }
 }

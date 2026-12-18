@@ -9,7 +9,7 @@ import {join} from 'node:path'
 import {packageHandler} from '../../../setup/package-service.mjs'
 import {modelRoot,readModel,readPackFile,availableFiles,validate} from '../../../setup/package-store.mjs'
 import {models,managed,modelRoute,packageBase,packageRoutes,inventory,entries,expectedHash} from '../../../setup/package-catalog.mjs'
-import {parseTable} from '../../src/platform/table.js'
+import {parseTable} from '../../src/platform/table.ts'
 import runtime from '../../../setup/epic-runtime.json' with {type:'json'}
 import tables from '../../../setup/epic-tables.json' with {type:'json'}
 

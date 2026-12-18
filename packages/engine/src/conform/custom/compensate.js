@@ -3,10 +3,10 @@
 // targets again and multiplies normalized quaternion interpolants at run
 // time. Evaluate the shifted basis first, then minimize this actual product.
 import {Euler,Matrix3,Quaternion,Vector3} from 'three'
-import {assembly} from '../../dna/archive.js'
-import {readPosedBehavior} from '../../dna/posed-rig.js'
-import {createCorrectives} from '../../posing/correctives.js'
-import {requireDNA} from '../../dna/format.js'
+import {assembly} from '../../dna/archive.ts'
+import {readPosedBehavior} from '../../dna/posed-rig.ts'
+import {createCorrectives} from '../../posing/correctives.ts'
+import {requireDNA} from '../../dna/format.ts'
 
 export async function restWeights(layers){
   const parsed=readPosedBehavior(layers,await assembly())

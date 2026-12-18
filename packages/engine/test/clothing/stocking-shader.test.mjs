@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright-core'
-import {sampleStockingFolds} from '../../src/clothing/shader-folds.js'
-import {tearGLSL} from '../../src/clothing/shader-tears.js'
+import {sampleStockingFolds} from '../../src/clothing/shader-folds.ts'
+import {tearGLSL} from '../../src/clothing/shader-tears.ts'
 
 test('fold sampling uses each side of the four bend regions and releases on lift',()=>{
   // Use a synthetic signed slope in each row. No private maps are needed.

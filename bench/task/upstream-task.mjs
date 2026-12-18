@@ -29,8 +29,8 @@ try{
   await idle()
   // Hairstyle and colour: the Hair library replaces the state with the groom settings.
   await page.evaluate(async()=>{
-    const {installedGrooms}=await import('/src/hair-studio/epic-grooms.js')
-    const {settings}=await import('/src/hair-studio/curves.js')
+    const {installedGrooms}=await import('/src/hair-studio/epic-grooms.ts')
+    const {settings}=await import('/src/hair-studio/curves.ts')
     const groom=(await installedGrooms()).find(g=>g.cut==='Hair_S_Casual')
     const next=exh.snapshot()
     Object.assign(next.look,{hair:'studio',groom:{...structuredClone(settings(groom.cut)),title:groom.name,libraryId:groom.id,recentId:''},
@@ -41,8 +41,8 @@ try{
   await idle()
   // Garment and dye: Clothing → Library card, then the region colour picker.
   await page.evaluate(async()=>{
-    const {addGarmentPreset}=await import('/src/clothing/atelier.js')
-    const {editRegion}=await import('/src/clothing/wardrobe.js')
+    const {addGarmentPreset}=await import('/src/clothing/atelier.ts')
+    const {editRegion}=await import('/src/clothing/wardrobe.ts')
     let id
     exh.edit(s=>{id=addGarmentPreset(s,'hoodie').id},'commit',{panel:true})
     exh.edit(s=>{editRegion(s.wardrobe.items.find(i=>i.id===id),'whole','material','color','#7a2e2e')},'commit',{panel:true})

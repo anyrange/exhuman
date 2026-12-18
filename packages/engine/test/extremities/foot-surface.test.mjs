@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,Float32BufferAttribute,ShaderLib,Vector4} from 'three'
-import {updateDorsal} from '../../src/extremities/dorsal-contours.js'
-import {createSurface} from '../../src/studio/fabric.js'
-import {expandAttribute} from '../../src/studio/bake.js'
-import {contactSurface} from '../../src/studio/contact-surface.js'
+import {updateDorsal} from '../../src/extremities/dorsal-contours.ts'
+import {createSurface} from '../../src/studio/fabric.ts'
+import {expandAttribute} from '../../src/studio/bake.ts'
+import {contactSurface} from '../../src/studio/contact-surface.ts'
 
 test('foot style reaches the live shader, UV duplicates and contact subdivision',async t=>{
   // A synthetic triangle with one seam and a subdivided edge.

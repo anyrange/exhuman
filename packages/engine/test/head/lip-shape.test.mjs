@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {data,head,rest} from '../support/measure.mjs'
-import {lipProfiles} from '../../src/head/lip-shape.js'
+import {lipProfiles} from '../../src/head/lip-shape.ts'
 import {regionalPresets} from '../../src/precision/region-presets.js'
 import {sliders} from '../../src/precision/solve/parameters.js'
-import {folded} from '../../src/precision/solve/step.js'
+import {folded} from '../../src/precision/solve/step.ts'
 import {faceDocument,parseFace} from '../../src/precision/document.js'
 
 const both=(left,right={...left})=>({left,right})

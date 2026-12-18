@@ -1,5 +1,5 @@
 import './panel.css'
-import {h,button,div,span,attr,download} from '../../app/ui.js'
+import {h,button,div,span,attr,download} from '../../app/ui.ts'
 import {anchors} from './surface.js'
 
 export function fitDialog(file,doc,direct,apply){

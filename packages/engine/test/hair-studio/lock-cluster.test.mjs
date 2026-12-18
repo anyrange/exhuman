@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {N,stride,settings,preset,style,children} from '../../src/hair-studio/curves.js'
-import {clusterLocks} from '../../src/hair-studio/locks/cluster.js'
+import {N,stride,settings,preset,style,children} from '../../src/hair-studio/curves.ts'
+import {clusterLocks} from '../../src/hair-studio/locks/cluster.ts'
 
 function fixture(n,position,order=i=>i){
   const keys=Uint32Array.from({length:n},(_,i)=>order(i))

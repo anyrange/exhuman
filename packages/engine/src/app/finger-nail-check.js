@@ -1,4 +1,4 @@
-import {fingerNailGroup} from '../extremities/finger-nails.js'
+import {fingerNailGroup} from '../extremities/finger-nails.ts'
 import {fingerNailOverlaps} from '../extremities/finger-nail-overlap.js'
 
 const pending=new WeakMap()

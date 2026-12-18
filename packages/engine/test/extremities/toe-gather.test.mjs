@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createFootRig} from '../../src/extremities/foot-rig.js'
-import {toes,controlsFor} from '../../src/extremities/controls.js'
+import {createFootRig} from '../../src/extremities/foot-rig.ts'
+import {toes,controlsFor} from '../../src/extremities/controls.ts'
 
 // Paired synthetic rays, with a web sample and two opposing tip edges.
 // Bone origins use centimetres, the rendered positions use metres.

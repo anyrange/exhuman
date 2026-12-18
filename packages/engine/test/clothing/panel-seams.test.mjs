@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
-import {jacketBuilder} from '../../src/clothing/jacket-builder.js'
-import {grid,settle} from '../../src/clothing/sand-finish.js'
+import {jacketBuilder} from '../../src/clothing/jacket-builder.ts'
+import {grid,settle} from '../../src/clothing/sand-finish.ts'
 
 test('a sewn edge settles once, averages both folds and keeps its two UVs',()=>{
   const b=jacketBuilder({})

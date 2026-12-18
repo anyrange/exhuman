@@ -1,0 +1,1342 @@
+// @ts-nocheck -- phase-1 untyped; remove when typed (batch P2)
+import {hasClothing} from '../clothing/visibility.ts'
+import {skinLibrary} from '../skin/parameters.ts'
+import {crossedHands} from '../content/crossed-hands.ts'
+import {definitionPreview} from '../epic/definition.ts'
+import {torsoPreview} from '../epic/torso.ts'
+import {measurementPreview} from './measurement-preview.ts'
+import {bindControl} from './control-properties.js'
+import {markerProperties} from './selection-properties.js'
+import {posing} from './pose-gizmo.ts'
+import {jointProperties} from './parts.js'
+import {clothingWorkspace} from '../clothing/workspace.ts'
+import {getAsset, cacheClothPreview} from './storage.ts'
+import {confirmHairExport} from '../hair-studio/export-terms.ts'
+import {stateType} from '../epic/identity-files.ts'
+import {identityKey, isRigged, checkRig, lockMessage} from '../rig/schema.ts'
+import {resetPoint, restoreTab} from './reset.ts'
+import {loadDental, dentalReady} from '../head/dental.ts'
+import {eyePresets, checkedPair} from '../portrait/creator-eyes.ts'
+import {eyePlayback} from '../app/eye-playback.ts'
+import {dynamics, isLab} from './dynamics.ts'
+import {footLift} from './foot-lift.ts'
+import {motionPlayback} from './motion.ts'
+import './editor.css'
+import {createStage} from '../studio/stage.ts'
+import {cameraTools} from '../studio/view.ts'
+import {creatorCamera} from '../studio/optics.ts'
+import {profileNames, qualitySet} from '../studio/quality.ts'
+import {overlay} from './overlay.js'
+import {startPrecision} from './precision-panel.js'
+import {rangeDialog} from './range-report.js'
+import {shell, pages, libraryOverlay} from './shell.js'
+import {project} from './models.ts'
+import {
+  normalizeProject,
+  lastSavedProject,
+  rememberSavedProject,
+  legacyDraft,
+  listProjects,
+  saveProject,
+  saveOutfit,
+  removeProject,
+  saveAsset,
+  readProject,
+  labelOf,
+  bundle,
+  projectFilename,
+} from './storage.ts'
+import {bindRuntime, engineFor, stateFor} from './runtime.ts'
+import {projectWorkspace, previousWorkspace, readWorkspaceProject} from './projects.js'
+import {bindDialogs} from './dialogs.js'
+import {h, span, button, $, readFile, download, slug} from './ui.ts'
+import {preference} from './preferences.ts'
+import {capture, thumbnail} from './photo.ts'
+
+const clone = structuredClone
+const query = new URLSearchParams(location.search)
+const requestedFile = query.get('project')
+// A file link opens the saved character, even if this tab last showed a
+// preset. Only view options may accompany it, never demo state overrides.
+const params = requestedFile
+  ? new URLSearchParams([...query].filter(([key]) => ['tab', 'tool', 'motion', 'precision'].includes(key)))
+  : query
+// Reload linked presets in this tab until Save or Open.
+const preview = !requestedFile && history.state?.presetPreview
+const validTab = (tab, s) =>
+  ['Body', 'Style', 'Clothing', 'Pose'].includes(tab) ||
+  (s.engine === 'epic' && ['Face', 'Eyes', 'Hair', 'Hands', 'Feet', 'Dynamics', 'Animation'].includes(tab))
+const cropFor = tab => ({Face: 'head', Eyes: 'eyes', Hair: 'head', Hands: 'hands', Feet: 'feet'})[tab] || 'full'
+const ctx = {
+  measurements: measurementPreview(),
+  bindControl(...args) {
+    bindControl(ctx, ...args)
+  },
+  creatorSequence: params.has('clip')
+    ? false
+    : params.get('sequences') === 'creator' || params.get('source') === 'creator'
+      ? true
+      : undefined,
+  undo: [],
+  redo: [],
+  pending: null,
+  open: new Map(),
+  watchers: [],
+  saved: [],
+  origin: null,
+  get saveId() {
+    return ctx.origin?.id
+  },
+  get isolatedHands() {
+    return ctx.crop === 'handPair' && ctx.stage?.cropDepth > 0
+  },
+  get resetLabel() {
+    return ctx.saveId || ctx.origin?.file ? 'last save' : 'starting point'
+  },
+  gluteTab: params.get('hips') === 'glutes' ? 'shape' : 'measure',
+  breastTab: params.get('chest') === 'breasts' ? 'shape' : 'measure',
+  collection: 'studio',
+  prevCollection: 'studio',
+  query: '',
+  compareKey: null,
+  comparing: false,
+  tab: 'Body',
+  sub: 'Params',
+  tabs: {},
+  crop: 'full',
+  side: 'both',
+  units: preference('units'),
+  resolution: preference('textureSize'),
+  showRanges: false,
+  showEnds: preference('showEnds'),
+  ruler: preference('ruler'),
+  compareSurvey: false,
+  allBones: preference('allBones'),
+  markers: true,
+  marker: null,
+  adding: false,
+  gauge: null,
+  globalBlend: true,
+  poseMirror: true,
+  loading: false,
+  // The Blend panel has no measurement sliders. A full native range sweep
+  // can wait until a measurement control or alignment operation reads it.
+  get bounds() {
+    return (ctx.cachedBounds ??= ctx.rangeTable())
+  },
+  watch(fn) {
+    ctx.watchers.push(fn)
+    fn()
+  },
+  refresh() {
+    for (const fn of ctx.watchers) fn()
+    ctx.inspector.refresh()
+  },
+  repaint() {
+    ctx.refresh()
+    ctx.dom.update()
+    ctx.guides?.paint()
+    ctx.updateView()
+  },
+  updateView() {
+    if (ctx.view && ctx.model) ctx.dom.updateView()
+  },
+  panel(keep = false) {
+    ctx.dom.panel(keep)
+  },
+  hoverTape(id) {
+    ctx.guides.hover(id)
+  },
+  snapshot(includeView = false) {
+    const s = clone(ctx.s)
+    if (includeView && ctx.view && !ctx.comparing)
+      s.viewpoint = ctx.view.save(ctx.crop, ctx.crop === 'eyes' ? ctx.eyeSelection || 'both' : ctx.side)
+    if (s.engine === 'epic' && ctx.model?.raw && Object.keys(s.targets).length) s.solved = Array.from(ctx.model.raw)
+    return s
+  },
+  rememberSelection() {
+    ctx.files.remember()
+  },
+  async recoverDraft() {
+    return ctx.task('Opening prior draft…', async () => {
+      const draft = legacyDraft()
+      delete draft.resetPoint
+      const state = normalizeProject(draft, (await engineFor(draft.engine)).library)
+      await ctx.replace(state, {newProject: true})
+    })
+  },
+  notify(label, error = false) {
+    const launcherError = $('dialog.pg-project-launcher[open] .pg-project-error')
+    if (launcherError && error) launcherError.textContent = label
+    const toast = ctx.dom?.toast
+    if (!toast) return
+    clearTimeout(ctx.timer)
+    toast.textContent = label
+    toast.classList.toggle('error', error)
+    toast.classList.add('show')
+    ctx.timer = setTimeout(() => toast.classList.remove('show'), error ? 6800 : 2800)
+  },
+  error(e) {
+    console.error(e)
+    ctx.notify(e?.message || String(e), true)
+  },
+  async task(label, fn) {
+    if (ctx.loading) return
+    ctx.loading = true
+    const {busy, root} = ctx.dom
+    const wasInert = root.inert
+    busy.textContent = label
+    busy.hidden = false
+    root.inert = true
+    try {
+      return await fn()
+    } catch (e) {
+      ctx.error(e)
+    } finally {
+      root.inert = wasInert
+      ctx.loading = false
+      busy.hidden = true
+    }
+  },
+  draw(fit = false, follow = false, ranges = false, bodyEditing = false, blendPreview) {
+    const pose = ctx.previewDentalPose()
+    const state = pose ? {...ctx.s, head: {...ctx.s.head, expression: pose, rawExpression: {}}} : ctx.s
+    const dragging = bodyEditing && !ctx.motion.active && !ctx.motion.dynamic
+    const sample = dragging && ctx.bodyPreview.fit?.sample
+    const m = ctx.fitIdentity(follow, sample ? {...state, targets: sample.targets} : state, {
+      inspectTeeth: ctx.showDental() && !pose && dentalReady(),
+      measurementPreview: dragging ? ctx.bodyPreview.fit : undefined,
+      posePreview: dragging ? ctx.bodyPreview.pose : undefined,
+      blendPreview: dragging ? blendPreview : undefined,
+    })
+    ctx.drawnDentalPose = pose
+    ctx.model = m
+    if (ranges) ctx.cachedBounds = ctx.tab === 'Body' && ctx.sub === 'Blend' ? null : ctx.rangeTable()
+    // Reuse the fitted hair and tissue preview during a drag without
+    // overriding the user's viewport material or outfit visibility.
+    const look = ctx.hairPreview?.state === ctx.s ? {...ctx.s.look, ...ctx.hairPreview.look} : ctx.s.look
+    const preview = dragging
+      ? {
+          ...look,
+          bodyEditing: true,
+          fixedGround: ctx.tab === 'Face' || ctx.tab === 'Eyes' || (ctx.tab === 'Hands' && !ctx.bodyPreview.fit),
+        }
+      : look
+    if (ctx.motion.dynamic && ctx.motion.active) return ctx.motion.refresh()
+    if (dragging && !ctx.footLift.active) {
+      const {base, delta} = ctx.bodyPreview
+      for (let i = 0; i < delta.length; i++) delta[i] = m.positions[i] - base[i]
+      ctx.clothing.previewSurface(ctx.bodyPreview)
+    }
+    const simulate = !dragging && (ctx.dynamics.active() || (preview.clothing !== false && ctx.dynamics.hasGarments()))
+    const shown = simulate && !ctx.motion.active ? ctx.dynamics.update(m, 0, true) : m
+    if (!ctx.footLift.active || !dragging) ctx.stage.update(shown, preview, fit)
+    if (ctx.footLift.active) ctx.footLift.update(shown, dragging)
+    ctx.motion?.refresh()
+  },
+  remember(snapshot) {
+    if (!snapshot) return
+    ctx.undo.push(snapshot)
+    if (ctx.undo.length > 90) ctx.undo.shift()
+    ctx.redo.length = 0
+  },
+  checkpoint() {
+    return {s: ctx.snapshot(), origin: ctx.origin}
+  },
+  editPolish(write, phase) {
+    // Switching out of clay/wire still requires a scene update. Color alone
+    // leaves the body, floor shadows, wardrobe and plate geometry intact.
+    const live = ctx.s.look.shade === 'studio' && !ctx.motion.active
+    ctx.edit(
+      s => {
+        write(s)
+        s.look.shade = 'studio'
+        if (live) {
+          ctx.stage.figure.updatePolish(s.look)
+          ctx.stage.render()
+        }
+      },
+      phase,
+      {scene: !live},
+    )
+  },
+  edit(write, phase = 'commit', options = {}) {
+    if (ctx.loading) return
+    const first = !ctx.pending
+    if (first) ctx.pending = ctx.checkpoint()
+    const end = phase !== 'drag',
+      {panel, measure, resetFit, scene = true, range, fit} = options
+    try {
+      write(ctx.s)
+      if (isRigged(ctx.pending.s) && identityKey(ctx.s) !== identityKey(ctx.pending.s)) {
+        ctx.s = ctx.pending.s
+        ctx.pending = null
+        ctx.panel(true)
+        ctx.repaint()
+        ctx.notify(lockMessage)
+        return
+      }
+      // Static shape gestures share a preview lifetime. A local sculpt
+      // keeps its fitted skeleton. Global edits still solve the moving pins.
+      const face = ctx.tab === 'Face' || ctx.tab === 'Eyes'
+      const digits = (ctx.tab === 'Hands' || ctx.tab === 'Feet') && ctx.sub === 'Shape'
+      const modeling = ctx.tab === 'Body' || digits || face
+      // Pose gestures move the fitted skeleton. Keep the identity cache
+      // intact and carry clothing with the skin until the final contact fit.
+      const pose = posing(ctx) || ((ctx.tab === 'Hands' || ctx.tab === 'Feet') && ctx.sub === 'Pose')
+      const bodyEditing =
+        scene && !end && (pose || (ctx.s.engine === 'epic' && modeling)) && !ctx.motion.active && !ctx.motion.dynamic
+      if (!bodyEditing) {
+        ctx.bodyPreview = null
+        ctx.measurements.cancel()
+      } else {
+        if (!ctx.bodyPreview || first) {
+          const displayed = ctx.stage.figure.geometry.attributes.position.array
+          const region = options.torso ?? (options.definition ? 'muscleDefinition' : null)
+          if (region) {
+            const start = ctx.pending.s.detail[region]
+            const render = options.torso
+              ? torsoPreview(ctx.body, ctx.model, displayed, region, start)
+              : definitionPreview(ctx.body, ctx.model, displayed, start)
+            ctx.bodyPreview = {region, render}
+          } else {
+            const base = ctx.model.positions.slice()
+            // Face and digit controls leave body measurements alone. The
+            // neck is the exception because it moves the skeleton as well.
+            ctx.bodyPreview = {base, delta: new Float32Array(base.length), scale: 1}
+            if (!measure && !options.neck && (face || pose || digits)) {
+              ctx.bodyPreview.pose = face ? {face: ctx.body.head.facePreview(ctx.model.head)} : {}
+            } else ctx.bodyPreview.fit = {fixedSculpt: !!measure}
+          }
+        }
+        const {region, render} = ctx.bodyPreview
+        if (render) {
+          const surface = render(ctx.s.detail[region])
+          ctx.clothing.previewSurface(surface)
+          ctx.stage.previewSurface(surface)
+          options.updateReadings?.()
+          return
+        }
+      }
+      if (measure) {
+        ctx.s.solved = null
+        // A subsequent body fit is a new edit on top of the blended shape.
+        const layer = ctx.s.layers.at(-1)
+        if (layer?.sources.some(v => v.weight > 0)) layer.sealed = true
+        if (bodyEditing && !resetFit && ctx.s.reference && !ctx.file && !layer) {
+          const stableFat = !ctx.s.ranges?.creatorFit && Number.isFinite(ctx.s.targets[27])
+          const fatOnly = stableFat && options.measurementId === 27
+          const gesture = ctx.bodyPreview
+          if (
+            ctx.measurements.request(gesture, ctx.model, ctx.s.targets, {stableFat, fatOnly}, sample => {
+              if (gesture !== ctx.bodyPreview || !ctx.pending || ctx.loading) return
+              try {
+                gesture.fit.sample = sample
+                ctx.draw(false, true, false, true)
+                ctx.refresh()
+              } catch (error) {
+                ctx.abortEdit(error)
+              }
+            })
+          )
+            return
+        }
+      }
+      const adjust = end && (range || measure || ctx.rebounds)
+      if (scene) ctx.draw(!!fit, measure && !resetFit, adjust, bodyEditing, options.blendPreview)
+      else if (adjust) ctx.cachedBounds = ctx.rangeTable()
+      // A slider release is another solve. Preserve its result even after
+      // the last pin disappears so undo, reload and rigging see the same body.
+      if (
+        measure &&
+        scene &&
+        ctx.s.ranges?.creatorFit &&
+        Object.keys(ctx.pending.s.targets).length &&
+        !Object.keys(ctx.s.targets).length
+      ) {
+        ctx.s.solved = Array.from(ctx.model.raw)
+      }
+      if (end) {
+        ctx.rebounds = false
+        if (JSON.stringify(ctx.pending.s) !== JSON.stringify(ctx.snapshot())) ctx.remember(ctx.pending)
+        ctx.pending = null
+        if (panel) ctx.panel(true)
+      }
+      // Stage render already repaints guides and camera controls. Between
+      // the first input and release only the bound fields have changed.
+      if (bodyEditing && !first) ctx.refresh()
+      else ctx.repaint()
+    } catch (err) {
+      ctx.abortEdit(err)
+    }
+  },
+  abortEdit(err) {
+    ctx.bodyPreview = null
+    ctx.measurements.cancel()
+    const snapshot = ctx.pending
+    ctx.pending = null
+    if (snapshot) {
+      ctx.s = snapshot.s
+      ctx.draw(false, false, true)
+      ctx.panel(true)
+      ctx.repaint()
+    }
+    ctx.error(err)
+  },
+  async setup(
+    state,
+    {fit = true, restore = false, id, origin, tab, sub, keep = false, newProject = false, fresh = false} = {},
+  ) {
+    ctx.bodyPreview = null
+    ctx.measurements.cancel()
+    ctx.footLift.cancel(false)
+    ctx.footCloseUp = null
+    if (newProject) {
+      ctx.resumeDynamic = null
+      if (ctx.assistant.enabled) ctx.assistant.disable('Project changed')
+    }
+    if (newProject || ctx.s?.engine !== state.engine) ctx.inspector.select(null)
+    const continuing =
+      ctx.motion.dynamic && !ctx.motion.clothing && restore && state.engine === 'epic' && (!tab || tab === 'Body')
+    const resume = ctx.motion.dynamic && !ctx.motion.clothing && !continuing && !newProject ? ctx.motion.time : null
+    if (!continuing) ctx.motion.stop(false)
+    ctx.clothing.clear()
+    ctx.dynamics.clear()
+    const changeEngine = ctx.s?.engine !== state.engine || !ctx.stage
+    // Viewpoints belong to saved files. Undoing a tweak or replacing a map
+    // should leave the live camera where the artist put it.
+    const viewpoint = state.viewpoint
+    if (viewpoint) {
+      state = {...state}
+      delete state.viewpoint
+    }
+    if (changeEngine || !restore) {
+      ctx.balance = null
+      ctx.precision = null
+    }
+    // Assign before the first checkpoint so undo, renaming and replacing a
+    // hairstyle cannot detach the draft from its local generation history.
+    if (state.engine === 'epic') state.hairHistoryId ??= id || crypto.randomUUID()
+    if (origin?.state.hairHistoryId) state.hairHistoryId = origin.state.hairHistoryId
+    if (isRigged(state)) await checkRig(state, getAsset)
+    await ctx.openIdentity(state)
+    if (state.engine === 'epic') ctx.measurements.warm()
+    if (!restore && (!keep || newProject)) ctx.motion.projectClip(state.startClip)
+    if (params.has('precision')) {
+      startPrecision(ctx, params.get('precision'))
+      params.delete('precision')
+    }
+    if (changeEngine) {
+      ctx.joint = ctx.boneEnd = null
+      ctx.eyes.set('off')
+      ctx.view?.dispose()
+      ctx.guides?.dispose()
+      ctx.stage?.dispose()
+      ctx.stage = await createStage(ctx.dom.host, ctx.runtime.root, {panOnDrag: true})
+      ctx.dom.diagnostics.attach()
+      ctx.dom.references.attach()
+      ctx.view = cameraTools(ctx.stage, ctx.dom.host)
+      ctx.guides = overlay(ctx, ctx.dom.host)
+      ctx.stage.onRender.add(() => {
+        ctx.guides.paint()
+        ctx.updateView()
+      })
+    } else if (ctx.comparing) ctx.stage.clearComparison()
+    ctx.comparing = false
+    ctx.view.stop()
+    ctx.clothing.attach()
+    ctx.stage.setOptics(state.camera)
+    ctx.stage.setProjection(!!state.camera?.ortho)
+    if ((!keep && !restore) || (tab && tab !== 'Style') || (sub && sub !== 'Textures')) ctx.leaveTextureInspection(true)
+    await ctx.restoreAssets()
+    ctx.origin =
+      origin ??
+      resetPoint(
+        state,
+        ctx.saved.find(row => row.id === id),
+      )
+    if (fresh) ctx.origin.fresh = true
+    ctx.tab = validTab(tab || ctx.tab, state) ? tab || ctx.tab : 'Body'
+    const list = pages(ctx)[ctx.tab]
+    ctx.sub = list.includes(sub) ? sub : list.includes(ctx.sub) ? ctx.sub : list[0]
+    if (ctx.showDental()) await loadDental()
+    if (ctx.tab === 'Face' && ['Sculpt', 'Transform', 'Blend'].includes(ctx.sub))
+      await Promise.all([ctx.body.head.enableCreator(), ctx.body.head.enablePicking()])
+    if (ctx.s.engine !== 'epic' && ctx.collection !== 'saved') ctx.collection = 'studio'
+    if (!keep && !restore && !id) {
+      const type = ctx.library?.get(ctx.s.preset)?.kind
+      ctx.collection = ctx.prevCollection = type === 'fixed' ? 'fixed' : type === 'preset' ? 'creator' : 'studio'
+      ctx.query = ''
+    }
+    ctx.pending = null
+    ctx.adding = false
+    if (viewpoint) {
+      ctx.crop = viewpoint.crop
+      if (ctx.crop === 'eyes') ctx.eyeSelection = viewpoint.side
+      else ctx.side = viewpoint.side
+    }
+    ctx.guides.hover(null, false)
+    ctx.draw(fit || changeEngine, false, true)
+    if (isLab(ctx.tab)) ctx.dynamics.enter()
+    ctx.dom.tabsUI()
+    ctx.dom.library()
+    ctx.panel(keep || restore)
+    ctx.repaint()
+    if (viewpoint) {
+      ctx.view.restore(viewpoint)
+      ctx.updateView()
+    } else if (fit || changeEngine) {
+      ctx.crop = ctx.featureCrop() || (ctx.tab === 'Style' && ctx.sub === 'Makeup' ? 'head' : cropFor(ctx.tab))
+      if (ctx.crop !== 'full') ctx.focus(ctx.crop, false)
+      else ctx.updateView()
+    }
+    if (resume != null) await ctx.motion.startRoutine(resume)
+  },
+  async replace(state, options = {}) {
+    if (options.newProject) return ctx.files.activate({state, ...options})
+    if (isRigged(ctx.s) && ctx.s.rig.signature === state.rig?.signature && identityKey(ctx.s) !== identityKey(state))
+      throw Error(lockMessage)
+    if (!ctx.clothing.confirmReplace(state.wardrobe)) return false
+    const prev = ctx.checkpoint()
+    const restoreTests = ctx.clothing.clearTests(state.wardrobe)
+    try {
+      if (options.resetFace) {
+        ctx.marker = null
+        ctx.gauge = null
+        ctx.globalBlend = true
+      }
+      await ctx.setup(state, {origin: ctx.origin, ...options})
+      ctx.remember(prev)
+      if (options.id) ctx.rememberSelection()
+      ctx.repaint()
+      return true
+    } catch (e) {
+      restoreTests()
+      await ctx.setup(prev.s, {origin: prev.origin, fit: false, restore: true})
+      throw e
+    }
+  },
+  travel(dir) {
+    const from = dir < 0 ? ctx.undo : ctx.redo,
+      to = dir < 0 ? ctx.redo : ctx.undo
+    if (!from.length || ctx.loading) return
+    return ctx.task(dir < 0 ? 'Undoing…' : 'Redoing…', async () => {
+      const next = from.at(-1)
+      if (!ctx.clothing.confirmReplace(next.s.wardrobe)) return
+      const last = ctx.checkpoint()
+      const fit = last.s.preset !== next.s.preset || ctx.comparing
+      const restoreTests = ctx.clothing.clearTests(next.s.wardrobe)
+      try {
+        await ctx.setup(clone(next.s), {fit, origin: next.origin, restore: true})
+        to.push(last)
+        from.pop()
+        if (last.origin !== ctx.origin) ctx.rememberSelection()
+        ctx.repaint()
+        ctx.dom.toast.classList.remove('show')
+      } catch (e) {
+        restoreTests()
+        await ctx.setup(last.s, {fit: false, origin: last.origin, restore: true})
+        throw e
+      }
+    })
+  },
+  async loadCard(id, saved) {
+    if (saved) return ctx.files.open({id, name: saved.state.name})
+    if (isRigged(ctx.s)) return ctx.notify(lockMessage)
+    return ctx.task('Opening ' + labelOf(id) + '…', async () => {
+      const s = stateFor(id, ctx.s.engine, ctx.library, ctx.s)
+      if (hasClothing(ctx.s)) s.look.clothing = ctx.s.look.clothing
+      s.look.shade = ctx.s.look.shade
+      // Keep the editor's range options without revealing the preset's fit tapes.
+      s.ranges = {...ctx.s.ranges, showMeasurements: s.ranges.showMeasurements && ctx.s.ranges.showMeasurements}
+      if (ctx.s.camera) s.camera = clone(ctx.s.camera)
+      if (!(await ctx.replace(s, {newProject: true}))) return false
+      ctx.drawer(null)
+      return true
+    })
+  },
+  cacheClothPreview(id, drape) {
+    const row = ctx.saved.find(project => project.id === ctx.saveId)
+    cacheClothPreview(row, id, drape).catch(e => console.warn('Could not cache the cloth preview.', e))
+  },
+  save(asNew = false) {
+    if (ctx.hairPreview) return ctx.notify('Apply or leave the hairstyle preview before saving the project.')
+    return ctx.task('Saving locally…', async () => {
+      const scope = ctx.s.hairHistoryId
+      const id = asNew ? undefined : ctx.saveId
+      // An imported project can open detached from an existing saved project.
+      const fork = !!scope && !id && (asNew || ctx.saved.some(row => (row.state.hairHistoryId || row.id) === scope))
+      const snapshot = ctx.snapshot(true)
+      // Only settled drapes have rest snapshots. Keep the cache for hidden
+      // garments too, before the temporary publication layers replace them.
+      const cloth = ctx.clothing.previewSnapshot()
+      const thumb = await ctx.motion.still(() => thumbnail(ctx))
+      const savedId = await saveProject(snapshot, thumb, id, fork, cloth)
+      if (asNew && ctx.origin.file) {
+        ctx.saved = await listProjects()
+        ctx.collection = 'saved'
+        ctx.query = ''
+        ctx.dom.library()
+        ctx.notify('Saved a browser preset. The workspace file stays open.')
+        return
+      }
+      if (fork) ctx.s.hairHistoryId = snapshot.hairHistoryId = savedId
+      let recentError = false
+      if (snapshot.hairHistoryId && snapshot.look.clothing !== false && snapshot.wardrobe?.items.some(i => i.visible)) {
+        try {
+          await saveOutfit(snapshot.wardrobe, thumb, snapshot.hairHistoryId)
+        } catch {
+          recentError = true
+        }
+        if (ctx.tab === 'Clothing' && ctx.sub === 'Library') ctx.panel(true)
+      }
+      const point = resetPoint(snapshot, {id: savedId, updated: Date.now()})
+      Object.assign(ctx.origin, point, {file: undefined, version: undefined})
+      ctx.files.mark()
+      if (ctx.motion.dynamic) ctx.motion.rememberRoutine()
+      for (const entry of [...ctx.undo, ...ctx.redo]) {
+        if (entry.origin.id === savedId) Object.assign(entry.origin, point)
+      }
+      ctx.saved = await listProjects()
+      ctx.repaint()
+      if (asNew) {
+        ctx.collection = 'saved'
+        ctx.query = ''
+      }
+      ctx.dom.library()
+      ctx.rememberSelection()
+      ctx.notify(
+        recentError
+          ? 'Project saved. Could not update recent outfits.'
+          : 'Saved locally · Reset now returns to this save',
+        recentError,
+      )
+    })
+  },
+  deleteSaved(item) {
+    return ctx.task('Removing saved copy…', async () => {
+      await removeProject(item.id)
+      ctx.files.forget(item.id)
+      if (lastSavedProject(ctx.saved)?.id === item.id) rememberSavedProject(null)
+      for (const {origin} of [ctx, ...ctx.undo, ...ctx.redo]) {
+        if (origin.id === item.id) Object.assign(origin, {id: undefined, updated: undefined})
+      }
+      ctx.repaint()
+      ctx.saved = await listProjects()
+      ctx.dom.library()
+      ctx.notify('Removed saved copy')
+    })
+  },
+  async downloadProject(state = ctx.snapshot(true)) {
+    if (!(await confirmHairExport(state.look?.groom, undefined, state.attachments?.groom?.id))) return false
+    return ctx.task('Packing project…', async () =>
+      download(await bundle(state), projectFilename(state), 'application/zip'),
+    )
+  },
+  async importDocument(file) {
+    return ctx.task('Importing ' + file.name + '…', async () => {
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const kind = stateType(bytes)
+      if (kind) {
+        if (isRigged(ctx.s)) throw Error(lockMessage)
+        const result = await ctx.importCreatorState(file, bytes, kind)
+        if (
+          !(await ctx.replace(result.state, {
+            id: ctx.saveId,
+            tab: result.tab,
+            sub: kind === 'body' ? 'Params' : 'Sculpt',
+          }))
+        )
+          return false
+        ctx.notify(result.message)
+      } else if (/\.(face|body|bin)$/i.test(file.name))
+        throw Error('Choose a Creator body or face state for the current template.')
+      else if (/\.dna$/i.test(file.name)) {
+        const result = await ctx.importDNA(file, bytes, await saveAsset(bytes, file.name))
+        if (
+          !(await ctx.replace(result.state, {
+            newProject: true,
+            tab: result.tab,
+            sub: result.tab === 'Body' ? 'Params' : 'Shape',
+          }))
+        )
+          return false
+        ctx.notify(result.message)
+      } else {
+        const library = (await engineFor('epic')).library
+        let state
+        if (/\.json$/i.test(file.name)) {
+          const json = JSON.parse(new TextDecoder().decode(bytes))
+          if (json.version === 1 && json.head && !json.preset) return ctx.importPrecision(json)
+        }
+        state = await readProject(bytes, library)
+        if (!(await ctx.replace(state, {newProject: true}))) return false
+        ctx.notify('Opened ' + state.name)
+      }
+      ctx.drawer(null)
+      return true
+    })
+  },
+  async addGarment(slot, file, fit) {
+    if (ctx.s.engine !== 'epic') return ctx.notify('Switch to the MetaHuman body to fit a garment.')
+    file ??= await readFile('.glb')
+    if (!file) return
+    if (!fit) return ctx.chooseGarment(file, slot)
+    if (file.size > 128e6) return ctx.notify('Choose an embedded GLB under 128 MB', true)
+    return ctx.task('Fitting garment…', async () => {
+      const s = ctx.snapshot()
+      s.attachments[slot] = await saveAsset(await file.arrayBuffer(), file.name, {fit})
+      s.look[slot] = 'custom'
+      s.look.clothing = true
+      s.look.shade = 'studio'
+      await ctx.replace(s, {fit: false, tab: 'Clothing', sub: 'Outfit', keep: true})
+      ctx.notify('Fitted ' + file.name)
+    })
+  },
+  removeGarment(slot) {
+    return ctx.task('Removing garment…', async () => {
+      const s = ctx.snapshot()
+      delete s.attachments[slot]
+      s.look[slot] = 'none'
+      await ctx.replace(s, {fit: false, keep: true})
+    })
+  },
+  capture() {
+    return ctx.task('Capturing…', async () =>
+      download(await capture(ctx), slug(ctx.s.name) + '.png', 'image/png', {covered: false}),
+    )
+  },
+  compare(id) {
+    if (id && ctx.dom.references.active) ctx.dom.references.close()
+    return ctx.task(id ? 'Opening comparison…' : 'Closing comparison…', async () => {
+      ctx.motion.stop()
+      ctx.view.stop()
+      if (id) {
+        const state = ctx.snapshot()
+        try {
+          const {model, look, label} = await ctx.compareFrame(id)
+          await ctx.stage.compare(model, look, label)
+          ctx.compareKey = id
+          ctx.comparing = true
+        } finally {
+          ctx.s = state
+          ctx.draw(true, false, true)
+        }
+      } else {
+        ctx.comparing = false
+        await ctx.stage.compare(null)
+      }
+      ctx.crop = 'full'
+      ctx.dom.library()
+      ctx.repaint()
+    })
+  },
+  drawer(kind) {
+    const {root} = ctx.dom
+    if (kind === 'gallery' && !libraryOverlay()) root.classList.toggle('no-library')
+    else if (kind === 'inspector' && innerWidth >= 1024) root.classList.toggle('no-inspector')
+    else {
+      const open = kind && !root.classList.contains('open-' + kind)
+      root.classList.remove('open-gallery', 'open-inspector')
+      if (open) root.classList.add('open-' + kind)
+    }
+    ctx.dom.update()
+  },
+  maximize() {
+    ctx.drawer(null)
+    ctx.dom.root.classList.toggle('maximized')
+    ctx.view.stop()
+    ctx.updateView()
+  },
+  toggleProjection() {
+    ctx.view.stop()
+    const ortho = !ctx.stage.camera.isOrthographicCamera
+    ctx.stage.setProjection(ortho)
+    ctx.s.camera = {...ctx.s.camera, ortho}
+    ctx.inspector.refresh()
+  },
+  shade(v) {
+    ctx.edit(s => (s.look.shade = v), 'commit', {
+      panel: ['Style', 'Clothing', 'Eyes', 'Hair', 'Pose'].includes(ctx.tab),
+    })
+  },
+  setDigitSide(side) {
+    ctx.side = side
+    ctx.panel(true)
+    if (ctx.tab !== 'Hands' || !ctx.isolatedHands) ctx.focus(ctx.tab.toLowerCase())
+  },
+  setPose(id) {
+    ctx.motion.stop(false)
+    const reframePair = ctx.isolatedHands && (id !== ctx.s.pose || ctx.s.poseOffsets || ctx.s.poseGround != null)
+    ctx.edit(
+      s => {
+        if (s.poseOffsets) {
+          s.angles = {}
+          s.translations = {}
+          s.poseOffsets = null
+          delete s.keepRootHeight
+        }
+        delete s.poseGround
+        s.pose = id
+      },
+      'commit',
+      {panel: ctx.tab === 'Pose'},
+    )
+    if (ctx.dom.references.active) {
+      // Resolve the underlying studio camera without moving the board's
+      // independent pan and zoom. It is still used by PNG and project saves.
+      if (reframePair) ctx.view.focus('handPair', 'front', false, ctx.side)
+      return
+    }
+    // A different body pose can move the hands behind the close-up crop.
+    if (reframePair || ['head', 'feet', 'hands'].includes(ctx.crop)) ctx.focus(ctx.crop)
+    else if (ctx.crop === 'full' && ctx.stage.orbit.getDistance() >= 0.9 * ctx.stage.baseDistance) ctx.focus('full')
+  },
+  focus(id, animated = true, eyeSide = ctx.eyeSelection || 'both') {
+    ctx.crop = id
+    ctx.footCloseUp = null
+    const side = id === 'eyes' ? eyeSide : ctx.side
+    if (ctx.dom.references.active) {
+      ctx.dom.references.frameRegion(id, side)
+      animated = false
+    }
+    if (id === 'full' && ctx.comparing) {
+      ctx.view.stop()
+      ctx.stage.frame()
+    } else
+      ctx.view.focus(
+        id,
+        ['head', 'eyes', 'mouth', 'full', 'far', 'handPair'].includes(id)
+          ? 'front'
+          : id === 'feet' || id === 'hands'
+            ? ['Hands', 'Feet'].includes(ctx.tab)
+              ? 'surface'
+              : 'threeQuarter'
+            : null,
+        animated,
+        side,
+      )
+    ctx.updateView()
+  },
+  featureCrop() {
+    if (ctx.tab === 'Animation' && ctx.sub === 'Voice') return 'head'
+    if (ctx.tab === 'Face' && ctx.sub === 'Features') return ctx.featureTool === 'lashes' ? 'eyes' : 'mouth'
+    if (ctx.tab === 'Hair' && ctx.sub === 'Brows & lashes') return 'eyes'
+  },
+  showDental() {
+    const teeth = ctx.tab === 'Style' && ctx.sub === 'Textures' && ctx.textureTeeth === true
+    return (
+      ctx.s.engine === 'epic' &&
+      !ctx.suspendDental &&
+      (teeth || (ctx.featureCrop() === 'mouth' && ctx.teethVisible !== false))
+    )
+  },
+  previewDentalPose() {
+    return ctx.showDental() && ctx.featureCrop() === 'mouth' ? ctx.dentalPose || '' : ''
+  },
+  leaveTextureInspection() {
+    ctx.textureTeeth = false
+  },
+  refreshDental() {
+    if (ctx.showDental() && !dentalReady())
+      return ctx.task('Calibrating the dental preview…', async () => {
+        await loadDental()
+        if (!ctx.showDental()) return
+        ctx.draw()
+        ctx.focus('mouth')
+        ctx.repaint()
+      })
+    const pose = ctx.previewDentalPose()
+    if (ctx.drawnDentalPose !== pose || !!ctx.model?.head?.inspectTeeth !== (ctx.showDental() && !pose)) ctx.draw()
+  },
+  prepareSculpt() {
+    const head = ctx.body.head
+    if (
+      ctx.tab === 'Face' &&
+      ['Sculpt', 'Transform', 'Blend'].includes(ctx.sub) &&
+      head &&
+      (!head.direct || !head.picker)
+    ) {
+      return ctx.task('Preparing Creator landmarks…', async () => {
+        await Promise.all([head.enableCreator(), head.enablePicking()])
+        ctx.panel(true)
+        ctx.repaint()
+      })
+    }
+  },
+  switchTab(id, preserve = false, sub) {
+    ctx.balance?.cancel()
+    if (!validTab(id, ctx.s)) return
+    if (id !== 'Feet' || sub === 'Measure') ctx.footLift.cancel()
+    const lab = isLab(id),
+      leaving = isLab(ctx.tab)
+    if (lab && leaving) preserve = true
+    const resume = leaving && id === 'Body' ? ctx.resumeDynamic : null
+    if (!lab) ctx.resumeDynamic = null
+    else if (!leaving) ctx.resumeDynamic = ctx.motion.dynamic && !ctx.motion.clothing ? ctx.motion.time : null
+    if (ctx.tab === 'Animation' && ctx.sub === 'Voice' && id !== 'Animation') ctx.motion.stop()
+    if (ctx.motion.dynamic) {
+      if (id !== (ctx.motion.clothing ? 'Clothing' : 'Body')) ctx.motion.stop()
+    } else if (!lab && (id !== 'Pose' || (ctx.tab === 'Body' && ctx.motion.active) || leaving)) ctx.motion.stop()
+    ctx.dom.showTool()
+    if (id !== 'Face' && ctx.tab === 'Face' && ctx.sub === 'Features') ctx.teethVisible = true
+    ctx.tabs[ctx.tab] = ctx.sub
+    // Following a control can cross tool tabs without replacing the
+    // reference photos being used to inspect that very control.
+    ctx.dom.preview.toolChanged(preserve)
+    ctx.tab = id
+    ctx.sub = sub || ctx.tabs[id] || pages(ctx)[id][0]
+    if (ctx.tab !== 'Style' || ctx.sub !== 'Textures') ctx.leaveTextureInspection()
+    if (leaving || lab) ctx.dynamics.enter()
+    ctx.adding = false
+    ctx.guides.hover(null)
+    ctx.refreshDental()
+    ctx.dom.tabsUI()
+    ctx.panel()
+    ctx.repaint()
+    ctx.prepareSculpt()
+    if (resume != null) ctx.motion.startRoutine(resume)
+    // Adjusting the skin or studio lighting should keep the same framing
+    // as the fingers. Explicit camera and focus controls still reframe.
+    if (ctx.isolatedHands && (id === 'Hands' || id === 'Style')) return
+    if (!preserve)
+      ctx.focus(ctx.featureCrop() || (id === 'Style' && ['Skin', 'Makeup'].includes(ctx.sub) ? 'head' : cropFor(id)))
+  },
+  switchSub(id) {
+    if (id === 'Measure') ctx.footLift.cancel()
+    ctx.balance?.cancel()
+    ctx.dom.preview.toolChanged()
+    if (!ctx.motion.dynamic && id !== 'Motion' && !isLab(ctx.tab)) ctx.motion.stop()
+    if (ctx.tab === 'Face' && ctx.sub === 'Features' && id !== 'Features') ctx.teethVisible = true
+    ctx.sub = id
+    ctx.tabs[ctx.tab] = id
+    if (isLab(ctx.tab)) ctx.dynamics.enter()
+    ctx.adding = false
+    ctx.guides.hover(null)
+    if (ctx.tab !== 'Style' || ctx.sub !== 'Textures') ctx.leaveTextureInspection()
+    ctx.refreshDental()
+    ctx.panel()
+    ctx.repaint()
+    ctx.prepareSculpt()
+    if (ctx.featureCrop()) return ctx.focus(ctx.featureCrop())
+    if (ctx.crop === 'mouth' && ctx.tab === 'Face') ctx.focus('head')
+    if (ctx.tab === 'Hair' || (ctx.tab === 'Style' && !ctx.isolatedHands && ['Skin', 'Makeup'].includes(ctx.sub)))
+      ctx.focus('head')
+  },
+  selectJoint(id, end = null) {
+    if (id) ctx.motion.stop()
+    if (ctx.joint !== id || ctx.boneEnd !== end) ctx.poseAxes = false
+    ctx.joint = id
+    ctx.boneEnd = end
+    if (id) ctx.poseBones = true
+    ctx.inspector.select(id ? jointProperties(ctx, id, end) : null)
+    ctx.repaint()
+  },
+  markerList() {
+    return ctx.sub === 'Sculpt' ? ctx.body.head.markers(ctx.s.head) : ctx.body.head.gizmos
+  },
+  markerLimits(mark, field, i, sculpt = ctx.sub === 'Sculpt') {
+    const rot = field === 'rotation'
+    if (ctx.s.head.symmetry && mark.id === mark.mirror && ((!rot && i === 0) || (rot && i !== 0))) return [0, 0]
+    if (sculpt) return [-38, 38]
+    if (ctx.s.head.bounds === false) return rot ? [-90, 90] : [-60, 60]
+    const l = ctx.body.head.transformInfo(ctx.s.head, mark.id) || mark.limits
+    return rot ? [l.minRotation[i], l.maxRotation[i]] : [l.min[i], l.max[i]]
+  },
+  selectMarker(id, orient) {
+    ctx.marker = id
+    ctx.globalBlend = id === 'global'
+    ctx.inspector.select(markerProperties(ctx, id))
+    if (orient && /back|occip/i.test(id)) ctx.view.orient('back')
+    ctx.panel(true)
+    ctx.repaint()
+  },
+  changeLandmark(vertex, add) {
+    if (ctx.loading || ctx.tab !== 'Face' || ctx.sub !== 'Sculpt' || isRigged(ctx.s)) return
+    ctx.adding = false
+    ctx.edit(s => ctx.body.head.writeLayout(s.head, vertex, add), 'commit', {panel: true})
+    const mark = add && ctx.markerList().find(x => x.vertex === vertex)
+    if (mark) ctx.selectMarker(mark.id, false)
+  },
+  toggleMarkerPin(id) {
+    ctx.edit(
+      s => {
+        const a = s.head.pins,
+          p = a.indexOf(id)
+        if (p < 0) a.push(id)
+        else a.splice(p, 1)
+      },
+      'commit',
+      {panel: true},
+    )
+  },
+  setMarker(s, mark, field, value, soft = false, sculpt = ctx.sub === 'Sculpt') {
+    const h = s.head
+    if (sculpt) return ctx.body.head.stroke(h, ctx.pending.s.head, mark, value)
+    ctx.body.head.editRegion(h, ctx.pending.s.head, mark, field, value, soft)
+  },
+  convertFixed() {
+    return ctx.task('Converting fixed body…', async () => {
+      const {convertFixed} = await import('./conform-dialog.js')
+      await convertFixed(ctx)
+    })
+  },
+  resetParametricBody() {
+    return ctx.task('Restoring Creator body…', async () => {
+      const state = ctx.snapshot(),
+        neutral = project('neutral')
+      for (const field of [
+        'preset',
+        'scale',
+        'prior',
+        'targets',
+        'solved',
+        'parametric',
+        'bodyDelta',
+        'sourceRaw',
+        'blend',
+        'layers',
+        'clean',
+        'custom',
+        'detail',
+      ])
+        state[field] = neutral[field]
+      delete state.attachments.body
+      await ctx.replace(state, {keep: true, fit: true, id: ctx.saveId})
+      ctx.notify('Neutral body restored. Undo brings back the previous shape.')
+    })
+  },
+  changeLayers(write, keep = true) {
+    return ctx.task('Loading blend sources…', async () => {
+      const state = ctx.snapshot()
+      const before = state.layers.slice(),
+        last = before.at(-1)
+      write(state.layers, state)
+      const removed = before.find(layer => !state.layers.includes(layer))
+      if (removed?.pair && state.head.appliedBlends)
+        state.head.appliedBlends = state.head.appliedBlends.filter(step => step.pair !== removed.pair)
+      if (removed?.sources.some(v => v.weight > 0)) {
+        if (removed === last && removed.pins && !Object.keys(state.targets).length) {
+          state.targets = {...removed.pins}
+          state.solved = removed.anchor ?? null
+        } else state.solved = null
+      }
+      await ctx.replace(state, {fit: false, keep, id: ctx.saveId})
+    })
+  },
+  bakeBlend() {
+    if (ctx.s.engine === 'momentum') {
+      const values = {...ctx.model.values}
+      ctx.edit(
+        s => {
+          s.targets = values
+          s.blend.amount = 0
+        },
+        'commit',
+        {panel: true},
+      )
+    } else if (ctx.s.layers.length)
+      ctx.changeLayers(list => {
+        list.at(-1).sealed = true
+      })
+    else
+      ctx.edit(
+        s => {
+          s.sourceRaw = Array.from(ctx.model.raw)
+          s.prior = null
+          s.blend.amount = 0
+          s.solved = null
+        },
+        'commit',
+        {measure: true, panel: true, resetFit: true},
+      )
+  },
+  resetPart(all = false) {
+    if (ctx.hairPreview) return ctx.notify('Apply or leave the hairstyle preview before resetting.')
+    const tab = ctx.tab,
+      base = ctx.origin.state
+    const label = all ? 'Project' : tab === 'Hair' ? ctx.sub : tab
+    return ctx.task('Resetting ' + label + '…', async () => {
+      const current = ctx.snapshot()
+      const state = all ? clone(base) : restoreTab(clone(current), base, tab, ctx.sub, ctx.body.head)
+      if (JSON.stringify(current) === JSON.stringify(state))
+        return ctx.notify(label + ' already matches the ' + ctx.resetLabel)
+      if (
+        !(await ctx.replace(state, {
+          id: ctx.saveId,
+          fit: false,
+          keep: true,
+          restore: true,
+          resetFace: all || tab === 'Face',
+        }))
+      )
+        return
+      ctx.notify(label + ' restored to ' + ctx.resetLabel + ' · Undo to bring back edits')
+    })
+  },
+}
+ctx.footLift = footLift(ctx)
+ctx.eyes = eyePlayback(
+  () => ctx.stage.renderer.domElement,
+  sample => {
+    if (!ctx.stage || (ctx.loading && sample) || ctx.motion?.active || ctx.model?.head?.inspectTeeth) return
+    if (ctx.stage.figure.animateEyes(sample, ctx.s.head)) {
+      ctx.stage.renderer.shadowMap.needsUpdate = true
+      ctx.stage.render()
+    }
+  },
+)
+ctx.clothing = clothingWorkspace(ctx)
+ctx.dynamics = dynamics(ctx)
+ctx.motion = motionPlayback(ctx)
+bindRuntime(ctx)
+function refreshAccessories() {
+  if (ctx.tab === 'Clothing' && ctx.sub === 'Library') ctx.panel(true)
+}
+window.addEventListener('humanoit-accessories-changed', refreshAccessories)
+window.addEventListener('humanoit-library-installed', () => {
+  if (ctx.tab === 'Face' || ctx.tab === 'Hair') ctx.panel(true)
+  else refreshAccessories()
+})
+bindDialogs(ctx)
+ctx.files = projectWorkspace(ctx)
+// The upstream in-tab MCP pairing is gone; exh drives the editor instead.
+ctx.assistant = {enabled: false, status: 'Off', changes: new EventTarget(), disable() {}}
+export async function start(choice) {
+  const loading = $('#loading')
+  const progress = $('progress', loading)
+  const hint = $('[role="status"]', loading)
+  function advance(value, message) {
+    progress.value = value
+    if (hint.textContent !== message) hint.textContent = message
+  }
+  try {
+    ctx.saved = await listProjects().catch(() => [])
+    const workspace = choice || (requestedFile ? {file: requestedFile} : previousWorkspace())
+    const record = workspace?.id
+      ? ctx.saved.find(row => row.id === workspace.id)
+      : workspace
+        ? null
+        : lastSavedProject(ctx.saved)
+    const prev = record?.state
+    let origin
+    const key = params.get('source') === 'creator' ? 'neutral' : params.get('preset') || choice?.preset || preview?.key
+    const engine =
+      (params.get('engine') || choice?.engine || preview?.engine || (!key && (workspace?.engine || prev?.engine))) ===
+      'momentum'
+        ? 'momentum'
+        : 'epic'
+    // Engine progress ends before the project, materials and viewport are ready.
+    const data = await engineFor(engine, f =>
+      advance(Math.round(5 + 70 * f), f > 0.59 ? 'Preparing face and rig…' : 'Reading body model…'),
+    )
+    advance(80, 'Opening project…')
+    const restoreWorkspace = !key && !params.has('engine')
+    const draft = restoreWorkspace && workspace?.draft ? workspace : null
+    // Older draft selections only stored the preset and engine.
+    const fresh = choice?.fresh || (draft && draft.fresh !== false)
+    let state = stateFor(key || draft?.preset, engine, data.library),
+      warning
+    const skin = params.get('skin') ?? preview?.skin
+    if (key && Object.hasOwn(skinLibrary, skin)) state.look.skinLibrary = skin
+    params.delete('skin')
+    if (fresh) state.name = draft?.name || 'Untitled'
+    // A study is a new, editable starter scene. File and saved-project
+    // links retain their own identity, gesture, optics and lighting.
+    const study =
+      engine === 'epic' &&
+      key === 'asian' &&
+      !choice &&
+      !requestedFile &&
+      (params.has('preset') ? params.get('study') : preview?.study) === 'crossed-hands'
+    if (study) crossedHands(state)
+    params.delete('study')
+    if (workspace?.id && !record) warning = 'This browser save is no longer available.'
+    if (choice?.external) {
+      try {
+        if (choice.external.size > 256e6) throw Error('Choose a file under 256 MB.')
+        state = await readProject(new Uint8Array(await choice.external.arrayBuffer()), data.library)
+      } catch (e) {
+        warning = e.message
+      }
+    }
+    if (restoreWorkspace && workspace?.file) {
+      try {
+        const opened = await readWorkspaceProject(workspace.file, data.library)
+        state = opened.state
+        origin = opened.origin
+        origin.updated ??= workspace.updated
+      } catch {
+        warning = 'Could not reopen ' + workspace.file + '. Open a project from the project menu.'
+      }
+    }
+    if (!key && !params.has('engine') && prev) {
+      try {
+        state = normalizeProject(prev, data.library)
+        origin = resetPoint(state, record)
+      } catch {
+        warning = 'Could not reopen the saved project. Its stored copy was retained.'
+      }
+    }
+    const fitMode =
+      params.get('fit') || (params.get('source') === 'creator' ? 'creator' : !params.has('preset') && preview?.fitMode)
+    if (engine === 'epic' && key && ['creator', 'stable'].includes(fitMode) && !isRigged(state)) {
+      state.ranges.creatorFit = fitMode === 'creator'
+    }
+    params.delete('fit')
+    if (params.get('source') === 'creator') {
+      state.pose = 'a'
+      state.camera = creatorCamera(data.root.native?.camera ?? undefined)
+      state.look.quality = qualitySet()
+    }
+    if (profileNames.includes(params.get('quality'))) state.look.quality = qualitySet(params.get('quality'))
+    params.delete('quality')
+    params.delete('sequences')
+    if (params.has('slots')) {
+      ctx.materialPage = true
+      ctx.materialKey = params.get('slots')
+      params.delete('slots')
+    }
+    if (params.get('eyeSurfaces') === 'creator' && params.has('preset') && engine === 'epic') {
+      const {addEyeSurfaces} = await import('./material-panel.js')
+      addEyeSurfaces(state)
+      ctx.materialPage = true
+      ctx.materialKey ??= 'EyeShell'
+    }
+    params.delete('eyeSurfaces')
+    const pose = params.get('pose')
+    if (pose && Object.hasOwn(data.root.poses, pose)) {
+      if (study && pose !== state.pose) delete state.viewpoint
+      state.pose = pose
+    }
+    if (params.get('sculpt') === 'off') state.custom = false
+    if (engine === 'epic' && params.has('eyes') && eyePresets[Number(params.get('eyes')) - 1]) {
+      state.look.creatorEyes = checkedPair(eyePresets[Number(params.get('eyes')) - 1])
+      state.look.eyeSource = 'creator'
+      state.look.shade = 'studio'
+      params.delete('eyes')
+    }
+    params.delete('expression')
+    params.delete('wm')
+    ctx.s = state
+    advance(85, 'Preparing viewport…')
+    // Keep the loader mounted outside the shell while it replaces the preview.
+    document.body.append(loading)
+    ctx.dom = shell(ctx)
+    ctx.dom.root.inert = true
+    // Legacy Studio links open the library without fitting a demo cut.
+    ctx.openHairGenerator = engine === 'epic' && params.get('tab') === 'Hair' && params.get('tool') === 'Generate'
+    const oldHair =
+      engine === 'epic' &&
+      ((params.get('tab') === 'Style' && params.get('tool') === 'Hair') || params.get('hair') === 'studio')
+    const oldEyes = engine === 'epic' && params.get('tab') === 'Style' && params.get('tool') === 'Eyes'
+    const oldClothing = params.get('tab') === 'Style' && params.get('tool') === 'Clothing'
+    const page = oldHair
+      ? {tab: 'Hair'}
+      : oldEyes
+        ? {tab: 'Eyes', sub: 'Iris'}
+        : oldClothing
+          ? {tab: 'Clothing'}
+          : {tab: params.get('tab') || (study ? 'Hands' : null), sub: params.get('tool')}
+    try {
+      await ctx.setup(state, {origin, fresh, ...page})
+    } catch (e) {
+      console.error(e)
+      warning = 'Project unavailable. Open a saved project or import a bundled copy.'
+      await ctx.setup(stateFor(undefined, 'epic'))
+    }
+    advance(95, 'Finishing setup…')
+    if (params.has('view')) ctx.view.orient(params.get('view'), false)
+    const compare = params.get('compare')
+    if (compare && ctx.presetChoices().some(a => a[0] === compare)) await ctx.compare(compare)
+    if (params.has('ranges') && ctx.s.engine === 'epic') {
+      ctx.showRanges = true
+      ctx.showEnds = true
+      ctx.panel()
+      if (params.get('ranges') === 'report') rangeDialog(ctx)
+    }
+    if (params.get('focus') === 'ring' && ctx.tab === 'Dynamics' && ctx.sub === 'Ring') {
+      ctx.focus('legs', false)
+      ctx.view.orient('front', false)
+      ctx.view.rotate(0, 16)
+      ctx.dynamics.focusRing()
+    } else if (params.has('focus')) ctx.focus(params.get('focus'), false)
+    else if (ctx.tab === 'Eyes' && ctx.crop !== 'eyes') ctx.focus('eyes', false)
+    if (params.get('balance') === 'guides') {
+      ctx.balance?.open()
+      params.delete('balance')
+    }
+    if (ctx.gluteTab === 'shape') {
+      const glutes = document.querySelector('[data-region=glutes]')
+      if (glutes) {
+        glutes.closest('details').open = true
+        glutes.closest('details').scrollIntoView({block: 'start'})
+      }
+    }
+    if (ctx.s.engine === 'epic') {
+      ctx.eyes.set(params.get('motion'))
+      if (params.has('clip')) {
+        const clip = params.get('clip')
+        if (!isLab(ctx.tab))
+          ctx.switchTab(clip === 'Dance' ? 'Animation' : 'Pose', true, clip === 'Dance' ? 'Library' : 'Motion')
+        await ctx.motion.start(clip, params.has('time') ? 0 : 1, Number(params.get('time')) || 0)
+        params.delete('clip')
+        params.delete('time')
+      } else if (params.get('dynamic') === '1') await ctx.motion.startRoutine(0, {automatic: true})
+      else if (!warning && !params.has('dynamic') && !params.has('motion') && !params.has('compare'))
+        ctx.motion.restoreRoutine()
+      params.delete('dynamic')
+    }
+    const custom = params.get('import') === 'custom',
+      example = ['camera', 'head'].includes(params.get('example'))
+        ? params.get('example')
+        : params.get('example') === '1'
+    if (custom) {
+      params.delete('import')
+      params.delete('example')
+    }
+    const linked = !warning && key === ctx.s.preset && (params.has('preset') || preview)
+    for (const key of [
+      'preset',
+      'source',
+      'engine',
+      'tab',
+      'tool',
+      'pose',
+      'compare',
+      'view',
+      'ranges',
+      'focus',
+      'hair',
+      'cut',
+      'sculpt',
+      'chest',
+      'hips',
+    ])
+      params.delete(key)
+    const linkedPreset = {key, engine, fitMode, skin: state.look.skinLibrary}
+    if (study) linkedPreset.study = 'crossed-hands'
+    history.replaceState(
+      linked ? {presetPreview: linkedPreset} : restoreWorkspace && workspace && !choice ? {workspace} : null,
+      '',
+      location.pathname + (params.size ? '?' + params : '') + location.hash,
+    )
+    ctx.files.mark()
+    if (!warning && (choice || requestedFile)) ctx.files.remember()
+    ctx.events()
+    if (warning && (choice || requestedFile) && !custom) ctx.files.show(true)
+    if (warning) ctx.notify(warning, true)
+    if (import.meta.env.MODE !== 'web' && (import.meta.env.DEV || params.has('qa'))) window.exh = ctx
+    ctx.dom.root.inert = false
+    loading.remove()
+    document.documentElement.dataset.ready = 'true'
+    if (custom) ctx.customMesh(null, example).catch(e => ctx.notify(e.message, true))
+  } catch (err) {
+    console.error(err)
+    loading.replaceChildren(
+      h('h2', '', 'The studio could not open'),
+      span('', err.message),
+      button('Retry', () => location.reload(), 'RefreshCw', 'primary'),
+    )
+  }
+}

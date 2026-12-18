@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mapSize as N,unpackFaceMap,packFaceMap} from '../../src/skin/face-map.js'
+import {mapSize as N,unpackFaceMap,packFaceMap} from '../../src/skin/face-map.ts'
 import {transfer,confidence,location} from '../../src/app/appearance/transfer.js'
-import {normalizeProject} from '../../src/app/storage.js'
-import {project} from '../../src/app/models.js'
-import {complexionUniforms} from '../../src/portrait/complexion.js'
-import {skinMaterial} from '../../src/skin/material.js'
-import {lashSettings} from '../../src/portrait/head-properties.js'
-import {checkedMakeup} from '../../src/portrait/makeup.js'
+import {normalizeProject} from '../../src/app/storage.ts'
+import {project} from '../../src/app/models.ts'
+import {complexionUniforms} from '../../src/portrait/complexion.ts'
+import {skinMaterial} from '../../src/skin/material.ts'
+import {lashSettings} from '../../src/portrait/head-properties.ts'
+import {checkedMakeup} from '../../src/portrait/makeup.ts'
 
 test('local contrast preserves pigment location and rejects a broad light gradient',()=>{
   const atlas=Array.from({length:N*N},(_,i)=>{

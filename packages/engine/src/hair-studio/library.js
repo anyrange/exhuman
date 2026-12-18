@@ -1,13 +1,13 @@
-import {listHairstyles,saveHairstyle,removeHairstyle,saveAsset,listRecentHairstyles,removeRecentHairstyle,saveRecentHairstyle} from '../app/storage.js'
-import {attr,h,div,span,info,button,tool,titleRow,pressed,icon} from '../app/ui.js'
-import {validHairstyle,hairstyleLimit} from '../platform/hairstyles.js'
-import {settings,validateGroom} from './curves.js'
-import {installedGrooms} from './epic-grooms.js'
-import {hairThumbnail} from './mannequin.js'
+import {listHairstyles,saveHairstyle,removeHairstyle,saveAsset,listRecentHairstyles,removeRecentHairstyle,saveRecentHairstyle} from '../app/storage.ts'
+import {attr,h,div,span,info,button,tool,titleRow,pressed,icon} from '../app/ui.ts'
+import {validHairstyle,hairstyleLimit} from '../platform/hairstyles.ts'
+import {settings,validateGroom} from './curves.ts'
+import {installedGrooms} from './epic-grooms.ts'
+import {hairThumbnail} from './mannequin.ts'
 import {hairPackages,installed,readLibraryFile} from '../content/character-library.js'
 
 async function readHairBytes(name,bytes){
-  const {readStyle}=await import('./bake.js')
+  const {readStyle}=await import('./bake.ts')
   // readStyle wraps an ArrayBuffer without copying and validates the solved
   // wig. Preserve the exact range if an adapter returned a partial view.
   const source=bytes instanceof Uint8Array&&bytes.byteLength===bytes.buffer.byteLength?bytes.buffer:bytes

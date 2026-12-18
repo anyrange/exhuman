@@ -1,5 +1,5 @@
 import {Euler,Quaternion,Vector3} from 'three'
-import {HEAD} from '../../head/archive.js'
+import {HEAD} from '../../head/archive.ts'
 import {sliders,step,folded} from './fit.js'
 import {skinSamples,point} from './surface.js'
 

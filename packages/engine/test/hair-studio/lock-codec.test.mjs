@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {packLockMotion,unpackLockMotion,lockMotionLength} from '../../src/hair-studio/locks/codec.js'
+import {packLockMotion,unpackLockMotion,lockMotionLength} from '../../src/hair-studio/locks/codec.ts'
 
 const width=24*4
 function accurate(motion,decoded){

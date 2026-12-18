@@ -1,7 +1,7 @@
 import {Vector3} from 'three'
 import {createPortraitSampler,evaluatePortrait} from '../app/auto-align/portrait-sampler.js'
 import {cameraForReference} from '../app/reference-camera.js'
-import {cameraDefaults} from '../app/reference-data.js'
+import {cameraDefaults} from '../app/reference-data.ts'
 
 const width=640,height=396,ratio=width/height
 const degrees=180/Math.PI

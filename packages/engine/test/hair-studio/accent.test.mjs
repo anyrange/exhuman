@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {settings,style,validateGroom,accentMask,N,stride} from '../../src/hair-studio/curves.js'
-import {strands} from '../../src/hair-studio/render.js'
+import {settings,style,validateGroom,accentMask,N,stride} from '../../src/hair-studio/curves.ts'
+import {strands} from '../../src/hair-studio/render.ts'
 const put=(op,id,w)=>({op,t:.5,delta:[0,0,0],hits:[[id,w]]})
 const defaults={...settings('bob'),density:4}
 const painted={...defaults,edits:[put('Tint',1,.5),put('Tint',1,.5),put('Untint',1,.5),put('Tint',0,1)],accent:'#cf4817'}

@@ -1,9 +1,9 @@
 import * as T from 'three'
-import {N,guides,style,accentMask} from './curves.js'
+import {N,guides,style,accentMask} from './curves.ts'
 import {scissors} from './scissors.js'
 import {hairLayer,projectLocks,pickLocks,lockSweep} from './lock-picker.js'
 import {rootLine} from './root-line.js'
-import {fiberKey} from './trim.js'
+import {fiberKey} from './trim.ts'
 
 // First intersection from root to tip with the circular end of the stroke.
 function disk(x,y,dx,dy,r){

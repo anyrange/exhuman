@@ -1,10 +1,10 @@
 // @needs-assets
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readEpic} from '../../src/epic/archive.js'
-import {createNativeBody} from '../../src/epic/native.js'
-import {solveDesign} from '../../src/epic/design.js'
-import {asianPreset} from '../../src/survey/asian.js'
+import {readEpic} from '../../src/epic/archive.ts'
+import {createNativeBody} from '../../src/epic/native.ts'
+import {solveDesign} from '../../src/epic/design.ts'
+import {asianPreset} from '../../src/survey/asian.ts'
 
 const data=await readEpic()
 const presets={asian:asianPreset}
@@ -34,7 +34,7 @@ test('the worker retains the gesture after each transferred buffer and keeps sta
   let response
   globalThis.self={postMessage:(result,transfer)=>{response=structuredClone(result,{transfer})}}
   t.after(()=>{delete globalThis.self})
-  await import('../../src/epic/measurement-worker.js')
+  await import('../../src/epic/measurement-worker.ts')
   async function request(data){
     response=undefined
     await self.onmessage({data})

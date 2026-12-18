@@ -1,10 +1,10 @@
-import {names} from './studio-presets.js'
-import {athleticKey} from '../epic/definition.js'
-import {blendSources} from '../head/operations.js'
-import {readStroke} from '../head/strokes.js'
-import {isRigged} from '../rig/schema.js'
+import {names} from './studio-presets.ts'
+import {athleticKey} from '../epic/definition.ts'
+import {blendSources} from '../head/operations.ts'
+import {readStroke} from '../head/strokes.ts'
+import {isRigged} from '../rig/schema.ts'
 import {propertyNumber,propertyReadout} from './inspector.js'
-import {div,fmt,info,titleRow,toggle} from './ui.js'
+import {div,fmt,info,titleRow,toggle} from './ui.ts'
 
 export function blendProperties(key,title,read){
   return {key,title,icon:'Blend',render(watch){

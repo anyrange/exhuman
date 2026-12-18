@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Quaternion,Vector3} from 'three'
-import {createFolds} from '../../src/extremities/folds.js'
-import {toes} from '../../src/extremities/controls.js'
+import {createFolds} from '../../src/extremities/folds.ts'
+import {toes} from '../../src/extremities/controls.ts'
 
 // An isolated plantar triangle, optionally facing a second wall of skin.
 // The local hinge extends along X, with transverse width along Z.

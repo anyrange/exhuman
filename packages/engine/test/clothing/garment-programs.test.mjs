@@ -4,13 +4,13 @@ import test from 'node:test'
 import {BackSide,PerspectiveCamera,Scene,ShaderLib} from 'three'
 
 const hooks=registerHooks({load(url,ctx,next){
-  if(url.endsWith('/epic/tables.js'))return {format:'module',shortCircuit:true,
+  if(url.endsWith('/epic/tables.ts'))return {format:'module',shortCircuit:true,
     source:"export default {textiles:['Addons/textiles/fleece.png']}"}
   return next(url,ctx)
 }})
-const {createGarmentPrograms}=await import('../../src/clothing/garment-programs.js')
-const {addGarmentPreset}=await import('../../src/clothing/atelier.js')
-const {createGarmentMaterial}=await import('../../src/clothing/shader.js')
+const {createGarmentPrograms}=await import('../../src/clothing/garment-programs.ts')
+const {addGarmentPreset}=await import('../../src/clothing/atelier.ts')
+const {createGarmentMaterial}=await import('../../src/clothing/shader.ts')
 hooks.deregister()
 
 function studio(){

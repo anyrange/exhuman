@@ -9,7 +9,8 @@
     "dev": "vp dev --mode backend",
     "build": "vp build",
     "test": "node test/support/run.mjs",
-    "test:public": "node test/support/run.mjs --assets=none"
+    "test:public": "node test/support/run.mjs --assets=none",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
@@ -33,6 +34,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@types/three": "0.181.0",
     "esbuild": "catalog:",
     "playwright-core": "catalog:",
     "vite": "catalog:",

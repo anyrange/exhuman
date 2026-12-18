@@ -1,6 +1,6 @@
-import epicTables from '../epic/tables.js'
+import epicTables from '../epic/tables.ts'
 const catalog=epicTables['motion/sequence-index.json']
-import {loadClip} from './clip.js'
+import {loadClip} from './clip.ts'
 export const sequenceCatalog=catalog
 export const templateIds=Object.keys(catalog)
 export const playRate={min:.05,max:10,default:1}

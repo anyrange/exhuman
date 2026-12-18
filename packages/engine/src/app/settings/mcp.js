@@ -1,6 +1,6 @@
-import {web} from '../../platform/host.js'
-import {currentCompanion,ensureCompanion} from '../../platform/companion.js'
-import {attr,button,div,h,info,span,toggle} from '../ui.js'
+import {web} from '../../platform/host.ts'
+import {currentCompanion,ensureCompanion} from '../../platform/companion.ts'
+import {attr,button,div,h,info,span,toggle} from '../ui.ts'
 
 export function mcpPage(session){
   const status=attr(span('mcp-status'),{role:'status'})

@@ -1,6 +1,6 @@
 import {faceControls} from './controls.js'
 import {register} from './geometry.js'
-import {cameraDefaults} from '../reference-data.js'
+import {cameraDefaults} from '../reference-data.ts'
 import {solve} from './solve.js'
 
 // Similarity fit at a prescribed roll. The centroid follows the moving

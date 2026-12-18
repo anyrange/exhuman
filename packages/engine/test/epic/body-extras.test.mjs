@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {bodyExtras} from '../../src/epic/body-extras.js'
+import {bodyExtras} from '../../src/epic/body-extras.ts'
 
 // A triangle, a pair of core joints, a twist helper and a surface anchor.
 const api=bodyExtras({

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import {getEventListeners} from 'node:events'
 import test from 'node:test'
 import {Group} from 'three'
-import {stride} from '../../src/hair-studio/curves.js'
-import {lockInput,lockSession} from '../../src/hair-studio/locks/session.js'
+import {stride} from '../../src/hair-studio/curves.ts'
+import {lockInput,lockSession} from '../../src/hair-studio/locks/session.ts'
 
 function fit(cut='bob'){
   return {

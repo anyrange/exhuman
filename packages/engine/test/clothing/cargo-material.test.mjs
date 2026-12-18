@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ShaderLib} from 'three'
-import {addGarmentPreset} from '../../src/clothing/atelier.js'
-import {createGarmentMaterial} from '../../src/clothing/shader.js'
+import {addGarmentPreset} from '../../src/clothing/atelier.ts'
+import {createGarmentMaterial} from '../../src/clothing/shader.ts'
 
 test('cargo textiles share one program while keeping distinct wear patterns',()=>{
   const item=addGarmentPreset({look:{}},'cargo')

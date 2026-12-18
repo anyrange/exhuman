@@ -1,5 +1,5 @@
-import {attr,button,div,h,info,span,toggle} from '../ui.js'
-import {currentCompanion,ensureCompanion} from '../../platform/companion.js'
+import {attr,button,div,h,info,span,toggle} from '../ui.ts'
+import {currentCompanion,ensureCompanion} from '../../platform/companion.ts'
 import {hairSetup} from '../../hair-studio/setup.js'
 import {projectStore} from '../project-catalog.js'
 

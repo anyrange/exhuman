@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {resolveAsset} from '../../../setup/epic-paths.mjs'
-import {clips,readClip} from '../../src/motion/clip.js'
+import {clips,readClip} from '../../src/motion/clip.ts'
 import {faceCSV,faceCSVTemplate,sequenceCatalog,sequencePair,sequenceInfo,templateIds} from '../../src/motion/sequences.js'
 
 const get=async id=>readClip(id,await readFile(resolveAsset('public/motion/'+id+'.fmo')))

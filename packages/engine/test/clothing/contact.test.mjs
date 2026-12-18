@@ -2,13 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {rig} from '../support/shape.mjs'
-import {calculate,project} from '../../src/app/models.js'
-import {applyPetiteFit} from '../../src/survey/petite-fit.js'
-import {createDynamics} from '../../src/dynamics/engine.js'
-import {createGarment} from '../../src/clothing/wardrobe.js'
-import {meshPattern} from '../../src/clothing/pattern.js'
+import {calculate,project} from '../../src/app/models.ts'
+import {applyPetiteFit} from '../../src/survey/petite-fit.ts'
+import {createDynamics} from '../../src/dynamics/engine.ts'
+import {createGarment} from '../../src/clothing/wardrobe.ts'
+import {meshPattern} from '../../src/clothing/pattern.ts'
 import {bandEdge,bandCoordinate,hasPressure,garmentContacts,prepareContacts,createWaistContact,
-  indentation,legacyCuff,hasContacts,contactSignature,fittedBandKeys} from '../../src/clothing/contact.js'
+  indentation,legacyCuff,hasContacts,contactSignature,fittedBandKeys} from '../../src/clothing/contact.ts'
 
 const body=await rig(),state=applyPetiteFit(project('asian')),model=calculate(body,state)
 assert.equal(state.pose,'asianFitted')
@@ -207,7 +207,7 @@ test('Dynamics pressure map projects elastic load only on the contacting side',(
 })
 
 test('Exposed skin rises inside an actual stocking run and settles while the knit lifts',async()=>{
-  const {createFitted}=await import('../../src/clothing/fitted.js')
+  const {createFitted}=await import('../../src/clothing/fitted.ts')
   const engine=createDynamics(body,model),item=createGarment('stocking')
   item.regions.band.contact.enabled=false
   const shell=createFitted(body,item)

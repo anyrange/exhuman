@@ -1,8 +1,8 @@
-import {attr,button,choose,div,h,info,select,span} from '../app/ui.js'
-import {accessoryFormat,back,blankAccessory} from '../content/accessories.js'
+import {attr,button,choose,div,h,info,select,span} from '../app/ui.ts'
+import {accessoryFormat,back,blankAccessory} from '../content/accessories.ts'
 import {browserAccessories} from '../content/accessory-library.js'
-import {digitLabel,digitNames} from '../extremities/measure.js'
-import {jewelryPattern} from './jewelry-design.js'
+import {digitLabel,digitNames} from '../extremities/measure.ts'
+import {jewelryPattern} from './jewelry-design.ts'
 
 // Unroll the entire circumference. Both edges meet behind the wearer.
 function draw(canvas,design,draft,width){

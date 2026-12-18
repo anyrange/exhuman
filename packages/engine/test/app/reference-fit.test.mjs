@@ -1,13 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {bodyControls,poseControls} from '../../src/app/auto-align/controls.js'
-import {estimated,pinned,forgetEstimate} from '../../src/app/fit-targets.js'
+import {estimated,pinned,forgetEstimate} from '../../src/app/fit-targets.ts'
 import {profileControls} from '../../src/app/auto-align/fit-profile.js'
 import {edgeSamples,probeEdges} from '../../src/app/auto-align/outline.js'
-import {profileField} from '../../src/survey/profile.js'
-import {normalizeProject,bundle,readProject} from '../../src/app/storage.js'
-import {applyParts} from '../../src/app/preset-parts.js'
-import {project} from '../../src/app/models.js'
+import {profileField} from '../../src/survey/profile.ts'
+import {normalizeProject,bundle,readProject} from '../../src/app/storage.ts'
+import {applyParts} from '../../src/app/preset-parts.ts'
+import {project} from '../../src/app/models.ts'
 import {improvesOutline} from '../../src/app/auto-align/silhouette.js'
 
 test('out-of-range measurement can return toward its bounds without jumping and survives refit',async()=>{

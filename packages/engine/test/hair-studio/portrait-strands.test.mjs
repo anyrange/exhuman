@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
-import {N,stride} from '../../src/hair-studio/curves.js'
-import {buildFrames} from '../../src/hair-studio/locks/frames.js'
-import {portraitStrands} from '../../src/hair-studio/locks/portrait-strands.js'
-import {blockSize,blocksPerFiber,resolution,viewDirections} from '../../src/hair-studio/locks/view-bins.js'
+import {N,stride} from '../../src/hair-studio/curves.ts'
+import {buildFrames} from '../../src/hair-studio/locks/frames.ts'
+import {portraitStrands} from '../../src/hair-studio/locks/portrait-strands.ts'
+import {blockSize,blocksPerFiber,resolution,viewDirections} from '../../src/hair-studio/locks/view-bins.ts'
 
 function fixture(n,fn,exposed){
   const out=new Float32Array(n*stride),ids=new Uint16Array(n)

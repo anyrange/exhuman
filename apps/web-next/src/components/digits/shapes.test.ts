@@ -4,7 +4,7 @@ import {digitValues, setKeys} from './digits'
 import {polishColor, polishValues} from './ShapePanel'
 import {FOOT_SHAPES, HAND_SHAPES, shapeRow, type ShapeControl} from './shapes'
 
-const table = fileURLToPath(new URL('../../../../../packages/engine/src/extremities/controls.js', import.meta.url))
+const table = fileURLToPath(new URL('../../../../../packages/engine/src/extremities/controls.ts', import.meta.url))
 
 interface EditorControl extends Omit<ShapeControl, 'key'> {
   readonly id: string

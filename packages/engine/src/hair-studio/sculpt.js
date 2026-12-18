@@ -1,5 +1,5 @@
 import {Matrix4,Vector3} from 'three'
-import {N,stride} from './curves.js'
+import {N,stride} from './curves.ts'
 
 // Falloff is measured in the view where the artist makes the correction.
 // Save only small displacements in head space so the result can be turned,

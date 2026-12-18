@@ -1,7 +1,7 @@
 import {blendProperties} from './selection-properties.js'
 import {pairedButton,defaultKeys} from './dual-blend.js'
-import {h,div,span,tool,button,toggle,select,choose,titleRow,section,slider,component,info,attr,clamp,fmt,pressed} from './ui.js'
-import {labelOf} from './storage.js'
+import {h,div,span,tool,button,toggle,select,choose,titleRow,section,slider,component,info,attr,clamp,fmt,pressed} from './ui.ts'
+import {labelOf} from './storage.ts'
 import {bodyDelta} from './body-delta.js'
 export const regionName=id=>{
   const name=id.replace(/_[lr]$/,'').replace(/_/g,' ')

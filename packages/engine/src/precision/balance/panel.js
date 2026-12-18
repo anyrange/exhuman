@@ -1,4 +1,4 @@
-import {attr,button,div,h,icon,pressed,select,span,tool} from '../../app/ui.js'
+import {attr,button,div,h,icon,pressed,select,span,tool} from '../../app/ui.ts'
 import {links,rf,library} from './geometry.js'
 import {measureHead,solveBalance} from './solver.js'
 import {fitRF,fitSteps,rfFrame,extra,groups} from './rf.js'

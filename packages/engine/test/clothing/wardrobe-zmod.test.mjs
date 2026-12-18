@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {zipSync} from 'fflate'
-import {meshPattern} from '../../src/clothing/pattern.js'
-import {createGarment,normalizeWardrobe,packWardrobe} from '../../src/clothing/wardrobe.js'
-import {appendBlock,readZmod} from '../../src/clothing/wardrobe-zmod.js'
+import {meshPattern} from '../../src/clothing/pattern.ts'
+import {createGarment,normalizeWardrobe,packWardrobe} from '../../src/clothing/wardrobe.ts'
+import {appendBlock,readZmod} from '../../src/clothing/wardrobe-zmod.ts'
 
 const base=process.env.ZMOD_LIBRARY
 const raglan=process.env.ZMOD_FRONT

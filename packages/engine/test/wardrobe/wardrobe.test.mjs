@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {resolveAsset} from '../../../setup/epic-paths.mjs'
-import {loadEpic,presets} from '../../src/epic/index.js'
-import {loadPoseSkin} from '../../src/posing/skin.js'
-import {createWardrobe,wardrobeItems} from '../../src/wardrobe/index.js'
+import {loadEpic,presets} from '../../src/epic/index.ts'
+import {loadPoseSkin} from '../../src/posing/skin.ts'
+import {createWardrobe,wardrobeItems} from '../../src/wardrobe/index.ts'
 const file=name=>readFile(resolveAsset('public/'+name))
 const body=await loadEpic({bytes:await file('epic/form-v1.bin'),poseSkin:await loadPoseSkin({bytes:await file('posing/skin-v1.bin')})})
 const evaluate=(targets={},pose='study')=>body.evaluate({...presets.asian,...targets},pose)

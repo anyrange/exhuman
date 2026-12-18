@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {rig} from '../support/shape.mjs'
-import {calculate,project} from '../../src/app/models.js'
-import {applyPetiteFit} from '../../src/survey/petite-fit.js'
-import {createWardrobe,addGarment,editRegion,packWardrobe,normalizeWardrobe} from '../../src/clothing/wardrobe.js'
-import {createTailored} from '../../src/clothing/tailored.js'
-import {packDrape,readDrape,normalizeDrape} from '../../src/clothing/drape.js'
+import {calculate,project} from '../../src/app/models.ts'
+import {applyPetiteFit} from '../../src/survey/petite-fit.ts'
+import {createWardrobe,addGarment,editRegion,packWardrobe,normalizeWardrobe} from '../../src/clothing/wardrobe.ts'
+import {createTailored} from '../../src/clothing/tailored.ts'
+import {packDrape,readDrape,normalizeDrape} from '../../src/clothing/drape.ts'
 
 test('bake validation and signed submillimetre encoding',()=>{
   const context={key:'0'.repeat(24),base:[0,0,0],rotations:[0,0,0,1]}
@@ -58,7 +58,7 @@ for(const type of ['sweater','jacket'])test(type+' bake survives garment reload,
 })
 
 test('a skirt bake survives reload and invalidates on pattern edits',async()=>{
-  const {createLoose}=await import('../../src/clothing/loose.js')
+  const {createLoose}=await import('../../src/clothing/loose.ts')
   const model=calculate(body,applyPetiteFit(project('asian')))
   const w=createWardrobe(),item=addGarment(w,'skirt')
   const piece=createLoose(body,item,model)

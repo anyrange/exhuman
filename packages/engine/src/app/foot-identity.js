@@ -1,10 +1,10 @@
-import {toes} from '../extremities/controls.js'
-import {restProfile} from '../extremities/rest-profile.js'
-import {sourceFootDetail} from '../extremities/foot-detail.js'
+import {toes} from '../extremities/controls.ts'
+import {restProfile} from '../extremities/rest-profile.ts'
+import {sourceFootDetail} from '../extremities/foot-detail.ts'
 import {surfaceLooks} from './foot-detail-panel.js'
 import {footLibrary} from './foot-library.js'
-import {attr,button,div,info,pressed,section,slider,titleRow,toggle,tool} from './ui.js'
-import {restoreKeys} from './reset.js'
+import {attr,button,div,info,pressed,section,slider,titleRow,toggle,tool} from './ui.ts'
+import {restoreKeys} from './reset.ts'
 
 const names=['Big toe','Second','Third','Fourth','Little']
 const sides=ctx=>ctx.side==='both'?['left','right']:[ctx.side]

@@ -140,7 +140,7 @@ web UI  ─┘   (bearer token)      └─ headless Chrome (ANGLE/Metal) ──
   Vite's dev server in `backend` mode and one Chrome with a browser context per
   session. Commands on a session are serialized. A crashed page does not take down
   the daemon: the session reports `page_crashed` and reopens from its journal.
-- **Engine hook** ([`packages/engine/src/automation/headless.js`](packages/engine/src/automation/headless.js)):
+- **Engine hook** ([`packages/engine/src/automation/headless.ts`](packages/engine/src/automation/headless.ts)):
   `window.exhuman` wraps the editor context (edit, replace, restore, render, export,
   project I/O) and waits on the editor's own ready signals. Commands call the same
   functions the editor panels call, never UI clicks. Under `?qa` it also pins the

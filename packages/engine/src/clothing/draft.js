@@ -1,6 +1,6 @@
 import {createElement,PenTool,Spline,Tangent,MousePointer2,Scissors,Pin,FlipHorizontal2} from 'lucide'
-import {div,span,h,attr,tool,button,clamp,pressed} from '../app/ui.js'
-import {validatePattern,sampleEdge,edgeLength,mirrorPanel,splitEdge,removePoint,cutPanel} from './pattern.js'
+import {div,span,h,attr,tool,button,clamp,pressed} from '../app/ui.ts'
+import {validatePattern,sampleEdge,edgeLength,mirrorPanel,splitEdge,removePoint,cutPanel} from './pattern.ts'
 import {panelBounds,transformPanel,edgeParameter,setLength,seamLength,nextPanelId,dropPanel,reversedSeam} from './draft-tools.js'
 import {drawDraft,svgElement} from './draft-render.js'
 import './draft.css'

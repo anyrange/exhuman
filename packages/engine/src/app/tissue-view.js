@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import {registerSkull} from '../head/tissue/skull.js'
-import {createTissue} from '../head/tissue/index.js'
-import {browMuscles} from '../head/brow-muscles.js'
-import {h,attr,div,tool,choose,select,pressed,span} from './ui.js'
+import {registerSkull} from '../head/tissue/skull.ts'
+import {createTissue} from '../head/tissue/index.ts'
+import {browMuscles} from '../head/brow-muscles.ts'
+import {h,attr,div,tool,choose,select,pressed,span} from './ui.ts'
 import './tissue-view.css'
 
 // Inspect a detached simulation of the current identity. Only the named

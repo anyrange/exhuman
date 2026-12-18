@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {BufferGeometry,BufferAttribute,Matrix4} from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
 import {head,rest,data} from '../support/measure.mjs'
-import {registerSkull} from '../../src/head/tissue/skull.js'
-import {HEAD} from '../../src/head/archive.js'
+import {registerSkull} from '../../src/head/tissue/skull.ts'
+import {HEAD} from '../../src/head/archive.ts'
 
 const faces=[]
 for(let i=0;i<data.triangles.length;i+=3){

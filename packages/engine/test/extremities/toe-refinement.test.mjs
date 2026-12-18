@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {createToeRefinement} from '../../src/extremities/toe-refinement.js'
-import {createPatch} from '../../src/dynamics/refine.js'
-import {contactSurface} from '../../src/studio/contact-surface.js'
-import {expand} from '../../src/math/mesh.js'
+import {createToeRefinement} from '../../src/extremities/toe-refinement.ts'
+import {createPatch} from '../../src/dynamics/refine.ts'
+import {contactSurface} from '../../src/studio/contact-surface.ts'
+import {expand} from '../../src/math/mesh.ts'
 
 // Two curved skin patches, each with a UV seam along its diagonal.
 function fixture(){

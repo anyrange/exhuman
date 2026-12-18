@@ -1,5 +1,5 @@
-import {button,choose,div,info,readFile,section,slider,titleRow,toggle} from './ui.js'
-import {faceAngles,facePlacement,photoRotation} from './reference-data.js'
+import {button,choose,div,info,readFile,section,slider,titleRow,toggle} from './ui.ts'
+import {faceAngles,facePlacement,photoRotation} from './reference-data.ts'
 import {faceDocument} from '../precision/document.js'
 
 async function fitMesh(ctx){

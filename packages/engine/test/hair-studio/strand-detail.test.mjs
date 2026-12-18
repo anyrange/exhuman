@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {settings,guides,N,stride,validateGroom} from '../../src/hair-studio/curves.js'
-import {strands} from '../../src/hair-studio/render.js'
-import {fractions} from '../../src/hair-studio/strand-spans.js'
+import {settings,guides,N,stride,validateGroom} from '../../src/hair-studio/curves.ts'
+import {strands} from '../../src/hair-studio/render.ts'
+import {fractions} from '../../src/hair-studio/strand-spans.ts'
 import {paintRoots} from '../../src/hair-studio/brush.js'
-import {motionSettings} from '../../src/motion/preview-rest-settings.js'
-import {bakeStrandLight} from '../../src/hair-studio/strand-light.js'
+import {motionSettings} from '../../src/motion/preview-rest-settings.ts'
+import {bakeStrandLight} from '../../src/hair-studio/strand-light.ts'
 
 function fixture({authored=false,trim=false}={}){
   const groom={...settings('bob'),density:3,renderMode:'strands',strandDetail:true,

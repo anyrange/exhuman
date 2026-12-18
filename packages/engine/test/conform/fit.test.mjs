@@ -2,9 +2,9 @@ import test,{before,after} from 'node:test'
 import assert from 'node:assert/strict'
 import {Quaternion,Euler,Vector3} from 'three'
 import {rig} from '../support/shape.mjs'
-import {assembly} from '../../src/dna/archive.js'
-import {calculate,project} from '../../src/app/models.js'
-import {fitTemplate,releaseTemplateFit} from '../../src/conform/fit.js'
+import {assembly} from '../../src/dna/archive.ts'
+import {calculate,project} from '../../src/app/models.ts'
+import {fitTemplate,releaseTemplateFit} from '../../src/conform/fit.ts'
 
 let b,bodyIds
 const cm=p=>Float32Array.from(p,v=>v*100)

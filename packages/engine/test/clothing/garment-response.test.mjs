@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {indentation,createPressurePreview} from '../../src/clothing/contact.js'
+import {indentation,createPressurePreview} from '../../src/clothing/contact.ts'
 
 const band={type:'ribbon',width:25,depth:6,ratio:88,stiffness:50}
 const depthMM=(changes,softness=1)=>1000*indentation({...band,...changes},softness)

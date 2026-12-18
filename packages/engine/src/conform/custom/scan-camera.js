@@ -1,6 +1,6 @@
 import {BufferAttribute,BufferGeometry,DoubleSide,Euler,Matrix3,Matrix4,Quaternion,Ray,Vector3} from 'three'
 import {MeshBVH,CENTER} from 'three-mesh-bvh'
-import {solveAlignment} from '../alignment.js'
+import {solveAlignment} from '../alignment.ts'
 import {schedule} from './config.js'
 
 // Curve records contain a mesh path followed by a separate image path.
