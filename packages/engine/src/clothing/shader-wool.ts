@@ -1,12 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 import {DataTexture, LinearMipmapLinearFilter, LinearFilter, RepeatWrapping} from 'three'
+import type {IUniform} from 'three'
+import type {DefinedMaterial} from '../types/B20.ts'
 
 // One seamless repeat of three knit and three purl columns, eight courses.
 // Rasterize the upper envelope of round strands once. Unlike a screen-space
 // bump function the recessed parts of each loop occlude the row below, and
 // hardware filtering can integrate the small loops as the camera pulls back.
 const n = 384
-function rasterize() {
+function rasterize(): Uint8Array {
   const step = n / 6,
     row = n / 8
   const height = new Float32Array(n * n).fill(-0.36)
@@ -14,8 +15,8 @@ function rasterize() {
     fiber = new Float32Array(n * n)
   let seed = 0x75a4ad
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296 - 0.5
-  const index = (x, y) => ((y + n) % n) * n + ((x + n) % n)
-  function strand(x, y, z, r, directionX, directionY, phase) {
+  const index = (x: number, y: number) => ((y + n) % n) * n + ((x + n) % n)
+  function strand(x: number, y: number, z: number, r: number, directionX: number, directionY: number, phase: number) {
     const radius = r * step,
       lo = Math.ceil(x - radius),
       end = Math.floor(x + radius)
@@ -104,11 +105,11 @@ function rasterize() {
   return new Uint8Array(data.buffer)
 }
 
-let pixels
-export function woolPixels(prepared) {
+let pixels: Uint8Array | undefined
+export function woolPixels(prepared?: Uint8Array): Uint8Array {
   return (pixels ??= prepared ?? rasterize())
 }
-function yarnTile() {
+function yarnTile(): DataTexture {
   const texture = new DataTexture(woolPixels(), n, n)
   texture.name = 'Wool loops'
   texture.wrapS = texture.wrapT = RepeatWrapping
@@ -120,20 +121,20 @@ function yarnTile() {
   return texture
 }
 
-let thread = null,
+let thread: DataTexture | null = null,
   users = 0
-export function bindWool(material, uniform, enabled) {
+export function bindWool(material: DefinedMaterial, uniform: IUniform<DataTexture | null>, enabled: boolean): void {
   if (Boolean(uniform.value) === enabled) return
   if (enabled) {
     uniform.value = thread ??= yarnTile()
     users++
-    material.defines.CLOTH_WOOL = 1
+    material.defines!.CLOTH_WOOL = 1
   } else {
     uniform.value = null
-    delete material.defines.CLOTH_WOOL
+    delete material.defines!.CLOTH_WOOL
     users--
     if (users === 0) {
-      thread.dispose()
+      thread!.dispose()
       thread = null
     }
   }

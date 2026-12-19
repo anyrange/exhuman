@@ -1,8 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 import {pullContourGLSL} from './pull-contour.ts'
 import {tearGLSL, applyTearsGLSL} from './shader-tears.ts'
 import {stockingFoldsGLSL} from './shader-folds.ts'
 import {twillSurface} from './shader-twill.ts'
+import type {FabricShader, GarmentUniforms, ShaderField, ShaderId, ShaderSourcePair} from '../types/B20.ts'
 // The signed and absolute means have the same edge weights. Recover both
 // contributions without cancelling shortening against extension.
 const knitResponse = /* glsl */ `
@@ -38,7 +38,7 @@ float knitSeparation(float liftM){
 `
 
 // Reuse the renderer's own depth and point-light distance packing.
-export function knitShadowShader({vertexShader, fragmentShader}) {
+export function knitShadowShader({vertexShader, fragmentShader}: ShaderSourcePair): ShaderSourcePair {
   const varying = 'varying vec4 vKnitState; varying vec2 vKnitUV; varying float vKnitFoot; uniform vec4 knitOptions;\n'
   return {
     vertexShader:
@@ -106,7 +106,7 @@ varying vec2 vFabricUV;
 varying vec4 vFabricState;
 varying vec4 vFabricRegion;
 `
-function declarations(fields, options) {
+function declarations(fields: Iterable<[string, ShaderField]>, options: readonly [ShaderId, string][]): string {
   const types = {color: 'vec3', boolean: 'bool', number: 'float', texture: 'sampler2D'}
   const lines = [
     'uniform int g_kind, g_diagnostic;',
@@ -790,7 +790,12 @@ const overlays = /* glsl */ `
     diffuseColor.a=1.;
   }
 `
-export function installFabric(shader, uniforms, fields, options) {
+export function installFabric(
+  shader: FabricShader,
+  uniforms: GarmentUniforms,
+  fields: Iterable<[string, ShaderField]>,
+  options: readonly [ShaderId, string][],
+): void {
   Object.assign(shader.uniforms, uniforms)
   shader.vertexShader =
     varyings +

@@ -1,7 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 // The optional normal atlas uses Sakura Rabbit's Stocking Tears artwork.
 // Each band wraps around a local axis. Its two rows belong to the negative
 // and positive sides, respectively. All distances here are rest millimetres.
+import type {FoldSlopeOut, StockingFoldSettings} from '../types/B20.ts'
+
 const bands = [
   {x: 2, other: 8, from: 47, to: 177, slack: 0.036}, // ankle
   {x: -25, other: 19, from: 370, to: 610, slack: 0.005}, // knee
@@ -13,14 +14,28 @@ const bands = [
 // normalized by the level where its response stops increasing.
 const gather = {limit: 0.29681249, power: 0.72}
 const stretch = {limit: 0.087566666, power: 1.26}
-const release = {wale: [0.002, 0.092], extension: [0.035, 0.22], lift: [0.001, 0.014]}
+const release: {
+  wale: readonly [number, number]
+  extension: readonly [number, number]
+  lift: readonly [number, number]
+} = {wale: [0.002, 0.092], extension: [0.035, 0.22], lift: [0.001, 0.014]}
 
-function retained(value, range) {
+function retained(value: number, range: readonly [number, number]): number {
   const t = Math.max(0, Math.min(1, (range[1] - value) / (range[1] - range[0])))
   return t * t * (3 - 2 * t)
 }
 
-export function sampleStockingFolds(out, settings, x, y, z, shortening, elongation, wale, lift) {
+export function sampleStockingFolds(
+  out: FoldSlopeOut,
+  settings: StockingFoldSettings,
+  x: number,
+  y: number,
+  z: number,
+  shortening: number,
+  elongation: number,
+  wale: number,
+  lift: number,
+): void {
   out.x = out.y = 0
   const map = settings.wrinkleMap
   if (!map) return

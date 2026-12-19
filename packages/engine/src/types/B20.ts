@@ -10,10 +10,12 @@ import type {
   ColorRepresentation,
   DataArrayTexture,
   DataTexture,
+  DepthPackingStrategies,
   IUniform,
   Material,
   Mesh,
   MeshStandardMaterial,
+  ShaderMaterial,
   Texture,
   Vector2,
   Vector3,
@@ -244,6 +246,8 @@ export interface ShaderColorField {
   label: string
   type: 'color'
   default: string
+  min?: undefined
+  max?: undefined
 }
 
 /** Boolean shader control descriptor. */
@@ -252,6 +256,8 @@ export interface ShaderBooleanField {
   label: string
   type: 'boolean'
   default: boolean
+  min?: undefined
+  max?: undefined
 }
 
 /** Texture shader control descriptor. */
@@ -260,6 +266,8 @@ export interface ShaderTextureField {
   label: string
   type: 'texture'
   default: string
+  min?: undefined
+  max?: undefined
 }
 
 /** Any shader control field descriptor. */
@@ -375,14 +383,31 @@ export interface GarmentImageBinding {
   apply: (refresh: boolean) => void
 }
 
-/** Material with an initialized `defines` map (such as `MeshStandardMaterial`). */
+/** Material whose runtime `defines` map is read or mutated (`shader-twill.ts`, `shader-wool.ts`). */
+export type DefinedMaterial = Material & {
+  defines?: Record<string, unknown>
+}
+
+/** Standard material with runtime `defines` and `defaultAttributeValues` (`metal.ts`, `shader.ts`). */
 export type GarmentMaterialWithDefines = MeshStandardMaterial & {
-  defines: Record<string, unknown>
+  defines?: Record<string, unknown>
   defaultAttributeValues?: Record<string, number[]>
+}
+
+/** Garment design module slice read by `createGarmentMaterial` (`night.ts`). */
+export interface NightDesign {
+  materialFor?: (region?: string) => GarmentMaterialWithDefines | undefined
+  regions: Record<string, {fabric?: string; material?: {metalness?: number}}>
+  finish?: (material: MeshStandardMaterial, region?: string, options?: GarmentMaterialOptions) => void
 }
 
 /** Mesh carrying garment materials for `syncKnitShadow` / `disposeKnitShadow`. */
 export type KnitShadowMesh = Mesh<BufferGeometry, MeshStandardMaterial[]>
+
+/** Shadow-pass `ShaderMaterial` carrying `depthPacking` (`shader.ts` `knitCaster`). */
+export type KnitCasterMaterial = ShaderMaterial & {
+  depthPacking: DepthPackingStrategies
+}
 
 /** Shadow-pass state cached per knit mesh in `shader.ts`. */
 export interface KnitShadowState {
@@ -411,6 +436,14 @@ export type FabricShader = WebGLProgramParametersWithUniforms
 
 /** Camera passed to `tearDetail`. */
 export type TearDetailCamera = Camera
+
+/** Structural image element shape usable under both DOM and WebWorker libs (`shader.ts`). */
+export interface BrowserImage {
+  src: string
+  onload: (() => void) | null
+  readonly naturalWidth: number
+  readonly naturalHeight: number
+}
 
 /** Color value uniform helper. */
 export type ColorUniform = IUniform<Color>

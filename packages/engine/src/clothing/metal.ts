@@ -1,16 +1,16 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 import {MeshStandardMaterial} from 'three'
+import type {FabricShader, GarmentMaterialWithDefines, MetalFinish} from '../types/B20.ts'
 
 // The studio uses direct lights without an environment map. Add reflected
 // softboxes just to the metal, retaining the stage's lighting and shadows.
 // The exported standard material uses the destination scene's reflections.
-export function createMetal(finish) {
-  const material = new MeshStandardMaterial({name: 'whole'})
+export function createMetal(finish: MetalFinish): MeshStandardMaterial {
+  const material: GarmentMaterialWithDefines = new MeshStandardMaterial({name: 'whole'})
   material.customProgramCacheKey = () => 'humanoit-polished-metal'
-  material.onBeforeCompile = shader => installMetal(shader, !!material.defines.BAND_OCCLUSION)
+  material.onBeforeCompile = shader => installMetal(shader, !!material.defines!.BAND_OCCLUSION)
   return updateMetal(material, finish)
 }
-export function installMetal(shader, stack = false) {
+export function installMetal(shader: FabricShader, stack = false): void {
   if (stack) {
     shader.vertexShader =
       'attribute float bandOcclusion; varying float vBandOcclusion;\n' +
@@ -45,10 +45,14 @@ export function installMetal(shader, stack = false) {
     `,
   )
 }
-export function updateMetal(material, {color, metalness, roughness}, stack = false) {
-  if (stack !== !!material.defines.BAND_OCCLUSION) {
-    if (stack) material.defines.BAND_OCCLUSION = 1
-    else delete material.defines.BAND_OCCLUSION
+export function updateMetal(
+  material: GarmentMaterialWithDefines,
+  {color, metalness, roughness}: MetalFinish,
+  stack = false,
+): MeshStandardMaterial {
+  if (stack !== !!material.defines!.BAND_OCCLUSION) {
+    if (stack) material.defines!.BAND_OCCLUSION = 1
+    else delete material.defines!.BAND_OCCLUSION
     material.needsUpdate = true
   }
   material.color.set(color)
