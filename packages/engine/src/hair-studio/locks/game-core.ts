@@ -1,12 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 // One closed density surface feeds the opaque interior at every game LOD.
 // Sample the final cut fibers, including bends between the knots. Building
 // this from a scalp ellipsoid would fill the part and lose long silhouettes.
 import {MeshoptSimplifier as simplify} from 'meshoptimizer/meshopt_simplifier.module.js'
 import {N} from '../curves.ts'
 import {MathUtils, Triangle, Vector3} from 'three'
+import type {BuiltCards, CoreSurfaceSource, ExportFibers, GameHairCore, LockFrames} from '../../types/B15.ts'
 
-function volume({out, inner}) {
+function volume({out, inner}: Pick<ExportFibers, 'out' | 'inner'>) {
   const lo = [Infinity, Infinity, Infinity],
     hi = lo.map(() => -Infinity)
   for (let i = 0; i < out.length; i++) {
@@ -67,13 +67,13 @@ function volume({out, inner}) {
 }
 
 // Surface nets. One vertex per crossing cell, one quad per sign change.
-function surface({w, b, d, h, pitch, data, origin, threshold}) {
+function surface({w, b, d, h, pitch, data, origin, threshold}: ReturnType<typeof volume>): CoreSurfaceSource {
   const cells = new Uint32Array(data.length),
-    xyz = [],
-    triangles = [],
-    ao = []
+    xyz: number[] = [],
+    triangles: number[] = [],
+    ao: number[] = []
   const corners = Array.from({length: 8}, (_, i) => (i & 1) + ((i >> 1) & 1) * w + (i >> 2) * w * b)
-  const edgePairs = []
+  const edgePairs: [number, number, number][] = []
   for (let j = 0; j < 8; j++) for (let a = 0; a < 3; a++) if (!(j & (1 << a))) edgePairs.push([j, j | (1 << a), a])
   for (let z = 1; z < d - 1; z++)
     for (let y = 1; y < b - 1; y++)
@@ -120,7 +120,7 @@ function surface({w, b, d, h, pitch, data, origin, threshold}) {
 // Protect samples of the actual outer silhouette in a hemisphere of
 // view directions. The interior and loose ends can then absorb most
 // simplification error without flattening the crown.
-function silhouette(xyz, budget) {
+function silhouette(xyz: Float32Array, budget: number): Uint8Array {
   const locked = new Uint8Array(xyz.length / 3)
   const n = Math.floor(0.16 * budget),
     goldenAngle = Math.PI * (3 - Math.sqrt(5))
@@ -148,8 +148,8 @@ function silhouette(xyz, budget) {
 // Estimate the local outer radius of the fitted volume. A narrow
 // angular filter smooths the support points without flattening their
 // intervening arc. Exponential weights favor the outside of the shell.
-function refitCrown(positions, xyz) {
-  const samples = []
+function refitCrown(positions: Float32Array, xyz: Float32Array): void {
+  const samples: number[] = []
   for (let i = 0; i < xyz.length; i += 3) {
     const x = xyz[i],
       y = xyz[i + 1] - 1.61,
@@ -183,7 +183,7 @@ function refitCrown(positions, xyz) {
   }
 }
 
-function reduceCore(fibers, frames, budget, source) {
+function reduceCore(fibers: ExportFibers, frames: LockFrames, budget: number, source: CoreSurfaceSource): GameHairCore {
   const {xyz, indices, ao} = source
   // Measure compacted vertex count explicitly. Triangle budgets alone
   // cannot account for disconnected tufts.
@@ -259,7 +259,7 @@ function reduceCore(fibers, frames, budget, source) {
 
 // The upper cap unwraps by polar angle, and continues vertically below
 // the ears. A simple vertical projection collapses streaks on the crown.
-function mapPoint(positions, k, uv) {
+function mapPoint(positions: ArrayLike<number>, k: number, uv: number[]): void {
   const x = positions[k],
     y = positions[k + 1] - 1.61,
     z = positions[k + 2] - 0.01
@@ -273,17 +273,26 @@ function mapPoint(positions, k, uv) {
   uv[1] = y > 0 ? 0.11 * Math.atan2(Math.hypot(x, z), y) : Math.PI * 0.055 - y
 }
 
-function unwrap(core, height) {
+function unwrap(
+  core: {
+    positions: Float32Array
+    indices: Uint16Array
+    lockIds: Uint16Array
+    stations: Uint8Array
+    shade: Float32Array
+  },
+  height: number,
+): GameHairCore {
   const {indices, positions} = core,
-    uv = [],
-    pair = []
+    uv: number[] = [],
+    pair: number[] = []
   for (let k = 0; k < positions.length; k += 3) {
     mapPoint(positions, k, pair)
     uv.push(pair[0], pair[1] / height)
   }
   // Only duplicate vertices touched by the back seam. Keep their normals
   // and skin weights identical on both sides.
-  const dup = new Map(),
+  const dup = new Map<number, number>(),
     source = Array.from(core.lockIds, (_, i) => i)
   for (let k = 0; k < indices.length; k += 3) {
     const u = uv[2 * indices[k]],
@@ -298,31 +307,33 @@ function unwrap(core, height) {
         source.push(a)
         uv.push(uv[2 * a] + 1, uv[2 * a + 1])
       }
-      indices[i] = dup.get(a)
+      indices[i] = dup.get(a)!
     }
   }
-  const result = {uv: new Float32Array(uv), indices, source}
-  for (const key of ['positions', 'lockIds', 'stations', 'shade']) {
+  const result = {uv: new Float32Array(uv), indices, source} as unknown as Record<string, unknown>
+  for (const key of ['positions', 'lockIds', 'stations', 'shade'] as const) {
     const array = core[key],
       n = key === 'positions' ? 3 : 1
-    result[key] = new array.constructor(source.length * n)
+    result[key] = new (array.constructor as new (len: number) => Float32Array | Uint16Array | Uint8Array)(
+      source.length * n,
+    )
     for (let i = 0; i < source.length; i++) {
       const j = source[i] * n
-      for (let k = 0; k < n; k++) result[key][i * n + k] = array[j + k]
+      for (let k = 0; k < n; k++) (result[key] as Float32Array | Uint16Array | Uint8Array)[i * n + k] = array[j + k]
     }
   }
-  return result
+  return result as unknown as GameHairCore
 }
 
 // Bake real strand streaks into the reduced opaque mesh. Keep broad
 // channels of dark and light by modulating coherent groups of strands.
-function streaks({out}, height, size) {
+function streaks({out}: Pick<ExportFibers, 'out'>, height: number, size: number): Uint8ClampedArray {
   const sum = new Float32Array(size * size),
     mass = new Float32Array(size * size)
   const alignment = new Float32Array(sum.length),
     twist = new Float32Array(sum.length)
-  const a = [],
-    b = []
+  const a: number[] = [],
+    b: number[] = []
   let tone = 0
   for (let i = 0; i < out.length; i += 3) {
     mapPoint(out, i, b)
@@ -366,7 +377,7 @@ function streaks({out}, height, size) {
     dx[i] = Math.cos(angle)
     dy[i] = Math.sin(angle)
   }
-  function sample(x, y) {
+  function sample(x: number, y: number): number {
     y = MathUtils.clamp(y, 0, size - 1)
     const u = Math.floor(x),
       v = Math.min(size - 2, Math.floor(y)),
@@ -394,7 +405,10 @@ function streaks({out}, height, size) {
   return Uint8ClampedArray.from(color, value => 227 + 27 * value)
 }
 
-export async function gameCores(fibers, frames) {
+export async function gameCores(
+  fibers: ExportFibers,
+  frames: LockFrames,
+): Promise<{near: GameHairCore; mid: GameHairCore; crowd: GameHairCore}> {
   if (!fibers.out.length || !fibers.out.every(Number.isFinite)) throw Error('Missing or invalid fitted hair')
   await simplify.ready
   const source = surface(volume(fibers))
@@ -406,7 +420,10 @@ export async function gameCores(fibers, frames) {
 // Find the frontal silhouette of the scalp shell, in portrait space.
 // For the few close-fitting fringe strips this is a better depth target
 // than the centre of a bundle, which can be buried inside the shell.
-export function frameFringe(cards, {positions: p, indices}) {
+export function frameFringe(
+  cards: BuiltCards,
+  {positions: p, indices}: Pick<GameHairCore, 'positions' | 'indices'>,
+): void {
   for (const {first, count, columns} of cards.cards) {
     const xyz = cards.positions
     const end = (first + count - 1) * 3
@@ -450,10 +467,10 @@ export function frameFringe(cards, {positions: p, indices}) {
 // At mid distance the volume normally provides continuous coverage
 // across the scalp. A loose lock can lie beyond it by several centimetres.
 // Keep a connected patch of strips over those gaps, including neighbors.
-export function midCoverage(cards, core) {
+export function midCoverage(cards: BuiltCards, core: Pick<GameHairCore, 'positions' | 'indices'>): Float32Array {
   const {positions, indices} = core,
-    points = [],
-    gaps = []
+    points: {p: Vector3; i: number; columns: number}[] = [],
+    gaps: {p: Vector3; strength: number}[] = []
   const triangle = new Triangle(),
     nearest = new Vector3()
   for (const {first, count, columns} of cards.cards) {

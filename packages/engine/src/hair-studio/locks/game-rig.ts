@@ -1,32 +1,39 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {Quaternion, Vector3} from 'three'
 import {N} from '../curves.ts'
 import {scalpOrigin} from '../scalp-field.ts'
+import type {
+  BindableGameGeometry,
+  GameClipInput,
+  GameHairRig,
+  GameRigBone,
+  LockBake,
+  NormalizedGameClip,
+} from '../../types/B15.ts'
 
-const origin = new Vector3(...scalpOrigin)
+const origin = new Vector3(...(scalpOrigin as [number, number, number]))
 const identity = new Quaternion()
 // Group pivots in metres and rotations in radians. These soft bounds
 // apply to exported rigs only, never to solver data or editor playback.
 const shiftLimit = 0.036,
   swingLimit = 0.09,
   blendRadius = 0.096
-const attenuation = (value, limit) => 1 - (Math.tanh(value / limit) * limit) / value
-const point = (array, i) => new Vector3().fromArray(array, i)
+const attenuation = (value: number, limit: number): number => 1 - (Math.tanh(value / limit) * limit) / value
+const point = (array: ArrayLike<number>, i: number): Vector3 => new Vector3().fromArray(array, i)
 
 // Deterministic weighted k-means on the path, rather than just proximity
 // on the scalp. The hair behind a shoulder should not share the same
 // swing as a lock with a nearby root falling onto the chest.
-function chains(centers, groups, limit) {
+function chains(centers: Float32Array, groups: number[][], limit: number): number[][] {
   const rows = groups.map((_, i) => {
-    const row = []
+    const row: number[] = []
     for (const j of [4, 11, 17, 23]) {
       const p = 3 * (i * N + j)
       row.push(centers[p], centers[p + 1], centers[p + 2])
     }
     return row
   })
-  const distance = (x, y) => x.reduce((s, v, k) => s + (v - y[k]) ** 2, 0)
-  const means = [],
+  const distance = (x: number[], y: number[]): number => x.reduce((s, v, k) => s + (v - y[k]) ** 2, 0)
+  const means: number[][] = [],
     assignment = new Uint16Array(rows.length)
   for (let j = 0; j < Math.min(limit, groups.length); j++) {
     let id = 0,
@@ -41,7 +48,7 @@ function chains(centers, groups, limit) {
     if (max < 1e-12) break
     means.push(rows[id].slice())
   }
-  let result
+  let result!: number[][]
   for (let p = 0; p < 5; p++) {
     result = means.map(() => [])
     for (let i = 0; i < rows.length; i++) {
@@ -67,7 +74,10 @@ function chains(centers, groups, limit) {
   return result.filter(g => g.length)
 }
 
-export function clipFor(locks, {motion, fps = 30, clipName, sample = false, loop = false}) {
+export function clipFor(
+  locks: number,
+  {motion, fps = 30, clipName, sample = false, loop = false}: GameClipInput,
+): NormalizedGameClip {
   if (!(Number.isFinite(fps) && fps > 0 && fps <= 1000)) throw Error('Invalid hair frame rate')
   if (motion !== undefined) {
     if (
@@ -94,17 +104,22 @@ export function clipFor(locks, {motion, fps = 30, clipName, sample = false, loop
 // Compress many lock tracks into a few short chains. Fit absolute pivots
 // in head space, then undo the parent transform before writing GLB tracks.
 // The head stays fixed, including during secondary motion.
-export function gameRig(bake, clip, near, {portrait = false} = {}) {
+export function gameRig(
+  bake: Pick<LockBake, 'clusters' | 'rig'>,
+  clip: NormalizedGameClip,
+  near: boolean,
+  {portrait = false}: {portrait?: boolean} = {},
+): GameHairRig {
   const {groups} = bake.clusters,
     {centers} = bake.rig.frames
   const stations = portrait ? [6, 12, 18, 23] : near ? [8, 16, 23] : [12, 23]
-  const bones = [{name: 'Head', parent: -1, rest: new Vector3()}]
+  const bones: GameRigBone[] = [{name: 'Head', parent: -1, rest: new Vector3()}]
   const first = new Uint8Array(groups.length)
   for (const members of chains(centers, groups, portrait ? 8 : near ? 5 : 2)) {
     const count = members.reduce((s, id) => s + groups[id].length, 0)
     for (const i of members) first[i] = bones.length
-    const weight = i => groups[i].length / count
-    const sample = (j, f) => {
+    const weight = (i: number) => groups[i].length / count
+    const sample = (j: number, f?: number) => {
       let twist = 0
       const position = new Vector3()
       for (const i of members) {
@@ -206,7 +221,14 @@ export function gameRig(bake, clip, near, {portrait = false} = {}) {
   }
 }
 
-function skin(clip, centers, first, stations, jointCount, radius) {
+function skin(
+  clip: NormalizedGameClip,
+  centers: Float32Array,
+  first: Uint8Array,
+  stations: number[],
+  jointCount: number,
+  radius: number,
+): (geometry: BindableGameGeometry) => {joints: Uint8Array; weights: Uint8Array} {
   // Detect pinned stations before merging lock influences.
   const active = new Uint8Array(first.length * N).fill(clip.motion ? 0 : 1)
   if (clip.motion)
@@ -233,7 +255,7 @@ function skin(clip, centers, first, stations, jointCount, radius) {
     other[i] = a + k
     blend[i] = Math.max(0, (j - lo) / (hi - lo))
   }
-  return function bind({lockIds, stations: knots, positions, streaks}) {
+  return function bind({lockIds, stations: knots, positions, streaks}: BindableGameGeometry) {
     const joints = new Uint8Array(lockIds.length * 4),
       weights = new Uint8Array(joints.length)
     const votes = new Float64Array(jointCount)

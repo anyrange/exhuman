@@ -14,6 +14,7 @@ import {hairThumbnail} from './mannequin.ts'
 import type {DocumentSlice, StageSlice} from '../types/context.ts'
 import type {Look} from '../types/state.ts'
 import type {GroomBuffers} from './types.ts'
+import type {ExportHairLook, LockBake} from '../types/B15.ts'
 import type {
   DisposableHairMesh,
   HairBakeOptions,
@@ -220,7 +221,7 @@ function workspaceName(groom: StudioGroom): string {
 async function fittedCards(studio: HairStudioApi, look: Look): Promise<DisposableHairMesh> {
   const [bake, {staticMesh}] = await Promise.all([studio.ensureLocks(), import('./locks/game.ts')])
   if (studio.locks !== bake) throw Error('The hairstyle changed. Export the new fit again.')
-  return staticMesh(bake, studio.view!.fibers, look) as unknown as DisposableHairMesh
+  return staticMesh(bake as LockBake, studio.view!.fibers, look as ExportHairLook)
 }
 
 export async function bake(
