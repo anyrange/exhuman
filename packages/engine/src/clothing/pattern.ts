@@ -193,6 +193,7 @@ export function validatePattern(pattern: any): true {
 export function normalizePattern(value: any, kind = 'skirt', strict = false): Pattern {
   try {
     validatePattern(value)
+    // any: one untrusted panel, copied field by field below
     const panels = value.panels.map((p: any): PatternPanel => {
       const panel: PatternPanel = {
         id: p.id,
