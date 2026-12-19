@@ -191,7 +191,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
     const solver: typeof physics = (physics =
       shakeWorker ??
       (hybrid
-        ? createLockSolver(session.bake.rig, look!.groom, {
+        ? createLockSolver(session.bake!.rig, look!.groom, {
             scalp,
             contact: liveField ?? contact,
             colliders: earColliders as never[],
@@ -273,8 +273,12 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
       // A replacement player can be preparing another fit while this one
       // finishes. Equal-sized palettes can still describe different locks.
       if (hairKey === session.bake?.key) {
-        session.view.applyMotion(motion, preview.fan)
-        session.view.useSupport(preview.supportA, preview.supportB, preview.supportMix)
+        session.view!.applyMotion(motion, preview.fan)
+        session.view!.useSupport(
+          preview.supportA as Uint8Array | null | undefined,
+          preview.supportB as Uint8Array | null | undefined,
+          preview.supportMix,
+        )
       }
       return
     }
@@ -358,13 +362,13 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
         stop()
         liveTime = liveField = null
         liveUpdate?.reset?.()
-        live = createLiveLocks(session.bake.rig, s, {scalp, colliders: earColliders, contact})
+        live = createLiveLocks(session.bake!.rig, s, {scalp, colliders: earColliders, contact})
         physics = live.solver
       }
       if (liveTime === null || now - liveTime >= 100) {
         if (hybrid) {
           liveField = (liveUpdate ??= createLockField())(surfaces(m), parent.matrix.clone().invert())
-          session.view.useSupport(liveField.support())
+          session.view!.useSupport(liveField.support())
         } else view.useSurface(contactField(surfaces(m), parent.matrix.clone().invert()))
         liveTime = now
       }
@@ -493,7 +497,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
       contact!.data.set(field.data)
       shakeWorker?.postMessage({contact: contact!.data})
       view.useSurface(contact!)
-      session.view?.useSurface(contact)
+      session.view?.useSurface(contact!)
       return
     }
     stop()

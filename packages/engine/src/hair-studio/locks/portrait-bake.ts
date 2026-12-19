@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {Color, Vector3} from 'three'
 import {strToU8} from 'fflate'
 import {N, accentMask, defaultAccent} from '../curves.ts'
@@ -9,20 +8,22 @@ import {bakePortraitPose, validatePortraitPose, portraitPoseGLSL, portraitPoseHL
 import {viewDirections, viewWeights, validBindings, validExposure, fiberSeed} from './view-bins.ts'
 import {supportBytes} from './support.ts'
 import {portraitPrograms} from './portrait-programs.ts'
+import type {TypedArray} from '../../types/geometry.ts'
+import type {ExportFibers, ExportHairLook, LockBake, PortraitBakeMeta, PortraitBakeOptions} from '../../types/B15.ts'
 
 const magic = 0x31504855 // UHP1, little-endian
 const {max, min, abs, round} = Math
-const byte = x => round(min(1, max(0, x)) * 255)
-const types = new Map([
+const byte = (x: number): number => round(min(1, max(0, x)) * 255)
+const types = new Map<Function, string>([
   [Uint8Array, 'u8'],
   [Uint16Array, 'u16'],
   [Int16Array, 'i16'],
   [Uint32Array, 'u32'],
   [Float32Array, 'f32'],
 ])
-function encode(meta, arrays) {
+function encode(meta: PortraitBakeMeta, arrays: Record<string, TypedArray>): Uint8Array {
   let size = 0
-  const layout = {}
+  const layout: Record<string, {type: string; offset: number; count: number}> = {}
   for (const [key, array] of Object.entries(arrays)) {
     const type = types.get(array.constructor)
     if (!type || !array.length) throw Error('Invalid portrait array ' + key)
@@ -45,7 +46,7 @@ function encode(meta, arrays) {
 
 // Precompute one table of enclosing triangles on the editor's octahedral
 // lattice. The receiving player needs no knowledge of the direction order.
-function cells() {
+function cells(): Uint8Array {
   const result = new Uint8Array(8 * 4 * 4 * 2 * 3)
   const ids = new Int16Array(3),
     weights = new Float32Array(3)
@@ -67,7 +68,7 @@ function cells() {
 // Camera changes blend at most three neighboring sets. Reserve enough
 // space for the largest possible union, including split curve sections.
 // This scan belongs to the export and is never repeated per actor.
-function drawCapacity(cells, masks, flags, support) {
+function drawCapacity(cells: Uint8Array, masks: Uint32Array, flags: Uint8Array, support: boolean): number {
   const words = Math.ceil(flags.length / 32)
   let largest = 0
   for (let j = 0; j < cells.length; j += 3) {
@@ -85,7 +86,7 @@ function drawCapacity(cells, masks, flags, support) {
   }
   return largest
 }
-function bakeOrder(bake) {
+function bakeOrder(bake: LockBake): Uint16Array {
   const {cards} = bake.cards,
     centers = bake.rig.frames.centers
   const directions = viewDirections(),
@@ -111,7 +112,7 @@ function bakeOrder(bake) {
 
 // Store local directions per rail. At playback one posed basis suffices,
 // including on the two outer rails of a curved three-column lock.
-function rails(bake, paint, lengths) {
+function rails(bake: LockBake, paint: number[], lengths: ArrayLike<number> | null | undefined) {
   const {lockIds, stations, positions, cards, uv, indices} = bake.cards
   const {normals, binormals, tangents} = bake.rig.frames
   const geometry = cardGeometry(bake)
@@ -148,8 +149,8 @@ function rails(bake, paint, lengths) {
     cardLock: lockIds,
     position: positions,
     uv,
-    path: path.array,
-    strip: strip.array,
+    path: path.array as TypedArray,
+    strip: strip.array as TypedArray,
     direction,
     width,
     dye,
@@ -159,7 +160,13 @@ function rails(bake, paint, lengths) {
   }
 }
 
-function packFine(bake, fibers, mask, roots, widths) {
+function packFine(
+  bake: LockBake,
+  fibers: ExportFibers,
+  mask: Float32Array,
+  roots: Float32Array | null | undefined,
+  widths: number[] | undefined,
+) {
   const {path, tipLengths, layout} = bake.bindings
   const detail = new Uint16Array(path.length),
     scale = [0, 0, 0]
@@ -173,7 +180,7 @@ function packFine(bake, fibers, mask, roots, widths) {
   }
   for (let i = 0; i < fibers.ids.length; i++) {
     info[4 * i] = packLockWidth(bake.fiberLocks[i], widths?.[fibers.ids[i]])
-    info[4 * i + 1] = fiberSeed(i + 9847) + (fibers.ids[i] >= fibers.wispStart ? 2 : 0)
+    info[4 * i + 1] = fiberSeed(i + 9847) + (fibers.ids[i] >= fibers.wispStart! ? 2 : 0)
     info[4 * i + 2] = packDye(mask[fibers.ids[i]], roots?.[fibers.ids[i]])
     info[4 * i + 3] = tipLengths[i]
   }
@@ -181,7 +188,12 @@ function packFine(bake, fibers, mask, roots, widths) {
   return {detail, scale, info, flags}
 }
 
-export function bakePortraitData(bake, fibers, look, options) {
+export function bakePortraitData(
+  bake: LockBake,
+  fibers: ExportFibers,
+  look: ExportHairLook,
+  options: PortraitBakeOptions,
+): {bytes: Uint8Array; meta: PortraitBakeMeta} {
   const {rig, cards, bindings, exposure, optics, fiberLocks} = bake
   const count = fibers.ids.length,
     s = look.groom
@@ -191,12 +203,12 @@ export function bakePortraitData(bake, fibers, look, options) {
   validatePortraitPose(packed)
   const {data: poseData, index: poseIndex, ...pose} = packed
   const {support, scalp} = options
-  const mask = accentMask(s),
+  const mask: Float32Array = accentMask(s),
     paint = bake.clusters.groups.map(group => group.reduce((sum, i) => sum + mask[fibers.ids[i]], 0) / group.length)
-  const roots = guideRootLengths(s),
-    lengths = lockRootLengths(bake, fibers, roots)
+  const roots: Float32Array | null | undefined = guideRootLengths(s),
+    lengths: ArrayLike<number> | null | undefined = lockRootLengths(bake, fibers, roots)
   const {detail, scale, info, flags} = packFine(bake, fibers, mask, roots, s.guideWidths)
-  const arrays = {
+  const arrays: Record<string, TypedArray> = {
     poseData,
     poseIndex,
     ...rails(bake, paint, lengths),
@@ -227,7 +239,7 @@ export function bakePortraitData(bake, fibers, look, options) {
     arrays['coverage' + i] = mip.coverage
     arrays['flow' + i] = mip.flow
   }
-  const meta = {
+  const meta: PortraitBakeMeta = {
     version: 1,
     pose,
     scale,
@@ -239,7 +251,7 @@ export function bakePortraitData(bake, fibers, look, options) {
     levels: mips.length,
     support: !!support,
     scalp: !!scalp,
-    drawCapacity: drawCapacity(arrays.cells, arrays.masks, flags, !!support),
+    drawCapacity: drawCapacity(arrays.cells as Uint8Array, arrays.masks as Uint32Array, flags, !!support),
     tint: new Color(look.hairColor).toArray(),
     accent: new Color(s.accent ?? defaultAccent).toArray(),
     coverage: (s.coverage ?? 100) / 100,
@@ -252,7 +264,12 @@ export function bakePortraitData(bake, fibers, look, options) {
   return {bytes: encode(meta, arrays), meta}
 }
 
-export function portraitArchive(bake, fibers, look, options) {
+export function portraitArchive(
+  bake: LockBake,
+  fibers: ExportFibers,
+  look: ExportHairLook,
+  options: PortraitBakeOptions,
+) {
   if (!options.player) throw Error('The playback module is unavailable.')
   const {meta, bytes} = bakePortraitData(bake, fibers, look, options)
   const {pose} = meta

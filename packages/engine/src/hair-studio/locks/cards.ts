@@ -1,6 +1,16 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {N, stride} from '../curves.ts'
 import {bakeAtlas, hybridCards} from './cards-atlas.ts'
+import type {
+  BuiltCards,
+  CardBatch,
+  CardBuildOptions,
+  CardDescriptor,
+  CardStrip,
+  LockClusters,
+  LockFrames,
+  LockInput,
+  ProjectedCardItem,
+} from '../../types/B15.ts'
 
 const {min, max, sqrt, abs} = Math
 const last = N - 1
@@ -8,18 +18,23 @@ const last = N - 1
 // A low budget must leave enough rows to bend over the skull. Combine nearby
 // locks using the hierarchy, with a hard boundary at the part, pin, braid lane
 // and shoulder route. Keep a real lock as the binding for each merged strip.
-function batches({groups, parent, seams}, frames, limit, contourOnly) {
+function batches(
+  {groups, parent, seams}: Pick<LockClusters, 'groups' | 'parent' | 'seams'>,
+  frames: LockFrames,
+  limit: number,
+  contourOnly: boolean,
+): CardBatch[] {
   const {centers} = frames
-  const available = []
+  const available: number[] = []
   for (let i = 0; i < groups.length; i++) if (groups[i].length) available.push(i)
   if (available.length <= limit) return available.map(lock => ({lock, members: groups[lock]}))
   const dist = new Float64Array(groups.length).fill(Infinity)
   const owner = new Uint16Array(groups.length)
   const weights = groups.map(group => sqrt(group.length))
-  const result = []
+  const result: CardBatch[] = []
   while (result.length < limit) {
     let best = -1,
-      lock
+      lock!: number
     for (const i of available) {
       const score = (dist[i] === Infinity ? 1e6 : dist[i]) * weights[i]
       if (score > best) {
@@ -56,7 +71,7 @@ function batches({groups, parent, seams}, frames, limit, contourOnly) {
 
 // Project actual finished fibers onto the moving frame. The longitudinal
 // residual handles cuts: a short fiber can finish before its lock's last row.
-function project({out}, frames, batch, hybrid) {
+function project({out}: Pick<LockInput, 'out'>, frames: LockFrames, batch: CardBatch, hybrid: boolean) {
   const {lock, members} = batch
   const {centers: c, normals: n, binormals: b, tangents: t} = frames
   const start = lock * stride
@@ -145,7 +160,7 @@ function project({out}, frames, batch, hybrid) {
 // Compare four orthographic cross-section silhouettes against measured
 // fiber extents. Regularize toward an ellipse for sparse or one-sided
 // samples. This score is independent of the current editor camera.
-function profile(item, frames, allowance) {
+function profile(item: ProjectedCardItem, frames: LockFrames, allowance: number): [number, number][] {
   const {members, extents, lock, radius, paths} = item
   const major = extents[0] >= extents[1] ? 0 : 1
   if (allowance < 18 || members.length < 3) return [[major, 2]]
@@ -195,7 +210,7 @@ function profile(item, frames, allowance) {
 // the ribbon instead of sitting in the frame's median plane. A regularized
 // line through the section captures this slope without chasing flyaways.
 // Crossed sheets keep their perpendicular axes and meet inside the bundle.
-function section(item, j, axis, crossed) {
+function section(item: ProjectedCardItem, j: number, axis: number, crossed: boolean): {tilt: number; bias: number} {
   const {paths, members} = item
   let sx = 0,
     sy = 0,
@@ -215,7 +230,14 @@ function section(item, j, axis, crossed) {
   return {tilt, bias: max(-0.42, min(0.42, (0.72 * (sy - tilt * sx)) / n))}
 }
 
-function fit(item, frames, axis, columns, crossed, widthScale) {
+function fit(
+  item: ProjectedCardItem,
+  frames: LockFrames,
+  axis: number,
+  columns: number,
+  crossed: boolean,
+  widthScale: number,
+): CardStrip {
   const {centers, normals, binormals, tangents} = frames
   const {mid, radius, along, lock, u} = item
   const xyz = new Float32Array(stride * columns)
@@ -279,11 +301,11 @@ function fit(item, frames, axis, columns, crossed, widthScale) {
   }
   // Greedy subdivision in 3D measures the worst projected chord error
   // over all rail vertices, including the edges of a twisting lock.
-  const splits = []
-  function refine(l, r, parentError = Infinity) {
+  const splits: {at: number; error: number}[] = []
+  function refine(l: number, r: number, parentError = Infinity): void {
     if (r <= l + 1) return
     let error = -1,
-      at
+      at!: number
     const row = columns * 3
     for (let j = l + 1; j < r; j++) {
       const t = (u[j] - u[l]) / (u[r] - u[l] || 1)
@@ -313,9 +335,16 @@ function fit(item, frames, axis, columns, crossed, widthScale) {
   return {item, columns, axis, xyz, splits, crossed, rows: [0, last]}
 }
 
-function mesh(items, frames, budget, maxCards, minRows, widthScale) {
-  const strips = [],
-    candidates = []
+function mesh(
+  items: ProjectedCardItem[],
+  frames: LockFrames,
+  budget: number,
+  maxCards: number,
+  minRows: number,
+  widthScale: number,
+) {
+  const strips: CardStrip[] = [],
+    candidates: {strip: CardStrip; at: number; score: number}[] = []
   let remaining = budget
   for (const item of items) {
     const allowance = budget / items.length
@@ -341,12 +370,12 @@ function mesh(items, frames, budget, maxCards, minRows, widthScale) {
     remaining -= strip.columns
   }
   for (const strip of strips) strip.rows.sort((a, b) => a - b)
-  const positions = [],
-    uv = [],
-    lockIds = [],
-    stations = [],
-    indices = [],
-    cards = []
+  const positions: number[] = [],
+    uv: number[] = [],
+    lockIds: number[] = [],
+    stations: number[] = [],
+    indices: number[] = [],
+    cards: CardDescriptor[] = []
   function emit() {
     for (const {item, columns, axis, xyz, crossed, rows, tile} of strips) {
       const {lock, u} = item
@@ -359,7 +388,7 @@ function mesh(items, frames, budget, maxCards, minRows, widthScale) {
           positions.push(xyz[k], xyz[k + 1], xyz[k + 2])
           lockIds.push(lock)
           stations.push(j)
-          uv.push((tile.x + (tile.w * col) / (columns - 1)) / tile.size, (tile.y + tile.h * u[j]) / tile.size)
+          uv.push((tile!.x + (tile!.w * col) / (columns - 1)) / tile!.size, (tile!.y + tile!.h * u[j]) / tile!.size)
           if (j && col) indices.push(i - columns - 1, i - 1, i - columns, i - columns, i - 1, i)
         }
       }
@@ -373,7 +402,7 @@ function mesh(items, frames, budget, maxCards, minRows, widthScale) {
         tile,
         axis,
         kind: crossed ? 'crossed' : columns === 3 ? 'arched' : 'flat',
-      })
+      } as CardDescriptor)
     }
     return {
       positions: Float32Array.from(positions),
@@ -398,7 +427,12 @@ function mesh(items, frames, budget, maxCards, minRows, widthScale) {
  * stations are zero-based integer row IDs in the original 24-point frame.
  * UVs use WebGL bottom-left, +U across, +V root to tip in rest arc length.
  */
-export function buildCards(input, clusters, frames, options = {}) {
+export function buildCards(
+  input: LockInput,
+  clusters: LockClusters,
+  frames: LockFrames,
+  options: CardBuildOptions = {},
+): BuiltCards {
   const {vertexBudget = 30000, size = 1024, minRows = 2, widthScale = 1, contourOnly = false} = options
   if (!Number.isInteger(vertexBudget) || vertexBudget < 4) throw Error('Need at least four hair card vertices')
   if (!Number.isInteger(size) || size < 8 || size > 4096) throw Error('Invalid hair atlas size')

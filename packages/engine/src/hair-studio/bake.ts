@@ -305,7 +305,7 @@ export async function bake(
     const view = studio.view!
     const [locks, {runtimeZip}] = await Promise.all([studio.ensureLocks(), import('./locks/runtime.ts')])
     if (locks !== studio.locks || studio.view !== view) throw Error('The hairstyle changed. Export the new fit again.')
-    const src = {...view.fibers, ...lockInput(studio.base, studio.styled, view.fibers)}
+    const src = {...view.fibers, ...lockInput(studio.base!, studio.styled!, view.fibers)}
     onProgress?.('Packing locks and textures')
     return save(
       (await runtimeZip(files, locks, src, {signal, scalp: studio.scalp})) as Uint8Array,
