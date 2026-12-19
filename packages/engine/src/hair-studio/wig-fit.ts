@@ -1,12 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import {hairline} from '../portrait/scalp.ts'
+import type {WigFit, WigMeshInput, WigScored} from '../types/B14.ts'
 
 const {min, max, round, abs, sqrt} = Math
 
 // Sample a head in units of 100 mm. Treat the face as clear space.
-function template() {
-  const scalp = [],
-    open = [],
+function template(): [number[], number[]] {
+  const scalp: number[] = [],
+    open: number[] = [],
     goldenAngle = Math.PI * (3 - sqrt(5))
   for (let j = 0; j < 96; j++) {
     const a = goldenAngle * j,
@@ -22,7 +22,7 @@ function template() {
 const [cap, face] = template()
 
 // Use a fixed grid so centimetres, metres and translated assets agree.
-function distanceField({positions, indices}, width) {
+function distanceField({positions, indices}: WigMeshInput, width: number) {
   const plane = width * width
   if (!indices.length || indices.length > 600000 || positions.length > 1800000) return
   const lo = [Infinity, Infinity, Infinity],
@@ -80,7 +80,7 @@ function distanceField({positions, indices}, width) {
         for (let x = 0; x < width; x++) {
           const f = grid[b + x * step]
           if (f > 1e4) continue
-          let s
+          let s!: number
           while (n >= 0) {
             const a = ids[n]
             s = 0.5 * (x + a + (f - cost[n]) / (x - a))
@@ -101,7 +101,7 @@ function distanceField({positions, indices}, width) {
   for (let i = 0; i < grid.length; i++) grid[i] = sqrt(grid[i])
   return {w, h, l, sample}
 
-  function sample(x, y, z) {
+  function sample(x: number, y: number, z: number): number {
     const a = round(x + origin[0]),
       b = round(y + origin[1]),
       c = round(z + origin[2])
@@ -112,23 +112,24 @@ function distanceField({positions, indices}, width) {
 
 // A keyed bust uses the visible mannequin instead. Only estimate a head
 // from the hollow space when importing a hair-only GLB or OBJ.
-function estimate(data, width) {
+function estimate(data: WigMeshInput, width: number): WigFit | undefined {
   const field = distanceField(data, width)
   if (!field) return
   const {w, h, l, sample} = field
   // Cardinal views differ between authoring tools. Search the same grid
   // in each, then refine the best head position and radius in that view.
-  const choices = []
+  const choices: (WigScored & {fit: WigFit})[] = []
   for (const yaw of [0, -90, 90, 180]) {
     const c = round(Math.cos((yaw * Math.PI) / 180)),
       s = round(Math.sin((yaw * Math.PI) / 180))
-    const rotate = p => p.map((v, i) => (i % 3 === 1 ? v : i % 3 === 0 ? c * v - s * p[i + 2] : c * v + s * p[i - 2]))
+    const rotate = (p: number[]) =>
+      p.map((v, i) => (i % 3 === 1 ? v : i % 3 === 0 ? c * v - s * p[i + 2] : c * v + s * p[i - 2]))
     const crown = rotate(cap),
       clear = rotate(face)
     const across = s ? l : w
-    let best = {score: -Infinity}
+    let best = {score: -Infinity} as WigScored
 
-    function rate(x, y, z, r) {
+    function rate(x: number, y: number, z: number, r: number): void {
       if (sample(x, y, z) < r * 0.4) return
       if (h - y > r * 2.57 || h - y < 0.89 * r) return
       if (r < across / 5 || r > across * 0.68) return
@@ -219,7 +220,7 @@ function estimate(data, width) {
 
 // A hollow lock can look like a second head, especially on a tilted
 // mesh. Require the same placement at an independent grid resolution.
-export function wigFit(data) {
+export function wigFit(data: WigMeshInput): WigFit | undefined {
   const a = estimate(data, 68)
   if (!a) return
   const b = estimate(data, 53)

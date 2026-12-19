@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import * as T from 'three'
 import {zipSync, strToU8, unzipSync, strFromU8} from 'fflate'
 import {stride, N, validateGroom, accentMask} from './curves.ts'
@@ -12,15 +11,28 @@ import {decodeAsset, encodeAsset, validateGroomAsset} from './import.ts'
 import {lockInput} from './locks/session.ts'
 import {confirmHairExport, includeHairNotice} from './export-terms.ts'
 import {hairThumbnail} from './mannequin.ts'
+import type {DocumentSlice, StageSlice} from '../types/context.ts'
+import type {Look} from '../types/state.ts'
+import type {GroomBuffers} from './types.ts'
+import type {
+  DisposableHairMesh,
+  HairBakeOptions,
+  HairBakeType,
+  HairRecipe,
+  HairStudioApi,
+  ReadHairStyle,
+  StudioGroom,
+  StyledGroom,
+} from '../types/B14.ts'
 
 const recipeLimit = 2e6,
   archiveLimit = 130e6
 
-function atlas() {
+function atlas(): T.CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = 256
   canvas.height = 512
-  const ctx = canvas.getContext('2d')
+  const ctx = canvas.getContext('2d')!
   for (let i = 0; i < 125; i++) {
     const x = i * 2,
       light = Math.round(124 + 110 * (0.5 + 0.5 * Math.sin(i * 153.7)))
@@ -35,7 +47,11 @@ function atlas() {
   map.colorSpace = T.SRGBColorSpace
   return map
 }
-function pigment(groom, tint, out) {
+function pigment(
+  groom: StudioGroom,
+  tint: T.Color,
+  out: Float32Array,
+): (guide: number, t: number, k: number) => T.Color {
   const mask = accentMask(groom),
     sample = pigmentSampler(groom, tint)
   const measure = groom.strandDetail === true && (groom.rootLength || groom.rootOffsets?.some(Boolean))
@@ -46,14 +62,14 @@ function pigment(groom, tint, out) {
     return sample(mask[guide], t, arc, guide)
   }
 }
-export function cards(studio, look) {
+export function cards(studio: {styled: StyledGroom}, look: Pick<Look, 'groom' | 'hairColor'>): T.Mesh {
   const {out} = studio.styled,
     n = out.length / stride,
-    verts = [],
-    uv = [],
-    indices = [],
-    color = []
-  const sample = pigment(look.groom, new T.Color(look.hairColor), out)
+    verts: number[] = [],
+    uv: number[] = [],
+    indices: number[] = [],
+    color: number[] = []
+  const sample = pigment(look.groom as StudioGroom, new T.Color(look.hairColor), out)
   const dir = new T.Vector3(),
     norm = new T.Vector3(),
     prev = new T.Vector3(),
@@ -88,7 +104,7 @@ export function cards(studio, look) {
             .toArray(),
         )
         uv.push((side + 1) / 2, 1 - t)
-        const value = 0.92 + 0.07 * Math.sin(i * 32) - look.groom.roots * 0.006 * (1 - t) ** 4
+        const value = 0.92 + 0.07 * Math.sin(i * 32) - look.groom!.roots * 0.006 * (1 - t) ** 4
         color.push(c.r * value, c.g * value, c.b * value)
       }
       if (j) indices.push(q - 2, q - 1, q, q - 1, q + 1, q)
@@ -114,7 +130,15 @@ export function cards(studio, look) {
   return mesh
 }
 
-function abcData(data, name, out, s, tint, ids, widths) {
+function abcData(
+  data: Record<string, unknown>,
+  name: string,
+  out: Float32Array,
+  s: StudioGroom,
+  tint: T.Color,
+  ids?: ArrayLike<number>,
+  widths?: ArrayLike<number> | null,
+): void {
   const sample = pigment(s, tint, out)
   const n = out.length / stride,
     p = out.slice(),
@@ -152,9 +176,9 @@ function abcData(data, name, out, s, tint, ids, widths) {
   }))
     data[name + key] = v
 }
-export function readStyle(bytes) {
+export function readStyle(bytes: ArrayBuffer | ArrayLike<number>): ReadHairStyle {
   let total = 0
-  const files = unzipSync(new Uint8Array(bytes), {
+  const files = unzipSync(new Uint8Array(bytes as ArrayBuffer), {
     filter: f => {
       if (!['style.json', 'wig.bin'].includes(f.name)) return false
       total += f.originalSize
@@ -180,7 +204,7 @@ export function readStyle(bytes) {
 
 // Workspace cards take their label from the filename. Keep a usable title
 // intact, including spaces and Unicode, without using the character name.
-function workspaceName(groom) {
+function workspaceName(groom: StudioGroom): string {
   const title =
     typeof groom.title === 'string'
       ? groom.title
@@ -193,26 +217,34 @@ function workspaceName(groom) {
 
 // The old guide ribbons remain available through cards() for reference
 // tools. All user exports consume the actual cut paths and coverage bake.
-async function fittedCards(studio, look) {
+async function fittedCards(studio: HairStudioApi, look: Look): Promise<DisposableHairMesh> {
   const [bake, {staticMesh}] = await Promise.all([studio.ensureLocks(), import('./locks/game.ts')])
   if (studio.locks !== bake) throw Error('The hairstyle changed. Export the new fit again.')
-  return staticMesh(bake, studio.view.fibers, look)
+  return staticMesh(bake, studio.view!.fibers, look) as unknown as DisposableHairMesh
 }
 
-export async function bake(ctx, type, {onProgress, signal, target = 'mobile', animation = 'auto'} = {}) {
-  const studio = ctx.stage.figure.studio,
+export async function bake(
+  ctx: Pick<DocumentSlice, 's' | 'notify'> & Pick<StageSlice, 'stage'>,
+  type: HairBakeType,
+  {onProgress, signal, target = 'mobile', animation = 'auto'}: HairBakeOptions = {},
+): Promise<unknown> {
+  const studio = ctx.stage.figure.studio!,
     look = ctx.s.look,
-    s = look.groom
+    s = look.groom as StudioGroom
   const cut = s.cut,
     asset = studio.asset
   const current = () => !signal?.aborted && ctx.s.look.groom === s && s.cut === cut && studio.asset === asset
   if (signal?.aborted || !(await confirmHairExport(s, asset, studio.assetId)) || !current()) return
   const name = type === 'workspace' ? workspaceName(s) : slug(ctx.s.name) + '-' + cut
   // Every format below shares the same source check, including editable styles.
-  const save = (bytes, suffix, mime) => current() && download(bytes, name + suffix, mime, {covered: false})
+  const save = (bytes: Uint8Array | ArrayBuffer | Blob, suffix: string, mime?: string) =>
+    current() && download(bytes, name + suffix, mime, {covered: false})
   if (type === 'game') {
     const {packageHair} = await import('./locks/package.ts')
-    const result = await packageHair(ctx, name, onProgress, signal, {target, animation})
+    const result = (await packageHair(ctx, name, onProgress, signal, {target, animation})) as {
+      bytes: Uint8Array
+      clipName: string
+    }
     if (!(await save(result.bytes, (target === 'mobile' ? '-game' : '-game-' + target) + '.zip', 'application/zip')))
       return
     ctx.notify('Game hair exported · ' + target + ' · ' + result.clipName)
@@ -222,7 +254,11 @@ export async function bake(ctx, type, {onProgress, signal, target = 'mobile', an
     const {GLTFExporter} = await import('three/addons/exporters/GLTFExporter.js')
     const mesh = await fittedCards(studio, look)
     try {
-      await save(await new GLTFExporter().parseAsync(mesh, {binary: true}), '.glb', 'model/gltf-binary')
+      await save(
+        (await new GLTFExporter().parseAsync(mesh, {binary: true})) as ArrayBuffer,
+        '.glb',
+        'model/gltf-binary',
+      )
     } finally {
       mesh.dispose()
     }
@@ -230,22 +266,22 @@ export async function bake(ctx, type, {onProgress, signal, target = 'mobile', an
   }
   if (type === 'abc') {
     const {exportGroomAlembic} = await import('./alembicExport.ts')
-    const data = {},
+    const data: Record<string, unknown> = {},
       tint = new T.Color(look.hairColor)
-    abcData(data, 'guide', studio.styled.out, s, tint)
-    abcData(data, 'render', studio.view.fibers.out, s, tint, studio.view.fibers.ids, studio.view.fibers.widths)
-    return save(exportGroomAlembic(data), '.abc')
+    abcData(data, 'guide', studio.styled!.out, s, tint)
+    abcData(data, 'render', studio.view!.fibers.out, s, tint, studio.view!.fibers.ids, studio.view!.fibers.widths)
+    return save(exportGroomAlembic(data as unknown as GroomBuffers), '.abc')
   }
-  const recipe = {
+  const recipe: HairRecipe = {
     version: 1,
     color: look.hairColor,
     groom: s,
     space: 'Humanoit portrait-local meters, Y up',
     samples: N,
   }
-  const files = {}
+  const files: Record<string, Uint8Array> = {}
   includeHairNotice(files, s, asset, studio.assetId)
-  if (cut === 'custom') files['wig.bin'] = new Uint8Array(encodeAsset(asset))
+  if (cut === 'custom') files['wig.bin'] = new Uint8Array(encodeAsset(asset!))
   if (type === 'motion') {
     files['guides.f32'] = new Uint8Array(
       bakeMotion(studio.styled, s, studio.colliders, 90, studio.scalp, studio.contact).buffer,
@@ -253,11 +289,11 @@ export async function bake(ctx, type, {onProgress, signal, target = 'mobile', an
     recipe.clip = {frames: 90, fps: 30, layout: 'frame, guide, point, xyz'}
   }
   if (type !== 'style' && type !== 'workspace') {
-    files['rest.f32'] = new Uint8Array(studio.styled.out.buffer)
-    files['fibers.f32'] = new Uint8Array(studio.view.fibers.out.buffer)
-    files['links.u16'] = new Uint8Array(studio.view.fibers.ids.buffer)
-    if (studio.view.fibers.times) files['guide-times.f32'] = new Uint8Array(studio.view.fibers.times.buffer)
-    files['hold.f32'] = new Uint8Array(studio.styled.holds.buffer)
+    files['rest.f32'] = new Uint8Array(studio.styled!.out.buffer)
+    files['fibers.f32'] = new Uint8Array(studio.view!.fibers.out.buffer)
+    files['links.u16'] = new Uint8Array(studio.view!.fibers.ids.buffer)
+    if (studio.view!.fibers.times) files['guide-times.f32'] = new Uint8Array(studio.view!.fibers.times.buffer)
+    files['hold.f32'] = new Uint8Array(studio.styled!.holds.buffer)
     recipe.colliders = studio.colliders
     if (studio.contact) {
       files['contact.u8'] = studio.contact.data
@@ -266,12 +302,16 @@ export async function bake(ctx, type, {onProgress, signal, target = 'mobile', an
   }
   files['style.json'] = strToU8(JSON.stringify(recipe))
   if (type === 'live') {
-    const view = studio.view
+    const view = studio.view!
     const [locks, {runtimeZip}] = await Promise.all([studio.ensureLocks(), import('./locks/runtime.ts')])
     if (locks !== studio.locks || studio.view !== view) throw Error('The hairstyle changed. Export the new fit again.')
     const src = {...view.fibers, ...lockInput(studio.base, studio.styled, view.fibers)}
     onProgress?.('Packing locks and textures')
-    return save(await runtimeZip(files, locks, src, {signal, scalp: studio.scalp}), '-live.zip', 'application/zip')
+    return save(
+      (await runtimeZip(files, locks, src, {signal, scalp: studio.scalp})) as Uint8Array,
+      '-live.zip',
+      'application/zip',
+    )
   }
   const recipeSize = files['style.json'].length
   if (type === 'workspace' && (recipeSize > recipeLimit || recipeSize + (files['wig.bin']?.length ?? 0) > archiveLimit))
@@ -289,11 +329,14 @@ export async function bake(ctx, type, {onProgress, signal, target = 'mobile', an
   const pair = {[file]: hairstyleBytes(archive, false), [hairstylePreview(file)]: hairstyleBytes(jpg, true)}
   return save(zipSync(pair, {level: 0}), '.zip', 'application/zip')
 }
-export async function withBakedHair(ctx, fn) {
+export async function withBakedHair<R>(
+  ctx: Pick<DocumentSlice, 's'> & Pick<StageSlice, 'stage'>,
+  fn: () => R | Promise<R>,
+): Promise<R> {
   const studio = ctx.stage.figure.studio
-  if (!studio?.root.visible || ctx.s.look.groom.pending) return fn()
+  if (!studio?.root.visible || ctx.s.look.groom!.pending) return fn()
   const mesh = await fittedCards(studio, ctx.s.look)
-  studio.root.parent.add(mesh)
+  studio.root.parent!.add(mesh)
   studio.root.visible = false
   try {
     return await fn()

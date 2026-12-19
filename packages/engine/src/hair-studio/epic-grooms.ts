@@ -1,34 +1,42 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import catalog from '../../../setup/epic-grooms.json' with {type: 'json'}
 import {groomIndex, fetchRuntime, runtimeURL} from '../epic/package-reader.ts'
+import type {EpicArchive} from '../types/engine.ts'
+import type {
+  EpicCatalogEntry,
+  EpicGroom,
+  EpicGroomData,
+  EpicGroomSettings,
+  InstalledEpicGroom,
+  RootBindHead,
+} from '../types/B14.ts'
 
 // Packaged hair is an optional part of the local character pack. Projects and
 // user library copies store only the cut key and edits, never the original strands.
-export const isEpicGroom = cut => Object.hasOwn(catalog, cut)
+export const isEpicGroom = (cut: string): cut is keyof typeof catalog => Object.hasOwn(catalog, cut)
 const directory = 'epic/grooms/'
-const loaded = new Map()
-const pending = new Map()
+const loaded = new Map<string, EpicGroomData>()
+const pending = new Map<string, Promise<void>>()
 
-export function epicSettings(cut) {
+export function epicSettings(cut: string): EpicGroomSettings | undefined {
   if (!isEpicGroom(cut)) return
   const {width, hold} = catalog[cut]
   return {density: 20000, renderMode: 'strands', clump: 0, frizz: 0, width, hold, gloss: 32}
 }
 
-export async function installedGrooms() {
+export async function installedGrooms(): Promise<InstalledEpicGroom[]> {
   if (!import.meta.env?.DEV && import.meta.env?.MODE !== 'web') return []
   const installed = await groomIndex()
   return Object.keys(catalog)
     .filter(key => installed.includes(key))
     .map(cut => ({
-      ...catalog[cut],
+      ...(catalog as Record<string, EpicCatalogEntry>)[cut],
       cut,
       id: 'epic:' + cut,
       thumb: runtimeURL(directory + cut + '.jpg'),
     }))
 }
 
-export function decodeEpicGroom(bytes) {
+export function decodeEpicGroom(bytes: ArrayBuffer): EpicGroomData {
   // Little-endian, 24 xyz stations in portrait metres per curve, followed
   // by guide IDs, 8-bit widths and 3 vertex IDs + 3 weights per root.
   const n = 20000,
@@ -56,7 +64,11 @@ export function decodeEpicGroom(bytes) {
 
 // Keep the follicle on its authored scalp triangle, especially behind ears
 // and at the nape where a radial ray can hit a different surface.
-export function bindEpicRoots(base, body, offset = 0) {
+export function bindEpicRoots(
+  base: Pick<EpicGroomData, 'anchors'>,
+  body: Pick<EpicArchive, 'anchor'>,
+  offset = 0,
+): (out: Float32Array, head?: RootBindHead | null) => void {
   const a = base.anchors
   return (out, head) => {
     const skin = head?.anchor ?? body.anchor
@@ -72,7 +84,7 @@ export function bindEpicRoots(base, body, offset = 0) {
   }
 }
 
-export async function prepareEpicGroom(cut) {
+export async function prepareEpicGroom(cut: string): Promise<void> {
   if (!isEpicGroom(cut) || loaded.has(cut)) return
   if (!pending.has(cut)) {
     const request = fetchRuntime(directory + cut + '.bin')
@@ -87,7 +99,7 @@ export async function prepareEpicGroom(cut) {
   return pending.get(cut)
 }
 
-export function epicGroom(cut) {
+export function epicGroom(cut: string): EpicGroom {
   if (!loaded.has(cut)) throw Error('The local hairstyle is not loaded.')
-  return {...loaded.get(cut), cut, closeCrop: cut === 'Hair_S_Casual'}
+  return {...loaded.get(cut)!, cut, closeCrop: cut === 'Hair_S_Casual'}
 }

@@ -439,7 +439,6 @@ export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDra
     else render()
   }
   if (figure.studio)
-    // @ts-expect-error hair-studio/index.ts (B14) is untyped: the stage adds its `render`
     figure.studio.render = (shadows = true) => {
       if (shadows) renderer.shadowMap.needsUpdate = true
       render()

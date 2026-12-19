@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import {scalpRadius} from '../portrait/scalp.ts'
 import {scalpField} from './scalp-field.ts'
 import {surfaceFit} from './fit-surface.ts'
@@ -18,48 +17,74 @@ import {simulate, shakeForce, dt} from './dynamics.ts'
 import {strands} from './render.ts'
 import {decodeAsset, fittedGeometry, validateGroomAsset} from './import.ts'
 import {bindEpicRoots} from './epic-grooms.ts'
+import type {HeadFrame} from '../types/frame.ts'
+import type {ObjectUserData} from '../types/three-ext.ts'
+import type {ScalpRadius} from '../types/B08.ts'
+import type {
+  ContactField,
+  EpicGroomData,
+  HairAsset,
+  HairBakeInput,
+  HairBase,
+  HairBinder,
+  HairDeform,
+  HairLook,
+  HairMotionPreview,
+  HairStudioApi,
+  HairStudioBody,
+  HairStudioFrame,
+  OrderSample,
+  ScalpField,
+  StrandView,
+  StudioGroom,
+  StyledGroom,
+  SurfaceFit,
+  SurfaceLayer,
+} from '../types/B14.ts'
 
 // Compare the actual fitted output before retiring a reusable bake. A new
 // garment field can differ entirely below the tips, even on the same body.
-function identical(a, b) {
+function identical(a: ArrayLike<number> | null | undefined, b: ArrayLike<number> | null | undefined): boolean {
   if (!a || !b || a.length !== b.length) return false
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
   return true
 }
 
-export function hairStudio(body, parent) {
+export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudioApi {
   const root = new T.Group()
   root.name = 'Hair Studio'
   parent.add(root)
-  let bind,
-    project,
-    base,
-    asset,
-    key,
-    shapeKey,
-    source,
-    view,
-    current,
-    physics,
-    request,
-    model,
-    look,
-    colliders,
-    canShow,
-    lastHead
-  let contact,
-    scalp,
-    fitKey,
-    stats,
-    liveTime = null,
-    liveField,
-    liveUpdate,
-    live
-  let shakeWorker
+  let bind: HairDeform,
+    project: HairBinder | undefined,
+    base: HairBase | null | undefined,
+    asset: HairAsset | null | undefined,
+    key: string | null | undefined,
+    shapeKey: string | null | undefined,
+    source: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial> | null | undefined,
+    view: StrandView | null | undefined,
+    current: StyledGroom | null | undefined,
+    // any: untyped B13/B16 solver or Worker held in one slot
+    physics: any,
+    request: number | undefined,
+    model: HairStudioFrame | undefined,
+    look: HairLook | undefined,
+    colliders: unknown,
+    canShow: boolean | undefined,
+    lastHead: T.Quaternion | null | undefined
+  let contact: ContactField | null | undefined,
+    scalp: ScalpField | null | undefined,
+    fitKey: SurfaceFit | null | undefined,
+    stats: unknown,
+    liveTime: number | null = null,
+    // any: untyped B16 live lock field, updater and solver handles
+    liveField: any,
+    liveUpdate: any,
+    live: any
+  let shakeWorker: Worker | null | undefined
   let mode = 'Hybrid',
-    preferred,
-    lastGroom,
-    playing,
+    preferred: string | undefined,
+    lastGroom: StudioGroom | undefined,
+    playing: HairMotionPreview | null | undefined,
     brushing = false,
     shakeToken = 0
   const session = lockSession(root, () => {
@@ -68,13 +93,13 @@ export function hairStudio(body, parent) {
     display()
     if (!root.visible || !look?.groom) return
     if (playing) applyMotion(playing)
-    else if (!model.hairPlayback && wantsLocks() && (restart || look.groom.wind)) shake(false)
+    else if (!model!.hairPlayback && wantsLocks() && (restart || look.groom.wind)) shake(false)
     api.render?.()
   })
   const wantsLocks = () => !brushing && (mode === 'Hybrid' || mode === 'Locks')
-  const ensureLocks = options => session.ensure(options)
-  function surfaces(m) {
-    const layers = [{positions: m.positions, index: body.triangles, anchor: body.anchor}]
+  const ensureLocks = (options?: {rebuild?: boolean}): Promise<unknown> => session.ensure(options)
+  function surfaces(m: HairStudioFrame): SurfaceLayer[] {
+    const layers: SurfaceLayer[] = [{positions: m.positions, index: body.triangles, anchor: body.anchor}]
     if (
       api.wornLayers &&
       !m.hairPlayback &&
@@ -85,7 +110,10 @@ export function hairStudio(body, parent) {
       return layers
     }
     for (const group of parent.parent?.children ?? []) {
-      if (group.visible && (group.userData.exhumanGarment ?? group.userData.ultrahumanGarment))
+      if (
+        group.visible &&
+        ((group.userData as ObjectUserData).exhumanGarment ?? (group.userData as ObjectUserData).ultrahumanGarment)
+      )
         layers.push(...garmentSurfaces(group))
     }
     return layers
@@ -111,14 +139,14 @@ export function hairStudio(body, parent) {
     request = 0
     if (view) {
       view.resetMotion()
-      if (view.guides.visible) view.paint(current.out)
+      if (view.guides.visible) view.paint(current!.out)
       view.useContact()
     }
     session.view?.applyMotion(null)
     session.view?.useSupport(null)
     physics = live = null
   }
-  function shake(pulse = true, kick = [0, 0, 0], background = true) {
+  function shake(pulse = true, kick = [0, 0, 0], background = true): void {
     if (!view || !root.visible || playing) return
     stop()
     if (wantsLocks() && !session.bake && typeof Worker !== 'undefined') {
@@ -135,17 +163,17 @@ export function hairStudio(body, parent) {
     const interval = hybrid ? lockDt : dt
     // Keep a manual strand test off the input thread. Live head motion,
     // visible guide lines and Hybrid have separate synchronous consumers.
-    let pose,
+    let pose: Float32Array | null | undefined,
       busy = false,
       ready = false,
       sent = 0
-    if (background && pulse && !hybrid && !model.hairPlayback && view.mesh.visible && typeof Worker !== 'undefined') {
+    if (background && pulse && !hybrid && !model!.hairPlayback && view.mesh.visible && typeof Worker !== 'undefined') {
       try {
         const worker = (shakeWorker = new Worker(new URL('./strand-worker.ts', import.meta.url), {
           type: 'module',
           name: 'Strand shake',
         }))
-        worker.onmessage = ({data}) => {
+        worker.onmessage = ({data}: MessageEvent<Float32Array>) => {
           pose = data
           busy = false
           ready = true
@@ -153,31 +181,31 @@ export function hairStudio(body, parent) {
         worker.onerror = worker.onmessageerror = () => {
           if (worker === shakeWorker) shake(pulse, kick, false)
         }
-        const {out, holds} = current
-        worker.postMessage({styled: {out, holds}, kick, contact: contact.data, scalp: scalp.data})
+        const {out, holds} = current!
+        worker.postMessage({styled: {out, holds}, kick, contact: contact!.data, scalp: scalp!.data})
       } catch {
         shakeWorker?.terminate()
         shakeWorker = null
       }
     }
-    const solver = (physics =
+    const solver: typeof physics = (physics =
       shakeWorker ??
       (hybrid
-        ? createLockSolver(session.bake.rig, look.groom, {
+        ? createLockSolver(session.bake.rig, look!.groom, {
             scalp,
             contact: liveField ?? contact,
-            colliders: earColliders,
-          })
-        : simulate(current, look.groom, earColliders, scalp, contact)))
+            colliders: earColliders as never[],
+          } as Parameters<typeof createLockSolver>[2])
+        : simulate(current, look!.groom, earColliders as never[], scalp, contact)))
     let clock = 0,
       last = performance.now(),
       acc = 0
-    function tick(now) {
+    function tick(now: number): void {
       if (physics !== solver) return
       acc += Math.min(0.05, (now - last) / 1000)
       last = now
       let changed = false
-      if (clock >= 3.6 && !look.groom.wind) acc = 0
+      if (clock >= 3.6 && !look!.groom!.wind) acc = 0
       while (acc >= interval) {
         if (!shakeWorker) solver.step(clock, pulse ? shakeForce(clock) : 0, clock < 0.09 ? kick : undefined)
         clock += interval
@@ -189,24 +217,24 @@ export function hairStudio(body, parent) {
         ready = false
         if (hybrid) hybrid.applyMotion(solver.delta, solver.fan)
         else {
-          view.motion.image.data.set(pose ?? solver.delta)
-          view.motion.needsUpdate = true
-          if (view.guides.visible) view.paint(solver.p)
+          ;(view!.motion.image.data as Float32Array).set(pose ?? solver.delta)
+          view!.motion.needsUpdate = true
+          if (view!.guides.visible) view!.paint(solver.p)
         }
         // Only the Hybrid core casts shadows. Moving transparent strands
         // or guide lines leaves the existing light-space depth map valid.
-        if (!model.hairPlayback) api.render?.(!!hybrid)
+        if (!model!.hairPlayback) api.render?.(!!hybrid)
       }
       // One request in flight, even if the display runs ahead of the solver.
       // Send the consumed buffer back for reuse and coalesce elapsed steps.
       if (shakeWorker && !busy && clock > sent) {
-        const {stiffness, damping, wind} = look.groom
+        const {stiffness, damping, wind} = look!.groom!
         shakeWorker.postMessage({until: clock, settings: {stiffness, damping, wind}, pose}, pose ? [pose.buffer] : [])
         sent = clock
         busy = true
         pose = null
       }
-      if (clock < 3.6 || look.groom.wind || busy) request = requestAnimationFrame(tick)
+      if (clock < 3.6 || look!.groom!.wind || busy) request = requestAnimationFrame(tick)
       else {
         shakeWorker?.terminate()
         shakeWorker = physics = null
@@ -214,12 +242,12 @@ export function hairStudio(body, parent) {
     }
     request = requestAnimationFrame(tick)
   }
-  function display(v = mode) {
+  function display(v = mode): void {
     if (v !== mode && physics) stop()
     mode = v
     if (source) {
-      source.visible = !!look.groom?.pending || v === 'Shape'
-      source.material.wireframe = !!look.groom?.wire
+      source.visible = !!look!.groom?.pending || v === 'Shape'
+      source.material.wireframe = !!look!.groom?.wire
     }
     if (!view || !look?.groom) return
     const hybrid = session.view
@@ -234,12 +262,12 @@ export function hairStudio(body, parent) {
     else view.resume()
     view.mesh.visible = !view.guides.visible && !source?.visible && !hybrid?.mesh.visible
   }
-  function material(dynamic = false) {
+  function material(dynamic = false): void {
     if (session.view?.mesh.visible) session.view.update(look, dynamic)
     // The editable source also supplies library thumbnails and brush strokes.
-    if (!dynamic || !session.view?.mesh.visible) view.update(look, dynamic)
+    if (!dynamic || !session.view?.mesh.visible) view!.update(look!, dynamic)
   }
-  function applyMotion(preview) {
+  function applyMotion(preview: HairMotionPreview): void {
     const {motion, hairKey} = preview
     if (hairKey && hairKey !== 'strands') {
       // A replacement player can be preparing another fit while this one
@@ -250,20 +278,20 @@ export function hairStudio(body, parent) {
       }
       return
     }
-    view.useContact(preview.contact, preview.contactSlots, preview.strandOrder)
-    if (motion && motion.length !== view.motion.image.data.length)
+    view!.useContact(preview.contact, preview.contactSlots as Uint32Array | undefined, preview.strandOrder)
+    if (motion && motion.length !== view!.motion.image.data!.length)
       throw Error('Hair guides changed during playback. Rebuild Dynamic.')
     if (motion) {
-      view.motion.image.data.set(motion)
-      view.motion.needsUpdate = true
-      if (view.guides.visible) {
-        const p = (view.guidePose ??= current.out.slice())
-        for (let i = 0; i < p.length; i++) p[i] = current.out[i] + motion[i + Math.floor(i / 3)]
-        view.paint(p)
+      ;(view!.motion.image.data as Float32Array).set(motion)
+      view!.motion.needsUpdate = true
+      if (view!.guides.visible) {
+        const p = (view!.guidePose ??= current!.out.slice())
+        for (let i = 0; i < p.length; i++) p[i] = current!.out[i] + motion[i + Math.floor(i / 3)]
+        view!.paint(p)
       }
     }
   }
-  function update(m, appearance, visible = true) {
+  function update(m: HairStudioFrame, appearance: HairLook, visible = true): void {
     const loadPreview = m.loadPreview && model?.rest === m.rest
     // Editor controls can delete or replace the groom on the same look object.
     const switched = lastGroom !== appearance.groom
@@ -294,7 +322,7 @@ export function hairStudio(body, parent) {
     }
     // The portrait transform carries the fitted strands with the skull.
     // A load test changes support, without authoring a new scalp or outfit.
-    if ((appearance.bodyEditing || loadPreview) && canSee && view && !s.pending) {
+    if ((appearance.bodyEditing || loadPreview) && canSee && view && !s!.pending) {
       if (physics || playing) stop()
       lastHead = playing = null
       material(loadPreview)
@@ -345,37 +373,37 @@ export function hairStudio(body, parent) {
         const steps = physics.stats.steps
         const motion = live.update(parent.matrix, now / 1000, liveField)
         if (steps !== physics.stats.steps) hybrid.applyMotion(motion, physics.fan)
-      } else if (!physics && previous?.angleTo(old) > 0.004)
-        shake(false, [(previous.y - old.y) * 200, 0, (previous.x - old.x) * 160])
+      } else if (!physics && previous?.angleTo(old)! > 0.004)
+        shake(false, [(previous!.y - old.y) * 200, 0, (previous!.x - old.x) * 160])
       return
     }
     if (liveTime !== null) {
       if (live) stop()
-      view?.useSurface(contact)
+      view?.useSurface(contact!)
       liveTime = liveField = liveUpdate = null
       session.view?.useSupport(null)
     }
     const leaving = !!playing
     if (playing || m.preview) stop()
     playing = null
-    fit(m, s)
-    if (s.pending) {
+    fit(m, s!)
+    if (s!.pending) {
       display()
       return
     }
     playing = m.preview
     display()
-    if (!playing || !session.view?.mesh.visible) view.update(look, !!playing)
+    if (!playing || !session.view?.mesh.visible) view!.update(look, !!playing)
     if (playing) {
       applyMotion(playing)
       return
     }
     colliders = earColliders
     const change = leaving ? 0 : (previous?.angleTo(old) ?? 0)
-    if (change > 0.004 && change < 1.4) shake(false, [(previous.y - old.y) * 200, 0, (previous.x - old.x) * 160])
-    else if (s.wind && !physics) shake(false)
+    if (change > 0.004 && change < 1.4) shake(false, [(previous!.y - old.y) * 200, 0, (previous!.x - old.x) * 160])
+    else if (s!.wind && !physics) shake(false)
   }
-  function fit(m, s, matrix = parent.matrix) {
+  function fit(m: HairStudioFrame, s: StudioGroom, matrix = parent.matrix): void {
     // The portrait parent follows the animated skull. Bind the groom to
     // the fitted scalp once, so each expression keeps the same strands.
     const head = m.preview?.scalp ?? m.head ?? m.rest?.head
@@ -388,7 +416,7 @@ export function hairStudio(body, parent) {
         shapeKey = next
         if (!asset.strandOnly) {
           source = new T.Mesh(
-            fittedGeometry(asset, s.fit),
+            fittedGeometry(asset, s.fit!),
             new T.MeshStandardMaterial({side: T.DoubleSide, roughness: 0.55, color: 0x8d847f}),
           )
           source.name = 'Wig reference'
@@ -399,23 +427,23 @@ export function hairStudio(body, parent) {
       if (!asset.src) throw Error('Approve this shape before editing strands.')
     } else if (source) clear()
     if (base?.cut !== s.cut) {
-      base = s.cut === 'custom' ? {...asset, cut: s.cut} : {...preset(s.cut), cut: s.cut}
-      const roots = new Float32Array(base.src.length / N)
-      for (let k = 0; k < roots.length; k += 3) roots.set(base.src.subarray(k * N, k * N + 3), k)
-      bind = base.anchors
-        ? bindEpicRoots(base, body, base.links.length)
+      base = s.cut === 'custom' ? ({...asset, cut: s.cut} as HairBase) : {...preset(s.cut), cut: s.cut}
+      const roots = new Float32Array(base!.src.length / N)
+      for (let k = 0; k < roots.length; k += 3) roots.set(base!.src.subarray(k * N, k * N + 3), k)
+      bind = base!.anchors
+        ? bindEpicRoots(base as EpicGroomData, body, base!.links!.length)
         : (project ??= projector(body, true, true))(roots)
-      base.roots = roots
-      if (base.fibers) {
-        const points = new Float32Array(base.fibers.length / N)
-        for (let k = 0; k < points.length; k += 3) points.set(base.fibers.subarray(k * N, k * N + 3), k)
-        base.bindFibers = base.anchors ? bindEpicRoots(base, body) : project(points)
-        base.fiberRoots = new Float32Array(points.length)
+      base!.roots = roots
+      if (base!.fibers) {
+        const points = new Float32Array(base!.fibers.length / N)
+        for (let k = 0; k < points.length; k += 3) points.set(base!.fibers.subarray(k * N, k * N + 3), k)
+        base!.bindFibers = base!.anchors ? bindEpicRoots(base as EpicGroomData, body) : project!(points)
+        base!.fiberRoots = new Float32Array(points.length)
       }
       key = null
     }
-    const roots = new Float32Array(base.roots.length)
-    bind(roots, head)
+    const roots = new Float32Array(base!.roots!.length)
+    bind(roots, head as HeadFrame | undefined)
     const {cut, density, length, part, volume, curl, clump, frizz, hold, zones, edits} = s
     if (!Number.isInteger(density) || density < 1 || density > 20000 || !knownCut(cut))
       throw Error('Invalid hair preset or strand count.')
@@ -438,33 +466,33 @@ export function hairStudio(body, parent) {
     ])
     const layers = m.preview ? null : surfaces(m)
     const signature = layers ? surfaceFit(fitKey, layers, matrix) : fitKey
-    const edited = key !== next || !base.prev || roots.some((x, i) => Math.abs(x - base.prev[i]) > 0.00001)
+    const edited = key !== next || !base!.prev || roots.some((x, i) => Math.abs(x - base!.prev![i]) > 0.00001)
     if (!edited && signature === fitKey) return
-    const field =
+    const field: ContactField =
       contact && signature === fitKey ? contact : contactField(layers ?? surfaces(m), matrix.clone().invert())
     if (!edited && identical(contact?.data, field.data)) {
       fitKey = signature
       return
     }
-    base.bindFibers?.(base.fiberRoots, head)
-    if (base.strandOnly && (base.endHeight !== s.endHeight || base.tipVariation !== s.tipVariation)) {
+    base!.bindFibers?.(base!.fiberRoots!, head as HeadFrame | undefined)
+    if (base!.strandOnly && (base!.endHeight !== s.endHeight || base!.tipVariation !== s.tipVariation)) {
       // The cut never moves a root, so existing scalp bindings stay valid.
-      base = {...base, ...cutSource(asset, s), endHeight: s.endHeight, tipVariation: s.tipVariation}
+      base = {...base!, ...cutSource(asset, s), endHeight: s.endHeight, tipVariation: s.tipVariation}
     }
-    const styled = style(base, s, roots)
+    const styled: StyledGroom = style(base, s, roots)
     const fibers = children(base, styled, s)
-    const follow = cut === 'custom' && !base.strandOnly && s.fit?.follow ? {base, groom: s} : null
+    const follow = cut === 'custom' && !base!.strandOnly && s.fit?.follow ? {base, groom: s} : null
     // The close crop is fixed to the scalp. Its nape hairs should stay on
     // the skin instead of being routed around the collar like long locks.
-    stats = base.closeCrop ? null : settle(styled, fibers, field, follow)
+    stats = base!.closeCrop ? null : settle(styled, fibers, field, follow as never)
     trimFibers(base, fibers, s)
     fitKey = signature
-    if (!edited && view && identical(current.out, styled.out) && identical(view.fibers.out, fibers.out)) {
+    if (!edited && view && identical(current!.out, styled.out) && identical(view.fibers.out, fibers.out)) {
       // The collision texture can still have changed. Keep both the running
       // solver and any in-flight lock build bound to the same field object.
-      contact.data.set(field.data)
-      shakeWorker?.postMessage({contact: contact.data})
-      view.useSurface(contact)
+      contact!.data.set(field.data)
+      shakeWorker?.postMessage({contact: contact!.data})
+      view.useSurface(contact!)
       session.view?.useSurface(contact)
       return
     }
@@ -473,7 +501,7 @@ export function hairStudio(body, parent) {
     current = styled
     scalp = scalpField(body, head)
     contact = field
-    view = strands(base, current, s, scalp, fibers, contact, {
+    view = strands(base!, current, s, scalp, fibers, contact, {
       body: () => fitKey && {...fitKey.layers[0], inverse: fitKey.inverse},
       render: () => {
         if (root.visible && view?.mesh.visible) api.render?.(false)
@@ -482,13 +510,13 @@ export function hairStudio(body, parent) {
     root.add(view.mesh, view.guides)
     session.bind({base, current, fibers, scalp, contact})
     key = next
-    base.prev = roots
+    base!.prev = roots
     view.guides.visible = mode === 'Guides'
     view.mesh.visible = !view.guides.visible && !source?.visible
   }
   // Playback includes the equipped hairstyle even if it starts hidden.
   // Resolve it once when a job actually needs its guides and followers.
-  function fitMotion(frame, settings) {
+  function fitMotion(frame: HairStudioFrame, settings: StudioGroom): void {
     if (model?.preview && view && model.preview.scalp === frame.head && !api.wornLayers) {
       // The original clothing groups are hidden during preview. The previous
       // fitted rest field remains authoritative when editing this same actor.
@@ -499,28 +527,28 @@ export function hairStudio(body, parent) {
       // The previous loop may still be playing during a replacement bake.
       // Use the requested pose's skull transform, never the playhead's.
       const skull = new T.Object3D()
-      follower(body.anchor, skull)(frame.positions, frame.head.anchor)
+      follower(body.anchor, skull)(frame.positions, frame.head!.anchor)
       fit(frame, settings, skull.matrix)
     }
   }
-  function prepareMotion(frame, settings) {
+  function prepareMotion(frame: HairStudioFrame, settings: StudioGroom): Promise<unknown> | undefined {
     fitMotion(frame, settings)
     if (settings.renderMode !== 'strands' && !session.bake) return ensureLocks()
   }
-  function bakeInput(frame, settings) {
+  function bakeInput(frame: HairStudioFrame, settings: StudioGroom): HairBakeInput {
     fitMotion(frame, settings)
     if (settings.renderMode !== 'strands' && typeof Worker !== 'undefined' && !session.bake)
       throw Error('The hairstyle changed during motion setup. Restart Dynamic.')
     if (settings.renderMode !== 'strands' && session.bake) {
       const {rig, key: lockKey} = session.bake
-      return {settings, rig, lockKey, scale: frame.head.scale}
+      return {settings, rig, lockKey, scale: frame.head!.scale}
     }
-    const {out, ids, times} = view.fibers
+    const {out, ids, times} = view!.fibers
     return {
       settings,
-      src: base.fibers ? base.src.slice() : null,
-      scale: frame.head.scale,
-      rest: current.out.slice(),
+      src: base!.fibers ? base!.src.slice() : null,
+      scale: frame.head!.scale,
+      rest: current!.out.slice(),
       fibers: {out, ids, times},
     }
   }
@@ -528,7 +556,7 @@ export function hairStudio(body, parent) {
   const nextSkull = new T.Group(),
     nextWorld = new T.Matrix4(),
     followNext = follower(body.anchor, nextSkull)
-  function prepareOrder(sample, slots) {
+  function prepareOrder(sample: OrderSample, slots?: Uint32Array | null): unknown {
     if (!playing || !root.visible || !view?.mesh.visible || !parent.parent) return
     followNext(sample.positions[0], sample.positions[1])
     nextWorld
@@ -537,8 +565,8 @@ export function hairStudio(body, parent) {
       .multiply(view.mesh.matrix)
     return view.prepareOrder(nextWorld, sample, slots)
   }
-  let radius
-  const api = {
+  let radius: ScalpRadius | undefined
+  const api: HairStudioApi = {
     root,
     update,
     shake,
@@ -578,14 +606,14 @@ export function hairStudio(body, parent) {
     },
     refresh() {
       if (model) {
-        update(model, look, canShow)
+        update(model, look!, canShow)
         api.render?.()
       }
     },
     refit() {
       fitKey = null
       if (root.visible) api.refresh()
-      else if (model && look.hair === 'studio' && !look.groom?.pending) fit(model, look.groom)
+      else if (model && look!.hair === 'studio' && !look!.groom?.pending) fit(model, look!.groom!)
     },
     get scalpRadius() {
       return (radius ??= scalpRadius(body))

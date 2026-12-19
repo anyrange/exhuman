@@ -1,7 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
+import type {Vector4} from 'three'
+import type {HeadwearFit} from '../types/B14.ts'
+
 // The knit cuff in clothing/night/beanie.js, expressed in the fitted
 // portrait's local frame. The head joint frame tilts another 3.25 degrees.
-export function fitHeadwear(target, fit) {
+export function fitHeadwear(target: Vector4, fit: HeadwearFit | null | undefined): Vector4 {
   if (!fit) return target.set(0, 0, 0, 0)
   const angle = ((32.25 + fit.tilt) * Math.PI) / 180
   const up = Math.cos(angle),
