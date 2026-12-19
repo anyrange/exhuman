@@ -5,6 +5,7 @@ import {bodyColliders} from '../clothing/cloth-contact.ts'
 import {displayMesh} from '../clothing/loose-surface.ts'
 import {garmentInput, solveGarments} from '../clothing/nedo.ts'
 import type {PreviewInput, PreviewKey, PreviewLayout, PreviewStats} from '../types/B12.ts'
+import type {Pattern} from '../types/B22.ts'
 
 // The section workers supply moving attachments. Only after their overlaps
 // have been blended can we integrate one continuous garment trajectory.
@@ -18,7 +19,7 @@ export async function previewCloth(
   let layer = 0
   for (const item of items.slice().reverse()) {
     if (item.pattern) {
-      const pattern = meshPattern(item.pattern, {body, frame: model, item, layer})
+      const pattern = meshPattern(item.pattern as Pattern, {body, frame: model, item, layer})
       const cloth = patternSurface(pattern, item)
       const display = displayMesh(cloth, pattern)
       const slots = layouts.map(l => l.meshes.findIndex(m => m.id === item.id))

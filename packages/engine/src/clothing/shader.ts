@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 import {nightDesigns} from './night.ts'
 import {surfaceProfile} from './night-surface.ts'
 import {textileURL} from './textile-pack.ts'
@@ -10,26 +9,47 @@ import {shaderOptions, materialFields, normalizeMaterial, stockingFoldSlot} from
 import {installFabric, knitShadowShader} from './shader-glsl.ts'
 import {bindTwill} from './shader-twill.ts'
 import {bindWool} from './shader-wool.ts'
+import type {
+  BrowserImage,
+  ColorUniform,
+  GarmentImageBinding,
+  GarmentImageResource,
+  GarmentMaterialInput,
+  GarmentMaterialOptions,
+  GarmentMaterialState,
+  GarmentMaterialWithDefines,
+  GarmentUniforms,
+  KnitCasterMaterial,
+  KnitShadowMesh,
+  KnitShadowState,
+  NightDesign,
+  ShaderField,
+  ShaderSourcePair,
+} from '../types/B20.ts'
 
 export * from './shader-settings.ts'
 
+declare const Image: (new () => BrowserImage) | undefined
+
 // Keep scalar inputs and texture resources out of userData. Exports can rely
 // on the standard material's PBR fallback even after cloning a scene.
-const owners = new WeakMap()
-const textures = new Map()
+const owners = new WeakMap<T.Material, GarmentMaterialState>()
+const textures = new Map<string, GarmentImageResource>()
 const stockingWeave = '/stockings/stocking-weave.png'
 const stockingFolds = '/stockings/stocking-folds.png'
-const allFields = new Map(shaderOptions.flatMap(([id]) => materialFields(id, 2)).map(f => [f.key, f]))
+const allFields = new Map<string, ShaderField>(
+  shaderOptions.flatMap(([id]) => materialFields(id, 2)).map(f => [f.key, f]),
+)
 const diagnostics = ['none', 'strain', 'contact', 'damage']
 
-export function garmentUniforms(material) {
+export function garmentUniforms(material: T.Material): GarmentUniforms | undefined {
   return owners.get(material)?.uniforms
 }
 
 // Fitted preview only. Keep the two lightweight packing variants between
 // grabs. Neither draws while settled and neither is part of the export.
-const shadows = new WeakMap()
-function knitCaster(source) {
+const shadows = new WeakMap<T.Mesh, KnitShadowState>()
+function knitCaster(source: ShaderSourcePair): KnitCasterMaterial {
   const material = new T.ShaderMaterial({
     ...knitShadowShader(source),
     clipping: true,
@@ -44,13 +64,21 @@ function knitCaster(source) {
       nearDistance: {value: 0},
       farDistance: {value: 1},
     },
-  })
+  }) as KnitCasterMaterial
   material.depthPacking = T.RGBADepthPacking
   return material
 }
-function prepareKnitShadow(renderer, mesh, camera, light, geometry, material, group) {
-  const state = shadows.get(mesh)
-  const region = group ? mesh.material[group.materialIndex] : mesh.material
+function prepareKnitShadow(
+  renderer: T.WebGLRenderer,
+  mesh: KnitShadowMesh,
+  camera: T.Camera,
+  light: T.PerspectiveCamera | T.OrthographicCamera,
+  geometry: T.BufferGeometry,
+  material: T.ShaderMaterial,
+  group: T.GeometryGroup | null,
+) {
+  const state = shadows.get(mesh)!
+  const region = group ? mesh.material[group.materialIndex!] : (mesh.material as unknown as T.MeshStandardMaterial)
   const {uniforms} = material
   const u = garmentUniforms(region)
   // One depth material serves every group, including an ordinary ribbed
@@ -86,7 +114,7 @@ function prepareKnitShadow(renderer, mesh, camera, light, geometry, material, gr
 // next frame's counter, so a caster that stops casting can miss its first
 // ordinary pose upload. Give lifted draws a separate cache identity while
 // sharing the exact same dynamic buffers, cut, draw groups and bounds.
-function liftedView(surface) {
+function liftedView(surface: T.BufferGeometry): T.BufferGeometry {
   const view = new T.BufferGeometry()
   view.index = surface.index
   view.attributes = surface.attributes
@@ -98,7 +126,7 @@ function liftedView(surface) {
   view.boundingBox = surface.boundingBox
   return view
 }
-export function syncKnitShadow(mesh, active) {
+export function syncKnitShadow(mesh: KnitShadowMesh, active: boolean): void {
   let cast = false
   for (const material of mesh.material) {
     const u = garmentUniforms(material)
@@ -116,7 +144,7 @@ export function syncKnitShadow(mesh, active) {
     shadows.set(mesh, state)
     mesh.customDepthMaterial = knitCaster(T.ShaderLib.depth)
     mesh.customDistanceMaterial = knitCaster(T.ShaderLib.distanceRGBA)
-    mesh.onBeforeShadow = prepareKnitShadow
+    mesh.onBeforeShadow = prepareKnitShadow as unknown as T.Mesh['onBeforeShadow']
   }
   if (state) {
     state.active = cast
@@ -124,7 +152,7 @@ export function syncKnitShadow(mesh, active) {
   }
   mesh.castShadow = cast
 }
-export function disposeKnitShadow(mesh) {
+export function disposeKnitShadow(mesh: T.Mesh): void {
   const state = shadows.get(mesh)
   if (!state) return
   mesh.castShadow = false
@@ -135,13 +163,13 @@ export function disposeKnitShadow(mesh) {
   state.lifted.index = null
   state.lifted.dispose()
   shadows.delete(mesh)
-  mesh.customDepthMaterial.dispose()
-  mesh.customDistanceMaterial.dispose()
+  mesh.customDepthMaterial!.dispose()
+  mesh.customDistanceMaterial!.dispose()
   mesh.customDepthMaterial = mesh.customDistanceMaterial = undefined
 }
 
-function newUniforms() {
-  const uniforms = {
+function newUniforms(): GarmentUniforms {
+  const uniforms: Record<string, T.IUniform<unknown>> = {
     g_pullEdges: {value: new Float32Array(256)},
     g_pullRect: {value: new T.Vector4()},
     g_pullViewport: {value: new T.Vector4()},
@@ -163,25 +191,25 @@ function newUniforms() {
   }
   for (const [key, field] of allFields) {
     const u = 'g_' + key
-    let value = field.default
+    let value: unknown = field.default
     if (field.type === 'texture') {
       value = null
       uniforms[u + 'Set'] = {value: false}
     }
-    if (field.type === 'color') value = new T.Color(value)
+    if (field.type === 'color') value = new T.Color(value as T.ColorRepresentation)
     uniforms[u] = {value}
   }
-  return uniforms
+  return uniforms as GarmentUniforms
 }
 
 // Bind each map immediately, but let panels using the same redraw callback
 // present their changes together. A panel may disappear before the frame.
-const pendingMaps = new Set()
+const pendingMaps = new Set<GarmentImageBinding>()
 let mapFrame = false
 function presentMaps() {
   mapFrame = false
   const ready = [...pendingMaps],
-    drawn = new Set()
+    drawn = new Set<() => void>()
   pendingMaps.clear()
   for (const {state, resource, apply} of ready) {
     if (!resource.listeners.has(apply) || !state.refresh || drawn.has(state.refresh)) continue
@@ -189,7 +217,7 @@ function presentMaps() {
     state.refresh()
   }
 }
-function refreshMap(binding) {
+function refreshMap(binding: GarmentImageBinding) {
   pendingMaps.add(binding)
   if (mapFrame) return
   mapFrame = true
@@ -199,7 +227,7 @@ function refreshMap(binding) {
 
 // A linked pair of stockings typically shares all of its images, as do the
 // in-flight and committed versions of a project while dragging a control.
-function releaseImage(state, key) {
+function releaseImage(state: GarmentMaterialState, key: string) {
   const binding = state.images.get(key)
   if (!binding) return
   pendingMaps.delete(binding)
@@ -213,7 +241,7 @@ function releaseImage(state, key) {
   state.uniforms['g_' + key].value = null
   state.uniforms['g_' + key + 'Set'].value = false
 }
-function assignImage(state, key, uri) {
+function assignImage(state: GarmentMaterialState, key: string, uri: string | null | undefined) {
   // A compile-only material needs the map defines, never the image bytes.
   if (state.precompile) return
   if (uri === state.images.get(key)?.uri) return
@@ -224,42 +252,46 @@ function assignImage(state, key, uri) {
   let resource = textures.get(id)
   if (!resource) {
     const image = new Image(),
-      texture = new T.Texture(image)
+      texture = new T.Texture(image as unknown as TexImageSource)
     texture.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace
     texture.wrapS = texture.wrapT = T.RepeatWrapping
     texture.anisotropy = 4
     resource = {id, texture, listeners: new Set(), ready: false}
     textures.set(id, resource)
     image.onload = () => {
-      if (!resource.listeners.size) return
+      if (!resource!.listeners.size) return
       if (uri !== stockingFolds && uri !== stockingWeave && (image.naturalWidth > 512 || image.naturalHeight > 512))
         return
-      resource.ready = true
+      resource!.ready = true
       texture.needsUpdate = true
-      for (const listener of resource.listeners) listener(true)
+      for (const listener of resource!.listeners) listener(true)
     }
     image.src = uri
   }
-  const apply = refresh => {
-    state.uniforms['g_' + key].value = resource.texture
+  const apply = (refresh: boolean) => {
+    state.uniforms['g_' + key].value = resource!.texture
     state.uniforms['g_' + key + 'Set'].value = true
     if (refresh && state.refresh) refreshMap(binding)
   }
-  const binding = {state, resource, uri, apply}
+  const binding: GarmentImageBinding = {state, resource, uri, apply}
   resource.listeners.add(apply)
   state.images.set(key, binding)
   if (resource.ready) apply(false)
 }
 
-function changed(state, input) {
+function changed(state: GarmentMaterialState, input?: GarmentMaterialInput | null): boolean {
   if (!state.settings || input?.shader !== state.shader) return true
-  if (input?.knitVersion !== state.previous.knitVersion) return true
+  if (input?.knitVersion !== state.previous!.knitVersion) return true
   for (const field of materialFields(state.settings.shader, state.settings.knitVersion)) {
-    if (input?.[field.key] !== state.previous[field.key]) return true
+    if (input?.[field.key] !== state.previous![field.key]) return true
   }
   return false
 }
-export function updateGarmentMaterial(material, input, options = {}) {
+export function updateGarmentMaterial(
+  material: GarmentMaterialWithDefines,
+  input?: GarmentMaterialInput | null,
+  options: GarmentMaterialOptions = {},
+): T.MeshStandardMaterial {
   const state = owners.get(material)
   if (!state) return material
   const {uniforms} = state
@@ -270,8 +302,8 @@ export function updateGarmentMaterial(material, input, options = {}) {
     uniforms.g_regionFoot.value = ['foot', 'heel', 'toe'].includes(options.region) ? 1 : 0
     uniforms.g_regionBand.value = options.region === 'band'
   }
-  uniforms.g_legOpacity.value = Number.isFinite(options.legOpacity) ? options.legOpacity : -1
-  const mode = Math.max(0, diagnostics.indexOf(options.diagnostic))
+  uniforms.g_legOpacity.value = Number.isFinite(options.legOpacity) ? options.legOpacity! : -1
+  const mode = Math.max(0, diagnostics.indexOf(options.diagnostic!))
   const fallback = options.type === 'stocking' ? 'hosiery' : 'woven'
   const changedSettings =
     state.fallback !== fallback || oldBand !== uniforms.g_regionBand.value || changed(state, input)
@@ -286,32 +318,32 @@ export function updateGarmentMaterial(material, input, options = {}) {
     // Reuse the fold slot so a custom map replaces the built-in one. Keep
     // the asset URL out of project settings, clones and motion cache keys.
     const stocking = options.type === 'stocking' && shader === 'hosiery'
-    if (stocking !== !!material.defines.CLOTH_STOCKING) {
-      if (stocking) material.defines.CLOTH_STOCKING = 1
-      else delete material.defines.CLOTH_STOCKING
+    if (stocking !== !!material.defines!.CLOTH_STOCKING) {
+      if (stocking) material.defines!.CLOTH_STOCKING = 1
+      else delete material.defines!.CLOTH_STOCKING
       material.needsUpdate = true
     }
     const weave = stockingDetail && stocking && !uniforms.g_regionBand.value && !settings.weaveNormalMap
     uniforms.g_builtinWeave.value = weave
     const folds =
       stockingDetail && stockingFoldSlot(options.type, options.region ?? material.name, shader) && !settings.wrinkleMap
-    if (folds !== !!material.defines.CLOTH_STOCKING_FOLDS) {
-      if (folds) material.defines.CLOTH_STOCKING_FOLDS = 1
-      else delete material.defines.CLOTH_STOCKING_FOLDS
+    if (folds !== !!material.defines!.CLOTH_STOCKING_FOLDS) {
+      if (folds) material.defines!.CLOTH_STOCKING_FOLDS = 1
+      else delete material.defines!.CLOTH_STOCKING_FOLDS
       material.needsUpdate = true
     }
     uniforms.g_knitVersion.value = settings.knitVersion ?? 1
     const revised = settings.knitVersion === 2
-    if (revised !== !!material.defines.CLOTH_KNIT) {
-      if (revised) material.defines.CLOTH_KNIT = 1
-      else delete material.defines.CLOTH_KNIT
+    if (revised !== !!material.defines!.CLOTH_KNIT) {
+      if (revised) material.defines!.CLOTH_KNIT = 1
+      else delete material.defines!.CLOTH_KNIT
       material.forceSinglePass = revised
       material.needsUpdate = true
     }
     const interlock = state.interlock && shader === 'jersey'
-    if (interlock !== !!material.defines.CLOTH_INTERLOCK) {
-      if (interlock) material.defines.CLOTH_INTERLOCK = 1
-      else delete material.defines.CLOTH_INTERLOCK
+    if (interlock !== !!material.defines!.CLOTH_INTERLOCK) {
+      if (interlock) material.defines!.CLOTH_INTERLOCK = 1
+      else delete material.defines!.CLOTH_INTERLOCK
       material.needsUpdate = true
     }
     material.color.set(color)
@@ -326,7 +358,7 @@ export function updateGarmentMaterial(material, input, options = {}) {
         (state.couture && ['satin', 'woven', 'jersey', 'velvet'].includes(shader)),
       state.couture,
     )
-    if (state.precompile && shader === 'wool') material.defines.CLOTH_WOOL = 1
+    if (state.precompile && shader === 'wool') material.defines!.CLOTH_WOOL = 1
     else bindWool(material, uniforms.g_woolLoops, shader === 'wool')
     if (state.swatch) {
       const uri = state.swatch.fabric === shader ? textileURL(state.swatch.name) : null
@@ -342,23 +374,24 @@ export function updateGarmentMaterial(material, input, options = {}) {
       if (field.type === 'texture') {
         // Recompile only on slot changes, never per slider tick.
         const flag = 'CLOTH_MAP_' + key
-        if (!!value !== !!material.defines[flag]) {
-          if (value) material.defines[flag] = 1
-          else delete material.defines[flag]
+        if (!!value !== !!material.defines![flag]) {
+          if (value) material.defines![flag] = 1
+          else delete material.defines![flag]
           material.needsUpdate = true
         }
-        assignImage(state, key, value)
-      } else if (field.type === 'color') uniforms['g_' + key].value.set(value)
+        assignImage(state, key, value as string)
+      } else if (field.type === 'color')
+        (uniforms['g_' + key] as ColorUniform).value.set(value as T.ColorRepresentation)
       else uniforms['g_' + key].value = value
     }
   }
   uniforms.g_diagnostic.value = mode
-  const settings = state.settings
+  const settings = state.settings!
   // Keep stocking coverage and pearl shading out of ordinary programs.
   // The artist can assign either hosiery fabric to any garment.
   const hosiery = Number(settings.shader === 'hosiery' || settings.shader === 'silk')
-  if (material.defines.CLOTH_HOSIERY_SURFACE !== hosiery) {
-    material.defines.CLOTH_HOSIERY_SURFACE = hosiery
+  if (material.defines!.CLOTH_HOSIERY_SURFACE !== hosiery) {
+    material.defines!.CLOTH_HOSIERY_SURFACE = hosiery
     material.needsUpdate = true
   }
   const sheer = !!hosiery || settings.shader === 'lace'
@@ -373,9 +406,13 @@ export function updateGarmentMaterial(material, input, options = {}) {
   return material
 }
 
-export function createGarmentMaterial(input, options = {}) {
-  const design = nightDesigns[options.type]
-  const material = design?.materialFor?.(options.region) ?? new T.MeshStandardMaterial({side: T.DoubleSide})
+export function createGarmentMaterial(
+  input?: GarmentMaterialInput | null,
+  options: GarmentMaterialOptions = {},
+): T.MeshStandardMaterial {
+  const design = (nightDesigns as unknown as Record<string, NightDesign | undefined>)[options.type!]
+  const material: GarmentMaterialWithDefines =
+    design?.materialFor?.(options.region) ?? new T.MeshStandardMaterial({side: T.DoubleSide})
   material.name = options.region || 'Fabric'
   // The covered ankle can be just 0.07 mm below the knit. At long focal
   // lengths both surfaces round to the same depth. Bias only the stocking
@@ -384,7 +421,7 @@ export function createGarmentMaterial(input, options = {}) {
     material.polygonOffset = true
     material.polygonOffsetUnits = -4
   }
-  if (options.type === 'stocking' && options.region !== 'band') material.defines.CLOTH_TEAR = 1
+  if (options.type === 'stocking' && options.region !== 'band') material.defines!.CLOTH_TEAR = 1
   material.defaultAttributeValues = {
     tearSupport: [0, 0, 0],
     occlusion: [0],
@@ -402,10 +439,10 @@ export function createGarmentMaterial(input, options = {}) {
     uv: [0, 0],
   }
   const couture =
-    ['suntunic', 'sunveil', 'sandTop', 'sandShorts'].includes(options.type) &&
-    !['gold', 'jewel', 'snaps'].includes(options.region)
-  const interlock = couture && ['sandTop', 'sandShorts'].includes(options.type)
-  const state = {
+    ['suntunic', 'sunveil', 'sandTop', 'sandShorts'].includes(options.type!) &&
+    !['gold', 'jewel', 'snaps'].includes(options.region!)
+  const interlock = couture && ['sandTop', 'sandShorts'].includes(options.type!)
+  const state: GarmentMaterialState = {
     couture,
     interlock,
     pleated: !!options.pleated,
@@ -413,11 +450,11 @@ export function createGarmentMaterial(input, options = {}) {
     uniforms: newUniforms(),
     images: new Map(),
   }
-  const profile = surfaceProfile(options.type, options.region, design)
+  const profile = surfaceProfile(options.type!, options.region!, design)
   if (profile && textileURL(profile.name)) {
     state.swatch = profile
-    material.defines.CLOTH_SWATCH = 1
-    if (['flannel', 'crepe', 'denim', 'fleece', 'woven'].includes(profile.name)) material.defines.CLOTH_BUNDLES = 1
+    material.defines!.CLOTH_SWATCH = 1
+    if (['flannel', 'crepe', 'denim', 'fleece', 'woven'].includes(profile.name)) material.defines!.CLOTH_BUNDLES = 1
     Object.assign(state.uniforms, {
       g_swatch: {value: null},
       g_swatchSet: {value: false},
@@ -425,14 +462,14 @@ export function createGarmentMaterial(input, options = {}) {
     })
   }
   const metal =
-    design?.regions[options.region]?.material?.metalness > 0.4 &&
-    ['hardware', 'eyelets', 'snaps'].includes(options.region) &&
+    design?.regions[options.region!]?.material?.metalness! > 0.4 &&
+    ['hardware', 'eyelets', 'snaps'].includes(options.region!) &&
     options.type !== 'eyeletBelt'
   owners.set(material, state)
-  if (metal) material.defines.CLOTH_TRIM = 1
+  if (metal) material.defines!.CLOTH_TRIM = 1
   // Three includes define order in the program key. Reserve the slot
   // before any optional maps so fabric swaps can reuse the same program.
-  material.defines.CLOTH_HOSIERY_SURFACE = 0
+  material.defines!.CLOTH_HOSIERY_SURFACE = 0
   material.customProgramCacheKey = () => 'ultrahuman-fabric-v1'
   material.onBeforeCompile = shader => {
     receiveSoftbox(shader)

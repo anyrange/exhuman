@@ -1,5 +1,5 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B21)
 import {Box3, Group, Mesh, Sphere, Vector3, BufferAttribute, DynamicDrawUsage} from 'three'
+import type {BufferGeometry, MeshStandardMaterial} from 'three'
 import {clamp, smooth, normals} from '../math/mesh.ts'
 import {bandEdge, bandCoordinate} from './contact.ts'
 import {buildShell, shellSettings} from './fitted-shell.ts'
@@ -30,17 +30,43 @@ import {
   syncKnitShadow,
   disposeKnitShadow,
 } from './shader.ts'
+import type {IndexArray, NumericArray} from '../types/geometry.ts'
+import type {RefinementPatch} from '../types/frame.ts'
+import type {GarmentFit, GarmentItem, GarmentRegion} from '../types/state.ts'
+import type {DamageBakeOwner, DamageSide, TearSample} from '../types/B20.ts'
+import type {
+  CreateFittedOptions,
+  DamageHandleInput,
+  DamageRun,
+  FittedBody,
+  FittedBow,
+  FittedFrame,
+  FittedGripContact,
+  FittedHandle,
+  FittedLayer,
+  FittedPick,
+  FittedRaycastHit,
+  FittedRuntime,
+  FittedShell,
+  FittedShellSettings,
+  FittedSlider,
+  KnitDamageTest,
+  PatternedDamageRun,
+  PointLike,
+} from '../types/B21.ts'
 
 const vec = () => new Vector3()
-const asPoint = (dst, p) => (p.isVector3 ? dst.copy(p) : dst.fromArray(p))
-const sideName = sign => (sign > 0 ? 'l' : 'r')
-const distance2 = (a, b, c) => a * a + b * b + c * c
-const pointDistance = (p, k, x, y, z) => distance2(p[k] - x, p[k + 1] - y, p[k + 2] - z)
-const dist = (p, i, j) => distance2(p[i] - p[j], p[i + 1] - p[j + 1], p[i + 2] - p[j + 2])
-const influence = (d, r) => (d < r * r ? (1 - d / (r * r)) ** 3 : 0)
+const asPoint = (dst: Vector3, p: PointLike) =>
+  (p as Vector3).isVector3 ? dst.copy(p as Vector3) : dst.fromArray(p as NumericArray)
+const sideName = (sign: number): DamageSide => (sign > 0 ? 'l' : 'r')
+const distance2 = (a: number, b: number, c: number) => a * a + b * b + c * c
+const pointDistance = (p: NumericArray, k: number, x: number, y: number, z: number) =>
+  distance2(p[k] - x, p[k + 1] - y, p[k + 2] - z)
+const dist = (p: NumericArray, i: number, j: number) => distance2(p[i] - p[j], p[i + 1] - p[j + 1], p[i + 2] - p[j + 2])
+const influence = (d: number, r: number) => (d < r * r ? (1 - d / (r * r)) ** 3 : 0)
 // A side pull on the narrow ankle should leave the opposite side in
 // contact. Taper the transverse reach while keeping the long vertical fan.
-function pullWeight(action, x, y, z) {
+function pullWeight(action: FittedHandle, x: number, y: number, z: number): number {
   const r = action.center
   const d = distance2((r.x - x) * action.transverse, r.y - y, (r.z - z) * action.transverse)
   const w = influence(d, action.radius)
@@ -53,7 +79,7 @@ function pullWeight(action, x, y, z) {
 
 // Garment state is stored in neutral millimetre-scale coordinates. This
 // survives a changing skin subdivision as the cuff or another contact moves.
-function nearest(shell, point) {
+function nearest(shell: FittedShell, point: Vector3): number {
   const {ref, count} = shell
   let best = Infinity,
     id = 0
@@ -67,9 +93,9 @@ function nearest(shell, point) {
   return id
 }
 
-function setShading(shell, changed) {
+function setShading(shell: FittedShell, changed: boolean) {
   const {geometry, attrs, wrap} = shell
-  const indices = geometry.index.array
+  const indices = geometry.index!.array
   if (changed) {
     const {restFaces, baseVertex} = shell
     const d = shell.cutDamage ?? attrs.damage
@@ -82,15 +108,15 @@ function setShading(shell, changed) {
       indices[i + 1] = torn ? a : b
       indices[i + 2] = torn ? a : c
     }
-    geometry.index.needsUpdate = true
+    geometry.index!.needsUpdate = true
   }
   for (const [a, b] of wrap) {
     for (let j = 0; j < 3; j++) attrs.position[3 * b + j] = attrs.position[3 * a + j]
     if (attrs.waleStrain) {
       attrs.waleStrain[b] = attrs.waleStrain[a]
-      attrs.knitMagnitude[b] = attrs.knitMagnitude[a]
+      attrs.knitMagnitude![b] = attrs.knitMagnitude![a]
     }
-    for (const key of ['strain', 'damage', 'contact', 'lift']) attrs[key][b] = attrs[key][a]
+    for (const key of ['strain', 'damage', 'contact', 'lift'] as const) attrs[key][b] = attrs[key][a]
   }
   normals(attrs.position, indices, attrs.normal)
   for (const [a, b] of wrap) {
@@ -114,7 +140,7 @@ function setShading(shell, changed) {
 // Compare directional edge lengths on the actual draped shell to their lengths
 // on the fitted body at rest. Sampling all incident edges avoids the single
 // unstable principal direction of tiny triangles clipped at a band boundary.
-function strainField(shell, base, stretch, bandRatio) {
+function strainField(shell: FittedShell, base: Float32Array, stretch: number, bandRatio: number) {
   const {
     restFaces,
     baseVertex,
@@ -127,7 +153,7 @@ function strainField(shell, base, stretch, bandRatio) {
   } = shell
   const damage = shell.cutDamage ?? shell.attrs.damage
   strain.fill(0)
-  samples.fill(0)
+  samples!.fill(0)
   knitMagnitude?.fill(0)
   // Both incident faces sample the same physical edge. Weld the seam
   // once and preserve the original face weights at boundaries and cuffs.
@@ -178,10 +204,10 @@ function strainField(shell, base, stretch, bandRatio) {
       strain[x] += w * ratio
       strain[y] += w * ratio
       const rest = Math.abs(ratio * stretch - 1) * w
-      knitMagnitude[x] += settings.width && part[x] === 0 && h[x] > band ? w * Math.abs(ratio * bandRatio - 1) : rest
-      knitMagnitude[y] += settings.width && part[y] === 0 && h[y] > band ? w * Math.abs(ratio * bandRatio - 1) : rest
-      samples[x] += w
-      samples[y] += w
+      knitMagnitude![x] += settings.width && part[x] === 0 && h[x] > band ? w * Math.abs(ratio * bandRatio - 1) : rest
+      knitMagnitude![y] += settings.width && part[y] === 0 && h[y] > band ? w * Math.abs(ratio * bandRatio - 1) : rest
+      samples![x] += w
+      samples![y] += w
     }
   } else
     for (let j = 0; j < restFaces.length; j += 3) {
@@ -193,28 +219,28 @@ function strainField(shell, base, stretch, bandRatio) {
         const ratio = clamp(Math.sqrt(dist(position, 3 * a, 3 * b) / neutral), 0.3, 4)
         strain[a] += ratio
         strain[b] += ratio
-        samples[a]++
-        samples[b]++
+        samples![a]++
+        samples![b]++
       }
     }
   for (let i = 0; i < count; i++) {
     const ratio = settings.width && part[i] === 0 && h[i] > settings.edge - settings.width ? bandRatio : stretch
-    if (!samples[i]) continue
-    const mean = (strain[i] / samples[i]) * ratio - 1
+    if (!samples![i]) continue
+    const mean = (strain[i] / samples![i]) * ratio - 1
     strain[i] = clamp(mean, -0.8, 4)
     if (knitMagnitude)
-      knitMagnitude[i] = Math.max(Math.abs(strain[i]), knitMagnitude[i] / samples[i] - Math.abs(mean - strain[i]))
+      knitMagnitude[i] = Math.max(Math.abs(strain[i]), knitMagnitude[i] / samples![i] - Math.abs(mean - strain[i]))
   }
 }
 
-function axisFor(body, frame, sign, out) {
+function axisFor(body: FittedBody, frame: FittedFrame, sign: number, out: Vector3): Vector3 {
   const suffix = '_' + sideName(sign)
   const hip = body.jointNames?.indexOf('thigh' + suffix)
   const knee = body.jointNames?.indexOf('calf' + suffix)
-  if (hip >= 0 && knee >= 0 && frame.joints) {
+  if (hip! >= 0 && knee! >= 0 && frame.joints) {
     out
-      .fromArray(frame.joints, knee * 3)
-      .sub(vec().fromArray(frame.joints, hip * 3))
+      .fromArray(frame.joints, knee! * 3)
+      .sub(vec().fromArray(frame.joints, hip! * 3))
       .normalize()
   } else out.set(0, -1, 0)
   return out
@@ -223,28 +249,34 @@ function axisFor(body, frame, sign, out) {
 // The editor submits fitted layers from the skin out. Preserve a separate
 // clearance on each leg, including for two otherwise identical copies. Only
 // surfaces whose height ranges overlap can push the next layer outward.
-function stack(shell, layers, fit) {
+function stack(shell: FittedShell, layers: readonly FittedLayer[], fit: GarmentFit) {
   const {settings, collision} = shell
   const {side, edge, width, ribbon, tilt} = settings
   const pad = Math.abs(Math.tan((tilt * Math.PI) / 180)) * 0.14
   const top = edge + pad,
     bottom = ribbon ? edge - width - pad : 0
-  const initial = Math.max(0.2, fit.offset) * 0.001 + (ribbon ? 0.0007 : 0)
+  const initial = Math.max(0.2, fit.offset as number) * 0.001 + (ribbon ? 0.0007 : 0)
   let left = side === 'right' ? 0 : initial,
     right = side === 'left' ? 0 : initial
   for (const surface of layers) {
-    if (surface.top == null || surface.top < bottom || surface.bottom > top) continue
+    if (surface.top == null || surface.top < bottom || surface.bottom! > top) continue
     const extra = Math.max(0.00068, Math.min(0.004, surface.thickness * 0.5))
     if (left && surface.left) left = Math.max(left, surface.left + extra)
     if (right && surface.right) right = Math.max(right, surface.right + extra)
   }
-  Object.assign(collision, {top, bottom, left, right})
+  Object.assign(collision!, {top, bottom, left, right})
 }
 
 // Ambient occlusion between fitted layers. Evaluate against the current
 // posed tie, not the camera or a painted shadow. A strip farther from the
 // leg occludes less light. The directional shadow comes from the studio.
-function shadeUnderTie(layer, bow, settings, item, apposition) {
+function shadeUnderTie(
+  layer: FittedShell,
+  bow: FittedBow,
+  settings: FittedShellSettings,
+  item: GarmentItem,
+  apposition: (which: DamageSide, x: number, y: number, z: number) => number,
+) {
   const {
     attrs: {position: p, occlusion},
     ref,
@@ -258,7 +290,7 @@ function shadeUnderTie(layer, bow, settings, item, apposition) {
   const {scale} = item.regions.bow.fit
   const {band, tails, bow: knot} = item.regions
   const middle = edge - width * 0.5
-  const shade = band.material.opacity * (1 - smooth(1, 6, item.regions.whole.fit.offset))
+  const shade = band.material.opacity! * (1 - smooth(1, 6, item.regions.whole.fit.offset as number))
   // Reject points outside the union's bounds before testing individual
   // samples. The old sphere covered most of the thigh for long tails.
   let x0 = Infinity,
@@ -269,7 +301,7 @@ function shadeUnderTie(layer, bow, settings, item, apposition) {
     z1 = -Infinity
   for (const sample of samples) {
     const j = sample.k,
-      r = sample.radius * scale * 0.01 * 1.65
+      r = sample.radius * (scale as number) * 0.01 * 1.65
     sample.range2 = r * r
     sample.opacity = (sample.tail ? tails : knot).material.opacity
     x0 = Math.min(x0, strip[j] - r)
@@ -295,7 +327,7 @@ function shadeUnderTie(layer, bow, settings, item, apposition) {
       for (const sample of samples) {
         const j = sample.k
         const d = distance2(px - strip[j], py - strip[j + 1], pz - strip[j + 2])
-        if (d < sample.range2) sum += sample.opacity * (1 - d / sample.range2) ** 3
+        if (d < sample.range2!) sum += sample.opacity! * (1 - d / sample.range2!) ** 3
       }
       a = Math.max(a, (0.88 * sum) / (1.45 + sum))
     }
@@ -306,13 +338,13 @@ function shadeUnderTie(layer, bow, settings, item, apposition) {
   layer.shaded = true
 }
 
-export function createFitted(body, initial, options = {}) {
+export function createFitted(body: FittedBody, initial: GarmentItem, options: CreateFittedOptions = {}): FittedRuntime {
   const group = new Group(),
-    bows = [],
-    pins = [],
-    handles = []
+    bows: FittedBow[] = [],
+    pins: FittedHandle[] = [],
+    handles: FittedHandle[] = []
   const knit = initial.type === 'stocking' ? knitSurface() : null
-  let session = knit?.test,
+  let session: KnitDamageTest | null | undefined = knit?.test,
     ruptured = false,
     gripId = 0
   const target = vec(),
@@ -321,20 +353,20 @@ export function createFitted(body, initial, options = {}) {
     push = vec(),
     n = vec()
   let item = initial,
-    shell,
-    mesh,
-    frame,
-    patch,
-    key,
-    held,
+    shell: FittedShell | undefined,
+    mesh: Mesh<BufferGeometry, MeshStandardMaterial[]> | null | undefined,
+    frame: FittedFrame | undefined,
+    patch: RefinementPatch | null | undefined,
+    key: string | undefined,
+    held: FittedHandle | null | undefined,
     dirty = true,
     disposed = false
   let side = initial.side === 'right' ? -1 : 1,
-    slider
+    slider: FittedSlider | null | undefined
   function clear(keepMaterials = false) {
     if (mesh) {
       if (knit) {
-        bindPullContour(mesh, shell, [], garmentUniforms)
+        bindPullContour(mesh, shell!, [], garmentUniforms)
         disposeKnitShadow(mesh)
       }
       mesh.geometry.dispose()
@@ -343,15 +375,15 @@ export function createFitted(body, initial, options = {}) {
     }
     mesh = null
   }
-  function build(shape) {
-    patch = frame.refinement
+  function build(shape: FittedShellSettings) {
+    patch = frame!.refinement
     shell = buildShell(body, patch, shape)
     // A new pressure patch changes the mesh, not the knit shaders,
     // textures or live tear atlas. Keep them when the groups still match.
     const reuse =
       mesh &&
       mesh.material.length === shell.keys.length &&
-      shell.keys.every((name, i) => mesh.material[i].name === name)
+      shell.keys.every((name, i) => mesh!.material[i].name === name)
         ? mesh.material
         : null
     clear(!!reuse)
@@ -365,10 +397,10 @@ export function createFitted(body, initial, options = {}) {
     }
     shell.collision = {
       positions: shell.attrs.position,
-      indices: knit ? shell.restFaces : shell.geometry.index.array,
+      indices: knit ? shell.restFaces : (shell.geometry.index!.array as IndexArray),
       thickness: item.regions.whole.physical.thickness * 0.001,
     }
-    if (!shape.ribbon) shell.collision.shade = (...args) => shadeUnderTie(shell, ...args)
+    if (!shape.ribbon) shell.collision.shade = (...args) => shadeUnderTie(shell!, ...args)
     const materials =
       reuse ??
       shell.keys.map(region =>
@@ -399,12 +431,12 @@ export function createFitted(body, initial, options = {}) {
     }
     dirty = true
   }
-  function resolveIndex(input) {
-    if (typeof input === 'number') return shell.baseVertex[input] ?? 0
-    if (input?.index != null && !input.face) return shell.baseVertex[input.index] ?? 0
+  function resolveIndex(input: FittedRaycastHit | FittedPick | number): number {
+    if (typeof input === 'number') return shell!.baseVertex[input] ?? 0
+    if (input?.index != null && !input.face) return shell!.baseVertex[input.index] ?? 0
     return pick(input)?.index ?? 0
   }
-  function pick(hit) {
+  function pick(hit: FittedRaycastHit | null | undefined): FittedPick | null | undefined {
     if (!shell || !hit) return
     const bow = bows.find(b => hit.object === b.mesh)
     if (bow) {
@@ -412,7 +444,7 @@ export function createFitted(body, initial, options = {}) {
       return {region: hit.face?.materialIndex === 1 ? 'tails' : 'bow', side: sideName(side), index: bow.id}
     }
     const {face} = hit
-    if (!face || (hit.object && hit.object !== mesh && hit.object !== knit?.repairMesh(mesh))) return
+    if (!face || (hit.object && hit.object !== mesh && hit.object !== knit?.repairMesh(mesh!))) return
     let id = face.a
     const v = hit.point && group.worldToLocal(hit.point.clone())
     if (v) {
@@ -429,22 +461,22 @@ export function createFitted(body, initial, options = {}) {
     const index = shell.baseVertex[id]
     side = shell.ref[index * 3] > 0 ? 1 : -1
     slider = null
-    const pick = {region: shell.keys[face.materialIndex ?? 0], side: sideName(side), index}
+    const pick: FittedPick = {region: shell.keys[face.materialIndex ?? 0], side: sideName(side), index}
     return knit && v ? enrichPick(shell, face, v, pick) : pick
   }
-  function isOpen(pick) {
+  function isOpen(pick: FittedPick | FittedHandle | null | undefined): boolean {
     if (!knit || !pick?.center) return false
     const {x, y, z} = pick.center
-    const tap = {}
+    const tap = {} as TearSample
     return knit.runs.some(run =>
       run.pattern
-        ? run.vertices.has(pick.index) && sampleTear(tap, run, x, y, z) && tap.cut >= 0.94
+        ? run.vertices!.has(pick.index) && sampleTear(tap, run as PatternedDamageRun, x, y, z) && tap.cut >= 0.94
         : tearValue(run, x, y, z, pick.index) >= 0.8,
     )
   }
-  function handle(input) {
+  function handle(input: FittedRaycastHit | FittedPick | number): FittedHandle {
     const index = resolveIndex(input)
-    const center = input?.center?.clone() ?? vec().fromArray(shell.ref, 3 * index)
+    const center = (input as FittedPick)?.center?.clone() ?? vec().fromArray(shell!.ref, 3 * index)
     let near = Infinity
     for (const pin of pins) near = Math.min(near, pin.center.distanceTo(center))
     const ankle = item.type === 'stocking' ? smooth(0.03, 0.07, center.y) * (1 - smooth(0.125, 0.21, center.y)) : 0
@@ -461,32 +493,32 @@ export function createFitted(body, initial, options = {}) {
       sign: Math.sign(center.x),
       stress: 0,
       lift: 0,
-      region: input?.region ?? shell.keys[shell.part[index]],
+      region: (input as FittedPick)?.region ?? shell!.keys[shell!.part[index]],
     }
   }
-  function pull(input, xyz) {
+  function pull(input: FittedRaycastHit | FittedPick | number, xyz: PointLike): void {
     if (!shell || ruptured || (knit && (!session || knit.suspended))) return
     if (!held) {
-      if (isOpen(input)) return
+      if (isOpen(input as FittedPick)) return
       held = handle(input)
-      held.start = input?.start?.clone() ?? vec().fromArray(shell.attrs.position, 3 * held.index)
-      if (item.damageProfile === 'staged') prepareGrip(shell, held, input)
+      held.start = (input as FittedPick)?.start?.clone() ?? vec().fromArray(shell.attrs.position, 3 * held.index)
+      if (item.damageProfile === 'staged') prepareGrip(shell, held, input as FittedPick)
       handles.push(held)
     }
-    asPoint(held.goal, xyz).sub(held.start)
+    asPoint(held.goal, xyz).sub(held.start!)
     if (!held.grip) held.goal.clampLength(0, 0.26)
   }
-  function release(cancelled = false) {
+  function release(cancelled = false): void {
     if (held?.grip) {
-      if (!cancelled && held.progress >= 0.615) dirty = knit.tear(held, (held.progress - 0.45) / 0.55) || dirty
-      dirty = knit.showProgress(null, 0) || dirty
+      if (!cancelled && held.progress! >= 0.615) dirty = knit!.tear(held, (held.progress! - 0.45) / 0.55) || dirty
+      dirty = knit!.showProgress(null, 0) || dirty
     }
     ruptured = false
     if (held) held.goal.set(0, 0, 0)
     held = null
     slider = null
   }
-  function pin(input, enabled) {
+  function pin(input: FittedRaycastHit | FittedPick | number, enabled?: boolean): boolean {
     if (!shell || ruptured || (knit && (!session || knit.suspended))) return false
     dirty = true
     const h = handle(input)
@@ -496,13 +528,13 @@ export function createFitted(body, initial, options = {}) {
       return false
     }
     if (known !== -1 || enabled === false) return known !== -1
-    if (isOpen(input)) return false
+    if (isOpen(input as FittedPick)) return false
     if (held && held.center.distanceTo(h.center) < 0.015) {
       if (held.grip) {
         h.grip = held.grip
         h.radius = held.radius
         h.start = held.start
-        knit.showProgress(null, 0)
+        knit!.showProgress(null, 0)
       }
       h.delta.copy(held.delta)
       h.lift = held.lift
@@ -518,32 +550,32 @@ export function createFitted(body, initial, options = {}) {
   function releaseOpenPins() {
     for (let i = pins.length - 1; i >= 0; i--) if (isOpen(pins[i])) pins.splice(i, 1)
   }
-  function tear(input) {
+  function tear(input: FittedRaycastHit | FittedPick | number): boolean {
     if (!shell || !knit || !session) return false
     const changed = knit.tear(handle(input))
     if (changed) releaseOpenPins()
     dirty = dirty || changed
     return changed
   }
-  function advanceStaged(h, dt, region) {
+  function advanceStaged(h: FittedHandle, dt: number, region: GarmentRegion) {
     const damage =
       region.damage.enabled && !supportsTool(item, 'tear', h.region)
         ? {...region.damage, enabled: false}
         : region.damage
-    const progress = advanceGrip(shell, h, damage, region.physical, dt, h === held)
+    const progress = advanceGrip(shell!, h, damage, region.physical, dt, h === held)
     if (h !== held) return
     if (progress >= 1) {
-      const opened = knit.tear(h)
+      const opened = knit!.tear(h)
       if (opened) releaseOpenPins()
-      dirty = knit.showProgress(null, 0) || opened || dirty
+      dirty = knit!.showProgress(null, 0) || opened || dirty
       // Consume the pointer until up even if authoring hit a limit.
       h.goal.set(0, 0, 0)
       held = null
       ruptured = true
       session?.onRupture?.(opened)
-    } else dirty = knit.showProgress(h, progress) || dirty
+    } else dirty = knit!.showProgress(h, progress) || dirty
   }
-  function advance(dt) {
+  function advance(dt: number) {
     for (let j = handles.length - 1; j >= 0; j--) {
       const h = handles[j],
         physical = item.regions[h.region].physical
@@ -566,7 +598,7 @@ export function createFitted(body, initial, options = {}) {
         handles.splice(j, 1)
         continue
       }
-      const normal = n.fromArray(shell.normal, h.index * 3)
+      const normal = n.fromArray(shell!.normal, h.index * 3)
       const projected = h.delta.dot(normal)
       const tangent = Math.sqrt(Math.max(0, h.delta.lengthSq() - projected * projected))
       // Dragging across the screen at the front of the leg also lifts the
@@ -593,14 +625,14 @@ export function createFitted(body, initial, options = {}) {
   }
   // A pinned sample is a positional constraint even when pulling directly
   // beside it. Keep the kinematic target and feather neighboring stitches.
-  function freedom(action, x, y, z) {
+  function freedom(action: FittedHandle, x: number, y: number, z: number) {
     if (!pins.length || pins.includes(action)) return 1
     let a = 1
     for (const {center} of pins)
       a = Math.min(a, smooth(0, 0.014 ** 2, distance2(center.x - x, center.y - y, center.z - z)))
     return a
   }
-  function apposition(which, x, y, z) {
+  function apposition(which: DamageSide, x: number, y: number, z: number) {
     let gap = 0
     for (const list of [handles, pins])
       for (const h of list) {
@@ -609,49 +641,49 @@ export function createFitted(body, initial, options = {}) {
       }
     return 1 - smooth(0.0003, 0.0065, gap)
   }
-  function contact(which, anchor) {
-    const x = anchor.x ?? anchor[0],
-      y = anchor.y ?? anchor[1],
-      z = anchor.z ?? anchor[2]
+  function contact(which: DamageSide, anchor: PointLike): number {
+    const x = (anchor as Vector3).x ?? (anchor as NumericArray)[0],
+      y = (anchor as Vector3).y ?? (anchor as NumericArray)[1],
+      z = (anchor as Vector3).z ?? (anchor as NumericArray)[2]
     let value = apposition(which, x, y, z)
     if (knit) for (const r of knit.runs) if (r.kind !== 'run') value = Math.min(value, 1 - tearValue(r, x, y, z))
     return value
   }
-  function contactAtHole(tear, anchor) {
+  function contactAtHole(tear: DamageRun, anchor: PointLike): number {
     if (tear.kind === 'run') return 0
-    const x = anchor.x ?? anchor[0],
-      y = anchor.y ?? anchor[1],
-      z = anchor.z ?? anchor[2]
+    const x = (anchor as Vector3).x ?? (anchor as NumericArray)[0],
+      y = (anchor as Vector3).y ?? (anchor as NumericArray)[1],
+      z = (anchor as Vector3).z ?? (anchor as NumericArray)[2]
     const inside = smooth(0.42, 1, tearValue(tear, x, y, z))
-    const close = 1 - smooth(1, 5, item.regions.whole.fit.offset)
+    const close = 1 - smooth(1, 5, item.regions.whole.fit.offset as number)
     return inside * close * apposition(tear.side, x, y, z)
   }
-  function slide(xyz, pose = frame) {
+  function slide(xyz: PointLike, pose: FittedFrame = frame!): number {
     const fit = item.regions.band.fit
     asPoint(target, xyz)
     if (!slider) {
       const normal = axisFor(body, pose, side, axis)
       const center = vec(),
-        p = shell.origin
+        p = shell!.origin
       let total = 0,
         derivative = 0,
         weight = 0
-      for (let i = 0; i < shell.count; i++) {
+      for (let i = 0; i < shell!.count; i++) {
         if (
-          shell.ref[3 * i] * side < 0 ||
-          shell.h[i] > shell.settings.edge ||
-          shell.h[i] < shell.settings.edge - shell.settings.width
+          shell!.ref[3 * i] * side < 0 ||
+          shell!.h[i] > shell!.settings.edge ||
+          shell!.h[i] < shell!.settings.edge - shell!.settings.width
         )
           continue
         center.add(offset.fromArray(p, i * 3))
         total++
       }
-      if (!total) return fit.height
+      if (!total) return fit.height as number
       center.multiplyScalar(1 / total)
       const mid = bandEdge(fit.height) - item.regions.band.contact.width * 0.0005
-      for (let i = 0; i < shell.count; i++) {
-        if (shell.ref[3 * i] * side < 0) continue
-        const t = shell.h[i] - mid
+      for (let i = 0; i < shell!.count; i++) {
+        if (shell!.ref[3 * i] * side < 0) continue
+        const t = shell!.h[i] - mid
         derivative -=
           t *
           offset
@@ -663,7 +695,7 @@ export function createFitted(body, initial, options = {}) {
       slider = {
         origin: center,
         axis: normal.clone(),
-        height: fit.height,
+        height: fit.height as number,
         scale: clamp(derivative / (weight || 1), 0.7, 1.3),
       }
     }
@@ -671,7 +703,13 @@ export function createFitted(body, initial, options = {}) {
     const delta = target.sub(slider.origin).dot(slider.axis)
     return clamp(slider.height - (delta * (1 - 0.35 * grip)) / (0.00128 * slider.scale), 0, 100)
   }
-  function update(source, next = item, seconds = 0, diagnostic = '', layers = []) {
+  function update(
+    source: FittedFrame,
+    next: GarmentItem = item,
+    seconds = 0,
+    diagnostic = '',
+    layers: readonly FittedLayer[] = [],
+  ): void {
     if (disposed) return
     frame = source
     item = next
@@ -686,13 +724,13 @@ export function createFitted(body, initial, options = {}) {
       key = signature
       build(shape)
     }
-    if (knit?.sync(shell, item, session)) dirty = true
-    const {ref, origin, normal, h, count, attrs, tip, keys} = shell
-    mesh.name = item.name
-    mesh.renderOrder = 2 + layers.length
+    if (knit?.sync(shell!, item, session)) dirty = true
+    const {ref, origin, normal, h, count, attrs, tip, keys} = shell!
+    mesh!.name = item.name
+    mesh!.renderOrder = 2 + layers.length
     for (let i = 0; i < keys.length; i++) {
       const region = keys[i]
-      updateGarmentMaterial(mesh.material[i], item.regions[region].material, {
+      updateGarmentMaterial(mesh!.material[i], item.regions[region].material, {
         ...options,
         type: item.type,
         region,
@@ -704,21 +742,21 @@ export function createFitted(body, initial, options = {}) {
     // A clip can enable toe relaxation without changing seam topology.
     // Keep the mesh, pin state and damage intact when the mode changes.
     const bridge = !shape.ribbon && !!(options.movingToeCap || frame.seated || frame.rightToe || frame.airToes)
-    if (!shell.base || shell.rest !== frame.restPositions || bridge !== !!shell.caps) {
+    if (!shell!.base || shell!.rest !== frame.restPositions || bridge !== !!shell!.caps) {
       dirty = true
-      if (bridge) shell.caps ??= [toeEnvelope(body, shell, -1), toeEnvelope(body, shell, 1)]
-      else shell.caps = undefined
-      shell.rest = frame.restPositions
-      shell.base = shell.fitRest(shell.rest)
-      if (shell.caps && shell.rest)
-        for (const cap of shell.caps) cap?.(shell.rest, stockingClearance * 0.001, shell.base)
-      if (!shape.ribbon) shell.updateAnkle = ankleStrain(shell, shell.base)
+      if (bridge) shell!.caps ??= [toeEnvelope(body, shell, -1), toeEnvelope(body, shell, 1)]
+      else shell!.caps = undefined
+      shell!.rest = frame.restPositions
+      shell!.base = shell!.fitRest(shell!.rest)
+      if (shell!.caps && shell!.rest)
+        for (const cap of shell!.caps) cap?.(shell!.rest, stockingClearance * 0.001, shell!.base)
+      if (!shape.ribbon) shell!.updateAnkle = ankleStrain(shell!, shell!.base)
     }
     const whole = item.regions.whole.fit,
       band = item.regions.band.contact
-    shell.collision.thickness = item.regions.whole.physical.thickness * 0.001
-    stack(shell, layers, whole)
-    const {left, right} = shell.collision
+    shell!.collision!.thickness = item.regions.whole.physical.thickness * 0.001
+    stack(shell!, layers, whole)
+    const {left, right} = shell!.collision!
     const change = [
       left,
       right,
@@ -728,23 +766,23 @@ export function createFitted(body, initial, options = {}) {
       band.ratio,
       ...keys.map(k => item.regions[k].damage.enabled),
     ].join('/')
-    if (change !== shell.lastFit) {
-      shell.lastFit = change
+    if (change !== shell!.lastFit) {
+      shell!.lastFit = change
       dirty = true
     }
-    const moved = shell.moved(frame)
-    if (moved) shell.project(frame)
-    if (rebuild) for (const grab of [...handles, ...pins]) if (grab.grip) prepareGrip(shell, grab)
-    if (knit) syncKnitShadow(mesh, !!shell.lifted)
-    if (shell.shaded) {
+    const moved = shell!.moved(frame)
+    if (moved) shell!.project(frame)
+    if (rebuild) for (const grab of [...handles, ...pins]) if (grab.grip) prepareGrip(shell!, grab)
+    if (knit) syncKnitShadow(mesh!, !!shell!.lifted)
+    if (shell!.shaded) {
       attrs.occlusion.fill(0)
-      shell.geometry.attributes.occlusion.needsUpdate = true
-      shell.shaded = false
+      shell!.geometry.attributes.occlusion.needsUpdate = true
+      shell!.shaded = false
     }
     const bowUpdate = () => {
       for (const bow of bows)
         if (bow.mesh.parent) {
-          bow.update(shell, item, frame, dt, diagnostic, axisFor(body, frame, bow.sign, axis))
+          bow.update(shell!, item, frame!, dt, diagnostic, axisFor(body, frame!, bow.sign, axis))
           if (bow.mesh.visible) for (const layer of layers) layer.shade?.(bow, shape, item, apposition)
         }
     }
@@ -753,7 +791,7 @@ export function createFitted(body, initial, options = {}) {
       return
     }
     advance(dt)
-    if (knit) bindTears(mesh.material, knit.runs, options.refresh, mesh)
+    if (knit) bindTears(mesh!.material, knit.runs, options.refresh, mesh!)
     const handleList = pins.length ? [...handles, ...pins] : handles
     for (let i = 0; i < count; i++) {
       const k = i * 3,
@@ -765,7 +803,7 @@ export function createFitted(body, initial, options = {}) {
       // The heel and ankle already follow the posed skin. Only the toe
       // bridge needs a separate margin as the digits move underneath it.
       const gap =
-        (x > 0 ? left : right) + tip[i] + (banded ? 0.00018 + 0.00032 * (1 - smooth(0.0005, 0.0028, trim)) : 0)
+        (x > 0 ? left! : right!) + tip[i] + (banded ? 0.00018 + 0.00032 * (1 - smooth(0.0005, 0.0028, trim)) : 0)
       let dx = 0,
         dy = 0,
         dz = 0
@@ -773,7 +811,7 @@ export function createFitted(body, initial, options = {}) {
         if (!action.lift || x > 0 !== action.sign > 0) continue
         const factor = (action.grip ? gripWeight(action, i) : pullWeight(action, x, y, z)) * freedom(action, x, y, z)
         if (factor === 0) continue
-        const v = action.grip ? gripOffset(shell, action, i, gap) : action.vector
+        const v = action.grip ? gripOffset(shell!, action, i, gap) : action.vector
         if (v) {
           dx += v[0] * factor
           dy += v[1] * factor
@@ -794,32 +832,32 @@ export function createFitted(body, initial, options = {}) {
       attrs.lift[i] = lift
       attrs.contact[i] = (1 - damage) * (1 - smooth(0.001, 0.007, gap + lift)) * (banded && band.enabled ? 1 : 0.18)
     }
-    if (handleList.some(h => h.grip)) resolveClearance(shell, frame, body, handleList, moved, band.enabled)
+    if (handleList.some(h => h.grip)) resolveClearance(shell!, frame, body, handleList, moved, band.enabled)
     else if (knit) releaseGripCollider(shell)
     if (knit) {
       const lifted = handleList.length > 0 && attrs.lift.some(value => value > 0.001)
-      if (lifted !== shell.lifted) syncKnitShadow(mesh, lifted)
-      shell.lifted = lifted
+      if (lifted !== shell!.lifted) syncKnitShadow(mesh!, lifted)
+      shell!.lifted = lifted
     }
-    if (shell.caps) {
+    if (shell!.caps) {
       // Keep each toe bridge attached while a different region is held.
       // Only yield to grips that reach the bridge on this foot.
       for (const sign of [-1, 1]) {
         if (handleList.some(h => h.sign === sign && h.center.y - h.radius < 0.097 && h.center.z + h.radius > 0.089))
           continue
-        shell.caps[sign < 0 ? 0 : 1]?.(frame.positions, sign < 0 ? right : left)
+        shell!.caps[sign < 0 ? 0 : 1]?.(frame.positions, sign < 0 ? right! : left!)
       }
     }
     const ratio = band.enabled ? 100 / Math.max(1, band.ratio) : 1
-    strainField(shell, shell.base, whole.stretch * 0.01, ratio)
-    if (shell.lifted) smoothGripStrain(shell, handleList)
-    shell.updateAnkle?.(whole.stretch * 0.01)
-    setShading(shell, dirty)
-    if (knit) bindPullContour(mesh, shell, handleList, garmentUniforms)
+    strainField(shell!, shell!.base!, (whole.stretch as number) * 0.01, ratio)
+    if (shell!.lifted) smoothGripStrain(shell!, handleList)
+    shell!.updateAnkle?.((whole.stretch as number) * 0.01)
+    setShading(shell!, dirty)
+    if (knit) bindPullContour(mesh!, shell!, handleList, garmentUniforms)
     dirty = false
     bowUpdate()
   }
-  function repair(pick) {
+  function repair(pick: DamageHandleInput | null | undefined): boolean {
     if (!knit || !session || !shell) return false
     const changed = knit.repair(pick)
     if (changed) {
@@ -834,7 +872,7 @@ export function createFitted(body, initial, options = {}) {
     if (shell) releaseGripCollider(shell)
     dirty = true
   }
-  function useTest(next) {
+  function useTest(next: KnitDamageTest | null | undefined) {
     if (!knit || session === next) return
     stopInteraction()
     session = next
@@ -871,7 +909,7 @@ export function createFitted(body, initial, options = {}) {
     tearFields: () => knit?.runs ?? [],
     contactAtHole,
     gripContacts() {
-      const out = []
+      const out: FittedGripContact[] = []
       for (const h of held ? [...pins, held] : pins)
         if (h.grip && h.vector) {
           const grip = item.regions[h.region].contact?.grip ?? item.regions.whole.contact?.grip ?? 50
@@ -889,17 +927,17 @@ export function createFitted(body, initial, options = {}) {
     useTest,
     stopInteraction,
     isOpen,
-    canRepair: pick => knit?.canRepair(pick),
+    canRepair: (pick: DamageHandleInput | null | undefined) => knit?.canRepair(pick),
     get shell() {
       return shell
     },
     get repairMesh() {
-      return knit?.repairMesh(mesh)
+      return knit?.repairMesh(mesh!)
     },
     get test() {
       return session
     },
-    contactCurrent(next) {
+    contactCurrent(next: DamageBakeOwner | null | undefined) {
       return !knit || knit.matches(next)
     },
     get suspended() {
@@ -927,7 +965,7 @@ export function createFitted(body, initial, options = {}) {
       return shell?.attrs.position
     },
     get indices() {
-      return shell?.geometry.index.array
+      return shell?.geometry.index!.array as IndexArray | undefined
     },
     get pinCount() {
       return pins.length

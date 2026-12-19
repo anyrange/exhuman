@@ -34,6 +34,7 @@ import type {
 } from './state.ts'
 import type {HeadArchive, HeadPreviewState} from './B06.ts'
 import type {PoseBody} from './B04.ts'
+import type {DamageMark} from './B20.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Clips (`clip.ts`, `routines.ts`, `voice.ts`, `take.ts`, `external.ts`, `sitting.ts`)
@@ -338,7 +339,7 @@ export interface PreviewMeshLayout {
   groups: PreviewGroup[]
   waleIndices: Uint32Array | undefined
   preSettled?: true
-  tearIds?: string[]
+  tearIds?: number[]
   regions: string[]
   count: number
 }
@@ -416,7 +417,7 @@ export interface PreviewSourceMesh {
   renderOrder: number
   castShadow: boolean
   userData?: {preSettled?: boolean}
-  knitShell?: {tearRuns?: {id: string; pattern: unknown}[]}
+  knitShell?: {tearRuns?: {id: number; pattern: unknown}[]}
 }
 
 /** A decoded frame (`previewDecoder`): views into one transferable buffer. */
@@ -562,7 +563,7 @@ export type PreviewFrame = Omit<EpicFrame, 'preview' | 'dynamics'> & {
 
 /** The recorded tears of a damaged garment (`item.damageBake`). */
 export interface PreviewDamageBake {
-  marks: {id: string}[]
+  marks: DamageMark[]
 }
 
 // ---------------------------------------------------------------------------------------------
