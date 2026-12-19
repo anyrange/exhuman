@@ -1,29 +1,39 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B21)
 import {Triangle, Vector3} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
 import {MAX_DAMAGE_MARKS} from './damage-record.ts'
 import {connectedPatch} from './fitted-patch.ts'
 import {preparePattern, sampleTear} from './tear-pattern.ts'
+import type {DamageKind, DamageMark, DamageSide, TearSample} from '../types/B20.ts'
+import type {
+  DamageChartCache,
+  DamageHandleInput,
+  DamageRun,
+  DamageSurfaceHit,
+  FittedShell,
+  PatternedDamageMark,
+  PatternedDamageRun,
+  ProjectedDamage,
+} from '../types/B21.ts'
 
-const charts = new WeakMap()
-export function releaseDamageChart(shell) {
-  charts.delete(shell)
+const charts = new WeakMap<FittedShell, DamageChartCache>()
+export function releaseDamageChart(shell: FittedShell | null | undefined): void {
+  charts.delete(shell!)
 }
 const tolerance = 0.002
-const sideOf = x => (x > 0 ? 'l' : 'r')
-const row = y => Math.floor(y / 0.025)
+const sideOf = (x: number): DamageSide => (x > 0 ? 'l' : 'r')
+const row = (y: number): number => Math.floor(y / 0.025)
 
 // Query the intact reference surface, even while the display index has holes.
 // A small height index keeps projection local on the long, narrow leg mesh.
-function chart(shell) {
-  if (charts.has(shell)) return charts.get(shell)
+function chart(shell: FittedShell): DamageChartCache {
+  if (charts.has(shell)) return charts.get(shell)!
   const {restFaces, baseVertex, ref, keys, geometry} = shell
-  const regions = new Map(),
-    runs = new WeakMap()
+  const regions = new Map<string, Map<number, number[]>>(),
+    runs = new WeakMap<DamageMark, DamageRun | null>()
   for (const {materialIndex, start, count} of geometry.groups) {
-    const region = keys[materialIndex]
+    const region = keys[materialIndex!]
     if (region === 'band') continue
-    const rows = regions.get(region) ?? new Map()
+    const rows = regions.get(region) ?? new Map<number, number[]>()
     regions.set(region, rows)
     for (let j = start; j < start + count; j += 3) {
       const a = ref[3 * baseVertex[restFaces[j]] + 1]
@@ -32,27 +42,30 @@ function chart(shell) {
       const last = row(Math.max(a, b, c) + tolerance)
       for (let k = row(Math.min(a, b, c) - tolerance); k <= last; k++) {
         if (!rows.has(k)) rows.set(k, [])
-        rows.get(k).push(j)
+        rows.get(k)!.push(j)
       }
     }
   }
-  const cache = {regions, runs}
+  const cache: DamageChartCache = {regions, runs}
   charts.set(shell, cache)
   return cache
 }
 
 // A point at a stitch or seam can have several incident faces. Those count
 // as one support, but a second disconnected sheet makes the hit ambiguous.
-function locate(shell, {region, side, center, normal}) {
+function locate(
+  shell: FittedShell,
+  {region, side, center, normal}: {region: string; side: DamageSide; center: Vector3; normal?: Vector3},
+): DamageSurfaceHit | undefined {
   const {restFaces, baseVertex, ref} = shell
   const faces = chart(shell).regions.get(region)?.get(row(center.y))
   if (!faces || sideOf(center.x) !== side) return
   const triangle = new Triangle(),
     nearest = new Vector3(),
     n = new Vector3(),
-    near = []
+    near: [number, number, number][] = []
   let best = Infinity,
-    hit
+    hit: DamageSurfaceHit | undefined
   for (const j of faces) {
     const a = baseVertex[restFaces[j]],
       b = baseVertex[restFaces[j + 1]],
@@ -69,7 +82,7 @@ function locate(shell, {region, side, center, normal}) {
     triangle.closestPointToPoint(center, nearest)
     const d = nearest.distanceToSquared(center)
     if (!(d <= tolerance * tolerance)) continue
-    const corners = [a, b, c]
+    const corners: [number, number, number] = [a, b, c]
     near.push(corners)
     if (d < best) {
       hit = {corners, normal: n.clone()}
@@ -85,7 +98,7 @@ function locate(shell, {region, side, center, normal}) {
   const connected = new Set(hit.corners)
   let remaining = near
   while (remaining.length) {
-    const next = []
+    const next: [number, number, number][] = []
     for (const face of remaining) {
       if (face.some(i => connected.has(i))) for (const i of face) connected.add(i)
       else next.push(face)
@@ -98,7 +111,7 @@ function locate(shell, {region, side, center, normal}) {
 
 // The gradient of the lengthwise material coordinate follows the bend
 // around the ankle. Only the frame is stored, never a repeating weave UV.
-function direction({ref, attrs: {uv}}, [a, b, c], normal) {
+function direction({ref, attrs: {uv}}: FittedShell, [a, b, c]: [number, number, number], normal: Vector3): Vector3 {
   const origin = new Vector3().fromArray(ref, 3 * a)
   const ab = new Vector3().fromArray(ref, 3 * b).sub(origin)
   const ac = new Vector3().fromArray(ref, 3 * c).sub(origin)
@@ -114,18 +127,18 @@ function direction({ref, attrs: {uv}}, [a, b, c], normal) {
 
 // Generator 1 stores full diameters in metres. Contact can evaluate the
 // same field in a worker before there is a render shell.
-export function damageRun(mark) {
+export function damageRun(mark: DamageMark): DamageRun {
   const {id, kind, side, region, width, length, progress, seed} = mark
   const center = new Vector3().fromArray(mark.point),
     normal = new Vector3().fromArray(mark.normal).normalize()
   const tangent = new Vector3().fromArray(mark.tangent).projectOnPlane(normal).normalize()
   const cross = new Vector3().crossVectors(normal, tangent)
   const size = clamp((width * 0.5 - 0.008) / 0.018, 0.4, 1.7)
-  const run = {id, kind, side, region, width, length, progress, seed, center, normal, tangent, cross, size}
+  const run: DamageRun = {id, kind, side, region, width, length, progress, seed, center, normal, tangent, cross, size}
   return mark.pattern ? preparePattern(run, mark.pattern) : run
 }
 
-function projectMark(shell, mark, support) {
+function projectMark(shell: FittedShell, mark: DamageMark, support?: DamageSurfaceHit): DamageRun | null | undefined {
   const cache = chart(shell)
   if (cache.runs.has(mark)) return cache.runs.get(mark)
   const run = damageRun(mark)
@@ -138,7 +151,7 @@ function projectMark(shell, mark, support) {
   const {center, region, side, width, length, tangent} = run
   const radius = 0.75 * Math.max(width, length * (run.runScale ?? 1)) + 0.06
   const across2 = Math.max(0.034, 0.75 * width + 0.01) ** 2
-  function eligible(i) {
+  function eligible(i: number) {
     if (keys[part[i]] !== region || sideOf(ref[3 * i]) !== side) return false
     if (settings.width && h[i] >= settings.edge - settings.width - 1e-6) return false
     const x = ref[3 * i] - center.x,
@@ -158,9 +171,9 @@ function projectMark(shell, mark, support) {
 }
 
 // Marks are immutable. Editing one reuses all other projected patches.
-export function projectDamage(shell, marks = []) {
-  const runs = [],
-    inactive = []
+export function projectDamage(shell: FittedShell, marks: readonly DamageMark[] = []): ProjectedDamage {
+  const runs: DamageRun[] = [],
+    inactive: number[] = []
   for (const mark of marks) {
     const run = projectMark(shell, mark)
     if (run) runs.push(run)
@@ -169,14 +182,14 @@ export function projectDamage(shell, marks = []) {
   return {runs, inactive}
 }
 
-const sampled = {}
+const sampled = {} as TearSample
 // Coarse signals drive contact, collision and diagnostics. Never use their
 // interpolated boundary as the visible cutout of an authored pattern.
-export function tearValue(run, x, y, z, index) {
+export function tearValue(run: DamageRun, x: number, y: number, z: number, index?: number): number {
   const {center, tangent, cross, kind} = run
   if (sideOf(x) !== sideOf(center.x) || (index != null && run.vertices && !run.vertices.has(index))) return 0
   if (run.pattern) {
-    if (!sampleTear(sampled, run, x, y, z, true)) return 0
+    if (!sampleTear(sampled, run as PatternedDamageRun, x, y, z, true)) return 0
     if (kind === 'run') return Math.min(0.38, sampled.run * 0.48 * run.progress)
     return Math.max(sampled.cut, sampled.run * 0.49)
   }
@@ -201,17 +214,17 @@ export function tearValue(run, x, y, z, index) {
   return Math.max(core, 0.17 * progress * end * (1 - smooth(0.002, 0.009, transverse)))
 }
 
-function nearestRun(runs, handle, grow) {
+function nearestRun(runs: readonly DamageRun[], handle: DamageHandleInput, grow: boolean): DamageRun | undefined {
   const {center, region, index} = handle,
-    side = handle.side ?? sideOf(handle.sign ?? center.x)
-  let pick,
+    side = handle.side ?? sideOf(handle.sign ?? center!.x)
+  let pick: DamageRun | undefined,
     distance = Infinity
   for (const run of runs) {
     if (run.region !== region || run.side !== side || (index != null && run.vertices && !run.vertices.has(index)))
       continue
-    const d = run.center.distanceToSquared(center)
+    const d = run.center.distanceToSquared(center!)
     if (pick && (d > distance || (d === distance && run.id >= pick.id))) continue
-    const coverage = tearValue(run, center.x, center.y, center.z)
+    const coverage = tearValue(run, center!.x, center!.y, center!.z)
     if (grow ? d > 0.024 ** 2 && (run.kind === 'run' || coverage < 0.2) : coverage < 0.01) continue
     pick = run
     distance = d
@@ -219,15 +232,15 @@ function nearestRun(runs, handle, grow) {
   return pick
 }
 
-export function pickDamage(runs, handle) {
-  return nearestRun(runs, handle, false)?.id ?? null
+export function pickDamage(runs: readonly DamageRun[], handle?: DamageHandleInput | null): number | null {
+  return nearestRun(runs, handle!, false)?.id ?? null
 }
 
-export function repairDamage(marks, id) {
+export function repairDamage(marks: readonly DamageMark[], id: number): readonly DamageMark[] {
   return marks.some(mark => mark.id === id) ? marks.filter(mark => mark.id !== id) : marks
 }
 
-function anchorFields(shell, marks, center, hit) {
+function anchorFields(shell: FittedShell, marks: readonly DamageMark[], center: Vector3, hit: DamageSurfaceHit) {
   let id = 1
   for (const m of marks) id = Math.max(id, m.id + 1)
   if (!Number.isSafeInteger(id)) {
@@ -244,21 +257,26 @@ function anchorFields(shell, marks, center, hit) {
 
 // Progress is normalized over the visible part of a hold. A direct tear
 // goes straight to one. Return the same array for a rejected or spent edit.
-export function growDamage(shell, marks, handle, progress = 1) {
+export function growDamage(
+  shell: FittedShell,
+  marks: readonly DamageMark[],
+  handle: DamageHandleInput | null | undefined,
+  progress = 1,
+): readonly DamageMark[] {
   if (!Number.isFinite(progress) || progress <= 0 || !handle?.center) return marks
   const {region, center} = handle,
     side = handle.side ?? sideOf(handle.sign ?? center.x)
   const hit = locate(shell, {region, side, center})
   if (!hit) return marks
   progress = Math.min(1, progress)
-  const kind = progress === 1 ? 'opening' : 'run'
+  const kind: DamageKind = progress === 1 ? 'opening' : 'run'
   const nearby = nearestRun(projectDamage(shell, marks).runs, handle, true)
   if (nearby) {
-    const old = marks.find(m => m.id === nearby.id)
+    const old = marks.find(m => m.id === nearby.id)!
     if (kind === 'run' && (old.kind === 'opening' || progress <= old.progress)) return marks
     // Keep the original frame and seed. Growing both radii preserves
     // everything that was already open, even across intersecting runs.
-    const next = {...old, kind, progress}
+    const next: DamageMark = {...old, kind, progress}
     if (old.kind === 'opening') {
       const offset = new Vector3().subVectors(center, nearby.center)
       const along = offset.dot(nearby.tangent)
@@ -273,7 +291,7 @@ export function growDamage(shell, marks, handle, progress = 1) {
   }
   if (marks.length >= MAX_DAMAGE_MARKS) return marks
   const {id, point, normal, tangent, seed} = anchorFields(shell, marks, center, hit)
-  const mark = {
+  const mark: DamageMark = {
     id,
     kind,
     region,
@@ -291,7 +309,12 @@ export function growDamage(shell, marks, handle, progress = 1) {
 
 // Generator 2. Keep texture choice in the mark so a reload, a different
 // mesh density, a worker and a portable export all show the same opening.
-function newPattern(shell, marks, handle, progress) {
+function newPattern(
+  shell: FittedShell,
+  marks: readonly DamageMark[],
+  handle: DamageHandleInput & {center: Vector3},
+  progress: number,
+): PatternedDamageMark | undefined {
   const {center, region} = handle
   const side = handle.side ?? sideOf(handle.sign ?? center.x)
   const hit = locate(shell, {region, side, center})
@@ -304,7 +327,7 @@ function newPattern(shell, marks, handle, progress) {
     marks
       .filter(m => m.pattern && m.pattern.hole < 5)
       .slice(-4)
-      .map(m => m.pattern.hole),
+      .map(m => m.pattern!.hole),
   )
   let hole = (seed >>> 8) % 5
   while (used.has(hole)) hole = (hole + 1) % 5
@@ -316,7 +339,7 @@ function newPattern(shell, marks, handle, progress) {
       ? 0.55
       : region === 'heel'
         ? 0.63
-        : 0.68 + 0.32 * smooth(0.088, 0.26, center.y) + 0.14 * smooth(0.54, 0.8, center.y)
+        : 0.68 + 0.32 * smooth(0.088, 0.26, center!.y) + 0.14 * smooth(0.54, 0.8, center!.y)
   const variation = seed / 4294967296
   const width = 0.128 * scale * (0.78 + 0.44 * variation)
   const length = 0.197 * scale * (1.18 - 0.36 * variation)
@@ -336,10 +359,19 @@ function newPattern(shell, marks, handle, progress) {
   }
 }
 
-function nearbyPattern(runs, mark, center) {
-  const hits = [],
+interface PatternHit {
+  r: PatternedDamageRun
+  d: number
+  dx: number
+  dy: number
+  inside: boolean
+  onRun: boolean
+}
+
+function nearbyPattern(runs: readonly DamageRun[], mark: PatternedDamageMark, center: Vector3): PatternHit[] {
+  const hits: PatternHit[] = [],
     delta = new Vector3()
-  for (const r of runs) {
+  for (const r of runs as readonly PatternedDamageRun[]) {
     if (!r.pattern || mark.side !== r.side || mark.region !== r.region) continue
     delta.subVectors(center, r.center)
     if (Math.abs(delta.dot(r.normal)) > r.depth) continue
@@ -355,7 +387,13 @@ function nearbyPattern(runs, mark, center) {
 
 // Sample the actual previous cutouts when choosing a replacement. Never
 // trade a nearby hole for a larger decal that misses the previous opening.
-function mergeOpening(shell, old, hit, other, mark) {
+function mergeOpening(
+  shell: FittedShell,
+  old: PatternedDamageMark,
+  hit: PatternHit,
+  other: PatternHit | undefined,
+  mark: PatternedDamageMark,
+): PatternedDamageMark | undefined {
   const {r, dx, dy} = hit
   const large = !!other || r.pattern.hole >= 5
   const baseW = Math.max(old.width, mark.width) * 1.35,
@@ -374,10 +412,10 @@ function mergeOpening(shell, old, hit, other, mark) {
     oy += sy * 0.5
   }
   if (width > 0.33 || height > 0.48 || Math.abs(ox) > 0.2 || Math.abs(oy) > 0.3) return
-  const groups = []
+  const groups: number[][] = []
   for (const src of other ? [r, other.r] : [r]) {
-    const samples = []
-    for (const i of src.vertices) {
+    const samples: number[] = []
+    for (const i of src.vertices!) {
       const k = i * 3,
         x = shell.ref[k],
         y = shell.ref[k + 1],
@@ -386,13 +424,13 @@ function mergeOpening(shell, old, hit, other, mark) {
     }
     groups.push(samples)
   }
-  let best,
+  let best: PatternedDamageMark | undefined,
     score = -1
   for (const hole of large ? [6, 5] : [5, 6]) {
     for (const scale of [1, 1.18, 1.38]) {
       const w = Math.min(width * scale, 0.33),
         h = Math.min(height * scale, 0.48)
-      const candidate = {
+      const candidate: PatternedDamageMark = {
         ...old,
         width: w,
         length: h,
@@ -408,7 +446,7 @@ function mergeOpening(shell, old, hit, other, mark) {
         }
         if (indices.length) coverage = Math.min(coverage, kept / indices.length)
       }
-      const grabs = tearValue(dest, ...mark.point) > 0.85
+      const grabs = tearValue(dest, ...(mark.point as [number, number, number])) > 0.85
       const quality = coverage + (grabs ? 0.3 : 0) - 0.15 * (scale - 1)
       if (coverage >= 0.75 && grabs && quality > score) {
         score = quality
@@ -422,10 +460,15 @@ function mergeOpening(shell, old, hit, other, mark) {
 
 // Search the supported textile for an opening that leaves the existing
 // lobes intact. A separate ladder can split into its own group of holes.
-function fitAlongRun(shell, fresh, nearby, ladder) {
+function fitAlongRun(
+  shell: FittedShell,
+  fresh: PatternedDamageMark,
+  nearby: PatternHit[],
+  ladder: boolean,
+): PatternedDamageMark | undefined {
   for (let attempt = 0; attempt < (ladder ? 3 : 5); attempt++) {
     const scale = 1 - (ladder ? 0.08 : 0.14) * attempt
-    const candidate = {
+    const candidate: PatternedDamageMark = {
       ...fresh,
       width: fresh.width * scale * (ladder ? 1.2 : 1),
       length: fresh.length * scale * (ladder ? 1.15 : 1),
@@ -435,11 +478,11 @@ function fitAlongRun(shell, fresh, nearby, ladder) {
     let conflict = false
     for (const {r} of nearby) {
       if (r.kind !== 'opening') continue
-      if (tearValue(r, ...candidate.point) > 0.65) {
+      if (tearValue(r, ...(candidate.point as [number, number, number])) > 0.65) {
         conflict = true
         break
       }
-      for (const i of r.vertices) {
+      for (const i of r.vertices!) {
         const k = i * 3,
           x = shell.ref[k],
           y = shell.ref[k + 1],
@@ -454,23 +497,28 @@ function fitAlongRun(shell, fresh, nearby, ladder) {
     if (!conflict && projectMark(shell, candidate)) return candidate
   }
 }
-function extendRun(marks, old) {
+function extendRun(marks: readonly DamageMark[], old: PatternedDamageMark): readonly DamageMark[] {
   if (old.pattern.stretch >= 1.6) return marks
   const pattern = {...old.pattern, stretch: Math.min(1.6, old.pattern.stretch + 0.15)}
   return marks.map(m => (m === old ? {...old, pattern} : m))
 }
 
-export function growPattern(shell, marks, handle, progress = 1) {
+export function growPattern(
+  shell: FittedShell,
+  marks: readonly DamageMark[],
+  handle: DamageHandleInput | null | undefined,
+  progress = 1,
+): readonly DamageMark[] {
   if (!Number.isFinite(progress) || progress <= 0 || !handle?.center) return marks
-  const fresh = newPattern(shell, marks, handle, Math.min(progress, 1))
+  const fresh = newPattern(shell, marks, handle as DamageHandleInput & {center: Vector3}, Math.min(progress, 1))
   if (!fresh) return marks
   const nearby = nearbyPattern(projectDamage(shell, marks).runs, fresh, handle.center)
   const hit = nearby[0]
   if (hit) {
-    const old = marks.find(m => m.id === hit.r.id)
+    const old = marks.find(m => m.id === hit.r.id) as PatternedDamageMark
     if (old.kind === 'run' && hit.d < 0.22 ** 2) {
       if (fresh.progress <= old.progress) return marks
-      const next = {...old, kind: fresh.kind, progress: fresh.progress}
+      const next: PatternedDamageMark = {...old, kind: fresh.kind, progress: fresh.progress}
       return marks.map(m => (m === old ? next : m))
     }
     if (old.kind === 'opening' && fresh.kind === 'opening') {

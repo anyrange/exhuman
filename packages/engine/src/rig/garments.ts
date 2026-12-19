@@ -108,13 +108,13 @@ export function neutralStockings(
     if (!isFittedStocking(item)) continue
     const runtime = createFitted(body, item)
     try {
-      // @ts-expect-error clothing/fitted.ts (B21) is untyped: update's `layers` (default `[]`) is inferred as never[]
+      // @ts-expect-error StockingLayer (types/B03.ts) types `top`/`bottom` as unknown; FittedLayer (types/B21.ts) wants numbers
       runtime.update(neutral, item, 0, '', layers)
       const shell = runtime.shell,
         mesh = runtime.group.children.find(obj => (obj as Mesh).geometry === shell?.geometry)
       if (!mesh || !shell) throw Error('Missing fitted stocking surface.')
       visit(item, mesh, shell, runtime.inactiveMarks?.length ?? 0)
-      const {left, right, top, bottom, thickness} = runtime.cloth
+      const {left, right, top, bottom, thickness} = runtime.cloth!
       layers.push({left, right, top, bottom, thickness})
     } catch (error) {
       throw Error(
