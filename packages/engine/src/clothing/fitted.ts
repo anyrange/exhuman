@@ -366,7 +366,7 @@ export function createFitted(body: FittedBody, initial: GarmentItem, options: Cr
   function clear(keepMaterials = false) {
     if (mesh) {
       if (knit) {
-        bindPullContour(mesh, shell, [], garmentUniforms)
+        bindPullContour(mesh, shell!, [], garmentUniforms)
         disposeKnitShadow(mesh)
       }
       mesh.geometry.dispose()
@@ -853,7 +853,7 @@ export function createFitted(body: FittedBody, initial: GarmentItem, options: Cr
     if (shell!.lifted) smoothGripStrain(shell!, handleList)
     shell!.updateAnkle?.((whole.stretch as number) * 0.01)
     setShading(shell!, dirty)
-    if (knit) bindPullContour(mesh, shell, handleList, garmentUniforms)
+    if (knit) bindPullContour(mesh!, shell!, handleList, garmentUniforms)
     dirty = false
     bowUpdate()
   }

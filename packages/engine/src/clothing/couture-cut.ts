@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 // Patterns in millimetres in the upright fitting frame. The y coordinates
 // of the belt and head are registered to the fitted spine and cranium.
 import {drapeShawl, longWrapLayout, shawlCourses} from './shawl.ts'
@@ -6,58 +5,77 @@ import {veilProfile} from './veil-fit.ts'
 import {Vector3} from 'three'
 import {sections} from './pattern-fit.ts'
 import {jacketBuilder} from './jacket-builder.ts'
+import type {GarmentItem} from '../types/state.ts'
+import type {
+  CoutureBody,
+  CoutureCord,
+  CoutureCut,
+  CoutureMode,
+  CouturePoint,
+  CoutureRef,
+  CoutureSheet,
+  ShawlDrape,
+} from '../types/B22.ts'
+
 const {PI, sin, cos, abs, max, min} = Math
 const tau = 2 * PI
-const sat = t => max(0, min(1, t))
-function smooth(x) {
+const sat = (t: number) => max(0, min(1, t))
+function smooth(x: number): number {
   const t = sat(x)
   return t * t * (3 - 2 * t)
 }
-export function cutCouture(body, ref, item) {
+export function cutCouture(body: CoutureBody, ref: CoutureRef, item: GarmentItem): CoutureCut {
   const b = jacketBuilder(ref),
-    bindings = [],
-    {length, ease} = item.regions.whole.fit
+    bindings: CoutureMode[] = [],
+    {length, ease} = item.regions.whole.fit as {length: number; ease: number}
   const unit = length / 100,
     flare = 1 + ease / 100
-  let mode = 'torso'
-  const sheets = [],
-    occlusion = [],
-    cords = []
+  let mode: CoutureMode = 'torso'
+  const sheets: CoutureSheet[] = [],
+    occlusion: number[] = [],
+    cords: CoutureCord[] = []
   // Record a physical grid and a continuous binding for the fine mesh.
   // Secondary trim and embroidery share the cloth's displacement field.
-  function sheet(region, cols, rows, closed = false) {
-    const sheet = {region, cols, rows, closed, start: bindings.length}
+  function sheet(region: string, cols: number, rows: number, closed = false): () => void {
+    const sheet: CoutureSheet = {region, cols, rows, closed, start: bindings.length}
     sheets.push(sheet)
     return () => {
       sheet.end = bindings.length
     }
   }
-  function point(name, p, u, v) {
-    const i = b.vertex(name, p, u, v)
+  function point(name: string, p: CouturePoint | Vector3, u: number, v: number): number {
+    const i: number = b.vertex(name, p, u, v)
     bindings[i] = mode
     return i
   }
-  function panel(name, w, h, fn, width = 1, height = 0.3) {
+  function panel(
+    name: string,
+    w: number,
+    h: number,
+    fn: (u: number, v: number) => CouturePoint,
+    width = 1,
+    height = 0.3,
+  ): void {
     const s = sheets.at(-1)
     if (s?.start === bindings.length) Object.assign(s, {w, h})
-    let last
+    let last: number[] | undefined
     for (let j = 0; j <= h; j++) {
-      const row = []
+      const row: number[] = []
       for (let i = 0; i <= w; i++) {
         const u = i / w,
           v = j / h
         row.push(point(name, fn(u, v), u * width, v * height))
-        if (i && j) b.quad(last[i - 1], row[i - 1], row[i], last[i])
+        if (i && j) b.quad(last![i - 1], row[i - 1], row[i], last![i])
       }
       last = row
     }
   }
   // Round thread, with a transported frame so that the highlights continue
   // over curved hems. UV distance follows the seam.
-  function cord(fn, r = 1.65, n = 64, name = 'gold', sides = 5) {
-    let last,
-      normal,
-      prev,
+  function cord(fn: (t: number) => CouturePoint, r = 1.65, n = 64, name = 'gold', sides = 5): void {
+    let last: number[] | undefined,
+      normal: Vector3 | undefined,
+      prev: Vector3 | undefined,
       dist = 0
     for (let i = 0; i <= n; i++) {
       const t = i / n,
@@ -66,7 +84,7 @@ export function cutCouture(body, ref, item) {
       normal ??= abs(d.z) > 0.9 ? new Vector3(0, 1, 0) : new Vector3(0, 0, 1)
       normal.addScaledVector(d, -normal.dot(d)).normalize()
       const bin = new Vector3().crossVectors(d, normal),
-        row = []
+        row: number[] = []
       if (prev) dist += prev.distanceTo(p)
       if (mode === 'torso' || (mode === 'flared' && sheets.at(-1)?.region === 'pleat'))
         cords.push({first: bindings.length, sides, radius: r * 0.001})
@@ -81,19 +99,19 @@ export function cutCouture(body, ref, item) {
       if (i)
         for (let k = 0; k < sides; k++) {
           const m = (k + 1) % sides
-          b.quad(last[k], last[m], row[m], row[k])
+          b.quad(last![k], last![m], row[m], row[k])
         }
       prev = p
       last = row
     }
   }
-  function sun(center, r, turn = 0, beads = false) {
-    const at = (x, y, z = 0) => [
+  function sun(center: CouturePoint, r: number, turn = 0, beads = false): void {
+    const at = (x: number, y: number, z = 0): CouturePoint => [
       center[0] + x * cos(turn) + z * sin(turn),
       center[1] + y,
       center[2] - x * sin(turn) + z * cos(turn),
     ]
-    function gem(x, y, z, w, h, name = 'jewel') {
+    function gem(x: number, y: number, z: number, w: number, h: number, name = 'jewel'): void {
       panel(
         name,
         w > 5 ? 36 : 8,
@@ -109,7 +127,7 @@ export function cutCouture(body, ref, item) {
     // A raised cabochon with a milgrain bezel. A turned stone sits
     // proud of its setting so the highlight moves with the camera.
     const oval = turn ? 1.066 : mode === 'flared' ? 0.81 : 0.9
-    const rim = (a, d, z) => at(r * d * cos(a), r * d * oval * sin(a), z)
+    const rim = (a: number, d: number, z: number) => at(r * d * cos(a), r * d * oval * sin(a), z)
     gem(0, 0, 4, r * 0.91, r * 0.91 * oval)
     for (const [d, z, size] of [
       [0.92, 7, 0.067],
@@ -139,7 +157,7 @@ export function cutCouture(body, ref, item) {
             : i % 3
               ? 1.92
               : 2.31
-      const p = (d, o, z) => point('gold', rim(a + o, d, z), d * 0.001, o)
+      const p = (d: number, o: number, z: number) => point('gold', rim(a + o, d, z), d * 0.001, o)
       const tip = p(l, 0, 2),
         a1 = p(1.15, -0.111, 2),
         a2 = p(1.15, 0.111, 2),
@@ -157,7 +175,7 @@ export function cutCouture(body, ref, item) {
       for (const sign of [-1, 0, 1]) {
         const end = r * (sign ? 5.38 : 6.86),
           x = sign * r * 0.65
-        const line = t => at(x * (1 + 0.12 * t), -r - t * (end - r), 6 + t * (turn ? 6 : 24))
+        const line = (t: number) => at(x * (1 + 0.12 * t), -r - t * (end - r), 6 + t * (turn ? 6 : 24))
         cord(line, 0.88, 10)
         for (const t of [0.1, 0.24, 0.32, 0.46, 0.51, 0.76, 0.85, 1]) {
           const size = t === 1 ? 3.95 : t === 0.46 ? 3.4 : 2.53
@@ -172,27 +190,31 @@ export function cutCouture(body, ref, item) {
         }
       }
   }
-  function veil() {
-    const {sample, shade, faceDye, brocade, end} = drapeShawl(veilProfile(body, ref), item.regions.veil.fit.height)
+  function veil(): void {
+    const {sample, shade, faceDye, brocade, end} = drapeShawl(
+      veilProfile(body, ref),
+      item.regions.veil.fit.height,
+    ) as ShawlDrape
     const courses = shawlCourses,
       w = end * courses,
       h = 64
     const layout = item.regions.veil.fit.longWrap ? longWrapLayout(w, h) : null
     mode = 'mantle'
     const finishShawl = sheet('scarf', end * 2, h / 2)
-    const scarf = sheets.at(-1)
+    const scarf = sheets.at(-1)!
     // Free the hanging folds below the head. Fastenings and the two
     // passes framing the eyes remain bound to the head.
     // The front turn hangs under tension between the cheek and clasp.
-    const mobility = (y, facing) => smooth((1525 - y) / 187) * (1 - 0.54 * smooth((facing - 0.13) / 0.6))
+    const mobility = (y: number, facing: number) =>
+      smooth((1525 - y) / 187) * (1 - 0.54 * smooth((facing - 0.13) / 0.6))
     Object.assign(scarf, {
       w,
       h,
       wrap: {mobility, slope: 0.88, under: ['train', 'chiffon']},
       dye: new Float32Array((w + 1) * (h + 1)),
     })
-    scarf.brocade = new Float32Array(scarf.dye.length)
-    scarf.underturn = new Float32Array(scarf.dye.length)
+    scarf.brocade = new Float32Array(scarf.dye!.length)
+    scarf.underturn = new Float32Array(scarf.dye!.length)
     // One open rectangular net. Never join vertices at either temple.
     for (let j = 0; j <= h; j++)
       for (let i = 0; i <= w; i++) {
@@ -212,9 +234,9 @@ export function cutCouture(body, ref, item) {
                   : 'hood'
         const k = point(region, sample(t, v), layout ? layout.u[i] : (1.86 * i) / w, layout ? layout.v[j] : 0.52 * v)
         occlusion[k] = shade(t, v)
-        scarf.dye[k - scarf.start] = faceDye(t, v)
-        scarf.underturn[k - scarf.start] = 1 - smooth((t - 17.62) / 0.98)
-        scarf.brocade[k - scarf.start] = brocade(t, v)
+        scarf.dye![k - scarf.start] = faceDye(t, v)
+        scarf.underturn![k - scarf.start] = 1 - smooth((t - 17.62) / 0.98)
+        scarf.brocade![k - scarf.start] = brocade(t, v)
         if (i && j) b.quad(k - w - 2, k - 1, k, k - w - 1)
       }
     // Start the gold facing beyond the tucked short end.
@@ -234,7 +256,7 @@ export function cutCouture(body, ref, item) {
     // Tonal bullion embroidery. The spine and the paired, tapered
     // leaves run parallel to the turned binding, on the visible face.
     const stitchStart = bindings.length
-    const stitched = (t, v) => {
+    const stitched = (t: number, v: number): CouturePoint => {
       const p = sample(t, v)
       p[2] += 0.78
       return p
@@ -271,13 +293,13 @@ export function cutCouture(body, ref, item) {
     sun([76, 1594, 92], 17.1, 0.79, true)
     cutTrain()
   }
-  function cutTrain() {
+  function cutTrain(): void {
     mode = 'train'
     // The silk falls from the nape. A continuous chiffon flounce
     // shares its seam and simulation particles along the sides and hem.
     // Gathers open out below the nape. Bias flounces carry extra length
     // on the outer edge, rolled through the depth of the cloth.
-    const train = (u, v) => {
+    const train = (u: number, v: number): CouturePoint => {
       const side = 2 * u - 1,
         a = abs(side),
         edge = smooth((a - 0.64) / 0.36)
@@ -339,7 +361,7 @@ export function cutCouture(body, ref, item) {
       border = 14,
       drop = 116
     const finishTrain = sheet('train', 36, 48)
-    Object.assign(sheets.at(-1), {w, h, outward: [0, 0, -1]})
+    Object.assign(sheets.at(-1)!, {w, h, outward: [0, 0, -1]})
     for (let j = 0; j <= h; j++)
       for (let i = 0; i <= w; i++) {
         const u = i / w,
@@ -358,17 +380,17 @@ export function cutCouture(body, ref, item) {
     cord(t => train(t, 1), 1.89, 108)
     finishTrain()
   }
-  function tunic() {
+  function tunic(): void {
     // Clip the body's triangles at the wrists and mid-thigh. Store both
     // indices and a weight for cut edges, including the posed skin normals.
     const p = ref.restPositions,
-      cache = new Map(),
+      cache = new Map<number, number>(),
       tri = body.triangles
-    const joint = name => new Vector3().fromArray(ref.restJoints, 3 * body.jointNames.indexOf(name))
+    const joint = (name: string) => new Vector3().fromArray(ref.restJoints, 3 * body.jointNames.indexOf(name))
     const shoulder = abs(joint('upperarm_l').x - joint('upperarm_r').x) * 0.5
     const waist = joint('spine_03').y,
       scale = (joint('head').y - joint('pelvis').y) / 0.59
-    const signed = []
+    const signed: number[] = []
     for (let i = 0; i < p.length; i += 3) {
       const x = abs(p[i]) * 1000,
         y = p[i + 1] * 1000,
@@ -376,10 +398,10 @@ export function cutCouture(body, ref, item) {
       signed.push(min(y - 780, 1410 - y, -0.63 * (x - 400) + 0.79 * (y - 1016) - 0.55 * (z - 118)))
       if (x < 185) signed[i / 3] = min(y - 780, 1410 - y)
     }
-    function sample(i, j = i) {
+    function sample(i: number, j = i): number {
       if (i > j) return sample(j, i)
       const id = i * 100000 + j
-      if (cache.has(id)) return cache.get(id)
+      if (cache.has(id)) return cache.get(id)!
       const t = i === j ? 0 : signed[i] >= 0 && signed[j] >= 0 ? 0.5 : signed[i] / (signed[i] - signed[j])
       const a = new Vector3().fromArray(p, 3 * i).lerp(new Vector3().fromArray(p, 3 * j), t)
       // Use a thin seam allowance inside the armhole. The lower
@@ -418,9 +440,9 @@ export function cutCouture(body, ref, item) {
     }
     // Refine edges in the gathered panel only. Both incident faces
     // reuse the same skin-bound midpoint, including the transition row.
-    const middle = (a, b) => {
-      const [i, u] = bindings[a],
-        [j, v] = bindings[b]
+    const middle = (a: number, b: number) => {
+      const [i, u] = bindings[a] as number[],
+        [j, v] = bindings[b] as number[]
       if (i !== u || j !== v || b === a) return
       const x = 0.5 * (p[3 * i] + p[3 * j]),
         y = 0.5 * (p[3 * i + 1] + p[3 * j + 1]),
@@ -428,7 +450,7 @@ export function cutCouture(body, ref, item) {
       const h = (y - waist) / scale
       if (h > 0.103 && h < 0.26 && abs(x) < shoulder + 0.017 && z > 0) return sample(i, j)
     }
-    function stitched(a, c, d) {
+    function stitched(a: number, c: number, d: number): void {
       const m = middle(a, c),
         n = middle(c, d),
         r = middle(d, a)
@@ -452,7 +474,7 @@ export function cutCouture(body, ref, item) {
       } else b.tri(a, c, d)
     }
     for (let f = 0; f < tri.length; f += 3) {
-      const poly = []
+      const poly: number[] = []
       for (let n = 0; n < 3; n++) {
         const i = tri[f + n],
           j = tri[f + ((n + 1) % 3)]
@@ -464,16 +486,16 @@ export function cutCouture(body, ref, item) {
     // A high waist seam anchors both the peplum and the sash. Sample
     // the torso at each level so there is no cylindrical spacer.
     const waistline = sections(body, {...ref, positions: p}, waist, 0.001 * scale)
-    const course = (a, y, extra = 0) => {
+    const course = (a: number, y: number, extra = 0): CouturePoint => {
       const q = waistline.at(waist + (y - 1071) * scale * 0.001, Math.asin(sin(a)) / PI + 0.5, cos(a) < 0 ? 1 : 0)
       return [(q.x * 1000) / scale + extra * sin(a), y, (q.z * 1000) / scale + extra * cos(a)]
     }
     const seam = 1116
-    const rise = a => 2 + 3.5 * cos(a * 2) - 5.5 * cos(a)
+    const rise = (a: number) => 2 + 3.5 * cos(a * 2) - 5.5 * cos(a)
     // The back of the overskirt is open in front, bias-cut and
     // gathered beneath the peplum. Each edge rolls outward as it falls.
     mode = 'flared'
-    const hem = (a, v, layer = 0) => {
+    const hem = (a: number, v: number, layer = 0): CouturePoint => {
       const f = cos(a),
         x = sin(a)
       // Box pleats are narrow at the binding, opening into deep,
@@ -490,8 +512,8 @@ export function cutCouture(body, ref, item) {
     }
     // Hang the cascade from the inside of the flared hem. It should
     // only meet the peplum along that turned seam.
-    const flareAngle = u => PI + (u - 0.5) * (2.39 + 1.37 * smooth((u - 0.14) / 0.55))
-    const overskirt = (u, v) => {
+    const flareAngle = (u: number) => PI + (u - 0.5) * (2.39 + 1.37 * smooth((u - 0.14) / 0.55))
+    const overskirt = (u: number, v: number): CouturePoint => {
       const a = flareAngle(u),
         x = sin(a),
         f = cos(a)
@@ -525,10 +547,10 @@ export function cutCouture(body, ref, item) {
       ]
     }
     const oversheet = sheet('cascade', 36, 25)
-    sheets.at(-1).suspended = true
+    sheets.at(-1)!.suspended = true
     panel('cascade', 108, 75, overskirt, 0.89, 0.45)
     // The underside is shaded by the short skirt above it.
-    const first = sheets.at(-1).start
+    const first = sheets.at(-1)!.start
     for (let j = 0; j <= 75; j++)
       for (let i = 0; i <= 108; i++) {
         const a = flareAngle(i / 108),
@@ -545,9 +567,9 @@ export function cutCouture(body, ref, item) {
     // The pleat is a continuous return between two gores. Both lips
     // share the simulation grid and matching edges at the waistband.
     const finish = sheet('pleat', 120, 18, true)
-    const spread = v => 0.732 - 0.035 * v
-    const fan = (a, v) => a + 0.081 * v + 0.108 * sin(2 * a) * v ** 1.26
-    function foldPoint(i, u, v) {
+    const spread = (v: number) => 0.732 - 0.035 * v
+    const fan = (a: number, v: number) => a + 0.081 * v + 0.108 * sin(2 * a) * v ** 1.26
+    function foldPoint(i: number, u: number, v: number): CouturePoint {
       const a = fan((i * tau) / 8 + (u - 0.5) * spread(v), v)
       const p = hem(a, v, 4 + v * 9)
       const roll = sin(PI * u) * v
@@ -564,14 +586,14 @@ export function cutCouture(body, ref, item) {
           4 * sin(4 * PI * u + 0.3 * i) * sin(PI * u))
       return p
     }
-    function inset(i, u, v) {
+    function inset(i: number, u: number, v: number): CouturePoint {
       const a = fan((i * tau) / 8 + spread(v) * 0.5 + u * (tau / 8 - spread(v)), v)
       const valley = sin(PI * u) ** 0.8
       const p = hem(a, v, 4 + 9 * v - valley * (0.4 + v * (5.2 + 4 * cos(a) ** 4)))
       p[1] -= v ** 3 * (5.6 + valley * 2)
       return p
     }
-    const pattern = sheets.at(-1)
+    const pattern = sheets.at(-1)!
     const w = 240,
       h = 36
     Object.assign(pattern, {w, h})
@@ -594,12 +616,12 @@ export function cutCouture(body, ref, item) {
       }
     for (let i = 0; i < 8; i++) {
       const center = (tau * i) / 8
-      const cut = (u, v) => foldPoint(i, u, v)
+      const cut = (u: number, v: number) => foldPoint(i, u, v)
       cord(t => cut(t, 1), 1.88, 24)
       cord(t => inset(i, t, 1), 1.4, 6)
       // Scalloped laid thread and leaf embroidery are sewn into each gore.
       for (const side of [-1, 1]) {
-        const stitch = (u, v) => {
+        const stitch = (u: number, v: number) => {
           const p = cut(0.5 + side * u, v)
           p[0] += 1.7 * sin(center)
           p[2] += 1.7 * cos(center)
@@ -637,7 +659,7 @@ export function cutCouture(body, ref, item) {
     sun(ornament, 20)
     // The long points and the side stars follow the grain, even where
     // the panel changes angle on its way down from the waist.
-    const onGore = (i, u, v, gap = 2.6) => {
+    const onGore = (i: number, u: number, v: number, gap = 2.6) => {
       const p = foldPoint(i, u, v),
         a = fan((i * tau) / 8 + (u - 0.5) * spread(v), v)
       p[0] += gap * sin(a)
@@ -658,7 +680,7 @@ export function cutCouture(body, ref, item) {
     }
     for (const side of [-1, 1]) {
       const i = side < 0 ? 7 : 1
-      const stitch = (u, v) => onGore(i, 0.5 + side * (u - 0.144), v + 0.624, 2.6)
+      const stitch = (u: number, v: number) => onGore(i, 0.5 + side * (u - 0.144), v + 0.624, 2.6)
       for (const s of [-1, 1])
         for (const h of [-1, 1]) {
           for (const r of [1, 0.72])
@@ -669,7 +691,7 @@ export function cutCouture(body, ref, item) {
     }
     finish()
     mode = 'torso'
-    const belt = (u, v, extra = 0) => {
+    const belt = (u: number, v: number, extra = 0) => {
       const a = u * tau,
         y = seam + 70 * (1 - v) + rise(a) - 1.7 * sin(a) ** 4 * (1 - v)
       const side = sin(a) ** 4
@@ -708,11 +730,11 @@ export function cutCouture(body, ref, item) {
     for (const sign of [-1, 1]) {
       mode = sign === 1 ? 'arm_l' : 'arm_r'
       for (const v of [0, 0.032, 0.985, 1]) cord(t => sleeve(t * tau, v), 1.4, 56)
-      function sleeve(a, t) {
+      function sleeve(a: number, t: number): CouturePoint {
         const r = 35 - 11 * t + 6 * sin(t * PI)
         return [r * sin(a), t * 220, r * cos(a)]
       }
-      const vine = (a, t) => sleeve(a * sign, t)
+      const vine = (a: number, t: number) => sleeve(a * sign, t)
       for (const s of [-1, 1]) {
         cord(t => vine(-1.27 + 2.45 * t + 0.07 * s, 0.04 + 0.91 * t), 1.29, 58)
         cord(t => vine(-0.92 + 0.84 * t + s * 0.24 * sin(PI * t), 0.08 + 0.26 * t), 1.03, 30)

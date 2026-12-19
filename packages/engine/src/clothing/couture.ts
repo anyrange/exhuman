@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 import {Color, Vector3, Quaternion, BufferAttribute, BufferGeometry, Group, Mesh} from 'three'
 import {normals} from '../math/mesh.ts'
 import {waistHeight} from './pattern-fit.ts'
@@ -7,9 +6,27 @@ import {clothSheet} from './cloth-sheet.ts'
 import {cutCouture} from './couture-cut.ts'
 import {bodyColliders} from './cloth-contact.ts'
 import {createGarmentMaterial, updateGarmentMaterial} from './shader.ts'
+import type {MeshStandardMaterial} from 'three'
+import type {GarmentItem} from '../types/state.ts'
+import type {
+  ClothSheetSolve,
+  ColliderTree,
+  CoutureAnchor,
+  CoutureArm,
+  CoutureBody,
+  CoutureCloth,
+  CoutureCut,
+  CoutureDrag,
+  CoutureFrame,
+  CoutureLift,
+  CoutureRef,
+  CoutureSheet,
+  PoseCache,
+  SurfaceClearance,
+} from '../types/B22.ts'
 
-const vector = (p, i) => new Vector3().fromArray(p, i * 3)
-function smooth(x) {
+const vector = (p: ArrayLike<number>, i: number) => new Vector3().fromArray(p, i * 3)
+function smooth(x: number): number {
   x = Math.max(0, Math.min(1, x))
   return x * x * (3 - 2 * x)
 }
@@ -17,26 +34,26 @@ function smooth(x) {
 // A drag on a stationary figure repeatedly starts from the same posed
 // sewing guides. Cache those inputs only. Both the live simulation and
 // contact run every tick. Animation and pressure can edit buffers in place.
-function poseCache(positions) {
+function poseCache(positions: Float32Array): PoseCache {
   const data = new Float32Array(positions.length)
-  const fields = ['positions', 'normals', 'joints', 'rotations']
-  const last = {}
-  let force, width
-  function restore(frame, load, half) {
+  const fields = ['positions', 'normals', 'joints', 'rotations'] as const
+  const last: Partial<Record<(typeof fields)[number], Float32Array>> = {}
+  let force: number | undefined, width: number | undefined
+  function restore(frame: CoutureFrame, load: number, half: number): boolean {
     if (force !== load || width !== half) return false
     for (const key of fields) {
       const a = frame[key],
-        b = last[key]
+        b = last[key]!
       if (a.length !== b.length) return false
       for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
     }
     positions.set(data)
     return true
   }
-  function store(frame, load, half) {
+  function store(frame: CoutureFrame, load: number, half: number): void {
     for (const key of fields) {
       const a = frame[key]
-      if (last[key]?.length === a.length) last[key].set(a)
+      if (last[key]?.length === a.length) last[key]!.set(a)
       else last[key] = a.slice()
     }
     force = load
@@ -48,13 +65,22 @@ function poseCache(positions) {
 
 // Joint deltas, never the baked pose itself. This keeps the cut independent
 // of the first frame a section worker sees, including a scrub into a turn.
-export function createCouture(body, item, identity, refresh) {
+export function createCouture(body: CoutureBody, item: GarmentItem, identity: () => CoutureRef, refresh?: () => void) {
   const group = new Group(),
-    index = name => body.jointNames.indexOf(name)
-  let dye, mesh, cut, positions, rest, signature, anchors, drag, cloth, clearance
-  const pins = new Map(),
-    sheets = []
-  let targets
+    index = (name: string) => body.jointNames.indexOf(name)
+  let dye: ((regions: GarmentItem['regions']) => void) | undefined,
+    mesh: Mesh<BufferGeometry, MeshStandardMaterial[]> | undefined,
+    cut: CoutureCut,
+    positions: Float32Array,
+    rest: Float32Array,
+    signature: string,
+    anchors: Record<string, CoutureAnchor>,
+    drag: CoutureDrag | null | undefined,
+    cloth: CoutureCloth | undefined,
+    clearance: SurfaceClearance
+  const pins = new Map<number, Float32Array>(),
+    sheets: ClothSheetSolve[] = []
+  let targets: PoseCache
   function dispose() {
     if (!mesh) return
     mesh.removeFromParent()
@@ -63,7 +89,7 @@ export function createCouture(body, item, identity, refresh) {
     pins.clear()
     drag = null
   }
-  function build(ref) {
+  function build(ref: CoutureRef): void {
     dispose()
     rest = ref.restPositions
     const ids = {head: 'head', chest: 'spine_05', belt: 'spine_03', hip: 'pelvis', left: 'thigh_l', right: 'thigh_r'}
@@ -81,7 +107,7 @@ export function createCouture(body, item, identity, refresh) {
     cut = cutCouture(body, ref, item)
     clearance = surfaceClearance(cut.bindings.length)
     if (item.type === 'suntunic') {
-      const indices = []
+      const indices: number[] = []
       for (const g of cut.groups)
         if (['gore', 'cascade', 'pleat', 'facing', 'belt', 'bodice', 'jersey', 'shorts'].includes(g.name)) {
           for (let k = g.start; k < g.start + g.count; k++) indices.push(cut.indices[k])
@@ -113,7 +139,13 @@ export function createCouture(body, item, identity, refresh) {
     mesh.renderOrder = 4
     group.add(mesh)
   }
-  function update(frame, next, dt, diagnostic, layers = []) {
+  function update(
+    frame: CoutureFrame,
+    next: GarmentItem,
+    dt: number,
+    diagnostic: string,
+    layers: unknown[] = [],
+  ): void {
     item = next
     const ref = identity(),
       sig = JSON.stringify([item.regions.whole.fit, item.regions.veil?.fit])
@@ -121,7 +153,7 @@ export function createCouture(body, item, identity, refresh) {
       signature = sig
       build(ref)
     }
-    for (const m of mesh.material)
+    for (const m of mesh!.material)
       updateGarmentMaterial(m, item.regions[m.name].material, {type: item.type, region: m.name, diagnostic})
     dye?.(item.regions)
     const skin = frame.positions,
@@ -131,7 +163,7 @@ export function createCouture(body, item, identity, refresh) {
       a.p.fromArray(frame.joints, 3 * a.j)
       a.q.fromArray(frame.rotations, 4 * a.j).multiply(a.inv)
     }
-    const arms = {}
+    const arms: Record<string, CoutureArm> = {}
     for (const s of ['l', 'r']) {
       const start = vector(frame.joints, index('lowerarm_' + s)),
         end = vector(frame.joints, index('hand_' + s))
@@ -145,10 +177,10 @@ export function createCouture(body, item, identity, refresh) {
       a = new Vector3(),
       d = new Vector3(),
       temp = new Vector3()
-    const transform = (out, j) => out.copy(p).sub(j.base).applyQuaternion(j.q).add(j.p)
-    const lift = {}
+    const transform = (out: Vector3, j: CoutureAnchor) => out.copy(p).sub(j.base).applyQuaternion(j.q).add(j.p)
+    const lift: Partial<Record<'l' | 'r', CoutureLift>> = {}
     if (cut.sheets.some(s => s.wrap))
-      for (const side of ['l', 'r']) {
+      for (const side of ['l', 'r'] as const) {
         const shoulder = vector(frame.joints, index('upperarm_' + side))
         const elbow = vector(frame.joints, index('lowerarm_' + side))
         const inv = chest.q.clone().invert()
@@ -170,7 +202,7 @@ export function createCouture(body, item, identity, refresh) {
         lift[side] = {axis, pivot, radius, load, extent, normal, acrossArm}
       }
     const scale = (head.base.y - hip.base.y) / 0.59
-    const tree = bodyColliders(body, frame)[0].tree
+    const tree: ColliderTree = bodyColliders(body, frame)[0].tree
     // Follow only the measured, reversible response of the worn waist
     // band. No correction when contact or tissue dynamics are disabled.
     const load = frame.garmentPressure?.find(g => g.id === item.id && g.side === 'waist')?.peak || 0
@@ -209,7 +241,7 @@ export function createCouture(body, item, identity, refresh) {
             const headOffset = head.base.y - 1.525 * scale,
               chestOffset = chest.base.y - 1.281 * scale
             p.y = y * 0.001 * scale + headOffset + (chestOffset - headOffset) * blend
-            const reach = lift[x > 0 ? 'l' : 'r'].load * shoulder
+            const reach = lift[x > 0 ? 'l' : 'r']!.load * shoulder
             p.y += scale * 0.064 * reach * smooth((1510 - y) / 204)
             p.x += Math.sign(x) * scale * 0.044 * reach * smooth((1440 - y) / 217)
             transform(a, head).lerp(transform(d, chest), blend)
@@ -238,14 +270,14 @@ export function createCouture(body, item, identity, refresh) {
       solve(positions, item.regions.whole.physical, dt, tree, scale, chest, {layers, drag, pins})
     // A lifted arm supports the wrap vertically. Avoid projecting
     // trapped folds onto the underside of a horizontal arm.
-    if (lift.l && (lift.l.load || lift.r.load)) {
+    if (lift.l && (lift.l.load || lift.r!.load)) {
       const inv = chest.q.clone().invert()
       const correction = new Vector3()
       for (const sheet of cut.sheets)
         if (sheet.wrap)
-          for (let k = 3 * sheet.start; k < 3 * sheet.end; k += 3) {
+          for (let k = 3 * sheet.start; k < 3 * sheet.end!; k += 3) {
             p.fromArray(positions, k).sub(chest.p).applyQuaternion(inv)
-            const {axis, pivot, radius, load, extent, normal, acrossArm} = lift[p.x > 0 ? 'l' : 'r']
+            const {axis, pivot, radius, load, extent, normal, acrossArm} = lift[p.x > 0 ? 'l' : 'r']!
             if (!radius || !load || !sheet.wrap.mobility(cut.positions[k + 1], 0)) continue
             d.copy(p).sub(pivot)
             const along = d.dot(axis),
@@ -267,7 +299,7 @@ export function createCouture(body, item, identity, refresh) {
     }
     for (const [i, t] of pins) offset(i, t)
     if (drag) offset(drag.i, drag.t)
-    function offset(i, t) {
+    function offset(i: number, t: ArrayLike<number>): void {
       if (sheets.some(s => s.owns?.(i))) return
       a.fromArray(positions, i * 3)
       d.fromArray(t).sub(a).clampLength(0, 0.105)
@@ -320,11 +352,11 @@ export function createCouture(body, item, identity, refresh) {
               : 0.005
       clearance.project(tree, positions, i, gap)
     }
-    mesh.geometry.attributes.position.needsUpdate = true
-    const normal = mesh.geometry.attributes.normal
-    normals(positions, cut.indices, normal.array)
+    mesh!.geometry.attributes.position.needsUpdate = true
+    const normal = mesh!.geometry.attributes.normal
+    normals(positions, cut.indices, normal.array as Float32Array)
     normal.needsUpdate = true
-    mesh.geometry.computeBoundingSphere()
+    mesh!.geometry.computeBoundingSphere()
   }
   return {
     group,
@@ -333,7 +365,7 @@ export function createCouture(body, item, identity, refresh) {
     get positions() {
       return positions
     },
-    pick: hit => ({index: hit.face.a, region: cut.regions[hit.face.a]}),
+    pick: (hit: {face: {a: number}}) => ({index: hit.face.a, region: cut.regions[hit.face.a]}),
     get cloth() {
       return cloth
     },
@@ -345,13 +377,13 @@ export function createCouture(body, item, identity, refresh) {
       drag = null
       for (const solve of sheets) solve.reset?.()
     },
-    pin(i) {
+    pin(i: number) {
       if (pins.delete(i)) return false
       pins.set(i, positions.slice(3 * i, 3 * i + 3))
       return true
     },
     pinIndices: () => [...pins.keys()],
-    pull(i, t) {
+    pull(i: number, t: ArrayLike<number>) {
       drag = {i, t}
     },
     release() {
@@ -365,44 +397,48 @@ export function createCouture(body, item, identity, refresh) {
 
 // The fabric controls tint successive areas of one sheet.
 // Interpolate in linear light and leave the raised threads in their own dye.
-function shawlDye(geometry, materials, sheet) {
+function shawlDye(
+  geometry: BufferGeometry,
+  materials: MeshStandardMaterial[],
+  sheet: CoutureSheet,
+): (regions: GarmentItem['regions']) => void {
   const colors = new BufferAttribute(new Float32Array(geometry.attributes.position.array.length), 3)
   const face = materials.find(m => m.name === 'veil'),
     mantle = materials.find(m => m.name === 'mantle')
   geometry.setAttribute('color', colors)
   const wrap = materials.find(m => m.name === 'wrap')
-  face.vertexColors = mantle.vertexColors = wrap.vertexColors = true
+  face!.vertexColors = mantle!.vertexColors = wrap!.vertexColors = true
   const a = new Color(),
     b = new Color(),
     mix = new Color(),
     gold = new Color(),
     lining = new Color()
-  let lastFace, lastMantle, lastGold, lastWrap
+  let lastFace: unknown, lastMantle: unknown, lastGold: unknown, lastWrap: unknown
   return regions => {
     const u = regions.veil.material.color,
       v = regions.mantle.material.color,
       w = regions.gold.material.color,
       l = regions.wrap.material.color
     if (u !== lastFace || v !== lastMantle || w !== lastGold || l !== lastWrap) {
-      a.set(u)
-      b.set(v)
-      gold.set(w)
-      lining.set(l)
-      for (let i = 0; i < sheet.dye.length; i++)
+      a.set(u!)
+      b.set(v!)
+      gold.set(w!)
+      lining.set(l!)
+      for (let i = 0; i < sheet.dye!.length; i++)
         mix
-          .lerpColors(b, a, sheet.dye[i])
-          .lerp(lining, sheet.underturn[i])
-          .lerp(gold, sheet.brocade[i])
+          .lerpColors(b, a, sheet.dye![i])
+          .lerp(lining, sheet.underturn![i])
+          .lerp(gold, sheet.brocade![i])
           .toArray(colors.array, (sheet.start + i) * 3)
-      for (let i = sheet.start + sheet.dye.length; i < sheet.end; i++) a.toArray(colors.array, i * 3)
+      for (let i = sheet.start + sheet.dye!.length; i < sheet.end!; i++) a.toArray(colors.array, i * 3)
       colors.needsUpdate = true
       lastFace = u
       lastMantle = v
       lastGold = w
       lastWrap = l
     }
-    face.color.set(0xffffff)
-    mantle.color.set(0xffffff)
-    wrap.color.set(0xffffff)
+    face!.color.set(0xffffff)
+    mantle!.color.set(0xffffff)
+    wrap!.color.set(0xffffff)
   }
 }

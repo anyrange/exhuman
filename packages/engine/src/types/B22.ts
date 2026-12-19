@@ -3,8 +3,10 @@
 // the tailored lattice binding, the pull contour overlay, the couture cut and runtime, and
 // the tailored runtime.
 // Types only. Nothing here names a DOM-only type or imports types/context.ts or types/stage.ts.
-import type {Matrix4, Quaternion, Vector3} from 'three'
+import type {Camera, Matrix4, Object3D, Quaternion, Vector3, Vector4} from 'three'
 import type {Tape} from './B01.ts'
+import type {GarmentUniforms} from './B20.ts'
+import type {GarmentRegion} from './state.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Sewing pattern (`pattern.ts`, `pleated-skirt.ts`). Millimetres, +y down. Type aliases (not
@@ -342,4 +344,244 @@ export interface EdgeMarks {
 export interface SpanMark {
   edge: EdgeMarks
   t: number
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pull contour (`pull-contour.ts`)
+
+/** Shell slice read by the pull contour (`FittedShell` in types/B21.ts satisfies it). */
+export interface PullShell {
+  restFaces: ArrayLike<number>
+  baseVertex: ArrayLike<number>
+  count: number
+  attrs: {position: Float32Array; lift: Float32Array}
+  geometry: {index: {array: ArrayLike<number>} | null}
+}
+
+/** A pull or pin handle as the contour reads it. */
+export interface PullHandle {
+  lift: number
+  grip?: {ids?: number[]; weights: ArrayLike<number>} | null
+}
+
+export interface PullVertex {
+  k: number
+  x: number
+  y: number
+  z: number
+  degree: number
+  first: PullSegment | null
+  second: PullSegment | null
+}
+
+export interface PullFace {
+  k: number
+  a: PullVertex
+  b: PullVertex
+  c: PullVertex
+  inv: number
+  front: boolean
+  removed: boolean
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+
+export interface PullEdge {
+  a: PullVertex
+  b: PullVertex
+  face: PullFace
+  other: PullFace | null
+}
+
+/** A silhouette segment; `a` is cleared when `simplify` merges it into its neighbour. */
+export interface PullSegment {
+  a: PullVertex | null
+  b: PullVertex
+}
+
+export interface PullPatch {
+  vertices: PullVertex[]
+  edges: PullEdge[]
+  faces: PullFace[]
+}
+
+/** The render camera as the contour reads it (perspective or orthographic). */
+export type PullCamera = Camera & {near: number; isOrthographicCamera?: boolean}
+
+/** Per-mesh contour state kept while a pull is active. */
+export interface PullState {
+  shell: PullShell
+  before: Object3D['onBeforeRender']
+  slots: (GarmentUniforms | undefined)[]
+  grid: PullFace[][]
+  segments: PullSegment[]
+  packed: Float32Array
+  current: Vector4
+  viewport: Vector4
+  rect: Vector4
+  view: Matrix4
+  modelView: Matrix4
+  projection: Matrix4
+  clip: Matrix4
+  active: Uint8Array
+  next: Uint8Array
+  patch?: PullPatch
+  fade?: number
+  dirty?: boolean
+  camera?: Camera
+  minX?: number
+  minY?: number
+  sx?: number
+  sy?: number
+}
+
+// ---------------------------------------------------------------------------------------------
+// Couture (`couture-cut.ts`, `couture.ts`)
+
+/** A point of the couture cut, in millimetres in the upright fitting frame. */
+export type CouturePoint = [number, number, number]
+
+/**
+ * How a cut vertex follows the body: a named rigid frame (`'torso'`, `'head'`, `'arm_l'`, …) or,
+ * for skin-bound tunic vertices, `[i, j, t, allowance]` (an edge of the skin and a normal offset).
+ */
+export type CoutureMode = string | [number, number, number, number]
+
+/** A simulated sheet of the couture cut (one physical grid over a range of vertices). */
+export interface CoutureSheet {
+  region: string
+  cols: number
+  rows: number
+  closed: boolean
+  start: number
+  end?: number
+  w?: number
+  h?: number
+  outward?: number[]
+  suspended?: boolean
+  wrap?: {mobility(y: number, facing: number): number; slope: number; under: string[]}
+  dye?: Float32Array
+  brocade?: Float32Array
+  underturn?: Float32Array
+}
+
+/** A round thread: `sides` vertices per ring from `first`. */
+export interface CoutureCord {
+  first: number
+  sides: number
+  radius: number
+}
+
+/** Body slice read by the couture cut and runtime. */
+export interface CoutureBody {
+  triangles: Uint32Array
+  jointNames: string[]
+}
+
+/** The fitting reference the couture is cut on. */
+export interface CoutureRef {
+  restPositions: Float32Array
+  restJoints: Float32Array
+  restRotations: Float32Array
+}
+
+/** `clothing/shawl.ts` `drapeShawl`: the draped shawl in course coordinates (`t` along, `v` across). */
+export interface ShawlDrape {
+  sample(t: number, v: number): CouturePoint
+  shade(t: number, v: number): number
+  faceDye(t: number, v: number): number
+  brocade(t: number, v: number): number
+  end: number
+}
+
+/** `cutCouture`: the fine mesh, its rigid or skin bindings, the simulated sheets and the cords. */
+export interface CoutureCut {
+  positions: Float32Array
+  uv: Float32Array
+  indices: Uint32Array
+  regions: string[]
+  groups: NamedGroup[]
+  bindings: CoutureMode[]
+  sheets: CoutureSheet[]
+  cords: CoutureCord[]
+  occlusion: Float32Array
+}
+
+/** The posed frame the couture follows. */
+export interface CoutureFrame {
+  positions: Float32Array
+  normals: Float32Array
+  joints: Float32Array
+  rotations: Float32Array
+  garmentPressure?: {id: string; side: string; peak: number}[]
+}
+
+/** `poseCache`: reuses the bound targets while the pose and the waist load are unchanged. */
+export interface PoseCache {
+  restore(frame: CoutureFrame, load: number, half: number): boolean
+  store(frame: CoutureFrame, load: number, half: number): void
+}
+
+/** A rigid follow frame: rest joint position and inverse rest rotation, current pose. */
+export interface CoutureAnchor {
+  j: number
+  base: Vector3
+  inv: Quaternion
+  p: Vector3
+  q: Quaternion
+}
+
+export interface CoutureArm {
+  start: Vector3
+  end: Vector3
+  front: Vector3
+  side: Vector3
+}
+
+/** The raised-arm lift of the wrapped mantle, in the chest frame. */
+export interface CoutureLift {
+  axis: Vector3
+  pivot: Vector3
+  radius: number
+  load: number
+  extent: number
+  normal: Vector3
+  acrossArm: Vector3
+}
+
+/** The collision surface the couture publishes to the layers below (`fitted.cloth`-like). */
+export interface CoutureCloth {
+  indices: Uint32Array
+  outward: boolean
+  positions?: Float32Array
+  thickness?: number
+}
+
+export interface CoutureDrag {
+  i: number
+  t: ArrayLike<number>
+}
+
+/** `clothing/cloth-sheet.ts` `clothSheet`: one sheet's solver step plus optional controls. */
+export interface ClothSheetSolve {
+  (
+    out: Float32Array,
+    physical: GarmentRegion['physical'],
+    dt: number,
+    tree: ColliderTree,
+    scale: number,
+    chest: CoutureAnchor,
+    options: {layers: unknown[]; drag: CoutureDrag | null | undefined; pins: Map<number, Float32Array>},
+  ): void
+  owns?(i: number): boolean
+  active?(): boolean
+  reset?(): void
+}
+
+/** `clothing/surface-clearance.ts` `surfaceClearance`. */
+export interface SurfaceClearance {
+  begin(tree: ColliderTree): void
+  project(tree: ColliderTree, positions: Float32Array, i: number, gap: number): void
 }
