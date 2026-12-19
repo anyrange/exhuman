@@ -1,13 +1,14 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B21)
 import {topology} from '../math/mesh.ts'
+import type {NumericArray, Topology} from '../types/geometry.ts'
+import type {FittedShell, StitchPatch} from '../types/B21.ts'
 
 // The two render vertices at a UV seam share one physical stitch. Walk
 // the intact mesh so a repair can still find the inside of an opening.
-const adjacency = new WeakMap()
-export function releaseStitches(shell) {
-  adjacency.delete(shell)
+const adjacency = new WeakMap<FittedShell, Topology>()
+export function releaseStitches(shell: FittedShell | null | undefined): void {
+  adjacency.delete(shell!)
 }
-export function stitches(shell) {
+export function stitches(shell: FittedShell): Topology {
   let graph = adjacency.get(shell)
   if (!graph) {
     const faces = new Uint32Array(shell.restFaces.length)
@@ -21,13 +22,20 @@ export function stitches(shell) {
 // Shortest edge paths from a point inside the seed triangle, in metres.
 // Keep only the local frontier and revisit a stitch if a shorter path
 // appears. A grip may exclude open stitches. Baked marks use the rest mesh.
-export function connectedPatch(shell, seeds, center, radius, positions = shell.ref, eligible = null) {
+export function connectedPatch(
+  shell: FittedShell,
+  seeds: Iterable<number>,
+  center: {x: number; y: number; z: number},
+  radius: number,
+  positions: NumericArray = shell.ref,
+  eligible: ((i: number) => boolean) | null = null,
+): StitchPatch {
   const {neighbors, offsets} = stitches(shell)
   const distance = new Float32Array(shell.count).fill(Infinity)
   const queued = new Uint8Array(shell.count),
-    queue = [],
-    ids = []
-  function visit(i, d) {
+    queue: number[] = [],
+    ids: number[] = []
+  function visit(i: number, d: number) {
     d = Math.fround(d)
     if (d > radius || !(d < distance[i]) || (eligible && !eligible(i))) return
     if (distance[i] === Infinity) ids.push(i)

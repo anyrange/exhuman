@@ -1,10 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 import {DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping} from 'three'
+import type {IUniform} from 'three'
+import type {DefinedMaterial} from '../types/B20.ts'
 
 // Seamless 2/2 twill. Each pick shifts the crossing by one end. Store slopes,
 // yarn brightness and mottled dye separately so filtering preserves the
 // broad colour variation after the actual threads become subpixel.
-function twillTile() {
+function twillTile(): DataTexture {
   const size = 512,
     threads = 64,
     step = size / threads
@@ -12,7 +13,7 @@ function twillTile() {
   const noise = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296 - 0.5
   const heights = new Float32Array(size * size)
   const data = new Uint8ClampedArray(4 * size * size)
-  const index = (x, y) => ((y + size) % size) * size + ((x + size) % size)
+  const index = (x: number, y: number) => ((y + size) % size) * size + ((x + size) % size)
   const dye = new Float32Array(size * size)
   for (let n = 8; n <= size; n *= 2) {
     const grid = Float32Array.from({length: n * n}, noise)
@@ -69,21 +70,26 @@ function twillTile() {
   return tile
 }
 
-let tile,
+let tile: DataTexture | null | undefined,
   users = 0
-export function bindTwill(material, uniform, enabled, couture = false) {
+export function bindTwill(
+  material: DefinedMaterial,
+  uniform: IUniform<DataTexture | null>,
+  enabled: boolean,
+  couture = false,
+): void {
   if (Boolean(uniform.value) === enabled) return
   if (enabled) {
     uniform.value = tile ??= twillTile()
     users++
-    material.defines[couture ? 'CLOTH_COUTURE' : 'CLOTH_TWILL'] = 1
+    material.defines![couture ? 'CLOTH_COUTURE' : 'CLOTH_TWILL'] = 1
   } else {
     uniform.value = null
-    delete material.defines.CLOTH_TWILL
-    delete material.defines.CLOTH_COUTURE
+    delete material.defines!.CLOTH_TWILL
+    delete material.defines!.CLOTH_COUTURE
     users--
     if (users === 0) {
-      tile.dispose()
+      tile!.dispose()
       tile = null
     }
   }

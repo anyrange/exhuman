@@ -1,7 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 // One level of RGBA8 box filtering. Slice by rows so unpacking a new
 // stocking doesn't monopolize an interactive frame.
-export async function tearMip(bytes, width, yieldRows) {
+export async function tearMip(
+  bytes: Uint8Array,
+  width: number,
+  yieldRows?: () => Promise<boolean> | boolean,
+): Promise<Uint8Array | null> {
   const mip = new Uint8Array(bytes.length / 4),
     stride = width * 4
   for (let row = 0, d = 0; row < bytes.length; row += stride * 2) {

@@ -1,12 +1,19 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B21)
 import {Box3, Triangle, Vector3} from 'three'
+import type {Face} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
 import {gripCollider} from './cloth-contact.ts'
 import {damageHold} from './definitions.ts'
 import {connectedPatch, stitches} from './fitted-patch.ts'
+import type {NumericArray} from '../types/geometry.ts'
+import type {FabricPhysics, GarmentDamage} from '../types/state.ts'
+import type {FittedBody, FittedFrame, FittedHandle, FittedPick, FittedShell, StagedGrip} from '../types/B21.ts'
 
 const sample = new Vector3()
-function interpolate(out, p, {corners, barycentric}) {
+function interpolate(
+  out: Vector3,
+  p: NumericArray,
+  {corners, barycentric}: {corners: number[]; barycentric: number[]},
+) {
   out.set(0, 0, 0)
   for (let j = 0; j < corners.length; j++) out.addScaledVector(sample.fromArray(p, 3 * corners[j]), barycentric[j])
   return out
@@ -14,7 +21,12 @@ function interpolate(out, p, {corners, barycentric}) {
 
 // Retain the point under the cursor in posed space and on the neutral
 // garment. Fold UV seam duplicates back onto their physical stitches.
-export function enrichPick(shell, face, localVector, selection) {
+export function enrichPick(
+  shell: FittedShell,
+  face: Face,
+  localVector: Vector3,
+  selection: FittedPick,
+): FittedPick | null {
   const p = shell.attrs.position
   const ids = [face.a, face.b, face.c],
     corners = ids.map(i => shell.baseVertex[i])
@@ -22,14 +34,19 @@ export function enrichPick(shell, face, localVector, selection) {
   const w = Triangle.getBarycoord(localVector, a, b, c, new Vector3())
   if (!w || !Number.isFinite(w.x + w.y + w.z) || Math.min(w.x, w.y, w.z) < -1e-4) return null
   w.clampScalar(0, 1).divideScalar(w.manhattanLength())
-  const pick = {...selection, corners, barycentric: w.toArray(), start: localVector.clone()}
+  const pick: FittedPick & {corners: number[]; barycentric: number[]} = {
+    ...selection,
+    corners,
+    barycentric: w.toArray(),
+    start: localVector.clone(),
+  }
   pick.center = interpolate(new Vector3(), shell.ref, pick)
   return pick
 }
 
 // Match the compression limit to the steepest stretch gradient on the
 // actual posed mesh. Measure once per grab, including its outer boundary.
-function pullGradient(shell, ids, weights) {
+function pullGradient(shell: FittedShell, ids: number[], weights: Float32Array): number {
   const {offsets, neighbors} = stitches(shell),
     p = shell.origin
   let steepest = 0
@@ -53,7 +70,7 @@ function pullGradient(shell, ids, weights) {
 // Girl_P's serialized settings differ from StockingMousePull's defaults.
 // In metres the leg lifts by 10 cm and the toe by 3 cm. The forefoot
 // transitions into the shin in material space even on an animated rig.
-export function prepareGrip(shell, h, selection) {
+export function prepareGrip(shell: FittedShell, h: FittedHandle, selection?: Partial<FittedPick> | null): FittedHandle {
   const {attrs, normal, ref, origin} = shell
   if (selection?.center) h.center = selection.center.clone()
   if (selection?.start) h.start = selection.start.clone()
@@ -61,7 +78,7 @@ export function prepareGrip(shell, h, selection) {
   h.region = selection?.region ?? h.region ?? shell.keys[shell.part[h.index]]
   h.sign = h.center.x > 0 ? 1 : -1
   h.progress ??= 0
-  const grip = (h.grip = {
+  const grip: StagedGrip = (h.grip = {
     corners: selection?.corners ?? [h.index],
     barycentric: selection?.barycentric ?? [1],
     normal: new Vector3(),
@@ -83,7 +100,7 @@ export function prepareGrip(shell, h, selection) {
   h.radius = narrow + (reach - narrow) * leg
   const tip = Math.min(0.004, Math.max(0.001, h.radius * (0.05 + 0.2 * leg)))
   const extent = Math.sqrt(h.radius * h.radius + tip * tip) - tip
-  const allow = i => ref[3 * i] > 0 === h.sign > 0 && (shell.cutDamage ?? attrs.damage)[i] < 0.999
+  const allow = (i: number) => ref[3 * i] > 0 === h.sign > 0 && (shell.cutDamage ?? attrs.damage)[i] < 0.999
   // Chords avoid creases where shortest paths meet around the instep.
   // Only use them inside the connected patch on this side of the body.
   const {ids, distance} = connectedPatch(shell, grip.corners, anchor, leg === 1 ? h.radius : 0.24, origin, allow)
@@ -104,24 +121,24 @@ export function prepareGrip(shell, h, selection) {
   return h
 }
 
-export function gripWeight(h, i) {
-  return h.grip.weights[i]
+export function gripWeight(h: FittedHandle, i: number): number {
+  return h.grip!.weights[i]
 }
 
 // The orientation of the tessellation alternates along the shin. On a
 // stretched patch that bias reads as horizontal bands in the transmission.
 // Filter only the two shading signals on lifted, connected stitches.
-export function smoothGripStrain(shell, handles) {
+export function smoothGripStrain(shell: FittedShell, handles: readonly FittedHandle[]): void {
   const {lift, strain, knitMagnitude} = shell.attrs
   const damage = shell.cutDamage ?? shell.attrs.damage
   for (const {grip} of handles) {
     if (!grip) continue
     const {ids} = grip,
       {offsets, neighbors} = stitches(shell)
-    const tmp = (grip.shading ??= new Float32Array(2 * ids.length))
+    const tmp = (grip.shading ??= new Float32Array(2 * ids!.length))
     for (let pass = 0; pass < 3; pass++) {
-      for (let k = 0; k < ids.length; k++) {
-        const i = ids[k]
+      for (let k = 0; k < ids!.length; k++) {
+        const i = ids![k]
         if (lift[i] <= 0.00001 || damage[i] >= 0.999) continue
         let sum = 0,
           abs = 0,
@@ -130,17 +147,17 @@ export function smoothGripStrain(shell, handles) {
           const j = neighbors[e]
           if (damage[j] >= 0.999) continue
           sum += strain[j]
-          abs += knitMagnitude[j]
+          abs += knitMagnitude![j]
           count++
         }
         tmp[2 * k] = count ? 0.2 * strain[i] + (0.8 * sum) / count : strain[i]
-        tmp[2 * k + 1] = count ? 0.2 * knitMagnitude[i] + (0.8 * abs) / count : knitMagnitude[i]
+        tmp[2 * k + 1] = count ? 0.2 * knitMagnitude![i] + (0.8 * abs) / count : knitMagnitude![i]
       }
-      for (let k = 0; k < ids.length; k++) {
-        const i = ids[k]
+      for (let k = 0; k < ids!.length; k++) {
+        const i = ids![k]
         if (lift[i] <= 0.00001 || damage[i] >= 0.999) continue
         strain[i] = tmp[2 * k]
-        knitMagnitude[i] = tmp[2 * k + 1]
+        knitMagnitude![i] = tmp[2 * k + 1]
       }
     }
   }
@@ -155,31 +172,38 @@ const up = new Vector3(0, 1, 0),
 
 // Shake only the stretched knit. Feeding it into the spring or skin load
 // leaves an impulse when a tear finishes, the user lets go, or a pin is set.
-function tearShake(h) {
+function tearShake(h: FittedHandle) {
   const {progress, elapsed, delta, lift, grip} = h
-  if (progress <= 0.45 || lift < 1e-6 || grip.influence <= 1e-6) {
+  if (progress! <= 0.45 || lift < 1e-6 || grip!.influence! <= 1e-6) {
     h.shake?.setScalar(0)
     return
   }
   const direction = target.copy(delta).divideScalar(lift)
   side.crossVectors(direction, Math.abs(direction.y) < 0.95 ? up : forward).normalize()
   across.crossVectors(side, direction)
-  const phase = elapsed * 2 * Math.PI
-  const tremble = 0.0018 * smooth(0.45, 0.9, progress)
+  const phase = elapsed! * 2 * Math.PI
+  const tremble = 0.0018 * smooth(0.45, 0.9, progress!)
   const shake = (h.shake ??= new Vector3())
   shake
     .copy(direction)
-    .multiplyScalar(0.003 * smooth(0.72, 1, progress))
+    .multiplyScalar(0.003 * smooth(0.72, 1, progress!))
     .addScaledVector(side, tremble * Math.sin(11 * phase))
     .addScaledVector(across, tremble * 0.65 * Math.sin(7 * phase))
-    .divideScalar(grip.influence)
+    .divideScalar(grip!.influence!)
 }
 
-export function advanceGrip(shell, h, d, physical, dt, held) {
+export function advanceGrip(
+  shell: FittedShell,
+  h: FittedHandle,
+  d: GarmentDamage,
+  physical: FabricPhysics,
+  dt: number,
+  held: boolean,
+): number {
   const {grip, velocity, delta} = h,
-    active = held && grip.ids.length > 0
-  const n = interpolate(grip.normal, shell.normal, grip).normalize()
-  interpolate(grip.anchor, shell.origin, grip)
+    active = held && grip!.ids!.length > 0
+  const n = interpolate(grip!.normal, shell.normal, grip!).normalize()
+  interpolate(grip!.anchor, shell.origin, grip!)
   dt = clamp(dt, 0, 0.05)
   target.copy(h.goal)
   if (!active) target.set(0, 0, 0)
@@ -187,8 +211,8 @@ export function advanceGrip(shell, h, d, physical, dt, held) {
     // A moving leg changes the projected target between pointer events.
     // Leave a stationary click unloaded through the animation.
     const weight = smooth(0.001, 0.006, target.length())
-    error.subVectors(h.startAnchor, grip.anchor)
-    error.addScaledVector(h.dragNormal, -error.dot(h.dragNormal))
+    error.subVectors(h.startAnchor, grip!.anchor)
+    error.addScaledVector(h.dragNormal!, -error.dot(h.dragNormal!))
     target.addScaledVector(error, weight)
   }
   const normalTravel = target.dot(n),
@@ -199,17 +223,17 @@ export function advanceGrip(shell, h, d, physical, dt, held) {
   // Break at length (hypotenuse / rest) so 190% starts at 115% of the
   // visual limit and continues down to 105% as in StockingMousePull.
   const strain = Math.sqrt(((d.threshold * 0.01) ** 2 - 1) / (1.9 ** 2 - 1))
-  const threshold = grip.limit * strain * (h.progress > 0 ? 1.05 : 1.15)
+  const threshold = grip!.limit! * strain * (h.progress! > 0 ? 1.05 : 1.15)
   h.elapsed = active && d.enabled && Math.hypot(lateral, outward) >= threshold ? (h.elapsed ?? 0) + dt : 0
   h.progress = Math.min(1, Math.round((1e9 * h.elapsed) / (d.hold ?? damageHold.default)) / 1e9)
 
-  const compression = lateral * grip.gradient
+  const compression = lateral * grip!.gradient!
   if (compression > 0.55) {
     const excess = compression - 0.55
     target.multiplyScalar((0.55 + (0.3 * excess) / (0.3 + excess)) / compression)
   }
-  const lift = Math.min(lateral * 0.35, grip.limit * 0.4)
-  target.addScaledVector(n, outward + lift).clampLength(0, grip.limit)
+  const lift = Math.min(lateral * 0.35, grip!.limit! * 0.4)
+  target.addScaledVector(n, outward + lift).clampLength(0, grip!.limit!)
 
   // Semi-implicit spring at up to 1/240 s per step. Nylon preserves
   // Girl_P's 5 Hz / .65 follow and 11 Hz / .85 release exactly.
@@ -222,7 +246,7 @@ export function advanceGrip(shell, h, d, physical, dt, held) {
   for (let j = 0; j < steps; j++) {
     error.subVectors(target, delta)
     velocity.multiplyScalar(1 - 2 * damping * omega * t).addScaledVector(error, t * omega * omega)
-    delta.addScaledVector(velocity, t).clampLength(0, grip.limit)
+    delta.addScaledVector(velocity, t).clampLength(0, grip!.limit!)
     const inward = delta.dot(n)
     if (inward < 0) {
       delta.addScaledVector(n, -inward)
@@ -247,27 +271,29 @@ const direction = new Vector3(),
   scratch = [0, 0, 0]
 // The caller multiplies this result by stitch weight and pin freedom.
 // Return a reusable array, consumed immediately inside the vertex loop.
-export function gripOffset(shell, h, i, gap) {
+export function gripOffset(shell: FittedShell, h: FittedHandle, i: number, gap: number): number[] {
   const {grip, lift} = h,
     k = 3 * i,
-    w = grip.weights[i]
+    w = grip!.weights[i]
   normal.fromArray(shell.normal, k)
-  motion.fromArray(h.vector)
+  motion.fromArray(h.vector!)
   const outward = motion.dot(normal)
-  if (grip.leg === 1) {
+  if (grip!.leg === 1) {
     motion.addScaledVector(normal, -Math.min(0, outward))
   } else {
     direction.copy(motion).divideScalar(lift)
     const c = clamp((4 * outward) / lift, 0, 1)
     const contact = c * c * c * (c * (6 * c - 15) + 10)
-    motion.multiplyScalar(contact + (1 - contact) * grip.leg).addScaledVector(normal, -grip.leg * Math.min(0, outward))
+    motion
+      .multiplyScalar(contact + (1 - contact) * grip!.leg!)
+      .addScaledVector(normal, -grip!.leg! * Math.min(0, outward))
     if (w > 0.001 && contact > 0) {
       // Project into the pinch plane, gathering the foot by w³. Keep
       // gathering from pushing a stitch through its supporting surface.
       support.fromArray(shell.origin, k).addScaledVector(normal, gap)
-      gather.subVectors(grip.anchor, support)
+      gather.subVectors(grip!.anchor, support)
       gather.addScaledVector(direction, -gather.dot(direction))
-      const amount = 0.85 * (1 - grip.leg) * Math.min(1, (2 * lift) / h.radius) * w * w * contact
+      const amount = 0.85 * (1 - grip!.leg!) * Math.min(1, (2 * lift) / h.radius) * w * w * contact
       const inward = -gather.dot(normal)
       motion.addScaledVector(gather, inward > 0 ? Math.min(amount, Math.max(0, motion.dot(normal)) / inward) : amount)
     }
@@ -276,13 +302,13 @@ export function gripOffset(shell, h, i, gap) {
   return motion.toArray(scratch)
 }
 const bounds = new Box3()
-function sweepBounds(shell, moving) {
+function sweepBounds(shell: FittedShell, moving: FittedHandle[]) {
   bounds.makeEmpty()
   let reach = 0
   for (const {grip, sign, shake} of moving) {
-    const margin = sign > 0 ? shell.collision.left : shell.collision.right
-    reach = Math.max(reach, grip.limit + margin + (shake?.length() ?? 0))
-    for (const i of grip.ids) {
+    const margin = sign > 0 ? shell.collision!.left! : shell.collision!.right!
+    reach = Math.max(reach, grip!.limit! + margin + (shake?.length() ?? 0))
+    for (const i of grip!.ids!) {
       normal.fromArray(shell.normal, 3 * i)
       support.fromArray(shell.origin, 3 * i)
       const gap =
@@ -298,26 +324,33 @@ function sweepBounds(shell, moving) {
 // Resolve the combined displacement once per moving stitch. Shares the
 // posed body tree with other clothes, including the opposite leg. Keep
 // the neutral support and all input body buffers untouched.
-export function resolveClearance(shell, frame, body, handles, moved = true, bandEnabled = false) {
+export function resolveClearance(
+  shell: FittedShell,
+  frame: FittedFrame,
+  body: FittedBody,
+  handles: readonly FittedHandle[],
+  moved = true,
+  bandEnabled = false,
+): void {
   const moving = handles.filter(h => h.grip && h.lift > 1e-6)
   if (!moving.length) return
   const {attrs, origin, settings, collision} = shell
   const tree = gripCollider(body, frame, sweepBounds(shell, moving), shell)
   // When patches overlap, gather toward the nearer tip and give the
   // last (pinned) grip priority on equal weights.
-  const owners = moving.length > 1 ? new Map() : null
+  const owners = moving.length > 1 ? new Map<number, FittedHandle>() : null
   if (owners)
     for (const h of moving)
-      for (const i of h.grip.ids) {
+      for (const i of h.grip!.ids!) {
         const prior = owners.get(i)
         if (!prior || gripWeight(h, i) >= gripWeight(prior, i)) owners.set(i, h)
       }
   for (const h of moving) {
-    const grip = h.grip,
-      limit = grip.limit + (h.shake?.length() ?? 0)
+    const grip = h.grip!,
+      limit = grip.limit! + (h.shake?.length() ?? 0)
     if (moved) interpolate(grip.anchor, origin, grip)
-    const margin = h.sign > 0 ? collision.left : collision.right
-    for (const i of grip.ids) {
+    const margin = h.sign > 0 ? collision!.left! : collision!.right!
+    for (const i of grip.ids!) {
       if (owners && owners.get(i) !== h) continue
       const k = 3 * i
       normal.fromArray(shell.normal, k)
