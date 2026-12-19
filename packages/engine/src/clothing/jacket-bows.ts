@@ -1,13 +1,24 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
+import type {CutFit, CutRegions, PanelBuilder} from '../types/B23.ts'
+import type {GarmentItem} from '../types/state.ts'
 import {Vector3} from 'three'
 
 const {PI, sin, cos} = Math
-const bell = t => sin(PI * t)
+const bell = (t: number) => sin(PI * t)
 
 // Ribbons have a front face, return face, narrow selvedges and cut ends.
 // Stripes occupy bands of the actual folded surface. There are no floating
 // decals to drift when the torso deforms. UV distance follows the tape.
-function tape(b, kind, steps, at, width, accent, thickness, cap = true, face = 1) {
+function tape(
+  b: PanelBuilder,
+  kind: string,
+  steps: number,
+  at: (t: number, v: number) => Vector3,
+  width: number,
+  accent: string | null,
+  thickness: number,
+  cap = true,
+  face = 1,
+) {
   const cuts =
     accent === 'both'
       ? [-1, -0.86, -0.55, -0.28, 0, 0.28, 0.55, 0.86, 1]
@@ -16,18 +27,18 @@ function tape(b, kind, steps, at, width, accent, thickness, cap = true, face = 1
         : accent === 'high'
           ? [-1, -0.84, -0.48, -0.1, 0.24, 0.53, 0.88, 1]
           : [-1, -0.85, -0.46, 0, 0.46, 0.85, 1]
-  const rows = []
+  const rows: Vector3[][] = []
   for (let i = 0; i <= steps; i++) rows.push(cuts.map(v => at(i / steps, v)))
   const last = cuts.length - 1,
     offset = thickness / 2
-  const stripe = j =>
+  const stripe = (j: number) =>
     (j === 1 && (accent === 'both' || accent === 'low')) || (j === last - 2 && (accent === 'both' || accent === 'high'))
   let length = 0,
-    prev
+    prev: number[][] | undefined
   for (let i = 0; i <= steps; i++) {
     const row = rows[i],
-      front = [],
-      back = []
+      front: Vector3[] = [],
+      back: Vector3[] = []
     const lo = rows[i === 0 && !cap ? steps - 1 : Math.max(0, i - 1)],
       hi = rows[i === steps && !cap ? 1 : Math.min(steps, i + 1)]
     if (i) length += row[last >> 1].distanceTo(lo[last >> 1])
@@ -41,15 +52,15 @@ function tape(b, kind, steps, at, width, accent, thickness, cap = true, face = 1
     }
     // A longitudinal colour boundary gets two coincident rows so the UVs
     // and material indices remain valid when extracted as separate meshes.
-    const ids = (points, reverse) => {
-      const pairs = []
-      let prevID
+    const ids = (points: Vector3[], reverse: boolean) => {
+      const pairs: number[][] = []
+      let prevID!: number
       for (let j = 0; j < last; j++) {
         // Binding sits on the outside of each folded loop, leaving the
         // inside dark when seen end-on.
         const bound = (face === -1) === reverse
         const region = bound && stripe(j) ? 'trim' : kind
-        const add = k => b.vertex(region, points[k], length, (cuts[k] + 1) * width * 0.5)
+        const add = (k: number) => b.vertex(region, points[k], length, (cuts[k] + 1) * width * 0.5)
         const start = j && (!bound || stripe(j) === stripe(j - 1)) ? prevID : add(j)
         prevID = add(j + 1)
         pairs.push(reverse ? [prevID, start] : [start, prevID])
@@ -63,7 +74,7 @@ function tape(b, kind, steps, at, width, accent, thickness, cap = true, face = 1
       [front[last], back[last]],
     ].map(pair => pair.map((p, i) => b.vertex(kind, p, length, i * thickness)))
     const bands = [...outer, ...inner, ...sides]
-    if (prev) bands.forEach(([a, c], j) => b.quad(prev[j][0], a, c, prev[j][1]))
+    if (prev) bands.forEach(([a, c], j) => b.quad(prev![j][0], a, c, prev![j][1]))
     if (cap && (i === 0 || i === steps))
       for (let j = 0; j < last; j++) {
         const region = stripe(j) ? 'trim' : kind
@@ -71,24 +82,24 @@ function tape(b, kind, steps, at, width, accent, thickness, cap = true, face = 1
           b.vertex(region, p, (cuts[k === 1 || k === 2 ? j + 1 : j] + 1) * width * 0.5, k < 2 ? 0 : thickness),
         )
         if (i === steps) end.reverse()
-        b.quad(...end)
+        b.quad(...(end as [number, number, number, number]))
       }
     prev = bands
   }
 }
 
-function tie(b, back, fit) {
+function tie(b: PanelBuilder, back: boolean, fit: CutFit) {
   const kind = back ? 'backTie' : 'bow',
     side = back ? -1 : 1
   const unit = 0.001 * b.scale,
     mm = (unit * (fit.scale ?? 100)) / 100
   const cx = back ? 0 : 35 * unit
   const cy = back ? (b.hem?.(0, true) ?? b.waist + 21 * unit) + 40 * unit : b.waist + 277 * unit
-  const z = (x, y) => b.surface(x, y, back)
+  const z = (x: number, y: number) => b.surface!(x, y, back)
   // Bridge from the lapel to the folded tips. Preserve an open centre in
   // each return loop even when the jacket surface curves away at a shoulder.
   const anchor = z(cx, cy)
-  const place = (x, y, d, bridge = false) => {
+  const place = (x: number, y: number, d: number, bridge = false) => {
     x = cx + x * mm
     y = cy + y * mm
     const surface = z(x, y)
@@ -187,7 +198,12 @@ function tie(b, back, fit) {
   )
 }
 
-export function jacketBows(builder, body, frame, item) {
-  tie(builder, false, item.regions.bow.fit)
-  tie(builder, true, item.regions.backTie.fit)
+export function jacketBows(
+  builder: PanelBuilder,
+  body: unknown,
+  frame: unknown,
+  item: Pick<GarmentItem, 'regions'>,
+): void {
+  tie(builder, false, (item.regions as CutRegions).bow.fit)
+  tie(builder, true, (item.regions as CutRegions).backTie.fit)
 }

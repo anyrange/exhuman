@@ -1,16 +1,21 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
+import type {ContactTree, LayerTree, LooseAttributes, LooseCloth, LooseSurface, PatternLayout} from '../types/B23.ts'
 import {layerTree} from './cloth-contact.ts'
 
-const surfaces = new WeakMap()
+const surfaces = new WeakMap<LooseCloth, LooseSurface>()
 
 // Make independent shading normals on opposite sides of a fold. Union
 // triangle corners around each vertex through their non-crease edges only.
 // The resulting copies share positions and UVs but never solver state.
-function splitFolds(triangles, count, creases, mid) {
-  const copies = []
+function splitFolds(
+  triangles: Uint32Array,
+  count: number,
+  creases: number[][] | undefined,
+  mid: (a: number, b: number) => number | undefined,
+) {
+  const copies: number[] = []
   if (!creases?.length) return {indices: triangles, copies}
-  const key = (a, b) => Math.min(a, b) * count + Math.max(a, b)
-  const cuts = new Set()
+  const key = (a: number, b: number) => Math.min(a, b) * count + Math.max(a, b)
+  const cuts = new Set<number>()
   for (const [a, b] of creases) {
     const h = mid(a, b)
     if (h == null) continue
@@ -18,11 +23,11 @@ function splitFolds(triangles, count, creases, mid) {
     cuts.add(key(h, b))
   }
   const parent = Uint32Array.from(triangles, (_, i) => i)
-  function root(i) {
+  function root(i: number) {
     while (parent[i] !== i) i = parent[i] = parent[parent[i]]
     return i
   }
-  const edge = new Map()
+  const edge = new Map<number, number[]>()
   for (let k = 0; k < triangles.length; k += 3) {
     for (let j = 0; j < 3; j++) {
       const i = k + j,
@@ -61,15 +66,15 @@ function splitFolds(triangles, count, creases, mid) {
 // connect two nonpenetrating samples through a convex body. Refine the
 // display surface once and limit the added sample against the same collider.
 // Never feed these extra vertices back into the sewing or damage model.
-export function displayMesh(cloth, pattern) {
+export function displayMesh(cloth: LooseCloth, pattern: PatternLayout): LooseSurface {
   const {indices, positions} = cloth
   const base = positions.length / 3,
-    edges = [],
-    ids = new Map()
+    edges: number[] = [],
+    ids = new Map<number, number>()
   const refined = new Uint32Array(indices.length * 4)
-  function mid(i, j) {
+  function mid(i: number, j: number) {
     const key = Math.min(i, j) * base + Math.max(i, j)
-    if (ids.has(key)) return ids.get(key)
+    if (ids.has(key)) return ids.get(key)!
     const id = base + edges.length / 2
     edges.push(i, j)
     ids.set(key, id)
@@ -89,13 +94,13 @@ export function displayMesh(cloth, pattern) {
   const count = shared + folds.copies.length
   const rendered = new Float32Array(3 * count)
   const output = rendered.subarray(0, 3 * shared)
-  function expand(out, n) {
+  function expand(out: Float32Array, n: number) {
     for (let i = 0, k = shared * n; i < folds.copies.length; i++) {
       const a = folds.copies[i] * n
       for (let j = 0; j < n; j++) out[k++] = out[a + j]
     }
   }
-  function sample(src, n, out = new Float32Array(n * count)) {
+  function sample(src: ArrayLike<number>, n: number, out: Float32Array = new Float32Array(n * count)) {
     out.set(src)
     for (let i = 0, k = base * n; i < edges.length; i += 2) {
       const a = edges[i] * n,
@@ -106,32 +111,32 @@ export function displayMesh(cloth, pattern) {
     return out
   }
   const uv = sample(pattern.uv, 2)
-  const attrs = {position: rendered, normal: new Float32Array(rendered.length)}
+  const attrs = {position: rendered, normal: new Float32Array(rendered.length)} as LooseAttributes
   // Keep the waist binding parallel to the cut even with a scalloped hem.
   if (pattern.pleats) {
     const depth = Float32Array.from({length: base}, (_, i) => Math.abs(pattern.rest2d[2 * i + 1]))
     attrs.edgeDistance = sample(depth, 1)
   }
-  for (const key of ['strain', 'damage', 'contact']) attrs[key] = new Float32Array(count)
+  for (const key of ['strain', 'damage', 'contact'] as const) attrs[key] = new Float32Array(count)
 
   const shell = {positions: output, indices: refined}
   const layerNormals = new Float32Array(output.length)
-  let cached, dirty
+  let cached: LayerTree | undefined, dirty: boolean | undefined
   function collisionTree() {
     if (!cached) cached = layerTree(shell)
     else if (dirty) cached.refit()
     dirty = false
-    return cached
+    return cached!
   }
-  function sync(tree, layers = []) {
+  function sync(tree?: ContactTree | null, layers: LooseCloth[] = []) {
     dirty = true
     sample(positions, 3, output)
-    for (const key of ['strain', 'damage', 'contact']) sample(cloth[key], 1, attrs[key])
+    for (const key of ['strain', 'damage', 'contact'] as const) sample(cloth[key], 1, attrs[key])
     if (tree) clearBody(tree)
     clearInnerLayers(layers, output, cloth.thickness, refined, layerNormals)
     expand(rendered, 3)
   }
-  function clearBody(tree) {
+  function clearBody(tree: ContactTree) {
     for (let i = 0, k = 3 * base; i < edges.length; i += 2, k += 3) {
       const a = edges[i] * 3,
         b = edges[i + 1] * 3
@@ -159,7 +164,13 @@ export function displayMesh(cloth, pattern) {
 // Check against the layer that will be drawn, including the extra curvature
 // between its particles. A loose hem has a finite edge. Never project points
 // that only cross its plane outside the garment.
-function clearInnerLayers(layers, positions, thickness, indices, near) {
+function clearInnerLayers(
+  layers: LooseCloth[],
+  positions: Float32Array,
+  thickness: number,
+  indices: Uint32Array,
+  near: Float32Array,
+) {
   for (const layer of layers) {
     const surface = surfaces.get(layer)
     if (!surface || !layer.outward) continue
@@ -190,7 +201,7 @@ function clearInnerLayers(layers, positions, thickness, indices, near) {
 
 // A triangle can straddle a sharp fold even when all three points clear it.
 // Only probe centroids where the nearby inner normals diverge significantly.
-function clearCreases(tree, p, indices, near) {
+function clearCreases(tree: ContactTree, p: Float32Array, indices: Uint32Array, near: Float32Array) {
   for (let i = 0; i < indices.length; i += 3) {
     const a = 3 * indices[i],
       b = 3 * indices[i + 1],

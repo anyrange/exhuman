@@ -1,18 +1,30 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 // Tailored collar stand, shoulder facing and crossed lapels. Each colour
 // change is a cut in the mesh, so the braid follows the same deformed edge
 // as the wool underneath it even at grazing angles.
+import type {WardrobeBody} from '../types/B05.ts'
+import type {CutFrame, CutRegions, PanelBuilder} from '../types/B23.ts'
+import type {GarmentItem} from '../types/state.ts'
 import {CatmullRomCurve3, Vector3} from 'three'
 
-const mix = (a, b, t) => a + (b - a) * t
-const steps = n => Array.from({length: n + 1}, (_, i) => i / n)
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+const steps = (n: number) => Array.from({length: n + 1}, (_, i) => i / n)
 
 // u runs along the edge and v inward from the exposed edge.
 // A second strip closes the turned edge back towards the underlying cloth.
-function facing(b, region, width, length, columns, rows, point, bands = [], thickness = 0.0024) {
+function facing(
+  b: PanelBuilder,
+  region: string,
+  width: number,
+  length: number,
+  columns: number[],
+  rows: number[],
+  point: (u: number, v: number) => number[],
+  bands: Record<number, string> = [],
+  thickness: number | ((p: number[], u: number, v: number) => number[]) = 0.0024,
+) {
   const grid = rows.map(v => columns.map(u => point(u, v)))
-  const row = (i, key) => grid[i].map((p, j) => b.vertex(key, p, columns[j] * width, rows[i] * length))
-  let prev, prevKey
+  const row = (i: number, key: string) => grid[i].map((p, j) => b.vertex(key, p, columns[j] * width, rows[i] * length))
+  let prev!: number[], prevKey: string | undefined
   for (let i = 0; i < rows.length - 1; i++) {
     const key = bands[i] || region
     if (key !== prevKey) prev = row(i, key)
@@ -21,15 +33,15 @@ function facing(b, region, width, length, columns, rows, point, bands = [], thic
     prev = next
     prevKey = key
   }
-  const rim = []
-  const push = (i, j) => rim.push({p: grid[i][j], u: columns[j], v: rows[i]})
+  const rim: {p: number[]; u: number; v: number}[] = []
+  const push = (i: number, j: number) => rim.push({p: grid[i][j], u: columns[j], v: rows[i]})
   const top = rows.length - 1,
     end = columns.length - 1
   for (let j = 0; j < end; j++) push(0, j)
   for (let i = 0; i < top; i++) push(i, end)
   for (let j = end; j > 0; j--) push(top, j)
   for (let i = top; i >= 0; i--) push(i, 0)
-  let last,
+  let last: {outerID: number; innerID: number; p: number[]} | undefined,
     arc = 0
   for (const {p, u, v} of rim) {
     const inner = typeof thickness === 'number' ? [p[0], p[1], p[2] - thickness] : thickness(p, u, v)
@@ -41,14 +53,19 @@ function facing(b, region, width, length, columns, rows, point, bands = [], thic
   }
 }
 
-function stand(b, body, frame, height) {
+function stand(
+  b: PanelBuilder,
+  body: Pick<WardrobeBody, 'jointNames'>,
+  frame: Pick<CutFrame, 'joints'>,
+  height: number,
+) {
   const s = b.scale,
     waist = b.waist
   const neck = body.jointNames.indexOf('neck_01')
   const axis = neck >= 0 ? frame.joints[3 * neck + 2] : 0.007 * s
   // Draft half profiles in mm from the open front corner to centre back.
   // The stand is shaped, inclining towards the neck above the shoulder.
-  function profile(half) {
+  function profile(half: number[][]) {
     const pts = [
       ...half,
       ...half
@@ -104,17 +121,22 @@ function stand(b, body, frame, height) {
   )
 }
 
-export function jacketCollar(builder, body, frame, item) {
+export function jacketCollar(
+  builder: PanelBuilder,
+  body: Pick<WardrobeBody, 'jointNames'>,
+  frame: Pick<CutFrame, 'joints'>,
+  item: Pick<GarmentItem, 'regions'>,
+): void {
   const b = builder,
     s = b.scale
-  const height = Math.min(1.65, Math.max(0.45, (item.regions.collar.fit.height ?? 100) * 0.01))
+  const height = Math.min(1.65, Math.max(0.45, ((item.regions as CutRegions).collar.fit.height ?? 100) * 0.01))
   stand(b, body, frame, height)
-  function front(x, y, lift) {
+  function front(x: number, y: number, lift: number) {
     x *= 0.001 * s
     y = b.waist + y * 0.001 * s
-    return [x, y, b.surface(x, y) + lift * 0.001 * s]
+    return [x, y, b.surface!(x, y) + lift * 0.001 * s]
   }
-  const braid = (side, depth) => (p, u, v) => [
+  const braid = (side: boolean, depth: number) => (p: number[], u: number, v: number) => [
     p[0] + 0.0007 * s * (u * 2 - 1),
     p[1] - 0.0017 * s * (side ? u : 1 - v),
     p[2] - depth * s,
@@ -130,7 +152,7 @@ export function jacketCollar(builder, body, frame, item) {
     [0, 0.04, 0.105, 0.17, 0.235, 0.3, 0.42, 0.55, 0.69, 0.83, 1],
     (u, v) => {
       const x = mix(-125 + 10 * u, -58 + 30 * u, v)
-      const top = ((b.neckY(x * 0.001 * s) - b.waist) * 1000) / s - 2
+      const top = ((b.neckY!(x * 0.001 * s) - b.waist) * 1000) / s - 2
       const y = mix(top, 251 + 6 * v, u)
       return front(x, y, 4 + 2 * u + 2 * Math.sin(Math.PI * v))
     },

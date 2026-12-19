@@ -1,4 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
+import type {WardrobeBody} from '../types/B05.ts'
+import type {CutFrame, CutRegions, GridRows, SandBuilder} from '../types/B23.ts'
+import type {GarmentItem} from '../types/state.ts'
 import {Vector3} from 'three'
 import {bodyColliders} from './cloth-contact.ts'
 import {shoulderHeight} from './jacket-builder.ts'
@@ -7,14 +9,19 @@ import {grid, mix, smooth, bell, crease, settle, snap, tape} from './sand-finish
 const {sin, cos, PI, sqrt} = Math
 // Quarter pattern at the fitting waist, in mm. The upper half turns into
 // a set-in sleeve. Each armhole course is also the first sleeve course.
-export function sandTop(b, body, frame, item) {
-  const joint = name => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)
-  const {whole, sleeves, cuffs} = item.regions
+export function sandTop(
+  b: SandBuilder,
+  body: Pick<WardrobeBody, 'jointNames' | 'triangles'>,
+  frame: CutFrame,
+  item: Pick<GarmentItem, 'regions'>,
+): void {
+  const joint = (name: string) => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)
+  const {whole, sleeves, cuffs} = item.regions as CutRegions
   const mm = (joint('neck_01').y - b.waist) / 329
   const ease = whole.fit.ease * 0.86 + whole.fit.offset - 3
   const crown = shoulderHeight(body, frame, b.waist, mm) + 5
-  const panels = [],
-    finish = []
+  const panels: GridRows[] = [],
+    finish: (() => void)[] = []
   const n = 48,
     low = 42,
     cap = 42,
@@ -164,7 +171,7 @@ export function sandTop(b, body, frame, item) {
           }
         tape(b, 'hem', torso[0], 15, side)
         tape(b, 'hem', torso[m].slice(0, neck + 1), 9, -side)
-        tape(b, 'hem', cuff.at(-1), 5, side)
+        tape(b, 'hem', cuff.at(-1)!, 5, side)
         tape(b, 'seams', sleeve[count], 2, side, false)
         tape(
           b,

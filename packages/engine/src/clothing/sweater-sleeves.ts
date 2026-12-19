@@ -1,16 +1,26 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
+import type {WardrobeBody} from '../types/B05.ts'
+import type {CutFrame, CutRegions, PanelBuilder} from '../types/B23.ts'
+import type {GarmentItem} from '../types/state.ts'
 import {clamp, smooth} from '../math/mesh.ts'
 
 const tau = Math.PI * 2
-const mix = (a, b, t) => a + (b - a) * t
-const bell = x => Math.exp(-x * x)
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+const bell = (x: number) => Math.exp(-x * x)
 
 // Measure in the fitting pose. The open ribbed cuff needs to clear the ulna
 // and the base of the thumb even when the sleeve is shortened or extended.
-function armMeasures(points, sign, start, end, elbow, wrist, mm) {
+function armMeasures(
+  points: ArrayLike<number>,
+  sign: number,
+  start: number,
+  end: number,
+  elbow: {y: number; z: number},
+  wrist: {y: number; z: number},
+  mm: number,
+) {
   const n = 30,
     step = (end - start) / n
-  const rows = Array.from({length: n + 1}, () => [])
+  const rows = Array.from({length: n + 1}, (): number[][] => [])
   for (let i = 0; i < points.length; i += 3) {
     const x = sign * points[i],
       y = points[i + 1],
@@ -30,7 +40,7 @@ function armMeasures(points, sign, start, end, elbow, wrist, mm) {
     const expand = Math.max(...row.map(p => Math.hypot((p[0] - y) / ry, (p[1] - z) / rz)))
     return [y, z, ry * expand, rz * expand, ry, rz]
   })
-  return x => {
+  return (x: number) => {
     const t = clamp((x - start) / step, 0, n),
       i = Math.min(n - 1, Math.floor(t))
     return sections[i].map((v, k) => mix(v, sections[i + 1][k], t - i))
@@ -39,20 +49,26 @@ function armMeasures(points, sign, start, end, elbow, wrist, mm) {
 
 // Round the top of each wale. Two short depressions flank the wider cable.
 // In the UVs each cable occupies 64 mm and the cuff rib occupies 16 mm.
-function cable(u) {
+function cable(u: number) {
   const d = Math.abs(u - Math.round(u))
   return 1.9 * bell(d / 0.19) - 1.4 * bell((d - 0.27) / 0.043) + 0.55 * Math.cos(tau * 4 * u)
 }
 
-function sleeve(b, body, frame, item, sign) {
-  const joint = name => {
+function sleeve(
+  b: PanelBuilder,
+  body: Pick<WardrobeBody, 'jointNames'>,
+  frame: Pick<CutFrame, 'positions' | 'joints'>,
+  item: Pick<GarmentItem, 'regions'>,
+  sign: number,
+) {
+  const joint = (name: string) => {
     const i = body.jointNames.indexOf(name + (sign > 0 ? '_l' : '_r')) * 3
     return {x: sign * frame.joints[i], y: frame.joints[i + 1], z: frame.joints[i + 2]}
   }
   const root = joint('upperarm'),
     elbow = joint('lowerarm'),
     wrist = joint('hand')
-  const {sleeves, cuffs} = item.regions
+  const {sleeves, cuffs} = item.regions as CutRegions
   const mm = (wrist.x - root.x) / 435
   if (!(mm > 0)) return
   const ease = clamp(sleeves.fit.ease * 0.32, -9, 28)
@@ -64,14 +80,21 @@ function sleeve(b, body, frame, item, sign) {
     tip = measure(end)
   // The rib binding stretches locally over the hand. A single large
   // circumscribed ring leaves a rigid air gap over the narrower wrist.
-  const cuffRadius = (section, k) => Math.max(section[k + 4] + mm * (8 + ease * 0.18), section[k + 2] + 4 * mm)
+  const cuffRadius = (section: number[], k: number) =>
+    Math.max(section[k + 4] + mm * (8 + ease * 0.18), section[k + 2] + 4 * mm)
   const cuffSize = [0, 1].map(k => cuffRadius(base, k))
   const phase = sign * 0.59
-  const point = (x, y, z) => [sign * x, y, z]
-  function strip(region, rows, cols, repeat, sample) {
-    let prior
+  const point = (x: number, y: number, z: number) => [sign * x, y, z]
+  function strip<D>(
+    region: string,
+    rows: D[],
+    cols: number,
+    repeat: number,
+    sample: (data: D, u: number, c: number, s: number, a: number) => [p: number[], v: number],
+  ) {
+    let prior: number[] | undefined
     for (const data of rows) {
-      const row = []
+      const row: number[] = []
       for (let j = 0; j <= cols; j++) {
         const u = j / cols,
           a = (u - 0.5) * tau
@@ -90,16 +113,16 @@ function sleeve(b, body, frame, item, sign) {
   // edge of the collar. Both seams share the bodice's 40 angular divisions.
   const seam = Array.from({length: 81}, (_, j) => {
     const a = (j / 80 - 0.5) * tau
-    return b.armhole(sign, 0.5 + 0.5 * Math.cos(a), a < 0)
+    return b.armhole!(sign, 0.5 + 0.5 * Math.cos(a), a < 0)
   })
   const shoulder = sign * seam[40][0]
   const span = join - shoulder
   const roll = Math.min(0.35 * span, 42 * mm)
   const rows = Array.from({length: 51}, (_, i) => i / 50)
-  const rib = u => mm * (1.15 * Math.cos(14 * tau * u) - 0.31 * Math.cos(28 * tau * u))
-  const cuff = (t, r, u, c, s) => {
+  const rib = (u: number) => mm * (1.15 * Math.cos(14 * tau * u) - 0.31 * Math.cos(28 * tau * u))
+  const cuff = (t: number, r: number, u: number, c: number, s: number) => {
     const d = mm * r + rib(u)
-    const radius = k => mix(cuffSize[k], cuffRadius(tip, k), t) + d
+    const radius = (k: number) => mix(cuffSize[k], cuffRadius(tip, k), t) + d
     return point(join + width * t, mix(base[0], tip[0], t) + c * radius(0), mix(base[1], tip[1], t) + s * radius(1))
   }
   // The last rows roll inward at the cuff. Extra length on the underside
@@ -146,7 +169,7 @@ function sleeve(b, body, frame, item, sign) {
     // Gather spare length on the underside of the sleeve. Leave the
     // crown free to settle onto the wrist instead of preforming a dome.
     const under = (1 - c) * 0.5
-    const radial = (k, r) =>
+    const radial = (k: number, r: number) =>
       mix(cuffSize[k] + rib(u), Math.max(r + 6 * mm, (loft + (under - 0.5) * 28 * balloon) * mm), full)
     const twist = 0.04 * balloon * full * Math.sin(5 * a + phase) + 0.05 * gather * Math.sin(pleat)
     const target = point(
@@ -183,6 +206,11 @@ function sleeve(b, body, frame, item, sign) {
   strip('cuffs', ringRows, 80, 0.224, ([t, r], u, c, s) => [cuff(t, r, u, c, s), (1 - t) * 0.046])
 }
 
-export function sweaterSleeves(builder, body, frame, item) {
+export function sweaterSleeves(
+  builder: PanelBuilder,
+  body: Pick<WardrobeBody, 'jointNames'>,
+  frame: Pick<CutFrame, 'positions' | 'joints'>,
+  item: Pick<GarmentItem, 'regions'>,
+): void {
   for (const sign of [-1, 1]) sleeve(builder, body, frame, item, sign)
 }

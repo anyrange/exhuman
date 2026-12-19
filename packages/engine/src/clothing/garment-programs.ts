@@ -1,4 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
+import type {LinkedProgram, ProgramEntry, ProgramMaterial, ProgramStage, TransmissiveNode} from '../types/B23.ts'
+import type {GarmentItem, GarmentMaterial} from '../types/state.ts'
+import type {YarnWorkerResponse} from '../types/workers.ts'
 import {BackSide, BufferGeometry, DoubleSide, Mesh, WebGLRenderTarget} from 'three'
 import {nightDesigns} from './night.ts'
 import {receivesLayerLight} from './layer-light.ts'
@@ -12,11 +14,11 @@ const supported = new Set([...Object.keys(nightDesigns), 'stocking', 'sandTop', 
 // The two immutable knit tiles are shared by all stages. Prime the pixels
 // once, independently of the shaders. A live material can still make them
 // synchronously if a browser blocks workers or a project opens directly.
-let yarn
+let yarn: Promise<void> | undefined
 function prepareYarn() {
   if (typeof Worker === 'undefined') return
-  return (yarn ??= new Promise(resolve => {
-    let worker
+  return (yarn ??= new Promise<void>(resolve => {
+    let worker: Worker | undefined
     function finish() {
       clearTimeout(timer)
       worker?.terminate()
@@ -30,7 +32,7 @@ function prepareYarn() {
       return
     }
     worker.onerror = worker.onmessageerror = finish
-    worker.onmessage = ({data}) => {
+    worker.onmessage = ({data}: MessageEvent<YarnWorkerResponse>) => {
       woolPixels(data.wool)
       ribPixels(data.rib)
       finish()
@@ -40,9 +42,9 @@ function prepareYarn() {
 
 // Keep only choices that change the program. Neither the wearer's geometry
 // nor the artist's images belong in the library's cache.
-function variant({shader, knitVersion, twoSided, opacity, ...values}) {
-  const settings = {shader, knitVersion, twoSided, opacity: opacity < 1 ? 0.5 : 1}
-  for (const {key, type} of materialFields(shader, knitVersion)) {
+function variant({shader, knitVersion, twoSided, opacity, ...values}: GarmentMaterial) {
+  const settings: Record<string, unknown> = {shader, knitVersion, twoSided, opacity: opacity! < 1 ? 0.5 : 1}
+  for (const {key, type} of materialFields(shader, knitVersion)!) {
     if (type === 'texture' && values[key]) settings[key] = 'data:image/png;base64,AA=='
   }
   return settings
@@ -51,14 +53,14 @@ function variant({shader, knitVersion, twoSided, opacity, ...values}) {
 // Three releases a program when its last material goes away. Keeping just
 // the compile-only materials lets consecutive looks reuse the same programs
 // even when the old outfit is removed before the new meshes are drawn.
-export function createGarmentPrograms(stage) {
+export function createGarmentPrograms(stage: ProgramStage) {
   const {renderer} = stage,
-    cache = new Map(),
+    cache = new Map<string, ProgramEntry>(),
     geometry = new BufferGeometry()
-  let target,
+  let target: WebGLRenderTarget | undefined,
     disposed = false
-  function drop(key) {
-    const entry = cache.get(key)
+  function drop(key: string) {
+    const entry = cache.get(key)!
     entry.live = false
     cache.delete(key)
     for (const m of entry.materials) m.dispose()
@@ -69,7 +71,7 @@ export function createGarmentPrograms(stage) {
     target?.dispose()
     geometry.dispose()
   }
-  function submit(materials, linear, transmission) {
+  function submit(materials: ProgramMaterial[], linear: boolean, transmission: boolean) {
     const mesh = new Mesh(geometry, materials)
     // Three keys shaders by the active target's color space. Epic and High
     // draw to a linear buffer. A direct studio view draws to the canvas.
@@ -98,7 +100,7 @@ export function createGarmentPrograms(stage) {
         mesh.material = materials.filter(m => !m.transparent && !m.transmission)
         renderer.compile(mesh, stage.camera, stage.scene)
       }
-      const glass = materials.filter(m => m.transmission > 0 && m.side === DoubleSide)
+      const glass = materials.filter(m => m.transmission! > 0 && m.side === DoubleSide)
       if (glass.length && !renderer.extensions.has('WEBGL_multisampled_render_to_texture')) {
         // Three renders the inside of a transmissive frame in a second pass.
         mesh.material = glass
@@ -111,16 +113,16 @@ export function createGarmentPrograms(stage) {
       if (renderer.getRenderTarget()) renderer.setRenderTarget(null)
     }
   }
-  async function link(items, only) {
+  async function link(items: GarmentItem[], only?: string) {
     if (disposed || renderer.getRenderTarget() || renderer.getContext().isContextLost()) return false
     const linear = !!stage.quality.stats.processing
-    const entries = [],
-      fresh = []
+    const entries: ProgramEntry[] = [],
+      fresh: ProgramEntry[] = []
     try {
       let transmission = !linear && items.some(i => i.visible && i.type === 'glasses')
       if (!linear && !transmission)
         stage.scene.traverseVisible(o => {
-          if (o.material?.transmission > 0) transmission = true
+          if ((o as TransmissiveNode).material?.transmission! > 0) transmission = true
         })
       for (const {type, regions, visible} of items) {
         if (!visible || (only && type !== only) || !supported.has(type)) continue
@@ -149,14 +151,17 @@ export function createGarmentPrograms(stage) {
           linear,
           transmission,
         )
-      while (cache.size > 32) drop(cache.keys().next().value)
+      while (cache.size > 32) drop(cache.keys().next().value!)
       // Three r181 compileAsync polls only the last side and cannot cancel
       // its timer when the stage is closed. Poll all variants while live.
       if (!renderer.extensions.has('KHR_parallel_shader_compile')) return false
-      const programs = new Set()
+      const programs = new Set<LinkedProgram>()
       for (const {materials} of entries)
         for (const m of materials) {
-          for (const program of renderer.properties.get(m).programs.values()) programs.add(program)
+          for (const program of (
+            renderer.properties.get(m) as {programs: Map<string, LinkedProgram>}
+          ).programs.values())
+            programs.add(program)
         }
       const linked = [...programs],
         end = performance.now() + 15000
@@ -176,12 +181,12 @@ export function createGarmentPrograms(stage) {
     }
     return false
   }
-  async function warm(items) {
+  async function warm(items: GarmentItem[]) {
     if (disposed) return false
     const tiles = items.some(i => i.visible && (i.type === 'knitCrew' || i.type === 'beanie')) ? prepareYarn() : null
     const ready = await link(items)
     await tiles
     return ready && !disposed
   }
-  return {warm, warmStockings: items => link(items, 'stocking'), dispose}
+  return {warm, warmStockings: (items: GarmentItem[]) => link(items, 'stocking'), dispose}
 }
