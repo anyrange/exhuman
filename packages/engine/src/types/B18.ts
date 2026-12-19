@@ -3,6 +3,7 @@
 // Types only. Nothing here names a DOM-only type or imports types/context.ts or types/stage.ts.
 import type {Camera, Object3D, Vector3, WebGLProgramParametersWithUniforms, WebGLRenderer} from 'three'
 import type {NightBuilder, NightCut} from './B17.ts'
+import type {NumericArray} from './geometry.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Shared B18 shader and curve helpers
@@ -111,6 +112,9 @@ export interface KnitCrewSleeveFit {
   length: number
   ease: number
 }
+
+/** One sample of `knitCrew.ts` `strip`: position, knit-direction UV in mm and occlusion. */
+export type KnitSample = [p: NumericArray, u: number, v: number, shade?: number]
 
 /** A 3D joint coordinate triplet (`knitCrew.ts`). */
 export interface JointPoint {
