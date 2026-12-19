@@ -149,7 +149,7 @@ async function prepare(
         // Decode once even on a cold bake. The playhead and game clip must
         // see the same positions on first play, reload, and a warm restart.
         packets = samples.map(sample => {
-          const packet = packLockMotion(sample.motion, groom.rig)
+          const packet = packLockMotion(sample.motion!, groom.rig as Parameters<typeof packLockMotion>[1])
           unpackLockMotion(packet, sample.motion)
           return packet
         })

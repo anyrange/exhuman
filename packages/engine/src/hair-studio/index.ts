@@ -17,6 +17,7 @@ import {simulate, shakeForce, dt} from './dynamics.ts'
 import {strands} from './render.ts'
 import {decodeAsset, fittedGeometry, validateGroomAsset} from './import.ts'
 import {bindEpicRoots} from './epic-grooms.ts'
+import type {TypedArray} from '../types/geometry.ts'
 import type {HeadFrame} from '../types/frame.ts'
 import type {ObjectUserData} from '../types/three-ext.ts'
 import type {ScalpRadius} from '../types/B08.ts'
@@ -560,7 +561,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
   const nextSkull = new T.Group(),
     nextWorld = new T.Matrix4(),
     followNext = follower(body.anchor, nextSkull)
-  function prepareOrder(sample: OrderSample, slots?: Uint32Array | null): unknown {
+  function prepareOrder(sample: OrderSample, slots?: TypedArray | null): unknown {
     if (!playing || !root.visible || !view?.mesh.visible || !parent.parent) return
     followNext(sample.positions[0], sample.positions[1])
     nextWorld

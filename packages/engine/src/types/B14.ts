@@ -23,9 +23,10 @@ import type {
 } from 'three'
 import type {EpicArchive, EngineRoot} from './engine.ts'
 import type {EpicFrame, HeadFrame, MotionPreviewOverlay} from './frame.ts'
-import type {IndexArray, Vec3Buffer} from './geometry.ts'
+import type {IndexArray, TypedArray, Vec3Buffer} from './geometry.ts'
 import type {EditorState, Groom, Look} from './state.ts'
 import type {Binder, Deform, ScalpRadius} from './B08.ts'
+import type {LockSessionStatus, PreparedLockBake} from './B15.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Epic grooms (`epic-grooms.ts`)
@@ -427,7 +428,6 @@ export type StrandUniforms = Record<string, IUniform<unknown>> & {
 /** Motion preview sample passed to `prepareOrder`. */
 export interface OrderSample {
   positions: Float32Array[]
-  [key: string]: unknown
 }
 
 /** Return value of `strands(...)` (`render.ts`). */
@@ -442,7 +442,7 @@ export interface StrandView {
   update(look: HairLook, dynamic?: boolean): void
   useContact(data?: Uint8Array | null, slots?: Uint32Array | null, key?: unknown): void
   useSurface(field: ContactField): void
-  prepareOrder(world: Matrix4, sample: OrderSample, slots?: Uint32Array | null): unknown
+  prepareOrder(world: Matrix4, sample: OrderSample, slots?: TypedArray | null): unknown
   suspend(): boolean
   resume(): boolean
   withPortraitOrder<R>(camera: Camera, still: Float32Array, draw: () => R): R
@@ -489,10 +489,10 @@ export interface HairStudioApi {
   prepareMotion(frame: HairStudioFrame, settings: StudioGroom): Promise<unknown> | undefined
   bakeInput(frame: HairStudioFrame, settings: StudioGroom): HairBakeInput
   ensureLocks(options?: {rebuild?: boolean}): Promise<unknown>
-  prepareOrder(sample: OrderSample, slots?: Uint32Array | null): unknown
-  watchLocks: (fn: () => void, signal?: AbortSignal) => void
-  readonly lockStatus: unknown
-  readonly locks: unknown
+  prepareOrder(sample: OrderSample, slots?: TypedArray | null): unknown
+  watchLocks: (fn: (status: LockSessionStatus & {generating?: boolean}) => void, signal?: AbortSignal) => void
+  readonly lockStatus: LockSessionStatus
+  readonly locks: PreparedLockBake | null | undefined
   readonly hybrid: unknown
   brush(active: boolean): void
   dispose(): void
@@ -533,18 +533,18 @@ export type PreviewHairBody = Pick<EpicArchive, 'anchor' | 'triangles'>
 
 /** Groom config passed to `previewHair`, `fitHairLoop`, `fitLoopJoin`. */
 export interface PreviewHairConfig {
-  settings: StudioGroom
-  src?: Float32Array | null
-  rest?: Float32Array | null
+  settings?: StudioGroom
+  src?: unknown
+  rest?: unknown
   rig?: unknown
-  fibers?: {out: Float32Array; ids: Uint16Array; times?: Float32Array | null} | null
+  fibers?: {out: Float32Array; ids: ArrayLike<number>; times?: unknown} | null
 }
 
 /** One posed frame passed to `previewHair(...)(frame, time, layers)`. */
 export interface PreviewHairFrame {
   positions: Float32Array
   joints?: Float32Array
-  head: RootBindHead
+  head?: RootBindHead | null
 }
 
 /** Checkpoint snapshot of a lock preview solver. */
@@ -562,14 +562,15 @@ export interface HairPreviewSnapshot {
 /** Callable advance function returned by `previewHair(...)`. */
 export interface HairPreviewAdvance {
   (frame: PreviewHairFrame, time: number, layers?: SurfaceLayer[]): Float32Array
-  delta?: Float32Array
+  delta: Float32Array
   stats?: unknown
-  support?: () => unknown
-  fan?: () => unknown
+  support: () => Uint8Array | undefined
+  fan?: () => Uint8Array
   prime?: (frame: PreviewHairFrame, layers: SurfaceLayer[]) => void
-  snapshot?: () => HairPreviewSnapshot
-  restore?: (s: HairPreviewSnapshot) => void
-  contacts?: (fibers: {out: Float32Array; ids: Uint16Array; times?: Float32Array | null}) => Uint32Array
+  snapshot: () => HairPreviewSnapshot
+  // A method, so a stepper may narrow the snapshot it accepts.
+  restore(s: unknown): void
+  contacts: (fibers: {out: Float32Array; ids: ArrayLike<number>; times?: unknown}) => Uint32Array
 }
 
 /** One motion sample updated in place by `fitHairLoop` / `fitLoopJoin`. */
@@ -595,8 +596,8 @@ export interface PreviewLayout {
 
 /** Saved cloth drape snapshot held on a garment layer or saved project. */
 export interface ClothFitSnapshot {
-  id?: string
-  preview?: unknown
+  id: string
+  preview?: {key?: unknown; rotations?: unknown} | null
   pose?: Float32Array
   [key: string]: unknown
 }
@@ -605,7 +606,7 @@ export interface ClothFitSnapshot {
 export interface OutfitRecord {
   instance: {
     group: Group
-    rest?: {snapshot(): ClothFitSnapshot; apply(fit: unknown): void}
+    rest?: {snapshot(): Omit<ClothFitSnapshot, 'id'> & {id?: string}; apply(fit: unknown): void}
     cloth?: unknown
     dispose(): void
     update: (...args: unknown[]) => unknown

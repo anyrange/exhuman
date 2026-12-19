@@ -12,12 +12,12 @@ import type {
 
 // Packaged hair is an optional part of the local character pack. Projects and
 // user library copies store only the cut key and edits, never the original strands.
-export const isEpicGroom = (cut: string): cut is keyof typeof catalog => Object.hasOwn(catalog, cut)
+export const isEpicGroom = (cut: string | undefined): cut is keyof typeof catalog => Object.hasOwn(catalog, cut!)
 const directory = 'epic/grooms/'
 const loaded = new Map<string, EpicGroomData>()
 const pending = new Map<string, Promise<void>>()
 
-export function epicSettings(cut: string): EpicGroomSettings | undefined {
+export function epicSettings(cut: string | undefined): EpicGroomSettings | undefined {
   if (!isEpicGroom(cut)) return
   const {width, hold} = catalog[cut]
   return {density: 20000, renderMode: 'strands', clump: 0, frizz: 0, width, hold, gloss: 32}
@@ -84,7 +84,7 @@ export function bindEpicRoots(
   }
 }
 
-export async function prepareEpicGroom(cut: string): Promise<void> {
+export async function prepareEpicGroom(cut: string | undefined): Promise<void> {
   if (!isEpicGroom(cut) || loaded.has(cut)) return
   if (!pending.has(cut)) {
     const request = fetchRuntime(directory + cut + '.bin')

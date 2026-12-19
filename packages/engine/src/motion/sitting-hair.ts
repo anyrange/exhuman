@@ -30,15 +30,13 @@ export function streamHair(
       const {positions, joints, id} = samples[i]
       const layers = layouts[id!].meshes.map(({index}, j) => ({index, positions: positions[6 + j]}))
       const frame = {positions: positions[0].subarray(0, body.anchor.length), joints, head: {anchor: positions[1]}}
-      if (prime) return advance.prime(frame, layers)
-      // @ts-expect-error hair-studio/preview.ts (B14) is untyped: its layer list default infers never[]
+      if (prime) return advance.prime!(frame, layers)
       return advance(frame, time, layers)
     }
     // The trailing key belongs to both pages. Integrating it twice injects
     // a spurious stop impulse. A cold seek through an uncached gap instead
     // settles at the requested pose for two keys, without replaying the take.
     if (prior) {
-      // @ts-expect-error hair-studio/preview.ts (B14) is untyped: its inferred stepper always has prime
       if (prior !== current && advance.prime) step(0, 0, true)
       samples[0].motion = advance.delta.slice()
       samples[0].support = prior.support
@@ -46,7 +44,7 @@ export function streamHair(
     } else for (let i = Math.max(0, start - 2); i < start; i++) step(0, i / fps)
     let last = performance.now()
     for (let i = prior ? 1 : 0; i < samples.length; i++) {
-      samples[i].motion = step(i, Math.min(length, (start + i) / fps))
+      samples[i].motion = step(i, Math.min(length, (start + i) / fps)) as Float32Array | undefined
       samples[i].support = advance.support()
       if (advance.fan) samples[i].fan = advance.fan()
       // The worker is also responsible for scrubbing and decoding the

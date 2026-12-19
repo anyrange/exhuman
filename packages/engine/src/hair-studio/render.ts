@@ -16,6 +16,7 @@ import {scalpOrigin, scalpProjectionGLSL} from './scalp-field.ts'
 import {fitHeadwear, headwearGLSL} from './headwear.ts'
 import {keyVector} from '../studio/rig-light.ts'
 import {N, stride, children, accentMask, defaultAccent} from './curves.ts'
+import type {TypedArray} from '../types/geometry.ts'
 import type {CameraUserData} from '../types/three-ext.ts'
 import type {
   ContactField,
@@ -610,7 +611,7 @@ export function strands(
     uniforms.spanIndices.value = preview.order.indices ?? emptySlots
     borrowed = 0
   }
-  function prepareOrder(world: T.Matrix4, sample: OrderSample, slots?: Uint32Array | null): unknown {
+  function prepareOrder(world: T.Matrix4, sample: OrderSample, slots?: TypedArray | null): unknown {
     if (!playback || !reduced || !lastCamera || !preview?.ready || preview.order.transition.pending) return
     const m = orientation.multiplyMatrices(lastCamera.matrixWorldInverse, world).elements
     axis.set(m[2], m[6], m[10]).normalize()

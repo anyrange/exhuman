@@ -14,6 +14,7 @@ import type {LockRig} from '../types/B15.ts'
 import type {LockSeamSample} from '../types/B16.ts'
 import type {
   HairPreviewAdvance,
+  HairPreviewSnapshot,
   PreviewHairBody,
   PreviewHairConfig,
   PreviewHairFrame,
@@ -40,18 +41,18 @@ export function previewHair(
   // any: untyped B13/B16 contact field and hair solver modules
   let contact: any, solver: any
   if (rig) {
-    solver = createLockSolver(rig as LockRig, settings, {
+    solver = createLockSolver(rig as LockRig, settings!, {
       scalp: field,
       colliders: earColliders as never[],
     } as Parameters<typeof createLockSolver>[2])
   } else {
-    const base = src ? {src} : preset(settings.cut)
+    const base = (src ? {src} : preset(settings!.cut)) as {src: Float32Array}
     const roots = new Float32Array(base.src.length / N)
     for (let k = 0; k < roots.length; k += 3) roots.set(base.src.subarray(k * N, k * N + 3), k)
     const fitted = roots.slice()
     projector(body, true, true)(roots)(fitted, head as HeadFrame | undefined)
     const styled = style(base, settings, fitted)
-    if (rest) styled.out.set(rest)
+    if (rest) styled.out.set(rest as Float32Array)
     solver = simulate(styled, settings, earColliders as never[], field, {
       project: (p: Float32Array, k: number, m: number) => contact.project(p, k, m),
     })
@@ -76,7 +77,7 @@ export function previewHair(
     lastTime: number | undefined,
     carry = 0
   function fitSurface(frame: PreviewHairFrame, layers: SurfaceLayer[]): void {
-    follow(frame.positions, frame.head.anchor)
+    follow(frame.positions, frame.head!.anchor)
     contact = updateField(
       [{positions: frame.positions, index: body.triangles, anchor: body.anchor}, ...layers],
       surface.copy(parent.matrix).invert(),
@@ -141,7 +142,7 @@ export function previewHair(
       omega: lastOmega.toArray(),
       state: solver.snapshot(),
     })
-    ;(advance as HairPreviewAdvance).restore = s => {
+    ;(advance as HairPreviewAdvance).restore = (s: HairPreviewSnapshot) => {
       ;(updateField as {reset(): void}).reset()
       solver.restore(s.state)
       previous.fromArray(s.previous)
