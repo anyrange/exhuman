@@ -335,7 +335,6 @@ export function bindRuntime(ctx: RuntimeHost): void {
     if (live) startBlendPreview(blendPreview, ctx.layers!.lastBase!, result!, frame as EpicFrame)
     return frame
   }
-  // @ts-expect-error types/context.ts declares rangeTable rows as RangeEndpoints; the native table rows hold only min and max
   ctx.rangeTable = () => {
     if (ctx.s.engine !== 'epic') return []
     if (!ctx.activeFile) return (ctx.body as EpicEngine).native!.ranges(ctx.s.ranges)

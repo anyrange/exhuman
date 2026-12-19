@@ -108,7 +108,6 @@ export function neutralStockings(
     if (!isFittedStocking(item)) continue
     const runtime = createFitted(body, item)
     try {
-      // @ts-expect-error StockingLayer (types/B03.ts) types `top`/`bottom` as unknown; FittedLayer (types/B21.ts) wants numbers
       runtime.update(neutral, item, 0, '', layers)
       const shell = runtime.shell,
         mesh = runtime.group.children.find(obj => (obj as Mesh).geometry === shell?.geometry)

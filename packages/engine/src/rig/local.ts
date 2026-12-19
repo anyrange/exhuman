@@ -2,6 +2,7 @@ import type {EpicFrame} from '../types/frame.ts'
 import type {EditorState, RigSettings} from '../types/state.ts'
 import type {DocumentSlice, MotionSlice, RuntimeSlice, StageSlice} from '../types/context.ts'
 import type {AssetReader, HeadedEngine, MotionClip, RigFrame, RigUi} from '../types/B03.ts'
+import type {GlbOptions} from '../types/B11.ts'
 import {writeDNA} from '../epic/package-writer.ts'
 import {loadRoutine} from '../motion/routines.ts'
 import {getAsset, saveAsset, normalizeProject} from '../app/storage.ts'
@@ -81,7 +82,7 @@ export async function exportAnimation(
     Pick<StageSlice, 'stage' | 'draw'> &
     Pick<MotionSlice, 'motion'>,
   name: string,
-  onGarments?: unknown,
+  onGarments?: GlbOptions['onGarments'],
 ): Promise<Awaited<ReturnType<typeof glb>>> {
   const s = ctx.snapshot()
   if (!s.rig) throw Error('Build a rig in Pose → Rigging first.')
@@ -103,7 +104,6 @@ export async function exportAnimation(
         name,
         ctx.resolution || 2048,
         {state, shapes, motion, multi: s.rig!.options?.multi, reel: s.rig!.options?.reel, progress: step},
-        // @ts-expect-error studio/rig-export.ts (B11) is untyped: glb's inferred options omit `onGarments`
         {onGarments},
       ),
     )

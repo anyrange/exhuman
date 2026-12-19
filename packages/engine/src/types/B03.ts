@@ -7,6 +7,7 @@ import type {BodyTargets, EpicEngine, HeadRuntime, PoseId} from './engine.ts'
 import type {EpicFrame, HeadFrame} from './frame.ts'
 import type {CreatorRoot, EditorState, HeadSettings, RigSettings} from './state.ts'
 import type {ClipPose, PlayableClip} from './B12.ts'
+import type {FittedLayer} from './B21.ts'
 
 // ---------------------------------------------------------------------------------------------
 // dna/format.ts
@@ -778,10 +779,4 @@ export interface RigUi {
 export type AssetReader = (id: string) => Promise<ArrayBuffer | Uint8Array>
 
 /** The cloth bounds a fitted stocking leaves for the next layer (`createFitted(...).cloth`, B21). */
-export interface StockingLayer {
-  left: unknown
-  right: unknown
-  top: unknown
-  bottom: unknown
-  thickness: unknown
-}
+export type StockingLayer = Pick<FittedLayer, 'left' | 'right' | 'top' | 'bottom' | 'thickness'>
