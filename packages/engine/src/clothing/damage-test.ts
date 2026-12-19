@@ -1,18 +1,20 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 // A test belongs to the editor session. It can outlive a layer rebuild, but it
 // never enters the wardrobe, history, worker inputs or exported materials.
-const intact = Object.freeze([])
-export const committedMarks = item => item?.damageBake?.marks ?? intact
+import type {DamageBake, DamageBakeOwner, DamageMark, DamageTest} from '../types/B20.ts'
 
-export function createDamageTest() {
-  let baseline,
-    changes,
+const intact: readonly DamageMark[] = Object.freeze([])
+export const committedMarks = (item?: DamageBakeOwner | null): readonly DamageMark[] =>
+  item?.damageBake?.marks ?? intact
+
+export function createDamageTest(): DamageTest {
+  let baseline: readonly DamageMark[] | undefined,
+    changes: readonly DamageMark[] | undefined,
     revision = 0
   function reset() {
     baseline = changes = undefined
     revision++
   }
-  function compatible(item) {
+  function compatible(item?: DamageBakeOwner | null) {
     return (
       !changes || baseline === committedMarks(item) || JSON.stringify(baseline) === JSON.stringify(committedMarks(item))
     )
@@ -29,7 +31,7 @@ export function createDamageTest() {
     },
     compatible,
     reset,
-    apply(item, marks) {
+    apply(item: DamageBakeOwner | null | undefined, marks: readonly DamageMark[]) {
       if (!compatible(item)) return false
       baseline ??= committedMarks(item)
       if (JSON.stringify(baseline) === JSON.stringify(marks)) reset()
@@ -44,7 +46,12 @@ export function createDamageTest() {
 
 // Mark arrays are replaced atomically. Project and wardrobe writers validate
 // the same record, including files imported before this feature existed.
-export function damageRecord(marks) {
+export function damageRecord(marks?: readonly DamageMark[]): DamageBake | undefined {
   if (marks?.length)
-    return {version: 1, chart: 1, generator: marks.some(m => m.pattern) ? 2 : 1, marks: structuredClone(marks)}
+    return {
+      version: 1,
+      chart: 1,
+      generator: marks.some(m => m.pattern) ? 2 : 1,
+      marks: structuredClone(marks) as DamageMark[],
+    }
 }

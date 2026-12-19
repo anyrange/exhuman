@@ -1,10 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 import {tearMasksLow, stockingDetail} from './stocking-pack.ts'
 import {smooth} from '../math/mesh.ts'
+import type {DamagePattern, PatternedTearFields, TearRunFrame, TearSample, TearSampleMark} from '../types/B20.ts'
 
 // The hit lands in a clear part of the opening, even for the designs
 // which leave a bridge of yarn across the centre. UVs use bottom-left origin.
-const anchors = [
+const anchors: readonly [number, number][] = [
   [0.502, 0.549],
   [0.478, 0.609],
   [0.506, 0.449],
@@ -13,19 +13,19 @@ const anchors = [
   [0.506, 0.44],
   [0.521, 0.602],
 ]
-let pixels
-export function setTearPixels(data) {
+let pixels: Uint8Array | null | undefined
+export function setTearPixels(data: Uint8Array | null): void {
   pixels = data
 }
 
-export function mergedCut(first, second) {
+export function mergedCut(first: number, second: number): number {
   const blend = Math.max(0, 0.24 - (first - second))
   return Math.min(1, first + ((blend * blend) / 0.96) * Math.min(1, second * 8))
 }
 
 // The draw pass consumes this very same rest-space frame. A signed depth
 // window stops a stamp on the shin from reappearing on the back of the leg.
-export function preparePattern(run, pattern) {
+export function preparePattern<T extends TearRunFrame>(run: T, pattern: DamagePattern): T & PatternedTearFields {
   if (!stockingDetail) throw Error('This tear pattern needs the Stocking detail package. See Settings → Packages.')
   const {hole, stretch} = pattern
   run.pattern = pattern
@@ -42,10 +42,10 @@ export function preparePattern(run, pattern) {
         ? 0.022
         : 0.022 + 0.021 * smooth(0.13, 0.35, run.center.y) + 0.018 * smooth(0.53, 0.78, run.center.y)
   run.runScale = stretch * (hole >= 5 ? 1 / 0.78 : 1)
-  return run
+  return run as T & PatternedTearFields
 }
 
-function sample(layer, u, v, channel, data, size) {
+function sample(layer: number, u: number, v: number, channel: number, data: Uint8Array, size: number): number {
   if (u <= 0 || u >= 1 || v <= 0 || v >= 1) return 0
   const x = Math.max(0, Math.min(size - 1.001, u * size - 0.5)),
     y = Math.max(0, Math.min(size - 1.001, v * size - 0.5))
@@ -60,7 +60,14 @@ function sample(layer, u, v, channel, data, size) {
 
 // Contact, fit workers and placement always use the same fixed resolution.
 // Pixels for the portable normal and colour maps can use the full atlas.
-export function sampleTear(out, mark, x, y, z, coarse = false) {
+export function sampleTear(
+  out: TearSample,
+  mark: TearSampleMark,
+  x: number,
+  y: number,
+  z: number,
+  coarse = false,
+): boolean {
   const {center, normal: n, uAxis: a, vAxis: b, pattern: p} = mark
   if (x < 0 !== center.x < 0) return false
   x -= center.x
