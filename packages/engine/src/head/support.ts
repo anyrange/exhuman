@@ -1,9 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // Geometry in the calibrated head frame (mm). Joint 698 drives the lower
 // arch, 804 drives the jaw skin. They share a pivot in the rest archive.
 import {Matrix3, Vector3} from 'three'
 import {HEAD, JOINTS, LEFT} from './archive.ts'
-export const supportControls = {
+import type {
+  AnatomyLayer,
+  AnatomySettings,
+  AnatomySide,
+  ControlLabel,
+  HeadArchive,
+  PadField,
+  SupportField,
+  SupportPad,
+} from '../types/B06.ts'
+export const supportControls: {Skeleton: ControlLabel[]; Tissue: ControlLabel[]} = {
   Skeleton: [
     ['maxillaAdvance', 'Upper jaw forward'],
     ['maxillaLift', 'Upper jaw height'],
@@ -44,14 +53,14 @@ export const supportControls = {
     ['malarShift', 'Cheek pad lift'],
   ],
 }
-const sat = x => Math.max(0, Math.min(1, x))
-const ease = x => sat(x) ** 2 * (3 - 2 * sat(x))
-const factor = (s, k) => Math.max(-1, Math.min(1, (s?.[k] || 0) * 0.01))
+const sat = (x: number): number => Math.max(0, Math.min(1, x))
+const ease = (x: number): number => sat(x) ** 2 * (3 - 2 * sat(x))
+const factor = (s: AnatomySide | undefined, k: string): number => Math.max(-1, Math.min(1, (s?.[k] || 0) * 0.01))
 const keys = supportControls.Skeleton.slice(0, -2).map(([id]) => id)
 // Template-attached compartments. The direction is transported by the edited
 // local surface frame. Centres stay attached to the same patch on every head.
 // Centre, support radii, nominal outward direction, maximum thickness change.
-const pads = [
+const pads: SupportPad[] = [
   [66, 28, 63, 18, 35, 38, 1, 0, 0.16, 3.6],
   [29, -26, 111, 21, 15, 19, 0.2, 0.24, 1, 3.4],
   [24, -41, 115, 12, 17, 15, 0.36, 0.02, 1, 2.8],
@@ -69,25 +78,28 @@ const pads = [
 // The depression slopes toward the mouth. Keep it off the lip corner,
 // orbital margin and jawline. Lift trades fullness across the malar crest
 // using a signed derivative of the pad, rather than inflating both bands.
-function submalar(u, v, w) {
+function submalar(u: number, v: number, w: number): number {
   return Math.exp(-(u * u + (v - 0.74 * u) ** 2 + w * w))
 }
-function shift(u, v, w) {
+function shift(u: number, v: number, w: number): number {
   const h = v - 0.37 * u
   return 2.33 * h * Math.exp(-(u * u + h * h + w * w))
 }
-export function createSupport(db, anchor) {
+export function createSupport(
+  db: Pick<HeadArchive, 'fit' | 'bindOrigin' | 'native' | 'mask' | 'skinOffsets' | 'skinIds' | 'skinWeights'>,
+  anchor: ArrayLike<number>,
+): AnatomyLayer {
   const f = db.fit,
     m = new Matrix3().set(f[0], f[1], f[2], f[4], f[5], f[6], f[8], f[9], f[10])
   const inv = m.clone().invert(),
     tmp = new Vector3()
-  const local = (p, i) =>
+  const local = (p: ArrayLike<number>, i: number): Vector3 =>
     new Vector3()
       .fromArray(p, i * 3)
       .applyMatrix3(m)
       .add(new Vector3(f[3], f[7] - 160, f[11]))
       .multiplyScalar(10)
-  const origin = i =>
+  const origin = (i: number): Vector3 =>
     i < JOINTS
       ? local(db.bindOrigin, i)
       : i < JOINTS + HEAD
@@ -96,25 +108,25 @@ export function createSupport(db, anchor) {
             .multiplyScalar(1000)
             .sub(new Vector3(0, 1600, 0))
         : local(db.native, i - JOINTS)
-  const cache = new Map()
-  const at = (i, base) =>
+  const cache = new Map<number, PadField[]>()
+  const at = (i: number, base: ArrayLike<number>): Vector3 =>
     origin(i).add(
       tmp
         .fromArray(base, i * 3)
         .applyMatrix3(m)
         .multiplyScalar(10),
     )
-  function add(out, i, x, y, z) {
+  function add(out: Float32Array, i: number, x: number, y: number, z: number): void {
     tmp.set(x, y, z).applyMatrix3(inv).multiplyScalar(0.1)
     out[i] += tmp.x
     out[i + 1] += tmp.y
     out[i + 2] += tmp.z
   }
   // Transport a thickness direction with two tangents on the local face.
-  function padField(n) {
-    if (cache.has(n)) return cache.get(n)
+  function padField(n: number): PadField[] {
+    if (cache.has(n)) return cache.get(n)!
     const [cx, cy, cz, rx, ry, rz, nx, ny, nz, depth, profile] = pads[n]
-    const result = []
+    const result: PadField[] = []
     for (const sign of [-1, 1]) {
       const axis = new Vector3(sign * nx, ny, nz).normalize()
       const u = new Vector3()
@@ -123,9 +135,9 @@ export function createSupport(db, anchor) {
       const v = new Vector3().crossVectors(axis, u),
         centre = new Vector3(sign * cx, cy, cz)
       const targets = [centre, centre.clone().addScaledVector(u, 12), centre.clone().addScaledVector(v, 12)]
-      const ids = [],
+      const ids: number[] = [],
         dist = [Infinity, Infinity, Infinity],
-        weights = []
+        weights: number[] = []
       for (let j = 0; j < HEAD; j++) {
         if (!db.mask[j]) continue
         const p = origin(j + JOINTS),
@@ -150,14 +162,14 @@ export function createSupport(db, anchor) {
           }
         })
       }
-      const normal = points =>
+      const normal = (points: Vector3[]): Vector3 =>
         new Vector3().crossVectors(points[1].sub(points[0]), points[2].sub(points[0])).normalize()
       result.push({sign, axis, ids, normal, rest: normal(ids.map(origin)), weights: Float32Array.from(weights)})
     }
     cache.set(n, result)
     return result
   }
-  function tissue(base, s) {
+  function tissue(base: Float32Array, s: AnatomySettings): Float32Array {
     let out = base
     supportControls.Tissue.forEach(([id], n) => {
       if (!s.left?.[id] && !s.right?.[id]) return
@@ -181,8 +193,8 @@ export function createSupport(db, anchor) {
     })
     return out
   }
-  const fields = []
-  function prepare() {
+  const fields: SupportField[] = []
+  function prepare(): void {
     for (let i = 86; i < JOINTS + LEFT; i++) {
       const skin = i >= JOINTS && i < JOINTS + HEAD,
         j = i - JOINTS
@@ -190,7 +202,7 @@ export function createSupport(db, anchor) {
       const {x, y, z} = origin(i),
         side = ease((x + 14) / 28)
       const pivot = i === 698 || i === 804
-      let arch = null
+      let arch: number | null = null
       if (i >= JOINTS + HEAD) {
         arch = 0
         for (let k = db.skinOffsets[j]; k < db.skinOffsets[j + 1]; k++)
@@ -209,7 +221,7 @@ export function createSupport(db, anchor) {
       fields.push({i, side, arch, support, lower, corner, chin, pivot})
     }
   }
-  function skeleton(base, s) {
+  function skeleton(base: Float32Array, s: AnatomySettings): Float32Array {
     if (!keys.some(k => s.left?.[k] || s.right?.[k])) return base
     if (!fields.length) prepare()
     const out = base.slice(),

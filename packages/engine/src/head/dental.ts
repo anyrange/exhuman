@@ -1,12 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {readRuntime} from '../epic/package-reader.ts'
 import epicTables from '../epic/tables.ts'
 import {createDentalModel, jointValues} from './dental-model.ts'
 import {gunzipSync} from 'fflate'
-const info = epicTables['head/dental-model.json'],
+import type {DentalModel, DentalModelInfo, HeadArchive, PatchState} from '../types/B06.ts'
+const info = epicTables['head/dental-model.json'] as DentalModelInfo,
   dimensions = 1198
-let init, runtime
-export async function loadDental() {
+let init: Promise<DentalModel> | null, runtime: DentalModel | undefined
+export async function loadDental(): Promise<DentalModel> {
   if (!init)
     init = (async () => {
       const packed = await readRuntime('head/dental-model.bin')
@@ -30,8 +30,8 @@ export async function loadDental() {
     })
   return init
 }
-export const dentalReady = () => !!runtime
-export function dentalParameters(db, patches) {
+export const dentalReady = (): boolean => !!runtime
+export function dentalParameters(db: Pick<HeadArchive, 'patches'>, patches: PatchState[]): Float32Array {
   const result = new Float32Array(dimensions)
   let offset = 0
   for (const [i, p] of db.patches.entries()) {
@@ -42,16 +42,16 @@ export function dentalParameters(db, patches) {
   }
   return result
 }
-export function dentalChannels() {
-  let previous, pair
+export function dentalChannels(): (parameters: Float32Array, jawOpen: number | undefined) => Float32Array {
+  let previous: Float32Array | undefined, pair: Float32Array
   const out = new Float32Array(jointValues)
   return (parameters, jawOpen) => {
     if (!runtime) throw Error('The dental preview is still loading.')
-    if (!previous || parameters.length !== previous.length || parameters.some((x, i) => previous[i] !== x)) {
+    if (!previous || parameters.length !== previous.length || parameters.some((x, i) => previous![i] !== x)) {
       pair = runtime(parameters)
       previous = Float32Array.from(parameters)
     }
-    const amount = Math.fround(Math.min(1, Math.max(0, +jawOpen || 0)))
+    const amount = Math.fround(Math.min(1, Math.max(0, +jawOpen! || 0)))
     for (let i = 0; i < jointValues; i++) out[i] = pair[i] + Math.fround(amount * pair[i + jointValues])
     return out
   }

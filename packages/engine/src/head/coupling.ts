@@ -1,14 +1,17 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {HEAD, JOINTS, LIDS} from './archive.ts'
+import type {HeadArchive, HeadCoupling, HeadSource} from '../types/B06.ts'
 
 // Bind each branch to its nearest shared ancestor. Names are authoritative
 // because a body and its portrait store the same joints in different orders.
-function sharedJoints(db, body) {
+function sharedJoints(
+  db: Pick<HeadArchive, 'jointNames' | 'parents'>,
+  body: Pick<HeadSource, 'jointNames'>,
+): {shared: [number, number][]; root: Uint16Array} {
   const byName = new Map(body.jointNames.map((name, i) => [name, i]))
   if (byName.size !== body.jointNames.length || db.jointNames.length !== JOINTS)
     throw Error('Invalid joint names in the face or body rig.')
   const root = new Uint16Array(JOINTS),
-    shared = []
+    shared: [number, number][] = []
   for (let j = 0; j < JOINTS; j++) {
     const target = byName.get(db.jointNames[j])
     if (target !== undefined) {
@@ -24,14 +27,14 @@ function sharedJoints(db, body) {
   return {shared, root}
 }
 
-function smooth(t) {
+function smooth(t: number): number {
   return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t)
 }
 
 // Two overlapping fades in the unposed template (cm). The throat reaches
 // the jaw sooner than the nape reaches the skull. Measuring this once keeps
 // the transition fixed as the character changes size or turns their head.
-function neckWeights({native}, {topology}) {
+function neckWeights({native}: Pick<HeadArchive, 'native'>, {topology}: Pick<HeadSource, 'topology'>): Float32Array {
   const weights = new Float32Array(HEAD)
   const {neighbors, offsets} = topology
   for (let v = 0; v < HEAD; v++) {
@@ -56,7 +59,7 @@ function neckWeights({native}, {topology}) {
 
 // Match the RMS radius of the upper head. Centring both point sets removes
 // stature and grounding, and excluding the collar avoids fitting shoulders.
-function radius(points, start, mask) {
+function radius(points: ArrayLike<number>, start: number, mask: ArrayLike<number>): number {
   let x = 0,
     y = 0,
     z = 0,
@@ -76,12 +79,12 @@ function radius(points, start, mask) {
   return Math.sqrt((sum - (x * x + y * y + z * z) / n) / n)
 }
 
-function checkCoordinates(points, count) {
+function checkCoordinates(points: ArrayLike<number>, count: number): void {
   for (let i = 0; i < count; i++)
     if (!(Math.abs(points[i]) < 100)) throw Error('Non-finite or extreme body coordinates.')
 }
 
-export function createCoupling(db, body) {
+export function createCoupling(db: HeadArchive, body: HeadSource): HeadCoupling {
   const {shared, root} = sharedJoints(db, body)
   const {skinIds, skinOffsets, skinWeights, mean, mask} = db
   const blend = neckWeights(db, body)
@@ -91,7 +94,11 @@ export function createCoupling(db, body) {
   // The existing identity projection includes the authored scale, local
   // details and imported shape. Use it once for both the skin and its pivot.
   // Joints and body vertices are in metres, face coordinates in centimetres.
-  function evaluate(joints, positions, projected) {
+  function evaluate(
+    joints: ArrayLike<number>,
+    positions: ArrayLike<number>,
+    projected: ArrayLike<number>,
+  ): {vertices: Float32Array; bodyScale: number} {
     if (joints.length !== 3 * body.jointNames.length || positions.length < 3 * HEAD || projected.length !== mean.length)
       throw Error('Expected a matching body and face in rest pose.')
     checkCoordinates(joints, joints.length)

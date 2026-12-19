@@ -1,10 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // Coordinated jaw edits in the neutral frame, before expression skinning.
 // The archives contain facial joints and a dental mesh, not a measured skull.
 import {Matrix3, Vector3} from 'three'
 import {HEAD, LEFT, JOINTS} from './archive.ts'
+import type {AnatomyLayer, AnatomySide, ControlLabel, HeadArchive, JawField} from '../types/B06.ts'
 
-export const structure = {
+export const structure: Record<string, ControlLabel[]> = {
   'Upper jaw': [
     ['maxillaDepth', 'Maxilla projection'],
     ['midfaceLength', 'Midface length'],
@@ -19,10 +19,16 @@ export const structure = {
 const keys = Object.values(structure)
   .flat()
   .map(([id]) => id)
-const ramp = x => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
-const read = x => Math.max(-1, Math.min(1, (Number(x) || 0) / 100))
+const ramp = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
+const read = (x: unknown): number => Math.max(-1, Math.min(1, (Number(x) || 0) / 100))
 
-export function jawFit(db, anchor) {
+export function jawFit(
+  db: Pick<
+    HeadArchive,
+    'fit' | 'parents' | 'mask' | 'skinOffsets' | 'skinIds' | 'skinWeights' | 'native' | 'bindOrigin'
+  >,
+  anchor: ArrayLike<number>,
+): AnatomyLayer {
   const m = db.fit
   const inverse = new Matrix3().set(m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]).invert()
   const v = new Vector3()
@@ -33,15 +39,15 @@ export function jawFit(db, anchor) {
     lower = 787
   const arch = new Int8Array(JOINTS)
   for (let j = 0; j < JOINTS; j++) arch[j] = j === upper ? -1 : j === lower ? 1 : arch[db.parents[j]] || 0
-  const fields = []
-  function position(a, i) {
+  const fields: JawField[] = []
+  function position(a: ArrayLike<number>, i: number): [number, number, number] {
     const x = a[i],
       y = a[i + 1],
       z = a[i + 2]
-    const axis = j => 10 * (x * m[j] + y * m[j + 1] + z * m[j + 2] + m[j + 3])
+    const axis = (j: number): number => 10 * (x * m[j] + y * m[j + 1] + z * m[j + 2] + m[j + 3])
     return [axis(0), axis(4) - 1600, axis(8)]
   }
-  function add(index, x, y, z, dental = 0, isArch = false) {
+  function add(index: number, x: number, y: number, z: number, dental = 0, isArch = false): void {
     // Blend across the closed lip seam to avoid peeling one lip off the other.
     const support = isArch
       ? 1
@@ -53,7 +59,7 @@ export function jawFit(db, anchor) {
       : ramp((z - 72) / 37) * ramp((-y - 33) / 20) * ramp((y + 95) / 23) * ramp((48 - Math.abs(x)) / 21)
     fields.push({index, x, y, z, support, mandible, mouth, left: ramp((x + 9) / 18)})
   }
-  function build() {
+  function build(): void {
     for (let i = 0; i < HEAD; i++) {
       const j = 3 * i
       if (db.mask[i] > 0) add(3 * JOINTS + j, anchor[j] * 1000, anchor[j + 1] * 1000 - 1600, anchor[j + 2] * 1000)
@@ -74,7 +80,7 @@ export function jawFit(db, anchor) {
     // Ease the high end of forward pitch before the underside of the chin
     // folds against the pinned throat on open-mouth poses. Keep both arches
     // and skin on the same rotation.
-    const side = values =>
+    const side = (values: AnatomySide | undefined): number[] =>
       keys.map(k => {
         const x = read(values?.[k])
         return k === 'jawPitch' && x > 0.4 ? 0.4 + 0.27 * Math.tanh((x - 0.4) / 0.27) : x

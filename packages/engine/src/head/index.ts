@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {pinnedVertices} from './sculpt.ts'
 import {createCoupling} from './coupling.ts'
 import {createWeld} from './weld.ts'
@@ -37,17 +36,55 @@ import {
   presets,
   allPresets,
 } from './catalog.ts'
+import type {HeadFrame} from '../types/frame.ts'
+import type {Affine3x4} from '../types/B03.ts'
+import type {EncodedFace, FaceDatabase, FaceStateRecord, HeadSettings} from '../types/state.ts'
+import type {
+  AppliedHead,
+  EyeSocket,
+  FaceShape,
+  FieldState,
+  HeadArchive,
+  HeadPicker,
+  HeadPreviewState,
+  HeadRecipe,
+  HeadBinding,
+  HeadNeutral,
+  HeadRest,
+  HeadRuntimeApi,
+  HeadSource,
+  HeadWeld,
+  ImportedEntry,
+  LoadHeadOptions,
+  PatchState,
+  PreviewEntry,
+  RegionInfo,
+  RegionMark,
+  WeldedRest,
+} from '../types/B06.ts'
 
 export {controls, expressions, expressionPresets, lashes, teethControls, presets}
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
-function addMode(native, offset, modes, scales, id, amount) {
+const clamp = (x: number, a: number, b: number): number => Math.max(a, Math.min(b, x))
+function addMode(
+  native: Float32Array,
+  offset: number,
+  modes: Float32Array,
+  scales: Float32Array,
+  id: number,
+  amount: number,
+): void {
   if (!amount || id < 0 || id >= scales.length) return
   const n = modes.length / scales.length,
     k = id * n,
     w = scales[id] * amount
   for (let j = 0; j < n; j++) native[offset + j] += modes[k + j] * w
 }
-function fitVariants(db, delta, {teeth = {}, lashes: style = 'default'}, imported) {
+function fitVariants(
+  db: HeadArchive,
+  delta: ArrayLike<number>,
+  {teeth = {}, lashes: style = 'default'}: FaceShape,
+  imported?: ImportedEntry | PreviewEntry | null,
+): Float32Array {
   const native = db.native.slice()
   if (imported?.clean) native.set(imported.mesh.subarray(0, LIDS * 3))
   else for (let i = 0; i < LIDS * 3; i++) native[i] += delta[i + JOINTS * 3]
@@ -80,7 +117,12 @@ function fitVariants(db, delta, {teeth = {}, lashes: style = 'default'}, importe
   return native
 }
 
-function toAnchor(anchor, db, vertices, out = new Float32Array(vertices.length)) {
+function toAnchor(
+  anchor: ArrayLike<number>,
+  db: HeadArchive,
+  vertices: ArrayLike<number>,
+  out: Float32Array = new Float32Array(vertices.length),
+): Float32Array {
   const a = db.fit
   for (let i = 0; i < out.length; i += 3) {
     const face = i < HEAD * 3,
@@ -102,30 +144,30 @@ function toAnchor(anchor, db, vertices, out = new Float32Array(vertices.length))
  * to the welded body before posing. Input arrays are never mutated. Forward
  * the returned rest.head to portrait.update via m.head or m.rest.head.
  */
-export async function loadHead(data, options = {}) {
+export async function loadHead(data: HeadSource, options: LoadHeadOptions = {}): Promise<HeadRuntimeApi> {
   if (!data?.anchor || data.anchor.length !== 54412 * 3) throw Error('The face template requires the welded Epic body')
   const db = await readHead(options)
   const nativePresets = readLibrary(db)
   const listing = markerSet(db),
     identity = createIdentity(db, listing)
   const stroke = makeStrokeTool(db, listing, identity)
-  let weld, recipe, picker
-  async function enablePicking() {
+  let weld: HeadWeld | undefined, recipe: HeadRecipe, picker: HeadPicker | undefined
+  async function enablePicking(): Promise<HeadPicker> {
     if (!picker) {
       const {createPicker} = await import('./picking.ts')
       picker = await createPicker(data.anchor, data.triangles, db)
     }
     return picker
   }
-  let preparingCreator
-  async function enableCreator() {
+  let preparingCreator: Promise<void> | null | undefined
+  async function enableCreator(): Promise<void> {
     if (db.dmt) return
     preparingCreator ??= prepareCreator().finally(() => {
       preparingCreator = null
     })
     return preparingCreator
   }
-  async function prepareCreator() {
+  async function prepareCreator(): Promise<void> {
     const {readFaceFitModel} = await import('../conform/face-fit-model.ts')
     const [model] = await Promise.all([readFaceFitModel(), enableHandleMath()])
     const projection = bindFaceModel(db, model)
@@ -133,8 +175,8 @@ export async function loadHead(data, options = {}) {
     db.dmt = createDmt(projection)
     identityKey = geometryKey = shapeKey = undefined
   }
-  let infoKey, info
-  function transformInfo(h, id) {
+  let infoKey: string | undefined, info: RegionInfo | undefined
+  function transformInfo(h: FaceShape, id: string): RegionInfo | undefined {
     if (!db.regions) return
     const key = id + JSON.stringify(h)
     if (key !== infoKey) {
@@ -143,7 +185,14 @@ export async function loadHead(data, options = {}) {
     }
     return info
   }
-  function editRegion(h, before, mark, field, value, soft) {
+  function editRegion(
+    h: FaceShape,
+    before: FaceShape,
+    mark: RegionMark,
+    field: string,
+    value: number | number[],
+    soft?: boolean | 'handle',
+  ): void {
     if (!db.regions) throw Error('The Creator transform tool is still loading.')
     return applyTransformEdit(db, identity, h, before, mark, field, value, soft)
   }
@@ -164,14 +213,19 @@ export async function loadHead(data, options = {}) {
     closeLids = lidClosure(db, anchor)
   // Keep the field attached to the displayed head. A thumbnail or a
   // comparison may have evaluated a different identity since the last draw.
-  const fields = new WeakMap()
-  const facePreview = head => ({levels: fields.get(head?.anchor)})
-  let relax, unfiltered, smoothingKey, fieldState
+  const fields = new WeakMap<ArrayLike<number>, Float64Array[]>()
+  const facePreview = (head: Pick<HeadFrame, 'anchor'> | null | undefined): FieldState => ({
+    levels: fields.get(head?.anchor!),
+  })
+  let relax: ReturnType<typeof smoothingLayer> | undefined,
+    unfiltered: Float32Array,
+    smoothingKey: string | undefined,
+    fieldState: FieldState
   const support = createSupport(db, anchor)
   const sculpt = createAnatomy(db, anchor),
     jaw = jawFit(db, anchor),
     orbit = ocularFit(db, anchor)
-  let socket, patches
+  let socket: EyeSocket, patches: PatchState[]
   const dental = dentalChannels()
   const layout = {
     dnaToAnchor: db.fit,
@@ -191,10 +245,16 @@ export async function loadHead(data, options = {}) {
     stripCounts: db.stripCounts,
     stripTop: db.stripTop,
   }
-  let identityKey, delta, geometryKey, cached, imported, shapeKey, projected
-  function registerNeutral(id, snapshot) {
+  let identityKey: string | undefined,
+    delta: Float32Array,
+    geometryKey: string | undefined,
+    cached: HeadFrame,
+    imported: ImportedEntry | undefined,
+    shapeKey: string | undefined,
+    projected: Float32Array
+  function registerNeutral(id: string, snapshot: Parameters<typeof storeNeutral>[2]): string {
     const entry = storeNeutral(db, id, snapshot),
-      input = entry.imported
+      input = entry.imported!
     if (input.eyelashes && !input.lashCorrection) {
       const prediction = fitVariants(db, input.displacement, {})
       input.lashCorrection = input.eyelashes.map((x, i) => x - prediction[LIDS * 3 + i])
@@ -204,24 +264,24 @@ export async function loadHead(data, options = {}) {
   }
   // Capture the patch solve and the final sculpt at the same instant. No
   // expression, eyelash style or dental variant enters the shape.
-  async function archiveFace(settings) {
+  async function archiveFace(settings: FaceShape): Promise<EncodedFace> {
     await enableCreator()
     const {encodeFace} = await import('../state/face.ts')
     fit(settings)
-    return encodeFace(db, patches, delta, listing.markers(settings), settings)
+    return encodeFace(db as FaceDatabase, patches, delta, listing.markers(settings), settings as HeadSettings)
   }
-  async function openFaceState(id, state) {
+  async function openFaceState(id: string, state: FaceStateRecord): Promise<string> {
     await enableCreator()
     const {decodeFace} = await import('../state/face.ts')
-    const entry = decodeFace(db, id, state)
+    const entry = decodeFace(db as FaceDatabase, id, state)
     db.identities.set(id, entry)
     identityKey = geometryKey = shapeKey = infoKey = undefined
     return id
   }
-  function hasIdentity(id) {
+  function hasIdentity(id: string): boolean {
     return Object.hasOwn(allPresets, id) || !!nativeIdentity(db, id)
   }
-  function fit(settings, preview) {
+  function fit(settings: FaceShape, preview?: FieldState): Float32Array {
     const {
       expression,
       rawExpression,
@@ -263,7 +323,7 @@ export async function loadHead(data, options = {}) {
       fieldState = preview ?? {}
       if (smoothing) {
         relax ??= smoothingLayer(db, anchor, data.triangles)
-        const pins = settings.pins?.length ? pinnedVertices(listing.markers(settings), settings) : new Set()
+        const pins = settings.pins?.length ? pinnedVertices(listing.markers(settings), settings) : new Set<number>()
         if (points?.strength !== 0)
           for (const [i, v] of Object.entries(points?.points ?? {})) {
             if (v?.[0] === 0 && v[1] === 0 && v[2] === 0) pins.add(+i)
@@ -277,9 +337,9 @@ export async function loadHead(data, options = {}) {
   }
   // Snapshot for the DNA writer in SKM_Face native units. Do not bake the
   // current expression, motion, body fit, metres conversion or viewport pose.
-  function neutral(settings = {}) {
+  function neutral(settings: FaceShape = {}): HeadNeutral {
     const p = fit(settings)
-    const part = (lo, hi) => p.subarray(3 * lo, hi === undefined ? p.length : 3 * hi)
+    const part = (lo: number, hi?: number): Float32Array => p.subarray(3 * lo, hi === undefined ? p.length : 3 * hi)
     const joints = db.bindOrigin.slice(),
       jointDelta = delta.slice(0, JOINTS * 3)
     if (imported?.clean) joints.set(imported.joints)
@@ -305,7 +365,7 @@ export async function loadHead(data, options = {}) {
   }
   // Immutable local face binding in the DNA reference frame. Joined rigs
   // remap the 27 shared body joints by name, never by storage index.
-  function binding(settings = {}) {
+  function binding(settings: FaceShape = {}): HeadBinding {
     if (db.jointNames?.length !== JOINTS) throw Error('The face binding tables need to be refreshed.')
     const fit = neutral(settings),
       base = delta
@@ -313,15 +373,15 @@ export async function loadHead(data, options = {}) {
       ...fit,
       jointNames: db.jointNames.slice(),
       mask: db.mask.slice(),
-      transform: db.fit.slice(),
-      channels: (raw, output) =>
+      transform: db.fit.slice() as unknown as Affine3x4,
+      channels: (raw: Float32Array, output: Float32Array): Float32Array =>
         evaluateChannels(db, styleSmile(db, raw, settings.smileStyle), output, settings.anatomy),
-      raw: pose => express(pose, fit.head, base),
+      raw: (pose: FaceShape): Float32Array => express(pose, fit.head, base),
     }
   }
   // Capture the fitted identity once. A live eye preview reuses this
   // palette without changing the authored geometry cache or body solver.
-  function previewState(settings) {
+  function previewState(settings: FaceShape): HeadPreviewState {
     const rest = fit(settings)
     const entry = imported && {
       clean: imported.clean,
@@ -333,8 +393,8 @@ export async function loadHead(data, options = {}) {
   }
   // Workers only need the skin palette, expression channels and variants.
   // Slice views here so cloning a small table never copies the whole archive.
-  function motionTables() {
-    const tables = {}
+  function motionTables(): Record<string, unknown> {
+    const tables: Record<string, unknown> = {}
     for (const key of [
       'raw',
       'native',
@@ -363,15 +423,15 @@ export async function loadHead(data, options = {}) {
       'skinWeights',
       'skinOffsets',
       'skinIds',
-    ]) {
+    ] as const) {
       tables[key] = db[key]?.slice()
     }
     return tables
   }
-  function previewPose(settings) {
+  function previewPose(settings: FaceShape): (raw: Float32Array, out?: Float32Array) => Float32Array {
     return poseFromFit(db, anchor, settings, previewState(settings), rig, closeLids, compress)
   }
-  function presentation(settings, inspectTeeth, preview) {
+  function presentation(settings: FaceShape, inspectTeeth: boolean, preview?: FieldState): void {
     // The body solver owns neck placement. It does not alter the local
     // identity, facial smoothing, eyelashes or expression.
     const {neckFit, ...local} = settings
@@ -385,7 +445,7 @@ export async function loadHead(data, options = {}) {
         typeof settings.expression === 'string'
           ? allExpressionPresets[settings.expression]?.values
           : settings.expression
-      const simulate = settings.tissue === true && !inspectTeeth && browMuscles.some(([id]) => expr?.[id] > 0)
+      const simulate = settings.tissue === true && !inspectTeeth && browMuscles.some(([id]) => expr?.[id]! > 0)
       const rest = simulate ? toAnchor(anchor, db, fitted).subarray(0, LIDS * 3) : null
       const raw = inspectTeeth ? new Float32Array(263) : (simulate ? jointsOnly : express)(settings, fitted, delta)
       const posing = closeLids(delta, socket.open, raw, socket)
@@ -397,8 +457,8 @@ export async function loadHead(data, options = {}) {
         rig(fitted, posing, styleSmile(db, raw, settings.smileStyle), undefined, channels, settings.anatomy),
       )
       const p = inspectTeeth ? posed : compress(posed, raw, settings.smileCompression)
-      if (simulate) volume.deform(rest, p.subarray(0, HEAD * 3), expr)
-      const part = (lo, hi) => p.subarray(3 * lo, hi === undefined ? p.length : 3 * hi)
+      if (simulate) volume.deform(rest!, p.subarray(0, HEAD * 3), expr)
+      const part = (lo: number, hi?: number): Float32Array => p.subarray(3 * lo, hi === undefined ? p.length : 3 * hi)
       cached = {
         brows: settings.anatomy,
         scale: clamp(Number(settings.scale ?? 1), 0.75, 1.3),
@@ -407,7 +467,7 @@ export async function loadHead(data, options = {}) {
         eyeLeft: part(LEFT, RIGHT),
         eyeRight: part(RIGHT, LIDS),
         lashes: part(LIDS),
-        lashStyle: settings.lashes ?? 'default',
+        lashStyle: (settings.lashes ?? 'default') as string,
         inspectTeeth,
         raw,
         layout,
@@ -417,13 +477,23 @@ export async function loadHead(data, options = {}) {
       geometryKey = key
     }
   }
-  function couple(rest, settings = {}, inspectTeeth = false, preview) {
+  function couple<R extends HeadRest>(
+    rest: R,
+    settings: FaceShape = {},
+    inspectTeeth = false,
+    preview?: FieldState,
+  ): R & WeldedRest {
     if (!db.regions) throw Error('Load the Creator solver before fitting a face to a body.')
     weld ??= createWeld(db, createCoupling(db, data), anchor, toAnchor)
     presentation(settings, inspectTeeth, preview)
-    return weld(rest, cached, recipe)
+    return weld(rest, cached, recipe) as R & WeldedRest
   }
-  function apply(rest, settings = {}, inspectTeeth = false, preview) {
+  function apply<R extends HeadRest>(
+    rest: R,
+    settings: FaceShape = {},
+    inspectTeeth = false,
+    preview?: FieldState,
+  ): R & AppliedHead {
     presentation(settings, inspectTeeth, preview)
     const p = rest.positions.slice(),
       d = cached.anchor
@@ -455,7 +525,7 @@ export async function loadHead(data, options = {}) {
       db,
       id,
       identity(settings),
-      delta,
+      delta!,
       listing.markers(settings).map(m => m.vertex),
     )
   }
@@ -484,8 +554,8 @@ export async function loadHead(data, options = {}) {
     get direct() {
       return !!db.dmt
     },
-    mirrorVertex: id => db.mirror[id],
-    canDetail: id => id >= 0 && id < HEAD && db.mask[id] >= 0.9,
+    mirrorVertex: (id: number): number => db.mirror[id],
+    canDetail: (id: number): boolean => id >= 0 && id < HEAD && db.mask[id] >= 0.9,
     apply,
     couple,
     previewPose,
@@ -504,14 +574,14 @@ export async function loadHead(data, options = {}) {
 // A worker can animate the exact fitted identity, including imported faces,
 // without loading project storage or running the identity fitter again.
 export function poseFromFit(
-  db,
-  anchor,
-  settings,
-  {rest, base, lids, entry},
+  db: HeadArchive,
+  anchor: ArrayLike<number>,
+  settings: FaceShape,
+  {rest, base, lids, entry}: HeadPreviewState,
   rig = createRig(db, anchor),
   closeLids = lidClosure(db, anchor),
   compress = smileCorrective(db, anchor),
-) {
+): (raw: Float32Array, out?: Float32Array) => Float32Array {
   const tmp = new Float32Array(rest.length)
   return (raw, out) => {
     const pose = closeLids(base, lids.open, raw, lids)

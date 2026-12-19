@@ -1,11 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {HEAD, JOINTS} from './archive.ts'
+import type {FaceShape, HeadArchive} from '../types/B06.ts'
 
-const clamp = (n, a, b) => Math.max(a, Math.min(b, n))
+const clamp = (n: number, a: number, b: number): number => Math.max(a, Math.min(b, n))
 
 // The mesh smoother retains boundary rows, considers only original
 // quad edges and interpolates with delta_mush after the final iteration.
-export function createRelief(db) {
+export function createRelief(db: HeadArchive): (delta: Float32Array, settings: FaceShape) => Float32Array {
   const a = new Float32Array(HEAD * 3),
     b = new Float32Array(HEAD * 3)
   const {
@@ -17,7 +17,7 @@ export function createRelief(db) {
     reliefIndex: col,
     reliefRow: row,
   } = db
-  function smooth(x, y) {
+  function smooth(x: Float32Array, y: Float32Array): void {
     for (let i = 0, k = 0; i < HEAD; i++, k += 3) {
       const end = row[i + 1],
         weight = 1 / (end - row[i] + 0.44)
@@ -35,11 +35,11 @@ export function createRelief(db) {
       y[k + 2] = pz * weight
     }
   }
-  let previous, passes, result
-  return function apply(delta, settings) {
-    const variant = Math.round(+settings.hfVariant || 0) - 1
+  let previous: Float32Array | undefined, passes: number | undefined, result: Float32Array
+  return function apply(delta: Float32Array, settings: FaceShape): Float32Array {
+    const variant = Math.round(+settings.hfVariant! || 0) - 1
     const strength = clamp(+(settings.hfStrength ?? 1), 0, 2)
-    if (!modes || !strength || variant < 0 || variant >= db.reliefCount) return delta
+    if (!modes || !strength || variant < 0 || variant >= db.reliefCount!) return delta
     const src = JOINTS * 3
     const iterations = clamp(Math.round(+(settings.hfIterations ?? 10)), 0, 30)
     if (previous !== delta || passes !== iterations) {
@@ -58,7 +58,7 @@ export function createRelief(db) {
     }
     const x = result
     const local = settings.hfRegions
-    let factors
+    let factors: Float32Array | undefined
     if (local && Object.keys(local).length) {
       factors = new Float32Array(HEAD)
       for (const patch of db.patches) {

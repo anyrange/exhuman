@@ -1,14 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {createSculpt} from './sculpt.ts'
+import type {
+  FaceShape,
+  HeadArchive,
+  IdentitySolve,
+  MarkerSet,
+  PatchState,
+  StrokeMark,
+  StrokeRecord,
+} from '../types/B06.ts'
 
 // Every drag starts from its own immutable BeginDragState. Store its actual
 // solved coefficient changes, not a list of displacements to re-fit whenever
 // someone changes tools, toggles symmetry or removes a landmark. Accumulate
 // within each point so long sessions remain bounded by the point count.
-function includes(record, id) {
+function includes(record: StrokeRecord, id: string | null | undefined): boolean {
   return record.id === id || record.mirror === id
 }
-export function readStroke(h, id) {
+export function readStroke(h: FaceShape, id: string): number[] {
   const out = [...(h.edits?.[id] || [0, 0, 0])]
   for (const r of Object.values(h.strokes || {}))
     if (includes(r, id)) {
@@ -16,13 +24,13 @@ export function readStroke(h, id) {
     }
   return out
 }
-export function resetStroke(h, mark) {
+export function resetStroke(h: FaceShape, mark: StrokeMark): void {
   for (const [key, r] of Object.entries(h.strokes || {}))
-    if (includes(r, mark.id) || (h.symmetry && includes(r, mark.mirror))) delete h.strokes[key]
-  delete h.edits[mark.id]
-  if (h.symmetry) delete h.edits[mark.mirror]
+    if (includes(r, mark.id) || (h.symmetry && includes(r, mark.mirror))) delete h.strokes![key]
+  delete h.edits![mark.id]
+  if (h.symmetry) delete h.edits![mark.mirror!]
 }
-export function applyStrokes(state, settings) {
+export function applyStrokes(state: PatchState[], settings: FaceShape): PatchState[] {
   const records = Object.values(settings.strokes || {})
   if (records.length > 1536) throw Error('Too many facial edits.')
   for (const r of records) {
@@ -48,10 +56,14 @@ export function applyStrokes(state, settings) {
   }
   return state
 }
-export function makeStrokeTool(db, listing, identity) {
+export function makeStrokeTool(
+  db: HeadArchive,
+  listing: Pick<MarkerSet, 'markers'>,
+  identity: IdentitySolve,
+): (h: FaceShape, before: FaceShape, mark: StrokeMark, value: number[]) => void {
   const pinnedSolve = createSculpt(db)
-  let begin, cache
-  function apply(h, before, mark, value) {
+  let begin: FaceShape | undefined, cache: PatchState[]
+  function apply(h: FaceShape, before: FaceShape, mark: StrokeMark, value: number[]): void {
     const markers = listing.markers(before)
     const i = markers.findIndex(m => m.id === mark.id)
     if (i < 0) throw Error('Choose a landmark first.')
@@ -71,7 +83,7 @@ export function makeStrokeTool(db, listing, identity) {
     if (before.pins?.length) {
       // The high-weight neighbouring pins are a Humanoit extension.
       // Never reinterpret an earlier stroke using this algorithm.
-      const targets = new Map([[mark.vertex, d]])
+      const targets = new Map<number, number[]>([[mark.vertex, d]])
       if (sym && mirror !== mark.id) targets.set(db.mirror[mark.vertex], [-d[0], d[1], d[2]])
       pinnedSolve(state, markers, targets, before)
     } else {
@@ -80,7 +92,7 @@ export function makeStrokeTool(db, listing, identity) {
     }
     const entry = before.strokes?.[key]
     const vector = d.map((x, k) => x + (entry?.vector[k] || 0))
-    const regions = []
+    const regions: number[][] = []
     for (let j = 0; j < state.length; j++) {
       const a = cache[j].weights,
         b = state[j].weights
@@ -92,7 +104,7 @@ export function makeStrokeTool(db, listing, identity) {
       for (let k = 0; k < a.length; k++) row.push((old?.[k + 1] ?? 0) + (b[k] - a[k]))
       regions.push(row)
     }
-    h.strokes[key] = {id: mark.id, mirror, vector, regions}
+    h.strokes![key] = {id: mark.id, mirror, vector, regions}
   }
   return apply
 }

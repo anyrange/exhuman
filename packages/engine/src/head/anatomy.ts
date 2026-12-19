@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // Distances in mm on the welded template. Each row is a local movement
 // field, with a center, three falloff distances, and a translation at center.
 // X is outward. Paired fields overlap smoothly at the facial midline.
@@ -9,8 +8,9 @@ import {supportControls} from './support.ts'
 import {structure} from './jaw.ts'
 import {ocularControls} from './ocular.ts'
 import {HEAD, JOINTS} from './archive.ts'
+import type {AnatomyControl, AnatomyLayer, AnatomyLobe, AnatomyRow, HeadArchive, LipProfile} from '../types/B06.ts'
 
-const shapes = {
+const shapes: Record<string, AnatomyRow[]> = {
   Brows: [['rimDepth', 'Orbital rim support', [35, 22, 108, 27, 19, 24, 0, 0, 3.4]]],
   Outline: [
     ['glabellaDepth', 'Between brows', [0, 20, 119, 15, 15, 18, 0, 0, 6.5]],
@@ -138,7 +138,7 @@ const shapes = {
     ...lipProfiles,
   ],
 }
-export const anatomy = Object.fromEntries(
+export const anatomy: Record<string, AnatomyControl[]> = Object.fromEntries(
   Object.entries(shapes).map(([name, rows]) => [name, rows.map(([id, label]) => ({id, label}))]),
 )
 for (const [region, items] of Object.entries(structure)) {
@@ -196,21 +196,21 @@ anatomy.Brows.push(
     ['hairSpread', 'Follicle spread'],
   ].map(([id, label]) => ({id, label, groom: true})),
 )
-function controlValue(id, value) {
+function controlValue(id: string, value: unknown): number {
   const x = Math.max(-100, Math.min(100, Number(value) || 0))
   // Protect the nasal base when the upper lip is raised to show teeth.
   return id === 'philtrumSlope' && x < -65 ? -65 + 22 * Math.tanh((x + 65) / 22) : x
 }
-const ease = x => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
-export function createAnatomy(db, anchor) {
+const ease = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
+export function createAnatomy(db: Pick<HeadArchive, 'fit' | 'mask'>, anchor: ArrayLike<number>): AnatomyLayer {
   const volume = createCheekVolume(db, anchor)
   const m = db.fit
   const inv = new Matrix3().set(m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]).invert()
-  const cache = new Map()
-  function field([id, , ...lobes]) {
-    if (cache.has(id)) return cache.get(id)
-    const profile = typeof lobes[0] === 'function' ? lobes.shift() : null
-    const values = [],
+  const cache = new Map<string, Float32Array>()
+  function field([id, , ...lobes]: AnatomyRow): Float32Array {
+    if (cache.has(id)) return cache.get(id)!
+    const profile = typeof lobes[0] === 'function' ? (lobes.shift() as LipProfile) : null
+    const values: number[] = [],
       v = new Vector3()
     for (let i = 0; i < HEAD; i++) {
       if (db.mask[i] <= 0) continue
@@ -268,7 +268,7 @@ export function createAnatomy(db, anchor) {
           below = Math.exp(-(((d - 15) / 11) ** 2))
         v.set(w * (2.4 * rim - 3.1 * below), w * (2.4 * below - 0.9 * rim), w * 0.8 * rim)
       }
-      for (const [cx, cy, cz, rx, ry, rz, dx, dy, dz] of lobes) {
+      for (const [cx, cy, cz, rx, ry, rz, dx, dy, dz] of lobes as AnatomyLobe[]) {
         const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2
         if (d >= 10) continue
         const w = Math.exp(-d) * ease((10 - d) / 3)

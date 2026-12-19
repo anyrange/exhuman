@@ -1,15 +1,15 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // Absolute offsets from the fitted identity in the welded template frame (mm).
 // The kernels have finite support. Solve all handles together so overlaps
 // honour both edited targets and zero-displacement pins in the final mesh.
 import {Matrix3, Vector3} from 'three'
 import {JOINTS, HEAD} from './archive.ts'
+import type {EyeSocket, HeadArchive, PrecisionLayer, PrecisionPoint} from '../types/B06.ts'
 
-const clamp = (x, a, b) => Math.min(b, Math.max(a, Number(x) || 0))
+const clamp = (x: unknown, a: number, b: number): number => Math.min(b, Math.max(a, Number(x) || 0))
 export const maxPoints = 256
 // The kernel matrix depends only on the point IDs and radii. Factor it
 // once per layout so a drag only solves three new right-hand sides.
-function factor(points) {
+function factor(points: PrecisionPoint[]): ((values: PrecisionPoint[]) => number[][]) | false {
   const n = points.length
   const a = points.map(({id}) => Float64Array.from(points, p => p.field[id]))
   const order = points.map((_, i) => i)
@@ -51,15 +51,20 @@ function factor(points) {
   }
 }
 
-export function precisionLayer(db, anchor) {
+export function precisionLayer(
+  db: Pick<HeadArchive, 'fit' | 'mask'>,
+  anchor: ArrayLike<number>,
+): ((delta: Float32Array, layer: PrecisionLayer | undefined) => Float32Array) & {
+  offset(layer: PrecisionLayer | undefined, id: number): number[]
+} {
   const m = db.fit
   const inverse = new Matrix3().set(m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]).invert()
-  const cache = new Map()
-  function kernel(id, radius) {
+  const cache = new Map<string, {field: Float32Array; active: Uint16Array}>()
+  function kernel(id: number, radius: number): {field: Float32Array; active: Uint16Array} {
     const key = id + '/' + radius
-    if (cache.has(key)) return cache.get(key)
+    if (cache.has(key)) return cache.get(key)!
     const field = new Float32Array(HEAD),
-      active = []
+      active: number[] = []
     const x = anchor[3 * id],
       y = anchor[3 * id + 1],
       z = anchor[3 * id + 2],
@@ -72,16 +77,16 @@ export function precisionLayer(db, anchor) {
       field[i] = (1 - d) ** 4 * (4 * d + 1)
       active.push(i)
     }
-    if (cache.size >= maxPoints + 32) cache.delete(cache.keys().next().value)
+    if (cache.size >= maxPoints + 32) cache.delete(cache.keys().next().value!)
     const result = {field, active: Uint16Array.from(active)}
     cache.set(key, result)
     return result
   }
-  let layout = [],
-    solve
-  function weights(layer) {
+  let layout: Float32Array[] = [],
+    solve: ReturnType<typeof factor> | undefined
+  function weights(layer: PrecisionLayer | undefined): {points: PrecisionPoint[]; rows: number[][]} | undefined {
     if (!layer?.points || layer.version !== 1) return
-    const points = []
+    const points: PrecisionPoint[] = []
     for (const [key, point] of Object.entries(layer.points)) {
       const id = Number(key)
       if (
@@ -105,7 +110,7 @@ export function precisionLayer(db, anchor) {
   }
   // New handles inherit the sculpt before strength and bind conversion.
   // A zero offset is an explicit pin and would flatten a nearby edit.
-  function offset(layer, id) {
+  function offset(layer: PrecisionLayer | undefined, id: number): number[] {
     const field = weights(layer),
       out = [0, 0, 0]
     if (field)
@@ -115,7 +120,7 @@ export function precisionLayer(db, anchor) {
     return out.map(v => clamp(v, -20, 20))
   }
   const displacement = new Float64Array(HEAD * 3)
-  function apply(delta, layer) {
+  function apply(delta: Float32Array, layer: PrecisionLayer | undefined): Float32Array {
     const strength = clamp(layer?.strength ?? 1, 0, 1)
     if (!strength) return delta
     const field = weights(layer)
@@ -149,10 +154,13 @@ export function precisionLayer(db, anchor) {
 // The original blink closes the fitted base lids. Fade the extra opening
 // around the mobile part of each lid during closure, leaving the outer
 // corner, brow and cheek corrections in place. Never bake this into DNA.
-export function lidClosure(db, anchor) {
+export function lidClosure(
+  db: Pick<HeadArchive, 'raw'>,
+  anchor: ArrayLike<number>,
+): (delta: Float32Array, base: Float32Array, raw: ArrayLike<number>, socket: EyeSocket | undefined) => Float32Array {
   const left = db.raw.indexOf('eyeBlinkL'),
     right = db.raw.indexOf('eyeBlinkR')
-  const rows = []
+  const rows: [index: number, channel: number, weight: number][] = []
   for (let i = 0; i < HEAD; i++) {
     const j = 3 * i,
       x = anchor[j] * 1000,

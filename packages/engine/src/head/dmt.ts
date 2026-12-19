@@ -1,14 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {Quaternion, Vector3} from 'three'
 import {addRotation, principalQuaternion} from '../conform/alignment.ts'
 import {createSculpt} from './sculpt.ts'
 import {readHead, HEAD} from './archive.ts'
 import {bindFaceModel} from '../conform/face-projection.ts'
+import type {
+  FaceDmt,
+  Landmark,
+  PatchState,
+  RegionPose,
+  SculptMarker,
+  SculptModel,
+  SculptSettings,
+} from '../types/B06.ts'
 
 // Each region stores a scale, a millimetre translation, an xyzw rotation,
 // and its shape coefficients. Edits change only the coefficient blocks.
 export const dmtParams = 1198 + 22 * 8
-export function packRegions(state) {
+export function packRegions(state: PatchState[]): Float32Array {
   const packed = new Float32Array(dmtParams)
   let i = 0
   for (const {scale, translation, quaternion, weights} of state) {
@@ -21,8 +29,8 @@ export function packRegions(state) {
   if (state.length !== 22 || i !== dmtParams || !packed.every(Number.isFinite)) throw Error('Invalid facial state.')
   return packed
 }
-export function encodeMarkers(markers) {
-  const map = new Map(markers.map((m, i) => [m.id, i]))
+export function encodeMarkers(markers: Landmark[]): Int32Array {
+  const map: Map<string | undefined, number> = new Map(markers.map((m, i) => [m.id, i]))
   const layout = new Int32Array(markers.length * 2)
   if (!markers.length || markers.length > 512) throw Error('Choose between 1 and 512 facial landmarks.')
   for (const [i, m] of markers.entries()) {
@@ -36,7 +44,13 @@ export function encodeMarkers(markers) {
 }
 // A marker can straddle rotated patches. Bring its drag into their mean
 // local frame before constraining motion on the symmetry plane.
-function landmarkDelta(db, state, mark, delta, settings) {
+function landmarkDelta(
+  db: SculptModel,
+  state: RegionPose[],
+  mark: SculptMarker,
+  delta: number[],
+  settings: SculptSettings,
+): number[] {
   const moment = new Float64Array(16)
   let scale = 0
   for (const p of db.patches) {
@@ -52,9 +66,14 @@ function landmarkDelta(db, state, mark, delta, settings) {
   return local.multiplyScalar(scale * 0.1).toArray()
 }
 
-export function createDmt(db) {
+export function createDmt(db: SculptModel): FaceDmt {
   const sculpt = createSculpt(db, landmarkDelta)
-  function solve(pairs, params, ops, settings = {}) {
+  function solve(
+    pairs: ArrayLike<number> & {every(test: (x: number) => boolean): boolean},
+    params: ArrayLike<number> & {every(test: (x: number) => boolean): boolean},
+    ops: ArrayLike<number> & {every(test: (x: number) => boolean): boolean},
+    settings: SculptSettings = {},
+  ): Float32Array {
     if (
       !pairs.length ||
       pairs.length % 2 ||
@@ -83,7 +102,7 @@ export function createDmt(db) {
     })
     const result = Float32Array.from(params)
     let k = 0
-    const state = db.patches.map(({modes}) => {
+    const state = db.patches.map(({modes}): RegionPose => {
       const scale = result[k],
         quaternion = new Quaternion().fromArray(result, k + 4)
       const weights = result.subarray(k + 8, k + 8 + modes)
@@ -101,14 +120,14 @@ export function createDmt(db) {
         z = ops[i + 3],
         symmetric = !!ops[i + 4]
       const opposite = markers[mark.mirror]
-      const targets = new Map([[mark.vertex, [x, y, z]]])
+      const targets = new Map<number, number[]>([[mark.vertex, [x, y, z]]])
       if (symmetric && mark !== opposite) targets.set(opposite.vertex, [-x, y, z])
       sculpt(state, markers, targets, {...settings, symmetry: symmetric})
     }
     if (!result.every(Number.isFinite)) throw Error('Invalid facial edit.')
     return result
   }
-  function forward(state, markers, ops, settings) {
+  function forward(state: PatchState[], markers: Landmark[], ops: Float32Array, settings: SculptSettings): void {
     if (!ops.length) return
     const result = solve(encodeMarkers(markers), packRegions(state), ops, settings)
     let k = 0
@@ -120,7 +139,7 @@ export function createDmt(db) {
   }
   return {solve, forward}
 }
-export async function loadDmt() {
+export async function loadDmt(): Promise<FaceDmt> {
   const {readFaceFitModel} = await import('../conform/face-fit-model.ts')
   const [db, model] = await Promise.all([readHead(), readFaceFitModel()])
   return createDmt(bindFaceModel(db, model))

@@ -1,31 +1,32 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {Quaternion, Euler} from 'three'
+import type {FaceIdentity, FaceShape, HeadArchive, IdentityPatch, ImportedEntry, LibraryEntry} from '../types/B06.ts'
+import type {FaceSnapshot} from '../types/B03.ts'
 
-export function nativeIdentity(db, id) {
-  return db.identities.get(id) || db.identities.get('ue:' + id)
+export function nativeIdentity(db: Pick<HeadArchive, 'identities'>, id: string | undefined): FaceIdentity | undefined {
+  return db.identities.get(id!) || db.identities.get('ue:' + id)
 }
 
 // Read-only patch templates. Each evaluation owns its mutable state, so
 // sculpting or blending one copy cannot alter the library or cached sources.
-export function readLibrary(db) {
-  const catalog = {}
-  const identities = new Map()
+export function readLibrary(db: HeadArchive): Record<string, LibraryEntry> {
+  const catalog: Record<string, LibraryEntry> = {}
+  const identities = new Map<string, FaceIdentity>()
   let a = 0,
     b = 0
   const {libraryValues: values, libraryDeltas: deltas} = db
   for (const [id, {name, markers}] of Object.entries(db.library || {})) {
-    const patches = db.patches.map(p => {
-      const scale = values[a++]
-      const translation = values.subarray(a, a + 3)
+    const patches = db.patches.map((p): IdentityPatch => {
+      const scale = values![a++]
+      const translation = values!.subarray(a, a + 3)
       a += 3
-      const quaternion = new Quaternion().fromArray(values, a).normalize()
+      const quaternion = new Quaternion().fromArray(values!, a).normalize()
       a += 4
       const euler = new Euler().setFromQuaternion(quaternion, 'ZYX')
       const rotation = [euler.x, euler.y, euler.z].map(x => (x * 180) / Math.PI)
-      const weights = values.subarray(a, a + p.modes)
+      const weights = values!.subarray(a, a + p.modes)
       a += p.modes
-      const unit = values[a++]
-      const offsets = deltas.subarray(b, b + 3 * p.ids.length)
+      const unit = values![a++]
+      const offsets = deltas!.subarray(b, b + 3 * p.ids.length)
       b += offsets.length
       return {translation, rotation, scale, weights, unit, offsets}
     })
@@ -40,10 +41,17 @@ export function readLibrary(db) {
 // Imported SKM_Face-compatible geometry is expressed in the local coordinates
 // of every overlapping patch. Its original detail therefore rotates with a
 // gizmo and participates in the same regional blend as a template.
-export function registerNeutral(db, id, snapshot) {
+export function registerNeutral(
+  db: HeadArchive,
+  id: string,
+  snapshot:
+    | Partial<Record<keyof FaceSnapshot, ArrayLike<number> & {every(test: (x: number) => boolean): boolean}>>
+    | null
+    | undefined,
+): FaceIdentity {
   if (typeof id !== 'string' || !/^dna:[A-Za-z0-9_-]{1,128}$/.test(id)) throw Error('Expected a dna: identity ID')
-  if (db.identities.has(id)) return db.identities.get(id)
-  const input = (name, length) => {
+  if (db.identities.has(id)) return db.identities.get(id)!
+  const input = (name: keyof FaceSnapshot, length: number): Float32Array => {
     const data = snapshot?.[name]
     if (!data || data.length !== length || !data.every(x => Number.isFinite(x) && Math.abs(x) < 1e4))
       throw Error('Invalid neutral ' + name)
@@ -57,15 +65,15 @@ export function registerNeutral(db, id, snapshot) {
     ['teeth', 4246],
     ['eyeLeft', 770],
     ['eyeRight', 770],
-  ]) {
+  ] as [keyof FaceSnapshot, number][]) {
     mesh.set(input(name, count * 3), offset)
     offset += count * 3
   }
-  const eyelashes = snapshot.eyelashes ? input('eyelashes', mesh.length - offset) : null
+  const eyelashes = snapshot!.eyelashes ? input('eyelashes', mesh.length - offset) : null
   const displacement = new Float32Array(db.mean.length)
   for (let i = 0; i < joints.length; i++) displacement[i] = joints[i] - db.bindOrigin[i]
   for (let i = 0; i < offset; i++) displacement[joints.length + i] = mesh[i] - db.native[i]
-  const patches = db.patches.map(p => {
+  const patches = db.patches.map((p): IdentityPatch => {
     const offsets = new Float32Array(p.ids.length * 3)
     for (let i = 0; i < p.ids.length; i++) {
       const v = p.ids[i] * 3
@@ -83,8 +91,8 @@ export function registerNeutral(db, id, snapshot) {
   return entry
 }
 
-export function importedNeutral(db, shape) {
-  const imported = db.identities.get(shape.preset)?.imported
+export function importedNeutral(db: Pick<HeadArchive, 'identities'>, shape: FaceShape): ImportedEntry | undefined {
+  const imported = db.identities.get(shape.preset!)?.imported
   if (!imported) return
   const clean =
     +(shape.scale ?? 1) === 1 &&

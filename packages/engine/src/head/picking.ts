@@ -1,11 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {BufferAttribute, BufferGeometry, DoubleSide, Group, Ray, Vector3} from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
 import {follower} from '../portrait/surface.ts'
 import {normals} from '../math/mesh.ts'
 import {HEAD, LEFT, RIGHT, LIDS, readHead} from './archive.ts'
+import type {HeadArchive, HeadHit, HeadPicker, PickModel} from '../types/B06.ts'
 
-const parts = [
+const parts: [part: 'teeth' | 'eyeLeft' | 'eyeRight', start: number, end: number][] = [
   ['teeth', HEAD, LEFT],
   ['eyeLeft', LEFT, RIGHT],
   ['eyeRight', RIGHT, LIDS],
@@ -13,22 +13,22 @@ const parts = [
 
 // Four times the squared cosine of the smallest angle, from squared side
 // lengths. The smallest angle is opposite the shortest side and is acute.
-function thinness(a, b, c) {
+function thinness(a: number, b: number, c: number): number {
   const s = Math.min(a, b, c)
   return s > 0 ? ((a + b + c - 2 * s) ** 2 * s) / (a * b * c) : Infinity
 }
 
 // Keep unsplit vertex IDs. Select the diagonal with the larger minimum
 // triangle angle in the neutral face, then keep it fixed across expressions.
-function indices(triangles, db) {
+function indices(triangles: ArrayLike<number>, db: HeadArchive): Uint16Array {
   const xyz = db.native
-  function lengthSq(i, j) {
+  function lengthSq(i: number, j: number): number {
     i *= 3
     j *= 3
     return (xyz[i] - xyz[j]) ** 2 + (xyz[i + 1] - xyz[j + 1]) ** 2 + (xyz[i + 2] - xyz[j + 2]) ** 2
   }
-  const ids = []
-  function quad(a, b, c, d) {
+  const ids: number[] = []
+  function quad(a: number, b: number, c: number, d: number): void {
     const ab = lengthSq(a, b),
       bc = lengthSq(b, c),
       cd = lengthSq(c, d),
@@ -51,7 +51,7 @@ function indices(triangles, db) {
   }
   // Detached parts contain both triangle fans and individual triangles.
   for (const [part, offset] of parts) {
-    const faces = db[part + 'Faces']
+    const faces = db[(part + 'Faces') as `${typeof part}Faces`]
     for (let i = 0; i < faces.length; i += 3) {
       const a = faces[i],
         b = faces[i + 1],
@@ -65,7 +65,11 @@ function indices(triangles, db) {
   return new Uint16Array(ids)
 }
 
-export async function createPicker(anchor, triangles, db) {
+export async function createPicker(
+  anchor: ArrayLike<number>,
+  triangles: ArrayLike<number> | null | undefined,
+  db?: HeadArchive,
+): Promise<HeadPicker> {
   // Standalone callers may only have the neutral positions.
   if (!triangles) {
     const {readEpic} = await import('../epic/archive.ts')
@@ -82,16 +86,16 @@ export async function createPicker(anchor, triangles, db) {
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new BufferAttribute(points, 3))
   geometry.setIndex(new BufferAttribute(index, 1))
-  let last, tree
-  function update(model) {
+  let last: PickModel | undefined, tree: MeshBVH | undefined
+  function update(model: PickModel): void {
     if (last === model && tree) return
     const {positions, head} = model
     if (!head || !positions || positions.length < 3 * HEAD) throw Error('Choose a character with a fitted head.')
     last = undefined
     for (let i = 0; i < 3 * HEAD; i++) points[i] = 100 * positions[i]
-    align(positions, head.anchor)
+    align(positions, head!.anchor)
     for (const [name, start, end] of parts) {
-      const raw = head[name]
+      const raw = head![name]
       if (raw?.length !== 3 * (end - start)) throw Error('Choose a character with a fitted head.')
       for (let i = 0; i < raw.length; i += 3)
         p.fromArray(raw, i)
@@ -102,23 +106,23 @@ export async function createPicker(anchor, triangles, db) {
     for (const n of points) if (!Number.isFinite(n)) throw Error('Cannot query a non-finite head.')
     if (!tree) tree = new MeshBVH(geometry)
     else tree.refit()
-    normals(points, geometry.index.array, directions)
+    normals(points, geometry.index!.array, directions)
     last = model
   }
-  function query(model, ray, position) {
+  function query(model: PickModel, ray: Ray, position?: Vector3 | null): HeadHit | null {
     update(model)
     local.copy(ray)
     if (position) local.origin.sub(position)
     // Match the centimetre precision of the stored surface at shared edges.
     local.origin.multiplyScalar(100)
     for (const v of [local.origin, local.direction]) v.set(Math.fround(v.x), Math.fround(v.y), Math.fround(v.z))
-    const hit = tree.raycastFirst(local, DoubleSide)
+    const hit = tree!.raycastFirst(local, DoubleSide)
     if (!hit) return null
     // Choose the nearest corner in surface space. A projected screen
     // distance would pull the marker across steeply angled triangles.
-    let id,
+    let id!: number,
       nearest = Infinity
-    for (const vertex of [hit.face.a, hit.face.b, hit.face.c]) {
+    for (const vertex of [hit.face!.a, hit.face!.b, hit.face!.c]) {
       const d = p.fromArray(points, 3 * vertex).distanceToSquared(hit.point)
       if (d < nearest) {
         nearest = d

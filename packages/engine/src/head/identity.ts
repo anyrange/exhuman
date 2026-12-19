@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {blendPatch, projectRegions} from '../conform/face-projection.ts'
 import {checkFaceSteps} from './operations.ts'
 import {Euler, Quaternion, Matrix4} from 'three'
@@ -8,21 +7,43 @@ import {allPresets, semantics} from './catalog.ts'
 import {applyTransforms, hasRegions} from './regions.ts'
 import {applyStrokes} from './strokes.ts'
 import {createSculpt} from './sculpt.ts'
+import type {FaceBlendSource, FaceDetailPatch, FaceRegion, FaceRegionState} from '../types/B05.ts'
+import type {
+  BlendItem,
+  FaceIdentity,
+  FaceShape,
+  HeadArchive,
+  HeadPatch,
+  IdentityPatch,
+  IdentitySolve,
+  MarkerSet,
+  PatchState,
+  RegionTransform,
+  StoredPatch,
+} from '../types/B06.ts'
 
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
+const clamp = (x: number, a: number, b: number): number => Math.max(a, Math.min(b, x))
 const RAD = Math.PI / 180
-const offset = () => [0, 0, 0]
-function patchState(p, base) {
+const offset = (): number[] => [0, 0, 0]
+function patchState(p: HeadPatch, base: IdentityPatch | undefined): PatchState {
   return {
     translation: base ? Array.from(base.translation) : offset(),
     rotation: base ? base.rotation.slice() : offset(),
     scale: base?.scale ?? 1,
-    weights: new Float64Array(base?.weights ?? p.modes),
+    weights: new Float64Array((base?.weights ?? p.modes) as ArrayLike<number>),
     quaternion: new Quaternion(),
-    details: base ? [{patch: base, amount: 1}] : [],
+    details: base ? [{patch: base as FaceDetailPatch, amount: 1}] : [],
   }
 }
-function transform(state, t, r, s, weight = 1, mirror = false, central = false) {
+function transform(
+  state: PatchState,
+  t: RegionTransform['translation'],
+  r: RegionTransform['rotation'],
+  s: number,
+  weight = 1,
+  mirror = false,
+  central = false,
+): void {
   for (let k = 0; k < 3; k++) {
     const reflected = k === 0 ? -1 : 1
     if (!central || k !== 0) state.translation[k] += (Number(t?.[k]) || 0) * weight * (mirror ? reflected : 1)
@@ -30,28 +51,31 @@ function transform(state, t, r, s, weight = 1, mirror = false, central = false) 
   }
   state.scale += weight * s
 }
-function closeTransform(p, s, limit) {
+function closeTransform(p: HeadPatch, s: PatchState, limit: boolean): void {
   const bounds = p.limits,
     r = s.rotation,
     t = s.translation
   const initial = s.details[0]?.patch
   // Fitted templates can exceed the manual editing envelope. Never trim an
   // untouched pose just because another part of the face was edited.
-  const bound = (x, lo, hi, start) => clamp(x, Math.min(lo, start), Math.max(hi, start))
+  const bound = (x: number, lo: number, hi: number, start: number): number =>
+    clamp(x, Math.min(lo, start), Math.max(hi, start))
   for (let k = 0; k < 3; k++) {
-    const pos = initial?.translation[k] ?? 0,
-      angle = initial?.rotation[k] ?? 0
+    const pos = (initial as IdentityPatch | undefined)?.translation[k] ?? 0,
+      angle = (initial as IdentityPatch | undefined)?.rotation[k] ?? 0
     t[k] = limit ? bound(t[k], bounds.min[k], bounds.max[k], pos) : bound(t[k], -35, 35, pos)
     r[k] = limit ? bound(r[k], bounds.minRotation[k], bounds.maxRotation[k], angle) : bound(r[k], -70, 70, angle)
   }
-  s.scale = limit ? bound(s.scale, bounds.minScale, bounds.maxScale, initial?.scale ?? 1) : clamp(s.scale, 0.5, 1.65)
+  s.scale = limit
+    ? bound(s.scale, bounds.minScale, bounds.maxScale, (initial as IdentityPatch | undefined)?.scale ?? 1)
+    : clamp(s.scale, 0.5, 1.65)
   s.quaternion.setFromEuler(new Euler(r[0] * RAD, r[1] * RAD, r[2] * RAD, 'ZYX'))
 }
-function relations(db) {
-  const at = Array.from({length: db.mean.length / 3}, () => [])
+function relations(db: Pick<HeadArchive, 'mean' | 'patches'>): void {
+  const at = Array.from({length: db.mean.length / 3}, (): number[] => [])
   for (const p of db.patches) for (const v of p.ids) at[v].push(p.index)
   for (const p of db.patches) {
-    const neighbours = new Set()
+    const neighbours = new Set<number>()
     for (const i of p.ids) for (const j of at[i]) if (j !== p.index) neighbours.add(j)
     p.neighbours = Array.from(neighbours)
   }
@@ -60,13 +84,13 @@ function relations(db) {
 // Keep the solved template parameters separate from the high-resolution
 // residual. Reconstruct that residual in each region's rotated local frame
 // against the runtime basis, including its small packing error.
-const fittedCache = new WeakMap()
-function fittedPatches(db, template, fit) {
+const fittedCache = new WeakMap<FaceIdentity, {key: string; entry: FaceIdentity}>()
+function fittedPatches(db: HeadArchive, template: FaceIdentity | undefined, fit: unknown): FaceIdentity | undefined {
   if (!template?.imported || !Array.isArray(fit) || fit.length !== db.patches.length) return template
   const key = JSON.stringify(fit)
   const previous = fittedCache.get(template)
   if (previous?.key === key) return previous.entry
-  const patches = []
+  const patches: StoredPatch[] = []
   for (const p of db.patches) {
     const row = fit[p.index]
     if (
@@ -97,7 +121,7 @@ function fittedPatches(db, template, fit) {
   return entry
 }
 
-function storeResidual(db, patches, d) {
+function storeResidual(db: HeadArchive, patches: StoredPatch[], d: ArrayLike<number>): void {
   const predicted = shapeDelta(db, patches, {})
   const r = new Matrix4()
   for (const p of db.patches) {
@@ -119,8 +143,14 @@ function storeResidual(db, patches, d) {
 // Blend sources need both parameterized proportions and the final sculpt.
 // Keep the underlying rotations and weights, then encode only the remaining
 // surface difference in each patch's local coordinates.
-export function registerPreset(db, id, state, delta, markers) {
-  const patches = state.map(p => {
+export function registerPreset(
+  db: HeadArchive,
+  id: string,
+  state: PatchState[],
+  delta: ArrayLike<number>,
+  markers: number[],
+): void {
+  const patches = state.map((p): StoredPatch => {
     const e = new Euler().setFromQuaternion(p.quaternion, 'ZYX')
     return {...p, rotation: [e.x / RAD, e.y / RAD, e.z / RAD], unit: 1, details: []}
   })
@@ -128,25 +158,32 @@ export function registerPreset(db, id, state, delta, markers) {
   db.identities.set(id, {id, patches, markers})
 }
 
-export function createIdentity(db, listing) {
+export function createIdentity(db: HeadArchive, listing: Pick<MarkerSet, 'markers'>): IdentitySolve {
   relations(db)
   const sculpt = createSculpt(db)
-  const cachedPresets = new Map()
-  function solve(settings) {
+  const cachedPresets = new Map<string, PatchState[]>()
+  function solve(settings: FaceShape): PatchState[] {
     const template = fittedPatches(db, nativeIdentity(db, settings.preset), settings.templateFit)
     const state = db.patches.map(p => patchState(p, template?.patches[p.index]))
     const symmetric = settings.symmetry !== false
-    const targets = new Map()
-    function move(id, t, r, s, weight = 1, both = symmetric) {
+    const targets = new Map<number, number[]>()
+    function move(
+      id: string,
+      t: RegionTransform['translation'],
+      r: RegionTransform['rotation'],
+      s: number,
+      weight = 1,
+      both = symmetric,
+    ): void {
       const p = db.byName[id]
       if (!p) return
       transform(state[p.index], t, r, s, weight, false, both && p.mirror === id)
       if (both && p.mirror !== id) transform(state[db.byName[p.mirror].index], t, r, s, weight, true)
     }
-    function change(vertex, t, weight = 1, both = symmetric) {
+    function change(vertex: number, t: ArrayLike<number>, weight = 1, both = symmetric): void {
       if (!Number.isInteger(vertex) || vertex < 0 || vertex >= HEAD) return
       const pair = db.mirror[vertex]
-      function add(i, mirror) {
+      function add(i: number, mirror: boolean): void {
         const delta = targets.get(i) || offset()
         for (let k = 0; k < 3; k++) {
           if (k === 0 && pair === vertex && both) continue
@@ -158,7 +195,7 @@ export function createIdentity(db, listing) {
       add(vertex, false)
       if (both && pair !== vertex) add(pair, true)
     }
-    const values = {...allPresets[settings.preset]?.values, ...settings.values}
+    const values: Record<string, number> = {...allPresets[settings.preset!]?.values, ...settings.values}
     for (const [group, id, label, ...ops] of semantics) {
       const x = clamp(+values[id] || 0, -100, 100) * 0.01
       if (!x) continue
@@ -187,25 +224,25 @@ export function createIdentity(db, listing) {
     sculpt(state, markers, targets, settings)
     return state
   }
-  function source(choice) {
+  function source(choice: Pick<BlendItem, 'preset' | 'settings'>): PatchState[] | null | undefined {
     if (choice.settings) return solve(choice.settings)
     const native = nativeIdentity(db, choice.preset)
-    const id = native?.id || choice.preset
+    const id = native?.id || choice.preset!
     if (!native && !Object.hasOwn(allPresets, id)) return null
     if (!cachedPresets.has(id)) cachedPresets.set(id, solve({preset: id}))
     return cachedPresets.get(id)
   }
-  function applyStep(state, settings) {
+  function applyStep(state: PatchState[], settings: FaceShape): PatchState[] {
     if (settings.resetNeck) {
       if (!db.regions) throw Error('Load the Creator solver before aligning the neck.')
-      return db.regions.blend(state, 'neck', [{src: source({preset: 'neutral'}), weight: 1}], 'both', true, true)
+      return db.regions.blend(state, 'neck', [{src: source({preset: 'neutral'})!, weight: 1}], 'both', true, true)
     }
     const blend = settings.blend || {}
     const entries = Object.entries(blend).sort(([a], [b]) => Number(b === 'global') - Number(a === 'global'))
     const seen = new Set()
     for (const [id, op] of entries) {
       if (!op || seen.has(id)) continue
-      const sources = []
+      const sources: FaceBlendSource[] = []
       for (const item of (Array.isArray(op) ? op : [op]).slice(0, 3)) {
         if (!item) continue
         const src = source(item),
@@ -236,8 +273,8 @@ export function createIdentity(db, listing) {
     }
     return applyTransforms(db, applyStrokes(state, settings), settings)
   }
-  let savedKey, savedBase
-  function evaluate(settings) {
+  let savedKey: string | undefined, savedBase: PatchState[]
+  function evaluate(settings: FaceShape): PatchState[] {
     const steps = settings.appliedBlends || []
     if (!steps.length) return applyStep(solve(settings), settings)
     checkFaceSteps(settings)
@@ -266,12 +303,14 @@ export function createIdentity(db, listing) {
 
 // Compute differences from the fitted body archetype, keeping the reference
 // translation outside the skin pass. Matrix columns match THREE.Matrix4.
-export function shapeDelta(db, state, settings) {
+export function shapeDelta(db: HeadArchive, state: FaceRegionState[], settings: FaceShape): Float32Array {
   const strength = clamp(Number(settings.globalDelta ?? 1), 0, 2)
   const detailScale = clamp(Number(settings.detailScale ?? 1), 0, 2)
   const headScale = clamp(Number(settings.scale ?? 1), 0.75, 1.3)
   const direct = db.regions && (hasRegions(settings) || nativeIdentity(db, settings.preset)?.archive)
-  const change = direct ? db.regions.geometry(state, detailScale) : projectRegions(db, state, detailScale, strength)
+  const change = direct
+    ? db.regions!.geometry(state, detailScale)
+    : projectRegions(db as unknown as {mean: Float32Array; patches: FaceRegion[]}, state, detailScale, strength)
   if (direct && strength !== 1) for (let i = 0; i < change.length; i++) change[i] *= strength
   if (headScale !== 1) {
     const pivot = 84 * 3

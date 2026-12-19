@@ -1,7 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
+import type {CrownRow, DentalField, HeadArchive, SmileStyle, TeethSettings} from '../types/B06.ts'
 // Neutral crown detail, smile response and surface color have separate lifetimes.
 // Missing adjustments preserve the authored face and animation.
-const field = (id, label, min = -1, max = 1, step = 0.01) => ({id, label, min, max, step})
+const field = (id: string, label: string, min = -1, max = 1, step = 0.01): DentalField => ({id, label, min, max, step})
 export const crownControls = [
   field('frontPair', 'Front prominence'),
   field('roundness', 'Roundness'),
@@ -18,11 +18,11 @@ export const smileControls = [
   field('cheeks', 'Cheek lift'),
 ]
 export const enamelControls = [field('Whiteness', 'Whiteness'), field('GumTone', 'Gum tone')]
-export function checkDentalIdentity(head) {
+export function checkDentalIdentity(head: {teeth?: unknown; smileStyle?: unknown}): void {
   for (const [values, fields] of [
     [head.teeth, crownControls],
     [head.smileStyle, smileControls],
-  ]) {
+  ] as [Record<string, number | undefined> | undefined, DentalField[]][]) {
     if (values === undefined) continue
     if (!values || typeof values !== 'object' || Array.isArray(values)) throw Error('Invalid dental identity')
     for (const {id, label, min, max, step} of fields) {
@@ -39,17 +39,18 @@ export function checkDentalIdentity(head) {
 // Evaluate the original template in the welded head's millimetre frame. A
 // continuous falloff keeps both sides of each biting edge together and fades
 // into the gum. Never select vertices from the currently deformed smile.
-const masks = new WeakMap()
-const smooth = x => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
-function crownMask(db, start, count) {
-  if (masks.has(db)) return masks.get(db)
-  const rows = [],
+const masks = new WeakMap<object, CrownRow[]>()
+const smooth = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
+function crownMask(db: Pick<HeadArchive, 'fit' | 'toothUV' | 'native'>, start: number, count: number): CrownRow[] {
+  if (masks.has(db)) return masks.get(db)!
+  const rows: CrownRow[] = [],
     a = db.fit
   for (let i = 0; i < count; i++) {
     const j = start + 3 * i,
       uv = db.toothUV[2 * i + 1]
     if (uv < 0.615) continue
-    const axis = k => 10 * (a[k] * db.native[j] + a[k + 1] * db.native[j + 1] + a[k + 2] * db.native[j + 2] + a[k + 3])
+    const axis = (k: number): number =>
+      10 * (a[k] * db.native[j] + a[k + 1] * db.native[j + 1] + a[k + 2] * db.native[j + 2] + a[k + 3])
     const x = axis(0),
       r = Math.abs(x),
       y = axis(4),
@@ -67,7 +68,13 @@ function crownMask(db, start, count) {
   masks.set(db, rows)
   return rows
 }
-export function shapeCrowns(db, native, start, count, teeth) {
+export function shapeCrowns(
+  db: Pick<HeadArchive, 'fit' | 'toothUV' | 'native'>,
+  native: Float32Array,
+  start: number,
+  count: number,
+  teeth: TeethSettings,
+): void {
   const {frontPair = 0, roundness = 0, irregularity = 0, seed = 0} = teeth
   if (!frontPair && !roundness && !irregularity) return
   // Two seeded waves shift height and depth smoothly across each arch.
@@ -86,8 +93,12 @@ export function shapeCrowns(db, native, start, count, teeth) {
 
 // Apply the profile once at skinning time. Keep the original input channels
 // for clips, eye previews and rig exports that evaluate the same pose again.
-const channelMaps = new WeakMap()
-export function styleSmile(db, raw, style) {
+const channelMaps = new WeakMap<object, Record<string, number>>()
+export function styleSmile(
+  db: Pick<HeadArchive, 'raw'>,
+  raw: Float32Array,
+  style: SmileStyle | undefined,
+): Float32Array {
   if (!style) return raw
   let map = channelMaps.get(db)
   if (!map) {
@@ -100,7 +111,7 @@ export function styleSmile(db, raw, style) {
   if (!amount) return raw
   const {gumExposure = 0, width = 0, curve = 0, balance = 0, asymmetry = 0, thinning = 0, cheeks = 0} = style
   const out = raw.slice()
-  const add = (id, v) => {
+  const add = (id: string, v: number): void => {
     const i = map[id]
     if (i !== undefined && v) out[i] = Math.min(1, Math.max(0, out[i] + v))
   }
@@ -134,7 +145,7 @@ export function styleSmile(db, raw, style) {
 }
 
 // Starting points only. Leave both arches' placement, bite, and wear intact.
-export const dentalPresets = {
+export const dentalPresets: Record<string, TeethSettings> = {
   Natural: {},
   'Front pair': {frontPair: 0.72, roundness: 0.48, variation: 0.75},
   Spaced: {spacing: 0.95, variation: 0.75},
@@ -142,7 +153,7 @@ export const dentalPresets = {
   Uneven: {irregularity: 0.68, seed: 7, variation: 0.375},
   Rounded: {roundness: 0.84, variation: 0.75},
 }
-export function setDentalPreset(head, name) {
+export function setDentalPreset(head: {teeth?: TeethSettings}, name: string): void {
   const teeth = (head.teeth ??= {})
   for (const key of ['variation', 'variant', 'canine', 'length', 'spacing', ...crownControls.map(c => c.id)])
     delete teeth[key]

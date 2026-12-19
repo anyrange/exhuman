@@ -1,14 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {HEAD, JOINTS} from './archive.ts'
 
-const ramp = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
+const ramp = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
 
 // The face archive also contains the nape. Let the body own neck width
 // and posture without removing the jaw underside. The transition is lower
 // at the throat and higher at the back of the head. Use template coordinates
 // so the weighting stays fixed during posing and on other body sizes.
-export function neckBlend(anchor) {
-  const weights = []
+export function neckBlend(anchor: ArrayLike<number>): (delta: Float32Array, influence?: number) => Float32Array {
+  const weights: [index: number, weight: number][] = []
   for (let i = 0; i < HEAD; i++) {
     const j = 3 * i,
       y = anchor[j + 1],
