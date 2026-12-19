@@ -1,8 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
+import type {NightBody, NightFrame} from '../../types/B17.ts'
+import type {HipContour} from '../../types/B18.ts'
+
 // A smooth envelope for both the pressed skirt and its detachable chain.
 // Measure only the waistband and fullest hip, then let the cloth hang clear
 // of the two legs. Depth is measured down from the fitting waist in metres.
-export function plaidContour(body, frame, waist) {
+export function plaidContour(body: NightBody, frame: NightFrame, waist: number): HipContour {
   const p = frame.positions
   const hip = body.jointNames.indexOf('thigh_l')
   const unit = hip < 0 ? (frame.stature || 170) / 170000 : (waist - frame.joints[3 * hip + 1]) / 186
@@ -29,7 +31,7 @@ export function plaidContour(body, frame, waist) {
     }
   }
   // Below the hip the flare continues but the back drops almost vertically.
-  const at = (angle, depth) => {
+  const at = (angle: number, depth: number) => {
     const h = depth / unit,
       s = Math.sin(angle),
       c = Math.cos(angle)

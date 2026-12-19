@@ -1,26 +1,29 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
 // Two-colour poster for a fictional act. Draw in ink space, then break up
 // both passes together so the same worn fibres show through every colour.
 import {CanvasTexture, SRGBColorSpace} from 'three'
+import type {MeshStandardMaterial} from 'three'
+import type {Canvas2DElementLike, CanvasDocumentLike, FinishOptions} from '../../types/B18.ts'
 
-let plate
-function poster() {
-  const canvas =
-    typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(768, 896) : document.createElement('canvas')
+declare const document: CanvasDocumentLike | undefined
+
+let plate: Canvas2DElementLike | undefined
+function poster(): Canvas2DElementLike {
+  const canvas: Canvas2DElementLike =
+    typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(768, 896) : document!.createElement('canvas')
   canvas.width = 768
   canvas.height = 896
-  const c = canvas.getContext('2d')
+  const c = canvas.getContext('2d')!
   let seed = 516
   const rnd = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const chalk = '#f4f0e6',
     ash = '#706e65',
     onyx = '#141519',
     rust = '#af4742'
-  function shape(ink, path) {
+  function shape(ink: string, path: string) {
     c.fillStyle = ink
     c.fill(new Path2D(path), 'evenodd')
   }
-  function stroke(ink, width, path) {
+  function stroke(ink: string, width: number, path: string) {
     c.strokeStyle = ink
     c.lineWidth = width
     c.stroke(new Path2D(path))
@@ -41,7 +44,7 @@ function poster() {
 
   // Space behind each figure is unprinted. Fine, intermittent contour
   // cuts pick out the coats and strands without outlining whole silhouettes.
-  function portrait(x, y, s, tilt, k) {
+  function portrait(x: number, y: number, s: number, tilt: number, k: number) {
     c.save()
     c.translate(x, y)
     c.rotate(tilt)
@@ -252,7 +255,7 @@ function poster() {
   return canvas
 }
 
-function texture(precompile) {
+function texture(precompile?: boolean) {
   plate ??= poster()
   if (precompile) return null
   const ink = new CanvasTexture(plate)
@@ -340,7 +343,7 @@ const topstitch = /* glsl */ `
   }
 `
 
-export function finish(material, region, {precompile, preset} = {}) {
+export function finish(material: MeshStandardMaterial, region: string, {precompile, preset}: FinishOptions = {}): void {
   // exhuman: the plain tee preset (content/night.ts) is the same cotton without the print.
   const ink =
     preset !== 'plainTee' &&
@@ -353,7 +356,7 @@ export function finish(material, region, {precompile, preset} = {}) {
   material.customProgramCacheKey = () => cache.call(material) + '-tour-cotton'
   material.onBeforeCompile = (shader, renderer) => {
     base.call(material, shader, renderer)
-    shader.uniforms.g_tourPiece = {value: piece[region] ?? piece.whole}
+    shader.uniforms.g_tourPiece = {value: piece[region as keyof typeof piece] ?? piece.whole}
     shader.uniforms.g_tourPrintSet = {value: !!ink}
     shader.uniforms.tourPrint = {value: ink}
     const normal = 'normal=clothUnit(yarnBasis*vec3(slope*g_normalStrength,1.));'

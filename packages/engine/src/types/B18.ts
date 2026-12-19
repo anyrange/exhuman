@@ -169,7 +169,7 @@ export interface Canvas2DContextLike {
   fill(path?: Path2D | CanvasFillRule, fillRule?: CanvasFillRule): void
   stroke(path?: Path2D): void
   fillRect(x: number, y: number, w: number, h: number): void
-  createPattern(image: Canvas2DElementLike, repetition: string | null): CanvasPattern | null
+  createPattern(image: CanvasImageSource | Canvas2DElementLike, repetition: string | null): CanvasPattern | null
   createLinearGradient(x0: number, y0: number, x1: number, y1: number): CanvasGradient
   getImageData(sx: number, sy: number, sw: number, sh: number): ImageData
   putImageData(imageData: ImageData, dx: number, dy: number): void
