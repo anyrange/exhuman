@@ -1,7 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 // Stable garment types and preset IDs. Recipes remain separate from the private
 // character mesh, so the same collection can be fitted on each installation.
-const piece = (type, name, slot, id = type) => ({id, type, name, slot})
+const piece = (type: string, name: string, slot: string, id = type) => ({id, type, name, slot})
 export const nightPresets = [
   piece('knitCrew', 'Slouch knit', 'top'),
   piece('plaidMini', 'Heather plaid skirt', 'bottom'),

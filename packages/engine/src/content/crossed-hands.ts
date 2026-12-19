@@ -1,10 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {applyHands} from '../extremities/hand-presets.ts'
 import {builtInHands} from './hand-presets.ts'
+import type {EditorState} from '../types/state.ts'
 
 // The paired pose is calibrated on Petite. Open it as a separate draft
 // so a library click never replaces another character or its scene.
-export function crossedHands(state) {
+export function crossedHands(state: EditorState): EditorState {
   state.name = 'Crossed hands'
   state.pose = 'a'
   state.angles = {

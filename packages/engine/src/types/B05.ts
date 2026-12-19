@@ -799,3 +799,66 @@ export interface GLBFile {
 
 /** What `readLocalGLB` accepts: a file or blob, bytes or a buffer. */
 export type GLBInput = GLBFile | ArrayBufferView | ArrayBuffer
+
+// ---------------------------------------------------------------------------------------------
+// lips/*: lip maps and presets
+
+/** Where a packed lip map came from. */
+export type LipMapSource = 'photo' | 'generated'
+
+/** Control values by id. */
+export type LipValues = Record<string, number>
+
+/** A portable lip recipe (`lips/recipe.ts` `captureLipPreset`, `checkedLipRecipe`). */
+export interface LipRecipe {
+  /** Mouth face sliders. */
+  values: LipValues
+  /** Lip anatomy by side (`left`, `right`). */
+  anatomy: Record<string, LipValues>
+  /** Mouth expression channels. */
+  expression: LipValues
+  /** Lip material: look fields by id, plus `lipMap`. */
+  look: Record<string, unknown>
+}
+
+/** A checked saved lip preset (`checkedLipPreset`); `LipPreset` in `state.ts` is its stored form. */
+export interface CheckedLipPreset extends LipRecipe {
+  id: string
+  name: string
+  thumb: string
+}
+
+/** A lip material control (`portrait/complexion.ts` `appearanceControls`, `portrait/accents.ts` `accents`, B08). */
+export interface LipFinishControl {
+  id: string | number
+  group: string
+  type?: string
+  min?: number
+  max?: number
+  default?: string | number
+}
+
+/** A preset table by id (`head/catalog.ts` `allPresets`, `allExpressionPresets`, B06): each entry's slider values. */
+export type PresetValueTable = Record<string, {values?: LipValues} | undefined>
+
+// ---------------------------------------------------------------------------------------------
+// content/*
+
+/** The source of a built-in foot preset (`content/foot-presets.ts` `preset`). */
+export interface FootPresetSource {
+  id: string
+  name: string
+  description: string
+  /** Resting curl per toe, big toe first. */
+  curl: number[]
+  tip: number
+  /** Foot controls by id; the presets set different subsets. */
+  digits: Record<string, number | undefined>
+  detail: Record<string, number | undefined>
+}
+
+/** The pattern parts `isBandStack` reads. */
+export interface BandLayout {
+  bands: readonly unknown[]
+  paths: readonly unknown[]
+}

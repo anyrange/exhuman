@@ -1,9 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {captureFeet} from '../extremities/foot-presets.ts'
+import type {FootPresetSource} from '../types/B05.ts'
 
 // Portable foot settings only. The recipient keeps their body, skin library,
 // lighting, stance and accessories. Resting curls are previewed by Lift.
-function preset({id, name, description, digits, curl, tip, detail}) {
+function preset({id, name, description, digits, curl, tip, detail}: FootPresetSource) {
   const right = {...digits, relax: {enabled: false, curl, tip}}
   const identity = captureFeet({digits: {right}, look: {footDetail: {right: detail}}}, 'right')
   return {id, name, description, identity}
