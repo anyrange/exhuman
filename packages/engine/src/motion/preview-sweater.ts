@@ -13,6 +13,7 @@ import type {
   PreviewMeshLayout,
   SweaterRequest,
 } from '../types/B12.ts'
+import type {BakeMessage} from '../types/B24.ts'
 
 // Dynamic can be requested before an automatic fit completes. In that case
 // settle once, before creating the parallel sections. The input belongs to
@@ -103,11 +104,11 @@ export async function previewSweater(
     undefined,
     progress,
     rebuild,
-    (msg: {result: unknown; stats: PreviewStats}) => {
-      const xyz = decodeMotion(msg.result)
+    (msg: BakeMessage) => {
+      const xyz = decodeMotion(msg.result!)
       if (xyz.length !== poses.length * stride || !xyz.every(Number.isFinite))
         throw Error('Invalid sweater trajectory.')
-      return {xyz, stats: msg.stats}
+      return {xyz, stats: msg.stats as PreviewStats}
     },
   )
   poses.forEach((p, i) => p.set(xyz.subarray(i * stride, (i + 1) * stride)))

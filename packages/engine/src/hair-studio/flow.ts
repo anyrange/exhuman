@@ -1,10 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {alignFlow} from './line-field.ts'
 import {N, stride, guides, sampleFibers, region, smoothLongLocks} from './curves.ts'
 import {smooth} from '../portrait/surface.ts'
 import {groupTracks} from './locks/cluster.ts'
+import type {GroomFit, GroupedFibers, RawGroom} from '../types/B13.ts'
 
-export function followMesh(groom, fit) {
+export function followMesh(groom: RawGroom, fit: Pick<GroomFit, 'longLocks'>): GroupedFibers {
   const {fibers, renderLockId} = sampleFibers(groom)
   if (fit.longLocks) smoothLongLocks(fibers)
   alignFlow(fibers, N)
@@ -13,7 +13,7 @@ export function followMesh(groom, fit) {
 
 // Choose one actual strand near each cluster centre as the editing guide.
 // Keep every render path and its source label, including rare or short locks.
-export function groupFibers(fibers, renderLockId) {
+export function groupFibers(fibers: Float32Array, renderLockId: Int32Array | undefined): GroupedFibers {
   const ids = Uint16Array.from({length: fibers.length / stride}, (_, i) => i)
   const zones = Uint8Array.from(ids, i => region(fibers[i * stride + 15], fibers[i * stride + 17]))
   const holds = new Float32Array(ids.length)
@@ -25,10 +25,10 @@ export function groupFibers(fibers, renderLockId) {
     src.set(fibers.subarray(rep * stride, (rep + 1) * stride), i * stride)
     for (const id of members) links[id] = i
   }
-  const result = {src, links, fibers}
+  const result: GroupedFibers = {src, links, fibers}
   if (renderLockId) {
     result.renderLockId = renderLockId
-    result.guideLockId = Int32Array.from(nodes, node => renderLockId[node.rep])
+    result.guideLockId = Int32Array.from(nodes, (node: {rep: number}) => renderLockId[node.rep])
   }
   return result
 }
@@ -36,7 +36,7 @@ export function groupFibers(fibers, renderLockId) {
 // Estimate the portion supported by the head, weighting by length so a
 // cloud of short flyaways cannot dominate a long, hanging style. This sets
 // the initial slider only. The artist can still pin or release any region.
-export function rootHold(paths) {
+export function rootHold(paths: ArrayLike<number>): number {
   let total = 0,
     supported = 0
   for (let i = 0; i < paths.length; i += stride)

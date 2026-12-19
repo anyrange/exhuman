@@ -1,22 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {garmentKey, garmentURL, pulloverKey} from './cloth-host.ts'
+import type {BakeMessage, SolveIndexRow, SolveRow, SolveStats} from '../types/B24.ts'
 
 // Per-origin derived data, independent of the project and the much larger
 // assembled loop. A solver sees only its wire packet, never a project ID,
 // animation name, sibling garment or display material.
 const limit = 160 * 1024 * 1024
 const encoder = new TextEncoder()
-async function digest(data) {
+async function digest(data: string) {
   const hash = await crypto.subtle.digest('SHA-256', encoder.encode(data))
   return Array.from(new Uint8Array(hash), v => v.toString(16).padStart(2, '0')).join('')
 }
 
-export async function solveKey(url, version, packet) {
+export async function solveKey(url: string, version: string | undefined, packet: string) {
   if (version) return url + '/' + version + '/' + (await digest(packet))
 }
 
 function database() {
-  return new Promise((resolve, reject) => {
+  return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open('humanoit.cloth', 1)
     request.onupgradeneeded = () => {
       request.result.createObjectStore('index')
@@ -27,10 +27,13 @@ function database() {
   })
 }
 
-async function transaction(mode, start) {
+async function transaction<T>(
+  mode: IDBTransactionMode,
+  start: (index: IDBObjectStore, results: IDBObjectStore) => IDBRequest<T> | void,
+) {
   const db = await database()
   try {
-    return await new Promise((resolve, reject) => {
+    return await new Promise<T | undefined>((resolve, reject) => {
       const tx = db.transaction(['index', 'results'], mode)
       tx.onabort = () => reject(tx.error || Error('Cloth cache transaction aborted'))
       const read = start(tx.objectStore('index'), tx.objectStore('results'))
@@ -41,10 +44,10 @@ async function transaction(mode, start) {
   }
 }
 
-async function load(key) {
-  const row = await transaction('readonly', (_, results) => results.get(key))
+async function load(key: string) {
+  const row = await transaction('readonly', (_, results) => results.get(key) as IDBRequest<SolveRow | undefined>)
   if (!row || typeof row.data !== 'string' || (await digest(row.data)) !== row.hash) return
-  const result = JSON.parse(row.data)
+  const result: BakeMessage & {stats: SolveStats} = JSON.parse(row.data)
   result.stats = {
     ...result.stats,
     cached: true,
@@ -54,7 +57,7 @@ async function load(key) {
   return result
 }
 
-async function save(key, result) {
+async function save(key: string, result: BakeMessage) {
   // All native output here is ASCII JSON. Never store progress, errors or
   // partial streams. Keep sizes in a small index so eviction reads no meshes.
   if (!result.stats || !(result.result || result.positions)) return
@@ -63,7 +66,7 @@ async function save(key, result) {
   if (bytes > limit) return
   const hash = await digest(data)
   await transaction('readwrite', (index, results) => {
-    const all = index.getAll()
+    const all = index.getAll() as IDBRequest<SolveIndexRow[]>
     all.onsuccess = () => {
       let used = bytes
       for (const row of all.result.sort((a, b) => b.saved - a.saved)) {
@@ -83,7 +86,15 @@ async function save(key, result) {
 
 // A second worker or tab can join the first publication. A cancelled fit
 // must never start another native process after waiting for the lock.
-export async function cachedSolve(url, packet, signal, rebuild, solve, decode = value => value, pullover = false) {
+export async function cachedSolve<T>(
+  url: string,
+  packet: string,
+  signal: AbortSignal | undefined,
+  rebuild: boolean,
+  solve: () => Promise<BakeMessage>,
+  decode: (value: BakeMessage) => T = value => value as T,
+  pullover = false,
+): Promise<T> {
   if (typeof indexedDB === 'undefined') return decode(await solve())
   let key
   try {
@@ -97,7 +108,7 @@ export async function cachedSolve(url, packet, signal, rebuild, solve, decode = 
     // Lock the input before pairing, but publish under the backend that
     // actually ran. A first pairing or a fallback can change that backend.
     const lookup = url === garmentURL ? garmentKey(key) : pulloverKey(key, pullover)
-    const actualKey = stats =>
+    const actualKey = (stats: SolveStats | undefined) =>
       url === garmentURL
         ? garmentKey(key, stats?.backend ?? null)
         : pulloverKey(key, pullover, stats?.optimizer ?? null)

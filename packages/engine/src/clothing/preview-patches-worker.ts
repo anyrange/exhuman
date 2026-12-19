@@ -1,7 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
+import type {PreviewPatchesRequest} from '../types/workers.ts'
 import {buildPatches} from './preview-patches.ts'
 
-self.onmessage = async ({data}) => {
+self.onmessage = async ({data}: MessageEvent<PreviewPatchesRequest>) => {
   try {
     const patches = await buildPatches(data)
     self.postMessage(

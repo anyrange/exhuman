@@ -1,16 +1,17 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {createGarmentPrograms} from './garment-programs.ts'
 import {hasContacts, prepareContacts} from './contact.ts'
 import {createDynamics} from '../dynamics/engine.ts'
 import {libraryCache} from './library-cache.ts'
+import type {LibraryContext, LibraryRecipe} from '../types/B24.ts'
+import type {GarmentItem} from '../types/state.ts'
 
 // A second photo is loaded only if someone pauses on this card. Leave
 // the original in place until the profile has decoded, even on a slow link.
-function profileView(card) {
-  const front = card.querySelector('img')
-  let profile, timer
+function profileView(card: HTMLElement) {
+  const front = card.querySelector('img')!
+  let profile: HTMLImageElement | null | undefined, timer: ReturnType<typeof setTimeout> | null | undefined
   function show() {
-    clearTimeout(timer)
+    clearTimeout(timer!)
     const ticket = (timer = setTimeout(async () => {
       if (!card.isConnected) return
       if (!profile) {
@@ -20,14 +21,14 @@ function profileView(card) {
       }
       try {
         await profile.decode()
-        if (timer === ticket && front.isConnected) front.replaceWith(profile)
+        if (timer === ticket && front.isConnected) front.replaceWith(profile!)
       } catch {
         if (timer === ticket) profile = null
       }
     }, 260))
   }
   function hide() {
-    clearTimeout(timer)
+    clearTimeout(timer!)
     timer = null
     if (profile?.isConnected) profile.replaceWith(front)
   }
@@ -36,10 +37,12 @@ function profileView(card) {
 
 // Fitting is speculative. Only a still-connected, explicitly chosen card
 // gets to run the original undoable edit against the current project.
-export function prepareLibrary(ctx) {
+export function prepareLibrary(ctx: LibraryContext) {
   const capacity = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1))
   const fits = libraryCache(undefined, capacity)
-  let programs, stage, pending
+  let programs: ReturnType<typeof createGarmentPrograms> | null | undefined,
+    stage: LibraryContext['stage'] | null | undefined,
+    pending: {card: HTMLElement} | null | undefined
   function clear() {
     pending?.card.removeAttribute('aria-busy')
     pending = null
@@ -53,13 +56,13 @@ export function prepareLibrary(ctx) {
       stage = ctx.stage
       programs = createGarmentPrograms(stage)
     }
-    return programs
+    return programs!
   }
-  function connect(card, recipe) {
-    const apply = card.onclick
+  function connect(card: HTMLElement, recipe: LibraryRecipe) {
+    const apply = card.onclick as () => void
     const profile = profileView(card)
-    let ready, timer
-    function valid(project) {
+    let ready: Promise<unknown> | null | undefined, timer: ReturnType<typeof setTimeout> | undefined
+    function valid(project: LibraryContext['s']) {
       return card.isConnected && ctx.s === project && ctx.tab === 'Clothing' && ctx.sub === 'Library' && !ctx.loading
     }
     function prepare() {
@@ -71,7 +74,7 @@ export function prepareLibrary(ctx) {
       const shaders = shadersForStage().warm(items)
       const {model} = ctx,
         body = ctx.runtime.root
-      let work
+      let work: Promise<void> | undefined
       if (!ctx.motion.active && !ctx.motion.dynamic) {
         // The torn knit in Plum presses on a small area of the leg. Fit
         // against the same indentation, without advancing the live solver.
@@ -97,7 +100,7 @@ export function prepareLibrary(ctx) {
         }
       }, 80)
     }
-    card.onpointerenter = event => {
+    card.onpointerenter = (event: PointerEvent) => {
       if (event.pointerType !== 'touch') warm()
     }
     card.onpointerleave = card.onblur = () => {
@@ -118,7 +121,7 @@ export function prepareLibrary(ctx) {
       try {
         // Give the browser a chance to paint the selection before starting
         // a cold recipe. A card already prepared by hover can apply now.
-        if (!ready) await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)))
+        if (!ready) await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)))
         if (pending === request && valid(project)) await prepare()
       } catch (error) {
         // A blocked worker or missing driver extension must not make a
@@ -132,5 +135,10 @@ export function prepareLibrary(ctx) {
     }
     return card
   }
-  return {connect, read: fits.read, clear, warmStockings: items => shadersForStage().warmStockings(items)}
+  return {
+    connect,
+    read: fits.read,
+    clear,
+    warmStockings: (items: GarmentItem[]) => shadersForStage().warmStockings(items),
+  }
 }

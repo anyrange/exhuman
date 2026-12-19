@@ -1,19 +1,35 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 // Folded tape and hardware in the same local frame as the cut. Dimensions
 // are metres. The profile rolls around the edge and returns on the inside.
+import type {
+  ContactTree,
+  EdgePoint,
+  GridRows,
+  GridSample,
+  GridVertex,
+  PanelBuilder,
+  SandBuilder,
+  SeamNode,
+} from '../types/B23.ts'
 import {Vector3} from 'three'
 
-export const mix = (a, b, t) => a + (b - a) * t
-export const smooth = t => ((t = Math.max(0, Math.min(1, t))), t * t * (3 - 2 * t))
+export const mix = (a: number, b: number, t: number): number => a + (b - a) * t
+export const smooth = (t: number): number => ((t = Math.max(0, Math.min(1, t))), t * t * (3 - 2 * t))
 // A tension crease rolls up on one side of the pull and hollows on the other.
-export const crease = t => bell(t) - 0.44 * bell((t - 1.31) / 0.72)
-export const bell = t => Math.exp(-t * t)
+export const crease = (t: number): number => bell(t) - 0.44 * bell((t - 1.31) / 0.72)
+export const bell = (t: number): number => Math.exp(-t * t)
 const tau = Math.PI * 2
 
-export function grid(b, name, n, m, sample, reverse = false) {
-  const rows = []
+export function grid(
+  b: Pick<PanelBuilder, 'vertex' | 'quad'>,
+  name: string,
+  n: number,
+  m: number,
+  sample: GridSample,
+  reverse = false,
+): GridRows {
+  const rows: GridRows = []
   for (let j = 0; j <= m; j++) {
-    const row = [],
+    const row: GridVertex[] = [],
       prev = rows[j - 1]
     let u = 0
     for (let i = 0; i <= n; i++) {
@@ -21,7 +37,7 @@ export function grid(b, name, n, m, sample, reverse = false) {
       if (i) u += p.distanceTo(row[i - 1].p)
       const v = j ? prev[i].v + p.distanceTo(prev[i].p) : 0
       const id = b.vertex(name, p, u, v)
-      row.push({id, p, v, node: null, normal: null})
+      row.push({id, p, v, node: null, normal: null} as unknown as GridVertex)
       if (i && j) {
         const a = prev[i - 1].id,
           c = prev[i].id,
@@ -36,7 +52,7 @@ export function grid(b, name, n, m, sample, reverse = false) {
   return rows
 }
 
-function crossGrain(line, side) {
+function crossGrain(line: EdgePoint[], side: number) {
   return line.map(({normal}, i) => {
     const t = new Vector3().subVectors((line[i + 1] ?? line[i]).p, (line[i - 1] ?? line[i]).p).normalize()
     const across = new Vector3().crossVectors(normal, t)
@@ -48,7 +64,15 @@ function crossGrain(line, side) {
 
 // An edge curve is sampled on the finished panel, so the binding also
 // follows the smaller tension folds. Keep both selvedges slightly proud.
-export function tape(b, name, line, width, side, rolled = true, lift = 0) {
+export function tape(
+  b: SandBuilder,
+  name: string,
+  line: EdgePoint[],
+  width: number,
+  side: number,
+  rolled = true,
+  lift = 0,
+): void {
   const profile = rolled
     ? [
         [-0.3, -1.65],
@@ -100,7 +124,7 @@ export function tape(b, name, line, width, side, rolled = true, lift = 0) {
 
 // A double fold of bias tape. The rounded outer turn, compressed stitch
 // beds and underside each have their own normals and contact shading.
-export function binding(b, line, side, turn) {
+export function binding(b: SandBuilder, line: EdgePoint[], side: number, turn: number): EdgePoint | undefined {
   const profile = [
     [6, -1.6, 0.62],
     [1, -1.65, 0.68],
@@ -200,7 +224,7 @@ export function binding(b, line, side, turn) {
   }
 }
 
-export function snap(b, {p, normal}, radius, offset = 0.0008) {
+export function snap(b: PanelBuilder, {p, normal}: EdgePoint, radius: number, offset = 0.0008): void {
   const a = new Vector3(1, 0, 0)
   if (Math.abs(normal.x) > 0.85) a.set(0, 1, 0)
   const side = new Vector3().crossVectors(normal, a).normalize()
@@ -229,9 +253,9 @@ export function snap(b, {p, normal}, radius, offset = 0.0008) {
 
 // Sew matching panel edges for the fitting pass while retaining independent
 // UVs. Relax the seam and neighboring courses together against the wearer.
-export function settle(b, panels, tree, gap) {
-  const points = [],
-    seams = new Map()
+export function settle(b: PanelBuilder, panels: GridRows[], tree: ContactTree, gap: number): void {
+  const points: SeamNode[] = [],
+    seams = new Map<string | false, SeamNode>()
   for (const rows of panels)
     for (let j = 0; j < rows.length; j++) {
       const row = rows[j],
@@ -255,7 +279,7 @@ export function settle(b, panels, tree, gap) {
         if (prev?.[i]) connect(node, prev[i].node)
       }
     }
-  function connect(a, b) {
+  function connect(a: SeamNode, b: SeamNode) {
     a.edges.push(b.p)
     b.edges.push(a.p)
   }
@@ -304,7 +328,7 @@ export function settle(b, panels, tree, gap) {
   // The short and long baselines distinguish stitch dents from broad rolls.
   b.occlusion = []
   const dir = new Vector3()
-  function slope(v, a, c) {
+  function slope(v: EdgePoint, a: EdgePoint | undefined, c: EdgePoint | undefined) {
     return a && c
       ? Math.max(
           0,

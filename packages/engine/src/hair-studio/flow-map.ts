@@ -1,8 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
+import type {FlowMap} from '../types/B13.ts'
 // Keep a grayscale copy of the color map for strand direction estimation.
 // The native solver uses at most 1024 pixels on the long edge in this mode.
 // UVs belong to triangle corners even where geometric vertices are welded.
-export function packFlowMap(image, coords) {
+export function packFlowMap(
+  image: CanvasImageSource & {width: number; height: number},
+  coords: Float32Array | number[],
+): FlowMap | undefined {
   if (coords.some(t => !Number.isFinite(t) || t < -0.00001 || t > 1.00001)) return
   const scale = Math.min(1, 1024 / Math.max(image.width, image.height))
   const width = Math.max(1, Math.round(image.width * scale)),
@@ -10,7 +13,7 @@ export function packFlowMap(image, coords) {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  const ctx = canvas.getContext('2d')
+  const ctx = canvas.getContext('2d')!
   ctx.drawImage(image, 0, 0, width, height)
   const pixels = ctx.getImageData(0, 0, width, height).data
   const gray = new Uint8Array(width * height)
@@ -20,7 +23,7 @@ export function packFlowMap(image, coords) {
   return {width, height, gray, uv}
 }
 
-export function validFlowMap({width, height, gray, uv, coverage}, indexCount) {
+export function validFlowMap({width, height, gray, uv, coverage}: FlowMap, indexCount: number): boolean {
   return (
     (coverage === undefined || (coverage instanceof Uint8Array && coverage.length === indexCount / 3)) &&
     Number.isInteger(width) &&
@@ -37,7 +40,10 @@ export function validFlowMap({width, height, gray, uv, coverage}, indexCount) {
 }
 
 // Expand only the worker payload. Refitting and undo still need the original.
-export function unpackFlowMap(map, indexCount) {
+export function unpackFlowMap(
+  map: FlowMap,
+  indexCount: number,
+): {triangleUv: Float32Array; baseColorTex: {width: number; height: number; rgba8: Uint8Array}} {
   if (!validFlowMap(map, indexCount)) throw Error('Invalid hair flow map.')
   const {width, height, gray, uv} = map
   const rgba8 = new Uint8Array(gray.length * 4)

@@ -1,9 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {jewelry} from './definitions.ts'
 import {back, mandrelRadius as R} from '../content/accessories.ts'
+import type {AccessoryDesign} from '../types/B23.ts'
+import type {JewelrySweep, StripPath, StripSink} from '../types/B24.ts'
 
 // The same unrolled strips drive mesh generation, previews and contact shadows.
-export function jewelryPattern({bands, paths}, strip) {
+export function jewelryPattern({bands, paths}: Pick<AccessoryDesign, 'bands' | 'paths'>, strip: StripSink) {
   for (const [i, {y, width}] of bands.entries())
     strip(
       [
@@ -20,12 +21,12 @@ export function jewelryPattern({bands, paths}, strip) {
 
 // Miter the corners in the flat pattern before bending, so the diamond
 // retains its sharp outline. Sweep the rounded profile continuously.
-export function jewelryDesign(source, roundness) {
+export function jewelryDesign(source: string | AccessoryDesign, roundness?: number): JewelrySweep {
   const pattern = typeof source === 'string' ? jewelry[source] : source
   roundness ??= pattern.fit.roundness
-  const points = [],
-    faces = []
-  function strip(path, width, loop = false, lift = 0, band) {
+  const points: [number, number, number][] = [],
+    faces: number[] = []
+  function strip(path: StripPath, width: number, loop = false, lift = 0, band?: number) {
     const ring = band !== undefined
     // Superelliptic section with a deeper outside crown and a gentler
     // inside curve on the rings. The inner tangent stays at zero as the
@@ -33,9 +34,9 @@ export function jewelryDesign(source, roundness) {
     const half = width / 2,
       gauge = ring ? 1 : Math.min(1, width / pattern.gauge)
     const shoulder = ring ? 0.32 : 0.45
-    const exponent = 0.31 + (0.69 * roundness) / 100
-    const curve = x => Math.sign(x) * Math.pow(Math.abs(x), exponent)
-    const profile = []
+    const exponent = 0.31 + (0.69 * roundness!) / 100
+    const curve = (x: number) => Math.sign(x) * Math.pow(Math.abs(x), exponent)
+    const profile: [number, number, boolean][] = []
     for (let i = 0; i < 32; i++) {
       const a = (i * Math.PI) / 16
       const crown = i <= 16
@@ -44,13 +45,13 @@ export function jewelryDesign(source, roundness) {
     }
     const rows = profile.length,
       start = points.length
-    const normal = ([x, y], [u, v]) => {
+    const normal = ([x, y]: readonly number[], [u, v]: readonly number[]) => {
       const d = Math.hypot(u - x, v - y)
       return [(y - v) / d, (u - x) / d]
     }
-    function miter(i) {
+    function miter(i: number) {
       const p = path[i],
-        a = path.at(i - 1),
+        a = path.at(i - 1)!,
         b = path[(i + 1) % path.length]
       const n = normal(a, p),
         m = normal(p, b)
@@ -59,7 +60,7 @@ export function jewelryDesign(source, roundness) {
       const scale = 1 / Math.max(0.18, 1 + n[0] * m[0] + n[1] * m[1])
       return [(n[0] + m[0]) * scale, (n[1] + m[1]) * scale]
     }
-    const join = (a, b) => {
+    const join = (a: number, b: number) => {
       for (let k = 0; k < rows; k++) {
         const j = (k + 1) % rows
         faces.push(a + k, a + j, b + k, b + k, a + j, b + j)
@@ -76,7 +77,7 @@ export function jewelryDesign(source, roundness) {
         const t = s / steps,
           base = points.length
         for (const [l, h, crown] of profile) {
-          const coord = k => (a[k] + l * miters[i][k]) * (1 - t) + (b[k] + l * miters[j][k]) * t
+          const coord = (k: number) => (a[k] + l * miters[i][k]) * (1 - t) + (b[k] + l * miters[j][k]) * t
           const angle = coord(0) / R
           // Lightly planished faces and a rolled, uninterrupted rim.
           const ripple =

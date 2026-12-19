@@ -11,6 +11,5 @@ export function committedBody(ctx: Pick<DocumentSlice, 's'> & Pick<RuntimeSlice,
   if (s.engine !== 'epic' || s.look.clothing === false || model.baked || !s.wardrobe?.items?.length) return model
   const contacts = prepareContacts(s.wardrobe, undefined, model)
   if (!contacts.garments.length && !contacts.patches.length) return model
-  // @ts-expect-error clothing/contact.ts (B24) is untyped: its inferred garment loads are not GarmentLoad
   return createDynamics(ctx.runtime.root as EpicEngine, model).garments(model, s.dynamics, contacts)
 }

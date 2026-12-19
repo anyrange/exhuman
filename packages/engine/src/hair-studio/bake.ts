@@ -285,7 +285,14 @@ export async function bake(
   if (cut === 'custom') files['wig.bin'] = new Uint8Array(encodeAsset(asset!))
   if (type === 'motion') {
     files['guides.f32'] = new Uint8Array(
-      bakeMotion(studio.styled, s, studio.colliders, 90, studio.scalp, studio.contact).buffer,
+      bakeMotion(
+        studio.styled!,
+        s,
+        studio.colliders as Parameters<typeof bakeMotion>[2],
+        90,
+        studio.scalp,
+        studio.contact,
+      ).buffer,
     )
     recipe.clip = {frames: 90, fps: 30, layout: 'frame, guide, point, xyz'}
   }

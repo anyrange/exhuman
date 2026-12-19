@@ -27,6 +27,7 @@ import type {IndexArray, TypedArray, Vec3Buffer} from './geometry.ts'
 import type {EditorState, Groom, Look} from './state.ts'
 import type {Binder, Deform, ScalpRadius} from './B08.ts'
 import type {LockSessionStatus, PreparedLockBake} from './B15.ts'
+import type {ContactField, DetailUniforms, HairFibers, LockGroup, ScalpField} from './B13.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Epic grooms (`epic-grooms.ts`)
@@ -237,6 +238,7 @@ export interface WigFitSettings {
   drape?: number
   sweep?: number
   longLocks?: boolean
+  [key: string]: unknown
 }
 
 /** Decoded wig mesh asset (HAI1–HAI4). */
@@ -304,7 +306,7 @@ export interface StudioGroom extends Groom {
   strandChroma?: number
   rootOffsets?: number[]
   guideWidths?: number[]
-  lockGroups?: {guides: number[]; [key: string]: unknown}[]
+  lockGroups?: LockGroup[]
 }
 
 /** Look with optional headwear cover and body-editing flag. */
@@ -324,31 +326,12 @@ export interface StyledGroom {
   [key: string]: unknown
 }
 
-/** Generated follower fibers (`curves.ts` `children`). */
-export interface StrandFibers {
-  out: Float32Array
-  ids: Uint16Array
-  shade: Float32Array
-  widths?: Uint8Array | null
-  times?: Float32Array | null
-  inner?: Uint8Array | null
-  [key: string]: unknown
-}
+/** Generated follower fibers (`curves.ts` `children`): the B13 shape. */
+export type StrandFibers = HairFibers
 
-/** Spherical scalp distance field (`scalp-field.ts` `scalpField`). */
-export interface ScalpField {
-  data: Uint8Array
-  w: number
-  h: number
-  [key: string]: unknown
-}
-
-/** 3D body/garment signed-distance contact field (`contact.ts` `contactField`). */
-export interface ContactField {
-  data: Uint8Array
-  project(p: Float32Array, k: number, m: number): void
-  [key: string]: unknown
-}
+/** Spherical scalp distance field (`scalp-field.ts` `scalpField`) and the 3D body/garment
+ * signed-distance contact field (`contact.ts` `contactField`): the B13 shapes. */
+export type {ContactField, ScalpField}
 
 /** Base preset or custom groom data held by `hairStudio` and passed to `strands`. */
 export interface HairBase {
@@ -392,38 +375,39 @@ export interface StrandOrderHandle {
   subdivisions?: {choices: Uint16Array; spans: number}
 }
 
-/** Uniform bag of the strand `ShaderMaterial` (`render.ts`). */
-export type StrandUniforms = Record<string, IUniform<unknown>> & {
-  useTaper: IUniform<boolean>
-  offsetMode: IUniform<number>
-  offsets: IUniform<DataTexture>
-  slotMap: IUniform<DataTexture>
-  bodyField: IUniform<Data3DTexture>
-  fieldOrigin: IUniform<Vector3>
-  fieldSize: IUniform<Vector3>
-  skinRadius: IUniform<DataTexture>
-  skinOrigin: IUniform<Vector3>
-  viewportHeight: IUniform<number>
-  motion: IUniform<DataTexture>
-  tint: IUniform<Color>
-  accent: IUniform<Color>
-  finish: IUniform<Vector4>
-  sun: IUniform<Vector3>
-  power: IUniform<number>
-  spanIndices: IUniform<DataTexture>
-  moving: IUniform<boolean>
-  hairCover: IUniform<Vector4>
-  centers?: IUniform<DataTexture | null>
-  wide?: IUniform<boolean>
-  orderedSpans: IUniform<DataTexture>
-  fiberInfo: IUniform<DataTexture>
-  rootDye: IUniform<Color>
-  rootFeather: IUniform<number>
-  shadowDepth: IUniform<number>
-  tipFullness: IUniform<number>
-  rootFade: IUniform<number>
-  chromaResponse: IUniform<Vector2>
-}
+/** Uniform bag of the strand `ShaderMaterial` (`render.ts`), with `detailUniforms()` merged in. */
+export type StrandUniforms = DetailUniforms &
+  Record<string, IUniform<unknown>> & {
+    useTaper: IUniform<boolean>
+    offsetMode: IUniform<number>
+    offsets: IUniform<DataTexture>
+    slotMap: IUniform<DataTexture>
+    bodyField: IUniform<Data3DTexture>
+    fieldOrigin: IUniform<Vector3>
+    fieldSize: IUniform<Vector3>
+    skinRadius: IUniform<DataTexture>
+    skinOrigin: IUniform<Vector3>
+    viewportHeight: IUniform<number>
+    motion: IUniform<DataTexture>
+    tint: IUniform<Color>
+    accent: IUniform<Color>
+    finish: IUniform<Vector4>
+    sun: IUniform<Vector3>
+    power: IUniform<number>
+    spanIndices: IUniform<DataTexture>
+    moving: IUniform<boolean>
+    hairCover: IUniform<Vector4>
+    centers?: IUniform<DataTexture | null>
+    wide?: IUniform<boolean>
+    orderedSpans: IUniform<DataTexture>
+    fiberInfo: IUniform<DataTexture>
+    rootDye: IUniform<Color>
+    rootFeather: IUniform<number>
+    shadowDepth: IUniform<number>
+    tipFullness: IUniform<number>
+    rootFade: IUniform<number>
+    chromaResponse: IUniform<Vector2>
+  }
 
 /** Motion preview sample passed to `prepareOrder`. */
 export interface OrderSample {

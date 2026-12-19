@@ -105,7 +105,7 @@ export function createCouture(body: CoutureBody, item: GarmentItem, identity: ()
       }
     }
     cut = cutCouture(body, ref, item)
-    clearance = surfaceClearance(cut.bindings.length)
+    clearance = surfaceClearance(cut.bindings.length) as unknown as SurfaceClearance
     if (item.type === 'suntunic') {
       const indices: number[] = []
       for (const g of cut.groups)
@@ -116,7 +116,17 @@ export function createCouture(body: CoutureBody, item: GarmentItem, identity: ()
     }
     // Solve underlayers before any wrap that rests on them.
     const ordered = cut.sheets.slice().sort((a, b) => Number(!!a.wrap) - Number(!!b.wrap))
-    sheets.splice(0, sheets.length, ...ordered.map(s => clothSheet(cut, s)))
+    sheets.splice(
+      0,
+      sheets.length,
+      ...ordered.map(
+        s =>
+          clothSheet(
+            cut as unknown as Parameters<typeof clothSheet>[0],
+            s as Parameters<typeof clothSheet>[1],
+          ) as unknown as ClothSheetSolve,
+      ),
+    )
     const g = new BufferGeometry()
     positions = new Float32Array(cut.positions.length)
     if (cloth) cloth.positions = positions

@@ -262,7 +262,9 @@ export function createTailored(
     const initial = prepared?.(body, model, frame, item)
     prepared = null
     ref = initial?.ref ?? fittingPose(body, model)
-    const next = initial?.cut ?? cutPanels(body, ref, item, cuts[item.type])
+    const next =
+      initial?.cut ??
+      cutPanels(body, ref as Parameters<typeof cutPanels>[1], item, cuts[item.type] as Parameters<typeof cutPanels>[3])
     const geo = new BufferGeometry<Record<string, BufferAttribute>>()
     const materials = next.groups.map(({name, start, count}, i) => {
       geo.addGroup(start, count, i)
@@ -278,7 +280,15 @@ export function createTailored(
     cutId = cutKey(model.restPositions, cut, item.type, fit)
     if (body.dynamicPreview && item.drape) legacyFit = fullFitKey(model.restPositions)
     original = applied = delta = null
-    collar = item.type === 'sweater' ? bindSweaterCollar(body, ref, item, cut) : null
+    collar =
+      item.type === 'sweater'
+        ? bindSweaterCollar(
+            body,
+            ref as unknown as Parameters<typeof bindSweaterCollar>[1],
+            item,
+            cut as unknown as Parameters<typeof bindSweaterCollar>[3],
+          )
+        : null
     positions = cut.positions.slice()
     contacts = initial?.contacts ?? (!still && !body.dynamicPreview ? new Float32Array(positions.length) : null)
     previewPositions = previewNormals = null
@@ -412,7 +422,7 @@ export function createTailored(
           ? drape
           : null
       if (usesPulloverGrid(item.type)) mesh.userData.preSettled = !!current
-    } else current = still.choose(drape, settings, rotations, base.length, rest)
+    } else current = still.choose(drape, settings, rotations, base.length, rest) as DrapeRecord | null
     let moved = !last || current !== applied,
       same = true
     if (current !== applied) {

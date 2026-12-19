@@ -1,4 +1,5 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
+import type {LibrarySession, NightDesign} from '../types/B24.ts'
+import type {GarmentItem} from '../types/state.ts'
 import {bodyColliders} from './cloth-contact.ts'
 import {nightDesigns} from './night.ts'
 import {cutPanels, project} from './stretch-fit.ts'
@@ -6,12 +7,12 @@ import {bind} from './tailored-bind.ts'
 
 // Only the construction settings belong in the worker. Dye, textures,
 // damage, authored drapes and item identity stay with the live garment.
-export function libraryPattern(item) {
+export function libraryPattern(item: Pick<GarmentItem, 'type' | 'regions'>) {
   const regions = Object.fromEntries(Object.entries(item.regions).map(([name, r]) => [name, {fit: {...r.fit}}]))
   return {type: item.type, regions}
 }
 
-export function equalBuffer(a, b) {
+export function equalBuffer(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
   if (a.length !== b.length) return false
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
   return true
@@ -19,8 +20,12 @@ export function equalBuffer(a, b) {
 
 // Match the first, unbaked update of a tailored layer. A worker reuses
 // both collider trees for the duration of the same fitting session.
-export function fitLibraryPiece({body, ref, frame, support}, item, stretch) {
-  const design = nightDesigns[item.type]
+export function fitLibraryPiece(
+  {body, ref, frame, support}: LibrarySession,
+  item: Pick<GarmentItem, 'type' | 'regions'>,
+  stretch: boolean,
+) {
+  const design = (nightDesigns as unknown as Record<string, NightDesign>)[item.type]
   const cut = cutPanels(body, ref, item)
   const base = cut.positions.slice()
   const contacts = stretch ? new Float32Array(base.length) : null

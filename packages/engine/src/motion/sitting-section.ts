@@ -51,8 +51,7 @@ export async function sittingSection(input: SectionInput) {
     const pose = actor.pose(time, reset)
     const tools = cached
       ? null
-      : // @ts-expect-error clothing/contact.ts (B24) is untyped: its layer lookup default takes no id
-        {...state.controls, ...prepareContacts({items}, layerFor, model), cuff, contactTime: time * 1000}
+      : {...state.controls, ...prepareContacts({items}, layerFor, model), cuff, contactTime: time * 1000}
     // The captured feet already contain their own support and pressure.
     // The standing stance pass would put them back on the floor.
     if (reset) sim.reset()
@@ -68,7 +67,6 @@ export async function sittingSection(input: SectionInput) {
     for (const item of garments) {
       let g = instances.get(item.id)
       if (!g) {
-        // @ts-expect-error clothing/layers.ts (B24) is untyped: refresh and prepared have no defaults
         g = createLayer(body, item, frame, layers.length, () => model)
         instances.set(item.id, g)
       }

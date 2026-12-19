@@ -22,7 +22,9 @@ export function wardrobeVersion(items: readonly WardrobeVersionItem[]): 1 | 2 {
   return 1
 }
 
-const chartRegions: string[] = damageRegions({type: 'stocking'}).filter((key: string) => key !== 'whole')
+const chartRegions: string[] = damageRegions({type: 'stocking'} as Parameters<typeof damageRegions>[0]).filter(
+  (key: string) => key !== 'whole',
+)
 function vector(v: unknown): number[] {
   if (!Array.isArray(v) || v.length !== 3) throw Error('Invalid damage anchor.')
   for (let i = 0; i < 3; i++) if (!Number.isFinite(v[i]) || Math.abs(v[i]) > 10) throw Error('Invalid damage anchor.')

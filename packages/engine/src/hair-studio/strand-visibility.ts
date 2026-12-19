@@ -1,13 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 // Visibility is measured in the fitted hair frame. The grid covers the
 // entire groom, independent of pan, output resolution and temporal jitter.
 // Use a fixed portrait scale for the error bounds and store bends in metres.
 import {pixelsPerMetre} from './strand-budget.ts'
+import type {DensityGrid, OccluderBody, ProjectedStrands, ScalpField} from '../types/B13.ts'
 const {abs, min, max, sqrt, ceil, floor} = Math
 
 // The first two axes span the image plane. A roll about the viewing axis
 // cannot expose any new hair. Prefer the head's local up except at a pole.
-export function viewAxes([x, y, z]) {
+export function viewAxes([x, y, z]: Iterable<number>): number[] {
   const length = sqrt(x * x + z * z)
   const u = length > 1e-6 ? z / length : 1,
     v = length > 1e-6 ? -x / length : 0
@@ -17,7 +17,13 @@ export function viewAxes([x, y, z]) {
 // Rasterize only the opaque body. A layer of clothing can move or disappear
 // independently of the current hairstyle. Require all four corners of a
 // grid cell to occlude a sample, leaving a small guard band at the hairline.
-function rasterBody({positions, index}, axes, step, half, depth) {
+function rasterBody(
+  {positions, index}: OccluderBody,
+  axes: number[],
+  step: number,
+  half: number,
+  depth: Float32Array,
+): void {
   const side = half * 2
   const [ux, uy, uz, vx, vy, vz, wx, wy, wz] = axes
   const xyz = new Float32Array(positions.length)
@@ -59,7 +65,7 @@ function rasterBody({positions, index}, axes, step, half, depth) {
 
 // Sort sample indices rather than encoded draw spans. Endpoints at the
 // tips have no successor, so exclude those from the counting sort.
-function frontToBack({starts, z}) {
+function frontToBack({starts, z}: Pick<ProjectedStrands, 'starts' | 'z'>): Uint32Array {
   const count = new Uint32Array(8192),
     bin = new Uint16Array(z.length)
   for (let i = 1; i < starts.length; i++)
@@ -83,7 +89,12 @@ function frontToBack({starts, z}) {
 // A deposited section contributes proportional to projected length and
 // physical diameter. Thin isolated hairs should survive even when their
 // midpoint is hidden, so keep a mix of mean and peak transmission.
-export function visibility(samples, body, axes, grid = 1.3) {
+export function visibility(
+  samples: ProjectedStrands,
+  body: OccluderBody | null | undefined,
+  axes: number[],
+  grid = 1.3,
+): Float32Array {
   const {x, y, z, width, extent} = samples
   const half = min(1024, ceil(extent / grid) + 2),
     side = half * 2
@@ -147,7 +158,11 @@ export function visibility(samples, body, axes, grid = 1.3) {
 // existing fitted extinction volume to estimate visibility from all 26
 // lattice directions. Each sweep carries transmission from the previous
 // voxel. Empty boundary cells face open air, never the opposite edge.
-export function angularVisibility(samples, grid, scalp) {
+export function angularVisibility(
+  samples: ProjectedStrands,
+  grid: DensityGrid,
+  scalp: Pick<ScalpField, 'project'> | null | undefined,
+): Float32Array {
   const {w, h, l, ox, oy, oz, scale, bytes} = grid,
     plane = w * h,
     n = plane * l

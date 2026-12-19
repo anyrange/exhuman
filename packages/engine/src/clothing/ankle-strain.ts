@@ -1,4 +1,4 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
+import type {AnkleShell} from '../types/B23.ts'
 import {Vector3} from 'three'
 import {clamp} from '../math/mesh.ts'
 
@@ -6,13 +6,16 @@ import {clamp} from '../math/mesh.ts'
 // hoop direction: a widening ankle can still shorten the fabric at the front.
 // Cache one unit tangent per triangle in barycentric coordinates, so a rigid
 // rotation costs nothing and cannot create folds.
-export function ankleStrain({ref, restFaces, baseVertex, attrs, wrap, geometry}, base) {
+export function ankleStrain(
+  {ref, restFaces, baseVertex, attrs, wrap, geometry}: AnkleShell,
+  base: ArrayLike<number>,
+): (stretch: number) => void {
   const ab = new Vector3(),
     ac = new Vector3(),
     a = new Vector3(),
     t = new Vector3()
-  const faces = [],
-    vertices = new Set()
+  const faces: {i: number; b: number; c: number; u: number; v: number; weight: number}[] = [],
+    vertices = new Set<number>()
   for (let j = 0; j < restFaces.length; j += 3) {
     const i = baseVertex[restFaces[j]]
     if (ref[3 * i + 1] < 0.041 || ref[3 * i + 1] > 0.159 || ref[3 * i + 2] < -0.042) continue
@@ -41,7 +44,7 @@ export function ankleStrain({ref, restFaces, baseVertex, attrs, wrap, geometry},
   geometry.userData.waleIndices = Uint32Array.from(vertices).sort()
   const {position, damage, waleStrain} = attrs
   const mass = new Float32Array(baseVertex.length)
-  return stretch => {
+  return (stretch: number) => {
     for (const id of ids) mass[id] = waleStrain[id] = 0
     for (const {i, b, c, u, v, weight} of faces) {
       if (damage[i] + damage[b] + damage[c] > 2.4) continue

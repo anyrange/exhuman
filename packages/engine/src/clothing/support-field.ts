@@ -1,12 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 // An open hanging panel must see the outside of the whole undergarment.
 // Closest-triangle projection alone can put it *inside* layered hems or
 // between pleats. Form a one-sided contact surface in the support frame.
 // The constraint is unilateral: the sheet is free to separate anywhere.
+import type {SupportLayer, SupportSpine} from '../types/B23.ts'
 import {Matrix4, Vector3} from 'three'
 const {min, max, floor, sqrt} = Math
 
-export function supportField(direction) {
+export function supportField(direction: [x: number, y: number, z: number]) {
   const outward = new Vector3(...direction).normalize()
   const across = new Vector3().crossVectors(outward, new Vector3(0, 1, 0)).normalize()
   const up = new Vector3().crossVectors(across, outward)
@@ -21,9 +21,9 @@ export function supportField(direction) {
   // steps. Cache the skin separately so a moving skirt only needs to
   // redraw the outer layer. The pose solver may reuse all its buffers.
   const skin = new Float32Array(map.length),
-    snapshots = []
+    snapshots: {p: Float32Array; margin: number | undefined}[] = []
   const previous = new Matrix4()
-  function changed(slot, p, margin) {
+  function changed(slot: number, p: Float32Array, margin: number | undefined) {
     let snapshot = snapshots[slot]
     if (snapshot?.p.length !== p.length) {
       snapshots[slot] = {p: p.slice(), margin}
@@ -42,10 +42,10 @@ export function supportField(direction) {
   const ox = width / 2,
     oy = height - 42
   const e = inverse.elements
-  const X = (x, y, z) => (x * e[0] + y * e[4] + z * e[8] + e[12]) / pitch + ox
-  const Y = (x, y, z) => (x * e[1] + y * e[5] + z * e[9] + e[13]) / pitch + oy
-  const Z = (x, y, z) => x * e[2] + y * e[6] + z * e[10] + e[14]
-  function add(p, margin) {
+  const X = (x: number, y: number, z: number) => (x * e[0] + y * e[4] + z * e[8] + e[12]) / pitch + ox
+  const Y = (x: number, y: number, z: number) => (x * e[1] + y * e[5] + z * e[9] + e[13]) / pitch + oy
+  const Z = (x: number, y: number, z: number) => x * e[2] + y * e[6] + z * e[10] + e[14]
+  function add(p: Float32Array, margin: number) {
     for (let k = 0; k < p.length; k += 3) {
       const x = p[k],
         y = p[k + 1],
@@ -65,7 +65,7 @@ export function supportField(direction) {
       }
     }
   }
-  function fit(spine, body, layers, thickness) {
+  function fit(spine: SupportSpine, body: {positions: Float32Array}, layers: SupportLayer[], thickness: number) {
     pose.makeRotationFromQuaternion(spine.q).multiply(basis).setPosition(spine.p)
     const redraw = changed(0, body.positions, thickness) || !previous.equals(pose)
     let n = 1,
@@ -90,7 +90,7 @@ export function supportField(direction) {
     for (let k = width + 1; k < map.length; k++) map[k] = max(map[k], map[k - width] - fall, map[k - 1] - fall)
     for (let k = map.length - width - 2; k >= 0; k--) map[k] = max(map[k], map[k + width] - fall, map[k + 1] - fall)
   }
-  function resolve(p, prev, from, friction) {
+  function resolve(p: Float32Array, prev: Float32Array, from: number, friction: number) {
     for (let i = from; i < p.length; i += 3) {
       const x = p[i],
         y = p[i + 1],

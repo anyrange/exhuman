@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 export const shawlCourses = 12
 
 // A single rectangular shawl. Each station runs across the fabric from
@@ -508,14 +507,14 @@ const sleeveEdge = [
 ]
 const boundEdge = passes.map(q => q[8])
 const {exp, abs, sin, cos, max, min} = Math
-const bell = t => exp(-t * t)
-function ramp(x) {
+const bell = (t: number) => exp(-t * t)
+function ramp(x: number) {
   const t = max(0, min(1, x))
   return t * t * (3 - 2 * t)
 }
 // Catmull-Rom between guide courses. The four surrounding stations are
 // interpolated at the same fabric coordinate, even across a fold.
-function spline(points, t) {
+function spline(points: readonly (readonly number[])[], t: number) {
   const n = points.length - 1,
     i = min(n - 1, Math.floor(t)),
     v = t - i
@@ -525,12 +524,12 @@ function spline(points, t) {
     d = points[min(n, i + 2)]
   return b.map((x, k) => x + (c[k] - x) * ramp(v) + 0.5 * v * (1 - v) * ((1 - v) * (c[k] - a[k]) - v * (d[k] - x)))
 }
-export function drapeShawl(profile, height) {
+export function drapeShawl(profile: (x: number, y: number) => number, height: number) {
   const edge = (height - 50) * 0.19
   const end = passes.length - 1
-  function sample(t, v) {
+  function sample(t: number, v: number) {
     const f = Math.floor(t),
-      p = []
+      p: number[][] = []
     for (let i = f - 1; i <= f + 2; i++) p.push(spline(passes[max(0, min(i, end))], v * 8))
     let [x, y, z] = spline(p, 1 + t - f)
     const crown = ramp(t - 2) * ramp(10 - t),
@@ -924,7 +923,7 @@ export function drapeShawl(profile, height) {
     x -= underArm * 9
     return [x, y, z]
   }
-  function shade(t, v) {
+  function shade(t: number, v: number) {
     const under = ramp(t - 25) * ramp(35 - t)
     if (t < 1.8) return ramp(1.8 - t) * ramp(v * 4) * (0.42 + 0.24 * cos(15 * t + 3 * v))
     const cheek = bell((t - 26.1 - v * 1.37) / 0.46) * ramp(v * 6) * ramp((0.77 - v) * 4)
@@ -1029,8 +1028,8 @@ export function drapeShawl(profile, height) {
   }
   // Overlap the dye zones so changing the colour of the face turn
   // never draws a rectangular patch on the otherwise continuous cloth.
-  const faceDye = (t, v) => ramp((t - 22) / 5) * ramp((38 - t) / 4) * ramp((0.8 - v) / 0.34)
-  const brocade = (t, v) =>
+  const faceDye = (t: number, v: number) => ramp((t - 22) / 5) * ramp((38 - t) / 4) * ramp((0.8 - v) / 0.34)
+  const brocade = (t: number, v: number) =>
     ramp((v - 0.59) / 0.26) *
       (0.073 * bell((t - 33.61 + 0.37 * (1 - v)) / 0.128) +
         0.173 * bell((t - 35.06) / 0.1) +
@@ -1050,15 +1049,15 @@ export function drapeShawl(profile, height) {
 // straight grain lines on the flat cloth, allocating each interval by
 // the longest span across the neutral guide. The shorter, inside paths
 // gather into that allowance. Never re-cut against the posed body.
-const layouts = new Map()
-export function longWrapLayout(w, h) {
+const layouts = new Map<string, {u: Float64Array; v: Float64Array}>()
+export function longWrapLayout(w: number, h: number) {
   const key = w + 'x' + h
-  if (layouts.has(key)) return layouts.get(key)
+  if (layouts.has(key)) return layouts.get(key)!
   const {sample, end} = drapeShawl(() => 0, 50)
   const u = new Float64Array(w + 1),
     v = new Float64Array(h + 1)
-  const prev = []
-  const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  const prev: number[][] = []
+  const distance = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   for (let j = 0; j <= h; j++)
     for (let i = 0; i <= w; i++) {
       const p = sample((end * i) / w, j / h)
@@ -1069,9 +1068,9 @@ export function longWrapLayout(w, h) {
   for (const [grain, length] of [
     [u, 4.4],
     [v, 0.9],
-  ]) {
+  ] as [Float64Array, number][]) {
     for (let i = 1; i < grain.length; i++) grain[i] += grain[i - 1]
-    const ratio = length / grain.at(-1)
+    const ratio = length / grain.at(-1)!
     for (let i = 1; i < grain.length; i++) grain[i] *= ratio
   }
   const result = {u, v}

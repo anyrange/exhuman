@@ -1,13 +1,27 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {scalpOrigin} from './scalp-field.ts'
 import {N} from './curves.ts'
+import type {
+  AngularVelocity,
+  Collider,
+  ContactField,
+  DynamicsSettings,
+  ScalpField,
+  StrandSolver,
+  StyledGuides,
+} from '../types/B13.ts'
 export const dt = 1 / 120
 const {sqrt, max, min, sin, abs} = Math
 const noInertia = [0, 0, 0]
 
 // Distance constraints use XPBD compliance. The weaker, longer constraints
 // resist bending while a local rest target preserves the artist's silhouette.
-export function simulate(styled, settings, colliders = [], scalp, contact) {
+export function simulate(
+  styled: Pick<StyledGuides, 'out' | 'holds'>,
+  settings: DynamicsSettings,
+  colliders: Collider[] = [],
+  scalp?: ScalpField | null,
+  contact?: ContactField | null,
+): StrandSolver {
   const {out: rest, holds} = styled
   const p = rest.slice(),
     prev = p.slice(),
@@ -39,7 +53,7 @@ export function simulate(styled, settings, colliders = [], scalp, contact) {
     }
     return {span, len, lambda}
   })
-  function step(time, shake = 0, inertia = noInertia, angular) {
+  function step(time: number, shake = 0, inertia: ArrayLike<number> = noInertia, angular?: AngularVelocity): void {
     const stiffness = settings.stiffness * 0.01,
       wind = settings.wind * 0.01,
       drag = 1 - settings.damping * (angular ? 0.0035 : 0.006)
@@ -147,8 +161,15 @@ export function simulate(styled, settings, colliders = [], scalp, contact) {
   return {step, p, delta}
 }
 
-export const shakeForce = t => (t < 1.65 ? sin(12 * t) * sin((Math.PI * t) / 1.65) * 29 : 0)
-export function bakeMotion(styled, s, colliders, frames = 90, scalp, contact) {
+export const shakeForce = (t: number): number => (t < 1.65 ? sin(12 * t) * sin((Math.PI * t) / 1.65) * 29 : 0)
+export function bakeMotion(
+  styled: Pick<StyledGuides, 'out' | 'holds'>,
+  s: DynamicsSettings,
+  colliders: Collider[],
+  frames = 90,
+  scalp?: ScalpField | null,
+  contact?: ContactField | null,
+): Float32Array {
   const solver = simulate(styled, s, colliders, scalp, contact),
     out = new Float32Array(frames * styled.out.length)
   for (let frame = 0; frame < frames; frame++) {

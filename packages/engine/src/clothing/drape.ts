@@ -1,23 +1,33 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {bodySurface} from '../head/body-surface.ts'
 import {isPullover} from './definitions.ts'
 import {requestBake} from './bake-request.ts'
+import type {SavedDrape} from '../types/B24.ts'
+import type {GarmentItem} from '../types/state.ts'
 
 // A bake is a displacement field over the authored cut. Keep it separate from
 // live pins and material edits. Re-baking always starts from the original fit.
 const seed = 2166136261
 const scale = 100000 // 0.01 mm
-function hash(values, factor = 1, h = seed) {
+function hash(values: ArrayLike<number>, factor = 1, h = seed) {
   for (let i = 0; i < values.length; i++) h = Math.imul(h ^ Math.round(values[i] * factor), 16777619)
   return (h >>> 0).toString(16).padStart(8, '0')
 }
-export const fullFitKey = rest => hash(rest, 10000)
-export function fitKey(rest, body, item) {
+export const fullFitKey = (rest: ArrayLike<number>) => hash(rest, 10000)
+export function fitKey(
+  rest: Float32Array,
+  body: {engine?: string; anchor?: ArrayLike<number> | null},
+  item: Pick<GarmentItem, 'type'>,
+) {
   // Headwear and imported patterns can depend on the portrait itself.
   const anchor = body.engine === 'epic' && !['custom', 'glasses', 'beanie'].includes(item.type) ? body.anchor : null
   return hash(bodySurface(rest, anchor, item.type !== 'skirt'), 10000)
 }
-export function cutKey(rest, cut, type, fit = fullFitKey(rest)) {
+export function cutKey(
+  rest: Float32Array,
+  cut: {indices: ArrayLike<number>; positions: ArrayLike<number>; lap?: unknown},
+  type: string | undefined,
+  fit = fullFitKey(rest),
+) {
   // The sweater front can be recut without changing a single index.
   // Keep old offsets suspended and leave other garments' keys intact.
   // The neutral pleat layout supersedes the pre-swept hem. Salt its
@@ -25,20 +35,30 @@ export function cutKey(rest, cut, type, fit = fullFitKey(rest)) {
   // Seated and standing pleats have the same indices, but their displacements
   // are defined in different rest frames. Never carry a drape across them.
   const topology = hash(cut.indices, 1, cut.lap ? seed + 2 : type === 'pleated' ? seed + 1 : seed)
-  return fit + (isPullover(type) ? hash(cut.positions, 10000, parseInt(topology, 16)) : topology)
+  return fit + (isPullover(type as string) ? hash(cut.positions, 10000, parseInt(topology, 16)) : topology)
 }
-export function drapeKey(cutId, item, pattern = item.pattern, bands) {
+export function drapeKey(
+  cutId: string,
+  item: Pick<GarmentItem, 'type' | 'regions' | 'pattern'>,
+  pattern: unknown = item.pattern,
+  bands?: unknown,
+) {
   const settings = Object.values(item.regions).map(r => [r.fit, r.physical])
-  const inputs = [item.type, settings]
+  const inputs: unknown[] = [item.type, settings]
   if (item.type === 'sweater') inputs.push('foldover-1')
-  if (pattern?.pleats) inputs.push('pressed-pleats-1')
+  if ((pattern as {pleats?: unknown} | null | undefined)?.pleats) inputs.push('pressed-pleats-1')
   if (pattern) inputs.push(pattern)
-  if (bands?.length) inputs.push(bands)
+  if ((bands as unknown[] | null | undefined)?.length) inputs.push(bands)
   return cutId + hash(new TextEncoder().encode(JSON.stringify(inputs)))
 }
 
-export function normalizeDrape(record) {
-  const {version, key, rotations, offsets} = record ?? {}
+export function normalizeDrape(record: unknown): SavedDrape {
+  const {version, key, rotations, offsets} = (record ?? {}) as {
+    version?: unknown
+    key?: unknown
+    rotations?: unknown
+    offsets?: unknown
+  }
   if (
     version !== 1 ||
     typeof key !== 'string' ||
@@ -57,7 +77,10 @@ export function normalizeDrape(record) {
     throw Error('Invalid garment bake.')
   return {version, key, rotations: rotations.slice(), offsets}
 }
-export function packDrape({key, base, rotations}, positions) {
+export function packDrape(
+  {key, base, rotations}: {key: string; base: ArrayLike<number>; rotations: ArrayLike<number>},
+  positions: unknown,
+) {
   if (!Array.isArray(positions) || positions.length !== base.length)
     throw Error('NeDO returned a different garment mesh.')
   const bytes = new Uint8Array(base.length * 2),
@@ -72,7 +95,7 @@ export function packDrape({key, base, rotations}, positions) {
   for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
   return normalizeDrape({version: 1, key, rotations: Array.from(rotations), offsets: btoa(binary)})
 }
-export function readDrape(record) {
+export function readDrape(record: Pick<SavedDrape, 'offsets'>) {
   const data = atob(record.offsets),
     delta = new Float32Array(data.length / 2)
   for (let i = 0; i < delta.length; i++) {
@@ -83,7 +106,13 @@ export function readDrape(record) {
   return delta
 }
 
-export function solveDrape(input, signal, progress, rebuild = false, interactive = true) {
+export function solveDrape(
+  input: {positions: ArrayLike<number>},
+  signal: AbortSignal | undefined,
+  progress: ((value: number) => void) | undefined,
+  rebuild = false,
+  interactive = true,
+) {
   return requestBake(
     '/api/clothing/bake',
     input,

@@ -1,4 +1,15 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
+import type {Intersection} from 'three'
+import type {
+  CollisionPose,
+  ContactTree,
+  DrapeRecord,
+  LooseBody,
+  LooseCloth,
+  LooseFrame,
+  LooseOptions,
+  PatternLayout,
+} from '../types/B23.ts'
+import type {GarmentItem} from '../types/state.ts'
 import {clearLap} from './seated-pleats.ts'
 import {restFit} from './rest-fit.ts'
 import {
@@ -23,10 +34,13 @@ import {createGarmentMaterial, updateGarmentMaterial} from './shader.ts'
 // The pose and dynamics engines overwrite the same position buffers. A frame
 // object or position-array identity is not a reliable signal for BVH refits.
 // Share one snapshot and collider across all garments on the same body.
-const poses = new WeakMap()
-function collisionPose(body, frame) {
+const poses = new WeakMap<LooseBody, CollisionPose>()
+function collisionPose(body: LooseBody, frame: LooseFrame) {
   if (body.dynamicPreview) return {colliders: [], version: 0}
-  const {positions, triangles = body.triangles} = frame.refinement ?? frame
+  const {positions, triangles = body.triangles} = (frame.refinement ?? frame) as {
+    positions: Float32Array
+    triangles?: ArrayLike<number>
+  }
   let pose = poses.get(body)
   if (!pose || pose.triangles !== triangles || pose.positions.length !== positions.length) {
     pose = {positions: positions.slice(), triangles, version: 0}
@@ -43,7 +57,7 @@ function collisionPose(body, frame) {
 }
 
 // The editor holds a surface and constraints. All pattern physics runs in NeDO.
-export function patternSurface(layout, item) {
+export function patternSurface(layout: PatternLayout, item: GarmentItem): LooseCloth {
   const n = layout.positions.length / 3
   const pinned = new Uint8Array(n)
   for (const i of layout.pins) pinned[i] = 1
@@ -60,10 +74,15 @@ export function patternSurface(layout, item) {
 }
 
 // Measure the displayed solution. Never integrate an alternate trajectory.
-export function measurePattern(cloth, rest, tree) {
+export function measurePattern(
+  cloth: Pick<LooseCloth, 'positions' | 'indices' | 'strain' | 'contact'>,
+  rest: ArrayLike<number>,
+  tree: ContactTree | null | undefined,
+): void {
   const {positions: p, indices: t, strain, contact} = cloth
   strain.fill(0)
-  const length = (a, i, j) => Math.hypot(a[i] - a[j], a[i + 1] - a[j + 1], a[i + 2] - a[j + 2])
+  const length = (a: ArrayLike<number>, i: number, j: number) =>
+    Math.hypot(a[i] - a[j], a[i + 1] - a[j + 1], a[i + 2] - a[j + 2])
   for (let k = 0; k < t.length; k += 3)
     for (let h = 0; h < 3; h++) {
       const a = t[k + h],
@@ -84,9 +103,9 @@ export function measurePattern(cloth, rest, tree) {
 
 // Draw only the selected panel's open edges. The line belongs to the editor
 // and must not intercept a pick or alter the garment's exported material.
-function panelTrim(mesh, group, topology) {
+function panelTrim(mesh: Mesh, group: {start: number; count: number}, topology: ArrayLike<number>) {
   const {position, normal} = mesh.geometry.attributes
-  const border = new Map()
+  const border = new Map<number, number[]>()
   for (let i = group.start; i < group.start + group.count; i += 3) {
     for (let j = 0; j < 3; j++) {
       const a = topology[i + j],
@@ -127,7 +146,7 @@ function panelTrim(mesh, group, topology) {
   }
 }
 
-function surface(pattern, cloth, item, refresh) {
+function surface(pattern: PatternLayout, cloth: LooseCloth, item: GarmentItem, refresh: (() => void) | undefined) {
   const geo = new BufferGeometry()
   const display = displayMesh(cloth, pattern)
   const {indices, uv, attrs: attributes} = display
@@ -151,8 +170,8 @@ function surface(pattern, cloth, item, refresh) {
   const mesh = new Mesh(geo, materials)
   mesh.castShadow = mesh.receiveShadow = true
   mesh.name = item.name
-  let trim, selected
-  function dress(item, diagnostic, highlight) {
+  let trim: ReturnType<typeof panelTrim> | null | undefined, selected: string | null | undefined
+  function dress(item: GarmentItem, diagnostic: string, highlight: string | null) {
     mesh.name = item.name
     if (selected !== highlight) {
       selected = highlight
@@ -167,7 +186,7 @@ function surface(pattern, cloth, item, refresh) {
       updateGarmentMaterial(materials[i], entry.material, {region, type: item.type, diagnostic})
     }
   }
-  function sync(tree, layers) {
+  function sync(tree?: ContactTree | null, layers?: LooseCloth[]) {
     display.sync(tree, layers)
     normals(attributes.position, indices, attributes.normal)
     trim?.sync()
@@ -184,38 +203,48 @@ function surface(pattern, cloth, item, refresh) {
   return {mesh, sync, dress, dispose}
 }
 
-export function createLoose(body, item, frame, {refresh, layer = 0, identity} = {}) {
+export function createLoose(
+  body: LooseBody,
+  item: GarmentItem,
+  frame: LooseFrame,
+  {refresh, layer = 0, identity}: LooseOptions = {},
+) {
   const group = new Group()
   const waist = createWaistContact(body)
-  const pins = new Map()
-  let pattern,
-    cloth,
-    draw,
-    anchors,
-    rest,
-    cut,
-    physical,
-    pose,
-    version,
+  const pins = new Map<number, ArrayLike<number>>()
+  let pattern!: PatternLayout,
+    cloth!: LooseCloth,
+    draw!: ReturnType<typeof surface>,
+    anchors!: Float32Array,
+    rest!: ArrayLike<number>,
+    cut: string | undefined,
+    physical: unknown,
+    pose!: ReturnType<typeof collisionPose>,
+    version!: number,
     disposed = false
-  let cutId,
-    design,
-    bands,
-    applied,
-    delta,
+  let cutId!: string,
+    design: unknown,
+    bands: unknown,
+    applied: DrapeRecord | null | undefined,
+    delta: ArrayLike<number> | null | undefined,
     awake = 0,
-    held = null,
+    held: {index: number; xyz: ArrayLike<number>} | null = null,
     dirty = false,
-    lastLayers = [],
+    lastLayers: LooseCloth[] = [],
     overlay = '',
-    highlight = null
+    highlight: string | null = null
   const shapeKey = () => JSON.stringify([item.pattern, item.regions.whole.fit, layer, !!frame.seated])
   function wake() {
     awake = 0.9
     dirty = true
   }
-  function build(key, fit = fitKey(frame.restPositions, body, item)) {
-    const layout = meshPattern(item.pattern, {body, frame: body.dynamicPreview ? identity() : frame, item, layer})
+  function build(key: string, fit = fitKey(frame.restPositions, body, item)) {
+    const layout = meshPattern(item.pattern as Parameters<typeof meshPattern>[0], {
+      body,
+      frame: body.dynamicPreview ? identity!() : frame,
+      item,
+      layer,
+    }) as unknown as PatternLayout
     const next = patternSurface(layout, item)
     const view = surface(layout, next, item, refresh)
     draw?.dispose()
@@ -238,7 +267,15 @@ export function createLoose(body, item, frame, {refresh, layer = 0, identity} = 
     wake()
   }
 
-  function update(nextFrame, nextItem, dt, diagnostic = '', layers = lastLayers, selection = null, contacts = bands) {
+  function update(
+    nextFrame: LooseFrame,
+    nextItem: GarmentItem,
+    dt: number,
+    diagnostic = '',
+    layers = lastLayers,
+    selection: string | null = null,
+    contacts = bands,
+  ) {
     if (disposed) return
     frame = nextFrame
     item = nextItem
@@ -266,7 +303,7 @@ export function createLoose(body, item, frame, {refresh, layer = 0, identity} = 
     const settings = body.dynamicPreview ? null : drapeKey(cutId, item, design, bands)
     const record = body.dynamicPreview
       ? null
-      : still.choose(item.drape, settings, frame.rotations, anchors.length, rest)
+      : still.choose(item.drape as DrapeRecord | null | undefined, settings!, frame.rotations, anchors.length, rest)
     if (record !== applied) {
       applied = record
       delta = record ? readDrape(record) : null
@@ -291,8 +328,8 @@ export function createLoose(body, item, frame, {refresh, layer = 0, identity} = 
         // attachments. Subdivide and shade once, after the NeDO bake.
         draw.mesh.geometry.attributes.position.array.set(cloth.positions)
       } else {
-        const tree = pose.colliders[0]?.tree
-        if (pattern.lap && tree) clearLap(cloth.positions, tree, cloth.pinned)
+        const tree = pose.colliders![0]?.tree
+        if (pattern.lap && tree) clearLap(cloth.positions, tree as Parameters<typeof clearLap>[1], cloth.pinned)
         measurePattern(cloth, pattern.lap?.neutral ?? pattern.positions, tree)
         draw.sync(tree, layers)
       }
@@ -326,11 +363,11 @@ export function createLoose(body, item, frame, {refresh, layer = 0, identity} = 
     }
   }
 
-  function pick(hit) {
+  function pick(hit: Intersection | null | undefined) {
     if (!draw || hit?.object !== draw.mesh || !hit.face) return null
     const {materialIndex} = hit.face
     // Four display faces for each physical triangle. Pick a real particle.
-    const start = Math.floor(hit.faceIndex / 4) * 3
+    const start = Math.floor(hit.faceIndex! / 4) * 3
     const a = cloth.indices[start],
       b = cloth.indices[start + 1],
       c = cloth.indices[start + 2]
@@ -353,8 +390,8 @@ export function createLoose(body, item, frame, {refresh, layer = 0, identity} = 
       side: local.x > 0 ? 'left' : 'right',
     }
   }
-  function pull(hit, xyz) {
-    const index = typeof hit === 'number' ? hit : pick(hit)?.index
+  function pull(hit: number | Intersection, xyz: ArrayLike<number>) {
+    const index = (typeof hit === 'number' ? hit : pick(hit)?.index) as number
     if (!Number.isInteger(index) || index < 0 || index >= cloth.positions.length / 3) return
     held = {index, xyz}
     cloth.positions.set(xyz, 3 * index)
@@ -365,7 +402,7 @@ export function createLoose(body, item, frame, {refresh, layer = 0, identity} = 
     held = null
     wake()
   }
-  function pin(index, enabled = true) {
+  function pin(index: number, enabled = true) {
     if (!Number.isInteger(index) || index < 0 || index >= cloth.pinned.length) return
     cloth.pinned[index] = Number(enabled || pattern.pins.includes(index))
     if (enabled) pins.set(index, cloth.positions.slice(3 * index, 3 * index + 3))

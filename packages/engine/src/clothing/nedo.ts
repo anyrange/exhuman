@@ -1,9 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {addPleats, hemCoverage} from './pleat-physics.ts'
 import {requestBake} from './bake-request.ts'
 import {garmentURL, rememberBackend, supportedBackend} from './cloth-host.ts'
+import type {GarmentInput, GarmentPacket, GarmentPart, SolveStats} from '../types/B24.ts'
+import type {PatternLayout} from '../types/B23.ts'
+import type {WardrobeBody} from '../types/B05.ts'
 
-export function encode(values) {
+export function encode(values: ArrayBufferView) {
   const bytes = new Uint8Array(values.buffer, values.byteOffset, values.byteLength)
   if (bytes.toBase64) return bytes.toBase64()
   let data = ''
@@ -11,7 +13,7 @@ export function encode(values) {
   return btoa(data)
 }
 
-export function decodeMotion(result) {
+export function decodeMotion(result: string) {
   if (Uint8Array.fromBase64) return new Float32Array(Uint8Array.fromBase64(result).buffer)
   const binary = atob(result),
     bytes = new Uint8Array(binary.length)
@@ -21,26 +23,26 @@ export function decodeMotion(result) {
 
 // Each pattern keeps its UV seams for rendering. Sewn vertices share a
 // single particle in the solver, including where multiple seams meet.
-export function weld(pattern) {
+export function weld(pattern: Pick<PatternLayout, 'positions' | 'seams'>) {
   const parent = Int32Array.from({length: pattern.positions.length / 3}, (_, i) => i)
-  function root(i) {
+  function root(i: number) {
     while (parent[i] !== i) i = parent[i] = parent[parent[i]]
     return i
   }
   for (const [a, b, s] of pattern.seams) if (s?.strength !== 0) parent[root(a)] = root(b)
-  const ids = new Map(),
-    groups = []
+  const ids = new Map<number, number>(),
+    groups: number[][] = []
   const map = parent.map((_, i) => {
     const r = root(i)
     if (!ids.has(r)) ids.set(r, groups.push([]) - 1)
-    const id = ids.get(r)
+    const id = ids.get(r)!
     groups[id].push(i)
     return id
   })
   return {map, groups}
 }
 
-function gather(out, src, group) {
+function gather(out: number[], src: ArrayLike<number>, group: number[]) {
   for (let d = 0; d < 3; d++) {
     let sum = 0
     for (const i of group) sum += src[3 * i + d]
@@ -48,14 +50,18 @@ function gather(out, src, group) {
   }
 }
 
-export function garmentInput(body, frames, parts) {
-  const indices = [],
-    pins = [],
-    positions = [],
-    fabric = [],
-    anchors = [],
-    folds = [],
-    tacks = []
+export function garmentInput(
+  body: Pick<WardrobeBody, 'anchor' | 'triangles'>,
+  frames: ArrayLike<number>[],
+  parts: GarmentPart[],
+): GarmentPacket {
+  const indices: number[] = [],
+    pins: number[] = [],
+    positions: number[] = [],
+    fabric: number[] = [],
+    anchors: {poses: ArrayLike<number>[]; fixed: number[]}[] = [],
+    folds: number[][] = [],
+    tacks: number[][] = []
   let low = Infinity,
     high = -Infinity
   const maps = parts.map(({pattern, poses, item, extra = []}) => {
@@ -73,8 +79,8 @@ export function garmentInput(body, frames, parts) {
         pins.push(id)
         anchors.push({poses, fixed})
       }
-      const panel = pattern.groups[pattern.panelIds?.[group[0]]]?.id
-      const p = (item.regions[panel] ?? item.regions.whole).physical
+      const panel = pattern.groups[pattern.panelIds?.[group[0]!]!]?.id
+      const p = (item.regions[panel!] ?? item.regions.whole)!.physical
       const hem = hemCoverage(pattern, group[0])
       fabric.push(
         p.weight * (1 + hem),
@@ -90,16 +96,16 @@ export function garmentInput(body, frames, parts) {
         c = map[pattern.indices[i + 2]]
       if (a !== b && a !== c && b !== c) indices.push(a, b, c)
     }
-    if (pattern.pleats) addPleats(pattern, map, folds, tacks)
+    if (pattern.pleats) addPleats(pattern as Parameters<typeof addPleats>[0], map, folds, tacks)
     return map
   })
-  const targets = []
+  const targets: number[] = []
   for (let k = 0; k < frames.length; k++) for (const {poses, fixed} of anchors) gather(targets, poses[k], fixed)
   if (!pins.length) throw Error('Add a pinned edge or a pin to hold the garment.')
   // Keep a consistent collision topology over the full trajectory. Only
   // transfer the slice of the body that can reach the fabric.
-  const vertices = new Map(),
-    bodyIndices = [],
+  const vertices = new Map<number, number>(),
+    bodyIndices: number[] = [],
     t = body.triangles
   const inside = new Uint8Array(body.anchor.length / 3)
   for (const p of frames)
@@ -111,7 +117,7 @@ export function garmentInput(body, frames, parts) {
     if (!inside[t[i]] && !inside[t[i + 1]] && !inside[t[i + 2]]) continue
     for (let k = i; k < i + 3; k++) {
       if (!vertices.has(t[k])) vertices.set(t[k], vertices.size)
-      bodyIndices.push(vertices.get(t[k]))
+      bodyIndices.push(vertices.get(t[k])!)
     }
   }
   const xyz = new Float32Array(frames.length * vertices.size * 3)
@@ -122,7 +128,7 @@ export function garmentInput(body, frames, parts) {
       xyz[j++] = p[3 * i + 1]
       xyz[j++] = p[3 * i + 2]
     }
-  const input = {
+  const input: GarmentInput = {
     count: frames.length,
     indices,
     pins,
@@ -137,7 +143,13 @@ export function garmentInput(body, frames, parts) {
   return {input, maps}
 }
 
-export async function solveGarments({input, maps}, signal, progress = () => {}, rebuild = false, interactive = true) {
+export async function solveGarments(
+  {input, maps}: GarmentPacket,
+  signal: AbortSignal | undefined,
+  progress: (value: number) => void = () => {},
+  rebuild = false,
+  interactive = true,
+) {
   const {data, stats} = await requestBake(
     garmentURL,
     input,
@@ -145,7 +157,7 @@ export async function solveGarments({input, maps}, signal, progress = () => {}, 
     progress,
     rebuild,
     msg => {
-      const data = decodeMotion(msg.result)
+      const data = decodeMotion(msg.result!)
       const backend = msg.stats?.backend
       if (
         !supportedBackend(backend) ||
@@ -153,13 +165,13 @@ export async function solveGarments({input, maps}, signal, progress = () => {}, 
         !data.every(Number.isFinite)
       )
         throw Error('Invalid NeDO motion result.')
-      return {data, stats: msg.stats}
+      return {data, stats: msg.stats as SolveStats}
     },
     interactive,
   )
   rememberBackend(stats.backend)
   const stride = (3 * input.fabric.length) / 4
-  function read(part, key, out) {
+  function read(part: number, key: number, out: Float32Array | number[]) {
     const map = maps[part]
     for (let i = 0; i < map.length; i++) {
       const j = key * stride + 3 * map[i]
@@ -171,7 +183,14 @@ export async function solveGarments({input, maps}, signal, progress = () => {}, 
   return {read, stats}
 }
 
-export async function settlePattern(packet, signal, base, progress, rebuild = false, interactive = true) {
+export async function settlePattern(
+  packet: GarmentPacket,
+  signal: AbortSignal | undefined,
+  base: ArrayLike<number>,
+  progress: ((value: number) => void) | undefined,
+  rebuild = false,
+  interactive = true,
+) {
   const {read, stats} = await solveGarments(packet, signal, progress, rebuild, interactive)
   const positions = new Array(base.length)
   read(0, 0, positions)

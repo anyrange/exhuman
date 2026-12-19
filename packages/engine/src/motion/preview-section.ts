@@ -53,16 +53,13 @@ export async function bake({
   const first = start - warm - overlap
   for (let i = first; i < end; i++) {
     const t = i / fps
-    // @ts-expect-error clothing/contact.ts (B24) is untyped: its layer lookup default takes no id
     const tools = {...prepareContacts({items}, layerFor, model), cuff, contactTime: ((i - first) * 1000) / fps}
-    // @ts-expect-error clothing/contact.ts (B24) is untyped: its inferred garment loads are not GarmentLoad
     const frame = sim.step(actor.pose(i < 0 ? length + t : t), state.dynamics, tools, t)
     const layers: unknown[] = [],
       meshes: PreviewMeshEntry[] = []
     for (const item of garments) {
       let g = instances.get(item.id)
       if (!g) {
-        // @ts-expect-error clothing/layers.ts (B24) is untyped: refresh and prepared have no defaults
         g = createLayer(body, item, frame, layers.length, () => model)
         instances.set(item.id, g)
       }

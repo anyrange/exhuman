@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 // Serializable design state includes explicit bakes. Live test pins and damage belong
 // to the preview. A missing wardrobe keeps the original Style project intact.
 import {nightDesigns} from './night.ts'
@@ -10,12 +9,26 @@ import {fingers, toes} from '../extremities/controls.ts'
 import {isBandStack, blankAccessory, readAccessory} from '../content/accessories.ts'
 import {damageHold, damageRegions, templates, includedAccessories, jewelry} from './definitions.ts'
 import {normalizeDamageBake, wardrobeVersion} from './damage-record.ts'
+import type {FabricSwatch, GarmentOptions, NightDesign, RegionOptions} from '../types/B24.ts'
+import type {AccessoryDesign} from '../types/B23.ts'
+import type {GarmentFit, GarmentItem, GarmentMaterial, GarmentRegion, ViewSide, Wardrobe} from '../types/state.ts'
 
 export {templates}
 
 // Relative stiffness controls for the browser preview. Weight in g/m²,
 // thickness in mm. These are starting points, not calibrated textile tests.
-function swatch(name, shader, weight, warp, weft, shear, bend, damping, friction, thickness) {
+function swatch(
+  name: string,
+  shader: string,
+  weight: number,
+  warp: number,
+  weft: number,
+  shear: number,
+  bend: number,
+  damping: number,
+  friction: number,
+  thickness: number,
+): FabricSwatch {
   return {name, shader, physical: {weight, warp, weft, shear, bend, damping, friction, thickness, selfCollision: true}}
 }
 export const fabrics = {
@@ -71,14 +84,16 @@ const ranges = {
   },
   damage: {threshold: [101, 500], rate: [0.1, 50], hold: [damageHold.min, damageHold.max]},
 }
-const isRecord = v => v != null && typeof v === 'object' && !Array.isArray(v)
-const safeName = (value, other) => (typeof value === 'string' ? value.trim().slice(0, 80) || other : other)
-const safeId = id =>
+const isRecord = (v: unknown): v is Record<string, unknown> => v != null && typeof v === 'object' && !Array.isArray(v)
+const safeName = (value: unknown, other: string) =>
+  typeof value === 'string' ? value.trim().slice(0, 80) || other : other
+const safeId = (id: unknown): id is string =>
   typeof id === 'string' &&
   /^[A-Za-z0-9_-]{1,80}$/.test(id) &&
   !Object.hasOwn(Object.prototype, id) &&
   id !== 'prototype'
-const read = (obj, key) => (typeof key === 'string' && isRecord(obj) && Object.hasOwn(obj, key) ? obj[key] : undefined)
+const read = (obj: unknown, key: unknown): unknown =>
+  typeof key === 'string' && isRecord(obj) && Object.hasOwn(obj, key) ? obj[key] : undefined
 const newId = () => crypto.randomUUID()
 const sides = ['both', 'left', 'right']
 const maxItems = 32
@@ -86,25 +101,36 @@ const maxTextures = 24e6
 
 // Allow the stocking welt to continue to the upper thigh, keeping
 // the original 0–100 scale for existing fits and other garments.
-export const maxBandHeight = type => (type === 'stocking' ? 140 : 100)
-export const maxIndentation = (type, region) =>
+export const maxBandHeight = (type: string) => (type === 'stocking' ? 140 : 100)
+export const maxIndentation = (type: string, region: string | undefined) =>
   (type === 'skirt' && region === 'whole') || (type === 'suntunic' && region === 'belt') ? 25 : 15
-function numeric(group, key, raw, fallback, type, region) {
+function numeric(
+  group: string,
+  key: string,
+  raw: unknown,
+  fallback: number | boolean,
+  type: string | undefined,
+  region: string | undefined,
+): number | boolean {
   if (typeof fallback === 'boolean') return typeof raw === 'boolean' ? raw : fallback
   if (!Number.isFinite(raw)) return fallback
-  if (group === 'fit' && key === 'scale' && templates[type]?.surface === 'jewelry')
-    return Math.min(150, Math.max(40, raw))
-  const [min, max] = ranges[group][key]
+  if (group === 'fit' && key === 'scale' && templates[type!]?.surface === 'jewelry')
+    return Math.min(150, Math.max(40, raw as number))
+  const [min, max] = (ranges as Record<string, Record<string, number[]>>)[group][key]
   const limit =
     group === 'fit' && key === 'height'
-      ? maxBandHeight(type)
+      ? maxBandHeight(type!)
       : group === 'contact' && key === 'depth'
-        ? maxIndentation(type, region)
+        ? maxIndentation(type!, region)
         : max
-  return Math.min(limit, Math.max(min, raw))
+  return Math.min(limit, Math.max(min, raw as number))
 }
-function region(name, fabric, {color, opacity, fit = {}, contact = {}, damage = {}} = {}) {
-  const f = fabrics[fabric]
+function region(
+  name: string,
+  fabric: string,
+  {color, opacity, fit = {}, contact = {}, damage = {}}: RegionOptions = {},
+): GarmentRegion {
+  const f = (fabrics as Record<string, FabricSwatch>)[fabric]
   return {
     name,
     fabric,
@@ -123,30 +149,33 @@ function region(name, fabric, {color, opacity, fit = {}, contact = {}, damage = 
       ...contact,
     },
     damage: {enabled: false, threshold: 150, rate: 4, ...damage},
-  }
+  } as GarmentRegion
 }
-function baseRegions(type, design) {
+function baseRegions(type: string, design?: AccessoryDesign): Record<string, GarmentRegion> {
   const {fabric, color} = templates[type]
   if (templates[type].surface === 'jewelry') {
-    const metal = region('Metal', fabric, {fit: {...design.fit}})
-    if (design.digit) metal.fit.inclination ??= 0
-    if (isBandStack(design)) metal.fit.bandShadow ??= 0
-    Object.assign(metal.material, design.finish)
+    const metal = region('Metal', fabric, {fit: {...design!.fit}})
+    if (design!.digit) metal.fit.inclination ??= 0
+    if (isBandStack(design!)) metal.fit.bandShadow ??= 0
+    Object.assign(metal.material, design!.finish)
     return {whole: metal}
   }
   if (Object.hasOwn(nightDesigns, type)) {
-    const {regions} = nightDesigns[type]
+    const {regions} = (nightDesigns as unknown as Record<string, NightDesign>)[type]
     return Object.fromEntries(
       Object.entries(regions).map(([id, spec]) => {
         const part = region(spec.name, spec.fabric, {color: spec.color, fit: {...spec.fit}})
         if (spec.physical) Object.assign(part.physical, spec.physical)
-        part.material = normalizeMaterial(spec.material, part.material)
+        part.material = normalizeMaterial(
+          spec.material as Parameters<typeof normalizeMaterial>[0],
+          part.material as never,
+        )
         return [id, part]
       }),
     )
   }
   if (templates[type].stretchFit) {
-    const piece = (name, fit = {}, color = type === 'sandTop' ? '#d4a57b' : '#c99873') => {
+    const piece = (name: string, fit: GarmentFit = {}, color = type === 'sandTop' ? '#d4a57b' : '#c99873') => {
       const r = region(name, 'jersey', {fit, color})
       Object.assign(r.material, {roughness: 0.68, weaveTiling: 15.2, weaveContrast: 0.042, weaveNormalStrength: 0.34})
       return r
@@ -169,7 +198,14 @@ function baseRegions(type, design) {
       : {...base, waistband: piece('Waistband', {height: 50}, '#bd8e6a'), binding: piece('Binding', {}, '#e7bf9f')}
   }
   if (templates[type].draped) {
-    const panel = (name, color, roughness = 0.53, shader = 'satin', opacity = 1, fit = {}) => {
+    const panel = (
+      name: string,
+      color: string,
+      roughness = 0.53,
+      shader = 'satin',
+      opacity = 1,
+      fit: GarmentFit = {},
+    ) => {
       const part = region(name, shader, {color, opacity, fit})
       Object.assign(part.material, {roughness, weaveContrast: 0.125, weaveTiling: 8})
       return part
@@ -207,7 +243,7 @@ function baseRegions(type, design) {
     }
   }
   if (type === 'sweater') {
-    const knit = (name, fit = {}, settings = {}) => {
+    const knit = (name: string, fit: GarmentFit = {}, settings: Partial<GarmentMaterial> = {}) => {
       const part = region(name, 'wool', {fit})
       Object.assign(part.material, settings)
       return part
@@ -226,7 +262,7 @@ function baseRegions(type, design) {
     }
   }
   if (type === 'jacket') {
-    const piece = (name, fit = {}, color = '#33333c', cloth = 'woven') => {
+    const piece = (name: string, fit: GarmentFit = {}, color = '#33333c', cloth = 'woven') => {
       const r = region(name, cloth, {color, fit})
       Object.assign(r.material, {roughness: 0.81, weaveContrast: 0.145, weaveTiling: 7.5})
       return r
@@ -275,7 +311,7 @@ function baseRegions(type, design) {
     }),
   }
 }
-function panelRegion(whole, name) {
+function panelRegion(whole: GarmentRegion, name: string): GarmentRegion {
   // A new panel takes a copy of the current garment fabric. Fit, waist
   // contact and seam damage are garment properties unless edited separately.
   return {
@@ -285,19 +321,19 @@ function panelRegion(whole, name) {
     ...(whole.zfab ? {zfab: structuredClone(whole.zfab)} : {}),
   }
 }
-function normalizeRegion(base, source, maps, type, region) {
+function normalizeRegion(base: GarmentRegion, source: unknown, maps: unknown, type?: string, region?: string) {
   if (!isRecord(source)) return base
   if (source.zfab != null) base.zfab = normalizeZfab(source.zfab)
   else delete base.zfab
-  const fabric = read(fabrics, source.fabric)
+  const fabric = read(fabrics, source.fabric) as FabricSwatch | undefined
   if (fabric && source.fabric !== base.fabric) {
-    base.fabric = source.fabric
+    base.fabric = source.fabric as GarmentRegion['fabric']
     base.physical = {...fabric.physical}
     base.material = shaderDefaults(fabric.shader)
   }
   for (const group of Object.keys(ranges)) {
-    for (const [key, value] of Object.entries(base[group])) {
-      base[group][key] = numeric(group, key, read(source[group], key), value, type, region)
+    for (const [key, value] of Object.entries(base[group as 'fit'])) {
+      base[group as 'fit'][key] = numeric(group, key, read(source[group], key), value, type, region)
     }
   }
   if (isRecord(source.material)) {
@@ -306,29 +342,33 @@ function normalizeRegion(base, source, maps, type, region) {
       if (typeof val !== 'string' || !val.startsWith('@map:')) continue
       const id = val.slice(5)
       if (!/^\d+$/.test(id) || !Array.isArray(maps) || !Object.hasOwn(maps, id)) throw Error('Missing garment texture.')
-      material[key] = maps[id]
+      material[key] = maps[id as unknown as number]
     }
-    base.material = normalizeMaterial(material, base.material)
+    base.material = normalizeMaterial(material, base.material as never)
     // Older woven garments stored a sheen value even though this shader
     // has no sheen control. Preserve it on file round trips.
     if (base.material.shader === 'woven' && Number.isFinite(material.specularStrength))
-      base.material.specularStrength = Math.min(2, Math.max(0, material.specularStrength))
+      base.material.specularStrength = Math.min(2, Math.max(0, material.specularStrength as number))
   }
   return base
 }
-export function createWardrobe() {
+export function createWardrobe(): Wardrobe {
   return {version: 1, items: [], selected: null}
 }
-function copyDamage(item, {damageProfile, damageBake}) {
+function copyDamage(
+  item: Pick<GarmentItem, 'type' | 'damageProfile' | 'damageBake'>,
+  {damageProfile, damageBake}: Pick<GarmentOptions, 'damageProfile' | 'damageBake'>,
+) {
   if (damageProfile === undefined && damageBake === undefined) return
-  if (!damageRegions(item).length) throw Error('This garment does not support knit damage.')
+  if (!damageRegions(item as GarmentItem).length) throw Error('This garment does not support knit damage.')
   if (damageProfile !== undefined) {
     if (damageProfile !== 'classic' && damageProfile !== 'staged') throw Error('Unsupported damage profile.')
     item.damageProfile = damageProfile
   }
-  if (damageBake !== undefined) item.damageBake = normalizeDamageBake(damageBake)
+  if (damageBake !== undefined)
+    item.damageBake = normalizeDamageBake(damageBake as Parameters<typeof normalizeDamageBake>[0])
 }
-function buildGarment(type, options, maps) {
+function buildGarment(type: string, options: GarmentOptions, maps?: unknown) {
   if (!read(templates, type)) throw Error('Unknown garment type.')
   const template = templates[type]
   let accessory
@@ -345,21 +385,24 @@ function buildGarment(type, options, maps) {
     )
   }
   const defaults = accessory?.design ?? template
-  const item = {
+  const item: GarmentItem = {
     id: safeId(options.id) ? options.id : newId(),
     type,
     name: safeName(options.name, defaults.name),
     visible: options.visible !== false,
-    side: sides.includes(options.side) ? options.side : defaults.side || 'both',
+    side: sides.includes(options.side as string) ? (options.side as ViewSide) : ((defaults.side || 'both') as ViewSide),
     region: template.surface === 'fitted' ? 'band' : 'whole',
     regions: baseRegions(type, accessory?.design),
   }
   if (accessory) item.accessory = accessory
   if (defaults.digit)
-    item.digit = fingers.includes(options.digit) || toes.includes(options.digit) ? options.digit : defaults.digit
+    item.digit =
+      fingers.includes(options.digit as string) || toes.includes(options.digit as string)
+        ? (options.digit as string)
+        : defaults.digit
   if (safeId(options.preset)) item.preset = options.preset
   if (type === 'stocking') {
-    if (options.fitVersion != null && ![1, 2].includes(options.fitVersion))
+    if (options.fitVersion != null && ![1, 2].includes(options.fitVersion as number))
       throw Error('Unsupported stocking fit version.')
     item.fitVersion = 2
   }
@@ -384,14 +427,14 @@ function buildGarment(type, options, maps) {
   if (typeof options.region === 'string' && Object.hasOwn(item.regions, options.region)) item.region = options.region
   return item
 }
-export function createGarment(type, options = {}) {
+export function createGarment(type: string, options: GarmentOptions = {}) {
   if (type === 'accessory' && options.accessory === undefined) options = {...options, accessory: blankAccessory()}
   return buildGarment(type, options)
 }
-export function syncRegions(item) {
+export function syncRegions(item: GarmentItem) {
   if (!item.pattern) return item
   const {whole} = item.regions
-  const next = {whole}
+  const next: Record<string, GarmentRegion> = {whole}
   for (const panel of item.pattern.panels) {
     const key = panel.id
     if (
@@ -404,7 +447,7 @@ export function syncRegions(item) {
     )
       throw Error('Invalid or duplicate garment panel.')
     const name = safeName(panel.name, key)
-    const r = read(item.regions, key) ?? panelRegion(whole, name)
+    const r = (read(item.regions, key) as GarmentRegion | undefined) ?? panelRegion(whole, name)
     r.name = name
     next[key] = r
   }
@@ -412,10 +455,10 @@ export function syncRegions(item) {
   if (!Object.hasOwn(next, item.region)) item.region = 'whole'
   return item
 }
-export function selectedGarment(wardrobe) {
+export function selectedGarment(wardrobe: Wardrobe | null | undefined) {
   return wardrobe?.items.find(item => item.id === wardrobe.selected) ?? wardrobe?.items[0] ?? null
 }
-function insert(wardrobe, item, index) {
+function insert(wardrobe: Wardrobe, item: GarmentItem, index: number) {
   if (wardrobe.items.length >= maxItems) throw Error('An outfit supports up to ' + maxItems + ' garments.')
   if (wardrobe.items.some(g => g.id === item.id)) throw Error('Duplicate garment ID.')
   wardrobe.items.splice(index, 0, item)
@@ -423,40 +466,40 @@ function insert(wardrobe, item, index) {
   return item
 }
 // Items are stored from outermost to innermost, as shown in the inspector.
-export function addGarment(wardrobe, type, options = {}) {
+export function addGarment(wardrobe: Wardrobe, type: string, options: GarmentOptions = {}) {
   return insert(wardrobe, createGarment(type, options), 0)
 }
-function indexOf(wardrobe, id) {
+function indexOf(wardrobe: Wardrobe, id: string | null) {
   const i = wardrobe.items.findIndex(item => item.id === id)
   if (i < 0) throw Error('Select a garment first.')
   return i
 }
-export function removeGarment(wardrobe, id = wardrobe.selected) {
+export function removeGarment(wardrobe: Wardrobe, id = wardrobe.selected) {
   const i = indexOf(wardrobe, id)
   const [removed] = wardrobe.items.splice(i, 1)
   if (id === wardrobe.selected) wardrobe.selected = wardrobe.items[i]?.id ?? wardrobe.items.at(-1)?.id ?? null
   return removed
 }
-export function moveGarment(wardrobe, id, index) {
+export function moveGarment(wardrobe: Wardrobe, id: string, index: number) {
   const i = indexOf(wardrobe, id)
   const [item] = wardrobe.items.splice(i, 1)
   wardrobe.items.splice(Math.max(0, Math.min(index, wardrobe.items.length)), 0, item)
   return item
 }
-export function duplicateGarment(wardrobe, id = wardrobe.selected) {
+export function duplicateGarment(wardrobe: Wardrobe, id = wardrobe.selected) {
   const i = indexOf(wardrobe, id)
   const item = structuredClone(wardrobe.items[i])
   item.id = newId()
   item.name = item.name.slice(0, 75) + ' copy'
   return insert(wardrobe, item, i)
 }
-export function resetGarment(wardrobe, id = wardrobe.selected) {
+export function resetGarment(wardrobe: Wardrobe, id = wardrobe.selected) {
   const i = indexOf(wardrobe, id),
     {type, name, side, digit, visible, accessory} = wardrobe.items[i]
   return (wardrobe.items[i] = createGarment(type, {id, name, side, digit, visible, accessory}))
 }
-function defaultRegions(item) {
-  const defaults = baseRegions(item.type, item.accessory?.design)
+function defaultRegions(item: Pick<GarmentItem, 'type' | 'accessory' | 'regions'>) {
+  const defaults = baseRegions(item.type, (item.accessory as {design?: AccessoryDesign} | undefined)?.design)
   // A legacy stocking can be upgraded even if it predates named presets.
   for (const [key, region] of Object.entries(defaults)) {
     const knitVersion = item.regions[key]?.material.knitVersion
@@ -465,12 +508,12 @@ function defaultRegions(item) {
   }
   return defaults
 }
-export function defaultRegion(item, key = item.region) {
+export function defaultRegion(item: GarmentItem, key = item.region) {
   if (!Object.hasOwn(item.regions, key)) throw Error('Select a garment region first.')
   const defaults = defaultRegions(item)
-  return read(defaults, key) ?? panelRegion(defaults.whole, item.regions[key].name)
+  return (read(defaults, key) as GarmentRegion | undefined) ?? panelRegion(defaults.whole, item.regions[key].name)
 }
-export function resetRegion(item, key = item.region, defaults) {
+export function resetRegion(item: GarmentItem, key = item.region, defaults?: Record<string, GarmentRegion>) {
   if (key === 'whole') {
     item.regions = defaults ?? defaultRegions(item)
     syncRegions(item)
@@ -479,28 +522,28 @@ export function resetRegion(item, key = item.region, defaults) {
 }
 // Reapplying a fabric or shader resets that finish but keeps its optical
 // version. A different finish starts from its own defaults.
-function newFinish(current, shader) {
+function newFinish(current: GarmentMaterial, shader: string) {
   const knitVersion = shader === current.shader ? current.knitVersion : undefined
   return normalizeMaterial({shader, color: current.color, knitVersion}, current.shader)
 }
-export function applyFabric(target, id) {
-  const preset = read(fabrics, id)
+export function applyFabric(target: GarmentRegion, id: string) {
+  const preset = read(fabrics, id) as FabricSwatch | undefined
   if (!preset) throw Error('Unknown fabric preset.')
   delete target.zfab
-  target.fabric = id
+  target.fabric = id as GarmentRegion['fabric']
   target.physical = {...preset.physical}
   target.material = newFinish(target.material, preset.shader)
   return target
 }
-function affected(item, key, all) {
+function affected(item: GarmentItem, key: string, all: boolean) {
   if (!Object.hasOwn(item.regions, key)) throw Error('Select a garment region first.')
   return key === 'whole' && all ? Object.values(item.regions) : [item.regions[key]]
 }
-export function setFabric(item, key, id) {
+export function setFabric(item: GarmentItem, key: string, id: string) {
   for (const target of affected(item, key, true)) applyFabric(target, id)
   return item.regions[key]
 }
-export function editRegion(item, key, group, property, value) {
+export function editRegion(item: GarmentItem, key: string, group: string, property: string, value: unknown) {
   // Whole-garment surface edits change the requested property, preserving
   // local overrides on other fields and the elastic settings on each edge.
   if (group !== 'material' && !Object.hasOwn(ranges, group)) throw Error('Unknown garment setting.')
@@ -511,16 +554,16 @@ export function editRegion(item, key, group, property, value) {
     if (key === 'whole') targets = keys.map(k => item.regions[k])
   }
   for (const target of targets) {
-    const settings = target[group]
+    const settings = target[group as 'material']
     if (!Object.hasOwn(settings, property)) continue
     if (group === 'material') {
-      if (property === 'shader') target.material = newFinish(settings, value)
+      if (property === 'shader') target.material = newFinish(settings, value as string)
       else
-        settings[property] = normalizeMaterial(
-          {knitVersion: settings.knitVersion, [property]: value},
-          {shader: settings.shader, [property]: settings[property]},
-        )[property]
-    } else settings[property] = numeric(group, property, value, settings[property], item.type, key)
+        settings[property] = normalizeMaterial({knitVersion: settings.knitVersion, [property]: value}, {
+          shader: settings.shader,
+          [property]: settings[property],
+        } as never)[property]
+    } else settings[property] = numeric(group, property, value, settings[property] as number, item.type, key)
   }
   return item.regions[key]
 }
@@ -528,11 +571,11 @@ export function editRegion(item, key, group, property, value) {
 // In the archive, store each image once even if panels share a print.
 // Runtime state stays plain and independently editable by the region inspector.
 function textureTable() {
-  const indices = new Map(),
-    maps = []
+  const indices = new Map<string, string>(),
+    maps: string[] = []
   let size = 0
-  function intern(uri) {
-    if (indices.has(uri)) return indices.get(uri)
+  function intern(uri: string) {
+    if (indices.has(uri)) return indices.get(uri)!
     size += uri.length
     if (uri.length > 1.5e6 || size > maxTextures) throw Error('Garment textures exceed the project budget.')
     const ref = '@map:' + maps.length
@@ -542,11 +585,11 @@ function textureTable() {
   }
   return {maps, intern}
 }
-export function packWardrobe(wardrobe) {
+export function packWardrobe(wardrobe: Wardrobe | null | undefined) {
   if (wardrobe == null) return undefined
   const {maps, intern} = textureTable()
   const items = wardrobe.items.map(item => {
-    const regions = {}
+    const regions: Record<string, GarmentRegion> = {}
     for (const [key, region] of Object.entries(item.regions)) {
       const material = {...region.material}
       for (const [id, val] of Object.entries(material)) {
@@ -558,13 +601,18 @@ export function packWardrobe(wardrobe) {
     copyDamage(packed, item)
     return packed
   })
-  return {version: wardrobeVersion(items), items, selected: wardrobe.selected, ...(maps.length ? {maps} : {})}
+  return {
+    version: wardrobeVersion(items as Parameters<typeof wardrobeVersion>[0]),
+    items,
+    selected: wardrobe.selected,
+    ...(maps.length ? {maps} : {}),
+  }
 }
-export function normalizeWardrobe(input) {
+export function normalizeWardrobe(input: unknown): Wardrobe | undefined {
   if (input == null) return undefined
   if (
     !isRecord(input) ||
-    ![1, 2].includes(input.version) ||
+    ![1, 2].includes(input.version as number) ||
     !Array.isArray(input.items) ||
     input.items.length > maxItems
   )
@@ -578,11 +626,11 @@ export function normalizeWardrobe(input) {
     }
   }
   const result = createWardrobe()
-  const ids = new Set()
+  const ids = new Set<unknown>()
   for (const item of input.items) {
     if (!isRecord(item) || !safeId(item.id) || ids.has(item.id)) throw Error('Invalid or duplicate garment ID.')
     ids.add(item.id)
-    const garment = buildGarment(item.type, item, input.maps)
+    const garment = buildGarment(item.type as string, item, input.maps)
     // Older stockings used twice the nylon thickness as their default.
     // Upgrade only that preset. A later explicit 0.7 mm edit must round-trip.
     const whole = garment.regions.whole
@@ -595,6 +643,6 @@ export function normalizeWardrobe(input) {
     }
     result.items.push(garment)
   }
-  result.selected = ids.has(input.selected) ? input.selected : (result.items[0]?.id ?? null)
+  result.selected = ids.has(input.selected) ? (input.selected as string) : (result.items[0]?.id ?? null)
   return result
 }

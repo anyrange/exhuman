@@ -1,14 +1,41 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {previewOrder, initialSpans} from './strand-preview-order.ts'
 import {movingBudget, strandScale, sameScale} from './strand-budget.ts'
+import type {
+  ContactField,
+  DynamicsSettings,
+  HairFibers,
+  HairGroom,
+  OrderFibers,
+  PreviewBody,
+  PreviewJob,
+  PreviewViewport,
+  ScalpField,
+  SpanPlan,
+  StrandPreviewMessage,
+  StrandPreviewSource,
+  StrandPreviewUniforms,
+  StrandSubdivisions,
+  StyledGuides,
+  XYZ,
+} from '../types/B13.ts'
+import type {StrandPreviewResponse} from '../types/workers.ts'
 
 // Detailed imported fibers can already represent a complete hairstyle.
 // Keep ordinary ribbons, guide-based styles and small draws on their
 // original paths. No migration of old projects or library files is needed.
-export const adaptiveStrands = g => g?.adaptiveStrands ?? !!g?.strandOnly
-export const canReduce = order => order?.subdivisions?.spans > movingBudget
+export const adaptiveStrands = (g: HairGroom | null | undefined): boolean => g?.adaptiveStrands ?? !!g?.strandOnly
+export const canReduce = (order: {subdivisions?: StrandSubdivisions} | null | undefined): boolean =>
+  order?.subdivisions?.spans! > movingBudget
 
-function source(u, subdivisions, styled, scalp, contact, body, groom) {
+function source(
+  u: StrandPreviewUniforms,
+  subdivisions: StrandSubdivisions,
+  styled: Pick<StyledGuides, 'out' | 'holds'>,
+  scalp: ScalpField,
+  contact: ContactField,
+  body: PreviewBody,
+  groom: DynamicsSettings,
+): StrandPreviewSource {
   const {x: ox, y: oy, z: oz} = u.gridOrigin.value
   const {width: w, height: h, depth: l, data: bytes} = u.extinction.value.image
   const {stiffness, damping, wind} = groom
@@ -37,33 +64,42 @@ function source(u, subdivisions, styled, scalp, contact, body, groom) {
 const close = Math.cos((2 * Math.PI) / 180),
   turn = Math.cos((14 * Math.PI) / 180),
   cut = Math.cos((30 * Math.PI) / 180)
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const dot = (a: ArrayLike<number>, b: ArrayLike<number>): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 // One worker per visible fit. Keep the last two view pairs for returning
 // to a portrait, plus a camera-independent draw for arbitrary fast turns.
 // At most one visibility pass can be queued, even during continuous orbit.
-export function strandPreview(fibers, guideSamples, u, subdivisions, styled, scalp, contact, viewport) {
+export function strandPreview(
+  fibers: OrderFibers & Pick<HairFibers, 'out' | 'ids'>,
+  guideSamples: number,
+  u: StrandPreviewUniforms,
+  subdivisions: StrandSubdivisions,
+  styled: Pick<StyledGuides, 'out' | 'holds'>,
+  scalp: ScalpField,
+  contact: ContactField,
+  viewport: PreviewViewport,
+) {
   const order = previewOrder(fibers, guideSamples)
   const {transition} = order,
-    views = [],
+    views: PreviewJob[] = [],
     latest = [0, 0, 1]
-  let worker,
+  let worker: Worker | null | undefined,
     orbit = initialSpans(fibers),
-    job,
+    job: PreviewJob | null | undefined,
     busy = false,
     failed = false,
     frame = 0,
-    timer,
-    refresh,
-    signature,
-    settings
+    timer: ReturnType<typeof setTimeout> | undefined,
+    refresh: ReturnType<typeof setTimeout> | undefined,
+    signature: unknown[] | undefined,
+    settings: DynamicsSettings | undefined
   // Have the camera-independent turn ready before a close orbit starts.
   // The worker finishes the still view first.
   const turnBudget = 158000
-  let quick,
+  let quick: SpanPlan | null | undefined,
     requested = false,
     dragging = false
-  let anchor,
+  let anchor: number[] | undefined,
     turningUntil = 0,
     settled = 0,
     scale = 1,
@@ -88,19 +124,19 @@ export function strandPreview(fibers, guideSamples, u, subdivisions, styled, sca
     worker = job = null
     busy = false
   }
-  function fail(e) {
+  function fail(e: {preventDefault?(): void; message?: string}): void {
     stop()
     e.preventDefault?.()
     failed = true
     console.warn('Using full hair detail.', e.message)
     redraw()
   }
-  function post(data) {
+  function post(data: StrandPreviewMessage): void {
     busy = true
     try {
-      worker.postMessage(data)
+      worker!.postMessage(data)
     } catch (e) {
-      fail(e)
+      fail(e as Error)
     }
   }
   function start() {
@@ -111,34 +147,34 @@ export function strandPreview(fibers, guideSamples, u, subdivisions, styled, sca
         type: 'module',
         name: 'Strand preview',
       })
-      worker.onmessage = ({data}) => {
+      worker.onmessage = ({data}: MessageEvent<StrandPreviewResponse>) => {
         busy = false
         const {kind, plan} = data
         if (kind === 'turn') {
           quick = plan
         } else if (kind === 'orbit') {
           views.length = 0
-          orbitScale = data.scale
+          orbitScale = data.scale!
           if (plan) orbit = plan
         } else if (kind === 'zoom') {
-          orbitScale = data.scale
+          orbitScale = data.scale!
           if (plan) orbit = plan
         } else if (kind === 'portrait') {
-          views.unshift(job)
+          views.unshift(job!)
           if (views.length > 2) views.pop()
-          job.portrait = plan
+          job!.portrait = plan
         } else if (kind === 'moving') {
-          job.moving = plan
-          job.done = true
+          job!.moving = plan
+          job!.done = true
           job = null
         }
         if (kind !== 'continue' && !dragging) redraw()
         schedule()
       }
       worker.onerror = worker.onmessageerror = fail
-      post({scale, source: source(u, subdivisions, styled, scalp, contact, viewport.body(), settings)})
+      post({scale, source: source(u, subdivisions, styled, scalp, contact, viewport.body(), settings!)})
     } catch (e) {
-      fail(e)
+      fail(e as Error)
     }
   }
   function prepareTurn() {
@@ -174,7 +210,14 @@ export function strandPreview(fibers, guideSamples, u, subdivisions, styled, sca
     job = {scale, direction: latest.slice(), pass: 0}
     post({direction: job.direction, scale})
   }
-  function select(axis, moving, groom, density = 1750, underLoad = false, drag = false) {
+  function select(
+    axis: XYZ,
+    moving: boolean,
+    groom: DynamicsSettings,
+    density = 1750,
+    underLoad = false,
+    drag = false,
+  ): boolean {
     // This draw already consumes any pending worker or transition update.
     if (frame) {
       cancelAnimationFrame(frame)
@@ -197,7 +240,7 @@ export function strandPreview(fibers, guideSamples, u, subdivisions, styled, sca
       groom.damping,
       groom.wind,
     ]
-    if (!signature || key.some((v, i) => v !== signature[i])) {
+    if (!signature || key.some((v, i) => v !== signature![i])) {
       stop()
       settings = groom
       refresh = setTimeout(start, signature ? 160 : 0)
@@ -214,7 +257,7 @@ export function strandPreview(fibers, guideSamples, u, subdivisions, styled, sca
       anchor = latest.slice()
       schedule()
     }
-    let best,
+    let best: PreviewJob | undefined,
       score = -1
     // Do not start a portrait handoff on every revolution through the
     // cached angle. The orbit draw already covers the whole head.
@@ -241,13 +284,13 @@ export function strandPreview(fibers, guideSamples, u, subdivisions, styled, sca
   return {
     order,
     select,
-    get ready() {
+    get ready(): boolean {
       return !failed && !!transition.target
     },
-    get orbiting() {
+    get orbiting(): boolean {
       return transition.target === orbit || transition.target === quick
     },
-    get failed() {
+    get failed(): boolean {
       return failed
     },
     dispose() {

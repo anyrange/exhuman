@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {previewSurfaceMesh} from './preview-geometry.ts'
 import {BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, Quaternion, Vector3} from 'three'
 import {isBandStack, mandrelRadius as R} from '../content/accessories.ts'
@@ -6,14 +5,27 @@ import {fingers} from '../extremities/controls.ts'
 import {digitSurface} from '../extremities/measure.ts'
 import {jewelryDesign} from './jewelry-design.ts'
 import {createMetal, updateMetal} from './metal.ts'
+import type {Intersection} from 'three'
+import type {AccessoryDesign} from '../types/B23.ts'
+import type {
+  BandShadow,
+  JewelryFit,
+  JewelryFrame,
+  JewelryGroup,
+  JewelryItem,
+  JewelryPiece,
+  JewelrySweep,
+  ToeAnchor,
+} from '../types/B24.ts'
+import type {MeasureBody} from '../types/B09.ts'
 
-const point = (p, i) => new Vector3().fromArray(p, i * 3)
-const ankles = new WeakMap()
-function ankleEdges({anchor, topology}, sign) {
+const point = (p: ArrayLike<number>, i: number) => new Vector3().fromArray(p, i * 3)
+const ankles = new WeakMap<object, Record<number, number[]>>()
+function ankleEdges({anchor, topology}: Pick<MeasureBody, 'anchor' | 'topology'>, sign: number) {
   if (!ankles.has(anchor)) ankles.set(anchor, {})
-  const cache = ankles.get(anchor)
+  const cache = ankles.get(anchor)!
   if (cache[sign]) return cache[sign]
-  const edges = []
+  const edges: number[] = []
   for (let i = 0; i < anchor.length / 3; i++) {
     if (anchor[i * 3] * sign <= 0 || anchor[i * 3 + 1] > 0.3) continue
     for (let k = topology.offsets[i]; k < topology.offsets[i + 1]; k++) {
@@ -29,7 +41,17 @@ const tau = 2 * Math.PI,
 const directions = Array.from({length: N}, (_, i) => [Math.sin((i * tau) / N), Math.cos((i * tau) / N)])
 // Cut only the target's skin edges, even if two fingers touch. Wrap the
 // section with supporting planes so the metal bridges tendons and creases.
-function section(edges, p, origin, axis, right, front, level, anchors, visit) {
+function section(
+  edges: number[],
+  p: ArrayLike<number>,
+  origin: Vector3,
+  axis: Vector3,
+  right: Vector3,
+  front: Vector3,
+  level: number,
+  anchors?: ToeAnchor[] | null,
+  visit?: (x: number, z: number) => void,
+) {
   const a = new Vector3(),
     b = new Vector3(),
     support = new Float64Array(N).fill(-Infinity)
@@ -59,8 +81,8 @@ function section(edges, p, origin, axis, right, front, level, anchors, visit) {
 // across a toe without shifting its joint. Transport the centre of the
 // original skin cut, sampling the same edge points under every pose.
 // Keep the joint rotation, band height and rigid bore unchanged.
-function toeTracker(anchors, rest, inverse, axis) {
-  const weights = new Map()
+function toeTracker(anchors: ToeAnchor[], rest: Float32Array, inverse: Matrix4, axis: Vector3) {
+  const weights = new Map<number, number>()
   for (const [a, b, t] of anchors) {
     weights.set(a, (weights.get(a) ?? 0) + (1 - t) / N)
     weights.set(b, (weights.get(b) ?? 0) + t / N)
@@ -68,21 +90,21 @@ function toeTracker(anchors, rest, inverse, axis) {
   const samples = [...weights],
     mean = new Vector3(),
     v = new Vector3()
-  function center(p) {
+  function center(p: ArrayLike<number>) {
     mean.set(0, 0, 0)
     for (const [i, w] of samples) mean.addScaledVector(v.fromArray(p, 3 * i), w)
     return mean
   }
   const local = center(rest).clone().applyMatrix4(inverse)
   const along = axis.clone().transformDirection(inverse)
-  return (mesh, p) => {
+  return (mesh: JewelryPiece, p?: Float32Array) => {
     if (!p || p === rest) return
     const delta = center(p).sub(mesh.position).sub(v.copy(local).applyQuaternion(mesh.quaternion))
     mesh.position.add(delta.projectOnPlane(v.copy(along).applyQuaternion(mesh.quaternion)))
   }
 }
 
-function contour(support, x, z, pad) {
+function contour(support: Float64Array, x: number, z: number, pad: number) {
   const radii = new Float64Array(N)
   for (let i = 0; i < N; i++) {
     let radius = Infinity
@@ -102,7 +124,17 @@ function contour(support, x, z, pad) {
 // In the plane of a ring profile, the finger and neighboring rims bound the
 // visible sky. Integrate the cosine lobe between those horizons at bind time.
 // Dimensions below use the same unrolled coordinates as the contact atlas.
-function shadeBands(geometry, points, pattern, fit, radius, axis, front, right, turn) {
+function shadeBands(
+  geometry: BufferGeometry,
+  points: JewelrySweep['points'],
+  pattern: AccessoryDesign,
+  fit: JewelryFit,
+  radius: number,
+  axis: Vector3,
+  front: Vector3,
+  right: Vector3,
+  turn: number,
+): BandShadow | null {
   const strength = (fit.bandShadow ?? 0) / 100
   if (!strength || !isBandStack(pattern)) return null
   const unit = (radius * fit.scale) / 100 / R
@@ -115,7 +147,7 @@ function shadeBands(geometry, points, pattern, fit, radius, axis, front, right, 
     geometry.setAttribute('bandOcclusion', shade)
   }
   const n = new Vector3(),
-    sin = x => Math.sin(Math.max(-Math.PI / 2, Math.min(Math.PI / 2, x)))
+    sin = (x: number) => Math.sin(Math.max(-Math.PI / 2, Math.min(Math.PI / 2, x)))
   for (let i = 0; i < points.length; i++) {
     const [u, v, h] = points[i],
       y = v * R
@@ -139,14 +171,21 @@ function shadeBands(geometry, points, pattern, fit, radius, axis, front, right, 
   return {strength, height, gap}
 }
 
-function fitJewelry(body, frame, item, side, design, geometry) {
+function fitJewelry(
+  body: MeasureBody,
+  frame: JewelryFrame,
+  item: JewelryItem,
+  side: string,
+  design: JewelrySweep,
+  geometry: BufferGeometry,
+) {
   const sign = side === 'left' ? 1 : -1,
     suffix = '_' + side[0],
     {digit} = item
-  const hand = fingers.includes(digit),
-    fit = item.regions.whole.fit
+  const hand = fingers.includes(digit!),
+    fit = item.regions.whole.fit as JewelryFit
   const {chain, edges} = digit
-    ? digitSurface(body, hand ? 'Hands' : 'Feet', side, digit)
+    ? digitSurface(body, hand ? 'Hands' : 'Feet', side, digit)!
     : {chain: ['foot', 'calf'].map(name => body.jointNames.indexOf(name + suffix)), edges: ankleEdges(body, sign)}
   const [start, end] = chain,
     joint = digit ? start : end
@@ -172,8 +211,9 @@ function fitJewelry(body, frame, item, side, design, geometry) {
     axis.applyAxisAngle(front, (sign * fit.inclination * Math.PI) / 180)
     right.crossVectors(axis, front).normalize()
   }
-  const anchors = digit && !hand ? [] : null
-  const cut = (y, points) => section(edges, frame.positions, origin, axis, right, front, y, points)
+  const anchors = digit && !hand ? ([] as ToeAnchor[]) : null
+  const cut = (y: number, points?: ToeAnchor[] | null) =>
+    section(edges, frame.positions, origin, axis, right, front, y, points)
   const center = cut(0, anchors)
   const x = (center[N / 4] - center[(3 * N) / 4]) / 2,
     z = (center[0] - center[N / 2]) / 2
@@ -240,7 +280,10 @@ function fitJewelry(body, frame, item, side, design, geometry) {
       s = Math.min(1, Math.abs(y) / span)
     const r =
       (mid[a] * (1 - t) + mid[b] * t) * (1 - s) + (end[a] * (1 - t) + end[b] * t) * s + h * fit.thickness * 0.001
-    const shift = offsets && offsets[Math.floor((i * offsets.length) / design.points.length)]
+    const shift = (offsets && offsets[Math.floor((i * offsets.length) / design.points.length)]) as {
+      dx: number
+      dz: number
+    } | null
     const dx = r * Math.sin(angle) + (shift?.dx ?? 0),
       dz = r * Math.cos(angle) + (shift?.dz ?? 0)
     pos.setXYZ(
@@ -268,7 +311,7 @@ function fitJewelry(body, frame, item, side, design, geometry) {
   return {joint, projection, bandShadow, track, contactShade: 0.78 * Math.exp(-pad / (radius * 0.14))}
 }
 
-export function jewelryGeometry(design) {
+export function jewelryGeometry(design: Pick<JewelrySweep, 'points' | 'faces'>) {
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(design.points.length * 3), 3))
   geometry.setIndex(design.faces)
@@ -276,19 +319,22 @@ export function jewelryGeometry(design) {
   return geometry
 }
 
-export function createJewelry(body, identity) {
-  const group = new Group(),
-    pieces = new Map()
-  let design, current, pattern, signature
-  function remove(side, mesh) {
+export function createJewelry(body: MeasureBody, identity?: (() => JewelryFrame) | null) {
+  const group = new Group() as JewelryGroup,
+    pieces = new Map<string, JewelryPiece>()
+  let design: JewelrySweep | null | undefined,
+    current: JewelryItem | undefined,
+    pattern: AccessoryDesign | undefined,
+    signature: string | undefined
+  function remove(side: string, mesh: JewelryPiece) {
     group.remove(mesh)
     mesh.geometry.dispose()
     mesh.material[0].dispose()
     pieces.delete(side)
   }
-  function update(frame, item) {
+  function update(frame: JewelryFrame, item: JewelryItem) {
     current = item
-    const {roundness} = item.regions.whole.fit
+    const {roundness} = item.regions.whole.fit as JewelryFit
     const source = item.accessory.design
     if (source !== pattern) {
       const next = JSON.stringify(source)
@@ -304,7 +350,7 @@ export function createJewelry(body, identity) {
     if (design?.roundness !== roundness) design = jewelryDesign(source, roundness)
     const model = identity?.() ?? frame
     const rest = model.restPositions
-      ? {positions: model.restPositions, joints: model.restJoints, rotations: model.restRotations}
+      ? {positions: model.restPositions, joints: model.restJoints!, rotations: model.restRotations!}
       : model
     const key = JSON.stringify([item.digit, item.regions.whole.fit])
     for (const side of ['left', 'right']) {
@@ -315,7 +361,9 @@ export function createJewelry(body, identity) {
       }
       const finish = item.regions.whole.material
       if (!mesh) {
-        mesh = new Mesh(jewelryGeometry(design), [createMetal(finish)])
+        mesh = new Mesh(jewelryGeometry(design!), [
+          createMetal(finish as unknown as Parameters<typeof createMetal>[0]),
+        ]) as JewelryPiece
         previewSurfaceMesh(mesh)
         mesh.castShadow = mesh.receiveShadow = true
         mesh.userData.side = side
@@ -324,11 +372,11 @@ export function createJewelry(body, identity) {
       }
       mesh.name = item.side === 'both' ? side : item.name
       if (mesh.cut !== key || mesh.rest !== rest.positions) {
-        Object.assign(mesh, fitJewelry(body, rest, item, side, design, mesh.geometry))
+        Object.assign(mesh, fitJewelry(body, rest, item, side, design!, mesh.geometry))
         if (mesh.bandShadow) {
           // Atlas identity changes only on a refit, never on a joint rotation.
           const {bandShadow, contactShade} = mesh
-          bandShadow.key = signature + JSON.stringify(bandShadow) + contactShade
+          bandShadow!.key = signature + JSON.stringify(bandShadow) + contactShade
         }
         mesh.userData.jewelryJoint = body.jointNames[mesh.joint]
         mesh.rest = rest.positions
@@ -338,12 +386,12 @@ export function createJewelry(body, identity) {
       mesh.quaternion.fromArray(frame.rotations, mesh.joint * 4).normalize()
       mesh.track?.(mesh, frame.positions)
       mesh.updateMatrix()
-      updateMetal(mesh.material[0], finish, !!mesh.bandShadow)
+      updateMetal(mesh.material[0], finish as never, !!mesh.bandShadow)
     }
   }
-  function pick({object, face}) {
+  function pick({object, face}: Intersection) {
     const side = object?.userData.side
-    if (side && object === pieces.get(side)) return {region: 'whole', side: side[0], index: face.a}
+    if (side && object === pieces.get(side)) return {region: 'whole', side: side[0], index: face!.a}
   }
   function previewSurface() {
     if (current && identity) update(identity(), current)

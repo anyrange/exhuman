@@ -179,7 +179,10 @@ async function prepare(
       : null
   // Compact the standard strand path only after publishing its canonical
   // sparse corrections. The decoder reuses this index for the whole loop.
-  const contactSlots = groom?.fibers && !groom.rig ? compactContacts(samples, groom.fibers.out.length / 3) : undefined
+  const contactSlots =
+    groom?.fibers && !groom.rig
+      ? compactContacts(samples as Parameters<typeof compactContacts>[0], groom.fibers.out.length / 3)
+      : undefined
   const decode = previewDecoder(
     {anchor: body.anchor, triangles: body.triangles},
     samples,

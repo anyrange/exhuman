@@ -1,7 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 // A signed narrow band in portrait space. Rasterize the outermost front
 // and back of the dressed torso, including open knits and collar seams.
 // The same bytes drive the CPU constraints and the follower shader.
+import type {ContactField, ContactSurface, InverseMatrix, NumericWritable} from '../types/B13.ts'
+import type {Mesh, Object3D} from 'three'
+import type {IndexArray} from '../types/geometry.ts'
 const {min, max, floor, ceil, abs, sqrt} = Math
 export const cell = 0.006,
   origin = [-0.24, 0.96, -0.222],
@@ -9,7 +11,7 @@ export const cell = 0.006,
 const [W, H, D] = size,
   plane = W * H,
   unit = 0.0005
-export function contactField(surfaces, inverse) {
+export function contactField(surfaces: Iterable<ContactSurface>, inverse?: InverseMatrix): ContactField {
   const near = new Float32Array(plane).fill(Infinity),
     far = new Float32Array(plane).fill(-Infinity)
   for (const {positions: p, index, anchor} of surfaces) {
@@ -70,7 +72,7 @@ export function contactField(surfaces, inverse) {
     data = new Uint8Array(raw.length)
   for (let k = 0, i = 0; k < D; k++)
     for (let j = 0; j < plane; j++, i++) raw[i] = max(-10, min(10, max(near[j] - k, k - far[j])))
-  function extend(i, j) {
+  function extend(i: number, j: number): void {
     const d = raw[i],
       n = raw[j]
     raw[i] = d < 0 ? max(d, min(-0.5, n - 1)) : min(d, max(0.5, n + 1))
@@ -93,8 +95,8 @@ export function contactField(surfaces, inverse) {
   return fromContact(data)
 }
 
-export function fromContact(data) {
-  function gap(x, y, z) {
+export function fromContact(data: Uint8Array): ContactField {
+  function gap(x: number, y: number, z: number): number {
     if (y > 1.53) return 0.06
     const a = (x - origin[0]) / cell,
       b = (y - origin[1]) / cell,
@@ -115,7 +117,7 @@ export function fromContact(data) {
         128)
     )
   }
-  function project(p, i, margin = 0.006, h = 0.004) {
+  function project(p: NumericWritable, i: number, margin = 0.006, h = 0.004): boolean {
     let moved = false
     for (let pass = 0; pass < 4; pass++) {
       const x = p[i],
@@ -143,11 +145,12 @@ export function fromContact(data) {
   return {data, gap, project}
 }
 
-export function garmentSurfaces(group) {
-  const layers = []
+export function garmentSurfaces(group: Object3D | null | undefined): ContactSurface[] {
+  const layers: ContactSurface[] = []
   group?.traverseVisible(o => {
-    const g = o.geometry
-    if (o.isMesh && g?.index) layers.push({positions: g.attributes.position.array, index: g.index.array})
+    const g = (o as Mesh).geometry
+    if ((o as Mesh).isMesh && g?.index)
+      layers.push({positions: g.attributes.position.array as Float32Array, index: g.index.array as IndexArray})
   })
   return layers
 }

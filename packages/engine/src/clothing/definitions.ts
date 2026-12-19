@@ -1,4 +1,5 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
+import type {AccessoryDesign, CoverFlags, CoverLook, GarmentTemplate} from '../types/B23.ts'
+import type {GarmentItem} from '../types/state.ts'
 import {nightPresets} from '../content/night.ts'
 import silver from '../content/silver-jewelry.json' with {type: 'json'}
 import {accessoryPackage} from '../content/accessories.ts'
@@ -10,11 +11,13 @@ const none = Object.freeze([])
 
 // Preserve the template IDs used by projects from before package support.
 export const includedAccessories = accessoryPackage(silver)
-export const jewelry = Object.fromEntries(includedAccessories.designs.map(d => [d.id, d]))
+export const jewelry: Record<string, AccessoryDesign> = Object.fromEntries(
+  includedAccessories.designs.map(d => [d.id, d]),
+)
 // The tailored NeDO solver samples sewn panel grids and their attached
 // trim. Only pass types for which that transfer has been authored.
-export const usesPulloverGrid = type => type === 'knitCrew' || type === 'hoodie'
-export const isPullover = type => type === 'sweater' || usesPulloverGrid(type)
+export const usesPulloverGrid = (type: string): boolean => type === 'knitCrew' || type === 'hoodie'
+export const isPullover = (type: string): boolean => type === 'sweater' || usesPulloverGrid(type)
 const nightTemplates = nightPresets
   .filter(({id, type}) => id === type)
   .map(({type, name, slot}) => {
@@ -29,7 +32,7 @@ const nightTemplates = nightPresets
     const cut = isPullover(type) ? {fitted: true} : {stretchFit: true}
     return [type, {name, slot, coverage, surface: 'tailored', ...cut, fabric: 'woven'}]
   })
-export const templates = {
+export const templates: Record<string, GarmentTemplate> = {
   ...Object.fromEntries(nightTemplates),
   accessory: {name: 'Accessory', surface: 'jewelry', fabric: 'woven'},
   ...Object.fromEntries(
@@ -74,18 +77,18 @@ export const damageHold = Object.freeze({
   default: 1,
 })
 
-function definition(item) {
+function definition(item: GarmentItem | null | undefined) {
   if (item && Object.hasOwn(templates, item.type)) return templates[item.type]
 }
 
 // Couture owns its cut. Other garments with an authored pattern use the loose solver.
-export function surfaceFamily(item) {
+export function surfaceFamily(item: GarmentItem | null | undefined): string | undefined {
   const family = definition(item)?.surface
   return item?.pattern && family !== 'couture' ? 'loose' : family
 }
 
 const closedShoes = new Set(['boots', 'buckles', 'strider', 'highTops'])
-export function underLayer(look, items) {
+export function underLayer<L extends CoverLook>(look: L, items: GarmentItem[]): L {
   // Preview frames can reuse the last rendered appearance.
   if (look.hairCover || look.closedFootwear) {
     look = {...look}
@@ -93,7 +96,7 @@ export function underLayer(look, items) {
     delete look.closedFootwear
   }
   if (look.clothing === false) return look
-  const flags = {meshTop: false, meshShorts: false, fittedStockings: false}
+  const flags: CoverFlags = {meshTop: false, meshShorts: false, fittedStockings: false}
   for (const item of items) {
     if (!item.visible) continue
     if (
@@ -112,26 +115,26 @@ export function underLayer(look, items) {
   return {...look, ...flags, stockings: flags.fittedStockings ? 0 : look.stockings}
 }
 
-export function contactRegion(item) {
+export function contactRegion(item: GarmentItem): string | undefined {
   if (surfaceFamily(item) === 'loose') return 'whole'
   const key = definition(item)?.contact
   if (key === 'band' && item.side === 'both' && item.regions?.band?.fit?.highTop) return
   return key
 }
 
-export function supportsContact(item, region) {
+export function supportsContact(item: GarmentItem, region: string | null | undefined): boolean {
   return !!region && region === contactRegion(item)
 }
 
-export function damageRegions(item) {
+export function damageRegions(item: GarmentItem | null | undefined): readonly string[] {
   return definition(item)?.damage ?? none
 }
 
 // Eligibility describes the cut. Gesture state, visibility, local damage
 // switches and open holes are checked by the live tools at the actual hit.
-export function supportsTool(item, tool, region = 'whole') {
+export function supportsTool(item: GarmentItem | null | undefined, tool: string, region = 'whole'): boolean {
   const template = definition(item)
-  if (!template || (item.regions && !Object.hasOwn(item.regions, region))) return false
+  if (!template || (item!.regions && !Object.hasOwn(item!.regions, region))) return false
   if (template.surface === 'jewelry') return tool === 'select'
   switch (tool) {
     case 'select':
@@ -150,10 +153,16 @@ export function supportsTool(item, tool, region = 'whole') {
 
 // A base and its outer piece can be dressed in either order. Retain hidden
 // alternatives and their edits instead of deleting the displaced layers.
-const legacySlots = {sandTop: 'top', sweater: 'top', jacket: 'top', skirt: 'bottom', sandShorts: 'bottom'}
-export const garmentSlot = type => templates[type]?.slot ?? legacySlots[type]
-export const isTop = item => ['top', 'base'].includes(garmentSlot(item.type))
-export function conflicts(a, b) {
+const legacySlots: Record<string, string> = {
+  sandTop: 'top',
+  sweater: 'top',
+  jacket: 'top',
+  skirt: 'bottom',
+  sandShorts: 'bottom',
+}
+export const garmentSlot = (type: string): string | undefined => templates[type]?.slot ?? legacySlots[type]
+export const isTop = (item: Pick<GarmentItem, 'type'>): boolean => ['top', 'base'].includes(garmentSlot(item.type)!)
+export function conflicts(a: string, b: string): boolean {
   if (!templates[a]?.slot && !templates[b]?.slot) return false
   const x = garmentSlot(a),
     y = garmentSlot(b)

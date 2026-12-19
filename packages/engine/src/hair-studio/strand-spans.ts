@@ -1,7 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import * as T from 'three'
 import {N} from './curves.ts'
 import {scalpOrigin} from './scalp-field.ts'
+import type {HairFibers, SpanDivision, StrandOrder, WordTexture, XYZ} from '../types/B13.ts'
 
 // Pack one absolute start knot, four bits of local phase and six bits of
 // stride. A wide shot can skip two knots, so the stride reaches 36 twelfths.
@@ -15,7 +15,7 @@ const maxParts = fractions,
 // deviation from the straight span [s,t] equals
 // (t-s)^2 * (E + H*(s+t-1)). The relative lengths and angle of E and
 // H determine the best split. Cache a table of these normalized shapes.
-function patterns() {
+function patterns(): {errors: Float32Array; masks: Uint16Array} {
   const errors = new Float32Array((bins + 1) * width * (maxParts + 1)),
     masks = new Uint16Array(errors.length)
   const stride = fractions + 1,
@@ -27,7 +27,7 @@ function patterns() {
       const e = i / bins,
         h = 1 - e,
         q = (i * width + j + bins) * (maxParts + 1)
-      const square = t => e * e + 2 * e * h * (j / bins) * t + h * h * t * t
+      const square = (t: number) => e * e + 2 * e * h * (j / bins) * t + h * h * t * t
       for (let u = 0; u < fractions; u++)
         for (let v = u + 1; v <= fractions; v++) {
           const len = (v - u) / fractions,
@@ -61,8 +61,8 @@ function patterns() {
   return {errors, masks}
 }
 
-let shapes
-function chooseSpans(out, highest) {
+let shapes: {errors: Float32Array; masks: Uint16Array} | undefined
+function chooseSpans(out: Float32Array, highest: number): SpanDivision {
   const {errors, masks} = (shapes ??= patterns())
   const count = out.length / 3,
     choices = new Uint16Array(count),
@@ -71,7 +71,7 @@ function chooseSpans(out, highest) {
   let total = 0,
     maxBend = 0
   for (let i = 0; i < count; i += N) {
-    let lx, ly, lz
+    let lx!: number, ly!: number, lz!: number
     for (let p = i; p < i + N - 1; p++) {
       const j = 3 * p,
         k = j + 3,
@@ -149,7 +149,10 @@ function chooseSpans(out, highest) {
 // The two endpoints of the drawn line have a real Hermite offset from
 // the original chord. Store their mean displacement in 3 signed 10-bit
 // fields. Project it with the view each frame, after moving the knots.
-function bakeSpans({out, ids, inner}, {choices, total, unit}) {
+function bakeSpans(
+  {out, ids, inner}: Pick<HairFibers, 'out' | 'ids' | 'inner'>,
+  {choices, total, unit}: SpanDivision,
+): {codes: Uint32Array; bends: Int32Array} {
   const codes = new Uint32Array(total),
     bends = new Int32Array(total)
   let index = 0
@@ -198,19 +201,44 @@ function bakeSpans({out, ids, inner}, {choices, total, unit}) {
   return {codes, bends}
 }
 
-function atlas(size) {
+function atlas(size: number): WordTexture {
   const rows = Math.ceil(size / 1024)
-  return new T.DataTexture(new Uint32Array(rows * 1024), 1024, rows, T.RedIntegerFormat, T.UnsignedIntType)
+  return new T.DataTexture(
+    new Uint32Array(rows * 1024),
+    1024,
+    rows,
+    T.RedIntegerFormat,
+    T.UnsignedIntType,
+  ) as WordTexture
 }
 
 // The per-camera work is a single projection per knot, a linear pass over
 // the pre-baked spans and a stable counting sort into the active texture.
-export function strandOrder(geometry, fibers, guideSamples, uniform, skipWide) {
+export function strandOrder(
+  geometry: {boundingBox: {max: XYZ} | null; instanceCount: number},
+  fibers: Pick<HairFibers, 'out' | 'ids' | 'inner' | 'times'>,
+  guideSamples: number,
+  uniform: {value: WordTexture | null | undefined},
+  skipWide: (out: Float32Array, k: number, j: number) => unknown,
+): StrandOrder {
   const {out, ids, inner, times} = fibers
-  const division = chooseSpans(out, geometry.boundingBox.max.y)
+  const division = chooseSpans(out, geometry.boundingBox!.max.y)
   const {choices, total, unit} = division
-  let full, near, far, wideCodes, keys, cursor, depth, guideDepth
-  function order(wide, direction, delta, offsets, slots) {
+  let full: {codes: Uint32Array; bends: Int32Array} | undefined,
+    near!: WordTexture,
+    far!: WordTexture,
+    wideCodes: Uint32Array | undefined,
+    keys!: Uint16Array,
+    cursor!: Uint32Array,
+    depth!: Float32Array,
+    guideDepth!: Float32Array
+  function order(
+    wide: boolean,
+    direction: XYZ,
+    delta: ArrayLike<number>,
+    offsets?: ArrayLike<number> | null,
+    slots?: ArrayLike<number> | null,
+  ): void {
     // An adaptive viewport needs only the subdivision masks. Delay the
     // full draw buffers until the first still or full-detail inspection.
     if (!keys) {
@@ -291,7 +319,7 @@ export function strandOrder(geometry, fibers, guideSamples, uniform, skipWide) {
     }
     const spans = (uniform.value = wide ? far : near)
     const dst = spans.image.data,
-      src = wide ? wideCodes : full.codes
+      src = wide ? wideCodes! : full!.codes
     for (let i = 0; i < size; i++) dst[cursor[keys[i]]++] = src[i]
     geometry.instanceCount = size
     spans.needsUpdate = true

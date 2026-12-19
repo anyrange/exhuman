@@ -1,11 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
+import type {WardrobeBody} from '../types/B05.ts'
+import type {CutFrame, CutRegions, PanelBuilder} from '../types/B23.ts'
+import type {GarmentItem} from '../types/state.ts'
 import {Vector3} from 'three'
 import {waistHeight} from './pattern-fit.ts'
 import {shoulderHeight} from './jacket-builder.ts'
 
-const mix = (a, b, t) => a + (b - a) * t
-const clamp = x => Math.min(1, Math.max(0, x))
-const smooth = x => {
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+const clamp = (x: number) => Math.min(1, Math.max(0, x))
+const smooth = (x: number) => {
   const t = clamp(x)
   return t * t * (3 - 2 * t)
 }
@@ -31,7 +33,7 @@ const sections = [
   [319, 190, 56, -68, 2],
   [340, 190, 53, -52, 3],
 ]
-function at(h, k) {
+function at(h: number, k: number) {
   const i = Math.max(
     0,
     Math.min(
@@ -52,17 +54,17 @@ function at(h, k) {
 
 // A raised stitched edge has a shaded side of its own. Use a small round
 // section so its silhouette is visible from below and in profile.
-function cord(builder, points, radius) {
+function cord(builder: PanelBuilder, points: number[][], radius: number) {
   const count = 6
-  let prior,
+  let prior: number[] | undefined,
     along = 0
-  const p = points.map(x => new Vector3(...x))
+  const p = points.map(x => new Vector3(...(x as [number, number, number])))
   const tangent = new Vector3(),
     n = new Vector3(),
     v = new Vector3(),
     q = new Vector3()
   for (let i = 0; i < p.length; i++) {
-    const row = []
+    const row: number[] = []
     tangent.subVectors(p[i + 1] || p[i], p[i - 1] || p[i]).normalize()
     n.set(0, 0, 1)
     n.addScaledVector(tangent, -n.dot(tangent)).normalize()
@@ -84,9 +86,14 @@ function cord(builder, points, radius) {
   }
 }
 
-export function jacketBody(builder, body, frame, item) {
-  const {fit = {}} = item.regions.whole
-  const joint = name => new Vector3().fromArray(frame.joints, 3 * body.jointNames.indexOf(name))
+export function jacketBody(
+  builder: PanelBuilder,
+  body: Pick<WardrobeBody, 'jointNames'>,
+  frame: CutFrame,
+  item: Pick<GarmentItem, 'regions'>,
+): void {
+  const {fit = {}} = (item.regions as CutRegions).whole
+  const joint = (name: string) => new Vector3().fromArray(frame.joints, 3 * body.jointNames.indexOf(name))
   const neck = joint('neck_01'),
     arm = joint('upperarm_l'),
     right = joint('upperarm_r')
@@ -100,24 +107,25 @@ export function jacketBody(builder, body, frame, item) {
   const shoulder = shoulderHeight(body, frame, waist, mm) + 5 + 0.4 * extra
   const shift = neck.z / mm - 7
   const cx = neck.x
-  const X = x => cx + mm * x,
-    Y = h => waist + mm * h
-  const top = (x, back) => {
+  const X = (x: number) => cx + mm * x,
+    Y = (h: number) => waist + mm * h
+  const top = (x: number, back: boolean) => {
     const d = Math.abs(x)
     if (d <= 57) return back ? 335 - 2 * (d / 57) ** 2 : 280 + 53 * (1 - Math.sqrt(Math.max(0, 1 - (d / 57) ** 2)))
     const t = clamp((d - 57) / (size - 57))
     return mix(333, shoulder, t * (1.21 - 0.21 * t))
   }
-  const allowance = h => extra * (1 - 0.79 * smooth((h - 110) / 54))
-  const width = h => at(h, 1) + allowance(h)
-  const side = t => mix(width(169), size, t) - 11 * Math.sin(t * Math.PI)
-  const hem = (x, back) => length + (back ? 24 + 6 * clamp(Math.abs(x) / 120) : 5 + 25 * clamp((Math.abs(x) - 36) / 84))
-  function overlap(h) {
+  const allowance = (h: number) => extra * (1 - 0.79 * smooth((h - 110) / 54))
+  const width = (h: number) => at(h, 1) + allowance(h)
+  const side = (t: number) => mix(width(169), size, t) - 11 * Math.sin(t * Math.PI)
+  const hem = (x: number, back: boolean) =>
+    length + (back ? 24 + 6 * clamp(Math.abs(x) / 120) : 5 + 25 * clamp((Math.abs(x) - 36) / 84))
+  function overlap(h: number) {
     const t = clamp((h - length - 5) / (222 - length))
     return -36 + 149 * t - 48 * t * t
   }
-  const inside = h => mix(36, -20, clamp((h - length - 5) / 78))
-  const face = (x, h, back, outer = true) => {
+  const inside = (h: number) => mix(36, -20, clamp((h - length - 5) / 78))
+  const face = (x: number, h: number, back: boolean, outer = true) => {
     const d = Math.abs(x),
       r = clamp(d / width(h))
     // Align the seam to each deltoid before rounding the sleeve head.
@@ -132,7 +140,7 @@ export function jacketBody(builder, body, frame, item) {
     const shoulderEase = back ? 0 : smooth((h - 266) / 34) * (8 + 16 * smooth((d - 107) / 47)) * cap
     return center + (tip - center) * depth + lap + shoulderEase
   }
-  const point = (x, h, back, outer = true) => [X(x), Y(h), mm * face(x, h, back, outer)]
+  const point = (x: number, h: number, back: boolean, outer = true) => [X(x), Y(h), mm * face(x, h, back, outer)]
   builder.hem = (x, back = false) => Y(hem((x - cx) / mm, back))
   builder.neckY = (x, back = false) => Y(top((x - cx) / mm, back))
   builder.surface = (x, y, back = false) => {
@@ -146,7 +154,7 @@ export function jacketBody(builder, body, frame, item) {
   for (const back of [false, true])
     for (const sign of [-1, 1]) {
       const outer = sign < 0
-      function panel(u, v) {
+      function panel(u: number, v: number) {
         const t = clamp((v - 0.5) * 2)
         const h = mix(5 + length, 169, clamp(v * 2)) + t * (shoulder - 169)
         const bound = v <= 0.5 ? width(h) : side(t)
@@ -157,15 +165,15 @@ export function jacketBody(builder, body, frame, item) {
         if (v <= 0.5) x = mix(inner, sign * width(y), s)
         return point(x, y, back, outer)
       }
-      const seam = [],
-        border = [],
-        band = [],
-        dart = []
-      let prior
+      const seam: number[][] = [],
+        border: number[][] = [],
+        band: number[][] = [],
+        dart: number[][] = []
+      let prior!: number[]
       for (let j = 0; j <= rows; j++) {
         const v = j / rows,
-          row = []
-        let previous, uMetres
+          row: number[] = []
+        let previous!: number[], uMetres!: number
         for (let i = 0; i <= cols; i++) {
           const u = i / cols,
             p = panel(u, v)
@@ -207,7 +215,7 @@ export function jacketBody(builder, body, frame, item) {
     }
   // The shaping seam sweeps from the lower dart to the lapel. It is sewn
   // on the overlapping front and stays separate from its bound edge.
-  const sweep = []
+  const sweep: number[][] = []
   for (let i = 0; i <= 48; i++) {
     const t = i / 48,
       h = mix(hem(-84, false) + 32, 211, t)

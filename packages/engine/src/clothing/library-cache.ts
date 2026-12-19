@@ -1,17 +1,28 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {templates} from './definitions.ts'
 import {nightDesigns} from './night.ts'
 import {equalBuffer, libraryPattern} from './library-fit.ts'
 import {fittingPose} from './tailored.ts'
+import type {
+  CacheSession,
+  LibraryFit,
+  LibraryJob,
+  LibraryModel,
+  LibrarySlot,
+  PoseSnapshot,
+  RefSnapshot,
+} from '../types/B24.ts'
+import type {WardrobeBody} from '../types/B05.ts'
+import type {TapePoint} from '../types/B01.ts'
+import type {GarmentItem} from '../types/state.ts'
 
 const createWorker = () => new Worker(new URL('./library-fit-worker.ts', import.meta.url), {type: 'module'})
 
 // The solver reuses its typed arrays. Comparing object identities alone
 // would let a previous portrait, pose or measurement supply the next fit.
-function snapshot({positions, joints, rotations, seated}) {
+function snapshot({positions, joints, rotations, seated}: PoseSnapshot): PoseSnapshot {
   return {positions: positions.slice(), joints: joints.slice(), rotations: rotations.slice(), seated}
 }
-function matches(saved, frame) {
+function matches(saved: PoseSnapshot, frame: PoseSnapshot) {
   return (
     saved.seated === frame.seated &&
     equalBuffer(saved.joints, frame.joints) &&
@@ -20,13 +31,13 @@ function matches(saved, frame) {
   )
 }
 
-function sessionFor(body, model) {
+function sessionFor(body: Pick<WardrobeBody, 'triangles' | 'jointNames'>, model: LibraryModel): CacheSession {
   const frame = snapshot(model),
-    source = fittingPose(body, model)
+    source = fittingPose(body as Parameters<typeof fittingPose>[0], model as Parameters<typeof fittingPose>[1])
   const {stature, samples, skin} = source
-  const ref = equalBuffer(frame.positions, source.positions) ? frame : snapshot(source)
-  ref.stature = stature
-  ref.samples = {4: samples?.[4]?.map(row => row.slice())}
+  const ref = (equalBuffer(frame.positions, source.positions) ? frame : snapshot(source)) as RefSnapshot
+  ref.stature = stature!
+  ref.samples = {4: samples?.[4]?.map((row: TapePoint) => row.slice())}
   // Pressure can require skin binding even when the wearer starts
   // in the spread-arm reference pose.
   const {offsets, jointIds, weights} = skin
@@ -36,7 +47,7 @@ function sessionFor(body, model) {
 
 // Allow the six looks to coexist, including both pressured and ordinary
 // fits of the same piece. Bound the cache by geometry as well as count.
-function trim(entries) {
+function trim(entries: Map<string, LibraryJob>) {
   let bytes = 0,
     count = 0
   for (const [key, job] of Array.from(entries).reverse()) {
@@ -49,7 +60,7 @@ function trim(entries) {
       cut.positions.byteLength +
       cut.indices.byteLength +
       cut.uv.byteLength +
-      cut.occlusion.byteLength +
+      cut.occlusion!.byteLength +
       cut.regions.length * 8
     if (++count > 32 || bytes > 96 * 1024 * 1024) entries.delete(key)
   }
@@ -57,17 +68,20 @@ function trim(entries) {
 
 // Bounded in-memory cache for one editor only. Worker results are immutable.
 // A live layer gets its own copies of the arrays changed by refit and posing.
-export function libraryCache(factory = createWorker, limit = 4) {
-  const entries = new Map(),
-    workers = new Set(),
-    waiting = []
-  let wearer, session, rest, idle
-  function current(body, model) {
+export function libraryCache(factory: () => Worker = createWorker, limit = 4) {
+  const entries = new Map<string, LibraryJob>(),
+    workers = new Set<LibrarySlot<Worker>>(),
+    waiting: LibraryJob[] = []
+  let wearer: object | null | undefined,
+    session: CacheSession | null | undefined,
+    rest: Float32Array | null | undefined,
+    idle: ReturnType<typeof setTimeout> | undefined
+  function current(body: object, model: LibraryModel) {
     if (
       wearer !== body ||
       !session ||
       session.ref.stature !== model.stature ||
-      !equalBuffer(rest, model.restPositions) ||
+      !equalBuffer(rest!, model.restPositions) ||
       !matches(session.frame, model)
     )
       return false
@@ -76,7 +90,7 @@ export function libraryCache(factory = createWorker, limit = 4) {
       active = model.samples?.[4]
     return (
       waist?.length === active?.length &&
-      (!waist || waist.every((row, i) => equalBuffer(row, active[i]))) &&
+      (!waist || waist.every((row, i) => equalBuffer(row, active![i]))) &&
       equalBuffer(skin.offsets, model.skin.offsets) &&
       equalBuffer(skin.jointIds, model.skin.jointIds) &&
       equalBuffer(skin.weights, model.skin.weights)
@@ -103,25 +117,25 @@ export function libraryCache(factory = createWorker, limit = 4) {
     while (waiting.length) {
       let slot = Array.from(workers).find(s => !s.job)
       if (!slot && workers.size >= limit) return
-      const job = waiting.shift()
+      const job = waiting.shift()!
       try {
         if (!slot) {
           const worker = factory()
           slot = {worker}
           workers.add(slot)
-          worker.onmessage = ({data}) => {
-            if (!workers.has(slot)) return
-            clearTimeout(slot.watch)
-            slot.job.complete(data)
-            slot.job = null
+          worker.onmessage = ({data}: MessageEvent<LibraryFit>) => {
+            if (!workers.has(slot!)) return
+            clearTimeout(slot!.watch)
+            slot!.job!.complete(data)
+            slot!.job = null
             run()
           }
-          worker.onerror = worker.onmessageerror = e => {
-            if (!workers.delete(slot)) return
-            clearTimeout(slot.watch)
+          worker.onerror = worker.onmessageerror = (e: Partial<ErrorEvent>) => {
+            if (!workers.delete(slot!)) return
+            clearTimeout(slot!.watch)
             console.warn('Using the live garment fitter.', e.message)
             worker.terminate()
-            slot.job?.complete()
+            slot!.job?.complete()
             run()
           }
         }
@@ -132,7 +146,10 @@ export function libraryCache(factory = createWorker, limit = 4) {
           positions: job.positions,
           stretch: !!templates[job.item.type].stretchFit,
         })
-        slot.watch = setTimeout(() => slot.worker.onerror({message: 'The fitting worker timed out.'}), 15000)
+        slot.watch = setTimeout(
+          () => slot!.worker.onerror!({message: 'The fitting worker timed out.'} as ErrorEvent),
+          15000,
+        )
         slot.sent = true
       } catch (error) {
         console.warn('Using the live garment fitter.', error)
@@ -145,7 +162,7 @@ export function libraryCache(factory = createWorker, limit = 4) {
     }
     if (!Array.from(workers).some(s => s.job)) idle = setTimeout(close, 15000)
   }
-  function enqueue(item, positions) {
+  function enqueue(item: GarmentItem, positions: Float32Array | null) {
     const pattern = libraryPattern(item),
       key = (positions ? 'pressed' : '') + JSON.stringify(pattern)
     const entry = entries.get(key)
@@ -159,11 +176,11 @@ export function libraryCache(factory = createWorker, limit = 4) {
       if (i >= 0) waiting.unshift(...waiting.splice(i, 1))
       return entry.promise
     }
-    let done
-    const promise = new Promise(resolve => {
+    let done!: () => void
+    const promise = new Promise<void>(resolve => {
       done = resolve
     })
-    const job = {
+    const job: LibraryJob = {
       item: pattern,
       positions,
       promise,
@@ -180,7 +197,12 @@ export function libraryCache(factory = createWorker, limit = 4) {
     waiting.unshift(job)
     return promise
   }
-  async function prepare(body, model, items, frame = model) {
+  async function prepare(
+    body: Pick<WardrobeBody, 'triangles' | 'jointNames'>,
+    model: LibraryModel,
+    items: GarmentItem[],
+    frame: Pick<LibraryModel, 'positions'> = model,
+  ) {
     if (!current(body, model)) {
       clear()
       session = sessionFor(body, model)
@@ -192,7 +214,7 @@ export function libraryCache(factory = createWorker, limit = 4) {
     run()
     await Promise.all(jobs)
   }
-  function read(body, model, frame, item) {
+  function read(body: object, model: LibraryModel, frame: PoseSnapshot, item: GarmentItem) {
     if (!session || !Object.hasOwn(nightDesigns, item.type)) return
     const key = JSON.stringify(libraryPattern(item))
     const pressed = frame !== model && !equalBuffer(frame.positions, model.positions)
@@ -204,7 +226,7 @@ export function libraryCache(factory = createWorker, limit = 4) {
     // cut remains valid but its binding must follow the actual posed surface.
     const target = entry.positions ? {...session.frame, positions: entry.positions} : session.frame
     const projected = matches(target, frame) ? {base: base.slice(), contacts: contacts?.slice()} : null
-    return {ref, cut: {...cut, uv: cut.uv.slice(), occlusion: cut.occlusion.slice()}, ...projected}
+    return {ref, cut: {...cut, uv: cut.uv.slice(), occlusion: cut.occlusion!.slice()}, ...projected}
   }
   return {prepare, read, clear}
 }

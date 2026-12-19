@@ -1,21 +1,31 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 // Pullover block in millimetres above the fitted waist. The sleeve opening on
 // the wearer's left extends over the upper arm in the fitting T pose. The
 // turned neckline follows that seam when the arm comes down.
+import type {WardrobeBody} from '../types/B05.ts'
+import type {
+  CollarBinding,
+  CutFrame,
+  CutRegions,
+  KnitFront,
+  PanelBuilder,
+  PanelMesh,
+  PatternToWorld,
+} from '../types/B23.ts'
+import type {GarmentItem} from '../types/state.ts'
 import {CatmullRomCurve3, Quaternion, Vector3} from 'three'
 import {waistHeight} from './pattern-fit.ts'
 import {shoulderHeight} from './jacket-builder.ts'
 
 const {PI, sin, cos, abs, sqrt} = Math
 const tau = 2 * PI
-const mix = (a, b, t) => a + (b - a) * t
-const clamp = t => Math.max(0, Math.min(t, 1))
-const smooth = t => {
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+const clamp = (t: number) => Math.max(0, Math.min(t, 1))
+const smooth = (t: number) => {
   t = clamp(t)
   return t * t * (3 - 2 * t)
 }
-const bell = t => Math.exp(-t * t)
-const wave = t => Math.tanh(1.35 * cos(t * tau))
+const bell = (t: number) => Math.exp(-t * t)
+const wave = (t: number) => Math.tanh(1.35 * cos(t * tau))
 
 // y, half width, front, back, side seam depth. Treat the jumper as a
 // continuous surface across the chest, with extra room below the bust.
@@ -35,7 +45,7 @@ const block = [
   [324, 206, 64, -74, 2],
   [345, 207, 57, -62, 1],
 ]
-function measure(y, k) {
+function measure(y: number, k: number) {
   const i = Math.max(
     0,
     Math.min(
@@ -54,8 +64,17 @@ function measure(y, k) {
   )
 }
 
-function sweaterCollar(b, item, world, scale, ease, crown, front, loweredPositions = null) {
-  const fit = item.regions.neckline.fit
+function sweaterCollar(
+  b: PanelBuilder | null,
+  item: Pick<GarmentItem, 'regions'>,
+  world: PatternToWorld,
+  scale: number,
+  ease: number,
+  crown: number,
+  front: KnitFront,
+  loweredPositions: number[] | null = null,
+) {
+  const fit = (item.regions as CutRegions).neckline.fit
   const height = Math.max(0.5, Math.min(1.65, fit.height * 0.01 || 1))
   const slope = Math.max(-14, Math.min(16, (fit.tilt ?? 12) - 12))
   // Paired section lines around the garment, from the covered shoulder over
@@ -85,8 +104,8 @@ function sweaterCollar(b, item, world, scale, ease, crown, front, loweredPositio
       [237, 244, 42, -48, 237, 165, 44, -53],
       [244, 238, -3, -3, 246, 163, -5, -5],
     )
-  const profile = k => {
-    const point = (p, back) => new Vector3(p[k], p[k + 1], p[k + (back ? 3 : 2)])
+  const profile = (k: number) => {
+    const point = (p: number[], back: boolean) => new Vector3(p[k], p[k + 1], p[k + (back ? 3 : 2)])
     return new CatmullRomCurve3(
       [
         ...lines.map(r => point(r, false)),
@@ -125,7 +144,7 @@ function sweaterCollar(b, item, world, scale, ease, crown, front, loweredPositio
     [0.045, -10],
   ]
   const count = 256
-  let prev
+  let prev!: number[]
   for (let j = 0; j <= count; j++) {
     const u = j / count
     const a = low.getPoint(u),
@@ -136,7 +155,7 @@ function sweaterCollar(b, item, world, scale, ease, crown, front, loweredPositio
     const level = clamp((c.x + 80) / 280)
     const drop = slope * (0.36 - level) * 2
     const tilt = 1 - smooth((c.x - 147) / 75)
-    const ring = []
+    const ring: number[] = []
     for (const [v, r] of turns) {
       const p = c.clone().lerp(a, (1 - v) * height)
       p.y += tilt * drop + 1.4 * sin(9 * tau * u + v) + 0.55 * cos(rib * tau)
@@ -147,11 +166,11 @@ function sweaterCollar(b, item, world, scale, ease, crown, front, loweredPositio
       p.addScaledVector(outward, r + ease + relaxed + 1.7 * wave(rib))
       const xyz = world(p.x, p.y, p.z)
       if (loweredPositions) loweredPositions.push(...xyz)
-      else ring.push(b.vertex('neckline', xyz, rib * 0.032, v * 0.072 * height * scale))
+      else ring.push(b!.vertex('neckline', xyz, rib * 0.032, v * 0.072 * height * scale))
     }
     if (j)
       for (let k = 1; k < ring.length; k++) {
-        b.quad(prev[k - 1], ring[k - 1], ring[k], prev[k])
+        b!.quad(prev[k - 1], ring[k - 1], ring[k], prev[k])
       }
     prev = ring
   }
@@ -160,10 +179,15 @@ function sweaterCollar(b, item, world, scale, ease, crown, front, loweredPositio
 // The exposed shoulder spans the arm and chest. Binding this part to the
 // closest skin alone would concertina the fold when the arm comes down.
 // Cut a second collar around the lowered arm and blend in chest space.
-export function bindSweaterCollar(body, ref, item, cut) {
+export function bindSweaterCollar(
+  body: Pick<WardrobeBody, 'jointNames'>,
+  ref: CutFrame,
+  item: Pick<GarmentItem, 'regions'>,
+  cut: Pick<PanelMesh, 'regions' | 'positions'>,
+): CollarBinding {
   const first = cut.regions.indexOf('neckline')
   if (first < 0) return () => {}
-  const bone = name => body.jointNames.indexOf(name)
+  const bone = (name: string) => body.jointNames.indexOf(name)
   const chest = bone('spine_05'),
     neck = bone('neck_01'),
     arm = bone('upperarm_l'),
@@ -171,12 +195,12 @@ export function bindSweaterCollar(body, ref, item, cut) {
   const origin = new Vector3().fromArray(ref.joints, 3 * neck)
   const inv = new Quaternion().fromArray(ref.rotations, 4 * chest).invert()
   // The spread and lowered cuts share the same station indexing.
-  const {offset = 14, ease = 0} = item.regions.whole.fit
+  const {offset = 14, ease = 0} = (item.regions as CutRegions).whole.fit
   const extra = Math.max(-5, Math.min(40, offset - 14 + ease * 0.93))
   const waist = waistHeight(ref),
     mm = (origin.y - waist) / 328
   const crown = shoulderHeight(body, ref, waist, mm),
-    target = []
+    target: number[] = []
   sweaterCollar(
     null,
     item,
@@ -221,9 +245,9 @@ export function bindSweaterCollar(body, ref, item, cut) {
 // spans hollows horizontally and hangs farther below a contact than above
 // it. Use the envelope before adding the cable relief, so the emergency
 // collision projection doesn't flatten the ribs against the skin.
-function knitFront(frame, neck, waist, mm) {
+function knitFront(frame: Pick<CutFrame, 'positions'>, neck: Vector3, waist: number, mm: number): KnitFront {
   const p = frame.positions,
-    points = []
+    points: number[][] = []
   for (let i = 0; i < p.length; i += 3) {
     const x = (p[i] - neck.x) / mm,
       y = (p[i + 1] - waist) / mm,
@@ -250,14 +274,14 @@ function knitFront(frame, neck, waist, mm) {
     }
     return row
   })
-  return (x, y, z, clearance) => {
+  return (x: number, y: number, z: number, clearance: number) => {
     const weight = (1 - smooth((abs(x) - 100) / 55)) * (1 - smooth((y - 192) / 62))
     if (!weight) return z
     const u = 16 + x * 0.1,
       v = Math.max(0, 5 + y * 0.1),
       i = Math.floor(u),
       j = Math.floor(v)
-    const at = row => mix(row[i], row[i + 1], u - i)
+    const at = (row: Float32Array) => mix(row[i], row[i + 1], u - i)
     const support = mix(at(grid[j]), at(grid[j + 1]), v - j)
     if (!support) return z
     return mix(z, support + clearance, weight)
@@ -267,7 +291,7 @@ function knitFront(frame, neck, waist, mm) {
 // Convex torso sections in pattern millimetres. Sample tangent planes on
 // both sides of the wearer. A vertical falloff bridges the lower fold and
 // stops the knit copying every hollow between adjacent rows of skin.
-function torsoRings(frame, neck, waist, mm) {
+function torsoRings(frame: Pick<CutFrame, 'positions'>, neck: Vector3, waist: number, mm: number) {
   const p = frame.positions
   const axes = Array.from({length: 48}, (_, i) => [sin((tau * i) / 48), cos((tau * i) / 48)])
   const rows = Array.from({length: 28}, () => new Float32Array(axes.length).fill(-Infinity))
@@ -289,10 +313,10 @@ function torsoRings(frame, neck, waist, mm) {
       }
     }
   }
-  return (a, y, side, ease) => {
+  return (a: number, y: number, side: number, ease: number) => {
     const u = Math.max(0, Math.min(rows.length - 1.001, 5 + y / 10)),
       j = Math.floor(u)
-    const plane = k => mix(rows[j][k], rows[j + 1][k], u - j)
+    const plane = (k: number) => mix(rows[j][k], rows[j + 1][k], u - j)
     const cx = (plane(12) - plane(36)) * 0.5,
       cz = (plane(0) - plane(24)) * 0.5
     const dx = sin(a),
@@ -307,26 +331,31 @@ function torsoRings(frame, neck, waist, mm) {
   }
 }
 
-export function sweaterBody(b, body, frame, item) {
-  const joint = name => new Vector3().fromArray(frame.joints, 3 * body.jointNames.indexOf(name))
+export function sweaterBody(
+  b: PanelBuilder,
+  body: Pick<WardrobeBody, 'jointNames'>,
+  frame: CutFrame,
+  item: Pick<GarmentItem, 'regions'>,
+): void {
+  const joint = (name: string) => new Vector3().fromArray(frame.joints, 3 * body.jointNames.indexOf(name))
   const neck = joint('neck_01'),
     waist = b.waist,
     scale = (b.scale = (neck.y - waist) / 0.328),
     mm = scale * 0.001
-  const world = (x, h, z) => [neck.x + x * mm, waist + h * mm, neck.z + (z - 7) * mm]
-  const {ease = 0, offset = 14, length = 100} = item.regions.whole.fit
+  const world = (x: number, h: number, z: number) => [neck.x + x * mm, waist + h * mm, neck.z + (z - 7) * mm]
+  const {ease = 0, offset = 14, length = 100} = (item.regions as CutRegions).whole.fit
   const extra = Math.max(-5, Math.min(40, offset - 14 + ease * 0.93))
   const crown = shoulderHeight(body, frame, waist, mm)
   const front = knitFront(frame, neck, waist, mm)
   const rings = torsoRings(frame, neck, waist, mm)
   const start = 45 + Math.max(-93, Math.min(51, (100 - length) * 2.69))
-  const slope = Math.max(-14, Math.min(16, (item.regions.neckline.fit.tilt ?? 12) - 12))
+  const slope = Math.max(-14, Math.min(16, ((item.regions as CutRegions).neckline.fit.tilt ?? 12) - 12))
   const allowance = Math.max(4, offset * 0.56 + ease * 0.93)
-  const hem = x => start + 3 * cos(x * 0.018) + 1.15 * sin(x * 0.042)
-  b.hem = x => waist + hem((x - neck.x) / mm) * mm
+  const hem = (x: number) => start + 3 * cos(x * 0.018) + 1.15 * sin(x * 0.042)
+  b.hem = (x: number) => waist + hem((x - neck.x) / mm) * mm
   // v=0 at the underarm, v=1 at the shoulder. s spans either half of
   // the circumference from -1 at the high side to +1 at the low side.
-  function panel(s, v, back, band = false, turn = 0) {
+  function panel(s: number, v: number, back: boolean, band = false, turn = 0) {
     const sign = s < 0 ? -1 : 1,
       side = back ? -1 : 1
     const t = band ? 0 : clamp(v),
@@ -382,20 +411,20 @@ export function sweaterBody(b, body, frame, item) {
     const edge = smooth((d - 0.7) / 0.3) * smooth(t * 2)
     return world(x + bump * sin(radial) * (1 - edge), y, z + side * bump * cos(radial) * (1 - edge) * (s < 0 ? cap : 1))
   }
-  b.armhole = (sign, t, back = false) => panel(sign, t, back)
+  b.armhole = (sign: number, t: number, back = false) => panel(sign, t, back)
   const cols = 112,
-    edges = []
+    edges: number[][] = []
   for (const back of [false, true]) {
-    function build(region, rows) {
-      let prev
+    function build(region: string, rows: number[][]) {
+      let prev: number[] | undefined
       for (const [v, turn] of rows) {
-        const row = []
+        const row: number[] = []
         for (let j = 0; j <= cols; j++) {
           const s = (j * 2) / cols - 1,
             band = region === 'waistband'
           const p = panel(s, v, back, band, turn)
           const u = 0.224 * s
-          const y = band ? v * 0.045 * scale : p[1] - b.hem(p[0]) - 0.045 * scale
+          const y = band ? v * 0.045 * scale : p[1] - b.hem!(p[0]) - 0.045 * scale
           row.push(b.vertex(region, p, back ? -u : u, y))
           if (prev && j) {
             if (back) b.quad(prev[j - 1], row[j - 1], row[j], prev[j])
@@ -404,9 +433,9 @@ export function sweaterBody(b, body, frame, item) {
         }
         prev = row
       }
-      if (region === 'bodice') edges.push(prev)
+      if (region === 'bodice') edges.push(prev!)
     }
-    const rows = []
+    const rows: number[][] = []
     for (let i = 0; i < 15; i++) rows.push([i / 15 - 1, 0])
     for (let i = 0; i <= 40; i++) rows.push([0.5 - 0.5 * cos((PI * i) / 40), 0])
     build('bodice', rows)
@@ -437,7 +466,7 @@ export function sweaterBody(b, body, frame, item) {
 // The two bodice edges meet at the covered shoulder. Map their pattern
 // notches to the inside turn of the rib. Use every edge on both sides
 // despite their different sampling densities. The facing has its own UVs.
-function sewFacing(b, edges, first, scale) {
+function sewFacing(b: PanelBuilder, edges: number[][], first: number, scale: number) {
   const notches = [
     [20, 0],
     [24, 8],
@@ -450,7 +479,7 @@ function sewFacing(b, edges, first, scale) {
     [108, 109],
     [112, 128],
   ]
-  const course = i => {
+  const course = (i: number) => {
     const k = notches.findIndex(([x]) => x >= i)
     if (!k) return 0
     const [x, a] = notches[k - 1],
@@ -458,9 +487,9 @@ function sewFacing(b, edges, first, scale) {
     return mix(a, c, (i - x) / (y - x))
   }
   for (const [back, edge] of edges.entries()) {
-    const index = j => (back ? 256 - j : j)
-    const fold = j => first + index(j) * 20 + 16
-    const seam = i => {
+    const index = (j: number) => (back ? 256 - j : j)
+    const fold = (j: number) => first + index(j) * 20 + 16
+    const seam = (i: number) => {
       const start = edge[i] * 3
       return b.vertex('bodice', b.positions.slice(start, start + 3), index(course(i)) * 0.004, 0.054 * scale)
     }
@@ -470,7 +499,7 @@ function sewFacing(b, edges, first, scale) {
     while (i < edge.length - 1 || j < 128) {
       const a = fold(j),
         c = inner
-      let next
+      let next: number
       if (i < edge.length - 1 && (j === 128 || course(i + 1) <= j + 1)) next = inner = seam(++i)
       else next = fold(++j)
       if (back) b.tri(a, c, next)

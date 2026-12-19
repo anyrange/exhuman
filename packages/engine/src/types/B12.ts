@@ -293,8 +293,8 @@ export interface PreviewInput {
   db: HeadArchive
   take?: CapturedTake
   rebuild?: boolean
-  garmentBackend?: string
-  pulloverOptimizer?: string
+  garmentBackend?: string | null
+  pulloverOptimizer?: string | null
   bakeVersion?: string
   bodyVersion?: string
   direction?: number
@@ -465,9 +465,9 @@ export type KeyedFaceReference = FaceReference & {key: string | undefined}
 export interface PreviewStats {
   cached?: boolean
   seconds?: number
-  backend?: string
+  backend?: string | null
   device?: string
-  optimizer?: string
+  optimizer?: string | null
   knit?: PreviewStats[]
   [key: string]: unknown
 }

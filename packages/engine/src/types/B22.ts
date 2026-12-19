@@ -20,6 +20,7 @@ import type {GarmentUniforms} from './B20.ts'
 import type {GarmentItem, GarmentRegion} from './state.ts'
 import type {PoseBody} from './B04.ts'
 import type {RestShape} from './frame.ts'
+import type {FitRecord} from './B24.ts'
 import type {SparseSkin, TypedArray} from './geometry.ts'
 
 // ---------------------------------------------------------------------------------------------
@@ -687,11 +688,7 @@ export interface TailoredOptions {
 }
 
 /** A saved drape bake (`item.drape`, clothing/drape.ts normalizeDrape). */
-export interface DrapeRecord {
-  key: string
-  offsets: ArrayLike<number>
-  rotations: ArrayLike<number>
-}
+export type {FitRecord as DrapeRecord}
 
 export interface TailoredDrag {
   index: number

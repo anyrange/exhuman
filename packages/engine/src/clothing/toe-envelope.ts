@@ -1,12 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 // A knit spans the outer envelope of all five moving toes. Re-evaluate
 // support planes on the current skin. Sampling the same material rays in
 // a frame attached to the ball keeps the stitch order and UVs continuous.
+import type {WardrobeBody} from '../types/B05.ts'
+import type {ToeShell, ToeUpdate} from '../types/B23.ts'
 import {Vector3} from 'three'
 import {smooth} from '../math/mesh.ts'
 
 const vec = () => new Vector3()
-const directions = []
+const directions: number[] = []
 for (let i = 0; i < 160; i++) {
   const z = -0.4 + (1.4 * (i + 0.5)) / 160,
     s = Math.sqrt(1 - z * z),
@@ -16,11 +17,16 @@ for (let i = 0; i < 160; i++) {
 for (let i = 0; i < 28; i++) directions.push(Math.cos((i * Math.PI) / 14), Math.sin((i * Math.PI) / 14), 0)
 const dirs = new Float32Array([...directions, 0, 0, 1])
 
-export function toeEnvelope(body, shell, sign, plane = 0.12) {
+export function toeEnvelope(
+  body: Pick<WardrobeBody, 'anchor'>,
+  shell: ToeShell,
+  sign: number,
+  plane = 0.12,
+): ToeUpdate | undefined {
   const {ref, count} = shell
-  const samples = [],
-    ring = [],
-    stitches = []
+  const samples: number[] = [],
+    ring: number[] = [],
+    stitches: number[] = []
   const p = body.anchor
   for (let i = 0; i < p.length; i += 3) {
     if (p[i] * sign > 0 && p[i + 1] < 0.098 && p[i + 2] > plane - 0.034) samples.push(i)
@@ -36,7 +42,7 @@ export function toeEnvelope(body, shell, sign, plane = 0.12) {
     y = vec(),
     z = vec(),
     v = vec()
-  const center = array => {
+  const center = (array: ArrayLike<number>) => {
     origin.set(0, 0, 0)
     for (const i of ring) origin.add(v.fromArray(array, i))
     return origin.multiplyScalar(1 / ring.length)
@@ -46,7 +52,7 @@ export function toeEnvelope(body, shell, sign, plane = 0.12) {
   const shift = stitches.map(i => smooth(plane, plane + 0.025, ref[i + 2]))
   const coeff = new Float32Array(samples.length * 3)
   const support = new Float32Array(dirs.length / 3)
-  function update(skin, offset, position = shell.attrs.position, inflate) {
+  function update(skin: ArrayLike<number>, offset: number, position = shell.attrs.position, inflate?: number | null) {
     center(position)
     x.set(0, 0, 0)
     y.set(0, 0, 0)
@@ -118,7 +124,7 @@ export function toeEnvelope(body, shell, sign, plane = 0.12) {
       // from skin stitches to radial support. The two curves need not
       // coincide at the sides of the ball during a deeply rolled stance.
       if (w < 1 && position === shell.attrs.position) {
-        const n = shell.normal,
+        const n = shell.normal!,
           dist = (v.x - position[i]) * n[i] + (v.y - position[i + 1]) * n[i + 1] + (v.z - position[i + 2]) * n[i + 2]
         const add = Math.max(0, 0.00025 - dist) * (1 - smooth(0.7, 1, w))
         v.x += add * n[i]

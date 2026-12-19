@@ -1,10 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {smooth} from '../portrait/surface.ts'
 
 // Each segment votes for an unoriented line. Interpolate the six entries
 // of the symmetric tangent tensor instead of averaging signed directions.
 // A strand can follow a curl back through the same region in reverse.
-export function alignFlow(fibers, N, inner) {
+export function alignFlow(fibers: Float32Array, N: number, inner?: ArrayLike<number> | null): void {
   const stride = 3 * N
   const {max, min, sqrt, ceil} = Math
   const lo = [Infinity, Infinity, Infinity],
@@ -37,7 +36,7 @@ export function alignFlow(fibers, N, inner) {
   // Penalize abrupt changes of direction independent of sample spacing.
   // The second pass can skip a strand if following its neighbours would
   // put a sharper fold in it, particularly where a curl doubles back.
-  function bendCost(i, gain) {
+  function bendCost(i: number, gain: number): number {
     let x = 0,
       y = 0,
       z = 0,
@@ -59,7 +58,7 @@ export function alignFlow(fibers, N, inner) {
     return energy
   }
 
-  function pass(deposit) {
+  function pass(deposit: boolean): void {
     for (let i = 0; i < fibers.length; i += stride) {
       const fill = inner?.[i / stride]
       delta.fill(0)

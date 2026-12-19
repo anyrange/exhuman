@@ -6,6 +6,7 @@ import type {EpicArchive} from './engine.ts'
 import type {FrameCore} from './frame.ts'
 import type {NumericArray} from './geometry.ts'
 import type {GarmentItem} from './state.ts'
+import type {SeamNode} from './B23.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Shared night-garment builder, body, frame, item and collider shapes
@@ -89,7 +90,8 @@ export interface GridCell {
   id: number
   p: Vector3
   v: number
-  node: unknown
+  /** Set when `settle` sews the panels (`sand-finish.ts`). */
+  node: SeamNode
   normal: Vector3
 }
 

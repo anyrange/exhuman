@@ -1,8 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
+import type {LibraryFitMessage, LibrarySession} from '../types/B24.ts'
 import {fitLibraryPiece} from './library-fit.ts'
 
-let fitting
-self.onmessage = ({data: {session, item, stretch, positions}}) => {
+let fitting: LibrarySession
+self.onmessage = ({data: {session, item, stretch, positions}}: MessageEvent<LibraryFitMessage>) => {
   if (session) fitting = {...session, support: {triangles: session.body.triangles}}
   const input = positions ? {...fitting, frame: {...fitting.frame, positions}} : fitting
   const result = fitLibraryPiece(input, item, stretch)

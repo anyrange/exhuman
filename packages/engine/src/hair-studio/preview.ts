@@ -51,11 +51,11 @@ export function previewHair(
     for (let k = 0; k < roots.length; k += 3) roots.set(base.src.subarray(k * N, k * N + 3), k)
     const fitted = roots.slice()
     projector(body, true, true)(roots)(fitted, head as HeadFrame | undefined)
-    const styled = style(base, settings, fitted)
+    const styled = style(base, settings!, fitted)
     if (rest) styled.out.set(rest as Float32Array)
-    solver = simulate(styled, settings, earColliders as never[], field, {
+    solver = simulate(styled, settings!, earColliders as never[], field, {
       project: (p: Float32Array, k: number, m: number) => contact.project(p, k, m),
-    })
+    } as unknown as Parameters<typeof simulate>[4])
   }
   const parent = new Object3D(),
     follow = follower(body.anchor, parent)
@@ -221,7 +221,7 @@ export function fitLoopJoin(
       ],
       parent.matrix.invert(),
     )
-    blendContacts(initial, a.contact, b.contact, t)
+    blendContacts(initial, a.contact, b.contact!, t)
     a.joinContacts[k] = followerContacts(
       groom.fibers as Parameters<typeof followerContacts>[0],
       mix(a.motion!, b.motion!),

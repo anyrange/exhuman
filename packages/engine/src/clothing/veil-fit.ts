@@ -1,8 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
+import type {WardrobeBody} from '../types/B05.ts'
+import type {CutFrame} from '../types/B23.ts'
+
 // Front envelope of the fitted face in the cutter's millimetre frame.
 // Rasterise only the upper cheeks, bridge and nose. The two surfaces
 // diverge below the nose, where the scarf hangs clear of the mouth.
-export function veilProfile(body, ref) {
+export function veilProfile(
+  body: Pick<WardrobeBody, 'jointNames' | 'triangles'>,
+  ref: Pick<CutFrame, 'restPositions' | 'restJoints'>,
+): (x: number, y: number) => number {
   const {restPositions: p, restJoints: j} = ref
   const head = j[body.jointNames.indexOf('head') * 3 + 1]
   const scale = 590 / (head - j[body.jointNames.indexOf('pelvis') * 3 + 1])
@@ -39,7 +44,7 @@ export function veilProfile(body, ref) {
     }
   }
   // A narrow tensioned binding bridges hollows beside the nose.
-  return (x, y) => {
+  return (x: number, y: number) => {
     let best = 0
     for (let v = Math.round(y) - 2; v <= Math.round(y) + 2; v++)
       for (let u = Math.max(-80, Math.round(x) - 14); u <= Math.min(80, Math.round(x) + 14); u++)

@@ -1,14 +1,15 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
 // A panel hanging from one sewn edge. Integrate in world space. The
 // moving support only supplies positions along the seam and a tangent at
 // the seam. Everything past it is held up by the other threads or contact.
+import type {ContactTree, SheetBody, SheetControls, SheetGrid, SheetSpan, SupportSpine} from '../types/B23.ts'
+import type {FabricPhysics} from '../types/state.ts'
 import {clothBending} from './cloth-bending.ts'
 import {foldContact} from './fold-contact.ts'
 import {supportField} from './support-field.ts'
 import {layerTree} from './cloth-contact.ts'
 
 const {min, max, sqrt, hypot, exp, ceil} = Math
-export function suspendedSheet(cut, s, grid) {
+export function suspendedSheet(cut: {positions: ArrayLike<number>}, s: SheetSpan, grid: SheetGrid) {
   const {start, end, cols, rows} = s
   const {corners, weights, sources, links, types, trim, uvTrim, border} = grid
   const stride = cols + 1,
@@ -22,7 +23,7 @@ export function suspendedSheet(cut, s, grid) {
   // Filter the simulation net before transferring movement. The same
   // weights are used at the fabric edge and its piping.
   const smooth = buffer()
-  function filter(input, output, axis) {
+  function filter(input: Float32Array, output: Float32Array, axis: number) {
     for (let j = 0; j <= rows; j++)
       for (let i = 0; i <= cols; i++) {
         const a = 3 * (j * stride + i),
@@ -41,8 +42,8 @@ export function suspendedSheet(cut, s, grid) {
     speed = 0,
     held = 0,
     loaded = false
-  const moving = i => i >= 3 * stride
-  const owns = i => i >= start && i < end
+  const moving = (i: number) => i >= 3 * stride
+  const owns = (i: number) => i >= start && i < end
 
   // The edge links stop local stretch. Longer tension-only links carry
   // load up a long drop without a very stiff return to the posed mesh.
@@ -52,7 +53,7 @@ export function suspendedSheet(cut, s, grid) {
   // Bending along the weft acts over more than one coarse triangle.
   // Use compliant chord constraints across local arcs of the fabric.
   // They rotate freely with the cloth and retain a pressed wave.
-  const arcs = []
+  const arcs: number[] = []
   for (let y = 1; y <= rows; y++)
     for (let x = 3; x < stride; x++)
       for (let span = 3; span <= x && span < stride * 0.46; span *= 2) {
@@ -76,7 +77,7 @@ export function suspendedSheet(cut, s, grid) {
           2 / span,
         )
       }
-  const spans = []
+  const spans: number[] = []
   for (let x = 0; x < stride; x++)
     for (let y = 2; y <= rows; y++) {
       for (let span = 4; span <= y; span *= 2) {
@@ -87,7 +88,7 @@ export function suspendedSheet(cut, s, grid) {
         spans.push(3 * i, 3 * (i - span * stride), 0.001 * hypot(q[a] - q[b], q[a + 1] - q[b + 1], q[a + 2] - q[b + 2]))
       }
     }
-  function project(i, j, d, strength, taut = false) {
+  function project(i: number, j: number, d: number, strength: number, taut = false) {
     const x = p[i] - p[j],
       y = p[i + 1] - p[j + 1],
       z = p[i + 2] - p[j + 2]
@@ -107,9 +108,9 @@ export function suspendedSheet(cut, s, grid) {
 
   // Grab a patch of fabric, not one vertex. Spread the impulse on the
   // material grid: a fold across the gap must not stick to the fingers.
-  const grips = new Map()
-  function grip(index) {
-    if (grips.has(index)) return grips.get(index)
+  const grips = new Map<number, number[]>()
+  function grip(index: number): number[] {
+    if (grips.has(index)) return grips.get(index)!
     const k = (index - start) * 4
     const u = ((corners[k] / 3) % stride) + weights[k + 1] + weights[k + 3]
     const v = Math.floor(corners[k] / 3 / stride) + weights[k + 2] + weights[k + 3]
@@ -117,7 +118,7 @@ export function suspendedSheet(cut, s, grid) {
     // stencil. A biquadratic falloff gives a smooth release around it.
     const spanX = max(2.5, cols * 0.16),
       spanY = max(2.5, rows * 0.18)
-    const patch = []
+    const patch: number[] = []
     for (let y = max(1, ceil(v - spanY)); y <= min(v + spanY, rows); y++) {
       for (let x = max(0, ceil(u - spanX)); x <= min(u + spanX, cols); x++) {
         const r2 = ((x - u) / spanX) ** 2 + ((y - v) / spanY) ** 2
@@ -127,7 +128,7 @@ export function suspendedSheet(cut, s, grid) {
     grips.set(index, patch)
     return patch
   }
-  function handle(index, goal, rate, maxStep) {
+  function handle(index: number, goal: ArrayLike<number>, rate: number, maxStep: number) {
     const k = (index - start) * 4,
       patch = grip(index)
     let x = goal[0] - detail(index, 0),
@@ -149,12 +150,12 @@ export function suspendedSheet(cut, s, grid) {
       p[a + 2] += f * z
     }
   }
-  let posed
+  let posed!: Float32Array
   // A corrugation smaller than a simulation cell must relax as its
   // supporting cell folds. Preserve half of that residual, and the full
   // cross-section of the thread. A trim sample uses the cloth directly
   // underneath it, so the metal never flattens into the fabric.
-  function detail(i, c) {
+  function detail(i: number, c: number) {
     const k = i * 3 + c
     if (i < border) return 0.5 * posed[k]
     const j = (i - border) * 3
@@ -166,7 +167,7 @@ export function suspendedSheet(cut, s, grid) {
           posed[3 * trim[j + 2] + c] * uvTrim[j + 2])
     )
   }
-  function collide(tree, gap, friction, open) {
+  function collide(tree: ContactTree, gap: number, friction: number, open: boolean) {
     for (let i = stride * 3; i < p.length; i += 3) {
       if (!tree.closest(p[i], p[i + 1], p[i + 2], 0.034, null)) continue
       const {dx, dy, dz, nx, ny, nz} = tree
@@ -187,7 +188,15 @@ export function suspendedSheet(cut, s, grid) {
       prev[i + 2] = p[i + 2] - (z - nz * vn) * f
     }
   }
-  function solve(out, physical, dt, body, scale, spine, controls = {}) {
+  function solve(
+    out: Float32Array,
+    physical: FabricPhysics,
+    dt: number,
+    body: SheetBody,
+    scale: number,
+    spine: SupportSpine,
+    controls: SheetControls = {},
+  ) {
     const {layers = [], pins, drag} = controls
     posed = out
     const {warp, weft, bend, weight, shear, damping, thickness} = physical
@@ -213,7 +222,7 @@ export function suspendedSheet(cut, s, grid) {
       awake = loaded = false
       speed = quiet = held = 0
     }
-    const surfaces = []
+    const surfaces: ContactTree[] = []
     if (support) support.fit(spine, body, layers, 0.001 * thickness)
     else
       for (const layer of layers)

@@ -1,11 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import * as T from 'three'
 import {N, stride} from './curves.ts'
 import {densityGrid} from './locks/optics.ts'
+import type {ReceiverMaterial, ShadowReceiver, ShadowSurface, StrandView} from '../types/B13.ts'
 
 // Sample in guide order. A clump with twice as many followers should cast
 // twice the optical depth even if the source file shuffles its strand IDs.
-function representatives(ids, guides) {
+function representatives(ids: Uint16Array, guides: number): Uint32Array {
   const starts = new Uint32Array(guides + 1)
   for (const id of ids) starts[id + 1]++
   for (let i = 1; i <= guides; i++) starts[i] += starts[i - 1]
@@ -17,7 +17,11 @@ function representatives(ids, guides) {
 
 // Clip frames can contain only neutral corrections, despite allocating a
 // texture. Ignore alpha, padding, and unreferenced slots in compact clips.
-function hasContacts(count, bytes, slots) {
+function hasContacts(
+  count: number,
+  bytes: ArrayLike<number> | null | undefined,
+  slots: ArrayLike<number> | null | undefined,
+): boolean {
   if (!bytes) return false
   for (let i = 0; i < count; i++) {
     const slot = slots ? slots[i] - 1 : i
@@ -30,23 +34,27 @@ function hasContacts(count, bytes, slots) {
 
 // Rebuild only on a new simulation or clip sample. Reuse the volume between
 // samples, including all temporal AA passes. Rest always uses the full fit.
-function movingGrid(view) {
+function movingGrid(view: StrandView) {
   const {out, ids, times} = view.fibers
   const chosen = representatives(ids, view.motion.image.height)
   const points = new Float32Array(chosen.length * stride)
   const weight = (128 * ids.length) / chosen.length
   const u = view.mesh.material.uniforms
-  const {width: w, height: h, depth: l, data: rest} = u.extinction.value.image
+  const {width: w, height: h, depth: l, data: rest} = u.extinction.value!.image
   const size = [w, h, l].map(n => Math.max(32, n + 4)),
     data = new Float32Array(size[0] * size[1] * size[2])
   const cell = 1 / u.gridScale.value
   const target = {size, data, cell, origin: u.gridOrigin.value.toArray().map(v => v - 2 * cell)}
   const bytes = new Uint8Array(data.length)
-  const texture = new T.Data3DTexture(bytes, ...size)
+  const texture = new T.Data3DTexture(bytes, ...(size as [number, number, number]))
   texture.format = T.RedFormat
   texture.minFilter = texture.magFilter = T.LinearFilter
   const grid = new T.Vector4()
-  function update(delta, offsets, slots) {
+  function update(
+    delta: ArrayLike<number>,
+    offsets: ArrayLike<number> | null | undefined,
+    slots: ArrayLike<number> | null | undefined,
+  ): void {
     let travel = 0
     for (let i = 0; i < chosen.length; i++) {
       const id = chosen[i],
@@ -62,13 +70,13 @@ function movingGrid(view) {
         for (let d = 0; d < 3; d++) {
           const move = delta[a + d]
           const blend = k === t ? move : move + (delta[a + d + 4] - move) * (t - k)
-          const push = corr < 0 ? 0 : 0.001 * (offsets[4 * corr + d] - 128)
+          const push = corr < 0 ? 0 : 0.001 * (offsets![4 * corr + d] - 128)
           points[c + d] = out[b + d] + blend + push
           if (travel < 0.009) travel = Math.max(travel, Math.abs(blend + push))
         }
       }
     }
-    const {ox, oy, oz, scale} = densityGrid(points, target)
+    const {ox, oy, oz, scale} = densityGrid(points, target as Parameters<typeof densityGrid>[1])
     grid.set(ox, oy, oz, scale)
     for (let i = 0; i < data.length; i++) {
       const value = weight * data[i] + 0.5
@@ -210,7 +218,11 @@ const lights = T.ShaderChunk.lights_fragment_begin.replace(
 `,
 )
 
-function shadowMaterial(source, uniforms, inactive) {
+function shadowMaterial(
+  source: ReceiverMaterial,
+  uniforms: Record<string, T.IUniform>,
+  inactive: string,
+): ReceiverMaterial {
   const material = source.clone()
   material.customProgramCacheKey = () => source.customProgramCacheKey() + '-strand-shadow' + inactive
   material.onBeforeCompile = (shader, renderer) => {
@@ -242,23 +254,27 @@ function shadowMaterial(source, uniforms, inactive) {
 // Use private draw materials for this figure. The originals can be shared by
 // a second figure, an export, or a different preview without retaining a
 // sampler, program change, or reference to a groom that has been released.
-export function createStrandShadows(group, studio, surface) {
+export function createStrandShadows(
+  group: T.Object3D,
+  studio: {readonly view: StrandView | null | undefined},
+  surface: ShadowSurface | null | undefined,
+) {
   const uniforms = {
     viewToStrand: {value: new T.Matrix4()},
     strandGrid: {value: new T.Vector4()},
-    strandDensity: {value: null},
+    strandDensity: {value: null as T.Texture | null},
   }
-  const originals = new Map(),
-    receivers = new Map()
+  const originals = new Map<T.Mesh, T.Material | T.Material[]>(),
+    receivers = new Map<ReceiverMaterial, ShadowReceiver>()
   let frame = 0,
-    moving,
-    lastFit,
-    lastVersion,
-    lastOffsets,
-    offsetVersion,
-    lastSlots,
-    textureLimit
-  function density(view) {
+    moving: ReturnType<typeof movingGrid> | null | undefined,
+    lastFit: T.Texture | null | undefined,
+    lastVersion: number | undefined,
+    lastOffsets: T.Texture | null | undefined,
+    offsetVersion: number | undefined,
+    lastSlots: T.Texture | null | undefined,
+    textureLimit: number
+  function density(view: StrandView): void {
     const {mesh, motion} = view,
       u = mesh.material.uniforms
     const mode = u.offsetMode.value
@@ -292,18 +308,18 @@ export function createStrandShadows(group, studio, surface) {
       uniforms.strandGrid.value.copy(moving.grid)
     } else {
       uniforms.strandDensity.value = u.extinction.value
-      uniforms.strandGrid.value.set(...u.gridOrigin.value, u.gridScale.value)
+      uniforms.strandGrid.value.set(...(u.gridOrigin.value as unknown as [number, number, number]), u.gridScale.value)
     }
   }
-  function receiver(source) {
+  function receiver(source: ReceiverMaterial): ReceiverMaterial {
     if (!source?.isMeshStandardMaterial || !source.visible) return source
     // Studio skin uses 15 texture units. A jewelry mask can take the last
     // one. Compile out a disabled feature or preserve a fully occupied skin.
     let inactive = ''
     if (textureLimit <= 16 && source.defines?.JEWELRY_SLOTS) {
       if (source !== surface?.material) return source
-      if (!surface.uniforms.customBlend.value) inactive = 'layers'
-      else if (!surface.uniforms.makeupOn.value) inactive = 'makeup'
+      if (!surface!.uniforms.customBlend.value) inactive = 'layers'
+      else if (!surface!.uniforms.makeupOn.value) inactive = 'makeup'
       else return source
     }
     let entry = receivers.get(source)
@@ -324,7 +340,7 @@ export function createStrandShadows(group, studio, surface) {
     entry.frame = frame
     return material
   }
-  function bind(mesh) {
+  function bind(mesh: T.Mesh): void {
     if (!mesh.isMesh || !mesh.receiveShadow) return
     const source = mesh.material
     const material = Array.isArray(source) ? source.map(receiver) : receiver(source)
@@ -344,27 +360,27 @@ export function createStrandShadows(group, studio, surface) {
     moving?.texture.dispose()
     moving = lastFit = lastOffsets = lastSlots = null
   }
-  function prepare(renderer, camera) {
+  function prepare(renderer: T.WebGLRenderer, camera: T.Camera): void {
     if (originals.size) restore()
     const view = studio.view,
       mesh = view?.mesh
     if (
       !renderer.shadowMap.enabled ||
       !mesh?.material.defines?.FINE_STRANDS ||
-      view.suspended ||
+      view!.suspended ||
       !group.visible ||
       !mesh.material.visible ||
       !camera.layers.test(mesh.layers)
     )
       return dispose()
-    for (let node = mesh; node !== group; node = node.parent) if (!node?.visible) return dispose()
+    for (let node: T.Object3D | null = mesh; node !== group; node = node.parent) if (!node?.visible) return dispose()
     const u = mesh.material.uniforms
     if (!u.extinction.value) return dispose()
     textureLimit = renderer.capabilities.maxTextures
     uniforms.viewToStrand.value.copy(mesh.matrixWorld).invert().multiply(camera.matrixWorld)
-    density(view)
+    density(view!)
     frame++
-    group.traverseVisible(bind)
+    group.traverseVisible(bind as (object: T.Object3D) => void)
     for (const [source, entry] of receivers)
       if (entry.frame !== frame) {
         entry.material.dispose()

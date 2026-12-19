@@ -680,7 +680,7 @@ export function createFitted(body: FittedBody, initial: GarmentItem, options: Cr
       }
       if (!total) return fit.height as number
       center.multiplyScalar(1 / total)
-      const mid = bandEdge(fit.height) - item.regions.band.contact.width * 0.0005
+      const mid = bandEdge(fit.height as number) - item.regions.band.contact.width * 0.0005
       for (let i = 0; i < shell!.count; i++) {
         if (shell!.ref[3 * i] * side < 0) continue
         const t = shell!.h[i] - mid
@@ -744,13 +744,13 @@ export function createFitted(body: FittedBody, initial: GarmentItem, options: Cr
     const bridge = !shape.ribbon && !!(options.movingToeCap || frame.seated || frame.rightToe || frame.airToes)
     if (!shell!.base || shell!.rest !== frame.restPositions || bridge !== !!shell!.caps) {
       dirty = true
-      if (bridge) shell!.caps ??= [toeEnvelope(body, shell, -1), toeEnvelope(body, shell, 1)]
+      if (bridge) shell!.caps ??= [toeEnvelope(body, shell!, -1), toeEnvelope(body, shell!, 1)]
       else shell!.caps = undefined
       shell!.rest = frame.restPositions
       shell!.base = shell!.fitRest(shell!.rest)
       if (shell!.caps && shell!.rest)
         for (const cap of shell!.caps) cap?.(shell!.rest, stockingClearance * 0.001, shell!.base)
-      if (!shape.ribbon) shell!.updateAnkle = ankleStrain(shell!, shell!.base)
+      if (!shape.ribbon) shell!.updateAnkle = ankleStrain(shell! as Parameters<typeof ankleStrain>[0], shell!.base)
     }
     const whole = item.regions.whole.fit,
       band = item.regions.band.contact
@@ -833,7 +833,7 @@ export function createFitted(body: FittedBody, initial: GarmentItem, options: Cr
       attrs.contact[i] = (1 - damage) * (1 - smooth(0.001, 0.007, gap + lift)) * (banded && band.enabled ? 1 : 0.18)
     }
     if (handleList.some(h => h.grip)) resolveClearance(shell!, frame, body, handleList, moved, band.enabled)
-    else if (knit) releaseGripCollider(shell)
+    else if (knit) releaseGripCollider(shell!)
     if (knit) {
       const lifted = handleList.length > 0 && attrs.lift.some(value => value > 0.001)
       if (lifted !== shell!.lifted) syncKnitShadow(mesh!, lifted)

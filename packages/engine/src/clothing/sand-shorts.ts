@@ -1,4 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
+import type {WardrobeBody} from '../types/B05.ts'
+import type {CutFrame, CutRegions, EdgePoint, GridRows, SandBuilder} from '../types/B23.ts'
+import type {GarmentItem} from '../types/state.ts'
 import {Vector3} from 'three'
 import {bodyColliders} from './cloth-contact.ts'
 import {grid, mix, smooth, bell, crease, settle, snap, tape, binding} from './sand-finish.ts'
@@ -7,8 +9,13 @@ const {sin, cos, PI, sqrt} = Math
 
 // The four quarters share a rise down the centre and turn into independent
 // leg openings at the fork. The front and rear hems curve up to a short vent.
-export function sandShorts(b, body, frame, item) {
-  const {fit} = item.regions.whole
+export function sandShorts(
+  b: SandBuilder,
+  body: Pick<WardrobeBody, 'jointNames' | 'triangles'>,
+  frame: Pick<CutFrame, 'positions' | 'joints' | 'stature' | 'samples'>,
+  item: Pick<GarmentItem, 'regions'>,
+): void {
+  const {fit} = (item.regions as CutRegions).whole
   const hip = body.jointNames.indexOf('thigh_l') * 3
   const mm = (b.waist - frame.joints[hip + 1]) / 186
   const width = frame.joints[hip] / mm / 86.4
@@ -16,7 +23,7 @@ export function sandShorts(b, body, frame, item) {
   const n = 56,
     m = 56,
     fork = 46,
-    panels = []
+    panels: GridRows[] = []
   for (const sign of [-1, 1])
     for (const face of [1, -1]) {
       const front = face > 0,
@@ -35,7 +42,7 @@ export function sandShorts(b, body, frame, item) {
             -114 +
             30 * r * r +
             (front ? 0 : 38 * s * smooth(s / 0.31) * (1 - smooth((j - 20) / 23))) +
-            (item.regions.waistband.fit.height - 50) * 0.7
+            ((item.regions as CutRegions).waistband.fit.height - 50) * 0.7
           const split = smooth((j - 41) / 15)
           const hem =
             -308 +
@@ -102,10 +109,10 @@ export function sandShorts(b, body, frame, item) {
       panels.push(panel)
     }
   settle(b, panels, bodyColliders(body, frame)[0].tree, Math.max(0.0026, fit.offset * 0.001))
-  let join
+  let join!: EdgePoint
   for (const rows of panels) {
     const side = rows.flip ? -1 : 1
-    const outer = rows.map(row => row[n])
+    const outer: EdgePoint[] = rows.map(row => row[n])
     // Run over the split point without taking its three-way vertex
     // normal into the rolled binding.
     for (let j = 35; j < 49; j++) {
@@ -131,8 +138,8 @@ export function sandShorts(b, body, frame, item) {
     const front = rows.front
     // The front tape runs up to the waistband. The rear is tucked under
     // that turn, leaving a small open vent instead of a squared-off join.
-    const edge = front ? [...rows[m], ...outer.slice(8, m).reverse()] : rows[m]
-    if (front) join = binding(b, edge, -side, n)
+    const edge: EdgePoint[] = front ? [...rows[m], ...outer.slice(8, m).reverse()] : rows[m]
+    if (front) join = binding(b, edge, -side, n)!
     else {
       const back = edge.slice()
       const end = join.p.clone().addScaledVector(join.normal, -0.0035)

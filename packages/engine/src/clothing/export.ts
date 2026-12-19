@@ -1,20 +1,28 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import * as T from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
 import {garmentUniforms, shaderOptions} from './shader.ts'
 import {bakeKnit} from './knit-export.ts'
+import type {HitPointInfo} from 'three-mesh-bvh'
+import type {RefinementPatch} from '../types/frame.ts'
+import type {SkinPair, UvLayout} from '../types/B24.ts'
 
 // A posed export samples the animated surface once. Its four influences let
 // DCC tools pose that snapshot. Dynamic cloth still needs its own simulation.
-function skin(count) {
+function skin(count: number): SkinPair {
   return {
     skinIndex: new T.BufferAttribute(new Uint16Array(count * 4), 4),
     skinWeight: new T.BufferAttribute(new Float32Array(count * 4), 4),
   }
 }
 
-function blend(src, dst, i, indices, factors) {
-  const combined = new Map()
+function blend(
+  src: {[name: string]: Pick<T.BufferAttribute, 'array'>},
+  dst: SkinPair,
+  i: number,
+  indices: ArrayLike<number>,
+  factors: ArrayLike<number>,
+) {
+  const combined = new Map<number, number>()
   for (let k = 0; k < indices.length; k++) {
     if (!(factors[k] > 0)) continue
     const start = indices[k] * 4
@@ -38,8 +46,8 @@ function blend(src, dst, i, indices, factors) {
 
 // Use the UV-split topology to preserve both copies of texture boundaries.
 // Do this after the atlas bake. Its vertex inputs use the original body IDs.
-export function refineExportSurface(g, patch) {
-  const {base, weld, index, parents} = patch.uvLayout()
+export function refineExportSurface(g: T.BufferGeometry, patch: RefinementPatch) {
+  const {base, weld, index, parents} = patch.uvLayout() as UvLayout
   const count = weld.length
   const uv = new Float32Array(count * 2),
     positions = new Float32Array(count * 3),
@@ -67,23 +75,23 @@ export function refineExportSurface(g, patch) {
   if (rig) for (const [key, a] of Object.entries(rig)) g.setAttribute(key, a)
 }
 
-export function garmentBinder(body) {
+export function garmentBinder(body: T.BufferGeometry) {
   const bvh = new MeshBVH(body, {indirect: true, maxLeafTris: 10})
   const p = new T.Vector3(),
     q = new T.Vector3(),
-    hit = {},
+    hit = {} as HitPointInfo,
     tri = new T.Triangle()
   const position = body.attributes.position
-  return geometry => {
+  return (geometry: T.BufferGeometry) => {
     const points = geometry.attributes.position,
       dst = skin(points.count)
     for (let i = 0; i < points.count; i++) {
       p.fromBufferAttribute(points, i)
       if (!bvh.closestPointToPoint(p, hit)) throw Error('Could not fit the garment to this body.')
       const k = 3 * hit.faceIndex,
-        idx = body.index.array
-      const ids = [idx[k], idx[k + 1], idx[k + 2]]
-      tri.setFromAttributeAndIndices(position, ...ids)
+        idx = body.index!.array
+      const ids: [number, number, number] = [idx[k], idx[k + 1], idx[k + 2]]
+      tri.setFromAttributeAndIndices(position as T.BufferAttribute, ...ids)
       if (!tri.getBarycoord(hit.point, q)) q.set(1, 0, 0)
       blend(body.attributes, dst, i, ids, q.toArray())
     }
@@ -92,14 +100,14 @@ export function garmentBinder(body) {
   }
 }
 
-export function garmentOwner(obj, root) {
-  for (let node = obj; node && node !== root; node = node.parent) {
+export function garmentOwner(obj: T.Object3D, root: T.Object3D) {
+  for (let node: T.Object3D | null = obj; node && node !== root; node = node.parent) {
     const info = node.userData.exhumanGarment ?? node.userData.ultrahumanGarment
     if (info) return info
   }
 }
 
-export function garmentName(owner, obj) {
+export function garmentName(owner: {name?: string; type?: string}, obj: {name: string}) {
   // OBJ records are newline-delimited. Garment names are user-editable.
   const name = owner.name || owner.type || 'Garment'
   return (obj.name && obj.name !== name ? name + ' · ' + obj.name : name).replace(/[\r\n]/g, ' ')
@@ -107,7 +115,7 @@ export function garmentName(owner, obj) {
 
 // Tears deactivate individual triangles in fixed-capacity index buffers.
 // Remove them from exported primitives while preserving region boundaries.
-export function compactGarment(g) {
+export function compactGarment(g: T.BufferGeometry) {
   if (!g.index) return true
   const indices = g.index.array,
     groups = g.groups.slice()
@@ -132,13 +140,17 @@ export function compactGarment(g) {
 
 // glTF combines opacity with base color, and roughness with metallic.
 // Keep the original UV scale and repack the shader's red-channel masks.
-function packMaps(src, mask, roughness = false) {
+function packMaps(
+  src: T.Texture<HTMLImageElement & {data?: Uint8ClampedArray | Uint8Array}> | null | undefined,
+  mask: T.Texture<HTMLImageElement & {data?: Uint8ClampedArray | Uint8Array}>,
+  roughness = false,
+) {
   const w = Math.max(src?.image.width || 1, mask.image.width)
   const h = Math.max(src?.image.height || 1, mask.image.height)
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
-  const c = canvas.getContext('2d', {willReadFrequently: true})
+  const c = canvas.getContext('2d', {willReadFrequently: true})!
   c.drawImage(mask.image, 0, 0, w, h)
   const channel = c.getImageData(0, 0, w, h).data
   c.fillStyle = '#fff'
@@ -152,10 +164,10 @@ function packMaps(src, mask, roughness = false) {
   return tex
 }
 
-const kind = u => shaderOptions[u.g_kind.value][0]
-const sheer = u => ['hosiery', 'silk', 'lace'].includes(kind(u))
+const kind = (u: Record<string, T.IUniform>) => shaderOptions[u.g_kind.value][0]
+const sheer = (u: Record<string, T.IUniform>) => ['hosiery', 'silk', 'lace'].includes(kind(u) as string)
 
-function texturePixels(tex) {
+function texturePixels(tex: T.Texture<HTMLImageElement & {data?: Uint8ClampedArray | Uint8Array}> | null | undefined) {
   if (!tex) return null
   const {width, height} = tex.image
   let {data} = tex.image
@@ -163,7 +175,7 @@ function texturePixels(tex) {
     const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height
-    const c = canvas.getContext('2d')
+    const c = canvas.getContext('2d')!
     c.drawImage(tex.image, 0, 0)
     data = c.getImageData(0, 0, width, height).data
   }
@@ -171,7 +183,7 @@ function texturePixels(tex) {
     data,
     width,
     height,
-    offset(x, y) {
+    offset(x: number, y: number) {
       const j = Math.floor((y - Math.floor(y)) * height)
       return 4 * ((tex.flipY ? height - 1 - j : j) * width + Math.floor((x - Math.floor(x)) * width))
     },
@@ -181,7 +193,7 @@ function texturePixels(tex) {
 // The skirt's second UV coordinate is distance from its cut edge, in metres.
 // A single column is enough unless a print or an opacity mask must be baked
 // into the same GLB base texture. Keep their tiling independent of the trim.
-function stripedHem(u, dye, geometry) {
+function stripedHem(u: Record<string, T.IUniform>, dye: T.Color, geometry: T.BufferGeometry | undefined) {
   const print = texturePixels(u.g_colorMap.value),
     mask = texturePixels(u.g_opacityMap.value)
   const uv = geometry?.attributes.uv,
@@ -227,9 +239,9 @@ function stripedHem(u, dye, geometry) {
         b = s * sin + v * cos
       if (print) {
         const i = print.offset(a, b)
-        pixels[k] = encode[Math.round(4096 * row.r * linear[print.data[i]])]
-        pixels[k + 1] = encode[Math.round(4096 * row.g * linear[print.data[i + 1]])]
-        pixels[k + 2] = encode[Math.round(4096 * row.b * linear[print.data[i + 2]])]
+        pixels[k] = encode![Math.round(4096 * row.r * linear![print.data[i]])]
+        pixels[k + 1] = encode![Math.round(4096 * row.g * linear![print.data[i + 1]])]
+        pixels[k + 2] = encode![Math.round(4096 * row.b * linear![print.data[i + 2]])]
       } else {
         pixels[k] = rgb >> 16
         pixels[k + 1] = rgb >> 8
@@ -253,15 +265,15 @@ function stripedHem(u, dye, geometry) {
 // Bake normal-incidence opacity at mesh vertices. View-dependent glints and
 // individual stitches still require the editor shader. Several material regions
 // can share a boundary vertex, so blend contributions along those edges.
-export function garmentCoverage(g, material) {
+export function garmentCoverage(g: T.BufferGeometry, material: T.Material | T.Material[]) {
   if (!g.index || g.attributes.color) return
   const materials = Array.isArray(material) ? material : [material]
   const {position, strain, damage} = g.attributes
-  let sum, hits
+  let sum: Float32Array | undefined, hits: Uint32Array | undefined
   for (const {start, count, materialIndex} of g.groups.length
     ? g.groups
     : [{start: 0, count: g.index.count, materialIndex: 0}]) {
-    const u = garmentUniforms(materials[materialIndex])
+    const u = garmentUniforms(materials[materialIndex!])
     if (!u || !sheer(u)) continue
     sum ??= new Float32Array(position.count)
     hits ??= new Uint32Array(position.count)
@@ -285,34 +297,44 @@ export function garmentCoverage(g, material) {
   }
   if (!sum) return
   const rgba = new Uint8Array(4 * position.count).fill(255)
-  for (let i = 0; i < hits.length; i++) if (hits[i]) rgba[4 * i + 3] = Math.round((255 * sum[i]) / hits[i])
+  for (let i = 0; i < hits!.length; i++) if (hits![i]) rgba[4 * i + 3] = Math.round((255 * sum[i]) / hits![i])
   g.setAttribute('color', new T.BufferAttribute(rgba, 4, true))
 }
 
 export function garmentMaterials() {
-  const cache = new Map(),
-    maps = new Set(),
-    fitted = new Set()
-  function knit(src, g, options) {
+  const cache = new Map<T.Material, T.Material>(),
+    maps = new Set<T.Texture>(),
+    fitted = new Set<T.Material>()
+  function knit(
+    src: T.Material | T.Material[],
+    g: T.BufferGeometry,
+    options: {name?: string; [option: string]: unknown},
+  ) {
     const name = options.name || 'Stocking'
     try {
-      const materials = bakeKnit(src, g, {...options, name}, texturePixels, maps)
+      const materials = bakeKnit(
+        src as Parameters<typeof bakeKnit>[0],
+        g,
+        {...options, name} as never,
+        texturePixels as unknown as Parameters<typeof bakeKnit>[3],
+        maps as Parameters<typeof bakeKnit>[4],
+      )
       for (const m of materials) fitted.add(m)
       return materials
     } catch (error) {
-      throw Error(`${name} could not be exported. ${error.message}`, {cause: error})
+      throw Error(`${name} could not be exported. ${(error as Error).message}`, {cause: error})
     }
   }
-  function portable(src, geometry) {
-    if (Array.isArray(src)) return src.map(m => portable(m, geometry))
+  function portable(src: T.Material | T.Material[], geometry?: T.BufferGeometry): T.Material | T.Material[] {
+    if (Array.isArray(src)) return src.map(m => portable(m, geometry)) as T.Material[]
     const u = garmentUniforms(src)
     if (!u) return src
-    if (cache.has(src)) return cache.get(src)
-    const m = src.clone()
+    if (cache.has(src)) return cache.get(src)!
+    const m = src.clone() as T.MeshStandardMaterial
     m.transparent = sheer(u) || m.opacity < 1 || u.g_opacityMapSet.value
     m.wireframe = false
     m.name = m.name.replace(/[\r\n]/g, ' ')
-    const tiled = (tex, repeat = u.g_mapScale.value) => {
+    const tiled = (tex: T.Texture, repeat = u.g_mapScale.value) => {
       tex.wrapS = tex.wrapT = T.RepeatWrapping
       tex.repeat.setScalar(repeat)
       tex.rotation = -T.MathUtils.degToRad(u.g_rotation.value)
@@ -324,12 +346,18 @@ export function garmentMaterials() {
       m.map = stripedHem(u, m.color, geometry)
       m.color.set(0xffffff)
       maps.add(m.map)
-    } else if (u.g_opacityMapSet.value) m.map = tiled(packMaps(color, u.g_opacityMap.value))
+    } else if (u.g_opacityMapSet.value)
+      m.map = tiled(
+        packMaps(color as Parameters<typeof packMaps>[0], u.g_opacityMap.value as Parameters<typeof packMaps>[1]),
+      )
     else if (color) m.map = tiled(color.clone())
-    if (u.g_normalMapSet.value) m.normalMap = tiled(u.g_normalMap.value.clone())
-    if (u.g_roughnessMapSet.value) m.roughnessMap = m.metalnessMap = tiled(packMaps(null, u.g_roughnessMap.value, true))
+    if (u.g_normalMapSet.value) m.normalMap = tiled(u.g_normalMap.value!.clone())
+    if (u.g_roughnessMapSet.value)
+      m.roughnessMap = m.metalnessMap = tiled(
+        packMaps(null, u.g_roughnessMap.value as Parameters<typeof packMaps>[1], true),
+      )
     if (u.g_emissionMapSet.value) {
-      m.emissiveMap = tiled(u.g_emissionMap.value.clone(), u.g_emissionTiling.value)
+      m.emissiveMap = tiled(u.g_emissionMap.value!.clone(), u.g_emissionTiling.value)
       m.emissive.copy(u.g_emissionColor.value)
       m.emissiveIntensity = u.g_emissionPower.value
     }

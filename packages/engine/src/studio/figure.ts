@@ -103,7 +103,8 @@ export async function createFigure(body: EngineRoot) {
   group.add(mesh)
   const portrait = body.engine === 'epic' ? createPortrait(body, surface.uniforms.eyeClosure.value) : null
   const studio = portrait ? hairStudio(body, portrait.group) : null
-  const strandShadows = studio && createStrandShadows(group, studio, surface)
+  const strandShadows =
+    studio && createStrandShadows(group, studio as unknown as Parameters<typeof createStrandShadows>[1], surface)
   const skirt = body.engine === 'epic' ? createSkirt(body) : null
   const wardrobe = body.engine === 'epic' ? createWardrobe(body) : null
   if (wardrobe) group.add(wardrobe.group)

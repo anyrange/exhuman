@@ -1,4 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
+import type {DamageHooks, DamageHost, DamageMark, DamageTarget, DamageTest} from '../types/B23.ts'
+import type {GarmentItem} from '../types/state.ts'
+import type {DamageBakeOwner} from '../types/B20.ts'
 import {checkWardrobeSize} from '../app/storage.ts'
 import {damageRegions} from './definitions.ts'
 import {committedMarks, createDamageTest, damageRecord} from './damage-test.ts'
@@ -6,52 +8,53 @@ import {normalizeDamageBake} from './damage-record.ts'
 
 // Selection, history and job lifetimes are editor concerns. No runtime or
 // reference to a DOM node is retained in an item or in its compact marks.
-export function garmentTests(ctx, {records, selected, canInteract, dragging, redraw}) {
-  const tests = new Map()
-  function session(item) {
+export function garmentTests(ctx: DamageHost, {records, selected, canInteract, dragging, redraw}: DamageHooks) {
+  const tests = new Map<string, DamageTest>()
+  function session(item: GarmentItem) {
     if (!damageRegions(item).length) return
     let test = tests.get(item.id)
     if (!test) {
       test = createDamageTest()
-      test.onRupture = ok => ctx.notify(ok ? 'Knit opened · grip released' : 'Cannot add another opening here.', !ok)
+      test.onRupture = (ok: boolean) =>
+        ctx.notify(ok ? 'Knit opened · grip released' : 'Cannot add another opening here.', !ok)
       tests.set(item.id, test)
     }
     return test
   }
-  function affected(target) {
+  function affected(target?: DamageTarget) {
     return [...tests].filter(([id, test]) => {
       if (typeof target === 'string') return id === target
       if (!target) return true
       const next = target.items?.find(item => item.id === id)
-      return !next || !damageRegions(next).length || !test.compatible(next)
+      return !next || !damageRegions(next).length || !test.compatible(next as DamageBakeOwner)
     })
   }
-  function hasDraft(target) {
+  function hasDraft(target?: DamageTarget) {
     return affected(target).some(([, test]) => test.dirty)
   }
-  function confirmReplace(target) {
+  function confirmReplace(target?: DamageTarget) {
     return (
       !hasDraft(target) || window.confirm('Discard unbaked damage changes? Cancel to keep editing or bake them first.')
     )
   }
-  function clearTests(target) {
+  function clearTests(target?: DamageTarget) {
     const removed = affected(target)
     for (const [id] of removed) tests.delete(id)
     return () => {
       for (const [id, test] of removed) tests.set(id, test)
     }
   }
-  function damageStatus(id = selected()?.id) {
+  function damageStatus(id = selected()?.id as string) {
     const item = ctx.s.wardrobe?.items.find(i => i.id === id),
       instance = records.get(id)?.instance
     const test = tests.get(id),
       dirty = !!test?.dirty
-    const saved = committedMarks(item),
+    const saved = committedMarks(item as DamageBakeOwner | undefined),
       marks = test?.marks ?? saved
-    const openings = marks.filter(m => m.kind === 'opening').length
+    const openings = marks.filter((m: DamageMark) => m.kind === 'opening').length
     const active = !!(instance?.pulling || instance?.pinCount || dragging())
     const busy = !canInteract() || !!ctx.pending || !item?.visible || !instance?.group.visible
-    const valid = !!item && !instance?.suspended && (!test || test.compatible(item))
+    const valid = !!item && !instance?.suspended && (!test || test.compatible(item as DamageBakeOwner))
     const inactive = instance?.inactiveMarks?.length ?? 0
     const playing = !!ctx.motion?.clothing
     const blockedReason = playing
@@ -83,8 +86,8 @@ export function garmentTests(ctx, {records, selected, canInteract, dragging, red
       canRestore: !playing && !busy && !active && !dirty && !!saved.length,
     }
   }
-  function publish(restore) {
-    const item = selected(),
+  function publish(restore: boolean) {
+    const item = selected()!,
       status = damageStatus()
     if (!(restore ? status.canRestore : status.canBake)) return
     const id = item.id,
@@ -93,9 +96,12 @@ export function garmentTests(ctx, {records, selected, canInteract, dragging, red
     const prior = item.damageBake,
       project = ctx.s
     try {
-      const next = restore ? undefined : normalizeDamageBake(damageRecord(test.marks))
+      const next = restore ? undefined : normalizeDamageBake(damageRecord(test!.marks))
       const wardrobe = project.wardrobe
-      checkWardrobeSize({...wardrobe, items: wardrobe.items.map(i => (i === item ? {...item, damageBake: next} : i))})
+      checkWardrobeSize({
+        ...wardrobe,
+        items: wardrobe!.items.map(i => (i === item ? {...item, damageBake: next} : i)),
+      } as Parameters<typeof checkWardrobeSize>[0])
       // Switch the contact source before the synchronous editor draw. If the
       // transaction aborts, restore the draft independently of history.
       if (ctx.s !== project || item !== selected() || test?.revision !== revision || prior !== item.damageBake) return

@@ -1,20 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B23)
+import type {WardrobeBody} from '../types/B05.ts'
+import type {CutFrame, CutRegions, PanelBuilder} from '../types/B23.ts'
+import type {GarmentItem} from '../types/state.ts'
 import {Vector3} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
 
 const tau = Math.PI * 2
-const mix = (a, b, v) => a + (b - a) * v
-const bell = x => Math.exp(-x * x)
-const point = xyz => new Vector3().fromArray(xyz)
+const mix = (a: number, b: number, v: number) => a + (b - a) * v
+const bell = (x: number) => Math.exp(-x * x)
+const point = (xyz: number[]) => new Vector3().fromArray(xyz)
 
 // Cut the sleeve in the fitting T pose. Use measured arm cross sections so
 // the pitch of the elbow, wrist width and shoulder height follow the wearer.
-function armSections(p, sign, root, wrist, end, scale) {
+function armSections(p: ArrayLike<number>, sign: number, root: Vector3, wrist: Vector3, end: number, scale: number) {
   const first = Math.abs(root.x),
     last = Math.max(end, Math.abs(wrist.x)),
     n = 26,
     step = (last - first) / n
-  const rows = Array.from({length: n + 1}, () => [])
+  const rows = Array.from({length: n + 1}, (): number[][] => [])
   for (let i = 0; i < p.length; i += 3) {
     const x = sign * p[i],
       y = p[i + 1],
@@ -43,7 +45,7 @@ function armSections(p, sign, root, wrist, end, scale) {
   const fit = sections.map((row, i) =>
     row.map((v, j) => 0.5 * v + 0.25 * sections[Math.max(i - 1, 0)][j] + 0.25 * sections[Math.min(i + 1, n)][j]),
   )
-  return x => {
+  return (x: number) => {
     const r = clamp((x - first) / step, 0, n),
       i = Math.min(n - 1, Math.floor(r))
     return fit[i].map((v, j) => mix(v, fit[i + 1][j], r - i))
@@ -51,13 +53,19 @@ function armSections(p, sign, root, wrist, end, scale) {
 }
 
 // One narrow tuck with a raised lip and a tighter shadow line.
-function tuck(d, width) {
+function tuck(d: number, width: number) {
   return bell(d / width) - 0.52 * bell((d + width * 1.23) / (width * 0.63))
 }
 
-function sleeve(b, body, frame, item, sign) {
+function sleeve(
+  b: PanelBuilder,
+  body: Pick<WardrobeBody, 'jointNames'>,
+  frame: CutFrame,
+  item: Pick<GarmentItem, 'regions'>,
+  sign: number,
+) {
   const side = sign > 0 ? '_l' : '_r'
-  const joint = name => new Vector3().fromArray(frame.joints, 3 * body.jointNames.indexOf(name + side))
+  const joint = (name: string) => new Vector3().fromArray(frame.joints, 3 * body.jointNames.indexOf(name + side))
   const root = joint('upperarm'),
     elbow = joint('lowerarm'),
     wrist = joint('hand')
@@ -65,7 +73,7 @@ function sleeve(b, body, frame, item, sign) {
     length = Math.abs(wrist.x) - start
   const scale = length / 0.435
   if (!(scale > 0)) return
-  const {sleeves, cuffs} = item.regions
+  const {sleeves, cuffs} = item.regions as CutRegions
   const ease = clamp((sleeves.fit.ease ?? 0) * 0.00028, -0.005, 0.03) * scale
   const end = start + length * clamp(sleeves.fit.length * 0.01, 0.32, 1.12) + 0.002 * scale
   const width = Math.min(0.32 * (end - start), 0.062 * scale * clamp(cuffs.fit.length * 0.01, 0.4, 1.8))
@@ -76,10 +84,17 @@ function sleeve(b, body, frame, item, sign) {
   const stations = 56
   // U runs around the arm, with its closure hidden underneath. V follows
   // the grain from the gathered shoulder to the cuff.
-  function grid(region, rows, cols, position, uSize, reverse = false) {
-    let last
+  function grid(
+    region: string,
+    rows: number[],
+    cols: number,
+    position: (v: number, a: number, u: number, k: number) => Vector3,
+    uSize: number,
+    reverse = false,
+  ) {
+    let last: number[] | undefined
     for (const [k, v] of rows.entries()) {
-      const row = []
+      const row: number[] = []
       for (let j = 0; j <= cols; j++) {
         const u = j / cols,
           a = (u - 0.5) * tau
@@ -92,8 +107,8 @@ function sleeve(b, body, frame, item, sign) {
       last = row
     }
   }
-  const hole = a => point(b.armhole(sign, (1 + Math.cos(a)) * 0.5, Math.sin(a) < 0))
-  const arm = (x, a, extra = 0) => {
+  const hole = (a: number) => point(b.armhole!(sign, (1 + Math.cos(a)) * 0.5, Math.sin(a) < 0))
+  const arm = (x: number, a: number, extra = 0) => {
     const c = Math.cos(a),
       s = Math.sin(a)
     const [y, z, ry, rz] = measure(x)
@@ -134,7 +149,7 @@ function sleeve(b, body, frame, item, sign) {
     mid.z += extra * s
     return mid
   }
-  const regular = (lo, hi, n) => Array.from({length: n + 1}, (_, j) => mix(lo, hi, j / n))
+  const regular = (lo: number, hi: number, n: number) => Array.from({length: n + 1}, (_, j) => mix(lo, hi, j / n))
   grid('sleeves', [start, ...regular(start + 0.007 * scale, stop, 70)], stations, (x, a) => arm(x, a), 0.31 * scale)
   grid(
     'seams',
@@ -149,7 +164,7 @@ function sleeve(b, body, frame, item, sign) {
   const base = measure(join),
     tip = measure(end)
   const cuffRadius = [2, 3].map(i => Math.max(base[i] + 0.012 * scale, tip[i] + 0.007 * scale) + ease)
-  function cuff(v, a, extra = 0) {
+  function cuff(v: number, a: number, extra = 0) {
     const x = join + v
     const t = v / width
     const flare = 0.0016 * scale * t * t
@@ -177,7 +192,7 @@ function sleeve(b, body, frame, item, sign) {
   // Back placket laps over the braid. A low domed button fastens its end.
   const placket = -1.13
   const tab = regular(0.01 * width, 0.97 * width, 12)
-  function overlap(v, u, extra) {
+  function overlap(v: number, u: number, extra: number) {
     const taper = 0.21 * smooth(0.67, 0.97, v / width)
     return cuff(v, placket + (u - 0.5) * (0.73 - taper), extra * scale)
   }
@@ -193,7 +208,7 @@ function sleeve(b, body, frame, item, sign) {
       0.001 * scale,
       edge === 0,
     )
-    const at = edge ? tab.at(-1) : tab[0]
+    const at = edge ? tab.at(-1)! : tab[0]
     grid(
       'seams',
       [0, 0.001 * scale],
@@ -208,7 +223,7 @@ function sleeve(b, body, frame, item, sign) {
   const radial = new Vector3(0, Math.cos(placket), Math.sin(placket)),
     across = new Vector3(0, -radial.z, radial.y)
   const axis = new Vector3(sign, 0, 0)
-  function fastener(region, profile) {
+  function fastener(region: string, profile: number[][]) {
     grid(
       region,
       profile.map(([height]) => height * 0.001 * scale),
@@ -242,6 +257,11 @@ function sleeve(b, body, frame, item, sign) {
   ])
 }
 
-export function jacketSleeves(builder, body, frame, item) {
+export function jacketSleeves(
+  builder: PanelBuilder,
+  body: Pick<WardrobeBody, 'jointNames'>,
+  frame: CutFrame,
+  item: Pick<GarmentItem, 'regions'>,
+): void {
   for (const sign of [1, -1]) sleeve(builder, body, frame, item, sign)
 }
