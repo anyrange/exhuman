@@ -32,8 +32,10 @@ export async function conformFace(
   input: Record<string, Float32Array>,
   options: AlignmentOptions = {},
 ): Promise<FaceConform> {
-  const current: Record<string, Float32Array> = b.head!.neutral(settings)
-  const base: Record<string, Float32Array> = input.head ? b.head!.neutral() : current
+  const current: Record<string, Float32Array> = b.head!.neutral(settings) as unknown as Record<string, Float32Array>
+  const base: Record<string, Float32Array> = input.head
+    ? (b.head!.neutral() as unknown as Record<string, Float32Array>)
+    : current
   const {parts, transforms} = await alignParts(input, base, options)
   const snapshot: FaceConform['snapshot'] = {}
   let templateFit: unknown,

@@ -1,7 +1,17 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {nativeIdentity} from './library.ts'
 import {HEAD} from './archive.ts'
-const regionNames = {
+import type {
+  FaceGauge,
+  FaceShape,
+  Gizmo,
+  HeadArchive,
+  HeadPatch,
+  Landmark,
+  MarkerSet,
+  RegionBounds,
+  RegionLimits,
+} from '../types/B06.ts'
+const regionNames: Record<string, string> = {
   skullTop: 'Crown',
   skullSide: 'Temple',
   skullBack: 'Back of head',
@@ -17,7 +27,7 @@ const regionNames = {
   nose: 'Nose',
   neck: 'Neck',
 }
-const features = {
+const features: Record<number, string> = {
   2879: 'Lower lip',
   2909: 'Upper lip',
   2935: 'Nasal bridge',
@@ -66,19 +76,20 @@ const features = {
   23051: 'Temple',
   23251: 'Occipital width',
 }
-const title = id => regionNames[id.replace(/_[LR]$/, '')] || id
-const suffix = id => (id.endsWith('_L') ? ' · L' : id.endsWith('_R') ? ' · R' : '')
-const other = id => (id.endsWith('_L') ? id.slice(0, -1) + 'R' : id.endsWith('_R') ? id.slice(0, -1) + 'L' : id)
+const title = (id: string): string => regionNames[id.replace(/_[LR]$/, '')] || id
+const suffix = (id: string): string => (id.endsWith('_L') ? ' · L' : id.endsWith('_R') ? ' · R' : '')
+const other = (id: string): string =>
+  id.endsWith('_L') ? id.slice(0, -1) + 'R' : id.endsWith('_R') ? id.slice(0, -1) + 'L' : id
 
 // Like the native editor, average the measured bounds with their reflection.
 // Positions are offsets from patch centres in millimetres here.
-function limits(db, p) {
+function limits(db: Pick<HeadArchive, 'bounds' | 'byName'>, p: HeadPatch): RegionLimits {
   const a = db.bounds[p.index],
     b = db.bounds[db.byName[other(p.id)].index]
-  function side(k, rot) {
+  function side(k: 0 | 1 | 2 | 3, rot: boolean): number[] {
     return a[k].map((v, i) => {
       const flip = (i === 0) !== rot
-      const q = flip ? -b[k ^ 1][i] : b[k][i]
+      const q = flip ? -b[(k ^ 1) as 0 | 1 | 2 | 3][i] : b[k][i]
       const result = (v + q) * 0.5
       return rot ? result : (result - p.origin[i]) * 10
     })
@@ -92,8 +103,8 @@ function limits(db, p) {
     maxScale: (a[5] + b[5]) * 0.5,
   }
 }
-export function markerSet(db) {
-  const gizmos = []
+export function markerSet(db: HeadArchive): MarkerSet {
+  const gizmos: Gizmo[] = []
   for (const p of db.patches) {
     const vertex = db.markers['gizmo_' + p.id]
     p.mirror = other(p.id)
@@ -105,14 +116,20 @@ export function markerSet(db) {
     .filter(([name]) => name.startsWith('landmark_'))
     .sort(([a], [b]) => a.localeCompare(b))
   const original = new Map(base.map(([id, v]) => [v, id]))
-  let key, cache
-  function markers({preset, added = [], removed = [], symmetry = true, pairedLayout = false} = {}) {
+  let key: string | undefined, cache: Landmark[]
+  function markers({
+    preset,
+    added = [],
+    removed = [],
+    symmetry = true,
+    pairedLayout = false,
+  }: FaceShape = {}): Landmark[] {
     symmetry = symmetry || pairedLayout
     const template = nativeIdentity(db, preset)
     const next = JSON.stringify([template?.id, added, removed, symmetry])
     if (next === key) return cache
     const ids = template ? new Map(template.markers.map(v => [v, original.get(v) || 'vertex_' + v])) : new Map(original)
-    function add(v) {
+    function add(v: number): void {
       if (!Number.isInteger(v) || v < 0 || v >= HEAD) return
       // A removed built-in point can be added again. The editor appends it
       // to the current list. The DMT matrix and .face use this order.
@@ -120,12 +137,12 @@ export function markerSet(db) {
       ids.set(v, original.get(v) || 'vertex_' + v)
     }
     for (const item of added) {
-      const v = Number(item?.vertex ?? item)
+      const v = Number((item as {vertex?: number} | null)?.vertex ?? item)
       add(v)
       if (symmetry) add(db.mirror[v])
     }
-    const omit = new Set(removed.map(String))
-    const out = []
+    const omit: Set<string | undefined> = new Set(removed.map(String))
+    const out: Landmark[] = []
     for (const [vertex, id] of ids) {
       const opposite = db.mirror[vertex]
       const mirror = ids.get(opposite)
@@ -140,35 +157,35 @@ export function markerSet(db) {
     cache = out
     return out
   }
-  const keyFor = v => original.get(v) || 'vertex_' + v
-  function pair(v) {
+  const keyFor = (v: number): string => original.get(v) || 'vertex_' + v
+  function pair(v: number): number[] {
     if (!Number.isInteger(v) || v < 0 || v >= HEAD || db.mirror[v] >= HEAD || db.mirror[db.mirror[v]] !== v)
       throw Error('Choose a point on the editable face.')
     const other = db.mirror[v]
     return v === other ? [v] : [v, other]
   }
-  function writeLayout(h, v, add) {
+  function writeLayout(h: FaceShape, v: number, add: boolean): boolean {
     const both = pair(v),
       current = markers(h)
     if (add === current.some(m => m.vertex === v)) return false
     if (add && current.length + both.length > 512) throw Error('Remove another landmark before adding this pair.')
     const keys = both.flatMap(id => [String(id), keyFor(id)])
     h.pairedLayout = true
-    h.added = (h.added || []).filter(x => !both.includes(Number(x?.vertex ?? x)))
+    h.added = (h.added || []).filter(x => !both.includes(Number((x as {vertex?: number} | null)?.vertex ?? x)))
     h.removed = (h.removed || []).filter(x => !keys.includes(String(x)))
     if (add) h.added.push(v)
     else {
       h.removed.push(...both.map(keyFor))
-      h.pins = (h.pins || []).filter(id => !keys.includes(id))
+      h.pins = (h.pins || []).filter(id => !keys.includes(id as string))
     }
     return true
   }
   return {gizmos, landmarks: markers(), markers, writeLayout}
 }
 
-export function measurements(db) {
+export function measurements(db: Pick<HeadArchive, 'points'>): (m: {positions: ArrayLike<number>}) => FaceGauge[] {
   const points = db.points
-  const gauges = [
+  const gauges: [id: string, label: string, a: number, b: number][] = [
     ['headWidth', 'Head width', 10731, 16739],
     ['faceHeight', 'Forehead to chin', 2949, 16958],
     ['cheekWidth', 'Cheekbone span', 9921, 15919],

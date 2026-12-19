@@ -1,15 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {Euler, Matrix4, Quaternion, Vector3} from 'three'
 import {HEAD, JOINTS} from './archive.ts'
 import {faces, allExpressionPresets} from './catalog.ts'
+import type {AnatomySettings, BrowMuscleSolve, FaceRig, FaceShape, HeadArchive} from '../types/B06.ts'
 
 const DEG = Math.PI / 180
-const saturate = n => Math.max(0, Math.min(1, Number(n) || 0))
-export function expressionMap(db, muscles) {
+const saturate = (n: unknown): number => Math.max(0, Math.min(1, Number(n) || 0))
+export function expressionMap(
+  db: Pick<HeadArchive, 'raw'>,
+  muscles?: BrowMuscleSolve,
+): (settings: FaceShape, neutral: Float32Array, delta: Float32Array) => Float32Array {
   const index = new Map(db.raw.map((id, i) => [id, i]))
-  return function expression(settings, neutral, delta) {
+  return function expression(settings: FaceShape, neutral: Float32Array, delta: Float32Array): Float32Array {
     const raw = new Float32Array(263)
-    function set(name, v) {
+    function set(name: string, v: number): void {
       const i = index.get(name)
       if (i !== undefined) raw[i] = saturate(raw[i] + v)
       else if (index.has(name + 'L')) {
@@ -25,16 +28,16 @@ export function expressionMap(db, muscles) {
       const x =
         id === 'lipContact'
           ? saturate(expr?.lipContact) * Math.min(0.63, 2.5 * saturate(expr?.jawOpen))
-          : +expr?.[id] || 0
+          : +expr?.[id]! || 0
       if (x === 0) continue
-      if (id === 'lookX' || id === 'lookY' || id === 'jawShift') set(ops[+(x > 0)], Math.abs(x))
+      if (id === 'lookX' || id === 'lookY' || id === 'jawShift') set(ops[+(x > 0)] as string, Math.abs(x))
       else
         for (const op of ops) {
           if (typeof op === 'string') set(op, x)
           else set(op[0], x * op[1])
         }
     }
-    let overrides
+    let overrides: Set<number> | undefined
     for (const [id, v] of Object.entries(settings.rawExpression || {})) {
       const i = index.get(id.replace(/^CTRL_expressions\./, ''))
       if (i !== undefined) {
@@ -50,7 +53,15 @@ export function expressionMap(db, muscles) {
 
 // LOD 0 controls -> multiplicative pose-space correctives -> sparse linear
 // joint channels. Neck RBF inputs stay at zero because Humanoit poses the neck.
-export function evaluateChannels(db, raw, output = new Float32Array(JOINTS * 9), anatomy) {
+export function evaluateChannels(
+  db: Pick<
+    HeadArchive,
+    'psdRows' | 'psdCols' | 'psdValues' | 'jointControlOffsets' | 'jointChannels' | 'jointValues' | 'raw'
+  >,
+  raw: Float32Array,
+  output: Float32Array = new Float32Array(JOINTS * 9),
+  anatomy?: AnatomySettings,
+): Float32Array {
   const values = new Float32Array(826)
   values.set(raw.subarray(0, 263))
   values.fill(1, 263, 808)
@@ -70,7 +81,7 @@ export function evaluateChannels(db, raw, output = new Float32Array(JOINTS * 9),
     for (const [control, drivers] of [
       ['openingGlide', ['jawOpen']],
       ['sideGlide', ['jawLeft', 'jawRight']],
-    ]) {
+    ] as [string, string[]][]) {
       const amount = Math.min(1, Math.max(-1, ((anatomy.left?.[control] || 0) + (anatomy.right?.[control] || 0)) / 200))
       if (!amount) continue
       for (const name of drivers) {
@@ -89,7 +100,10 @@ export function evaluateChannels(db, raw, output = new Float32Array(JOINTS * 9),
 
 // Restore local-space translations from model-space deltas. The DNA
 // template supplies joint orientations and scales. Motion is layered later.
-export function fittedBind(db, delta) {
+export function fittedBind(
+  db: Pick<HeadArchive, 'parents' | 'bindLocal' | 'bindRot'>,
+  delta: ArrayLike<number>,
+): Float32Array {
   const {parents, bindLocal, bindRot: r} = db
   const out = bindLocal.slice()
   for (let i = 0; i < JOINTS; i++) {
@@ -107,7 +121,7 @@ export function fittedBind(db, delta) {
   return out
 }
 
-export function createRig(db, anchor) {
+export function createRig(db: HeadArchive, anchor: ArrayLike<number>): FaceRig {
   const {parents, bindLocal, bindRot, bindOrigin, skinWeights, skinOffsets, skinIds} = db
   const matrices = Array.from({length: JOINTS}, () => new Matrix4())
   const transforms = new Float64Array(JOINTS * 12)
@@ -121,9 +135,14 @@ export function createRig(db, anchor) {
     return new Quaternion().setFromEuler(euler.set(bindLocal[j] * DEG, bindLocal[j + 1] * DEG, bindLocal[j + 2] * DEG))
   })
   const channels = new Float32Array(JOINTS * 9)
-  function palette(delta, raw, calibrated, anatomy) {
+  function palette(
+    delta: ArrayLike<number>,
+    raw: Float32Array | null,
+    calibrated: Float32Array | undefined,
+    anatomy?: AnatomySettings,
+  ): Float64Array {
     const unit = calibrated ? 1 : DEG
-    const d = calibrated ?? evaluateChannels(db, raw, channels, anatomy),
+    const d = calibrated ?? evaluateChannels(db, raw!, channels, anatomy),
       local = fittedBind(db, delta)
     for (let i = 0; i < JOINTS; i++) {
       const j = i * 9,
@@ -152,7 +171,14 @@ export function createRig(db, anchor) {
     }
     return transforms
   }
-  function pose(native, delta, raw, out, calibrated, anatomy) {
+  function pose(
+    native: Float32Array,
+    delta: ArrayLike<number>,
+    raw: Float32Array,
+    out?: Float32Array,
+    calibrated?: Float32Array,
+    anatomy?: AnatomySettings,
+  ): Float32Array {
     if (!calibrated && !raw.some(Boolean)) return native
     out ??= new Float32Array(native.length)
     const m = palette(delta, raw, calibrated, anatomy)
@@ -180,17 +206,17 @@ export function createRig(db, anchor) {
   // Resting brow shape uses the archive's actual joint translations,
   // rotations and skin weights. A signed fraction of each calibrated action
   // can go either way around the neutral bind. Expression channels remain free.
-  const drivers = []
+  const drivers: {side: 'left' | 'right'; key: string; i: number; gain: number}[] = []
   for (const [side, suffix] of [
     ['left', 'L'],
     ['right', 'R'],
-  ]) {
+  ] as ['left' | 'right', string][]) {
     for (const [key, action, gain] of [
       ['browInnerY', 'browRaiseIn', 0.29],
       ['browOuterY', 'browRaiseOuter', 0.29],
       ['browPeakY', 'browDown', -0.38],
       ['browSpan', 'browLateral', -0.42],
-    ]) {
+    ] as [string, string, number][]) {
       const i = db.raw.indexOf(action + suffix)
       if (i >= 0) drivers.push({side, key, i, gain})
     }
@@ -200,7 +226,7 @@ export function createRig(db, anchor) {
   // landmark in the welded rest template so the guard follows skin identity.
   const low = anchor[4050 * 3 + 1] + 0.001,
     high = anchor[5118 * 3 + 1]
-  const influence = y => {
+  const influence = (y: number): number => {
     const t = saturate((y - low) / (high - low))
     return t * t * (3 - 2 * t)
   }
@@ -211,7 +237,7 @@ export function createRig(db, anchor) {
     return influence(0.01 * (f[4] * bindOrigin[j] + f[5] * bindOrigin[j + 1] + f[6] * bindOrigin[j + 2] + f[7]))
   })
   const restChannels = new Float32Array(JOINTS * 9)
-  pose.browRest = (base, anatomy) => {
+  pose.browRest = (base: Float32Array, anatomy: AnatomySettings | undefined): Float32Array => {
     if (!anatomy || !drivers.some(({side, key}) => anatomy[side]?.[key])) return base
     const {jointControlOffsets: offsets, jointChannels: ids, jointValues: values} = db
     restChannels.fill(0)
@@ -230,7 +256,7 @@ export function createRig(db, anchor) {
     const moved = palette(base, null, restChannels)
     for (let i = 0; i < moved.length; i++) moved[i] -= neutral[i]
     const out = base.slice()
-    function carry(joint, k, x, y, z, w) {
+    function carry(joint: number, k: number, x: number, y: number, z: number, w: number): void {
       for (let a = 0; a < 3; a++) {
         const i = joint * 12 + a * 4
         out[k + a] += w * (moved[i] * x + moved[i + 1] * y + moved[i + 2] * z + moved[i + 3])

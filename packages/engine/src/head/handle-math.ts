@@ -1,13 +1,14 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {Vector3} from 'three'
 import {clamp} from '../math/mesh.ts'
+import type {Ray} from 'three'
+import type {HandleOptions, HandleValue, RegionInfo} from '../types/B06.ts'
 
 // Retain the asynchronous editor entry point. All operations are local now.
-export async function enableHandleMath() {}
+export async function enableHandleMath(): Promise<void> {}
 
 const axes = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]
 const {fround} = Math
-function project(ray, normal, offset = 0) {
+function project(ray: Ray, normal: Vector3, offset = 0): Vector3 | undefined {
   const d = ray.direction.dot(normal)
   if (Math.abs(d) < 1e-10) return
   const t = (offset - ray.origin.dot(normal)) / d
@@ -16,12 +17,12 @@ function project(ray, normal, offset = 0) {
 
 // Outside the authored range retain a small amount of travel, up to one
 // centimetre for translation or one degree for rotation.
-function soft(value, min, max) {
+function soft(value: number, min: number, max: number): number {
   const edge = clamp(value, min, max)
   return edge + Math.tanh(0.2 * (value - edge))
 }
 
-function axisDrag(press, axis, min, max) {
+function axisDrag(press: Ray, axis: Vector3, min: number, max: number): (ray: Ray) => Vector3 {
   // The initial grab is on a finite shaft. The drag line through that
   // grab stays parallel to the shaft and extends past both endpoints.
   const grab = new Vector3()
@@ -35,7 +36,12 @@ function axisDrag(press, axis, min, max) {
   }
 }
 
-function ringDrag(press, i, radius, speed) {
+function ringDrag(
+  press: Ray,
+  i: number,
+  radius: number,
+  speed: number,
+): ((ray: Ray) => number | undefined) | undefined {
   const axis = axes[i],
     u = axes[(i + 1) % 3],
     v = axes[(i + 2) % 3]
@@ -44,7 +50,7 @@ function ringDrag(press, i, radius, speed) {
   // The pointer can start anywhere across the thickness of the arc.
   // Measure angles on the parallel plane through the actual grab point.
   const grab = press.closestPointToPoint(start.setLength(radius), new Vector3())
-  const angle = p => Math.atan2(-p.dot(u), p.dot(v))
+  const angle = (p: Vector3): number => Math.atan2(-p.dot(u), p.dot(v))
   const offset = axis.dot(grab),
     initial = angle(grab)
   return ray => {
@@ -57,7 +63,11 @@ function ringDrag(press, i, radius, speed) {
 
 // Rays are in metres relative to the marker. Each event uses the original
 // press, even when the viewport reuses its Ray object for subsequent events.
-export function prepareHandle(key, info, {speed, limited = true, press, right, up, normal, radius, minAxis, maxAxis}) {
+export function prepareHandle(
+  key: string,
+  info: RegionInfo,
+  {speed, limited = true, press, right, up, normal, radius, minAxis, maxAxis}: HandleOptions,
+): (ray: Ray) => HandleValue | undefined {
   const kind = key[0],
     i = Number(key[1]),
     axis = axes[i]
@@ -69,13 +79,13 @@ export function prepareHandle(key, info, {speed, limited = true, press, right, u
     return ray => {
       const point = start && project(ray, normal)
       if (!point) return
-      return {field: 'scale', value: clamp(info.scale + 2 * point.sub(start).dot(direction), low, high)}
+      return {field: 'scale', value: clamp(info.scale + 2 * point.sub(start!).dot(direction), low, high)}
     }
   }
   if (kind === 'r') {
     const drag = ringDrag(press, i, radius, speed)
     return ray => {
-      let angle = drag?.(ray)
+      let angle = drag?.(ray)!
       if (!Number.isFinite(angle)) return
       const value = info.rotation.slice()
       if (limited) angle = soft(value[i] + angle, info.minRotation[i], info.maxRotation[i]) - value[i]
@@ -91,11 +101,11 @@ export function prepareHandle(key, info, {speed, limited = true, press, right, u
   const start = along ? null : project(press, axis)
   // The fitted patch stores absolute centimetres as floats. Round at the
   // same boundary so a saved drag reopens at the same position.
-  const cm = (value, j) => fround(info.origin[j] + value * 0.1)
+  const cm = (value: number, j: number): number => fround(info.origin[j] + value * 0.1)
   const base = info.translation.map(cm),
     gain = fround(speed)
   return ray => {
-    const delta = along ? drag(ray) : start && project(ray, axis)?.sub(start)
+    const delta = along ? drag!(ray) : start && project(ray, axis)?.sub(start)
     if (!delta) return
     const value = base.map((position, j) => {
       const active = along ? i === j : i !== j

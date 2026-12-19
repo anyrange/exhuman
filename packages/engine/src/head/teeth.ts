@@ -1,7 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // Values are deformation weights, independent of the temporary inspection pose.
 import {toothModes} from './catalog.ts'
-const nativeKeys = {
+import type {TeethSettings} from '../types/B06.ts'
+const nativeKeys: Record<string, string> = {
   length: 'ToothLength',
   spacing: 'ToothSpacing',
   upperShift: 'UpperShift',
@@ -15,15 +15,15 @@ const nativeKeys = {
   variation: 'Variation',
   jawOpen: 'JawOpen',
 }
-const clamp = (v, min = 0, max = 1) => Math.fround(Math.max(min, Math.min(max, +v || 0)))
-export function nativeTeeth(source = {}) {
+const clamp = (v: number | undefined, min = 0, max = 1): number => Math.fround(Math.max(min, Math.min(max, +v! || 0)))
+export function nativeTeeth(source: Record<string, unknown> = {}): Record<string, unknown> {
   return Object.fromEntries(
     Object.keys(nativeKeys)
       .filter(k => source[nativeKeys[k]] != null)
       .map(k => [k, source[nativeKeys[k]]]),
   )
 }
-export function toothWeights(teeth = {}) {
+export function toothWeights(teeth: TeethSettings = {}): Float32Array {
   const w = new Float32Array(23)
   for (const [id, , a, b] of toothModes) {
     const v = clamp(teeth[id], a >= 0 || id === 'overjet' ? -1 : 0)

@@ -1,10 +1,24 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {Quaternion, Vector3} from 'three'
+import type {
+  LocalDelta,
+  RegionPose,
+  Sculpt,
+  SculptMarker,
+  SculptModel,
+  SculptPatch,
+  SculptSettings,
+} from '../types/B06.ts'
 
 // Solve (A^T W A + lambda I) x = A^T W d. Factor once per set of
 // landmarks, then reuse it throughout a drag. A contains only the selected
 // rows of this patch's identity basis, in native centimetres.
-function factor(a, rows, cols, weights, lambda) {
+function factor(
+  a: Float64Array,
+  rows: number,
+  cols: number,
+  weights: Float64Array,
+  lambda: number,
+): (d: Float64Array, x: Float64Array) => void {
   const l = new Float64Array(cols * cols)
   for (let i = 0; i < cols; i++)
     for (let j = 0; j <= i; j++) {
@@ -29,7 +43,12 @@ function factor(a, rows, cols, weights, lambda) {
 }
 
 // Markers belong to the strongest region, including ties on the midline.
-function fit(p, ids, pins, lambda) {
+function fit(
+  p: SculptPatch,
+  ids: number[],
+  pins: Set<number>,
+  lambda: number,
+): (state: RegionPose, deltas: Map<number, number[]>, settings: SculptSettings) => void {
   const cols = p.modes,
     rows = 3 * ids.length
   const a = new Float64Array(cols * rows),
@@ -76,7 +95,7 @@ function fit(p, ids, pins, lambda) {
   }
 }
 
-function compensate(db, state, {vertex}, delta) {
+function compensate(db: SculptModel, state: RegionPose[], {vertex}: SculptMarker, delta: number[]): number[] {
   let scale = 0,
     x = 0,
     y = 0,
@@ -101,32 +120,32 @@ function compensate(db, state, {vertex}, delta) {
     .toArray()
 }
 
-export function pinnedVertices(markers, settings) {
-  const pins = new Set(),
-    pinned = new Set((settings.pins || []).map(String))
-  const registry = new Map(markers.map(m => [m.id, m.vertex]))
+export function pinnedVertices(markers: SculptMarker[], settings: SculptSettings): Set<number> {
+  const pins = new Set<number>(),
+    pinned: Set<unknown> = new Set((settings.pins || []).map(String))
+  const registry: Map<unknown, number> = new Map(markers.map(m => [m.id, m.vertex]))
   for (const m of markers) {
     if (pinned.has(m.id) || pinned.has(String(m.vertex))) {
       pins.add(m.vertex)
-      if (settings.symmetry !== false && registry.has(m.mirror)) pins.add(registry.get(m.mirror))
+      if (settings.symmetry !== false && registry.has(m.mirror)) pins.add(registry.get(m.mirror)!)
     }
   }
   return pins
 }
 
-export function createSculpt(db, localDelta = compensate) {
-  const cache = db.patches.map(() => new Map())
+export function createSculpt<M extends SculptModel>(db: M, localDelta: LocalDelta<M> = compensate): Sculpt {
+  const cache = db.patches.map(() => new Map<string, ReturnType<typeof fit>>())
   return function sculpt(state, markers, targets, settings) {
     if (!targets.size) return
     const pins = pinnedVertices(markers, settings),
-      deltas = new Map()
+      deltas = new Map<number, number[]>()
     for (const m of markers) {
       const delta = targets.get(m.vertex)
       if (delta) deltas.set(m.vertex, localDelta(db, state, m, delta, settings))
     }
     const lambda = Math.max(0.00001, Math.min(1, Number(settings.regularization ?? 0.03) || 0.00001))
     for (const p of db.patches) {
-      const ids = []
+      const ids: number[] = []
       let edited = false
       for (const {vertex} of markers) {
         const row = p.row[vertex]
@@ -138,10 +157,10 @@ export function createSculpt(db, localDelta = compensate) {
       const id = lambda + ':' + ids.map(v => (pins.has(v) ? -v - 1 : v)).join(',')
       const store = cache[p.index]
       if (!store.has(id)) {
-        if (store.size >= 8) store.delete(store.keys().next().value)
+        if (store.size >= 8) store.delete(store.keys().next().value!)
         store.set(id, fit(p, ids, pins, lambda))
       }
-      store.get(id)(state[p.index], deltas, settings)
+      store.get(id)!(state[p.index], deltas, settings)
     }
   }
 }

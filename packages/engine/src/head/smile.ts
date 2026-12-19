@@ -1,12 +1,15 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {HEAD} from './archive.ts'
+import type {HeadArchive} from '../types/B06.ts'
 
 // Corrective in the welded template's millimetre frame. Cache the weights
 // on rest skin so the fold travels with each cheek as the rig moves.
-export function smileCorrective(db, anchor) {
+export function smileCorrective(
+  db: Pick<HeadArchive, 'raw' | 'mask'>,
+  anchor: ArrayLike<number>,
+): (p: Float32Array, raw: ArrayLike<number>, amount: unknown) => Float32Array {
   const pulls = ['mouthCornerPullL', 'mouthCornerPullR'].map(id => db.raw.indexOf(id))
-  const sides = [[], []]
-  const bell = x => Math.exp(-x * x)
+  const sides: number[][] = [[], []]
+  const bell = (x: number): number => Math.exp(-x * x)
   for (let i = 0; i < 3 * HEAD; i += 3) {
     const X = 1000 * anchor[i],
       x = Math.abs(X),

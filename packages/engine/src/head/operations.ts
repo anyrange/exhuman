@@ -1,34 +1,43 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
+import type {BlendItem, BlendOp, FaceShape, FaceStep} from '../types/B06.ts'
 // The transactor starts every gesture with the complete current
 // state. A blend is noncommutative with a transform or a PCA sculpt. Group
 // only adjacent operations that commute. Old documents keep their original
 // local order (blend, solved coefficient increments, absolute transforms).
-const keys = ['blend', 'blendMode', 'blendSides', 'blendModes', 'creatorBlend', 'symmetry', 'strokes', 'regionEdits']
-const rows = v => (Array.isArray(v) ? v : [v]).filter(Boolean)
-const has = data => !!Object.keys(data || {}).length
-const active = v => rows(v).some(x => x.weight > 0)
-export const hasLocal = h => has(h.strokes) || has(h.regionEdits)
-export const hasBlend = h => Object.values(h.blend || {}).some(active)
-export const hasOperation = h => hasLocal(h) || hasBlend(h)
-const batch = h => Object.fromEntries(keys.filter(k => h[k] != null).map(k => [k, h[k]]))
-const inactive = items => items.map(x => ({...x, weight: 0}))
-export function blendSources(h, id) {
+const keys: (keyof FaceStep)[] = [
+  'blend',
+  'blendMode',
+  'blendSides',
+  'blendModes',
+  'creatorBlend',
+  'symmetry',
+  'strokes',
+  'regionEdits',
+]
+const rows = (v: BlendOp | null | undefined): BlendItem[] => (Array.isArray(v) ? v : [v]).filter(Boolean) as BlendItem[]
+const has = (data: object | undefined): boolean => !!Object.keys(data || {}).length
+const active = (v: BlendOp | null | undefined): boolean => rows(v).some(x => x.weight > 0)
+export const hasLocal = (h: FaceShape): boolean => has(h.strokes) || has(h.regionEdits)
+export const hasBlend = (h: FaceShape): boolean => Object.values(h.blend || {}).some(active)
+export const hasOperation = (h: FaceShape): boolean => hasLocal(h) || hasBlend(h)
+const batch = (h: FaceShape): FaceStep => Object.fromEntries(keys.filter(k => h[k] != null).map(k => [k, h[k]]))
+const inactive = (items: BlendItem[]): BlendItem[] => items.map(x => ({...x, weight: 0}))
+export function blendSources(h: FaceShape, id: string): BlendItem[] {
   const current = h.blend?.[id]
   if (current) return hasLocal(h) ? inactive(rows(current)) : rows(current)
   for (let i = (h.appliedBlends?.length || 0) - 1; i >= 0; i--) {
-    const items = h.appliedBlends[i].blend?.[id]
+    const items = h.appliedBlends![i].blend?.[id]
     if (items) return inactive(rows(items))
   }
   return []
 }
-export function latestSources(h) {
+export function latestSources(h: FaceShape): BlendItem[] {
   for (const b of [h, ...(h.appliedBlends || []).slice().reverse()]) {
     const last = Object.values(b.blend || {}).at(-1)
     if (last) return inactive(rows(last))
   }
   return []
 }
-function seal(h, before) {
+function seal(h: FaceShape, before: FaceShape): void {
   if (!hasOperation(before)) return
   h.appliedBlends = structuredClone([...(before.appliedBlends || []), batch(before)])
   h.strokes = {}
@@ -40,15 +49,15 @@ function seal(h, before) {
 // A neck reset uses the default state as a 100% donor,
 // Both attributes, mirrored, and absolute translation. Preserve its place
 // in history so an earlier edit can be removed without baking this reset.
-export function alignNeck(h, before) {
+export function alignNeck(h: FaceShape, before: FaceShape): void {
   seal(h, before)
   h.appliedBlends ??= []
   if (!h.appliedBlends.at(-1)?.resetNeck) h.appliedBlends.push({resetNeck: true})
 }
-export function commitBlend(h, before) {
+export function commitBlend(h: FaceShape, before: FaceShape): void {
   if (hasBlend(before)) seal(h, before)
 }
-export function setBlendMode(h, id, mode) {
+export function setBlendMode(h: FaceShape, id: string, mode: string): void {
   h.blendMode = mode
   // Do not reinterpret an old blend after sculpting over it.
   if (!hasLocal(h) && h.blend?.[id]) {
@@ -56,7 +65,13 @@ export function setBlendMode(h, id, mode) {
     h.blendModes[id] = mode
   }
 }
-export function setFaceBlend(h, before, id, items, {restart = false} = {}) {
+export function setFaceBlend(
+  h: FaceShape,
+  before: FaceShape,
+  id: string,
+  items: BlendItem[] | null | undefined,
+  {restart = false}: {restart?: boolean} = {},
+): void {
   // Restore the begin-drag snapshot on every preview. Neither a long mouse
   // path nor a high refresh rate should accumulate repeated blends.
   for (const key of ['strokes', 'regionEdits', 'appliedBlends', 'creatorBlend', 'blend', 'blendModes', 'blendSides']) {
@@ -78,13 +93,13 @@ export function setFaceBlend(h, before, id, items, {restart = false} = {}) {
     else delete h.blend[id]
   } else h.blend[id] = items.map(x => ({...x}))
 }
-export function removeBlendStep(h, index) {
+export function removeBlendStep(h: FaceShape, index: number): void {
   const steps = h.appliedBlends
   if (!steps?.[index]) return
   steps.splice(index, 1)
   if (!steps.length) delete h.appliedBlends
 }
-export function checkFaceSteps(h) {
+export function checkFaceSteps(h: FaceShape): void {
   if (h.appliedBlends == null) return
   if (!Array.isArray(h.appliedBlends) || h.appliedBlends.length > 512) throw Error('Invalid face edit history.')
   for (const step of h.appliedBlends) {
@@ -93,7 +108,7 @@ export function checkFaceSteps(h) {
       !step ||
       Array.isArray(step) ||
       typeof step !== 'object' ||
-      Object.keys(step).some(k => k !== 'pair' && !keys.includes(k)) ||
+      Object.keys(step).some(k => k !== 'pair' && !keys.includes(k as keyof FaceStep)) ||
       (step.pair != null && !/^[a-f0-9-]{36}$/.test(step.pair))
     )
       throw Error('Unrecognized face edit.')

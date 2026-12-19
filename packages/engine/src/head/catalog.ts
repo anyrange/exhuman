@@ -1,12 +1,23 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {starter} from '../content/starter.ts'
 import {browMuscles} from './brow-muscles.ts'
+import type {HeadSettings} from '../types/state.ts'
+import type {
+  ExpressionChannel,
+  ExpressionPreset,
+  FaceControl,
+  FacePresetRecipe,
+  FaceShape,
+  SemanticSlider,
+  ToothMode,
+} from '../types/B06.ts'
 // Licensed editor states are listed
 // separately in head.nativePresets by library.js.
-export const presets = Object.fromEntries(starter.faces.map(({id, ...recipe}) => [id, recipe]))
+export const presets: Record<string, FacePresetRecipe> = Object.fromEntries(
+  starter.faces.map(({id, ...recipe}) => [id, recipe]),
+)
 
 // Retired identities still supply the original shape for saves and blend layers.
-export const allPresets = {
+export const allPresets: Record<string, FacePresetRecipe> = {
   ...presets,
   iris: {
     label: 'Iris',
@@ -167,17 +178,19 @@ export const allPresets = {
   },
 }
 
-export function selectedPreset(head) {
-  const recipe = allPresets[head.recipe]?.settings
+export function selectedPreset(head: FaceShape): string | undefined {
+  const recipe = allPresets[head.recipe!]?.settings
   return recipe && recipe.preset === head.preset ? head.recipe : head.preset
 }
 
-function presetShape(id) {
+function presetShape(id: string): Partial<HeadSettings> & {preset: string} {
   const settings = allPresets[id]?.settings
-  return settings ? {...structuredClone(settings), recipe: id} : {preset: id}
+  return settings
+    ? ({...structuredClone(settings), recipe: id} as Partial<HeadSettings> & {preset: string})
+    : {preset: id}
 }
 
-export function faceSettings(preset = 'neutral', previous = {}) {
+export function faceSettings(preset = 'neutral', previous: Partial<HeadSettings> = {}): HeadSettings {
   const {expression = {}, rawExpression = {}, lashes = 'default', teeth = {}, scale = 1} = previous
   return {
     values: {},
@@ -210,7 +223,7 @@ export function faceSettings(preset = 'neutral', previous = {}) {
 // Each operation is either a regional transform (patch name) or a sculpt
 // marker delta (vertex). Positive X points to the model's anatomical left.
 // Bilateral semantic sliders always adjust both halves.
-export const semantics = [
+export const semantics: SemanticSlider[] = [
   [
     'Proportions',
     'faceWidth',
@@ -265,7 +278,7 @@ export const semantics = [
   ['Ears', 'earHeight', 'Ear height', ['ear_L', 0, 5.6, 0]],
   ['Ears', 'earAngle', 'Ear angle', ['ear_L', 1, 0, 0, 0, 0, -9], [8020, 3, 0, 0], [8143, 3, 0, 0]],
 ]
-const def = (id, label, group, min = -100, max = 100, step = 1, value = 0) => ({
+const def = (id: string, label: string, group: string, min = -100, max = 100, step = 1, value = 0): FaceControl => ({
   id,
   label,
   group,
@@ -275,7 +288,7 @@ const def = (id, label, group, min = -100, max = 100, step = 1, value = 0) => ({
   default: value,
 })
 export const controls = semantics.map(([group, id, label]) => def(id, label, group))
-export const faces = [
+export const faces: ExpressionChannel[] = [
   ['browRaise', 'Raise brows', 'Brows', 'browRaiseIn', 'browRaiseOuter'],
   ['browInner', 'Inner brow', 'Brows', 'browRaiseIn'],
   ['browOuter', 'Outer brow raise', 'Brows', 'browRaiseOuter'],
@@ -317,7 +330,7 @@ export const faces = [
 ]
 const signed = new Set(['lookX', 'lookY', 'jawShift'])
 export const expressions = faces.map(([id, label, group]) => def(id, label, group, signed.has(id) ? -1 : 0, 1, 0.01))
-export const allExpressionPresets = {
+export const allExpressionPresets: Record<string, ExpressionPreset> = {
   neutral: {label: 'Neutral', values: {}},
   smile: {label: 'Smile', values: {smile: 0.76, upperLip: 0.19, jawOpen: 0.11}},
   laugh: {label: 'Laugh', values: {smile: 0.91, squint: 0.53, jawOpen: 0.58, upperLip: 0.41, lowerLip: 0.28}},
@@ -335,7 +348,7 @@ export const allExpressionPresets = {
   teeth: {label: 'Show teeth', values: {smile: 0.48, upperLip: 0.52, lowerLip: 0.57, jawOpen: 0.21}},
 }
 export const expressionPresets = allExpressionPresets
-export const toothModes = [
+export const toothModes: ToothMode[] = [
   ['length', 'Tooth length', 0, 1],
   ['spacing', 'Spacing', 2, 3],
   ['upperShift', 'Upper shift', 4, 5],

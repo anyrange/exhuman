@@ -630,7 +630,7 @@ function blendFile(
     // surface. Avoid refitting a second identity on every pointer sample.
     const projected = joined ? body.head!.couple(rest, h, !!options.inspectTeeth, options.posePreview?.face) : rest
     const head = joined
-      ? projected.head
+      ? (projected as {head?: HeadFrame}).head
       : options.bodyStateOnly
         ? undefined
         : attach(desc.head && body.head ? (body.head.apply as HeadApply)(rest, desc.head).head : null)

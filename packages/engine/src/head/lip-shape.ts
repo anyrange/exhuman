@@ -1,11 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
+import type {AnatomySide, LipProfile, LipSection} from '../types/B06.ts'
 // Cross sections in the welded template's rest frame. Positive y points
 // towards the nose and positive z projects towards the viewer. The new
 // fields share the anatomy layer's side weights and bind-space conversion.
-const ease = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
+const ease = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
 // Normalized cubic B-spline. A centre and half-width specify the support
 // of each pad. Both slope and curvature vanish at the edge of the support.
-function pad(t) {
+function pad(t: number): number {
   const a = Math.abs(t) * 2
   return a >= 2 ? 0 : a >= 1 ? 0.25 * (2 - a) ** 3 : 1 - 1.5 * a * a + 0.75 * a * a * a
 }
@@ -14,7 +14,7 @@ function pad(t) {
 // seam in mm. u and l travel from the seam (0) to each outer border (1).
 // Inner turns rotate the front of each lip toward the seam, tapering off
 // before the wet contact. Shared motion of the seam keeps the seal intact.
-export const lipProfiles = [
+export const lipProfiles: [id: string, label: string, profile: LipProfile][] = [
   [
     'upperCentrePad',
     'Central pad volume',
@@ -136,15 +136,17 @@ export const lipProfiles = [
 // and negative convexity on thin identities can fold the rim. Limit the
 // combined travel continuously per lip and side, retaining the proportions
 // of overlapping fields. Leave legacy sliders and the corner independent.
-const groups = ['upper', 'lower'].map(prefix => lipProfiles.map(([id]) => id).filter(id => id.startsWith(prefix)))
+const groups: string[][] = ['upper', 'lower'].map(prefix =>
+  lipProfiles.map(([id]) => id).filter(id => id.startsWith(prefix)),
+)
 // Share the upper travel budget so the new curves cannot fold a side
 // pad already stretched by a smile. The seam still moves as one strip.
 groups[0].push('bowNotch', 'sealWing')
-export function limitLipProfiles(side) {
+export function limitLipProfiles(side: AnatomySide | undefined): AnatomySide | undefined {
   if (!side) return side
   let result = side
   for (const keys of groups) {
-    const read = id => Math.min(100, Math.max(-100, Number(side[id]) || 0))
+    const read = (id: string): number => Math.min(100, Math.max(-100, Number(side[id]) || 0))
     const span = Math.hypot(...keys.map(read))
     if (span <= 100) continue
     const scale = (100 + 20 * Math.tanh((span - 100) / 20)) / span
@@ -158,7 +160,7 @@ export function limitLipProfiles(side) {
 // Hold the last section past each end as the deformation dies away.
 const upper = [12104, 6163, 6155, 6151, 6094, 6096, 6099, 6089, 6085, 6087, 6093, 6137, 6139, 6135]
 const lower = [2878, 3104, 3103, 3087, 3088, 3122, 3091, 3092, 3093, 3094, 3100, 3096, 3097, 3108]
-function rim(a, ids, x) {
+function rim(a: ArrayLike<number>, ids: number[], x: number): number {
   let i = 1
   while (i < ids.length - 1 && a[3 * ids[i]] * 1000 < x) i++
   const s = 3 * ids[i - 1],
@@ -166,7 +168,7 @@ function rim(a, ids, x) {
   const f = Math.min(1, (x * 0.001 - a[s]) / (a[t] - a[s]))
   return 1000 * ((1 - f) * a[s + 1] + f * a[t + 1]) - 1600
 }
-export function lipSection(anchor, x, y, z) {
+export function lipSection(anchor: ArrayLike<number>, x: number, y: number, z: number): LipSection | null {
   if (x >= 26 || y < -90 || y > -39) return null
   // Follow the curved muzzle in depth. Exclude the back of the oral
   // cavity while allowing motion below the shelf. Fade at narrow ends.

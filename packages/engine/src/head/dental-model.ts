@@ -1,17 +1,21 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {JOINTS} from './archive.ts'
+import type {DentalModel} from '../types/B06.ts'
 
 export const jointValues = JOINTS * 9
 const radians = Math.PI / 180
 
-function check(ok) {
+function check(ok: boolean): void {
   if (!ok) throw Error('Unexpected dental model layout.')
 }
 
 // A maps a region's latent coordinates to its neutral shape coefficients.
 // Fit z by minimizing ||A z - (input - mean)||² + .01 ||z||². Factor the
 // smaller matrix A Aᵀ + .01 I once, then recover z with a final Aᵀ multiply.
-function regionFit(a, width, mean) {
+function regionFit(
+  a: Float32Array,
+  width: number,
+  mean: Float32Array,
+): (input: ArrayLike<number>, offset: number) => Float64Array {
   const n = mean.length,
     lower = new Float64Array(n * n)
   for (let i = 0; i < n; i++) {
@@ -41,7 +45,13 @@ function regionFit(a, width, mean) {
   }
 }
 
-function expression(mean, transform, indices, weights, modes) {
+function expression(
+  mean: Float32Array,
+  transform: Float32Array,
+  indices: Float32Array,
+  weights: Float32Array,
+  modes: Float32Array,
+): (z: Float64Array, channels: Float64Array) => void {
   const delta = new Float64Array(indices.length * 3)
   return (z, channels) => {
     if (!delta.length) return
@@ -61,28 +71,32 @@ function expression(mean, transform, indices, weights, modes) {
 
 // Two pose centers are followed by a matrix per region. Each region shares
 // one latent vector across its neutral, lip and jaw coefficient spans.
-export function createDentalModel(data, inputs) {
+export function createDentalModel(data: Float32Array, inputs: number[]): DentalModel {
   let cursor = 0
-  function take(count) {
+  function take(count: number): Float32Array {
     check(cursor + count <= data.length)
     const start = cursor
     cursor += count
     return data.subarray(start, cursor)
   }
-  function number() {
+  function number(): number {
     const v = data[cursor++]
     check(Number.isInteger(v) && v >= 0)
     return v
   }
   const centers = [take(jointValues), take(jointValues)]
-  const regions = []
+  const regions: {
+    offset: number
+    fit: (input: ArrayLike<number>, offset: number) => Float64Array
+    poses: ((z: Float64Array, channels: Float64Array) => void)[]
+  }[] = []
   let offset = 0
   for (const n of inputs) {
     const width = number(),
       columns = number()
     const mean = take(columns),
       matrix = take(width * columns)
-    function span() {
+    function span(): {center: Float32Array; basis: Float32Array} {
       const start = number(),
         end = number()
       check(start <= end && end <= columns)

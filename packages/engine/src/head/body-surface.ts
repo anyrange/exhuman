@@ -1,12 +1,15 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {HEAD} from './archive.ts'
 
 // The welded template starts with the portrait (including the collar seam).
 // Classify in template space so a taller character or a head turn cannot
 // move a vertex into or out of the physics fingerprint.
-export const portraitVertex = (anchor, i) => anchor[i * 3 + 1] >= 1.46
-const necks = new WeakMap()
-export function bodySurface(points, anchor, collar = true) {
+export const portraitVertex = (anchor: ArrayLike<number>, i: number): boolean => anchor[i * 3 + 1] >= 1.46
+const necks = new WeakMap<ArrayLike<number>, number[]>()
+export function bodySurface(
+  points: Float32Array,
+  anchor: ArrayLike<number> | null | undefined,
+  collar = true,
+): Float32Array {
   if (!anchor || !points || points.length !== anchor.length || points.length <= HEAD * 3) return points
   if (!collar) return points.subarray(3 * HEAD)
   let neck = necks.get(anchor)

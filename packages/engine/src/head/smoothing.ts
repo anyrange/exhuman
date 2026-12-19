@@ -1,15 +1,24 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {Matrix3, Vector3} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
 import {HEAD, JOINTS} from './archive.ts'
+import type {
+  FieldState,
+  HeadArchive,
+  SmoothingBrush,
+  SmoothingLayer,
+  SmoothRow,
+  SmoothZone,
+  StrokeHead,
+} from '../types/B06.ts'
 
 export const smoothRegions = ['cheeks', 'chin', 'forehead']
 const origin = 3 * JOINTS
-const percent = v => clamp(Number(v) || 0, 0, 100)
+const percent = (v: unknown): number => clamp(Number(v) || 0, 0, 100)
 
-export function checkSmoothing(layer) {
+export function checkSmoothing(layer: unknown): void {
   if (layer === undefined) return
-  const record = v => v && typeof v === 'object' && !Array.isArray(v)
+  const record = (v: unknown): v is Record<string, number> =>
+    (v && typeof v === 'object' && !Array.isArray(v)) as boolean
   if (
     !record(layer) ||
     Object.entries(layer).some(([key, value]) => {
@@ -34,7 +43,7 @@ export function checkSmoothing(layer) {
 
 // Template coordinates keep the brush attached to the same skin across
 // identity edits. Leave the lip border, eyes, nose, ears and neck alone.
-export function smoothZone(anchor, i) {
+export function smoothZone(anchor: ArrayLike<number>, i: number): SmoothZone | undefined {
   const j = 3 * i,
     x = Math.abs(anchor[j]) * 1000,
     y = anchor[j + 1] * 1000 - 1600,
@@ -50,7 +59,7 @@ export function smoothZone(anchor, i) {
 
 // Solve the symmetric normal equations for the height at the patch
 // centre. Pivoting and a small ridge keep sparse neighbourhoods stable.
-function intercept(a) {
+function intercept(a: Float64Array): number {
   for (let i = 0; i < 6; i++) {
     const row = i * 7
     a[row + i] += 1e-8
@@ -77,7 +86,7 @@ function intercept(a) {
   return a[6]
 }
 
-function surface(p, triangles) {
+function surface(p: Float64Array, triangles: ArrayLike<number>): {n: Float64Array; area: Float64Array} {
   const n = new Float64Array(p.length),
     area = new Float64Array(HEAD)
   for (let f = 0; f < triangles.length; f += 3) {
@@ -115,20 +124,20 @@ function surface(p, triangles) {
 
 // Moving least squares in the local tangent frame. A quadratic follows
 // broad curvature without the shrinkage of averaging vertex positions.
-function pass(p, triangles, rows, sigma) {
+function pass(p: Float64Array, triangles: ArrayLike<number>, rows: SmoothRow[], sigma: number): Float64Array {
   const {n, area} = surface(p, triangles),
     out = p.slice()
   const a = new Float64Array(42)
   const radius = 2.9 * sigma
-  const buckets = new Map()
-  const cell = j =>
+  const buckets = new Map<number, number[]>()
+  const cell = (j: number): number =>
     Math.floor(p[j] / radius) + 256 * Math.floor(p[j + 1] / radius) + 65536 * Math.floor(p[j + 2] / radius)
   for (let j = 0; j < p.length; j += 3) {
     const key = cell(j)
     if (!buckets.has(key)) buckets.set(key, [])
-    buckets.get(key).push(j)
+    buckets.get(key)!.push(j)
   }
-  const offsets = []
+  const offsets: number[] = []
   for (let i = -1; i <= 1; i++)
     for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) offsets.push(i + 256 * j + 65536 * k)
   for (const row of rows) {
@@ -206,14 +215,23 @@ function pass(p, triangles, rows, sigma) {
   return out
 }
 
-function regionalStrength(layer, {forehead, chin}) {
-  return forehead ? percent(layer.forehead) : percent(layer.cheeks) * (1 - chin) + percent(layer.chin) * chin
+function regionalStrength(layer: SmoothingLayer, {forehead, chin}: SmoothZone): number {
+  return forehead ? percent(layer.forehead) : percent(layer.cheeks) * (1 - chin!) + percent(layer.chin) * chin!
 }
 
-export function smoothingLayer(db, anchor, triangles) {
+export function smoothingLayer(
+  db: Pick<HeadArchive, 'fit' | 'mask'>,
+  anchor: ArrayLike<number>,
+  triangles: ArrayLike<number>,
+): (
+  delta: Float32Array,
+  layer: SmoothingLayer | undefined,
+  pins: Set<number>,
+  fieldState?: FieldState,
+) => Float32Array {
   const m = db.fit
   const inverse = new Matrix3().set(m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]).invert()
-  const rows = []
+  const rows: SmoothRow[] = []
   for (let i = 0; i < HEAD; i++) {
     if (db.mask[i] < 0.9) continue
     const zone = smoothZone(anchor, i)
@@ -221,9 +239,9 @@ export function smoothingLayer(db, anchor, triangles) {
   }
   // Cache the three radii against the unfiltered identity. Expressions,
   // painted weights and slider drags only need the inexpensive blend.
-  let source, levels
-  function prepare(delta) {
-    let p = new Float64Array(3 * HEAD)
+  let source: Float32Array | undefined, levels: Float64Array[]
+  function prepare(delta: Float32Array): void {
+    let p: Float64Array = new Float64Array(3 * HEAD)
     for (let i = 0; i < p.length; i += 3) {
       const j = i + origin,
         k = db.mask[i / 3] * 10
@@ -259,7 +277,7 @@ export function smoothingLayer(db, anchor, triangles) {
         l = Math.min(2, Math.floor(t)),
         a = field[l],
         b = field[l + 1]
-      const offset = j => a[j] + (b[j] - a[j]) * (t - l) - field[0][j]
+      const offset = (j: number): number => a[j] + (b[j] - a[j]) * (t - l) - field[0][j]
       v.set(offset(i), offset(i + 1), offset(i + 2))
         .multiplyScalar(0.1 / db.mask[id])
         .applyMatrix3(inverse)
@@ -273,12 +291,16 @@ export function smoothingLayer(db, anchor, triangles) {
 
 // A stroke takes the strongest dab at each vertex. Revisiting the same
 // spot during one drag should not amplify it on faster displays.
-export function smoothingStroke({anchor, head}, layer, {mirror, radius, strength, mode}) {
-  const peak = new Map(),
+export function smoothingStroke(
+  {anchor, head}: {anchor: ArrayLike<number>; head: StrokeHead},
+  layer: SmoothingLayer | undefined,
+  {mirror, radius, strength, mode}: SmoothingBrush,
+): (id: number) => Record<string, number> | undefined {
+  const peak = new Map<number, number>(),
     paint = {...layer?.paint}
   const size = radius * 0.001,
     sign = mode === 'Erase' ? -1 : 1
-  function dab(center) {
+  function dab(center: number): boolean {
     const k = center * 3
     let changed = false
     for (let id = 0; id < HEAD; id++) {

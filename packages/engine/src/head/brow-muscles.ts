@@ -1,6 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {folded} from '../precision/solve/step.ts'
 import {HEAD} from './archive.ts'
+import type {BrowGeometry, BrowMuscleSolve, HeadArchive, HeadSource} from '../types/B06.ts'
 
 // Reduced quasi-static model. Fibres attach to landmarks on the fitted
 // neutral head. Their shortening is projected onto measured joint actions,
@@ -13,26 +13,31 @@ const groups = [
   ['depressorBrow', 'Lower · Depressor'],
   ['orbitalSqueeze', 'Squeeze · Orbicularis'],
 ]
-export const browMuscles = groups.flatMap(([id, label]) =>
-  ['L', 'R'].map(side => [id + side, label + ' ' + side, 'Brow muscles']),
+export const browMuscles: [id: string, label: string, group: string][] = groups.flatMap(([id, label]) =>
+  ['L', 'R'].map((side): [string, string, string] => [id + side, label + ' ' + side, 'Brow muscles']),
 )
 browMuscles.push(['procerus', 'Lower bridge · Procerus', 'Brow muscles'])
 
-const clamp = x => Math.max(0, Math.min(1, Number(x) || 0))
-const diff = (a, b) => a.map((x, i) => x - b[i])
-const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0)
-const mix = (a, b, k) => a.map((x, i) => x + k * (b[i] - x))
+const clamp = (x: unknown): number => Math.max(0, Math.min(1, Number(x) || 0))
+const diff = (a: number[], b: number[]): number[] => a.map((x, i) => x - b[i])
+const dot = (a: number[], b: number[]): number => a.reduce((s, x, i) => s + x * b[i], 0)
+const mix = (a: number[], b: number[], k: number): number[] => a.map((x, i) => x + k * (b[i] - x))
 const actions = ['browRaiseIn', 'browRaiseOuter', 'browDown', 'browLateral', 'eyeCheekRaise', 'eyeSquintInner']
 const marks = [5117, 5120, 5118, 16044, 2935, 2949, 4050, 7636, 5111, 4019]
 
 // Cache the local linear response for this identity. Evaluating just the
 // new expression amounts then only needs a six-variable solve per orbit.
-export function browMechanics(db, pose, toAnchor, data) {
-  const cache = new WeakMap()
-  let patch
+export function browMechanics(
+  db: Pick<HeadArchive, 'mirror' | 'raw'>,
+  pose: (neutral: Float32Array, delta: Float32Array, raw: Float32Array) => Float32Array,
+  toAnchor: (vertices: Float32Array) => Float32Array,
+  data: Pick<HeadSource, 'triangles' | 'anchor'>,
+): BrowMuscleSolve {
+  const cache = new WeakMap<Float32Array, BrowGeometry[]>()
+  let patch: Uint32Array | undefined
   function upperFace() {
     if (patch) return patch
-    const faces = []
+    const faces: number[] = []
     const {triangles: t, anchor: a} = data
     for (let k = 0; k < t.length; k += 3) {
       const i = t[k] * 3
@@ -41,11 +46,11 @@ export function browMechanics(db, pose, toAnchor, data) {
     }
     return (patch = new Uint32Array(faces))
   }
-  function calibrate(neutral, delta) {
+  function calibrate(neutral: Float32Array, delta: Float32Array): BrowGeometry[] {
     const base = toAnchor(neutral)
     const result = ['L', 'R'].map(side => {
       const ids = marks.map(i => (side === 'L' ? i : db.mirror[i]))
-      const points = a => ids.map(i => [0, 1, 2].map(k => 1000 * a[i * 3 + k]))
+      const points = (a: ArrayLike<number>): number[][] => ids.map(i => [0, 1, 2].map(k => 1000 * a[i * 3 + k]))
       const p = points(base)
       const indices = actions.map(id => db.raw.indexOf(id + side))
       const columns = indices.map(i => {
@@ -77,10 +82,16 @@ export function browMechanics(db, pose, toAnchor, data) {
         ring * (1 - blink),
         ring * (1 - blink),
       ]
-      const rows = []
+      const rows: {a: number[]; b: number; w: number}[] = []
       // Linearized fibre strain along the line of action. A moving second
       // insertion (orbital sling or skin segment) uses relative travel.
-      function fibre(start, end, ratio, weight, travel) {
+      function fibre(
+        start: number[],
+        end: number[],
+        ratio: number,
+        weight: number,
+        travel: (col: number[][]) => number[],
+      ): void {
         const line = diff(end, start),
           length = Math.hypot(...line)
         if (length < 1) return
@@ -89,7 +100,7 @@ export function browMechanics(db, pose, toAnchor, data) {
       }
       // Superior attachments follow the resting forehead height. Separate
       // vectors allow the medial and lateral regions to oppose a frown.
-      const superior = v => [v[0], forehead[1], forehead[2]]
+      const superior = (v: number[]): number[] => [v[0], forehead[1], forehead[2]]
       fibre(head, superior(head), 0.205 * inner, inner, col => col[0])
       fibre(arch, superior(arch), 0.158 * outer, outer, col => col[1])
       fibre(tail, superior(tail), 0.075 * outer, 0.55 * outer, col => col[2])
@@ -144,7 +155,7 @@ export function browMechanics(db, pose, toAnchor, data) {
     const safe = () => !folded(upperFace(), reference, toAnchor(pose(neutral, delta, raw)))
     if (safe()) return
     const candidate = raw.slice()
-    const scale = t => {
+    const scale = (t: number): void => {
       for (let i = 0; i < raw.length; i++) raw[i] = original[i] + t * (candidate[i] - original[i])
     }
     let lo = 0,

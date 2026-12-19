@@ -1,10 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 // Sculpt the periorbital region in the welded neutral frame. The general
 // face sculpt deliberately masks this region out. Inputs are per side.
 import {Matrix3, Vector3} from 'three'
 import {HEAD, JOINTS, LEFT, RIGHT, LIDS} from './archive.ts'
+import type {AnatomySettings, EyeSocket, HeadArchive, OcularPoint} from '../types/B06.ts'
 
-export const ocularControls = [
+export const ocularControls: {id: string; label: string}[] = [
   ['globeOut', 'Globe spacing'],
   ['globeUp', 'Globe height'],
   ['globeDepth', 'Globe depth'],
@@ -23,19 +23,22 @@ export const ocularControls = [
   ['canthalSpan', 'Eye corner width'],
 ].map(([id, label]) => ({id, label}))
 
-const sat = x => Math.max(0, Math.min(1, x))
-const smooth = x => {
+const sat = (x: number): number => Math.max(0, Math.min(1, x))
+const smooth = (x: number): number => {
   const u = sat(x)
   return u * u * (3 - 2 * u)
 }
-const bell = x => Math.exp(-x * x)
-const weight = x => Math.min(1, Math.max(-1, (Number(x) || 0) * 0.01))
+const bell = (x: number): number => Math.exp(-x * x)
+const weight = (x: unknown): number => Math.min(1, Math.max(-1, (Number(x) || 0) * 0.01))
 
-export function ocularFit(db, anchor) {
+export function ocularFit(
+  db: Pick<HeadArchive, 'fit' | 'skinIds' | 'skinOffsets' | 'parents' | 'mask' | 'raw'>,
+  anchor: ArrayLike<number>,
+): (base: Float32Array, settings: AnatomySettings | undefined) => EyeSocket {
   const m = db.fit
   const inverse = new Matrix3().set(m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]).invert()
   const v = new Vector3(),
-    sides = ['left', 'right']
+    sides: ('left' | 'right')[] = ['left', 'right']
   const regions = sides.map((side, k) => {
     const sign = k ? -1 : 1,
       from = k ? RIGHT : LEFT,
@@ -43,7 +46,7 @@ export function ocularFit(db, anchor) {
     const joints = new Set(db.skinIds.subarray(db.skinOffsets[from], db.skinOffsets[to]))
     // The rotational pivot is the parent of the weighted globe joint.
     for (const id of [...joints]) joints.add(db.parents[id])
-    const points = []
+    const points: OcularPoint[] = []
     for (let i = 0; i < HEAD; i++) {
       const j = i * 3,
         x = sign * anchor[j] * 1000,
@@ -75,7 +78,7 @@ export function ocularFit(db, anchor) {
     }
     return {side, sign, from, to, joints, points}
   })
-  function add(out, index, x, y, z) {
+  function add(out: Float32Array, index: number, x: number, y: number, z: number): void {
     v.set(x, y, z).applyMatrix3(inverse).multiplyScalar(0.1)
     out[index] += v.x
     out[index + 1] += v.y
@@ -83,13 +86,13 @@ export function ocularFit(db, anchor) {
   }
   return (base, settings) => {
     let rest = base
-    const mobile = []
+    const mobile: NonNullable<EyeSocket['mobile']> = []
     for (const {side, sign, from, to, joints, points} of regions) {
       const controls = settings?.[side]
       if (!controls || !ocularControls.some(c => weight(controls[c.id]))) continue
       if (rest === base) rest = base.slice()
       const kBlink = db.raw.indexOf(side === 'left' ? 'eyeBlinkL' : 'eyeBlinkR')
-      const get = id => weight(controls[id])
+      const get = (id: string): number => weight(controls[id])
       const dx = 1.65 * get('globeOut'),
         dy = 1.45 * get('globeUp'),
         dz = 1.8 * get('globeDepth')

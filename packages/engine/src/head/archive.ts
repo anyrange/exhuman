@@ -1,5 +1,5 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {readRuntime} from '../epic/package-reader.ts'
+import type {HeadArchive, ReadHeadOptions} from '../types/B06.ts'
 export const HEAD = 24049,
   JOINTS = 870,
   TEETH = 4246,
@@ -8,11 +8,11 @@ export const HEAD = 24049,
 export const LEFT = HEAD + TEETH,
   RIGHT = LEFT + EYE,
   LIDS = RIGHT + EYE
-export async function readHead({bytes, onProgress = () => {}, signal} = {}) {
+export async function readHead({bytes, onProgress = () => {}, signal}: ReadHeadOptions = {}): Promise<HeadArchive> {
   onProgress(0)
   const raw = bytes
     ? new Uint8Array(bytes.buffer ?? bytes, bytes.byteOffset ?? 0, bytes.byteLength)
-    : await readRuntime('head/model-v1.bin', {signal, onProgress: p => onProgress(0.74 * p)})
+    : await readRuntime('head/model-v1.bin', {signal, onProgress: (p: number) => onProgress(0.74 * p)})
   onProgress(0.75)
   const buf = globalThis.DecompressionStream
     ? await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
@@ -25,7 +25,7 @@ export async function readHead({bytes, onProgress = () => {}, signal} = {}) {
   const types = {f4: Float32Array, u4: Uint32Array, u2: Uint16Array, i2: Int16Array, u1: Uint8Array}
   if (db.version !== 1 || db.patches.length !== 22) throw Error('Unsupported face model version')
   onProgress(0.87)
-  for (const [key, [type, pos, count]] of Object.entries(db.tables)) {
+  for (const [key, [type, pos, count]] of Object.entries(db.tables as HeadArchive['tables'])) {
     db[key] = new types[type](buf, offset + pos, count)
   }
   if (db.native.length !== (LIDS + LASH) * 3 || db.mirror.length !== HEAD)
@@ -49,7 +49,7 @@ export async function readHead({bytes, onProgress = () => {}, signal} = {}) {
       }
     }
   }
-  db.byName = Object.fromEntries(db.patches.map(p => [p.id, p]))
+  db.byName = Object.fromEntries(db.patches.map((p: {id: string}) => [p.id, p]))
   db.best = best
   return db
 }

@@ -1,21 +1,21 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B06)
 import {Matrix3, Vector3} from 'three'
 import {HEAD, JOINTS} from './archive.ts'
+import type {AnatomyLayer, AnatomySide, CheekVertex, ControlLabel, HeadArchive} from '../types/B06.ts'
 
 // Resting midface. Coordinates in mm on the neutral head. u follows the
 // curved cheek from beside the nose to the anterior border of the ear.
 // Distinct deep pockets lie under a continuous superficial layer. Their
 // editable values represent changes in compartment volume around this
 // identity, not animation poses or measured clinical volumes.
-export const cheekControls = [
+export const cheekControls: ControlLabel[] = [
   ['buccalExtension', 'Buccal extension volume'],
   ['malarVolume', 'Malar support volume'],
   ['cheekTransfer', 'Fat distribution · lower to upper'],
   ['cheekSeptum', 'Malar boundary height'],
 ]
-const clamp = x => Math.min(1, Math.max(0, x))
-const ease = x => clamp(x) ** 2 * (3 - 2 * clamp(x))
-const value = (s, id) => clamp(((s?.[id] || 0) + 100) / 200) * 2 - 1
+const clamp = (x: number): number => Math.min(1, Math.max(0, x))
+const ease = (x: number): number => clamp(x) ** 2 * (3 - 2 * clamp(x))
+const value = (s: AnatomySide | undefined, id: string): number => clamp(((s?.[id] || 0) + 100) / 200) * 2 - 1
 const step = 2.5,
   cols = 41,
   rows = 33,
@@ -23,9 +23,9 @@ const step = 2.5,
   area = step ** 2
 const u0 = -35,
   y0 = -85
-const across = (x, z) => 0.72 * (x - 49) - 0.694 * (z - 94)
-const ramp = (x, lo, hi, d) => ease((x - lo) / d) * ease((hi - x) / d)
-function footprint(x, y) {
+const across = (x: number, z: number): number => 0.72 * (x - 49) - 0.694 * (z - 94)
+const ramp = (x: number, lo: number, hi: number, d: number): number => ease((x - lo) / d) * ease((hi - x) / d)
+function footprint(x: number, y: number): number {
   const d = 1 - x * x - y * y
   return d <= 0 ? 0 : d * d
 }
@@ -36,7 +36,7 @@ function footprint(x, y) {
 // is obtained from integral h dA = requested volume, separately for each
 // pocket. Coordinates are projected areas, so h is measured normal to
 // the patch plane. Positive and negative lobes of transfer cancel exactly.
-function distribute(weight, volume, length) {
+function distribute(weight: Float64Array, volume: number, length: number): Float64Array {
   const h = weight.slice(),
     k = (length / step) ** 2
   for (let pass = 0; pass < 26; pass++) {
@@ -51,7 +51,12 @@ function distribute(weight, volume, length) {
   for (let i = 0; i < n; i++) h[i] *= pressure
   return h
 }
-export function cheekColumns(side) {
+export function cheekColumns(side: AnatomySide | undefined): {
+  buccal: Float64Array
+  malar: Float64Array
+  sheet: Float64Array
+  area: number
+} {
   const boundary = value(side, 'cheekSeptum') * 7
   const weights = Array.from({length: 4}, () => new Float64Array(n))
   for (let y = 1; y < rows - 1; y++)
@@ -77,12 +82,12 @@ export function cheekColumns(side) {
   return {buccal, malar, sheet, area}
 }
 
-export function createCheekVolume(db, anchor) {
+export function createCheekVolume(db: Pick<HeadArchive, 'fit' | 'mask'>, anchor: ArrayLike<number>): AnatomyLayer {
   const f = db.fit
   const inv = new Matrix3().set(f[0], f[1], f[2], f[4], f[5], f[6], f[8], f[9], f[10]).invert()
-  let vertices
-  function map() {
-    const patch = []
+  let vertices: CheekVertex[] | undefined
+  function map(): CheekVertex[] {
+    const patch: CheekVertex[] = []
     for (let i = 0; i < HEAD; i++) {
       if (!db.mask[i]) continue
       const x = 1000 * anchor[3 * i],
@@ -116,7 +121,7 @@ export function createCheekVolume(db, anchor) {
       const combined = buccal.map((v, i) => v + malar[i] + sheet[i])
       for (const {index, sign: dir, d, j, s, t} of vertices) {
         if (dir !== sign) continue
-        const row = i => combined[i] * (1 - s) + combined[i + 1] * s
+        const row = (i: number): number => combined[i] * (1 - s) + combined[i + 1] * s
         const h = row(j) * (1 - t) + row(j + cols) * t
         out[index] += d.x * h
         out[index + 1] += d.y * h
