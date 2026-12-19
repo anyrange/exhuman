@@ -25,7 +25,7 @@ export function fitLibraryPiece(
   item: Pick<GarmentItem, 'type' | 'regions'>,
   stretch: boolean,
 ) {
-  const design = (nightDesigns as Record<string, NightDesign>)[item.type]
+  const design = (nightDesigns as unknown as Record<string, NightDesign>)[item.type]
   const cut = cutPanels(body, ref, item)
   const base = cut.positions.slice()
   const contacts = stretch ? new Float32Array(base.length) : null

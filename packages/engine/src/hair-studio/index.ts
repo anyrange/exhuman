@@ -36,6 +36,7 @@ import type {
   HairStudioFrame,
   OrderSample,
   ScalpField,
+  StrandOnlyAsset,
   StrandView,
   StudioGroom,
   StyledGroom,
@@ -197,7 +198,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
             contact: liveField ?? contact,
             colliders: earColliders as never[],
           } as Parameters<typeof createLockSolver>[2])
-        : simulate(current, look!.groom, earColliders as never[], scalp, contact)))
+        : simulate(current!, look!.groom!, earColliders as never[], scalp, contact)))
     let clock = 0,
       last = performance.now(),
       acc = 0
@@ -482,7 +483,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
     base!.bindFibers?.(base!.fiberRoots!, head as HeadFrame | undefined)
     if (base!.strandOnly && (base!.endHeight !== s.endHeight || base!.tipVariation !== s.tipVariation)) {
       // The cut never moves a root, so existing scalp bindings stay valid.
-      base = {...base!, ...cutSource(asset, s), endHeight: s.endHeight, tipVariation: s.tipVariation}
+      base = {...base!, ...cutSource(asset as StrandOnlyAsset, s), endHeight: s.endHeight, tipVariation: s.tipVariation}
     }
     const styled: StyledGroom = style(base, s, roots)
     const fibers = children(base, styled, s)

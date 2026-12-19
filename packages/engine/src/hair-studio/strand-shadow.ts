@@ -76,7 +76,7 @@ function movingGrid(view: StrandView) {
         }
       }
     }
-    const {ox, oy, oz, scale} = densityGrid(points, target)
+    const {ox, oy, oz, scale} = densityGrid(points, target as Parameters<typeof densityGrid>[1])
     grid.set(ox, oy, oz, scale)
     for (let i = 0; i < data.length; i++) {
       const value = weight * data[i] + 0.5

@@ -20,8 +20,8 @@ export function gameShake(
     fan: Uint8Array[] = []
   const solver = createLockSolver(rig, settings, {
     colliders,
-    scalp: fromScalp(scalp),
-    contact: fromContact(contact),
+    scalp: fromScalp(scalp!),
+    contact: fromContact(contact!),
   } as Parameters<typeof createLockSolver>[2])
   for (let frame = 0; frame < 90; frame++) {
     for (let i = 0; i < steps; i++) {

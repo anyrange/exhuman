@@ -6,6 +6,7 @@ import {surfaceFibers} from './surface-flow.ts'
 import {followMesh, rootHold, groupFibers} from './flow.ts'
 import {compressSolve, N, stride, guides, hasLockIds} from './curves.ts'
 import {meshSolve} from './mesh-solve.ts'
+import type {RawGroom} from '../types/B13.ts'
 import type {
   FlowMapData,
   HairAsset,
@@ -80,7 +81,9 @@ export async function readWig(
       mat.dispose()
     }
   })
-  const flowMap = coords ? (packFlowMap(map!.image, coords) as FlowMapData) : undefined
+  const flowMap = coords
+    ? (packFlowMap(map!.image as Parameters<typeof packFlowMap>[0], coords) as FlowMapData)
+    : undefined
   return {positions, indices, flowMap, fit: wigFit({positions, indices})}
 }
 
@@ -368,7 +371,7 @@ export function solve(
 ): Promise<SolvedCurves> {
   if (signal.aborted) throw Error('Solve cancelled')
   if (radius && flowMap?.coverage && fit.follow && !fit.parting && !fit.longLocks) {
-    const surface = surfaceFibers(geo, flowMap, radius)
+    const surface = surfaceFibers(geo, flowMap, radius as Parameters<typeof surfaceFibers>[2])
     if (surface)
       return Promise.resolve({...(groupFibers as (f: unknown) => SolvedCurves)(surface.fibers), widths: surface.widths})
   }
@@ -403,6 +406,6 @@ export function solve(
     threadMode: 'half',
   }
   return meshSolve(mesh, params, progress, signal).then(groom =>
-    fit.follow ? followMesh(groom, fit) : compressSolve(groom, fit),
+    fit.follow ? followMesh(groom as RawGroom, fit) : compressSolve(groom as RawGroom, fit),
   )
 }

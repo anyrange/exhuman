@@ -64,7 +64,7 @@ export function refitStretch(body: CutBody, ref: StretchFrame, item: Pick<Garmen
     bodyColliders(body, ref)[0].tree,
     base,
     contacts,
-    (nightDesigns as Record<string, NightDesign>)[item.type]?.clearance,
+    (nightDesigns as unknown as Record<string, NightDesign>)[item.type]?.clearance,
   )
   return {positions, uv, occlusion, base, contacts}
 }

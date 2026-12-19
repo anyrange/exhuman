@@ -9,22 +9,23 @@ import type {LooseBody, LooseFrame} from '../types/B23.ts'
 import type {MeasureBody} from '../types/B09.ts'
 import type {JewelryFrame} from '../types/B24.ts'
 import type {GarmentItem} from '../types/state.ts'
+import type {CoutureBody, CoutureRef, TailoredBody, TailoredModel, TailoredOptions} from '../types/B22.ts'
 
 // Live editing and the Dynamic worker use the same layer constructors.
 export function createLayer(
-  body: LooseBody & MeasureBody,
+  body: LooseBody & MeasureBody & CoutureBody & TailoredBody,
   item: GarmentItem,
   frame: LooseFrame,
   layer: number,
-  identity?: () => LooseFrame & JewelryFrame,
-  refresh?: unknown,
-  prepared?: unknown,
+  identity?: () => LooseFrame & JewelryFrame & CoutureRef & TailoredModel,
+  refresh?: () => void,
+  prepared?: TailoredOptions['prepared'],
 ) {
   switch (surfaceFamily(item)) {
     case 'jewelry':
       return createJewelry(body, identity)
     case 'couture':
-      return createCouture(body, item, identity, refresh)
+      return createCouture(body, item, identity!, refresh)
     case 'loose':
       return createLoose(body, item, frame, {refresh, layer, identity})
     case 'tailored':

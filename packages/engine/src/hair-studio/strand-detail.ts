@@ -111,7 +111,6 @@ export function detailGeometry(
   if (shape) u.fiberShape.value = map(shape, rowSize * N, T.RGFormat)
   // Same length-weighted optical depth as Hybrid. Sample the rest field
   // along the studio light, so changing lights doesn't require a new bake.
-  // @ts-expect-error hair-studio/locks/optics.ts (B15) is untyped: densityGrid's target is optional
   const field = densityGrid(out)
   const {w, h, l, ox, oy, oz, scale} = field
   const grid = new T.Data3DTexture(bakeStrandLight(field), w, h, l)

@@ -12,6 +12,7 @@ import type {
   RefSnapshot,
 } from '../types/B24.ts'
 import type {WardrobeBody} from '../types/B05.ts'
+import type {TapePoint} from '../types/B01.ts'
 import type {GarmentItem} from '../types/state.ts'
 
 const createWorker = () => new Worker(new URL('./library-fit-worker.ts', import.meta.url), {type: 'module'})
@@ -32,11 +33,11 @@ function matches(saved: PoseSnapshot, frame: PoseSnapshot) {
 
 function sessionFor(body: Pick<WardrobeBody, 'triangles' | 'jointNames'>, model: LibraryModel): CacheSession {
   const frame = snapshot(model),
-    source = fittingPose(body, model)
+    source = fittingPose(body as Parameters<typeof fittingPose>[0], model as Parameters<typeof fittingPose>[1])
   const {stature, samples, skin} = source
   const ref = (equalBuffer(frame.positions, source.positions) ? frame : snapshot(source)) as RefSnapshot
-  ref.stature = stature
-  ref.samples = {4: samples?.[4]?.map((row: Float32Array) => row.slice())}
+  ref.stature = stature!
+  ref.samples = {4: samples?.[4]?.map((row: TapePoint) => row.slice())}
   // Pressure can require skin binding even when the wearer starts
   // in the spread-arm reference pose.
   const {offsets, jointIds, weights} = skin

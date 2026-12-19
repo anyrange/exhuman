@@ -78,6 +78,6 @@ export function pulloverKey(
   if (!enabled) return key
   if (key && ['metal', 'cpu'].includes(device!)) return key + '/pullover-' + device
 }
-export function solvedOptimizer(stats: SolveStats | undefined) {
+export function solvedOptimizer(stats: SolveStats | null | undefined) {
   return stats?.knit?.find(s => s.optimizer)?.optimizer
 }

@@ -60,8 +60,8 @@ export function garmentInput(
     positions: number[] = [],
     fabric: number[] = [],
     anchors: {poses: ArrayLike<number>[]; fixed: number[]}[] = [],
-    folds: unknown[] = [],
-    tacks: unknown[] = []
+    folds: number[][] = [],
+    tacks: number[][] = []
   let low = Infinity,
     high = -Infinity
   const maps = parts.map(({pattern, poses, item, extra = []}) => {
@@ -96,7 +96,7 @@ export function garmentInput(
         c = map[pattern.indices[i + 2]]
       if (a !== b && a !== c && b !== c) indices.push(a, b, c)
     }
-    if (pattern.pleats) addPleats(pattern, map, folds, tacks)
+    if (pattern.pleats) addPleats(pattern as Parameters<typeof addPleats>[0], map, folds, tacks)
     return map
   })
   const targets: number[] = []

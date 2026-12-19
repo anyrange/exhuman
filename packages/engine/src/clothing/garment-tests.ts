@@ -1,5 +1,6 @@
 import type {DamageHooks, DamageHost, DamageMark, DamageTarget, DamageTest} from '../types/B23.ts'
 import type {GarmentItem} from '../types/state.ts'
+import type {DamageBakeOwner} from '../types/B20.ts'
 import {checkWardrobeSize} from '../app/storage.ts'
 import {damageRegions} from './definitions.ts'
 import {committedMarks, createDamageTest, damageRecord} from './damage-test.ts'
@@ -25,7 +26,7 @@ export function garmentTests(ctx: DamageHost, {records, selected, canInteract, d
       if (typeof target === 'string') return id === target
       if (!target) return true
       const next = target.items?.find(item => item.id === id)
-      return !next || !damageRegions(next).length || !test.compatible(next)
+      return !next || !damageRegions(next).length || !test.compatible(next as DamageBakeOwner)
     })
   }
   function hasDraft(target?: DamageTarget) {
@@ -48,12 +49,12 @@ export function garmentTests(ctx: DamageHost, {records, selected, canInteract, d
       instance = records.get(id)?.instance
     const test = tests.get(id),
       dirty = !!test?.dirty
-    const saved = committedMarks(item),
+    const saved = committedMarks(item as DamageBakeOwner | undefined),
       marks = test?.marks ?? saved
     const openings = marks.filter((m: DamageMark) => m.kind === 'opening').length
     const active = !!(instance?.pulling || instance?.pinCount || dragging())
     const busy = !canInteract() || !!ctx.pending || !item?.visible || !instance?.group.visible
-    const valid = !!item && !instance?.suspended && (!test || test.compatible(item))
+    const valid = !!item && !instance?.suspended && (!test || test.compatible(item as DamageBakeOwner))
     const inactive = instance?.inactiveMarks?.length ?? 0
     const playing = !!ctx.motion?.clothing
     const blockedReason = playing
@@ -97,7 +98,10 @@ export function garmentTests(ctx: DamageHost, {records, selected, canInteract, d
     try {
       const next = restore ? undefined : normalizeDamageBake(damageRecord(test!.marks))
       const wardrobe = project.wardrobe
-      checkWardrobeSize({...wardrobe, items: wardrobe!.items.map(i => (i === item ? {...item, damageBake: next} : i))})
+      checkWardrobeSize({
+        ...wardrobe,
+        items: wardrobe!.items.map(i => (i === item ? {...item, damageBake: next} : i)),
+      } as Parameters<typeof checkWardrobeSize>[0])
       // Switch the contact source before the synchronous editor draw. If the
       // transaction aborts, restore the draft independently of history.
       if (ctx.s !== project || item !== selected() || test?.revision !== revision || prior !== item.damageBake) return

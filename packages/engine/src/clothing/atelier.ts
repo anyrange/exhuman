@@ -100,7 +100,7 @@ export function makeLook({ids}: {ids: string[]}, body?: unknown) {
   const state: OutfitState & {wardrobe: import('../types/state.ts').Wardrobe} = {look: {}, wardrobe: createWardrobe()}
   for (const id of ids) addGarmentPreset(state, id)
   for (const item of state.wardrobe.items) {
-    if (item.preset === 'tights') dyeNightTights(item, ids, body)
+    if (item.preset === 'tights') dyeNightTights(item, ids, body as Parameters<typeof dyeNightTights>[2])
     if (item.type === 'crossChain' && ids.includes('laceTie'))
       Object.assign(item.regions.whole.fit, {offset: 0, fine: true})
     if (item.type === 'lockChain' && ids.includes('tourTee')) item.regions.whole.fit.offset = 40

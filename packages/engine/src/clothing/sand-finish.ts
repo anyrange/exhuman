@@ -20,7 +20,7 @@ export const bell = (t: number): number => Math.exp(-t * t)
 const tau = Math.PI * 2
 
 export function grid(
-  b: PanelBuilder,
+  b: Pick<PanelBuilder, 'vertex' | 'quad'>,
   name: string,
   n: number,
   m: number,

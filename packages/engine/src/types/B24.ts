@@ -11,6 +11,7 @@ import type {
   Material,
   Matrix4,
   Mesh,
+  MeshStandardMaterial,
   Object3D,
   OrthographicCamera,
   PerspectiveCamera,
@@ -21,6 +22,8 @@ import type {WardrobeBody} from './B05.ts'
 import type {BandLoad, EdgePin, ElasticEdge} from './B04.ts'
 import type {AccessoryDesign, CutFrame, LayerTree, PanelMesh, PatternLayout, SandBuilder, SheetSpan} from './B23.ts'
 import type {IndexArray} from './geometry.ts'
+import type {BindFrame, BindReference} from './B22.ts'
+import type {TapePoint} from './B01.ts'
 import type {FabricPhysics, GarmentContact, GarmentDamage, GarmentFit, GarmentItem} from './state.ts'
 
 // ---------------------------------------------------------------------------------------------
@@ -74,7 +77,7 @@ export interface SkinCollider extends TreeSurface {
 
 /** The frame `bodyColliders` reads: the posed positions, or a refined contact patch. */
 export interface ColliderFrame {
-  positions?: Float32Array
+  positions?: ArrayLike<number>
   refinement?: {positions: Float32Array; triangles?: ArrayLike<number>} | null
 }
 
@@ -139,8 +142,9 @@ export type StretchCut = PanelMesh & {occlusion?: Float32Array}
 /** The fitting session of the garment library: the body, its rest frame, the posed frame and the support triangles. */
 export interface LibrarySession {
   body: CutBody
-  ref: StretchFrame
-  frame: StretchFrame
+  /** The fitting pose (`RefSnapshot`) and the posed frame (`PoseSnapshot`) that binds to it. */
+  ref: StretchFrame & BindReference
+  frame: StretchFrame & BindFrame
   support: {triangles: ArrayLike<number>}
 }
 
@@ -363,7 +367,7 @@ export interface JewelryFrame {
 }
 
 /** A fitted jewelry mesh (`fitJewelry` results assigned onto the mesh). */
-export type JewelryPiece = Mesh<BufferGeometry, Material[]> & {
+export type JewelryPiece = Mesh<BufferGeometry, MeshStandardMaterial[]> & {
   joint: number
   projection: Matrix4
   bandShadow: BandShadow | null
@@ -603,7 +607,7 @@ export type PoseSnapshot = Pick<LibraryModel, 'positions' | 'joints' | 'rotation
 /** The copied fitting pose: the snapshot plus its stature, waist tape samples and skin binding. */
 export type RefSnapshot = PoseSnapshot & {
   stature: number
-  samples: {4: Float32Array[] | undefined}
+  samples: {4: TapePoint[] | undefined}
   skin: Pick<LibraryModel['skin'], 'offsets' | 'jointIds' | 'weights'>
 }
 

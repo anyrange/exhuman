@@ -219,7 +219,7 @@ export function strandOrder(
   fibers: Pick<HairFibers, 'out' | 'ids' | 'inner' | 'times'>,
   guideSamples: number,
   uniform: {value: WordTexture | null | undefined},
-  skipWide: (out: Float32Array, k: number, j: number) => boolean,
+  skipWide: (out: Float32Array, k: number, j: number) => unknown,
 ): StrandOrder {
   const {out, ids, inner, times} = fibers
   const division = chooseSpans(out, geometry.boundingBox!.max.y)

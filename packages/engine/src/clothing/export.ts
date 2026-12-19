@@ -312,7 +312,13 @@ export function garmentMaterials() {
   ) {
     const name = options.name || 'Stocking'
     try {
-      const materials = bakeKnit(src, g, {...options, name} as never, texturePixels, maps)
+      const materials = bakeKnit(
+        src as Parameters<typeof bakeKnit>[0],
+        g,
+        {...options, name} as never,
+        texturePixels as unknown as Parameters<typeof bakeKnit>[3],
+        maps as Parameters<typeof bakeKnit>[4],
+      )
       for (const m of materials) fitted.add(m)
       return materials
     } catch (error) {
@@ -340,12 +346,18 @@ export function garmentMaterials() {
       m.map = stripedHem(u, m.color, geometry)
       m.color.set(0xffffff)
       maps.add(m.map)
-    } else if (u.g_opacityMapSet.value) m.map = tiled(packMaps(color, u.g_opacityMap.value))
+    } else if (u.g_opacityMapSet.value)
+      m.map = tiled(
+        packMaps(color as Parameters<typeof packMaps>[0], u.g_opacityMap.value as Parameters<typeof packMaps>[1]),
+      )
     else if (color) m.map = tiled(color.clone())
-    if (u.g_normalMapSet.value) m.normalMap = tiled(u.g_normalMap.value.clone())
-    if (u.g_roughnessMapSet.value) m.roughnessMap = m.metalnessMap = tiled(packMaps(null, u.g_roughnessMap.value, true))
+    if (u.g_normalMapSet.value) m.normalMap = tiled(u.g_normalMap.value!.clone())
+    if (u.g_roughnessMapSet.value)
+      m.roughnessMap = m.metalnessMap = tiled(
+        packMaps(null, u.g_roughnessMap.value as Parameters<typeof packMaps>[1], true),
+      )
     if (u.g_emissionMapSet.value) {
-      m.emissiveMap = tiled(u.g_emissionMap.value.clone(), u.g_emissionTiling.value)
+      m.emissiveMap = tiled(u.g_emissionMap.value!.clone(), u.g_emissionTiling.value)
       m.emissive.copy(u.g_emissionColor.value)
       m.emissiveIntensity = u.g_emissionPower.value
     }

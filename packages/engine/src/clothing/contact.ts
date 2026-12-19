@@ -103,7 +103,13 @@ export function garmentContacts(
     const plane = leg
       ? {x: 0.042, z: Math.tan((tilt * Math.PI) / 180), level: bandEdge(height) - half + 0.042 * 0.106}
       : waist
-        ? {x: 0, z: 0, level: waistHeight(model, model?.restPositions) + (region === 'belt' ? half : -half)}
+        ? {
+            x: 0,
+            z: 0,
+            level:
+              waistHeight(model as Parameters<typeof waistHeight>[0], model?.restPositions) +
+              (region === 'belt' ? half : -half),
+          }
         : null
     out.push({
       id: item.id,
@@ -167,7 +173,7 @@ function authoredRuns(item: GarmentItem): TearRun[] {
   return (
     (item.damageBake as DamageBakeRecord | undefined)?.marks
       .filter(m => m.kind === 'opening' && withinCut(item, m))
-      .map(damageRun) ?? []
+      .map(damageRun as unknown as (mark: DamageRecordMark) => TearRun) ?? []
   )
 }
 

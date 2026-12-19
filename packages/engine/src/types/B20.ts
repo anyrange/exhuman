@@ -207,6 +207,16 @@ export interface GarmentUniforms {
   g_footMaskSet: IUniform<boolean>
   g_opacityMap: IUniform<Texture | null>
   g_opacityMapSet: IUniform<boolean>
+  g_laceDensity: IUniform<number>
+  g_frostClearAtStretch: IUniform<number>
+  g_colorMap: IUniform<Texture | null>
+  /** The texture maps below are set while their `…Set` flag is on. */
+  g_normalMap: IUniform<Texture | null>
+  g_roughnessMap: IUniform<Texture | null>
+  g_emissionMap: IUniform<Texture | null>
+  g_emissionTiling: IUniform<number>
+  g_emissionColor: IUniform<Color>
+  g_emissionPower: IUniform<number>
   [key: string]: IUniform<unknown>
 }
 

@@ -16,6 +16,7 @@ import type {
   Vector2,
   Vector3,
 } from 'three'
+import type {IndexArray} from './geometry.ts'
 import type {Groom} from './state.ts'
 import type {StrandPreviewPlan, StrandPreviewResponse} from './workers.ts'
 
@@ -104,7 +105,7 @@ export interface GroomSource {
   fiberRoots?: Float32Array
   guideLockId?: Int32Array
   renderLockId?: Int32Array
-  follicleIds?: ArrayLike<number>
+  follicleIds?: Uint32Array
 }
 
 /** `style()`: the styled guides, their hold and their region (1 fringe, 2 sides, 3 back). */
@@ -168,13 +169,16 @@ export interface ContactField {
   data: Uint8Array
   gap(x: number, y: number, z: number): number
   project: FieldProject
+  /** Never set here: lock motion reads them on any probe (`LockContactSurface`). */
+  moving?: undefined
+  unchanged?: undefined
 }
 
 /** A garment or body surface rasterized into the contact field. */
 export interface ContactSurface {
-  positions: ArrayLike<number>
-  index: ArrayLike<number>
-  anchor?: ArrayLike<number>
+  positions: Float32Array
+  index: IndexArray
+  anchor?: Float32Array
 }
 
 /** An ellipsoid collider: centre XYZ and radii XYZ. */

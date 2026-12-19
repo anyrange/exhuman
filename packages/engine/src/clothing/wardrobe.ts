@@ -161,12 +161,15 @@ function baseRegions(type: string, design?: AccessoryDesign): Record<string, Gar
     return {whole: metal}
   }
   if (Object.hasOwn(nightDesigns, type)) {
-    const {regions} = (nightDesigns as Record<string, NightDesign>)[type]
+    const {regions} = (nightDesigns as unknown as Record<string, NightDesign>)[type]
     return Object.fromEntries(
       Object.entries(regions).map(([id, spec]) => {
         const part = region(spec.name, spec.fabric, {color: spec.color, fit: {...spec.fit}})
         if (spec.physical) Object.assign(part.physical, spec.physical)
-        part.material = normalizeMaterial(spec.material, part.material as never)
+        part.material = normalizeMaterial(
+          spec.material as Parameters<typeof normalizeMaterial>[0],
+          part.material as never,
+        )
         return [id, part]
       }),
     )
@@ -362,7 +365,8 @@ function copyDamage(
     if (damageProfile !== 'classic' && damageProfile !== 'staged') throw Error('Unsupported damage profile.')
     item.damageProfile = damageProfile
   }
-  if (damageBake !== undefined) item.damageBake = normalizeDamageBake(damageBake)
+  if (damageBake !== undefined)
+    item.damageBake = normalizeDamageBake(damageBake as Parameters<typeof normalizeDamageBake>[0])
 }
 function buildGarment(type: string, options: GarmentOptions, maps?: unknown) {
   if (!read(templates, type)) throw Error('Unknown garment type.')
@@ -597,7 +601,12 @@ export function packWardrobe(wardrobe: Wardrobe | null | undefined) {
     copyDamage(packed, item)
     return packed
   })
-  return {version: wardrobeVersion(items), items, selected: wardrobe.selected, ...(maps.length ? {maps} : {})}
+  return {
+    version: wardrobeVersion(items as Parameters<typeof wardrobeVersion>[0]),
+    items,
+    selected: wardrobe.selected,
+    ...(maps.length ? {maps} : {}),
+  }
 }
 export function normalizeWardrobe(input: unknown): Wardrobe | undefined {
   if (input == null) return undefined

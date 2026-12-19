@@ -117,7 +117,7 @@ export function shawlSolve(cut: ShawlCut, s: ClothSheetSpec) {
       grid.set(tmp)
     }
   }
-  const inertiaField = wrapInertia(cut, s)
+  const inertiaField = wrapInertia(cut, s as Parameters<typeof wrapInertia>[1])
   // Support is a maximum, so the contribution of a stationary surface
   // can be reused even when the other surfaces move. A posed rig and
   // each clothing layer can mutate their position buffers in place.

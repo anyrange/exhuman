@@ -193,7 +193,7 @@ export function cutCouture(body: CoutureBody, ref: CoutureRef, item: GarmentItem
   function veil(): void {
     const {sample, shade, faceDye, brocade, end} = drapeShawl(
       veilProfile(body, ref),
-      item.regions.veil.fit.height,
+      item.regions.veil.fit.height as number,
     ) as ShawlDrape
     const courses = shawlCourses,
       w = end * courses,

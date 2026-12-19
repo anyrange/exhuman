@@ -3,6 +3,7 @@
 // The same bytes drive the CPU constraints and the follower shader.
 import type {ContactField, ContactSurface, InverseMatrix, NumericWritable} from '../types/B13.ts'
 import type {Mesh, Object3D} from 'three'
+import type {IndexArray} from '../types/geometry.ts'
 const {min, max, floor, ceil, abs, sqrt} = Math
 export const cell = 0.006,
   origin = [-0.24, 0.96, -0.222],
@@ -148,7 +149,8 @@ export function garmentSurfaces(group: Object3D | null | undefined): ContactSurf
   const layers: ContactSurface[] = []
   group?.traverseVisible(o => {
     const g = (o as Mesh).geometry
-    if ((o as Mesh).isMesh && g?.index) layers.push({positions: g.attributes.position.array, index: g.index.array})
+    if ((o as Mesh).isMesh && g?.index)
+      layers.push({positions: g.attributes.position.array as Float32Array, index: g.index.array as IndexArray})
   })
   return layers
 }

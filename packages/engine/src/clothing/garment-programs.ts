@@ -138,7 +138,10 @@ export function createGarmentPrograms(stage: ProgramStage) {
           cache.set(key, entry)
           fresh.push(entry)
           for (const [region, settings] of parts) {
-            const m = createGarmentMaterial(settings, {type, region, precompile: true})
+            const m = createGarmentMaterial(
+              settings as Parameters<typeof createGarmentMaterial>[0],
+              {type, region, precompile: true} as Parameters<typeof createGarmentMaterial>[1],
+            ) as unknown as ProgramMaterial
             if (layers) m.defines.CLOTH_LAYER_CONTACT = 1
             entry.materials.push(m)
           }

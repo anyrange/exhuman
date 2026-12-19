@@ -41,7 +41,6 @@ export async function previewCloth(
   if (!parts.length) return
   const frames = samples.map(s => s.positions[0].subarray(0, body.anchor.length))
   const packet = garmentInput(body, frames, parts)
-  // @ts-expect-error clothing/nedo.ts (B24) is untyped: its progress default takes no fraction
   const {read, stats} = await solveGarments(packet, undefined, progress, rebuild)
   for (let k = 0; k < samples.length; k++) {
     const s = samples[k],
@@ -52,11 +51,9 @@ export async function previewCloth(
       read(i, k, cloth.positions)
       // @ts-expect-error clothing/loose.ts (B23) is untyped: measurePattern's third parameter has no default
       measurePattern(cloth, pattern.positions)
-      // @ts-expect-error clothing/loose-surface.ts (B23) is untyped: sync's layer list infers never[]
       display.sync(tree, layers)
       layers.push(cloth)
       s.positions[6 + slot].set(display.attrs.position)
-      // @ts-expect-error clothing/loose-surface.ts (B23) is untyped: its inferred attrs omit strain
       s.strain[slot]!.set(display.attrs.strain)
     }
   }

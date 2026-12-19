@@ -20,7 +20,9 @@ export function previewOutfit({look, wardrobe}: Pick<EditorState, 'look' | 'ward
     // Keep the authored input alongside a validated automatic fit. The
     // latter can seed a cold solve but may be absent on immediate reload.
     const fit = fits.find(r => r.id === item.id)
-    return fit?.preview && fit.preview.key === fit.key && samePose(fit.preview.rotations, fit.pose)
+    return fit?.preview &&
+      fit.preview.key === fit.key &&
+      samePose(fit.preview.rotations as Parameters<typeof samePose>[0], fit.pose as Parameters<typeof samePose>[1])
       ? {...item, authoredDrape: item.drape, drape: fit.preview}
       : item
   })

@@ -146,7 +146,7 @@ function panelTrim(mesh: Mesh, group: {start: number; count: number}, topology: 
   }
 }
 
-function surface(pattern: PatternLayout, cloth: LooseCloth, item: GarmentItem, refresh: unknown) {
+function surface(pattern: PatternLayout, cloth: LooseCloth, item: GarmentItem, refresh: (() => void) | undefined) {
   const geo = new BufferGeometry()
   const display = displayMesh(cloth, pattern)
   const {indices, uv, attrs: attributes} = display
@@ -239,7 +239,7 @@ export function createLoose(
     dirty = true
   }
   function build(key: string, fit = fitKey(frame.restPositions, body, item)) {
-    const layout = meshPattern(item.pattern, {
+    const layout = meshPattern(item.pattern as Parameters<typeof meshPattern>[0], {
       body,
       frame: body.dynamicPreview ? identity!() : frame,
       item,
@@ -329,7 +329,7 @@ export function createLoose(
         draw.mesh.geometry.attributes.position.array.set(cloth.positions)
       } else {
         const tree = pose.colliders![0]?.tree
-        if (pattern.lap && tree) clearLap(cloth.positions, tree, cloth.pinned)
+        if (pattern.lap && tree) clearLap(cloth.positions, tree as Parameters<typeof clearLap>[1], cloth.pinned)
         measurePattern(cloth, pattern.lap?.neutral ?? pattern.positions, tree)
         draw.sync(tree, layers)
       }

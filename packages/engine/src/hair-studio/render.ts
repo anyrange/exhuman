@@ -18,6 +18,7 @@ import {keyVector} from '../studio/rig-light.ts'
 import {N, stride, children, accentMask, defaultAccent} from './curves.ts'
 import type {TypedArray} from '../types/geometry.ts'
 import type {CameraUserData} from '../types/three-ext.ts'
+import type {StrandPreviewUniforms} from '../types/B13.ts'
 import type {
   ContactField,
   HairBase,
@@ -592,7 +593,14 @@ export function strands(
     motionVersion: number | undefined
   const guideSamples = motion.image.data!.length / 4
   function makeOrder(): StrandOrderHandle {
-    if (fine) return strandOrder(mesh.geometry, fibers, guideSamples, uniforms.orderedSpans, skipWide)
+    if (fine)
+      return strandOrder(
+        mesh.geometry as T.InstancedBufferGeometry,
+        fibers,
+        guideSamples,
+        uniforms.orderedSpans as Parameters<typeof strandOrder>[3],
+        skipWide,
+      ) as unknown as StrandOrderHandle
     if (shared)
       return far => {
         uniforms.wide!.value = far
@@ -760,7 +768,16 @@ export function strands(
       if (live) {
         lastCamera = camera
         if (!preview && typeof Worker !== 'undefined' && viewport.body())
-          preview = strandPreview(fibers, guideSamples, uniforms, order.subdivisions, styled, field, contact, viewport)
+          preview = strandPreview(
+            fibers,
+            guideSamples,
+            uniforms as unknown as StrandPreviewUniforms,
+            order.subdivisions!,
+            styled,
+            field!,
+            contact!,
+            viewport as unknown as Parameters<typeof strandPreview>[7],
+          )
         const moving = playback || uniforms.moving.value || uniforms.offsetMode.value !== 0
         // Keep asynchronous view keys independent of temporary render sizes.
         const scale = (camera.userData as CameraUserData).previewScale || 1

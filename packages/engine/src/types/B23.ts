@@ -3,6 +3,8 @@
 // importers and the garment test hooks. Types only.
 import type {BufferGeometry, Camera, Material, Object3D, Quaternion, Scene, Vector3, WebGLRenderer} from 'three'
 import type {WardrobeBody} from './B05.ts'
+import type {DamageMark} from './B20.ts'
+import type {PatternMesh} from './B22.ts'
 import type {EpicFrame} from './frame.ts'
 import type {EditorState, GarmentFit, GarmentItem, Look, Wardrobe} from './state.ts'
 
@@ -208,11 +210,8 @@ export type DamageTest = ReturnType<typeof import('../clothing/damage-test.ts').
   onRupture?: (ok: boolean) => void
 }
 
-/** A committed or draft damage mark: an opening or a run. */
-export interface DamageMark {
-  kind: string
-  [key: string]: unknown
-}
+/** A committed or draft damage mark: an opening or a run (the B20 shape). */
+export type {DamageMark}
 
 /** The garment layer the damage tests read and drive (`clothing/workspace.ts` records). */
 export interface DamageInstance {
@@ -429,33 +428,8 @@ export interface LinkedProgram {
 /** A contact tree over a garment layer, refitted when the layer moves (`cloth-contact.ts` `layerTree`). */
 export type LayerTree = ContactTree & {refit(): void}
 
-/** The panel mesh of a sewing pattern (`pattern-mesh.ts` `meshPattern`), as the loose garment reads it. */
-export interface PatternLayout {
-  positions: Float32Array
-  indices: Uint32Array
-  uv: Float32Array
-  rest2d: Float32Array
-  /** Sewn particle pairs; a zero strength leaves the pair apart in the solver. */
-  seams: [number, number, {strength: number; tear?: unknown}][]
-  /** The panel of each particle, an index into `groups`. */
-  panelIds: Uint16Array
-  /** Elastic edges between particles, and the ones that end at a pin. */
-  elastic?: [number, number, {enabled: boolean; ratio: number; strength: number}][]
-  pinnedElastic?: Set<{enabled: boolean; ratio: number; strength: number}>
-  /** Pinned particles bound to body triangles (barycentric weights `w`). */
-  anchors?: {id: number; a: number; b: number; c: number; w: number[]}[]
-  /** Pinned particles. */
-  pins: number[]
-  /** The triangles of each panel. */
-  groups: {id: string; start: number; count: number}[]
-  /** Pleat folds: pairs of particles. */
-  creases?: number[][]
-  pleats?: unknown
-  /** The pleat grain per particle. */
-  grain?: Float32Array
-  /** The seated lap (`seated-pleats.ts`). */
-  lap?: {neutral?: Float32Array}
-}
+/** The mesh of a sewing pattern (`meshPattern`): the B22 shape. */
+export type {PatternMesh as PatternLayout}
 
 /** The simulated surface of a loose garment (`patternSurface`). */
 export interface LooseCloth {
@@ -507,7 +481,7 @@ export interface CollisionPose {
 
 /** Options of `createLoose`. */
 export interface LooseOptions {
-  refresh?: unknown
+  refresh?: () => void
   /** The number of layers underneath. */
   layer?: number
   /** The neutral frame a dynamic preview cuts in. */
