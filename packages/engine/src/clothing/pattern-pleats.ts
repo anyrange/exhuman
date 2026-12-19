@@ -1,17 +1,30 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 // A pressed skirt has a ridge and a return at every pleat. All three layers
 // of a return remain triangles in the simulated surface, including the hem.
 import {seatPleats} from './seated-pleats.ts'
 import {sampleEdge} from './pattern.ts'
 import {sections, waistHeight, attachAnchors} from './pattern-fit.ts'
+import type {
+  ElasticLink,
+  LapBody,
+  Pattern,
+  PatternElastic,
+  PatternFrame,
+  PatternGroup,
+  PatternJoin,
+  PatternMesh,
+  PatternMeshOptions,
+  PatternPanel,
+  PlanePoint,
+  SeamSpan,
+} from '../types/B22.ts'
 
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
-const smooth = t => {
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
+const smooth = (t: number) => {
   t = clamp(t, 0, 1)
   return t * t * (3 - 2 * t)
 }
-const lerp = (a, b, f) => a + (b - a) * f
-const mix = (p, q, t) => ({x: lerp(p.x, q.x, t), y: lerp(p.y, q.y, t)})
+const lerp = (a: number, b: number, f: number) => a + (b - a) * f
+const mix = (p: PlanePoint, q: PlanePoint, t: number): PlanePoint => ({x: lerp(p.x, q.x, t), y: lerp(p.y, q.y, t)})
 // Unfolded and projected distances within a single repeated unit. A negative
 // change of projected distance folds the material back behind the outer face.
 const flat = [0, 0.215, 0.404, 0.613, 0.804, 1]
@@ -20,10 +33,10 @@ const height = [0.7, 0.88, 1, 0, 0.34, 0.7]
 // A return consumes fabric on both its inward and outward runs.
 const foldedLength = 1 + 2 * (knife[2] - knife[3])
 
-function along(panel, a, b, t) {
+function along(panel: PatternPanel, a: number, b: number, t: number): PlanePoint {
   return t <= 0.5 ? sampleEdge(panel, a, t * 2) : sampleEdge(panel, b, t * 2 - 1)
 }
-function sample(panel, t, f) {
+function sample(panel: PatternPanel, t: number, f: number): PlanePoint {
   const left = along(panel, 4, 5, 1 - t),
     right = along(panel, 1, 2, t)
   const upper = sampleEdge(panel, 0, f),
@@ -35,14 +48,14 @@ function sample(panel, t, f) {
     cut = mix(upper, lower, t)
   return {x: side.x + cut.x - straight.x, y: side.y + cut.y - straight.y}
 }
-function joins(pattern, chains) {
-  const result = [],
-    seen = new Set()
-  function range(s) {
-    const chain = chains.get(s.panel)[s.edge]
+function joins(pattern: Pattern, chains: Map<string, number[][]>): PatternJoin[] {
+  const result: PatternJoin[] = [],
+    seen = new Set<number>()
+  function range(s: SeamSpan) {
+    const chain = chains.get(s.panel)![s.edge]
     const start = Math.round((s.start ?? 0) * (chain.length - 1)),
       end = Math.round((s.end ?? 1) * (chain.length - 1))
-    return {steps: Math.abs(end - start), at: t => chain[Math.round(lerp(start, end, t))]}
+    return {steps: Math.abs(end - start), at: (t: number) => chain[Math.round(lerp(start, end, t))]}
   }
   for (const s of pattern.seams) {
     const a = range(s.a),
@@ -60,17 +73,27 @@ function joins(pattern, chains) {
   return result
 }
 
-export function pleatedMesh(pattern, {body, frame, item, layer = 0}) {
-  const pleats = pattern.pleats,
+export function pleatedMesh(pattern: Pattern, {body, frame, item, layer = 0}: PatternMeshOptions): PatternMesh {
+  const pleats = pattern.pleats!,
     count = clamp(Math.round(pleats.count * 0.5), 4, 16)
   const depth = clamp(pleats.depth, 3, 45) * 0.001
   const waist = waistHeight(frame),
     size = clamp((frame?.stature || 170) / 170, 0.65, 1.45)
-  const {offset = 3, ease = 0, length = 100, autoSize = true} = item?.regions?.whole?.fit ?? {}
+  const {
+    offset = 3,
+    ease = 0,
+    length = 100,
+    autoSize = true,
+  } = (item?.regions?.whole?.fit ?? {}) as {
+    offset?: number
+    ease?: number
+    length?: number
+    autoSize?: boolean
+  }
   const sy = ((autoSize ? size : 1) * 0.001 * length) / 100
   const seated = frame?.seated && frame.restPositions && body?.jointNames
   const extra = 0.001 * (offset + 2 + layer * 2.5)
-  const originFrame = seated ? {...frame, positions: frame.restPositions} : frame
+  const originFrame: PatternFrame | undefined = seated ? {...frame, positions: frame.restPositions} : frame
   const cutWaist = seated ? waistHeight(originFrame) : waist
   const {at} = sections(body, originFrame, cutWaist, extra)
   const rows = Math.max(
@@ -82,18 +105,18 @@ export function pleatedMesh(pattern, {body, frame, item, layer = 0}) {
   const cols = 5 * count,
     width = cols + 1
   if (width * (rows * 2 + 1) * pattern.panels.length > 64000) throw Error('Increase particle spacing for this cut.')
-  const positions = [],
-    indices = [],
-    groups = [],
-    panelIds = [],
-    rest = [],
-    uv = [],
-    grain = [],
-    pins = new Set(),
-    elastic = [],
-    pinnedElastic = new Set(),
-    creases = []
-  const chains = new Map()
+  const positions: number[] = [],
+    indices: number[] = [],
+    groups: PatternGroup[] = [],
+    panelIds: number[] = [],
+    rest: number[] = [],
+    uv: number[] = [],
+    grain: number[] = [],
+    pins = new Set<number>(),
+    elastic: ElasticLink[] = [],
+    pinnedElastic = new Set<PatternElastic>(),
+    creases: number[][] = []
+  const chains = new Map<string, number[][]>()
   for (const [index, panel] of pattern.panels.entries()) {
     const start = indices.length,
       base = positions.length / 3,
@@ -103,9 +126,9 @@ export function pleatedMesh(pattern, {body, frame, item, layer = 0}) {
       cs = Math.cos(rot),
       sn = Math.sin(rot)
     const origin = sample(panel, 0, 0.5),
-      points = [],
-      edge = Array.from({length: 6}, () => [])
-    const id = (j, i) => base + j * width + i
+      points: PlanePoint[] = [],
+      edge = Array.from({length: 6}, (): number[] => [])
+    const id = (j: number, i: number) => base + j * width + i
     const mirrored = panel.points[0].x > panel.points[1].x
     const hem = Array.from({length: width}, (_, i) => sample(panel, 1, (Math.floor(i / 5) + flat[i % 5]) / count))
     for (let j = 0; j <= rows * 2; j++) {
@@ -213,7 +236,7 @@ export function pleatedMesh(pattern, {body, frame, item, layer = 0}) {
     groups.push({id: panel.id, start, count: indices.length - start, grain: panel.grain || 0})
   }
   const rest2d = Float32Array.from(rest)
-  const mesh = {
+  const mesh: PatternMesh = {
     positions: Float32Array.from(positions),
     rest2d,
     rest: rest2d,
@@ -231,7 +254,7 @@ export function pleatedMesh(pattern, {body, frame, item, layer = 0}) {
     groups,
   }
   if (seated)
-    seatPleats(mesh, body, frame, {
+    seatPleats(mesh, body as LapBody, frame!, {
       width,
       rows: 2 * rows + 1,
       waist,

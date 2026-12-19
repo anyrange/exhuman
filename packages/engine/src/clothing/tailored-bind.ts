@@ -1,23 +1,36 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 import {Quaternion, Vector3} from 'three'
 import {bodyColliders} from './cloth-contact.ts'
+import type {
+  BindBody,
+  BindFrame,
+  BindReference,
+  ColliderTree,
+  LatticeCell,
+  LatticeFollow,
+  SurfaceDelta,
+} from '../types/B22.ts'
 
 // A sparse lattice keeps overlapping trim, stitching, buttons and underlying
 // fabric together. Each occupied corner follows the underlying skin triangle
 // plus its offset rotated by the dominant local joint.
-export function bind(body, ref, p, tree = bodyColliders({triangles: body.triangles}, ref)[0].tree) {
+export function bind(
+  body: BindBody,
+  ref: BindReference,
+  p: ArrayLike<number>,
+  tree: ColliderTree = bodyColliders({triangles: body.triangles}, ref)[0].tree,
+): LatticeFollow {
   const stride = 0.022,
     t = body.triangles
   const {offsets, jointIds, weights} = ref.skin
-  const cells = [],
-    ids = new Map(),
+  const cells: LatticeCell[] = [],
+    ids = new Map<number, number>(),
     corners = new Uint32Array((p.length / 3) * 8),
     blend = new Float32Array(corners.length)
-  const rot = [],
-    inv = []
-  function corner(i, j, k) {
+  const rot: Quaternion[] = [],
+    inv: Quaternion[] = []
+  function corner(i: number, j: number, k: number): number {
     const key = i * 1e6 + j * 1000 + k
-    if (ids.has(key)) return ids.get(key)
+    if (ids.has(key)) return ids.get(key)!
     const x = i * stride,
       y = j * stride,
       z = k * stride
@@ -62,7 +75,7 @@ export function bind(body, ref, p, tree = bodyColliders({triangles: body.triangl
   }
   const samples = new Float32Array(cells.length * 3),
     q = new Vector3()
-  function follow(frame, out) {
+  function follow(frame: BindFrame, out: Float32Array): void {
     const src = frame.positions
     for (let j = 0; j < rot.length; j++) if (rot[j]) rot[j].fromArray(frame.rotations, j * 4).multiply(inv[j])
     for (let j = 0; j < cells.length; j++) {
@@ -74,7 +87,7 @@ export function bind(body, ref, p, tree = bodyColliders({triangles: body.triangl
     }
     interpolate(out)
   }
-  function interpolate(out) {
+  function interpolate(out: Float32Array): void {
     for (let i = 0, h = 0; i < p.length; i += 3) {
       let x = 0,
         y = 0,
@@ -91,7 +104,7 @@ export function bind(body, ref, p, tree = bodyColliders({triangles: body.triangl
       out[i + 2] = z
     }
   }
-  follow.surface = ({delta, scale}, out) => {
+  follow.surface = ({delta, scale}: SurfaceDelta, out: Float32Array): void => {
     for (let j = 0; j < cells.length; j++) {
       const {a, b, c, u, v, w} = cells[j]
       for (let k = 0; k < 3; k++) samples[3 * j + k] = w * delta[a + k] + u * delta[b + k] + v * delta[c + k]
@@ -101,7 +114,12 @@ export function bind(body, ref, p, tree = bodyColliders({triangles: body.triangl
   }
   // Rotate the saved displacement with the same lattice as the cut. This
   // preserves the baked folds as the wearer moves without re-running NeDO.
-  follow.drape = (frame, out, delta, rotations) => {
+  follow.drape = (
+    frame: BindFrame,
+    out: Float32Array,
+    delta: ArrayLike<number>,
+    rotations: ArrayLike<number>,
+  ): void => {
     const inverse = new Quaternion()
     for (let j = 0; j < rot.length; j++)
       if (rot[j]) {

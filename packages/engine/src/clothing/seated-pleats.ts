@@ -1,17 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 // Horizontal slices through bent legs include the knees. If used as the hip
 // circumference they turn a short pattern into a knee-length one. Instead,
 // measure each warp in the neutral cut and lay it over the lap by arc length.
 import {Vector3, CatmullRomCurve3} from 'three'
+import type {ColliderTree, LapBody, PatternMesh, PatternFrame, PleatLap, SeatPleatsOptions} from '../types/B22.ts'
 
-const clamp = t => Math.max(0, Math.min(1, t))
-const smooth = t => clamp(t) ** 2 * (3 - 2 * clamp(t))
-const mix = (a, b, t) => a + (b - a) * t
-const point = (p, k) => new Vector3().fromArray(p, k * 3)
+const clamp = (t: number) => Math.max(0, Math.min(1, t))
+const smooth = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t))
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+const point = (p: ArrayLike<number>, k: number) => new Vector3().fromArray(p, k * 3)
 
-export function seatPleats(mesh, body, frame, {width, rows, waist, at, size, depth, heights, panels}) {
+export function seatPleats(
+  mesh: PatternMesh,
+  body: LapBody,
+  frame: PatternFrame,
+  {width, rows, waist, at, size, depth, heights, panels}: SeatPleatsOptions,
+): void {
   const bones = ['r', 'l'].map(s => ['thigh', 'calf'].map(name => 3 * body.jointNames.indexOf(name + '_' + s)))
-  const j = frame.joints
+  const j = frame.joints!
   const [r, l] = bones.map(([i]) => new Vector3().fromArray(j, i))
   const hip = l.lerp(r, 0.5)
   // Fan the lower part of the cut toward the knee centres. The waist
@@ -32,7 +37,7 @@ export function seatPleats(mesh, body, frame, {width, rows, waist, at, size, dep
         f = Math.cos(angle),
         side = smooth((Math.abs(x) - 0.61) / 0.39)
       const start = new Vector3(edge.x, waist, edge.z)
-      const guide = (width, height, length) => {
+      const guide = (width: number, height: number, length: number) => {
         const shift = lean * smooth(length / 0.2)
         return new Vector3(
           hip.x + x * width * span + shift * length * size,
@@ -67,7 +72,7 @@ export function seatPleats(mesh, body, frame, {width, rows, waist, at, size, dep
         if (row) distance += v.distanceTo(point(neutral, id - width))
         const pos = curve.getPointAt(Math.min(1, distance / end))
         if (distance > end) pos.y -= distance - end
-        const weight = mesh.grain[3 * id + 2]
+        const weight = mesh.grain![3 * id + 2]
         pos.addScaledVector(normal, (heights[i % 5] - 0.4) * depth * 0.55 * weight)
         pos.toArray(p, 3 * id)
       }
@@ -80,13 +85,13 @@ export function seatPleats(mesh, body, frame, {width, rows, waist, at, size, dep
   mesh.lap.reference = thighAngles(bones, j)
 }
 
-function thighAngles(bones, j) {
+function thighAngles(bones: number[][], j: ArrayLike<number>): number[] {
   return bones.map(([a, b]) => Math.atan2(j[b + 1] - j[a + 1], j[b + 2] - j[a + 2]))
 }
 
-export function followLap(mesh, frame, out) {
-  const {bones, hip, lean, reference} = mesh.lap
-  const [right, left] = thighAngles(bones, frame.joints).map((v, i) => v - reference[i])
+export function followLap(mesh: {lap?: PleatLap}, frame: PatternFrame, out: Float32Array): void {
+  const {bones, hip, lean, reference} = mesh.lap!
+  const [right, left] = thighAngles(bones, frame.joints!).map((v, i) => v - reference[i])
   for (let i = 0; i < out.length; i += 3) {
     const z = out[i + 2] - hip.z,
       y = out[i + 1] - hip.y - 0.086
@@ -103,13 +108,13 @@ export function followLap(mesh, frame, out) {
 // Project the initial wrap onto the measured cut. This runs once when a
 // cut is made, before NeDO receives its initial conditions. Shared seams
 // keep distinct UVs but must always have identical spatial coordinates.
-export function constrainLap(mesh, tree) {
+export function constrainLap(mesh: PatternMesh, tree: ColliderTree): void {
   const p = mesh.positions,
-    r = mesh.lap.neutral,
+    r = mesh.lap!.neutral,
     ids = mesh.indices
-  const edges = [],
+  const edges: number[][] = [],
     fixed = new Set(mesh.pins),
-    seen = new Set()
+    seen = new Set<number>()
   for (let k = 0; k < ids.length; k += 3)
     for (let d = 0; d < 3; d++) {
       const i = ids[k + d],
@@ -123,8 +128,8 @@ export function constrainLap(mesh, tree) {
       edges.push([a, b, len, fixed.has(i) ? 0 : fixed.has(j) ? 1 : 0.5])
     }
   const seams = mesh.seams.filter(([, , s]) => s.strength !== 0)
-  const {hip, size, span, lean, reference} = mesh.lap
-  const lap = []
+  const {hip, size, span, lean, reference} = mesh.lap!
+  const lap: number[][] = []
   for (let k = 0; k < p.length; k += 3) {
     // Unloaded pleat ridges settle toward the lap. A slight centre sag
     // between the two supports keeps the hem from hovering above them.
@@ -172,7 +177,7 @@ export function constrainLap(mesh, tree) {
 
 // Project the moving panel itself as well as the render-only midpoints.
 // The latter alone cannot protect a whole triangle when a knee rises.
-export function clearLap(p, tree, pinned) {
+export function clearLap(p: Float32Array, tree: ColliderTree, pinned: ArrayLike<number | boolean>): void {
   for (let k = 0; k < p.length; k += 3) {
     if (pinned[k / 3]) continue
     for (let n = 0; n < 3; n++) {

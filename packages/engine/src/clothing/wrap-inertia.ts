@@ -1,4 +1,4 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
+import type {WrapInertia, WrapPhysical, WrapSheet, WrapStepOptions} from '../types/B22.ts'
 // The wrapped layers are in frictional contact. Give nearby folds a shared
 // displacement field, just as in the gravity solve. Unlike a radial slide,
 // these degrees of freedom allow a loose edge to swing in all three axes.
@@ -6,13 +6,13 @@
 const {min, max, hypot, exp, sqrt, floor, ceil} = Math
 const pitch = 0.033,
   offsets = [1, 4096, 4096 * 4096]
-export function wrapInertia(cut, s) {
+export function wrapInertia(cut: {positions: ArrayLike<number>}, s: WrapSheet): WrapInertia {
   const {start, end, wrap} = s,
     points = cut.positions
-  const cells = new Map(),
-    representative = [],
-    distance = [],
-    connections = []
+  const cells = new Map<number, number>(),
+    representative: number[] = [],
+    distance: number[] = [],
+    connections: number[] = []
   const influence = new Float32Array(end - start)
   const indices = new Uint32Array(8 * influence.length),
     weights = new Float32Array(indices.length)
@@ -71,7 +71,7 @@ export function wrapInertia(cut, s) {
     force = buffer(),
     before = buffer()
   const freedom = Float32Array.from(nodes, k => influence[k / 3 - start])
-  const owns = i => i >= start && i < end && influence[i - start] > 0.01
+  const owns = (i: number) => i >= start && i < end && influence[i - start] > 0.01
   let ready = false,
     awake = false,
     held = 0,
@@ -82,7 +82,7 @@ export function wrapInertia(cut, s) {
     pos.fill(0)
     speed.fill(0)
   }
-  function displacement(i, d) {
+  function displacement(i: number, d: number): number {
     let t = 0
     for (let j = i * 8; j < i * 8 + 8; j++) t += weights[j] * pos[indices[j] + d]
     return t * influence[i]
@@ -91,7 +91,7 @@ export function wrapInertia(cut, s) {
   // Distribute hand pressure over a finite contact area. Limit the
   // impulse per substep. Pins use the same constraint without teleporting
   // any part of the panel across an adjacent turn.
-  function grip(i, goal, out, h) {
+  function grip(i: number, goal: ArrayLike<number>, out: Float32Array, h: number): void {
     const k = i * 3
     const x = goal[0] - out[k] - displacement(i - start, 0)
     const y = goal[1] - out[k + 1] - displacement(i - start, 1)
@@ -114,7 +114,13 @@ export function wrapInertia(cut, s) {
       speed[a + 2] += (w * z) / h
     }
   }
-  function step(out, physical, dt, scale, {pins, drag} = {}) {
+  function step(
+    out: Float32Array,
+    physical: WrapPhysical,
+    dt: number,
+    scale: number,
+    {pins, drag}: WrapStepOptions = {},
+  ): void {
     let fresh = !ready || !(dt > 0 && dt <= 0.15)
     if (fresh) reset()
     const pull = drag && owns(drag.i)
@@ -180,7 +186,8 @@ export function wrapInertia(cut, s) {
           pos[i] += h * (speed[i] - moving[i])
         }
       }
-      if (pull) grip(drag.i, drag.t, out, h)
+      if (pull) grip(drag!.i, drag!.t, out, h)
+
       for (const [i, goal] of fixed) grip(i, goal, out, h)
       // Keep the displacement continuous across a loaded crease.
       const span = length * (0.81 - 0.0022 * shear)

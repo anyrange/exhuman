@@ -1,19 +1,19 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
+import type {ContactPanels, NamedGroup} from '../types/B22.ts'
 // Transfer one coherent surface per layer. A button shank, loose tuft or
 // individual stitch is not a second waistband. Excluding trim also keeps the
 // moving lower layer small enough to accompany the body in a single bake.
-const surfaces = {
+const surfaces: Record<string, string[]> = {
   plaidMini: ['pleats', 'waistband'],
   cutoff: ['legs', 'waistband', 'pockets'],
 }
 
-export const supportsPullover = type => Object.hasOwn(surfaces, type)
+export const supportsPullover = (type: string): boolean => Object.hasOwn(surfaces, type)
 
-export function contactPanels(type, indices, groups) {
+export function contactPanels(type: string, indices: ArrayLike<number>, groups: NamedGroup[]): ContactPanels {
   const names = surfaces[type]
-  const vertices = [],
-    lookup = new Map(),
-    faces = []
+  const vertices: number[] = [],
+    lookup = new Map<number, number>(),
+    faces: number[] = []
   for (const {name, start, count} of groups) {
     if (!names.includes(name)) continue
     for (let i = start; i < start + count; i++) {
@@ -22,7 +22,7 @@ export function contactPanels(type, indices, groups) {
         lookup.set(k, vertices.length)
         vertices.push(k)
       }
-      faces.push(lookup.get(k))
+      faces.push(lookup.get(k)!)
     }
   }
   if (!faces.length) throw Error('Missing contact surface for ' + type)

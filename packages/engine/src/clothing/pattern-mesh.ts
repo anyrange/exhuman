@@ -1,26 +1,40 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 import {ShapeUtils, Vector2} from 'three'
 import {pleatedMesh} from './pattern-pleats.ts'
 import {sampleEdge, edgeLength, validatePattern} from './pattern.ts'
 import {arrangement, attachAnchors} from './pattern-fit.ts'
+import type {
+  EdgeMarks,
+  ElasticLink,
+  Pattern,
+  PatternElastic,
+  PatternGroup,
+  PatternJoin,
+  PatternMesh,
+  PatternMeshOptions,
+  PatternPanel,
+  PatternSeam,
+  PlanePoint,
+  SeamSpan,
+  SpanMark,
+} from '../types/B22.ts'
 
-const cross = (a, b, p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
-const dot = (a, b, p) => (a.x - p.x) * (b.x - p.x) + (a.y - p.y) * (b.y - p.y)
-const clamp = (n, a, b) => Math.min(b, Math.max(a, n))
-const key = (a, b) => a * 65536 + b
+const cross = (a: PlanePoint, b: PlanePoint, p: PlanePoint) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
+const dot = (a: PlanePoint, b: PlanePoint, p: PlanePoint) => (a.x - p.x) * (b.x - p.x) + (a.y - p.y) * (b.y - p.y)
+const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
+const key = (a: number, b: number) => a * 65536 + b
 const steps = 1e7
-const mark = t => Math.round(t * steps)
-function limit() {
+const mark = (t: number) => Math.round(t * steps)
+function limit(): never {
   throw new Error('Pattern too dense for live preview. Increase particle spacing or reduce the cut.')
 }
 
 // Build common span samples before triangulation. A pair of unequal edges
 // gets the same number of stitches, including at both ends of a partial join.
-function boundaries(pattern, spacing) {
-  const refs = new Map(),
-    pairs = []
+function boundaries(pattern: Pattern, spacing: number) {
+  const refs = new Map<string, EdgeMarks[]>(),
+    pairs: [SpanMark, SpanMark, PatternSeam][] = []
   for (const panel of pattern.panels) {
-    const edges = panel.points.map((_, edge) => ({
+    const edges = panel.points.map((_, edge): EdgeMarks => ({
       panel,
       edge,
       marks: new Map([
@@ -31,15 +45,15 @@ function boundaries(pattern, spacing) {
     }))
     refs.set(panel.id, edges)
   }
-  const span = s => {
-    const edge = refs.get(s.panel)[s.edge],
+  const span = (s: SeamSpan) => {
+    const edge = refs.get(s.panel)![s.edge],
       l = s.start ?? 0,
       r = s.end ?? 1
     const len = edgeLength(edge.panel, edge.edge, l, r)
     edge.spans.push([Math.min(l, r), Math.max(l, r)])
     return {edge, len, l, r}
   }
-  const add = (part, f) => {
+  const add = (part: {edge: EdgeMarks; l: number; r: number}, f: number): SpanMark => {
     const {edge, l, r} = part,
       t = mark(l + (r - l) * f)
     edge.marks.set(t, -1)
@@ -70,24 +84,24 @@ function boundaries(pattern, spacing) {
 // Ear clipping provides an initial constrained triangulation of arbitrary
 // concave outlines. Insert triangular lattice points, legalizing only interior
 // edges. A boundary half-edge has no reverse and can never be flipped.
-function triangulate(points, spacing, pins) {
+function triangulate(points: PlanePoint[], spacing: number, pins: PlanePoint[]): {indices: number[]; ids: number[]} {
   const boundary = points.length
   if (boundary > 10000) limit()
-  const half = new Map()
-  const put = (a, b, c) => {
+  const half = new Map<number, number>()
+  const put = (a: number, b: number, c: number) => {
     half.set(key(a, b), c)
     half.set(key(b, c), a)
     half.set(key(c, a), b)
   }
-  const drop = (a, b, c) => {
+  const drop = (a: number, b: number, c: number) => {
     half.delete(key(a, b))
     half.delete(key(b, c))
     half.delete(key(c, a))
   }
-  function improve(queue) {
+  function improve(queue: number[]): void {
     let budget = queue.length * 8 + 128
     while (queue.length && budget-- > 0) {
-      const edge = queue.pop(),
+      const edge = queue.pop()!,
         a = edge >>> 16,
         b = edge & 65535
       const c = half.get(edge),
@@ -136,8 +150,8 @@ function triangulate(points, spacing, pins) {
       used.add(i)
     }
   improve([...half.keys()])
-  let seed = half.keys().next().value
-  function insert(p) {
+  let seed = half.keys().next().value!
+  function insert(p: PlanePoint): number {
     let edge = seed
     for (let j = 0; j < half.size; j++) {
       const a = edge >>> 16,
@@ -198,7 +212,7 @@ function triangulate(points, spacing, pins) {
   }
   // Walking through a non-convex polygon can reach the outline first.
   // Retry from the triangle containing the sample in that case.
-  function place(p) {
+  function place(p: PlanePoint): number {
     const id = insert(p)
     if (id >= 0) return id
     for (const [e, c] of half) {
@@ -216,7 +230,7 @@ function triangulate(points, spacing, pins) {
     }
     return -1
   }
-  const ids = []
+  const ids: number[] = []
   for (const pin of pins) {
     let nearest = -1,
       best = (spacing * 0.18) ** 2
@@ -247,7 +261,7 @@ function triangulate(points, spacing, pins) {
     y1 = Math.max(...y)
   if ((x1 - x0) * (y1 - y0) > spacing * spacing * 40000) limit()
   const minD = (spacing * 0.56) ** 2
-  function clear(p) {
+  function clear(p: PlanePoint): boolean {
     let inside = false
     for (let i = 0, j = boundary - 1; i < boundary; j = i++) {
       const a = points[i],
@@ -269,7 +283,7 @@ function triangulate(points, spacing, pins) {
       if (clear(p)) place(p)
     }
   }
-  const indices = []
+  const indices: number[] = []
   for (const [e, c] of half) {
     const a = e >>> 16,
       b = e & 65535
@@ -280,27 +294,27 @@ function triangulate(points, spacing, pins) {
   return {indices, ids}
 }
 
-export function meshPattern(pattern, options = {}) {
+export function meshPattern(pattern: Pattern, options: PatternMeshOptions = {}): PatternMesh {
   validatePattern(pattern)
   if (pattern.pleats && pattern.kind === 'skirt' && pattern.panels.every(p => p.points.length === 6))
     return pleatedMesh(pattern, options)
   const spacing = clamp(pattern.spacing || 30, 5, 100)
   const {refs, pairs} = boundaries(pattern, spacing),
     arrange = arrangement(pattern, options)
-  const pinnedElastic = new Set()
-  const positions = [],
-    rest = [],
-    uv = [],
-    indices = [],
-    seams = [],
-    pins = new Set(),
-    elastic = [],
-    groups = [],
-    panelIds = []
+  const pinnedElastic = new Set<PatternElastic>()
+  const positions: number[] = [],
+    rest: number[] = [],
+    uv: number[] = [],
+    indices: number[] = [],
+    seams: PatternJoin[] = [],
+    pins = new Set<number>(),
+    elastic: ElasticLink[] = [],
+    groups: PatternGroup[] = [],
+    panelIds: number[] = []
   for (const [index, panel] of pattern.panels.entries()) {
     const offset = positions.length / 3,
-      points = [],
-      edges = refs.get(panel.id)
+      points: PlanePoint[] = [],
+      edges = refs.get(panel.id)!
     for (const edge of edges) {
       const ts = [...edge.marks.keys()].sort((a, b) => a - b)
       for (const t of ts)
@@ -311,7 +325,7 @@ export function meshPattern(pattern, options = {}) {
     }
     for (const edge of edges) {
       const next = edges[(edge.edge + 1) % edges.length]
-      edge.marks.set(steps, next.marks.get(0))
+      edge.marks.set(steps, next.marks.get(0)!)
       const p = panel.points[edge.edge]
       const ids = [...edge.marks.values()].sort((a, b) => a - b)
       if (p.pin) for (const id of ids) pins.add(id)
@@ -365,16 +379,17 @@ export function meshPattern(pattern, options = {}) {
   }
   const seen = new Set()
   for (const [a, b, s] of pairs) {
-    const i = a.edge.marks.get(a.t),
-      j = b.edge.marks.get(b.t)
+    const i = a.edge.marks.get(a.t)!,
+      j = b.edge.marks.get(b.t)!
     const pair = key(Math.min(i, j), Math.max(i, j))
     if (i === j || seen.has(pair)) continue
     seen.add(pair)
     seams.push([i, j, {strength: s.strength ?? 1, tear: s.tear}])
   }
   const rest2d = Float32Array.from(rest)
-  const mesh = {
+  const mesh: PatternMesh = {
     positions: Float32Array.from(positions),
+
     rest2d,
     rest: rest2d,
     uv: Float32Array.from(uv),
