@@ -1,9 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import * as T from 'three'
 import {Surface, PI, TAU, sin, cos, max, abs, pow, smooth, random, lerp, bell} from './surface.ts'
 import {hairline} from './scalp.ts'
+import type {GrowAt, HairChart, ScalpSample} from '../types/B08.ts'
 
-function grow(field, crop, a) {
+function grow(field: HairChart, crop: boolean, a: number): GrowAt {
   const b = hairline(a, crop)
   const x = sin(a) * cos(b),
     y = sin(b),
@@ -11,7 +11,7 @@ function grow(field, crop, a) {
   const {axis: n, front: f} = field
   const alpha = Math.atan2(x, y * f.y + z * f.z)
   const rho = Math.acos(y * n.y + z * n.z)
-  const sample = (distance, slide, out) => {
+  const sample = (distance: number, slide: number, out: ScalpSample): void => {
     const r = rho - distance * 0.01
     const k = alpha + slide / (max(0.16, sin(r)) * 92)
     const v = cos(k) * sin(r),
@@ -24,11 +24,11 @@ function grow(field, crop, a) {
   return sample
 }
 
-function locks(field, crop, buf, rand) {
+function locks(field: HairChart, crop: boolean, buf: Surface, rand: () => number): void {
   // Short, overlapping bands above the continuous combed layer. The curved
   // cross section tapers into the underlying surface at each side and tip.
   const count = crop ? 34 : 29
-  const q = {}
+  const q = {} as ScalpSample
   for (let i = 0; i < count; i++) {
     const a = (crop ? 2.39 : 2.28) * ((i + rand()) / count - 0.5)
     const front = max(0, cos(a))
@@ -61,8 +61,8 @@ function locks(field, crop, buf, rand) {
   }
 }
 
-function fineStrands(field, crop, buf, rand) {
-  const q = {},
+function fineStrands(field: HairChart, crop: boolean, buf: Surface, rand: () => number): void {
+  const q = {} as ScalpSample,
     p = new T.Vector3(),
     last = p.clone(),
     n = p.clone(),
@@ -111,8 +111,8 @@ function fineStrands(field, crop, buf, rand) {
 }
 
 // Very fine locks break up the silhouette in front of the ears.
-function temple(field, side, buf, rand) {
-  const q = {}
+function temple(field: HairChart, side: number, buf: Surface, rand: () => number): void {
+  const q = {} as ScalpSample
   for (let i = 0; i < 18; i++) {
     const cluster = i < 11 ? 0 : 1
     const x = 1.122 + cluster * 0.069 + rand() * 0.074
@@ -146,11 +146,11 @@ function temple(field, side, buf, rand) {
 // At the crown the comb direction turns around the scalp. Construct that
 // section on radial rings so the UV seam ends under a lock, away from the
 // sparse latitude grid at the top of the head.
-function whorl(field, buf) {
+function whorl(field: HairChart, buf: Surface): void {
   const {axis, front} = field
   const n = 114,
     m = 29,
-    q = {}
+    q = {} as ScalpSample
   for (let j = 0; j <= m; j++) {
     const v = j / m
     const rho = 0.0008 + 0.653 * v
@@ -176,7 +176,7 @@ function whorl(field, buf) {
   }
 }
 
-export function groom(field, crop) {
+export function groom(field: HairChart, crop: boolean): {locks: Surface; edge: Surface} {
   const rand = random(crop ? 46547 : 192384)
   const broad = new Surface(),
     edge = new Surface()
@@ -187,16 +187,16 @@ export function groom(field, crop) {
   return {locks: broad, edge}
 }
 
-export function chignon(field) {
+export function chignon(field: HairChart): Surface {
   const buf = new Surface()
   const {pole, axis, front} = field
   const right = new T.Vector3(1, 0, 0),
     p = right.clone()
-  function vertex(x, y, z, u, v, t) {
+  function vertex(x: number, y: number, z: number, u: number, v: number, t: number): void {
     p.copy(pole).addScaledVector(right, x).addScaledVector(front, y).addScaledVector(axis, z)
     buf.vertex(p.x, p.y, p.z, u, v, t)
   }
-  function tube(n, m, point, flip = false) {
+  function tube(n: number, m: number, point: (u: number, v: number) => void, flip: boolean = false): void {
     for (let j = 0; j <= m; j++) {
       for (let i = 0; i <= n; i++) point(i / n, j / m)
       if (j) buf.connect(buf.size - 2 * (n + 1), n + 1, flip)
@@ -214,7 +214,7 @@ export function chignon(field) {
     },
     true,
   )
-  function roll(u, v, lift) {
+  function roll(u: number, v: number, lift: number): [x: number, y: number, z: number] {
     const phase = u * TAU
     const angle = phase + 3.62 * v - 0.15 * cos(4.31 * v + phase)
     const h = (PI - 0.002) * (v - 0.5),

@@ -1,16 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {normals} from '../math/mesh.ts'
 import {browWarp} from './brows.ts'
+import type {BufferAttribute, Group, Mesh, Object3D} from 'three'
+import type {Binder, BoundObject, BrowStyle, Deform, PortraitSource, ProjectedTriangle} from '../types/B08.ts'
+import type {HeadFrame} from '../types/frame.ts'
 // Bind brows orthographically to the forehead and hair radially to the
 // skull. The bindings refer back to the actual skin triangles, so they work
 // for expression edits and identity edits without freezing a second rig.
-export function projector({anchor: a, triangles}, radial, snap = false) {
+export function projector(
+  {anchor: a, triangles}: Pick<PortraitSource, 'anchor' | 'triangles'>,
+  radial: boolean,
+  snap: boolean = false,
+): Binder {
   const w = radial ? 180 : 104,
     h = radial ? 90 : 36
-  const grid = Array.from({length: w * h}, () => [])
+  const grid = Array.from({length: w * h}, (): ProjectedTriangle[] => [])
   const f = Math.min(a.length, 24049 * 3)
   const coords = new Float32Array(f)
-  function project(src, i, dst, j) {
+  function project(src: ArrayLike<number>, i: number, dst: Float32Array | number[], j: number): void {
     const x = src[i],
       y = src[i + 1] - 1.61,
       z = src[i + 2] - 0.01
@@ -51,7 +57,7 @@ export function projector({anchor: a, triangles}, radial, snap = false) {
     for (let j = y0; j <= y1; j++) for (let k = x0; k <= x1; k++) grid[j * w + ((k + w) % w)].push(tri)
   }
   const q = [0, 0, 0]
-  return function bind(src) {
+  return function bind(src: Float32Array): Deform {
     const ids = new Uint16Array(src.length),
       weights = new Float32Array(src.length)
     for (let i = 0; i < src.length; i += 3) {
@@ -85,13 +91,13 @@ export function projector({anchor: a, triangles}, radial, snap = false) {
         weights[i] = 1
       }
     }
-    return function deform(dst, head) {
+    return function deform(dst: Float32Array, head?: Pick<HeadFrame, 'anchor' | 'scale'>): void {
       if (!head && !snap) {
         dst.set(src)
         return
       }
       const h = head?.anchor ?? a,
-        s = snap ? 0 : head.scale
+        s = snap ? 0 : head!.scale
       for (let i = 0; i < src.length; i += 3) {
         const v0 = ids[i] * 3,
           v1 = ids[i + 1] * 3,
@@ -110,14 +116,17 @@ export function projector({anchor: a, triangles}, radial, snap = false) {
   }
 }
 
-export function attachments(data, group) {
-  const bound = new WeakMap()
-  const brow = group.getObjectByName('Individual brow hairs')
-  const hair = group.getObjectByName('Hair')
-  let radial, snap
-  function fit(obj, head, frame, style) {
+export function attachments(
+  data: PortraitSource,
+  group: Group,
+): (head: HeadFrame | undefined, style: BrowStyle, scalp?: HeadFrame | undefined) => void {
+  const bound = new WeakMap<Object3D, BoundObject>()
+  const brow = group.getObjectByName('Individual brow hairs') as Mesh
+  const hair = group.getObjectByName('Hair')!
+  let radial: Binder | undefined, snap: Binder | undefined
+  function fit(obj: Mesh, head: HeadFrame | undefined, frame?: string, style?: BrowStyle): void {
     const geom = obj.geometry,
-      attr = geom.attributes.position
+      attr = geom.attributes.position as BufferAttribute
     let cache = bound.get(obj)
     if (!cache && !head && !style?.strength) return
     if (!cache || cache.frame !== frame) {
@@ -125,22 +134,22 @@ export function attachments(data, group) {
         obj.visible = style.density > 0
         const warp = browWarp(geom, style, (snap ??= projector(data, false, true)))
         cache = {warp, frame}
-      } else cache = {warp: (radial ??= projector(data, true))(attr.array.slice()), frame}
+      } else cache = {warp: (radial ??= projector(data, true))(attr.array.slice() as Float32Array), frame}
       bound.set(obj, cache)
     } else if (cache.head === head) return
-    cache.warp(attr.array, head)
+    cache.warp(attr.array as Float32Array, head)
     cache.head = head
     attr.needsUpdate = true
     if (style) {
-      normals(attr.array, geom.index.array, geom.attributes.normal.array)
+      normals(attr.array, geom.index!.array, geom.attributes.normal.array as Float32Array)
       geom.attributes.normal.needsUpdate = true
     } else geom.computeVertexNormals()
     geom.computeBoundingSphere()
   }
-  return function update(head, style, scalp = head) {
+  return function update(head: HeadFrame | undefined, style: BrowStyle, scalp: HeadFrame | undefined = head): void {
     fit(brow, head, style.key, style)
     hair.traverse(obj => {
-      if (obj.isMesh) fit(obj, scalp)
+      if ((obj as Mesh).isMesh) fit(obj as Mesh, scalp)
     })
   }
 }

@@ -1,14 +1,14 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import * as T from 'three'
 import {diameter, irisCentre} from './iris.ts'
 import {cornea} from './cornea.ts'
 import {Surface, PI, sin, min, max, lerp, smooth, sq, random, path} from './surface.ts'
 import {createBrows} from './brows.ts'
 import {lashTop, lashBottom} from './pigment.ts'
+import type {PortraitHead, PortraitOptions, PortraitSource} from '../types/B08.ts'
 
 const eyeRadius = diameter / 2
 
-function eye(data, group, side) {
+function eye(data: PortraitSource, group: T.Object3D, side: number): ReturnType<typeof cornea>['update'] {
   const [cx, cy] = irisCentre(side)
   const x = 32 * side,
     y = 9.83,
@@ -38,7 +38,7 @@ function eye(data, group, side) {
   return update
 }
 
-function lashes(data, mesh, side, m) {
+function lashes(data: PortraitSource, mesh: Surface, side: number, m: number): void {
   const rand = random(side < 0 ? 22713 : 73622)
   const q = new T.Vector3()
   for (const isTop of [true, false]) {
@@ -74,7 +74,13 @@ function lashes(data, mesh, side, m) {
   }
 }
 
-export function eyes(data, parent) {
+export function eyes(
+  data: PortraitSource,
+  parent: T.Object3D,
+): {
+  update(m: number, options: PortraitOptions, head: PortraitHead | undefined, pupil?: number): void
+  materials: (T.Material | T.Material[])[]
+} {
   const group = new T.Group()
   group.name = 'Eyes'
   parent.add(group)
@@ -83,7 +89,7 @@ export function eyes(data, parent) {
   parent.add(fibres)
   const lash0 = new Surface(),
     lash1 = new Surface()
-  const irises = []
+  const irises: ReturnType<typeof eye>[] = []
   for (const side of [-1, 1]) {
     irises.push(eye(data, group, side))
     lashes(data, lash0, side, 0)
@@ -112,7 +118,7 @@ export function eyes(data, parent) {
   const mesh = lash0.mesh('Lashes', lineMat)
   fibres.add(mesh)
   const attr = mesh.geometry.attributes.position
-  function setLashes(m) {
+  function setLashes(m: number): void {
     for (let i = 0; i < lash0.p.length; i++) attr.array[i] = lerp(lash0.p[i], lash1.p[i], m)
     attr.needsUpdate = true
     mesh.geometry.computeVertexNormals()
@@ -120,14 +126,14 @@ export function eyes(data, parent) {
   }
   const clay = new T.MeshStandardMaterial({color: new T.Color(0.48, 0.477, 0.485), roughness: 0.72})
   clay.name = 'Sculpt'
-  const materials = group.children.map(obj => obj.material)
-  let prev
+  const materials = group.children.map(obj => (obj as T.Mesh).material)
+  let prev: number | undefined
   return {
-    update(m, options, head, pupil = 0) {
+    update(m: number, options: PortraitOptions, head: PortraitHead | undefined, pupil: number = 0): void {
       const {mode, hairColor, browColor} = options
       for (const iris of irises) iris(options, head, pupil)
       fibres.visible = mode === 'studio'
-      group.children.forEach((obj, i) => {
+      ;(group.children as T.Mesh[]).forEach((obj, i) => {
         obj.material = mode === 'studio' ? materials[i] : clay
       })
       if (prev !== m) {
@@ -140,7 +146,7 @@ export function eyes(data, parent) {
       browMat.color.multiplyScalar(1.82 / (1 + 3.37 * shade))
       lineMat.color.copy(hairColor).multiplyScalar(5.14 / (1 + 21 * y))
       for (const mat of [browMat, lineMat])
-        for (const c of ['r', 'g', 'b']) mat.color[c] = min(1, max(0.008, mat.color[c]))
+        for (const c of ['r', 'g', 'b'] as const) mat.color[c] = min(1, max(0.008, mat.color[c]))
     },
     materials: [clay, ...materials],
   }

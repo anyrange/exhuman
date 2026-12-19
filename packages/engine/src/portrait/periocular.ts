@@ -1,18 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {sat, smooth} from './surface.ts'
+import type {Periocular, PortraitSource, TintLayer} from '../types/B08.ts'
 
 // Estimate how much of the sky is hidden by nearby skin in the posed
 // socket. Two rings are enough to catch a compressed fold or lid roll.
 // Use the actual triangle winding for normals, even under a hooded lid.
-export function periocular(data, finish) {
+export function periocular(data: PortraitSource, finish: TintLayer): Periocular {
   const {
     anchor,
     triangles,
     topology: {offsets, neighbors},
   } = data
   const tint = finish.tint.slice(),
-    points = new Map()
-  function neighborhood(i, ids) {
+    points = new Map<number, {i: number; mask: number; fan: number[]; samples: number[]}>()
+  function neighborhood(i: number, ids: Set<number>): void {
     for (let k = offsets[i]; k < offsets[i + 1]; k++) ids.add(neighbors[k])
   }
   for (let i = 0; i < anchor.length; i += 3) {
@@ -21,7 +21,7 @@ export function periocular(data, finish) {
     if (Math.abs(x) > 25 || Math.abs(y) > 20 || anchor[i + 2] < 0.075) continue
     const mask = smooth(1.09, 0.43, (x / 24) ** 2 + (y / 18) ** 2) * smooth(0.075, 0.092, anchor[i + 2])
     if (mask <= 0) continue
-    const ids = new Set()
+    const ids = new Set<number>()
     neighborhood(i / 3, ids)
     for (const j of [...ids]) neighborhood(j, ids)
     ids.delete(i / 3)
@@ -33,8 +33,8 @@ export function periocular(data, finish) {
       if (row) row.fan.push(3 * triangles[k + ((a + 1) % 3)], 3 * triangles[k + ((a + 2) % 3)])
     }
   const rows = [...points.values()]
-  let previous
-  function update(head, dirty) {
+  let previous: ArrayLike<number> | undefined
+  function update(head: {anchor: Float32Array} | undefined, dirty: boolean): boolean {
     const p = head?.anchor ?? anchor
     if (previous === p && !dirty) return false
     previous = p

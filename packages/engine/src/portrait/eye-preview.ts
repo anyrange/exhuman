@@ -1,37 +1,46 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {normals as computeNormals} from '../math/mesh.ts'
 import {facePlayer} from '../motion/face-player.ts'
 import {HEAD} from '../head/archive.ts'
 import {eyeChannels} from './eye-motion.ts'
+import type {BufferAttribute, BufferGeometry} from 'three'
+import type {HeadedEngine} from '../types/B03.ts'
+import type {Portrait} from '../types/stage.ts'
+import type {EyeSample, PortraitHead} from '../types/B08.ts'
 
 // The editor may be displaying a posed body, a blend of several scanned
 // heads or a free-standing face. Apply only the change from its edited eye
 // pose, in its own head frame. Never use project or solver arrays as scratch.
-export function eyePreview(body, geometry, portrait, model, settings) {
-  const {position, normal, pigment} = geometry.attributes
-  const original = position.array,
-    normals = normal.array
+export function eyePreview(
+  body: HeadedEngine,
+  geometry: BufferGeometry,
+  portrait: Portrait,
+  model: {head: PortraitHead},
+  settings: unknown,
+): {update(sample: EyeSample): Float32Array; restore(): void} {
+  const {position, normal, pigment} = geometry.attributes as Record<string, BufferAttribute>
+  const original = position.array as Float32Array,
+    normals = normal.array as Float32Array
   const shading = normals.slice()
   const channels = eyeChannels(body.head.rawControls, model.head.raw)
   const pose = facePlayer(body, model, settings)
-  function draw(frame, pupil) {
+  function draw(frame: PortraitHead, pupil: number | undefined): void {
     portrait.moveEyes(frame, position.array, pupil)
     pigment.array.set(portrait.tint.subarray(0, 3 * HEAD))
     pigment.needsUpdate = true
     position.needsUpdate = true
     normal.needsUpdate = true
   }
-  function update(sample) {
-    const {head, positions} = pose(channels(sample))
+  function update(sample: EyeSample): Float32Array {
+    const {head, positions} = pose!(channels(sample))
     position.array = positions
     normal.array = shading
-    computeNormals(positions, geometry.index.array, shading)
+    computeNormals(positions, geometry.index!.array, shading)
     // An eye-only preview must retain the fitted fabric normals below the head.
     shading.set(normals.subarray(3 * HEAD), 3 * HEAD)
     draw(head, sample.pupil)
     return head.raw
   }
-  function restore() {
+  function restore(): void {
     position.array = original
     normal.array = normals
     draw(model.head, 0)

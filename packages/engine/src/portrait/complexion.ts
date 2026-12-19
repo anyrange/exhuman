@@ -1,12 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {mapSize} from '../skin/face-map.ts'
 import {lidGLSL} from './periocular.ts'
 import {lipGLSL} from './vermilion.ts'
 import * as T from 'three'
 import {smooth, bell, spot, random, sat} from './surface.ts'
 import {lipBounds} from './pigment.ts'
+import type {AppearanceSliders} from '../types/state.ts'
+import type {AppearanceControl, Complexion, ComplexionLook, ComplexionUniforms, FeatureBody} from '../types/B08.ts'
 
-const groups = {
+const groups: Record<string, [id: keyof AppearanceSliders, label: string, value: string | number][]> = {
   Skin: [
     ['skinTexture', 'Texture', 65],
     ['skinRoughness', 'Roughness', 52],
@@ -49,7 +50,7 @@ const groups = {
     ['nailTint', 'Polish', 18],
   ],
 }
-export const appearanceControls = Object.entries(groups).flatMap(([group, items]) =>
+export const appearanceControls: AppearanceControl[] = Object.entries(groups).flatMap(([group, items]) =>
   items.map(([id, label, value]) => ({
     id,
     label,
@@ -61,12 +62,15 @@ export const appearanceControls = Object.entries(groups).flatMap(([group, items]
     default: value,
   })),
 )
-export const defaults = Object.fromEntries(appearanceControls.map(c => [c.id, c.default]))
-const value = (look, id) => sat((Number.isFinite(look[id]) ? look[id] : defaults[id]) * 0.01)
+export const defaults = Object.fromEntries(
+  appearanceControls.map(c => [c.id, c.default]),
+) as unknown as AppearanceSliders
+const value = (look: ComplexionLook, id: keyof AppearanceSliders): number =>
+  sat(((Number.isFinite(look[id]) ? look[id] : defaults[id]) as number) * 0.01)
 
 // The masks follow the welded LOD0 vertex IDs through poses and identity
 // changes. Mouth self-occlusion is strongest at the contact line of the lips.
-export function featureMasks(body) {
+export function featureMasks(body: FeatureBody): Float32Array {
   const a = body.anchor
   const features = new Float32Array((a.length / 3) * 4)
   if (body.engine !== 'epic') return features
@@ -109,14 +113,14 @@ export function featureMasks(body) {
 
 // Periodic stamp atlas: pore height, low frequency perfusion, sparse pigment,
 // and fine grain. Mipmaps filter out details below a pixel at normal zoom.
-let atlas
+let atlas: Uint8Array | undefined
 const WIDTH = mapSize
-function createAtlas() {
+function createAtlas(): Uint8Array {
   const n = WIDTH,
     random01 = random(79193)
   const bytes = new Uint8Array(n * n * 4),
     pixels = new Float32Array(bytes.length)
-  function layer(channel, count, rmin, rmax, dose, contrast) {
+  function layer(channel: number, count: number, rmin: number, rmax: number, dose: number, contrast: boolean): void {
     for (let i = 0; i < count; i++) {
       const x = random01() * n,
         y = random01() * n,
@@ -153,7 +157,7 @@ function createAtlas() {
   }
   return bytes
 }
-export function complexionUniforms() {
+export function complexionUniforms(): Complexion {
   // Adding another sampler would exceed WebGL's 16-unit minimum. Keep
   // pore detail, the individual face map and body variation in separate layers.
   const data = new Uint8Array(WIDTH * WIDTH * 12)
@@ -168,7 +172,7 @@ export function complexionUniforms() {
   tex.needsUpdate = true
   const uniforms = {
     eyeClosure: {value: new T.Vector2()},
-    dermis: {value: tex},
+    dermis: {value: tex as ComplexionUniforms['dermis']['value']},
     skinFinish: {value: new T.Vector4()},
     cosmetics: {value: new T.Vector3()},
     enamelTint: {value: new T.Color()},
@@ -180,7 +184,7 @@ export function complexionUniforms() {
     lowerLipTint: {value: new T.Color()},
     lipControls: {value: new T.Vector3()},
   }
-  function update(look) {
+  function update(look: ComplexionLook): void {
     uniforms.skinFinish.value.set(
       value(look, 'skinTexture'),
       value(look, 'skinRoughness'),

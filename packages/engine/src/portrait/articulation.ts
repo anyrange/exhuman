@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {normals} from '../math/mesh.ts'
 import {applyLashSlot} from '../studio/material-slots.ts'
 import {hasHeadMaps, dentalMaterial, lashTint, lashCards} from './head-material.ts'
@@ -6,8 +5,17 @@ import {diameter} from './iris.ts'
 import {lashRoot} from './cornea.ts'
 import * as T from 'three'
 import {random, smooth, bell} from './surface.ts'
+import type {
+  HeadGlobePart,
+  HeadMaterialOptions,
+  HeadPart,
+  LashGroup,
+  LashRef,
+  PortraitHead,
+  PortraitLayout,
+} from '../types/B08.ts'
 
-function refresh(geo) {
+function refresh(geo: T.BufferGeometry): void {
   geo.attributes.position.needsUpdate = true
   // These are densely packed indexed triangles. Reuse the normal buffer
   // directly when the face changes on every sample.
@@ -18,12 +26,17 @@ function refresh(geo) {
       new T.BufferAttribute(new Float32Array(position.array.length), 3).setUsage(T.DynamicDrawUsage),
     )
   const normal = geo.attributes.normal
-  normals(position.array, geo.index.array, normal.array)
+  normals(position.array, geo.index!.array, normal.array as Float32Array)
   normal.needsUpdate = true
   geo.computeBoundingSphere()
   if (geo.boundingBox) geo.computeBoundingBox()
 }
-function geometry(vertices, triangles, uv, color) {
+function geometry(
+  vertices: ArrayLike<number>,
+  triangles: Uint16Array,
+  uv: Float32Array,
+  color?: Float32Array,
+): T.BufferGeometry {
   const g = new T.BufferGeometry()
   g.setIndex(new T.BufferAttribute(triangles, 1))
   g.setAttribute('position', new T.BufferAttribute(new Float32Array(vertices.length), 3).setUsage(T.DynamicDrawUsage))
@@ -32,10 +45,10 @@ function geometry(vertices, triangles, uv, color) {
   return g
 }
 
-function globe(obj, key, layout) {
+function globe(obj: T.Mesh, key: HeadGlobePart, layout: PortraitLayout): HeadPart {
   const original = obj.geometry,
     backup = obj.position.clone()
-  const points = layout[key + 'Base'],
+  const points = layout[(key + 'Base') as `${HeadGlobePart}Base`],
     triangles = layout[key]
   const uv = new Float32Array((points.length * 2) / 3)
   for (let k = 0, i = 0; k < points.length; k += 3, i += 2) {
@@ -48,14 +61,14 @@ function globe(obj, key, layout) {
     obj.position.copy(backup)
   }
   return {
-    update(head) {
+    update(head: PortraitHead | undefined): void {
       if (!head) {
         reset()
         return
       }
       obj.geometry = g
       obj.position.set(0, 0, 0)
-      g.attributes.position.array.set(head[key])
+      ;(g.attributes.position.array as Float32Array).set(head[key])
       refresh(g)
     },
     dispose() {
@@ -65,7 +78,7 @@ function globe(obj, key, layout) {
   }
 }
 
-function updatePositions(g, vertex, src) {
+function updatePositions(g: T.BufferGeometry, vertex: ArrayLike<number>, src: ArrayLike<number>): void {
   const dst = g.attributes.position.array
   for (let i = 0, k = 0; i < vertex.length; i++) {
     const v = vertex[i] * 3
@@ -76,7 +89,7 @@ function updatePositions(g, vertex, src) {
   refresh(g)
 }
 
-function dentition(group, head) {
+function dentition(group: T.Object3D, head: PortraitHead): HeadPart {
   const atlas = head.layout.teethAtlas
   if (atlas?.vertex && hasHeadMaps()) {
     const {vertex, faces, uv} = atlas
@@ -86,9 +99,9 @@ function dentition(group, head) {
     mesh.name = 'Teeth'
     mesh.receiveShadow = true
     group.add(mesh)
-    let last
+    let last: Float32Array | undefined
     return {
-      update(current, options) {
+      update(current: PortraitHead | undefined, options?: HeadMaterialOptions): void {
         if (!current) return
         dental.update(options?.creatorDental, current.anchor, options)
         if (last !== current.teeth) updatePositions(g, vertex, current.teeth)
@@ -130,9 +143,9 @@ function dentition(group, head) {
   mesh.receiveShadow = true
   group.add(mesh)
   return {
-    update(current) {
+    update(current: PortraitHead | undefined): void {
       if (!current) return
-      g.attributes.position.array.set(current.teeth)
+      ;(g.attributes.position.array as Float32Array).set(current.teeth)
       refresh(g)
     },
     dispose() {
@@ -146,25 +159,29 @@ function dentition(group, head) {
 // Group close follicles on each lid once in the template. Clusters keep
 // their membership through blinking and posing. Each new pose supplies
 // the actual centreline, so we never drag roots towards a frozen guide.
-function lashClusters(refs, {lashBase, strips}, segments) {
+function lashClusters(
+  refs: LashRef[],
+  {lashBase, strips}: PortraitLayout,
+  segments: number,
+): (dst: Float32Array, amount: number | undefined) => void {
   if (!lashBase) return () => {}
-  const groups = [],
+  const groups: LashGroup[] = [],
     rand = random(7573)
-  const rows = [[], [], [], []]
+  const rows: {x: number; offset: number}[][] = [[], [], [], []]
   for (const [i, {cursor, across, top}] of refs.entries()) {
     const x = lashBase[3 * strips[cursor]] * (1 - across) + lashBase[3 * strips[cursor + 1]] * across
     rows[2 * top + Number(x > 0)].push({x, offset: 6 * (segments + 1) * i})
   }
   for (const row of rows) {
     let next = -Infinity,
-      group
+      group: LashGroup | undefined
     for (const ref of row.sort((a, b) => a.x - b.x)) {
       if (ref.x > next) {
         next = ref.x + 0.00076 + 0.00112 * rand()
         group = {members: [], reach: 0.7 + 0.48 * rand(), sway: 0.0016 * (rand() - 0.5)}
         groups.push(group)
       }
-      group.members.push({...ref, follow: 0.72 + 0.26 * rand()})
+      group!.members.push({...ref, follow: 0.72 + 0.26 * rand()})
     }
   }
   return (dst, amount) => {
@@ -193,14 +210,14 @@ function lashClusters(refs, {lashBase, strips}, segments) {
 
 // Expand the actual two-column eyelash cards into tapered fibres. Each
 // strip follows the LOD0 eyelash rig and the selected shape variation.
-function lashFibres(group, head) {
-  const fallback = group.getObjectByName('Lashes')
+function lashFibres(group: T.Object3D, head: PortraitHead): HeadPart {
+  const fallback = group.getObjectByName('Lashes') as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
   const {strips, stripTop, stripCounts} = head.layout
   const rand = random(218782)
-  const refs = [],
-    uv = [],
-    index = [],
-    rgb = []
+  const refs: LashRef[] = [],
+    uv: number[] = [],
+    index: number[] = [],
+    rgb: number[] = []
   const segments = 10
   let cursor = 0
   for (let s = 0; s < stripCounts.length; s++) {
@@ -229,9 +246,9 @@ function lashFibres(group, head) {
   const obj = new T.Mesh(g, fallback.material)
   obj.name = 'Articulated lashes'
   obj.receiveShadow = true
-  fallback.parent.add(obj)
+  fallback.parent!.add(obj)
   return {
-    update(current, opts) {
+    update(current: PortraitHead | undefined, opts?: HeadMaterialOptions): void {
       const appearance = opts?.creatorLashes
       fallback.visible = !current
       obj.visible =
@@ -242,13 +259,13 @@ function lashFibres(group, head) {
       if (appearance) lashTint(appearance, obj.material.color)
       obj.material.roughness = appearance?.Roughness ?? 0.77
       applyLashSlot(obj.material, opts ?? {})
-      const src = current.lashes,
-        dst = g.attributes.position.array
+      const src = current!.lashes,
+        dst = g.attributes.position.array as Float32Array
       const start = new T.Vector3(),
         end = start.clone(),
         bend = start.clone(),
         other = start.clone()
-      function read(out, offset, t) {
+      function read(out: T.Vector3, offset: number, t: number): void {
         out.fromArray(src, 3 * strips[offset]).lerp(other.fromArray(src, 3 * strips[offset + 1]), t)
       }
       let i = 0
@@ -262,14 +279,14 @@ function lashFibres(group, head) {
         const span = start.distanceTo(end)
         bend.lerp(other.lerpVectors(start, end, 0.5), 0.37)
         other.copy(start)
-        lashRoot(current.anchor, top, start)
+        lashRoot(current!.anchor, top, start)
         other.subVectors(start, other)
         end.add(other)
         bend.add(other)
         if (top) {
           // The rig rolls the upper edge several millimetres under
           // the skin at closure. Bring the fibres onto the outside arc.
-          const blink = current.raw[start.x < 0 ? current.layout.blinkRight : current.layout.blinkLeft]
+          const blink = current!.raw[start.x < 0 ? current!.layout.blinkRight : current!.layout.blinkLeft]
           const roll = smooth(0.32, 1, blink)
           const forward =
             roll * 0.0032 * smooth(0.016, 0.028, Math.abs(start.x)) * smooth(0.049, 0.038, Math.abs(start.x))
@@ -292,7 +309,7 @@ function lashFibres(group, head) {
         bend.z += span * curlAmount * 0.3
         // Very short nasal hairs used to disappear under the fold at
         // mid-span and leave detached tips visible at oblique angles.
-        const edge = Math.abs(current.anchor[(start.x < 0 ? 938 : 4009) * 3])
+        const edge = Math.abs(current!.anchor[(start.x < 0 ? 938 : 4009) * 3])
         const nasal = smooth(0.0017, 0.005, Math.abs(start.x) - edge)
         bend.z = Math.max(bend.z, start.z + 0.00045 * (1 - nasal))
         bend.lerp(start, 1 - nasal)
@@ -326,24 +343,27 @@ function lashFibres(group, head) {
   }
 }
 
-export function articulation(group) {
-  let last,
-    parts,
-    lastDental,
-    lastLashes,
+export function articulation(group: T.Object3D): {
+  update(head: PortraitHead | undefined, opts: HeadMaterialOptions): void
+  dispose(): void
+} {
+  let last: PortraitHead | undefined,
+    parts: HeadPart[] | undefined,
+    lastDental: unknown,
+    lastLashes: unknown,
     hadMaterials = false
   return {
-    update(head, opts) {
+    update(head: PortraitHead | undefined, opts: HeadMaterialOptions): void {
       if (!head && !parts) return
       if (!parts)
         parts = [
-          globe(group.getObjectByName('Right eye'), 'eyeRight', head.layout),
-          globe(group.getObjectByName('Left eye'), 'eyeLeft', head.layout),
-          dentition(group, head),
-          lashFibres(group, head),
+          globe(group.getObjectByName('Right eye') as T.Mesh, 'eyeRight', head!.layout),
+          globe(group.getObjectByName('Left eye') as T.Mesh, 'eyeLeft', head!.layout),
+          dentition(group, head!),
+          lashFibres(group, head!),
         ]
       if (parts.length === 4 && head?.layout.lashAtlas?.vertex && hasHeadMaps())
-        parts.push(lashCards(group.getObjectByName('Brows and lashes'), head, updatePositions))
+        parts.push(lashCards(group.getObjectByName('Brows and lashes')!, head, updatePositions))
       if (
         last !== head ||
         lastDental !== opts?.creatorDental ||
@@ -358,7 +378,7 @@ export function articulation(group) {
         lastDental = opts?.creatorDental
         lastLashes = opts?.creatorLashes
       }
-      group.getObjectByName('Teeth').visible = !!head
+      group.getObjectByName('Teeth')!.visible = !!head
     },
     dispose() {
       if (parts) for (const p of parts) p.dispose()

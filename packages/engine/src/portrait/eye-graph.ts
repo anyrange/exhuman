@@ -1,27 +1,37 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import epicTables from '../epic/tables.ts'
-const graph = epicTables['portrait/eye-graphs.json']
+import type {EyeGraphSource, EyeGraphTable, GraphField} from '../types/B08.ts'
+const graph = epicTables['portrait/eye-graphs.json'] as EyeGraphTable
 export {graph}
-const names = {EyeShell: 'M_eye_occlusion_unified', LacrimalFluid: 'M_eye_lacrimal_fluid_unified'}
-export function eyeGraph(key, source) {
+const names: Record<string, string> = {
+  EyeShell: 'M_eye_occlusion_unified',
+  LacrimalFluid: 'M_eye_lacrimal_fluid_unified',
+}
+export function eyeGraph(
+  key: string,
+  source: EyeGraphSource | undefined,
+): EyeGraphTable['shell'] | EyeGraphTable['tear'] | undefined {
   const name = names[key]
   if (!name || !source?.parent.endsWith('/' + name + '.' + name)) return
   return key === 'EyeShell' ? graph.shell : graph.tear
 }
-export const graphParameters = (key, source) => {
+export const graphParameters = (key: string, source: EyeGraphSource | undefined): string[] => {
   const defaults = eyeGraph(key, source)
   if (!defaults) return []
-  return Object.keys(source.parameters).filter(
-    k => Object.hasOwn(defaults, k) && typeof source.parameters[k] === typeof defaults[k] && k !== 'Metallic',
+  return Object.keys(source!.parameters).filter(
+    k => Object.hasOwn(defaults, k) && typeof source!.parameters[k] === typeof defaults[k] && k !== 'Metallic',
   )
 }
-export function parameters(key, source, edits) {
-  const p = {...eyeGraph(key, source)}
-  for (const name of graphParameters(key, source)) p[name] = source.parameters[name]
+export function parameters(
+  key: string,
+  source: EyeGraphSource | undefined,
+  edits?: Record<string, unknown>,
+): Record<string, unknown> {
+  const p: Record<string, unknown> = {...eyeGraph(key, source)}
+  for (const name of graphParameters(key, source)) p[name] = source!.parameters[name]
   if (edits) for (const name of Object.keys(edits)) if (typeof p[name] === 'number') p[name] = edits[name]
   return p
 }
-export function graphFields(key, source) {
+export function graphFields(key: string, source: EyeGraphSource | undefined): GraphField[] {
   const defaults = eyeGraph(key, source)
   if (!defaults) return []
   const p = parameters(key, source)
@@ -34,14 +44,14 @@ export function graphFields(key, source) {
       min: id === 'DepthOffset' ? -1 : 0,
       max: 1,
       unit: id === 'DepthOffset' ? ' cm' : '',
-      default: value,
+      default: value as number,
     }))
 }
 // Disjoint ramps from the tagged material graph. Channel order follows
 // the original UV masks: outer, top, inner, bottom.
-export function ramps(values) {
-  const radius = [],
-    hardness = []
+export function ramps(values: Record<string, number>): {radius: number[]; hardness: number[]} {
+  const radius: number[] = [],
+    hardness: number[] = []
   for (const mask of graph.masks)
     for (const channel of mask) {
       radius.push(values[channel + '_Radius'])

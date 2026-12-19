@@ -1,7 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {runtimeURL} from '../epic/package-reader.ts'
 import characters from './creator-character-data.json' with {type: 'json'}
 import {nativeTeeth} from '../head/teeth.ts'
+import type {CreatorCharacter, DentalSettings, LashSettings} from '../types/B08.ts'
 
 export const lashTypes = [
   'none',
@@ -12,13 +12,13 @@ export const lashTypes = [
   'LongCurl',
   'LongThickCurl',
 ]
-export const dentalDefaults = {
+export const dentalDefaults: DentalSettings = {
   TeethColor: [1, 1, 1, 1],
   GumColor: [1, 1, 1, 1],
   PlaqueColor: [1, 1, 1, 1],
   PlaqueAmount: 0,
 }
-export const lashDefaults = {
+export const lashDefaults: LashSettings = {
   UpperLength: 0.5,
   LowerLength: 0.5,
   FibreWidth: 0.5,
@@ -33,34 +33,41 @@ export const lashDefaults = {
   Lightness: 0.5,
   bEnableGrooms: true,
 }
-export const headAsset = name => runtimeURL('epic/head-material/' + name)
-function validated(source, defaults) {
-  const out = {}
+export const headAsset = (name: string): string => runtimeURL('epic/head-material/' + name)
+function validated<D extends object>(source: Record<string, unknown> | undefined, defaults: D): D {
+  const out: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(defaults)) {
     const x = source?.[k] ?? v
     if (
       (typeof v === 'boolean' && typeof x !== 'boolean') ||
       (Array.isArray(v) &&
-        (!Array.isArray(x) || x.length !== 4 || !x.every(n => Number.isFinite(n) && n >= 0 && n <= 1))) ||
-      (typeof v === 'number' && (!Number.isFinite(x) || x < 0 || x > 1))
+        (!Array.isArray(x) || x.length !== 4 || !x.every((n: number) => Number.isFinite(n) && n >= 0 && n <= 1))) ||
+      (typeof v === 'number' && (!Number.isFinite(x) || (x as number) < 0 || (x as number) > 1))
     )
       throw Error('Invalid head material property · ' + k)
     out[k] = Array.isArray(x) ? x.slice() : x
   }
-  return out
+  return out as D
 }
-export function dentalSettings(s) {
+export function dentalSettings(s?: Record<string, unknown>): DentalSettings {
   const out = validated(s, dentalDefaults)
-  for (const key of ['Whiteness', 'GumTone']) {
+  for (const key of ['Whiteness', 'GumTone'] as const) {
     if (s?.[key] === undefined) continue
-    if (!Number.isFinite(s[key]) || Math.abs(s[key]) > 1) throw Error('Invalid dental color · ' + key)
-    out[key] = s[key]
+    if (!Number.isFinite(s[key]) || Math.abs(s[key] as number) > 1) throw Error('Invalid dental color · ' + key)
+    out[key] = s[key] as number
   }
   return out
 }
-export const lashSettings = s => validated(s, lashDefaults)
-export function namedFeatures(id) {
-  const ch = characters[id.replace(/^ue:/, '')]
+export const lashSettings = (s?: Record<string, unknown>): LashSettings => validated(s, lashDefaults)
+export function namedFeatures(id: string):
+  | {
+      teeth: Record<string, unknown>
+      lashes: string
+      creatorDental: DentalSettings
+      creatorLashes: LashSettings
+    }
+  | undefined {
+  const ch = (characters as Record<string, CreatorCharacter | undefined>)[id.replace(/^ue:/, '')]
   if (!ch) return
   const {Teeth, Eyelashes} = ch.HeadModelSettings ?? {}
   return {

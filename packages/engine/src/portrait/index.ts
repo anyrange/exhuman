@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {eyeOverlays} from './eye-accessories.ts'
 import {inheritSource} from '../studio/material-slots.ts'
 import {eyeKeys} from './eye-settings.ts'
@@ -13,6 +12,8 @@ import {hair} from './hair.ts'
 import {articulation} from './articulation.ts'
 import {attachments} from './attachment.ts'
 import {browStyle} from './brows.ts'
+import type {NumericArray} from '../types/geometry.ts'
+import type {PortraitFrame, PortraitHead, PortraitOptions, PortraitSource} from '../types/B08.ts'
 
 /**
  * Portrait accessories fitted to Humanoit's welded neutral template.
@@ -21,7 +22,17 @@ import {browStyle} from './brows.ts'
  * Hair choices are bun, crop and none. The frame range runs from -1 to +1.
  * Both skin and hairColor are linear THREE.Color values.
  */
-export function createPortrait(data, closure) {
+export function createPortrait(
+  data: PortraitSource,
+  closure: T.Vector2 | null | undefined,
+): {
+  group: T.Group
+  tint: Float32Array
+  update(m: PortraitFrame, options: PortraitOptions): boolean
+  moveEyes(head: PortraitHead, positions: NumericArray, pupil?: number): void
+  previewEyes(look: Record<string, unknown>): void
+  dispose(): void
+} {
   const group = new T.Group()
   group.name = 'Portrait'
   const follow = follower(data.anchor, group)
@@ -34,19 +45,19 @@ export function createPortrait(data, closure) {
   const surfaces = eyeOverlays(group)
   const articulate = articulation(group),
     attach = attachments(data, group)
-  function setLids(head) {
+  function setLids(head: PortraitHead | undefined): void {
     if (closure) closure.set(head?.raw[head.layout.blinkLeft] ?? 0, head?.raw[head.layout.blinkRight] ?? 0)
   }
-  let current
-  function moveEyes(head, positions, pupil = 0) {
+  let current: {frame: number; options: PortraitOptions; head: PortraitHead | undefined} | undefined
+  function moveEyes(head: PortraitHead, positions: NumericArray, pupil: number = 0): void {
     follow(positions, head.anchor)
     setLids(head)
-    eye.update(current.frame, current.options, head, pupil)
-    articulate.update(head, current.options)
-    surfaces.update(head, current.options)
+    eye.update(current!.frame, current!.options, head, pupil)
+    articulate.update(head, current!.options)
+    surfaces.update(head, current!.options)
     socket.update(head, false)
   }
-  function update(m, options) {
+  function update(m: PortraitFrame, options: PortraitOptions): boolean {
     // Small changes to the body frame score would regenerate every brow
     // strand and pigment mask. Keep the portrait style until release.
     const f = options.bodyEditing && current ? current.frame : sat(0.5 + 0.5 * options.frame)
@@ -65,23 +76,23 @@ export function createPortrait(data, closure) {
     const dirty = finish.update(options, pigment.update(f, options.hair, brow.density * (1 - brow.strength)), brow)
     return socket.update(head, dirty)
   }
-  function dispose() {
+  function dispose(): void {
     surfaces.dispose()
     articulate.dispose()
     groom.dispose()
     const materials = new Set(eye.materials)
-    group.traverse(obj => {
+    group.traverse((obj: T.Object3D & {geometry?: T.BufferGeometry; material?: T.Material | T.Material[]}) => {
       obj.geometry?.dispose()
       if (obj.material) materials.add(obj.material)
     })
-    for (const material of materials) {
+    for (const material of materials as Set<T.MeshStandardMaterial>) {
       material.map?.dispose()
       material.dispose()
     }
     group.removeFromParent()
     group.clear()
   }
-  function previewEyes(look) {
+  function previewEyes(look: Record<string, unknown>): void {
     if (!current || !inheritSource(look)) return
     for (const key of eyeKeys) current.options[key] = look[key]
     eye.update(current.frame, current.options, current.head)

@@ -1,10 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {random, sat, smooth, lerp} from './surface.ts'
+import type {EyeFrame, EyePointer, EyeSample} from '../types/B08.ts'
 
 // A shared clock for the pair. Targets are offsets in the native signed
 // look channels. A separate blink stream keeps decisions about where to
 // look independent of blink timing. Time is in seconds of visible preview.
-export function eyeMotion(seed = 1) {
+export function eyeMotion(seed: number = 1): (dt: number, pointer?: EyePointer | null) => EyeFrame {
   const aim = random(seed),
     lids = random(seed ^ 0xa45ce7)
   const phase = aim() * 6.28
@@ -29,7 +29,7 @@ export function eyeMotion(seed = 1) {
     blinkEnd = 0
   let cursor = false
   const frame = {x: 0, y: 0, blink: 0, squeeze: 0, pupil: 0}
-  function shift(u, v) {
+  function shift(u: number, v: number): void {
     fromX = x
     fromY = y
     toX = u
@@ -37,7 +37,7 @@ export function eyeMotion(seed = 1) {
     start = t
     duration = 0.061 + 0.123 * Math.sqrt(Math.hypot(u - x, v - y))
   }
-  return function step(dt, pointer) {
+  return function step(dt: number, pointer?: EyePointer | null): EyeFrame {
     t += dt
     if (pointer) {
       if (!cursor || (Math.hypot(toX - pointer.x, toY - pointer.y) > 0.07 && t > start + duration + 0.04)) {
@@ -97,7 +97,7 @@ export function eyeMotion(seed = 1) {
 
 // Offset the authored raw controls. This preserves custom left/right
 // convergence and asymmetric lids even when an imported face uses raw poses.
-export function eyeChannels(names, base) {
+export function eyeChannels(names: string[], base: Float32Array): (sample: EyeSample) => Float32Array {
   const out = base.slice()
   const ids = ['L', 'R'].map(side =>
     [
@@ -115,7 +115,7 @@ export function eyeChannels(names, base) {
       'LowerLidDown',
     ].map(name => names.indexOf('eye' + name + side)),
   )
-  function steer(lo, hi, delta) {
+  function steer(lo: number, hi: number, delta: number): void {
     const v = base[hi] - base[lo] + delta
     out[lo] = sat(-v)
     out[hi] = sat(v)

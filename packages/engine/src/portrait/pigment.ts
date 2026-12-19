@@ -1,6 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {hairline} from './scalp.ts'
 import {abs, max, min, pow, lerp, smooth, spot, bell, sin, PI} from './surface.ts'
+import type {NumericArray} from '../types/geometry.ts'
+import type {Pigmentation} from '../types/B08.ts'
 
 // The upper and lower vermilion meet the surrounding skin on different
 // anatomical edge loops. Use their true contours even at the mouth corners.
@@ -21,7 +22,7 @@ export const lashBottom = [
   7579,
 ]
 
-function at(a, ids, x, axis) {
+function at(a: NumericArray, ids: number[], x: number, axis: number): number {
   let i = 0
   while (i < ids.length - 2 && a[ids[i + 1] * 3] * 1000 < x) i++
   const u = ids[i] * 3,
@@ -29,10 +30,10 @@ function at(a, ids, x, axis) {
   const t = max(0, min(1, (x * 0.001 - a[u]) / (a[v] - a[u])))
   return lerp(a[u + axis], a[v + axis], t) * 1000 - (axis === 1 ? 1600 : 0)
 }
-export function lipBounds(a, x) {
+export function lipBounds(a: NumericArray, x: number): [top: number, bottom: number] {
   return [at(a, upper, x, 1), at(a, lower, x, 1)]
 }
-export function browY(t, m, side) {
+export function browY(t: number, m: number, side: number): number {
   const arch = sin(PI * t * 0.877)
   return (
     23.6 +
@@ -43,11 +44,11 @@ export function browY(t, m, side) {
     side * (0.46 * bell((t - 0.62) / 0.4) - 0.39 * bell((t - 0.13) / 0.27))
   )
 }
-export function browWidth(t, m) {
+export function browWidth(t: number, m: number): number {
   return (2.37 + 1.06 * m) * (0.81 + 0.22 * sin(PI * t)) * (1 - 0.746 * smooth(0.51, 1.08, t))
 }
 
-function tintAt(a, i, m, c, arches) {
+function tintAt(a: NumericArray, i: number, m: number, c: Float32Array, arches: Map<number, number>): void {
   const x = abs(a[i]) * 1000,
     y = a[i + 1] * 1000 - 1600,
     z = a[i + 2] * 1000
@@ -55,7 +56,7 @@ function tintAt(a, i, m, c, arches) {
   let r = 1,
     g = 1,
     b = 1
-  function dye(t, R, G, B) {
+  function dye(t: number, R: number, G: number, B: number): void {
     r *= 1 + t * (R - 1)
     g *= 1 + t * (G - 1)
     b *= 1 + t * (B - 1)
@@ -117,14 +118,14 @@ function tintAt(a, i, m, c, arches) {
   c[i + 2] = b
 }
 
-export function pigmentation(anchor) {
+export function pigmentation(anchor: Float32Array): Pigmentation {
   const first = new Float32Array(anchor.length).fill(1)
   const second = first.slice(),
     tint = first.slice()
-  const active = []
-  const roots = []
-  const archA = new Map(),
-    archB = new Map()
+  const active: number[] = []
+  const roots: [i: number, bun: number, crop: number][] = []
+  const archA = new Map<number, number>(),
+    archB = new Map<number, number>()
   for (let i = 0; i < anchor.length; i += 3)
     if (anchor[i + 1] > 1.486) {
       tintAt(anchor, i, 0, first, archA)
@@ -143,8 +144,8 @@ export function pigmentation(anchor) {
     }
   const archIds = Array.from(new Set([...archA.keys(), ...archB.keys()]))
   const browColor = [0.217, 0.178, 0.172]
-  let prev, style, prevDensity
-  function update(m, hair, density = 68) {
+  let prev: number | undefined, style: string | undefined, prevDensity: number | undefined
+  function update(m: number, hair?: string, density: number = 68): boolean {
     if (m === prev && hair === style && prevDensity === density) return false
     prev = m
     style = hair

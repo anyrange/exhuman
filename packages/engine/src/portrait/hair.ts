@@ -1,14 +1,14 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import * as T from 'three'
 import {Surface, map, PI, TAU, sin, cos, min, max, lerp, smooth, bell, random} from './surface.ts'
 import {scalpRadius, chart, hairline} from './scalp.ts'
 import {groom, chignon} from './groom.ts'
+import type {HairChart, HairLayerSurface, PortraitOptions, PortraitSource, ScalpSample} from '../types/B08.ts'
 
-function silk() {
+function silk(): T.DataTexture {
   const rand = random(7562813)
   const samples = new Float32Array(512)
   for (let i = 0; i < samples.length; i++) samples[i] = rand() - 0.5
-  const noise = (x, n) => {
+  const noise = (x: number, n: number): number => {
     const p = x * n,
       i = Math.floor(p)
     return lerp(samples[(i + n) % n], samples[(i + n + 1) % n], p - i)
@@ -29,13 +29,13 @@ function silk() {
   return tex
 }
 
-function cap(field, crop) {
-  const buf = new Surface()
+function cap(field: HairChart, crop: boolean): HairLayerSurface {
+  const buf = new Surface() as HairLayerSurface
   const steps = 244,
     top = PI * 0.5 - 0.0001
-  const s = {}
+  const s = {} as ScalpSample
   buf.fade = []
-  let left
+  let left: {grid: number[]; offset: number} | undefined
   // Uniform latitude rings above the hairline avoid a stretched texture
   // over the temples where the contour rapidly changes direction.
   for (let i = 0; i <= steps; i++) {
@@ -59,11 +59,11 @@ function cap(field, crop) {
     }
     left = {grid, offset}
   }
-  buf.wrap = left.grid.length
+  buf.wrap = left!.grid.length
   return buf
 }
 
-function fineMap() {
+function fineMap(): T.DataTexture {
   const rand = random(630125)
   const seeds = Float32Array.from({length: 512}, () => rand())
   const tex = map(512, 64, (u, v) => {
@@ -79,11 +79,11 @@ function fineMap() {
   return tex
 }
 
-function fringe(field, crop) {
+function fringe(field: HairChart, crop: boolean): HairLayerSurface {
   const n = 320,
     m = 9,
-    buf = new Surface()
-  const q = {}
+    buf = new Surface() as HairLayerSurface
+  const q = {} as ScalpSample
   buf.fade = []
   for (let j = 0; j <= m; j++) {
     const t = j / m
@@ -103,13 +103,14 @@ function fringe(field, crop) {
   return buf
 }
 
-function normalMap(tex) {
-  const {data, width, height} = tex.image
+function normalMap(tex: T.DataTexture): T.DataTexture {
+  const {data, width, height} = tex.image as {data: Uint8Array; width: number; height: number}
   const bytes = new Uint8Array(data.length)
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const offset = (y * width + x) * 4
-      const h = (u, v) => data[4 * (((y + height + v) % height) * width + ((x + width + u) % width))] / 255
+      const h = (u: number, v: number): number =>
+        data[4 * (((y + height + v) % height) * width + ((x + width + u) % width))] / 255
       const nx = (h(-1, 0) - h(1, 0)) * 0.45,
         ny = (h(0, -1) - h(0, 1)) * 0.13
       const k = 1 / Math.hypot(nx, ny, 1)
@@ -126,14 +127,29 @@ function normalMap(tex) {
   return normal
 }
 
-function colourModel(root, mat, edgeMat, clay) {
-  const layers = []
-  let previousMode, previousColor, previousSkin
-  function add(fields, name, edge = false) {
+function colourModel(
+  root: T.Object3D,
+  mat: T.Material,
+  edgeMat: T.Material,
+  clay: T.Material,
+): {
+  add(fields: HairLayerSurface, name: string, edge?: boolean): void
+  update(options: Pick<PortraitOptions, 'skin' | 'hairColor' | 'mode'>): void
+  root: T.Object3D
+} {
+  const layers: {
+    obj: T.Mesh
+    edge: boolean
+    attr: T.BufferAttribute
+    tones: Float32Array
+    fade: number[] | undefined
+  }[] = []
+  let previousMode: string | undefined, previousColor: T.Color | undefined, previousSkin: T.Color | undefined
+  function add(fields: HairLayerSurface, name: string, edge: boolean = false): void {
     const obj = fields.mesh(name, edge ? edgeMat : mat)
     if (edge) obj.renderOrder = 2
     if (fields.wrap) {
-      const n = obj.geometry.attributes.normal
+      const n = obj.geometry.attributes.normal as T.BufferAttribute
       const a = new T.Vector3(),
         b = a.clone()
       for (let i = 0; i < fields.wrap; i++) {
@@ -143,13 +159,13 @@ function colourModel(root, mat, edgeMat, clay) {
         n.setXYZ(j, a.x, a.y, a.z)
       }
     }
-    const attr = obj.geometry.attributes.color
+    const attr = obj.geometry.attributes.color as T.BufferAttribute
     const tones = new Float32Array(attr.count)
     for (let i = 0; i < tones.length; i++) tones[i] = attr.getX(i)
     layers.push({obj, edge, attr, tones, fade: fields.fade})
     root.add(obj)
   }
-  function update({skin, hairColor, mode}) {
+  function update({skin, hairColor, mode}: Pick<PortraitOptions, 'skin' | 'hairColor' | 'mode'>): void {
     const dirty = !previousColor?.equals(hairColor) || !previousSkin?.equals(skin) || previousMode !== mode
     if (!dirty) return
     const c = hairColor.toArray(),
@@ -180,7 +196,10 @@ function colourModel(root, mat, edgeMat, clay) {
   return {add, update, root}
 }
 
-export function hair(data, parent) {
+export function hair(
+  data: PortraitSource,
+  parent: T.Object3D,
+): {update(options: PortraitOptions): void; dispose(): void} {
   const radius = scalpRadius(data),
     tex = silk(),
     normal = normalMap(tex)
@@ -207,12 +226,12 @@ export function hair(data, parent) {
     roughness: 0.87,
   })
   edgeMat.name = 'Fine hairline'
-  const choices = {}
+  const choices: Record<string, ReturnType<typeof colourModel>> = {}
   const group = new T.Group()
   group.name = 'Hair'
   parent.add(group)
-  let style
-  function make(name) {
+  let style: string | undefined
+  function make(name: string): ReturnType<typeof colourModel> {
     const crop = name === 'crop',
       field = chart(radius, crop)
     const root = new T.Group()
@@ -227,7 +246,7 @@ export function hair(data, parent) {
     return model
   }
   return {
-    update(options) {
+    update(options: PortraitOptions): void {
       const {hair, hairColor} = options
       if (style !== hair) {
         group.clear()
@@ -244,7 +263,7 @@ export function hair(data, parent) {
     },
     dispose() {
       group.clear()
-      for (const model of Object.values(choices)) model.root.traverse(o => o.geometry?.dispose())
+      for (const model of Object.values(choices)) model.root.traverse(o => (o as T.Mesh).geometry?.dispose())
       tex.dispose()
       normal.dispose()
       mat.dispose()

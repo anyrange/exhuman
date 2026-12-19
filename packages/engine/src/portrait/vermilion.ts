@@ -1,12 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 // Shape, pigment, cosmetic coverage and specular response are deliberately
 // independent. Rest-space distances travel with the skin through smiles.
 import * as T from 'three'
 import {lipMapHeight, lipMapWidth, unpackLipMap} from '../lips/map.ts'
 import {lipBounds} from './pigment.ts'
 import {bell, smooth} from './surface.ts'
+import type {FeatureBody} from '../types/B08.ts'
 
-export function lipField(body) {
+export function lipField(body: Pick<FeatureBody, 'anchor' | 'engine'>): T.BufferAttribute {
   const a = body.anchor,
     values = new Float32Array(a.length)
   for (let i = 0; i < values.length; i += 3) {
@@ -29,7 +29,7 @@ export function lipField(body) {
   return new T.BufferAttribute(values, 3)
 }
 
-export async function loadLipRelief() {
+export async function loadLipRelief(): Promise<T.DataTexture> {
   const response = await fetch((import.meta.env?.BASE_URL || './') + 'portrait/lip-scan/height.r8')
   if (response.status === 404) {
     // A neutral height field leaves the lips smooth when no scan was installed.
@@ -40,7 +40,7 @@ export async function loadLipRelief() {
   return lipTexture(bytes, T.RedFormat, 'Vermilion relief · Infinite Scan')
 }
 
-function lipTexture(bytes, format, name) {
+function lipTexture(bytes: Uint8Array, format: T.PixelFormat, name: string): T.DataTexture {
   const tex = new T.DataTexture(bytes, lipMapWidth, lipMapHeight, format)
   tex.name = name
   tex.magFilter = T.LinearFilter
@@ -53,10 +53,14 @@ function lipTexture(bytes, format, name) {
 
 // A material owns its sampler, including in Compare. The personalized
 // texture replaces the R8 scan on the same unit, keeping the WebGL budget.
-export function lipTextures(scan) {
+export function lipTextures(scan: T.DataTexture): {
+  uniform: {value: T.DataTexture}
+  update(value: string | null | undefined): void
+  dispose(): void
+} {
   const uniform = {value: scan}
-  let stamp
-  function update(value) {
+  let stamp: string | null | undefined
+  function update(value: string | null | undefined): void {
     if (stamp === value) return
     let next = scan
     if (value != null) {

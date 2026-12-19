@@ -1,6 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import * as T from 'three'
 import {TAU, PI, min, max, abs, lerp, sin, cos, sqrt, sat, bell, smooth} from './surface.ts'
+import type {HairChart, PortraitSource, ScalpRadius, ScalpSample} from '../types/B08.ts'
 
 const half = PI * 0.5
 const O = new T.Vector3(0, 10, 10)
@@ -8,7 +8,7 @@ const lo = -1.15
 
 // Project just the crown into a tiny spherical distance field. Keeping the
 // first hit avoids inheriting the helix of the ears as a bump in the hair.
-export function scalpRadius({anchor: p, triangles: f}) {
+export function scalpRadius({anchor: p, triangles: f}: Pick<PortraitSource, 'anchor' | 'triangles'>): ScalpRadius {
   const w = 184,
     h = 100
   const r = new Float32Array(w * h)
@@ -82,7 +82,7 @@ export function scalpRadius({anchor: p, triangles: f}) {
 
 // Front widow's peak, temples, short sideburn, ear clearance and nape.
 // The angle around the vertical axis is paired with elevation above the ears.
-const knots = [
+const knots: [degrees: number, elevation: number][] = [
   [0, 0.485],
   [10, 0.512],
   [18, 0.508],
@@ -115,7 +115,7 @@ const knots = [
   [163, -0.883],
   [180, -0.891],
 ]
-export function hairline(a, crop) {
+export function hairline(a: number, crop: boolean): number {
   const u = (abs(a) * 180) / PI
   let i = 0
   while (i < knots.length - 2 && knots[i + 1][0] < u) i++
@@ -141,11 +141,11 @@ export function hairline(a, crop) {
   )
 }
 
-export function chart(radius, crop) {
+export function chart(radius: ScalpRadius, crop: boolean): HairChart {
   const b = crop ? 0.82 : 1.03
   const axis = new T.Vector3(0, sin(b), -cos(b)),
     front = new T.Vector3(0, cos(b), sin(b))
-  function sample(a, latitude, out) {
+  function sample(a: number, latitude: number, out: ScalpSample): ScalpSample {
     const c = cos(latitude),
       x = c * sin(a),
       y = sin(latitude),
