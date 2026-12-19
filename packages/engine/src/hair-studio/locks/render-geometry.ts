@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import * as T from 'three'
 import {N, stride, accentMask} from '../curves.ts'
 import {guideRootLengths, lockRootLengths, packDye} from '../root-pigment.ts'
@@ -6,11 +5,24 @@ import {packLockWidth} from '../guide-width.ts'
 import {localOffset} from './frames.ts'
 import {chordLength} from './support.ts'
 import {fiberSeed} from './view-bins.ts'
+import type {StrandFibers, StudioGroom} from '../../types/B14.ts'
+import type {BuiltCards, LockBake} from '../../types/B15.ts'
+import type {
+  CardDepthSorter,
+  DetailGeometryResult,
+  DetailLayer,
+  DetailOrderBake,
+  DetailOrderFibers,
+  LockContactProbe,
+} from '../../types/B16.ts'
 export {fiberSeed} from './view-bins.ts'
 
 // Deterministic for a settled groom. Sample the outer detail first,
 // but include a stable representative of every lock before filling the rest.
-export function detailOrder({fiberLocks, rig: {frames, parent}}, {ids, inner, out}) {
+export function detailOrder(
+  {fiberLocks, rig: {frames, parent}}: DetailOrderBake,
+  {ids, inner, out}: DetailOrderFibers,
+): Uint16Array {
   const scores = new Float32Array(ids.length)
   const best = new Int32Array(parent.length).fill(-1)
   for (let i = 0; i < ids.length; i++) {
@@ -55,7 +67,7 @@ export function detailOrder({fiberLocks, rig: {frames, parent}}, {ids, inner, ou
 // Pick the most exposed long span once in the settled groom. Weight by
 // distance below the neckline and give the free tip some preference. Keeping
 // this index fixed prevents a correction jumping between spans in motion.
-export function detailSpan(out, id, contact) {
+export function detailSpan(out: Float32Array, id: number, contact?: LockContactProbe | null): number {
   let best = 0,
     end = 0
   for (let j = 1, k = id * stride + 3; j < N; j++, k += 3) {
@@ -70,8 +82,8 @@ export function detailSpan(out, id, contact) {
     // Use the existing rest field only during binding. Ignore small changes
     // and bound the influence of steep or discontinuous garment edges.
     if (contact?.gap && length2 >= chordLength * chordLength) {
-      const start = contact.gap(out[k - 3], out[k - 2], out[k - 1])
-      const finish = contact.gap(out[k], out[k + 1], out[k + 2])
+      const start = (contact.gap as (x: number, y: number, z: number) => number)(out[k - 3], out[k - 2], out[k - 1])
+      const finish = (contact.gap as (x: number, y: number, z: number) => number)(out[k], out[k + 1], out[k + 2])
       score *= Math.max(1, Math.min(3, (start - finish) / 0.004))
     }
     if (score > best) {
@@ -84,7 +96,11 @@ export function detailSpan(out, id, contact) {
 
 // Original centerlines stay at 24 texels per hair. Only during moving
 // contact do we submit an additional row, generated in the vertex shader.
-export function detailGeometry(bake, fibers, contact) {
+export function detailGeometry(
+  bake: Pick<LockBake, 'fiberLocks' | 'rig'>,
+  fibers: StrandFibers,
+  contact?: LockContactProbe | null,
+): DetailGeometryResult {
   const order = detailOrder(bake, fibers),
     n = order.length
   const path = new Float32Array(Math.ceil(n / 4) * 4 * N * 4)
@@ -106,7 +122,7 @@ export function detailGeometry(bake, fibers, contact) {
   const texture = new T.DataTexture(path, N * 4, Math.ceil(n / 4), T.RGBAFormat, T.FloatType)
   texture.needsUpdate = true
   const geometry = new T.InstancedBufferGeometry(),
-    indices = []
+    indices: number[] = []
   for (let j = 1; j <= N; j++) {
     const b = 2 * j
     indices.push(b - 2, b - 1, b, b - 1, b + 1, b)
@@ -123,7 +139,7 @@ export function detailGeometry(bake, fibers, contact) {
 
 // Store neighboring samples, including the station index, on each rail.
 // The vertex shader reconstructs the post-contact tangent along that rail.
-export function cardGeometry({cards, rig: {frames}}) {
+export function cardGeometry({cards, rig: {frames}}: Pick<LockBake, 'cards' | 'rig'>): T.BufferGeometry {
   const {positions, indices, uv, lockIds, stations} = cards
   const n = lockIds.length,
     geometry = new T.BufferGeometry()
@@ -175,7 +191,12 @@ export function cardGeometry({cards, rig: {frames}}) {
   return geometry
 }
 
-export function dyeBindings(bake, fibers, card, details) {
+export function dyeBindings(
+  bake: Pick<LockBake, 'fiberLocks' | 'rig' | 'cards'>,
+  fibers: StrandFibers,
+  card: T.BufferGeometry,
+  details: DetailLayer,
+): (s: StudioGroom) => void {
   // A single guide can contribute to several locks. Average the painted
   // weights for the coverage layer and keep exact IDs on the detail layer.
   const {
@@ -186,17 +207,17 @@ export function dyeBindings(bake, fibers, card, details) {
   const counts = new Uint32Array(parent.length),
     sum = new Float32Array(parent.length)
   for (const id of fiberLocks) counts[id]++
-  let previous = null,
-    previousRoots,
-    previousWidths
-  return s => {
+  let previous: Float32Array | null = null,
+    previousRoots: Float32Array | null | undefined,
+    previousWidths: number[] | undefined
+  return (s: StudioGroom) => {
     // Width affects the individual fine hairs. The coverage cards and
     // shadow mesh keep their independent fill, just like global width.
     const widths = s.guideWidths
-    if (widths ? !previousWidths || widths.some((v, i) => v !== previousWidths[i]) : previousWidths) {
+    if (widths ? !previousWidths || widths.some((v, i) => v !== previousWidths![i]) : previousWidths) {
       const map = details.maps?.fiberInfo,
-        binding = map ?? details.geometry.attributes.detail
-      const data = map ? map.image.data : binding.array
+        binding = map ?? (details.geometry.attributes.detail as T.BufferAttribute)
+      const data = (map ? map.image.data : (binding as T.BufferAttribute).array) as Float32Array
       for (let i = 0; i < (details.order?.length ?? fiberLocks.length); i++) {
         const id = details.order?.[i] ?? i
         data[i * (map ? 4 : 2)] = packLockWidth(fiberLocks[id], widths?.[fibers.ids[id]])
@@ -204,32 +225,32 @@ export function dyeBindings(bake, fibers, card, details) {
       binding.needsUpdate = true
       previousWidths = widths?.slice()
     }
-    const weights = accentMask(s),
-      roots = guideRootLengths(s)
-    const sameRoots = roots ? previousRoots && roots.every((v, i) => previousRoots[i] === v) : !previousRoots
-    if (sameRoots && previous && weights.every((v, i) => previous[i] === v)) return
+    const weights: Float32Array = accentMask(s),
+      roots: Float32Array | null | undefined = guideRootLengths(s)
+    const sameRoots = roots ? previousRoots && roots.every((v, i) => previousRoots![i] === v) : !previousRoots
+    if (sameRoots && previous && weights.every((v, i) => previous![i] === v)) return
     previous = weights
     previousRoots = roots
     sum.fill(0)
-    const lengths = lockRootLengths(bake, fibers, roots)
+    const lengths: ArrayLike<number> | null | undefined = lockRootLengths(bake, fibers, roots)
     for (let i = 0; i < fiberLocks.length; i++) sum[fiberLocks[i]] += weights[fibers.ids[i]]
     for (let i = 0; i < sum.length; i++) sum[i] = packDye(sum[i] / (counts[i] || 1), lengths?.[i])
-    const a = card.attributes.dyeWeight,
-      b = details.geometry.attributes.dyeWeight
-    for (let i = 0; i < a.count; i++) a.array[i] = sum[lockIds[i]]
+    const a = card.attributes.dyeWeight as T.BufferAttribute,
+      b = details.geometry.attributes.dyeWeight as T.BufferAttribute
+    for (let i = 0; i < a.count; i++) (a.array as Float32Array)[i] = sum[lockIds[i]]
     a.needsUpdate = true
     const fine = roots ? weights.map((w, i) => packDye(w, roots[i])) : weights
     if (details.updateDye) return details.updateDye(fine)
-    for (let i = 0; i < b.count; i++) b.array[i] = fine[fibers.ids[details.order[i]]]
+    for (let i = 0; i < b.count; i++) (b.array as Float32Array)[i] = fine[fibers.ids[details.order![i]]]
     b.needsUpdate = true
   }
 }
 
 // Only reorder the index stream when the camera or deformation changes
 // relative depths. The coverage core, shadow and fringe share one geometry.
-export function depthOrder(cards, geometry) {
+export function depthOrder(cards: BuiltCards, geometry: T.BufferGeometry): CardDepthSorter {
   const groups = cards.cards,
-    index = geometry.index
+    index = geometry.index!
   const order = Uint32Array.from(groups, (_, i) => i),
     last = order.slice()
   const depths = new Float32Array(groups.length)
@@ -250,7 +271,7 @@ export function depthOrder(cards, geometry) {
     let offset = 0
     for (let i = 0; i < groups.length; i++) {
       const {indexStart, indexCount} = groups[order[i]]
-      for (let k = 0; k < indexCount; k++) index.array[offset++] = cards.indices[indexStart + k]
+      for (let k = 0; k < indexCount; k++) (index.array as Uint32Array)[offset++] = cards.indices[indexStart + k]
     }
     last.set(order)
     index.needsUpdate = true

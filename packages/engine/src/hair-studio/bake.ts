@@ -309,7 +309,7 @@ export async function bake(
     const src = {...view.fibers, ...lockInput(studio.base!, studio.styled!, view.fibers)}
     onProgress?.('Packing locks and textures')
     return save(
-      (await runtimeZip(files, locks, src, {signal, scalp: studio.scalp})) as Uint8Array,
+      await runtimeZip(files, locks as LockBake, src, {signal, scalp: studio.scalp}),
       '-live.zip',
       'application/zip',
     )

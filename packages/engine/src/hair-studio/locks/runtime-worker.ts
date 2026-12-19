@@ -1,10 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import {strFromU8, strToU8, zipSync} from 'fflate'
 import {N, stride, accentMask} from '../curves.ts'
 import {guideRootLengths, rootMaterial, rootPigmentGLSL} from '../root-pigment.ts'
 import {detailOrder} from './render-geometry.ts'
 import {hairGLSL} from './optics.ts'
 import {scalpOrigin} from '../scalp-field.ts'
+import type {LockExposure} from '../../types/B15.ts'
+import type {RuntimeArrayMeta, RuntimeExposureMeta, RuntimeZipInput} from '../../types/B16.ts'
+
+declare const WorkerGlobalScope: (abstract new () => object) | undefined
 
 // Inverse bind is evaluated once at load. Keeping it implicit avoids a
 // duplicate 5.76 MB of floating point offsets on a 20k-fiber groom.
@@ -19,10 +22,17 @@ vec3 lockPoint(vec3 offset, vec3 movedCenter, mat3 movedFrame){
   return movedCenter+movedFrame*offset;
 }
 `
-const types = {f32: Float32Array, u32: Uint32Array, i32: Int32Array, u16: Uint16Array, u8: Uint8Array, i8: Int8Array}
-const bytes = v => new Uint8Array(v.buffer, v.byteOffset, v.byteLength)
+const types = {
+  f32: Float32Array,
+  u32: Uint32Array,
+  i32: Int32Array,
+  u16: Uint16Array,
+  u8: Uint8Array,
+  i8: Int8Array,
+} as const
+const bytes = (v: ArrayBufferView): Uint8Array => new Uint8Array(v.buffer, v.byteOffset, v.byteLength)
 
-function matches(file, source) {
+function matches(file: Uint8Array | undefined, source: ArrayBufferView): boolean {
   if (file?.byteLength !== source.byteLength) return false
   if (file.buffer === source.buffer && file.byteOffset === source.byteOffset) return true
   const view = bytes(source)
@@ -31,7 +41,11 @@ function matches(file, source) {
 }
 
 // View masks use the full dense index space, independent of detailOrder.
-function addExposure(add, exposure, count) {
+function addExposure(
+  add: (name: string, array: unknown, type: RuntimeArrayMeta['type'], ...shape: number[]) => string,
+  exposure: LockExposure | null | undefined,
+  count: number,
+): RuntimeExposureMeta | undefined {
   if (exposure == null) return
   const {resolution, blockSize, blocksPerFiber, directions, masks} = exposure
   if (resolution !== 4 || blockSize !== 4 || blocksPerFiber !== Math.ceil((N - 1) / blockSize))
@@ -61,7 +75,7 @@ function addExposure(add, exposure, count) {
   }
 }
 
-export function buildRuntimeZip({files, bake, fibers, scalp}) {
+export function buildRuntimeZip({files, bake, fibers, scalp}: RuntimeZipInput): Uint8Array {
   if (bytes(Uint16Array.of(1))[0] !== 1) throw Error('Runtime export requires a little-endian host')
   const {rig, fiberLocks, optics, cards, seams, representatives} = bake
   const {parent, parentCount, parentRepresentatives, frames} = rig
@@ -70,13 +84,13 @@ export function buildRuntimeZip({files, bake, fibers, scalp}) {
     count = ids.length,
     vertices = cards.lockIds.length,
     triangles = cards.indices.length / 3
-  const result = {...files},
-    arrays = {}
+  const result: Record<string, Uint8Array> = {...files},
+    arrays: Record<string, RuntimeArrayMeta> = {}
   for (const key of Object.keys(files)) {
     if (key.startsWith('locks/') || !(files[key] instanceof Uint8Array)) throw Error('Invalid Runtime file ' + key)
   }
   const recipe = JSON.parse(strFromU8(files['style.json']))
-  const guides = files['hold.f32']?.byteLength / 4
+  const guides = files['hold.f32']?.byteLength! / 4
   if (
     !recipe.groom ||
     recipe.samples !== N ||
@@ -99,7 +113,7 @@ export function buildRuntimeZip({files, bake, fibers, scalp}) {
 
   // Every payload is a packed, zero-offset view in its own archive member.
   // Never include prefix/suffix bytes from the owning buffer.
-  function add(name, array, type, ...shape) {
+  function add(name: string, array: unknown, type: RuntimeArrayMeta['type'], ...shape: number[]): string {
     if (!(array instanceof types[type]) || array.length !== shape.reduce((a, b) => a * b, 1))
       throw Error('Invalid Runtime array ' + name)
     const file = 'locks/' + name.replaceAll('.', '/') + '.' + type
@@ -132,7 +146,7 @@ export function buildRuntimeZip({files, bake, fibers, scalp}) {
   add('guideDye', accentMask(recipe.groom).subarray(0, guides), 'f32', guides)
   const roots = guideRootLengths(recipe.groom)
   if (roots) add('guideRootLengths', roots.subarray(0, guides), 'f32', guides)
-  const widths = recipe.groom.guideWidths
+  const widths = recipe.groom.guideWidths as number[] | undefined
   if (widths?.some(v => v !== 100))
     add(
       'guideWidths',
@@ -232,12 +246,14 @@ export function buildRuntimeZip({files, bake, fibers, scalp}) {
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
-  self.onmessage = ({data}) => {
+  self.onmessage = ({data}: MessageEvent<RuntimeZipInput>) => {
     try {
       const bytes = buildRuntimeZip(data)
-      self.postMessage({bytes}, [bytes.buffer])
+      ;(self as unknown as {postMessage(message: unknown, transfer?: Transferable[]): void}).postMessage({bytes}, [
+        bytes.buffer,
+      ])
     } catch (error) {
-      self.postMessage({error: error.message || 'Could not package runtime hair'})
+      self.postMessage({error: (error as Error).message || 'Could not package runtime hair'})
     }
   }
 }
