@@ -40,12 +40,12 @@ export function readViewpoint(view: ViewpointInput | null | undefined): Viewpoin
   const point = (a: unknown): a is Vec3 =>
     Array.isArray(a) && a.length === 3 && [0, 1, 2].every(i => Number.isFinite(a[i]) && Math.abs(a[i]) < 10000)
   if (!point(view?.position) || !point(view?.target)) return null
-  const {position, target, crop, side, up, depth, gate} = view!
-  const axis = new T.Vector3().fromArray(position!).sub(new T.Vector3().fromArray(target!))
+  const {position, target, crop, side, up, depth, gate} = view
+  const axis = new T.Vector3().fromArray(position).sub(new T.Vector3().fromArray(target))
   if (axis.length() < 1e-5) return null
   const saved: Viewpoint = {
-    position: [...position!],
-    target: [...target!],
+    position: [...position],
+    target: [...target],
     crop: Object.hasOwn(crops, crop!) ? crop! : 'full',
     side: ['left', 'both', 'right'].includes(side!) ? side! : 'both',
   }

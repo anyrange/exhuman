@@ -251,7 +251,7 @@ function assignImage(state: GarmentMaterialState, key: string, uri: string | nul
   let resource = textures.get(id)
   if (!resource) {
     const image = new Image(),
-      texture = new T.Texture(image as unknown as TexImageSource)
+      texture = new T.Texture(image)
     texture.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace
     texture.wrapS = texture.wrapT = T.RepeatWrapping
     texture.anisotropy = 4
@@ -268,7 +268,7 @@ function assignImage(state: GarmentMaterialState, key: string, uri: string | nul
     image.src = uri
   }
   const apply = (refresh: boolean) => {
-    state.uniforms['g_' + key].value = resource!.texture
+    state.uniforms['g_' + key].value = resource.texture
     state.uniforms['g_' + key + 'Set'].value = true
     if (refresh && state.refresh) refreshMap(binding)
   }

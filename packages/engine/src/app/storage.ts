@@ -548,10 +548,10 @@ export async function cacheClothPreview(
     read.onsuccess = () => {
       const row = read.result
       if (row?.updated !== project!.updated) return
-      const entry = row!.cloth?.find(entry => entry.id === id)
+      const entry = row.cloth?.find(entry => entry.id === id)
       if (!entry || entry.key !== drape.key || !samePose(entry.pose, drape.rotations)) return
       entry.preview = drape
-      projects.put(row, row!.id)
+      projects.put(row, row.id)
     }
     return read
   })

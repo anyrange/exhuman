@@ -186,7 +186,7 @@ export function wrapInertia(cut: {positions: ArrayLike<number>}, s: WrapSheet): 
           pos[i] += h * (speed[i] - moving[i])
         }
       }
-      if (pull) grip(drag!.i, drag!.t, out, h)
+      if (pull) grip(drag.i, drag.t, out, h)
 
       for (const [i, goal] of fixed) grip(i, goal, out, h)
       // Keep the displacement continuous across a loaded crease.

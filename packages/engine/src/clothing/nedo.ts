@@ -79,8 +79,8 @@ export function garmentInput(
         pins.push(id)
         anchors.push({poses, fixed})
       }
-      const panel = pattern.groups[pattern.panelIds?.[group[0]!]!]?.id
-      const p = (item.regions[panel!] ?? item.regions.whole)!.physical
+      const panel = pattern.groups[pattern.panelIds?.[group[0]!]]?.id
+      const p = (item.regions[panel!] ?? item.regions.whole).physical
       const hem = hemCoverage(pattern, group[0])
       fabric.push(
         p.weight * (1 + hem),

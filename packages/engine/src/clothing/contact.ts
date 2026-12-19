@@ -94,7 +94,7 @@ export function garmentContacts(
     const region = contactRegion(item),
       leg = region === 'band'
     const waist = region === 'belt' || item.type === 'skirt'
-    const {fit, contact} = options(item)!
+    const {fit, contact} = options(item)
     const {width, bulge, recovery} = contact
     const {height = 54, tilt = 0} = (fit ?? {}) as {height?: number; tilt?: number}
     const offset = (item.regions.whole?.fit?.offset as number | undefined) ?? 0

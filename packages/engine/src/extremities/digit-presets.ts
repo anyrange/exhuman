@@ -78,7 +78,7 @@ export function digitIdentities(
     const read = (key: 'left' | 'right') => captureSide(state.digits, key, detail[key] ?? null)
     // Signed digit controls use mirrored joint-local frames. A single side
     // transfers to either limb without negating its angles.
-    const left = read(first!)
+    const left = read(first)
     return {version: 1, left, right: second ? read(second) : structuredClone(left)}
   }
 
@@ -126,7 +126,7 @@ export function digitIdentities(
       if (feet) local.relax = relax
       if (detail) {
         state.look[detailKey] ??= {}
-        state.look[detailKey]![key] = detail
+        state.look[detailKey][key] = detail
       } else if (state.look[detailKey]) {
         delete state.look[detailKey][key]
         if (!Object.keys(state.look[detailKey]).length) delete state.look[detailKey]

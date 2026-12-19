@@ -220,6 +220,6 @@ export function applyTransformEdit(
   h.regionEdits = {...before.regionEdits}
   for (const name of before.symmetry ? [mark.id, mark.mirror] : [mark.id]) {
     const p = state[named(db, name)]
-    h.regionEdits![name] = [p.scale, ...p.translation, ...p.quaternion.toArray()]
+    h.regionEdits[name] = [p.scale, ...p.translation, ...p.quaternion.toArray()]
   }
 }

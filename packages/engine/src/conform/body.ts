@@ -79,7 +79,7 @@ export async function bakeBody(
   current: Omit<NeutralFrame, 's'>,
   options: ConformOptions = {},
 ) {
-  const state = project('neutral') as unknown as EditorState
+  const state = project('neutral')
   state.name = name
   state.pose = 'a'
   state.parametric = true

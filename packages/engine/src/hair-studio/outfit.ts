@@ -120,7 +120,7 @@ export function fittedOutfit(
     }
     if (frame && ctx.s.look?.clothing === false && worn().some(item => fitted(item.id))) {
       read(frame)
-      for (const fit of saved?.fits ?? []) result.set(fit.id!, fit)
+      for (const fit of saved?.fits ?? []) result.set(fit.id, fit)
     }
     return [...result.values()]
   }

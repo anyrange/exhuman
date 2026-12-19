@@ -113,7 +113,7 @@ export function animateIdentity(
           channels[k + 8],
         ]
         if (angles.some(n => Math.abs(n) > 1e-8)) project.angles[name] = angles as Vec3
-        if (offset.some(n => Math.abs(n) > 1e-10)) project.poseOffsets![name] = offset
+        if (offset.some(n => Math.abs(n) > 1e-10)) project.poseOffsets[name] = offset
       }
       if (!seated)
         for (const c of digitControls)

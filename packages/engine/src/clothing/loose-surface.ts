@@ -126,7 +126,7 @@ export function displayMesh(cloth: LooseCloth, pattern: PatternLayout): LooseSur
     if (!cached) cached = layerTree(shell)
     else if (dirty) cached.refit()
     dirty = false
-    return cached!
+    return cached
   }
   function sync(tree?: ContactTree | null, layers: LooseCloth[] = []) {
     dirty = true

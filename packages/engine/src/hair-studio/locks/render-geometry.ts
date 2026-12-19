@@ -241,7 +241,7 @@ export function dyeBindings(
     a.needsUpdate = true
     const fine = roots ? weights.map((w, i) => packDye(w, roots[i])) : weights
     if (details.updateDye) return details.updateDye(fine)
-    for (let i = 0; i < b.count; i++) (b.array as Float32Array)[i] = fine[fibers.ids[details.order![i]]]
+    for (let i = 0; i < b.count; i++) (b.array as Float32Array)[i] = fine[fibers.ids[details.order[i]]]
     b.needsUpdate = true
   }
 }

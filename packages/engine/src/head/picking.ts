@@ -93,9 +93,9 @@ export async function createPicker(
     if (!head || !positions || positions.length < 3 * HEAD) throw Error('Choose a character with a fitted head.')
     last = undefined
     for (let i = 0; i < 3 * HEAD; i++) points[i] = 100 * positions[i]
-    align(positions, head!.anchor)
+    align(positions, head.anchor)
     for (const [name, start, end] of parts) {
-      const raw = head![name]
+      const raw = head[name]
       if (raw?.length !== 3 * (end - start)) throw Error('Choose a character with a fitted head.')
       for (let i = 0; i < raw.length; i += 3)
         p.fromArray(raw, i)

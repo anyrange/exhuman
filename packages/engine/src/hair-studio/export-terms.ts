@@ -30,7 +30,7 @@ const confirmResearch = createExportNotice(
 const original = new Map<string | undefined, string>(
   (libraryItems as ContentCatalogItem[])
     .filter(item => item.kind === 'hairstyle' && item.strandSha256)
-    .map(item => [item.strandSha256!, item.title]),
+    .map(item => [item.strandSha256, item.title]),
 )
 function sourceTerms(
   groom: Groom | null | undefined,

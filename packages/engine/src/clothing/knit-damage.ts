@@ -339,7 +339,7 @@ function newPattern(
       ? 0.55
       : region === 'heel'
         ? 0.63
-        : 0.68 + 0.32 * smooth(0.088, 0.26, center!.y) + 0.14 * smooth(0.54, 0.8, center!.y)
+        : 0.68 + 0.32 * smooth(0.088, 0.26, center.y) + 0.14 * smooth(0.54, 0.8, center.y)
   const variation = seed / 4294967296
   const width = 0.128 * scale * (0.78 + 0.44 * variation)
   const length = 0.197 * scale * (1.18 - 0.36 * variation)

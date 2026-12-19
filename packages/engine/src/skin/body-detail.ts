@@ -42,7 +42,7 @@ export async function acquireBodyDetail(index = 2): Promise<BodyDetail | null> {
     release() {
       if (released) return
       released = true
-      if (--entry!.owners === 0) {
+      if (--entry.owners === 0) {
         tiles.delete(index)
         texture.dispose()
       }

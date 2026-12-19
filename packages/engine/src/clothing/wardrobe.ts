@@ -166,10 +166,7 @@ function baseRegions(type: string, design?: AccessoryDesign): Record<string, Gar
       Object.entries(regions).map(([id, spec]) => {
         const part = region(spec.name, spec.fabric, {color: spec.color, fit: {...spec.fit}})
         if (spec.physical) Object.assign(part.physical, spec.physical)
-        part.material = normalizeMaterial(
-          spec.material as Parameters<typeof normalizeMaterial>[0],
-          part.material as never,
-        )
+        part.material = normalizeMaterial(spec.material, part.material as never)
         return [id, part]
       }),
     )
@@ -575,7 +572,7 @@ function textureTable() {
     maps: string[] = []
   let size = 0
   function intern(uri: string) {
-    if (indices.has(uri)) return indices.get(uri)!
+    if (indices.has(uri)) return indices.get(uri)
     size += uri.length
     if (uri.length > 1.5e6 || size > maxTextures) throw Error('Garment textures exceed the project budget.')
     const ref = '@map:' + maps.length

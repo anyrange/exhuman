@@ -79,7 +79,7 @@ export function prepareHandle(
     return ray => {
       const point = start && project(ray, normal)
       if (!point) return
-      return {field: 'scale', value: clamp(info.scale + 2 * point.sub(start!).dot(direction), low, high)}
+      return {field: 'scale', value: clamp(info.scale + 2 * point.sub(start).dot(direction), low, high)}
     }
   }
   if (kind === 'r') {

@@ -244,7 +244,7 @@ export function createLoose(
       frame: body.dynamicPreview ? identity!() : frame,
       item,
       layer,
-    }) as unknown as PatternLayout
+    })
     const next = patternSurface(layout, item)
     const view = surface(layout, next, item, refresh)
     draw?.dispose()

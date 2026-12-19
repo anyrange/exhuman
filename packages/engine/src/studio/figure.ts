@@ -122,7 +122,7 @@ export async function createFigure(body: EngineRoot) {
     slotUVs = false
   function syncMapped() {
     const bodyUVs =
-      (surface.uniforms as OverrideUniforms).bodyDetailMap!.value &&
+      (surface.uniforms as OverrideUniforms).bodyDetailMap.value &&
       mesh.material === surface.material &&
       surface.uniforms.clayMode.value === 0
     if (!(bodyUVs || surface.overrides.enabled || surface.makeup.enabled || slotUVs) || body.engine !== 'epic') {

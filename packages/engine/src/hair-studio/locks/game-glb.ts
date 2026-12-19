@@ -565,8 +565,8 @@ export function assembleGameGlb(rig: GameHairRig | null, write: (writer: GameGlb
       node.translation = rest.clone().sub(bones[parent].rest).toArray()
       ;(json.nodes[joints[parent]].children ??= []).push(id)
       for (const [path, values, n] of [
-        ['translation', translations!, 3],
-        ['rotation', rotations!, 4],
+        ['translation', translations, 3],
+        ['rotation', rotations, 4],
       ] as [string, Float32Array, number][]) {
         const sampler = animation.samplers.push({input, output: accessor(values, n), interpolation: 'LINEAR'}) - 1
         animation.channels.push({sampler, target: {node: id, path}})

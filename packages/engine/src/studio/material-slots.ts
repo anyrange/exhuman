@@ -84,10 +84,10 @@ export function checkedInstance(src: MaterialInput): MaterialInstance {
     const fields = ['EyeShell', 'LacrimalFluid'].flatMap(k => graphFields(k, item.source))
     check(fields.length > 0)
     item.graph = {}
-    for (const [key, v] of Object.entries(src.graph!)) {
+    for (const [key, v] of Object.entries(src.graph)) {
       const c = fields.find(x => x.id === key)
       check(c && Number.isFinite(v) && v >= c.min && v <= c.max)
-      item.graph![key] = v
+      item.graph[key] = v
     }
   } else if (['EyeShell', 'LacrimalFluid'].some(k => eyeGraph(k, item.source))) item.graph = {}
   if (src.color != null) {
@@ -96,8 +96,8 @@ export function checkedInstance(src: MaterialInput): MaterialInstance {
   }
   for (const key of ['strength', 'roughness', 'metal', 'specular', 'roughGain', 'specGain'] as const) {
     if (src[key] == null) continue
-    check(key.endsWith('Gain') ? Number.isFinite(src[key]) && src[key]! >= 0 && src[key]! <= 4 : channel(src[key]))
-    item[key] = src[key]!
+    check(key.endsWith('Gain') ? Number.isFinite(src[key]) && src[key] >= 0 && src[key] <= 4 : channel(src[key]))
+    item[key] = src[key]
   }
   item.strength ??= 1
   return item

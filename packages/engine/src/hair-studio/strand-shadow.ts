@@ -318,8 +318,8 @@ export function createStrandShadows(
     let inactive = ''
     if (textureLimit <= 16 && source.defines?.JEWELRY_SLOTS) {
       if (source !== surface?.material) return source
-      if (!surface!.uniforms.customBlend.value) inactive = 'layers'
-      else if (!surface!.uniforms.makeupOn.value) inactive = 'makeup'
+      if (!surface.uniforms.customBlend.value) inactive = 'layers'
+      else if (!surface.uniforms.makeupOn.value) inactive = 'makeup'
       else return source
     }
     let entry = receivers.get(source)
