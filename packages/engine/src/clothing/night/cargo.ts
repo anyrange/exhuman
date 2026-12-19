@@ -1,11 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B17)
+import type {Vector3} from 'three'
+import type {
+  CargoFit,
+  CargoPatch,
+  GridPanel,
+  GridSample,
+  NightBody,
+  NightBuilder,
+  NightCut,
+  NightFrame,
+  NightItem,
+} from '../../types/B17.ts'
 import {nickel} from './hipChain-hardware.ts'
 import {cargoPockets} from './cargo-pockets.ts'
 import {grid, bell, smooth, mix} from '../sand-finish.ts'
 import {cargoWaist, trouserBreak, poseSide} from './cargo-waist.ts'
 
 const {PI, sin, cos, abs, min, max} = Math
-const denim = (name, color) => ({
+const denim = (name: string, color: string) => ({
   name,
   fabric: 'denim',
   color,
@@ -23,20 +34,21 @@ export const regions = {
 
 export {finish} from './cargo-denim.ts'
 
-export function cut(b, body, frame, item) {
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const waist = cargoWaist(b, body, frame),
     {rise} = waist
-  const {ease, length} = item.regions.whole.fit
+  const {ease, length} = item.regions.whole.fit as unknown as CargoFit
   const {point, hem} = waist.legs(max(-8, min(36, ease)), min(108, max(62, length)))
   for (const sign of [-1, 1]) {
-    const P = (u, h, w = 0) => point(sign, u, h, w)
-    const W = (u, d, w) => waist(sign * u * PI * 0.5, d, w)
-    const H = (u, d) => rise(u * PI * 0.5, d)
-    const section = (name, n, m, sample) => grid(b, name, n, m, sample, sign === 1)
+    const P = (u: number, h: number, w = 0): Vector3 => point(sign, u, h, w)
+    const W = (u: number, d: number, w: number): Vector3 => waist(sign * u * PI * 0.5, d, w)
+    const H = (u: number, d: number): number => rise(u * PI * 0.5, d)
+    const section = (name: string, n: number, m: number, sample: GridSample): GridPanel =>
+      grid(b, name, n, m, sample, sign === 1) as unknown as GridPanel
     // Four quarters join at a common central rise until the fork, then each
     // front is joined to its own back at the inseam. Increase sampling over
     // the ankle to resolve the narrower stacked folds.
-    const row = (u, v) =>
+    const row = (u: number, v: number): number =>
       v < 40
         ? mix(H(u, -25), 361, v / 40)
         : v < 106
@@ -77,12 +89,18 @@ export function cut(b, body, frame, item) {
 
     // A narrow round, returned edge. Thread is separate so it takes dye
     // independently of the abraded denim.
-    function welt(n, curve, width = 3, base = 1, thread = true) {
+    function welt(
+      n: number,
+      curve: (u: number, q: number, l: number) => Vector3,
+      width = 3,
+      base = 1,
+      thread = true,
+    ): void {
       const seam = section('seams', n, 4, (x, y) => curve(x, (y - 0.5) * width, base - 0.38 + 1.32 * sin(PI * y)))
       for (const j of [0, 4]) for (const v of seam[j]) b.occlusion[v.id] = 0.68
       if (thread) section('stitches', n, 1, (x, y) => curve(x, (y - 0.5) * 0.72, base + 1.14))
     }
-    function button(patch, x, y, r, offset) {
+    function button(patch: CargoPatch, x: number, y: number, r: number, offset: number): void {
       const center = patch(x, y, offset)
       const normal = patch(x, y, offset + 1)
         .sub(center)
@@ -104,7 +122,7 @@ export function cut(b, body, frame, item) {
         [0.26, 0.04, 0.97],
         [0.01, 0.04, 0.99],
       ]
-      const head = grid(b, 'hardware', 14, profile.length - 1, (u, v, i, j) => {
+      const head = grid(b, 'hardware', 14, profile.length - 1, (u: number, v: number, i: number, j: number) => {
         const [size, h] = profile[j],
           t = u * PI * 2
         return center
@@ -112,7 +130,7 @@ export function cut(b, body, frame, item) {
           .addScaledVector(normal, h * r)
           .addScaledVector(a, r * size * cos(t))
           .addScaledVector(c, r * size * sin(t))
-      })
+      }) as unknown as GridPanel
       for (const [j, row] of head.entries()) for (const v of row) b.occlusion[v.id] = profile[j][2]
     }
     // Waist facing, roll and double topstitch at the lower edge.
@@ -123,7 +141,7 @@ export function cut(b, body, frame, item) {
       // channel. Return the folded edges along the belt to avoid a gap
       // through the loop when looking tangentially across the hips.
       const front = angle < 1
-      const loop = (x, v, w = 0) => {
+      const loop = (x: number, v: number, w = 0): Vector3 => {
         const d = -27 + 59 * v
         const free = smooth((d + 27) / 7) * smooth((30 - d) / 10)
         const lift = front ? 8.28 + 1.33 * sin(x * PI) : 6.32 + 0.41 * sin(x * PI)
@@ -140,8 +158,8 @@ export function cut(b, body, frame, item) {
       }
     }
     // Slanted hip opening, inset coin pocket and riveted ends.
-    const opening = x => 0.308 + 0.665 * x
-    const lip = x => H(opening(x), 24 + 66 * Math.pow(sin(PI * x * 0.51), 0.6) - 8 * x)
+    const opening = (x: number) => 0.308 + 0.665 * x
+    const lip = (x: number) => H(opening(x), 24 + 66 * Math.pow(sin(PI * x * 0.51), 0.6) - 8 * x)
     const inset = section('pockets', 30, 7, (x, v) => P(opening(x), mix(H(opening(x), 22), lip(x), v), 0.84))
     for (const [j, line] of inset.entries())
       for (const v of line) {
@@ -149,11 +167,11 @@ export function cut(b, body, frame, item) {
         b.uv[2 * v.id + 1] = j * 0.006
         b.occlusion[v.id] = 0.97 * bell((j - 6) / 2.75)
       }
-    const roll = (x, q, l) => P(opening(x), lip(x) + q, l + 6.45 * sin(x * PI))
+    const roll = (x: number, q: number, l: number) => P(opening(x), lip(x) + q, l + 6.45 * sin(x * PI))
     section('seams', 32, 6, (u, v) => roll(u, 7 * v - 2, 1.5 + 0.81 * sin(v * PI)))
     for (const d of [0, 5.3]) welt(32, (x, q, w) => roll(x, q + d, w), 4, 2.2)
     for (const x of [0.023, 0.963]) button(P, opening(x), lip(x) + 1, 0.0043, 4.4)
-    const coin = (x, v, l = 0) => {
+    const coin = (x: number, v: number, l = 0): Vector3 => {
       const u = 0.51 + 0.338 * x + 0.053 * v
       return P(
         u,
@@ -175,7 +193,7 @@ export function cut(b, body, frame, item) {
     // The rolled left lip stands off the zipper bed, then draws in at
     // the bar tack. Keep both layers thin underneath the removable belt.
     if (sign > 0) {
-      const fly = (x, v, l = 0) => {
+      const fly = (x: number, v: number, l = 0): Vector3 => {
         const u = 0.126 * x * (1 - 0.95 * smooth((v - 0.68) / 0.32))
         const free = smooth(v / 0.13) * smooth((1 - v) / 0.16)
         return P(u, 174 + 151 * v, l + 1.12 + free * (2.32 * sin(PI * x) + 1.23 * sin(22 * v + 4 * x)))
@@ -193,7 +211,7 @@ export function cut(b, body, frame, item) {
     }
     welt(32, (x, q, w) => P(1 + x, 134 + q + 27 * x, w), 4.5, 1.38)
     welt(32, (x, q, w) => P(1 + x, 140 + q + 27 * x, w), 3, 1.05)
-    const back = (x, v, w = 0) =>
+    const back = (x: number, v: number, w = 0): Vector3 =>
       P(
         1.16 + 0.64 * x + 0.057 * v,
         167 + 8 * x + v * (151 - 29 * abs(2 * x - 1)),
@@ -232,7 +250,7 @@ export function cut(b, body, frame, item) {
     for (const [j, line] of turn.entries()) for (const v of line) b.occlusion[v.id] = 0.38 + 0.14 * j
     welt(38, (v, q, l) => P(1.988 + 0.004 * q, 158 + 192 * v, l), 4.8, 1.1)
     if (sign > 0) {
-      const closure = (x, v, l = 0) => {
+      const closure = (x: number, v: number, l = 0): Vector3 => {
         const w = smooth(v / 0.07) * smooth((1 - v) / 0.21)
         const u = 0.002 + 0.068 * (x - 0.19) * (0.075 + 0.925 * w) + 0.003 * sin(7 * v)
         const tuck = 0.77 * sin(21 * v + 4 * x) + 1.13 * bell((v - 0.36) / 0.08)
@@ -261,11 +279,17 @@ export function cut(b, body, frame, item) {
 // Wide cuffs approach the midline, where a nearest-body lattice may pick
 // the opposite leg. Follow each leg from its own knee down instead. Blend
 // over the knee and match the boot collar's rotation around the ankle.
-export function pose(cut, ref, frame, body, positions) {
+export function pose(
+  cut: NightCut,
+  ref: NightFrame,
+  frame: NightFrame,
+  body: NightBody,
+  positions: Float32Array,
+): void {
   // Each leg starts with its main panel. The centre plane alone cannot
   // identify the correct side when an unusually wide cuff crosses it.
   const split = cut.regions.indexOf('whole', cut.regions.indexOf('waistband')) * 3
-  for (const side of ['l', 'r']) {
+  for (const side of ['l', 'r'] as const) {
     const start = side === 'l' ? split : 0,
       end = side === 'l' ? positions.length : split
     poseSide(cut, ref, frame, body, positions, side, start, end)

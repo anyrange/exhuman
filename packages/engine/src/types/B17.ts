@@ -185,7 +185,7 @@ export interface CargoFit {
 }
 
 /** Parametric patch evaluator in `cargo.ts` / `cargo-pockets.ts`. */
-export type CargoPatch = (x: number, y: number, lift?: number) => Vector3
+export type CargoPatch = (x: number, y: number, lift: number) => Vector3
 
 /** Arguments passed from `cargo.ts` to `cargoPockets`. */
 export interface CargoPocketsArgs {
