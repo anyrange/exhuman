@@ -49,7 +49,6 @@ export async function previewCloth(
     for (const [i, {cloth, display, slots, pattern}] of parts.entries()) {
       const slot = slots[s.id!]
       read(i, k, cloth.positions)
-      // @ts-expect-error clothing/loose.ts (B23) is untyped: measurePattern's third parameter has no default
       measurePattern(cloth, pattern.positions)
       display.sync(tree, layers)
       layers.push(cloth)

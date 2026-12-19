@@ -24,7 +24,7 @@ export async function writeDNA(
 
 export async function writeRecords(
   ctx: CreatorFilesHost,
-  kinds: Array<'face' | 'body'>,
+  kinds?: Array<'face' | 'body'>,
 ): Promise<{body?: Uint8Array; face?: Uint8Array}> {
   const {creatorFiles} = await import('../state/index.ts')
   return creatorFiles(ctx, kinds)

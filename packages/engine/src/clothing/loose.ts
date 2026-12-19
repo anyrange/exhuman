@@ -77,7 +77,7 @@ export function patternSurface(layout: PatternLayout, item: GarmentItem): LooseC
 export function measurePattern(
   cloth: Pick<LooseCloth, 'positions' | 'indices' | 'strain' | 'contact'>,
   rest: ArrayLike<number>,
-  tree: ContactTree | null | undefined,
+  tree?: ContactTree | null,
 ): void {
   const {positions: p, indices: t, strain, contact} = cloth
   strain.fill(0)
