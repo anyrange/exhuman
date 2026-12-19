@@ -92,7 +92,7 @@ const surface = /* glsl */ `
   }
 `
 
-export function finish(material: MeshStandardMaterial, region: string) {
+export function finish(material: MeshStandardMaterial, region: string): void {
   if (region === 'hardware') return
   const compile = material.onBeforeCompile,
     cache = material.customProgramCacheKey

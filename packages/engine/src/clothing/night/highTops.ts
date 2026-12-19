@@ -97,7 +97,7 @@ function makePattern(): HighTopPattern {
 
 // Fit in the ground plane along the wearer's own foot direction. Keep the
 // undersole level even if the ball joint is higher than the toes.
-export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem) {
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const {positions, uv, indices, regions, occlusion, bow} = (pattern ??= makePattern())
   for (const sign of [1, -1]) {
     const joint = (name: string) =>
@@ -762,7 +762,7 @@ const cotton = /* glsl */ `
   if(!g_normalMapSet&&!g_weaveNormalMapSet)
     normal=clothUnit(yarnBasis*vec3((slope+vec2(.19,-.11)*thread)*g_normalStrength,1.));
 `
-export function finish(material: MeshStandardMaterial, region: string) {
+export function finish(material: MeshStandardMaterial, region: string): void {
   if (!Object.hasOwn(piece, region)) return
   const compile = material.onBeforeCompile,
     cache = material.customProgramCacheKey

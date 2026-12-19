@@ -42,7 +42,7 @@ const width = 44,
   neck = 17,
   under = 58,
   top = under + armhole
-export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem) {
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const joint = (name: string) => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)
   const mm = (joint('neck_01').y - b.waist) / 329
   const crown = shoulderHeight(body, frame, b.waist, mm) + 21
@@ -776,7 +776,13 @@ function hoodHalf(
 // When both thighs close against the abdomen the front welt rides up over
 // the waistband. Ease the doubled edge out toward the lap and blend through
 // the pouch so the trim follows the same curve as the cloth beneath it.
-export function pose(cut: NightCut, ref: NightFrame, frame: NightFrame, body: NightBody, positions: Float32Array) {
+export function pose(
+  cut: NightCut,
+  ref: NightFrame,
+  frame: NightFrame,
+  body: NightBody,
+  positions: Float32Array,
+): void {
   const joint = (name: string, model = frame) =>
     new Vector3().fromArray(model.joints, 3 * body.jointNames.indexOf(name))
   lowerUnderarm(joint, positions)
