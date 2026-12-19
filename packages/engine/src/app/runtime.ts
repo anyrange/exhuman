@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {starter} from '../content/starter.ts'
 import {dnaKind, readIdentity, fingerprint} from '../epic/identity-files.ts'
 import {prepareEyeSurfaces} from '../portrait/eye-accessories.ts'
@@ -16,24 +15,41 @@ import {loadEpicPresets} from '../presets/epic.ts'
 import {athleticKey, loadAthleticBody} from '../epic/definition.ts'
 import {normalizeProject, getAsset, saveAsset, labelOf, nativeProject} from './storage.ts'
 import {keepFrame} from '../studio/stage.ts'
+import type {EngineRoot, EngineRuntime, EpicEngine, IdentityFile, PresetLibrary} from '../types/engine.ts'
+import type {EpicFrame} from '../types/frame.ts'
+import type {AttachmentRef, BlendLayer, CreatorRoot, EditorState} from '../types/state.ts'
+import type {FaceShape} from '../types/B06.ts'
+import type {KeptFrame} from '../types/B11.ts'
+import type {
+  BlendingHost,
+  BlendPreview,
+  EpicRuntime,
+  RuntimeBlendPlan,
+  RuntimeHost,
+  StageWithImports,
+  StudioWithAsset,
+} from '../types/H1.ts'
 
 const clone = structuredClone
-const slots = ['outer', 'bottom', 'head']
-const creatorSource = (file, s) =>
+const slots = ['outer', 'bottom', 'head'] as const
+const creatorSource = (file: IdentityFile | null | undefined, s: EditorState) =>
   s.engine === 'epic' &&
   (file?.kind === 'preset' ||
     file?.kind === 'archive' ||
     file?.kind === 'blend' ||
     s.attachments?.body?.format === 'creator-body' ||
     s.layers?.length > 0)
-const adapt = (body, file) => (file ? {...body, evaluate: file.evaluate} : body)
-const engineData = {}
-export async function engineFor(key, progress) {
+const adapt = (body: EngineRoot, file: IdentityFile | null | undefined): EngineRoot =>
+  file ? ({...body, evaluate: file.evaluate} as EpicEngine) : body
+const engineData: Record<string, Promise<EngineRuntime>> = {}
+export async function engineFor(key: string, progress?: (fraction: number) => unknown): Promise<EngineRuntime> {
   if (!engineData[key])
     engineData[key] = (async () => {
       const root = await getEngine(key, progress)
       const [library, athletic] =
-        key === 'epic' ? await Promise.all([loadEpicPresets(root), loadAthleticBody(root)]) : [null, null]
+        key === 'epic'
+          ? await Promise.all([loadEpicPresets(root as EpicEngine), loadAthleticBody(root as EpicEngine)])
+          : [null, null]
       return {root, library, athletic}
     })().catch(e => {
       delete engineData[key]
@@ -41,8 +57,13 @@ export async function engineFor(key, progress) {
     })
   return engineData[key]
 }
-export function stateFor(id, engine, library, prev) {
-  const entry = engine === 'epic' && id?.startsWith('ue:') ? library.get(id) : null
+export function stateFor(
+  id: string,
+  engine: string,
+  library: PresetLibrary | null,
+  prev?: Pick<EditorState, 'pose'>,
+): EditorState {
+  const entry = engine === 'epic' && id?.startsWith('ue:') ? library!.get(id) : null
   if (!entry) {
     const state = project(id, engine)
     const body = starter.bodies.find(b => b.id === state.preset)
@@ -56,45 +77,58 @@ export function stateFor(id, engine, library, prev) {
   return state
 }
 
-function matching(a, b) {
+function matching(a: AttachmentRef | null | undefined, b: AttachmentRef | null | undefined): boolean {
   return a?.id === b?.id && a?.fit === b?.fit
 }
-export function bindRuntime(ctx) {
-  const cache = new Map()
-  async function asset(key, fn) {
-    if (cache.has(key)) return cache.get(key)
+export function bindRuntime(ctx: RuntimeHost): void {
+  const cache = new Map<string, unknown>()
+  async function asset<T>(key: string, fn: () => T | Promise<T>): Promise<T> {
+    if (cache.has(key)) return cache.get(key) as T
     const result = await fn()
-    if (cache.size >= 10) cache.delete(cache.keys().next().value)
+    if (cache.size >= 10) cache.delete(cache.keys().next().value!)
     cache.set(key, result)
     return result
   }
-  async function identity(s, engine) {
+  async function identity(s: EditorState, engine: EngineRuntime): Promise<IdentityFile | null> {
     if (s.engine !== 'epic') return null
     for (const kind of ['face', 'body']) {
       const meta = s.attachments[kind]
       if (!meta) continue
       const identity = await asset(kind + '/' + meta.id, async () =>
-        readIdentity(engine.root, kind, await getAsset(meta.id), meta),
+        readIdentity(
+          engine.root as unknown as CreatorRoot,
+          kind,
+          (await getAsset(meta.id)) as Uint8Array<ArrayBuffer>,
+          meta,
+        ),
       )
       if (kind === 'body') return identity
     }
-    if (s.preset.startsWith('ue:')) return asset(s.preset, () => engine.library.load(s.preset))
+    if (s.preset.startsWith('ue:')) return asset(s.preset, () => engine.library!.load(s.preset))
     return null
   }
   // A fitted design can share its preset ID with an unfitted blend donor.
-  const designKey = (id, raw) => 'base/' + id + (raw ? '/' + JSON.stringify(raw) : '')
-  async function baseFile(id, engine, sourceRaw) {
+  const designKey = (id: string, raw?: number[] | null) => 'base/' + id + (raw ? '/' + JSON.stringify(raw) : '')
+  async function baseFile(id: string, engine: EngineRuntime, sourceRaw?: number[] | null): Promise<IdentityFile> {
     if (id === athleticKey)
       return asset(id, async () => {
         if (!engine.athletic) throw Error('This blend requires the local Athletic body data.')
         const name = 'Athletic'
-        const file = await readIdentity(engine.root, 'body', engine.athletic, {name, format: 'creator-body'})
+        const file = await readIdentity(
+          engine.root as unknown as CreatorRoot,
+          'body',
+          engine.athletic as Uint8Array<ArrayBuffer>,
+          {
+            name,
+            format: 'creator-body',
+          },
+        )
         return {...file, id, name}
       })
-    if (id.startsWith('ue:')) return asset(id, () => engine.library.load(id))
+    if (id.startsWith('ue:')) return asset(id, () => engine.library!.load(id))
     if (id !== 'neutral' && !presetsFor('epic').includes(id)) throw Error('Unknown blend source')
     return asset(designKey(id, sourceRaw), () => {
-      const {raw, x, positions, joints, rotations} = engine.root.designRest(id, sourceRaw)
+      const {raw, x, positions, joints, rotations} = (engine.root as EpicEngine).designRest(id, sourceRaw)
       // Generated designs have no archive scale, seam or residual edits.
       // Only a pinned source needs evaluate(), with its exact saved raw vector.
       return {
@@ -102,20 +136,20 @@ export function bindRuntime(ctx) {
         name: labelOf(id),
         kind: 'design',
         raw,
-        prior: Array.from(x),
+        prior: Array.from(x!),
         scale: 1,
         floor: true,
         restPositions: positions,
         restJoints: joints,
         restRotations: rotations,
-        evaluate: engine.root.evaluate,
+        evaluate: (engine.root as EpicEngine).evaluate,
       }
     })
   }
   ctx.warmBlend = async keys => {
     const engine = ctx.runtime,
       state = ctx.s
-    const donors = keys.map(id => [id])
+    const donors: [string, (number[] | null)?][] = keys.map(id => [id])
     if (!ctx.file && !state.prior) donors.unshift([state.preset, state.sourceRaw])
     for (const [id, raw] of donors) {
       if (id.startsWith('ue:') || cache.has(designKey(id, raw))) continue
@@ -128,9 +162,10 @@ export function bindRuntime(ctx) {
   }
   // Sealing a layer affects editing only. Its geometry and saved pin anchor
   // are identical when it becomes the base of the next region gesture.
-  const layerKey = ops => JSON.stringify(ops.map(({sealed, ...op}) => op))
-  const weighted = (op, files) => op.sources.map((r, k) => ({file: files[k], weight: r.weight}))
-  async function planBlend(s = ctx.s) {
+  const layerKey = (ops: BlendLayer[]) => JSON.stringify(ops.map(({sealed, ...op}) => op))
+  const weighted = (op: BlendLayer, files: IdentityFile[]) =>
+    op.sources.map((r, k) => ({file: files[k], weight: r.weight}))
+  async function planBlend(s = ctx.s): Promise<RuntimeBlendPlan | null> {
     const e = ctx.runtime
     if (s.engine !== 'epic' || !s.layers?.length) return null
     if (s.layers.length > 40) throw Error('Too many body blend layers')
@@ -139,16 +174,16 @@ export function bindRuntime(ctx) {
         ? ctx.file
         : !ctx.file && !s.prior
           ? await baseFile(s.preset, e, s.sourceRaw)
-          : e.library.fromFrame(
-              calculate(
-                adapt(e.root, ctx.file),
-                {...s, solved: null, targets: {}, blend: {amount: 0}},
-                {detail: {}, clean: false, digits: null},
-              ),
+          : e.library!.fromFrame(
+              calculate(adapt(e.root, ctx.file), {...s, solved: null, targets: {}, blend: {amount: 0}} as EditorState, {
+                detail: {},
+                clean: false,
+                digits: null,
+              }) as EpicFrame,
               {id: s.preset, name: s.name, head: s.head},
             )
-    const masks = [...e.library.groups, ...e.library.regions]
-    const layers = []
+    const masks = [...e.library!.groups, ...e.library!.regions]
+    const layers: IdentityFile[][] = []
     for (const item of s.layers) {
       if (
         !masks.includes(item.region) ||
@@ -157,17 +192,17 @@ export function bindRuntime(ctx) {
         item.sources.length > 3
       )
         throw Error('Unrecognized regional blend')
-      const files = []
+      const files: IdentityFile[] = []
       for (const row of item.sources) {
         if (!Number.isFinite(row.weight) || row.weight < 0 || row.weight > 1) throw Error('Invalid blend weight')
         files.push(await baseFile(row.key, e))
       }
       layers.push(files)
     }
-    const plan = {source, layers, anchors: []}
+    const plan: RuntimeBlendPlan = {source, layers, anchors: []}
     const previous = ctx.layers
     if (previous?.source === source && previous.key === layerKey(s.layers.slice(0, -1))) {
-      plan.prefix = {key: previous.key, file: previous.file}
+      plan.prefix = {key: previous.key, file: previous.file!}
     }
     return plan
   }
@@ -175,9 +210,9 @@ export function bindRuntime(ctx) {
     ctx.layers = await planBlend(s)
   }
   ctx.planBlend = planBlend
-  function anchored(base, op, i) {
+  function anchored(base: IdentityFile, op: BlendLayer, i: number): IdentityFile {
     if (op.anchor?.length !== 429 || !op.sources.some(r => r.weight > 0)) return base
-    const {library, layers} = ctx
+    const {library, layers} = ctx as BlendingHost
     const prev = layers.anchors[i],
       anchor = JSON.stringify(op.anchor)
     if (prev?.base === base && prev.anchor === anchor) return prev.file
@@ -200,8 +235,8 @@ export function bindRuntime(ctx) {
     layers.anchors[i] = {base, anchor, file}
     return file
   }
-  function blendBase() {
-    const {s, library, layers} = ctx
+  function blendBase(): IdentityFile {
+    const {s, library, layers} = ctx as BlendingHost
     // Retain just the input to the moving layer, not every full LOD 0 mesh.
     const prior = s.layers.slice(0, -1),
       key = layerKey(prior)
@@ -214,21 +249,21 @@ export function bindRuntime(ctx) {
     }
     return layers.prefix.file
   }
-  function blended() {
-    const {s, library, file, layers} = ctx
+  function blended(): IdentityFile | null | undefined {
+    const {s, library, file, layers} = ctx as BlendingHost
     if (!layers || !s.layers?.length) return file
     const key = layerKey(s.layers)
     if (layers.key !== key) {
-      const last = s.layers.at(-1)
+      const last = s.layers.at(-1)!
       layers.lastBase = anchored(blendBase(), last, s.layers.length - 1)
-      layers.file = library.blend(layers.lastBase, weighted(last, layers.layers.at(-1)), last)
+      layers.file = library.blend(layers.lastBase, weighted(last, layers.layers.at(-1)!), last)
       layers.key = key
     }
     return layers.file === layers.source ? file : layers.file
   }
-  function startBlendPreview(preview, base, file, frame) {
-    const {library, layers, s} = ctx
-    preview.render = library.previewBlend(base, file, frame, layers.layers.at(-1), s.layers.at(-1), s.bodyDelta ?? 1)
+  function startBlendPreview(preview: BlendPreview, base: IdentityFile, file: IdentityFile, frame: EpicFrame): void {
+    const {library, layers, s} = ctx as BlendingHost
+    preview.render = library.previewBlend(base, file, frame, layers.layers.at(-1)!, s.layers.at(-1)!, s.bodyDelta ?? 1)
     preview.plan = layers
   }
   ctx.presetChoices = () => presetsFor(ctx.s.engine).map(key => [key, labelOf(key)])
@@ -247,7 +282,8 @@ export function bindRuntime(ctx) {
       prepareEpicGroom(s.look.groom?.cut),
       s.engine === 'epic' ? prepareHeadMaterials() : null,
     ])
-    if (hasRegions(s.head) || creatorSource(file, s)) await engine.root.head?.enableCreator()
+    if (hasRegions(s.head as FaceShape) || creatorSource(file, s))
+      await (engine.root as EpicEngine).head?.enableCreator()
     ctx.s = s
     ctx.runtime = engine
     ctx.library = engine.library
@@ -275,37 +311,38 @@ export function bindRuntime(ctx) {
       // sculpt and pose already give us the zero-weight reference frame.
       const initial = blendPreview.initial
       let base = blendBase()
-      if (last.anchor && base.kind === 'design') {
-        const raw = Float32Array.from(last.anchor)
-        const {positions, joints} = ctx.runtime.root.fitter.evaluate({raw})
+      if (last!.anchor && base.kind === 'design') {
+        const raw = Float32Array.from(last!.anchor)
+        const {positions, joints} = (ctx.runtime.root as EpicEngine).fitter.evaluate({raw})
         base = {...base, raw, restPositions: positions, restJoints: joints}
       }
-      if ((!last.anchor || base.kind === 'design') && base.raw.every((v, i) => v === initial.raw[i])) {
+      if ((!last!.anchor || base.kind === 'design') && base.raw.every((v, i) => v === initial.raw[i])) {
         startBlendPreview(blendPreview, base, base, initial)
       }
     }
     if (live && blendPreview.plan === ctx.layers) {
-      return calculate({evaluate: (_, id, opts) => blendPreview.render(last.sources, id, opts)}, s)
+      return calculate({evaluate: (_, id, opts) => blendPreview.render(last!.sources, id, opts)} as EpicEngine, s)
     }
     const result = blended()
     ctx.activeFile = result
     const body = adapt(ctx.runtime.root, result)
-    const coupledFace = !bodyStateOnly && !!s.head && creatorSource(result, s) && body.head?.direct
+    const coupledFace = !bodyStateOnly && !!s.head && creatorSource(result, s) && (body as EpicEngine).head?.direct
     const opts = {continueFit: follow, inspectTeeth, coupledFace, bodyStateOnly, measurementPreview, posePreview}
     if (result && result !== ctx.file) {
       Object.assign(opts, {prior: result.prior, sourceRaw: Array.from(result.raw), blend: {amount: 0}})
     }
     const frame = calculate(body, s, opts)
-    if (live) startBlendPreview(blendPreview, ctx.layers.lastBase, result, frame)
+    if (live) startBlendPreview(blendPreview, ctx.layers!.lastBase!, result!, frame as EpicFrame)
     return frame
   }
+  // @ts-expect-error types/context.ts declares rangeTable rows as RangeEndpoints; the native table rows hold only min and max
   ctx.rangeTable = () => {
     if (ctx.s.engine !== 'epic') return []
-    if (!ctx.activeFile) return ctx.body.native.ranges(ctx.s.ranges)
-    return ctx.body.native.ranges({
+    if (!ctx.activeFile) return (ctx.body as EpicEngine).native!.ranges(ctx.s.ranges)
+    return (ctx.body as EpicEngine).native!.ranges({
       ...ctx.s.ranges,
       scale: ctx.activeFile.scale || 1,
-      height: (ctx.model.creatorValues || ctx.model.values)[0],
+      height: ((ctx.model as EpicFrame).creatorValues || (ctx.model as EpicFrame).values)[0],
       target: ctx.s.targets[0],
     })
   }
@@ -315,16 +352,20 @@ export function bindRuntime(ctx) {
       getAsset,
       ctx.stage.renderer.capabilities.maxTextureSize,
     )
-    const hair = ctx.stage.figure.studio,
+    const hair = ctx.stage.figure.studio as StudioWithAsset | null | undefined,
       item = ctx.s.attachments.groom
     if (hair && hair.assetId !== item?.id) hair.attach(item?.id, item ? await getAsset(item.id) : null)
     const wardrobe = ctx.stage.figure.wardrobe
     if (!wardrobe) return
-    const active = (ctx.stage.imports ??= {})
+    const active = ((ctx.stage as StageWithImports).imports ??= {})
     for (const slot of slots) {
       const file = ctx.s.attachments[slot]
       if (matching(active[slot], file)) continue
-      if (file) await wardrobe.importGLB(await getAsset(file.id), {slot, fit: file.fit || 'auto'})
+      if (file)
+        await wardrobe.importGLB(await getAsset(file.id), {
+          slot,
+          fit: (file.fit as 'anchor' | 'auto' | undefined) || 'auto',
+        })
       else wardrobe.removeImport(slot)
       active[slot] = file ? clone(file) : null
     }
@@ -344,20 +385,23 @@ export function bindRuntime(ctx) {
     })
     const file = id === athleticKey ? await baseFile(id, engine) : await identity(other, engine)
     await Promise.all([prepareLookEyes(other.look), prepareMakeup(other.look.creatorMakeup)])
-    if (hasRegions(other.head) || creatorSource(file, other)) await engine.root.head?.enableCreator()
-    const model = keepFrame(calculate(adapt(engine.root, file), other, {coupledFace: creatorSource(file, other)}))
+    if (hasRegions(other.head as FaceShape) || creatorSource(file, other))
+      await (engine.root as EpicEngine).head?.enableCreator()
+    const model = keepFrame(
+      calculate(adapt(engine.root, file), other, {coupledFace: creatorSource(file, other)}) as unknown as KeptFrame,
+    )
     const look = {...other.look, clothing: ctx.s.look.clothing, shade: ctx.s.look.shade}
     return {model, look, label: labelOf(id)}
   }
   ctx.importCreatorState = async (file, bytes, kind) => {
-    const {root: b} = await engineFor('epic')
+    const {root: b} = (await engineFor('epic')) as EpicRuntime
     const {applyParts} = await import('./preset-parts.ts')
     const id = await fingerprint(bytes),
       meta = {id, name: file.name, format: 'creator-' + kind}
     const source = project('neutral'),
       previous = ctx.s.engine === 'epic' ? ctx.snapshot() : project('neutral')
     const face = kind === 'face'
-    const result = await asset(kind + '/' + id, () => readIdentity(b, kind, bytes, meta))
+    const result = await asset(kind + '/' + id, () => readIdentity(b as unknown as CreatorRoot, kind, bytes, meta))
     if (face) {
       source.head = {...result.head, teeth: previous.head.teeth, lashes: previous.head.lashes}
     } else {
@@ -369,7 +413,7 @@ export function bindRuntime(ctx) {
     }
     source.attachments[kind] = await saveAsset(bytes, file.name, {format: 'creator-' + kind})
     const state = applyParts(previous, source, face ? 'head' : 'body')
-    const count = face ? b.head.markers(source.head).length : Object.keys(source.targets).length
+    const count = face ? b.head!.markers(source.head).length : Object.keys(source.targets).length
     return {
       state,
       tab: face ? 'Face' : 'Body',
@@ -377,9 +421,9 @@ export function bindRuntime(ctx) {
     }
   }
   ctx.importDNA = async (file, bytes, metadata) => {
-    const {root: b, library} = await engineFor('epic')
+    const {root: b, library} = (await engineFor('epic')) as EpicRuntime
     const type = await dnaKind(bytes)
-    const result = await asset(type + '/' + metadata.id, () => readIdentity(b, type, bytes))
+    const result = await asset(type + '/' + metadata.id, () => readIdentity(b as unknown as CreatorRoot, type, bytes))
     if (type === 'face') {
       const state = ctx.s.engine === 'epic' ? ctx.snapshot() : project('neutral')
       state.head = {...faceSettings(), ...result.head}

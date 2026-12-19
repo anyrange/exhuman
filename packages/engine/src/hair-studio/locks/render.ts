@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import * as T from 'three'
 import {keyVector} from '../../studio/rig-light.ts'
 import {origin, size} from '../contact.ts'
@@ -13,19 +12,32 @@ import {supportWidth, supportHeight, supportBytes} from './support.ts'
 import {detailSections} from './render-sections.ts'
 import {cardGeometry, detailGeometry, dyeBindings, depthOrder} from './render-geometry.ts'
 import {cardVertex, cardFragment, detailVertex, detailFragment, shadowVertex, shadowFragment} from './render-shaders.ts'
+import type {ContactField, HairLook, ScalpField, StrandFibers} from '../../types/B14.ts'
+import type {CardAtlas, LockBake, LockFrames} from '../../types/B15.ts'
+import type {DetailLayer, FrameBasis, HybridHairHandle, HybridHairStats, HybridHairUniforms} from '../../types/B16.ts'
 
-function dataMap(data, w, h, format = T.RGBAFormat, type = T.UnsignedByteType) {
+function dataMap(
+  data: T.TypedArray,
+  w: number,
+  h: number,
+  format: T.PixelFormat = T.RGBAFormat,
+  type: T.TextureDataType = T.UnsignedByteType,
+): T.DataTexture {
   const tex = new T.DataTexture(data, w, h, format, type)
   tex.needsUpdate = true
   return tex
 }
-function atlasMap(atlas, key) {
+function atlasMap(atlas: CardAtlas, key: 'coverage' | 'flow'): T.DataTexture {
   const tex = dataMap(atlas[key], atlas.size, atlas.size)
   tex.magFilter = tex.minFilter = T.LinearFilter
   if (atlas.mips?.length) {
     // Manually supplied, gutter-safe levels, including the base. Three
     // limits immutable WebGL2 storage to the number of supplied levels.
-    tex.mipmaps = [atlas, ...atlas.mips].map(m => ({data: m[key], width: m.size, height: m.size}))
+    tex.mipmaps = [atlas, ...atlas.mips].map(m => ({
+      data: m[key],
+      width: m.size,
+      height: m.size,
+    })) as unknown as T.DataTexture['mipmaps']
     tex.minFilter = T.LinearMipMapLinearFilter
     tex.anisotropy = 4
   }
@@ -34,14 +46,14 @@ function atlasMap(atlas, key) {
 
 // One frame palette shared by all three draws. Preserve the exact rest
 // basis on reset, and reuse the working arrays throughout playback.
-function framePalette(rest) {
+function framePalette(rest: LockFrames) {
   const centers = rest.centers.slice(),
     twist = new Float32Array(centers.length / 3)
   const data = new Float32Array(twist.length * 12)
   const texture = dataMap(data, 3 * N, twist.length / N, T.RGBAFormat, T.FloatType)
-  let moving = null,
-    active = rest
-  function upload(frame, fan) {
+  let moving: FrameBasis | null = null,
+    active: FrameBasis = rest
+  function upload(frame: FrameBasis, fan?: Float32Array | Uint8Array | null): void {
     const {normals, binormals, tangents, centers} = (active = frame)
     const encoded = fan instanceof Uint8Array
     let slip = 0
@@ -75,7 +87,7 @@ function framePalette(rest) {
     texture.needsUpdate = true
   }
   upload(rest)
-  function applyMotion(delta, fan) {
+  function applyMotion(delta?: Float32Array | null, fan?: Float32Array | Uint8Array | null): void {
     if (!delta) {
       if (active !== rest) upload(rest)
       return
@@ -99,7 +111,13 @@ function framePalette(rest) {
   }
 }
 
-export function hybridHair(bake, fibers, scalp, contact, wispStart) {
+export function hybridHair(
+  bake: LockBake,
+  fibers: StrandFibers,
+  scalp?: ScalpField | null,
+  contact?: ContactField | null,
+  wispStart?: number,
+): HybridHairHandle {
   const {cards, rig, optics} = bake
   const count = rig.parent.length
   if (
@@ -114,7 +132,7 @@ export function hybridHair(bake, fibers, scalp, contact, wispStart) {
   mesh.name = 'Hair Studio locks'
   const palette = framePalette(rig.frames)
   const card = cardGeometry(bake)
-  const details = bake.exposure
+  const details: DetailLayer = bake.exposure
     ? detailSections(bake, fibers, contact, wispStart)
     : detailGeometry(bake, fibers, contact)
   const detailLimit = details.order?.length ?? fibers.ids.length,
@@ -124,7 +142,10 @@ export function hybridHair(bake, fibers, scalp, contact, wispStart) {
   const skin = dataMap(scalp?.data ?? new Uint8Array(1), scalp?.w ?? 1, scalp?.h ?? 1, T.RedFormat)
   skin.magFilter = skin.minFilter = T.LinearFilter
   skin.wrapS = T.RepeatWrapping
-  const body = new T.Data3DTexture(contact?.data ?? new Uint8Array([255]), ...(contact ? size : [1, 1, 1]))
+  const body = new T.Data3DTexture(
+    contact?.data ?? new Uint8Array([255]),
+    ...((contact ? size : [1, 1, 1]) as [number, number, number]),
+  )
   body.format = T.RedFormat
   body.magFilter = body.minFilter = T.LinearFilter
   body.needsUpdate = true
@@ -143,7 +164,7 @@ export function hybridHair(bake, fibers, scalp, contact, wispStart) {
     detailPath: details.texture,
     ...details.maps,
   }
-  const uniforms = {}
+  const uniforms = {} as HybridHairUniforms
   for (const [key, value] of Object.entries({
     ...textures,
     checkScalp: !!scalp,
@@ -153,9 +174,9 @@ export function hybridHair(bake, fibers, scalp, contact, wispStart) {
     hairCover: new T.Vector4(),
     rootDye: new T.Color(),
     rootSpan: new T.Vector2(-1, 0),
-    skinOrigin: new T.Vector3(...scalpOrigin),
-    fieldOrigin: new T.Vector3(...origin),
-    fieldSize: new T.Vector3(...size),
+    skinOrigin: new T.Vector3(...(scalpOrigin as [number, number, number])),
+    fieldOrigin: new T.Vector3(...(origin as [number, number, number])),
+    fieldSize: new T.Vector3(...(size as [number, number, number])),
     power: 1,
     density: 1,
     opticalScale: 1,
@@ -172,7 +193,14 @@ export function hybridHair(bake, fibers, scalp, contact, wispStart) {
   }))
     uniforms[key] = {value}
 
-  function layer(name, geometry, vertexShader, fragmentShader, order, transparent) {
+  function layer(
+    name: string,
+    geometry: T.BufferGeometry,
+    vertexShader: string,
+    fragmentShader: string,
+    order: number,
+    transparent: boolean,
+  ): T.Mesh<T.BufferGeometry, T.ShaderMaterial> {
     const material = new T.ShaderMaterial({
       name,
       uniforms,
@@ -204,15 +232,15 @@ export function hybridHair(bake, fibers, scalp, contact, wispStart) {
   const detail = layer('Fine hairs', details.geometry, detailVertex, detailFragment, 4, true)
   if (details.selection) for (const layer of [core, fringe, detail]) layer.material.defines.SECTIONS = 1
   const orientation = new T.Matrix4()
-  const stats = {
+  const stats: HybridHairStats = {
     locks: count,
     cards: cards.cards.length,
-    cardTriangles: card.index.count / 3,
+    cardTriangles: card.index!.count / 3,
     detailLimit,
     detailCount: 0,
     detailSections: 0,
     triangles: 0,
-    frameBytes: palette.texture.image.data.byteLength,
+    frameBytes: (palette.texture.image.data as Float32Array).byteLength,
   }
   const viewport = new T.Vector4(),
     center = new T.Vector3()
@@ -221,8 +249,8 @@ export function hybridHair(bake, fibers, scalp, contact, wispStart) {
     center.fromArray(scalpOrigin).applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
     const diameter =
       (0.1 * height * camera.projectionMatrix.elements[5]) /
-      (camera.isOrthographicCamera ? 1 : Math.max(0.01, -center.z))
-    let n
+      ((camera as T.OrthographicCamera).isOrthographicCamera ? 1 : Math.max(0.01, -center.z))
+    let n: number
     if (details.selection) {
       const m = orientation.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld).elements
       const level = Math.max(0, Math.min(18, Math.ceil((184 - diameter) / 4)))
@@ -256,15 +284,15 @@ export function hybridHair(bake, fibers, scalp, contact, wispStart) {
     // The atlas caps base opacity at 254/255. Below this optical depth
     // even its densest texel cannot reach the opaque threshold.
     const drawCore = uniforms.opticalScale.value * uniforms.density.value >= 0.45
-    card.setDrawRange(0, drawCore ? card.index.count : 0)
+    card.setDrawRange(0, drawCore ? card.index!.count : 0)
     stats.triangles = (drawCore ? 2 : 1) * stats.cardTriangles + (n * details.geometry.drawRange.count) / 3
     sort(mesh, camera, palette.current.centers)
   }
-  core.onAfterRender = () => card.setDrawRange(0, card.index.count)
+  core.onAfterRender = () => card.setDrawRange(0, card.index!.count)
 
-  let live = null,
+  let live: ContactField | null = null,
     playback = false
-  function useSupport(a, b, t = 0) {
+  function useSupport(a?: Uint8Array | null, b?: Uint8Array | null, t = 0): void {
     if (!a) {
       uniforms.checkSupport.value = false
       uniforms.supportMix.value = 0
@@ -275,17 +303,17 @@ export function hybridHair(bake, fibers, scalp, contact, wispStart) {
       throw Error('Invalid moving hair support. Rebuild Dynamic.')
     // The decoder recycles and transfers frame buffers. Keep our own
     // snapshot through subsequent orbit frames and WebGL context restores.
-    textures.supportA.image.data.set(a)
+    ;(textures.supportA.image.data as Uint8Array).set(a)
     textures.supportA.needsUpdate = true
     if (b && t > 0) {
-      textures.supportB.image.data.set(b)
+      ;(textures.supportB.image.data as Uint8Array).set(b)
       textures.supportB.needsUpdate = true
     }
     uniforms.checkSupport.value = true
     uniforms.supportMix.value = b ? t : 0
     if (!details.selection && details.hasSpans) details.geometry.setDrawRange(0, 6 * (step + 1))
   }
-  function useSurface(field) {
+  function useSurface(field?: ContactField | null): void {
     live = field && field !== contact ? field : null
     const surface = live ?? contact
     if (surface) {
@@ -294,13 +322,13 @@ export function hybridHair(bake, fibers, scalp, contact, wispStart) {
     }
     uniforms.checkBody.value = !!live || (!!contact && !playback)
   }
-  function update(look, dynamic = false) {
+  function update(look: HairLook, dynamic = false): void {
     fitHeadwear(uniforms.hairCover.value, look.hairCover)
     playback = dynamic
     // Dynamic already includes moving garment contacts. Applying the
     // stationary torso field as well would pin hair to the initial pose.
     uniforms.checkBody.value = !!live || (!!contact && !dynamic)
-    const s = look.groom,
+    const s = look.groom!,
       clay = look.shade === 'clay' || look.shade === 'rig'
     keyVector(uniforms.sun.value, look).normalize()
     uniforms.power.value = 2 ** (look.exposure || 0) * (0.45 + (0.55 * (look.keyPower ?? 100)) / 100)
@@ -320,13 +348,13 @@ export function hybridHair(bake, fibers, scalp, contact, wispStart) {
     uniforms.finish.value.set(radius, 0.01 * s.gloss, 0.01 * s.roots, 0.01 * s.tips)
     dye(s)
   }
-  function setDebug(mode) {
+  function setDebug(mode: string): void {
     uniforms.showLocks.value = mode === 'Locks'
   }
-  function dispose() {
+  function dispose(): void {
     mesh.removeFromParent()
     for (const item of [core, fringe, detail]) item.material.dispose()
-    core.customDepthMaterial.dispose()
+    core.customDepthMaterial!.dispose()
     for (const tex of Object.values(textures)) tex.dispose()
     card.dispose()
     details.geometry.dispose()

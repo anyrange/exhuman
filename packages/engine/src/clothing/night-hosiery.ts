@@ -1,14 +1,17 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
 import {Vector3} from 'three'
 import {smooth} from '../math/mesh.ts'
 import {linearPng} from '../platform/linear-png.ts'
 import {buildShell, shellSettings} from './fitted-shell.ts'
 import {growPattern, releaseDamageChart} from './knit-damage.ts'
 import {stockingDetail} from './stocking-pack.ts'
+import type {GarmentItem} from '../types/state.ts'
+import type {HosieryBody} from '../types/B19.ts'
+import type {DamageSide} from '../types/B20.ts'
+import type {FittedBody} from '../types/B21.ts'
 
 // Keep the yarn directions in the existing stocking chart, in metres.
 // Three tiles with nine diamonds each close exactly over the .36 m seam.
-let net, density
+let net: string | undefined, density: string | undefined
 function diamondMap() {
   if (net) return net
   const size = 360,
@@ -45,7 +48,13 @@ function legDensity() {
 
 // Locate the front of the leg in the same rest chart used by the Tear tool.
 // Only the design is constant. The editable anchors belong to this wearer.
-function legPoint(shell, side, u, v) {
+function legPoint(
+  // any: fitted-shell.ts (B21) is untyped; buildShell's inferred chart fields (attrs, baseVertex) are too loose to index
+  shell: any,
+  side: string,
+  u: number,
+  v: number,
+): Vector3 | undefined {
   const {
     geometry,
     keys,
@@ -54,7 +63,7 @@ function legPoint(shell, side, u, v) {
     baseVertex,
     ref,
   } = shell
-  let face,
+  let face: number | undefined,
     best = 0.015 ** 2
   for (const {start, count, materialIndex} of geometry.groups) {
     if (keys[materialIndex] !== 'leg') continue
@@ -80,8 +89,8 @@ function legPoint(shell, side, u, v) {
   return center.multiplyScalar(1 / 3)
 }
 
-function placeRuns(body, settings) {
-  const shell = buildShell(body, null, settings),
+function placeRuns(body: HosieryBody, settings: ReturnType<typeof shellSettings>) {
+  const shell = buildShell(body as unknown as FittedBody, null, settings),
     marks = []
   try {
     for (const [side, u, v, width, length, hole, angle, run] of [
@@ -93,14 +102,14 @@ function placeRuns(body, settings) {
       ['l', 0.026, 0.59, 0.143, 0.101, 6, 0.12, 3],
       ['l', -0.018, 0.214, 0.106, 0.135, 5, -0.07, 0],
       ['l', 0.126, 0.356, 0.148, 0.1, 6, 0.4, 1],
-    ]) {
+    ] as [DamageSide, number, number, number, number, number, number, number][]) {
       const center = legPoint(shell, side, u, v)
       if (!center) continue
       const [mark] = growPattern(shell, [], {center, side, region: 'leg'})
       if (!mark) continue
       const tangent = new Vector3().fromArray(mark.tangent)
       tangent.applyAxisAngle(new Vector3().fromArray(mark.normal), angle)
-      Object.assign(mark.pattern, {hole, run, stretch: 1.06})
+      Object.assign(mark.pattern!, {hole, run, stretch: 1.06})
       marks.push({...mark, id: marks.length + 1, width, length, tangent: tangent.toArray()})
     }
     return marks
@@ -112,8 +121,11 @@ function placeRuns(body, settings) {
 
 // Only the neutral chart determines these anchors. Keep its most recent cut
 // per body, and give every editable pair its own marks, vectors and patterns.
-const placements = new WeakMap()
-function addRuns(item, body) {
+const placements = new WeakMap<
+  HosieryBody,
+  {key: string; anchor: unknown; triangles: unknown; marks: ReturnType<typeof placeRuns>}
+>()
+function addRuns(item: GarmentItem, body?: HosieryBody): void {
   if (!stockingDetail || !body?.anchor || !body.triangles) return
   const settings = shellSettings(item),
     key = JSON.stringify(settings)
@@ -126,7 +138,7 @@ function addRuns(item, body) {
 }
 
 // Only tune the fitted shell included in the looks. Leave loose hosiery presets untouched.
-export function dyeNightTights(item, ids, body) {
+export function dyeNightTights(item: GarmentItem, ids: string[], body?: HosieryBody): void {
   const heavy = ids.includes('knitCrew') || ids.includes('knitTuck')
   const netted = ids.includes('cutoff'),
     runs = ids.includes('slipDress')

@@ -1,5 +1,15 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 import {CatmullRomCurve3, Vector3} from 'three'
+import type {
+  ClothTree,
+  GridCell,
+  GridPanel,
+  NightBody,
+  NightBuilder,
+  NightCut,
+  NightFrame,
+  NightItem,
+} from '../../types/B17.ts'
+import type {LaceTieRegions} from '../../types/B18.ts'
 import {grid, mix, smooth, bell, crease, settle, tape} from '../sand-finish.ts'
 import {shoulderHeight} from '../jacket-builder.ts'
 import {waistHeight} from '../pattern-fit.ts'
@@ -21,14 +31,14 @@ export const regions = {
   ties: {name: 'Rouleau ties', fabric: 'jersey', color: '#151214', fit: {length: 100}},
 }
 const {sin, cos, PI, abs, max, min} = Math
-const cuffSpan = fit => 109 * min(1.8, max(0.32, fit.length * 0.01))
+const cuffSpan = (fit: {length: number}) => 109 * min(1.8, max(0.32, fit.length * 0.01))
 
 // Narrow fabric tubes with a continuous frame through each bend.
-function cord(b, path, radius, segments, aspect = 1, closedEnd = false) {
+function cord(b: NightBuilder, path: Vector3[], radius: number, segments: number, aspect = 1, closedEnd = false) {
   const spline = new CatmullRomCurve3(path)
   const {normals, binormals} = spline.computeFrenetFrames(segments, false)
   const spine = spline.getSpacedPoints(segments)
-  const rows = grid(b, 'ties', 8, segments, (u, v, i, j) =>
+  const rows = grid(b, 'ties', 8, segments, (u: number, v: number, i: number, j: number) =>
     spine[j]
       .clone()
       .addScaledVector(normals[j], radius * aspect * cos(u * PI * 2))
@@ -42,17 +52,17 @@ function cord(b, path, radius, segments, aspect = 1, closedEnd = false) {
   }
 }
 
-export function cut(b, body, frame, item) {
-  const joint = key => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(key) * 3)
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
+  const joint = (key: string) => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(key) * 3)
   const mm = (joint('neck_01').y - b.waist) / 329
-  const {whole, cuffs, ties} = item.regions
+  const {whole, cuffs, ties} = item.regions as unknown as LaceTieRegions
   const ease = min(16, max(-6, whole.fit.ease)) * 0.62
   const length = min(1.6, max(0.35, whole.fit.length / 100))
   const crown = shoulderHeight(body, frame, b.waist, mm) + 4
-  const tree = bodyColliders(body, frame)[0].tree
-  const panels = [],
-    finish = [],
-    center = []
+  const tree = bodyColliders(body, frame)[0].tree as ClothTree
+  const panels: GridPanel[] = [],
+    finish: (() => void)[] = [],
+    center: Vector3[] = []
   // Each quarter panel runs from its pointed hem through the gathered
   // underbust to the shoulder. The lower edge of the lining is a full course.
   const n = 40,
@@ -75,7 +85,7 @@ export function cut(b, body, frame, item) {
         'panels',
         n,
         top,
-        (u, v, i, j) => {
+        (u: number, v: number, i: number, j: number) => {
           const r = sin(u * PI * 0.5)
           const point = front ? 1 - smooth(u / 0.965) : 0
           const hem =
@@ -129,7 +139,7 @@ export function cut(b, body, frame, item) {
           return new Vector3(side * p.x * mm, b.waist + p.y * mm, p.z * mm)
         },
         flip,
-      )
+      ) as unknown as GridPanel
       torso.fitWeight = (u, v) =>
         (front ? 0.82 - 0.6 * bell(u / 0.22) * smooth((v - 0.12) / 0.15) : 0.84) * (0.3 + 0.7 * smooth(v / 0.135))
       torso.fold = (u, v, p) => {
@@ -167,7 +177,7 @@ export function cut(b, body, frame, item) {
         'sleeves',
         cap,
         count,
-        (u, v, i, j) => {
+        (u: number, v: number, i: number, j: number) => {
           const root = torso[pit + i][n].p
           if (j === 0) return root.clone()
           const x = mix((side * root.x) / mm, seam, v)
@@ -186,7 +196,7 @@ export function cut(b, body, frame, item) {
           )
         },
         !flip,
-      )
+      ) as unknown as GridPanel
       sleeve.fitWeight = (u, v) => (0.16 + 0.62 * smooth(u / 0.55)) * smooth(v / 0.16)
       sleeve.fold = (u, v, p) => {
         const x = abs(p.x) / mm
@@ -205,7 +215,7 @@ export function cut(b, body, frame, item) {
         'cuffs',
         cap,
         flare,
-        (u, v, i, j) => {
+        (u: number, v: number, i: number, j: number) => {
           const root = sleeve[count][i].p
           if (j === 0) return root.clone()
           const a = u * PI,
@@ -228,20 +238,20 @@ export function cut(b, body, frame, item) {
           return p
         },
         !flip,
-      )
+      ) as unknown as GridPanel
       panels.push(sleeve, cuff)
       finish.push(() => {
         const dir = flip ? -1 : 1
         // Match lining contours to the settled, ruched lace surface. A
         // separate backing keeps the bodice opaque through every opening.
-        const liningTop = u =>
+        const liningTop = (u: number) =>
           front ? top - (cap + 10) * smooth((u - 0.186) / 0.815) : pit - 1 - 9 * smooth((u - 0.48) / 0.52)
         const lining = grid(
           b,
           'lining',
           n,
           40,
-          (u, v, i) => {
+          (u: number, v: number, i: number) => {
             const stop = liningTop(u)
             const j = mix(under, stop, v),
               a = torso[Math.floor(j)][i],
@@ -287,14 +297,14 @@ export function cut(b, body, frame, item) {
             }
         tape(b, 'edging', torso[0], 5.1, dir)
         // Open picots run the hem and follow each contour of the bell.
-        const picots = (rim, axis) => {
+        const picots = (rim: GridCell[], axis: Vector3) => {
           const n = rim.length - 1
           grid(
             b,
             'edging',
             n * 7,
             2,
-            (u, v) => {
+            (u: number, v: number) => {
               const q = u * n,
                 a = rim[Math.floor(q)],
                 d = rim[Math.ceil(q)]
@@ -337,7 +347,7 @@ export function cut(b, body, frame, item) {
         const lip = torso[top],
           edge = lip[14].p
         const strap = lip[0].p.clone().add(new Vector3(side * 5, 26, -8).multiplyScalar(mm))
-        const at = t => {
+        const at = (t: number) => {
           const p = strap.clone().lerp(edge, t)
           p.y += mm * 3.8 * sin(PI * t)
           for (let pass = 0; pass < 3; pass++) {
@@ -363,7 +373,7 @@ export function cut(b, body, frame, item) {
   for (const fn of finish) fn()
   const knot = center[0].clone().lerp(center[1], 0.5)
   for (const side of [-1, 1]) {
-    const point = (x, y, z) => knot.clone().add(new Vector3(side * x, y, z).multiplyScalar(mm))
+    const point = (x: number, y: number, z: number) => knot.clone().add(new Vector3(side * x, y, z).multiplyScalar(mm))
     const drop = min(1.7, max(0.35, ties.fit.length / 100))
     cord(
       b,
@@ -411,12 +421,20 @@ export function cut(b, body, frame, item) {
 // Let the longer underarm side of a bell swing down as the forearm drops.
 // Reorient the extra cloth before projection so the trim clears the thigh,
 // instead of wedging the fan between the hand and the leg.
-export function pose(cut, ref, frame, body, p, item) {
-  const joint = (model, key) => new Vector3().fromArray(model.joints, body.jointNames.indexOf(key) * 3)
+export function pose(
+  cut: NightCut,
+  ref: NightFrame,
+  frame: NightFrame,
+  body: NightBody,
+  p: Float32Array,
+  item: NightItem,
+): void {
+  const joint = (model: NightFrame, key: string) =>
+    new Vector3().fromArray(model.joints, body.jointNames.indexOf(key) * 3)
   const waist = waistHeight(ref)
   const mm = (joint(ref, 'neck_01').y - waist) / 329
-  const length = cuffSpan(item.regions.cuffs.fit)
-  const arm = side => {
+  const length = cuffSpan(item.regions.cuffs.fit as unknown as {length: number})
+  const arm = (side: string) => {
     const origin = joint(ref, 'hand_' + side)
     const hand = joint(frame, 'hand_' + side)
     const axis = hand

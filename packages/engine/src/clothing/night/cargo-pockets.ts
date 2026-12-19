@@ -1,21 +1,21 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B17)
 import {Vector3} from 'three'
+import type {CargoPatch, CargoPocketsArgs} from '../../types/B17.ts'
 import {mix, smooth, bell} from '../sand-finish.ts'
 import {wire} from './hipChain-hardware.ts'
 
 const {PI, cos, sin, min, max} = Math
 
-export function cargoPockets({b, P, section, button, welt, sign, mm, ease}) {
+export function cargoPockets({b, P, section, button, welt, sign, mm, ease}: CargoPocketsArgs): void {
   // Two bellows pockets. The front edge fans across the leg as each
   // pocket fills, while a centre pleat takes up the width under the flap.
-  const flaps = [],
-    pleats = []
+  const flaps: CargoPatch[] = [],
+    pleats: CargoPatch[] = []
   for (const [top, length, phase] of [
     [426, 192, sign],
     [645, 164, 2.2 + sign],
   ]) {
     const low = top > 600
-    const patch = (x, y, lift = 0) => {
+    const patch = (x: number, y: number, lift = 0): Vector3 => {
       const edge = min(x, 1 - x)
       const sway = 0.007 * sin(4 * y + phase) * sin(PI * y)
       const u = mix(0.757 - 0.045 * y, 1.151 + 0.019 * y, x) + sway
@@ -75,7 +75,7 @@ export function cargoPockets({b, P, section, button, welt, sign, mm, ease}) {
 
     // The flap covers the top gather, with a folded underside and
     // compressed double stitching around rounded placket corners.
-    const flap = (x, y, lift = 0) => {
+    const flap = (x: number, y: number, lift = 0): Vector3 => {
       const u = 0.753 + 0.405 * x + (low ? 0.022 : 0) + 0.008 * y * cos(4 * x + phase)
       // The turned lower edge pulls up under each metal keeper.
       const keeper = bell((x - 0.19) / 0.088) + bell((x - 0.83) / 0.09)
@@ -105,20 +105,23 @@ export function cargoPockets({b, P, section, button, welt, sign, mm, ease}) {
     for (const x of [0.029, 0.971]) welt(14, (u, q, l) => flap(x + q * 0.005, u, l), 3, 0.57)
     for (const x of low ? [0.08, 0.5, 0.91] : [0.056, 0.16, 0.91]) button(flap, x, 0.692, 0.00417, 1.27)
     for (const edge of [low ? 0.195 : 0.303, 0.805]) {
-      const keeper = (x, y, l = 0) => flap(edge + 0.127 * (x - 0.5), y, 1.75 + l + 0.94 * sin(PI * x))
+      const keeper = (x: number, y: number, l = 0): Vector3 =>
+        flap(edge + 0.127 * (x - 0.5), y, 1.75 + l + 0.94 * sin(PI * x))
       section('straps', 5, 14, (x, y) => keeper(x, y))
       for (const y of [0.29, 0.78]) button(keeper, 0.5, y, 0.0031, 1.25)
     }
   }
 
   // Turned pocket opening above the knee and two narrow sewn darts.
-  const slit = (x, q, l) => P(0.525 + 0.442 * x, 247 - 8 * x + q + 3 * sin(PI * x), l + 1.2 * sin(PI * x))
+  const slit = (x: number, q: number, l: number): Vector3 =>
+    P(0.525 + 0.442 * x, 247 - 8 * x + q + 3 * sin(PI * x), l + 1.2 * sin(PI * x))
   const cut = section('pockets', 30, 7, (x, y) => slit(x, -3 + 10 * y, 1.4 + 1.5 * sin(y * PI)))
   for (const [j, row] of cut.entries()) for (const v of row) b.occlusion[v.id] = 0.14 + 0.83 * bell((j - 6) / 2.2)
   welt(25, slit, 6, 3.2)
   for (const x of [0.012, 0.98]) button(slit, x, 0, 0.0033, 4.1)
   for (const x of [0.545, 0.914]) {
-    const dart = (v, q, l) => P(x + 0.049 * v + 0.0034 * q, 245 + 140 * v, l + 3.03 * (1 - v))
+    const dart = (v: number, q: number, l: number): Vector3 =>
+      P(x + 0.049 * v + 0.0034 * q, 245 + 140 * v, l + 3.03 * (1 - v))
     welt(24, dart, 3, 1.3)
     welt(24, (v, q, l) => dart(v, q + 6 * (1 - v), l), 2.6, 0.7)
     button(dart, 0.016, 2, 0.0026, 2)
@@ -126,8 +129,8 @@ export function cargoPockets({b, P, section, button, welt, sign, mm, ease}) {
 
   // Leather tails fold around the rings. Shape each strap between
   // attachment points, so that the tips stay free of the leg below.
-  function ring(p, width, height, angle) {
-    const loop = []
+  function ring(p: Vector3, width: number, height: number, angle: number): void {
+    const loop: Vector3[] = []
     for (let i = 0; i < 22; i++) {
       const t = (2 * PI * i) / 22,
         w = width * mm * cos(t)
@@ -135,10 +138,10 @@ export function cargoPockets({b, P, section, button, welt, sign, mm, ease}) {
     }
     wire(b, 'hardware', loop, new Vector3(sign * cos(angle), 0, sin(angle)), 1.66 * mm)
   }
-  function hang(knots, width, angle, leather) {
+  function hang(knots: Vector3[], width: number, angle: number, leather: boolean): CargoPatch {
     const [start] = knots,
       end = knots[knots.length - 1]
-    const path = (x, v, l = 0) => {
+    const path = (x: number, v: number, l = 0): Vector3 => {
       const y = mix(start.y, end.y, v)
       const i = v >= 1 ? knots.length - 1 : knots.findIndex((p, i) => i && p.y <= y)
       const a = knots[i - 1],
@@ -173,7 +176,8 @@ export function cargoPockets({b, P, section, button, welt, sign, mm, ease}) {
     if (!leather) for (const x of [0.12, 0.88]) welt(42, (v, q, l) => path(x + q * 0.066, v, l), 1.75, 0.22)
     return path
   }
-  const tab = (x, v, l = 0) => P(0.803 + (x - 0.5) * 0.059, 240 + 31 * v, 5 + l + 2.5 * sin(PI * v))
+  const tab = (x: number, v: number, l = 0): Vector3 =>
+    P(0.803 + (x - 0.5) * 0.059, 240 + 31 * v, 5 + l + 2.5 * sin(PI * v))
   section('straps', 5, 9, (u, v) => tab(u, v))
   section('straps', 6, 8, (x, v) => tab(x, 0.921 + 0.128 * sin(v * PI), 0.97 + 3.1 * cos(v * PI)))
   const anchor = tab(0.5, 1, 1)
@@ -225,7 +229,7 @@ export function cargoPockets({b, P, section, button, welt, sign, mm, ease}) {
   // The central return is caught in the base seam. The valleys to
   // either side open up independently under the hanging hardware.
   for (const [index, patch] of pleats.entries()) {
-    const fold = (x, y, l = 0) => {
+    const fold = (x: number, y: number, l = 0): Vector3 => {
       const w = 0.503 - 0.009 * sin(y * 5 + sign) + 0.109 * (x - 0.5)
       const tuck = smooth(y / 0.122) * smooth((1 - y) / 0.092)
       return patch(w, 0.246 + 0.731 * y, l + 1.07 + tuck * (3.51 + 1.2 * sin(PI * x)))

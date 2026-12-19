@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 // The player and editor share exactly the same coverage, light and tip
 // functions. Only animation sampling, compact paths and rail tangents differ.
 import {cardVertex, cardFragment, detailVertex, detailFragment, shadowVertex, shadowFragment} from './render-shaders.ts'
@@ -19,7 +18,7 @@ const tiled = supportGLSL
   .replace('supportDepth(supportA,', 'supportDepth(supportTiles.xy,')
   .replace('supportDepth(supportB,', 'supportDepth(supportTiles.zw,')
 
-function vertex(source) {
+function vertex(source: string): string {
   if (!source.includes(supportGLSL) || /\b(supportA|supportB|sheet)\b/.test(tiled))
     throw Error('Incompatible contact shader for the game player.')
   return portraitDirectGLSL + source.replace(supportGLSL, tiled)

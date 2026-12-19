@@ -1,28 +1,43 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B21)
 import {Box3, Vector3, Triangle, BufferGeometry, BufferAttribute, DynamicDrawUsage, StaticDrawUsage} from 'three'
 import {ConvexHull} from 'three/examples/jsm/math/ConvexHull.js'
 import {MeshBVH} from 'three-mesh-bvh'
+import type {HitPointInfo} from 'three-mesh-bvh'
 import {smooth, normals} from '../math/mesh.ts'
 import {bandCoordinate, bandEdge} from './contact.ts'
 import {toeEnvelope} from './toe-envelope.ts'
+import type {IndexArray, NumericArray} from '../types/geometry.ts'
+import type {RefinementPatch} from '../types/frame.ts'
+import type {GarmentItem} from '../types/state.ts'
+import type {
+  CutSurfaceSweep,
+  FittedBody,
+  FittedFrame,
+  FittedPosePreview,
+  FittedShell,
+  FittedShellAttrs,
+  FittedShellSettings,
+  ToeCapCache,
+  ToeCapSample,
+  ToeEnvelopeFn,
+} from '../types/B21.ts'
 
 const tau = 2 * Math.PI
-const point = (a, i) => new Vector3().fromArray(a, i * 3)
-const mix = (a, b, t) => a + (b - a) * t
-const heel = (y, z) => Math.hypot((y - 0.021) / 0.052, (z + 0.032) / 0.055) - 1
-const toeCache = new WeakMap()
+const point = (a: NumericArray, i: number) => new Vector3().fromArray(a, i * 3)
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+const heel = (y: number, z: number) => Math.hypot((y - 0.021) / 0.052, (z + 0.032) / 0.055) - 1
+const toeCache = new WeakMap<FittedBody, Record<number, ToeCapCache>>()
 const toePlane = 0.12
 
 // Keep one continuous sock across the toes. In the neutral body, find support
 // triangles on the forefoot hull and sample them in rings, with decreasing
 // stitch count toward the toe. Each stitch follows the actual support points
 // after posing. The same cap can be reused as the cuff slides or remeshes.
-function cap(body, sign) {
+function cap(body: FittedBody, sign: number): ToeCapCache | null {
   let cache = toeCache.get(body)
   if (!cache) toeCache.set(body, (cache = {}))
   if (cache[sign]) return cache[sign]
   const p = body.anchor,
-    ids = new Map(),
+    ids = new Map<Vector3, number>(),
     box = new Box3()
   for (let i = 0; i < p.length; i += 3) {
     if (p[i] * sign <= 0 || p[i + 1] > 0.098 || p[i + 2] < toePlane - 0.013) continue
@@ -46,7 +61,7 @@ function cap(body, sign) {
   // The knit bridges the spaces between the toes. Measure their depth on
   // the reference foot once, so both the drape and shading follow the pose.
   const skin = new BufferGeometry(),
-    triangles = []
+    triangles: number[] = []
   skin.setAttribute('position', new BufferAttribute(p, 3))
   for (let j = 0; j < body.triangles.length; j += 3) {
     const a = body.triangles[j],
@@ -56,15 +71,15 @@ function cap(body, sign) {
   }
   skin.setIndex(triangles)
   const bvh = new MeshBVH(skin),
-    closest = {}
+    closest = {} as HitPointInfo
   const dir = new Vector3(),
     v = new Vector3(),
     w = new Vector3()
-  function sample(angle, arc) {
+  function sample(angle: number, arc: number): ToeCapSample {
     const r = Math.cos(arc)
     dir.set(size.x * Math.cos(angle) * r, size.y * Math.sin(angle) * r, 0.095 * Math.sin(arc))
     let dist = Infinity,
-      hit
+      hit: (typeof faces)[number] | undefined
     for (const face of faces) {
       const dot = dir.dot(face.n)
       if (dot > 0 && face.h < dist * dot) {
@@ -73,11 +88,11 @@ function cap(body, sign) {
       }
     }
     v.copy(center).addScaledVector(dir, dist)
-    Triangle.getBarycoord(v, hit.a, hit.b, hit.c, w)
-    const distance = bvh.closestPointToPoint(v, closest).distance
-    return [ids.get(hit.a), ids.get(hit.b), ids.get(hit.c), w.y, w.z, false, distance]
+    Triangle.getBarycoord(v, hit!.a, hit!.b, hit!.c, w)
+    const distance = bvh.closestPointToPoint(v, closest)!.distance
+    return [ids.get(hit!.a)!, ids.get(hit!.b)!, ids.get(hit!.c)!, w.y, w.z, false, distance]
   }
-  const rings = []
+  const rings: ToeCapSample[][] = []
   for (let i = 1; i < 34; i++) {
     const arc = (0.5 * Math.PI * i) / 34,
       count = Math.max(10, Math.round(92 * Math.cos(arc)))
@@ -88,7 +103,7 @@ function cap(body, sign) {
   return (cache[sign] = {center, size, rings, pole})
 }
 
-export function anchorSurface(body, patch) {
+export function anchorSurface(body: FittedBody, patch?: RefinementPatch | null): Float32Array {
   if (!patch) return body.anchor
   const p = new Float32Array(3 * patch.count)
   p.set(body.anchor)
@@ -100,15 +115,15 @@ export function anchorSurface(body, patch) {
   return p
 }
 
-export function shellSettings(item) {
+export function shellSettings(item: GarmentItem): FittedShellSettings {
   const band = item.regions.band,
     fit = band.fit,
     c = band.contact
   if (item.type === 'stocking' && fit.highTop && item.side === 'both')
     return {tilt: 0, edge: 0.87, width: 0, ribbon: false, side: 'both'}
   return {
-    tilt: fit.tilt ?? 0,
-    edge: bandEdge(fit.height ?? 54),
+    tilt: (fit.tilt as number | undefined) ?? 0,
+    edge: bandEdge((fit.height as number | undefined) ?? 54),
     width: (c.width ?? 25) * 0.001,
     ribbon: item.type === 'ribbon',
     side: item.side ?? 'both',
@@ -117,8 +132,12 @@ export function shellSettings(item) {
 
 // The neutral surface and the possible sweep of a ribbon are fixed until
 // the refinement topology, width or tilt changes. Retain one sweep per mesh.
-const sweeps = new WeakMap()
-function cutSurface(body, patch, {ribbon, width, tilt}) {
+const sweeps = new WeakMap<FittedBody | RefinementPatch, CutSurfaceSweep>()
+function cutSurface(
+  body: FittedBody,
+  patch: RefinementPatch | null | undefined,
+  {ribbon, width, tilt}: FittedShellSettings,
+): CutSurfaceSweep {
   const owner = patch ?? body
   const prev = ribbon && sweeps.get(owner)
   if (prev && prev.width === width && prev.tilt === tilt && prev.source === body.anchor) return prev
@@ -130,7 +149,7 @@ function cutSurface(body, patch, {ribbon, width, tilt}) {
   if (!ribbon) return {anchor, indices, coord}
   const low = bandEdge(0) - width,
     high = bandEdge(100),
-    faces = []
+    faces: number[] = []
   for (let k = 0; k < indices.length; k += 3) {
     const a = indices[k],
       b = indices[k + 1],
@@ -138,34 +157,39 @@ function cutSurface(body, patch, {ribbon, width, tilt}) {
     if (Math.max(coord[a], coord[b], coord[c]) > low && Math.min(coord[a], coord[b], coord[c]) < high)
       faces.push(a, b, c)
   }
-  const sweep = {width, tilt, source: body.anchor, anchor, indices: Uint32Array.from(faces), coord}
+  const sweep: CutSurfaceSweep = {width, tilt, source: body.anchor, anchor, indices: Uint32Array.from(faces), coord}
   sweeps.set(owner, sweep)
   return sweep
 }
 
-export function buildShell(body, patch, settings) {
+export function buildShell(
+  body: FittedBody,
+  patch: RefinementPatch | null | undefined,
+  settings: FittedShellSettings,
+): FittedShell {
   const {anchor, indices, coord} = cutSurface(body, patch, settings)
   const {tilt, edge, width, ribbon, side} = settings,
     low = edge - width
-  const ids = [],
-    next = [],
-    last = [],
-    b = [],
-    c = [],
-    h = [],
-    p = [],
-    toeGap = [],
-    source = [],
-    location = new Map()
-  const groups = {band: [], leg: [], heel: [], toe: []}
+  const ids: number[] = [],
+    next: number[] = [],
+    last: number[] = [],
+    b: number[] = [],
+    c: number[] = [],
+    h: number[] = [],
+    p: number[] = [],
+    toeGap: number[] = [],
+    source: number[] = [],
+    location = new Map<number, number>()
+  const groups: Record<string, number[]> = {band: [], leg: [], heel: [], toe: []}
   const map = new Int32Array(anchor.length / 3).fill(-1)
   const left = side !== 'right',
     right = side !== 'left'
-  const caps = !ribbon && body.engine === 'epic' ? {1: left && cap(body, 1), '-1': right && cap(body, -1)} : {}
-  const rim = {1: new Set(), '-1': new Set()}
+  const caps: Record<number, ToeCapCache | false | null> =
+    !ribbon && body.engine === 'epic' ? {1: left && cap(body, 1), '-1': right && cap(body, -1)} : {}
+  const rim: Record<number, Set<number>> = {1: new Set(), '-1': new Set()}
   // A weighted point attaches to either the refined body, a pair of earlier
   // shell points, or three supports from the original surface at the toe cap.
-  function vertex(a, d = a, e = a, v = 0, w = 0, generated = false, distance = 0) {
+  function vertex(a: number, d = a, e = a, v = 0, w = 0, generated = false, distance = 0) {
     const q = generated ? p : anchor,
       i = ids.length
     ids.push(a)
@@ -179,10 +203,10 @@ export function buildShell(body, patch, settings) {
     h.push(bandCoordinate(p[3 * i], p[3 * i + 1], p[3 * i + 2], tilt))
     return i
   }
-  function add(i) {
+  function add(i: number) {
     return map[i] === -1 ? (map[i] = vertex(i)) : map[i]
   }
-  function split(a, d, t, tag) {
+  function split(a: number, d: number, t: number, tag: number) {
     if (t <= 1e-7) return a
     if (t >= 1 - 1e-7) return d
     const key = (Math.min(a, d) * 1e6 + Math.max(a, d)) * 8 + tag
@@ -193,9 +217,9 @@ export function buildShell(body, patch, settings) {
     }
     return i
   }
-  function cut(poly, level, sign, tag, tipSide = 0) {
-    const out = []
-    const scalar = i => (tag === 4 ? heel(p[3 * i + 1], p[3 * i + 2]) : tipSide ? p[3 * i + 2] : h[i])
+  function cut(poly: number[], level: number, sign: number, tag: number, tipSide = 0) {
+    const out: number[] = []
+    const scalar = (i: number) => (tag === 4 ? heel(p[3 * i + 1], p[3 * i + 2]) : tipSide ? p[3 * i + 2] : h[i])
     for (let j = 0; j < poly.length; j++) {
       const a = poly[j],
         d = poly[(j + 1) % poly.length]
@@ -210,7 +234,7 @@ export function buildShell(body, patch, settings) {
     }
     return out
   }
-  function emit(poly, target) {
+  function emit(poly: number[], target: number[]) {
     for (let k = 2; k < poly.length; k++) target.push(poly[0], poly[k - 1], poly[k])
   }
   for (let k = 0; k < indices.length; k += 3) {
@@ -266,7 +290,7 @@ export function buildShell(body, patch, settings) {
       .sort((a, b) => a.t - b.t)
     // Preserve the actual boundary order, including the occasional backwards
     // angular step on a crease. A sorted list alone can leave tiny cracks.
-    const forward = new Map()
+    const forward = new Map<number, number>()
     for (let i = 0; i < groups.leg.length; i += 3)
       for (let j = 0; j < 3; j++) {
         const a = groups.leg[i + j],
@@ -274,9 +298,9 @@ export function buildShell(body, patch, settings) {
         if (rim[s].has(a) && rim[s].has(b)) forward.set(b, a)
       }
     const byId = new Map(ring.map(v => [v.i, v])),
-      ordered = []
-    for (let id = ring[0].i; byId.has(id); id = forward.get(id)) {
-      ordered.push(byId.get(id))
+      ordered: typeof ring = []
+    for (let id = ring[0].i; byId.has(id); id = forward.get(id)!) {
+      ordered.push(byId.get(id)!)
       byId.delete(id)
     }
     if (ordered.length === ring.length) ring = ordered
@@ -299,13 +323,13 @@ export function buildShell(body, patch, settings) {
   }
   // Add stitch samples to coarse calf/thigh triangles. A shared split decision
   // keeps the boundary between the two materials watertight.
-  function refine(faces) {
-    const out = []
+  function refine(faces: number[]) {
+    const out: number[] = []
     for (let k = 0; k < faces.length; k += 3) {
       let a = faces[k],
         d = faces[k + 1],
         e = faces[k + 2]
-      function mid(x, y) {
+      function mid(x: number, y: number) {
         if (
           (p[x * 3] - p[y * 3]) ** 2 + (p[x * 3 + 1] - p[y * 3 + 1]) ** 2 + (p[x * 3 + 2] - p[y * 3 + 2]) ** 2 <
           0.0095 ** 2
@@ -336,11 +360,11 @@ export function buildShell(body, patch, settings) {
   if (!ribbon) for (const k of Object.keys(groups)) groups[k] = refine(groups[k])
   const count = ids.length
   const keys = Object.keys(groups).filter(k => groups[k].length)
-  const faces = [],
+  const faces: number[] = [],
     part = new Uint8Array(count),
-    wrap = new Map(),
-    u = [],
-    v = []
+    wrap = new Map<number, number>(),
+    u: number[] = [],
+    v: number[] = []
   const geometry = new BufferGeometry()
   // Continuous material coordinates on the leg, bending around the instep.
   // A single duplicated row of UVs at the back seam avoids a mirrored stripe.
@@ -374,7 +398,7 @@ export function buildShell(body, patch, settings) {
         part[q] = k
         if (seam && u[q] < 0) {
           if (!wrap.has(q)) wrap.set(q, count + wrap.size)
-          faces.push(wrap.get(q))
+          faces.push(wrap.get(q)!)
         } else faces.push(q)
       }
     }
@@ -386,7 +410,7 @@ export function buildShell(body, patch, settings) {
     u[i] = u[q] + 1
     v[i] = v[q]
   }
-  const attrs = {}
+  const attrs = {} as FittedShellAttrs
   for (const [name, size] of Object.entries({
     position: 3,
     normal: 3,
@@ -397,7 +421,7 @@ export function buildShell(body, patch, settings) {
     occlusion: 1,
     uv: 2,
   })) {
-    const arr = (attrs[name] = new Float32Array(total * size))
+    const arr = ((attrs as unknown as Record<string, Float32Array>)[name] = new Float32Array(total * size))
     geometry.setAttribute(
       name,
       new BufferAttribute(arr, size).setUsage(name === 'uv' ? StaticDrawUsage : DynamicDrawUsage),
@@ -445,13 +469,13 @@ export function buildShell(body, patch, settings) {
   geometry.setAttribute('edgeDistance', new BufferAttribute(edgeDistance, 1))
   geometry.setAttribute('toeClearance', new BufferAttribute(toeClearance, 1))
   geometry.setIndex(faces)
-  const restFaces = geometry.index.array.slice()
+  const restFaces = geometry.index!.array.slice() as IndexArray
   // Both sides of the transition share the same continuous yarn. Average
   // shading normals at the junction, where the density of stitches changes
   // abruptly from the body mesh to the knitted cap. Leave positions intact.
-  const edges = [],
-    junction = []
-  const nearToe = i => p[3 * i + 1] < 0.097 && Math.abs(p[3 * i + 2] - toePlane) < 0.021
+  const edges: number[] = [],
+    junction: number[] = []
+  const nearToe = (i: number) => p[3 * i + 1] < 0.097 && Math.abs(p[3 * i + 2] - toePlane) < 0.021
   if (!ribbon) for (let i = 0; i < count; i++) if (nearToe(i)) junction.push(i * 3)
   if (junction.length)
     for (let j = 0; j < faces.length; j += 3)
@@ -463,7 +487,7 @@ export function buildShell(body, patch, settings) {
   const neighbors = Uint32Array.from(edges),
     junctionIds = Uint32Array.from(junction)
   const totalNormal = junction.length ? new Float32Array(count * 3) : null
-  function blendJunction(n) {
+  function blendJunction(n: Float32Array) {
     if (!totalNormal) return
     for (let pass = 0; pass < 3; pass++) {
       for (const a of junctionIds) {
@@ -504,15 +528,19 @@ export function buildShell(body, patch, settings) {
     derived = Uint8Array.from(source)
   const origin = new Float32Array(total * 3),
     normal = new Float32Array(total * 3)
-  function fitRest(rest, base = new Float32Array(ref.length), scratch) {
+  function fitRest(
+    rest?: NumericArray | null,
+    base: Float32Array = new Float32Array(ref.length),
+    scratch?: Float32Array | null,
+  ): Float32Array {
     if (!rest) return ref
     const original = patch ? (scratch ?? new Float32Array(anchor.length)) : rest
     if (patch) {
-      original.set(rest)
+      ;(original as Float32Array).set(rest)
       for (let j = 0, k = rest.length; j < patch.parents.length; j += 2, k += 3) {
         const a = patch.parents[j] * 3,
           b = patch.parents[j + 1] * 3
-        for (let c = 0; c < 3; c++) original[k + c] = (original[a + c] + original[b + c]) * 0.5
+        for (let c = 0; c < 3; c++) (original as Float32Array)[k + c] = (original[a + c] + original[b + c]) * 0.5
       }
     }
     for (let i = 0; i < count; i++) {
@@ -529,17 +557,17 @@ export function buildShell(body, patch, settings) {
   }
   // During posing the unrefined body moves under the knit. Follow its
   // existing stitch anchors without touching the fitted buffers or pins.
-  function posePreview({left, right}) {
+  function posePreview({left, right}: {left: number; right: number}): FittedPosePreview {
     const scratch = patch ? new Float32Array(anchor.length) : null
-    const bridges = {}
-    let knitNormals, welded
+    const bridges: Record<number, ToeEnvelopeFn | null | undefined> = {}
+    let knitNormals: Float32Array | undefined, welded: IndexArray | undefined
     const gap = new Float32Array(count)
     for (let i = 0, k = 0; i < count; i++, k += 3) {
       let offset = 0
       for (let j = k; j < k + 3; j++) offset += (attrs.position[j] - origin[j]) * normal[j]
       gap[i] = Math.max(offset, (ref[k] > 0 ? left : right) + tip[i], 0.001)
     }
-    return (frame, out, shade) => {
+    return (frame: FittedFrame, out: Float32Array, shade: Float32Array) => {
       fitRest(frame.positions, out, scratch)
       fitRest(frame.normals, shade, scratch)
       for (let i = 0, k = 0; i < count; i++, k += 3) {
@@ -555,7 +583,7 @@ export function buildShell(body, patch, settings) {
         const bridge = (bridges[sign] ??= toeEnvelope(body, {ref, count, attrs}, sign))
         bridge?.(frame.positions, offset, out, amount)
         knitNormals ??= new Float32Array(shade.length)
-        welded ??= geometry.index.array.map(i => baseVertex[i])
+        welded ??= (geometry.index!.array as IndexArray).map(i => baseVertex[i])
         normals(out, welded, knitNormals)
         for (let k = 0; k < count * 3; k += 3) {
           if (ref[k] * sign <= 0 || ref[k + 1] > 0.097 || ref[k + 2] < toePlane - 0.031) continue
@@ -572,7 +600,7 @@ export function buildShell(body, patch, settings) {
   }
   // The dynamics system writes into shared buffers. Track the actual support
   // samples, so an unrelated moving accessory does not invalidate the knit.
-  const needed = new Set()
+  const needed = new Set<number>()
   for (let i = 0; i < count; i++)
     if (!derived[i]) {
       needed.add(primary[i])
@@ -581,7 +609,7 @@ export function buildShell(body, patch, settings) {
     }
   const samples = Uint32Array.from(needed),
     snapshot = new Float32Array(samples.length * 6)
-  function moved(frame) {
+  function moved(frame: FittedFrame): boolean {
     const {positions: p, normals: n} = frame.refinement ?? frame
     let changed = false
     for (let i = 0, j = 0; i < samples.length; i++, j += 6) {
@@ -606,7 +634,7 @@ export function buildShell(body, patch, settings) {
     }
     return changed
   }
-  function project(frame) {
+  function project(frame: FittedFrame): void {
     const surface = frame.refinement ?? frame
     const p = surface.positions,
       n = surface.normals

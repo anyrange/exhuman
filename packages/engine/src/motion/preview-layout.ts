@@ -1,7 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
+import type {PreviewKey, PreviewLayout, PreviewMeshLayout} from '../types/B12.ts'
 // In mesh order, one dense mean absolute strain and then only the signed
 // values on the rest ankle support. A bare or non-knit layout costs no keys.
-export function knitLength(layout) {
+export function knitLength(layout: Pick<PreviewLayout, 'meshes'>): number {
   let size = 0
   for (const m of layout.meshes) if (m.waleIndices) size += m.count + m.waleIndices.length
   return size
@@ -9,9 +9,12 @@ export function knitLength(layout) {
 
 // A corrupt body key cannot be repaired by loading a different hair track.
 // Validate the topology once per layout, not for every interpolated frame.
-export function validKnitTrack(samples, layouts) {
+export function validKnitTrack(
+  samples: (PreviewKey | null | undefined)[],
+  layouts: (PreviewLayout | null | undefined)[],
+): boolean {
   if (!Array.isArray(layouts) || !layouts.length || !Array.isArray(samples) || !samples.length) return false
-  const sizes = []
+  const sizes: number[] = []
   for (const layout of layouts) {
     if (!layout || (layout.meshes !== undefined && !Array.isArray(layout.meshes))) return false
     for (const mesh of layout.meshes ?? []) {
@@ -39,20 +42,20 @@ export function validKnitTrack(samples, layouts) {
       s.id != null &&
       s.knit instanceof Float32Array &&
       s.knit.length === n &&
-      layouts[s.id].meshes.every(
+      layouts[s.id]!.meshes.every(
         (m, i) => !m.waleIndices || (s.positions?.[6 + i]?.length === m.count * 3 && s.strain?.[i]?.length === m.count),
       )
     )
   })
 }
 
-function equal(a, b) {
+function equal(a: ArrayLike<unknown> | null | undefined, b: ArrayLike<unknown> | null | undefined): boolean {
   if (a === b) return true
   if (!a || !b || a.constructor !== b.constructor || a.length !== b.length) return false
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
   return true
 }
-function sameMesh(a, b) {
+function sameMesh(a: PreviewMeshLayout, b: PreviewMeshLayout): boolean {
   if (
     a.id !== b.id ||
     !equal(a.tearIds, b.tearIds) ||
@@ -92,7 +95,7 @@ function sameMesh(a, b) {
         equal(x.damage?.array, y.damage?.array)))
   )
 }
-export function samePreviewLayout(a, b) {
+export function samePreviewLayout(a: PreviewLayout, b: PreviewLayout): boolean {
   return (
     a === b ||
     (equal(a.mask, b.mask) &&

@@ -1,22 +1,28 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B21)
 import {BufferAttribute, Vector3} from 'three'
+import type {BufferGeometry} from 'three'
 import {portableTangents} from '../rig/surface.ts'
+import type {TypedArray} from '../types/geometry.ts'
+import type {FittedShell, KnitAtlasChart, KnitAtlasFace, KnitAtlasResult} from '../types/B21.ts'
 
 // Grain coordinates deliberately overlap. Grow contiguous patches on the
 // unposed shell, separating sides and material slots before any projection.
 // Each chart uses a signed axis so its triangles all wind counter-clockwise.
-function faces(g, {ref, baseVertex}) {
-  const out = [],
-    edges = new Map(),
-    indices = g.index.array
+function faces(g: BufferGeometry, {ref, baseVertex}: FittedShell): KnitAtlasFace[] {
+  const out: KnitAtlasFace[] = [],
+    edges = new Map<number, KnitAtlasFace>(),
+    indices = g.index!.array
   const p = new Vector3(),
     q = new Vector3(),
     r = new Vector3()
-  const groups = g.groups.length ? g.groups : [{start: 0, count: indices.length, materialIndex: 0}]
+  const groups = (g.groups.length ? g.groups : [{start: 0, count: indices.length, materialIndex: 0}]) as {
+    start: number
+    count: number
+    materialIndex: number
+  }[]
   for (const {start, count, materialIndex: slot} of groups) {
     for (let i = start; i < start + count; i += 3) {
-      const ids = [indices[i], indices[i + 1], indices[i + 2]]
-      const base = ids.map(id => baseVertex[id])
+      const ids: [number, number, number] = [indices[i], indices[i + 1], indices[i + 2]]
+      const base = ids.map(id => baseVertex[id]) as [number, number, number]
       p.fromArray(ref, 3 * base[0])
       q.fromArray(ref, 3 * base[1])
       r.fromArray(ref, 3 * base[2])
@@ -24,7 +30,16 @@ function faces(g, {ref, baseVertex}) {
       const normal = q.sub(p).cross(r.sub(p)),
         area = normal.length()
       if (!Number.isFinite(area) || !area) throw Error('Invalid rest triangle in the fitted surface.')
-      const f = {i, ids, base, side, slot, area, normal: normal.normalize().toArray(), neighbors: []}
+      const f: KnitAtlasFace = {
+        i,
+        ids,
+        base,
+        side,
+        slot,
+        area,
+        normal: normal.normalize().toArray(),
+        neighbors: [],
+      }
       out.push(f)
       for (let k = 0; k < 3; k++) {
         const a = base[k],
@@ -44,22 +59,22 @@ function faces(g, {ref, baseVertex}) {
 
 // Separating axes for two projected triangles. A shared edge is legal,
 // interior overlap is not. Test in metres, independently of texture size.
-function separated(p, q) {
+function separated(p: KnitAtlasFace, q: KnitAtlasFace): boolean {
   for (let i = 0; i < 3; i++) {
     const j = (i + 1) % 3,
-      x = p.x[i],
-      y = p.y[i],
-      dx = p.x[j] - x,
-      dy = p.y[j] - y
+      x = p.x![i],
+      y = p.y![i],
+      dx = p.x![j] - x,
+      dy = p.y![j] - y
     let k = 0
-    while (k < 3 && dx * (q.y[k] - y) - dy * (q.x[k] - x) <= 1e-16) k++
+    while (k < 3 && dx * (q.y![k] - y) - dy * (q.x![k] - x) <= 1e-16) k++
     if (k === 3) return true
   }
   return false
 }
 
-function charts(faces, ref) {
-  const charts = []
+function charts(faces: KnitAtlasFace[], ref: Float32Array): KnitAtlasChart[] {
+  const charts: KnitAtlasChart[] = []
   for (const seed of faces) {
     if (seed.chart) continue
     const n = seed.normal.map(Math.abs),
@@ -67,8 +82,8 @@ function charts(faces, ref) {
       sign = Math.sign(seed.normal[axis])
     const u = (axis + 1) % 3,
       v = (axis + 2) % 3
-    const chart = {faces: [], left: Infinity, bottom: Infinity, right: -Infinity, top: -Infinity}
-    const grid = new Map(),
+    const chart: KnitAtlasChart = {faces: [], left: Infinity, bottom: Infinity, right: -Infinity, top: -Infinity}
+    const grid = new Map<number, KnitAtlasFace[]>(),
       queue = [seed]
     for (let j = 0; j < queue.length; j++) {
       const f = queue[j]
@@ -81,7 +96,7 @@ function charts(faces, ref) {
         b = Math.min(...f.y),
         t = Math.max(...f.y)
       // Local grid avoids comparing every pair on a long leg panel.
-      const cells = []
+      const cells: KnitAtlasFace[][] = []
       let overlaps = false
       for (let x = Math.floor(l * 64); x <= r * 64 && !overlaps; x++)
         for (let y = Math.floor(b * 64); y <= t * 64; y++) {
@@ -109,19 +124,19 @@ function charts(faces, ref) {
     chart.height = chart.top - chart.bottom
     charts.push(chart)
   }
-  return charts.sort((a, b) => b.height - a.height)
+  return charts.sort((a, b) => b.height! - a.height!)
 }
 
 // Fit padded shelves at a common texel density. Padding is part of each
 // rectangle, including both sides of every join between shelves.
-function pack(charts, size, pad) {
-  function place(scale) {
+function pack(charts: KnitAtlasChart[], size: number, pad: number): number {
+  function place(scale: number) {
     let x = 0,
       y = 0,
       row = 0
     for (const c of charts) {
-      const w = Math.max(1, Math.ceil(c.width * scale)) + 2 * pad,
-        h = Math.max(1, Math.ceil(c.height * scale)) + 2 * pad
+      const w = Math.max(1, Math.ceil(c.width! * scale)) + 2 * pad,
+        h = Math.max(1, Math.ceil(c.height! * scale)) + 2 * pad
       if (x + w > size) {
         y += row
         row = x = 0
@@ -136,7 +151,7 @@ function pack(charts, size, pad) {
   }
   if (!charts.length || !place(0)) throw Error('The fitted surface cannot fit this atlas. Increase texture resolution.')
   let lo = 0,
-    hi = size / charts[0].height
+    hi = size / charts[0].height!
   for (let i = 0; i < 20; i++) {
     const mid = (lo + hi) / 2
     if (place(mid)) lo = mid
@@ -148,16 +163,16 @@ function pack(charts, size, pad) {
 
 // Produce a split mesh and retain the original indices for sampling the
 // grain and damage. The caller supplies an export copy, never the live shell.
-export function knitAtlas(g, shell, size) {
+export function knitAtlas(g: BufferGeometry, shell: FittedShell, size: number): KnitAtlasResult {
   const pad = Math.max(2, Math.min(8, size >> 9))
   const triangles = faces(g, shell),
     panels = charts(triangles, shell.ref),
     scale = pack(panels, size, pad)
-  const uv = [],
-    vertices = [],
-    indices = new Array(g.index.count)
+  const uv: number[] = [],
+    vertices: number[] = [],
+    indices: number[] = new Array(g.index!.count)
   for (const chart of panels) {
-    const split = new Map()
+    const split = new Map<number, number>()
     for (const f of chart.faces)
       for (let i = 0; i < 3; i++) {
         const src = f.ids[i]
@@ -166,14 +181,14 @@ export function knitAtlas(g, shell, size) {
           vertices.push(src)
           // Validate and sample the actual Float32 coordinates written to glTF.
           uv.push(
-            Math.fround((chart.x + (f.x[i] - chart.left) * scale) / size),
-            Math.fround((chart.y + (f.y[i] - chart.bottom) * scale) / size),
+            Math.fround((chart.x! + (f.x![i] - chart.left) * scale) / size),
+            Math.fround((chart.y! + (f.y![i] - chart.bottom) * scale) / size),
           )
         }
-        const dst = split.get(src)
+        const dst = split.get(src)!
         indices[f.i + i] = dst
-        f.x[i] = uv[dst * 2] * size
-        f.y[i] = uv[dst * 2 + 1] * size
+        f.x![i] = uv[dst * 2] * size
+        f.y![i] = uv[dst * 2 + 1] * size
       }
   }
   for (const [name, a] of Object.entries(g.attributes)) {
@@ -181,7 +196,7 @@ export function knitAtlas(g, shell, size) {
       g.deleteAttribute(name)
       continue
     }
-    const data = new a.array.constructor(vertices.length * a.itemSize)
+    const data = new (a.array.constructor as new (length: number) => TypedArray)(vertices.length * a.itemSize)
     for (let i = 0; i < vertices.length; i++)
       for (let j = 0; j < a.itemSize; j++) data[i * a.itemSize + j] = a.array[vertices[i] * a.itemSize + j]
     g.setAttribute(name, new BufferAttribute(data, a.itemSize, a.normalized))
@@ -195,11 +210,17 @@ export function knitAtlas(g, shell, size) {
 // Use the source attributes at the same barycentric point as the viewport.
 // Include sub-pixel slivers, then dilate complete texels (including zero
 // alpha ones) so neighboring islands cannot bleed through linear filtering.
-export function rasterKnit({triangles, pad}, size, planes, prepare, shade) {
+export function rasterKnit(
+  {triangles, pad}: KnitAtlasResult,
+  size: number,
+  planes: Uint8Array[],
+  prepare: (f: KnitAtlasFace, bx: number, by: number, cx: number, cy: number) => void,
+  shade: (offset: number, a: number, b: number, c: number) => void,
+): void {
   const filled = new Uint8Array(size * size)
   for (const f of triangles) {
-    const [x0, x1, x2] = f.x,
-      [y0, y1, y2] = f.y
+    const [x0, x1, x2] = f.x!,
+      [y0, y1, y2] = f.y!
     const dx = x1 - x0,
       dy = y1 - y0,
       ex = x2 - x0,

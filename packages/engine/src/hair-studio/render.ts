@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import {strandLookahead} from './strand-lookahead.ts'
 import * as T from 'three'
 import {
@@ -17,8 +16,24 @@ import {scalpOrigin, scalpProjectionGLSL} from './scalp-field.ts'
 import {fitHeadwear, headwearGLSL} from './headwear.ts'
 import {keyVector} from '../studio/rig-light.ts'
 import {N, stride, children, accentMask, defaultAccent} from './curves.ts'
+import type {TypedArray} from '../types/geometry.ts'
+import type {CameraUserData} from '../types/three-ext.ts'
+import type {
+  ContactField,
+  HairBase,
+  HairLook,
+  OrderSample,
+  ScalpField,
+  StrandFibers,
+  StrandOrderHandle,
+  StrandUniforms,
+  StrandView,
+  StrandViewport,
+  StudioGroom,
+  StyledGroom,
+} from '../types/B14.ts'
 
-function skipWide(out, k, j) {
+function skipWide(out: ArrayLike<number>, k: number, j: number): boolean | number {
   return (
     j > 9 &&
     j % 3 &&
@@ -31,7 +46,11 @@ function skipWide(out, k, j) {
 // Fixed-order authored fibers can share all 48 ribbon vertices. Keep one
 // full-precision center and taper per knot, with complete fibers on each row.
 const rowSize = 40
-function sharedRibbon({out, ids, widths, shade}, dye, centers) {
+function sharedRibbon(
+  {out, ids, widths, shade}: StrandFibers,
+  dye: ArrayLike<number>,
+  centers: T.IUniform<T.DataTexture | null>,
+): T.InstancedBufferGeometry {
   const count = ids.length,
     rows = Math.ceil(count / rowSize)
   const data = new Float32Array(rows * rowSize * N * 4)
@@ -49,7 +68,7 @@ function sharedRibbon({out, ids, widths, shade}, dye, centers) {
       data[a] = out[k]
       data[a + 1] = out[k + 1]
       data[a + 2] = out[k + 2]
-      data[a + 3] = Math.max(0.001, widths[p] / 255)
+      data[a + 3] = Math.max(0.001, widths![p] / 255)
       if (skipWide(out, k, j)) skip |= 1 << j
     }
     fiber[i * 3 + 2] = skip
@@ -73,7 +92,7 @@ function sharedRibbon({out, ids, widths, shade}, dye, centers) {
 
 // Keep the expanded vertex and index buffers out of the view's closures.
 // They can be reproduced from the fitted fibers without settling hair again.
-function ribbons(fibers, dye, wispStart) {
+function ribbons(fibers: StrandFibers, dye: ArrayLike<number>, wispStart: number): T.BufferGeometry {
   const count = fibers.ids.length
   const mask = new Uint8Array(count * N * 2)
   const data = new Float32Array(count * N * 2 * 10)
@@ -81,7 +100,7 @@ function ribbons(fibers, dye, wispStart) {
   for (let i = 0; i < count; i++) {
     mask.fill(Math.round(255 * dye[fibers.ids[i]]), i * N * 2, (i + 1) * N * 2)
     // Broader underlying strands cover the scalp between visible locks.
-    const radiusScale = fibers.widths ? (fibers.inner[i] ? 1.52 : 1) : fibers.ids[i] >= wispStart ? 0.15 : 1
+    const radiusScale = fibers.widths ? (fibers.inner![i] ? 1.52 : 1) : fibers.ids[i] >= wispStart ? 0.15 : 1
     for (let j = 0; j < N; j++) {
       const k = i * stride + 3 * j,
         l = j ? k - 3 : k,
@@ -115,10 +134,14 @@ function ribbons(fibers, dye, wispStart) {
 // Transparent ribbons don't write depth. A lock can cross another between
 // its roots and tips, so order individual spans, never the whole hairstyle.
 // Counting sort keeps the same vertex IDs for brushes, motion and contacts.
-function ribbonOrder(geometry, {out, ids, inner, times}, guideSamples) {
+function ribbonOrder(
+  geometry: T.BufferGeometry,
+  {out, ids, inner, times}: StrandFibers,
+  guideSamples: number,
+): StrandOrderHandle {
   const bins = guideSamples ? 8192 : 1,
     skip = 0xffff
-  const indices = geometry.index.array
+  const indices = geometry.index!.array as Uint32Array
   const keys = new Uint16Array(ids.length * (N - 1))
   const cursor = new Uint32Array(2 * bins)
   const guideDepth = guideSamples ? new Float32Array(guideSamples) : null
@@ -129,7 +152,7 @@ function ribbonOrder(geometry, {out, ids, inner, times}, guideSamples) {
     // between its samples just like the vertex shader.
     if (guideDepth)
       for (let j = 0, k = 0; j < guideDepth.length; j++, k += 4)
-        guideDepth[j] = x * delta[k] + y * delta[k + 1] + z * delta[k + 2]
+        guideDepth[j] = x * delta![k] + y * delta![k + 1] + z * delta![k + 2]
     const origin = x * scalpOrigin[0] + y * scalpOrigin[1] + z * scalpOrigin[2]
     let n = 0
     for (let i = 0; i < ids.length; i++) {
@@ -193,19 +216,27 @@ function ribbonOrder(geometry, {out, ids, inner, times}, guideSamples) {
       }
     }
     geometry.setDrawRange(0, size)
-    geometry.index.needsUpdate = true
+    geometry.index!.needsUpdate = true
   }
 }
 
-export function strands(base, styled, s, field, fibers = children(base, styled, s), contact, viewport) {
+export function strands(
+  base: HairBase,
+  styled: StyledGroom,
+  s: StudioGroom,
+  field: ScalpField | null | undefined,
+  fibers: StrandFibers = children(base, styled, s),
+  contact?: ContactField | null,
+  viewport?: StrandViewport,
+): StrandView {
   const count = fibers.ids.length,
-    dye = accentMask(s)
+    dye: Float32Array = accentMask(s)
   const sortDepth = s.cut === 'cascade' || (s.cut === 'custom' && !!contact)
   let fine = !!s.strandDetail,
     finish = s
   const canShare = !!(base.anchors && fibers.widths && !fibers.times && !sortDepth && !fibers.inner?.some(Boolean))
   let shared = canShare && !fine
-  const wispStart = base.wispStart
+  const wispStart = base.wispStart!
   const motion = new T.DataTexture(
     new Float32Array((styled.out.length / 3) * 4),
     N,
@@ -215,10 +246,10 @@ export function strands(base, styled, s, field, fibers = children(base, styled, 
   )
   motion.needsUpdate = true
   let restVersion = motion.version
-  function resetMotion() {
+  function resetMotion(): void {
     stopLookahead()
     if (restVersion === motion.version) return
-    motion.image.data.fill(0)
+    ;(motion.image.data as Float32Array).fill(0)
     motion.needsUpdate = true
     restVersion = motion.version
   }
@@ -227,7 +258,10 @@ export function strands(base, styled, s, field, fibers = children(base, styled, 
   skin.wrapS = T.RepeatWrapping
   skin.needsUpdate = true
   const viewportSize = new T.Vector4()
-  const volume = new T.Data3DTexture(contact?.data ?? new Uint8Array([255]), ...(contact ? size : [1, 1, 1]))
+  const volume = new T.Data3DTexture(
+    contact?.data ?? new Uint8Array([255]),
+    ...((contact ? size : [1, 1, 1]) as [number, number, number]),
+  )
   volume.format = T.RedFormat
   volume.magFilter = volume.minFilter = T.LinearFilter
   volume.needsUpdate = true
@@ -235,13 +269,14 @@ export function strands(base, styled, s, field, fibers = children(base, styled, 
   const emptySlots = new T.DataTexture(new Uint32Array(1), 1, 1, T.RedIntegerFormat, T.UnsignedIntType)
   const emptyOffsets = new T.DataTexture(new Uint8Array(4), 1, 1)
   emptySlots.needsUpdate = emptyOffsets.needsUpdate = true
-  let directory
-  function useSurface(field) {
+  let directory: Uint32Array | null | undefined
+  function useSurface(field: ContactField): void {
     volume.image.data = field.data
     volume.needsUpdate = true
   }
-  let ticket, lookahead, lastCamera
-  function useContact(data, slots, key) {
+  // any: untyped B13 strandLookahead handle
+  let ticket: unknown, lookahead: any, lastCamera: T.Camera | undefined
+  function useContact(data?: Uint8Array | null, slots?: Uint32Array | null, key?: unknown): void {
     ticket = key
     // 0 live drape, 1 dense clip, 2 compact clip, 3 clip with no contacts.
     const mode = !data ? 0 : !slots ? 1 : slots.length ? 2 : 3
@@ -267,10 +302,10 @@ export function strands(base, styled, s, field, fibers = children(base, styled, 
       if (mode === 2) {
         const padded = rows * 1024
         const index =
-          slots.buffer.byteLength - slots.byteOffset >= padded * 4
-            ? new Uint32Array(slots.buffer, slots.byteOffset, padded)
+          slots!.buffer.byteLength - slots!.byteOffset >= padded * 4
+            ? new Uint32Array(slots!.buffer, slots!.byteOffset, padded)
             : new Uint32Array(padded)
-        if (index.buffer !== slots.buffer) index.set(slots)
+        if (index.buffer !== slots!.buffer) index.set(slots!)
         slotMap.value = new T.DataTexture(index, 1024, rows, T.RedIntegerFormat, T.UnsignedIntType)
         slotMap.value.needsUpdate = true
       }
@@ -283,7 +318,7 @@ export function strands(base, styled, s, field, fibers = children(base, styled, 
     }
     if (!height) return
     if (offsets.value === emptyOffsets) offsets.value = new T.DataTexture(data, 1024, height)
-    else offsets.value.image.data = data
+    else offsets.value.image.data = data!
     offsets.value.needsUpdate = true
   }
   const uniforms = {
@@ -292,10 +327,10 @@ export function strands(base, styled, s, field, fibers = children(base, styled, 
     offsets: {value: emptyOffsets},
     slotMap: {value: emptySlots},
     bodyField: {value: volume},
-    fieldOrigin: {value: new T.Vector3(...origin)},
-    fieldSize: {value: new T.Vector3(...size)},
+    fieldOrigin: {value: new T.Vector3(...(origin as [number, number, number]))},
+    fieldSize: {value: new T.Vector3(...(size as [number, number, number]))},
     skinRadius: {value: skin},
-    skinOrigin: {value: new T.Vector3(...scalpOrigin)},
+    skinOrigin: {value: new T.Vector3(...(scalpOrigin as [number, number, number]))},
     viewportHeight: {value: 1},
     motion: {value: motion},
     tint: {value: new T.Color()},
@@ -303,7 +338,7 @@ export function strands(base, styled, s, field, fibers = children(base, styled, 
     finish: {value: new T.Vector4()},
     sun: {value: new T.Vector3()},
     power: {value: 1},
-  }
+  } as unknown as StrandUniforms
   Object.assign(uniforms, detailUniforms())
   uniforms.spanIndices = {value: emptySlots}
   uniforms.moving = {value: false}
@@ -534,12 +569,12 @@ export function strands(base, styled, s, field, fibers = children(base, styled, 
         #include <colorspace_fragment>
       }`,
   })
-  function geometry() {
+  function geometry(): T.BufferGeometry {
     updateGuideFinish(uniforms, finish, fine)
     return fine
-      ? detailGeometry(fibers, dye, wispStart, uniforms)
+      ? detailGeometry(fibers as Parameters<typeof detailGeometry>[0], dye, wispStart, uniforms)
       : shared
-        ? sharedRibbon(fibers, dye, uniforms.centers)
+        ? sharedRibbon(fibers, dye, uniforms.centers!)
         : ribbons(fibers, dye, wispStart)
   }
   const mesh = new T.Mesh(geometry(), material)
@@ -554,39 +589,40 @@ export function strands(base, styled, s, field, fibers = children(base, styled, 
     orientation = new T.Matrix4()
   let playback = false,
     wide = false,
-    motionVersion
-  const guideSamples = motion.image.data.length / 4
-  function makeOrder() {
+    motionVersion: number | undefined
+  const guideSamples = motion.image.data!.length / 4
+  function makeOrder(): StrandOrderHandle {
     if (fine) return strandOrder(mesh.geometry, fibers, guideSamples, uniforms.orderedSpans, skipWide)
     if (shared)
       return far => {
-        uniforms.wide.value = far
+        uniforms.wide!.value = far
       }
     return ribbonOrder(mesh.geometry, fibers, direction ? guideSamples : 0)
   }
-  let order = makeOrder(),
-    preview,
+  let order: StrandOrderHandle | null = makeOrder(),
+    // any: untyped B13 strandPreview handle
+    preview: any,
     reduced = false,
     borrowed = 0
-  function restorePreview() {
+  function restorePreview(): void {
     if (!borrowed) return
-    mesh.geometry.instanceCount = borrowed
+    ;(mesh.geometry as T.InstancedBufferGeometry).instanceCount = borrowed
     uniforms.orderedSpans.value = preview.order.texture
     uniforms.spanIndices.value = preview.order.indices ?? emptySlots
     borrowed = 0
   }
-  function prepareOrder(world, sample, slots) {
+  function prepareOrder(world: T.Matrix4, sample: OrderSample, slots?: TypedArray | null): unknown {
     if (!playback || !reduced || !lastCamera || !preview?.ready || preview.order.transition.pending) return
     const m = orientation.multiplyMatrices(lastCamera.matrixWorldInverse, world).elements
     axis.set(m[2], m[6], m[10]).normalize()
-    lookahead ??= strandLookahead(fibers, guideSamples)
+    lookahead ??= strandLookahead(fibers as Parameters<typeof strandLookahead>[0], guideSamples)
     return lookahead.request(preview.order.transition.target, axis, sample, slots)
   }
-  function stopLookahead() {
+  function stopLookahead(): void {
     lookahead?.dispose()
     lookahead = ticket = null
   }
-  function releasePreview() {
+  function releasePreview(): void {
     stopLookahead()
     restorePreview()
     uniforms.spanIndices.value = emptySlots
@@ -595,64 +631,64 @@ export function strands(base, styled, s, field, fibers = children(base, styled, 
     if (reduced) motionVersion = undefined
     reduced = false
   }
-  function applyOrder(stillAxis) {
+  function applyOrder(stillAxis?: T.Vector3): void {
     const mode = uniforms.offsetMode.value
-    const offsets = mode === 1 || mode === 2 ? uniforms.offsets.value.image.data : null
+    const offsets = mode === 1 || mode === 2 ? (uniforms.offsets.value.image.data as Uint8Array) : null
     const slots = mode === 2 ? directory : null
     uniforms.spanIndices.value = emptySlots
     if (stillAxis) {
-      borrowed = mesh.geometry.instanceCount
-      order(false, stillAxis, motion.image.data, offsets, slots)
+      borrowed = (mesh.geometry as T.InstancedBufferGeometry).instanceCount
+      order!(false, stillAxis, motion.image.data as Float32Array, offsets, slots)
       return
     }
     if (reduced) {
-      const delta = motion.version !== restVersion ? motion.image.data : null
+      const delta = motion.version !== restVersion ? (motion.image.data as Float32Array) : null
       const plan = preview.order
       if (!playback && !delta && !mode && preview.orbiting && !plan.transition.pending) {
-        mesh.geometry.instanceCount = plan.sortView(direction)
+        ;(mesh.geometry as T.InstancedBufferGeometry).instanceCount = plan.sortView(direction)
         uniforms.spanIndices.value = plan.indices
       } else {
-        mesh.geometry.instanceCount =
+        ;(mesh.geometry as T.InstancedBufferGeometry).instanceCount =
           lookahead?.consume(ticket, plan, direction) ?? plan.sort(direction, delta, offsets, slots)
       }
       uniforms.orderedSpans.value = preview.order.texture
-    } else order(wide, direction, motion.image.data, offsets, slots)
+    } else order!(wide, direction, motion.image.data as Float32Array, offsets, slots)
     motionVersion = motion.version
   }
-  function initializeOrder() {
+  function initializeOrder(): void {
     if (viewport && canReduce(order) && adaptiveStrands(finish) && typeof Worker !== 'undefined') {
       // The first camera selects either the small preview or a full still.
-      mesh.geometry.instanceCount = 0
+      ;(mesh.geometry as T.InstancedBufferGeometry).instanceCount = 0
       motionVersion = undefined
     } else applyOrder()
   }
   initializeOrder()
   // The library mannequin borrows these buffers with its own camera and
   // neutral motion. Leave the active viewport's draw range and order intact.
-  function withPortraitOrder(camera, still, draw) {
+  function withPortraitOrder<R>(camera: T.Camera, still: Float32Array, draw: () => R): R {
     if (!direction && !wide) return draw()
-    if (reduced) borrowed = mesh.geometry.instanceCount
+    if (reduced) borrowed = (mesh.geometry as T.InstancedBufferGeometry).instanceCount
     try {
       uniforms.spanIndices.value = emptySlots
-      order(false, direction && camera.getWorldDirection(axis).negate(), still)
+      order!(false, direction && camera.getWorldDirection(axis).negate(), still)
       return draw()
     } finally {
       if (reduced) restorePreview()
       else applyOrder()
     }
   }
-  function suspend() {
+  function suspend(): boolean {
     if (!order) return false
     releasePreview()
     const geometry = mesh.geometry
     // Three needs every attribute still attached when it deletes GL buffers.
     // Also release arrays from any geometry retained by a cached render list.
     geometry.dispose()
-    if (fine) order.dispose()
+    if (fine) order.dispose!()
     releaseDetail(uniforms)
     if (shared) {
-      uniforms.centers.value.dispose()
-      uniforms.centers.value = null
+      uniforms.centers!.value!.dispose()
+      uniforms.centers!.value = null
     }
     geometry.setIndex(null)
     for (const key in geometry.attributes) geometry.deleteAttribute(key)
@@ -660,7 +696,7 @@ export function strands(base, styled, s, field, fibers = children(base, styled, 
     order = null
     return true
   }
-  function resume() {
+  function resume(): boolean {
     if (order) return false
     mesh.geometry = geometry()
     order = makeOrder()
@@ -669,10 +705,10 @@ export function strands(base, styled, s, field, fibers = children(base, styled, 
   }
   const frustum = new T.Frustum(),
     projection = new T.Matrix4()
-  let bounds, culled
+  let bounds: T.Box3 | undefined, culled: number | undefined
   mesh.onAfterRender = () => {
     if (culled !== undefined) {
-      mesh.geometry.instanceCount = culled
+      ;(mesh.geometry as T.InstancedBufferGeometry).instanceCount = culled
       culled = undefined
     }
     restorePreview()
@@ -687,45 +723,58 @@ export function strands(base, styled, s, field, fibers = children(base, styled, 
       fine &&
       viewport &&
       camera?.userData?.previewScale &&
-      camera.userData.studioViewport &&
+      (camera.userData as CameraUserData).studioViewport &&
       !playback &&
       !uniforms.moving.value &&
       !uniforms.offsetMode.value &&
-      mesh.geometry.isInstancedBufferGeometry
+      (mesh.geometry as T.InstancedBufferGeometry).isInstancedBufferGeometry
     ) {
-      bounds ??= mesh.geometry.boundingBox.clone().expandByScalar(0.055)
+      bounds ??= mesh.geometry.boundingBox!.clone().expandByScalar(0.055)
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld)
       if (!frustum.setFromProjectionMatrix(projection).intersectsBox(bounds)) {
-        culled = mesh.geometry.instanceCount
-        mesh.geometry.instanceCount = 0
+        culled = (mesh.geometry as T.InstancedBufferGeometry).instanceCount
+        ;(mesh.geometry as T.InstancedBufferGeometry).instanceCount = 0
         return
       }
     }
     const height = (uniforms.viewportHeight.value = renderer.getCurrentViewport(viewportSize).w)
     let far = false,
-      density
-    if (playback || (direction && camera.userData?.studioViewport)) {
+      density: number | undefined
+    if (playback || (direction && (camera.userData as CameraUserData | undefined)?.studioViewport)) {
       centre.fromArray(scalpOrigin).applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
       density =
         (0.5 * height * camera.projectionMatrix.elements[5] * mesh.matrixWorld.getMaxScaleOnAxis()) /
-        (camera.isOrthographicCamera ? 1 : Math.max(0.01, -centre.z))
+        ((camera as T.OrthographicCamera).isOrthographicCamera ? 1 : Math.max(0.01, -centre.z))
       if (playback) far = 0.2 * density < (wide ? 285 : 245)
     }
     if (direction) {
       // Camera translation changes every depth by the same amount.
       const m = orientation.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld).elements
       axis.set(m[2], m[6], m[10]).normalize()
-      if (reduced && !camera.userData?.studioViewport) return applyOrder(axis)
-      const live = camera.userData?.studioViewport && viewport && canReduce(order) && adaptiveStrands(finish)
+      if (reduced && !(camera.userData as CameraUserData | undefined)?.studioViewport) return applyOrder(axis)
+      const live =
+        (camera.userData as CameraUserData | undefined)?.studioViewport &&
+        viewport &&
+        canReduce(order) &&
+        adaptiveStrands(finish)
       if (live) {
         lastCamera = camera
         if (!preview && typeof Worker !== 'undefined' && viewport.body())
           preview = strandPreview(fibers, guideSamples, uniforms, order.subdivisions, styled, field, contact, viewport)
         const moving = playback || uniforms.moving.value || uniforms.offsetMode.value !== 0
         // Keep asynchronous view keys independent of temporary render sizes.
-        const scale = camera.userData.previewScale || 1
+        const scale = (camera.userData as CameraUserData).previewScale || 1
         const underLoad = scale < 1 || camera.userData.previewError > 1
-        if (preview?.select(axis, moving, finish, density / scale, underLoad, camera.userData.dragging))
+        if (
+          preview?.select(
+            axis,
+            moving,
+            finish,
+            density! / scale,
+            underLoad,
+            (camera.userData as CameraUserData).dragging,
+          )
+        )
           motionVersion = undefined
       }
       const next = !!(live && preview?.ready)
@@ -746,7 +795,7 @@ export function strands(base, styled, s, field, fibers = children(base, styled, 
   const lineMat = new T.LineBasicMaterial({color: 0x89e0ff})
   const guides = new T.LineSegments(lineGeom, lineMat)
   guides.frustumCulled = false
-  function paint(p) {
+  function paint(p: ArrayLike<number>): void {
     let offset = 0
     for (let i = 0; i < p.length; i += 3) {
       if ((i / 3) % N === N - 1) continue
@@ -756,26 +805,26 @@ export function strands(base, styled, s, field, fibers = children(base, styled, 
   }
   paint(styled.out)
   let hasDye = dye.some(Boolean)
-  function updateAccent(opt) {
+  function updateAccent(opt: StudioGroom): void {
     if (!hasDye && !opt.edits?.some(edit => edit.op === 'Tint')) return
-    const next = accentMask(opt)
+    const next: Float32Array = accentMask(opt)
     if (!next.some((v, i) => v !== dye[i])) return
     dye.set(next)
     hasDye = dye.some(Boolean)
     if (!order) return
     if (fine) {
       const map = uniforms.fiberInfo.value
-      for (let i = 0; i < count; i++) map.image.data[4 * i + 2] = dye[fibers.ids[i]]
+      for (let i = 0; i < count; i++) map.image.data![4 * i + 2] = dye[fibers.ids[i]]
       map.needsUpdate = true
       return
     }
     const accent = mesh.geometry.attributes.accentWeight,
-      mask = accent.array
+      mask = accent.array as Uint8Array
     const copies = shared ? 1 : N * 2
     for (let i = 0; i < count; i++) mask.fill(Math.round(255 * dye[fibers.ids[i]]), i * copies, (i + 1) * copies)
     accent.needsUpdate = true
   }
-  function update(look, dynamic = false) {
+  function update(look: HairLook, dynamic = false): void {
     fitHeadwear(uniforms.hairCover.value, look.hairCover)
     if (!dynamic && lookahead) stopLookahead()
     playback = dynamic
@@ -783,7 +832,7 @@ export function strands(base, styled, s, field, fibers = children(base, styled, 
       wide = false
       if (order) applyOrder()
     }
-    const opt = look.groom
+    const opt = look.groom!
     finish = opt
     if (preview && !adaptiveStrands(opt)) releasePreview()
     if (fine !== !!opt.strandDetail) {

@@ -1,10 +1,20 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B17)
 import {Vector3, CatmullRomCurve3} from 'three'
+import type {MeshStandardMaterial} from 'three'
+import type {
+  BootFit,
+  BootPattern,
+  BootShade,
+  GridSample,
+  NightBody,
+  NightBuilder,
+  NightFrame,
+  NightItem,
+} from '../../types/B17.ts'
 import {jacketBuilder} from '../jacket-builder.ts'
 import {mix, smooth, bell} from '../sand-finish.ts'
 export {pose} from './highTops-pose.ts'
 
-const leather = (name, color, roughness = 0.44, metalness = 0) => ({
+const leather = (name: string, color: string, roughness = 0.44, metalness = 0) => ({
   name,
   fabric: 'leather',
   color,
@@ -23,7 +33,7 @@ export const regions = {
 
 const {PI, sin, cos, abs, min, max} = Math
 const tau = 2 * PI
-const vec = (x, y, z) => new Vector3(x, y, z)
+const vec = (x?: number, y?: number, z?: number) => new Vector3(x, y, z)
 const up = vec(0, 1, 0)
 
 // Sections around the last from the welt to the collar, in millimetres.
@@ -47,7 +57,7 @@ const last = [
   [215, 44, -54, 40.6, 0, 6],
   [300, 52, -65, 50, 0, 6],
 ]
-function section(h) {
+function section(h: number): number[] {
   const i = last.findIndex(row => h < row[0]) - 1
   const a = last[max(0, i - 1)],
     b = last[i],
@@ -63,8 +73,9 @@ function section(h) {
 
 // The foot's heading comes from the ball joint. Measure the shoe size on
 // the live wearer, leaving the lug profile and eyelet counts unchanged.
-function sizing(body, frame, sign) {
-  const joint = name => vec().fromArray(frame.joints, body.jointNames.indexOf(name + (sign === 1 ? '_l' : '_r')) * 3)
+function sizing(body: NightBody, frame: NightFrame, sign: number) {
+  const joint = (name: string) =>
+    vec().fromArray(frame.joints, body.jointNames.indexOf(name + (sign === 1 ? '_l' : '_r')) * 3)
   const ankle = joint('foot'),
     axis = joint('ball').sub(ankle)
   axis.y = 0
@@ -94,7 +105,7 @@ function sizing(body, frame, sign) {
   const width = max(0.8 * k, (outside + inside) / 91),
     height = max(0.8 * k, (ankle.y - floor) / 77)
   const fitted = vec()
-  return ({x, y, z}) => {
+  return ({x, y, z}: Vector3) => {
     x = sign * x * mix(width, max(width, calf / 37), smooth((y - 100) / 100))
     z *= z > 0 ? toe / 176 : heel / 45
     return fitted.set(
@@ -107,17 +118,17 @@ function sizing(body, frame, sign) {
 
 // Each last is symmetric across the pair. Keep only the latest cut
 // per style and fit its two halves independently on each body refit.
-const patterns = new Map()
-export function cut(b, body, frame, item) {
-  const {height, ease} = item.regions.whole.fit
+const patterns = new Map<string, BootPattern>()
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
+  const {height, ease} = item.regions.whole.fit as unknown as BootFit
   const cached = patterns.get(item.type)
   if (!cached || cached.height !== height || cached.ease !== ease) {
-    const local = jacketBuilder({})
+    const local = jacketBuilder({}) as NightBuilder
     local.occlusion = []
     boot(local, item)
     patterns.set(item.type, {height, ease, ...local.finish(), shade: local.occlusion})
   }
-  const {positions, regions, uv, indices, shade} = patterns.get(item.type)
+  const {positions, regions, uv, indices, shade} = patterns.get(item.type)!
   const p = vec()
   for (const sign of [1, -1]) {
     const world = sizing(body, frame, sign)
@@ -136,20 +147,29 @@ export function cut(b, body, frame, item) {
   }
 }
 
-function boot(b, item) {
+function boot(b: NightBuilder, item: NightItem): void {
   const short = item.type === 'buckles',
     tall = item.type === 'strider'
-  const {height, ease} = item.regions.whole.fit
+  const {height, ease} = item.regions.whole.fit as unknown as BootFit
   const top = (short ? 168 : tall ? 244 : 210) + (height - 50) * 0.38
   const slack = max(-2, min(13, ease * 0.4))
-  function grid(key, n, m, point, reverse = false, shade, center = false) {
+  function grid(
+    key: string,
+    n: number,
+    m: number,
+    point: GridSample,
+    reverse = false,
+    shade?: BootShade,
+    center = false,
+  ): void {
     const previous = vec()
     for (let j = 0; j <= m; j++)
       for (let i = 0; i <= n; i++) {
         const p = point(i / n, j / m, i, j),
           id = b.vertex(key, p, 0, 0)
         b.occlusion[id] = shade ? min(1, shade(i / n, j / m, p, i, j)) : 0
-        const arc = (prev, c) => b.uv[2 * prev + c] + p.distanceTo(previous.fromArray(b.positions, prev * 3))
+        const arc = (prev: number, c: number) =>
+          b.uv[2 * prev + c] + p.distanceTo(previous.fromArray(b.positions, prev * 3))
         if (i) b.uv[2 * id] = arc(id - 1, 0)
         if (j) b.uv[2 * id + 1] = arc(id - n - 1, 1)
         if (i && j) {
@@ -170,8 +190,8 @@ function boot(b, item) {
     }
   }
   // A swept round section, with a transported frame for the lace loops.
-  function pipe(key, path, radius, count, steps = 6) {
-    let previous
+  function pipe(key: string, path: (u: number) => Vector3, radius: number, count: number, steps = 6): void {
+    let previous: Vector3 | undefined
     const points = Array.from({length: count + 1}, (_, i) => path(i / count))
     const rings = points.map((p, i) => {
       const tangent = points[min(count, i + 1)]
@@ -192,14 +212,14 @@ function boot(b, item) {
         .addScaledVector(y, radius * sin(u * tau))
     })
   }
-  function surface(t, h, lift = 0, pressed = false) {
+  function surface(t: number, h: number, lift = 0, pressed = false): Vector3 {
     const [, front, back, width, ball, shift] = section(h)
     const x = sin(t),
       z = cos(t),
       foot = 1 - smooth((h - 25) / 55)
     const size = slack * smooth((h - 40) / 50)
     const angle = abs(Math.atan2(x, z))
-    const fold = (a, w) => bell(a / w)
+    const fold = (a: number, w: number) => bell(a / w)
     // Compressed grain fans out from either side of the flex point. The
     // loose upper piles above the ankle and breaks under the instep strap.
     const outer = x > 0 ? 1 : -1
@@ -252,13 +272,13 @@ function boot(b, item) {
     return vec(side + x * (breadth + liftTotal), y, depth)
   }
   // Lay the fittings on the sloping instep using the actual surface normal.
-  function seat(t, h, lift, pressed = false) {
-    const sample = (t, h) => surface(t, h, 0, pressed)
+  function seat(t: number, h: number, lift: number, pressed = false): Vector3 {
+    const sample = (t: number, h: number) => surface(t, h, 0, pressed)
     const across = sample(t + 0.003, h).sub(sample(t - 0.003, h))
     const along = sample(t, h + 0.08).sub(sample(t, h - 0.08))
     return sample(t, h).addScaledVector(across.cross(along).normalize(), lift)
   }
-  const rim = t => top - 3 * sin(t) ** 2 - 5 * bell(t / 0.3)
+  const rim = (t: number) => top - 3 * sin(t) ** 2 - 5 * bell(t / 0.3)
   grid(
     'upper',
     76,
@@ -278,8 +298,8 @@ function boot(b, item) {
   })
 
   const heights = tall ? [53, 63, 78, 93, 113, 135, 154, 173, 190, 224] : [53, 63, 77, 96, 119, 143, 167, 188]
-  const radius = h => 0.65 - 0.05 * bell((h - 75) / 24) + 0.043 * smooth((h - 150) / 55)
-  const stations = heights.map(h => mix(53, top - 21, (h - 53) / (heights.at(-1) - 53)))
+  const radius = (h: number) => 0.65 - 0.05 * bell((h - 75) / 24) + 0.043 * smooth((h - 150) / 55)
+  const stations = heights.map(h => mix(53, top - 21, (h - 53) / (heights.at(-1)! - 53)))
   const rows = stations.length - (tall ? 1 : 0)
 
   sole()
@@ -292,13 +312,13 @@ function boot(b, item) {
 
   // A cupsole rises around the heel counter. The toe curves up in front
   // of the ball, with a flat strike surface at the ball and heel.
-  function spring(z) {
+  function spring(z: number): number {
     return 13.4 * max(0, (z - 109) / 86) ** 2 + 2.7 * smooth((z - 171) / 27)
   }
-  function welt(z) {
+  function welt(z: number): number {
     return 3.4 + 11.9 * max(0, (z - 109) / 86) ** 1.48 + 19.6 * (1 - smooth((z + 48) / 153))
   }
-  function sole() {
+  function sole(): void {
     // Outward distance, drop from the welt, shade in the moulded grooves.
     const lip = [
       [0, 0, 0.6],
@@ -313,14 +333,14 @@ function boot(b, item) {
       [5.4, -5.7, 0],
       [5.5, -8, 0],
     ]
-    const point = (t, d, y) => {
+    const point = (t: number, d: number, y: (z: number) => number) => {
       const p = surface(t, -4, d)
       p.y = y(p.z)
       p.z += 3.45 * smooth((p.z - 138) / 56) * smooth((6 - p.y) / 27)
       return p
     }
-    const base = z => -25 + spring(z) + 24 * (1 - smooth((z + 2) / 73))
-    const body = (t, j) => {
+    const base = (z: number) => -25 + spring(z) + 24 * (1 - smooth((z + 2) / 73))
+    const body = (t: number, j: number) => {
       if (j < lip.length) {
         const [d, drop] = lip[j]
         return point(t, d, z => welt(z) + drop)
@@ -364,7 +384,7 @@ function boot(b, item) {
         length[j] = length[j - 1] + p.distanceTo(prev)
         prev = p
       }
-      const angle = u => {
+      const angle = (u: number) => {
         const dist = length[200] * u
         const j = max(
           1,
@@ -372,9 +392,9 @@ function boot(b, item) {
         )
         return mix(a, z, (j - 1 + (dist - length[j - 1]) / (length[j] - length[j - 1])) / 200)
       }
-      const floor = z =>
+      const floor = (z: number) =>
         -33 + spring(z) + 0.9 * bell((z + 4) / 9) + 4.2 * smooth((-z - 26) / 32) + 1.85 * bell((z - 64) / 8)
-      const tread = (t, inset, h) => {
+      const tread = (t: number, inset: number, h: number) => {
         const p = point(t, 5.15 - inset, z => floor(z) + h)
         if (heel) {
           p.z += 2.6 * smooth((-p.z - 34) / 23) * (1 - smooth(h / 11))
@@ -425,11 +445,11 @@ function boot(b, item) {
       // Raised lateral bars join a central footbed rather than tapering
       // all the way to the middle, where the tread is kept broad and flat.
       const mid = heel ? PI : 0
-      const trim = p => {
+      const trim = (p: Vector3) => {
         p.z = heel ? min(-2.68, p.z) : max(64, p.z)
         return p
       }
-      const inset = (t, h) => {
+      const inset = (t: number, h: number) => {
         const p = trim(tread(t, 9.5, h))
         if (heel) p.z = min(-4, p.z)
         return p
@@ -467,7 +487,7 @@ function boot(b, item) {
         [0.179, 1.35, 0],
       ]
       for (let i = 0; i < n; i++) {
-        const corner = (u, v, j) => {
+        const corner = (u: number, v: number, j: number) => {
           const [gap, inset, h] = relief[j]
           const t = angle((i + mix(i ? gap : 0, i === n - 1 ? 1 : 1 - gap, u)) / n)
           const p = tread(t, inset, h)
@@ -499,9 +519,9 @@ function boot(b, item) {
       }
     }
   }
-  function quarters() {
+  function quarters(): void {
     // The cap seam curves down behind the toe crown and is pressed flat.
-    const cap = (u, d, lift) => {
+    const cap = (u: number, d: number, lift: number) => {
       const a = 2 * u - 1,
         h = mix(46 + d, -4, a * a)
       const [, front, rear] = section(h)
@@ -512,7 +532,7 @@ function boot(b, item) {
     pipe('upper', u => cap(u, 0, 0.12), 0.51, 56)
     pipe('thread', u => cap(u, 0.31, 0.12), 0.19, 56, 4)
     // The padded tongue rolls toward the leg behind both facings.
-    const tongue = (u, v) => {
+    const tongue = (u: number, v: number) => {
       const x = 2 * u - 1,
         t = x * 0.5
       const h = mix(51, top + 6 - 6 * x ** 4, v)
@@ -535,7 +555,7 @@ function boot(b, item) {
       let contact = 0
       for (let i = 1; i < rows; i++) {
         const t = 0.5 - (0.25 * x) / radius(stations[i])
-        const line = a => mix(stations[i - 1], stations[i], a) - 1.4 * sin(PI * a)
+        const line = (a: number) => mix(stations[i - 1], stations[i], a) - 1.4 * sin(PI * a)
         contact = max(contact, bell((h - line(t)) / 3.8), bell((h - line(1 - t)) / 3.8))
       }
       const throat = smooth((top - h - (tall ? 21 : 7)) / 16)
@@ -566,7 +586,7 @@ function boot(b, item) {
           [-52, 9],
         ].map(([z, h]) => vec(z, h, 0)),
       )
-      const edge = (u, v, d = 2.55) => {
+      const edge = (u: number, v: number, d = 2.55) => {
         const base = curve.getPoint(u)
         const [, front, back] = section(base.y)
         const root = Math.acos(min(1, max(-1, (2 * base.x - front - back) / (front - back))))
@@ -589,7 +609,7 @@ function boot(b, item) {
       pipe('facing', u => edge(u, 0), 1.45, 64)
       // Offset in the local tangent plane so both stitch rows remain
       // parallel around the tightly curved lower corner of the facing.
-      const stitch = (u, d) => {
+      const stitch = (u: number, d: number) => {
         const tangent = edge(min(1, u + 0.006), 0)
           .sub(edge(max(0, u - 0.006), 0))
           .normalize()
@@ -606,7 +626,7 @@ function boot(b, item) {
       // A doubled eyestay runs up each side of the throat. It is cut
       // on the bias over the instep, then straightens along the shaft.
       if (!short) {
-        const stay = (u, v, offset = 0) => {
+        const stay = (u: number, v: number, offset = 0) => {
           const bottom = 53 - 16 * (1 - (1 - u) ** 1.8)
           const [, toe, heel] = section(bottom)
           const z = 98 - 13 * u + 2 * sin(PI * u)
@@ -632,7 +652,7 @@ function boot(b, item) {
         pipe('facing', u => stay(u, 1), 0.65, 14)
       }
       // The counter turns up toward the backstay from the hollow of the arch.
-      const heel = (u, v) => {
+      const heel = (u: number, v: number) => {
         const h = mix(9, 17 + 53 * smooth((u + 0.09) * 1.12), v)
         const t = mix(2.11, PI, u) - 0.23 * bell((u - 0.35) / 0.32)
         return surface(side * t, h, 4.45 * smooth((h - 11) / 19))
@@ -641,7 +661,7 @@ function boot(b, item) {
       pipe('facing', u => heel(u, 1), 0.86, 26)
       pipe('thread', u => heel(u, 0.935), 0.27, 26, 4)
     }
-    const strip = (u, v) => surface(PI + (u - 0.5) * 0.38, mix(66, top - 2, v), 3.7)
+    const strip = (u: number, v: number) => surface(PI + (u - 0.5) * 0.38, mix(66, top - 2, v), 3.7)
     grid('facing', 4, 14, strip)
     for (const u of [0.09, 0.91]) pipe('thread', v => strip(u, v), 0.28, 18, 4)
 
@@ -664,7 +684,7 @@ function boot(b, item) {
     grid('cords', 5, 20, (u, v) => tab.getPoint(v).add(vec((u - 0.5) * 15, 0, -sin(u * PI))))
     for (const s of [-1, 1]) pipe('cords', v => tab.getPoint(v).add(vec(s * 7.5, 0, 0)), 1.2, 20)
   }
-  function laces() {
+  function laces(): void {
     // Follow the bend of the vamp. Leave the last eyelet on the tall
     // boot open above the upper strap and tie off at the row below it.
     for (const h of stations)
@@ -676,7 +696,7 @@ function boot(b, item) {
           .sub(surface(t - 0.01, h))
           .normalize()
         const y = normal.clone().cross(x)
-        const rim = (u, r, d) =>
+        const rim = (u: number, r: number, d: number) =>
           origin
             .clone()
             .addScaledVector(x, r * cos(u * tau))
@@ -715,7 +735,7 @@ function boot(b, item) {
     const knot = seat(0, top - (tall ? 41 : 28), tall ? 15 : 12)
     for (const s of [-1, 1]) {
       const anchor = seat(s * radius(stations[rows - 1]), stations[rows - 1], 5.25)
-      const offset = (x, y, z) =>
+      const offset = (x: number, y: number, z: number) =>
         vec(x * s, y, z)
           .multiplyScalar(tall ? 0.69 : 1)
           .add(knot)
@@ -741,19 +761,19 @@ function boot(b, item) {
       pipe('cords', u => tie.getPoint(0.978 + 0.022 * u), 2.17, 4)
     }
   }
-  function strap(h, incline) {
+  function strap(h: number, incline: boolean): void {
     const t0 = incline ? 1.09 : short ? 1.36 : 1.47,
       width = short ? (incline ? 24 : 21) : 18
     const start = incline ? -1.61 : -PI,
       end = incline ? 1.54 : PI
-    const centerline = (t, d) => {
+    const centerline = (t: number, d: number) => {
       const y = h + (incline ? 26 * (cos(t) - 0.5) : 3.55 * cos(t - 0.5))
       const pad = (short ? 0.21 : 5) * bell(t / 0.54)
       return seat(t, y, d + pad, true)
     }
     // Offset the strap in its own tangent plane to keep a uniform edge
     // width over the rise of the instep. The skived end folds under the pin.
-    const point = (t, l, d) => {
+    const point = (t: number, l: number, d: number) => {
       const axis = centerline(t + 0.095, d)
         .sub(centerline(t - 0.095, d))
         .normalize()
@@ -764,7 +784,7 @@ function boot(b, item) {
         .addScaledVector(span, l)
         .addScaledVector(normal, bevel - 0.001 * l * l)
     }
-    const sample = (u, v, inset = 0) => {
+    const sample = (u: number, v: number, inset = 0) => {
       const t = mix(start, end, u),
         l = width * (v - 0.5)
       const under = incline ? 1.4 * (1 - smooth(u * 11)) + 0.8 * (1 - smooth((1 - u) * 11)) : 0
@@ -801,7 +821,7 @@ function boot(b, item) {
           (v, j) => 0.8 * j,
         )
       }
-    const tip = (u, v, inset = 0) => {
+    const tip = (u: number, v: number, inset = 0) => {
       const x = v * 2 - 1
       const t = mix(t0 - 0.32, t0 + 0.64, u) - 0.15 * (1 - Math.sqrt(1 - 0.99 * x * x)) * smooth((u - 0.64) / 0.36)
       return point(t, width * 0.482 * x, (incline ? 10.27 : 8) - inset + 0.78 * bell((u - 0.66) / 0.15))
@@ -843,11 +863,11 @@ function boot(b, item) {
     const normal = centerline(t0, 7).sub(centerline(t0, 5)).normalize()
     const vertical = normal.clone().cross(horizontal).normalize()
     const center = centerline(t0, incline ? 12.94 : 10.79)
-    const buckle = (x, y, d = 0) =>
+    const buckle = (x: number, y: number, d = 0) =>
       center.clone().addScaledVector(horizontal, x).addScaledVector(vertical, y).addScaledVector(normal, d)
     const a = short ? 13.3 : 11,
       bw = width * 0.51 + 2
-    const round = n => Math.sign(n) * abs(n) ** 0.19
+    const round = (n: number) => Math.sign(n) * abs(n) ** 0.19
     // Forged frame with broad flats and a short, independently hinged tang.
     const frame = new CatmullRomCurve3(
       Array.from({length: 24}, (_, i) => {
@@ -859,7 +879,7 @@ function boot(b, item) {
     )
     // Fold the chape around the pin bar, leaving a slit for the tongue.
     for (const side of [-1, 1]) {
-      const fold = (u, v) => {
+      const fold = (u: number, v: number) => {
         const t = mix(-PI * 0.38, PI * 0.72, u)
         return buckle(-a - 2.35 * cos(t), side * mix(1.75, bw - 3.5, v), -1.48 + 2.34 * sin(t) - 3 * bell(u / 0.19))
       }
@@ -874,18 +894,18 @@ function boot(b, item) {
 
 // Warm-up includes the whole preset, even though only cut pieces draw.
 // Share one program per swatch variant. The hardware uses the trim shader.
-const piece = {whole: 0, upper: 1, facing: 2, thread: 3, rubber: 4, cords: 5}
-const reflection = {whole: 1, upper: 0.5, facing: 0.31, thread: 0.3, rubber: 0.29, cords: 0.77}
+const piece = {whole: 0, upper: 1, facing: 2, thread: 3, rubber: 4, cords: 5} as const
+const reflection = {whole: 1, upper: 0.5, facing: 0.31, thread: 0.3, rubber: 0.29, cords: 0.77} as const
 
-export function finish(material, region) {
+export function finish(material: MeshStandardMaterial, region: string): void {
   if (!Object.hasOwn(piece, region)) return
   const setup = material.onBeforeCompile,
     key = material.customProgramCacheKey
   material.customProgramCacheKey = () => key.call(material) + '-boot'
   material.onBeforeCompile = (shader, renderer) => {
     setup.call(material, shader, renderer)
-    const amount = reflection[region]
-    shader.uniforms.g_bootPiece = {value: piece[region]}
+    const amount = reflection[region as keyof typeof reflection]
+    shader.uniforms.g_bootPiece = {value: piece[region as keyof typeof piece]}
     shader.uniforms.g_bootReflection = {value: [amount, amount * 0.35]}
     shader.fragmentShader =
       `

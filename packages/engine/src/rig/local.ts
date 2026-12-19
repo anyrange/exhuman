@@ -61,11 +61,7 @@ export async function buildRig(
       options: {multi: !!ctx.rigMulti, reel: false, clip: null},
     }
     // The same validation path used on reopen catches nonportable recipes.
-    await checkRig(
-      // @ts-expect-error app/storage.ts (H1) is untyped: normalizeProject's inferred result is not an EditorState
-      normalizeProject(s, ctx.library),
-      getAsset as AssetReader,
-    )
+    await checkRig(normalizeProject(s, ctx.library), getAsset as AssetReader)
   } finally {
     ctx.draw()
     ctx.repaint()

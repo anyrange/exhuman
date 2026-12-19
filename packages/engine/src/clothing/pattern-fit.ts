@@ -1,16 +1,31 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 import {followLap, constrainLap} from './seated-pleats.ts'
 import {Matrix4, Vector3} from 'three'
 import {bodyColliders} from './cloth-contact.ts'
+import type {
+  BodySections,
+  ColliderTree,
+  Pattern,
+  PatternAnchor,
+  PatternBody,
+  PatternFrame,
+  PatternMesh,
+  PatternMeshOptions,
+  PatternPanel,
+  PlacedPoint,
+  PlanePoint,
+  Section,
+  SectionPoint,
+  SectionSample,
+} from '../types/B22.ts'
 
-const clamp = (n, a, b) => Math.min(b, Math.max(a, n))
-const mix = (a, b, t) => a + (b - a) * t
-const smooth = v => {
+const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+const smooth = (v: number) => {
   const t = clamp(v, 0, 1)
   return t * t * (3 - 2 * t)
 }
-const size = frame => clamp((frame?.stature || 170) / 170, 0.65, 1.45)
-export function waistHeight(frame, positions = frame?.positions) {
+const size = (frame: PatternFrame | undefined) => clamp((frame?.stature || 170) / 170, 0.65, 1.45)
+export function waistHeight(frame: PatternFrame | undefined, positions = frame?.positions): number {
   const samples = frame?.samples?.[4]
   if (!samples?.length || !positions) return (frame?.stature || 170) * 0.00615
   return (
@@ -27,11 +42,11 @@ const lanes = 40,
   step = 0.018,
   lower = 37,
   upper = 30
-function section(points, extra) {
+function section(points: SectionPoint[], extra: number): Section | undefined {
   if (points.length < 4) return
   points.sort((a, b) => a.x - b.x || a.z - b.z)
   const left = points[0],
-    right = points.at(-1)
+    right = points.at(-1)!
   const x = (left.x + right.x) / 2
   // A single extreme-X vertex can jump between the front and back of the
   // upper arm. Tie the cut to the mid-depth plane for a stable side seam.
@@ -45,13 +60,13 @@ function section(points, extra) {
   points.unshift({x: left.x - 0.0001, z})
   points.push({x: right.x + 0.0001, z})
   if (right.x - left.x < 0.08) return
-  const arc = []
+  const arc: SectionPoint[][] = []
   for (const sign of [1, -1]) {
-    const path = []
+    const path: SectionPoint[] = []
     for (const p of points) {
       while (path.length > 1) {
-        const a = path.at(-2),
-          b = path.at(-1)
+        const a = path.at(-2)!,
+          b = path.at(-1)!
         if (sign * ((b.x - a.x) * (p.z - b.z) - (b.z - a.z) * (p.x - b.x)) < 0) break
         path.pop()
       }
@@ -60,7 +75,7 @@ function section(points, extra) {
     let len = 0
     const lengths = path.map((v, i) => (i === 0 ? 0 : (len += Math.hypot(v.x - path[i - 1].x, v.z - path[i - 1].z))))
     let k = 1
-    const line = []
+    const line: SectionPoint[] = []
     for (let i = 0; i <= lanes; i++) {
       const d = (i * len) / lanes
       while (k < path.length - 1 && lengths[k] < d) k++
@@ -77,8 +92,13 @@ function section(points, extra) {
   return {x, z, arc}
 }
 
-export function sections(body, frame, waist, extra) {
-  const rows = Array.from({length: lower + upper + 1}, () => [])
+export function sections(
+  body: PatternBody | undefined,
+  frame: PatternFrame | undefined,
+  waist: number,
+  extra: number,
+): BodySections {
+  const rows = Array.from({length: lower + upper + 1}, (): SectionPoint[] => [])
   const p = frame?.positions,
     anchor = body?.anchor,
     r = body?.regions
@@ -112,14 +132,14 @@ export function sections(body, frame, waist, extra) {
     })),
     extra,
   )
-  function read(index, u, side) {
-    const s = slices[index] || fallback,
+  function read(index: number, u: number, side: number): SectionSample {
+    const s = (slices[index] || fallback)!,
       t = clamp(u * lanes, 0, lanes),
       i = Math.min(lanes - 1, Math.floor(t)),
       line = s.arc[side]
     return {x: mix(line[i].x, line[i + 1].x, t - i), z: mix(line[i].z, line[i + 1].z, t - i), cx: s.x, cz: s.z}
   }
-  function at(y, u, side) {
+  function at(y: number, u: number, side: number): SectionSample {
     const k = clamp(lower + (y - waist) / step, 0, rows.length - 1.001),
       i = Math.floor(k)
     const a = read(i, u, side),
@@ -129,31 +149,35 @@ export function sections(body, frame, waist, extra) {
   return {at, high: high + extra}
 }
 
-export function arrangement(pattern, {body, frame, item, layer = 0} = {}) {
+export function arrangement(
+  pattern: Pattern,
+  {body, frame, item, layer = 0}: PatternMeshOptions = {},
+): (panel: PatternPanel) => (p: PlanePoint) => PlacedPoint {
   const waist = waistHeight(frame),
     scale = size(frame)
-  const fit = item?.regions?.whole?.fit || {}
+  const fit: Record<string, number | boolean | undefined> = item?.regions?.whole?.fit || {}
   const autoSize = fit.autoSize ?? pattern.kind !== 'custom'
-  const ease = clamp(1 + (fit.ease || 0) * 0.01, 0.25, 2.5),
-    length = clamp((fit.length ?? 100) * 0.01, 0.1, 3)
-  const extra = 0.001 * ((fit.offset ?? 3) + Math.max(0, layer) * 2.5 + 2)
+  const ease = clamp(1 + ((fit.ease as number) || 0) * 0.01, 0.25, 2.5),
+    length = clamp(((fit.length as number) ?? 100) * 0.01, 0.1, 3)
+  const extra = 0.001 * (((fit.offset as number) ?? 3) + Math.max(0, layer) * 2.5 + 2)
   const {at, high} = sections(body, frame, waist, extra)
   const skirt = pattern.kind === 'skirt',
     custom = pattern.kind === 'custom'
   // Scale the underlying cut with the avatar's waist and stature. Ease is
   // retained in rest lengths so the solver can redistribute fullness.
-  const sx = autoSize ? clamp(frame?.values?.[4] > 35 ? frame.values[4] / 70 : scale, 0.58, 1.6) : 1
+  const sx = autoSize ? clamp(frame?.values?.[4]! > 35 ? frame!.values![4] / 70 : scale, 0.58, 1.6) : 1
   const sy = (autoSize ? (skirt ? scale : (high - waist) / 0.363) : 1) * length
   const top = skirt ? waist : high
   const neck = body?.jointNames?.indexOf('neck_01')
-  const centerZ = neck >= 0 && frame?.joints ? frame.joints[neck * 3 + 2] : at(high - 0.095, 0.5, 0).cz
+  const centerZ = neck! >= 0 && frame?.joints ? frame.joints[neck! * 3 + 2] : at(high - 0.095, 0.5, 0).cz
   // This is the wrap frame of the original block, independent from the
   // edited cut. Altering a panel's width must change its fit in the scene.
-  function nominalWidth(dy) {
+  function nominalWidth(dy: number): number {
     if (custom) return 225
-    const lerp = (a, b, start, end) => mix(a, b, clamp((dy - start) / (end - start), 0, 1))
+    const lerp = (a: number, b: number, start: number, end: number) =>
+      mix(a, b, clamp((dy - start) / (end - start), 0, 1))
     // Invert a monotone quadratic in the vertical coordinate.
-    function curve(a, b, c, y0, y1, y2) {
+    function curve(a: number, b: number, c: number, y0: number, y1: number, y2: number): number {
       const d = y1 - y0,
         v = clamp(dy - y0, 0, y2 - y0)
       const t = v / (d + Math.sqrt(Math.max(0, d * d + (y2 - 2 * y1 + y0) * v)))
@@ -167,7 +191,7 @@ export function arrangement(pattern, {body, frame, item, layer = 0} = {}) {
     if (pattern.kind === 'shirt') return curve(184, 235, 235, 363, 430, 519)
     return dy <= 555 ? curve(184, 235, 254, 363, 430, 555) : lerp(254, 342, 555, 905)
   }
-  function panelLayout(panel) {
+  function panelLayout(panel: PatternPanel): (p: PlanePoint) => PlacedPoint {
     const points = panel.points
     const center = panel.layout?.x ?? (Math.min(...points.map(p => p.x)) + Math.max(...points.map(p => p.x))) * 0.5
     const origin = panel.layout?.y ?? Math.min(...points.map(p => p.y))
@@ -232,11 +256,11 @@ export function arrangement(pattern, {body, frame, item, layer = 0} = {}) {
 // A pressed garment keeps a compliant rest frame attached to the pelvis.
 // Save this frame once per fitting. Repose it rigidly first, then replace
 // the actual pin positions with the more precise skin attachment solve.
-function pelvisBasis(body, frame) {
+function pelvisBasis(body: PatternBody | undefined, frame: PatternFrame | undefined): Matrix4 | null {
   if (!body?.jointNames || !frame?.joints) return null
-  const ids = ['pelvis', 'thigh_l', 'thigh_r', 'spine_03'].map(name => body.jointNames.indexOf(name))
+  const ids = ['pelvis', 'thigh_l', 'thigh_r', 'spine_03'].map(name => body.jointNames!.indexOf(name))
   if (ids.some(i => i < 0)) return null
-  const [o, l, r, spine] = ids.map(i => new Vector3().fromArray(frame.joints, 3 * i))
+  const [o, l, r, spine] = ids.map(i => new Vector3().fromArray(frame.joints!, 3 * i))
   const x = l.sub(r).normalize(),
     z = x.clone().cross(spine.sub(o)).normalize()
   if (!x.lengthSq() || !z.lengthSq()) return null
@@ -245,7 +269,7 @@ function pelvisBasis(body, frame) {
 
 // Bind each authored pin to the nearest skin triangle. Keep its offset in
 // triangle coordinates so animated joints rotate the offset along with skin.
-function axes(p, a, b, c) {
+function axes(p: ArrayLike<number>, a: number, b: number, c: number): Vector3[] {
   const o = new Vector3().fromArray(p, 3 * a)
   const u = new Vector3()
     .fromArray(p, 3 * b)
@@ -260,19 +284,23 @@ function axes(p, a, b, c) {
 }
 // Use a separate cache key because the animation collider can include local
 // refinement vertices that aren't stable across frames. Bind to base skin.
-const surfaces = new WeakMap()
-export function attachAnchors(mesh, body, frame) {
+const surfaces = new WeakMap<PatternBody, {triangles: Uint32Array}>()
+export function attachAnchors(
+  mesh: PatternMesh,
+  body: PatternBody | undefined,
+  frame: PatternFrame | undefined,
+): PatternAnchor[] {
   if (!frame?.positions || !body?.triangles?.length) return []
   let surface = surfaces.get(body)
   if (!surface || surface.triangles !== body.triangles) {
-    surface = {triangles: body.triangles}
-    surfaces.set(body, surface)
+    surface = {triangles: body.triangles!}
+    surfaces.set(body!, surface)
   }
   const p = frame.positions,
-    t = body.triangles,
+    t = body!.triangles!,
     x = mesh.positions
-  const tree = bodyColliders(surface, {positions: p})[0].tree
-  const anchors = []
+  const tree: ColliderTree = bodyColliders(surface, {positions: p})[0].tree
+  const anchors: PatternAnchor[] = []
   if (mesh.pleats) mesh.bindPelvis = pelvisBasis(body, frame)?.invert()
   // The horizontal wrap misses some concave armhole and shoulder features.
   // Resolve those before pinning so a contact projection cannot stretch the
@@ -303,7 +331,12 @@ export function attachAnchors(mesh, body, frame) {
   return anchors
 }
 
-export function updateAnchors(mesh, body, frame, out = mesh.positions) {
+export function updateAnchors(
+  mesh: PatternMesh,
+  body: PatternBody | undefined,
+  frame: PatternFrame | undefined,
+  out: Float32Array = mesh.positions,
+): Float32Array {
   const p = frame?.positions
   if (mesh.pleats && out !== mesh.positions) {
     const delta = mesh.bindPelvis && pelvisBasis(body, frame)?.multiply(mesh.bindPelvis)
@@ -312,7 +345,7 @@ export function updateAnchors(mesh, body, frame, out = mesh.positions) {
       for (let i = 0; i < mesh.positions.length; i += 3)
         v.fromArray(mesh.positions, i).applyMatrix4(delta).toArray(out, i)
     } else out.set(mesh.positions)
-    if (mesh.lap && frame.seated) followLap(mesh, frame, out)
+    if (mesh.lap && frame!.seated) followLap(mesh, frame!, out)
   }
   if (!p || !mesh.anchors?.length) {
     for (const id of mesh.pins) for (let k = 3 * id; k < 3 * id + 3; k++) out[k] = mesh.positions[k]

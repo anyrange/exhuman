@@ -1,11 +1,17 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {Vector3} from 'three'
 import {N, stride} from '../curves.ts'
 import {blockSize, blocksPerFiber, fiberSeed, validExposure} from './view-bins.ts'
+import type {
+  ExportFibers,
+  LockBake,
+  PortraitStrandMesh,
+  PortraitStrandOptions,
+  StrandCandidate,
+} from '../../types/B15.ts'
 
 const end = N - 1
 const {abs, max, min, sqrt} = Math
-function smooth(a, b, x) {
+function smooth(a: number, b: number, x: number): number {
   const t = max(0, min(1, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
@@ -13,12 +19,15 @@ function smooth(a, b, x) {
 // Score the actual finished curves. Keep a broad distribution of highlights
 // around the head, with extra samples at the part, temples and cheek line.
 // Each fiber can win one continuous stroke, never overlapping copies.
-function candidates({rig: {frames}, fiberLocks, exposure}, {out, ids, inner}) {
+function candidates(
+  {rig: {frames}, fiberLocks, exposure}: Pick<LockBake, 'rig' | 'fiberLocks' | 'exposure'>,
+  {out, ids, inner}: ExportFibers,
+): StrandCandidate[][] {
   const words = Math.ceil((ids.length * blocksPerFiber) / 32)
   const angular = validExposure(exposure, ids.length)
   const directions = angular ? exposure.directions : null,
-    views = angular ? directions.length / 3 : 0
-  const bins = [[], [], [], []],
+    views = angular ? directions!.length / 3 : 0
+  const bins: StrandCandidate[][] = [[], [], [], []],
     scores = new Float32Array(blocksPerFiber)
   for (let i = 0; i < ids.length; i++) {
     const lock = fiberLocks[i],
@@ -35,7 +44,7 @@ function candidates({rig: {frames}, fiberLocks, exposure}, {out, ids, inner}) {
       for (let v = 0, w = section >>> 5; v < views; v++, w += words) {
         if (!(exposure.masks[w] & bit)) continue
         seen++
-        front += max(0, directions[3 * v + 2])
+        front += max(0, directions![3 * v + 2])
       }
       if (seen) open++
       const j = min(end, b * blockSize + 2),
@@ -91,7 +100,7 @@ function candidates({rig: {frames}, fiberLocks, exposure}, {out, ids, inner}) {
   // to dense clumps. Fixed tie-breaking keeps exports byte reproducible.
   for (const list of bins) {
     list.sort((a, b) => b.score - a.score || a.i - b.i)
-    const counts = new Map()
+    const counts = new Map<number, number>()
     for (const item of list) {
       const n = counts.get(item.lock) ?? 0
       item.score /= sqrt(1 + 0.44 * n)
@@ -104,19 +113,19 @@ function candidates({rig: {frames}, fiberLocks, exposure}, {out, ids, inner}) {
 
 // Remove a station only when its actual spatial error stays small. Even a
 // ruler-straight stroke needs intermediate bindings to bend in animation.
-function sample(out, base, a, b, arc) {
+function sample(out: Float32Array, base: number, a: number, b: number, arc: Float64Array): number[] {
   arc[0] = 0
-  const nodes = []
+  const nodes: number[] = []
   for (let j = 0; j < N; j++) {
     const k = base + 3 * j
     if (j) arc[j] = arc[j - 1] + Math.hypot(out[k] - out[k - 3], out[k + 1] - out[k - 2], out[k + 2] - out[k - 1])
     if (j < a || j > b) continue
-    if (!nodes.length || arc[j] - arc[nodes.at(-1)] > 0.00001) nodes.push(j)
+    if (!nodes.length || arc[j] - arc[nodes.at(-1)!] > 0.00001) nodes.push(j)
     else if (j === end) nodes[nodes.length - 1] = j
   }
   if (nodes.length < 2 || arc[b] - arc[a] < 0.0001) return []
   const result = [nodes[0]]
-  function refine(lo, hi) {
+  function refine(lo: number, hi: number): void {
     const from = nodes[lo],
       to = nodes[hi],
       p = base + from * 3,
@@ -148,7 +157,11 @@ function sample(out, base, a, b, arc) {
   return result
 }
 
-export function portraitStrands(bake, fibers, {vertexBudget = 28000, radius = 0.0001, guideWidths} = {}) {
+export function portraitStrands(
+  bake: Pick<LockBake, 'rig' | 'fiberLocks' | 'exposure'>,
+  fibers: ExportFibers,
+  {vertexBudget = 28000, radius = 0.0001, guideWidths}: PortraitStrandOptions = {},
+): PortraitStrandMesh {
   if (
     !Number.isInteger(vertexBudget) ||
     vertexBudget < 0 ||
@@ -160,15 +173,15 @@ export function portraitStrands(bake, fibers, {vertexBudget = 28000, radius = 0.
   const {out, ids} = fibers
   if (out.length !== ids.length * stride || bake.fiberLocks.length !== ids.length || ids.length > 65535)
     throw Error('Invalid portrait strand bindings')
-  const positions = [],
-    normals = [],
-    tangents = [],
-    indices = [],
-    uv = [],
-    weights = [],
-    lockIds = [],
-    stations = [],
-    fiberIds = []
+  const positions: number[] = [],
+    normals: number[] = [],
+    tangents: number[] = [],
+    indices: number[] = [],
+    uv: number[] = [],
+    weights: number[] = [],
+    lockIds: number[] = [],
+    stations: number[] = [],
+    fiberIds: number[] = []
   const bins = candidates(bake, fibers),
     whole = ids.length * 2 * N <= vertexBudget
   const spent = [0, 0, 0, 0],
@@ -203,7 +216,7 @@ export function portraitStrands(bake, fibers, {vertexBudget = 28000, radius = 0.
     const r = radius * (0.84 + 0.32 * fiberSeed(i + 1297)) * ((guideWidths?.[ids[i]] ?? 100) * 0.01)
     const roll = 2 * fiberSeed(i + 6407) - 1
     const start = arc[nodes[0]],
-      length = arc[nodes.at(-1)] - start
+      length = arc[nodes.at(-1)!] - start
     for (let k = 0; k < nodes.length; k++) {
       const j = nodes[k],
         s = base + j * 3

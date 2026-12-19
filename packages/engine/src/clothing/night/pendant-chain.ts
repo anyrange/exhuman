@@ -1,17 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
 import {Vector3, CatmullRomCurve3} from 'three'
+import type {MeshStandardMaterial} from 'three'
+import type {DefinedMaterial} from '../../types/B11.ts'
+import type {GarmentFit} from '../../types/state.ts'
+import type {NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
+import type {ShaderCompile} from '../../types/B18.ts'
+import type {NecklaceChain, NecklaceFit, PendantAnchor, PendantCharm} from '../../types/B19.ts'
 import {installMetal} from '../metal.ts'
 import {neckline, tau} from './choker-fit.ts'
 import {wire} from './hipChain-hardware.ts'
 
 const {sin, cos, PI} = Math
 const mm = 0.001
-const clamp01 = t => Math.max(0, Math.min(1, t))
-const bell = (d, width) => Math.exp(-((d / width) ** 2))
+const clamp01 = (t: number) => Math.max(0, Math.min(1, t))
+const bell = (d: number, width: number) => Math.exp(-((d / width) ** 2))
 const X = new Vector3(1, 0, 0),
   Y = new Vector3(0, 1, 0)
 export const clearance = 0.0004
-export function silver(name, fit, color = '#dcd4c8') {
+export function silver(name: string, fit?: GarmentFit, color = '#dcd4c8') {
   return {
     name,
     fabric: 'woven',
@@ -21,8 +26,8 @@ export function silver(name, fit, color = '#dcd4c8') {
   }
 }
 
-export function finish(material) {
-  const base = material.onBeforeCompile
+export function finish(material: MeshStandardMaterial & DefinedMaterial): void {
+  const base = material.onBeforeCompile as ShaderCompile
   material.defines.CLOTH_LINKS = 1
   material.customProgramCacheKey = () => 'humanoit-neck-metal'
   material.onBeforeCompile = shader => {
@@ -35,14 +40,14 @@ export function finish(material) {
 // Run each strand from its lowest point up the chest, over the collarbones
 // and round the nape. The drop follows the wearer's torso, while offset lets
 // the wearer put the same chain over a crew neck or on bare skin.
-export function necklace(b, body, frame, item) {
+export function necklace(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): NecklaceChain {
   const {neck, ring, tree} = neckline(body, frame)
-  const {length, offset} = item.regions.whole.fit
+  const {length, offset} = item.regions.whole.fit as unknown as NecklaceFit
   const unit = (neck.y - b.waist) / 329
   // The lock necklace spans the loose printed tee at offset 40. Finer
   // chains follow the body and bridge the smaller seam of the fitted tee.
   const thick = item.type === 'lockChain' ? offset / 40 : 0
-  function support(x, y) {
+  function support(x: number, y: number) {
     const skin = 0.35 - tree.sweep(x, y, 0.35, 0, 0, -0.4, 0) * 0.4
     const across = (x - neck.x) / unit,
       h = (neck.y - y) / unit
@@ -55,7 +60,14 @@ export function necklace(b, body, frame, item) {
 
   // Drop and pendant length are measured in millimetres. Tilt the charm
   // along the local chest profile so its lower edge rests on the fabric.
-  function chain(key, drop, count, radius, roundness = 1, pendantLength = 0) {
+  function chain(
+    key: string,
+    drop: number,
+    count: number,
+    radius: number,
+    roundness = 1,
+    pendantLength = 0,
+  ): PendantAnchor {
     const d = drop * unit * (1 + (length - 100) * 0.004)
     const front = neck.y - d
     const gap = clearance + radius * 3.65 * mm
@@ -65,9 +77,9 @@ export function necklace(b, body, frame, item) {
       : 0
     const rest = hang ? Math.max(gap, 0.00235) : gap
     const mid = support(neck.x, front) + rest * Math.hypot(1, slope)
-    const sides = []
+    const sides: Vector3[][] = []
     for (const sign of [1, -1]) {
-      const path = []
+      const path: Vector3[] = []
       const level = 0.0076 - Math.max(0, drop - 36) * 0.00016 - (key === 'middle' ? 0.00045 : 0)
       const side = ring((sign * PI) / 2, level, gap + 0.0007 + 0.003 * thick)
       const span = Math.abs(side.x - neck.x)
@@ -144,7 +156,19 @@ export function necklace(b, body, frame, item) {
   return chain
 }
 
-function oval(b, key, center, axis, side, a, c, tube, n = 20, m = 8, bend) {
+function oval(
+  b: NightBuilder,
+  key: string,
+  center: Vector3,
+  axis: Vector3,
+  side: Vector3,
+  a: number,
+  c: number,
+  tube: number,
+  n = 20,
+  m = 8,
+  bend?: Vector3,
+): void {
   const line = Array.from({length: n}, (_, i) => {
     const angle = (tau * i) / n
     const p = center
@@ -161,15 +185,16 @@ function oval(b, key, center, axis, side, a, c, tube, n = 20, m = 8, bend) {
 }
 
 // The bail, trim and pendant share the same slanted plane as the upper chest.
-export function charm(b, {p, down, normal}, key = 'charm') {
-  const at = (x, y, z = 0) =>
+export function charm(b: NightBuilder, {p, down, normal}: PendantAnchor, key = 'charm'): PendantCharm {
+  const at = (x: number, y: number, z = 0) =>
     p
       .clone()
       .addScaledVector(X, x * mm)
       .addScaledVector(down, y * mm)
       .addScaledVector(normal, z * mm)
-  const loop = (y, r, w, edge = false, h = r) => oval(b, key, at(0, y), down, edge ? normal : X, h * mm, r * mm, w * mm)
-  function bar(x, y, w, h, t, depth = 0, region = key) {
+  const loop = (y: number, r: number, w: number, edge = false, h = r) =>
+    oval(b, key, at(0, y), down, edge ? normal : X, h * mm, r * mm, w * mm)
+  function bar(x: number, y: number, w: number, h: number, t: number, depth = 0, region = key): void {
     // A narrow flat land before the bevel keeps the long faces planar.
     const corners = [
       [-1, -1],
@@ -204,7 +229,7 @@ export function charm(b, {p, down, normal}, key = 'charm') {
     const last = b.regions.length - 1
     b.quad(last, last - 1, last - 2, last - 3)
   }
-  function stone(y, w, h, x = 0, z = 0, region = key, taper = 0) {
+  function stone(y: number, w: number, h: number, x = 0, z = 0, region = key, taper = 0): void {
     const n = 14,
       rows = 10
     const bottom = b.vertex(region, at(x, y + h, z)),

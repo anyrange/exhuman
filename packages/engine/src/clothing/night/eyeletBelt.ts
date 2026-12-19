@@ -1,5 +1,14 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 import {Vector3} from 'three'
+import type {
+  CargoWaistSurface,
+  GridPanel,
+  NightBody,
+  NightBuilder,
+  NightCut,
+  NightFrame,
+  NightItem,
+} from '../../types/B17.ts'
+import type {EyeletBeltFit} from '../../types/B18.ts'
 import {grid, smooth, bell, mix} from '../sand-finish.ts'
 import {cargoWaist, poseSide} from './cargo-waist.ts'
 import {leather, nickel, wire, spaced, liftFront} from './hipChain-hardware.ts'
@@ -24,8 +33,20 @@ const normal = new Vector3(0, 0, 1)
 
 // Join a rolled ferrule to an actual hole in the strap. The outer ring
 // compresses the leather. Each eyelet has a slightly dished, uneven rim.
-function punched(b, name, surface, x, y, width, height, r, t, n, bias = 0) {
-  let previous
+function punched(
+  b: NightBuilder,
+  name: string,
+  surface: (u: number, v: number, z: number) => Vector3,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  r: number,
+  t: number,
+  n: number,
+  bias = 0,
+): void {
+  let previous: {row: number[]; region: string} | undefined
   const lip = r * 0.68,
     phase = 0.63 * x + 0.91 * y
   for (const [radius, z, shade, metal] of [
@@ -46,7 +67,7 @@ function punched(b, name, surface, x, y, width, height, r, t, n, bias = 0) {
     [1.97, 0.01 * lip, 0],
     [0, 0, 0],
   ]) {
-    const row = [],
+    const row: number[] = [],
       region = metal ? 'eyelets' : name
     for (let i = 0; i < n; i++) {
       const a = (2 * PI * i) / n,
@@ -69,8 +90,14 @@ function punched(b, name, surface, x, y, width, height, r, t, n, bias = 0) {
 }
 
 // A scored gutter catches a thin line of shadow inside the rolled edge.
-function edge(b, name, t, n, path) {
-  const profile = [
+function edge(
+  b: NightBuilder,
+  name: string,
+  t: number,
+  n: number,
+  path: (u: number, w: number, z: number) => Vector3,
+): void {
+  const profile: [number, number, number][] = [
     [-0.25, -0.04, 0],
     [0.46, 0.1, 0],
     [0.77, -0.23, 0.46],
@@ -82,13 +109,22 @@ function edge(b, name, t, n, path) {
     [1.48, -t, 0.42],
     [-0.25, -t, 0.36],
   ]
-  const rim = grid(b, name, n, profile.length - 1, (u, v, i, j) => path(u, ...profile[j]))
+  const rim = grid(b, name, n, profile.length - 1, (u: number, v: number, i: number, j: number) =>
+    path(u, ...(profile[j] as unknown as [number, number])),
+  ) as unknown as GridPanel
   for (const [j, row] of rim.entries()) for (const {id} of row) b.occlusion[id] = profile[j][2]
 }
 
 // Each free end comes to rest against the projecting folds of the thigh.
 // A strap spans local hollows and eases away from the denim just above the knee.
-function tail(b, waist, sign, shift, lift, length) {
+function tail(
+  b: NightBuilder,
+  waist: CargoWaistSurface,
+  sign: number,
+  shift: number,
+  lift: number,
+  length: number,
+): void {
   const {mm} = waist,
     angle = sign * 0.48,
     long = sign > 0
@@ -98,14 +134,14 @@ function tail(b, waist, sign, shift, lift, length) {
   const half = long ? 12.88 : 11.88
   const end = step * rows + 9,
     tip = end + (long ? 42 : 11) * length
-  const swing = y => {
+  const swing = (y: number) => {
     const t = y / tip
     return sign * ((long ? 5 : -6) * smooth(t * 2.6) - 3.1 * smooth((t - 0.61) * 2.5) + 2.15 * sin(5 * t))
   }
-  const turn = y => sign * (0.51 - 0.22 * smooth(y / 86) + 0.1 * sin((6 * y) / tip) + 0.22 * smooth(y / 335))
+  const turn = (y: number) => sign * (0.51 - 0.22 * smooth(y / 86) + 0.1 * sin((6 * y) / tip) + 0.22 * smooth(y / 335))
   // Sample both edges and interpolate between fold crests to preserve
   // tension as the hanging end passes over the denim wrinkles.
-  const depths = []
+  const depths: number[] = []
   for (let i = 0; i <= 32; i++) {
     const y = (tip * i) / 32,
       a = turn(y)
@@ -124,7 +160,7 @@ function tail(b, waist, sign, shift, lift, length) {
       mix(hinge.z / mm, z, smooth(y / 42)) + (long ? 8 : 4.5) * smooth((y / tip - 0.67) * 3.1) + lift * smooth(y / 64)
     )
   })
-  function face(x, y, z) {
+  function face(x: number, y: number, z: number): Vector3 {
     const t = max(0, Math.min(32, (y / tip) * 32)),
       i = Math.min(31, Math.floor(t)),
       a = turn(y)
@@ -139,10 +175,10 @@ function tail(b, waist, sign, shift, lift, length) {
   for (let i = 0; i < rows; i++)
     for (const k of [-1, 1])
       punched(b, 'tails', face, (k * half) / 2, 9 + step * (i + 0.5), half, step, 2.57, 2.8, 16, k * 0.77)
-  const taper = v => half * (1 - (long ? 0.94 : 0.17) * max(0, long ? v * 2.7 - 1.7 : v * 3 - 2))
+  const taper = (v: number) => half * (1 - (long ? 0.94 : 0.17) * max(0, long ? v * 2.7 - 1.7 : v * 3 - 2))
   for (const z of [0, -2.8]) {
-    grid(b, 'tails', 6, 3, (u, v) => face((u * 2 - 1) * half, 9 * v, z), z === 0)
-    grid(b, 'tails', 6, 9, (u, v) => face((u * 2 - 1) * taper(v), end + v * (tip - end), z), z === 0)
+    grid(b, 'tails', 6, 3, (u: number, v: number) => face((u * 2 - 1) * half, 9 * v, z), z === 0)
+    grid(b, 'tails', 6, 9, (u: number, v: number) => face((u * 2 - 1) * taper(v), end + v * (tip - end), z), z === 0)
   }
   for (const k of [-1, 1])
     edge(b, 'tails', 2.8, rows * 5 + 9, (u, w, z) => {
@@ -153,13 +189,15 @@ function tail(b, waist, sign, shift, lift, length) {
     })
   edge(b, 'tails', 2.8, 6, (u, w, z) => face((2 * u - 1) * taper(1), tip + w * (long ? 0.3 : 1), z))
   // A folded leather tab passes over the lower bar of each D-ring.
-  const path = []
+  const path: Vector3[] = []
   for (let i = 0; i <= 18; i++) {
     const a = (PI * i) / 18
     path.push(face(9.3 * cos(a), 3 - 15 * sin(a), -3.5))
   }
   wire(b, 'buckle', path, normal, 1.57 * mm, 10)
-  grid(b, 'tails', 12, 10, (u, v) => face(16.8 * (u - 0.5), 4 - 5.3 * sin(v * PI), -2.7 + 4 * cos(v * PI)))
+  grid(b, 'tails', 12, 10, (u: number, v: number) =>
+    face(16.8 * (u - 0.5), 4 - 5.3 * sin(v * PI), -2.7 + 4 * cos(v * PI)),
+  )
   // Roll the short keeper around the top of the ring and secure to the
   // belt with a domed rivet. Keep it clear of the neighbouring denim loop.
   const tab = [
@@ -178,7 +216,7 @@ function tail(b, waist, sign, shift, lift, length) {
       'whole',
       18,
       tab.length,
-      (v, u, i, j) => {
+      (v: number, u: number, i: number, j: number) => {
         const [w, z] = j ? tab[j - 1] : [-5.8, 0]
         const t = PI * v
         return face(sign * 4.8 + k * (w + 5.8), -19 + (14 - z) * sin(t), -3.78 - (5.78 - z) * cos(t))
@@ -187,35 +225,35 @@ function tail(b, waist, sign, shift, lift, length) {
     )
   // Turn the rear flap down against the belt, leaving a raised bead
   // along either side of the folded keeper.
-  grid(b, 'whole', 8, 6, (u, v) => {
+  grid(b, 'whole', 8, 6, (u: number, v: number) => {
     const x = sign * 4.8 + 8.5 * (u - 0.5)
     const anchor = waist(angle + x / 160, shift - 2, 5.2 + lift)
     return face(x, -19, -9.56).lerp(anchor, v)
   })
   for (const k of [-1, 1]) {
-    const bead = []
+    const bead: Vector3[] = []
     for (let i = 0; i <= 15; i++) {
       const a = PI * (0.48 + (0.52 * i) / 15)
       bead.push(face(sign * 4.8 + 5.3 * k, -19 + 13.9 * sin(a), -3.78 - 5.7 * cos(a)))
     }
     wire(b, 'whole', bead, new Vector3(1, 0, 0), 0.48 * mm, 6, false)
   }
-  grid(b, 'buckle', 16, 6, (u, v) => {
+  grid(b, 'buckle', 16, 6, (u: number, v: number) => {
     const r = 3.06 * cos(1.56 * v)
     return face(4.8 * sign + r * cos(2 * PI * u), -14 + r * sin(2 * PI * u), 2.07 + 1.54 * sin(v * PI * 0.5))
   })
 }
 
-export function cut(b, body, frame, item) {
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const waist = cargoWaist(b, body, frame),
     {mm} = waist
-  const fit = item.regions.whole.fit
+  const fit = item.regions.whole.fit as unknown as EyeletBeltFit
   const shift = (50 - fit.height) * 0.38,
     lift = fit.offset - 3
   const arc = spaced(u => waist(u * PI * 2, shift, 6))
   const length = arc.length / mm,
     step = (length - 19) / 29
-  const face = (u, v, z) => {
+  const face = (u: number, v: number, z: number) => {
     const f = (((u / length) % 1) + 1) % 1,
       s = (f > 0.5 ? f - 1 : f) * length
     const crown = 4.4 * smooth((46 - abs(s)) / 29)
@@ -230,9 +268,10 @@ export function cut(b, body, frame, item) {
   // The tongue laps over the right bar and the prong turns down
   // underneath its end. The buckle is pulled diagonally by the straps.
   for (let i = 0; i < 29; i++) punched(b, 'whole', face, (i + 0.5) * step, 0, step, 31.2, 4.4, 3.4, 24)
-  for (const z of [0, -3.4]) grid(b, 'whole', 9, 8, (u, v) => face(-19 + 19 * u, (v - 0.5) * 31.2, z), z === 0)
+  for (const z of [0, -3.4])
+    grid(b, 'whole', 9, 8, (u: number, v: number) => face(-19 + 19 * u, (v - 0.5) * 31.2, z), z === 0)
   for (const k of [-1, 1]) edge(b, 'whole', 3.4, 240, (u, w, z) => face(u * length, k * (15.6 + w), z))
-  const rim = []
+  const rim: Vector3[] = []
   for (let j = 0; j < 4; j++)
     for (let i = 0; i <= 6; i++) {
       const a = ((j + i / 6) * PI) / 2
@@ -250,7 +289,7 @@ export function cut(b, body, frame, item) {
     10,
     false,
   )
-  const lap = (x, y, z) => {
+  const lap = (x: number, y: number, z: number) => {
     const bend = 2.7 + 3.62 * bell((x - 22) / 10)
     return face(x - 10 * smooth((6 - x) / 6), y * (1 - 0.08 * smooth((8 - x) / 6)), bend + z)
   }
@@ -271,16 +310,22 @@ export function cut(b, body, frame, item) {
     [37.4, 5.6],
     [37.8, 1.4],
   ]
-  grid(b, 'whole', keeper.length - 1, 18, (u, v, i) => {
+  grid(b, 'whole', keeper.length - 1, 18, (u: number, v: number, i: number) => {
     const [x, z] = keeper[i]
     return face(x + 0.06 * (v - 0.5) * 36, (v - 0.5) * 36, z * (1 - 0.97 * (2 * v - 1) ** 8))
   })
-  for (const sign of [-1, 1]) tail(b, waist, sign, shift, lift, 0.7 + 0.003 * item.regions.tails.fit.length)
+  for (const sign of [-1, 1]) tail(b, waist, sign, shift, lift, 0.7 + 0.003 * (item.regions.tails.fit.length as number))
 }
 
 // Blend the lower strap through the same knee arc as the cargo leg.
 // The upper end keeps its waist binding as the knee swings forward.
-export function pose(cut, ref, frame, body, positions) {
+export function pose(
+  cut: NightCut,
+  ref: NightFrame,
+  frame: NightFrame,
+  body: NightBody,
+  positions: Float32Array,
+): void {
   liftFront(cut, ref, frame, body, positions, 3.3, 2.5, 32)
   const start = cut.regions.indexOf('tails') * 3
   let split = start

@@ -1,4 +1,5 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
+import type {LockRig} from '../../types/B15.ts'
+
 // Random-access lock displacements, one independently transferable Int16
 // packet per key. Never quantize simulation state or feed it back to physics.
 // L1 header: magic, count, one tag per lock, followed by packed rows.
@@ -17,7 +18,7 @@ const xyz = 65536,
 // Each component has at most half a quantization step of error, plus
 // 1 micrometre (or microradian) when sharing a row. Total positional
 // error stays below 0.015 mm. Reject NaN here even if the row is shared.
-function shared(motion, a, b) {
+function shared(motion: ArrayLike<number>, a: number, b: number): boolean {
   for (let j = 0; j < width; j++) if (!(Math.abs(motion[a + j] - motion[b + j]) <= 1e-6)) return false
   return true
 }
@@ -25,7 +26,10 @@ function shared(motion, a, b) {
 // Each worker reuses one scratch area. Only an exact-size slice leaves
 // the encoder: transferring or storing a subarray would retain the slack.
 let scratch = new Int16Array(0)
-export function packLockMotion(motion, rig) {
+export function packLockMotion(
+  motion: Float32Array,
+  rig?: Pick<LockRig, 'parentRepresentatives' | 'parent'> | null,
+): Int16Array {
   const count = motion.length / width
   if (!(motion instanceof Float32Array) || !Number.isInteger(count) || count < 1 || count > maxLocks)
     throw Error('Invalid lock motion size')
@@ -40,9 +44,9 @@ export function packLockMotion(motion, rig) {
   let p = 2 + count
   for (let i = 0; i < count; i++) {
     const start = i * width,
-      leader = leaders ? leaders[parent[i]] : i
+      leader = leaders ? leaders[parent![i]] : i
     if (leader !== i) {
-      if (!(leader < count && leader >= 0 && parent[leader] === parent[i])) throw Error('Invalid lock motion leader')
+      if (!(leader < count && leader >= 0 && parent![leader] === parent![i])) throw Error('Invalid lock motion leader')
       if (shared(motion, start, leader * width)) {
         words[2 + i] = -1 - leader
         continue
@@ -83,11 +87,11 @@ export function packLockMotion(motion, rig) {
   return words.slice(0, p)
 }
 
-function invalid() {
+function invalid(): never {
   throw Error('Invalid lock motion packet')
 }
 
-export function lockMotionLength(packet) {
+export function lockMotionLength(packet: Int16Array): number {
   if (
     !(packet instanceof Int16Array) ||
     packet[0] !== magic ||
@@ -100,7 +104,7 @@ export function lockMotionLength(packet) {
 
 // Supply a Float32 view into an existing frame buffer for allocation-free
 // decode. Clear inactive stations even if the previous key had full motion.
-export function unpackLockMotion(packet, out) {
+export function unpackLockMotion(packet: Int16Array, out?: Float32Array): Float32Array {
   const length = lockMotionLength(packet),
     count = packet[1]
   out ??= new Float32Array(length)

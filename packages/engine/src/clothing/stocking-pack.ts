@@ -1,9 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 // Shared by rendering, placement, and pose workers. Load data, never JS,
 // from the optional local pack. Each span is skip, count, data.
 import tables from '../epic/tables.ts'
-const data = tables['Addons/stockings/contact.txt']
-export const stockingDetail = !!data
+const data = tables['Addons/stockings/contact.txt'] as string | undefined
+export const stockingDetail: boolean = !!data
 export const tearMasksLow = new Uint8Array(7 * 128 * 128 * 4)
 if (data) {
   const spans = atob(data)

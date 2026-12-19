@@ -1,6 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {N, stride} from '../curves.ts'
 import {bakeSheen} from './optics-sheen.ts'
+import type {
+  DensityGridResult,
+  DensityGridTarget,
+  LockClusters,
+  LockFrames,
+  LockInput,
+  LockOptics,
+} from '../../types/B15.ts'
 export {neutralSheen} from './optics-sheen.ts'
 
 // Bake light reach in the fitted lock's own frame. A voxel stores projected
@@ -9,7 +16,7 @@ export {neutralSheen} from './optics-sheen.ts'
 const extinctionWidth = 0.000055
 const reach = 0.055
 
-export function densityGrid(out, target) {
+export function densityGrid(out: ArrayLike<number>, target?: DensityGridTarget): DensityGridResult {
   const low = [Infinity, Infinity, Infinity],
     high = [-Infinity, -Infinity, -Infinity]
   for (let i = 0; i < out.length; i += 3)
@@ -70,12 +77,18 @@ export function densityGrid(out, target) {
   return {data, w, h, l, ox, oy, oz, scale}
 }
 
-function densityField(out) {
+function densityField(out: ArrayLike<number>) {
   const {data, w, h, l, ox, oy, oz, scale} = densityGrid(out),
     plane = w * h
   // Start close to the lock's surface. The short rays measure neighboring
   // hair that generally moves with it, not a permanent world-space shadow.
-  return function visibility(centers, k, axis, sign, radius) {
+  return function visibility(
+    centers: ArrayLike<number>,
+    k: number,
+    axis: ArrayLike<number>,
+    sign: number,
+    radius: number,
+  ): number {
     const x = (centers[k] - ox) * scale,
       y = (centers[k + 1] - oy) * scale,
       z = (centers[k + 2] - oz) * scale
@@ -107,7 +120,11 @@ function densityField(out) {
 
 // One RGBA8 texel per station, in +N, -N, +B, -B order. No camera, dye or
 // light enters this bake. The renderer rotates these axes with each lock.
-export function bakeOptics(input, clusters, frames) {
+export function bakeOptics(
+  input: Pick<LockInput, 'out'>,
+  clusters: Pick<LockClusters, 'groups'>,
+  frames: LockFrames,
+): LockOptics {
   const count = clusters.groups.length * N
   const visibility = new Uint8Array(count * 4)
   if (!count) return {visibility, sheen: new Uint8Array()}

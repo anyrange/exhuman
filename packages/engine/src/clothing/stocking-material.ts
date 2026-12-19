@@ -1,9 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B20)
 import {normalizeMaterial, shaderDefaults} from './shader-settings.ts'
+import type {GarmentRegion} from '../types/state.ts'
+import type {StockingItem} from '../types/B20.ts'
 
 // Keep the same thread and dye through the ankle, with a denser heel and a
 // sheer toe cap. Fit, contact, strength, existing tears and side stay intact.
-export function applySheerKnit(item, version = 2) {
+export function applySheerKnit<T extends StockingItem>(item: T, version: 1 | 2 | ((name: string) => 1 | 2) = 2): T {
   if (item?.type !== 'stocking') throw new TypeError('Expected a stocking garment')
   const yarn = {
     ...shaderDefaults('hosiery'),
@@ -21,16 +22,16 @@ export function applySheerKnit(item, version = 2) {
   return item
 }
 
-function legacyKnit([key, {material}]) {
+function legacyKnit([key, {material}]: [string, GarmentRegion]): boolean {
   return key !== 'band' && material.shader === 'hosiery' && (material.knitVersion ?? 1) === 1
 }
-export function canUpgradeSheerKnit(item) {
+export function canUpgradeSheerKnit(item?: StockingItem | null): boolean {
   return item?.type === 'stocking' && Object.entries(item.regions).some(legacyKnit)
 }
 
 // Upgrade in place, retaining the old multiplier and all edited appearance
 // values. A band or a replacement fabric keeps its own material.
-export function upgradeSheerKnit(item) {
+export function upgradeSheerKnit<T extends StockingItem>(item: T): T {
   if (item?.type !== 'stocking') throw new TypeError('Expected a stocking garment')
   for (const [, region] of Object.entries(item.regions).filter(legacyKnit)) {
     region.material = normalizeMaterial({...region.material, knitVersion: 2})

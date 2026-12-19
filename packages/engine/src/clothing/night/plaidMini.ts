@@ -1,7 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
+import type {MeshStandardMaterial} from 'three'
+import type {NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
+import type {ShaderCompile} from '../../types/B18.ts'
+import type {PlaidMiniRegions} from '../../types/B19.ts'
 import {plaidContour} from './plaidMini-waist.ts'
 
-const cloth = (name, fit = {}) => ({
+const cloth = (name: string, fit: Record<string, number> = {}) => ({
   name,
   fabric: 'woven',
   color: '#141311',
@@ -22,7 +25,7 @@ export const regions = {
   waistband: cloth('Waistband', {height: 50}),
 }
 
-export function inkPlaid(item) {
+export function inkPlaid(item: NightItem): void {
   for (const region of Object.values(item.regions))
     Object.assign(region.material, {color: '#0c0f12', stripeColor: '#e6e9eb', stripeWidth: 3, weaveContrast: 0.15})
 }
@@ -99,8 +102,8 @@ if(g_kind==FAB_WOVEN&&!g_colorMapSet){
 }
 `
 
-export function finish(material) {
-  const fabric = material.onBeforeCompile
+export function finish(material: MeshStandardMaterial): void {
+  const fabric = material.onBeforeCompile as ShaderCompile
   material.onBeforeCompile = shader => {
     fabric(shader)
     shader.fragmentShader =
@@ -118,7 +121,7 @@ export function finish(material) {
 }
 
 const {sin, cos, PI} = Math
-const blend = t => {
+const blend = (t: number) => {
   t = Math.max(0, Math.min(1, t))
   return t * t * (3 - 2 * t)
 }
@@ -149,8 +152,8 @@ const fold = [
 ]
 const repeats = 24
 
-export function cut(b, body, frame, item) {
-  const {whole, pleats, waistband} = item.regions
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
+  const {whole, pleats, waistband} = item.regions as unknown as PlaidMiniRegions
   const at = plaidContour(body, frame, b.waist),
     mm = at.unit
   const ease = whole.fit.ease * 0.48
@@ -175,8 +178,8 @@ export function cut(b, body, frame, item) {
   // both banks at the centre front and centre back of the skirt.
   const axis = 4,
     origin = fold[axis][0]
-  let last
-  function row(name, v, edge = 0, lip = 0, shade = 0) {
+  let last: number | null | undefined
+  function row(name: string, v: number, edge = 0, lip = 0, shade = 0): void {
     const band = name === 'waistband'
     const open = blend((v - 0.055) / 0.77)
     const release = blend((v - 0.28) / 0.61)

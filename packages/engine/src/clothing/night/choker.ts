@@ -1,10 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B17)
+import type {BufferGeometry, Material, Mesh} from 'three'
+import type {ChokerFit, NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
 import {neckline, cord, cordSides, tau} from './choker-fit.ts'
 import {adaptiveCords} from './choker-preview.ts'
 
 const pairs = 24,
   steps = 32
-export function preparePreview(mesh) {
+export function preparePreview(mesh: Mesh<BufferGeometry, Material>): void {
   adaptiveCords(mesh, pairs * steps, steps / 4, cordSides)
 }
 
@@ -21,12 +22,12 @@ export const regions = {
 
 // Two rows of scalloped diamonds. The strands swap depth at each eye,
 // including at the central join, so the openings survive in silhouette.
-export function cut(b, body, frame, item) {
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const {ring} = neckline(body, frame)
-  const fit = item.regions.whole.fit
+  const fit = item.regions.whole.fit as unknown as ChokerFit
   const r = fit.thickness * 0.0005
   const span = 0.00225 + 0.38 * (r - 0.00075)
-  const level = a => 0.013 + (fit.height - 50) * 0.00023 - 0.01 * Math.cos(a)
+  const level = (a: number) => 0.013 + (fit.height - 50) * 0.00023 - 0.01 * Math.cos(a)
   // Span several skin triangles with each tangent so the two sides
   // of a crossing share a smooth, outward-facing support normal.
   const normals = Array.from({length: pairs * steps}, (_, i) => {

@@ -1,7 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B17)
+import type {MeshStandardMaterial} from 'three'
 // Use a per-material uniform for the cut piece. Compiling the entire cloth
 // and lighting shader for every kind of trim stalls the first wear.
-const piece = {whole: 0, pockets: 1, seams: 2, stitches: 3, waistband: 4}
+const piece = {whole: 0, pockets: 1, seams: 2, stitches: 3, waistband: 4} as const
 
 // Workwear fades most on the lap, seat, knee and exposed ridges of felled
 // seams. Keep wear in pattern space, so posing cannot slide it over a fold.
@@ -156,7 +156,7 @@ const twill = /* glsl */ `
   }
 `
 
-export function finish(material, region) {
+export function finish(material: MeshStandardMaterial, region: string): void {
   if (region === 'hardware') {
     const compile = material.onBeforeCompile
     material.customProgramCacheKey = () => 'cargo-dished-studs'
@@ -180,7 +180,7 @@ export function finish(material, region) {
   material.customProgramCacheKey = () => cache.call(material) + '-cargo-textiles'
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer)
-    shader.uniforms.g_cargoPiece = {value: piece[region]}
+    shader.uniforms.g_cargoPiece = {value: piece[region as keyof typeof piece]}
     shader.fragmentShader = shader.fragmentShader
       .replace('vec3 clothHeat(', noise + 'vec3 clothHeat(')
       .replace('if(g_kind==FAB_DENIM)diffuseColor.rgb+=vec3(.041,.044,.047)*max(0.,microLoop);', twill)

@@ -1,10 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 import {Vector3} from 'three'
+import type {PleatCoverageSource, PleatSource} from '../types/B22.ts'
 
 // The two triangles on the sides of a vertical crease are (a,b,left)
 // and (a,b,right). Use the neutral cut, never a frame of moving cloth.
-export function pleatAngle(points, left, right, a, b) {
-  const at = i => new Vector3().fromArray(points, 3 * i)
+export function pleatAngle(points: ArrayLike<number>, left: number, right: number, a: number, b: number): number {
+  const at = (i: number) => new Vector3().fromArray(points, 3 * i)
   const edge = at(b).sub(at(a)).normalize()
   const u = at(left).sub(at(a)),
     v = at(right).sub(at(a))
@@ -15,7 +15,7 @@ export function pleatAngle(points, left, right, a, b) {
 
 // Integrate the extra layer over the material represented by this particle.
 // Otherwise changing particle distance changes the weight of the turned hem.
-export function hemCoverage(pattern, i) {
+export function hemCoverage(pattern: PleatCoverageSource, i: number): number {
   const {pleats, uv, rowWidth: w} = pattern
   if (!pleats?.hem || !w) return 0
   const h = uv[i * 2 + 1],
@@ -26,7 +26,7 @@ export function hemCoverage(pattern, i) {
   return Math.min(1, Math.max(0, (pleats.hem * 0.001 - lo) / Math.max(hi - lo, 1e-6)))
 }
 
-export function addPleats(pattern, map, folds, tacks) {
+export function addPleats(pattern: PleatSource, map: ArrayLike<number>, folds: number[][], tacks: number[][]): void {
   const {pleats, creases, rest2d} = pattern
   const rest = pattern.lap?.neutral ?? pattern.positions
   for (const [a, b] of creases) {

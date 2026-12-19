@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {strToU8, zlibSync} from 'fflate'
 import {
   BufferGeometry,
@@ -18,6 +17,21 @@ import {writeGlb} from '../../rig/sparse.ts'
 import {N, accentMask} from '../curves.ts'
 import {guideRootLengths, lockRootLengths, pigmentSampler} from '../root-pigment.ts'
 import {scalpOrigin} from '../scalp-field.ts'
+import type {StudioGroom} from '../../types/B14.ts'
+import type {
+  AtlasLayer,
+  BuiltCards,
+  ExportFibers,
+  ExportHairLook,
+  GameGlbGeometry,
+  GameGlbJson,
+  GameGlbWriter,
+  GameHairCore,
+  GameHairRig,
+  LockBake,
+  LockPigmentSampler,
+  StaticHairMesh,
+} from '../../types/B15.ts'
 
 // The atlas is linear data. Preserve all channels, even in zero-alpha
 // pixels. A canvas round trip would premultiply away their edge colors.
@@ -25,7 +39,7 @@ const crcTable = Uint32Array.from({length: 256}, (_, i) => {
   for (let j = 0; j < 8; j++) i = (i >>> 1) ^ (i & 1 ? 0xedb88320 : 0)
   return i
 })
-export function png(size, pixels, grayscaleAlpha = false) {
+export function png(size: number, pixels: Uint8Array | Uint8ClampedArray, grayscaleAlpha = false): Uint8Array {
   const gray = pixels.length === size * size
   // Encode grayscale + alpha directly for the color masks. glTF
   // expands grayscale to RGB without changing the texture's coverage.
@@ -45,7 +59,7 @@ export function png(size, pixels, grayscaleAlpha = false) {
     view = new DataView(out.buffer)
   out.set([137, 80, 78, 71, 13, 10, 26, 10])
   let at = 8
-  function chunk(name, bytes) {
+  function chunk(name: string, bytes: Uint8Array): void {
     view.setUint32(at, bytes.length)
     out.set(strToU8(name), at + 4)
     out.set(bytes, at + 8)
@@ -68,7 +82,11 @@ export function png(size, pixels, grayscaleAlpha = false) {
 
 // Keep PNG rows in atlas order and keep UVs unchanged. glTF v=0 samples
 // row zero. Streak color multiplies the per-vertex pigment in linear space.
-function textures({coverage, flow}, groom, highlight = flow) {
+function textures(
+  {coverage, flow}: Pick<AtlasLayer, 'coverage' | 'flow'>,
+  groom: StudioGroom,
+  highlight = flow,
+): [Uint8Array, Uint8Array] {
   // Preserve a sparse contribution at zero fill. Unlike the editor,
   // standard GLB clients have no separate individual-fiber draw.
   const density = 0.25 + 0.75 * (groom.coverage ?? 100) * 0.01
@@ -104,7 +122,7 @@ function textures({coverage, flow}, groom, highlight = flow) {
 
 // Find a continuous hem for the volume. An isolated, shorter lock near
 // the surface must not punch a hole in the longer layers behind it.
-function hemOpacity(positions, i) {
+function hemOpacity(positions: ArrayLike<number>, i: number): number {
   const x = positions[i],
     y = positions[i + 1],
     z = positions[i + 2]
@@ -126,7 +144,14 @@ function hemOpacity(positions, i) {
   )
 }
 
-function attributes(g, bake, look, {tint, pigment}, center = true, cardSize = 0) {
+function attributes(
+  g: GameGlbGeometry,
+  bake: Pick<LockBake, 'rig' | 'optics'>,
+  look: ExportHairLook,
+  {tint, pigment}: LockPigmentSampler,
+  center = true,
+  cardSize = 0,
+) {
   const {frames} = bake.rig,
     {groom} = look
   const positions = g.positions.slice(),
@@ -137,10 +162,10 @@ function attributes(g, bake, look, {tint, pigment}, center = true, cardSize = 0)
   geometry.setAttribute('position', new BufferAttribute(positions, 3))
   geometry.setIndex(new BufferAttribute(indices, 1))
   geometry.computeVertexNormals()
-  const normals = geometry.attributes.normal.array
+  const normals = geometry.attributes.normal.array as Float32Array
   if (g.streaks) {
     for (let i = 0; i < count; i++) {
-      const a = g.source[i]
+      const a = g.source![i]
       if (a === i) continue
       for (let d = 0; d < 3; d++) normals[3 * a + d] = normals[3 * i + d] = normals[3 * i + d] + normals[3 * a + d]
     }
@@ -149,7 +174,7 @@ function attributes(g, bake, look, {tint, pigment}, center = true, cardSize = 0)
     geometry.setAttribute('uv', new BufferAttribute(g.uv, 2))
     geometry.computeTangents()
   }
-  const tangents = geometry.attributes.tangent?.array
+  const tangents = geometry.attributes.tangent?.array as Float32Array | undefined
   const normal = new Vector3(),
     axis = new Vector3(),
     v = new Vector3()
@@ -267,19 +292,23 @@ function attributes(g, bake, look, {tint, pigment}, center = true, cardSize = 0)
   return {positions, normals, tangents, colors, indices}
 }
 
-export function dye(bake, fibers, look) {
+export function dye(bake: Pick<LockBake, 'clusters'>, fibers: ExportFibers, look: ExportHairLook): number[] {
   const {groups} = bake.clusters,
-    weights = accentMask(look.groom)
+    weights: Float32Array = accentMask(look.groom)
   return groups.map(group => group.reduce((sum, i) => sum + weights[fibers.ids[i]], 0) / group.length)
 }
 
-export function lockPigment(bake, fibers, look) {
+export function lockPigment(
+  bake: Pick<LockBake, 'clusters' | 'fiberLocks' | 'rig'>,
+  fibers: ExportFibers,
+  look: ExportHairLook,
+): LockPigmentSampler {
   const weights = dye(bake, fibers, look),
-    roots = guideRootLengths(look.groom)
-  const lengths = lockRootLengths(bake, fibers, roots)
+    roots: Float32Array | null | undefined = guideRootLengths(look.groom)
+  const lengths: ArrayLike<number> | null | undefined = lockRootLengths(bake, fibers, roots)
   const tint = new Color(look.hairColor),
     sample = pigmentSampler(look.groom, tint)
-  function pigment(lock, t, arc, fiber) {
+  function pigment(lock: number, t: number, arc: number, fiber?: number): Color {
     const length = fiber === undefined ? lengths?.[lock] : roots?.[fibers.ids[fiber]]
     return sample(weights[lock], t, arc, lock, length)
   }
@@ -288,7 +317,11 @@ export function lockPigment(bake, fibers, look) {
 
 // High-detail portrait-space snapshot used by the whole-character GLB
 // and standalone cards. Neither mesh nor textures own the cached arrays.
-export function staticMesh(bake, fibers, look) {
+export function staticMesh(
+  bake: Pick<LockBake, 'cards' | 'clusters' | 'rig' | 'optics' | 'fiberLocks'>,
+  fibers: ExportFibers,
+  look: ExportHairLook,
+): StaticHairMesh {
   const g = bake.cards
   const {positions, normals, tangents, colors, indices} = attributes(
     g,
@@ -300,7 +333,7 @@ export function staticMesh(bake, fibers, look) {
   const geo = new BufferGeometry()
   geo.setAttribute('position', new BufferAttribute(positions, 3))
   geo.setAttribute('normal', new BufferAttribute(normals, 3))
-  geo.setAttribute('tangent', new BufferAttribute(tangents, 4))
+  geo.setAttribute('tangent', new BufferAttribute(tangents!, 4))
   geo.setAttribute('color', new BufferAttribute(colors, 4, true))
   geo.setAttribute('uv', new BufferAttribute(g.uv.slice(), 2))
   geo.setIndex(new BufferAttribute(indices, 1))
@@ -325,7 +358,7 @@ export function staticMesh(bake, fibers, look) {
     vertexColors: true,
     roughness: 0.77 - 0.36 * gloss,
   })
-  const mesh = new Mesh(geo, material)
+  const mesh = new Mesh(geo, material) as StaticHairMesh
   mesh.name = 'Baked hair cards'
   mesh.dispose = () => {
     geo.dispose()
@@ -336,7 +369,21 @@ export function staticMesh(bake, fibers, look) {
   return mesh
 }
 
-export function gameGlb({bake, fibers, look, core, cards, rig}) {
+export function gameGlb({
+  bake,
+  fibers,
+  look,
+  core,
+  cards,
+  rig,
+}: {
+  bake: LockBake
+  fibers: ExportFibers
+  look: ExportHairLook
+  core: GameHairCore
+  cards: BuiltCards | null
+  rig: GameHairRig | null
+}): Uint8Array {
   const paint = lockPigment(bake, fibers, look)
   return assembleGameGlb(rig, ({json, accessor, attribute, view}) => {
     if (cards) json.extensionsUsed = ['KHR_materials_anisotropy']
@@ -349,7 +396,7 @@ export function gameGlb({bake, fibers, look, core, cards, rig}) {
         true,
         cards?.atlas.size,
       )
-      const attrs = {
+      const attrs: Record<string, number> = {
         POSITION: attribute(positions, 3, false, true),
         NORMAL: attribute(normals, 3),
         COLOR_0: attribute(colors, 4, true),
@@ -361,20 +408,20 @@ export function gameGlb({bake, fibers, look, core, cards, rig}) {
         attrs.WEIGHTS_0 = attribute(weights, 4, true)
       }
       const gloss = (look.groom.gloss ?? 35) / 100
-      const pbr = {metallicFactor: 0, roughnessFactor: 0.71 - 0.38 * gloss}
-      const material = {name: 'Hair volume', pbrMetallicRoughness: pbr}
+      const pbr: Record<string, unknown> = {metallicFactor: 0, roughnessFactor: 0.71 - 0.38 * gloss}
+      const material: Record<string, unknown> = {name: 'Hair volume', pbrMetallicRoughness: pbr}
       attrs.TEXCOORD_0 = attribute(geometry.uv, 2)
       if (geometry === cards) {
         // Flow changes slowly. Use the baker's coherence-weighted mip
         // with per-island gutters to save 75% of the direction texture.
         const direction = cards.atlas.mips[0] ?? cards.atlas
         const [base, flow] = textures(cards.atlas, look.groom, direction.flow)
-        json.images.push(
+        json.images!.push(
           {name: 'Strands and coverage', mimeType: 'image/png', bufferView: view(png(cards.atlas.size, base, true))},
           {name: 'Highlight direction', mimeType: 'image/png', bufferView: view(png(direction.size, flow))},
         )
-        json.samplers.push({wrapS: 33071, wrapT: 33071, minFilter: 9987, magFilter: 9729})
-        json.textures.push({source: 1, sampler: 1}, {source: 2, sampler: 1})
+        json.samplers!.push({wrapS: 33071, wrapT: 33071, minFilter: 9987, magFilter: 9729})
+        json.textures!.push({source: 1, sampler: 1}, {source: 2, sampler: 1})
         pbr.baseColorTexture = {index: 1}
         material.extensions = {
           KHR_materials_anisotropy: {anisotropyStrength: 0.32 + 0.45 * gloss, anisotropyTexture: {index: 2}},
@@ -389,19 +436,19 @@ export function gameGlb({bake, fibers, look, core, cards, rig}) {
       } else {
         const size = cards ? cards.atlas.size / 2 : 128,
           scale = 512 / size
-        pbr.roughnessFactor += 0.2
+        ;(pbr.roughnessFactor as number) += 0.2
         const streaks = new Uint8ClampedArray(size * size)
         for (let y = 0; y < size; y++)
           for (let x = 0; x < size; x++) {
             let sum = 0
             for (let j = 0; j < scale; j++)
-              for (let i = 0; i < scale; i++) sum += core.streaks[(y * scale + j) * 512 + x * scale + i]
+              for (let i = 0; i < scale; i++) sum += core.streaks![(y * scale + j) * 512 + x * scale + i]
             streaks[y * size + x] = 228 + (sum / (scale * scale) - 227) * Math.sqrt(scale)
           }
         // Treat trailing fibers as distinct subpixel edges. Modulating the
         // clip threshold by longitudinal streak softens the blunt end of a
         // decimated mass. Surviving fragments still contribute to depth.
-        let texture = streaks
+        let texture: Uint8ClampedArray | Uint8Array = streaks
         if (cards) {
           texture = new Uint8Array(size * size * 4)
           for (let x = 0; x < size; x++) {
@@ -435,8 +482,8 @@ export function gameGlb({bake, fibers, look, core, cards, rig}) {
 
 // The portrait and phone meshes use identical accessor packing and
 // skeleton conventions, but different geometry and shading.
-export function assembleGameGlb(rig, write) {
-  const json = {
+export function assembleGameGlb(rig: GameHairRig | null, write: (writer: GameGlbWriter) => void): Uint8Array {
+  const json: GameGlbJson = {
     asset: {version: '2.0', generator: 'exhuman Hair Studio'},
     scene: 0,
     scenes: [{name: 'Hair', nodes: [0]}],
@@ -447,20 +494,30 @@ export function assembleGameGlb(rig, write) {
     bufferViews: [],
     accessors: [],
   }
-  const segments = []
+  const segments: {offset: number; bytes: Uint8Array}[] = []
   let size = 0
-  function view(array, target) {
+  function view(array: ArrayBufferView, target?: number): number {
     segments.push({offset: size, bytes: new Uint8Array(array.buffer, array.byteOffset, array.byteLength)})
     const index = json.bufferViews.push({buffer: 0, byteOffset: size, byteLength: array.byteLength, target}) - 1
     size = (size + array.byteLength + 3) & ~3
     return index
   }
-  function accessor(array, width, target, bounds = false) {
-    const type = {1: 'SCALAR', 2: 'VEC2', 3: 'VEC3', 4: 'VEC4', 16: 'MAT4'}[width]
+  function accessor(
+    array: Float32Array | Uint16Array | Uint8Array,
+    width: number,
+    target?: number,
+    bounds = false,
+  ): number {
+    const type = ({1: 'SCALAR', 2: 'VEC2', 3: 'VEC3', 4: 'VEC4', 16: 'MAT4'} as Record<number, string>)[width]
     const componentType = array instanceof Float32Array ? 5126 : array instanceof Uint16Array ? 5123 : 5121
     if (!array.length || array.length % width || !array.every(Number.isFinite))
       throw Error('Invalid game mesh or animation data')
-    const a = {bufferView: view(array, target), type, componentType, count: array.length / width}
+    const a: GameGlbJson['accessors'][number] = {
+      bufferView: view(array, target),
+      type,
+      componentType,
+      count: array.length / width,
+    }
     if (bounds) {
       a.min = Array(width).fill(Infinity)
       a.max = Array(width).fill(-Infinity)
@@ -472,7 +529,12 @@ export function assembleGameGlb(rig, write) {
     }
     return json.accessors.push(a) - 1
   }
-  function attribute(array, width, normalized = false, bounds = false) {
+  function attribute(
+    array: Float32Array | Uint16Array | Uint8Array,
+    width: number,
+    normalized = false,
+    bounds = false,
+  ): number {
     const id = accessor(array, width, 34962, bounds)
     if (normalized) json.accessors[id].normalized = true
     return id
@@ -482,12 +544,12 @@ export function assembleGameGlb(rig, write) {
     const {bones, clip} = rig
     const times = Float32Array.from({length: clip.count}, (_, i) => i / clip.fps)
     const inverse = new Float32Array(16 * bones.length),
-      joints = []
+      joints: number[] = []
     const input = accessor(times, 1, undefined, true)
-    const animation = {name: clip.name, channels: [], samplers: []}
+    const animation: NonNullable<GameGlbJson['animations']>[number] = {name: clip.name, channels: [], samplers: []}
     for (const bone of bones) {
       const {name, rest, parent, translations, rotations} = bone
-      const node = {name},
+      const node: GameGlbJson['nodes'][number] = {name},
         id = json.nodes.push(node) - 1,
         at = joints.length * 16
       joints.push(id)
@@ -503,9 +565,9 @@ export function assembleGameGlb(rig, write) {
       node.translation = rest.clone().sub(bones[parent].rest).toArray()
       ;(json.nodes[joints[parent]].children ??= []).push(id)
       for (const [path, values, n] of [
-        ['translation', translations, 3],
-        ['rotation', rotations, 4],
-      ]) {
+        ['translation', translations!, 3],
+        ['rotation', rotations!, 4],
+      ] as [string, Float32Array, number][]) {
         const sampler = animation.samplers.push({input, output: accessor(values, n), interpolation: 'LINEAR'}) - 1
         animation.channels.push({sampler, target: {node: id, path}})
       }

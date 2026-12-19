@@ -1,10 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 import {Matrix4, Vector4, MathUtils} from 'three'
+import type {BufferGeometry, Material, Mesh, Object3D, WebGLRenderer} from 'three'
+import type {GarmentUniforms} from '../types/B20.ts'
+import type {
+  PullCamera,
+  PullEdge,
+  PullFace,
+  PullHandle,
+  PullPatch,
+  PullSegment,
+  PullShell,
+  PullState,
+  PullVertex,
+} from '../types/B22.ts'
 
 const capacity = 64,
   gridSize = 32,
   padding = 0.0002
-const states = new WeakMap()
+const states = new WeakMap<Object3D, PullState>()
 
 // Segment coordinates and width use fractions of viewport height. Both
 // projected vertices and gl_FragCoord use the lower left as their origin.
@@ -32,14 +44,14 @@ float stockingEdge(float face,float gap){
 // The fitted shell already knows the physical stitch at each UV seam.
 // Only build adjacency on the affected patch, using rest indices so a
 // changing opening can remove faces without rebuilding the entire graph.
-function configure(shell, active) {
+function configure(shell: PullShell, active: ArrayLike<number>): PullPatch {
   const {restFaces, baseVertex, count} = shell
-  const vertices = [],
-    edges = [],
-    faces = [],
-    points = new Map(),
-    lookup = new Map()
-  function point(id) {
+  const vertices: PullVertex[] = [],
+    edges: PullEdge[] = [],
+    faces: PullFace[] = [],
+    points = new Map<number, PullVertex>(),
+    lookup = new Map<number, PullEdge>()
+  function point(id: number): PullVertex {
     let p = points.get(id)
     if (!p) {
       p = {k: id * 3, x: 0, y: 0, z: 0, degree: 0, first: null, second: null}
@@ -48,7 +60,7 @@ function configure(shell, active) {
     }
     return p
   }
-  function connect(i, j, face) {
+  function connect(i: number, j: number, face: PullFace): void {
     if (i === j || !(active[i] || active[j])) return
     if (i > j) {
       const swap = i
@@ -69,7 +81,7 @@ function configure(shell, active) {
       b = baseVertex[restFaces[k + 1]],
       c = baseVertex[restFaces[k + 2]]
     if (!(active[a] || active[b] || active[c])) continue
-    const f = {
+    const f: PullFace = {
       k,
       a: point(a),
       b: point(b),
@@ -90,12 +102,12 @@ function configure(shell, active) {
   return {vertices, edges, faces}
 }
 
-const gridIndex = x => Math.max(0, Math.min(gridSize - 1, Math.floor(x)))
-function project(state, shell, camera) {
-  const {vertices, faces} = state.patch,
+const gridIndex = (x: number) => Math.max(0, Math.min(gridSize - 1, Math.floor(x)))
+function project(state: PullState, shell: PullShell, camera: PullCamera): boolean {
+  const {vertices, faces} = state.patch!,
     {grid} = state
   const p = shell.attrs.position,
-    indices = shell.geometry.index.array
+    indices = shell.geometry.index!.array
   const m = state.modelView.elements,
     s = state.clip.elements
   for (const v of vertices) {
@@ -151,7 +163,7 @@ function project(state, shell, camera) {
 // A contour is hidden if a nearer triangle covers its midpoint, or if
 // fabric covers both sides of the edge (an internal fold). Test the two
 // offset points with the same barycentric derivatives.
-function hidden(state, u, v, ortho) {
+function hidden(state: PullState, u: PullVertex, v: PullVertex, ortho: boolean | undefined): boolean {
   const z = (u.z + v.z) * 0.5,
     t = ortho ? 0.5 : v.z / (u.z + v.z)
   const dx = v.x - u.x,
@@ -164,8 +176,8 @@ function hidden(state, u, v, ortho) {
     oy = (dx * 0.0001) / len
   let left = false,
     right = false
-  const col = gridIndex((x - state.minX) * state.sx),
-    row = gridIndex((y - state.minY) * state.sy)
+  const col = gridIndex((x - state.minX!) * state.sx!),
+    row = gridIndex((y - state.minY!) * state.sy!)
   for (const f of state.grid[row * gridSize + col]) {
     if (x < f.x0 || x > f.x1 || y < f.y0 || y > f.y1) continue
     const {a, b, c, inv} = f
@@ -184,11 +196,11 @@ function hidden(state, u, v, ortho) {
   return false
 }
 
-function join(p, s) {
+function join(p: PullVertex, s: PullSegment): void {
   if (p.degree++ === 0) p.first = s
   else p.second = s
 }
-function deviation(p, a, b) {
+function deviation(p: PullVertex, a: PullVertex, b: PullVertex): number {
   const x = p.x - a.x,
     y = p.y - a.y,
     dx = b.x - a.x,
@@ -196,18 +208,18 @@ function deviation(p, a, b) {
   const t = MathUtils.clamp((dx * x + dy * y) / Math.max(1e-12, dx * dx + dy * dy), 0, 1)
   return (x - t * dx) ** 2 + (y - t * dy) ** 2
 }
-function simplify(vertices, segments, tolerance) {
+function simplify(vertices: PullVertex[], segments: PullSegment[], tolerance: number): void {
   for (let pass = 0; pass < 16; pass++) {
     for (const p of vertices) p.degree = 0
     for (const s of segments) {
-      join(s.a, s)
+      join(s.a!, s)
       join(s.b, s)
     }
     let changed = false
     for (const p of vertices) {
       if (p.degree !== 2) continue
-      const i = p.first,
-        j = p.second
+      const i = p.first!,
+        j = p.second!
       if (!i.a || !j.a || (i.a !== p && i.b !== p) || (j.a !== p && j.b !== p)) continue
       const a = i.a === p ? i.b : i.a,
         b = j.a === p ? j.b : j.a
@@ -223,9 +235,9 @@ function simplify(vertices, segments, tolerance) {
     segments.length = n
   }
 }
-const length2 = s => (s.a.x - s.b.x) ** 2 + (s.a.y - s.b.y) ** 2
-function outline(state, shell, camera) {
-  const {vertices, edges} = state.patch
+const length2 = (s: PullSegment) => (s.a!.x - s.b.x) ** 2 + (s.a!.y - s.b.y) ** 2
+function outline(state: PullState, shell: PullShell, camera: PullCamera): void {
+  const {vertices, edges} = state.patch!
   const {segments, packed, rect, viewport} = state
   segments.length = 0
   rect.set(0, 0, 0, 0)
@@ -252,7 +264,7 @@ function outline(state, shell, camera) {
   }
   rect.set(Infinity, Infinity, -Infinity, -Infinity)
   let k = 0
-  for (const {a, b} of segments) {
+  for (const {a, b} of segments as {a: PullVertex; b: PullVertex}[]) {
     packed[k++] = a.x
     packed[k++] = a.y
     packed[k++] = b.x
@@ -264,7 +276,7 @@ function outline(state, shell, camera) {
   }
 }
 
-function updateOutline(mesh, state, renderer, camera) {
+function updateOutline(mesh: Object3D, state: PullState, renderer: WebGLRenderer, camera: PullCamera): void {
   const {shell, viewport, projection, modelView} = state
   const view = state.view.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld)
   renderer.getCurrentViewport(state.current)
@@ -285,17 +297,21 @@ function updateOutline(mesh, state, renderer, camera) {
   projection.copy(camera.projectionMatrix)
   state.clip.multiplyMatrices(projection, modelView)
   outline(state, shell, camera)
-  for (const u of state.slots) {
+  for (const u of state.slots as GarmentUniforms[]) {
     u.g_pullViewport.value.copy(viewport)
     u.g_pullRect.value.copy(state.rect)
     u.g_pullCount.value = state.segments.length
-    u.g_pullFade.value = state.fade
+    u.g_pullFade.value = state.fade!
     if (state.segments.length) u.g_pullEdges.value.set(state.packed)
   }
 }
 
-function activate(mesh, shell, garmentUniforms) {
-  const state = {
+function activate(
+  mesh: Mesh<BufferGeometry, Material[]>,
+  shell: PullShell,
+  garmentUniforms: (material: Material) => GarmentUniforms | undefined,
+): PullState {
+  const state: PullState = {
     shell,
     before: mesh.onBeforeRender,
     slots: mesh.material.map(garmentUniforms),
@@ -312,21 +328,26 @@ function activate(mesh, shell, garmentUniforms) {
     active: new Uint8Array(shell.count),
     next: new Uint8Array(shell.count),
   }
-  mesh.onBeforeRender = function (renderer, scene, camera, geometry, material, group) {
+  mesh.onBeforeRender = function (this: Object3D, renderer, scene, camera, geometry, material, group) {
     state.before.call(this, renderer, scene, camera, geometry, material, group)
-    updateOutline(this, state, renderer, camera)
+    updateOutline(this, state, renderer, camera as PullCamera)
   }
   states.set(mesh, state)
   return state
 }
 
-export function bindPullContour(mesh, shell, handles, garmentUniforms) {
+export function bindPullContour(
+  mesh: Mesh<BufferGeometry, Material[]>,
+  shell: PullShell,
+  handles: readonly PullHandle[],
+  garmentUniforms: (material: Material) => GarmentUniforms | undefined,
+): void {
   let state = states.get(mesh),
     distance = 0
   for (const h of handles) distance = Math.max(distance, h.lift)
   if (distance < 0.0002) {
     if (state) {
-      for (const u of state.slots) u.g_pullCount.value = u.g_pullFade.value = 0
+      for (const u of state.slots as GarmentUniforms[]) u.g_pullCount.value = u.g_pullFade.value = 0
       mesh.onBeforeRender = state.before
       states.delete(mesh)
     }
@@ -343,7 +364,7 @@ export function bindPullContour(mesh, shell, handles, garmentUniforms) {
       continue
     }
     const {ids, weights} = h.grip
-    for (const i of ids) if (weights[i] > 0.002) next[i] = 1
+    for (const i of ids!) if (weights[i] > 0.002) next[i] = 1
   }
   // Older pulls have no stored weight field. Their measured lift gives
   // the affected stitches without a second copy of the grab falloff.

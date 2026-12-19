@@ -1,10 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {localLights} from '../studio/rig-light.ts'
 import {keyFlagControls} from '../studio/key-flag.ts'
 import {eyeKeys} from '../portrait/eye-settings.ts'
 import {appearanceControls} from '../portrait/complexion.ts'
 import {accents} from '../portrait/accents.ts'
 import {skinControls} from '../skin/parameters.ts'
+import type {EditorState, HeadSettings} from '../types/state.ts'
+import type {FaceCard, FaceRecipe, FaceRow} from '../types/H1.ts'
 
 // Explicit ownership prevents a face from changing hair, fabric, a reference
 // camera or a body attachment when another editor feature gains a setting.
@@ -75,25 +76,25 @@ const lights = [
   'polishStrip',
   ...localLights.flatMap(({color, controls}) => [color, ...controls.map(c => c.id)]),
 ]
-const pick = (source, fields) =>
-  Object.fromEntries(fields.filter(k => Object.hasOwn(source, k)).map(k => [k, source[k]]))
-function replace(target, fields, source) {
+const pick = (source: object, fields: string[]) =>
+  Object.fromEntries(fields.filter(k => Object.hasOwn(source, k)).map(k => [k, (source as Record<string, unknown>)[k]]))
+function replace(target: object, fields: string[], source: Record<string, unknown>) {
   for (const k of fields) {
-    if (Object.hasOwn(source, k)) target[k] = structuredClone(source[k])
-    else delete target[k]
+    if (Object.hasOwn(source, k)) (target as Record<string, unknown>)[k] = structuredClone(source[k])
+    else delete (target as Record<string, unknown>)[k]
   }
 }
-export function captureFace(s) {
+export function captureFace(s: Pick<EditorState, 'engine' | 'head' | 'attachments' | 'look'>): FaceRecipe {
   if (s.engine !== 'epic' || !s.head) throw Error('Choose an editable Creator face.')
   if (s.attachments?.face)
     throw Error('This face depends on an imported DNA or face asset. Keep it in its original project.')
   const head = structuredClone(s.head)
-  delete head.expression
-  delete head.rawExpression
-  if (head.teeth) delete head.teeth.jawOpen
+  delete (head as Partial<HeadSettings>).expression
+  delete (head as Partial<HeadSettings>).rawExpression
+  if (head.teeth) delete (head.teeth as Partial<HeadSettings['teeth']>).jawOpen
   return {head, look: structuredClone(pick(s.look, keys)), lighting: structuredClone(pick(s.look, lights))}
 }
-export function useFace(s, card, withLight = false) {
+export function useFace(s: EditorState, card: FaceRecipe, withLight = false): void {
   const {expression, rawExpression, teeth} = s.head
   s.head = {...structuredClone(card.head), expression, rawExpression}
   if (teeth?.jawOpen != null) (s.head.teeth ??= {}).jawOpen = teeth.jawOpen
@@ -101,25 +102,29 @@ export function useFace(s, card, withLight = false) {
   if (withLight) replace(s.look, lights, card.lighting)
   delete s.attachments.face
 }
-export function sameFace(s, card, withLight = false) {
+export function sameFace(s: EditorState, card: FaceRecipe, withLight = false): boolean {
   if (s.attachments?.face) return false
   return matches(captureFace(s), card, withLight)
 }
-function matches(a, card, withLight) {
+function matches(a: FaceRecipe, card: FaceRecipe, withLight: boolean): boolean {
   return equal(a.head, card.head) && equal(a.look, card.look) && (!withLight || equal(a.lighting, card.lighting))
 }
-function equal(a, b) {
+function equal(a: unknown, b: unknown): boolean {
   if (a === b) return true
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false
   const list = Object.keys(a)
-  return list.length === Object.keys(b).length && list.every(k => Object.hasOwn(b, k) && equal(a[k], b[k]))
+  return (
+    list.length === Object.keys(b).length &&
+    list.every(k => Object.hasOwn(b, k) && equal((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+  )
 }
 
 // A project can carry its own copy of a personal preset. Display it once
 // while retaining the two independent IDs for rename and removal.
-export function presetCards(builtins, project, library) {
-  const cards = builtins.map(row => ({row}))
-  const samePackage = (card, row) => card.row.packageId && card.row.name === row.name && matches(card.row, row, true)
+export function presetCards(builtins: FaceRow[], project: FaceRow[], library: FaceRow[]): FaceCard[] {
+  const cards: FaceCard[] = builtins.map(row => ({row}))
+  const samePackage = (card: FaceCard, row: FaceRow) =>
+    card.row.packageId && card.row.name === row.name && matches(card.row, row, true)
   for (const row of library) {
     const copy = cards.find(c => !c.personal && samePackage(c, row))
     if (copy) copy.personal = row
@@ -133,7 +138,7 @@ export function presetCards(builtins, project, library) {
   return cards
 }
 
-export function selectedFace(s, cards, withLight) {
+export function selectedFace(s: EditorState, cards: FaceCard[], withLight: boolean): number {
   if (s.attachments?.face) return -1
   const current = captureFace(s)
   return cards.findIndex(({row}) => matches(current, row, withLight))

@@ -1,8 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import {libraryItems} from '../../../setup/content-catalog.mjs'
 import {confirmExport} from '../app/download.ts'
 import {createExportNotice, epicExportNotice} from '../epic/export-terms.ts'
 import {isEpicGroom} from './epic-grooms.ts'
+import type {Groom} from '../types/state.ts'
+import type {ContentCatalogItem, HairAsset, HairExportTerms} from '../types/B14.ts'
 
 const researchNotice = [
   'Portrait hair generated with SAFE-Hair. Internal noncommercial research only.',
@@ -26,12 +27,16 @@ const confirmResearch = createExportNotice(
 
 // Strand-only is a storage format. Only a content-addressed asset from
 // the approved catalog can override the default portrait terms.
-const original = new Map(
-  libraryItems
+const original = new Map<string | undefined, string>(
+  (libraryItems as ContentCatalogItem[])
     .filter(item => item.kind === 'hairstyle' && item.strandSha256)
-    .map(item => [item.strandSha256, item.title]),
+    .map(item => [item.strandSha256!, item.title]),
 )
-function sourceTerms(groom, asset, assetId) {
+function sourceTerms(
+  groom: Groom | null | undefined,
+  asset: Pick<HairAsset, 'strandOnly' | 'follicleIds'> | null | undefined,
+  assetId: string | undefined,
+): HairExportTerms | undefined {
   if (!groom) return
   if (isEpicGroom(groom.cut)) return {confirm: confirmExport, notice: epicExportNotice.join('\n').trim()}
   if (groom.cut === 'custom' && original.has(assetId))
@@ -43,11 +48,20 @@ function sourceTerms(groom, asset, assetId) {
     return {confirm: confirmResearch, notice: researchNotice}
 }
 
-export async function confirmHairExport(groom, asset, assetId) {
+export async function confirmHairExport(
+  groom: Groom | null | undefined,
+  asset?: Pick<HairAsset, 'strandOnly' | 'follicleIds'> | null,
+  assetId?: string,
+): Promise<boolean> {
   return sourceTerms(groom, asset, assetId)?.confirm() ?? true
 }
 
-export function includeHairNotice(files, groom, asset, assetId) {
+export function includeHairNotice(
+  files: Record<string, Uint8Array>,
+  groom: Groom | null | undefined,
+  asset?: Pick<HairAsset, 'strandOnly' | 'follicleIds'> | null,
+  assetId?: string,
+): void {
   const notice = sourceTerms(groom, asset, assetId)?.notice
   if (notice) files['TERMS.txt'] = new TextEncoder().encode(notice)
 }

@@ -1,14 +1,16 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 // A drop-shoulder jumper. Draft in millimetres above the fitted waist. The
 // welt can be hitched up at the front without changing the armhole or neck.
 import {Quaternion, Vector3} from 'three'
+import type {NightBody, NightBuilder, NightCut, NightFrame, NightItem} from '../../types/B17.ts'
+import type {JointPoint, KnitCrewSleeveFit, KnitCrewWholeFit, KnitSample} from '../../types/B18.ts'
+import type {Vec3} from '../../types/geometry.ts'
 import {mix, smooth, bell, crease} from '../sand-finish.ts'
 import {yokeEase} from './yoke.ts'
 import {shoulderHeight} from '../jacket-builder.ts'
 export {finish} from './knitCrew-yarn.ts'
 
 const {abs, sin, cos, PI, sqrt, max, min} = Math
-const yarn = (name, fit = {}, rib = false, bend = 41) => ({
+const yarn = (name: string, fit: Record<string, number> = {}, rib = false, bend = 41) => ({
   name,
   fit,
   fabric: 'wool',
@@ -36,10 +38,17 @@ export const regions = {
 
 // Keep the UVs in the knitting directions even across the overhangs. When
 // changing from stockinette to rib, keep a separate edge for each material.
-function strip(b, name, n, rows, reverse, sample) {
-  let prev
+function strip<R>(
+  b: NightBuilder,
+  name: string,
+  n: number,
+  rows: R[],
+  reverse: boolean,
+  sample: (r: R, u: number, i: number) => KnitSample,
+): void {
+  let prev: number[] | undefined
   for (const r of rows) {
-    const row = []
+    const row: number[] = []
     for (let i = 0; i <= n; i++) {
       const [p, u, v, shade = 0] = sample(r, i / n, i)
       row.push(b.vertex(name, p, u * 0.001, v * 0.001))
@@ -52,7 +61,7 @@ function strip(b, name, n, rows, reverse, sample) {
     prev = row
   }
 }
-const range = n => Array.from({length: n + 1}, (_, i) => i)
+const range = (n: number) => Array.from({length: n + 1}, (_, i) => i)
 const cap = 38,
   neck = 22,
   half = 80
@@ -74,11 +83,11 @@ const fold = [
   [0.91, 1],
   [1, 0],
 ]
-const rib = t => 1.1 * cos(2 * PI * t) - 0.23 * cos(4 * PI * t)
+const rib = (t: number) => 1.1 * cos(2 * PI * t) - 0.23 * cos(4 * PI * t)
 
 // Fit the shell from measured sections so there is still room for the
 // pleated skirt underneath the welt, and bridge across the chest.
-function allowances(frame, waist, mm) {
+function allowances(frame: NightFrame, waist: number, mm: number) {
   let hip = 0,
     bust = 0,
     rear = 0,
@@ -100,25 +109,25 @@ function allowances(frame, waist, mm) {
   return {hip: hip - 170, bust: bust - 166, rear: rear - 109, ribs: ribs - 151}
 }
 
-export function cut(b, body, frame, item) {
-  const joint = name => {
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
+  const joint = (name: string): JointPoint => {
     const i = 3 * body.jointNames.indexOf(name)
     return {x: frame.joints[i], y: frame.joints[i + 1], z: frame.joints[i + 2]}
   }
   const mm = (joint('neck_01').y - b.waist) / 329
-  const world = (x, y, z) => [mm * x, b.waist + y * mm, mm * z]
+  const world = (x: number, y: number, z: number): Vec3 => [mm * x, b.waist + y * mm, mm * z]
   const shape = allowances(frame, b.waist, mm)
-  const {ease, height} = item.regions.whole.fit,
+  const {ease, height} = item.regions.whole.fit as unknown as KnitCrewWholeFit,
     tuck = height / 100,
     extra = 0.5 * ease
   const yoke = yokeEase(frame.positions, b.waist, mm)
   const crown = shoulderHeight(body, frame, b.waist, mm) + 12
   const drops = [-1, 1].map(sign => abs(joint(sign > 0 ? 'upperarm_l' : 'upperarm_r').x) / mm + 70 + extra * 0.6)
   const under = 149,
-    armholes = [[], []]
+    armholes: Vec3[][] = [[], []]
   for (const face of [-1, 1]) {
     const front = face > 0
-    const neckEdge = (s, t, turn = 0) => {
+    const neckEdge = (s: number, t: number, turn = 0) => {
       const a = s * PI * 0.5,
         c = cos(a),
         r = sin(a)
@@ -159,7 +168,7 @@ export function cut(b, body, frame, item) {
         return [neckEdge(2 * u - 1, v, l + rib(x) * smooth(v / 0.12)), 12 * x, v * 26, v > 1 ? 0.26 : 0.04]
       },
     )
-    const waist = (s, v, turn = 0) => {
+    const waist = (s: number, v: number, turn = 0): Vec3 => {
       const a = s * PI * 0.5,
         r = sin(a),
         c = cos(a)
@@ -303,10 +312,19 @@ export function cut(b, body, frame, item) {
     })
   }
   for (const [k, sign] of [-1, 1].entries())
-    sleeve(b, world, sign, joint, armholes[k], item.regions.sleeves.fit, tuck, mm)
+    sleeve(b, world, sign, joint, armholes[k], item.regions.sleeves.fit as unknown as KnitCrewSleeveFit, tuck, mm)
 }
 
-function sleeve(b, world, sign, joint, seam, fit, tuck, mm) {
+function sleeve(
+  b: NightBuilder,
+  world: (x: number, y: number, z: number) => Vec3,
+  sign: number,
+  joint: (name: string) => JointPoint,
+  seam: Vec3[],
+  fit: KnitCrewSleeveFit,
+  tuck: number,
+  mm: number,
+): void {
   const name = sign > 0 ? '_l' : '_r',
     wrist = joint('hand' + name),
     elbow = joint('lowerarm' + name)
@@ -317,7 +335,7 @@ function sleeve(b, world, sign, joint, seam, fit, tuck, mm) {
     cy = (wrist.y - b.waist) / mm,
     cz = wrist.z / mm
   const ease = fit.ease * 0.4
-  function cuff(v, u, h) {
+  function cuff(v: number, u: number, h: number) {
     const a = (u - 0.5) * 2 * PI
     const x = join + v * cuffWidth
     const spread = smooth((x - w + 16) / 85)
@@ -403,9 +421,16 @@ function sleeve(b, world, sign, joint, seam, fit, tuck, mm) {
 
 // A lowered arm traps cloth between the ribs and the upper arm. Blend
 // that narrow saddle into the open armhole as the arm rises.
-export function pose(cut, ref, frame, body, positions) {
-  const joint = (model, name) => new Vector3().fromArray(model.joints, body.jointNames.indexOf(name) * 3)
-  const delta = name => {
+export function pose(
+  cut: NightCut,
+  ref: NightFrame,
+  frame: NightFrame,
+  body: NightBody,
+  positions: Float32Array,
+): void {
+  const joint = (model: NightFrame, name: string) =>
+    new Vector3().fromArray(model.joints, body.jointNames.indexOf(name) * 3)
+  const delta = (name: string) => {
     const index = body.jointNames.indexOf(name) * 4
     return new Quaternion()
       .fromArray(frame.rotations, index)
@@ -417,9 +442,9 @@ export function pose(cut, ref, frame, body, positions) {
   const q = delta(spine),
     inverse = q.clone().invert()
   const mm = (joint(ref, 'neck_01').y - rest.y) / 356
-  const local = name => joint(frame, name).sub(center).applyQuaternion(inverse).divideScalar(mm)
-  const neutral = name => joint(ref, name).sub(rest).divideScalar(mm)
-  const arm = side => {
+  const local = (name: string) => joint(frame, name).sub(center).applyQuaternion(inverse).divideScalar(mm)
+  const neutral = (name: string) => joint(ref, name).sub(rest).divideScalar(mm)
+  const arm = (side: string) => {
     const shoulder = local('upperarm_' + side)
     const axis = local('lowerarm_' + side)
       .sub(shoulder)

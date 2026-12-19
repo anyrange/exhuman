@@ -1,5 +1,5 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B17)
 import {Matrix4, Vector3} from 'three'
+import type {BeanieRegions, NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
 import {HEAD} from '../../head/archive.ts'
 import {headFrame} from '../../head/projection.ts'
 import {smooth, bell} from '../sand-finish.ts'
@@ -26,7 +26,7 @@ const {cos, sin, PI, abs, max, min} = Math
 
 // Measure the upper skull across a narrow slice above the ears. The pattern
 // sits on a plane tipped down toward the nape, with extra volume for hair.
-function cranium(body, frame) {
+function cranium(body: NightBody, frame: NightFrame) {
   const p = frame.positions
   const pivot = new Vector3().fromArray(frame.joints, body.jointNames.indexOf('head') * 3)
   const basis = new Matrix4().extractRotation(headFrame(p)).setPosition(pivot)
@@ -46,7 +46,8 @@ function cranium(body, frame) {
     front = max(front, v.z)
   }
   const center = (front + back) / 2
-  const world = (x, y, z) => v.set(x * unit, (60 + y) * unit, center + z * unit).applyMatrix4(basis)
+  const world = (x: number, y: number, z: number) =>
+    v.set(x * unit, (60 + y) * unit, center + z * unit).applyMatrix4(basis)
   return {world, rx: width / unit, rz: (front - back) / (2 * unit)}
 }
 
@@ -72,7 +73,7 @@ const crownShape = [
 ]
 
 // Catmull-Rom interpolation gives continuous slopes between courses.
-function shape(t) {
+function shape(t: number): number[] {
   const u = t * (crownShape.length - 1),
     j = Math.floor(u),
     x = u - j
@@ -83,8 +84,8 @@ function shape(t) {
   return b.map((v, k) => v + smooth(x) * (c[k] - v) + 0.5 * x * (1 - x) * ((1 - x) * (c[k] - a[k]) - x * (d[k] - v)))
 }
 
-export function cut(b, body, frame, item) {
-  const {whole, cuff, crown} = item.regions
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
+  const {whole, cuff, crown} = item.regions as unknown as BeanieRegions
   const {world, rx, rz} = cranium(body, frame)
   const angle = ((29 + whole.fit.tilt) * PI) / 180,
     up = cos(angle),
@@ -124,9 +125,9 @@ export function cut(b, body, frame, item) {
   ]
   const join = band - 5,
     count = 42
-  let previous,
+  let previous: number[] | undefined,
     course = 0,
-    prior
+    prior: [number, number] | undefined
   for (let j = 0; j < profile.length + count; j++) {
     // Change the gauge beside the return. Let the finer cast-on
     // stitches land between the main ribs at the center of the brow.
@@ -137,7 +138,7 @@ export function cut(b, body, frame, item) {
     const [height, width, front, behind] = shape(t)
     const [h, offset, relief, shade] = bandRow
       ? profile[j]
-      : [join, profile.at(-1)[1], smooth((t - 0.016) * 17), 0.77 * (1 - smooth(t * 11))]
+      : [join, profile.at(-1)![1], smooth((t - 0.016) * 17), 0.77 * (1 - smooth(t * 11))]
     const loosen = smooth(t * 3.35),
       tip = smooth((t - 0.61) / 0.39),
       scale = width / 92
@@ -147,10 +148,10 @@ export function cut(b, body, frame, item) {
     const center = 8 + ((front + behind) * 0.5 - 8) * loosen
     // Accumulate distance around the folded edge, otherwise the loops
     // smear where the rib turns through the horizontal.
-    const path = bandRow ? [h, offset] : [height, (front - behind) * 0.5]
+    const path: [number, number] = bandRow ? [h, offset] : [height, (front - behind) * 0.5]
     if (prior && j !== profile.length) course += Math.hypot(path[0] - prior[0], path[1] - prior[1])
     prior = path
-    const row = []
+    const row: number[] = []
     for (let i = 0; i <= n; i++) {
       const grain = (i / n - 0.5) * 2 * PI,
         phase = grain * ribs + stagger * PI
@@ -252,5 +253,5 @@ export function cut(b, body, frame, item) {
   const apex = 167 + rise + depth
   const peak = b.vertex('crown', world(1.8, apex * up - 5 * back, -5 * up - apex * back), 0, 0.001 * (course + 2))
   b.occlusion[peak] = 0.16
-  for (let i = 0; i < n; i++) b.tri(previous[i], previous[i + 1], peak)
+  for (let i = 0; i < n; i++) b.tri(previous![i], previous![i + 1], peak)
 }

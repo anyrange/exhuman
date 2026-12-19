@@ -1,8 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import * as T from 'three'
+import type {StrandUniforms, StrandView} from '../types/B14.ts'
 
 // Shared with the mannequin cameras used by the generation service.
-export function mannequin(mat) {
+export function mannequin(mat: T.Material): T.Group {
   const bust = new T.Group()
   // Horizontal sections in mm, running from the cut chest to the crown.
   const sections = [
@@ -28,7 +28,7 @@ export function mannequin(mat) {
     [534, 19, 25, -9],
     [536, 0, 0, -9],
   ]
-  const curve = col =>
+  const curve = (col: number) =>
     new T.CatmullRomCurve3(
       sections.map(s => new T.Vector3(s[0], s[col], 0)),
       false,
@@ -38,8 +38,8 @@ export function mannequin(mat) {
     rz = curve(2),
     center = curve(3)
   const geo = new T.BufferGeometry()
-  const points = [],
-    index = []
+  const points: number[] = [],
+    index: number[] = []
   for (let i = 0; i <= 152; i++) {
     const t = i / 152,
       a = rx.getPoint(t),
@@ -69,7 +69,11 @@ export function mannequin(mat) {
 
 // Draw the edited fibers in neutral portrait coordinates. No character pixels
 // or camera settings are stored in a library entry.
-export function hairThumbnail(renderer, studio, color) {
+export function hairThumbnail(
+  renderer: T.WebGLRenderer,
+  studio: {view: StrandView | null | undefined},
+  color: T.ColorRepresentation,
+): string {
   const view = studio.view
   if (!view?.mesh) throw Error('Show the hairstyle first to create a thumbnail.')
   // A Hybrid preview retains the fitted fibers but releases the full draw
@@ -82,7 +86,7 @@ export function hairThumbnail(renderer, studio, color) {
   }
 }
 
-function portrait(renderer, view, color) {
+function portrait(renderer: T.WebGLRenderer, view: StrandView, color: T.ColorRepresentation): string {
   const {mesh} = view
   // A warm, low-chroma surface keeps the wispy fringe legible. The green
   // segmentation pass used during generation has its own material.
@@ -92,23 +96,23 @@ function portrait(renderer, view, color) {
   bust.scale.setScalar(0.001)
   bust.position.set(0, 1.19, 0.01)
   const hair = new T.Mesh(mesh.geometry, mesh.material.clone())
-  const u = hair.material.uniforms
+  const u = hair.material.uniforms as StrandUniforms
   u.tint.value.set(color)
   u.power.value = 1
   if (u.chromaResponse) u.chromaResponse.value.y = 1
   u.sun.value.set(-2.45, 3.2, 3.25)
   // Material.clone shares texture Sources. Never replace the active
   // motion field or retain a copy of the player's contact directory.
-  const src = mesh.material.uniforms
+  const src = mesh.material.uniforms as StrandUniforms
   for (const [name, sampler] of Object.entries(u)) {
-    if (name !== 'motion' && sampler.value?.isTexture) sampler.value = src[name].value
+    if (name !== 'motion' && (sampler.value as T.Texture | null)?.isTexture) sampler.value = src[name].value
   }
   // The portrait temporarily selects the near atlas during wide playback.
   if (src.orderedSpans) u.orderedSpans = src.orderedSpans
   if (src.spanIndices) u.spanIndices = src.spanIndices
   u.motion.value.source = new T.Source({
     ...u.motion.value.image,
-    data: new Float32Array(u.motion.value.image.data.length),
+    data: new Float32Array(u.motion.value.image.data!.length),
   })
   u.offsetMode.value = 0
   u.moving.value = false
@@ -135,12 +139,12 @@ function portrait(renderer, view, color) {
   const prev = renderer.getRenderTarget()
   try {
     renderer.setRenderTarget(target)
-    view.withPortraitOrder(camera, u.motion.value.image.data, () => renderer.render(scene, camera))
+    view.withPortraitOrder(camera, u.motion.value.image.data as Float32Array, () => renderer.render(scene, camera))
     const raw = new Uint8Array(384 * 384 * 4)
     renderer.readRenderTargetPixels(target, 0, 0, 384, 384, raw)
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 384
-    const g = canvas.getContext('2d'),
+    const g = canvas.getContext('2d')!,
       img = g.createImageData(384, 384)
     for (let i = 0; i < 384; i++) img.data.set(raw.subarray(i * 1536, (i + 1) * 1536), (383 - i) * 1536)
     g.putImageData(img, 0, 0)
@@ -148,7 +152,7 @@ function portrait(renderer, view, color) {
   } finally {
     renderer.setRenderTarget(prev)
     target.dispose()
-    bust.traverse(o => o.geometry?.dispose())
+    bust.traverse(o => (o as T.Mesh).geometry?.dispose())
     mat.dispose()
     u.motion.value.dispose()
     hair.material.dispose()

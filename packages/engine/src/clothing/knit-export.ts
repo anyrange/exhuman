@@ -1,30 +1,46 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B21)
 import * as T from 'three'
 import {garmentUniforms, shaderOptions, knitCoverage} from './shader.ts'
 import {sampleStockingFolds} from './shader-folds.ts'
 import {sampleTear, mergedCut} from './tear-pattern.ts'
 import {knitAtlas, rasterKnit} from './knit-atlas.ts'
+import type {GarmentItem} from '../types/state.ts'
+import type {FoldSlopeOut, GarmentMaterialWithDefines, TearSample} from '../types/B20.ts'
+import type {
+  BakeKnitOptions,
+  ExportTexture,
+  FittedShell,
+  KnitAtlasFace,
+  KnitAtlasResult,
+  KnitExportRegion,
+  PatternedDamageRun,
+} from '../types/B21.ts'
+
+declare const Image: unknown
 
 const {smoothstep: smooth, lerp: mix} = T.MathUtils
-const saturate = x => Math.min(1, Math.max(0, x))
-const byte = x => Math.round(255 * saturate(x))
-const fract = x => x - Math.floor(x)
+const saturate = (x: number) => Math.min(1, Math.max(0, x))
+const byte = (x: number) => Math.round(255 * saturate(x))
+const fract = (x: number) => x - Math.floor(x)
 const tau = Math.PI * 2
 const color = new T.Color()
 const linear = Array.from({length: 256}, (_, i) => color.setHex(i << 16).r)
 const srgb = Uint8Array.from({length: 4097}, (_, i) => color.setRGB(i / 4096, 0, 0).getHex() >> 16)
-const encode = x => srgb[Math.round(4096 * saturate(x))]
-const red = (tex, x, y) => tex.data[tex.offset(x, y)] / 255
+const encode = (x: number) => srgb[Math.round(4096 * saturate(x))]
+const red = (tex: ExportTexture, x: number, y: number) => tex.data[tex.offset(x, y)] / 255
 
-function region(m, item, texturePixels) {
+function region(
+  m: GarmentMaterialWithDefines,
+  item: GarmentItem | null | undefined,
+  texturePixels: (tex: T.Texture | null) => ExportTexture | null,
+): KnitExportRegion {
   const u = garmentUniforms(m)
   if (!u) throw Error('The original fitted materials are required for export.')
-  const s = {}
+  const s = {} as KnitExportRegion
   for (const [key, uniform] of Object.entries(u)) s[key.slice(2)] = uniform.value
-  for (const key of ['color', 'opacity', 'roughness', 'metalness']) s[key] = m[key]
+  for (const key of ['color', 'opacity', 'roughness', 'metalness'] as const) s[key] = m[key] as never
   s.shader = shaderOptions[s.kind][0]
-  s.stocking = !!m.defines.CLOTH_STOCKING
-  s.stockingFolds = !!m.defines.CLOTH_STOCKING_FOLDS
+  s.stocking = !!m.defines!.CLOTH_STOCKING
+  s.stockingFolds = !!m.defines!.CLOTH_STOCKING_FOLDS
   if (s.builtinWeave && !s.weaveNormalMapSet && typeof Image !== 'undefined')
     throw Error('The stocking weave texture is unavailable. Let it finish loading and retry.')
   if (s.stockingFolds && s.tensionMode && s.wrinkleStrength && !s.wrinkleMapSet && typeof Image !== 'undefined')
@@ -44,7 +60,7 @@ function region(m, item, texturePixels) {
   ]) {
     if (item?.regions?.[m.name]?.material?.[key] && !s[key + 'Set'])
       throw Error(`The ${m.name} ${key} texture is unavailable. Let it finish loading or replace it and retry.`)
-    s[key] = texturePixels(s[key])
+    s[key] = texturePixels(s[key] as T.Texture | null)
   }
   const angle = T.MathUtils.degToRad(s.rotation)
   s.cos = Math.cos(angle)
@@ -52,12 +68,12 @@ function region(m, item, texturePixels) {
   return s
 }
 
-function loop(x, y) {
+function loop(x: number, y: number): number {
   const arch = 0.19 + 0.61 * Math.cos(x)
   return 0.53 * Math.cos(y + arch) + 0.31 * Math.sin(x) * Math.sin(y - arch) + 0.16 * Math.cos(2 * x)
 }
 
-function lace(s, u, v, pixel) {
+function lace(s: KnitExportRegion, u: number, v: number, pixel: number): number {
   const x = fract(u * s.laceScale) - 0.5,
     y = fract(v * s.laceScale) - 0.5
   const petal = Math.abs(Math.hypot(x, y) - (0.282 + 0.1 * Math.cos(6 * Math.atan2(y, x + 0.00001))))
@@ -71,7 +87,7 @@ function lace(s, u, v, pixel) {
   )
 }
 
-function random(x, y) {
+function random(x: number, y: number): number {
   const a = fract(x * 0.1031),
     b = fract(y * 0.103),
     c = fract(x * 0.0973)
@@ -81,7 +97,7 @@ function random(x, y) {
 
 // Static, normal-incidence counterpart of clothRun. Damage is the very
 // same field as the editor's, including its connectivity and UV seam copies.
-function run(out, u, v, damage, px, py) {
+function run(out: {rim: number; alpha: number}, u: number, v: number, damage: number, px: number, py: number) {
   let x = u * 644,
     y = v * 375
   x += 0.23 * Math.sin(0.36 * y) + 0.41 * Math.sin(0.071 * y)
@@ -105,28 +121,38 @@ function run(out, u, v, damage, px, py) {
 
 // Sample the same projected artwork as the editor, independent of the pose,
 // print rotation, UV seam copies and atlas chart boundaries.
-function tearSampler({tearRuns, keys, ref}) {
-  const patterns = tearRuns?.filter(run => run.pattern)
+function tearSampler({tearRuns, keys, ref}: FittedShell) {
+  const patterns = tearRuns?.filter(run => run.pattern) as PatternedDamageRun[] | undefined
   if (!patterns?.length) return
   const slots = keys.map(region => {
     const runs = patterns.filter(run => run.region === region)
     return {l: runs.filter(run => run.side === 'l'), r: runs.filter(run => run.side === 'r')}
   })
-  const active = [],
-    tap = {},
-    out = {}
+  const active: PatternedDamageRun[] = [],
+    tap = {} as TearSample,
+    out = {} as {x: number; y: number; alpha: number; brightness: number}
   const origin = new T.Vector3(),
     ab = new T.Vector3(),
     ac = new T.Vector3()
   const dx = new T.Vector3(),
     dy = new T.Vector3(),
     point = new T.Vector3()
-  let dux, duy, dvx, dvy
-  function prepare({slot, side, base}, bx, by, cx, cy, ux, uy, vx, vy) {
+  let dux: number, duy: number, dvx: number, dvy: number
+  function prepare(
+    {slot, side, base}: KnitAtlasFace,
+    bx: number,
+    by: number,
+    cx: number,
+    cy: number,
+    ux: number,
+    uy: number,
+    vx: number,
+    vy: number,
+  ) {
     active.length = 0
     const [i, j, k] = base
     for (const run of slots[slot][side ? 'r' : 'l']) {
-      const v = run.vertices
+      const v = run.vertices!
       if (v.has(i) || v.has(j) || v.has(k)) active.push(run)
     }
     if (!active.length) return false
@@ -144,7 +170,7 @@ function tearSampler({tearRuns, keys, ref}) {
     dvy = ux * scale
     return true
   }
-  function shade(b, c, alpha, lift) {
+  function shade(b: number, c: number, alpha: number, lift: number) {
     point.copy(origin).addScaledVector(ab, b).addScaledVector(ac, c)
     const close = 1 - smooth(lift, 0.003, 0.02)
     let total = 0,
@@ -194,15 +220,21 @@ function tearSampler({tearRuns, keys, ref}) {
   return {prepare, shade}
 }
 
-function pixels(size, atlas, attrs, regions, shell) {
+function pixels(
+  size: number,
+  atlas: KnitAtlasResult,
+  attrs: Record<string, T.BufferAttribute | T.InterleavedBufferAttribute>,
+  regions: KnitExportRegion[],
+  shell: FittedShell,
+) {
   const plane = () => new Uint8Array(size * size * 4)
   const base = plane(),
     normal = plane(),
     orm = plane(),
     glow = regions.some(s => s.emissionMap) ? plane() : null
   const uv = attrs.uv.array,
-    wear = {},
-    folds = {},
+    wear = {} as {rim: number; alpha: number},
+    folds = {} as FoldSlopeOut,
     rest = attrs.ankleRest?.array
   const tears = tearSampler(shell)
   // The combined field also drives contact. Only legacy marks should go
@@ -213,11 +245,24 @@ function pixels(size, atlas, attrs, regions, shell) {
     ac = new T.Vector3(),
     t = new T.Vector3(),
     n = new T.Vector3()
-  let i, j, k, s, px, py, tx, ty, hand, visible, course, loopWeight, hasTears
-  let a, b, c
-  const sample = (attr, fallback = 0) => (attr ? a * attr.array[i] + b * attr.array[j] + c * attr.array[k] : fallback)
-  const restAt = d => a * rest[3 * i + d] + b * rest[3 * j + d] + c * rest[3 * k + d]
-  function prepare(f, bx, by, cx, cy) {
+  let i: number,
+    j: number,
+    k: number,
+    s: KnitExportRegion,
+    px: number,
+    py: number,
+    tx: number,
+    ty: number,
+    hand: number,
+    visible: number,
+    course: number,
+    loopWeight: number,
+    hasTears: boolean | undefined
+  let a: number, b: number, c: number
+  const sample = (attr?: {array: ArrayLike<number>} | null, fallback = 0) =>
+    attr ? a * attr.array[i] + b * attr.array[j] + c * attr.array[k] : fallback
+  const restAt = (d: number) => a * rest![3 * i + d] + b * rest![3 * j + d] + c * rest![3 * k + d]
+  function prepare(f: KnitAtlasFace, bx: number, by: number, cx: number, cy: number) {
     i = f.ids[0]
     j = f.ids[1]
     k = f.ids[2]
@@ -258,7 +303,7 @@ function pixels(size, atlas, attrs, regions, shell) {
     tx = norm ? (hand * dx) / norm : 1
     ty = norm ? (hand * dy) / norm : 0
   }
-  function shade(offset, wa, wb, wc) {
+  function shade(offset: number, wa: number, wb: number, wc: number) {
     a = wa
     b = wb
     c = wc
@@ -277,7 +322,7 @@ function pixels(size, atlas, attrs, regions, shell) {
       compression = v2 ? (mag - strain) * 0.5 : Math.max(0, -strain)
     const draw = smooth(extension, 0.005, 0.7),
       relief = s.weaveNormalStrength * (1 + draw * s.tensionNormalBoost)
-    let yarn, nx, ny
+    let yarn: number, nx: number, ny: number
     if (s.builtinWeave && s.weaveNormalMap) {
       const tex = s.weaveNormalMap,
         index = tex.offset(wu * 1.04, wv * 0.72)
@@ -365,7 +410,7 @@ function pixels(size, atlas, attrs, regions, shell) {
     }
     if (s.opacityMap) alpha *= red(s.opacityMap, mu, mv)
     if (hasTears) {
-      const tear = tears.shade(b, c, alpha, lift)
+      const tear = tears!.shade(b, c, alpha, lift)
       alpha = tear.alpha
       brightness *= tear.brightness
       nx -= tear.x
@@ -375,23 +420,23 @@ function pixels(size, atlas, attrs, regions, shell) {
       brightness *= mix(1, red(s.detailOcclusion, u * s.detailTiling, v * s.detailTiling), s.detailOcclusionPower)
     const tex = s.colorMap,
       p = tex?.offset(mu, mv)
-    base[offset] = encode(s.color.r * brightness * (tex ? linear[tex.data[p]] : 1))
-    base[offset + 1] = encode(s.color.g * brightness * (tex ? linear[tex.data[p + 1]] : 1))
-    base[offset + 2] = encode(s.color.b * brightness * (tex ? linear[tex.data[p + 2]] : 1))
+    base[offset] = encode(s.color.r * brightness * (tex ? linear[tex.data[p!]] : 1))
+    base[offset + 1] = encode(s.color.g * brightness * (tex ? linear[tex.data[p! + 1]] : 1))
+    base[offset + 2] = encode(s.color.b * brightness * (tex ? linear[tex.data[p! + 2]] : 1))
     base[offset + 3] = byte(alpha)
     if (s.emissionMap) {
       const map = s.emissionMap,
         q = map.offset(u * s.emissionTiling, v * s.emissionTiling)
-      glow[offset] = map.data[q]
-      glow[offset + 1] = map.data[q + 1]
-      glow[offset + 2] = map.data[q + 2]
-      glow[offset + 3] = 255
+      glow![offset] = map.data[q]
+      glow![offset + 1] = map.data[q + 1]
+      glow![offset + 2] = map.data[q + 2]
+      glow![offset + 3] = 255
     }
     orm[offset] = 255
     orm[offset + 1] = byte(Math.max(0.06, rough))
     orm[offset + 2] = byte(s.metalness)
     orm[offset + 3] = 255
-    function slope(map, x, y, factor) {
+    function slope(map: ExportTexture, x: number, y: number, factor: number) {
       const n = map.offset(x, y)
       nx += factor * (map.data[n] / 127.5 - 1)
       ny += factor * (map.data[n + 1] / 127.5 - 1)
@@ -416,24 +461,30 @@ function pixels(size, atlas, attrs, regions, shell) {
     normal[offset + 2] = byte(0.5 + scale)
     normal[offset + 3] = 255
   }
-  rasterKnit(atlas, size, [base, normal, orm, glow].filter(Boolean), prepare, shade)
+  rasterKnit(atlas, size, [base, normal, orm, glow].filter(Boolean) as Uint8Array[], prepare, shade)
   return {base, normal, orm, glow}
 }
 
-export function bakeKnit(src, g, {name, shell, item, resolution}, texturePixels, maps) {
+export function bakeKnit(
+  src: T.MeshStandardMaterial[],
+  g: T.BufferGeometry,
+  {name, shell, item, resolution}: BakeKnitOptions,
+  texturePixels: (tex: T.Texture | null) => ExportTexture | null,
+  maps: Set<T.DataTexture>,
+): T.MeshStandardMaterial[] {
   const size = Math.max(128, Math.min(4096, Math.round(resolution || 2048)))
   // Leg, heel and toe share a single image. Read it back only once per bake.
-  const images = new Map()
-  function pixelsFor(tex) {
+  const images = new Map<T.Texture, ExportTexture | null>()
+  function pixelsFor(tex: T.Texture | null): ExportTexture | null {
     if (!tex) return null
     if (!images.has(tex)) images.set(tex, texturePixels(tex))
-    return images.get(tex)
+    return images.get(tex)!
   }
   const regions = src.map(m => region(m, item, pixelsFor))
   const attrs = {...g.attributes},
     atlas = knitAtlas(g, shell, size)
   const data = pixels(size, atlas, attrs, regions, shell)
-  function texture(label, rgba, srgb = false) {
+  function texture(label: string, rgba: Uint8Array, srgb = false): T.DataTexture {
     const t = new T.DataTexture(rgba, size, size)
     t.name = name + ' · ' + label
     if (srgb) t.colorSpace = T.SRGBColorSpace
@@ -463,7 +514,7 @@ export function bakeKnit(src, g, {name, shell, item, resolution}, texturePixels,
     })
     const s = regions[i]
     if (s.emissionMap) {
-      out.emissiveMap = emissiveMap
+      out.emissiveMap = emissiveMap!
       out.emissive.copy(s.emissionColor)
       out.emissiveIntensity = s.emissionPower
     }
