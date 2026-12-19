@@ -1,15 +1,16 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B17)
+import type {NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
 import {silver, necklace, charm} from './pendant-chain.ts'
 export {finish, clearance} from './pendant-chain.ts'
 
 export const regions = {
   whole: silver('Long chain', {offset: 6, length: 100, fine: false}),
   short: silver('Short chain', {}, '#c8b9a8'),
+  // @ts-expect-error pendant-chain.ts (B19) is untyped: silver's fit parameter infers required
   middle: silver('Beadwork'),
   charm: silver('Cross and drops', {}, '#f3ede3'),
 }
 
-export function cut(b, body, frame, item) {
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const chain = necklace(b, body, frame, item)
   if (item.regions.whole.fit.fine) {
     chain('short', 33, 152, 0.31, 1.64)
