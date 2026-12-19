@@ -6,6 +6,7 @@ import type {EpicEvaluateOptions, ResidualFree} from './B01.ts'
 import type {BodyTargets, EpicEngine, HeadRuntime, PoseId} from './engine.ts'
 import type {EpicFrame, HeadFrame} from './frame.ts'
 import type {CreatorRoot, EditorState, HeadSettings, RigSettings} from './state.ts'
+import type {ClipPose, PlayableClip} from './B12.ts'
 
 // ---------------------------------------------------------------------------------------------
 // dna/format.ts
@@ -679,23 +680,10 @@ export interface MotionMetric {
 }
 
 /** One frame of a motion clip's sampler (`motion/clip.ts`, B12). */
-export interface ClipKeys {
-  raw: RawControls
-  rotations?: unknown
-  translations?: unknown
-}
+export type ClipKeys = ClipPose
 
 /** A motion clip (`motion/clip.ts` `loadClip`, `motion/routines.ts` `loadRoutine`, B12) as the rig reads it. */
-export interface MotionClip {
-  id: string
-  /** Seconds. */
-  length: number
-  fps: number
-  /** The clip drives the body too, not only the face. */
-  body?: boolean
-  planted?: boolean
-  sampler(): (t: number) => ClipKeys
-}
+export type MotionClip = PlayableClip
 
 /** `animation(…, source)`: the clip range to bake. */
 export interface AnimationSource {

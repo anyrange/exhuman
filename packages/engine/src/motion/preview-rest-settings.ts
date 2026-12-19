@@ -1,8 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
+import type {Groom} from '../types/state.ts'
 // The renderer reads the finish live. Use this same projection for warm
 // decoders and persisted loops, including chair and motion-capture pages.
 // Unknown settings default to affecting the bake.
-export function motionSettings(settings) {
+export function motionSettings(settings: Groom | null | undefined): Record<string, unknown> | null | undefined {
   if (!settings) return settings
   const {
     width,

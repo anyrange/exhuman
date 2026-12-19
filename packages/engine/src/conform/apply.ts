@@ -7,7 +7,7 @@ import {matchTemplate} from './match.ts'
 import {conformFace, bakeFace} from './face.ts'
 import {conformBody, bakeBody, rigFromFile} from './body.ts'
 import type {DocumentSlice, RuntimeSlice} from '../types/context.ts'
-import type {EpicEngine} from '../types/engine.ts'
+import type {EngineRoot, EpicEngine} from '../types/engine.ts'
 import type {AttachmentRef, EditorState} from '../types/state.ts'
 import type {
   BodyConform,
@@ -33,7 +33,7 @@ export function neutralFrame(
   s.translations = {}
   s.poseOffsets = null
   const body = ctx.activeFile ? {...ctx.runtime.root, evaluate: ctx.activeFile.evaluate} : ctx.runtime.root
-  const m = calculate(body, s)
+  const m = calculate(body as EngineRoot, s)
   return {
     s,
     restPositions: m.restPositions.slice(),

@@ -1,4 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
+import type {EditorState, Look} from '../types/state.ts'
+import type {EngineRoot, EpicEngine, MomentumEngine, MomentumSolveOptions} from '../types/engine.ts'
+import type {BodyFrame} from '../types/frame.ts'
+import type {CalculateExtra} from '../types/H1.ts'
 import {faceSettings} from '../head/catalog.ts'
 export {faceSettings}
 import {activeDetail} from '../epic/breasts.ts'
@@ -8,7 +11,7 @@ import {studioLook} from '../studio/fabric.ts'
 
 import {names, presetsFor, defaultPresetFor} from './studio-presets.ts'
 export {names, order, presetsFor, defaultPresetFor, engines} from './studio-presets.ts'
-export function lookFor(key, engine) {
+export function lookFor(key: string, engine: string): Look {
   const petite = key === 'asian'
   const [skin, top, shorts, hairColor] = petite
     ? ['#e7bbaa', '#262527', '#232327', '#201c1b']
@@ -27,9 +30,9 @@ export function lookFor(key, engine) {
     bottomFit: 0,
     bottomLength: 0,
     scarfColor: '#98766e',
-  }
+  } as Look
 }
-export function project(key, engine = 'epic') {
+export function project(key: string, engine = 'epic'): EditorState {
   // 'neutral' is the unmodified solver state for resets and imported meshes.
   if (key !== 'neutral' && !presetsFor(engine).includes(key)) key = defaultPresetFor(engine) ?? 'neutral'
   return {
@@ -61,11 +64,11 @@ export function project(key, engine = 'epic') {
     material: {},
     blend: {amount: 0, region: 'Whole'},
     look: lookFor(key, engine),
-  }
+  } as EditorState
 }
 
-const cache = {}
-export function getEngine(key, onProgress) {
+const cache: Record<string, Promise<EngineRoot>> = {}
+export function getEngine(key: string, onProgress?: (fraction: number) => unknown): Promise<EngineRoot> {
   if (!cache[key])
     cache[key] = Promise.resolve()
       .then(async () => {
@@ -95,7 +98,7 @@ export function getEngine(key, onProgress) {
           presets,
           poses,
           triangles: data.indices,
-        }
+        } as unknown as MomentumEngine
       })
       .catch(e => {
         delete cache[key]
@@ -108,8 +111,8 @@ export function getEngine(key, onProgress) {
 // feet would therefore pull the pelvis down by the height of the lift.
 // Keep the starting ground correction relative to the fitted root. Still
 // allow the floor to push up, and preserve explicit root translations.
-export function calculate(body, s, extra = {}) {
-  const m = evaluate(body, s, extra)
+export function calculate(body: EngineRoot, s: EditorState, extra: CalculateExtra = {}): BodyFrame {
+  const m: BodyFrame & {localTRS?: Float64Array | null} = evaluate(body, s, extra)
   if (s.poseGround != null && !s.keepRootHeight && Object.keys(s.angles).length) {
     const offset = s.poseGround + (s.translations[s.engine === 'epic' ? 'root' : 'body_world']?.[1] ?? 0)
     const lift = m.restJoints[1] + offset - m.joints[1]
@@ -121,12 +124,12 @@ export function calculate(body, s, extra = {}) {
   return m
 }
 
-function evaluate(body, s, extra) {
+function evaluate(body: EngineRoot, s: EditorState, extra: CalculateExtra): BodyFrame {
   // Only the survey's Studio pose was calibrated with the optional
   // contact relaxation. The rest pose, the A-pose and the other poses retain
   // their original skeleton-reproducible surfaces.
   if (s.engine === 'epic')
-    return body.evaluate(s.targets, s.pose, {
+    return (body as EpicEngine).evaluate(s.targets, s.pose, {
       surfaceRelief: s.pose === 'study' && s.custom && s.detail?.survey ? true : undefined,
       reference: s.reference,
       creatorFit: s.ranges?.creatorFit === true,
@@ -148,22 +151,22 @@ function evaluate(body, s, extra) {
       translations: s.translations,
       angles: Object.keys(s.angles).length ? s.angles : undefined,
     })
-  const values = {...body.defaults, ...s.targets}
+  const values = {...(body as MomentumEngine).defaults, ...s.targets}
   const poseDeltas = new Float32Array(130)
   for (const [key, v] of Object.entries(s.angles))
     if (+key >= 0 && +key < 130) poseDeltas[+key] = (Number(v) * Math.PI) / 180
-  const m = body.evaluate(values, s.pose, {
+  const m = (body as MomentumEngine).evaluate(values, s.pose, {
     correctives: s.correctives,
     poseDeltas,
     angles: s.angles,
     translations: s.translations,
-    posePreview: extra.posePreview,
+    posePreview: extra.posePreview as MomentumSolveOptions['posePreview'],
   })
   return {...m, values, stature: values.height}
 }
 
 // Sitting is still used by saved projects and the seated motion clip.
-export const poseChoices = poses => Object.entries(poses).filter(([id]) => id !== 'sitting')
+export const poseChoices = (poses: Record<string, string>) => Object.entries(poses).filter(([id]) => id !== 'sitting')
 
 export const epicPoseControls = [
   ['head', 'Head'],
@@ -205,6 +208,6 @@ export const momentumPoseControls = [
   [64, 'Left ankle'],
   [67, 'Left toe'],
 ]
-export function poseLabels(engine) {
+export function poseLabels(engine: string) {
   return engine === 'epic' ? epicPoseControls : momentumPoseControls
 }
