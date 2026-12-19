@@ -1,8 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // Position-based full body IK for the preview rig.
 // Units here are centimetres. PBIK does not scale out of these equations.
 import {Quaternion, Vector3} from 'three'
 import {profile} from './retarget-data.ts'
+import type {RetargetBone, RigidBody} from '../types/B12.ts'
 
 const f = Math.fround,
   Z = new Vector3(0, 0, 1)
@@ -13,7 +13,7 @@ const q = () => new Quaternion()
 
 // Apply a clamped spin (one half omega times q). The joint normalizes
 // both rotations after adding the pushes and the hinge correction.
-function rotate(body, omega, k) {
+function rotate(body: RigidBody, omega: Vector3, k: number): void {
   if (body.locked) return
   const size = f(Math.abs(k) * omega.length())
   k *= size > maxStep ? f(maxStep / size) * 0.5 : 0.5
@@ -33,7 +33,7 @@ function rotate(body, omega, k) {
 // quaternions this differs from q v q* by (1-|q|²)v. During a pin
 // correction q is briefly non-unit, and the local frame and our
 // world frame differ by -90° around X. Transform that term as well.
-function pinOffset(out, local, rotation) {
+function pinOffset(out: Vector3, local: Vector3, rotation: Quaternion): Vector3 {
   out.copy(local).applyQuaternion(rotation)
   const residual = 1 - rotation.lengthSq()
   out.y += (local.z - local.y) * residual
@@ -41,10 +41,10 @@ function pinOffset(out, local, rotation) {
   return out
 }
 
-export function createFBIK(byName) {
+export function createFBIK(byName: Record<string, RetargetBone>): () => void {
   const bodies = profile.order.map(name => {
     const bone = byName[name]
-    const result = {
+    const result: RigidBody = {
       bone,
       children: [],
       rotation: q(),
@@ -64,16 +64,16 @@ export function createFBIK(byName) {
   // At the pelvis and top spine, preserve the source bone order.
   const pins = profile.pins.map(names => {
     const chain = names.map(n => byName[n]),
-      end = chain.at(-1)
-    const body = end.parent.body
-    for (let i = 0; i < chain.length - 1; i++) chain[i].body.sub = true
+      end = chain.at(-1)!
+    const body = end.parent!.body!
+    for (let i = 0; i < chain.length - 1; i++) chain[i].body!.sub = true
     end.effector = true
-    return {end, body, root: chain[0].body, hinge: chain[1].body, local: v()}
+    return {end, body, root: chain[0].body!, hinge: chain[1].body!, local: v()}
   })
   for (const b of Object.values(byName)) {
     if (b.parent?.body && (b.body || b.effector)) b.parent.body.children.push(b)
   }
-  const joints = []
+  const joints: {a: RigidBody; b: RigidBody; localA: Vector3; axis: Vector3 | null}[] = []
   for (const b of bodies) {
     const a = b.bone.parent?.body
     if (!a) continue
@@ -112,7 +112,7 @@ export function createFBIK(byName) {
       // A single preferred angle per chain. The two input local rotations
       // agree here, before any solve, so the existing bend delta is zero.
       const d0 = f(root.center.distanceTo(end.worldT)),
-        d1 = f(root.center.distanceTo(end.goalT))
+        d1 = f(root.center.distanceTo(end.goalT!))
       if (d0 > 1e-8 && d1 < d0) {
         const x = f(f(f(d0 - d1) / d0) - 1)
         const amount = f(Math.sqrt(f(1 - f(x * x))))
@@ -130,7 +130,7 @@ export function createFBIK(byName) {
     ax = v(),
     bx = v(),
     delta = q()
-  function unStretch(amount) {
+  function unStretch(amount: number): void {
     for (let k = joints.length - 1; k >= 0; k--) {
       const {a, b, localA} = joints[k]
       va.copy(localA).applyQuaternion(a.rotation).add(a.center)
@@ -138,17 +138,17 @@ export function createFBIK(byName) {
       b.center.addScaledVector(va.sub(vb), amount)
     }
   }
-  function pin({body, end, local}) {
+  function pin({body, end, local}: (typeof pins)[number]): void {
     pinOffset(va, local, body.rotation)
-    error.subVectors(end.goalT, vb.addVectors(va, body.center))
+    error.subVectors(end.goalT!, vb.addVectors(va, body.center))
     rotate(body, velocity.crossVectors(va, error), body.torque)
     // The second correction uses the new (as yet unnormalized) rotation.
     pinOffset(va, local, body.rotation).add(body.center)
-    body.center.addScaledVector(error.subVectors(end.goalT, va), relax)
+    body.center.addScaledVector(error.subVectors(end.goalT!, va), relax)
   }
-  function correctHinge({a, b, axis}, final) {
-    ax.copy(axis).applyQuaternion(delta.multiplyQuaternions(a.rotation, a.invInput))
-    bx.copy(axis).applyQuaternion(delta.multiplyQuaternions(b.rotation, b.invInput))
+  function correctHinge({a, b, axis}: (typeof joints)[number], final: boolean): void {
+    ax.copy(axis!).applyQuaternion(delta.multiplyQuaternions(a.rotation, a.invInput))
+    bx.copy(axis!).applyQuaternion(delta.multiplyQuaternions(b.rotation, b.invInput))
     if (final) {
       // Non-unit-safe FindBetweenVectors. Unit vectors cannot be assumed
       // inside the iteration, only in this final exact alignment pass.
@@ -175,7 +175,7 @@ export function createFBIK(byName) {
     rotate(a, push, a.free)
     rotate(b, push, -b.free)
   }
-  function joint(c) {
+  function joint(c: (typeof joints)[number]): void {
     const {a, b, localA} = c
     if (a.locked && b.locked) return
     pinOffset(va, localA, a.rotation)
@@ -194,7 +194,7 @@ export function createFBIK(byName) {
     a.rotation.normalize()
     b.rotation.normalize()
   }
-  function pass(iterations, sub) {
+  function pass(iterations: number, sub: boolean): void {
     for (const b of bodies) b.locked = sub && !b.sub
     for (let i = 1; i <= iterations; i++) {
       for (let k = 0; k < pins.length; k++) pin(pins[k])
@@ -220,8 +220,8 @@ export function createFBIK(byName) {
     // No solved descendants past these four effectors. Other local
     // channels inherit their parents' solved motion in createPoser().
     for (const {end} of pins) {
-      end.worldQ.copy(end.goalQ)
-      end.worldT.copy(end.offset).applyQuaternion(end.parent.worldQ).add(end.parent.worldT)
+      end.worldQ.copy(end.goalQ!)
+      end.worldT.copy(end.offset).applyQuaternion(end.parent!.worldQ).add(end.parent!.worldT)
     }
   }
 }

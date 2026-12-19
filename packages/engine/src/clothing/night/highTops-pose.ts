@@ -1,20 +1,26 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 import {Quaternion, Vector3} from 'three'
+import type {NightBody, NightCut, NightFrame} from '../../types/B17.ts'
 import {smooth} from '../sand-finish.ts'
 
 // Paired footwear is authored with the left shoe first, then its mirrored right.
 // A rigid outsole follows the ankle. Blend the quarters toward the shin
 // around that same pivot so a flexed ankle cannot pull apart the eyelets
 // or stretch the bow across contact triangles on opposite sides of a fold.
-export function pose(cut, ref, frame, body, positions) {
+export function pose(
+  cut: NightCut,
+  ref: NightFrame,
+  frame: NightFrame,
+  body: NightBody,
+  positions: Float32Array,
+): void {
   const p = new Vector3(),
     rotation = new Quaternion()
   const half = positions.length / 2
   for (const side of [0, 1]) {
-    const joint = name => body.jointNames.indexOf(name + (side ? '_r' : '_l'))
+    const joint = (name: string) => body.jointNames.indexOf(name + (side ? '_r' : '_l'))
     const foot = joint('foot'),
       shin = joint('calf_twist_01')
-    const delta = i =>
+    const delta = (i: number) =>
       new Quaternion()
         .fromArray(frame.rotations, i * 4)
         .multiply(new Quaternion().fromArray(ref.rotations, i * 4).invert())

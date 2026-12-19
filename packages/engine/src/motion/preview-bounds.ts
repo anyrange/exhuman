@@ -1,8 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // Linear interpolation cannot move a vertex outside the interpolated
 // bounds of the source keys. Cache each key once in the decoder worker.
-const cache = new WeakMap()
-function bounds(p) {
+const cache = new WeakMap<ArrayLike<number>, number[]>()
+function bounds(p: ArrayLike<number>): number[] {
   let b = cache.get(p)
   if (b) return b
   b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
@@ -14,7 +13,7 @@ function bounds(p) {
   cache.set(p, b)
   return b
 }
-export function envelope(a, b, t) {
+export function envelope(a: ArrayLike<number>, b: ArrayLike<number>, t: number): number[] {
   const first = bounds(a),
     last = t ? bounds(b) : first
   return first.map((x, k) => x + (last[k] - x) * t + (k < 3 ? -0.002 : 0.002))

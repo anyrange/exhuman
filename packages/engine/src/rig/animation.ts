@@ -150,7 +150,7 @@ export async function animation(
       table.record(f)
       if (progress && f % 15 === 0) await progress(f, frames)
     }
-    return table.complete(clip.id, times)
+    return table.complete(clip.id!, times)
   } finally {
     resetAssembly(rig)
   }

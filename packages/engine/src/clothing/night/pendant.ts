@@ -1,4 +1,4 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
+import type {NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
 import {silver, necklace, charm} from './pendant-chain.ts'
 export {finish, clearance} from './pendant-chain.ts'
 
@@ -7,7 +7,7 @@ export const regions = {
   charm: silver('Drop', {}, '#f5ecde'),
 }
 
-export function cut(b, body, frame, item) {
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const chain = necklace(b, body, frame, item)
   const {loop, stone} = charm(b, chain('whole', 77, 158, 0.34, 1.18, 12))
   loop(1.5, 1.65, 0.45, true)

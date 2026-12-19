@@ -1,5 +1,5 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {cell, origin, size} from '../contact.ts'
+import type {SpanProfile} from '../../types/B15.ts'
 
 export const [supportWidth, supportHeight] = size
 export const supportBytes = supportWidth * supportHeight * 4
@@ -21,7 +21,12 @@ const {min, max, round} = Math
 // Retain seam vertices from the solver and extend steep shoulders by a cell
 // so chords spanning two projected points do not cut across a raised edge.
 // The depth penalties taper this extension, leaving flat areas unchanged.
-export function packSupport(near, far, target = new Uint8Array(supportBytes), offset = 0) {
+export function packSupport(
+  near: ArrayLike<number>,
+  far: ArrayLike<number>,
+  target = new Uint8Array(supportBytes),
+  offset = 0,
+): Uint8Array {
   if (offset < 0 || offset + supportBytes > target.length) throw Error('Invalid hair support destination')
   const w = supportWidth
   for (let y = 0, i = 0, j = offset; y < supportHeight; y++) {
@@ -115,7 +120,7 @@ export function spanProjection({
   margin = chordMargin,
   limit = chordLimit,
   slope = chordSlope,
-} = {}) {
+}: SpanProfile = {}): string {
   return `
 vec3 drapeSpan(vec3 a,vec3 b,out float weight){
   weight=0.;
@@ -135,13 +140,20 @@ export const spanGLSL = spanProjection()
 
 // CPU mirror for pose diagnostics. p is in the same head-local frame as the
 // shader. Only shader code runs per follower during playback.
-function sample(a, b, mix, x, y, z) {
+function sample(
+  a: ArrayLike<number>,
+  b: ArrayLike<number>,
+  mix: number,
+  x: number,
+  y: number,
+  z: number,
+): [number, number, number, number] {
   const i = Math.floor(x),
     j = Math.floor(y),
     u = x - i,
     v = y - j
-  const d = [],
-    side = []
+  const d: number[] = [],
+    side: number[] = []
   let inside = true
   for (let corner = 0; corner < 4; corner++) {
     const k = (i + (corner & 1) + (j + (corner >> 1)) * supportWidth) * 4
@@ -168,7 +180,7 @@ function sample(a, b, mix, x, y, z) {
       if (Math.abs(d[k]) >= 1) side[k] = 0
       d[k] = max(-1, min(1, d[k]))
     }
-  const interpolate = r => (1 - v) * ((1 - u) * r[0] + u * r[1]) + v * ((1 - u) * r[2] + u * r[3])
+  const interpolate = (r: number[]) => (1 - v) * ((1 - u) * r[0] + u * r[1]) + v * ((1 - u) * r[2] + u * r[3])
   return [
     (1 - v) * (d[1] - d[0]) + v * (d[3] - d[2]),
     (1 - u) * (d[2] - d[0]) + u * (d[3] - d[1]),
@@ -176,7 +188,15 @@ function sample(a, b, mix, x, y, z) {
     interpolate(d),
   ]
 }
-function project(p, offset, a, b, mix, margin, limit) {
+function project(
+  p: Float32Array | number[],
+  offset: number,
+  a: ArrayLike<number>,
+  b: ArrayLike<number>,
+  mix: number,
+  margin: number,
+  limit: number,
+): boolean {
   if (p[offset + 1] > 1.53) return false
   let moved = false
   for (let pass = 0; pass < passes; pass++) {
@@ -195,13 +215,27 @@ function project(p, offset, a, b, mix, margin, limit) {
   return moved
 }
 
-export function projectSupport(p, offset, a, b = a, mix = 0) {
+export function projectSupport(
+  p: Float32Array | number[],
+  offset: number,
+  a: ArrayLike<number>,
+  b = a,
+  mix = 0,
+): boolean {
   return project(p, offset, a, b, mix, clearance, maxStep)
 }
 
 // Diagnostic mirror of drapeSpan. A zero return means the extra row is
 // coincident with the existing endpoint and the span remains unchanged.
-export function projectSpan(out, start, end, a, b = a, mix = 0, profile) {
+export function projectSpan(
+  out: Float32Array,
+  start: ArrayLike<number>,
+  end: ArrayLike<number>,
+  a: ArrayLike<number>,
+  b = a,
+  mix = 0,
+  profile?: SpanProfile,
+): number {
   const excess = Math.hypot(end[0] - start[0], end[1] - start[1], end[2] - start[2]) - (profile?.length ?? chordLength)
   if (excess <= 0) {
     out.set(end)

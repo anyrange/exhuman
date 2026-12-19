@@ -1,65 +1,101 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {fiberKey} from '../trim.ts'
 import {prepareLocks} from './prepare.ts'
 import {hybridHair} from './render.ts'
+import type {Group} from 'three'
+import type {HairBase, StrandFibers, StyledGroom} from '../../types/B14.ts'
+import type {
+  HybridHairView,
+  LockInput,
+  LockSessionFit,
+  LockSessionStatus,
+  LockSessionTask,
+  PreparedLockBake,
+} from '../../types/B15.ts'
 
 // Derive every downstream representation from the final fitted and trimmed
 // paths. An archive's IDs refer to the original file, never the draw order.
-export function lockInput(base, style, fibers) {
+export function lockInput(base: HairBase, style: StyledGroom, fibers: StrandFibers): LockInput {
   const {out, ids, inner} = fibers
   const keys = new Uint32Array(ids.length)
   const sourceLocks = base.renderLockId && new Int32Array(ids.length)
   const wisps = base.wispStart == null ? undefined : new Uint8Array(ids.length)
   for (let i = 0; i < ids.length; i++) {
     keys[i] = fiberKey(base, ids.length, i)
-    if (sourceLocks) sourceLocks[i] = base.renderLockId[keys[i]]
-    if (wisps) wisps[i] = ids[i] >= base.wispStart ? 1 : 0
+    if (sourceLocks) sourceLocks[i] = base.renderLockId![keys[i]]
+    if (wisps) wisps[i] = ids[i] >= base.wispStart! ? 1 : 0
   }
-  return {out, ids, keys, inner, sourceLocks, wisps, holds: style.holds, zones: style.zones, cut: base.cut}
+  return {
+    out,
+    ids,
+    keys,
+    inner,
+    sourceLocks,
+    wisps,
+    holds: style.holds,
+    zones: style.zones as Uint8Array | number[] | undefined,
+    cut: base.cut,
+  }
 }
 
 // One session per viewport. The previous valid result stays visible during
 // explicit regeneration. A new haircut invalidates all in-flight callbacks.
-export function lockSession(root, ready, prepare = prepareLocks, render = hybridHair) {
-  let fit,
-    job,
-    timer,
-    hybrid,
-    bake,
-    status = {phase: 'idle'}
-  const listeners = new Set()
-  function publish(s) {
+export function lockSession(
+  root: Group,
+  ready: () => void,
+  prepare = prepareLocks,
+  render: (
+    bake: PreparedLockBake,
+    fibers: StrandFibers,
+    scalp: LockSessionFit['scalp'],
+    contact: LockSessionFit['contact'],
+    wispStart: number | undefined,
+  ) => HybridHairView = hybridHair as unknown as (
+    bake: PreparedLockBake,
+    fibers: StrandFibers,
+    scalp: LockSessionFit['scalp'],
+    contact: LockSessionFit['contact'],
+    wispStart: number | undefined,
+  ) => HybridHairView,
+) {
+  let fit: LockSessionFit | null | undefined,
+    job: LockSessionTask | null | undefined,
+    timer: ReturnType<typeof setTimeout> | null | undefined,
+    hybrid: HybridHairView | null | undefined,
+    bake: PreparedLockBake | null | undefined,
+    status: LockSessionStatus = {phase: 'idle'}
+  const listeners = new Set<{fn: (s: LockSessionStatus) => void; remove: () => void}>()
+  function publish(s: LockSessionStatus): void {
     status = s
     for (const {fn} of listeners) {
       if (status !== s) break // An observer may have rebound the viewport.
       fn(s)
     }
   }
-  function cancel() {
-    clearTimeout(timer)
+  function cancel(): void {
+    clearTimeout(timer!)
     timer = null
     const old = job
     job = null
     old?.controller.abort()
   }
-  function bind(next) {
+  function bind(next: LockSessionFit | null): void {
     cancel()
     hybrid?.dispose()
     hybrid = bake = null
     fit = next
     publish({phase: 'idle'})
   }
-  function ensure({rebuild = false} = {}) {
+  function ensure({rebuild = false}: {rebuild?: boolean} = {}): Promise<PreparedLockBake> {
     if (!fit) return Promise.reject(Error('Show and fit the hairstyle before preparing locks.'))
-    if (job && (!rebuild || job.rebuild)) return job.promise
+    if (job && (!rebuild || job.rebuild)) return job.promise!
     if (bake && !rebuild) return Promise.resolve(bake)
     cancel()
     const {base, current, fibers, scalp, contact} = fit
     const controller = new AbortController(),
       start = performance.now()
     const {signal} = controller
-    const task = (job = {controller, rebuild})
-    const onProgress = (progress, generating = false) => {
+    const task: LockSessionTask = (job = {controller, rebuild})
+    const onProgress = (progress: number, generating = false) => {
       if (job === task) publish({phase: 'building', progress, generating})
     }
     // prepare can report progress synchronously. Establish the promise
@@ -91,7 +127,7 @@ export function lockSession(root, ready, prepare = prepareLocks, render = hybrid
           if (hybrid === replacement) {
             hybrid = previous
             bake = prior
-            if (previous) previous.mesh.visible = visible
+            if (previous) previous.mesh.visible = visible!
             replacement.dispose()
           } else previous?.dispose() // Rebound during ready, never resurrect the old fit.
           throw error
@@ -108,7 +144,7 @@ export function lockSession(root, ready, prepare = prepareLocks, render = hybrid
         return result
       } catch (e) {
         signal.throwIfAborted()
-        if (job === task) publish({phase: 'error', message: e.message})
+        if (job === task) publish({phase: 'error', message: (e as Error).message})
         throw e
       } finally {
         if (job === task) job = null
@@ -116,14 +152,14 @@ export function lockSession(root, ready, prepare = prepareLocks, render = hybrid
     })
     return task.promise
   }
-  function schedule() {
+  function schedule(): void {
     if (!fit || timer || job || bake || status.phase === 'error' || typeof Worker === 'undefined') return
     timer = setTimeout(() => {
       timer = null
       ensure().catch(() => {})
     }, 125)
   }
-  function watch(fn, signal) {
+  function watch(fn: (s: LockSessionStatus) => void, signal?: AbortSignal): void {
     if (signal?.aborted) return
     const entry = {
       fn,

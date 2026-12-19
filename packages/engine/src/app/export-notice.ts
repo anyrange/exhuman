@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 export {epicExportNotice} from '../epic/export-terms.ts'
 export const lipDetailNotice = [
   '',

@@ -1,13 +1,20 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import {Vector3} from 'three'
 import {N, stride} from '../curves.ts'
+import type {BuildFramesInput, BuiltLockFrames, FrameBasis, LockKind, TransportFrameRest} from '../../types/B16.ts'
 
 const {min, max, sqrt, sin, cos, atan2, PI} = Math
 const end = N - 1
 
 // Right handed. A station stores T down the hair, N across the strip and
 // B = T x N out of its face. Absolute positions and local distances are metres.
-export function localOffset(frame, station, xyz, offset = 0, result = [], start = 0) {
+export function localOffset<T extends Float32Array | number[] = number[]>(
+  frame: FrameBasis,
+  station: number,
+  xyz: ArrayLike<number>,
+  offset = 0,
+  result: T = [] as unknown as T,
+  start = 0,
+): T {
   const i = 3 * station,
     {centers: p, normals: n, binormals: b, tangents: t} = frame
   const x = xyz[offset] - p[i],
@@ -19,7 +26,14 @@ export function localOffset(frame, station, xyz, offset = 0, result = [], start 
   return result
 }
 
-export function worldPoint(frame, station, local, offset = 0, result = [], start = 0) {
+export function worldPoint<T extends Float32Array | number[] = number[]>(
+  frame: FrameBasis,
+  station: number,
+  local: ArrayLike<number>,
+  offset = 0,
+  result: T = [] as unknown as T,
+  start = 0,
+): T {
   const i = 3 * station,
     {centers: p, normals: n, binormals: b, tangents: t} = frame
   const x = local[offset],
@@ -29,12 +43,12 @@ export function worldPoint(frame, station, local, offset = 0, result = [], start
   return result
 }
 
-function radial(v, p, i) {
+function radial(v: Vector3, p: Float32Array, i: number): Vector3 {
   // Continue the head as a cylinder below the ears.
   return v.set(p[i], max(0, p[i + 1] - 1.61), p[i + 2] - 0.01).normalize()
 }
 
-function coordinates(centers) {
+function coordinates(centers: Float32Array): FrameBasis {
   const array = () => new Float32Array(centers.length)
   return {centers, tangents: array(), normals: array(), binormals: array()}
 }
@@ -42,7 +56,7 @@ function coordinates(centers) {
 // One sweep over the flat 24-point arrays. Tangents bisect the two unit
 // chords, so subdividing a segment after trimming cannot change a bend.
 // Reuse each outgoing chord at the next station. No per-point allocations.
-function trace(frame, rest, extraTwist) {
+function trace<F extends FrameBasis>(frame: F, rest?: TransportFrameRest, extraTwist?: Float32Array): F {
   const {centers: p, tangents: T, normals: W, binormals: B} = frame
   for (let start = 0; start < p.length; start += stride) {
     let ax = 0,
@@ -166,7 +180,12 @@ function trace(frame, rest, extraTwist) {
 
 // Supply absolute deformed centers in the head frame and optional roll in
 // radians per station. Pass the prior result back as target to reuse arrays.
-export function transportFrames(rest, centers, target, extraTwist) {
+export function transportFrames(
+  rest: TransportFrameRest,
+  centers: Float32Array,
+  target?: FrameBasis | null,
+  extraTwist?: Float32Array,
+): FrameBasis {
   if (centers.length !== rest.centers.length || (extraTwist && extraTwist.length !== centers.length / 3))
     throw Error('Mismatched moving lock stations')
   if (
@@ -182,14 +201,14 @@ export function transportFrames(rest, centers, target, extraTwist) {
 // Determine the strip's roll from the dominant transverse spread of the
 // actual hairs. Double angles make the principal *line* insensitive to sign.
 // Favor radial facing where spread is round, small or poorly constrained.
-function orient(frame, lock, out, members) {
+function orient(frame: BuiltLockFrames, lock: number, out: Float32Array, members: number[]): void {
   const {centers: p, normals: n, binormals: b, twist} = frame
   const scores = new Float64Array(N * 2),
     roll = new Float64Array(N)
   const radialDir = new Vector3(),
     u = new Vector3(),
     v = new Vector3(),
-    q = []
+    q: number[] = []
   for (let j = 0; j < N; j++) {
     const s = lock * N + j,
       i = 3 * s
@@ -248,11 +267,11 @@ function orient(frame, lock, out, members) {
   }
 }
 
-function envelope(frame, lock, out, members) {
+function envelope(frame: BuiltLockFrames, lock: number, out: Float32Array, members: number[]): void {
   const {radii, coreRadii} = frame
   const width = new Float32Array(members.length),
     depth = new Float32Array(members.length)
-  const q = [],
+  const q: number[] = [],
     last = members.length - 1,
     core = Math.ceil(0.95 * members.length) - 1
   for (let j = 0; j < N; j++) {
@@ -275,7 +294,7 @@ function envelope(frame, lock, out, members) {
 
 // Ignore the root's single sweep over the skull when detecting waves.
 // A ringlet also turns consistently around its axis, unlike a planar wave.
-function kind(frame, lock, cut) {
+function kind(frame: BuiltLockFrames, lock: number, cut?: string): LockKind {
   if (cut === 'braid' || cut === 'tail') return cut
   if (frame.lengths[lock] < 0.07) return 'short'
   if (cut === 'coils' || cut === 'curl') return 'curl'
@@ -289,7 +308,7 @@ function kind(frame, lock, cut) {
     cross = new Vector3()
   // Average away the single-station noise introduced by frizz. A large
   // sweep over the ear or around a shoulder alone isn't a repeated wave.
-  function smooth(k) {
+  function smooth(k: number): void {
     b.fromArray(t, k).multiplyScalar(2)
     b.add(a.fromArray(t, k - 3))
       .add(a.fromArray(t, min(last, k + 3)))
@@ -313,7 +332,7 @@ function kind(frame, lock, cut) {
   return turn - bend > 1 ? 'wave' : 'straight'
 }
 
-function measure(frame, lock, cut) {
+function measure(frame: BuiltLockFrames, lock: number, cut?: string): void {
   const {centers: p, arcLengths, u, curvature, tangents: t} = frame
   const base = lock * N
   let length = 0
@@ -348,7 +367,7 @@ function measure(frame, lock, cut) {
 
 // The microgeometry stays on the exact original path. A smoother chain
 // supplies the large-scale motion of coils and the free end of a braid.
-function motionAxes(frame) {
+function motionAxes(frame: BuiltLockFrames): Float32Array {
   const axes = frame.centers.slice(),
     scratch = new Float32Array(stride)
   for (let i = 0; i < frame.kinds.length; i++) {
@@ -363,7 +382,10 @@ function motionAxes(frame) {
   return axes
 }
 
-export function buildFrames(input, clusters) {
+export function buildFrames(
+  input: BuildFramesInput,
+  clusters: {groups: number[][]; representatives?: Uint16Array; [key: string]: unknown},
+): BuiltLockFrames {
   const {out, ids, holds, zones, cut} = input
   const {groups, representatives} = clusters
   const count = groups.length,
@@ -375,19 +397,19 @@ export function buildFrames(input, clusters) {
     lengths: new Float32Array(count),
     holds: new Float32Array(count),
     zones: new Uint8Array(count),
-    kinds: new Array(count),
+    kinds: new Array<LockKind>(count),
     tie: new Int8Array(count).fill(-1),
     u: new Float32Array(stations),
     arcLengths: new Float32Array(stations),
     curvature: new Float32Array(stations),
     twist: new Float32Array(stations),
-  }
+  } as BuiltLockFrames
   for (let i = 0; i < count; i++) {
-    const rep = representatives[i],
+    const rep = representatives![i],
       id = ids[rep]
-    if (!groups[i].includes(rep) || !Number.isFinite(holds[id])) throw Error('Invalid lock representative')
-    frame.holds[i] = max(0, min(1, holds[id]))
-    frame.zones[i] = zones[id]
+    if (!groups[i].includes(rep) || !Number.isFinite(holds![id])) throw Error('Invalid lock representative')
+    frame.holds[i] = max(0, min(1, holds![id]))
+    frame.zones[i] = zones![id]
     // Keep the fitted path and the original sample times. Averaging across
     // a collar can push the spine inside the clothing or flatten a ringlet.
     frame.centers.set(out.subarray(rep * stride, (rep + 1) * stride), i * stride)

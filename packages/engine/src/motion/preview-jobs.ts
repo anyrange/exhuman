@@ -1,19 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
+import type {PreviewClient, PreviewJob, PreviewJobsOptions, PreviewSpawn} from '../types/B12.ts'
 // One editor, one foreground playback request. A job owns its worker from
 // the first cache lookup through decoding. Leaving a view releases only its
 // connection. No DOM, scene objects or editor callbacks live on a parked job.
-export function previewJobs(spawn, {parallel = 2, warm = 2, queued = 3, canReuse = () => true} = {}) {
-  const jobs = new Map(),
-    waiting = [],
-    idle = new Set()
+export function previewJobs(
+  spawn: PreviewSpawn,
+  {parallel = 2, warm = 2, queued = 3, canReuse = () => true}: PreviewJobsOptions = {},
+) {
+  const jobs = new Map<string, PreviewJob>(),
+    waiting: PreviewJob[] = [],
+    idle = new Set<PreviewJob>()
   let running = 0
 
-  function forget(job) {
+  function forget(job: PreviewJob): void {
     if (jobs.get(job.key) === job) jobs.delete(job.key)
     idle.delete(job)
     if (job.worker) {
       if (!job.ready) running--
-      job.controller.abort()
+      job.controller!.abort()
       job.worker.terminate()
       job.worker = null
     } else {
@@ -22,22 +25,22 @@ export function previewJobs(spawn, {parallel = 2, warm = 2, queued = 3, canReuse
     }
     job.input = null
   }
-  function park(job) {
+  function park(job: PreviewJob): void {
     if (job.client || !job.ready) return
     idle.add(job)
-    while (idle.size > warm) forget(idle.values().next().value)
+    while (idle.size > warm) forget(idle.values().next().value!)
   }
-  function fail(job, error) {
+  function fail(job: PreviewJob, error: Error): void {
     const client = job.client
     forget(job)
     if (client)
       queueMicrotask(() => {
-        if (job.client === client) client.onerror(error)
+        if (job.client === client) client.onerror!(error)
       })
     else if (error.name !== 'AbortError') console.warn('Background preview failed', error)
     pump()
   }
-  function start(job) {
+  function start(job: PreviewJob): void {
     // A worker can outlive its tab in the editor. Only a foreground,
     // user-initiated request may open a Companion dialog.
     job.controller = new AbortController()
@@ -60,23 +63,28 @@ export function previewJobs(spawn, {parallel = 2, warm = 2, queued = 3, canReuse
         pump()
       } else if (data.progress != null) job.progress = data
       else if (data.coverage && job.ready) job.ready.coverage = data.coverage
-      job.client?.onmessage({data})
+      job.client?.onmessage!({data})
     }
     worker.postMessage(job.input)
     job.input = null
   }
-  function pump() {
+  function pump(): void {
     while (running < parallel && waiting.length) {
-      const job = waiting.shift()
+      const job = waiting.shift()!
       try {
         start(job)
       } catch (error) {
-        fail(job, error)
+        fail(job, error as Error)
       }
     }
   }
-  function acquire(key, create, rebuild = false, {interactive = true} = {}) {
-    let job = jobs.get(key)
+  function acquire(
+    key: string,
+    create: () => {input: unknown; face: unknown},
+    rebuild = false,
+    {interactive = true}: {interactive?: boolean} = {},
+  ): PreviewClient {
+    let job: PreviewJob | null | undefined = jobs.get(key)
     if (job && (rebuild || (job.ready && !canReuse(job.ready)))) {
       // A playing loop can stay on screen until its replacement succeeds.
       if (!job.client) forget(job)
@@ -90,7 +98,7 @@ export function previewJobs(spawn, {parallel = 2, warm = 2, queued = 3, canReuse
       jobs.set(key, job)
     }
     idle.delete(job)
-    const client = (job.client = {
+    const client: PreviewClient = (job.client = {
       interactive,
       get ready() {
         return !!job.ready
@@ -104,8 +112,8 @@ export function previewJobs(spawn, {parallel = 2, warm = 2, queued = 3, canReuse
       set face(value) {
         job.face = value
       },
-      postMessage(data, transfer) {
-        job.worker.postMessage(data, transfer)
+      postMessage(data: unknown, transfer?: Transferable[]) {
+        job.worker!.postMessage(data, transfer!)
       },
       release(cancel = false) {
         if (job.client !== client) return
@@ -118,9 +126,9 @@ export function previewJobs(spawn, {parallel = 2, warm = 2, queued = 3, canReuse
     // Rejoin at the latest progress point. A warm decoder needs just a
     // frame request, even when both solve slots are occupied.
     if (job.ready || job.progress) {
-      const data = job.ready ? {...job.ready, restored: true} : job.progress
+      const data = (job.ready ? {...job.ready, restored: true} : job.progress)!
       queueMicrotask(() => {
-        if (job.client === client) client.onmessage({data})
+        if (job.client === client) client.onmessage!({data})
       })
     }
     if (job.input) {
@@ -130,7 +138,7 @@ export function previewJobs(spawn, {parallel = 2, warm = 2, queued = 3, canReuse
       pump()
       // Bound queued snapshots. Prefer the current request and never
       // interrupt a running solve to make room for another clip.
-      if (waiting.length > queued) forget(waiting.pop())
+      if (waiting.length > queued) forget(waiting.pop()!)
     }
     return client
   }

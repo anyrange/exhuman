@@ -1,17 +1,19 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {Matrix4, Quaternion} from 'three'
 import {HEAD} from '../head/archive.ts'
 import {headFrame} from '../head/projection.ts'
 import {portraitVertex} from '../head/body-surface.ts'
 import {poseFromFit} from '../head/index.ts'
 import {facePlayer} from './face-player.ts'
+import type {EpicFrame} from '../types/frame.ts'
+import type {FaceShape} from '../types/B06.ts'
+import type {FaceReference, PreviewChannels, PreviewInput} from '../types/B12.ts'
 
 // A loop needs just one reference to recover its unposed facial surface
 // at each recorded expression. Leave the original solver offsets intact.
-export function faceReference(model, body) {
+export function faceReference(model: EpicFrame, body: {anchor: ArrayLike<number>}): FaceReference {
   return {
     points: model.restPositions.slice(0, 3 * HEAD),
-    anchor: model.head.anchor,
+    anchor: model.head!.anchor,
     projection:
       model.rest.headProjection ?? headFrame(model.restPositions).multiply(headFrame(body.anchor).invert()).elements,
   }
@@ -19,13 +21,17 @@ export function faceReference(model, body) {
 
 // Re-evaluate only the recorded facial controls. Rotate the difference
 // through the baked rig so skin corrections, balance and the collar stay put.
-export function refitPreviewFace({body, model, db, fit, state}, reference, prior = new WeakMap()) {
-  const head = {previewPose: settings => poseFromFit(db, body.anchor, settings, fit)}
-  const face = facePlayer({head, anchor: body.anchor}, model, state.head, true)
+export function refitPreviewFace(
+  {body, model, db, fit, state}: Pick<PreviewInput, 'body' | 'model' | 'db' | 'fit' | 'state'>,
+  reference: FaceReference,
+  prior: WeakMap<object, FaceReference> = new WeakMap(),
+): (sample: Pick<PreviewChannels, 'positions' | 'rotations' | 'raw'>) => void {
+  const head = {previewPose: (settings: FaceShape) => poseFromFit(db, body.anchor, settings, fit)}
+  const face = facePlayer({head, anchor: body.anchor}, model, state.head, true)!
   const {offsets, jointIds, weights} = model.skin
   const ids = new Set(jointIds.subarray(0, offsets[HEAD]))
-  const palette = [],
-    inverse = [],
+  const palette: Matrix4[] = [],
+    inverse: Quaternion[] = [],
     turn = new Quaternion()
   for (const id of ids) {
     palette[id] = new Matrix4()

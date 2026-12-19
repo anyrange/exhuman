@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {Box3, Sphere} from 'three'
 import {normals} from '../math/mesh.ts'
 import {previewSurfaceMesh} from '../clothing/preview-geometry.ts'
@@ -8,13 +7,36 @@ import {nightDesigns} from '../clothing/night.ts'
 import {bindTears} from '../clothing/tear-render.ts'
 import {damageRun} from '../clothing/knit-damage.ts'
 import {createPatch} from '../dynamics/refine.ts'
+import type {EpicArchive} from '../types/engine.ts'
+import type {EpicFrame} from '../types/frame.ts'
+import type {PatchBody} from '../types/B04.ts'
+import type {
+  DecodedFrame,
+  GarmentPreviewGroup,
+  HeadPart,
+  GarmentPreviewMesh,
+  NightDesigns,
+  PreviewClient,
+  PreviewDamageBake,
+  PreviewFrame,
+  PreviewInfo,
+  PreviewItem,
+  PreviewLayout,
+  PreviewMeshLayout,
+} from '../types/B12.ts'
 
-const byteChannels = ['contact', 'supportA', 'supportB', 'fan', 'layerShadow']
+const byteChannels: ('contact' | 'supportA' | 'supportB' | 'fan' | 'layerShadow')[] = [
+  'contact',
+  'supportA',
+  'supportB',
+  'fan',
+  'layerShadow',
+]
 
-function garmentGroup(items, descriptions) {
+function garmentGroup(items: PreviewItem[], descriptions: PreviewMeshLayout[]): GarmentPreviewGroup {
   const group = new Group()
   for (const desc of descriptions) {
-    const item = items.find(i => i.id === desc.id)
+    const item = items.find(i => i.id === desc.id)!
     const g = new BufferGeometry()
     g.setIndex(new BufferAttribute(desc.index, 1))
     for (const {start, count, materialIndex} of desc.groups) g.addGroup(start, count, materialIndex)
@@ -36,7 +58,12 @@ function garmentGroup(items, descriptions) {
     const mesh = new Mesh(g, materials)
     if (desc.tearIds && item.damageBake) {
       const active = new Set(desc.tearIds)
-      bindTears(materials, item.damageBake.marks.filter(m => active.has(m.id)).map(damageRun), undefined, mesh)
+      bindTears(
+        materials,
+        (item.damageBake as PreviewDamageBake).marks.filter(m => active.has(m.id)).map(damageRun),
+        undefined,
+        mesh,
+      )
     }
     // Older shawl previews carried just the two original dye regions.
     // Reapplying the region colour would draw a seam across a fold.
@@ -48,8 +75,13 @@ function garmentGroup(items, descriptions) {
           m.color.set(0xffffff)
         }
     }
+    // @ts-expect-error clothing/night.ts (B19) keys its designs by name; a garment type is any string
     nightDesigns[item.type]?.preparePreview?.(mesh)
-    if (nightDesigns[item.type] && !nightDesigns[item.type].preparePreview) previewSurfaceMesh(mesh, true)
+    if (
+      (nightDesigns as unknown as NightDesigns)[item.type] &&
+      !(nightDesigns as unknown as NightDesigns)[item.type]!.preparePreview
+    )
+      previewSurfaceMesh(mesh, true)
     mesh.userData.previewGarmentId = desc.id
     mesh.name = item.name
     mesh.renderOrder = desc.renderOrder
@@ -58,7 +90,7 @@ function garmentGroup(items, descriptions) {
     mesh.frustumCulled = false
     group.add(mesh)
   }
-  return group
+  return group as GarmentPreviewGroup
 }
 
 // Standard lock loops are stored at 10 keys/s on a 30 Hz source clock.
@@ -66,11 +98,16 @@ function garmentGroup(items, descriptions) {
 // channels together. Keep the worker, bake identity and game clip at the
 // source rate. Strands have integer-indexed contact corrections and streamed
 // takes have their own clock, page boundaries and facial samples.
-function subdivisions({fps, hairKey, seated, streamed}) {
+function subdivisions({
+  fps,
+  hairKey,
+  seated,
+  streamed,
+}: Pick<PreviewInfo, 'fps' | 'hairKey' | 'seated' | 'streamed'>): number {
   return !seated && !streamed && fps === 30 && hairKey && hairKey !== 'strands' ? 2 : 1
 }
 
-export function previewIndex(info, time) {
+export function previewIndex(info: PreviewInfo, time: number): number {
   const n = subdivisions(info)
   const index = (Math.round(time * info.fps * n) % (info.count * n)) / n
   return n > 1 && index < 0 ? index + info.count : index
@@ -78,14 +115,22 @@ export function previewIndex(info, time) {
 
 // The renderer owns stable geometry. A single decoded sample can wait
 // ahead of the playhead, regardless of monitor refresh rate or tab stalls.
-export function openPreview(body, model, items, client, info, first, prepareOrder) {
+export function openPreview(
+  body: Pick<EpicArchive, 'anchor' | 'triangles'>,
+  model: EpicFrame,
+  items: PreviewItem[],
+  client: PreviewClient,
+  info: PreviewInfo,
+  first: DecodedFrame | null | undefined,
+  prepareOrder?: (data: DecodedFrame, contactSlots: PreviewInfo['contactSlots']) => unknown,
+) {
   const {layouts, length, seated, streamed, hairKey, contactSlots} = info
   const n = subdivisions(info),
     fps = info.fps * n,
     count = info.count * n
   let {coverage} = info
   let queued = first,
-    error,
+    error: unknown,
     shown = -1
   client.onerror = e => {
     error = e
@@ -95,20 +140,20 @@ export function openPreview(body, model, items, client, info, first, prepareOrde
     else if (data.coverage) coverage = data.coverage
     else if (data.waiting) buffering = true
     else {
-      queued = data
+      queued = data as DecodedFrame
       buffering = false
-      if (hairKey === 'strands' && data.motion) data.strandOrder = prepareOrder?.(data, contactSlots)
+      if (hairKey === 'strands' && data.motion) data.strandOrder = prepareOrder?.(data as DecodedFrame, contactSlots)
     }
   }
   // Face attachment systems use buffer identity as their change signal.
-  const parts = ['anchor', 'teeth', 'eyeLeft', 'eyeRight', 'lashes']
+  const parts: HeadPart[] = ['anchor', 'teeth', 'eyeLeft', 'eyeRight', 'lashes']
   const heads = [0, 1].map(() => {
-    const h = {...model.head, raw: model.head.raw.slice()}
+    const h = {...model.head!, raw: (model.head!.raw as Float32Array).slice()}
     for (const key of parts) h[key] = new Float32Array(h[key].length)
     return h
   })
   let head = heads[0]
-  const frame = {
+  const frame: PreviewFrame = {
     ...model,
     values: model.values.slice(),
     head,
@@ -122,20 +167,20 @@ export function openPreview(body, model, items, client, info, first, prepareOrde
     dynamics: {loads: [0, 0]},
   }
   if (streamed || seated) frame.seated = !!seated
-  const patch = createPatch(body)
-  let header, group, displayed
-  function send(index, buffer, direction) {
+  const patch = createPatch(body as PatchBody)
+  let header: PreviewLayout, group: GarmentPreviewGroup | null | undefined, displayed: ArrayBuffer | null | undefined
+  function send(index: number, buffer?: ArrayBuffer | null, direction?: number): void {
     // Visibility is only a hint. A seek, camera cut, shadow or layer-light
     // consumer can still obtain the exact normals of this sample.
     const hidden = group?.children
-      .filter(m => m.userData.outOfView && m.geometry.attributes.position.count >= 2000)
+      .filter(m => m.userData.outOfView && (m as GarmentPreviewMesh).geometry.attributes.position.count >= 2000)
       .map(m => m.userData.previewGarmentId)
     client.postMessage(
       {index, buffer, ...(direction === undefined ? {} : {direction}), ...(hidden?.length ? {hidden} : {})},
       buffer ? [buffer] : [],
     )
   }
-  function release() {
+  function release(): void {
     if (!group) return
     group.removeFromParent()
     for (const child of group.children) {
@@ -144,17 +189,17 @@ export function openPreview(body, model, items, client, info, first, prepareOrde
     }
     group = null
   }
-  function setup(layout) {
+  function setup(layout: PreviewLayout): void {
     release()
     header = layout
     if (layout.mask) {
       frame.refinement = patch(layout.mask)
-      frame.refinement.weights.set(layout.weights)
+      frame.refinement.weights.set(layout.weights!)
     } else delete frame.refinement
     group = garmentGroup(items, layout.meshes)
-    frame.preview = {group, items, scalp: model.head, hairKey, contactSlots}
+    frame.preview = {group, items, scalp: model.head!, hairKey, contactSlots}
   }
-  function apply(sample) {
+  function apply(sample: DecodedFrame): ArrayBuffer {
     const {positions, normal, shading, strain, knit, loads, motion} = sample
     if (header !== layouts[sample.id]) setup(layouts[sample.id])
     if (frame.refinement) {
@@ -170,9 +215,9 @@ export function openPreview(body, model, items, client, info, first, prepareOrde
     frame.joints.set(sample.joints)
     frame.rotations.set(sample.rotations)
     frame.dynamics.loads = loads
-    frame.preview.pupil = sample.pupil
+    frame.preview!.pupil = sample.pupil
     // Consumers retain these views across draws and buffer swaps.
-    const preview = frame.preview
+    const preview = frame.preview!
     preview.strandOrder = sample.strandOrder
     for (const key of byteChannels) {
       const src = sample[key]
@@ -181,7 +226,7 @@ export function openPreview(body, model, items, client, info, first, prepareOrde
         continue
       }
       if (preview[key]?.length !== src.length) preview[key] = new Uint8Array(src.length)
-      preview[key].set(src)
+      preview[key]!.set(src)
     }
     preview.supportMix = sample.supportMix
     preview.layerKey = sample.layerKey
@@ -191,12 +236,12 @@ export function openPreview(body, model, items, client, info, first, prepareOrde
     } else preview.motion = undefined
     // Alternate two transferable sample buffers for dense outfits. Keep
     // BufferAttribute identity stable so Three reuses its GL allocations.
-    const borrow = sample.buffer?.byteLength >= 1048576 && group.children.length > 0
+    const borrow = sample.buffer?.byteLength >= 1048576 && group!.children.length > 0
     const spare = borrow ? (displayed ?? new ArrayBuffer(sample.buffer.byteLength)) : sample.buffer
     displayed = borrow ? sample.buffer : null
     let offset = 0
-    for (let j = 0; j < group.children.length; j++) {
-      const mesh = group.children[j],
+    for (let j = 0; j < group!.children.length; j++) {
+      const mesh = group!.children[j],
         g = mesh.geometry,
         a = g.attributes
       if (sample.bounds) {
@@ -215,11 +260,11 @@ export function openPreview(body, model, items, client, info, first, prepareOrde
           configurable: true,
           enumerable: true,
           get() {
-            normals(a.position.array, g.index.array, data)
+            normals(a.position.array, g.index!.array, data)
             this.array = data
             return data
           },
-          set(value) {
+          set(value: unknown) {
             Object.defineProperty(this, 'array', {value, writable: true, enumerable: true, configurable: true})
           },
         })
@@ -227,14 +272,14 @@ export function openPreview(body, model, items, client, info, first, prepareOrde
       else a.normal.array.set(shading[j])
       a.position.needsUpdate = a.normal.needsUpdate = true
       if (strain[j]) {
-        a.strain.array.set(strain[j])
+        a.strain.array.set(strain[j]!)
         a.strain.needsUpdate = true
       }
       const {waleIndices, count} = header.meshes[j]
       if (waleIndices) {
-        a.knitMagnitude.array.set(knit.subarray(offset, offset + count))
+        a.knitMagnitude.array.set(knit!.subarray(offset, offset + count))
         offset += count
-        for (const id of waleIndices) a.waleStrain.array[id] = knit[offset++]
+        for (const id of waleIndices) a.waleStrain.array[id] = knit![offset++]
         a.knitMagnitude.needsUpdate = a.waleStrain.needsUpdate = true
       }
     }
@@ -245,9 +290,9 @@ export function openPreview(body, model, items, client, info, first, prepareOrde
   let requested = -1,
     buffering = false,
     sent = 0
-  function stream(target, force, direction) {
+  function stream(target: number, force: boolean, direction: number): PreviewFrame | null {
     const exact = force || !direction
-    const request = (index, buffer) => {
+    const request = (index: number, buffer?: ArrayBuffer) => {
       requested = index
       sent = performance.now()
       send(index, buffer, direction)
@@ -278,7 +323,7 @@ export function openPreview(body, model, items, client, info, first, prepareOrde
   }
   let presented = -1,
     catchingUp = false
-  function locks(target, force, direction) {
+  function locks(target: number, force: boolean, direction: number): PreviewFrame | null {
     const exact = force || !direction
     if (target === shown) {
       buffering = false
@@ -311,7 +356,7 @@ export function openPreview(body, model, items, client, info, first, prepareOrde
     send(next / n, spare)
     return skip ? null : frame
   }
-  function pose(time, force = false, direction = 1) {
+  function pose(time: number, force = false, direction = 1): PreviewFrame | null {
     if (error) throw error
     const target = Math.round(time * fps) % count
     if (streamed || seated) return stream(target, force, direction)
@@ -325,12 +370,12 @@ export function openPreview(body, model, items, client, info, first, prepareOrde
     send((target + 1) % count, buffer)
     return frame
   }
-  function updateOutfit(next) {
+  function updateOutfit(next: PreviewItem[]): void {
     items = next
     if (!group) return
-    frame.preview.items = items
+    frame.preview!.items = items
     for (const [i, desc] of header.meshes.entries()) {
-      const item = items.find(item => item.id === desc.id)
+      const item = items.find(item => item.id === desc.id)!
       const mesh = group.children[i]
       mesh.name = item.name
       for (const material of mesh.material) {
@@ -343,16 +388,16 @@ export function openPreview(body, model, items, client, info, first, prepareOrde
       }
     }
   }
-  function updateFace({model: next, fit, state}) {
+  function updateFace({model: next, fit, state}: {model: EpicFrame; fit: unknown; state: unknown}): void {
     client.postMessage({face: {model: next, fit, state}})
     model = next
-    frame.preview.scalp = next.head
+    frame.preview!.scalp = next.head!
     for (const h of heads) {
-      h.brows = next.head.brows
-      h.lashStyle = next.head.lashStyle
+      h.brows = next.head!.brows
+      h.lashStyle = next.head!.lashStyle
     }
   }
-  function dispose() {
+  function dispose(): void {
     client.release()
     release()
   }
@@ -380,7 +425,12 @@ export function openPreview(body, model, items, client, info, first, prepareOrde
 // must immediately return to the decoded frame. An exact request on every
 // advancing tick could otherwise chase the clock forever. Paused seeks do
 // need the exact pose and report buffering until the matching reply arrives.
-export function dynamicPose(player, time, direction, redraw) {
+export function dynamicPose(
+  player: ReturnType<typeof openPreview>,
+  time: number,
+  direction: number,
+  redraw: boolean,
+): PreviewFrame | null {
   const frame = player.pose(time, !direction, direction)
   if (frame || !redraw || !direction) return frame
   return player.model

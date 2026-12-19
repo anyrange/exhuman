@@ -1,20 +1,24 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 // One continuous piece of embroidered tulle. Draw the ground and then work
 // up from the open connecting bars to the much heavier clusters of buds.
 import {CanvasTexture, RepeatWrapping} from 'three'
+import type {MeshStandardMaterial} from 'three'
+import type {DefinedMaterial} from '../../types/B11.ts'
+import type {CanvasDocumentLike} from '../../types/B18.ts'
+
+declare const document: CanvasDocumentLike | undefined
 
 const repeat = 7
-let rose,
+let rose: CanvasTexture<unknown> | null | undefined,
   users = 0
-function floralNet() {
-  const canvas = document.createElement('canvas')
+function floralNet(): CanvasTexture<unknown> {
+  const canvas = document!.createElement('canvas')
   canvas.width = canvas.height = 1152
-  const g = canvas.getContext('2d', {willReadFrequently: true})
+  const g = canvas.getContext('2d', {willReadFrequently: true})!
   g.scale(8, 8)
   g.fillStyle = 'black'
   g.fillRect(0, 0, 144, 144)
   g.lineJoin = g.lineCap = 'round'
-  function stitch(path, width, tone = 'white', fill) {
+  function stitch(path: string, width: number, tone = 'white', fill?: string) {
     const shape = new Path2D(path)
     if (fill) {
       g.fillStyle = fill
@@ -25,9 +29,9 @@ function floralNet() {
     g.stroke(shape)
   }
   // Pairs of crossed strands twist together at the corners of each mesh.
-  const ground = document.createElement('canvas')
+  const ground = document!.createElement('canvas')
   ground.width = ground.height = 144
-  const thread = ground.getContext('2d')
+  const thread = ground.getContext('2d')!
   thread.scale(8, 8)
   thread.beginPath()
   for (let x = -18; x <= 18; x += 1.5)
@@ -47,11 +51,11 @@ function floralNet() {
   thread.stroke()
   g.save()
   g.resetTransform()
-  g.fillStyle = g.createPattern(ground, 'repeat')
+  g.fillStyle = g.createPattern(ground, 'repeat')!
   g.fillRect(0, 0, canvas.width, canvas.height)
   g.restore()
 
-  function motif(x, y, a, s, draw) {
+  function motif(x: number, y: number, a: number, s: number, draw: () => void) {
     g.save()
     g.translate(x, y)
     g.rotate(a)
@@ -59,7 +63,7 @@ function floralNet() {
     draw()
     g.restore()
   }
-  function leaf(x, y, a, s) {
+  function leaf(x: number, y: number, a: number, s: number) {
     motif(x, y, a, s, () => {
       stitch('M0 0Q4 -5 7 -4L8 -6L9 -4Q15 -7 20 -1Q16 2 16 5L14 4Q8 10 0 0Z', 1.6, 'white', '#b6b6b6')
       stitch('M1 0Q7 -2 18 -1M4 0L6 -4M8 -1L12 -4M12 -2L15 -4M5 0L10 5M9 -1L13 4M13 -1L16 3', 1.26)
@@ -67,7 +71,7 @@ function floralNet() {
       stitch('M11 -5q3 -3 4 1M4 -2q1 -4 3 -2M8 5q0 3 2 0M17 1q3 2 2 -1', 0.74)
     })
   }
-  function blossom(x, y, a, s) {
+  function blossom(x: number, y: number, a: number, s: number) {
     motif(x, y, a, s, () => {
       for (let i = 0; i < 6; i++) {
         g.rotate(Math.PI / 3)
@@ -201,18 +205,18 @@ const embroidery = /* glsl */ `
   }
 `
 
-export function finish(material, region) {
+export function finish(material: MeshStandardMaterial & DefinedMaterial, region: string): void {
   if (!['sleeves', 'cuffs', 'panels'].includes(region) || typeof document === 'undefined') return
   rose ??= floralNet()
   users++
-  material.map = rose
+  material.map = rose!
   if (region === 'panels') material.defines.LACE_BODICE = 1
   if (region === 'cuffs') material.defines.LACE_CUFF = 1
   if (region === 'sleeves') material.defines.LACE_ARM = 1
   material.alphaTest = 0.44
   material.addEventListener('dispose', () => {
     if (!--users) {
-      rose.dispose()
+      rose!.dispose()
       rose = null
     }
   })

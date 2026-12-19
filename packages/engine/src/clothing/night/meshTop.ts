@@ -1,4 +1,4 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
+import type {MeshStandardMaterial} from 'three'
 import {regions as tee, finish as jerseyFinish, fibreNoise} from './longTee.ts'
 export {cut} from './longTee.ts'
 
@@ -62,7 +62,7 @@ const net = /* glsl */ `{
     slope+=vec2(cord.x+cord.y,cord.x-cord.y)*(.58*relieved);
   }
 }`
-export function finish(material, region) {
+export function finish(material: MeshStandardMaterial, region: string): void {
   if (region !== 'sleeves') return jerseyFinish(material, region)
   const base = material.onBeforeCompile
   material.customProgramCacheKey = () => 'humanoit-bias-net-2'

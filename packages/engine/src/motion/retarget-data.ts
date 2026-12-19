@@ -1,4 +1,5 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // Tables are installed separately.
 import tables from '../epic/tables.ts'
-export const {packageHashes, profile} = tables['motion/retarget-data.js']
+import type {RetargetProfile} from '../types/B12.ts'
+export const {packageHashes, profile}: {packageHashes: Record<string, string>; profile: RetargetProfile} =
+  tables['motion/retarget-data.js']

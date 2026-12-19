@@ -1,5 +1,5 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {N} from '../curves.ts'
+import type {LockBindings, LockExposure} from '../../types/B15.ts'
 
 // Subdivide each face of an octahedron, sharing all edges and corners.
 // The integer coordinates are also the stable order of the Runtime bitsets.
@@ -9,7 +9,7 @@ export const resolution = 4,
 const r = resolution,
   side = 2 * r + 1
 const index = new Int16Array(side ** 3).fill(-1)
-const key = (x, y, z) => ((x + r) * side + y + r) * side + z + r
+const key = (x: number, y: number, z: number): number => ((x + r) * side + y + r) * side + z + r
 const directions = new Float32Array(3 * (4 * r * r + 2))
 for (let i = 0, x = -r; x <= r; x++)
   for (let y = -r; y <= r; y++) {
@@ -22,13 +22,19 @@ for (let i = 0, x = -r; x <= r; x++)
     }
   }
 
-export function viewDirections() {
+export function viewDirections(): Float32Array {
   return directions.slice()
 }
 
 // Return the three enclosing lattice samples and their barycentric weights.
 // Work on the L1 sphere so shared edges agree exactly across all eight faces.
-export function viewWeights(x, y, z, ids, weights) {
+export function viewWeights(
+  x: number,
+  y: number,
+  z: number,
+  ids: Int16Array | Uint16Array | number[],
+  weights: Float32Array | number[],
+): void {
   const d = Math.abs(x) + Math.abs(y) + Math.abs(z)
   if (!(d > 0 && Number.isFinite(d))) throw Error('Invalid hair view direction')
   const sx = x < 0 ? -1 : 1,
@@ -60,7 +66,7 @@ export function viewWeights(x, y, z, ids, weights) {
   ids[2] = index[key(sx * i, sy * (j + 1), sz * (k - 1))]
 }
 
-export function validExposure(data, count) {
+export function validExposure(data: Partial<LockExposure> | null | undefined, count: number): data is LockExposure {
   return (
     data?.resolution === resolution &&
     data.blockSize === blockSize &&
@@ -73,13 +79,13 @@ export function validExposure(data, count) {
   )
 }
 
-export function fiberSeed(i) {
+export function fiberSeed(i: number): number {
   let k = Math.imul(i + 1, 0x9e3779b1)
   k = Math.imul(k ^ (k >>> 16), 0x85ebca77)
   return ((k ^ (k >>> 13)) >>> 0) / 4294967296
 }
 
-export function validBindings(data, n) {
+export function validBindings(data: Partial<LockBindings> | null | undefined, n: number): data is LockBindings {
   const {path, tipLengths, layout} = data ?? {}
   const m = n * blocksPerFiber
   return (
@@ -87,9 +93,11 @@ export function validBindings(data, n) {
     path.length === 8 * N * Math.ceil(n / 8) * 4 &&
     tipLengths instanceof Float32Array &&
     tipLengths.length === n &&
-    ['risks', 'error', 'body', 'round'].every(key => layout?.[key] instanceof Uint8Array && layout[key].length === m) &&
-    Number.isInteger(layout.capacity) &&
-    layout.capacity >= 2 * m &&
-    layout.capacity <= 4 * m
+    ['risks', 'error', 'body', 'round'].every(
+      key => layout?.[key] instanceof Uint8Array && (layout[key] as Uint8Array).length === m,
+    ) &&
+    Number.isInteger(layout!.capacity) &&
+    layout!.capacity >= 2 * m &&
+    layout!.capacity <= 4 * m
   )
 }

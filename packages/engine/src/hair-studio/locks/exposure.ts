@@ -1,19 +1,20 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import {N} from '../curves.ts'
 import {viewDirections, resolution, blockSize as step, blocksPerFiber as blocks} from './view-bins.ts'
+import type {LockExposure, LockRig} from '../../types/B15.ts'
+import type {ExposureInput} from '../../types/B16.ts'
 
 // Each bit in the direction bake describes four consecutive segments,
 // starting at the root. The last block contains the last three segments.
 const referenceRadius = 0.0000819
 
-function smooth(a, b, x) {
+function smooth(a: number, b: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
 
 // A continuous transition in dense regions, stable for a given fiber.
 // Keep the same priority for every block and every view of that fiber.
-function priority(i) {
+function priority(i: number): number {
   let k = Math.imul(i + 32, 0x9e3779b1)
   k = Math.imul(k ^ (k >>> 16), 0x85ebca77)
   return ((k ^ (k >>> 13)) >>> 0) / 4294967296
@@ -28,7 +29,7 @@ const bins = 1024
 // True support uses the projected line length, independent of tip taper.
 // Otherwise every tapered end looks like an isolated hair, even inside a
 // dense curtain. Weight transitions next to empty space above the rest.
-function grade(field, edge, size) {
+function grade(field: Float32Array, edge: Float32Array, size: number): void {
   for (let q = size; q < field.length - size; q++) {
     const mass = field[q]
     if (!mass) {
@@ -42,7 +43,11 @@ function grade(field, edge, size) {
   }
 }
 
-export function exposureClassifier(input, rig, fiberLocks) {
+export function exposureClassifier(
+  input: ExposureInput,
+  rig: Pick<LockRig, 'parent'>,
+  fiberLocks: Uint16Array,
+): (right: ArrayLike<number>, up: ArrayLike<number>, view: ArrayLike<number>, out: Uint8Array) => void {
   const {ids, out: p, inner} = input
   const count = ids.length,
     points = count * N,
@@ -86,7 +91,7 @@ export function exposureClassifier(input, rig, fiberLocks) {
 
   // A single 4-span section may touch a silhouette for only a fraction of
   // its length. Keep that excursion even if the rest of the lock is dense.
-  function importance(start, end, root) {
+  function importance(start: number, end: number, root: boolean): number {
     let best = 0
     for (let k = start + 1; k <= end; k++) {
       const side = facing[k]
@@ -125,16 +130,21 @@ export function exposureClassifier(input, rig, fiberLocks) {
     return best
   }
 
-  return function classify(right, up, view, out) {
+  return function classify(
+    right: ArrayLike<number>,
+    up: ArrayLike<number>,
+    view: ArrayLike<number>,
+    out: Uint8Array,
+  ): void {
     if (out.length !== sections) throw Error('Wrong exposure block count')
     total.fill(0)
     front.fill(0)
     depth.fill(-Infinity)
     bounds.fill(-Infinity)
     extrema.fill(-1)
-    const [rx, ry, rz] = right,
-      [ux, uy, uz] = up,
-      [vx, vy, vz] = view
+    const [rx, ry, rz] = right as number[],
+      [ux, uy, uz] = up as number[],
+      [vx, vy, vz] = view as number[]
     const width = (2 * referenceRadius) / cell
     for (let i = 0, k = 0; i < count; i++)
       for (let j = 0; j < N; j++, k++) {
@@ -216,7 +226,12 @@ export function exposureClassifier(input, rig, fiberLocks) {
 
 // Store the angular occupancy once per fitted groom. No grids, full fiber
 // projection, or camera-specific bake are needed during playback.
-export function bakeExposure(input, rig, fiberLocks, progress = () => {}) {
+export function bakeExposure(
+  input: ExposureInput,
+  rig: Pick<LockRig, 'parent'>,
+  fiberLocks: Uint16Array,
+  progress: (value: number) => void = () => {},
+): LockExposure {
   const directions = viewDirections(),
     views = directions.length / 3
   const classify = exposureClassifier(input, rig, fiberLocks)

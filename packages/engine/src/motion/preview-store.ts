@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {motionOutfit, beforePatternSolve} from './preview-outfit.ts'
 import {bodySurface} from '../head/body-surface.ts'
 import {motionSettings} from './preview-rest-settings.ts'
@@ -6,39 +5,58 @@ import {lockMotionLength, unpackLockMotion} from '../hair-studio/locks/codec.ts'
 import {supportBytes} from '../hair-studio/locks/support.ts'
 import {validFan, validFans} from './preview-fan.ts'
 import {validKnitTrack} from './preview-layout.ts'
+import type {
+  LockClipReceipt,
+  PreviewInput,
+  PreviewItem,
+  PreviewKey,
+  PreviewLayout,
+  PreviewLoop,
+  PreviewRow,
+  StoredHairKey,
+} from '../types/B12.ts'
 // Derived data only. Keep this database separate from the project library
 // so browser quota errors and cache upgrades cannot damage a saved project.
 const revision = 6 // Per-key knit strain belongs to the dressed body, independent of the hair track.
 const capacity = 512 * 1024 * 1024
 const encoder = new TextEncoder()
 
-function stable(_, value) {
+function stable(_: string, value: unknown): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value) || ArrayBuffer.isView(value)) return value
   return Object.fromEntries(
     Object.keys(value)
       .sort()
-      .map(k => [k, value[k]]),
+      .map(k => [k, (value as Record<string, unknown>)[k]]),
   )
 }
-async function digest(bytes) {
-  const hash = await crypto.subtle.digest('SHA-256', bytes)
+async function digest(bytes: ArrayBufferView | ArrayBuffer): Promise<string> {
+  const hash = await crypto.subtle.digest('SHA-256', bytes as BufferSource)
   return Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2, '0')).join('')
 }
 
 // Content identity survives a first save, Save As, renaming and re-opening.
 // Hash the fitted buffers too. Two imported assets can have the same settings.
 export async function previewBodyKey(
-  {body, model, state, items = [], cuff, template, bakeVersion, bodyVersion},
-  routine,
+  {
+    body,
+    model,
+    state,
+    items = [],
+    cuff,
+    template,
+    bakeVersion,
+    bodyVersion,
+  }: Pick<PreviewInput, 'body' | 'model' | 'state' | 'items' | 'cuff' | 'template' | 'bakeVersion' | 'bodyVersion'>,
+  routine: unknown,
   legacy = false,
-) {
+): Promise<string> {
   const {head, ...physics} = state
   const separate =
     !legacy &&
     body.engine === 'epic' &&
     body.anchor &&
     !items.some(item => ['custom', 'sunveil', 'glasses', 'beanie'].includes(item.type))
-  const surface = p => (separate ? bodySurface(p, body.anchor) : p)
+  const surface = (p: Float32Array) => (separate ? bodySurface(p, body.anchor) : p)
   const signature = [
     revision,
     template,
@@ -60,19 +78,19 @@ export async function previewBodyKey(
     model.rotations,
     model.joints,
   ]
-  if (!separate) arrays.push(model.head.anchor, model.head.raw)
+  if (!separate) arrays.push(model.head!.anchor, model.head!.raw as Float32Array)
   const hashes = await Promise.all(arrays.map(a => a && digest(a)))
   return digest(encoder.encode(JSON.stringify([signature, hashes], stable)))
 }
 
 // A completed variant also carries the unsolved attachments. Look it up
 // only on a full-loop miss and always publish a separate generation.
-export async function patternBaseKey(input, routine) {
+export async function patternBaseKey(input: PreviewInput, routine: unknown): Promise<string | undefined> {
   if (!input.items?.some(item => item.pattern)) return
   return previewBodyKey({...input, items: beforePatternSolve(input.items)}, routine)
 }
 
-export async function loadPatternBase(patternKey, count, items) {
+export async function loadPatternBase(patternKey: string | undefined, count: number, items: PreviewItem[]) {
   if (!patternKey) return
   const db = await open()
   let match
@@ -93,7 +111,7 @@ export async function loadPatternBase(patternKey, count, items) {
   for (const item of items) {
     if (!item.pattern) continue
     const slots = layouts.map(l => l.meshes.findIndex(m => m.id === item.id))
-    if (samples.some(s => !(s.attachments?.[slots[s.id]] instanceof Float32Array))) return
+    if (samples.some(s => !(s.attachments?.[slots[s.id!]] instanceof Float32Array))) return
   }
   return {samples, layouts, face, stats}
 }
@@ -101,20 +119,23 @@ export async function loadPatternBase(patternKey, count, items) {
 // The lock generator hashes the fitted fibers and its own build. Include
 // the actual rig to catch changes to the projection sent to the solver.
 // Keep hashes out of JSON until the typed arrays have been digested.
-export async function previewHairKey({groom, model, bakeVersion}, bodyKey) {
+export async function previewHairKey(
+  {groom, model, bakeVersion}: Pick<PreviewInput, 'groom' | 'model' | 'bakeVersion'>,
+  bodyKey: string,
+): Promise<string | undefined> {
   if (!groom) return
   const {rig, settings, scale, lockKey, src, rest, fibers} = groom
-  const buffers = []
+  const buffers: Promise<string>[] = []
   const signature = JSON.stringify(
     [
       bodyKey,
       bakeVersion,
       motionSettings(settings),
       scale,
-      model.head.anchor,
+      model.head!.anchor,
       rig ? [lockKey, rig] : [src, rest, fibers?.out, fibers?.ids, fibers?.times],
     ],
-    function (key, value) {
+    function (key: string, value: unknown) {
       if (ArrayBuffer.isView(value)) {
         buffers.push(digest(value))
         return [value.constructor.name, value.byteLength]
@@ -125,18 +146,18 @@ export async function previewHairKey({groom, model, bakeVersion}, bodyKey) {
   return digest(encoder.encode(JSON.stringify([signature, await Promise.all(buffers)])))
 }
 
-export async function previewKey(input, routine, legacy = false) {
+export async function previewKey(input: PreviewInput, routine: unknown, legacy = false): Promise<string> {
   const bodyKey = await previewBodyKey(input, routine, legacy)
   return (await previewHairKey(input, bodyKey)) ?? bodyKey
 }
 
-export async function faceKey({model, state}) {
-  const {anchor, raw, teeth, eyeLeft, eyeRight, lashes} = model.head
-  const hashes = await Promise.all([anchor, raw, teeth, eyeLeft, eyeRight, lashes].map(a => digest(a)))
+export async function faceKey({model, state}: Pick<PreviewInput, 'model' | 'state'>): Promise<string> {
+  const {anchor, raw, teeth, eyeLeft, eyeRight, lashes} = model.head!
+  const hashes = await Promise.all([anchor, raw as Float32Array, teeth, eyeLeft, eyeRight, lashes].map(a => digest(a)))
   return digest(encoder.encode(JSON.stringify([state.head, hashes], stable)))
 }
 
-function open() {
+function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('forma.dynamic', 1)
     request.onupgradeneeded = () => {
@@ -148,7 +169,7 @@ function open() {
     request.onsuccess = () => resolve(request.result)
   })
 }
-function complete(tx) {
+function complete(tx: IDBTransaction): Promise<unknown> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = resolve
     tx.onabort = () => reject(tx.error || Error('Could not persist the preview'))
@@ -158,15 +179,15 @@ function complete(tx) {
 // Keep a single header per body loop. The body samples are stored at
 // [key, frame] and each hairstyle has a separate [key, hairKey, frame]
 // track. A hair edit never copies the body back to disk.
-export async function loadPreview(key, count, hairKey) {
+export async function loadPreview(key: string, count: number, hairKey?: string) {
   const db = await open()
   try {
     const tx = db.transaction(['bakes', 'frames'], 'readonly')
     const header = tx.objectStore('bakes').get(key)
     const frames = tx.objectStore('frames')
-    let requests, layout, tracks
+    let requests: IDBRequest[] | undefined, layout: IDBRequest | undefined, tracks: IDBRequest[] | undefined
     header.onsuccess = () => {
-      const row = header.result
+      const row: PreviewRow | undefined = header.result
       if (row?.revision !== revision || !row.generation || row.count !== count || !row.face) return
       layout = frames.get([key, -1])
       requests = Array.from({length: count}, (_, i) => frames.get([key, i]))
@@ -176,15 +197,15 @@ export async function loadPreview(key, count, hairKey) {
     }
     await complete(tx)
     if (!requests) return
-    const samples = requests.map(r => r.result)
-    const {stats, face, generation} = header.result,
-      layouts = layout.result
+    const samples: PreviewKey[] = requests.map(r => r.result)
+    const {stats, face, generation}: PreviewRow = header.result,
+      layouts: PreviewLayout[] = layout!.result
     if (
       !validKnitTrack(samples, layouts) ||
-      samples.some(s => !layouts[s.id]?.meshes || s.positions?.length !== 6 + layouts[s.id].meshes.length)
+      samples.some(s => !layouts[s.id!]?.meshes || s.positions?.length !== 6 + layouts[s.id!].meshes.length)
     )
       return
-    const hair = tracks?.map(r => r.result)
+    const hair: StoredHairKey[] | undefined = tracks?.map(r => r.result)
     const restored = !hairKey || restoreTrack(samples, hair)
     return {samples, layouts, stats, face, generation, restored}
   } finally {
@@ -194,10 +215,11 @@ export async function loadPreview(key, count, hairKey) {
 
 // A missing track key invalidates only the hair. Don't install part of a
 // track into a hairless base, even when the first keys were valid.
-function restoreTrack(samples, hair) {
+function restoreTrack(samples: PreviewKey[], hair: StoredHairKey[] | undefined): boolean {
   if (hair?.[0]?.motion instanceof Int16Array) {
     if (hair.some(s => !(s?.support instanceof Uint8Array) || s.support.byteLength !== supportBytes)) return false
     try {
+      // @ts-expect-error hair-studio/locks/codec.ts (B15) is untyped: unpackLockMotion's target has no default
       for (const s of hair) s.motion = unpackLockMotion(s.motion)
     } catch (error) {
       console.warn('Invalid cached lock motion', error)
@@ -208,7 +230,7 @@ function restoreTrack(samples, hair) {
   const width = hair?.[0]?.motion?.length
   if (
     !width ||
-    hair.some(
+    hair!.some(
       s =>
         !(s?.motion instanceof Float32Array) ||
         s.motion.length !== width ||
@@ -216,27 +238,27 @@ function restoreTrack(samples, hair) {
     )
   )
     return false
-  samples.forEach((s, i) => Object.assign(s, hair[i]))
+  samples.forEach((s, i) => Object.assign(s, hair![i]))
   return true
 }
 
 // Preserve the motion-only reader for existing tools and phone exports.
-export async function loadLockClip(receipt, width) {
+export async function loadLockClip(receipt: LockClipReceipt, width: number) {
   const clip = await loadLockClipChannels(receipt, width)
   return clip?.motion ?? null
 }
 
 // Fetch all channels from the exact published generation in one read.
 // IndexedDB already cloned the fan and depth bytes. No geometry is read.
-export async function loadLockClipChannels({key, trackKey, keys, generation}, width) {
+export async function loadLockClipChannels({key, trackKey, keys, generation}: LockClipReceipt, width: number) {
   const db = await open()
   try {
     const tx = db.transaction(['bakes', 'frames'], 'readonly')
     const header = tx.objectStore('bakes').get(key)
     const store = tx.objectStore('frames')
-    let track
+    let track: IDBRequest<StoredHairKey[]> | undefined
     header.onsuccess = () => {
-      const row = header.result
+      const row: PreviewRow | undefined = header.result
       if (
         row?.revision === revision &&
         row.generation === generation &&
@@ -258,6 +280,7 @@ export async function loadLockClipChannels({key, trackKey, keys, generation}, wi
       )
     )
       return null
+    // @ts-expect-error hair-studio/locks/codec.ts (B15) is untyped: unpackLockMotion's target has no default
     const motion = frames.map(s => unpackLockMotion(s.motion))
     if (motion.some(p => p.length !== width)) return null
     return {motion, fan: hasFan ? frames.map(s => s.fan) : undefined, support: frames.map(s => s.support)}
@@ -266,15 +289,15 @@ export async function loadLockClipChannels({key, trackKey, keys, generation}, wi
   }
 }
 
-function size(value) {
+function size(value: unknown): number {
   if (!value || typeof value !== 'object') return 0
   if (ArrayBuffer.isView(value)) return value.byteLength
-  return Object.values(value).reduce((sum, v) => sum + size(v), 0)
+  return Object.values(value).reduce((sum: number, v) => sum + size(v), 0)
 }
 
-export function splitPreview(samples, hairKey, packets) {
-  const base = [],
-    hair = []
+export function splitPreview(samples: PreviewKey[], hairKey: string | undefined, packets?: Int16Array[]) {
+  const base: PreviewKey[] = [],
+    hair: StoredHairKey[] = []
   if (hairKey && (!validFans(samples) || (!packets && samples[0]?.fan !== undefined)))
     throw Error('Invalid lock fan track')
   for (const {motion, contact, contactSize, joinContacts, support, fan, ...pose} of samples) {
@@ -295,7 +318,12 @@ export function splitPreview(samples, hairKey, packets) {
 
 // Force rebuilds replace the base and every dependent track atomically.
 // A late hair-only bake must never attach itself to a newer generation.
-export async function savePreview(key, {samples, layouts, stats, face, generation, patternKey}, hairKey, packets) {
+export async function savePreview(
+  key: string,
+  {samples, layouts, stats, face, generation, patternKey}: PreviewLoop,
+  hairKey: string | undefined,
+  packets?: Int16Array[],
+): Promise<string | undefined> {
   const {base, hair} = splitPreview(samples, hairKey, packets)
   const bodyBytes = generation ? 0 : size(base) + size(layouts) + size(face),
     hairBytes = size(hair)
@@ -307,15 +335,15 @@ export async function savePreview(key, {samples, layouts, stats, face, generatio
       frames = tx.objectStore('frames')
     const recent = headers.getAll()
     // All frames sharing the first component sort between these bounds.
-    const erase = id => frames.delete(IDBKeyRange.bound([id], [id, []]))
-    let failure, published
+    const erase = (id: string) => frames.delete(IDBKeyRange.bound([id], [id, []]))
+    let failure: unknown, published: string | undefined
     recent.onsuccess = () => {
       try {
         const old = recent.result.find(row => row.key === key)
         if (generation && generation !== old?.generation) throw Error('Dynamic preview replaced during hair solve')
         const saved = Date.now(),
           count = samples.length
-        const row = generation
+        const row: PreviewRow = generation
           ? old
           : {key, count, revision, bodyBytes, face, stats, patternKey, generation: crypto.randomUUID(), hair: []}
         row.saved = saved
@@ -326,7 +354,7 @@ export async function savePreview(key, {samples, layouts, stats, face, generatio
           frames.put(layouts, [key, -1])
           base.forEach((sample, i) => frames.put(sample, [key, i]))
         }
-        const keep = []
+        const keep: PreviewRow['hair'] = []
         if (hairKey) {
           keep.push({key: hairKey, bytes: hairBytes})
           hair.forEach((sample, i) => frames.put(sample, [key, hairKey, i]))

@@ -1,14 +1,14 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import {N, stride} from '../curves.ts'
 import {blocksPerFiber, blockSize} from './view-bins.ts'
 import {projectSupport, projectSpan, spanProjection} from './support.ts'
+import type {LockContactProbe} from '../../types/B16.ts'
 
 const profile = {length: 0.02, margin: 0.8, limit: 0.014, slope: 0.55}
 
 // Long chords can bridge a shoulder even when both ends clear the cloth.
 // Shorter ones only need extra rows near the fitted surface. Evaluate in
 // rest space so the topology never changes with garment motion.
-export function sectionRisks(out, contact) {
+export function sectionRisks(out: Float32Array, contact?: LockContactProbe | null): Uint8Array {
   const count = out.length / stride
   const risk = new Uint8Array(count * blocksPerFiber)
   for (let i = 0; i < count; i++) {
@@ -29,8 +29,8 @@ export function sectionRisks(out, contact) {
       if (
         (front && long) ||
         !contact?.gap ||
-        contact.gap(out[k - 3], out[k - 2], out[k - 1]) <= limit ||
-        contact.gap(out[k], out[k + 1], out[k + 2]) <= limit
+        (contact.gap as (x: number, y: number, z: number) => number)(out[k - 3], out[k - 2], out[k - 1]) <= limit ||
+        (contact.gap as (x: number, y: number, z: number) => number)(out[k], out[k + 1], out[k + 2]) <= limit
       )
         risk[b] = 1
     }
@@ -56,11 +56,25 @@ vec3 guardTip(vec3 p,vec3 prev,float restLength){
 `
 
 // CPU mirrors for the independent dressed-mesh intersection probe.
-export function projectBend(out, start, end, a, b = a, mix = 0) {
+export function projectBend(
+  out: Float32Array,
+  start: ArrayLike<number>,
+  end: ArrayLike<number>,
+  a: Uint8Array,
+  b: Uint8Array = a,
+  mix = 0,
+): number {
   return projectSpan(out, start, end, a, b, mix, profile)
 }
 
-export function guardTip(out, prev, restLength, a, b = a, mix = 0) {
+export function guardTip(
+  out: Float32Array | number[],
+  prev: ArrayLike<number>,
+  restLength: number,
+  a: Uint8Array,
+  b: Uint8Array = a,
+  mix = 0,
+): boolean {
   const d = Math.hypot(out[0] - prev[0], out[1] - prev[1], out[2] - prev[2])
   const excess = d - Math.max(guardLength, 4 * restLength)
   if (excess <= 0) return false

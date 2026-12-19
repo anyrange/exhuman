@@ -1,28 +1,38 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {Matrix4, Quaternion} from 'three'
 import {N} from '../curves.ts'
 import {transportFrames} from './frames.ts'
 import {followCurlAxes, maxFan} from './friction.ts'
+import type {LockFrames, PackedPortraitPose, PortraitPoseOptions} from '../../types/B15.ts'
 
 const {abs, ceil, fround, max, min, round} = Math
 const limit = 4096,
   maxSamples = (limit * limit) / 2,
   maxSlip = 0.45
 
-function validClip({keys, fps, loop, clipName}) {
+function validClip({
+  keys,
+  fps,
+  loop,
+  clipName,
+}: {
+  keys?: number
+  fps?: number
+  loop?: boolean
+  clipName?: string
+}): boolean {
   return (
     Number.isInteger(keys) &&
-    keys >= 1 &&
-    keys <= maxSamples &&
+    keys! >= 1 &&
+    keys! <= maxSamples &&
     Number.isFinite(fps) &&
-    fps > 0 &&
-    fps <= 1000 &&
+    fps! > 0 &&
+    fps! <= 1000 &&
     typeof loop === 'boolean' &&
     typeof clipName === 'string' &&
     clipName.length > 0
   )
 }
-function validBounds(origin, step) {
+function validBounds(origin: unknown, step: unknown): boolean {
   if (!Array.isArray(origin) || !Array.isArray(step) || origin.length !== 3 || step.length !== 3) return false
   for (let i = 0; i < 3; i++) {
     const a = origin[i],
@@ -40,13 +50,14 @@ function validBounds(origin, step) {
 
 // Reproduce render.js framePalette before quantization. Shear is cumulative
 // along a lock, so a stationary center alone isn't proof a station is fixed.
-function evaluate(rest) {
+function evaluate(rest: LockFrames) {
   const count = rest.centers.length / 3
   const centers = new Float32Array(3 * count),
     twist = new Float32Array(count),
     width = new Uint16Array(count)
-  let frame
-  return (delta, fan) => {
+  // any: untyped B16 transportFrames return buffer
+  let frame: any
+  return (delta: Float32Array, fan?: Uint8Array) => {
     for (let s = 0, i = 0, k = 0; s < count; s++, i += 3, k += 4) {
       centers[i] = rest.centers[i] + delta[k]
       centers[i + 1] = rest.centers[i + 1] + delta[k + 1]
@@ -57,7 +68,7 @@ function evaluate(rest) {
     }
     followCurlAxes(rest, centers)
     frame = transportFrames(rest, centers, frame, twist)
-    const {normals: n, tangents: t} = frame
+    const {normals: n, tangents: t} = frame as {normals: Float32Array; tangents: Float32Array; binormals: Float32Array}
     let slip = 0
     for (let s = 0, i = 0; s < count; s++, i += 3) {
       const kind = rest.kinds[(s / N) | 0]
@@ -73,7 +84,7 @@ function evaluate(rest) {
       // Bias 128 puts zero shear exactly on a code. Code 0 is reserved.
       width[s] = ((128 + round((slip * 127) / maxSlip)) << 8) | (fan?.[s] ?? 0)
     }
-    return {centers, n, t, b: frame.binormals, width}
+    return {centers, n, t, b: frame.binormals as Float32Array, width}
   }
 }
 
@@ -81,7 +92,10 @@ function evaluate(rest) {
 // followed by a unit quaternion xyzw. The R32UI index is 24 x locks.
 // Fixed samples precede the first key. Moving samples are key-major so
 // neighboring hair vertices read neighboring texels even on long clips.
-export function bakePortraitPose(frames, {motion, fan, fps = 30, loop = false, clipName = 'Baked swing'} = {}) {
+export function bakePortraitPose(
+  frames: LockFrames,
+  {motion, fan, fps = 30, loop = false, clipName = 'Baked swing'}: PortraitPoseOptions = {},
+): PackedPortraitPose {
   const count = frames?.centers?.length / 3,
     locks = count / N,
     keys = motion?.length
@@ -94,7 +108,7 @@ export function bakePortraitPose(frames, {motion, fan, fps = 30, loop = false, c
   )
     throw Error('Invalid portrait lock count')
   for (const kind of frames.kinds) if (typeof kind !== 'string' || !kind) throw Error('Invalid portrait lock kind')
-  for (const name of ['centers', 'tangents', 'normals', 'binormals', 'twist', 'axes']) {
+  for (const name of ['centers', 'tangents', 'normals', 'binormals', 'twist', 'axes'] as const) {
     const a = frames[name]
     if (name === 'axes' && a === undefined && !frames.kinds.includes('curl')) continue
     if (!(a instanceof Float32Array) || a.length !== count * (name === 'twist' ? 1 : 3) || !a.every(Number.isFinite))
@@ -106,7 +120,7 @@ export function bakePortraitPose(frames, {motion, fan, fps = 30, loop = false, c
     (fan !== undefined && (!Array.isArray(fan) || fan.length !== keys))
   )
     throw Error('Invalid portrait clip')
-  for (let k = 0; k < keys; k++) {
+  for (let k = 0; k < keys!; k++) {
     if (
       !(motion[k] instanceof Float32Array) ||
       motion[k].length !== count * 4 ||
@@ -124,7 +138,7 @@ export function bakePortraitPose(frames, {motion, fan, fps = 30, loop = false, c
     high = [-Infinity, -Infinity, -Infinity]
   const index = new Uint32Array(count)
   let stride = 0
-  for (let k = 0; k < keys; k++) {
+  for (let k = 0; k < keys!; k++) {
     const {centers, n, t, b, width} = k ? pose(motion[k], fan?.[k]) : first
     for (let s = 0, i = 0; s < count; s++, i += 3) {
       let changed = width[s] !== first.width[s]
@@ -138,7 +152,7 @@ export function bakePortraitPose(frames, {motion, fan, fps = 30, loop = false, c
       }
       if (changed && !index[s]) {
         index[s] = 1
-        if (count + ++stride * (keys - 1) > maxSamples)
+        if (count + ++stride * (keys! - 1) > maxSamples)
           throw Error('Portrait animation exceeds 4096². Shorten the clip or lower its frame rate.')
       }
     }
@@ -146,7 +160,7 @@ export function bakePortraitPose(frames, {motion, fan, fps = 30, loop = false, c
   const step = high.map((v, i) => fround(max(1e-6, v - origin[i]) / 65535))
   if (!validBounds(origin, step)) throw Error('Invalid portrait pose bounds')
   const fixed = count - stride,
-    samples = fixed + stride * keys
+    samples = fixed + stride * keys!
   // Every complete row has 2,048 records. At most 32 KiB of padding
   // removes a texture-size query and integer divisions per vertex.
   const height = ceil((2 * samples) / limit),
@@ -157,7 +171,7 @@ export function bakePortraitPose(frames, {motion, fan, fps = 30, loop = false, c
   for (let s = 0; s < count; s++) index[s] = index[s] ? 2 * free++ + 1 : 2 * pin++
   const matrix = new Matrix4(),
     q = new Quaternion()
-  for (let k = 0; k < (stride ? keys : 1); k++) {
+  for (let k = 0; k < (stride ? keys! : 1); k++) {
     const {centers, n, t, b, width: word} = k ? pose(motion[k], fan?.[k]) : first
     for (let s = 0, i = 0; s < count; s++, i += 3) {
       const entry = index[s]
@@ -189,45 +203,45 @@ export function bakePortraitPose(frames, {motion, fan, fps = 30, loop = false, c
     fixed,
     stride,
     samples,
-  }
+  } as PackedPortraitPose
 }
 
 // Check untrusted metadata and both binary views before allocating textures.
 // Canonical offsets rule out aliases and references into the padding row.
-export function validatePortraitPose(pose) {
+export function validatePortraitPose(pose: Partial<PackedPortraitPose> | null | undefined): pose is PackedPortraitPose {
   const {data, index, width, height, origin, step, locks, stations, keys, fixed, stride, samples} = pose ?? {}
-  const count = locks * N
+  const count = locks! * N
   if (
     !pose ||
     !validClip(pose) ||
     !validBounds(origin, step) ||
     stations !== N ||
     !Number.isInteger(locks) ||
-    locks < 1 ||
-    locks > limit ||
+    locks! < 1 ||
+    locks! > limit ||
     !Number.isInteger(fixed) ||
-    fixed < 0 ||
-    fixed > count ||
-    stride !== count - fixed ||
-    samples !== fixed + stride * keys ||
-    samples > maxSamples ||
-    height !== ceil((2 * samples) / limit) ||
-    width !== min(2 * samples, limit) ||
+    fixed! < 0 ||
+    fixed! > count ||
+    stride !== count - fixed! ||
+    samples !== fixed! + stride! * keys! ||
+    samples! > maxSamples ||
+    height !== ceil((2 * samples!) / limit) ||
+    width !== min(2 * samples!, limit) ||
     !(index instanceof Uint32Array) ||
     index.length !== count ||
     !(data instanceof Uint16Array) ||
-    data.length !== width * height * 4
+    data.length !== width! * height! * 4
   )
     throw Error('Invalid portrait pose layout')
   let pin = 0,
-    free = fixed
+    free = fixed!
   for (let i = 0; i < count; i++) {
     const entry = index[i],
       expected = entry & 1 ? 2 * free++ + 1 : 2 * pin++
     if (entry !== expected) throw Error('Invalid portrait pose index')
   }
   if (pin !== fixed || free !== count) throw Error('Invalid portrait fixed station count')
-  for (let i = 0; i < 8 * samples; i += 8) {
+  for (let i = 0; i < 8 * samples!; i += 8) {
     const x = data[i + 4] - 32767.5,
       y = data[i + 5] - 32767.5,
       z = data[i + 6] - 32767.5,

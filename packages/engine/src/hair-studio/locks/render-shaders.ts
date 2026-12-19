@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import {cell} from '../contact.ts'
 import {headwearGLSL} from '../headwear.ts'
 import {scalpProjectionGLSL} from '../scalp-field.ts'

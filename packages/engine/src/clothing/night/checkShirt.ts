@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B17)
 import {
   DataTexture,
   LinearFilter,
@@ -8,13 +7,26 @@ import {
   Quaternion,
   Vector3,
 } from 'three'
+import type {MeshStandardMaterial} from 'three'
+import type {
+  CheckShirtRegions,
+  GridCell,
+  GridPanel,
+  NightBody,
+  NightBuilder,
+  NightCut,
+  NightFrame,
+  NightItem,
+  SleeveBend,
+  SurfacePoint,
+} from '../../types/B17.ts'
 import {grid, mix, smooth, bell, crease, settle, tape} from '../sand-finish.ts'
 import {bodyColliders} from '../cloth-contact.ts'
 import {shoulderHeight} from '../jacket-builder.ts'
 import {waistHeight} from '../pattern-fit.ts'
 
 const {sin, cos, PI, abs} = Math
-const flannel = (name, fit = {}) => ({
+const flannel = (name: string, fit: Record<string, number> = {}) => ({
   name,
   fabric: 'woven',
   color: '#845e6a',
@@ -39,11 +51,11 @@ export const regions = {
 
 // Two repeats of a brushed 2/2 twill. The checks, nap and loose end fibres
 // stay attached to pattern space including on the bias-cut breast pocket.
-let cloth,
-  nap,
+let cloth: DataTexture | null,
+  nap: DataTexture | null,
   users = 0
 const repeat = 71
-function tile(n, data, period) {
+function tile(n: number, data: Uint8Array, period: number): DataTexture {
   const tex = new DataTexture(data, n, n)
   tex.wrapS = tex.wrapT = RepeatWrapping
   tex.magFilter = LinearFilter
@@ -66,8 +78,8 @@ function plaid() {
     return seed / 2147483648 - 1
   }
   const random = Float32Array.from(fibre, rand)
-  const sample = (i, j) => random[(i & (n - 1)) + (j & (n - 1)) * n]
-  function pile(i, j, k) {
+  const sample = (i: number, j: number) => random[(i & (n - 1)) + (j & (n - 1)) * n]
+  function pile(i: number, j: number, k: number): number {
     const x = i / k,
       y = j / k,
       a = Math.floor(x),
@@ -79,7 +91,7 @@ function plaid() {
       smooth(y - b),
     )
   }
-  function yarn(i) {
+  function yarn(i: number): number {
     const d = abs(((i + 256) % 256) - 128)
     if (d < 7) return 0.86
     if (d < 16) return 0.16
@@ -111,7 +123,7 @@ function plaid() {
       data[4 * index + 3] = 255
       fibre[index] = 0.32 * thread + 0.42 * stray + 0.58 * hair + 2.6 * slub + 2.9 * cloud + 1.2 * pile(i, j, 4)
     }
-  const h = (x, y) => fibre[(x & (n - 1)) + n * (y & (n - 1))]
+  const h = (x: number, y: number) => fibre[(x & (n - 1)) + n * (y & (n - 1))]
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       const index = 4 * (i + j * n)
@@ -125,7 +137,7 @@ function plaid() {
   nap = tile(n, new Uint8Array(grain.buffer), repeat * 2)
 }
 
-export function finish(material, region) {
+export function finish(material: MeshStandardMaterial, region: string): void {
   if (region === 'seams' || region === 'snaps') return
   if (!cloth) plaid()
   material.map = cloth
@@ -171,8 +183,8 @@ export function finish(material, region) {
   const release = () => {
     material.removeEventListener('dispose', release)
     if (!--users) {
-      cloth.dispose()
-      nap.dispose()
+      cloth!.dispose()
+      nap!.dispose()
       cloth = nap = null
     }
   }
@@ -181,34 +193,34 @@ export function finish(material, region) {
 
 // Tension runs diagonally up from the underarm. The displaced fold
 // and the shaded hollow immediately inside it follow the same curve.
-function armpit(u, v, front, sign) {
+function armpit(u: number, v: number, front: boolean, sign: number): number {
   const a = u * PI
   return (
     v * 300 + sign * 4 - (34 + 5 * sign) * (1 - cos(a)) + 4 * sin(2 * a + v * 16) + sign * 4 * sin(a) * (front ? 1 : -1)
   )
 }
 
-export function cut(b, body, frame, item) {
-  const joint = name => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
+  const joint = (name: string) => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)
   const mm = (joint('neck_01').y - b.waist) / 329
-  const {whole, sleeves} = item.regions
+  const {whole, sleeves} = item.regions as unknown as CheckShirtRegions
   const extra = whole.fit.ease * 0.36,
     drop = 2.4 * (whole.fit.length - 100)
   const crown = shoulderHeight(body, frame, b.waist, mm) + 0.4
   // A fitted rig can have asymmetric shoulder pivots. The centre-back
   // course belongs to both halves and needs a single waist-relative origin.
   const mid = joint('upperarm_l').lerp(joint('upperarm_r'), 0.5)
-  const panels = [],
-    details = []
+  const panels: GridPanel[] = [],
+    details: (() => void)[] = []
   const low = 60,
     cap = 32,
     frontCols = 24,
     backCols = 60
-  const at = (x, h, z) => new Vector3(x * mm, b.waist + h * mm, z * mm)
-  const shade = (v, d) => {
+  const at = (x: number, h: number, z: number) => new Vector3(x * mm, b.waist + h * mm, z * mm)
+  const shade = (v: GridCell, d: number) => {
     b.occlusion[v.id] = Math.min(0.8, b.occlusion[v.id] + d)
   }
-  const uv = (v, u, w) => {
+  const uv = (v: GridCell, u: number, w: number) => {
     b.uv[2 * v.id] = u * 0.001
     b.uv[2 * v.id + 1] = w * 0.001
   }
@@ -233,7 +245,7 @@ export function cut(b, body, frame, item) {
         'body',
         n,
         low + cap,
-        (u, v, i, j) => {
+        (u: number, v: number, i: number, j: number) => {
           const a = u * PI * 0.5,
             r = sin(a),
             edge = cos(a)
@@ -288,7 +300,7 @@ export function cut(b, body, frame, item) {
           return at(sign * mix(x, tx, t), mix(h, ty, lift), front ? mix(relaxed, depth, armhole) : depth)
         },
         side < 0,
-      )
+      ) as unknown as GridPanel
       torso.fold = (u, v, p) => {
         const h = (p.y - b.waist) / mm
         const shift = sin(h * 0.013 + sign + u * 3) * 4 + sign * 3
@@ -333,7 +345,7 @@ export function cut(b, body, frame, item) {
         'sleeves',
         cap,
         rows,
-        (u, v, i, j) => {
+        (u: number, v: number, i: number, j: number) => {
           const root = torso[low + i][n].p
           if (!j) return root.clone()
           const a = u * PI,
@@ -355,7 +367,7 @@ export function cut(b, body, frame, item) {
           return new Vector3(sign * x * mm, mix(root.y, y, t), mix(root.z, z, t))
         },
         side > 0,
-      )
+      ) as unknown as GridPanel
       sleeve.fold = (u, v) => {
         const a = u * PI,
           c = cos(a),
@@ -386,7 +398,7 @@ export function cut(b, body, frame, item) {
         'cuffs',
         cap,
         10,
-        (u, v, i) => {
+        (u: number, v: number, i: number) => {
           const root = sleeve[rows][i].p
           const c = cos(u * PI),
             s = sin(u * PI) * (front ? 1 : -1)
@@ -405,7 +417,7 @@ export function cut(b, body, frame, item) {
           return root.clone().lerp(edge, v)
         },
         side > 0,
-      )
+      ) as unknown as GridPanel
       cuff.fold = (u, v) =>
         smooth(v * 6) *
         (2.6 * crease((v - 0.82) / 0.19) + 2 * crease((v - 0.13) / 0.16) + sin(4 * u * PI + 3 * v + sign) * sin(PI * v))
@@ -413,7 +425,7 @@ export function cut(b, body, frame, item) {
       details.push(() => {
         // Take the grain from the pattern below the armhole. Repeating the
         // stripe by vertex number would pinch it along the curved side seam.
-        const widthAlong = row => {
+        const widthAlong = (row: GridCell[]) => {
           let length = 0
           return row.map((k, i) => (i ? (length += k.p.distanceTo(row[i - 1].p) / mm) : 0))
         }
@@ -464,18 +476,18 @@ export function cut(b, body, frame, item) {
         if (!front) button(b, cuff[5][13].p, cuff[5][13].normal, 0.0056)
         if (front) placket(b, torso, sign, uv)
         else {
-          const edge = torso.at(-1).slice(0, backCols - frontCols + 1)
+          const edge = torso.at(-1)!.slice(0, backCols - frontCols + 1)
           const collar = grid(
             b,
             'facing',
             backCols - frontCols,
             6,
-            (u, v, i, j) => {
+            (u: number, v: number, i: number, j: number) => {
               const k = torso[low + cap - j][i]
               return k.p.clone().addScaledVector(k.normal, 0.001 + sin(PI * v) * 0.004)
             },
             side > 0,
-          )
+          ) as unknown as GridPanel
           for (const [j, row] of collar.entries()) for (const [i, k] of row.entries()) uv(k, 6.4 * i, 6 * j)
           tape(b, 'seams', edge, 2, side, false, 1)
         }
@@ -488,9 +500,9 @@ export function cut(b, body, frame, item) {
 
 // Run a continuous return around open cuts. The original edge is the
 // outside tangency. The rest of the turn catches the light in profile.
-function turnHem(b, panel, end, width) {
-  const row = end ? panel.at(-1) : panel[0]
-  const next = end ? panel.at(-2) : panel[1]
+function turnHem(b: NightBuilder, panel: GridPanel, end: boolean, width: number): void {
+  const row = (end ? panel.at(-1) : panel[0])!
+  const next = (end ? panel.at(-2) : panel[1])!
   const profile = [
     [0, 0],
     [-0.56, -0.19],
@@ -505,7 +517,7 @@ function turnHem(b, panel, end, width) {
     b.regions[row[0].id],
     row.length - 1,
     profile.length - 1,
-    (u, v, i, j) => {
+    (u: number, v: number, i: number, j: number) => {
       const {p, normal} = row[i],
         [run, h] = profile[j]
       const inside = next[i].p.clone().sub(p).normalize()
@@ -515,8 +527,8 @@ function turnHem(b, panel, end, width) {
         .addScaledVector(normal, 0.001 * h)
     },
     end ? panel.flip : !panel.flip,
-  )
-  const stitch = []
+  ) as unknown as GridPanel
+  const stitch: SurfacePoint[] = []
   for (const [i, k] of row.entries()) {
     const p = next[i].p.clone().sub(k.p)
     const f = (0.001 * width) / Math.max(0.0002, p.length())
@@ -536,12 +548,12 @@ function turnHem(b, panel, end, width) {
 
 // A four-hole button with a shallow polished lip and dark thread
 // bridging the recessed wells. Anchor each one in the local stitch frame.
-function button(b, p, normal, radius) {
+function button(b: NightBuilder, p: Vector3, normal: Vector3, radius: number): void {
   const right = new Vector3(1, 0, 0)
   if (abs(normal.x) > 0.82) right.set(0, 1, 0)
   const up = normal.clone().cross(right).normalize()
   right.crossVectors(up, normal)
-  const local = (x, y, z) =>
+  const local = (x: number, y: number, z: number) =>
     p
       .clone()
       .addScaledVector(right, x * radius)
@@ -562,21 +574,21 @@ function button(b, p, normal, radius) {
     [0.12, 0.24],
     [0.01, 0.24],
   ]
-  const cap = grid(b, 'snaps', 24, rim.length - 1, (u, v, i, j) => {
+  const cap = grid(b, 'snaps', 24, rim.length - 1, (u: number, v: number, i: number, j: number) => {
     const [r, h] = rim[j]
     return local(r * cos(u * PI * 2), r * sin(u * PI * 2), h)
-  })
+  }) as unknown as GridPanel
   for (const [j, row] of cap.entries()) for (const k of row) b.occlusion[k.id] = j <= 1 ? 0.66 : j >= 9 ? 0.28 : 0
   for (const side of [-1, 1]) {
     const x = 0.25 * side
     for (const y of [-0.25, 0.25]) {
-      const hole = grid(b, 'snaps', 8, 2, (u, v) => {
+      const hole = grid(b, 'snaps', 8, 2, (u: number, v: number) => {
         const r = 0.143 * (1 - 0.98 * v)
         return local(x + r * cos(2 * u * PI), y + r * sin(2 * u * PI), 0.26 + 0.065 * sin(PI * v))
-      })
+      }) as unknown as GridPanel
       for (const [j, row] of hole.entries()) for (const k of row) b.occlusion[k.id] = j === 0 ? 0.16 : 0.98
     }
-    grid(b, 'seams', 6, 5, (u, v) => {
+    grid(b, 'seams', 6, 5, (u: number, v: number) => {
       const a = 2 * u * PI
       return local(x + 0.057 * cos(a), 0.5 * v - 0.25, 0.262 + 0.154 * sin(v * PI) + 0.057 * sin(a))
     })
@@ -585,17 +597,22 @@ function button(b, p, normal, radius) {
 
 // Form the facing directly over the shaped front rather than offsetting a
 // flat strip. Its outer edge rolls over a narrow fold of the self fabric.
-function placket(b, panel, sign, uv) {
+function placket(
+  b: NightBuilder,
+  panel: GridPanel,
+  sign: number,
+  uv: (v: GridCell, u: number, w: number) => void,
+): void {
   const m = panel.length - 1
   const turn = [-1.7, -1.1, 0.18, 1.2, 1.8, 2.1, 2.2, 2.1, 2.2, 2.3, 2.1, 1.8, 1.1, -0.2]
   const across = [0, -0.15, -0.21, -0.14, 0, 0.53, 1.54, 2.53, 3.54, 4.52, 5.35, 5.69, 5.84, 5.89]
-  const normals = []
+  const normals: Vector3[][] = []
   const facing = grid(
     b,
     'facing',
     turn.length - 1,
     m,
-    (u, v, i, j) => {
+    (u: number, v: number, i: number, j: number) => {
       const roll = smooth((j - 13) / 52) * (1 - smooth((j - 82) / 10))
       const w = across[i] * (0.86 + 1.34 * smooth((j - 46) / 40))
       const a = Math.max(0, Math.floor(w)),
@@ -614,7 +631,7 @@ function placket(b, panel, sign, uv) {
       return p.addScaledVector(normal, lift * 0.001)
     },
     sign < 0,
-  )
+  ) as unknown as GridPanel
   for (const [j, row] of facing.entries())
     for (const [i, k] of row.entries()) {
       uv(k, across[i] * 5.6 + 2, 12 + b.uv[panel[j][0].id * 2 + 1] * 1000 + smooth((j - 56) / 36) * 57)
@@ -646,7 +663,7 @@ function placket(b, panel, sign, uv) {
   if (sign < 0) return
   // The pocket wraps partly under the sleeve. Pin down the three sewn
   // edges, but turn the mouth out and crease it where the lip doubles.
-  const pocket = grid(b, 'pocket', 12, 16, (u, v, i, j) => {
+  const pocket = grid(b, 'pocket', 12, 16, (u: number, v: number, i: number, j: number) => {
     const row = 52 + j - 1.6 * (1 - abs(2 * u - 1)) * smooth(1 - v)
     const index = Math.floor(row)
     const k = panel[index][6 + i],
@@ -659,7 +676,7 @@ function placket(b, panel, sign, uv) {
       .normalize()
     b.occlusion[k.id] = Math.max(b.occlusion[k.id], 0.58)
     return p.addScaledVector(n, lift)
-  })
+  }) as unknown as GridPanel
   for (const [j, row] of pocket.entries())
     for (const [i, k] of row.entries()) {
       uv(k, (i + j) * 4.5 + 20, (i - j) * 4.5)
@@ -683,8 +700,15 @@ function placket(b, panel, sign, uv) {
 // With the arms down the loose shirttail is caught between sleeve and dress.
 // The armpit must compress into that channel rather than following the
 // nearest upper arm triangle around to the opposite side of the sleeve.
-export function pose(cut, ref, frame, body, positions, item) {
-  const joint = (f, name) => new Vector3().fromArray(f.joints, body.jointNames.indexOf(name) * 3)
+export function pose(
+  cut: NightCut,
+  ref: NightFrame,
+  frame: NightFrame,
+  body: NightBody,
+  positions: Float32Array,
+  item: NightItem,
+): void {
+  const joint = (f: NightFrame, name: string) => new Vector3().fromArray(f.joints, body.jointNames.indexOf(name) * 3)
   const spine = joint(ref, 'spine_03')
   const pivot = joint(frame, 'spine_03')
   const q = body.jointNames.indexOf('spine_03') * 4
@@ -692,7 +716,7 @@ export function pose(cut, ref, frame, body, positions, item) {
     .fromArray(frame.rotations, q)
     .multiply(new Quaternion().fromArray(ref.rotations, q).invert())
   const inverse = orientation.clone().invert()
-  const local = p => p.sub(pivot).applyQuaternion(inverse).add(spine)
+  const local = (p: Vector3) => p.sub(pivot).applyQuaternion(inverse).add(spine)
   const waist = waistHeight(ref)
   const mm = (joint(ref, 'neck_01').y - waist) / 329
   const top = local(joint(frame, 'spine_05')).sub(joint(ref, 'spine_05'))
@@ -700,7 +724,7 @@ export function pose(cut, ref, frame, body, positions, item) {
   // bindings cross. Sweep the sleeve round both limbs from the inside
   // of the elbow bend. The compressed inner arc is shorter than the
   // outside which passes around the elbow cap.
-  const bendFor = (sign, suffix, upper, elbow) => {
+  const bendFor = (sign: number, suffix: string, upper: Vector3, elbow: Vector3): SleeveBend | null => {
     const wrist = local(joint(frame, 'hand' + suffix))
     const from = elbow.clone().sub(upper).normalize()
     const to = wrist.sub(elbow).normalize()
@@ -711,7 +735,7 @@ export function pose(cut, ref, frame, body, positions, item) {
     const along = to.clone().add(from).normalize()
     const normal = inward.clone().cross(along)
     const origin = joint(ref, 'lowerarm' + suffix)
-    const angle = (bone, t) => {
+    const angle = (bone: string, t: number) => {
       const n = 4 * body.jointNames.indexOf(bone + suffix)
       const up = new Vector3(0, 1, 0)
         .applyQuaternion(new Quaternion().fromArray(ref.rotations, n).invert())
@@ -723,7 +747,7 @@ export function pose(cut, ref, frame, body, positions, item) {
       change = angle('lowerarm', half) - initial
     const twist = Math.atan2(sin(change), cos(change))
     const target = new Vector3()
-    const curl = (p, x, h, z) => {
+    const curl = (p: Vector3, x: number, h: number, z: number): void => {
       const weight = amount * smooth((x - 257) / 40) * smooth((h - 136) / 41) * smooth((553 - x) / 51)
       if (!weight) return
       const axis = x - (sign * origin.x) / mm
@@ -749,13 +773,13 @@ export function pose(cut, ref, frame, body, positions, item) {
     curl.amount = amount
     return curl
   }
-  const sideFor = sign => {
+  const sideFor = (sign: number) => {
     const suffix = sign > 0 ? '_l' : '_r'
     const upper = local(joint(frame, 'upperarm' + suffix))
     const elbow = local(joint(frame, 'lowerarm' + suffix))
     const adduction = smooth(((upper.y - elbow.y) / upper.distanceTo(elbow) - 0.56) / 0.41)
     const shoulder = joint(ref, 'upperarm' + suffix)
-    const span = (sign * shoulder.x) / mm + 107 + item.regions.whole.fit.ease * 0.144
+    const span = (sign * shoulder.x) / mm + 107 + (item.regions.whole.fit.ease as number) * 0.144
     return {adduction, span, bend: bendFor(sign, suffix, upper, elbow), under: (shoulder.y - waist) / mm - 111}
   }
   const left = sideFor(1),
@@ -769,11 +793,11 @@ export function pose(cut, ref, frame, body, positions, item) {
   const length = Math.hypot(axes.x, axes.z) || 1
   const ux = axes.x / length,
     uz = axes.z / length
-  const knee = suffix => joint(frame, 'calf_' + suffix).sub(joint(frame, 'thigh_' + suffix))
+  const knee = (suffix: string) => joint(frame, 'calf_' + suffix).sub(joint(frame, 'thigh_' + suffix))
   const l = knee('l'),
     r = knee('r')
-  const forward = v => (ux * v.z - uz * v.x) / mm
-  const across = v => (ux * v.x + uz * v.z) / mm
+  const forward = (v: Vector3) => (ux * v.z - uz * v.x) / mm
+  const across = (v: Vector3) => (ux * v.x + uz * v.z) / mm
   const flex = smooth((Math.min(forward(l), forward(r)) - 80) / 220)
   if (!(left.adduction || right.adduction || left.bend || right.bend || flex)) return
   const advance = smooth((Math.max(forward(l), forward(r)) - 34) / 140) * (1 - flex)
@@ -786,7 +810,7 @@ export function pose(cut, ref, frame, body, positions, item) {
   const lap = new Vector3()
   const rest = cut.positions,
     point = new Vector3()
-  const ease = 1 + 0.004 * item.regions.whole.fit.ease
+  const ease = 1 + 0.004 * (item.regions.whole.fit.ease as number)
   for (let i = 0; i < positions.length; i += 3) {
     const sign = rest[i] < 0 ? -1 : 1
     const {adduction, span, under, bend} = sign > 0 ? left : right
@@ -796,7 +820,7 @@ export function pose(cut, ref, frame, body, positions, item) {
       z = rest[i + 2] / mm
     const hip = smooth((30 - h) / 270)
     local(point.fromArray(positions, i))
-    const flare = smooth((item.regions.whole.fit.length - 100) / 15) * smooth((-h - 175) / 72)
+    const flare = smooth(((item.regions.whole.fit.length as number) - 100) / 15) * smooth((-h - 175) / 72)
     const press = bell((h - 105) / 76) * smooth((x - span + 40) / 33)
     const curl = bend?.amount || 0
     const radius = (163 + 56 * hip + 20 * flare - (17 + 9 * curl) * press) * ease

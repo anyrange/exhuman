@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {strToU8, zipSync} from 'fflate'
 import {N} from '../curves.ts'
 import {includeHairNotice} from '../export-terms.ts'
@@ -7,13 +6,21 @@ import {buildCards} from './cards.ts'
 import {gameCores, frameFringe, midCoverage} from './game-core.ts'
 import {gameRig, clipFor} from './game-rig.ts'
 import {gameGlb} from './game-glb.ts'
+import type {
+  BuiltCards,
+  ExportFibers,
+  ExportHairLook,
+  GameHairManifest,
+  GamePackageOptions,
+  LockBake,
+} from '../../types/B15.ts'
 export {staticMesh} from './game-glb.ts'
 
 const levels = [
   {name: 'near', minHeadPixels: 180, budget: 3000, size: 1024},
   {name: 'mid', minHeadPixels: 65, budget: 1500, size: 512},
   {name: 'crowd', minHeadPixels: 0, budget: 500, size: 0},
-]
+] as const
 
 const readme = `exhuman • Game hair
 ======================
@@ -62,7 +69,13 @@ Rebake when the fitted head, outfit, cut or motion changes.
 // Reserve a share of the strip budget for the long locks falling in
 // front of the shoulders. A small isolated fringe should not consume
 // the same budget as a whole curtain of hair behind the ears.
-function contours(fibers, bake, look, vertexBudget, size) {
+function contours(
+  fibers: ExportFibers,
+  bake: LockBake,
+  look: ExportHairLook,
+  vertexBudget: number,
+  size: number,
+): BuiltCards {
   const {centers} = bake.rig.frames
   const groups = bake.clusters.groups,
     locks = groups.map((group, id) => {
@@ -84,7 +97,7 @@ function contours(fibers, bake, look, vertexBudget, size) {
       return {id, score, section, fringe}
     })
   const limit = Math.floor(vertexBudget / 22)
-  const chosen = new Set()
+  const chosen = new Set<number>()
   for (let k = 0; k < 2; k++) {
     const pool = locks.filter(l => l.section === k).sort((a, b) => b.score - a.score)
     for (const {id} of pool.slice(0, Math.floor(limit * 0.2))) chosen.add(id)
@@ -95,7 +108,7 @@ function contours(fibers, bake, look, vertexBudget, size) {
   // Spread detail over both sides of the silhouette using weighted
   // farthest-point sampling in root, mid and tip positions.
   const distances = new Float32Array(locks.length).fill(0.025)
-  function update(id) {
+  function update(id: number): void {
     for (const a of remaining) {
       let sum = 0
       for (const station of [4, 13, 23]) {
@@ -134,7 +147,13 @@ function contours(fibers, bake, look, vertexBudget, size) {
 }
 
 // Use fixed entry names. Project titles are data, never paths.
-export async function gamePackage(bake, fibers, look, name, options = {}) {
+export async function gamePackage(
+  bake: LockBake,
+  fibers: ExportFibers,
+  look: ExportHairLook,
+  name: string,
+  options: GamePackageOptions = {},
+): Promise<Uint8Array> {
   const {target = 'mobile', progress = () => {}} = options
   if (!['mobile', 'portable', 'console'].includes(target)) throw Error('Invalid game export target.')
   const locks = bake.clusters.groups.length
@@ -146,7 +165,7 @@ export async function gamePackage(bake, fibers, look, name, options = {}) {
   )
     throw Error('Rebuild the locks for this hairstyle before exporting.')
   const clip = clipFor(locks, options)
-  const manifest = {
+  const manifest: GameHairManifest = {
     version: 1,
     name: String(name),
     units: 'metres',
@@ -167,7 +186,7 @@ export async function gamePackage(bake, fibers, look, name, options = {}) {
     source: {fibers: fibers.ids.length, locks},
     levels: [],
   }
-  const files = {'README.txt': strToU8(readme)}
+  const files: Record<string, Uint8Array> = {'README.txt': strToU8(readme)}
   includeHairNotice(files, look.groom, undefined, look.assetId)
   if (target !== 'mobile') {
     const {portraitGlb} = await import('./game-portrait.ts')
@@ -214,7 +233,7 @@ assets retain their own terms.
     const core = cores[id],
       vertexBudget = budget - core.lockIds.length
     const cards = size ? contours(fibers, bake, look, vertexBudget, size) : null
-    if (size > 512) frameFringe(cards, core)
+    if (size > 512) frameFringe(cards!, core)
     else if (cards) cards.strength = midCoverage(cards, core)
     const rig = size ? gameRig(bake, clip, id === 'near') : null
     const coreTextureSize = size ? size / 2 : 128,

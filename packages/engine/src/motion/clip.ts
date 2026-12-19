@@ -1,36 +1,36 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // Sample face curves and blend bone transforms in DNA axes.
 import {gunzipSync} from 'fflate'
 import {readRuntime} from '../epic/package-reader.ts'
 import epicTables from '../epic/tables.ts'
+import type {ClipChannelMeta, ClipMeta, PlayableClip} from '../types/B12.ts'
 const catalog = epicTables['motion/catalog.json']
 export const clips = catalog.clips
-export const labelOfClip = id => id
+export const labelOfClip = (id: string): string => id
 export const clipGroups = [['Built in', Object.keys(clips)]]
-const promises = new Map()
-const check = ok => {
+const promises = new Map<string, Promise<PlayableClip>>()
+const check = (ok: unknown): void => {
   if (!ok) throw Error('Damaged preview track. Refresh the editor to try again.')
 }
-function read(buffer, id) {
+function read(buffer: Uint8Array, id: string): PlayableClip {
   const raw = gunzipSync(buffer)
   const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength)
   check(view.getUint32(0, false) === 0x464d4f31)
   const len = view.getUint32(4, true)
-  const meta = JSON.parse(new TextDecoder().decode(raw.subarray(8, 8 + len)))
+  const meta: ClipMeta = JSON.parse(new TextDecoder().decode(raw.subarray(8, 8 + len)))
   check(meta.id === id)
   let offset = 8 + Math.ceil(len / 4) * 4
-  function floats(n) {
+  function floats(n: number): Float32Array {
     check(n >= 0 && n % 1 === 0 && offset + n * 4 <= raw.length)
     const a = new Float32Array(raw.buffer, raw.byteOffset + offset, n)
     offset += n * 4
     return a
   }
-  function channel(count, stride, ids, {fps, frames}) {
+  function channel(count: number, stride: number, ids: number[], {fps, frames}: ClipChannelMeta) {
     const initial = floats(count * stride)
     const width = ids.length * stride,
       keys = floats(width * frames)
     check(fps > 0 && frames > 0 && ids.every(x => Number.isInteger(x) && x >= 0 && x < count))
-    function sample(time, out) {
+    function sample(time: number, out: Float32Array): Float32Array {
       const t = Math.min(Math.max(time * fps, 0), frames - 1)
       const lo = Math.floor(t),
         hi = Math.min(lo + 1, frames - 1)
@@ -62,14 +62,14 @@ function read(buffer, id) {
   check(offset === raw.byteLength)
   // A sampler owns its temporary arrays. Multiple stages may share one
   // immutable clip, including a comparison or an offline export.
-  function sampler({independent = false} = {}) {
+  function sampler({independent = false}: {independent?: boolean} = {}) {
     const raw = new Float32Array(263),
       buffer = new Float32Array(count)
     const rotations = new Float32Array(342 * 4),
       translations = new Float32Array(342 * 3),
       scales = new Float32Array(342 * 3)
     const out = {raw, rotations, translations, scales}
-    return function sample(time) {
+    return function sample(time: number) {
       if (!Number.isFinite(time)) throw Error('Invalid animation time')
       // The scrub limit comes from the primary sequence. Its companion
       // sometimes ends a few keys earlier or later.
@@ -77,9 +77,9 @@ function read(buffer, id) {
       // own final frame. The paired player supplies the primary clip limit.
       time = Math.max(0, independent ? time : Math.min(time, clips[id].length))
       if (body) {
-        r(time, rotations)
-        t(time, translations)
-        s(time, scales)
+        r!(time, rotations)
+        t!(time, translations)
+        s!(time, scales)
       }
       curves(time, buffer)
       raw.fill(0)
@@ -89,14 +89,21 @@ function read(buffer, id) {
   }
   return {...clips[id], ...meta, sampler}
 }
-export async function readClip(id, bytes) {
+export async function readClip(id: string, bytes: ArrayBuffer | Uint8Array<ArrayBuffer>): Promise<PlayableClip> {
   if (!Object.hasOwn(clips, id)) throw Error('Unknown preview track')
   check(bytes.byteLength === clips[id].bytes)
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
   check(Array.from(hash, v => v.toString(16).padStart(2, '0')).join('') === clips[id].sha256)
-  return read(new Uint8Array(bytes.buffer ?? bytes, bytes.byteOffset || 0, bytes.byteLength), id)
+  return read(
+    new Uint8Array(
+      (bytes as Uint8Array<ArrayBuffer>).buffer ?? bytes,
+      (bytes as Uint8Array).byteOffset || 0,
+      bytes.byteLength,
+    ),
+    id,
+  )
 }
-export function loadClip(id) {
+export function loadClip(id: string): Promise<PlayableClip> {
   if (!Object.hasOwn(clips, id)) throw Error('Unknown preview track')
   if (!promises.has(id)) {
     const job = readRuntime('motion/' + id + '.fmo')
@@ -106,7 +113,7 @@ export function loadClip(id) {
         throw e
       })
     promises.set(id, job)
-    if (promises.size > 5) promises.delete(promises.keys().next().value)
+    if (promises.size > 5) promises.delete(promises.keys().next().value!)
   }
-  return promises.get(id)
+  return promises.get(id)!
 }

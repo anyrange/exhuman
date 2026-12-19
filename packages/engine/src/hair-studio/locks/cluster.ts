@@ -1,6 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import {N, stride} from '../curves.ts'
 import {simulate, dt} from '../dynamics.ts'
+import type {ClusterLocksResult, ClusterNode, ClusterTrackInput} from '../../types/B16.ts'
 
 // Geometry is in metres. Include the bends between root, middle and tip so
 // opposing phases of a ringlet do not collapse onto the same straight axis.
@@ -8,7 +8,12 @@ const spans = 12,
   coords = 3 * (spans + 1),
   shapeSize = coords + 9 + 3 + 15
 
-function describe({out, ids, holds, zones, cut, inner}, i, row, arc) {
+function describe(
+  {out, ids, holds, zones, cut, inner}: ClusterTrackInput,
+  i: number,
+  row: Float32Array,
+  arc: Float64Array,
+): number {
   const start = i * stride,
     id = ids[i],
     hold = holds[id]
@@ -59,7 +64,7 @@ function describe({out, ids, holds, zones, cut, inner}, i, row, arc) {
   return (((zones[id] * 3 + pin) * 3 + route) * 2 + (side < 0 ? 1 : 0)) * 3 + lane
 }
 
-function dist(a, b) {
+function dist(a: ArrayLike<number>, b: ArrayLike<number>): number {
   let r = 0
   for (let j = 0; j < a.length; j++) {
     const d = a[j] - b[j]
@@ -71,7 +76,7 @@ function dist(a, b) {
 // This is the actual member nearest the centroid, not an averaged curve.
 // Prioritize total error plus a worst-case term so outlying wisps can
 // retain their own shape even when they only contain a handful of hairs.
-function analyse(rows, members, seam) {
+function analyse(rows: ArrayLike<number>[], members: number[], seam: number): ClusterNode {
   const mean = new Float64Array(rows[members[0]].length)
   for (const i of members) {
     const row = rows[i]
@@ -81,8 +86,8 @@ function analyse(rows, members, seam) {
   let near = Infinity,
     far = -1,
     error = 0,
-    rep,
-    pole
+    rep!: number,
+    pole!: number
   for (const i of members) {
     const d = dist(rows[i], mean)
     if (d < near) {
@@ -101,11 +106,11 @@ function analyse(rows, members, seam) {
 // Bisect along a farthest-point direction, then refine with a local
 // two-means step. Source IDs are soft hints worth ~3 mm RMS of separation.
 // They can never override a hard seam or glue very distant fibers together.
-function split(rows, node, hints) {
-  let left,
-    right,
-    a = rows[node.pole],
-    b = node.mean
+function split(rows: ArrayLike<number>[], node: ClusterNode, hints?: Int32Array | null): [ClusterNode, ClusterNode] {
+  let left: ClusterNode | undefined,
+    right: ClusterNode | undefined,
+    a: ArrayLike<number> = rows[node.pole],
+    b: ArrayLike<number> = node.mean
   const normal = new Float64Array(a.length)
   for (let pass = 0; pass < 2; pass++) {
     let threshold = 0
@@ -113,8 +118,8 @@ function split(rows, node, hints) {
       normal[j] = a[j] - b[j]
       threshold += normal[j] * (pass === 0 ? b[j] : (a[j] + b[j]) * 0.5)
     }
-    const l = [],
-      r = []
+    const l: number[] = [],
+      r: number[] = []
     const ha = hints?.[left?.rep ?? node.pole]
     const hb = hints?.[right?.rep ?? node.rep]
     for (const i of node.members) {
@@ -122,7 +127,7 @@ function split(rows, node, hints) {
       const row = rows[i]
       for (let j = 0; j < row.length; j++) projection += row[j] * normal[j]
       const hint = hints?.[i]
-      if (hint >= 0 && ha !== hb) {
+      if (hint! >= 0 && ha !== hb) {
         if (hint === ha) projection += 0.0001
         if (hint === hb) projection -= 0.0001
       }
@@ -142,21 +147,26 @@ function split(rows, node, hints) {
     a = left.mean
     b = right.mean
   }
-  return [left, right]
+  return [left!, right!]
 }
 
 // The first split in a tree can separate two nearly identical hairs. Let
 // each fiber switch to a closer representative across those early cuts.
 // Triangle inequality prunes a short candidate list. Representatives keep
 // themselves, guaranteeing every output group remains nonempty.
-function refine(nodes, rows, keys, hints) {
+function refine(
+  nodes: ClusterNode[],
+  rows: ArrayLike<number>[],
+  keys?: ArrayLike<number>,
+  hints?: Int32Array | null,
+): void {
   const n = nodes.length,
-    next = nodes.map(() => [])
+    next: number[][] = nodes.map(() => [])
   const pairs = new Float32Array(n * n)
   for (let i = 0; i < n; i++) {
     const a = nodes[i],
       p = rows[a.rep],
-      near = []
+      near: number[] = []
     for (let j = 0; j < n; j++) {
       const b = nodes[j]
       if (i === j || a.seam !== b.seam) continue
@@ -170,12 +180,12 @@ function refine(nodes, rows, keys, hints) {
       if (id !== a.rep) {
         const hint = hints?.[id],
           v = rows[id]
-        let score = dist(v, p) + (hint >= 0 && hints[a.rep] !== hint ? 0.0002 : 0)
+        let score = dist(v, p) + (hint! >= 0 && hints![a.rep] !== hint ? 0.0002 : 0)
         const limit = 4 * score
         for (const j of near) {
           if (pairs[i * n + j] > limit) break
           const r = nodes[j].rep
-          const error = dist(v, rows[r]) + (hint >= 0 && hints[r] !== hint ? 0.0002 : 0)
+          const error = dist(v, rows[r]) + (hint! >= 0 && hints![r] !== hint ? 0.0002 : 0)
           if (error < score) {
             best = j
             score = error
@@ -191,7 +201,13 @@ function refine(nodes, rows, keys, hints) {
   }
 }
 
-function partition(rows, seams, target, hints, keys) {
+function partition(
+  rows: ArrayLike<number>[],
+  seams: Map<number, number[]>,
+  target: number,
+  hints?: Int32Array | null,
+  keys?: ArrayLike<number>,
+): ClusterNode[] {
   const nodes = Array.from(seams, ([seam, members]) => analyse(rows, members, seam))
   while (nodes.length < target) {
     let best = 0
@@ -208,7 +224,11 @@ function partition(rows, seams, target, hints, keys) {
 // Give each representative a separate strand in a collision-free probe
 // scene. No follower links are used. Compare the relative motion of the
 // shaft and tip through yaw, nod, braking and wind, in addition to shape.
-function motionFeatures({out, ids, holds}, nodes, rows) {
+function motionFeatures(
+  {out, ids, holds}: ClusterTrackInput,
+  nodes: ClusterNode[],
+  rows: Float32Array[],
+): Float32Array[] {
   const count = nodes.length,
     rest = new Float32Array(count * stride)
   const pins = new Float32Array(count)
@@ -220,7 +240,15 @@ function motionFeatures({out, ids, holds}, nodes, rows) {
     return row
   })
   const options = {stiffness: 53, damping: 16, wind: 0}
-  const solver = simulate({out: rest, holds: pins}, options)
+  const solver = (
+    simulate as unknown as (
+      styled: {out: Float32Array; holds: Float32Array},
+      opts: {stiffness: number; damping: number; wind: number},
+    ) => {
+      step(t: number, shake: number, inertia: number[], pulse: {x: number; y: number; z: number}): void
+      delta: Float32Array
+    }
+  )({out: rest, holds: pins}, options)
   const pulses = [
     {x: 0, y: 60, z: 0},
     {x: 60, y: 0, z: 0},
@@ -244,14 +272,14 @@ function motionFeatures({out, ids, holds}, nodes, rows) {
   return features
 }
 
-function append(map, key, value) {
+function append<K, V>(map: Map<K, V[]>, key: K, value: V): void {
   if (!map.has(key)) map.set(key, [])
-  map.get(key).push(value)
+  map.get(key)!.push(value)
 }
 
 // Reuse whole-curve geometry and seam constraints for editable guides.
 // At import there is no motion hierarchy yet, only root-to-tip paths.
-export function groupTracks(input, target) {
+export function groupTracks(input: ClusterTrackInput, target: number): {nodes: ClusterNode[]; rows: Float32Array[]} {
   const {out, ids, holds, zones, keys, sourceLocks, inner} = input
   const n = ids.length
   if (
@@ -264,8 +292,8 @@ export function groupTracks(input, target) {
     throw Error('Invalid lock inputs')
   const order = Array.from({length: n}, (_, i) => i).sort((a, b) => keys[a] - keys[b] || a - b)
   const data = new Float32Array(n * shapeSize),
-    rows = new Array(n)
-  const seams = new Map(),
+    rows: Float32Array[] = new Array(n)
+  const seams = new Map<number, number[]>(),
     arc = new Float64Array(N)
   for (const i of order) {
     const id = ids[i]
@@ -283,17 +311,17 @@ export function groupTracks(input, target) {
 // index input fibers. parentRepresentatives index fine locks. Four sections,
 // three pin bands, three routes, two sides and three braid lanes cap hard
 // seams at 216 so even the coarse solve can always respect them.
-export function clusterLocks(input) {
+export function clusterLocks(input: ClusterTrackInput): ClusterLocksResult {
   const {keys, ids} = input
   const {nodes: fine, rows} = groupTracks(input, Math.min(960, Math.round(4 * Math.sqrt(ids.length))))
   fine.sort((a, b) => keys[a.members[0]] - keys[b.members[0]])
   const representatives = Uint16Array.from(fine, node => node.rep)
   const groups = fine.map(node => node.members)
   const parent = new Uint16Array(fine.length),
-    candidates = new Map()
+    candidates = new Map<number, number[]>()
   fine.forEach(({seam}, i) => append(candidates, seam, i))
   const target = Math.min(240, Math.ceil(fine.length * 0.275))
-  const parents =
+  const parents: {members: number[]; rep: number}[] =
     candidates.size === fine.length
       ? Array.from(candidates, ([, members]) => ({members, rep: members[0]}))
       : partition(motionFeatures(input, fine, rows), candidates, target)

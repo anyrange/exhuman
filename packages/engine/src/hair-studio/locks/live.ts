@@ -1,7 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import {Matrix4, Quaternion, Vector3} from 'three'
 import {scalpOrigin} from '../scalp-field.ts'
 import {createLockSolver, lockDt} from './motion.ts'
+import type {ContactField} from '../../types/B14.ts'
+import type {LockRig} from '../../types/B15.ts'
+import type {LockContactSurface, LockMotionSettings, LockSolver, LockSolverOptions} from '../../types/B16.ts'
 
 const rate = 1 / lockDt
 const maxSteps = 4
@@ -11,11 +13,19 @@ const stillDistance2 = 0.00006 ** 2
 // Ordinary playback has no precomputed keys. Resample the moving scalp at
 // 60 Hz before taking derivatives, including on displays faster than 60 Hz.
 // The field has its own (lower) update rate and stays valid until replaced.
-export function createLiveLocks(rig, settings, options = {}) {
+export function createLiveLocks(
+  rig: LockRig,
+  settings: LockMotionSettings,
+  options: LockSolverOptions = {},
+): {
+  solver: LockSolver
+  update: (matrix: Matrix4, time: number, field?: LockContactSurface | ContactField | null) => Float32Array
+  reset: () => void
+} {
   const solver = createLockSolver(rig, settings, options)
   const rest = solver.snapshot()
   const rotation = new Matrix4(),
-    pivot = new Vector3(...scalpOrigin)
+    pivot = new Vector3(...(scalpOrigin as [number, number, number]))
   const from = new Vector3(),
     to = new Vector3(),
     sample = new Vector3(),
@@ -32,12 +42,12 @@ export function createLiveLocks(rig, settings, options = {}) {
   const force = new Vector3(),
     angular = new Vector3(),
     acceleration = new Float32Array(3)
-  let last,
-    lastField,
+  let last: number | undefined,
+    lastField: number | undefined,
     carry = 0,
     contact = options.contact
 
-  function reset() {
+  function reset(): void {
     solver.restore(rest)
     last = lastField = undefined
     carry = 0
@@ -45,7 +55,7 @@ export function createLiveLocks(rig, settings, options = {}) {
     spin.set(0, 0, 0)
   }
 
-  function step(time, scale) {
+  function step(time: number, scale: number): void {
     // Ignore fit noise relative to the last accepted pose. Tiny real motion
     // still accumulates. Filter velocity to damp alternating duplicate clip
     // samples, then differentiate in world space before going head-local.
@@ -78,11 +88,11 @@ export function createLiveLocks(rig, settings, options = {}) {
     solver.step(time, 0, acceleration, angular)
   }
 
-  function update(matrix, time, field) {
+  function update(matrix: Matrix4, time: number, field?: LockContactSurface | ContactField | null): Float32Array {
     to.copy(pivot).applyMatrix4(matrix)
     qb.setFromRotationMatrix(rotation.extractRotation(matrix)).normalize()
     if (!Number.isFinite(time + to.x + to.y + to.z + qb.w)) return solver.delta
-    const elapsed = time - last
+    const elapsed = time - last!
     // A seek, a tab suspension or a discontinuous cut is not an impulse.
     if (
       last !== undefined &&
@@ -93,7 +103,7 @@ export function createLiveLocks(rig, settings, options = {}) {
     )
       reset()
     if (field !== undefined && (field !== contact || lastField === undefined)) {
-      const dt = time - lastField
+      const dt = time - lastField!
       solver.setContact(field, dt > 0 && dt <= 0.25 ? Math.max(1, Math.round(dt * rate)) : 0)
       contact = field
       lastField = time
