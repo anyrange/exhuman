@@ -1,11 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
+import type {DensityVolume} from '../types/B13.ts'
 // The rest field is shared by the strand material and the skin/cloth shadow
 // receivers. Keep optical mass in R. G records accumulated sky depth before
 // the artist's strength adjustment. BA tilt the soft light at lock edges.
-export function bakeStrandLight({data, w, h, l, ox, oy, oz, scale}) {
+export function bakeStrandLight({data, w, h, l, ox, oy, oz, scale}: DensityVolume): Uint8Array {
   const bytes = new Uint8Array(data.length * 4)
   const plane = w * h
-  function sample(x, y, z) {
+  function sample(x: number, y: number, z: number): number {
     if (x <= 0 || y <= 0 || z <= 0 || x >= w - 1 || y >= h - 1 || z >= l - 1) return 0
     const i = (x | 0) + w * (y | 0) + plane * (z | 0)
     const u = x - (x | 0),

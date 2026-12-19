@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 // Each instance is a two-triangle strip. The address uses 19 knot bits
 // and 10 phase/length bits. Bit 30 selects a view-independent 3D bend.
 export const portraitBudget = 149000,
@@ -6,13 +5,13 @@ export const portraitBudget = 149000,
 export const spatialBend = 1 << 30,
   groups = 256
 export const pixelsPerMetre = 1750
-export const firstFiber = group => (group * 97) % groups
+export const firstFiber = (group: number): number => (group * 97) % groups
 
 // Switching whole fibers keeps cut boundaries connected. Both plans
 // partition the same fibers into the same groups. Start at the largest
 // cumulative increase so that no partial swap draws more than the larger
 // endpoint, even when the two views have disjoint visible sections.
-export function swapOrigin(a, b) {
+export function swapOrigin(a: ArrayLike<number>, b: ArrayLike<number>): number {
   let first = 0,
     peak = 0
   for (let i = 1; i < groups; i++) {
@@ -27,13 +26,13 @@ export function swapOrigin(a, b) {
 
 // The packed arch coefficients always use the original reference units.
 // Projected size changes the visibility grid and span quota, never the codec.
-export function strandScale(density) {
+export function strandScale(density: number): number {
   return Math.max(0.28, Math.min(2.4, density / pixelsPerMetre))
 }
-export function spanBudget(scale, moving) {
+export function spanBudget(scale: number, moving: boolean): number {
   const base = moving ? movingBudget : portraitBudget
   return Math.min(movingBudget, Math.round(base * Math.pow(scale, 0.58)))
 }
-export function sameScale(a, b) {
+export function sameScale(a: number, b: number): boolean {
   return Math.max(a, b) <= 1.18 * Math.min(a, b)
 }

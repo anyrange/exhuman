@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {alignFlow} from './line-field.ts'
 import * as T from 'three'
 import {cascade} from './cascade.ts'
@@ -6,12 +5,22 @@ import {random, smooth} from '../portrait/surface.ts'
 import {hairline} from '../portrait/scalp.ts'
 import {epicGroom, epicSettings, isEpicGroom} from './epic-grooms.ts'
 import {refinementRows, validRefinement, refineFollowers} from './lock-refine.ts'
+import type {
+  BrushEdit,
+  EditHitValue,
+  FillLayer,
+  GroomSource,
+  HairFibers,
+  HairGroom,
+  RawGroom,
+  StyledGuides,
+} from '../types/B13.ts'
 
 export const N = 24,
   stride = N * 3,
   guides = 480
 // Scalp solves store the surface first and the residual fill last.
-export const surfaceCount = count => Math.floor(count * 0.65)
+export const surfaceCount = (count: number): number => Math.floor(count * 0.65)
 export const cuts = {
   silk: 'Silk',
   bob: 'Bob',
@@ -21,10 +30,10 @@ export const cuts = {
   braid: 'Braid',
   cascade: 'Cascade',
 }
-export const knownCut = cut => Object.hasOwn(cuts, cut) || isEpicGroom(cut) || cut === 'custom'
+export const knownCut = (cut: string): boolean => Object.hasOwn(cuts, cut) || isEpicGroom(cut) || cut === 'custom'
 export const regions = ['All', 'Fringe', 'Sides', 'Back']
 const {sin, cos, PI, abs, max, min} = Math
-export function settings(cut = 'waves') {
+export function settings(cut = 'waves'): HairGroom {
   return {
     cut,
     coverage: 100,
@@ -47,10 +56,10 @@ export function settings(cut = 'waves') {
     hold: cut === 'cascade' ? 41 : cut === 'braid' ? 60 : cut === 'tail' ? 55 : 20,
     edits: [],
     zones: {},
-    ...epicSettings(cut),
+    ...(epicSettings(cut) as Partial<HairGroom> | undefined),
   }
 }
-export const validLockGroupName = name =>
+export const validLockGroupName = (name: unknown): name is string =>
   typeof name === 'string' &&
   name.length > 0 &&
   name.length <= 64 &&
@@ -58,12 +67,19 @@ export const validLockGroupName = name =>
   !/[\x00-\x1f\x7f]/.test(name)
 
 // Check archives and saved projects before allocating buffers or replacing a working style.
-export function validateGroom(g, hasWig) {
-  const check = ok => {
+// any: unvalidated groom JSON (saved projects, archives); every field is checked before use
+export function validateGroom(g: any, hasWig: boolean): void {
+  const check = (ok: unknown) => {
     if (!ok) throw Error('Invalid hairstyle data. Open a complete .hair style or bundled project.')
   }
-  const num = (v, a, b) => Number.isFinite(v) && v >= a && v <= b
-  const limits = {length: [35, 160], curl: [0, 100], part: [-100, 100], volume: [-30, 100], hold: [0, 98]}
+  const num = (v: number, a: number, b: number) => Number.isFinite(v) && v >= a && v <= b
+  const limits: Record<string, [number, number]> = {
+    length: [35, 160],
+    curl: [0, 100],
+    part: [-100, 100],
+    volume: [-30, 100],
+    hold: [0, 98],
+  }
   check(g && typeof g.cut === 'string' && knownCut(g.cut))
   check(g.strandOnly === undefined || typeof g.strandOnly === 'boolean')
   if (g.strandOnly) check(g.cut === 'custom' && g.pending === false)
@@ -91,7 +107,8 @@ export function validateGroom(g, hasWig) {
   check(g.zones && typeof g.zones === 'object' && !Array.isArray(g.zones))
   for (const [k, zone] of Object.entries(g.zones)) {
     check(['1', '2', '3'].includes(k) && zone && typeof zone === 'object')
-    for (const [field, v] of Object.entries(zone)) check(Object.hasOwn(limits, field) && num(v, ...limits[field]))
+    for (const [field, v] of Object.entries(zone as Record<string, number>))
+      check(Object.hasOwn(limits, field) && num(v, ...limits[field]))
   }
   check(g.coverage === undefined || num(g.coverage, 0, 150))
   // exhuman: the taper (taperCut below).
@@ -176,7 +193,7 @@ export function validateGroom(g, hasWig) {
     check(
       e && ['Comb', 'Grab', 'Cut', 'Grow', 'Smooth', 'Puff', 'Pin', 'Tint', 'Untint'].includes(e.op) && num(e.t, 0, 1),
     )
-    check(Array.isArray(e.delta) && e.delta.length === 3 && e.delta.every(x => num(x, -0.19, 0.19)))
+    check(Array.isArray(e.delta) && e.delta.length === 3 && e.delta.every((x: number) => num(x, -0.19, 0.19)))
     check(Array.isArray(e.hits) && e.hits.length <= guides)
     for (const h of e.hits)
       check(Array.isArray(h) && Number.isInteger(h[0]) && num(h[0], 0, guides - 1) && num(h[1], 0, 1))
@@ -191,40 +208,42 @@ export function validateGroom(g, hasWig) {
     check(Number.isInteger(g.fit.parting) && num(g.fit.parting, 0, 4))
   } else check(!g.pending)
 }
-export function region(x, z) {
+export function region(x: number, z: number): 1 | 2 | 3 {
   return z > 0.048 ? 1 : abs(x) > 0.05 && z > -0.052 ? 2 : 3
 }
 // exhuman: zone values fade across a band around the region borders. Switching them per strand
 // left a hard seam (a bald notch above the ears with a short or tight sides zone).
 const zoneBand = 0.012
-export function zoneWeights(x, z) {
+export function zoneWeights(x: number, z: number): Record<string, number> {
   const fringe = smooth(0.048 - zoneBand, 0.048 + zoneBand, z)
   const sides =
     (1 - fringe) * smooth(0.05 - zoneBand, 0.05 + zoneBand, abs(x)) * smooth(-0.052 - zoneBand, -0.052 + zoneBand, z)
   return {1: fringe, 2: sides, 3: 1 - fringe - sides}
 }
-export function zoneOptions(s, x, z) {
+export function zoneOptions(s: HairGroom, x: number, z: number): HairGroom {
   const own = s.zones
   if (!own || !Object.keys(own).length) return s
   const weights = zoneWeights(x, z),
     opts = {...s}
   for (const [zone, values] of Object.entries(own))
     for (const [k, v] of Object.entries(values ?? {}))
-      if (weights[zone] && Number.isFinite(v) && Number.isFinite(s[k])) opts[k] += weights[zone] * (v - s[k])
+      if (weights[zone] && Number.isFinite(v) && Number.isFinite(s[k]))
+        (opts[k] as number) += weights[zone] * (v! - (s[k] as number))
   return opts
 }
 // exhuman: negative volume tightens a strand toward the head, never through it. The scalp is
 // approximated by the head ellipsoid scaled through the strand's own root; a point keeps at least
 // scalpGap above it, so a short, tight zone lies flat instead of sinking under the skin.
 const scalpGap = 0.003
-export const headRadius = (x, y, z) => Math.hypot(x / 0.09, (y - 1.61) / 0.121, (z - 0.01) / 0.109)
-export function inwardRoom(root, x, y, z) {
+export const headRadius = (x: number, y: number, z: number): number =>
+  Math.hypot(x / 0.09, (y - 1.61) / 0.121, (z - 0.01) / 0.109)
+export function inwardRoom(root: number, x: number, y: number, z: number): number {
   return max(0, (headRadius(x, y, z) - root) * 0.1 - scalpGap)
 }
 // exhuman: taper (0..100) shortens the strands rooted low on the head, at the nape and above
 // the ears, toward a clipper fade. The crown and the fringe keep their length. Returns the share
 // of the strand to cut at a root (x, y, z), 0..0.85. Cut strands also lose their curl and lift.
-export function taperCut(taper, x, y, z) {
+export function taperCut(taper: number | undefined, x: number, y: number, z: number): number {
   if (!taper) return 0
   const low = 1 - smooth(-0.05, 0.065, y - 1.61)
   const front = smooth(0.035, 0.08, z)
@@ -236,13 +255,19 @@ export function taperCut(taper, x, y, z) {
 // Follow great circles on the scalp ellipsoid with a small lateral correction
 // to even out the fan. Keep the original arc-length parameterization so guide
 // IDs, root bindings and every point below the tie stay identical.
-function gatherOverCrown(src, start, curve, depth, azimuth) {
+function gatherOverCrown(
+  src: Float32Array,
+  start: number,
+  curve: T.CatmullRomCurve3,
+  depth: number,
+  azimuth: number,
+): void {
   // Control point 6 is the last scalp point before the tie at point 7.
   const end = 6 / (curve.points.length - 1)
   const arc = curve.getLengths(),
     t = end * (arc.length - 1),
     k = Math.floor(t)
-  const count = ((N - 1) * (arc[k] + (arc[k + 1] - arc[k]) * (t - k))) / arc.at(-1)
+  const count = ((N - 1) * (arc[k] + (arc[k + 1] - arc[k]) * (t - k))) / arc.at(-1)!
   const root = curve.points[0]
   const x = root.x / 0.084,
     y = (root.y - 1.61) / 0.111,
@@ -271,7 +296,7 @@ function gatherOverCrown(src, start, curve, depth, azimuth) {
 
 // Sweep from an off-center sagittal part over the crown, then fall toward the shoulders.
 // A guide is a bundle. Children have deterministic individual offsets along its length.
-export function preset(cut) {
+export function preset(cut: string): GroomSource {
   if (isEpicGroom(cut)) return epicGroom(cut)
   if (cut === 'cascade') return cascade(guides, N)
   const src = new Float32Array(guides * stride),
@@ -358,8 +383,8 @@ export function preset(cut) {
 }
 
 // Preserve the same source curve for geometry and any per-curve metadata.
-const sourceIndex = (i, total, count) => Math.floor((i * total) / count)
-export function resample(positions, offsets, count) {
+const sourceIndex = (i: number, total: number, count: number): number => Math.floor((i * total) / count)
+export function resample(positions: ArrayLike<number>, offsets: ArrayLike<number>, count: number): Float32Array {
   const result = new Float32Array(count * stride)
   for (let i = 0; i < count; i++) {
     const k = sourceIndex(i, offsets.length - 1, count),
@@ -397,10 +422,10 @@ export function resample(positions, offsets, count) {
 
 // Optional for long cuts. Short traces can end on a seam in the proxy.
 // Follow a neighboring longer curve and retain a small independent spread.
-export function smoothLongLocks(paths) {
+export function smoothLongLocks(paths: Float32Array): void {
   const rng = random(971),
-    usable = [],
-    renew = []
+    usable: number[] = [],
+    renew: number[] = []
   for (let i = 0; i < paths.length; i += stride) {
     const tip = i + stride - 3
     if (paths[tip + 1] < 1.405) usable.push(i)
@@ -409,7 +434,7 @@ export function smoothLongLocks(paths) {
   if (usable.length < (paths.length / stride) * 0.14) return
   for (const i of renew) {
     let best = Infinity,
-      donor
+      donor!: number
     for (let j = 0; j < 128; j++) {
       const k = usable[Math.floor(rng() * usable.length)]
       const score = (paths[i] - paths[k]) ** 2 + (paths[i + 1] - paths[k + 1]) ** 2 + (paths[i + 2] - paths[k + 2]) ** 2
@@ -459,9 +484,9 @@ export function smoothLongLocks(paths) {
 
 // Repair short seam traces in continuous parted cuts. Sample the nearby
 // longer paths on the same side, leaving the attachment of each hair fixed.
-export function combCrown(paths, bangs = false) {
+export function combCrown(paths: Float32Array, bangs = false): void {
   const rng = random(1281),
-    usable = []
+    usable: number[] = []
   for (let p = 0; p < paths.length; p += stride) {
     if (paths[p + stride - 2] < 1.61) usable.push(p)
   }
@@ -471,7 +496,7 @@ export function combCrown(paths, bangs = false) {
     const sweep = !bangs && paths[tip + 2] > 0.077 && paths[tip + 1] > 1.622 && abs(paths[tip]) < 0.052
     if (!sweep && (paths[tip + 1] < 1.67 || paths[p + 1] < 1.68)) continue
     let best = 0.054 ** 2,
-      donor
+      donor: number | undefined
     for (let j = 0; j < 160; j++) {
       const q = usable[Math.floor(rng() * usable.length)]
       if (paths[p] * paths[q + 15] < 0) continue
@@ -574,7 +599,11 @@ export function combCrown(paths, bangs = false) {
 
 // AnyHair lock labels can be negative, sparse, or shared by multiple guides.
 // Only links[] addresses the editable guide array.
-export function hasLockIds({guideLockId, renderLockId}, guideCount, renderCount) {
+export function hasLockIds(
+  {guideLockId, renderLockId}: Pick<RawGroom, 'guideLockId' | 'renderLockId'>,
+  guideCount: number,
+  renderCount: number,
+): boolean {
   if (guideLockId === undefined && renderLockId === undefined) return false
   if (
     !(guideLockId instanceof Int32Array) ||
@@ -588,11 +617,11 @@ export function hasLockIds({guideLockId, renderLockId}, guideCount, renderCount)
   return true
 }
 
-function sampleLockIds(ids, count) {
+function sampleLockIds(ids: Int32Array, count: number): Int32Array {
   return Int32Array.from({length: count}, (_, i) => ids[sourceIndex(i, ids.length, count)])
 }
 
-export function sampleFibers(groom) {
+export function sampleFibers(groom: RawGroom): {fibers: Float32Array; renderLockId: Int32Array | undefined} {
   if (!groom.renderCount || !groom.guideCount)
     throw Error('No strands found. Check orientation and remove all non-hair geometry.')
   if (groom.guideOffsets.length !== groom.guideCount + 1 || groom.renderOffsets.length !== groom.renderCount + 1)
@@ -600,10 +629,13 @@ export function sampleFibers(groom) {
   const locked = hasLockIds(groom, groom.guideCount, groom.renderCount)
   const m = min(20000, groom.renderCount)
   const fibers = resample(groom.renderPositions, groom.renderOffsets, m)
-  return {fibers, renderLockId: locked ? sampleLockIds(groom.renderLockId, m) : undefined}
+  return {fibers, renderLockId: locked ? sampleLockIds(groom.renderLockId!, m) : undefined}
 }
 
-export function compressSolve(groom, {longLocks = false, comb = false, bangs = false} = {}) {
+export function compressSolve(
+  groom: RawGroom,
+  {longLocks = false, comb = false, bangs = false}: {longLocks?: boolean; comb?: boolean; bangs?: boolean} = {},
+): GroomSource & {src: Float32Array; fibers: Float32Array; links: Uint16Array} {
   const {fibers, renderLockId} = sampleFibers(groom)
   const n = min(guides, groom.guideCount)
   const src = resample(groom.guidePositions, groom.guideOffsets, n)
@@ -611,15 +643,19 @@ export function compressSolve(groom, {longLocks = false, comb = false, bangs = f
     if (longLocks) smoothLongLocks(paths)
     if (comb) combCrown(paths, bangs)
   }
-  const result = {src, fibers, links: linkFibers(src, fibers)}
+  const result: GroomSource & {src: Float32Array; fibers: Float32Array; links: Uint16Array} = {
+    src,
+    fibers,
+    links: linkFibers(src, fibers),
+  }
   if (renderLockId) {
-    result.guideLockId = sampleLockIds(groom.guideLockId, n)
+    result.guideLockId = sampleLockIds(groom.guideLockId!, n)
     result.renderLockId = renderLockId
   }
   return result
 }
 
-export function linkFibers(src, fibers) {
+export function linkFibers(src: Float32Array, fibers: Float32Array): Uint16Array {
   const n = src.length / stride
   const links = new Uint16Array(fibers.length / stride)
   for (let i = 0; i < links.length; i++) {
@@ -643,28 +679,28 @@ export function linkFibers(src, fibers) {
 // Reuse guide IDs for colour. The mask survives density changes and follows
 // every follower of a lock in poses, offline exports and motion playback.
 export const defaultAccent = '#bc6746'
-export function accentMask(s) {
+export function accentMask(s: HairGroom): Float32Array {
   const weights = new Float32Array(guides)
   for (const edit of s.edits || []) {
     if (edit.op !== 'Tint' && edit.op !== 'Untint') continue
     const goal = edit.op === 'Tint' ? 1 : 0
-    for (const [id, w] of edit.hits) weights[id] += (goal - weights[id]) * w
+    for (const [id, w] of (edit as BrushEdit).hits) weights[id] += (goal - weights[id]) * w
   }
   return weights
 }
 
-export function style(base, s, roots) {
+export function style(base: GroomSource, s: HairGroom, roots: ArrayLike<number>): Required<StyledGuides> {
   const {src} = base,
     out = new Float32Array(src.length),
     rng = random(3814)
   const holds = new Float32Array(src.length / stride),
     zones = new Uint8Array(holds.length)
-  const edits = new Map()
-  for (const e of s.edits || [])
+  const edits = new Map<number, [BrushEdit, EditHitValue][]>()
+  for (const e of (s.edits || []) as BrushEdit[])
     if (e.op !== 'Scissors' && e.op !== 'Tint' && e.op !== 'Untint' && e.op !== 'Refine')
       for (const [i, f] of e.hits) {
         if (!edits.has(i)) edits.set(i, [])
-        edits.get(i).push([e, f])
+        edits.get(i)!.push([e, f])
       }
   for (let i = 0; i < holds.length; i++) {
     const p = i * stride,
@@ -738,8 +774,8 @@ export function style(base, s, roots) {
 }
 
 // The same generator feeds the viewport, card bake and Alembic.
-export function children(base, styled, s, count = s.density) {
-  const {src, fibers, links} = base,
+export function children(base: GroomSource, styled: StyledGuides, s: HairGroom, count = s.density): HairFibers {
+  const {src, fibers, links} = base as GroomSource & {links: Uint16Array},
     n = src.length / stride
   const authored = base.strandOnly || isEpicGroom(base.cut)
   const follow = !authored && fibers && s.fit?.follow,
@@ -747,7 +783,7 @@ export function children(base, styled, s, count = s.density) {
   const layer = follow ? fillLayer(fibers, !!base.widths) : null
   const paths = layer?.out ?? fibers
   const widths = (layer || authored) && base.widths ? new Uint8Array(count * N) : undefined
-  let inner = layer || widths ? new Uint8Array(count) : null
+  let inner: Uint8Array | null = layer || widths ? new Uint8Array(count) : null
   const variation = combed ? 0.004 : base.cut === 'cascade' ? 0.018 : 0.038
   const rng = random(746),
     out = new Float32Array(count * stride),
@@ -758,16 +794,16 @@ export function children(base, styled, s, count = s.density) {
     const id = fibers ? Math.floor((i * links.length) / count) : 0
     const g = (ids[i] = fibers ? links[id] : base.cut === 'cascade' ? Math.floor((i * n) / count) : i % n)
     const p = g * stride,
-      narrow = g >= base.wispStart
-    let phase,
-      fly,
+      narrow = g >= base.wispStart!
+    let phase: number,
+      fly: number,
       a = 0,
       b = 0,
       drop = 0
     if (authored) {
       // Preserve the authored part, length and taper. User edits still move
       // all followers of the selected guide.
-      if (widths) widths.set(base.widths.subarray(id * N, id * N + N), i * N)
+      if (widths) widths.set(base.widths!.subarray(id * N, id * N + N), i * N)
       // Keep phase and shade attached to the same strand at lower density.
       if (base.strandOnly)
         for (; nextId < id; nextId++) {
@@ -782,8 +818,8 @@ export function children(base, styled, s, count = s.density) {
       phase = layer.phase[id]
       fly = layer.fly[id]
       shade[i] = layer.shade[id]
-      inner[i] = layer.inner[id]
-      if (widths) widths.set(base.widths.subarray(id * N, id * N + N), i * N)
+      inner![i] = layer.inner[id]
+      if (widths) widths.set(base.widths!.subarray(id * N, id * N + N), i * N)
     } else {
       const rad = rng() ** 0.55,
         theta = rng() * 6.283
@@ -806,7 +842,7 @@ export function children(base, styled, s, count = s.density) {
       for (let d = 0; d < 3; d++) {
         let v = styled.out[l + d]
         if (fibers) {
-          const original = paths[id * stride + j * 3 + d],
+          const original = paths![id * stride + j * 3 + d],
             off = original - src[l + d]
           const snap = (base.fiberRoots?.[id * 3 + d] ?? fibers[id * stride + d]) - fibers[id * stride + d]
           const guideSnap = styled.out[p + d] - src[p + d]
@@ -837,7 +873,7 @@ export function children(base, styled, s, count = s.density) {
 // Fan a subset of followers across the lock, keeping the outer detail.
 // Work in the local tangent plane so the fill follows the hair around the
 // skull, then rides the same guide as the lock when it moves.
-function spreadUndercoat(out, follow) {
+function spreadUndercoat(out: Float32Array, follow: boolean): Uint8Array {
   const rng = random(709),
     copy = new Float32Array(stride),
     inner = new Uint8Array(out.length / stride)
@@ -888,17 +924,17 @@ function spreadUndercoat(out, follow) {
         smooth(0, 0.045, (arc + reach) / 2) * taper * (1 - 0.55 * smooth(0.064, 0.104, z)) * (0.16 + 0.84 * scalp)
       const spread = offset * weight,
         pull = 0.36 * weight * scalp * min(0.15, max(0, 1 - 1.025 / radius))
-      shift[k] = u * spread - x * pull
-      shift[k + 1] = v * spread - y * pull
-      shift[k + 2] = w * spread - z * pull
+      shift![k] = u * spread - x * pull
+      shift![k + 1] = v * spread - y * pull
+      shift![k + 2] = w * spread - z * pull
       peak = max(peak, weight)
     }
     if (follow) {
       if (peak < 0.06) continue
       // Smooth only the offsets, in both directions, with fixed ends.
-      for (let j = 3; j < stride - 3; j++) shift[j] = 0.68 * shift[j] + 0.32 * shift[j - 3]
-      for (let j = stride - 4; j >= 3; j--) shift[j] = 0.68 * shift[j] + 0.32 * shift[j + 3]
-      for (let j = 3; j < stride - 3; j++) out[p + j] += shift[j]
+      for (let j = 3; j < stride - 3; j++) shift![j] = 0.68 * shift![j] + 0.32 * shift![j - 3]
+      for (let j = stride - 4; j >= 3; j--) shift![j] = 0.68 * shift![j] + 0.32 * shift![j + 3]
+      for (let j = 3; j < stride - 3; j++) out[p + j] += shift![j]
     }
     inner[i] = 1
   }
@@ -909,7 +945,7 @@ function spreadUndercoat(out, follow) {
 // extra coverage is useful. Fade across the brow, nape and outer volume.
 // This only scales the displacement of the inner layer, never the source.
 const forehead = Float32Array.from({length: 256}, (_, i) => hairline((i / 256 - 0.5) * 2 * PI, false))
-function support(p, k) {
+function support(p: Float32Array, k: number): number {
   const x = p[k] / 0.09,
     y = (p[k + 1] - 1.61) / 0.111,
     z = (p[k + 2] - 0.01) / 0.105
@@ -921,7 +957,7 @@ function support(p, k) {
   return (1 - face * (1 - smooth(-0.38, 0.02, above))) * (1 - smooth(1.6, 2.2, radius)) * smooth(-1, -0.65, y)
 }
 
-function limitFill(out, inner, source) {
+function limitFill(out: Float32Array, inner: Uint8Array, source: Float32Array): void {
   const weight = new Float32Array(N)
   for (let i = 0; i < inner.length; i++)
     if (inner[i]) {
@@ -944,8 +980,8 @@ function limitFill(out, inner, source) {
 // The density field and follower positions belong to the imported rest
 // shape. Reuse them for brush strokes and density changes. Sample original
 // IDs so a strand keeps its layer when the preview count changes.
-const importedLayers = new WeakMap()
-function fillLayer(fibers, surface) {
+const importedLayers = new WeakMap<Float32Array, FillLayer>()
+function fillLayer(fibers: Float32Array, surface: boolean): FillLayer {
   let layer = importedLayers.get(fibers)
   if (!layer || layer.surface !== surface) {
     // The scalp solver already allocated a second layer at uncovered
@@ -982,13 +1018,13 @@ function fillLayer(fibers, surface) {
 // Even out the fill across each lock without redirecting the visible
 // surface. Deposit length on a spherical shell so parallel layers count
 // together. Trilinear sampling avoids a seam at the part or the poles.
-function balance(out, inner) {
+function balance(out: Float32Array, inner: Uint8Array): void {
   // The reference shell is 100 mm in radius with 10 mm grid spacing.
   const width = 25,
     plane = width * width,
     field = new Float32Array(plane * width)
   const offset = new Float32Array(stride)
-  function sample(x, y, z, value = 0) {
+  function sample(x: number, y: number, z: number, value = 0): number {
     const scale = 10 / max(0.03, Math.sqrt(x * x + y * y + z * z))
     const a = 12 + x * scale,
       b = 12 + y * scale,

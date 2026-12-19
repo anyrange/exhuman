@@ -1,9 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {previewOrder} from './strand-preview-order.ts'
+import type {PreviewOrder, StrandOrderMessage} from '../types/B13.ts'
 
-let order, slots
-self.onmessage = ({data}) => {
-  if (data.fibers) order = previewOrder(data.fibers, data.guideSamples)
+let order: PreviewOrder, slots: Uint32Array | null | undefined
+self.onmessage = ({data}: MessageEvent<StrandOrderMessage>) => {
+  if (data.fibers) order = previewOrder(data.fibers, data.guideSamples!)
   if (data.plan) order.transition.advance(data.plan, 0, 0)
   if (data.slots !== undefined) slots = data.slots
   const words = data.words ?? order.texture.image.data

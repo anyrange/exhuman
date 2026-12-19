@@ -1,13 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {N, stride} from './curves.ts'
+import type {ContactField, HairContactSample, HairFibers} from '../types/B13.ts'
 
 // Only retain contacts. Each pair stores a point index and three signed
 // millimetre offsets from guide motion. No per-fiber history is simulated.
-export function followerContacts({out, ids, times}, motion, field, initial) {
+export function followerContacts(
+  {out, ids, times}: Pick<HairFibers, 'out' | 'ids' | 'times'>,
+  motion: ArrayLike<number>,
+  field: Pick<ContactField, 'project'>,
+  initial?: ArrayLike<number> | null,
+): Uint32Array {
   const p = new Float32Array(stride),
     base = new Float32Array(stride),
     mid = new Float32Array(3)
-  const pairs = []
+  const pairs: number[] = []
   for (let id = 0; id < ids.length; id++) {
     const start = id * stride,
       g = ids[id] * N * 4
@@ -53,7 +58,12 @@ export function followerContacts({out, ids, times}, motion, field, initial) {
 
 // Merge sorted sparse tables directly into the transfer buffer. RGBA8
 // is expanded only for the single frame going to the GPU.
-export function blendContacts(out, a, b, t) {
+export function blendContacts(
+  out: {fill(value: number): unknown; [index: number]: number},
+  a: ArrayLike<number>,
+  b: ArrayLike<number>,
+  t: number,
+): void {
   out.fill(128)
   let i = 0,
     j = 0
@@ -80,15 +90,15 @@ export function blendContacts(out, a, b, t) {
 // persistence, give those points contiguous IDs for blendContacts and the
 // GPU. Preserve ordering, including points seen only at the loop join.
 // Stored and streamed tables continue to use their original point IDs.
-export function compactContacts(samples, pointCount) {
+export function compactContacts(samples: HairContactSample[], pointCount: number): Uint32Array | undefined {
   if (!samples.length || !samples[0].contact) return
   if (!Number.isInteger(pointCount) || pointCount < 1 || pointCount > 20000 * N) throw Error('Invalid hair point count')
   const height = Math.ceil(pointCount / 1024)
   // Pad the underlying buffer once to hold a 1024-wide R32UI texture.
   const slots = new Uint32Array(height * 1024).subarray(0, pointCount)
-  const tables = new Set()
+  const tables = new Set<Uint32Array>()
   for (const sample of samples) {
-    tables.add(sample.contact)
+    tables.add(sample.contact!)
     for (const join of sample.joinContacts ?? []) if (join) tables.add(join)
   }
   for (const pairs of tables) {

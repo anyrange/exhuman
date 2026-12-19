@@ -1,7 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {smooth} from '../math/mesh.ts'
+import type {Collider, NumericWritable, ScalpField} from '../types/B13.ts'
 
-export const earColliders = [
+export const earColliders: Collider[] = [
   [-0.079, 1.588, 0.002, 0.016, 0.035, 0.022],
   [0.079, 1.588, 0.002, 0.016, 0.035, 0.022],
 ]
@@ -14,7 +14,10 @@ const w = 160,
   turn = 2 * Math.PI
 export const scalpOrigin = [0, 1.61, 0.01]
 const unit = 0.2 / 255
-export function scalpField(body, head) {
+export function scalpField(
+  body: {anchor: ArrayLike<number>; triangles: ArrayLike<number>},
+  head?: {anchor: ArrayLike<number>} | null,
+): ScalpField {
   const p = head?.anchor ?? body.anchor,
     t = body.triangles
   const coordinates = new Float32Array(Math.min(p.length, 24049 * 3))
@@ -89,9 +92,9 @@ export function scalpField(body, head) {
 const neckLatitude = -0.91,
   neckCos = Math.cos(neckLatitude)
 
-export function fromScalp(data) {
+export function fromScalp(data: Uint8Array): ScalpField {
   if (data.length !== w * h) throw Error('Invalid fitted scalp dimensions')
-  function project(points, k, margin = 0.002) {
+  function project(points: NumericWritable, k: number, margin = 0.002): void {
     const x = points[k],
       y = points[k + 1] - scalpOrigin[1],
       z = points[k + 2] - scalpOrigin[2]

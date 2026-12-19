@@ -1,15 +1,15 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import * as T from 'three'
 import {N} from './curves.ts'
 import {fractions} from './strand-spans.ts'
 import {groups, firstFiber, spatialBend, movingBudget, swapOrigin, pixelsPerMetre} from './strand-budget.ts'
 import {scalpOrigin} from './scalp-field.ts'
+import type {HairFibers, OrderFibers, SpanPlan, WordTexture, XYZ} from '../types/B13.ts'
 
 // The first visible frame must also fit, including after a brush stroke.
 // Until visibility is available keep every fiber, every other knot and
 // both ends. Fit the omitted middle knot as a 3D arch. The importer caps
 // density at 20,000, so 12 intervals per fiber fit the moving budget.
-export function initialSpans({out, ids}) {
+export function initialSpans({out, ids}: Pick<HairFibers, 'out' | 'ids'>): SpanPlan {
   const size = ids.length * Math.ceil((N - 1) / 2)
   const words = new Uint32Array(2 * size),
     centers = new Float32Array(3 * size),
@@ -46,14 +46,14 @@ export function initialSpans({out, ids}) {
 // a handoff at any point. Keep the already displayed groups and start the
 // next handoff from their actual cumulative draw counts.
 export function strandTransition() {
-  const active = new Array(groups),
+  const active: SpanPlan[] = new Array(groups),
     ranges = new Uint32Array(groups + 1)
-  let target,
+  let target: SpanPlan | undefined,
     origin = 0,
     done = 0,
     start = 0,
     duration = 0
-  function advance(plan, now, ms) {
+  function advance(plan: SpanPlan, now: number, ms: number): boolean {
     if (plan !== target) {
       duration = target ? ms : 0
       if (target) {
@@ -75,51 +75,69 @@ export function strandTransition() {
   return {
     active,
     advance,
-    get pending() {
+    get pending(): boolean {
       return done < groups
     },
-    get target() {
+    get target(): SpanPlan | undefined {
       return target
     },
   }
 }
 
-export function previewOrder(fibers, guideSamples) {
+export function previewOrder(fibers: OrderFibers, guideSamples: number) {
   const {ids, inner, times} = fibers
   const transition = strandTransition()
   const keys = new Uint16Array(movingBudget),
     counts = new Uint32Array(16384)
   const guideDepth = new Float32Array(guideSamples)
   const words = new Uint32Array(Math.ceil(movingBudget / 1024) * 2048)
-  const texture = new T.DataTexture(words, 1024, words.length / 2048, T.RGIntegerFormat, T.UnsignedIntType)
-  let x, y, z, offsets, slots, stored, indices
+  const texture = new T.DataTexture(
+    words,
+    1024,
+    words.length / 2048,
+    T.RGIntegerFormat,
+    T.UnsignedIntType,
+  ) as WordTexture
+  let x: number,
+    y: number,
+    z: number,
+    offsets: ArrayLike<number> | null | undefined,
+    slots: ArrayLike<number> | null | undefined,
+    stored: SpanPlan | null | undefined,
+    indices: WordTexture | undefined
   // Once the transition is over, each span has a stable address. Keep the
   // two-word descriptors resident and stream just the live permutation.
-  function sortView(direction) {
-    const plan = transition.target
+  function sortView(direction: XYZ): number {
+    const plan = transition.target!
     if (transition.pending) throw Error('Cannot index a mixed strand plan')
     if (stored !== plan) {
       const rows = Math.ceil(plan.words.length / 2048)
       if (indices?.image.height !== rows) {
         indices?.dispose()
-        indices = new T.DataTexture(new Uint32Array(rows * 1024), 1024, rows, T.RedIntegerFormat, T.UnsignedIntType)
+        indices = new T.DataTexture(
+          new Uint32Array(rows * 1024),
+          1024,
+          rows,
+          T.RedIntegerFormat,
+          T.UnsignedIntType,
+        ) as WordTexture
       }
       words.set(plan.words)
       texture.needsUpdate = true
       stored = plan
     }
-    return sort(direction, null, null, null, indices.image.data, true)
+    return sort(direction, null, null, null, indices!.image.data, true)
   }
 
-  function correction(p) {
+  function correction(p: number): number {
     const slot = slots ? slots[p] - 1 : p
     if (slot < 0) return 0
     const k = 4 * slot
-    return 0.001 * (x * (offsets[k] - 128) + y * (offsets[k + 1] - 128) + z * (offsets[k + 2] - 128))
+    return 0.001 * (x * (offsets![k] - 128) + y * (offsets![k + 1] - 128) + z * (offsets![k + 2] - 128))
   }
   // A merged interval can cross several knots. Interpolate the guide time
   // at each endpoint before sampling the motion, just like the shader.
-  function displacement(first, phase, guide) {
+  function displacement(first: number, phase: number, guide: number): number {
     const step = (phase / fractions) | 0,
       p = first + step,
       t = (phase % fractions) / fractions
@@ -131,7 +149,14 @@ export function previewOrder(fibers, guideSamples) {
     if (offsets) d += t ? correction(p) * (1 - t) + correction(p + 1) * t : correction(p)
     return d
   }
-  function sort(direction, delta, contact, directory, output = words, indexed = false) {
+  function sort(
+    direction: XYZ,
+    delta: ArrayLike<number> | null | undefined,
+    contact: ArrayLike<number> | null | undefined,
+    directory: ArrayLike<number> | null | undefined,
+    output: Uint32Array = words,
+    indexed = false,
+  ): number {
     x = direction.x * 2000
     y = direction.y * 2000
     z = direction.z * 2000
@@ -179,7 +204,7 @@ export function previewOrder(fibers, guideSamples) {
     }
     if (indexed) {
       for (let i = 0; i < size; i++) output[counts[keys[i]]++] = i
-      indices.needsUpdate = true
+      indices!.needsUpdate = true
       return size
     }
     stored = null

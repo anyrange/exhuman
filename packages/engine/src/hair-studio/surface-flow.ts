@@ -1,8 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {hairline} from '../portrait/scalp.ts'
 import {earColliders, scalpOrigin} from './scalp-field.ts'
 import {random, lerp, smooth} from '../portrait/surface.ts'
 import {N, stride, surfaceCount} from './curves.ts'
+import type {BufferGeometry} from 'three'
+import type {FlowMap, SurfaceChart} from '../types/B13.ts'
+import type {ScalpRadius} from '../types/B08.ts'
 const {hypot, atan2, cos, sin, max, min, abs, sqrt, floor, PI} = Math
 // An azimuthal chart around the crown avoids a seam through the top.
 // One cell is roughly two millimetres on the scalp.
@@ -11,13 +13,13 @@ const scale = 48,
   c = w / 2 // Half the chart spans more than π radians.
 const field = () => new Float32Array(w * w)
 const near = [1, -1, w, -w]
-function sample(a, x, y) {
+function sample(a: Float32Array, x: number, y: number): number {
   const i = floor(x) + floor(y) * w,
     u = x - floor(x),
     v = y - floor(y)
   return lerp(lerp(a[i], a[i + 1], u), lerp(a[i + w], a[i + w + 1], u), v)
 }
-function blur(a, n) {
+function blur(a: Float32Array, n: number): Float32Array {
   const temp = field()
   for (let pass = 0; pass < n; pass++) {
     for (let i = w + 1; i < a.length - w - 1; i++) temp[i] = 0.25 * (a[i - 1] + 2 * a[i] + a[i + 1])
@@ -28,9 +30,9 @@ function blur(a, n) {
 
 // Rasterise the actual triangle UVs. Keep the outermost sample, without
 // averaging unrelated texture islands across a seam.
-function surfaceChart(geo, map, radius) {
+function surfaceChart(geo: BufferGeometry, map: FlowMap, radius: ScalpRadius): SurfaceChart | undefined {
   const p = geo.attributes.position.array,
-    idx = geo.index.array
+    idx = geo.index!.array
   const {width, height, gray, uv} = map
   if (idx.length > 600000) return
   const xy = new Float32Array(p.length)
@@ -82,16 +84,16 @@ function surfaceChart(geo, map, radius) {
           id = i + j * w
         if (depth[id] && abs(depth[id] - r) > 15) folds++
         if (r <= depth[id]) continue
-        const at = q => (uv[q] * l + uv[q + 2] * m + uv[q + 4] * n) / 65535
+        const at = (q: number) => (uv[q] * l + uv[q + 2] * m + uv[q + 4] * n) / 65535
         const tx = min(width - 1, max(0, floor(at(k * 2) * width))),
           ty = min(height - 1, max(0, floor((1 - at(k * 2 + 1)) * height)))
-        coverage[id] = map.coverage[k / 3] / 255
+        coverage[id] = map.coverage![k / 3] / 255
         depth[id] = r
         tone[id] = gray[ty * width + tx]
       }
   }
   const lift = field(),
-    cells = []
+    cells: number[] = []
   let outside = 0,
     buried = 0,
     free = 0,
@@ -145,7 +147,7 @@ function surfaceChart(geo, map, radius) {
 
 // The smaller eigenvector of the image structure tensor runs along a
 // ridge. Accumulate in double-angle space so opposite tangents agree.
-function flow({lift, mask, tone, coverage, cells}) {
+function flow({lift, mask, tone, coverage, cells}: SurfaceChart) {
   const xx = field(),
     xz = field(),
     mass = field()
@@ -246,7 +248,12 @@ function flow({lift, mask, tone, coverage, cells}) {
   return {u, v, height, support, extent}
 }
 
-export function surfaceFibers(geo, map, radius, count = 20000) {
+export function surfaceFibers(
+  geo: BufferGeometry,
+  map: FlowMap | null | undefined,
+  radius: ScalpRadius,
+  count = 20000,
+): {fibers: Float32Array; widths: Uint8Array} | undefined {
   if (!map?.coverage || !radius || count < 2) return
   const chart = surfaceChart(geo, map, radius)
   if (!chart) return
