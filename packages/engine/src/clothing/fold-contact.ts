@@ -1,13 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 // Vertex / triangle contact within an open rectangular cloth net. A
 // vertex may land between samples even when all pairs of particles are
 // separated. Project along the normal on its original side of the face.
-export function foldContact(rest, sources, stride) {
+export function foldContact(rest: ArrayLike<number>, sources: ArrayLike<number>, stride: number) {
   const n = sources.length,
     first = new Int32Array(8192),
     next = new Int32Array(n)
   const {floor, sqrt, min, max} = Math
-  const hash = (i, j, k) => ((i * 73856093) ^ (j * 19349663) ^ (k * 83492791)) & (first.length - 1)
+  const hash = (i: number, j: number, k: number) =>
+    ((i * 73856093) ^ (j * 19349663) ^ (k * 83492791)) & (first.length - 1)
   let pitch = 0
   for (let m = stride; m < n; m++) {
     const i = sources[m],
@@ -16,8 +16,8 @@ export function foldContact(rest, sources, stride) {
   }
   pitch /= (n - stride) * 1000
   const fixed = stride * 3
-  let p, prev, gap, inv
-  function face(a, b, c) {
+  let p!: Float32Array, prev!: ArrayLike<number>, gap!: number, inv!: number
+  function face(a: number, b: number, c: number) {
     const ax = p[a],
       ay = p[a + 1],
       az = p[a + 2]
@@ -92,7 +92,7 @@ export function foldContact(rest, sources, stride) {
   }
   // A crossing can start between two edges without any vertex entering a
   // face. Test the closest points of interior segments on nearby strips.
-  const ends = [],
+  const ends: number[] = [],
     heads = new Int32Array(16384)
   for (let k = 0; k < n; k++) {
     if (k % stride) ends.push(3 * k, 3 * k - 3)
@@ -195,7 +195,13 @@ export function foldContact(rest, sources, stride) {
       heads[bucket] = e
     }
   }
-  return function project(current, last, scale, thickness, extra = false) {
+  return function project(
+    current: Float32Array,
+    last: ArrayLike<number>,
+    scale: number,
+    thickness: number,
+    extra = false,
+  ) {
     p = current
     prev = last
     gap = min(0.012, 0.43 * pitch * scale) + thickness * 0.001

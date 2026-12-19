@@ -1,19 +1,29 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 // Local bending resistance. Fit a rotating material frame to each
 // overlapping patch. Match curvature in that frame, never to a world
 // orientation. Patches can hinge progressively along the entire drop.
-export function clothBending(rest, sources, stride) {
+export function clothBending(rest: ArrayLike<number>, sources: ArrayLike<number>, stride: number) {
   const {sqrt} = Math
   const n = sources.length,
     width = stride * 3
   const ref = new Float32Array(n * 3),
     buffer = new Float32Array(ref.length)
   for (let t = 0; t < n; t++) for (let k = 0; k < 3; k++) ref[3 * t + k] = 0.001 * rest[sources[t] + k]
-  const frames = []
+  const frames: number[] = []
   // A tangent along each yarn. Orthogonalizing the first against the
   // second leaves a right-handed local frame for the patch.
-  let X, Y, Z, xx, xy, xz, yx, yy, yz, zx, zy, zz
-  function fit(p, i) {
+  let X!: number,
+    Y!: number,
+    Z!: number,
+    xx!: number,
+    xy!: number,
+    xz!: number,
+    yx!: number,
+    yy!: number,
+    yz!: number,
+    zx!: number,
+    zy!: number,
+    zz!: number
+  function fit(p: ArrayLike<number>, i: number) {
     X = Y = Z = xx = xy = xz = yx = yy = yz = 0
     for (let j = i - width; j <= i + width; j += width)
       for (let k = j - 3; k <= j + 3; k += 3) {
@@ -66,7 +76,7 @@ export function clothBending(rest, sources, stride) {
       }
   }
   const data = Float32Array.from(frames)
-  return function project(p, scale, strength) {
+  return function project(p: Float32Array, scale: number, strength: number) {
     buffer.fill(0)
     for (let m = 0; m < data.length;) {
       const i = data[m++]

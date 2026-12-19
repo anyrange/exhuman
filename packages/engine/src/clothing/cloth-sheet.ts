@@ -1,12 +1,14 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {suspendedSheet} from './suspended-sheet.ts'
 import {shawlSolve} from './shawl-solve.ts'
 import {layerTree} from './cloth-contact.ts'
+import type {SheetBody, SheetGrid} from '../types/B23.ts'
+import type {ClothSheetSpec, ShawlCut} from '../types/B24.ts'
+import type {FabricPhysics} from '../types/state.ts'
 
 // A coarse particle net is sewn into each panel. Interpolate displacement
 // rather than position so the seam allowance, rolled edges and decorative
 // threads keep their shape between nodes. All distances here are in metres.
-export function clothSheet(cut, s) {
+export function clothSheet(cut: ShawlCut, s: ClothSheetSpec) {
   if (s.wrap) return shawlSolve(cut, s)
   const {start, end, w, h, cols, rows, closed, region} = s
   const width = closed ? cols : cols + 1,
@@ -15,10 +17,10 @@ export function clothSheet(cut, s) {
     skirt = region === 'pleat'
   const sources = new Uint32Array(count),
     free = new Float32Array(count)
-  const edges = [],
-    types = []
-  const at = (x, y) => y * width + (x % width)
-  function link(i, j, kind) {
+  const edges: number[] = [],
+    types: number[] = []
+  const at = (x: number, y: number) => y * width + (x % width)
+  function link(i: number, j: number, kind: number) {
     edges.push(i * 3, j * 3)
     types.push(kind)
   }
@@ -41,7 +43,7 @@ export function clothSheet(cut, s) {
     }
   // Project the applique and hem stitching onto their own pattern piece
   // once, in rest space. A train edge never sticks to the adjacent layer.
-  const indices = []
+  const indices: number[] = []
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const i = start + y * (w + 1) + x,
@@ -51,7 +53,7 @@ export function clothSheet(cut, s) {
   const tree = layerTree({positions: cut.positions, indices})
   const border = start + (w + 1) * (h + 1)
   const trim = hanging ? new Uint32Array(3 * (end - border)) : null
-  const uvTrim = hanging ? new Float32Array(trim.length) : null
+  const uvTrim = hanging ? new Float32Array(trim!.length) : null
   const corners = new Uint32Array((end - start) * 4),
     weights = new Float32Array(corners.length)
   for (let i = start; i < end; i++) {
@@ -59,16 +61,23 @@ export function clothSheet(cut, s) {
     let u = local % (w + 1),
       v = Math.floor(local / (w + 1))
     if (v > h) {
-      if (!tree.closest(...cut.positions.subarray(3 * i, 3 * i + 3), Infinity, null)) throw Error('Unbound cloth trim')
+      if (
+        !tree.closest(
+          ...(cut.positions.subarray(3 * i, 3 * i + 3) as unknown as [number, number, number]),
+          Infinity,
+          null,
+        )
+      )
+        throw Error('Unbound cloth trim')
       const f = tree.face,
         a = indices[f] - start,
         b = indices[f + 1] - start,
         c = indices[f + 2] - start
       if (hanging) {
-        trim.set([a + start, b + start, c + start], 3 * (i - border))
-        uvTrim.set([1 - tree.u - tree.v, tree.u, tree.v], 3 * (i - border))
+        trim!.set([a + start, b + start, c + start], 3 * (i - border))
+        uvTrim!.set([1 - tree.u - tree.v, tree.u, tree.v], 3 * (i - border))
       }
-      const sample = fn => fn(a) * (1 - tree.u - tree.v) + fn(b) * tree.u + fn(c) * tree.v
+      const sample = (fn: (n: number) => number) => fn(a) * (1 - tree.u - tree.v) + fn(b) * tree.u + fn(c) * tree.v
       u = sample(n => n % (w + 1))
       v = sample(n => Math.floor(n / (w + 1)))
     }
@@ -83,7 +92,8 @@ export function clothSheet(cut, s) {
   }
   const links = new Uint32Array(edges),
     lengths = new Float32Array(types.length)
-  if (hanging) return suspendedSheet(cut, s, {corners, weights, sources, links, types, trim, uvTrim, border})
+  if (hanging)
+    return suspendedSheet(cut, s, {corners, weights, sources, links, types, trim, uvTrim, border} as SheetGrid)
   const buffer = () => new Float32Array(count * 3)
   const p = buffer(),
     prev = buffer(),
@@ -93,7 +103,7 @@ export function clothSheet(cut, s) {
   let ready = false
   // Verlet integration with structural, shear and two-edge bend constraints.
   // The reference cut supplies a soft return, strongest near the attachments.
-  return function solve(out, physical, dt, body, scale) {
+  return function solve(out: Float32Array, physical: FabricPhysics, dt: number, body: SheetBody, scale: number) {
     const reset = !ready || !(dt > 0 && dt <= 0.15)
     for (let i = 0; i < count; i++) {
       const a = 3 * i,

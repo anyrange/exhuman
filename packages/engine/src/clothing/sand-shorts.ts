@@ -12,7 +12,7 @@ const {sin, cos, PI, sqrt} = Math
 export function sandShorts(
   b: SandBuilder,
   body: Pick<WardrobeBody, 'jointNames' | 'triangles'>,
-  frame: CutFrame,
+  frame: Pick<CutFrame, 'positions' | 'joints' | 'stature' | 'samples'>,
   item: Pick<GarmentItem, 'regions'>,
 ): void {
   const {fit} = (item.regions as CutRegions).whole

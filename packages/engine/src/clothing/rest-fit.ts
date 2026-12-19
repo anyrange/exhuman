@@ -1,19 +1,26 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {fullFitKey} from './drape.ts'
 import {garmentBackend, pulloverOptimizer} from './cloth-host.ts'
+import type {BakeSnapshot, FitRecord, RestQueueOptions, RestRecord} from '../types/B24.ts'
 
 // Automatic fits are preview data. They never overwrite the authored
 // drape, pins or undo history, even when a local project caches them.
-export const samePose = (a, b) => a?.length === b.length && b.every((x, i) => Math.abs(x - a[i]) < 1e-5)
-export function restFit({pattern = false, pullover = false} = {}) {
-  let key,
-    pose,
-    preview,
-    failure,
+export const samePose = (a: ArrayLike<number> | null | undefined, b: readonly number[] | Float32Array) =>
+  a?.length === b.length && b.every((x, i) => Math.abs(x - a[i]) < 1e-5)
+export function restFit({pattern = false, pullover = false}: {pattern?: boolean; pullover?: boolean} = {}) {
+  let key: string | undefined,
+    pose: Float32Array | number[] | undefined,
+    preview: FitRecord | null | undefined,
+    failure: unknown,
     skipped = false,
     needed = false
   return {
-    choose(saved, next, rotations, size, rest) {
+    choose(
+      saved: FitRecord | null | undefined,
+      next: string,
+      rotations: Float32Array | number[],
+      size?: number | null,
+      rest?: ArrayLike<number>,
+    ) {
       // Older derived pattern fits were Metal-only. An authored drape
       // belongs to the project and travels between machines.
       if (pattern && preview) {
@@ -40,27 +47,27 @@ export function restFit({pattern = false, pullover = false} = {}) {
       }
       // Only offsets with the same vertex layout may follow a new fit.
       // The middle word of a drape key identifies the cut topology.
-      const compatible = r =>
+      const compatible = (r: FitRecord | null | undefined) =>
         r &&
-        r.key.slice(8, 16) === key.slice(8, 16) &&
-        r.rotations.length === pose.length &&
+        r.key.slice(8, 16) === key!.slice(8, 16) &&
+        r.rotations.length === pose!.length &&
         (size == null || r.offsets.length === (size / 3) * 8)
       if (!compatible(saved)) saved = null
       if (!compatible(preview)) preview = null
-      if (saved?.key === key && samePose(saved.rotations, pose)) {
+      if (saved?.key === key && samePose(saved.rotations, pose!)) {
         preview = null
         needed = false
         return saved
       }
-      needed = !skipped && !(preview?.key === key && samePose(preview.rotations, pose))
+      needed = !skipped && !(preview?.key === key && samePose(preview.rotations, pose!))
       return preview || saved
     },
-    apply(record) {
+    apply(record: FitRecord) {
       preview = record
       needed = false
       failure = null
     },
-    skip(error) {
+    skip(error?: unknown) {
       skipped = true
       needed = false
       failure = error
@@ -83,15 +90,16 @@ export function restFit({pattern = false, pullover = false} = {}) {
 
 // Saving can briefly lock the UI while a native result arrives. Retain it
 // until the editor is available and revalidate before displaying it.
-export async function waitForEditor(busy, signal) {
+export async function waitForEditor(busy: () => boolean, signal: AbortSignal) {
   while (!signal.aborted && busy()) await new Promise(resolve => setTimeout(resolve, 40))
 }
 
 // Run automatic fits one at a time. Wait for edits to stop,
 // give explicit bakes and playback priority, and reject stale completions.
-export function restQueue({instances, allowed, busy, solve, redraw, failed, status}) {
-  let timer, active
-  const pending = r => r.instance.rest?.needed && !r.instance.pinIndices().length
+export function restQueue({instances, allowed, busy, solve, redraw, failed, status}: RestQueueOptions) {
+  let timer: ReturnType<typeof setTimeout> | undefined,
+    active: {controller: AbortController; id: string} | null | undefined
+  const pending = (r: RestRecord) => r.instance.rest?.needed && !r.instance.pinIndices().length
   function stop() {
     clearTimeout(timer)
     if (!active) return
@@ -112,12 +120,12 @@ export function restQueue({instances, allowed, busy, solve, redraw, failed, stat
     if (!record) return
     const {item, instance} = record
     const job = (active = {controller: new AbortController(), id: item.id})
-    let snapshot
+    let snapshot: BakeSnapshot | undefined
     const current = () =>
       active === job && allowed() && instances().includes(record) && record.item === item && pending(record)
     // Dynamic may be preparing its first frame without rendering just yet.
     const watch = setInterval(() => {
-      if (active === job && (!current() || !snapshot.valid())) {
+      if (active === job && (!current() || !snapshot!.valid())) {
         stop()
         schedule()
       }
@@ -129,12 +137,12 @@ export function restQueue({instances, allowed, busy, solve, redraw, failed, stat
       const result = await solve(item, snapshot, signal)
       await waitForEditor(busy, signal)
       if (current() && snapshot.valid()) {
-        instance.rest.apply(result)
+        instance.rest!.apply(result)
         redraw(item, result)
       }
     } catch (e) {
       if (current() && (!snapshot || snapshot.valid()) && !job.controller.signal.aborted) {
-        instance.rest.skip(e)
+        instance.rest!.skip(e)
         failed(e, item)
       }
     } finally {

@@ -1,18 +1,19 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
+import type {TriangleTree} from '../types/B24.ts'
+
 // A certificate that a moving sample is still clear of the same surface.
 // If the closest point is d metres away, moving the sample by less than
 // d - clearance cannot create contact. Invalidate all certificates if the
 // skin changes, including when a pose solver reuses its position buffer.
-export function surfaceClearance(count) {
-  let skin, indices
+export function surfaceClearance(count: number) {
+  let skin: Float32Array | undefined, indices: ArrayLike<number> | undefined
   const center = new Float32Array(count * 3)
   const radius2 = new Float32Array(count).fill(-1)
   const resolved = new Float32Array(count * 3)
-  function begin(tree) {
+  function begin(tree: Pick<TriangleTree, 'positions' | 'triangles'>) {
     const a = tree.positions
     if (indices === tree.triangles && a.length === skin?.length) {
       let i = 0
-      while (i < a.length && a[i] === skin[i]) i++
+      while (i < a.length && a[i] === skin![i]) i++
       if (i === a.length) return
     }
     if (skin?.length !== a.length) skin = a.slice()
@@ -20,7 +21,7 @@ export function surfaceClearance(count) {
     indices = tree.triangles
     radius2.fill(-1)
   }
-  function project(tree, p, i, gap) {
+  function project(tree: TriangleTree, p: Float32Array | number[], i: number, gap: number) {
     const k = 3 * i,
       x = p[k],
       y = p[k + 1],

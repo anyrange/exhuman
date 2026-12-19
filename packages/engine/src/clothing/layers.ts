@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {surfaceFamily} from './definitions.ts'
 import {createCouture} from './couture.ts'
 import {createTailored} from './tailored.ts'
@@ -6,9 +5,21 @@ import {createFitted} from './fitted.ts'
 import {createJewelry} from './jewelry.ts'
 import {createLoose} from './loose.ts'
 export {underLayer} from './definitions.ts'
+import type {LooseBody, LooseFrame} from '../types/B23.ts'
+import type {MeasureBody} from '../types/B09.ts'
+import type {JewelryFrame} from '../types/B24.ts'
+import type {GarmentItem} from '../types/state.ts'
 
 // Live editing and the Dynamic worker use the same layer constructors.
-export function createLayer(body, item, frame, layer, identity, refresh, prepared) {
+export function createLayer(
+  body: LooseBody & MeasureBody,
+  item: GarmentItem,
+  frame: LooseFrame,
+  layer: number,
+  identity?: () => LooseFrame & JewelryFrame,
+  refresh?: unknown,
+  prepared?: unknown,
+) {
   switch (surfaceFamily(item)) {
     case 'jewelry':
       return createJewelry(body, identity)

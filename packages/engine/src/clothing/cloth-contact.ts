@@ -1,11 +1,14 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 // Refittable triangle tree. Build in the posed frame, keep source indices and
 // draw order intact. Shared by body contact and lower layers.
-const {min, max, sqrt} = Math
-const trees = new WeakMap()
+import type {Box3, Vector3} from 'three'
+import type {ColliderFrame, GripSkin, LayerSurface, SkinCollider, TreeSurface, TriangleTree} from '../types/B24.ts'
+import type {EpicFrame} from '../types/frame.ts'
 
-function treeFor(surface) {
-  let tree = trees.get(surface)
+const {min, max, sqrt} = Math
+const trees = new WeakMap<TreeSurface, TriangleTree>()
+
+function treeFor(surface: TreeSurface): TriangleTree {
+  let tree = trees.get(surface)!
   const {positions: p, indices: t} = surface
   if (tree?.triangles === t && tree.positions === p && tree.count === t.length) return tree
   const n = t.length / 3,
@@ -15,7 +18,7 @@ function treeFor(surface) {
     right = new Int32Array(2 * n + 1),
     bounds = new Float32Array(12 * n + 6)
   let count = 0
-  function fit(node, start, end) {
+  function fit(node: number, start: number, end: number) {
     const off = 6 * node
     let x = Infinity,
       y = x,
@@ -42,7 +45,7 @@ function treeFor(surface) {
     bounds[off + 4] = Y
     bounds[off + 5] = Z
   }
-  function build(start, end, depth) {
+  function build(start: number, end: number, depth: number): number {
     const node = count++,
       off = 6 * node
     fit(node, start, end)
@@ -75,13 +78,13 @@ function treeFor(surface) {
   // Avoid walking every triangle again when the sampled skin is identical.
   // Compare the values, as the dynamics engine also reuses arrays.
   const previous = surface.skin ? p.slice() : null
-  function merge(node, a, b) {
+  function merge(node: number, a: number, b: number) {
     for (let k = 0; k < 3; k++) {
       bounds[6 * node + k] = min(bounds[6 * a + k], bounds[6 * b + k])
       bounds[6 * node + 3 + k] = max(bounds[6 * a + 3 + k], bounds[6 * b + 3 + k])
     }
   }
-  function refitRegion(node, x, y, z, X, Y, Z) {
+  function refitRegion(node: number, x: number, y: number, z: number, X: number, Y: number, Z: number): void {
     const off = node * 6
     if (
       bounds[off] > X ||
@@ -138,7 +141,7 @@ function treeFor(surface) {
       else merge(node, a, b)
     }
   }
-  function distance(node, x, y, z) {
+  function distance(node: number, x: number, y: number, z: number) {
     const i = node * 6
     const u = max(0, bounds[i] - x, x - bounds[i + 3])
     const v = max(0, bounds[i + 1] - y, y - bounds[i + 4])
@@ -146,7 +149,7 @@ function treeFor(surface) {
     return u * u + v * v + w * w
   }
   // Barycentric closest point, including the three edge and corner regions.
-  function closest(x, y, z, limit, exclude) {
+  function closest(x: number, y: number, z: number, limit: number, exclude?: ReadonlySet<number> | null) {
     let best = limit * limit,
       top = 1
     stack[0] = 0
@@ -213,7 +216,7 @@ function treeFor(surface) {
         const A = d3 * d6 - d5 * d4,
           B = d5 * d2 - d1 * d6,
           C = d1 * d4 - d3 * d2
-        let u, v
+        let u: number, v: number
         if (d1 <= 0 && d2 <= 0) {
           u = 0
           v = 0
@@ -264,7 +267,16 @@ function treeFor(surface) {
   // Sweep a stitch from its fitted position through (dx,dy,dz). An entry
   // face stops the motion even if the endpoint has already passed right
   // through a thin limb. Ignore exits through the stitch's own support.
-  function sweep(x, y, z, dx, dy, dz, margin, supportNormal) {
+  function sweep(
+    x: number,
+    y: number,
+    z: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    margin: number,
+    supportNormal?: Vector3 | null,
+  ) {
     tree.slide = 0
     const x0 = x + min(0, dx),
       x1 = x + max(0, dx),
@@ -336,27 +348,30 @@ function treeFor(surface) {
     }
     return travel
   }
-  tree = {refit, closest, sweep, positions: p, triangles: t, count: t.length}
+  tree = {refit, closest, sweep, positions: p, triangles: t, count: t.length} as TriangleTree
   trees.set(surface, tree)
   return tree
 }
 
 // Reuse the same refitted lower-layer BVH for the display pass.
-export function layerTree(cloth) {
-  return treeFor(cloth)
+export function layerTree(cloth: LayerSurface): TriangleTree {
+  return treeFor(cloth as TreeSurface)
 }
 
-const skinCache = new WeakMap()
+const skinCache = new WeakMap<object, SkinCollider>()
 // Call this once after posing the avatar. Reuse the resulting collider list
 // across garments or steps until the next pose. No body buffer is modified.
-export function bodyColliders(body, frame) {
+export function bodyColliders(
+  body: {triangles?: ArrayLike<number>},
+  frame: ColliderFrame | null | undefined,
+): SkinCollider[] {
   const r = frame?.refinement
   const positions = r?.positions ?? frame?.positions,
     indices = r?.triangles ?? body?.triangles
   if (!positions || !indices?.length) return []
   let mesh = skinCache.get(body)
   if (!mesh || mesh.positions !== positions || mesh.indices !== indices) {
-    mesh = {positions, indices, skin: true}
+    mesh = {positions, indices, skin: true} as SkinCollider
     mesh.tree = treeFor(mesh)
     skinCache.set(body, mesh)
   } else mesh.tree.refit()
@@ -366,9 +381,9 @@ export function bodyColliders(body, frame) {
 // A grip only touches a bounded part of a posed body. If no other garment
 // already needs a full skin tree, keep the same triangle queries local.
 // Reserve room both for moving the query and for skin moving into it.
-const localSkins = new WeakMap()
+const localSkins = new WeakMap<object, GripSkin>()
 const drift = 0.015
-function stillOutside(p, planes, {min: lo, max: hi}) {
+function stillOutside(p: ArrayLike<number>, planes: Uint8Array, {min: lo, max: hi}: Box3) {
   if (p.length !== planes.length * 3) return false
   // Every excluded triangle had all three corners beyond a common plane.
   // Only recheck that plane. Moving an arm needn't rebuild a calf collider.
@@ -386,10 +401,15 @@ function stillOutside(p, planes, {min: lo, max: hi}) {
   }
   return true
 }
-export function releaseGripCollider(owner) {
+export function releaseGripCollider(owner: object): void {
   localSkins.delete(owner)
 }
-export function gripCollider(body, frame, box, owner = body) {
+export function gripCollider(
+  body: {triangles?: ArrayLike<number>},
+  frame: Pick<EpicFrame, 'positions' | 'refinement'>,
+  box: Box3,
+  owner: object = body,
+): TriangleTree | undefined {
   const p = (frame.refinement ?? frame).positions,
     t = frame.refinement?.triangles ?? body.triangles
   if (!t?.length) return
@@ -408,7 +428,7 @@ export function gripCollider(body, frame, box, owner = body) {
   }
   const bounds = box.clone().expandByScalar(drift)
   const {min: lo, max: hi} = bounds.clone().expandByScalar(drift)
-  const ids = [],
+  const ids: number[] = [],
     planes = new Uint8Array(p.length / 3)
   for (let j = 0; j < t.length; j += 3) {
     const a = 3 * t[j],
@@ -435,7 +455,7 @@ export function gripCollider(body, frame, box, owner = body) {
       planes[t[j + 2]] |= plane
     }
   }
-  const mesh = {bounds, planes, index: t, positions: p.slice(), indices: Uint32Array.from(ids), skin: true}
+  const mesh: GripSkin = {bounds, planes, index: t, positions: p.slice(), indices: Uint32Array.from(ids), skin: true}
   if (ids.length) mesh.tree = treeFor(mesh)
   localSkins.set(owner, mesh)
   return mesh.tree

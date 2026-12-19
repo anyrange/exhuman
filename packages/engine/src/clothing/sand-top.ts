@@ -12,7 +12,7 @@ const {sin, cos, PI, sqrt} = Math
 export function sandTop(
   b: SandBuilder,
   body: Pick<WardrobeBody, 'jointNames' | 'triangles'>,
-  frame: CutFrame,
+  frame: Pick<CutFrame, 'positions' | 'joints' | 'stature' | 'samples'>,
   item: Pick<GarmentItem, 'regions'>,
 ): void {
   const joint = (name: string) => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)

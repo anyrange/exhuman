@@ -1,26 +1,33 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
+import type {IndexArrayConstructor, PatchLevel, PreviewPatch} from '../types/B24.ts'
+import type {PreviewPatchesRequest} from '../types/workers.ts'
 import {MeshoptSimplifier} from 'meshoptimizer/meshopt_simplifier.module.js'
 
 // Work in local vertex numbers. A sparse patch in a large garment must
 // not marshal the whole garment into WASM for every simplification.
-export async function buildPatches({indices, groups, positions, normals, uv}) {
+export async function buildPatches({
+  indices,
+  groups,
+  positions,
+  normals,
+  uv,
+}: PreviewPatchesRequest): Promise<PreviewPatch[]> {
   await MeshoptSimplifier.ready
-  const patches = []
+  const patches: PreviewPatch[] = []
   for (const {start, count, materialIndex} of groups) {
     const end = start + count
     for (let i = start; i < end;) {
       const n = Math.min(2048 * 3, end - i)
-      const levels = [],
-        patch = {start: i, count: n, materialIndex, levels}
+      const levels: PatchLevel[] = [],
+        patch: PreviewPatch = {start: i, count: n, materialIndex, levels}
       patches.push(patch)
       i += n
       if (n < 192) continue
-      const ids = new Map(),
+      const ids = new Map<number, number>(),
         local = new Uint32Array(n)
       for (let k = 0; k < n; k++) {
         const id = indices[patch.start + k]
         if (!ids.has(id)) ids.set(id, ids.size)
-        local[k] = ids.get(id)
+        local[k] = ids.get(id)!
       }
       const vertex = Uint32Array.from(ids.keys()),
         xyz = new Float32Array(3 * ids.size)
@@ -63,7 +70,7 @@ export async function buildPatches({indices, groups, positions, normals, uv}) {
           ['LockBorder', 'ErrorAbsolute'],
         )
         if (out.length >= length * 0.91 || !out.length || !Number.isFinite(error)) continue
-        const list = new indices.constructor(out.length)
+        const list = new (indices.constructor as IndexArrayConstructor)(out.length)
         for (let j = 0; j < out.length; j++) list[j] = vertex[out[j]]
         levels.push({list, error: Math.max(tolerance * 0.5, error)})
         length = list.length

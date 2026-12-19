@@ -244,7 +244,7 @@ export function createLoose(
       frame: body.dynamicPreview ? identity!() : frame,
       item,
       layer,
-    }) as PatternLayout
+    }) as unknown as PatternLayout
     const next = patternSurface(layout, item)
     const view = surface(layout, next, item, refresh)
     draw?.dispose()
@@ -303,7 +303,7 @@ export function createLoose(
     const settings = body.dynamicPreview ? null : drapeKey(cutId, item, design, bands)
     const record = body.dynamicPreview
       ? null
-      : still.choose(item.drape, settings, frame.rotations, anchors.length, rest)
+      : still.choose(item.drape as DrapeRecord | null | undefined, settings!, frame.rotations, anchors.length, rest)
     if (record !== applied) {
       applied = record
       delta = record ? readDrape(record) : null

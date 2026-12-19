@@ -25,6 +25,8 @@ export interface GarmentTemplate {
   damage?: readonly string[]
   slide?: boolean
   color?: string
+  /** Rings and toe rings: the default digit. */
+  digit?: string
 }
 
 /** A design of the included accessory package (`content/accessories.ts`). */
@@ -433,6 +435,15 @@ export interface PatternLayout {
   indices: Uint32Array
   uv: Float32Array
   rest2d: Float32Array
+  /** Sewn particle pairs; a zero strength leaves the pair apart in the solver. */
+  seams: [number, number, {strength: number; tear?: unknown}][]
+  /** The panel of each particle, an index into `groups`. */
+  panelIds: Uint16Array
+  /** Elastic edges between particles, and the ones that end at a pin. */
+  elastic?: [number, number, {enabled: boolean; ratio: number; strength: number}][]
+  pinnedElastic?: Set<{enabled: boolean; ratio: number; strength: number}>
+  /** Pinned particles bound to body triangles (barycentric weights `w`). */
+  anchors?: {id: number; a: number; b: number; c: number; w: number[]}[]
   /** Pinned particles. */
   pins: number[]
   /** The triangles of each panel. */
@@ -481,7 +492,7 @@ export interface LooseSurface {
 }
 
 /** The body a loose garment hangs on; a dynamic preview body skips the colliders. */
-export type LooseBody = Pick<WardrobeBody, 'triangles'> & {dynamicPreview?: boolean}
+export type LooseBody = Pick<WardrobeBody, 'triangles' | 'anchor'> & {dynamicPreview?: boolean}
 
 /** The frame a loose garment fits to. */
 export type LooseFrame = Pick<EpicFrame, 'positions' | 'restPositions' | 'rotations' | 'seated' | 'refinement'>
@@ -504,7 +515,4 @@ export interface LooseOptions {
 }
 
 /** A saved drape (`drape.ts`): the baked offsets under the key of the fabric settings. */
-export interface DrapeRecord {
-  key: string
-  [field: string]: unknown
-}
+export type DrapeRecord = import('./B24.ts').FitRecord

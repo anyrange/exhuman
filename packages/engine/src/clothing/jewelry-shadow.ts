@@ -1,11 +1,16 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {CanvasTexture, Matrix4, RepeatWrapping} from 'three'
 import {mandrelRadius as R} from '../content/accessories.ts'
 import {jewelryPattern} from './jewelry-design.ts'
+import type {Material, Object3D, WebGLProgramParametersWithUniforms} from 'three'
+import type {JewelryGroup, JewelryPiece, ShadowDesign} from '../types/B24.ts'
 
 // Cosine-weighted angular span of the underside and nearest rim to each
 // side of a point on the skin, in unrolled pattern coordinates.
-export function bandOcclusionAt(bands, y, {height, gap}) {
+export function bandOcclusionAt(
+  bands: readonly {y: number; width: number}[],
+  y: number,
+  {height, gap}: {height: number; gap: number},
+) {
   let low = 0,
     high = 0
   for (const band of bands) {
@@ -27,12 +32,12 @@ export function bandOcclusionAt(bands, y, {height, gap}) {
 
 // The studio shadow bias is larger than the metal's thickness. Project a
 // soft contact mask from the same pattern, without baking it into the skin.
-function contactMap(designs) {
+function contactMap(designs: ShadowDesign[]) {
   const canvas = document.createElement('canvas'),
     size = designs.length > 16 ? 128 : 256
   canvas.width = 1024
   canvas.height = size * designs.length
-  const c = canvas.getContext('2d')
+  const c = canvas.getContext('2d')!
   c.strokeStyle = 'white'
   for (const [i, design] of designs.entries()) {
     c.save()
@@ -64,7 +69,7 @@ function contactMap(designs) {
       const {strength} = design.bandShadow
       c.setTransform(1, 0, 0, 1, 0, 0)
       c.globalCompositeOperation = 'destination-in'
-      c.globalAlpha = (1 - strength) * design.contactShade
+      c.globalAlpha = (1 - strength) * design.contactShade!
       c.fillRect(0, i * size, canvas.width, size)
       c.globalCompositeOperation = 'lighter'
       for (let j = 0; j < size; j++) {
@@ -80,33 +85,33 @@ function contactMap(designs) {
   map.flipY = false
   return map
 }
-export function jewelryShadows(material) {
+export function jewelryShadows(material: Material & {defines?: {JEWELRY_SLOTS?: number}}) {
   const count = {value: 0},
-    transforms = {value: []},
-    mask = {value: null}
+    transforms = {value: [] as Matrix4[]},
+    mask = {value: null as CanvasTexture | null}
   const inverse = new Matrix4(),
     rows = {value: 1}
-  let keys = []
+  let keys: string[] = []
   material.addEventListener('dispose', () => mask.value?.dispose())
-  function update(group) {
+  function update(group: Object3D) {
     // Only worn designs occupy atlas space, including multiple saved revisions.
-    const atlas = new Map(),
-      designs = []
+    const atlas = new Map<string, number>(),
+      designs: ShadowDesign[] = []
     let i = 0
-    for (const layer of group.children) {
+    for (const layer of group.children as JewelryGroup[]) {
       const pattern = layer.accessoryKey
       if (!layer.visible || !pattern) continue
-      for (const mesh of layer.children) {
+      for (const mesh of layer.children as JewelryPiece[]) {
         const {bandShadow, contactShade} = mesh
         const key = bandShadow?.key ?? pattern
         if (!atlas.has(key)) {
           atlas.set(key, designs.length)
-          designs.push(bandShadow ? {...layer.accessoryPattern, bandShadow, contactShade} : layer.accessoryPattern)
+          designs.push(bandShadow ? {...layer.accessoryPattern!, bandShadow, contactShade} : layer.accessoryPattern!)
         }
         const m = (transforms.value[i] ??= new Matrix4())
         m.multiplyMatrices(mesh.projection, inverse.copy(mesh.matrix).invert())
         // Keep the unused homogeneous row for mask offset and attenuation.
-        m.elements[3] = atlas.get(key)
+        m.elements[3] = atlas.get(key)!
         m.elements[7] = bandShadow ? 1 : contactShade
         i++
       }
@@ -118,17 +123,17 @@ export function jewelryShadows(material) {
       mask.value?.dispose()
       mask.value = i ? contactMap(designs) : null
     }
-    const slots = material.defines.JEWELRY_SLOTS ?? 0
+    const slots = material.defines!.JEWELRY_SLOTS ?? 0
     if (i > slots || (!i && slots)) {
       if (i) {
         const n = 2 ** Math.ceil(Math.log2(i))
-        material.defines.JEWELRY_SLOTS = n
+        material.defines!.JEWELRY_SLOTS = n
         while (transforms.value.length < n) transforms.value.push(new Matrix4())
-      } else delete material.defines.JEWELRY_SLOTS
+      } else delete material.defines!.JEWELRY_SLOTS
       material.needsUpdate = true
     }
   }
-  function compile(shader) {
+  function compile(shader: WebGLProgramParametersWithUniforms) {
     // Three reuses the most recently compiled uniform table on program cache
     // hits. Keep bindings live across variants, declaring the sampler only
     // when worn so the plain skin program uses no extra texture unit.
@@ -138,7 +143,7 @@ export function jewelryShadows(material) {
       jewelryMask: mask,
       jewelryRows: rows,
     })
-    if (!material.defines.JEWELRY_SLOTS) return
+    if (!material.defines!.JEWELRY_SLOTS) return
     shader.vertexShader =
       'varying vec3 wearPosition;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nwearPosition=position;')

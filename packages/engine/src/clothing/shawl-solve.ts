@@ -1,6 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {Matrix4} from 'three'
 import {wrapInertia} from './wrap-inertia.ts'
+import type {SheetBody, SheetControls} from '../types/B23.ts'
+import type {ClothSheetSpec, ShawlCut, ShawlLink, SpinePose, SupportFootprint} from '../types/B24.ts'
+import type {FabricPhysics} from '../types/state.ts'
 
 // All turns resting against one another have a common sliding direction.
 // Around the upper torso this is down and in. In cylindrical coordinates
@@ -13,23 +15,23 @@ const sectors = 64,
   size = sectors * rows,
   step = 0.014,
   low = -0.41
-const clamp = x => max(0, min(1, x))
-const smooth = x => {
+const clamp = (x: number) => max(0, min(1, x))
+const smooth = (x: number) => {
   const u = clamp(x)
   return u * u * (3 - 2 * u)
 }
-const cell = (i, j) => j * sectors + (i & (sectors - 1))
+const cell = (i: number, j: number) => j * sectors + (i & (sectors - 1))
 const field = () => new Float32Array(size)
-const angle = (x, z) => atan2(x, z) * (sectors / (2 * PI)) + sectors / 2
+const angle = (x: number, z: number) => atan2(x, z) * (sectors / (2 * PI)) + sectors / 2
 
 // Tension-only links. Short projected distances represent gathered fabric.
 // The maximum unstrained lengths come from the flat rectangle, independent
 // of the initial fold, mannequin measurements and arm pose.
-export function shawlLinks(cut, s) {
-  const links = []
+export function shawlLinks(cut: Pick<ShawlCut, 'uv'>, s: Pick<ClothSheetSpec, 'w' | 'h' | 'cols' | 'rows' | 'start'>) {
+  const links: ShawlLink[] = []
   const {w, h, cols, rows, start} = s
-  const vertex = (x, y) => start + y * (w + 1) * (h / rows) + x * (w / cols)
-  function connect(i, j, kind) {
+  const vertex = (x: number, y: number) => start + y * (w + 1) * (h / rows) + x * (w / cols)
+  function connect(i: number, j: number, kind: number) {
     const uv = cut.uv
     links.push({i, j, kind, length: hypot(uv[i * 2] - uv[j * 2], uv[i * 2 + 1] - uv[j * 2 + 1])})
   }
@@ -46,10 +48,10 @@ export function shawlLinks(cut, s) {
   return links
 }
 
-export function shawlSolve(cut, s) {
-  const {mobility, slope, under = []} = s.wrap
-  const layers = cut.sheets.filter(q => under.includes(q.region))
-  const level = (y, r) => (y - slope * r - low) / step
+export function shawlSolve(cut: ShawlCut, s: ClothSheetSpec) {
+  const {mobility, slope, under = []} = s.wrap!
+  const layers = cut.sheets.filter(q => under.includes(q.region!))
+  const level = (y: number, r: number) => (y - slope * r - low) / step
   const links = shawlLinks(cut, s)
   const contact = field(),
     skin = field(),
@@ -76,7 +78,7 @@ export function shawlSolve(cut, s) {
     const radius = 0.001 * hypot(x, z) + step
     for (let u = a - 2; u <= a + 2; u++) reach[cell(u, 0)] = max(reach[cell(u, 0)], radius)
   }
-  const nodes = new Set()
+  const nodes = new Set<number>()
   for (const {i, j} of links) {
     nodes.add(i)
     nodes.add(j)
@@ -91,7 +93,7 @@ export function shawlSolve(cut, s) {
   const gravity = new Float32Array(sectors)
   let ready = false
 
-  function sample(grid, i) {
+  function sample(grid: Float32Array, i: number) {
     const k = index[i],
       next = k % sectors === sectors - 1 ? k - sectors + 1 : k + 1
     return (
@@ -99,7 +101,7 @@ export function shawlSolve(cut, s) {
       (grid[k + sectors] * (1 - du[i]) + grid[next + sectors] * du[i]) * dv[i]
     )
   }
-  function blur(grid, times, rate = 0.15) {
+  function blur(grid: Float32Array, times: number, rate = 0.15) {
     for (let pass = 0; pass < times; pass++) {
       for (let j = 0; j < rows; j++)
         for (let i = 0; i < sectors; i++) {
@@ -119,10 +121,18 @@ export function shawlSolve(cut, s) {
   // Support is a maximum, so the contribution of a stationary surface
   // can be reused even when the other surfaces move. A posed rig and
   // each clothing layer can mutate their position buffers in place.
-  const footprints = [],
+  const footprints: SupportFootprint[] = [],
     previousPose = new Matrix4()
-  let previousScale
-  function solve(out, physical, dt, body, scale, spine, controls) {
+  let previousScale: number | undefined
+  function solve(
+    out: Float32Array,
+    physical: FabricPhysics,
+    dt: number,
+    body: SheetBody,
+    scale: number,
+    spine: SpinePose,
+    controls?: SheetControls,
+  ) {
     const reset = !ready || !(dt > 0 && dt <= 0.15)
     toWorld.makeRotationFromQuaternion(spine.q).setPosition(spine.p)
     const e = toLocal.copy(toWorld).invert().elements
@@ -133,14 +143,14 @@ export function shawlSolve(cut, s) {
     previousScale = scale
     previousPose.copy(toWorld)
     let slot = 0
-    function support(p, start, end, extra = 0) {
-      let map = skin
+    function support(p: Float32Array, start: number, end: number, extra = 0) {
+      let map: Float32Array = skin
       if (start === 0 && end === p.length) {
         const saved = (footprints[slot] ??= {depth: field()})
         slot++
         let matched = !changed && saved.extra === extra && saved.points?.length === end
         if (matched) {
-          const points = saved.points
+          const points = saved.points!
           for (let i = 0; i < end; i++)
             if (points[i] !== p[i]) {
               matched = false
@@ -271,7 +281,7 @@ export function shawlSolve(cut, s) {
     // is air underneath a taut length of cloth it bridges the hollow
     // rather than collapsing all the way onto the nearest body point.
     const slackLimit = scale * (0.04 + 0.085 * (1 - warp * 0.01))
-    function displacement(i) {
+    function displacement(i: number) {
       const dr = sample(slide, i),
         free = axis[3 * i + 1] / slope
       const slack = clearance[i] - gap * scale - free * dr

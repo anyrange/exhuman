@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B24)
 import {nightDesigns} from './night.ts'
 import {includedAccessories, conflicts, garmentSlot} from './definitions.ts'
 import {starter} from '../content/starter.ts'
@@ -6,9 +5,11 @@ import {addGarment, createGarment, createWardrobe, editRegion, moveGarment, setF
 import {applySheerKnit} from './stocking-material.ts'
 import {dyeNightTights} from './night-hosiery.ts'
 import {applyKnifePleats} from './pleated-skirt.ts'
+import type {AccessoryPack, OutfitState} from '../types/B24.ts'
+import type {GarmentItem} from '../types/state.ts'
 
 // Fit each preset to its wearer with fresh garment IDs and drape.
-export function accessoryPresets(pack) {
+export function accessoryPresets(pack: AccessoryPack) {
   return pack.designs.map(design => ({
     id: design.id,
     type: pack === includedAccessories ? design.id : 'accessory',
@@ -19,9 +20,9 @@ export function accessoryPresets(pack) {
 const jewelryPresets = accessoryPresets(includedAccessories)
 export const garmentPresets = [...starter.garments, ...jewelryPresets]
 // Keep old outfits and Reset working without a second card for the same knit.
-const findPreset = id => garmentPresets.find(p => p.id === (id === 'knitTuck' ? 'knitCrew' : id))
+const findPreset = (id: string | undefined) => garmentPresets.find(p => p.id === (id === 'knitTuck' ? 'knitCrew' : id))
 
-export function wearAccessorySet(state, pack) {
+export function wearAccessorySet(state: OutfitState, pack: AccessoryPack) {
   // Stage the additions together so a full wardrobe cannot leave a partial set.
   const wardrobe = state.wardrobe ?? createWardrobe()
   const next = {look: {...state.look}, wardrobe: {...wardrobe, items: wardrobe.items.slice()}}
@@ -29,9 +30,9 @@ export function wearAccessorySet(state, pack) {
   state.wardrobe = next.wardrobe
   Object.assign(state.look, next.look)
 }
-export const wearSilverSet = state => wearAccessorySet(state, includedAccessories)
+export const wearSilverSet = (state: OutfitState) => wearAccessorySet(state, includedAccessories)
 
-export function addAccessory(state, preset) {
+export function addAccessory(state: OutfitState, preset: {type: string; accessory?: unknown}) {
   const item = addGarment((state.wardrobe ??= createWardrobe()), preset.type, {accessory: preset.accessory})
   state.look.clothing = true
   state.look.shade = 'studio'
@@ -52,7 +53,7 @@ const outsideIn = [
   'base',
   'stocking',
 ]
-const depthOf = type => outsideIn.indexOf(garmentSlot(type) ?? type)
+const depthOf = (type: string) => outsideIn.indexOf(garmentSlot(type) ?? type)
 
 const alternatives = {
   sweater: ['sandTop'],
@@ -61,15 +62,18 @@ const alternatives = {
   sandShorts: ['sandShorts', 'skirt'],
 }
 
-export function addGarmentPreset(state, kind) {
-  const preset = findPreset(kind)
+export function addGarmentPreset(state: OutfitState, kind: string) {
+  const preset = findPreset(kind) as {type: string; name: string; accessory?: unknown; slot?: string} | undefined
   if (!preset) throw Error('Choose a valid garment preset.')
   if (preset.accessory) return addAccessory(state, preset)
   const w = (state.wardrobe ??= createWardrobe())
   // Keep the starter pieces as editable alternatives when changing looks.
   const item = addGarment(w, preset.type, {name: preset.name, preset: kind})
   for (const other of w.items) {
-    if (other !== item && (alternatives[kind]?.includes(other.type) || conflicts(item.type, other.type)))
+    if (
+      other !== item &&
+      ((alternatives as Record<string, string[]>)[kind]?.includes(other.type) || conflicts(item.type, other.type))
+    )
       other.visible = false
   }
   state.look.clothing = true
@@ -92,8 +96,8 @@ export function addGarmentPreset(state, kind) {
 }
 
 // Stage a complete look independently so a failed addition cannot alter a project.
-export function makeLook({ids}, body) {
-  const state = {look: {}, wardrobe: createWardrobe()}
+export function makeLook({ids}: {ids: string[]}, body?: unknown) {
+  const state: OutfitState & {wardrobe: import('../types/state.ts').Wardrobe} = {look: {}, wardrobe: createWardrobe()}
   for (const id of ids) addGarmentPreset(state, id)
   for (const item of state.wardrobe.items) {
     if (item.preset === 'tights') dyeNightTights(item, ids, body)
@@ -104,7 +108,7 @@ export function makeLook({ids}, body) {
   return state.wardrobe
 }
 
-function configure(item, kind, knitVersion = 2) {
+function configure(item: GarmentItem, kind: string | undefined, knitVersion: number | ((key: string) => unknown) = 2) {
   if (kind === 'knitTuck') item.regions.whole.fit.height = 100
   else if (kind === 'plaidInk') nightDesigns.plaidMini.inkPlaid(item)
   // exhuman: the plain tee reaches the hips instead of cropping above the waist.
@@ -120,7 +124,7 @@ function configure(item, kind, knitVersion = 2) {
     item.region = 'whole'
   } else if (kind === 'tights') {
     item.damageProfile = 'staged'
-    applySheerKnit(item, knitVersion)
+    applySheerKnit(item, knitVersion as never)
     item.regions.band.fit.highTop = true
     item.regions.band.contact.enabled = false
     item.region = 'leg'
@@ -133,7 +137,7 @@ function configure(item, kind, knitVersion = 2) {
 
 // Keep Reset tied to the design after renaming, duplicating or reopening it.
 // Legacy garments without a preset still use their original template defaults.
-export function presetRegions(item) {
+export function presetRegions(item: GarmentItem) {
   if (item.accessory) return createGarment(item.type, {id: item.id, accessory: item.accessory}).regions
   if (findPreset(item.preset)?.type !== item.type) return
   const base = createGarment(item.type, {id: item.id})
