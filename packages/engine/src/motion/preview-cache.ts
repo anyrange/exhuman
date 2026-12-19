@@ -77,7 +77,10 @@ function garmentGroup(items: PreviewItem[], descriptions: PreviewMeshLayout[]): 
     }
     // @ts-expect-error clothing/night.ts (B19) keys its designs by name; a garment type is any string
     nightDesigns[item.type]?.preparePreview?.(mesh)
-    if ((nightDesigns as NightDesigns)[item.type] && !(nightDesigns as NightDesigns)[item.type]!.preparePreview)
+    if (
+      (nightDesigns as unknown as NightDesigns)[item.type] &&
+      !(nightDesigns as unknown as NightDesigns)[item.type]!.preparePreview
+    )
       previewSurfaceMesh(mesh, true)
     mesh.userData.previewGarmentId = desc.id
     mesh.name = item.name
