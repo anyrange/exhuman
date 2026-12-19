@@ -1,13 +1,24 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B21)
 import {BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Mesh, Vector3} from 'three'
 import {createGarmentMaterial, updateGarmentMaterial} from './shader.ts'
+import type {GarmentItem} from '../types/state.ts'
+import type {GarmentMaterialOptions} from '../types/B20.ts'
+import type {BowSample, FittedBow, FittedFrame, FittedShell} from '../types/B21.ts'
+
+type BowStripFn = (
+  l: number,
+  w: number,
+  length: number,
+  width: number,
+  tail: boolean,
+  fn: (u: number, v: number) => [number, number, number],
+) => void
 
 const {sin, cos, PI, exp} = Math
 const vec = () => new Vector3()
 
 // Millimetres in the attachment frame. Each strip doubles back into
 // the knot. Pleats at the pinch spread into a softly rolled outer fold.
-function fanLoop(strip, s) {
+function fanLoop(strip: BowStripFn, s: number) {
   strip(52, 20, 86, 34, false, (u, v) => {
     const t = sin(PI * u),
       curl = sin(2 * PI * u),
@@ -21,7 +32,7 @@ function fanLoop(strip, s) {
     ]
   })
 }
-function fanTail(strip, s) {
+function fanTail(strip: BowStripFn, s: number) {
   const long = s > 0
   strip(long ? 66 : 40, 16, long ? 164 : 80, long ? 22 : 28, true, (u, v) => {
     const half = v * (4 + (long ? 6 : 9) * (1 - exp(-9 * u)))
@@ -39,16 +50,16 @@ function fanTail(strip, s) {
   })
 }
 
-export function makeBow(sign, item, options) {
+export function makeBow(sign: number, item: GarmentItem, options?: GarmentMaterialOptions): FittedBow {
   const fan = !!item.regions.bow.fit.fan
-  const samples = [],
-    indices = [],
-    uv = [],
-    selvage = [],
-    shape = [],
-    loose = [],
+  const samples: BowSample[] = [],
+    indices: number[] = [],
+    uv: number[] = [],
+    selvage: number[] = [],
+    shape: number[] = [],
+    loose: number[] = [],
     geom = new BufferGeometry()
-  const strip = (l, w, length, width, tail, fn) => {
+  const strip: BowStripFn = (l, w, length, width, tail, fn) => {
     const first = shape.length / 3
     // Sample the folded strips themselves so contact shade follows tail lag.
     const rows = Math.ceil(length / 12)
@@ -134,11 +145,11 @@ export function makeBow(sign, item, options) {
     lag = vec(),
     velocity = vec()
   let started = false,
-    supports = [],
+    supports: {i: number; weight: number}[] = [],
     id = 0,
-    lastShell,
-    lastTurn
-  function bind(shell, turn) {
+    lastShell: FittedShell | undefined,
+    lastTurn: number | undefined
+  function bind(shell: FittedShell, turn: number) {
     const {
       ref,
       h,
@@ -176,9 +187,16 @@ export function makeBow(sign, item, options) {
     lastTurn = turn
     return true
   }
-  function update(shell, item, frame, dt, diagnostic, axis) {
+  function update(
+    shell: FittedShell,
+    item: GarmentItem,
+    frame: FittedFrame,
+    dt: number,
+    diagnostic: string,
+    axis: Vector3,
+  ) {
     const {fit} = item.regions.bow
-    const turn = (fit.turn ?? 0) * sign
+    const turn = ((fit.turn as number | undefined) ?? 0) * sign
     if (lastShell !== shell || turn !== lastTurn) mesh.visible = bind(shell, turn)
     if (!mesh.visible) return
     for (let i = 0; i < 2; i++) {
@@ -213,7 +231,7 @@ export function makeBow(sign, item, options) {
     const dx = lag.dot(tangent),
       dy = lag.dot(up),
       dz = Math.max(-0.005, lag.dot(out))
-    const scale = fit.scale * 0.00001 * (fan ? 1.1 : 1)
+    const scale = (fit.scale as number) * 0.00001 * (fan ? 1.1 : 1)
     for (let i = 0, k = 0; i < loose.length; i++, k += 3) {
       w.copy(root)
       w.addScaledVector(tangent, shape[k] * scale + loose[i] * dx)
