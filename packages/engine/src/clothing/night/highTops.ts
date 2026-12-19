@@ -1,7 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 // Black canvas high tops. The last is authored in millimetres, from toe to heel.
 // Each station describes the centre (then collar), eye stay, side and insole.
 import {Vector3} from 'three'
+import type {MeshStandardMaterial} from 'three'
+import type {NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
+import type {HighTopBuilder, HighTopFit, HighTopPattern} from '../../types/B18.ts'
 import {jacketBuilder} from '../jacket-builder.ts'
 import {grid, smooth, bell} from '../sand-finish.ts'
 export {pose} from './highTops-pose.ts'
@@ -51,8 +53,8 @@ const last = [
   [0, 134, -44, 0, 116, -46, 0, 70, -42, 0, 17, -53],
 ]
 const tau = 2 * Math.PI
-const V = (x, y, z) => new Vector3(x, y, z)
-function curve(points, t, roundStart = false) {
+const V = (x: number, y: number, z: number) => new Vector3(x, y, z)
+function curve(points: Vector3[], t: number, roundStart = false) {
   const i = Math.min(Math.floor(t), points.length - 2),
     f = t - i,
     k = f * f
@@ -72,9 +74,9 @@ function curve(points, t, roundStart = false) {
 
 // The sewn pattern is common to both feet and all refits. Build it once
 // in local mm, then mirror and size each copy without resampling the seams.
-let pattern
-function makePattern() {
-  const b = jacketBuilder({})
+let pattern: HighTopPattern | undefined
+function makePattern(): HighTopPattern {
+  const b = jacketBuilder({}) as unknown as HighTopBuilder
   b.occlusion = []
   b.bow = []
   shoe(b)
@@ -95,10 +97,10 @@ function makePattern() {
 
 // Fit in the ground plane along the wearer's own foot direction. Keep the
 // undersole level even if the ball joint is higher than the toes.
-export function cut(b, body, frame, item) {
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem) {
   const {positions, uv, indices, regions, occlusion, bow} = (pattern ??= makePattern())
   for (const sign of [1, -1]) {
-    const joint = name =>
+    const joint = (name: string) =>
       new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name + (sign === 1 ? '_l' : '_r')) * 3)
     const ankle = joint('foot'),
       axis = joint('ball').sub(ankle)
@@ -120,7 +122,7 @@ export function cut(b, body, frame, item) {
         width = Math.max(width, Math.abs(point.dot(lateral) - 0.006 * length))
       tip = Math.max(tip, z)
     }
-    const fit = item.regions.whole.fit
+    const fit = item.regions.whole.fit as unknown as HighTopFit
     const sx = (Math.max(width / 0.046, length * 0.93) + fit.ease * 0.002) * 0.001
     const sy = (ankle.y - floor) / 77,
       sz = Math.max(length, tip / 0.177) * 0.001
@@ -158,11 +160,26 @@ export function cut(b, body, frame, item) {
   }
 }
 
-function shoe(b) {
-  const seam = []
-  const patch = (name, n, m, point, flip = false) => grid(b, name, n, m, point, flip)
+function shoe(b: HighTopBuilder) {
+  const seam: number[] = []
+  const patch = (
+    name: string,
+    n: number,
+    m: number,
+    point: (u: number, v: number, i: number, j: number) => Vector3,
+    flip = false,
+  ) => grid(b, name, n, m, point, flip)
   // A flat tape through the eyelets, round cord on the turned edges.
-  function cord(name, n, path, r, depth = r, up = V(0, 1, 0), sides = 6, crossing = 0) {
+  function cord(
+    name: string,
+    n: number,
+    path: (t: number) => Vector3,
+    r: number,
+    depth = r,
+    up = V(0, 1, 0),
+    sides = 6,
+    crossing = 0,
+  ) {
     let axis = up
     const rings = Array.from({length: n + 1}, (_, i) => {
       const t = i / n,
@@ -195,7 +212,7 @@ function shoe(b) {
   }
   for (const side of [-1, 1]) {
     const controls = [0, 3, 6, 9].map(i => last.map(row => V(row[i] * side, row[i + 1], row[i + 2])))
-    function upper(t, h) {
+    function upper(t: number, h: number) {
       const row = controls.map(points => curve(points, t, true))
       const p = curve(row, h, t <= 11)
       // The heel cups the Achilles. Creases spread from the lower
@@ -231,12 +248,12 @@ function shoe(b) {
       p.z += 1.6 * gather * smooth((t - 12.5) / 2.3)
       return p
     }
-    function normal(t, h) {
+    function normal(t: number, h: number) {
       const tangent = upper(Math.min(16, t + 0.003), h).sub(upper(Math.max(0, t - 0.003), h))
       const cross = upper(t, Math.min(3, h + 0.003)).sub(upper(t, Math.max(0, h - 0.003)))
       return tangent.cross(cross).normalize().multiplyScalar(-side)
     }
-    function surface(t, h, offset = 0) {
+    function surface(t: number, h: number, offset = 0) {
       const p = upper(t, h),
         n = normal(t, h)
       if (t <= 11) n.x *= smooth(h * 3)
@@ -244,9 +261,9 @@ function shoe(b) {
       return p.addScaledVector(n, offset)
     }
     const step = 6.45 / 6,
-      eye = k => 4.22 + step * k
-    const bore = t => 1.108 + 0.063 * bell((t - 4.04) / 1.32) + 0.041 * bell((t - 6.18) / 1.65)
-    const capEdge = h => 2.79 + 0.03 * smooth(h / 2.65)
+      eye = (k: number) => 4.22 + step * k
+    const bore = (t: number) => 1.108 + 0.063 * bell((t - 4.04) / 1.32) + 0.041 * bell((t - 6.18) / 1.65)
+    const capEdge = (h: number) => 2.79 + 0.03 * smooth(h / 2.65)
     const across = 24
     let center = 0
     // A single mould runs across the toe. Share the crown vertices so
@@ -254,7 +271,7 @@ function shoe(b) {
     const cap = grid(
       {
         quad: b.quad,
-        vertex(name, p) {
+        vertex(name: string, p: Vector3) {
           if (Math.abs(p.x) > 1e-8) return b.vertex(name, p, p.x, p.z - p.y)
           return (seam[center++] ??= b.vertex(name, p, p.x, p.z - p.y))
         },
@@ -262,14 +279,14 @@ function shoe(b) {
       'cap',
       18,
       across,
-      (u, v) => upper(u * capEdge(v * 3), v * 3),
+      (u: number, v: number) => upper(u * capEdge(v * 3), v * 3),
       side > 0,
     )
     for (const [j, row] of cap.entries())
       for (const [i, {id}] of row.entries()) {
         b.occlusion[id] = 0.28 * bell((across - j) / 1.6) + 0.3 * bell((18 - i) / 1.1)
       }
-    const panelT = (u, h) => 16 - (16 - capEdge(h)) * (1 - u)
+    const panelT = (u: number, h: number) => 16 - (16 - capEdge(h)) * (1 - u)
     const panels = patch('canvas', 72, across, (u, v) => upper(panelT(u, v * 3), v * 3), side > 0)
     // Seam allowance, pressure around the heel, and the shadow cast into
     // the stitch bed by the edge of the facing.
@@ -298,7 +315,7 @@ function shoe(b) {
 
     // Turned cotton piping along the edge of the facing and into the
     // rolled collar, over a padded tongue with a crowned, bound top.
-    function tongue(u, v) {
+    function tongue(u: number, v: number) {
       const h = 0.9 * v
       if (u < 1) return surface(3.25 + 7.75 * u, h, 1.15)
       const p = surface(11, h, 1.15)
@@ -320,10 +337,10 @@ function shoe(b) {
     }
     cord('piping', 14, u => tongue(2, u), 1.25)
     stitch(8, u => tongue(1.86, u).add(V(0, 0, 0.55)))
-    const edge = t => (0.67 - 0.1 * bell((t - 4.8) / 1.5)) * smooth((12.29 - t) / 0.9)
-    const outerEdge = t => 1.93 - 1.53 * smooth((t - 11.02) / 2.52)
-    const start = v => 3.06 + 0.51 * bell((v - 1) / 0.44) + 0.21 * bell(v / 0.24)
-    function facing(t, v, off = 0) {
+    const edge = (t: number) => (0.67 - 0.1 * bell((t - 4.8) / 1.5)) * smooth((12.29 - t) / 0.9)
+    const outerEdge = (t: number) => 1.93 - 1.53 * smooth((t - 11.02) / 2.52)
+    const start = (v: number) => 3.06 + 0.51 * bell((v - 1) / 0.44) + 0.21 * bell(v / 0.24)
+    function facing(t: number, v: number, off = 0) {
       const h = edge(t) + (outerEdge(t) - edge(t)) * v
       const lip = 1.9 + 0.42 * bell((v - 0.035) / 0.08) + 0.48 * bell((v - 0.96) / 0.095)
       const channel = 0.33 * bell((v - 0.13) / 0.053) + 0.34 * bell((v - 0.79) / 0.042) + 0.32 * bell((v - 0.9) / 0.042)
@@ -365,7 +382,7 @@ function shoe(b) {
 
     // Fold the flanks of the thread into the bed so a narrow ridge
     // catches light as the foot turns.
-    function stitch(n, fn) {
+    function stitch(n: number, fn: (t: number) => Vector3) {
       for (let j = 0; j < n; j++) {
         const t = j / n,
           a = fn(t),
@@ -404,28 +421,28 @@ function shoe(b) {
     // Double seam curves from the vamp to the waist of the shoe.
     for (const d of [0, 0.076])
       stitch(34, u => surface(3.56 + 5.46 * u, 1.96 + d + 0.09 * Math.sin(Math.PI * u) + (0.99 - d) * u ** 5, 0.69))
-    const heel = (u, v) => surface(16 - u * 0.7, 3 * v, 0.59 + 1.01 * smooth((1 - u) * 8))
+    const heel = (u: number, v: number) => surface(16 - u * 0.7, 3 * v, 0.59 + 1.01 * smooth((1 - u) * 8))
     patch('piping', 5, 24, heel, side < 0)
     stitch(39, u => heel(0.81, u).add(V(0, 0, -0.4)))
 
     // The sprung toe rises by ~19 mm. The heel bevel and arch leave two
     // flat contact patches under the heel and ball. Wrap the foxing right
     // around this curve, including both sides of the heel splice.
-    function outer(t) {
+    function outer(t: number) {
       const p = upper(t, 3)
       if (t === 0 || t === 16) return {p, out: V(0, 0, t === 0 ? 1 : -1)}
       const d = upper(Math.min(t + 0.01, 16), 3).sub(upper(Math.max(0, t - 0.01), 3))
       return {p, out: V(-d.z, 0, d.x).normalize().multiplyScalar(side)}
     }
-    const edgeCache = new Map()
-    function edgeAt(t) {
+    const edgeCache = new Map<number, {p: Vector3; out: Vector3}>()
+    function edgeAt(t: number) {
       if (!edgeCache.has(t)) edgeCache.set(t, outer(t))
-      return edgeCache.get(t)
+      return edgeCache.get(t)!
     }
-    function roll(p) {
+    function roll(p: Vector3) {
       return 4.36 * smooth((Math.abs(p.x) - 2) / 38) * smooth((p.z - 56) / 82)
     }
-    function edgePoint(t, drop, r) {
+    function edgePoint(t: number, drop: number, r: number) {
       const {p: rim, out} = edgeAt(t),
         p = rim.clone()
       const spring = 18.45 * Math.max(0, (p.z - 99) / 100) ** 1.88
@@ -469,8 +486,14 @@ function shoe(b) {
       [4, 12, 'sole'],
       [12, 13, 'stripe'],
       [13, 21, 'sole'],
-    ]) {
-      const band = patch(name, perimeter, c - a, (u, v, i, j) => edgePoint(u * 16, ...profile[a + j]), side > 0)
+    ] as const) {
+      const band = patch(
+        name,
+        perimeter,
+        c - a,
+        (u, v, i, j) => edgePoint(u * 16, ...(profile[a + j] as unknown as [number, number])),
+        side > 0,
+      )
       for (const [j, row] of band.entries())
         for (const vertex of row) {
           b.occlusion[vertex.id] = profile[a + j][2]
@@ -523,13 +546,13 @@ function shoe(b) {
     for (const [from, to, name] of [
       [0, wrapEnd, 'sole'],
       [wrapEnd, perimeter, 'stripe'],
-    ]) {
-      let prev
+    ] as [number, number, string][]) {
+      let prev!: number[]
       for (let i = from; i <= to; i++) {
         const t = (i * 16) / perimeter
         const p = edgePoint(t, 31, -0.4)
         const rimRoll = roll(edgeAt(t).p)
-        const row = []
+        const row: number[] = []
         for (let j = 0; j <= 5; j++) {
           const q = p.clone()
           q.x *= 1 - j / 5
@@ -645,8 +668,8 @@ function shoe(b) {
       for (const p of points) p.x *= side
       cord('laces', 28, u => curve(points, u * (points.length - 1)), points === loop ? 2.13 : 1.79, 0.99, V(0, 0, 1), 8)
     }
-    const end = tail.at(-1),
-      dir = end.clone().sub(tail.at(-2)).normalize()
+    const end = tail.at(-1)!,
+      dir = end.clone().sub(tail.at(-2)!).normalize()
     cord('laces', 3, u => end.clone().addScaledVector(dir, 10 * u - 0.8), 1.37, 1.2, V(0, 0, 1), 8)
     for (let i = bowStart; i < b.regions.length; i++) b.bow[i] = smooth((123 - b.positions[i * 3 + 1]) / 32)
   }
@@ -675,7 +698,7 @@ const piece = {
   sole: 4,
   bumper: 5,
   stripe: 6,
-}
+} as const
 
 // The light follows the relief, including at the toe where two directions
 // of pressed grooves cross. Dimensions are from the cut in millimetres.
@@ -739,14 +762,14 @@ const cotton = /* glsl */ `
   if(!g_normalMapSet&&!g_weaveNormalMapSet)
     normal=clothUnit(yarnBasis*vec3((slope+vec2(.19,-.11)*thread)*g_normalStrength,1.));
 `
-export function finish(material, region) {
+export function finish(material: MeshStandardMaterial, region: string) {
   if (!Object.hasOwn(piece, region)) return
   const compile = material.onBeforeCompile,
     cache = material.customProgramCacheKey
   material.customProgramCacheKey = () => cache.call(material) + '-high-tops'
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer)
-    shader.uniforms.g_highTopPiece = {value: piece[region]}
+    shader.uniforms.g_highTopPiece = {value: piece[region as keyof typeof piece]}
     shader.fragmentShader =
       'uniform int g_highTopPiece;\n' +
       shader.fragmentShader.replace(

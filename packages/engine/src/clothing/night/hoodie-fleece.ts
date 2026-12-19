@@ -1,7 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
+import type {MeshStandardMaterial} from 'three'
 // All fabric pieces use the same shader for a given set of texture slots.
 // Select the finish per draw so a first wear only links that program once.
-const piece = {plain: 0, body: 1, pocket: 2, ribbing: 3, stitching: 4, cord: 5}
+const piece = {plain: 0, body: 1, pocket: 2, ribbing: 3, stitching: 4, cord: 5} as const
 
 // Piece-dyed cotton loopback. Model the smooth knitted face separately
 // from the deeper paired wales on the cuffs. Coordinates are metres along
@@ -92,14 +92,14 @@ const surface = /* glsl */ `
   }
 `
 
-export function finish(material, region) {
+export function finish(material: MeshStandardMaterial, region: string) {
   if (region === 'hardware') return
   const compile = material.onBeforeCompile,
     cache = material.customProgramCacheKey
   material.customProgramCacheKey = () => cache.call(material) + '-hoodie-loopback'
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer)
-    shader.uniforms.g_hoodiePiece = {value: piece[region] ?? piece.plain}
+    shader.uniforms.g_hoodiePiece = {value: piece[region as keyof typeof piece] ?? piece.plain}
     const normal = 'normal=clothUnit(yarnBasis*vec3(slope*g_normalStrength,1.));'
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', cottonNoise + '\nvoid main() {')

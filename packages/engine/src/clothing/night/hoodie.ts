@@ -1,5 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 import {CatmullRomCurve3, Vector3} from 'three'
+import type {GridCell, GridPanel, NightBody, NightBuilder, NightCut, NightFrame, NightItem} from '../../types/B17.ts'
+import type {HoodieRegions} from '../../types/B18.ts'
 import {bodyColliders} from '../cloth-contact.ts'
 import {shoulderHeight} from '../jacket-builder.ts'
 import {bell, crease, grid, mix, settle, smooth, tape} from '../sand-finish.ts'
@@ -8,7 +9,7 @@ export {finish} from './hoodie-fleece.ts'
 
 const {abs, cos, sin, PI, max, min, sqrt} = Math
 const tau = 2 * PI
-const fleece = (name, fit) => ({
+const fleece = (name: string, fit?: Record<string, number>) => ({
   name,
   fit,
   color: '#2a2c2c',
@@ -41,24 +42,24 @@ const width = 44,
   neck = 17,
   under = 58,
   top = under + armhole
-export function cut(b, body, frame, item) {
-  const joint = name => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem) {
+  const joint = (name: string) => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)
   const mm = (joint('neck_01').y - b.waist) / 329
   const crown = shoulderHeight(body, frame, b.waist, mm) + 21
-  const {whole, sleeves, hood, cord, pocket} = item.regions
+  const {whole, sleeves, hood, cord, pocket} = item.regions as unknown as HoodieRegions
   const ease = whole.fit.ease * 0.68
   const length = (whole.fit.length - 100) * 2.3
   // NeDO indexes these four blocks of body, welt, sleeve and cuff.
   // Finishers may append details only after all 33,672 base points.
-  const panels = [],
-    finishers = []
+  const panels: GridPanel[] = [],
+    finishers: (() => void)[] = []
   for (const sign of [-1, 1]) {
     const suffix = sign > 0 ? '_l' : '_r'
     const arm = joint('upperarm' + suffix),
       elbow = joint('lowerarm' + suffix),
       wrist = joint('hand' + suffix)
     const shoulder = (sign * arm.x) / mm + 24
-    const halves = []
+    const halves: GridPanel[] = []
     for (const face of [1, -1]) {
       const front = face > 0,
         flip = sign !== face,
@@ -68,7 +69,7 @@ export function cut(b, body, frame, item) {
         'body',
         width,
         top,
-        (u, v, i, j) => {
+        (u: number, v: number, i: number, j: number) => {
           const a = (u * PI) / 2,
             r = sin(a),
             c = cos(a)
@@ -113,7 +114,7 @@ export function cut(b, body, frame, item) {
           return new Vector3(sign * p.x * mm, b.waist + p.y * mm, p.z * mm)
         },
         flip,
-      )
+      ) as unknown as GridPanel
       bodyPanel.fold = (u, v, p) => {
         const h = (p.y - b.waist) / mm,
           r = abs(p.x / mm)
@@ -148,7 +149,7 @@ export function cut(b, body, frame, item) {
         'ribbing',
         width,
         10,
-        (u, v, i) => {
+        (u: number, v: number, i: number) => {
           const root = bodyPanel[0][i].p,
             a = (u * PI) / 2
           // Draw in the elastic over the seat and abdomen. Leave a little
@@ -166,7 +167,7 @@ export function cut(b, body, frame, item) {
           return end.lerp(root, v)
         },
         flip,
-      )
+      ) as unknown as GridPanel
       welt.fold = (u, v) =>
         -(3.5 + 1.1 * cos(u * PI)) * sin(PI * v) +
         0.52 * bell((v - 0.1) / 0.1) +
@@ -182,7 +183,7 @@ export function cut(b, body, frame, item) {
         'sleeves',
         armhole,
         count,
-        (u, v, i) => {
+        (u: number, v: number, i: number) => {
           const root = bodyPanel[under + i][width].p
           const x = mix((sign * root.x) / mm, join, v)
           const t = min(1, max(0, (x - (sign * arm.x) / mm) / ((sign * (wrist.x - arm.x)) / mm)))
@@ -213,7 +214,7 @@ export function cut(b, body, frame, item) {
           )
         },
         !flip,
-      )
+      ) as unknown as GridPanel
       sleeve.fold = (u, v) => {
         const a = PI * u,
           c = -cos(a),
@@ -249,7 +250,7 @@ export function cut(b, body, frame, item) {
         'ribbing',
         armhole,
         10,
-        (u, v, i) => {
+        (u: number, v: number, i: number) => {
           const edge = tip - 10.1 * bell(u / 0.38)
           const p = new Vector3(
             sign * edge * mm,
@@ -259,7 +260,7 @@ export function cut(b, body, frame, item) {
           return sleeve[count][i].p.clone().lerp(p, v)
         },
         !flip,
-      )
+      ) as unknown as GridPanel
       cuff.fold = (u, v) => -1.2 * sin(PI * v) + 0.56 * bell((v - 0.91) / 0.11)
       panels.push(cuff)
       finishers.push(() => {
@@ -323,7 +324,7 @@ export function cut(b, body, frame, item) {
           )
         ribEdge(b, cuff, true)
         ribEdge(b, welt, false)
-        flatlock(b, welt.at(-1), side)
+        flatlock(b, welt.at(-1)!, side)
         if (front) tape(b, 'stitching', bodyPanel[top].slice(neck), 1.6, side, false)
       })
     }
@@ -338,9 +339,9 @@ export function cut(b, body, frame, item) {
 
 // A 3.2 mm folded return at each rib-knit edge. Continue the same wales
 // around the turn and underneath the wrist, following the tapered cuff.
-function ribEdge(b, band, end) {
-  const row = end ? band.at(-1) : band[0],
-    neighbor = end ? band.at(-2) : band[1]
+function ribEdge(b: NightBuilder, band: GridPanel, end: boolean) {
+  const row = (end ? band.at(-1) : band[0])!,
+    neighbor = (end ? band.at(-2) : band[1])!
   const profile = [
     [1.5, -0.45, 0.27],
     [0.7, 0.01, 0.03],
@@ -359,7 +360,7 @@ function ribEdge(b, band, end) {
     'ribbing',
     row.length - 1,
     profile.length - 1,
-    (u, v, i, j) => {
+    (u: number, v: number, i: number, j: number) => {
       const {p, normal} = row[i],
         [offset, depth] = profile[j]
       const tangent = neighbor[i].p.clone().sub(p).normalize()
@@ -380,7 +381,7 @@ function ribEdge(b, band, end) {
 
 // A shallow double-needle seam. The two thread ridges sit on either side
 // of the join with the outer faces gathered into a narrow pinched bed.
-function flatlock(b, line, side) {
+function flatlock(b: NightBuilder, line: GridCell[], side: number) {
   const profile = [
     [-3.1, -0.33, 0.42],
     [-2.8, 0.42, 0.35],
@@ -407,7 +408,7 @@ function flatlock(b, line, side) {
   )
 }
 
-function seamStrip(b, region, line, side, profile) {
+function seamStrip(b: NightBuilder, region: string, line: GridCell[], side: number, profile: number[][]) {
   const right = line.map(({normal, p}, i) => {
     const d = (line[i + 1]?.p ?? p).clone().sub(line[i - 1]?.p ?? p)
     return normal.clone().cross(d).normalize().multiplyScalar(side)
@@ -417,7 +418,7 @@ function seamStrip(b, region, line, side, profile) {
     region,
     line.length - 1,
     profile.length - 1,
-    (u, v, i, j) => {
+    (u: number, v: number, i: number, j: number) => {
       const [x, z] = profile[j],
         {p, normal} = line[i]
       return p
@@ -437,13 +438,13 @@ function seamStrip(b, region, line, side, profile) {
 
 // Sew the pocket top and bottom into the front panel. Return only the
 // short lower sections of the side seams, leaving both hand slots open.
-function tack(b, line, backing, reverse) {
+function tack(b: NightBuilder, line: GridCell[], backing: (i: number) => Vector3, reverse: boolean) {
   const rows = grid(
     b,
     'pocket',
     line.length - 1,
     4,
-    (_, v, i) => {
+    (_: number, v: number, i: number) => {
       const {p, normal} = line[i]
       const under = backing(i).addScaledVector(normal, -0.00036)
       return under.lerp(p, smooth(v))
@@ -455,24 +456,24 @@ function tack(b, line, backing, reverse) {
 
 // Bilinear access to the settled panel keeps the patch and cord on the
 // outside of the cloth, including on body shapes with more projection.
-function sample(rows, x, y) {
+function sample(rows: GridPanel, x: number, y: number) {
   const i = min(rows[0].length - 2, Math.floor(x)),
     j = min(rows.length - 2, Math.floor(y))
-  const along = (row, k) => row[i][k].clone().lerp(row[i + 1][k], x - i)
-  const between = k => along(rows[j], k).lerp(along(rows[j + 1], k), y - j)
+  const along = (row: GridCell[], k: 'p' | 'normal') => row[i][k].clone().lerp(row[i + 1][k], x - i)
+  const between = (k: 'p' | 'normal') => along(rows[j], k).lerp(along(rows[j + 1], k), y - j)
   return {p: between('p'), normal: between('normal').normalize()}
 }
 
-function pouch(b, front, sign, mm, scale) {
+function pouch(b: NightBuilder, front: GridPanel, sign: number, mm: number, scale: number) {
   const span = min(1.18, max(0.7, scale * 0.01))
   // Narrow top edge, deep curved hand openings, straight sides.
   const target = sample(front, 0, 31 * span).p.y
-  const handOpening = v => max(0, min(1, (v - 0.31) / 0.69))
-  const side = v => {
+  const handOpening = (v: number) => max(0, min(1, (v - 0.31) / 0.69))
+  const side = (v: number) => {
     const hand = handOpening(v)
     return span * (24.7 - 8.22 * hand - 1.17 * sin(hand * PI) - 0.52 * bell(v / 0.18) - 0.32 * bell((v - 0.31) / 0.09))
   }
-  const facing = (u, v) => {
+  const facing = (u: number, v: number) => {
     const surface = sample(front, u * side(v), v * 30.8 * span)
     surface.p.y += smooth((v - 0.94) / 0.06) * (target - surface.p.y) * 0.76
     return surface
@@ -482,7 +483,7 @@ function pouch(b, front, sign, mm, scale) {
     'pocket',
     30,
     34,
-    (u, v) => {
+    (u: number, v: number) => {
       const {p, normal} = facing(u, v),
         hand = handOpening(v)
       const loft =
@@ -500,7 +501,7 @@ function pouch(b, front, sign, mm, scale) {
       return p.addScaledVector(normal, 0.26 * mm * (loft + welt))
     },
     sign < 0,
-  )
+  ) as unknown as GridPanel
   // Estimate normals with the settled tangent on each edge.
   for (const [j, row] of rows.entries())
     for (const [i, t] of row.entries()) {
@@ -534,10 +535,10 @@ function pouch(b, front, sign, mm, scale) {
       b.occlusion[t.id] = mix(seam, 1, inside)
     }
   tack(b, rows[0], i => facing(i / 30, 0).p, sign < 0)
-  tack(b, rows.at(-1), i => facing(i / 30, 1).p, sign > 0)
+  tack(b, rows.at(-1)!, i => facing(i / 30, 1).p, sign > 0)
   tack(
     b,
-    rows.slice(0, 12).map(row => row.at(-1)),
+    rows.slice(0, 12).map(row => row.at(-1)!),
     j => facing(1, j / 34).p,
     sign < 0,
   )
@@ -564,33 +565,40 @@ function pouch(b, front, sign, mm, scale) {
   seamStrip(
     b,
     'pocket',
-    rows.map(row => row.at(-1)),
+    rows.map(row => row.at(-1)!),
     sign,
     fold,
   )
   seamStrip(
     b,
     'pocket',
-    rows.at(-1),
+    rows.at(-1)!,
     -sign,
     fold.map(([x, h, a]) => [x * 0.64, h * 0.98, a]),
   )
   tape(
     b,
     'stitching',
-    rows.map(row => row.at(-3)),
+    rows.map(row => row.at(-3)!),
     1.2,
     -sign,
     false,
     2.03,
   )
-  tape(b, 'stitching', rows.at(-2), 1.08, -sign, false, 1.65)
+  tape(b, 'stitching', rows.at(-2)!, 1.08, -sign, false, 1.65)
   flatlock(b, rows[0], sign)
 }
 
-function tube(b, region, curve, radius, count, segments = 10) {
+function tube(
+  b: NightBuilder,
+  region: string,
+  curve: CatmullRomCurve3,
+  radius: number | ((v: number) => number),
+  count: number,
+  segments = 10,
+) {
   const frames = curve.computeFrenetFrames(count, false)
-  grid(b, region, segments, count, (u, v, i, j) => {
+  grid(b, region, segments, count, (u: number, v: number, i: number, j: number) => {
     const d = typeof radius === 'function' ? radius(v) : radius
     return curve
       .getPointAt(v)
@@ -601,11 +609,18 @@ function tube(b, region, curve, radius, count, segments = 10) {
 
 // The lining runs from the neckline down to the low point at the back.
 // It doubles over there, then folds into the gathered drawstring channel.
-function hoodHalf(b, [front, back], sign, mm, height, length) {
-  const point = (x, y, z) => new Vector3(sign * x * mm, b.waist + y * mm, z * mm)
+function hoodHalf(
+  b: NightBuilder,
+  [front, back]: GridPanel[],
+  sign: number,
+  mm: number,
+  height: number,
+  length: number,
+) {
+  const point = (x: number, y: number, z: number) => new Vector3(sign * x * mm, b.waist + y * mm, z * mm)
   const neckEdge = [...front[top].slice(0, neck + 1), ...back[top].slice(0, neck).reverse()]
   const lift = (height - 50) * 0.42
-  const path = points => new CatmullRomCurve3(points.map(args => point(...args)))
+  const path = (points: [number, number, number][]) => new CatmullRomCurve3(points.map(args => point(...args)))
   const rim = path([
     [-12, 296, 112],
     [23, 319, 108],
@@ -655,7 +670,7 @@ function hoodHalf(b, [front, back], sign, mm, height, length) {
     'hood',
     neck * 2,
     52,
-    (u, v, i) => {
+    (u: number, v: number, i: number) => {
       const start = neckEdge[i].p
       const shape = new CatmullRomCurve3([
         start,
@@ -677,7 +692,7 @@ function hoodHalf(b, [front, back], sign, mm, height, length) {
       return p
     },
     sign > 0,
-  )
+  ) as unknown as GridPanel
   for (const [j, row] of rows.entries())
     for (const [i, t] of row.entries()) {
       const along = (row[i + 1] ?? t).p.clone().sub((row[i - 1] ?? t).p)
@@ -687,22 +702,22 @@ function hoodHalf(b, [front, back], sign, mm, height, length) {
       b.occlusion[t.id] =
         0.47 * bell(j / 16) + 0.28 * bell((j - 42) / 2) + 0.33 * bell((j - 36) / 3) * bell((i - 26) / 10)
     }
-  const opening = rows.at(-1)
+  const opening = rows.at(-1)!
   const rolledEdge = new CatmullRomCurve3(opening.map(t => t.p))
   tube(b, 'hood', rolledEdge, 3.7 * mm, 59)
-  tape(b, 'stitching', rows.at(-5), 1.7, sign, false, 0.6)
-  if (sign === 1) tube(b, 'stitching', new CatmullRomCurve3(rows.map(row => row.at(-1).p)), 1.6 * mm, 55)
+  tape(b, 'stitching', rows.at(-5)!, 1.7, sign, false, 0.6)
+  if (sign === 1) tube(b, 'stitching', new CatmullRomCurve3(rows.map(row => row.at(-1)!.p)), 1.6 * mm, 55)
   // Centre the eyelet on the rolled channel. The overlap is attached to
   // the collar on either side, crossing just under the two eyelets.
   const start = opening[6].p.clone().addScaledVector(new Vector3(0, -5, 5.5), mm)
-  grid(b, 'hardware', 24, 10, (u, v) => {
+  grid(b, 'hardware', 24, 10, (u: number, v: number) => {
     const r = 4.65 + 1.01 * cos(tau * v)
     return start.clone().addScaledVector(new Vector3(cos(tau * u) * r, sin(tau * u) * r, sin(tau * v) * 1.04), mm)
   })
   // Intersect a vertical drawstring with the front at the actual trial
   // height. Use the same clearance test for the end of the rigid ferrule.
-  function faceDepth(x, y) {
-    const at = row => {
+  function faceDepth(x: number, y: number) {
+    const at = (row: GridCell[]) => {
       let i = 1
       while (i < neck && sign * (row[i].p.x - x) < 0) i++
       const a = row[i - 1].p,
@@ -745,7 +760,7 @@ function hoodHalf(b, [front, back], sign, mm, height, length) {
       const d = min(...points.map(p => p.distanceTo(t.p))) / mm
       b.occlusion[t.id] = min(0.9, b.occlusion[t.id] + 0.59 * bell(d / 6.2))
     }
-  const tip = points.at(-1)
+  const tip = points.at(-1)!
   const end = tip.clone().addScaledVector(new Vector3(sign * 0.5, -16.8, 0.12), mm)
   end.z = max(end.z, faceDepth(end.x, end.y) + 3.45 * mm)
   tube(
@@ -761,8 +776,9 @@ function hoodHalf(b, [front, back], sign, mm, height, length) {
 // When both thighs close against the abdomen the front welt rides up over
 // the waistband. Ease the doubled edge out toward the lap and blend through
 // the pouch so the trim follows the same curve as the cloth beneath it.
-export function pose(cut, ref, frame, body, positions) {
-  const joint = (name, model = frame) => new Vector3().fromArray(model.joints, 3 * body.jointNames.indexOf(name))
+export function pose(cut: NightCut, ref: NightFrame, frame: NightFrame, body: NightBody, positions: Float32Array) {
+  const joint = (name: string, model = frame) =>
+    new Vector3().fromArray(model.joints, 3 * body.jointNames.indexOf(name))
   lowerUnderarm(joint, positions)
   const hip = joint('pelvis'),
     left = joint('thigh_l'),
@@ -771,7 +787,7 @@ export function pose(cut, ref, frame, body, positions) {
     scale = across.length() / 0.173
   const up = joint('spine_01').sub(hip).normalize()
   const front = new Vector3().crossVectors(across.normalize(), up).normalize()
-  const reach = (side, thigh) =>
+  const reach = (side: string, thigh: Vector3) =>
     joint('calf_' + side)
       .sub(thigh)
       .normalize()
@@ -798,11 +814,11 @@ export function pose(cut, ref, frame, body, positions) {
 // When both arms hang straight down there is very little space between
 // the inner upper arm and the ribcage. Feed the underarm folds lower into
 // the open part of that channel before projecting onto the two surfaces.
-function lowerUnderarm(joint, p) {
+function lowerUnderarm(joint: (name: string) => Vector3, p: Float32Array) {
   const left = joint('upperarm_l'),
     right = joint('upperarm_r')
   const up = joint('neck_01').sub(joint('spine_03')).normalize()
-  const drop = (side, shoulder) =>
+  const drop = (side: string, shoulder: Vector3) =>
     -joint('lowerarm_' + side)
       .sub(shoulder)
       .normalize()
