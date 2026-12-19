@@ -120,7 +120,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           return new Vector3(sign * p.x * mm, b.waist + p.y * mm, p.z * mm)
         },
         flip,
-      ) as unknown as GridPanel
+      )
       // Use the unwrinkled cutting pattern to register the print. Stitches
       // travelling round a bend carry the ink with them, including the part
       // that rolls under at the tuck.
@@ -229,7 +229,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           return new Vector3(sign * x * mm, mix(root.y, y, out), mix(root.z, z, out))
         },
         !flip,
-      ) as unknown as GridPanel
+      )
       sleeve.fold = (u, v, p) => {
         const x = (sign * p.x) / mm - shoulder
         const c = -cos(PI * u)

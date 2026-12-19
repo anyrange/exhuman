@@ -111,7 +111,7 @@ function edge(
   ]
   const rim = grid(b, name, n, profile.length - 1, (u: number, v: number, i: number, j: number) =>
     path(u, ...(profile[j] as unknown as [number, number])),
-  ) as unknown as GridPanel
+  )
   for (const [j, row] of rim.entries()) for (const {id} of row) b.occlusion[id] = profile[j][2]
 }
 

@@ -6,7 +6,7 @@ import type {EpicArchive} from './engine.ts'
 import type {FrameCore} from './frame.ts'
 import type {NumericArray} from './geometry.ts'
 import type {GarmentItem} from './state.ts'
-import type {SeamNode} from './B23.ts'
+import type {GridRows, GridVertex} from './B23.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Shared night-garment builder, body, frame, item and collider shapes
@@ -85,22 +85,11 @@ export interface SurfacePoint {
   normal: Vector3
 }
 
-/** One cell of a `grid(...)` panel before and after `settle(...)`. */
-export interface GridCell {
-  id: number
-  p: Vector3
-  v: number
-  /** Set when `settle` sews the panels (`sand-finish.ts`). */
-  node: SeamNode
-  normal: Vector3
-}
+/** One cell of a `grid(...)` panel before and after `settle(...)` (B23 `GridVertex`). */
+export type GridCell = GridVertex
 
-/** A 2D panel returned by `grid(...)`, with optional `settle` callbacks and winding flag. */
-export type GridPanel = GridCell[][] & {
-  flip: boolean
-  fitWeight?: (u: number, v: number) => number
-  fold?: (u: number, v: number, p: Vector3) => number
-}
+/** A 2D panel returned by `grid(...)`, with optional `settle` callbacks and winding flag (B23 `GridRows`). */
+export type GridPanel = GridRows
 
 /** The sampling callback of `grid(...)`. */
 export type GridSample = (u: number, v: number, i: number, j: number) => Vector3

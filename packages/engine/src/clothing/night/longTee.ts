@@ -230,7 +230,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           return new Vector3(sign * x * mm, b.waist + y * mm, z * mm)
         },
         flip,
-      ) as unknown as GridPanel
+      )
       // Tension bridges the centre of the chest and the small of the back.
       // Draw in the sides so a fitted dress can sit over the shoulders.
       torso.fitWeight = (u, v) =>
@@ -290,7 +290,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           return new Vector3(sign * x * mm, mix(root.y, y, f), mix(root.z, z, f))
         },
         !flip,
-      ) as unknown as GridPanel
+      )
       sleeve.fitWeight = (u, v) => {
         const arm = mesh ? 0.42 : 0.6 - 0.52 * bell((v - 0.165) / 0.21)
         return (

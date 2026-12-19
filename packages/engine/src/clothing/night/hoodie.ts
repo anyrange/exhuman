@@ -114,7 +114,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           return new Vector3(sign * p.x * mm, b.waist + p.y * mm, p.z * mm)
         },
         flip,
-      ) as unknown as GridPanel
+      )
       bodyPanel.fold = (u, v, p) => {
         const h = (p.y - b.waist) / mm,
           r = abs(p.x / mm)
@@ -167,7 +167,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           return end.lerp(root, v)
         },
         flip,
-      ) as unknown as GridPanel
+      )
       welt.fold = (u, v) =>
         -(3.5 + 1.1 * cos(u * PI)) * sin(PI * v) +
         0.52 * bell((v - 0.1) / 0.1) +
@@ -214,7 +214,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           )
         },
         !flip,
-      ) as unknown as GridPanel
+      )
       sleeve.fold = (u, v) => {
         const a = PI * u,
           c = -cos(a),
@@ -260,7 +260,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           return sleeve[count][i].p.clone().lerp(p, v)
         },
         !flip,
-      ) as unknown as GridPanel
+      )
       cuff.fold = (u, v) => -1.2 * sin(PI * v) + 0.56 * bell((v - 0.91) / 0.11)
       panels.push(cuff)
       finishers.push(() => {
@@ -501,7 +501,7 @@ function pouch(b: NightBuilder, front: GridPanel, sign: number, mm: number, scal
       return p.addScaledVector(normal, 0.26 * mm * (loft + welt))
     },
     sign < 0,
-  ) as unknown as GridPanel
+  )
   // Estimate normals with the settled tangent on each edge.
   for (const [j, row] of rows.entries())
     for (const [i, t] of row.entries()) {
@@ -692,7 +692,7 @@ function hoodHalf(
       return p
     },
     sign > 0,
-  ) as unknown as GridPanel
+  )
   for (const [j, row] of rows.entries())
     for (const [i, t] of row.entries()) {
       const along = (row[i + 1] ?? t).p.clone().sub((row[i - 1] ?? t).p)

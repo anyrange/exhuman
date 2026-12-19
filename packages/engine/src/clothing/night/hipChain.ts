@@ -203,7 +203,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
         return strap(u, sign * x, z)
       },
       sign > 0,
-    ) as unknown as GridPanel
+    )
     for (const [j, row] of panel.entries())
       for (const [i, {id}] of row.entries()) {
         // The turned welt shelters the leather directly beneath it.

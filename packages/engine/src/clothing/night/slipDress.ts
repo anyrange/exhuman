@@ -302,7 +302,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
     const flat = front ? 2.55 + 1.25 * rise : 2.85
     const z = mix(mid, depth + ease * 0.28 * (front ? 1 : -1), sqrt(Math.max(0, 1 - abs(s) ** flat)))
     return point(s * span, h, z)
-  }) as unknown as GridPanel
+  })
   // Let the back neckline and the underarm binding hug the torso. Keep
   // the front free to bridge the hollow behind the centre of the V.
   top.fitWeight = (u, v) => smooth((v - 0.58) / 0.42) * smooth((abs(u - 0.5) - 0.212) / 0.08) * 0.82
@@ -350,7 +350,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
       return new Vector3(x, h, z)
     },
     true,
-  ) as unknown as GridPanel
+  )
   skirt.fold = (u, v) => fallingFold(PI * 2 * (u - 0.5), course(v))
   settle(b, [top, skirt], tree, 0.0032)
   for (const panel of [skirt, top])

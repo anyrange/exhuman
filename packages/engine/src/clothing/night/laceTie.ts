@@ -139,7 +139,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           return new Vector3(side * p.x * mm, b.waist + p.y * mm, p.z * mm)
         },
         flip,
-      ) as unknown as GridPanel
+      )
       torso.fitWeight = (u, v) =>
         (front ? 0.82 - 0.6 * bell(u / 0.22) * smooth((v - 0.12) / 0.15) : 0.84) * (0.3 + 0.7 * smooth(v / 0.135))
       torso.fold = (u, v, p) => {
@@ -196,7 +196,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           )
         },
         !flip,
-      ) as unknown as GridPanel
+      )
       sleeve.fitWeight = (u, v) => (0.16 + 0.62 * smooth(u / 0.55)) * smooth(v / 0.16)
       sleeve.fold = (u, v, p) => {
         const x = abs(p.x) / mm
@@ -238,7 +238,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           return p
         },
         !flip,
-      ) as unknown as GridPanel
+      )
       panels.push(sleeve, cuff)
       finish.push(() => {
         const dir = flip ? -1 : 1
