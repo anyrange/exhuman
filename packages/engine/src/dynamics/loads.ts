@@ -1,26 +1,43 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {Vector3} from 'three'
 import {clamp, smooth} from './contact.ts'
 import {makePressureField} from './traction.ts'
 import {createLocalLoads} from './local-loads.ts'
+import type {EpicArchive} from '../types/engine.ts'
+import type {EpicFrame, RefinementPatch} from '../types/frame.ts'
+import type {
+  BandLoad,
+  ContactField,
+  DynamicsIds,
+  DynamicsRegions,
+  EdgeBinding,
+  EdgeSample,
+  ElasticEdge,
+  LoadFields,
+  LoadHistory,
+  LoadResult,
+  LoadTools,
+  PressurePreview,
+  ZoneSoftness,
+} from '../types/B04.ts'
 
 // The load is dimensionless. The cap already includes the contact width
 // constraint. Scaling softness therefore cannot exceed the requested travel.
-export const indentation = (c, softness) => c.limit * -Math.expm1(-12 * c.load * Math.max(0, softness))
+export const indentation = (c: BandLoad, softness: number): number =>
+  c.limit * -Math.expm1(-12 * c.load * Math.max(0, softness))
 
 // Bind a drafted edge to the same triangles used by its authored pins. Walking
 // the connected surface keeps an adjacent folded limb out of the patch. Only
 // the pin separation changes with animation, so cache the projections per cut.
-function bindEdges(body, edges, radius) {
+function bindEdges(body: Pick<EpicArchive, 'anchor' | 'topology'>, edges: ElasticEdge[], radius: number): EdgeBinding {
   const {
     anchor,
     topology: {offsets, neighbors},
   } = body
-  const points = [],
-    samples = [],
+  const points: number[] = [],
+    samples: EdgeSample[] = [],
     n = anchor.length / 3,
     seen = new Uint32Array(n)
-  function project(i, x, y, z, edge) {
+  function project(i: number, x: number, y: number, z: number, edge: ElasticEdge): boolean {
     const {a, b} = edge,
       dx = b.x - a.x,
       dy = b.y - a.y,
@@ -38,15 +55,15 @@ function bindEdges(body, edges, radius) {
     const edge = edges[j],
       todo = [...edge.a.triangle, ...edge.b.triangle]
     while (todo.length) {
-      const i = todo.pop()
+      const i = todo.pop()!
       if (seen[i] === j + 1) continue
       seen[i] = j + 1
       if (!project(i, anchor[3 * i], anchor[3 * i + 1], anchor[3 * i + 2], edge)) continue
       for (let k = offsets[i]; k < offsets[i + 1]; k++) todo.push(neighbors[k])
     }
   }
-  let previous
-  function prepare(region) {
+  let previous: Uint32Array | undefined
+  function prepare(region: RefinementPatch | null | undefined): void {
     if (!region || previous === region.parents) return
     previous = region.parents
     samples.length = n
@@ -63,7 +80,7 @@ function bindEdges(body, edges, radius) {
       if (a.edge !== b.edge) project(i, x, y, z, b.edge)
     }
   }
-  function touch(i) {
+  function touch(i: number): number {
     const {
       edge: {a, b, load},
       t,
@@ -76,15 +93,20 @@ function bindEdges(body, edges, radius) {
 // Recovery is local to the lifted portion of a band. Keep one response per
 // stable body vertex and interpolate on the temporary subdivision patch.
 // A reattached arc can press immediately. A lifted arc relaxes toward zero.
-export function createLoadFields(body, ids, regions, model) {
+export function createLoadFields(
+  body: Pick<EpicArchive, 'anchor' | 'topology'>,
+  ids: DynamicsIds,
+  regions: DynamicsRegions,
+  model?: Pick<EpicFrame, 'restPositions'> | null,
+): LoadFields {
   const {anchor} = body,
     n = anchor.length / 3,
     point = new Vector3()
-  const history = new Map()
-  const bindings = new WeakMap()
-  const track = {}
+  const history = new Map<string, LoadHistory>()
+  const bindings = new WeakMap<ElasticEdge[], EdgeBinding>()
+  const track: Record<string, number[]> = {}
   const local = createLocalLoads(body, ids, regions)
-  let previousTime,
+  let previousTime: number | undefined,
     settling = false,
     stack = new Float32Array(0)
   function reset() {
@@ -93,11 +115,11 @@ export function createLoadFields(body, ids, regions, model) {
     previousTime = undefined
     settling = false
   }
-  function build(tools, softness) {
-    const fields = [],
-      active = new Set()
+  function build(tools: LoadTools, softness: ZoneSoftness): ContactField[] {
+    const fields: ContactField[] = [],
+      active = new Set<string>()
     const {contactAt, contactTime} = tools
-    if (contactTime < previousTime) reset()
+    if (contactTime! < previousTime!) reset()
     const dt = contactTime == null ? 1000 / 60 : previousTime == null ? 0 : Math.max(0, contactTime - previousTime)
     previousTime = contactTime
     settling = false
@@ -108,7 +130,7 @@ export function createLoadFields(body, ids, regions, model) {
       const transition = waist ? Math.max(0.022, c.limit * 1.4) : 0.022
       const shoulder = Math.min(transition, Math.max(0.005, half * 0.85))
       const radius = spread ? half + 3 * spread : half + 2 * shoulder
-      let path, depth
+      let path: EdgeBinding | undefined, depth: Record<string, number> | undefined
       if (!plane) {
         const edges = tools.elasticEdges?.(c.id)
         if (!edges?.length) continue
@@ -121,13 +143,14 @@ export function createLoadFields(body, ids, regions, model) {
         depth = {}
         for (const i of path.points) depth[ids.zone[i]] ??= indentation(c, softness(ids.zone[i]))
       }
-      const limit = path ? Math.max(0, ...Object.values(depth)) : indentation(c, softness(kind))
+      const limit = path ? Math.max(0, ...Object.values(depth!)) : indentation(c, softness(kind!))
       if (!limit) continue
       const pointsIn = waist ? (model?.restPositions ?? anchor) : anchor
       const coordinate = path
         ? path.distance
-        : i => pointsIn[3 * i + 1] + plane.x * Math.abs(pointsIn[3 * i]) + plane.z * pointsIn[3 * i + 2] - plane.level
-      const taper = d => 1 - smooth((Math.abs(d) - radius) / 0.024)
+        : (i: number) =>
+            pointsIn[3 * i + 1] + plane!.x * Math.abs(pointsIn[3 * i]) + plane!.z * pointsIn[3 * i + 2] - plane!.level
+      const taper = (d: number) => 1 - smooth((Math.abs(d) - radius) / 0.024)
       const sides = path
         ? ['edge']
         : waist
@@ -139,11 +162,11 @@ export function createLoadFields(body, ids, regions, model) {
               : ['l', 'r']
       for (const side of sides) {
         const key = c.id + '/' + side,
-          points = [],
-          result = {id: c.id, side, peak: 0}
+          points: number[] = [],
+          result: LoadResult = {id: c.id, side, peak: 0}
         const live = !!path || typeof contactAt === 'function'
         const decay = c.recovery > 0 && Number.isFinite(dt) ? Math.exp((-4.60517 * Math.min(dt, 50)) / c.recovery) : 0
-        let response,
+        let response: Float32Array | undefined,
           loaded = false
         if (live) {
           active.add(key)
@@ -154,23 +177,23 @@ export function createLoadFields(body, ids, regions, model) {
             history.set(key, {path, response})
           }
         }
-        for (const i of path?.points ?? regions[kind]) {
+        for (const i of path?.points ?? regions[kind!]) {
           if (!path && !waist && ids.side[i] !== side) continue
           const d = coordinate(i)
           if (Math.abs(d) > radius + 0.024) continue
           points.push(i)
           if (live) {
             const sample = path
-              ? (path.touch(i) * depth[ids.zone[i]]) / limit
-              : contactAt(c.id, side, point.fromArray(anchor, 3 * i))
+              ? (path.touch(i) * depth![ids.zone[i]]) / limit
+              : contactAt!(c.id, side, point.fromArray(anchor, 3 * i))
             const target = Number.isFinite(sample) ? clamp(sample) : 1
-            const old = response[i]
+            const old = response![i]
             if (old > target + 0.001 && decay) {
               // Recovery is expressed in milliseconds to 99% release.
-              response[i] = target + (old - target) * decay
-              if (response[i] - target > 0.001) settling = true
-            } else response[i] = target
-            if (response[i] > 0) loaded = true
+              response![i] = target + (old - target) * decay
+              if (response![i] - target > 0.001) settling = true
+            } else response![i] = target
+            if (response![i] > 0) loaded = true
           }
         }
         if (path && !loaded) {
@@ -178,13 +201,13 @@ export function createLoadFields(body, ids, regions, model) {
           continue
         }
         if (!points.length) continue
-        function apply(p, k, y, weight, normals) {
+        function apply(p: Float32Array, k: number, y: number, weight: number, normals: Float32Array): number {
           if (!weight) return 0
           const x = path ? path.distance(k / 3) : Math.abs(y)
           if (x >= radius) return 0
           const edge = Math.min(half * 0.7, shoulder)
           const bed = 1 - smooth((x - half + edge) / (edge * 1.7))
-          let deformation
+          let deformation: number
           if (spread) {
             const d = Math.max(0, x - half * 0.6) / spread
             const roll = smooth(d / 1.85) * (1 - smooth((d - 1.85) / 1.15))
@@ -217,10 +240,10 @@ export function createLoadFields(body, ids, regions, model) {
         // A moving strip can keep a stable refinement mask. For
         // narrow wraps, include the whole travel path in the subdivision mask
         // and move the reconstruction weights and pressure inside that patch.
-        let support
+        let support: number[] | undefined
         if (c.sweep) {
           track[side] ??= regions.legs.filter(
-            i => ids.side[i] === side && anchor[3 * i + 1] > c.sweep[0] && anchor[3 * i + 1] < c.sweep[1],
+            i => ids.side[i] === side && anchor[3 * i + 1] > c.sweep![0] && anchor[3 * i + 1] < c.sweep![1],
           )
           support = track[side]
         }
@@ -246,10 +269,10 @@ export function createLoadFields(body, ids, regions, model) {
 
 // The overlay shows relative load on the contact patch. Keep it independent
 // of the artistic bulge, depth cap and smoothing applied to the skin.
-export function createPressurePreview() {
+export function createPressurePreview(): PressurePreview {
   const projectLoad = makePressureField()
-  let traction, load
-  function begin(surface) {
+  let traction: Float32Array, load: Float32Array
+  function begin(surface: Float32Array): Float32Array {
     const count = surface.length / 3
     if (traction?.length !== count) {
       traction = new Float32Array(count)
@@ -257,7 +280,7 @@ export function createPressurePreview() {
     } else traction.fill(0)
     return traction
   }
-  function display(surface, t, pressure) {
+  function display(surface: Float32Array, t: ArrayLike<number>, pressure: Float32Array): void {
     projectLoad(surface, t, traction, load)
     for (let i = 0; i < pressure.length; i++)
       if (load[i] > 0 && Number.isFinite(load[i])) pressure[i] = Math.max(pressure[i], -Math.expm1(-12 * load[i]))

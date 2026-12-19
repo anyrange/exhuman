@@ -1,9 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
-export function makePressureField() {
+export function makePressureField(): (
+  surface: ArrayLike<number>,
+  triangles: ArrayLike<number>,
+  traction: ArrayLike<number>,
+  out: Float32Array,
+) => Float32Array {
   let areaSum = new Float64Array(0)
   let loadSum = new Float64Array(0)
 
-  return function pressureField(surface, triangles, traction, out) {
+  return function pressureField(
+    surface: ArrayLike<number>,
+    triangles: ArrayLike<number>,
+    traction: ArrayLike<number>,
+    out: Float32Array,
+  ): Float32Array {
     const count = out.length
     if (areaSum.length < count) {
       areaSum = new Float64Array(count)

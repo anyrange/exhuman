@@ -1,20 +1,21 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 // Pressure patches use two subdivision passes, the toe preview one.
 // The fitted vertices remain a prefix so rig and control IDs stay stable.
 import {normals} from '../math/mesh.ts'
+import type {RefinementPatch} from '../types/frame.ts'
+import type {NormalsBody, PatchBody, PatchFrame, Subdivision, UvLayout} from '../types/B04.ts'
 
-const pairKey = (a, b) => (a < b ? a * 4294967296 + b : b * 4294967296 + a)
+const pairKey = (a: number, b: number) => (a < b ? a * 4294967296 + b : b * 4294967296 + a)
 
 // Each triangle sees the same decision on its shared edge. At the perimeter,
 // exactly two marked corners give one split and two conforming triangles.
-function subdivide(triangles, mask, levels) {
+function subdivide(triangles: ArrayLike<number>, mask: ArrayLike<number>, levels: number): Subdivision {
   const count = mask.length,
-    parents = [],
-    edges = new Map()
+    parents: number[] = [],
+    edges = new Map<number, number>()
   const out = new Uint32Array(triangles.length),
-    tail = []
-  const active = i => i >= count || mask[i]
-  function mid(a, b) {
+    tail: number[] = []
+  const active = (i: number) => i >= count || mask[i]
+  function mid(a: number, b: number): number {
     const key = pairKey(a, b)
     let i = edges.get(key)
     if (i === undefined) {
@@ -35,7 +36,7 @@ function subdivide(triangles, mask, levels) {
       continue
     }
     let first = true
-    function emit(a, b, c) {
+    function emit(a: number, b: number, c: number): void {
       if (first) {
         out[k] = a
         out[k + 1] = b
@@ -43,7 +44,7 @@ function subdivide(triangles, mask, levels) {
         first = false
       } else tail.push(a, b, c)
     }
-    function split(a, b, c, n) {
+    function split(a: number, b: number, c: number, n: number): void {
       if (!n) return emit(a, b, c)
       const x = active(a),
         y = active(b),
@@ -72,11 +73,11 @@ function subdivide(triangles, mask, levels) {
   return {index, parents: Uint32Array.from(parents)}
 }
 
-export function createPatch(body, levels = 2) {
+export function createPatch(body: PatchBody, levels = 2): (mask: Uint8Array) => RefinementPatch {
   if (levels !== 1 && levels !== 2) throw new RangeError('Expected one or two subdivision levels')
   const n = body.anchor.length / 3
-  let last
-  return function patch(mask) {
+  let last: RefinementPatch | undefined
+  return function patch(mask: Uint8Array): RefinementPatch {
     if (last) {
       let i = 0
       while (i < n && last.mask[i] === mask[i]) i++
@@ -89,8 +90,8 @@ export function createPatch(body, levels = 2) {
     const count = n + parents.length / 2
     // Only UVs need an independent value on either side of a seam.
     // Both copies share the exact same displaced point and normal.
-    let mapped
-    function uvLayout() {
+    let mapped: UvLayout | undefined
+    function uvLayout(): UvLayout {
       if (mapped) return mapped
       const source = body.baseIndex
       const uv = subdivide(
@@ -122,7 +123,12 @@ export function createPatch(body, levels = 2) {
 // Phong edge reconstruction. Project the midpoint onto each endpoint
 // tangent plane, then blend halfway back toward the chord. Fade the extra
 // curvature to zero outside contact before changing the local topology.
-export function reconstruct(patch, p, norm, fade) {
+export function reconstruct(
+  patch: RefinementPatch,
+  p: ArrayLike<number>,
+  norm: ArrayLike<number>,
+  fade: ArrayLike<number>,
+): void {
   const {positions: v, normals: g, base, parents} = patch
   v.set(p)
   g.set(norm)
@@ -152,7 +158,7 @@ export function reconstruct(patch, p, norm, fade) {
 // Outside the mask the coarse normal replaces the refined one completely.
 // Keep every incident triangle of a masked or new vertex, in its original
 // order. Only build this list when a contact layout survives multiple frames.
-function normalFaces(patch) {
+function normalFaces(patch: RefinementPatch): Uint32Array {
   if (patch.normalFaces) return patch.normalFaces
   const {triangles, base, mask} = patch
   if (!patch.used) {
@@ -177,7 +183,7 @@ function normalFaces(patch) {
 // vertices and the other corners of their incident faces. Neighbour pairs
 // are in triangle winding order (math/mesh.topology), so we can accumulate
 // the same area-weighted normals without a full pass over the body.
-export function refreshContactNormals(frame, body, mask) {
+export function refreshContactNormals(frame: PatchFrame, body: NormalsBody, mask: Uint8Array): Float32Array {
   const {positions: p, normals: out} = frame
   if (!body.topology) return normals(p, body.triangles, out)
   const {offsets, neighbors} = body.topology
@@ -210,7 +216,7 @@ export function refreshContactNormals(frame, body, mask) {
   return out
 }
 
-export function finishPatch(patch, frame, body, mask) {
+export function finishPatch(patch: RefinementPatch, frame: PatchFrame, body?: NormalsBody, mask?: Uint8Array): void {
   const {positions, normals: shades} = patch
   frame.positions.set(positions.subarray(0, frame.positions.length))
   normals(positions, normalFaces(patch), shades)
@@ -218,7 +224,7 @@ export function finishPatch(patch, frame, body, mask) {
   // normals. Otherwise a moving patch creates a visible shading boundary.
   const {weights, base, parents, original} = patch
   // Decoded caches have no underlying posed normals to reuse.
-  const coarse = mask ? refreshContactNormals(frame, body, mask) : normals(frame.positions, original, frame.normals)
+  const coarse = mask ? refreshContactNormals(frame, body!, mask) : normals(frame.positions, original, frame.normals)
   for (let i = base, j = 0; i < patch.count; i++, j += 2) {
     const a = parents[j],
       b = parents[j + 1]
@@ -244,7 +250,7 @@ export function finishPatch(patch, frame, body, mask) {
   frame.refinement = patch
 }
 
-function normalize(p, k) {
+function normalize(p: Float32Array, k: number): void {
   const inv = 1 / (Math.sqrt(p[k] ** 2 + p[k + 1] ** 2 + p[k + 2] ** 2) || 1)
   p[k] *= inv
   p[k + 1] *= inv

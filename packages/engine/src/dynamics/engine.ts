@@ -1,11 +1,24 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {Quaternion, Vector3, Matrix4} from 'three'
 import {normals} from '../math/mesh.ts'
 import {at, clamp, smooth, zone, handContact} from './contact.ts'
 import {airToes} from './air-toes.ts'
 import {createPressure} from './pressure.ts'
+import type {EpicFrame} from '../types/frame.ts'
+import type {DynamicsProfile} from '../types/state.ts'
+import type {
+  DynamicsBody,
+  DynamicsHistory,
+  DynamicsIds,
+  DynamicsLeg,
+  DynamicsInput,
+  DynamicsRegions,
+  DynamicsSource,
+  DynamicsTools,
+  DynamicsZone,
+  HandContact,
+} from '../types/B04.ts'
 
-export const defaults = {
+export const defaults: DynamicsProfile = {
   weight: 100,
   lateral: 0,
   forward: 0,
@@ -25,14 +38,14 @@ export const defaults = {
   self: true,
   cuffs: true,
 }
-export function profile(source) {
-  const out = {...defaults}
+export function profile(source?: DynamicsInput): DynamicsProfile {
+  const out: DynamicsProfile & Record<string, number | boolean> = {...defaults}
   for (const [k, v] of Object.entries(out)) {
-    const n = source?.[k]
+    const n = source?.[k as keyof DynamicsProfile]
     if (typeof v === 'boolean') {
       if (typeof n === 'boolean') out[k] = n
     } else if (Number.isFinite(n))
-      out[k] = clamp(n, ['lateral', 'forward'].includes(k) ? -100 : 0, k === 'weight' ? 300 : 200)
+      out[k] = clamp(n as number, ['lateral', 'forward'].includes(k) ? -100 : 0, k === 'weight' ? 300 : 200)
   }
   return out
 }
@@ -41,22 +54,22 @@ const yAxis = new Vector3(0, 1, 0)
 const zAxis = new Vector3(0, 0, 1)
 const vec = () => new Vector3()
 const sideNames = ['l', 'r']
-const minimum = (p, list) => {
+const minimum = (p: ArrayLike<number>, list: number[]) => {
   let h = Infinity
   for (const i of list) h = Math.min(h, p[i * 3 + 1])
   return h
 }
-const matrix = (q, p, t) =>
+const matrix = (q: Quaternion, p: Vector3, t: Vector3) =>
   new Matrix4().makeRotationFromQuaternion(q).setPosition(t.clone().sub(p.clone().applyQuaternion(q)))
 
 /** One instance owns all scratch buffers and motion history for a fitted character.
  * Outputs last until the next step. Authored arrays are never overwritten.
  */
-export function createDynamics(body, model) {
+export function createDynamics(body: DynamicsBody, model: EpicFrame) {
   const {jointNames: names, parents, anchor, triangles} = body
   const {offsets, jointIds, weights} = model.skin
-  const ids = Object.fromEntries(names.map((n, i) => [n, i]))
-  const regions = {legs: [], arms: [], torso: [], feet: [], hands: []}
+  const ids = Object.fromEntries(names.map((n, i) => [n, i])) as DynamicsIds
+  const regions: DynamicsRegions = {legs: [], arms: [], torso: [], feet: [], hands: []}
   const size = anchor.length,
     pressure = new Float32Array(size / 3)
   const out = {
@@ -65,15 +78,15 @@ export function createDynamics(body, model) {
     joints: model.joints.slice(),
     rotations: model.rotations.slice(),
   }
-  const legs = sideNames.map((s, i) => ({
+  const legs = sideNames.map((s, i): DynamicsLeg => ({
     s,
     sign: i ? -1 : 1,
     points: [],
     pads: Array.from({length: 5}, () => []),
-    a: ids['thigh_' + s],
-    b: ids['calf_' + s],
-    c: ids['foot_' + s],
-    ball: ids['ball_' + s],
+    a: ids['thigh_' + s] as number,
+    b: ids['calf_' + s] as number,
+    c: ids['foot_' + s] as number,
+    ball: ids['ball_' + s] as number,
   }))
   ids.side = []
   ids.digit = []
@@ -115,20 +128,20 @@ export function createDynamics(body, model) {
           .dot(axis) < 0.05,
     )
   }
-  let history
+  let history: DynamicsHistory | null | undefined
   function reset() {
     history = null
     solvePressure.reset()
   }
   // Outside the dynamics lab, only apply the worn garment's contact.
   // Editing a cuff must not run leg IK, move the character or change rig data.
-  function garments(source, input = {}, tools = {}) {
+  function garments(source: DynamicsSource, input: DynamicsInput = {}, tools: DynamicsTools = {}): DynamicsSource {
     if ((!tools.garments?.length && !tools.patches?.length && !solvePressure.retained()) || source.baked) {
       solvePressure.reset()
       return source
     }
     const s = profile(input),
-      softness = k => s.softness * s[k] * 0.0001
+      softness = (k: DynamicsZone) => s.softness * s[k] * 0.0001
     const frame = {...source, positions: p, normals: out.normals}
     p.set(source.positions)
     out.normals.set(source.normals)
@@ -152,7 +165,12 @@ export function createDynamics(body, model) {
     if (!frame.garmentPressure) return source
     return frame
   }
-  function step(source, input = {}, tools = {}, time = 0) {
+  function step(
+    source: DynamicsSource,
+    input: DynamicsInput = {},
+    tools: DynamicsTools = {},
+    time = 0,
+  ): DynamicsSource {
     if (source.baked) {
       reset()
       return source
@@ -162,7 +180,7 @@ export function createDynamics(body, model) {
     const frame = {...source, ...out, localTRS: null, skinMatrices: null}
     const src = source.positions,
       j = source.joints
-    const softness = k => s.softness * s[k] * 0.0001
+    const softness = (k: DynamicsZone) => s.softness * s[k] * 0.0001
     pressure.fill(0)
     const h = legs.map(l => minimum(src, l.points)),
       floor = Math.min(...h)
@@ -188,7 +206,7 @@ export function createDynamics(body, model) {
     const pivot = at(j, ids.pelvis),
       mid = left.clone().lerp(right, 0.5)
     const centre = standing ? -mid.x : 0
-    const travel = standing ? source.stance * across.x * 0.32 : 0
+    const travel = standing ? source.stance! * across.x * 0.32 : 0
     const hip = pivot.clone()
     hip.x += travel
     mid.x += centre
@@ -206,7 +224,7 @@ export function createDynamics(body, model) {
       // A keyed correction has a compact support. Editing one plant never
       // holds an override across the rest of the take.
       let distance = Infinity,
-        closest
+        closest!: number
       for (const key of tools.keys || []) {
         const gap = Math.abs(time - key.time)
         if (key.loads[i] != null && gap < distance) {
@@ -222,10 +240,10 @@ export function createDynamics(body, model) {
     const push = vec()
       .set(s.lateral * 0.00052, 0, s.forward * 0.00047)
       .multiplyScalar(strength * planted * clamp(total))
-    const compressionFor = load => Math.min(0.009, 0.0055 * Math.log1p(load) * softness('feet'))
+    const compressionFor = (load: number) => Math.min(0.009, 0.0055 * Math.log1p(load) * softness('feet'))
     const rise = (Math.max(...loads.map(compressionFor)) + 0.00145 * Math.log1p(total)) * strength * planted
     const shift = push.clone().add(new Vector3(0, adjust - rise, 0))
-    const roll = standing ? new Quaternion().setFromAxisAngle(zAxis, source.stance * 0.065) : null
+    const roll = standing ? new Quaternion().setFromAxisAngle(zAxis, source.stance! * 0.065) : null
     if (brush) {
       const l = legs[1],
         a = at(j, l.a),
@@ -264,7 +282,7 @@ export function createDynamics(body, model) {
           b = at(j, l.b),
           c = at(j, l.c)
         const reach = a.distanceTo(b) + b.distanceTo(c) - 0.001
-        a.sub(pivot).applyQuaternion(roll).add(pivot)
+        a.sub(pivot).applyQuaternion(roll!).add(pivot)
         const dx = a.x + shift.x - c.x - centre,
           dz = a.z + shift.z - c.z
         const height = Math.sqrt(Math.max(0, reach * reach - dx * dx - dz * dz))
@@ -273,13 +291,13 @@ export function createDynamics(body, model) {
     }
     const dt = history ? time - history.t : 0,
       continuous = dt > 0 && dt <= 0.12
-    const next = {t: time, hip, vel: vec(), offset: vec(), speed: vec(), feet: []}
+    const next: DynamicsHistory = {t: time, hip, vel: vec(), offset: vec(), speed: vec(), feet: []}
     if (continuous) {
-      next.vel.subVectors(hip, history.hip).divideScalar(dt).clampLength(0, 4)
-      const accel = history.moving ? next.vel.clone().sub(history.vel).divideScalar(dt).clampLength(0, 48) : vec()
+      next.vel.subVectors(hip, history!.hip).divideScalar(dt).clampLength(0, 4)
+      const accel = history!.moving ? next.vel.clone().sub(history!.vel).divideScalar(dt).clampLength(0, 48) : vec()
       next.moving = true
-      next.offset.copy(history.offset)
-      next.speed.copy(history.speed)
+      next.offset.copy(history!.offset)
+      next.speed.copy(history!.speed)
       const steps = Math.ceil(dt * 180),
         tick = dt / steps
       for (let i = 0; i < steps; i++) {
@@ -291,7 +309,7 @@ export function createDynamics(body, model) {
       }
     }
     const specific = new Set()
-    function set(i, rotation, from, to) {
+    function set(i: number, rotation: Quaternion, from: Vector3, to: Vector3): void {
       specific.add(i)
       turns[i].copy(rotation)
       matrices[i].copy(matrix(rotation, from, to))
@@ -299,9 +317,9 @@ export function createDynamics(body, model) {
     set(0, new Quaternion(), vec(), shift)
     if (standing) {
       // Lift the supporting hip and let the shoulders counterbalance it.
-      set(ids.pelvis, roll, pivot, pivot.clone().add(shift))
+      set(ids.pelvis, roll!, pivot, pivot.clone().add(shift))
       const spine = at(j, ids.spine_01)
-      const counter = new Quaternion().setFromAxisAngle(zAxis, -source.stance * 0.027)
+      const counter = new Quaternion().setFromAxisAngle(zAxis, -source.stance! * 0.027)
       set(ids.spine_01, counter, spine, spine.clone().applyMatrix4(matrices[ids.pelvis]))
     }
     for (const [side, l] of legs.entries()) {
@@ -312,7 +330,7 @@ export function createDynamics(body, model) {
         ball = at(j, l.ball)
       const compression = compressionFor(load)
       const brushing = brush && side === 1
-      const floorOffset = brushing ? l.brushY - 0.0025 : standing ? -h[side] : adjust
+      const floorOffset = brushing ? l.brushY! - 0.0025 : standing ? -h[side] : adjust
       const target = c.clone().addScaledVector(yAxis, floorOffset - compression * clamp(strength))
       target.x += centre
       const drag = clamp(s.friction * 0.01) * contact[side] * clamp(load * 2)
@@ -321,7 +339,7 @@ export function createDynamics(body, model) {
       anchor.y = 0
       const axis = anchor.normalize(),
         lateral = vec().crossVectors(yAxis, axis)
-      const heel = minimum(src, l.heel)
+      const heel = minimum(src, l.heel!)
       const toeY = l.pads.map(pad => minimum(src, pad))
       const pointAngle = brushing ? pitch : 0
       if (brushing) {
@@ -378,14 +396,14 @@ export function createDynamics(body, model) {
         .clone()
         .addScaledVector(line, along)
         .addScaledVector(pole, Math.sqrt(Math.max(0, upper * upper - along * along)))
-      const align = (x, y) => new Quaternion().setFromUnitVectors(x.normalize(), y.normalize())
+      const align = (x: Vector3, y: Vector3) => new Quaternion().setFromUnitVectors(x.normalize(), y.normalize())
       set(l.a, align(b.clone().sub(a), knee.clone().sub(start)), a, start)
       set(l.b, align(c.clone().sub(b), target.clone().sub(knee)), b, knee)
       const tilt = new Quaternion().setFromAxisAngle(lateral, pointAngle + 0.00022 * s.forward * clamp(load) * strength)
       set(l.c, tilt, c, target)
       const shared = Math.max(...padLoad)
       for (let i = 0; i < 5; i++) {
-        const id = ids[toes[i] + '_01_' + l.s],
+        const id = ids[toes[i] + '_01_' + l.s] as number,
           base = at(j, id),
           atTarget = base.clone().applyMatrix4(matrices[l.c])
         const near = ((padLoad[i - 1] ?? padLoad[i]) + (padLoad[i + 1] ?? padLoad[i])) / 2
@@ -440,7 +458,7 @@ export function createDynamics(body, model) {
       p[k + 2] = w
     }
     const legSoftness = softness('legs')
-    for (const region of ['legs', 'torso', 'arms', 'hands']) {
+    for (const region of ['legs', 'torso', 'arms', 'hands'] as DynamicsZone[]) {
       const coeff = softness(region)
       for (const i of regions[region]) {
         const k = i * 3
@@ -465,9 +483,10 @@ export function createDynamics(body, model) {
         }
       }
     }
-    const touch = s.self && s.softness > 0 ? handContact(frame, regions, ids, softness('hands'), pressure) : {count: 0}
+    const touch: HandContact =
+      s.self && s.softness > 0 ? handContact(frame, regions, ids, softness('hands'), pressure) : {count: 0}
     for (const leg of legs) {
-      const {compression, load, center, axis, lateral} = leg.state
+      const {compression, load, center, axis, lateral} = leg.state!
       const floor = minimum(p, leg.points)
       // Remove residual error from the blended ankle weights and the toe
       // extension. Fade through the calf, leaving hip and knee untouched.
@@ -497,7 +516,7 @@ export function createDynamics(body, model) {
         }
         if (p[k + 1] < 0) p[k + 1] = 0
       }
-      leg.state.contactSamples = area
+      leg.state!.contactSamples = area
     }
     history = next
     normals(p, triangles, out.normals)
@@ -521,7 +540,7 @@ export function createDynamics(body, model) {
     ids,
     regions,
     snapshot: () => history,
-    restore: state => {
+    restore: (state: DynamicsHistory | null | undefined) => {
       history = state
     },
   }
