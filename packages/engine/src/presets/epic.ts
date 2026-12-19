@@ -461,7 +461,6 @@ const previewRigs = new WeakMap<EpicEngine, PreviewRig>()
 function previewRig(body: EpicEngine): PreviewRig {
   if (!previewRigs.has(body))
     previewRigs.set(body, {
-      // @ts-expect-error posing/index.ts (B04) is untyped: its inferred createPoser requires `corrections` and returns a narrower frame
       pose: stanceSolver(body, createPoser(body)),
       finish: createFolds(body),
     })

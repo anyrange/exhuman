@@ -1,7 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
+import type {EpicEngine} from '../types/engine.ts'
+import type {FitModel} from '../types/B05.ts'
+
 const V = 54412,
   B = 342
-export function packModel(b) {
+export function packModel(b: EpicEngine): FitModel {
   if (
     b?.engine !== 'epic' ||
     b.vertexCount !== V ||
@@ -21,7 +23,7 @@ export function packModel(b) {
     surface: b.surface,
     dependent: b.dependent,
     topology: {offsets: b.topology.offsets.slice(), neighbors: b.topology.neighbors.slice()},
-  }
+  } as FitModel
   for (const name of [
     'base',
     'globalBasis',
@@ -36,7 +38,7 @@ export function packModel(b) {
     'jointRotation',
     'parents',
     'triangles',
-  ])
-    model[name] = b[name].slice()
+  ] as const)
+    (model as Record<string, unknown>)[name] = b[name].slice()
   return model
 }

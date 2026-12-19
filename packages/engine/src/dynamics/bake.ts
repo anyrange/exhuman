@@ -1,16 +1,29 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {animateIdentity} from '../motion/frame.ts'
 import {createDynamics} from './engine.ts'
 import {captureFrame, packFrames} from './cache.ts'
+import type {EpicFrame} from '../types/frame.ts'
+import type {EditorState} from '../types/state-link.ts'
+import type {
+  BakeClip,
+  BakeOptions,
+  ContactCheckpoint,
+  ContactSample,
+  ContactTrack,
+  DynamicsBody,
+  DynamicsInput,
+  DynamicsState,
+  DynamicsTools,
+  FrameBlock,
+} from '../types/B04.ts'
 
 // Node and the editor can both bake a body track with no DOM or renderer.
 export async function bakeMotion(
-  body,
-  model,
-  state,
-  clip,
-  {start = 0, end = clip.length, fps = 30, settings, tools, progress} = {},
-) {
+  body: DynamicsBody,
+  model: EpicFrame,
+  state: EditorState,
+  clip: BakeClip,
+  {start = 0, end = clip.length, fps = 30, settings, tools, progress}: BakeOptions = {},
+): Promise<Uint8Array> {
   if (
     !clip.body ||
     !Number.isInteger(fps) ||
@@ -23,12 +36,12 @@ export async function bakeMotion(
   if (frames < 2 || frames > 5500) throw Error('Choose between 2 and 5,500 samples.')
   const player = animateIdentity(body, model, state, clip, {faceTrack: false, ground: false})
   const dynamics = createDynamics(body, model)
-  const blocks = []
+  const blocks: FrameBlock[] = []
   // Run the same source ticks even for a trimmed range or a different
   // output rate. Fractional samples must not alter the next source tick.
   let tick = 0,
     frame
-  const evaluate = t => {
+  const evaluate = (t: number) => {
     const source = player.pose(t, t === 0)
     return settings ? dynamics.step(source, settings, tools, t) : source
   }
@@ -43,6 +56,7 @@ export async function bakeMotion(
         cages = player.physics?.snapshot()
       frame = evaluate(t)
       dynamics.restore(contact)
+      // @ts-expect-error epic/soft-body.ts (B01) returns a union of the one- and two-cage controllers, so `restore` takes the intersection of their snapshots
       player.physics?.restore(cages)
     }
     blocks.push(captureFrame(frame))
@@ -53,18 +67,26 @@ export async function bakeMotion(
 
 // Record the contact history before each source sample. A scrub or reverse
 // preview can then recover the same anchors and velocities as forward play.
-export async function solveContacts(body, model, state, clip, settings, tools, progress) {
+export async function solveContacts(
+  body: DynamicsBody,
+  model: EpicFrame,
+  state: EditorState,
+  clip: BakeClip,
+  settings: DynamicsInput,
+  tools: DynamicsTools,
+  progress?: (done: number, total: number) => unknown,
+): Promise<ContactTrack> {
   const fps = clip.fps,
     frames = clip.frames
   const player = animateIdentity(body, model, state, clip, {faceTrack: false, ground: false})
   const dynamics = createDynamics(body, model),
-    before = [],
-    samples = []
+    before: ContactCheckpoint[] = [],
+    samples: ContactSample[] = []
   for (let i = 0; i < frames; i++) {
     const time = i / fps
     before.push({contact: dynamics.snapshot() ?? null, cages: player.physics?.snapshot()})
     const source = player.pose(time, i === 0)
-    const {loads, feet, touch} = dynamics.step(source, settings, tools, time).dynamics
+    const {loads, feet, touch} = dynamics.step(source, settings, tools, time).dynamics as DynamicsState
     samples.push({loads, pads: feet.map(f => f.padLoad), touch: touch.count})
     if (i % 15 === 0) await progress?.(i + 1, frames)
   }

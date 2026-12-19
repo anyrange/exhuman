@@ -1,26 +1,31 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {toes} from '../extremities/controls.ts'
 import {createToeRelax} from '../extremities/relax.ts'
 import {restProfile} from '../extremities/rest-profile.ts'
 import {smooth} from '../math/mesh.ts'
+import type {Vec3} from '../types/geometry.ts'
+import type {EpicArchive} from '../types/engine.ts'
+import type {EpicFrame} from '../types/frame.ts'
+import type {EditorState} from '../types/state-link.ts'
+import type {DigitSide, Digits} from '../types/state.ts'
+import type {AirToePose, DynamicsSource} from '../types/B04.ts'
 
-const sides = ['left', 'right']
-const keyed = (pose, id) => Math.abs(pose?.[id * 3 + 2] ?? 0) > 1e-6
+const sides: ('left' | 'right')[] = ['left', 'right']
+const keyed = (pose: ArrayLike<number> | undefined, id: number) => Math.abs(pose?.[id * 3 + 2] ?? 0) > 1e-6
 const bendKeys = toes.flatMap(name => [name + 'Mtp', name + 'Ip', name + 'Dip'])
 
 // Only transfer actual solver inputs, retaining zeros that override shared
 // poses. Geometry already participates in the fitted body cache separately.
-export function motionToeInputs(digits) {
+export function motionToeInputs(digits: Digits | null | undefined): Pick<Digits, 'left' | 'right'> | undefined {
   if (!sides.some(side => digits?.[side]?.relax?.enabled === true)) return
-  const result = {left: {}, right: {}}
+  const result: Pick<Digits, 'left' | 'right'> = {left: {}, right: {}}
   for (const side of sides) {
     const profile = restProfile(digits, side)
     if (!profile.enabled) continue
     const local = result[side]
     local.relax = profile
     for (const key of ['toeCurl', 'toeLift', ...bendKeys]) {
-      const value = digits[side][key] ?? digits[key]
-      if (Number.isFinite(value)) local[key] = value
+      const value = digits![side][key] ?? digits![key]
+      if (Number.isFinite(value)) local[key] = value as number
     }
   }
   return result
@@ -29,25 +34,29 @@ export function motionToeInputs(digits) {
 // An airborne toe can still be part of a heel strike, toe-off or swing.
 // Measure clearance of the entire sole and pitch relative to this foot's
 // own rest frame. Absolute-time inputs keep a seek identical to playback.
-export function airToes(body, model, digits = model.digits) {
+export function airToes(
+  body: Pick<EpicArchive, 'jointNames' | 'anchor'>,
+  model: Pick<EpicFrame, 'restJoints' | 'digits'>,
+  digits = model.digits,
+): ((source: DynamicsSource, moving?: boolean) => DynamicsSource) | undefined {
   if (!sides.some(side => digits?.[side]?.relax?.enabled === true)) return
   const {jointNames, anchor} = body
   const feet = sides.map((side, index) => {
     const suffix = index ? '_r' : '_l'
-    const joint = name => jointNames.indexOf(name + suffix)
-    const sole = []
+    const joint = (name: string) => jointNames.indexOf(name + suffix)
+    const sole: number[] = []
     for (let k = 1; k < anchor.length; k += 3) if (anchor[k] < 0.132 && anchor[k - 1] < 0 === !!index) sole.push(k)
     const ankle = joint('foot') * 3,
       ball = joint('ball') * 3
-    const grade = j =>
+    const grade = (j: ArrayLike<number>) =>
       (j[ankle + 1] - j[ball + 1]) /
       Math.max(0.001, Math.hypot(j[ankle] - j[ball], j[ankle + 1] - j[ball + 1], j[ankle + 2] - j[ball + 2]))
     const neutral = grade(model.restJoints)
     const rays = toes.map(name => [joint(name + '_01'), joint(name + '_02')])
     return {side, sole, grade, neutral, rays}
   })
-  let relax
-  return function apply(source, moving = false) {
+  let relax: ReturnType<typeof createToeRelax> | undefined
+  return function apply(source: DynamicsSource, moving = false): DynamicsSource {
     if (source.seated || source.baked || source.airToes || source.stance != null) return source
     const gap = feet.map(({sole}) => {
       let y = Infinity
@@ -57,7 +66,7 @@ export function airToes(body, model, digits = model.digits) {
     // A planted clip may still be waiting for the leg solver to register
     // its support plane. Don't curl both feet above a translated floor.
     const floor = source.planted ? Math.min(...gap) : 0
-    const pose = {}
+    const pose: AirToePose = {}
     let frame = source
     for (const [i, {side, rays, grade, neutral}] of feet.entries()) {
       if (i === 1 && source.rightToe) continue
@@ -69,7 +78,7 @@ export function airToes(body, model, digits = model.digits) {
       // pointing toe with room beneath it can approach its full rest pose.
       const release = moving ? 0.28 + 0.72 * smooth(0.025, 0.18, grade(source.joints) - neutral) : 1
       const amount = clear * release
-      const value = k => digits[side]?.[k] ?? digits[k]
+      const value = (k: string) => digits![side]?.[k] ?? digits![k]
       if (value('toeCurl') || value('toeLift')) continue
       for (const [d, [base, tip]] of rays.entries()) {
         const named = ['Mtp', 'Ip', 'Dip'].some(key => Number.isFinite(value(toes[d] + key)))
@@ -89,7 +98,7 @@ export function airToes(body, model, digits = model.digits) {
 // Keep stores native rotations as local channels. Re-entering them through
 // gesture sliders would reapply their automatic spread correction. Only the
 // virtual end hinge has to travel through editable surface controls.
-export function keepAirToes(project, pose) {
+export function keepAirToes(project: EditorState, pose: AirToePose): void {
   for (const side in pose) {
     const suffix = side === 'left' ? '_l' : '_r'
     for (const toe of toes) {
@@ -97,13 +106,13 @@ export function keepAirToes(project, pose) {
       for (const [joint, deg] of [
         ['_01', values[toe + 'Mtp']],
         ['_02', -values[toe + 'Ip']],
-      ]) {
+      ] as [string, number][]) {
         if (!deg) continue
-        const angles = (project.angles[toe + joint + suffix] ??= [0, 0, 0])
+        const angles = (project.angles[toe + joint + suffix] ??= [0, 0, 0]) as Vec3
         angles[2] += deg
       }
       const dip = values[toe + 'Dip']
-      if (dip) project.digits[side][toe + 'Dip'] = dip
+      if (dip) (project.digits[side] as DigitSide)[toe + 'Dip'] = dip
     }
   }
 }

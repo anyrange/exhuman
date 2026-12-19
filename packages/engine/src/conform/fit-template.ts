@@ -1,16 +1,24 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {assembly} from '../dna/archive.ts'
 import {optimizer} from './fit-step.ts'
 import {applySkin, residuals, solverCounts} from './fit-skeleton.ts'
 import {seedPose, estimateEnds} from './fit-volume.ts'
+import type {AssemblyTable} from '../types/B03.ts'
+import type {FitConstraint, FitFrame, FitModel, TemplateFitRequest, TemplateFitSolve} from '../types/B05.ts'
 
 // Interpolate a strip of unobserved head vertices while keeping every
 // supplied body vertex fixed, including duplicate seam references.
-export function extendSeam(b, known, detail, iterations = 3, rings = 12, weight = 1.5) {
+export function extendSeam(
+  b: Pick<FitModel, 'topology'>,
+  known: Uint8Array,
+  detail: Float32Array,
+  iterations = 3,
+  rings = 12,
+  weight = 1.5,
+): Float32Array {
   const {offsets, neighbors} = b.topology
   const out = new Float32Array(detail.length),
     front = known.slice(),
-    strip = []
+    strip: number[] = []
   for (let r = 0; r < rings; r++) {
     const start = strip.length
     for (let i = 0; i < front.length; i++) {
@@ -45,13 +53,13 @@ export function extendSeam(b, known, detail, iterations = 3, rings = 12, weight 
   return out
 }
 
-function selection(table, known, body) {
+function selection(table: AssemblyTable, known: Uint8Array, body: boolean): Uint8Array {
   // Project each lower-resolution sample to the highest-weight available
   // corner in the full-resolution model, one observation per vertex.
   const used = new Uint8Array(known.length),
-    ids = table.ids2,
-    w = table.w2
-  const rows = body ? table.bodyIndex2 : Array.from({length: ids.length / 3}, (_, i) => i)
+    ids = table.ids2 as Uint32Array,
+    w = table.w2 as Float32Array
+  const rows = body ? (table.bodyIndex2 as Uint32Array) : Array.from({length: ids.length / 3}, (_, i) => i)
   for (const i of rows) {
     let best = -1
     for (let j = i * 3; j < i * 3 + 3; j++) if (known[ids[j]] && !used[ids[j]] && (best < 0 || w[j] > w[best])) best = j
@@ -59,9 +67,16 @@ function selection(table, known, body) {
   }
   return used
 }
-export function templateSolver(b) {
+export function templateSolver(b: FitModel) {
   const {names, axes, rig, evaluate, step} = optimizer(b)
-  async function run({positions, ids, scale, flags, strength, inputAngles}) {
+  async function run({
+    positions,
+    ids,
+    scale,
+    flags,
+    strength,
+    inputAngles,
+  }: TemplateFitRequest): Promise<TemplateFitSolve> {
     const t = performance.now()
     const target = new Float32Array(b.base.length),
       known = new Uint8Array(b.vertexCount)
@@ -72,7 +87,7 @@ export function templateSolver(b) {
     }
     const body = positions.length === 30455 * 3 && known.subarray(24049).every(Boolean)
     const selected = flags & 1 ? selection(await assembly(), known, body) : known
-    const samples = []
+    const samples: number[] = []
     for (let i = 0; i < selected.length; i++) if (selected[i]) samples.push(i)
     if (samples.length < 3) throw Error('The selected template mask has too few corresponding vertices.')
     const active = new Uint8Array(581).fill(1),
@@ -97,10 +112,10 @@ export function templateSolver(b) {
     const info = new Float32Array(32)
     info.set([samples.length, pose, w])
     info.set([+body, ...solverCounts], 10)
-    const constraints = add => {
+    const constraints = (add: FitConstraint): void => {
       for (const i of samples) add(i, target[3 * i], target[3 * i + 1], target[3 * i + 2], w)
     }
-    function cost(frame) {
+    function cost(frame: FitFrame): number {
       let sum = 0
       for (const i of samples) for (let k = i * 3; k < 3 * i + 3; k++) sum += (target[k] - frame.positions[k]) ** 2
       sum *= w
@@ -152,8 +167,15 @@ export function templateSolver(b) {
   }
   return {
     run,
-    jointDeltas: (baseline, target, scale) => baseline.map((v, i) => (target[i] - v) / scale),
-    estimate: (positions, joints, rotations, scale, reference, referenceJoints) =>
-      estimateEnds(b, reference, positions, joints, rotations, scale, referenceJoints),
+    jointDeltas: (baseline: Float32Array, target: Float32Array, scale: number): Float32Array =>
+      baseline.map((v, i) => (target[i] - v) / scale),
+    estimate: (
+      positions: Float32Array,
+      joints: Float32Array,
+      rotations: Float32Array,
+      scale: number,
+      reference: Float32Array,
+      referenceJoints: Float32Array,
+    ) => estimateEnds(b, reference, positions, joints, rotations, scale, referenceJoints),
   }
 }

@@ -1,13 +1,16 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 // A shape fit can squeeze the two sides of an existing narrow fold into
 // each other. Filter the fitted displacement in anchor space so both sides
 // follow the local fit together, preserving the original crease topology.
 import {normals, smooth} from '../math/mesh.ts'
+import type {RestShape} from '../types/frame.ts'
+import type {CleanupOptions, PoseBody} from '../types/B04.ts'
 
-export function createBindCleanup(data) {
+export function createBindCleanup(
+  data: Pick<PoseBody, 'anchor' | 'triangles'>,
+): (rest: RestShape, options?: CleanupOptions) => RestShape {
   const a = data.anchor
-  const patches = [],
-    inner = []
+  const patches: [i: number, w: number][] = [],
+    inner: [i: number, s: number, w: number][] = []
   for (let i = 0; i < a.length; i += 3) {
     const x = Math.abs(a[i]),
       y = a[i + 1],
@@ -31,8 +34,8 @@ export function createBindCleanup(data) {
     if (w > 0) patches.push([i, w])
   }
   const kernels = patches.map(([i, w]) => {
-    const ids = [],
-      weights = [],
+    const ids: number[] = [],
+      weights: number[] = [],
       r = a[i + 1] > 0.1 ? 0.024 : 0.01
     let sum = 0
     for (const [j] of patches) {
@@ -40,13 +43,13 @@ export function createBindCleanup(data) {
       if (d >= 1) continue
       ids.push(j)
       weights.push((1 - d) ** 3)
-      sum += weights.at(-1)
+      sum += weights.at(-1)!
     }
     return {i, w, ids: Uint32Array.from(ids), weights: Float32Array.from(weights, v => v / sum)}
   })
   // Compare two opposing points at each of the template folds. Leave a
   // well-resolved gap alone, including the neutral and slender upper arm.
-  const landmark = (s, x, y, z) => {
+  const landmark = (s: number, x: number, y: number, z: number) => {
     let nearest = Infinity,
       idx = 0
     for (let i = 0; i < a.length; i += 3) {
@@ -64,7 +67,7 @@ export function createBindCleanup(data) {
     landmark(s, 0.187, 0.007, 0.1625),
     landmark(s, 0.186, 0.008, 0.1624),
   ])
-  return function clean(rest, {sectionFolds = false} = {}) {
+  return function clean(rest: RestShape, {sectionFolds = false}: CleanupOptions = {}): RestShape {
     const src = rest.positions,
       p = src.slice()
     const pressure = stamps.map(([a, b, c, d], side) => {

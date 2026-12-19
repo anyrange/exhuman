@@ -100,11 +100,10 @@ export type FrameChecks = [
   Expect<Extends<EpicFrame, PoseResult>>,
 ]
 
-// --- refinement patch: dynamics/refine.ts createPatch returns `last`, an untyped `let`, so its
-// type is `any` until B04 types it. RefinementPatch is checked by reading; this fails once the
-// source is typed, as a reminder to check the patch here.
+// --- refinement patch: dynamics/refine.ts createPatch (typed by B04) builds the patch literal
+// against RefinementPatch; the patch a solve hands to `finishPatch` is that shape.
 type Patch = ReturnType<ReturnType<typeof Refine.createPatch>>
-export type PatchChecks = [Expect<IsAny<Patch>>]
+export type PatchChecks = [Expect<Fits<Patch, RefinementPatch>>]
 
 // --- engine.ts: epic/index.ts, epic/ranges.ts, epic/definition.ts, app/models.ts ----------------
 type EpicPoses = typeof Epic.poses

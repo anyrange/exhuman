@@ -1,14 +1,15 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {solveFace} from './face-solve.ts'
-self.onmessage = async ({data}) => {
+import type {RuntimeGlobal} from '../types/B01.ts'
+import type {FaceWorkerMessage} from '../types/B05.ts'
+self.onmessage = async ({data}: MessageEvent<FaceWorkerMessage>) => {
   try {
-    globalThis.conformRoot = data.base
+    ;(globalThis as RuntimeGlobal).conformRoot = data.base
     const value = await solveFace(data.parts)
     self.postMessage(
       {value},
       Object.values(value.delta).map(v => v.buffer),
     )
   } catch (error) {
-    self.postMessage({error: error.message || 'The face fitting worker stopped.'})
+    self.postMessage({error: (error as Error).message || 'The face fitting worker stopped.'})
   }
 }

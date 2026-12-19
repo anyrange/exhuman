@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 // Versioned first-party recipes. These stable IDs are part of saved projects.
 // The character meshes, solver tables and optional fabric maps are separate.
 import {builtInFeet} from './foot-presets.ts'

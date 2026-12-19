@@ -1,24 +1,33 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 // Body archetype pose interpolation. The generated parameters come
 // from the same manifest as the body archive. All distances are in radians.
 import {Quaternion, Euler} from 'three'
 import {balanceShoulders} from './shoulders.ts'
 import {gunzipSync} from 'fflate'
 import {drivers, twists, count, packed} from './solver-data.ts'
+import type {PosedCorrections, SolverDriver} from '../types/B03.ts'
+import type {
+  ColumnGroups,
+  Correctives,
+  DriverProjection,
+  DriverSolver,
+  PoseRig,
+  RotationColumn,
+  TwistRule,
+} from '../types/B04.ts'
 
 const blob = gunzipSync(Uint8Array.from(atob(packed), c => c.charCodeAt(0)))
 const rows = new Uint16Array(blob.buffer, blob.byteOffset, count)
 const columns = new Uint16Array(blob.buffer, blob.byteOffset + count * 2, count)
 const basis = new Float32Array(blob.buffer, blob.byteOffset + count * 4, count * 16)
-const setups = Object.entries(twists).map(([j, rules]) => [Number(j), rules])
+const setups = Object.entries(twists).map(([j, rules]): [number, TwistRule] => [Number(j), rules])
 // Joint metadata in the matching body DNA specifies quaternion blending.
 // Each sparse rotation column supplies one XYZ vector in radians. Group the
 // three components by joint and solver control once, in native column order.
-function groupColumns(rows, columns) {
+function groupColumns(rows: ArrayLike<number>, columns: ArrayLike<number>): ColumnGroups {
   const count = rows.length,
-    linearRows = [],
-    rotationColumns = []
-  const byJoint = new Map()
+    linearRows: number[] = [],
+    rotationColumns: RotationColumn[] = []
+  const byJoint = new Map<number, RotationColumn>()
   for (let i = 0; i < count; i++) {
     const channel = rows[i] % 9
     if (channel < 3 || channel > 5) {
@@ -29,7 +38,7 @@ function groupColumns(rows, columns) {
       control = columns[i]
     const key = joint * 215 + control
     if (!byJoint.has(key)) byJoint.set(key, [joint, control, -1, -1, -1])
-    byJoint.get(key)[channel - 1] = i
+    byJoint.get(key)![channel - 1] = i
   }
   rotationColumns.push(...Array.from(byJoint.values()).sort((a, b) => a[0] - b[0] || a[1] - b[1]))
   return {linearRows, rotationColumns}
@@ -43,7 +52,7 @@ const f = Math.fround
 // Factor the Float32 driver
 // matrix once, using scaled pivot order and its last-tie preference. A
 // shifted driver can have a different interpolation matrix at every joint.
-function inverse(input) {
+function inverse(input: number[][]): Float32Array[] {
   const n = input.length
   const m = input.map(row => Float32Array.from(row))
   const scale = Float32Array.from(m, row => 1 / Math.max(...row.map(Math.abs)))
@@ -97,7 +106,7 @@ function inverse(input) {
 // The Gaussian drivers remove axial twist from the quaternion before measuring
 // the angular distance. Half-finger drivers use a linear kernel on the unwrapped
 // local Z rotation. The neutral target (control zero) carries no deformation.
-function project(q, axis, out) {
+function project(q: Quaternion, axis: number, out: Quaternion): DriverProjection {
   if (axis === 2) {
     const z = f(q.z),
       w = f(q.w),
@@ -118,22 +127,25 @@ function project(q, axis, out) {
   if (c < 1e-12) return out.set(0, y, z, w).normalize()
   return out.set(0, f(f(w * y - f(x * z)) / c), f(f(w * z + f(x * y)) / c), c)
 }
-function swingKernel(a, b, radius) {
+function swingKernel(a: Quaternion, b: Quaternion, radius: number): number {
   const d = f(f(f(a.y * b.y) + a.z * b.z) + a.w * b.w)
   const angle = f(Math.acos(Math.min(1, f(2 * f(d * d) - 1))))
   const r = f(radius)
   return f(Math.exp(f(-angle / f(r * r))))
 }
-function driverSolver([joint, radius, cut, normalize, axis, poses, quats]) {
+function driverSolver([joint, radius, cut, normalize, axis, poses, quats]: SolverDriver): DriverSolver {
   const targets = poses.map((_, i) => project(new Quaternion().fromArray(quats, 4 * i), axis, new Quaternion()))
   radius = f(f((radius * 180) / Math.PI) * f(Math.PI / 180))
   const kernel =
-    axis === 2 ? (a, b) => Math.max(0, f(1 - f(Math.abs(f(a - b)) / radius))) : (a, b) => swingKernel(a, b, radius)
+    axis === 2
+      ? (a: DriverProjection, b: DriverProjection) =>
+          Math.max(0, f(1 - f(Math.abs(f((a as number) - (b as number))) / radius)))
+      : (a: DriverProjection, b: DriverProjection) => swingKernel(a as Quaternion, b as Quaternion, radius)
   const coefficients = inverse(targets.map(a => targets.map(b => kernel(a, b))))
   const v = new Float64Array(poses.length),
     w = new Float64Array(poses.length)
   const current = new Quaternion()
-  return function evaluate(q, weights) {
+  return function evaluate(q: Quaternion[], weights: Float64Array): void {
     const input = project(q[joint], axis, current)
     for (let i = 0; i < poses.length; i++) v[i] = kernel(input, targets[i])
     let total = 0
@@ -153,7 +165,7 @@ function driverSolver([joint, radius, cut, normalize, axis, poses, quats]) {
 const standardSolvers = drivers.map(driverSolver)
 const original = {...standard, solvers: standardSolvers, rows, columns}
 
-export function createCorrectives(imported) {
+export function createCorrectives(imported?: PosedCorrections): Correctives {
   // Posed files carry their own solver centers and joint columns, including
   // formerly empty entries. Do not share their mutable work with the main rig.
   const {rows, columns, linearRows, rotationColumns, solvers} = imported
@@ -169,13 +181,13 @@ export function createCorrectives(imported) {
   const corrective = rotationColumns.map(() => new Quaternion())
   const scaled = new Quaternion()
   const driven = setups.flatMap(([, r]) => [...(r.twist?.[0] || []), ...(r.swing?.[0] || [])])
-  function rotations(d, q) {
+  function rotations(d: Float64Array, q: Quaternion[]): void {
     for (let i = 0, k = 0; i < q.length; i++, k += 9) {
       q[i].setFromEuler(euler.set(d[k + 3], d[k + 4], d[k + 5], 'ZYX'))
     }
   }
-  let balanced = null
-  function update(globals, rig) {
+  let balanced: PoseRig | boolean | null = null
+  function update(globals: ArrayLike<number>, rig: PoseRig | null): void {
     if (imported && balanced !== null) return
     let dirty = balanced !== rig
     balanced = imported ? true : rig
@@ -198,7 +210,13 @@ export function createCorrectives(imported) {
       corrective[i].setFromEuler(euler.set(x < 0 ? 0 : values[x], y < 0 ? 0 : values[y], z < 0 ? 0 : values[z], 'ZYX'))
     }
   }
-  function evaluate(d, q, globals = neutral, enabled = true, rig = null) {
+  function evaluate(
+    d: Float64Array,
+    q: Quaternion[],
+    globals: ArrayLike<number> = neutral,
+    enabled = true,
+    rig: PoseRig | null = null,
+  ): void {
     rotations(d, q)
     apply(d, q, globals, enabled, rig)
     // Twist and swing helpers receive a generated rotation. Keep a manual
@@ -208,7 +226,13 @@ export function createCorrectives(imported) {
       if (d[k] || d[k + 1] || d[k + 2]) q[j].multiply(scaled.setFromEuler(euler.set(d[k], d[k + 1], d[k + 2], 'ZYX')))
     }
   }
-  function apply(d, q, globals = neutral, enabled = true, rig = null) {
+  function apply(
+    d: Float64Array,
+    q: Quaternion[],
+    globals: ArrayLike<number> = neutral,
+    enabled = true,
+    rig: PoseRig | null = null,
+  ): void {
     weights.fill(0)
     if (enabled) {
       update(globals ?? neutral, rig)

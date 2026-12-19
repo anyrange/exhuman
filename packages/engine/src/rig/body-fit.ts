@@ -44,7 +44,6 @@ export async function bodyMotionBasis(
 ): Promise<Float64Array[]> {
   const idle = await load('Idle')
   const basis: Float64Array[] = []
-  // @ts-expect-error posing/index.ts (B04) is untyped: its inferred createPoser requires `corrections` and returns a narrower frame
   const pose: EpicPoser = createPoser({...b, ...m.skin, poseSkin: null})
   const options = {
     clearance: false,

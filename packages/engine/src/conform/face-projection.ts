@@ -1,9 +1,19 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {Matrix4, Quaternion} from 'three'
+import type {
+  BoundFacePatch,
+  FaceBlendSource,
+  FaceFitModel,
+  FacePatchTemplate,
+  FaceRegion,
+  FaceRegionState,
+} from '../types/B05.ts'
 
 // Bind the full precision fitting data to this editor's landmark rows.
 // The projection cache belongs to the head instance, never the shared data.
-export function bindFaceModel(db, model) {
+export function bindFaceModel(
+  db: {patches: FacePatchTemplate[]; best: Float32Array},
+  model: FaceFitModel,
+): {patches: BoundFacePatch[]; mean: Float32Array; best: Float32Array} {
   const {mean} = model
   const patches = model.patches.map((p, i) => {
     const template = db.patches[i]
@@ -22,15 +32,23 @@ export function bindFaceModel(db, model) {
   return {patches, mean, best: db.best}
 }
 
-export function blendPatch(p, state, sources, mode, relative, meanRotation, reference = state) {
+export function blendPatch(
+  p: Pick<FaceRegion, 'index' | 'neighbours'>,
+  state: FaceRegionState[],
+  sources: FaceBlendSource[],
+  mode: string,
+  relative: boolean,
+  meanRotation?: Quaternion | null,
+  reference: Pick<FaceRegionState, 'translation'>[] = state,
+): void {
   const out = state[p.index]
   const sum = sources.reduce((a, t) => a + t.weight, 0)
   if (!(sum > 0)) return
   const norm = Math.max(1, sum),
     opacity = Math.min(1, sum)
   if (mode !== 'proportions') {
-    const details = []
-    function append(list, w) {
+    const details: FaceRegionState['details'] = []
+    function append(list: FaceRegionState['details'], w: number): void {
       if (w) for (const {patch, amount} of list) details.push({patch, amount: amount * w})
     }
     append(out.details, 1 - opacity)
@@ -73,7 +91,7 @@ export function blendPatch(p, state, sources, mode, relative, meanRotation, refe
 // A transform drag only rotates a patch's previously evaluated local
 // shape. Keep one projection per patch and update it only after a sculpt
 // or blend changes the coefficients. This cache never escapes the model.
-function projection(p, weights, active) {
+function projection(p: FaceRegion, weights: FaceRegionState['weights'], active: boolean): Float32Array {
   const {pca, quant} = p,
     n = p.ids.length * 3
   if (!p.projection) p.projection = {values: new Float64Array(p.modes), points: new Float32Array(n)}
@@ -97,7 +115,12 @@ function projection(p, weights, active) {
   return points
 }
 
-export function projectRegions(db, state, detailScale, strength = 1) {
+export function projectRegions(
+  db: {mean: Float32Array; patches: FaceRegion[]},
+  state: FaceRegionState[],
+  detailScale: number,
+  strength = 1,
+): Float32Array {
   const change = new Float32Array(db.mean.length)
   const matrix = new Matrix4()
   for (const p of db.patches) {

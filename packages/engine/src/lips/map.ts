@@ -1,13 +1,15 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 // Version 1 stores two neutral-space lip strips in RGBA8. R is height, G
 // pigment variation, B roughness and A wetness. No photograph or URL.
 export const lipMapWidth = 512,
   lipMapHeight = 256
+import type {Look} from '../types/state.ts'
+import type {LipMapSource} from '../types/B05.ts'
+
 const size = lipMapWidth * lipMapHeight * 4
 const encodedLength = 4 * Math.ceil(size / 3)
-const prefix = source => 'lip1:' + source + ':'
+const prefix = (source: string): string => 'lip1:' + source + ':'
 
-export function packLipMap(bytes, source) {
+export function packLipMap(bytes: Uint8Array, source: string): string {
   if (source !== 'photo' && source !== 'generated') throw Error('Invalid lip map source')
   if (!(bytes instanceof Uint8Array) || bytes.length !== size) throw Error('Invalid lip map size')
   let binary = ''
@@ -15,8 +17,8 @@ export function packLipMap(bytes, source) {
   return prefix(source) + btoa(binary)
 }
 
-export function unpackLipMap(value) {
-  const source = typeof value === 'string' && ['photo', 'generated'].find(s => value.startsWith(prefix(s)))
+export function unpackLipMap(value: string): {bytes: Uint8Array; source: LipMapSource} {
+  const source = typeof value === 'string' && (['photo', 'generated'] as const).find(s => value.startsWith(prefix(s)))
   if (!source || value.length !== prefix(source).length + encodedLength) throw Error('Invalid lip map')
   const text = value.slice(prefix(source).length)
   // 512 × 256 × 4 bytes leave two bytes in the final base64 triplet.
@@ -29,9 +31,9 @@ export function unpackLipMap(value) {
   return {bytes, source}
 }
 
-export function validateLipLook(look) {
+export function validateLipLook(look: Partial<Look>): void {
   if (look.lipMap != null) unpackLipMap(look.lipMap)
-  for (const key of ['lipMapStrength', 'lipLowerMix', 'lipScattering', 'lipDefinition']) {
+  for (const key of ['lipMapStrength', 'lipLowerMix', 'lipScattering', 'lipDefinition'] as const) {
     const n = look[key]
     if (n !== undefined && (!Number.isFinite(n) || n < 0 || n > 100)) throw Error('Invalid lip material value')
   }

@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {makeFit, basis} from '../skirt/fit.ts'
 import {
   sin,
@@ -19,13 +18,16 @@ import {
   tint,
   textile,
 } from './core.ts'
+import type {Mesh} from 'three'
+import type {SkirtFrame} from '../types/B02.ts'
+import type {SatinRow, WardrobeBody, WardrobeFrame, WardrobeLook} from '../types/B05.ts'
 
 const columns = 216,
   width = columns + 1
 // The broad bias-cut panels relax into soft flutes. Their curved hem carries a
 // woven scalloped guard, two narrow cords and a turned-under binding.
-const rows = []
-function mm(mm, h = 0, t = 0, value = 1) {
+const rows: SatinRow[] = []
+function mm(mm: number, h = 0, t = 0, value = 1): void {
   rows.push({mm, h: h * 0.001, t, value})
 }
 mm(0, 0, 0, 0.44)
@@ -61,7 +63,7 @@ mm(-4, 0.49, 0.15, 1.2)
 mm(-2, 0.67, 0, 1)
 mm(-0.1, 0, 0, 0.47)
 
-export function createSatin(body) {
+export function createSatin(body: WardrobeBody) {
   const bones = Object.fromEntries(body.jointNames.map((n, i) => [n, i]))
   const fit = makeFit(body, bones, true),
     axes = basis()
@@ -69,16 +71,16 @@ export function createSatin(body) {
   const mat = textile('Satin jacquard', 34, 24, true)
   const mesh = draw('Fluted satin skirt', geometry, mat)
   const {position: p, color, uv, skinIndex: id, skinWeight: w} = geometry.attributes
-  function update(m, look) {
+  function update(m: WardrobeFrame, look: WardrobeLook): Mesh {
     mode(mat, look.shade)
     const {base, trim} = colors(look, 'bottom')
     const length = clamp(0.5 + (look.bottomLength || 0) * 0.005) * 2 - 1
     const ease = clamp(0.5 + (look.bottomFit || 0) * 0.005) * 2 - 1
-    const profile = fit.update(m, length, ease)
+    const profile = fit.update(m as SkirtFrame, length, ease)
     const {span, scale} = profile
     for (let j = 0; j < rows.length; j++) {
       const row = rows[j],
-        s = row.mm
+        s = row.mm!
       const t =
         row.f !== undefined
           ? (0.046 * scale + row.f * (span - 0.109 * scale)) / span

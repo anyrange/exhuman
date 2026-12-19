@@ -41,7 +41,6 @@ export async function loadEpic(options: LoadEpicOptions = {}): Promise<EpicEngin
   ])
   data.poseSkin = poseSkin
   const fitter = createShape(data),
-    // @ts-expect-error posing/index.ts (B04) is untyped: its inferred createPoser requires `corrections` and returns a narrower frame
     pose = stanceSolver(data, createPoser(data)),
     refine = createSculptor(data),
     clean = createBindCleanup(data)

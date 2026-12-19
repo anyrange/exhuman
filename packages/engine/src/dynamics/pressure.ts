@@ -1,18 +1,40 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {Vector3} from 'three'
 import {at, clamp, smooth, segments, segmentFrame, zone} from './contact.ts'
 import {createPatch, reconstruct, finishPatch, refreshContactNormals} from './refine.ts'
 import {createLoadFields, createPressurePreview} from './loads.ts'
+import type {Topology} from '../types/geometry.ts'
+import type {EpicFrame} from '../types/frame.ts'
+import type {
+  BandResult,
+  BandTool,
+  ContactField,
+  ContactFrame,
+  DynamicsBody,
+  DynamicsIds,
+  DynamicsRegions,
+  DynamicsTools,
+  PressureReport,
+  PressureSolver,
+  ProbeResult,
+  ProbeTool,
+  ZoneSoftness,
+} from '../types/B04.ts'
 
 const vec = () => new Vector3()
 const tau = 2 * Math.PI
 export const ringSteps = 144
-const nextSegment = {thigh: 'calf', calf: 'thigh', upperarm: 'forearm', forearm: 'upperarm'}
-const fade = (d, inner, outer) => 1 - smooth((d - inner) / (outer - inner))
+const nextSegment: Record<string, string> = {thigh: 'calf', calf: 'thigh', upperarm: 'forearm', forearm: 'upperarm'}
+const fade = (d: number, inner: number, outer: number) => 1 - smooth((d - inner) / (outer - inner))
 
 // All coordinates in the contact fields are metres. Interpolate the frame
 // through knees and elbows so crossing the joint doesn't flip the plane.
-function band(frame, ids, regions, tool, compliance) {
+function band(
+  frame: ContactFrame,
+  ids: DynamicsIds,
+  regions: DynamicsRegions,
+  tool: BandTool,
+  compliance: number,
+): ContactField & {result: BandResult} {
   const {key, t, width, depth, tilt = 0} = tool
   const {start, axis, length} = segmentFrame(key, ids, frame.joints)
   const center = start.addScaledVector(axis, t * length)
@@ -46,7 +68,7 @@ function band(frame, ids, regions, tool, compliance) {
     result = {center, loop, peak: 0}
   const radii = new Float32Array(ringSteps),
     weights = new Float32Array(ringSteps)
-  const points = []
+  const points: number[] = []
   for (const i of regions[kind]) {
     if ((side && ids.side[i] !== side) || (digit && ids.digit[i] !== part)) continue
     delta.fromArray(frame.positions, 3 * i).sub(center)
@@ -54,11 +76,11 @@ function band(frame, ids, regions, tool, compliance) {
     if (Math.abs(h) > half * 3.5 + 0.022) continue
     if (delta.addScaledVector(axis, -h).lengthSq() < radius * radius) points.push(i)
   }
-  function falloff(p, k) {
+  function falloff(p: Float32Array, k: number): number {
     const d = Math.abs(delta.fromArray(p, k).sub(center).dot(axis))
     return fade(d, half * 1.7, half * 3.5 + 0.018)
   }
-  function apply(p, k) {
+  function apply(p: Float32Array, k: number): number {
     delta.fromArray(p, k).sub(center)
     const h = delta.dot(axis),
       x = Math.abs(h) / half
@@ -89,8 +111,8 @@ function band(frame, ids, regions, tool, compliance) {
     }
     return clamp(amount / 0.003)
   }
-  function finish() {
-    const populated = []
+  function finish(): void {
+    const populated: number[] = []
     for (let i = 0; i < ringSteps; i++)
       if (weights[i] > 1e-5) {
         radii[i] /= weights[i]
@@ -118,7 +140,12 @@ function band(frame, ids, regions, tool, compliance) {
   return {points, apply, falloff, finish, result, limit}
 }
 
-function probeField(frame, topology, tool, compliance) {
+function probeField(
+  frame: Pick<EpicFrame, 'positions' | 'normals'>,
+  topology: Topology,
+  tool: ProbeTool,
+  compliance: number,
+): ContactField & {result: ProbeResult} {
   const base = at(frame.positions, tool.vertex),
     n = at(frame.normals, tool.vertex).normalize()
   const radius = tool.radius * 0.001,
@@ -127,10 +154,10 @@ function probeField(frame, topology, tool, compliance) {
   const seen = new Set([tool.vertex]),
     todo = [tool.vertex],
     delta = vec(),
-    points = []
+    points: number[] = []
   // Traverse the material surface. A nearby folded limb stays separate.
   while (todo.length) {
-    const i = todo.pop()
+    const i = todo.pop()!
     if (delta.fromArray(frame.positions, 3 * i).distanceTo(base) > radius * 2.4 + 0.018) continue
     points.push(i)
     for (let k = topology.offsets[i]; k < topology.offsets[i + 1]; k++) {
@@ -141,10 +168,10 @@ function probeField(frame, topology, tool, compliance) {
       }
     }
   }
-  function falloff(p, k) {
+  function falloff(p: Float32Array, k: number): number {
     return fade(delta.fromArray(p, k).distanceTo(base), radius * 1.2, radius * 2.4 + 0.018)
   }
-  function apply(p, k) {
+  function apply(p: Float32Array, k: number): number {
     delta.fromArray(p, k).sub(base)
     const dist = delta.length(),
       height = delta.dot(n)
@@ -163,17 +190,25 @@ function probeField(frame, topology, tool, compliance) {
   return {points, apply, falloff, limit: depth, result: {center, radius, peak: depth}}
 }
 
-function cuffField(body, frame, ids, regions, side, level, compliance) {
-  const origin = at(frame.joints, ids['thigh_' + side]),
-    axis = at(frame.joints, ids['calf_' + side])
+function cuffField(
+  body: Pick<DynamicsBody, 'anchor'>,
+  frame: ContactFrame,
+  ids: DynamicsIds,
+  regions: DynamicsRegions,
+  side: string,
+  level: number,
+  compliance: number,
+): ContactField & {coordinate(i: number): number} {
+  const origin = at(frame.joints, ids['thigh_' + side] as number),
+    axis = at(frame.joints, ids['calf_' + side] as number)
       .sub(origin)
       .normalize()
   const limit = 0.0026 * compliance,
     delta = vec()
   // Preserve the material coordinate of the studio's 25 mm stocking welt.
-  const coordinate = i => body.anchor[i * 3 + 1] + 0.042 * (Math.abs(body.anchor[i * 3]) - 0.106) - level
+  const coordinate = (i: number) => body.anchor[i * 3 + 1] + 0.042 * (Math.abs(body.anchor[i * 3]) - 0.106) - level
   const points = regions.legs.filter(i => ids.side[i] === side && Math.abs(coordinate(i)) < 0.08)
-  function apply(p, k, y) {
+  function apply(p: Float32Array, k: number, y: number): number {
     const d =
       limit *
       (Math.exp(-0.5 * (y / 0.011) ** 2) - 0.4 * Math.exp(-0.5 * (y / 0.0275) ** 2)) *
@@ -185,12 +220,23 @@ function cuffField(body, frame, ids, regions, side, level, compliance) {
     p[k + 2] -= d * delta.z
     return clamp(d / 0.004)
   }
-  return {points, coordinate, limit, apply, falloff: (p, k) => fade(Math.abs(coordinate(k / 3)), 0.025, 0.075)}
+  return {
+    points,
+    coordinate,
+    limit,
+    apply,
+    falloff: (p: Float32Array, k: number) => fade(Math.abs(coordinate(k / 3)), 0.025, 0.075),
+  }
 }
 
 // Build the union once, then evaluate contact at the new samples. The
 // result is shared by the editor and the headless animation baker.
-export function createPressure(body, ids, regions, model) {
+export function createPressure(
+  body: DynamicsBody,
+  ids: DynamicsIds,
+  regions: DynamicsRegions,
+  model?: Pick<EpicFrame, 'restPositions'> | null,
+): PressureSolver {
   const n = body.anchor.length / 3,
     patch = createPatch(body)
   const garments = createLoadFields(body, ids, regions, model)
@@ -200,7 +246,12 @@ export function createPressure(body, ids, regions, model) {
   let member = new Uint8Array(n),
     coord = new Float32Array(n),
     contact = new Float32Array(n)
-  function solve(frame, tools, softness, pressure) {
+  function solve(
+    frame: EpicFrame,
+    tools: DynamicsTools,
+    softness: ZoneSoftness,
+    pressure: Float32Array,
+  ): PressureReport {
     const fields = garments.build(tools, softness),
       p = frame.positions
     const worn = fields.length

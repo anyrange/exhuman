@@ -1,6 +1,20 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {Vector3} from 'three'
 import {clamp, smooth} from './contact.ts'
+import type {EpicArchive} from '../types/engine.ts'
+import type {RefinementPatch} from '../types/frame.ts'
+import type {
+  ContactField,
+  DynamicsIds,
+  DynamicsRegions,
+  Footprint,
+  GripSource,
+  GripState,
+  HeldGrip,
+  LoadResult,
+  LocalLoads,
+  LoadTools,
+  ZoneSoftness,
+} from '../types/B04.ts'
 
 const cap = 0.008,
   omega = 2 * Math.PI * 7.5
@@ -8,7 +22,7 @@ const offset = () => new Vector3()
 
 // The grip owner supplies a displacement in posed actor coordinates. Keep
 // the response here so the last source can disappear before skin settles.
-function move(state, goal, ms, damping = 70, elasticity = 100) {
+function move(state: GripState, goal: Vector3, ms: number, damping = 70, elasticity = 100): boolean {
   const {value, velocity} = state
   const dt = Number.isFinite(ms) ? clamp(ms, 0, 50) * 0.001 : 1 / 60
   const steps = Math.max(1, Math.ceil(dt * 240)),
@@ -26,23 +40,27 @@ function move(state, goal, ms, damping = 70, elasticity = 100) {
   return false
 }
 
-export function createLocalLoads(body, ids, regions) {
+export function createLocalLoads(
+  body: Pick<EpicArchive, 'anchor'>,
+  ids: DynamicsIds,
+  regions: DynamicsRegions,
+): LocalLoads {
   const {anchor} = body,
     point = offset(),
     goal = offset(),
-    states = new Map()
-  const footprints = new WeakMap()
-  let previous,
-    rise,
-    reference,
-    drag,
+    states = new Map<string, HeldGrip>()
+  const footprints = new WeakMap<Vector3, Footprint>()
+  let previous: RefinementPatch | null | undefined,
+    rise: Float32Array,
+    reference: Float32Array,
+    drag: Float32Array | null | undefined,
     settling = false
   function reset() {
     states.clear()
     settling = false
   }
-  function footprint(source) {
-    const {center, side, width = source.radius, length = source.radius, region, support} = source
+  function footprint(source: GripSource): Footprint {
+    const {center, side, width = source.radius!, length = source.radius!, region, support} = source
     const last = footprints.get(center)
     if (
       last &&
@@ -54,8 +72,8 @@ export function createLocalLoads(body, ids, regions) {
       last.origin.equals(center)
     )
       return last
-    const points = [],
-      rim = []
+    const points: number[] = [],
+      rim: number[] = []
     for (const zone of support ?? [region])
       for (const i of regions[zone]) {
         if (side && ids.side[i] !== side) continue
@@ -74,7 +92,7 @@ export function createLocalLoads(body, ids, regions) {
   }
   // A grip can lift completely clear in the middle. The attached fabric
   // around it still transmits some motion, until the last edge lets go.
-  function attachment(source) {
+  function attachment(source: GripSource): number {
     if (!source.attached) return 1
     const {rim} = footprint(source)
     if (!rim.length) return clamp(source.attached(point.copy(source.center)))
@@ -84,7 +102,7 @@ export function createLocalLoads(body, ids, regions) {
   }
   // Refined samples need the same rest-space coordinates as their parents.
   // Sampling after subdivision permits relief between coarse vertices.
-  function prepare(patch) {
+  function prepare(patch: RefinementPatch | null | undefined): void {
     if (!patch) {
       previous = null
       reference = anchor
@@ -108,27 +126,27 @@ export function createLocalLoads(body, ids, regions) {
     drag?.fill(0)
   }
 
-  function build(fields, tools, softness, ms) {
+  function build(fields: ContactField[], tools: LoadTools, softness: ZoneSoftness, ms: number): void {
     settling = false
     const sources = tools.patches ?? []
     if (!sources.length && !states.size) return
     let first = true
-    function add(source, limit, value) {
-      const {center, side, id, width = source.radius, length = source.radius} = source
+    function add(source: GripSource, limit: number, value?: Vector3): void {
+      const {center, side, id, width = source.radius!, length = source.radius!} = source
       const {points} = footprint(source),
-        result = {id, side, peak: 0}
+        result: LoadResult = {id, side, peak: 0}
       if (!value) result.rise = 0
       else result.travel = value.length()
       if (!points.length) return
-      function falloff(p, k) {
+      function falloff(p: Float32Array, k: number): number {
         const dy = Math.abs(anchor[k + 1] - center.y)
         const dxz = Math.hypot(anchor[k] - center.x, anchor[k + 2] - center.z)
         return 1 - smooth(1 + Math.max(dy - length, dxz - width) / 0.012)
       }
-      function apply(p, k, y, w, normals) {
+      function apply(p: Float32Array, k: number, y: number, w: number, normals: Float32Array): number {
         point.fromArray(reference, k)
         if (value) {
-          const weight = 1 - smooth(point.distanceTo(center) / source.radius)
+          const weight = 1 - smooth(point.distanceTo(center) / source.radius!)
           if (weight <= 0) return 0
           if (states.size === 1) {
             p[k] += value.x * weight
@@ -145,7 +163,7 @@ export function createLocalLoads(body, ids, regions) {
           point.toArray(drag, k)
           return 0
         }
-        const intensity = source.sample(point)
+        const intensity = source.sample!(point)
         if (!(intensity > 0)) return 0
         const amount = Math.fround(limit * clamp(intensity))
         const delta = amount - rise[k / 3]
@@ -154,7 +172,7 @@ export function createLocalLoads(body, ids, regions) {
         p[k] += normals[k] * delta
         p[k + 1] += normals[k + 1] * delta
         p[k + 2] += normals[k + 2] * delta
-        result.rise = Math.max(result.rise, amount)
+        result.rise = Math.max(result.rise!, amount)
         return 0
       }
       // Drag is a smooth displacement over the existing surface. Sample it
@@ -168,12 +186,12 @@ export function createLocalLoads(body, ids, regions) {
       const compliance = clamp(softness(source.region))
       if (!compliance) continue
       if (!source.vector) {
-        add(source, source.limit * compliance)
+        add(source, source.limit! * compliance)
         continue
       }
       const {key, region, vector, grip, center, side, support, radius, id} = source
-      const state = states.get(key) ?? {value: offset(), velocity: offset()}
-      const gain = (region === 'feet' ? 0.2 : 1) * 0.065 * grip * compliance * attachment(source)
+      const state: GripState = states.get(key!) ?? {value: offset(), velocity: offset()}
+      const gain = (region === 'feet' ? 0.2 : 1) * 0.065 * grip! * compliance * attachment(source)
       goal.fromArray(vector).multiplyScalar(gain).clampLength(0, cap)
       if (!state.source) {
         if (goal.lengthSq() < 1e-12) continue
@@ -182,7 +200,7 @@ export function createLocalLoads(body, ids, regions) {
       state.source = {id, region, center, side, support, radius}
       state.held = true
       state.released = false
-      states.set(key, state)
+      states.set(key!, state as HeldGrip)
       if (move(state, goal, ms, tools.damping, tools.elasticity)) settling = true
     }
     goal.setScalar(0)

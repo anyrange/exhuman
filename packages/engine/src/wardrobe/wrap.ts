@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {
   min,
   max,
@@ -21,6 +20,8 @@ import {
   colors,
   tint,
 } from './core.ts'
+import type {Mesh} from 'three'
+import type {WardrobeBody, WardrobeFrame, WardrobeLook, WrapFrame} from '../types/B05.ts'
 
 const around = 128,
   width = around + 1,
@@ -33,7 +34,7 @@ const focal = Float64Array.from(
   {length: directions / 2 - 1},
   (_, i) => 1 / cos((tau * (i + 1 - directions / 4)) / directions),
 )
-const center = (p, ids) => {
+const center = (p: ArrayLike<number>, ids: number[]) => {
   const c = vec()
   for (const i of ids) {
     c.x += p[i]
@@ -42,15 +43,17 @@ const center = (p, ids) => {
   }
   return c.multiplyScalar(1 / ids.length)
 }
-function fitting(body) {
+function fitting(
+  body: Pick<WardrobeBody, 'anchor'>,
+): (m: Pick<WardrobeFrame, 'positions'>, coat?: ArrayLike<number>) => WrapFrame {
   const a = body.anchor,
-    left = [],
-    right = [],
-    crown = [],
-    neck = [],
-    chin = [],
-    forehead = [],
-    skin = []
+    left: number[] = [],
+    right: number[] = [],
+    crown: number[] = [],
+    neck: number[] = [],
+    chin: number[] = [],
+    forehead: number[] = [],
+    skin: number[] = []
   for (let i = 0; i < a.length; i += 3) {
     const x = a[i],
       y = a[i + 1],
@@ -66,7 +69,7 @@ function fitting(body) {
   const support = new Float64Array(directions * levels)
   const radial = new Float64Array(support.length),
     raw = new Float64Array(support.length)
-  function update(m, coat) {
+  function update(m: Pick<WardrobeFrame, 'positions'>, coat?: ArrayLike<number>): WrapFrame {
     const p = m.positions
     const x = center(p, right).sub(center(p, left)).normalize()
     const top = center(p, crown),
@@ -75,7 +78,8 @@ function fitting(body) {
     const y = vec().crossVectors(z, x).normalize()
     const origin = top.clone().lerp(anchor, 0.51)
     const foreheadY = center(p, forehead).sub(origin).dot(y)
-    const vert = i => (p[i] - origin.x) * y.x + (p[i + 1] - origin.y) * y.y + (p[i + 2] - origin.z) * y.z
+    const vert = (i: number): number =>
+      (p[i] - origin.x) * y.x + (p[i + 1] - origin.y) * y.y + (p[i + 2] - origin.z) * y.z
     let topY = -1,
       chinY = 1
     for (const i of crown) topY = max(topY, vert(i))
@@ -83,9 +87,9 @@ function fitting(body) {
     const scale = (topY - chinY) / 0.232
     const lo = chinY - 0.152 * scale,
       dy = (topY - lo) / (levels - 1)
-    const shoulder = Array.from({length: around}, () => [])
+    const shoulder = Array.from({length: around}, (): number[][] => [])
     support.fill(0)
-    function record(p, i, outer = false) {
+    function record(p: ArrayLike<number>, i: number, outer = false): void {
       const a = p[i] - origin.x,
         b = p[i + 1] - origin.y,
         c = p[i + 2] - origin.z
@@ -159,7 +163,7 @@ function fitting(body) {
         }
       radial.set(raw)
     }
-    function radius(h, a) {
+    function radius(h: number, a: number): number {
       const row = max(0, min(levels - 1.001, (h - lo) / dy)),
         j = row | 0,
         v = row - j
@@ -170,7 +174,7 @@ function fitting(body) {
         r = i === directions - 1 ? l - directions + 1 : l + 1
       return mix(mix(radial[l], radial[r], u), mix(radial[l + directions], radial[r + directions], u), v)
     }
-    function height(i, dx, dz) {
+    function height(i: number, dx: number, dz: number): number {
       const sample = shoulder[i % around]
       let y = lo
       for (let j = 0; j < sample.length; j++) {
@@ -185,7 +189,7 @@ function fitting(body) {
   return update
 }
 
-export function createWrap(body) {
+export function createWrap(body: WardrobeBody) {
   const fit = fitting(body)
   const geometry = grid(width, high)
   const mat = textile('Silk crepe', 14, 9, true)
@@ -193,12 +197,17 @@ export function createWrap(body) {
   mat.sheen = 0.29
   const mesh = draw('Draped headscarf', geometry, mat)
   const {position, uv, color, skinIndex, skinWeight} = geometry.attributes
-  const bones = ['head', 'neck_02', 'neck_01', 'spine_05'].map(n => body.jointNames.indexOf(n))
+  const bones = ['head', 'neck_02', 'neck_01', 'spine_05'].map(n => body.jointNames.indexOf(n)) as [
+    number,
+    number,
+    number,
+    number,
+  ]
   const closed = new Uint8Array(high)
   const arms = ['l', 'r'].map(s =>
     ['upperarm_', 'lowerarm_'].map(prefix => 3 * body.jointNames.indexOf(prefix + s) + 1),
   )
-  function update(m, look, limit, coat) {
+  function update(m: WardrobeFrame, look: WardrobeLook, limit?: unknown, coat?: ArrayLike<number>): Mesh {
     const {origin, x, y, z, scale, topY, chinY, foreheadY, radius, height} = fit(m, coat)
     const {base, trim} = colors(look, 'head')
     mode(mat, look.shade)
@@ -224,6 +233,7 @@ export function createWrap(body) {
       const h0 = j < 60 ? crown - (crown - baseY) * Math.pow(t, 1.35) : baseY
       const delta = clamp((brow - h0) / (brow - baseY))
       const aperture = delta < 0.5 ? 0.82 * sqrt(max(0, 1 - (2 * delta - 1) ** 2)) : 0.82 * smooth(1, 0.5, delta)
+      // @ts-expect-error a boolean is stored as 0 or 1
       closed[j] = aperture < 0.0001
       for (let i = 0; i < width; i++) {
         const k = j * width + i,

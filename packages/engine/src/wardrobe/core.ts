@@ -1,20 +1,28 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import * as T from 'three'
 import {normals} from '../math/mesh.ts'
+import type {
+  GarmentAttributes,
+  GarmentColors,
+  GarmentGeometry,
+  ReleasableMesh,
+  SkinAttributes,
+  WardrobeBody,
+  WardrobeLook,
+} from '../types/B05.ts'
 
 export const {sin, cos, min, max, abs, sqrt, exp, atan2, PI} = Math
 export const tau = PI * 2
-export const clamp = x => min(1, max(0, x))
-export const smooth = (a, b, x) => {
+export const clamp = (x: number): number => min(1, max(0, x))
+export const smooth = (a: number, b: number, x: number): number => {
   const t = clamp((x - a) / (b - a))
   return t * t * (3 - 2 * t)
 }
-export const bell = x => exp(-x * x)
-export const mix = (a, b, t) => a + (b - a) * t
-export const vec = () => new T.Vector3()
-export const point = (p, i) => vec().fromArray(p, 3 * i)
-export function createGeometry(count, index) {
-  const g = new T.BufferGeometry()
+export const bell = (x: number): number => exp(-x * x)
+export const mix = (a: number, b: number, t: number): number => a + (b - a) * t
+export const vec = (): T.Vector3 => new T.Vector3()
+export const point = (p: ArrayLike<number>, i: number): T.Vector3 => vec().fromArray(p, 3 * i)
+export function createGeometry(count: number, index: number[]): GarmentGeometry {
+  const g = new T.BufferGeometry<GarmentAttributes>()
   for (const [name, n] of [
     ['position', 3],
     ['normal', 3],
@@ -22,15 +30,15 @@ export function createGeometry(count, index) {
     ['uv', 2],
     ['skinIndex', 4],
     ['skinWeight', 4],
-  ]) {
+  ] as [keyof GarmentAttributes, number][]) {
     const a = name === 'skinIndex' ? new Uint16Array(count * n) : new Float32Array(count * n)
     g.setAttribute(name, new T.BufferAttribute(a, n).setUsage(T.DynamicDrawUsage))
   }
   g.setIndex(index)
   return g
 }
-export function grid(width, height, reverse = false) {
-  const index = []
+export function grid(width: number, height: number, reverse = false): GarmentGeometry {
+  const index: number[] = []
   for (let j = 0; j < height - 1; j++)
     for (let i = 0; i < width - 1; i++) {
       const a = j * width + i,
@@ -41,9 +49,9 @@ export function grid(width, height, reverse = false) {
   return createGeometry(width * height, index)
 }
 const v = vec()
-export function finish(g, width = 0) {
+export function finish(g: GarmentGeometry, width = 0): void {
   const {position, normal} = g.attributes
-  normals(position.array, g.index.array, normal.array)
+  normals(position.array, g.index!.array, normal.array as Float32Array)
   if (width)
     for (let a = 0; a < position.count; a += width) {
       const b = a + width - 1
@@ -59,7 +67,13 @@ export function finish(g, width = 0) {
   g.computeBoundingBox()
   g.computeBoundingSphere()
 }
-export function texture(data, width, height, name, color = true) {
+export function texture(
+  data: Uint8Array<ArrayBuffer>,
+  width: number,
+  height: number,
+  name: string,
+  color = true,
+): T.DataTexture {
   const tex = new T.DataTexture(data, width, height)
   tex.name = name
   if (color) tex.colorSpace = T.SRGBColorSpace
@@ -71,7 +85,7 @@ export function texture(data, width, height, name, color = true) {
   tex.needsUpdate = true
   return tex
 }
-function woven() {
+function woven(): T.DataTexture {
   const n = 128,
     data = new Uint8Array(4 * n * n)
   for (let j = 0; j < n; j++)
@@ -87,7 +101,7 @@ function woven() {
     }
   return texture(data, n, n, 'Fine warp and weft', false)
 }
-export function textile(name, repeatX, repeatY, satin = false) {
+export function textile(name: string, repeatX: number, repeatY: number, satin = false): T.MeshPhysicalMaterial {
   const normalMap = woven()
   normalMap.repeat.set(repeatX, repeatY)
   return new T.MeshPhysicalMaterial({
@@ -103,20 +117,20 @@ export function textile(name, repeatX, repeatY, satin = false) {
     normalScale: new T.Vector2(0.27, 0.27),
   })
 }
-export function mode(mat, shade) {
+export function mode(mat: T.MeshPhysicalMaterial, shade: string | undefined): void {
   mat.wireframe = shade === 'wire'
   mat.normalScale?.setScalar(!shade || shade === 'studio' ? 0.27 : 0)
 }
 const ivory = new T.Color('#bcb5ae'),
   ink = new T.Color('#898790')
-export function colors(look, slot) {
+export function colors(look: WardrobeLook, slot: string): GarmentColors {
   const mode = look.shade || 'studio'
   const main = slot === 'head' ? look.scarfColor : slot === 'outer' ? look.top : look.shorts
   const base = mode === 'studio' ? new T.Color(main || '#363440') : mode === 'wire' ? ink : ivory
   const trim = mode === 'studio' ? new T.Color(look.trim || '#c3b6a5') : base
   return {base, trim}
 }
-export function tint(attr, i, base, trim, t, value = 1) {
+export function tint(attr: T.BufferAttribute, i: number, base: T.Color, trim: T.Color, t: number, value = 1): void {
   attr.setXYZ(
     i,
     clamp(mix(base.r, trim.r, t) * value),
@@ -124,13 +138,17 @@ export function tint(attr, i, base, trim, t, value = 1) {
     clamp(mix(base.b, trim.b, t) * value),
   )
 }
-export function draw(name, g, mat) {
+export function draw<G extends T.BufferGeometry, M extends T.Material | T.Material[]>(
+  name: string,
+  g: G,
+  mat: M,
+): T.Mesh<G, M> {
   const mesh = new T.Mesh(g, mat)
   mesh.name = name
   mesh.castShadow = mesh.receiveShadow = true
   return mesh
 }
-export function release(mesh, material = true) {
+export function release(mesh: ReleasableMesh, material = true): void {
   mesh.removeFromParent()
   mesh.geometry.dispose()
   if (material)
@@ -141,8 +159,14 @@ export function release(mesh, material = true) {
 }
 // The body exposes both split UV vertices and welded vertices. Clothing
 // follows the latter, merging its corner weights before retaining the strongest four.
-export function weights(body, attributes, i, ids, factors) {
-  const merged = new Map()
+export function weights(
+  body: Pick<WardrobeBody, 'offsets' | 'jointIds' | 'weights'>,
+  attributes: SkinAttributes,
+  i: number,
+  ids: ArrayLike<number>,
+  factors: ArrayLike<number>,
+): void {
+  const merged = new Map<number, number>()
   for (let k = 0; k < ids.length; k++)
     if (factors[k] > 0) {
       for (let l = body.offsets[ids[k]]; l < body.offsets[ids[k] + 1]; l++) {

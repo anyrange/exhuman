@@ -1,13 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 // Packages describe geometry, never executable code, URLs or filesystem paths.
 // Validate embedded project copies through the same boundary as new installs.
 import {z} from 'zod'
 import {fingers, toes} from '../extremities/controls.ts'
+import type {BandLayout} from '../types/B05.ts'
 
 export const accessoryFormat = 'humanoit-accessories-1'
 export const maxAccessoryBytes = 128 * 1024
 export const mandrelRadius = 84
-export const isBandStack = design => design.bands.length > 1 && !design.paths.length
+export const isBandStack = (design: BandLayout): boolean => design.bands.length > 1 && !design.paths.length
 export const back = Math.PI * mandrelRadius
 // The blank template is also the initial state of the drawing editor.
 export function blankAccessory() {
@@ -25,7 +25,7 @@ export function blankAccessory() {
     },
   })
 }
-const number = (min, max) => z.number().min(min).max(max)
+const number = (min: number, max: number) => z.number().min(min).max(max)
 const label = z
   .string()
   .trim()
@@ -73,7 +73,7 @@ const design = z
     paths: z.array(path).max(48).default([]),
   })
   .superRefine(({bands, paths}, ctx) => {
-    const fail = message => ctx.addIssue({code: 'custom', message})
+    const fail = (message: string) => ctx.addIssue({code: 'custom', message})
     if (!bands.length && !paths.length) return fail('Add at least one band or path.')
     let rows = bands.length * 128
     for (const {width, y} of bands) if (Math.abs(y) + width / 2 > 76) return fail('Band extends beyond the pattern.')
@@ -82,7 +82,7 @@ const design = z
       if (!closed) rows++
       for (let i = closed ? 0 : 1; i < points.length; i++) {
         const [x, y] = points[i],
-          [u, v] = points.at(i - 1)
+          [u, v] = points.at(i - 1)!
         if (Math.hypot(x - u, y - v) < 0.01) return fail('Remove repeated points.')
         rows += Math.max(2, Math.ceil(Math.abs(x - u) / 6))
       }
@@ -102,22 +102,22 @@ const collection = z.strictObject({
     .refine(list => new Set(list.map(d => d.id)).size === list.length, 'Duplicate design ID.'),
 })
 
-function validate(schema, input) {
+function validate<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
   const result = schema.safeParse(input)
   if (result.success) return result.data
   const issue = result.error.issues[0]
   throw Error('Invalid accessory ' + (issue.path.join('.') || 'package') + '. ' + issue.message)
 }
-export const readAccessory = input => validate(snapshot, input)
-export function accessoryPackage(input) {
+export const readAccessory = (input: unknown) => validate(snapshot, input)
+export function accessoryPackage(input: unknown) {
   const pack = validate(collection, input)
   if (new TextEncoder().encode(JSON.stringify(pack)).length > maxAccessoryBytes)
     throw Error('Accessory package exceeds 128 KB.')
   return pack
 }
-export function parseAccessories(text) {
+export function parseAccessories(text: string) {
   if (new TextEncoder().encode(text).length > maxAccessoryBytes) throw Error('Accessory package exceeds 128 KB.')
-  let data
+  let data: unknown
   try {
     data = JSON.parse(text)
   } catch {

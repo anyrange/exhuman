@@ -1,10 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {Matrix4, Quaternion, Vector3} from 'three'
+import type {Alignment, AlignmentOptions, FaceParts} from '../types/B05.ts'
 
 // Jacobi diagonalization of a real symmetric 4x4 matrix. The eigenvector
 // with greatest eigenvalue is the best fit unit quaternion. This also
 // handles half turns, where iteration starting at the identity can stall.
-export function principalQuaternion(a) {
+export function principalQuaternion(a: number[] | Float64Array): Quaternion {
   const basis = new Float64Array(16)
   for (let i = 0; i < 4; i++) basis[5 * i] = 1
   for (let sweep = 0; sweep < 16; sweep++) {
@@ -47,14 +47,18 @@ export function principalQuaternion(a) {
 
 // Weighted rotation means treat opposite quaternion signs as the same
 // orientation. Add their outer products, then take the principal direction.
-export function addRotation(moment, quaternion, weight) {
+export function addRotation(moment: Float64Array | number[], quaternion: Quaternion, weight: number): void {
   const q = quaternion.toArray()
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) moment[i * 4 + j] += q[i] * q[j] * weight
 }
 
 // Similarity registration with Horn's absolute orientation method. Keep
 // scale separate from the rigid matrix for saved registration records.
-export function solveAlignment(source, target, {translation = true, rotation = true, scale = true, mask} = {}) {
+export function solveAlignment(
+  source: ArrayLike<number>,
+  target: ArrayLike<number>,
+  {translation = true, rotation = true, scale = true, mask}: AlignmentOptions = {},
+): Alignment {
   const invalid = () => {
     throw Error('Cannot align this surface. Check the units and the mesh bounds.')
   }
@@ -141,7 +145,11 @@ export function solveAlignment(source, target, {translation = true, rotation = t
   return {matrix: matrix.toArray(), scale: ratio}
 }
 
-export async function alignParts(input, base, {translation = true, rotation = true, scale = true} = {}) {
+export async function alignParts(
+  input: Record<string, ArrayLike<number>>,
+  base: Record<string, ArrayLike<number>>,
+  {translation = true, rotation = true, scale = true}: AlignmentOptions = {},
+): Promise<{parts: FaceParts; transforms: Record<string, Alignment>}> {
   const names = Object.keys(input)
   if (!names.length) throw Error('Select a head, eyes or teeth.')
   for (const name of names) {
@@ -154,13 +162,13 @@ export async function alignParts(input, base, {translation = true, rotation = tr
     )
       throw Error('Invalid facial template.')
   }
-  const options = {translation, rotation, scale}
+  const options: AlignmentOptions = {translation, rotation, scale}
   if (input.head?.length === 24049 * 3 && translation) {
     const {faceFitMask} = await import('./face-fit-model.ts')
     options.mask = await faceFitMask()
   }
-  const parts = {},
-    transforms = {}
+  const parts: FaceParts = {},
+    transforms: Record<string, Alignment> = {}
   // One head fit carries all attached surfaces. Loose eyes and teeth each
   // receive their own registration against the current neutral pose.
   for (const part of input.head ? ['head'] : names) {

@@ -1,19 +1,20 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 // Independent frame blocks. Playback needs the same fitted mesh and vertex order,
 // but no retargeter, constraints, clip file or running physics.
 import {deflateSync, inflateSync} from 'fflate'
 import {createPatch, finishPatch} from './refine.ts'
 import {normals} from '../math/mesh.ts'
+import type {EpicFrame, RefinementPatch} from '../types/frame.ts'
+import type {FrameBlock, OpenedBake, PatchBody} from '../types/B04.ts'
 
 const header = 32,
   magic = 0x31444855,
   refinedMagic = 0x32444855
-function signature(model) {
+function signature(model: Pick<EpicFrame, 'restPositions'>): number {
   let h = 2166136261
   for (const x of model.restPositions) h = Math.imul(h ^ Math.round(x * 100000), 16777619)
   return h >>> 0
 }
-export function captureFrame(frame) {
+export function captureFrame(frame: Pick<EpicFrame, 'joints' | 'rotations' | 'refinement' | 'positions'>): FrameBlock {
   const {joints, rotations, refinement} = frame
   const p = refinement?.positions ?? frame.positions
   const offset = 16 + (joints.length + rotations.length) * 4
@@ -33,12 +34,16 @@ export function captureFrame(frame) {
     for (let i = 0; i < refinement.base; i++)
       if (refinement.mask[i]) bytes[start + i] = 1 + Math.round(254 * refinement.weights[i])
   }
-  const block = deflateSync(bytes, {level: 1})
+  const block = deflateSync(bytes, {level: 1}) as FrameBlock
   block.rawSize = bytes.length
   block.refined = !!refinement
   return block
 }
-export function packFrames(model, blocks, fps) {
+export function packFrames(
+  model: Pick<EpicFrame, 'restPositions' | 'positions' | 'joints'>,
+  blocks: FrameBlock[],
+  fps: number,
+): Uint8Array {
   // Version 2 carries one raw size per compressed block. Rebuild only
   // connectivity from the mask. Positions are stored after the solve.
   const detail = blocks.some(b => b.refined)
@@ -63,7 +68,7 @@ export function packFrames(model, blocks, fps) {
   blocks.forEach((x, i) => bytes.set(x, index[8 + i]))
   return bytes
 }
-export function openBake(bytes, model, body) {
+export function openBake(bytes: Uint8Array, model: EpicFrame, body: PatchBody): OpenedBake {
   if (bytes.byteLength < header) throw Error('Incomplete motion cache')
   const [id, hash, n, j, frames, fps] = new Uint32Array(bytes.buffer, bytes.byteOffset, 8)
   const detail = id === refinedMagic
@@ -91,7 +96,7 @@ export function openBake(bytes, model, body) {
   }
   const offset = 4 * (4 + j + result.rotations.length),
     length = offset + 2 * n
-  function sample(time) {
+  function sample(time: number): EpicFrame {
     const k = Math.min(frames - 1, Math.max(0, Math.round(time * fps)))
     if (table[k + 1] > bytes.length || table[k] >= table[k + 1]) throw Error('Invalid frame index')
     const size = sizes ? sizes[k] : length
@@ -101,7 +106,7 @@ export function openBake(bytes, model, body) {
     const f = new Float32Array(raw.buffer, raw.byteOffset, offset / 4)
     result.joints.set(f.subarray(4, j + 4))
     result.rotations.set(f.subarray(4 + j))
-    let region
+    let region: RefinementPatch | undefined
     if (size !== length) {
       if (size < length + mask.length) throw Error('Incomplete patch')
       const start = size - mask.length

@@ -1,10 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {min, max, mix} from './core.ts'
+import type {ContactLimit, FabricVertex, WardrobeBody, WardrobeFrame} from '../types/B05.ts'
 
 // Bound the fabric allowance by other nearby body surfaces, particularly
 // inner legs, arms held against the torso and the folds inside an elbow.
-export function contactLimit(body) {
-  const ids = []
+export function contactLimit(
+  body: Pick<WardrobeBody, 'anchor' | 'vertexCount' | 'topology'>,
+): (m: Pick<WardrobeFrame, 'positions' | 'normals'>) => ContactLimit {
+  const ids: number[] = []
   for (let i = 0; i < body.anchor.length; i += 3)
     if (body.anchor[i + 1] < 1.49 && body.anchor[i + 1] > 0.076 && (Math.abs(body.anchor[i]) < 0.455 || i % 8 === 0))
       ids.push(i / 3)
@@ -12,7 +14,7 @@ export function contactLimit(body) {
     next = new Int32Array(body.vertexCount)
   const space = new Float32Array(body.vertexCount),
     cells = new Int32Array(body.vertexCount)
-  return function solve(m) {
+  return function solve(m: Pick<WardrobeFrame, 'positions' | 'normals'>): ContactLimit {
     const p = m.positions,
       n = m.normals
     space.fill(0.055)
@@ -73,16 +75,20 @@ export function contactLimit(body) {
             )
         }
       }
-    return (v, x, y, z, nx, ny, nz, amount) => min(amount, mix(space[v.a], space[v.b], v.t))
+    return (v: FabricVertex, x: number, y: number, z: number, nx: number, ny: number, nz: number, amount: number) =>
+      min(amount, mix(space[v.a], space[v.b], v.t))
   }
 }
 
 // Render normals are area-weighted. At a very acute crease a small face can
 // point away from that average. Project the cloth offset into the intersection
 // of its incident outward half-spaces, without touching the body's normals.
-export function creaseNormals(body, outer) {
+export function creaseNormals(
+  body: Pick<WardrobeBody, 'triangles' | 'anchor'>,
+  outer: boolean,
+): (m: Pick<WardrobeFrame, 'positions' | 'normals'>) => Float32Array {
   const {triangles: t, anchor: a} = body,
-    indices = []
+    indices: number[] = []
   for (let k = 0; k < t.length; k += 3) {
     const i = t[k] * 3,
       x = Math.abs(a[i]),
@@ -92,7 +98,7 @@ export function creaseNormals(body, outer) {
   }
   const n = new Float32Array(a.length),
     faces = new Float32Array(indices.length)
-  return m => {
+  return (m: Pick<WardrobeFrame, 'positions' | 'normals'>): Float32Array => {
     const p = m.positions
     n.set(m.normals)
     for (let k = 0; k < indices.length; k += 3) {

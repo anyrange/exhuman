@@ -1,22 +1,23 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 // Kinematics for the scan fitter. All distances are in cm except the rig's
 // corrective translations and the three root controls, which use metres.
 import {Quaternion, Matrix3, Matrix4, Vector3, Euler} from 'three'
+import type {EulerTuple} from 'three'
 import {createCorrectives} from '../posing/correctives.ts'
 import {drivers, twists} from '../posing/solver-data.ts'
 import {updateHelpers} from '../epic/bind.ts'
+import type {FitAxis, FitModel, FitSkeleton} from '../types/B05.ts'
 
 const B = 342
 export const solverCounts = [drivers.length, Object.keys(twists).length]
 
-export function controls(b) {
+export function controls(b: Pick<FitModel, 'rawNames' | 'jointNames'>): {axes: FitAxis[]; names: string[]} {
   const names = [
     ...b.rawNames,
     ...Array.from({length: 15}, (_, i) => 'global_' + i),
     ...[...'xyz'].map(k => 'pose_rigid_root.t' + k),
   ]
-  const axes = []
-  function add(name, order) {
+  const axes: FitAxis[] = []
+  function add(name: string, order: string): void {
     const j = b.jointNames.indexOf(name)
     for (const axis of order) {
       const k = 'xyz'.indexOf(axis)
@@ -38,7 +39,7 @@ export function controls(b) {
   return {axes, names}
 }
 
-export function rawFor(b, state) {
+export function rawFor(b: Pick<FitModel, 'globalBasis'>, state: Float64Array): Float32Array {
   const raw = new Float32Array(429)
   for (let i = 0; i < 429; i++) {
     let v = state[i]
@@ -48,16 +49,20 @@ export function rawFor(b, state) {
   return raw
 }
 
-export function jointCenters(b, raw, positions) {
+export function jointCenters(
+  b: Pick<FitModel, 'jointBase' | 'jointBasis' | 'dependent' | 'surface'>,
+  raw: ArrayLike<number>,
+  positions: ArrayLike<number>,
+): Float64Array {
   const j = new Float64Array(b.jointBase)
   for (let i = 0, k = 0; i < j.length; i++) for (let a = 379; a < 429; a++) j[i] += raw[a] * b.jointBasis[k++]
-  updateHelpers(b, positions, j)
+  updateHelpers(b, positions, j as unknown as Float32Array)
   j.fill(0, 0, 3)
   return j
 }
 
-export function skeleton(b, axes) {
-  const make = fn => Array.from({length: B}, (_, j) => fn(j))
+export function skeleton(b: Pick<FitModel, 'jointRotation' | 'parents'>, axes: FitAxis[]): FitSkeleton {
+  const make = <T>(fn: (j: number) => T): T[] => Array.from({length: B}, (_, j) => fn(j))
   const bind = make(j => new Quaternion().fromArray(b.jointRotation, j * 4).normalize())
   const local = make(j => {
     const q = bind[j].clone()
@@ -82,12 +87,12 @@ export function skeleton(b, axes) {
     u = new Vector3()
   const euler = new Euler(0, 0, 0, 'ZYX'),
     basis = new Matrix3()
-  function fromAngles(state, angles) {
+  function fromAngles(state: Float64Array, angles: Float32Array): void {
     const absolute = angles.length === 4 * B
     const input = make(j =>
       absolute
         ? new Quaternion().fromArray(angles, j * 4).normalize()
-        : new Quaternion().setFromEuler(euler.fromArray(angles.subarray(j * 3, j * 3 + 3))),
+        : new Quaternion().setFromEuler(euler.fromArray(angles.subarray(j * 3, j * 3 + 3) as unknown as EulerTuple)),
     )
     for (const {j, k, id} of axes) {
       r.copy(input[j])
@@ -98,7 +103,7 @@ export function skeleton(b, axes) {
       state[id] = Math.abs(angle) < 1e-6 ? 0 : angle
     }
   }
-  function evaluate(state, centers, capture = false) {
+  function evaluate(state: Float64Array, centers: ArrayLike<number>, capture = false): Float64Array {
     offsets.fill(0)
     for (const {j, k, id} of axes) offsets[9 * j + 3 + k] = state[id]
     correct.evaluate(offsets, q, state.subarray(429, 444))
@@ -150,7 +155,7 @@ export function skeleton(b, axes) {
     }
     return palette
   }
-  function capture(state, centers) {
+  function capture(state: Float64Array, centers: ArrayLike<number>) {
     evaluate(state, centers, true)
     const targets = new Float32Array(1144)
     let n = 0
@@ -171,7 +176,10 @@ export function skeleton(b, axes) {
   return {evaluate, fromAngles, capture, bind}
 }
 
-export function blendSkin(b, palette) {
+export function blendSkin(
+  b: Pick<FitModel, 'vertexCount' | 'offsets' | 'jointIds' | 'weights'>,
+  palette: Float64Array,
+): Float64Array {
   const blend = new Float64Array(12 * b.vertexCount)
   for (let i = 0; i < b.vertexCount; i++) {
     for (let t = b.offsets[i]; t < b.offsets[i + 1]; t++) {
@@ -182,7 +190,12 @@ export function blendSkin(b, palette) {
   }
   return blend
 }
-export function applySkin(state, p, blend, delta) {
+export function applySkin(
+  state: Float64Array,
+  p: Float32Array,
+  blend: Float64Array | null,
+  delta?: ArrayLike<number>,
+): Float32Array {
   const out = new Float32Array(p.length)
   for (let i = 0; i < p.length; i += 3) {
     const x = p[i] + (delta?.[i] ?? 0),
@@ -201,7 +214,13 @@ export function applySkin(state, p, blend, delta) {
 
 // Unpose the retained surface detail by inverting the blended linear part
 // at each sample. Inverting each bone separately would lose blended detail.
-export function residuals(state, fit, goal, blend, known) {
+export function residuals(
+  state: Float64Array,
+  fit: Float32Array,
+  goal: Float32Array,
+  blend: Float64Array | null,
+  known: Uint8Array | null,
+): Float32Array {
   const out = new Float32Array(fit.length),
     m = new Matrix3(),
     d = new Vector3()

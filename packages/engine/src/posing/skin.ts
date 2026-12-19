@@ -1,10 +1,16 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {readRuntime} from '../epic/package-reader.ts'
 // Shape-dependent skinning weights for the full 54,412-vertex body. Load the
 // extra coefficient table once and share it between independent pose instances.
 import {gunzipSync} from 'fflate'
+import type {SparseSkin} from '../types/geometry.ts'
+import type {PoseSkinTable} from '../types/engine.ts'
+import type {PoseSkinLoadOptions, PoseSkinSource} from '../types/B04.ts'
 
-export async function loadPoseSkin({bytes, onProgress = () => {}, signal} = {}) {
+export async function loadPoseSkin({
+  bytes,
+  onProgress = () => {},
+  signal,
+}: PoseSkinLoadOptions = {}): Promise<PoseSkinTable> {
   onProgress(0)
   const raw = bytes
     ? new Uint8Array(bytes.buffer ?? bytes, bytes.byteOffset ?? 0, bytes.byteLength)
@@ -29,23 +35,25 @@ export async function loadPoseSkin({bytes, onProgress = () => {}, signal} = {}) 
   return {offsets, jointIds, coefficients}
 }
 
-export function skinForShape(data) {
+export function skinForShape(
+  data: PoseSkinSource,
+): (globals?: ArrayLike<number> | null, active?: boolean) => SparseSkin {
   const fallback = {offsets: data.offsets, jointIds: data.jointIds, weights: data.weights}
   const cache = new Float32Array(15).fill(NaN),
     neutral = new Float32Array(15)
-  let previous = null,
-    offsets,
-    ids,
-    weights,
-    result
-  return function update(globals, active = true) {
+  let previous: PoseSkinTable | null = null,
+    offsets: Uint32Array | undefined,
+    ids: Uint16Array | undefined,
+    weights: Float32Array | undefined,
+    result: SparseSkin | undefined
+  return function update(globals?: ArrayLike<number> | null, active = true): SparseSkin {
     const table = data.poseSkin
     if (!table || !active) return fallback
     globals = globals ?? neutral
     if (globals.length !== 15) throw new RangeError('Expected 15 global body coordinates')
     let changed = previous !== table
     for (let k = 0; k < 15 && !changed; k++) changed = cache[k] !== globals[k]
-    if (!changed) return result
+    if (!changed) return result!
     previous = table
     cache.set(globals)
     const {offsets: starts, jointIds, coefficients} = table

@@ -1,24 +1,24 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {drivers} from './solver-data.ts'
+import type {PoseRig, ShoulderPair} from '../types/B04.ts'
 
 // Match the *responses* to equivalent driver targets. The two arms keep
 // independent activations, so raising only one arm still works. Never mirror
 // the final vertices, the pose, or an imported asymmetric neutral body.
-const cache = new WeakMap()
-function correspondences(data, rows, columns) {
+const cache = new WeakMap<PoseRig, ShoulderPair[]>()
+function correspondences(data: PoseRig, rows: ArrayLike<number>, columns: ArrayLike<number>): ShoulderPair[] {
   const {jointNames: names, parents} = data
   const slots = new Map()
   for (let k = 0; k < rows.length; k++) slots.set(rows[k] * 215 + columns[k], k)
   const controls = new Map()
   for (const name of ['clavicle', 'upperarm']) {
-    const get = side => drivers.find(d => names[d[0]] === name + side)
+    const get = (side: string) => drivers.find(d => names[d[0]] === name + side)
     const left = get('_l'),
       right = get('_r')
     if (!left || !right || left[6].length !== right[6].length || !left[6].every((v, i) => v === right[6][i]))
       throw Error('Shoulder targets do not match')
     for (let i = 1; i < left[5].length; i++) controls.set(left[5][i], right[5][i])
   }
-  const pairs = []
+  const pairs: ShoulderPair[] = []
   for (let k = 0; k < rows.length; k++) {
     const col = controls.get(columns[k])
     if (col === undefined) continue
@@ -36,9 +36,14 @@ function correspondences(data, rows, columns) {
   }
   return pairs
 }
-export function balanceShoulders(data, rows, columns, values) {
+export function balanceShoulders(
+  data: PoseRig,
+  rows: ArrayLike<number>,
+  columns: ArrayLike<number>,
+  values: Float64Array,
+): void {
   if (!cache.has(data)) cache.set(data, correspondences(data, rows, columns))
-  for (const [a, b, sign] of cache.get(data)) {
+  for (const [a, b, sign] of cache.get(data)!) {
     values[a] = (values[a] + sign * values[b]) * 0.5
     values[b] = sign * values[a]
   }
