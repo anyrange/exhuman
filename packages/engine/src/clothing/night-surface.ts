@@ -1,4 +1,4 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
+import type {NightSurfaceDesign, NightSurfaceProfile} from '../types/B19.ts'
 // Width of an observed repeat (metres), relief, roughness variance,
 // micro-cavity contrast. These are grain samples, independent of the print.
 const swatches = {
@@ -12,10 +12,14 @@ const swatches = {
   crepe: [0.019, 0.32, 0.21, 0.38],
   leather: [0.071, 0.31, 0.27, 0.35],
 }
-export function surfaceProfile(type, region, design) {
+export function surfaceProfile(
+  type: string,
+  region: string,
+  design?: NightSurfaceDesign,
+): NightSurfaceProfile | undefined {
   const panel = design?.regions[region]
-  if (!panel || panel.material?.metalness > 0.2 || type === 'glasses') return
-  let name
+  if (!panel || panel.material?.metalness! > 0.2 || type === 'glasses') return
+  let name: string | undefined
   if (type === 'highTops') {
     if (['canvas', 'tongue', 'piping', 'whole'].includes(region)) name = 'canvas'
     else if (region === 'laces') name = 'woven'
@@ -25,5 +29,5 @@ export function surfaceProfile(type, region, design) {
   else if (type === 'slipDress' && panel.fabric === 'jersey') name = 'crepe'
   else if (type === 'hoodie' && panel.fabric === 'jersey' && region !== 'cord') name = 'fleece'
   else if (Object.hasOwn(swatches, panel.fabric)) name = panel.fabric
-  if (name) return {name, fabric: panel.fabric, params: swatches[name]}
+  if (name) return {name, fabric: panel.fabric, params: swatches[name as keyof typeof swatches]}
 }
