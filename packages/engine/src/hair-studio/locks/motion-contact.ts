@@ -1,11 +1,19 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
+import type {LockFrames} from '../../types/B15.ts'
+import type {LockContactsHandle, LockContactSurface, LockMotionStats, LockScalpCollider} from '../../types/B16.ts'
+
 // Work on the moving lock envelope, before individual hairs are expanded.
 // Use center, rail and chord probes in the same skull space as the rest fit.
 const {abs, max, min, sqrt} = Math
 const N = 24
 const railGap = 0.005
 
-export function lockContacts(frames, positions, scalp, colliders, stats) {
+export function lockContacts(
+  frames: Pick<LockFrames, 'normals' | 'binormals' | 'radii' | 'coreRadii'>,
+  positions: Float32Array,
+  scalp: LockScalpCollider | null | undefined,
+  colliders: ArrayLike<number>[],
+  stats: LockMotionStats,
+): LockContactsHandle {
   const {normals, binormals} = frames,
     radii = frames.coreRadii ?? frames.radii
   const p = positions,
@@ -25,7 +33,7 @@ export function lockContacts(frames, positions, scalp, colliders, stats) {
   // center. Friction can then use that same surface point and pressure.
   // The fourth component is the edge's pre-projection indentation.
   const foot = new Float32Array(count * 4)
-  let lastProbeGap
+  let lastProbeGap!: number
   for (let i = 0; i < count; i++) {
     // The bulk moves with the centerline. Outlying fibers are not an
     // incompressible hull that can lever a whole lock off a shoulder.
@@ -34,7 +42,7 @@ export function lockContacts(frames, positions, scalp, colliders, stats) {
     // with core depth. Probe free edges and inter-station chords at 5 mm.
     margin[i] = 0.007 + min(0.006, radii[i * 2 + 1])
   }
-  function awake(field, start, end) {
+  function awake(field: LockContactSurface | null | undefined, start: number, end: number): boolean {
     if (!field?.gap) return true
     for (let i = start; i < end; i++) {
       const k = 3 * i
@@ -55,7 +63,16 @@ export function lockContacts(frames, positions, scalp, colliders, stats) {
 
   // Project a sample of the cross-section. Move the adjacent centers with
   // the minimum-norm correction that places the material point on the surface.
-  function probe(field, k, u, x, y, z, clearance, pinned) {
+  function probe(
+    field: LockContactSurface,
+    k: number,
+    u: number,
+    x: number,
+    y: number,
+    z: number,
+    clearance: number,
+    pinned: boolean,
+  ): number {
     lastProbeGap = field.gap ? field.gap(x, y, z) : Infinity
     if (field.gap && lastProbeGap >= clearance) return 0
     point[0] = x
@@ -79,7 +96,14 @@ export function lockContacts(frames, positions, scalp, colliders, stats) {
     p[k + 2] += b * dz
     return abs(dx) + abs(dy) + abs(dz)
   }
-  function resolve(field, start, end, twist, hit, dirty) {
+  function resolve(
+    field: LockContactSurface | null | undefined,
+    start: number,
+    end: number,
+    twist: number,
+    hit: Uint8Array,
+    dirty: boolean,
+  ): number {
     const l = end / N - 1
     let peak = 0,
       lastGap = Infinity

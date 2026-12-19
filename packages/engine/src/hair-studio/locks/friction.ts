@@ -1,4 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
+import type {LockFrames} from '../../types/B15.ts'
+import type {LockContactsHandle, LockContactSurface, LockFrictionHandle, LockMotionStats} from '../../types/B16.ts'
+
 // Head-local position friction on the lock envelope. The sample under a
 // lock may move sideways even when the distance field is unchanged. The
 // solver consumes one material displacement across all substeps of a key.
@@ -7,7 +9,7 @@ const N = 24,
   h = 0.004
 const contactBand = 0.002
 export const maxFan = 0.4
-export function packFan(fan) {
+export function packFan(fan: ArrayLike<number>): Uint8Array {
   const bytes = new Uint8Array(fan.length)
   for (let i = 0; i < fan.length; i++) bytes[i] = Math.round(min(1, max(0, fan[i] / maxFan)) * 255)
   return bytes
@@ -15,7 +17,13 @@ export function packFan(fan) {
 
 // Take one material sample per touching section. An overhanging lock can
 // land on one edge of a sleeve while the center is still clear.
-export function lockFriction(frames, p, delta, {margin, foot, railGap}, stats) {
+export function lockFriction(
+  frames: Pick<LockFrames, 'centers' | 'kinds' | 'tangents'>,
+  p: Float32Array,
+  delta: Float32Array,
+  {margin, foot, railGap}: Pick<LockContactsHandle, 'margin' | 'foot' | 'railGap'>,
+  stats: LockMotionStats,
+): LockFrictionHandle {
   const {centers: rest, kinds, tangents} = frames
   const count = p.length / 3
   const fan = new Float32Array(count),
@@ -34,7 +42,7 @@ export function lockFriction(frames, p, delta, {margin, foot, railGap}, stats) {
     grip[i] = kind === 'curl' ? 0.81 : kind === 'braid' ? 0.78 : kind === 'short' ? 0.56 : 1
     spread[i] = kind === 'curl' ? 0.08 : kind === 'braid' ? 0 : kind === 'wave' ? 0.55 : kind === 'short' ? 0.22 : 1
   }
-  function awake(field, a, b) {
+  function awake(field: LockContactSurface | null | undefined, a: number, b: number): boolean {
     if (!field?.moving || !field.motion || !field.gap) return false
     for (let i = a; i < b; i++) {
       const k = 3 * i,
@@ -49,7 +57,16 @@ export function lockFriction(frames, p, delta, {margin, foot, railGap}, stats) {
     return false
   }
 
-  function correct(field, a, b, scale, friction, dirty, gaps, hit) {
+  function correct(
+    field: LockContactSurface | null | undefined,
+    a: number,
+    b: number,
+    scale: number,
+    friction: number,
+    dirty: boolean,
+    gaps: Float32Array,
+    hit: Uint8Array,
+  ): number {
     const l = b / N - 1
     let peak = 0,
       remains = false
@@ -169,7 +186,10 @@ export function lockFriction(frames, p, delta, {margin, foot, railGap}, stats) {
 // rest axis to the moved axis. Transport the whole chord, so bending the
 // cylinder never stretches a ringlet. The physics state stays unmodified.
 // centers must be a separate working array with rest + xyz displacement.
-export function followCurlAxes(frames, centers) {
+export function followCurlAxes(
+  frames: Pick<LockFrames, 'centers' | 'axes' | 'kinds'>,
+  centers: Float32Array,
+): Float32Array {
   const {centers: rest, axes, kinds} = frames
   if (!axes || !kinds) return centers
   for (let l = 0; l < kinds.length; l++) {

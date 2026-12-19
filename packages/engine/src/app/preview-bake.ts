@@ -125,7 +125,7 @@ export function previewBake(
     // Recompute the worker's content digests as well as the quick edit key.
     // Reading the model this way does not refit the live hair or move playback.
     const {model, state} = previewInput(ctx, template, true) as unknown as PreviewInput
-    const {rig} = ctx.stage.figure.studio!.locks
+    const {rig} = ctx.stage.figure.studio!.locks!
     const input = {
       body: ctx.runtime.root,
       model,
@@ -322,7 +322,10 @@ export function previewBake(
         const {hair, groom} = ctx.s.look
         if (hair === 'studio' && groom && !groom.pending && groom.renderMode !== 'strands') {
           const {studio} = ctx.stage.figure
-          const preparing = studio!.prepareMotion(ctx.model, groom)
+          const preparing = studio!.prepareMotion(
+            ctx.model as Parameters<NonNullable<typeof studio>['prepareMotion']>[0],
+            groom,
+          )
           if (preparing) {
             progress(0)
             label.textContent = 'Preparing hair'

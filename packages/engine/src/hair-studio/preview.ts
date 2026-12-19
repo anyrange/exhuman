@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import {Matrix4, Object3D, Quaternion, Vector3} from 'three'
 import {follower} from '../portrait/surface.ts'
 import {projector} from '../portrait/attachment.ts'
@@ -10,28 +9,53 @@ import {simulate, dt} from './dynamics.ts'
 import {createLockSolver, lockDt, smoothLockSeam} from './locks/motion.ts'
 import {createLockField} from './locks/field.ts'
 import {packFan} from './locks/friction.ts'
+import type {HeadFrame} from '../types/frame.ts'
+import type {LockRig} from '../types/B15.ts'
+import type {LockSeamSample} from '../types/B16.ts'
+import type {
+  HairPreviewAdvance,
+  HairPreviewSnapshot,
+  PreviewHairBody,
+  PreviewHairConfig,
+  PreviewHairFrame,
+  PreviewHairSample,
+  PreviewLayout,
+  SurfaceLayer,
+} from '../types/B14.ts'
 
 // The fitted scalp and dressed torso fields cover the rest of the body.
 export {earColliders}
 
 // Both solvers receive the same measured head motion. Only the dense reference
 // uses per-fiber contact corrections. Hybrid works on fitted lock envelopes.
-export function previewHair(body, head, {settings, src, rest, rig}, fps, maxSteps = Infinity) {
+export function previewHair(
+  body: PreviewHairBody,
+  head: HeadFrame | null | undefined,
+  {settings, src, rest, rig}: PreviewHairConfig,
+  fps: number,
+  maxSteps = Infinity,
+): HairPreviewAdvance {
   const field = scalpField(body, head)
   const surface = new Matrix4()
   const updateField = rig ? createLockField() : contactField
-  let contact, solver
+  // any: untyped B13/B16 contact field and hair solver modules
+  let contact: any, solver: any
   if (rig) {
-    solver = createLockSolver(rig, settings, {scalp: field, colliders: earColliders})
+    solver = createLockSolver(rig as LockRig, settings!, {
+      scalp: field,
+      colliders: earColliders as never[],
+    } as Parameters<typeof createLockSolver>[2])
   } else {
-    const base = src ? {src} : preset(settings.cut)
+    const base = (src ? {src} : preset(settings!.cut)) as {src: Float32Array}
     const roots = new Float32Array(base.src.length / N)
     for (let k = 0; k < roots.length; k += 3) roots.set(base.src.subarray(k * N, k * N + 3), k)
     const fitted = roots.slice()
-    projector(body, true, true)(roots)(fitted, head)
+    projector(body, true, true)(roots)(fitted, head as HeadFrame | undefined)
     const styled = style(base, settings, fitted)
-    if (rest) styled.out.set(rest)
-    solver = simulate(styled, settings, earColliders, field, {project: (p, k, m) => contact.project(p, k, m)})
+    if (rest) styled.out.set(rest as Float32Array)
+    solver = simulate(styled, settings, earColliders as never[], field, {
+      project: (p: Float32Array, k: number, m: number) => contact.project(p, k, m),
+    })
   }
   const parent = new Object3D(),
     follow = follower(body.anchor, parent)
@@ -50,16 +74,16 @@ export function previewHair(body, head, {settings, src, rest, rig}, fps, maxStep
     gravity = new Vector3()
   const steps = Math.min(maxSteps, Math.round(1 / (fps * dt)))
   let first = true,
-    lastTime,
+    lastTime: number | undefined,
     carry = 0
-  function fitSurface(frame, layers) {
-    follow(frame.positions, frame.head.anchor)
+  function fitSurface(frame: PreviewHairFrame, layers: SurfaceLayer[]): void {
+    follow(frame.positions, frame.head!.anchor)
     contact = updateField(
       [{positions: frame.positions, index: body.triangles, anchor: body.anchor}, ...layers],
       surface.copy(parent.matrix).invert(),
     )
   }
-  function advance(frame, time, layers = []) {
+  function advance(frame: PreviewHairFrame, time: number, layers: SurfaceLayer[] = []): Float32Array {
     const elapsed = rig && lastTime !== undefined ? Math.max(0, time - lastTime) : 1 / fps
     if (!elapsed) return solver.delta.slice()
     fitSurface(frame, layers)
@@ -101,14 +125,14 @@ export function previewHair(body, head, {settings, src, rest, rig}, fps, maxStep
     return solver.delta.slice()
   }
   if (rig) {
-    advance.delta = solver.delta
-    advance.stats = solver.stats
-    advance.support = () => contact?.support()
-    advance.fan = () => packFan(solver.fan)
+    ;(advance as HairPreviewAdvance).delta = solver.delta
+    ;(advance as HairPreviewAdvance).stats = solver.stats
+    ;(advance as HairPreviewAdvance).support = () => contact?.support()
+    ;(advance as HairPreviewAdvance).fan = () => packFan(solver.fan)
     // The overlapping page endpoint is already available on seek. Rebuild
     // its material reference without storing a dressed mesh per checkpoint.
-    advance.prime = fitSurface
-    advance.snapshot = () => ({
+    ;(advance as HairPreviewAdvance).prime = fitSurface
+    ;(advance as HairPreviewAdvance).snapshot = () => ({
       first,
       lastTime,
       carry,
@@ -118,8 +142,8 @@ export function previewHair(body, head, {settings, src, rest, rig}, fps, maxStep
       omega: lastOmega.toArray(),
       state: solver.snapshot(),
     })
-    advance.restore = s => {
-      updateField.reset()
+    ;(advance as HairPreviewAdvance).restore = (s: HairPreviewSnapshot) => {
+      ;(updateField as {reset(): void}).reset()
       solver.restore(s.state)
       previous.fromArray(s.previous)
       lastCenter.fromArray(s.center)
@@ -129,13 +153,21 @@ export function previewHair(body, head, {settings, src, rest, rig}, fps, maxStep
       lastTime = s.lastTime
       carry = s.carry
     }
-  } else advance.contacts = fibers => followerContacts(fibers, solver.delta, contact)
-  return advance
+  } else
+    (advance as HairPreviewAdvance).contacts = fibers =>
+      (followerContacts as (f: unknown, d: unknown, c: unknown) => Uint32Array)(fibers, solver.delta, contact)
+  return advance as HairPreviewAdvance
 }
 
 // Integrate one continuous pass on the final sewn, blended loop. The
 // preceding tail warms up inertia and eliminates worker-boundary resets.
-export function fitHairLoop({body, model, groom}, samples, layouts, fps, progress) {
+export function fitHairLoop(
+  {body, model, groom}: {body: PreviewHairBody; model: {head?: HeadFrame | null}; groom?: PreviewHairConfig | null},
+  samples: PreviewHairSample[],
+  layouts: Record<string, PreviewLayout>,
+  fps: number,
+  progress: (fraction: number) => void,
+): void {
   if (!groom) return
   const advance = previewHair(body, model.head, groom, fps)
   const warm = Math.min(8, samples.length)
@@ -148,32 +180,37 @@ export function fitHairLoop({body, model, groom}, samples, layouts, fps, progres
     if (i < 0) continue
     sample.motion = motion
     if (groom.rig) {
-      sample.support = advance.support()
-      sample.fan = advance.fan()
+      sample.support = advance.support!()
+      sample.fan = advance.fan!()
     }
     if (!groom.rig && groom.fibers) {
-      sample.contact = advance.contacts(groom.fibers)
+      sample.contact = advance.contacts!(groom.fibers)
       sample.contactSize = Math.ceil((groom.fibers.ids.length * N) / 1024) * 4096
     }
     progress((i + 1) / samples.length)
   }
-  if (groom.rig) smoothLockSeam(samples)
+  if (groom.rig) smoothLockSeam(samples as LockSeamSample[])
 }
 
 // The last and first keys can differ substantially even after the cloth
 // crossfade. Project the actual in-between poses once when opening a loop,
 // including cached loops, so fibers can't cut across a raised collar.
-export function fitLoopJoin({body, groom}, samples, layouts, stride) {
+export function fitLoopJoin(
+  {body, groom}: {body: PreviewHairBody; groom?: PreviewHairConfig | null},
+  samples: PreviewHairSample[],
+  layouts: Record<string, PreviewLayout>,
+  stride: number,
+): void {
   const a = samples.at(-1),
     b = samples[0]
   if (!groom?.fibers || !a?.contact || a.id !== b.id || stride < 2) return
   const parent = new Object3D(),
     follow = follower(body.anchor, parent)
-  const initial = new Uint8Array(a.contactSize)
+  const initial = new Uint8Array(a.contactSize!)
   a.joinContacts = []
   for (let k = 1; k < stride; k++) {
     const t = k / stride
-    const mix = (p, q) => p.map((v, i) => v + (q[i] - v) * t)
+    const mix = (p: Float32Array, q: Float32Array) => p.map((v, i) => v + (q[i] - v) * t)
     const positions = a.positions.map((p, i) => mix(p, b.positions[i]))
     follow(positions[0], positions[1])
     const layers = layouts[a.id].meshes.map(({index}, i) => ({positions: positions[6 + i], index}))
@@ -185,6 +222,11 @@ export function fitLoopJoin({body, groom}, samples, layouts, stride) {
       parent.matrix.invert(),
     )
     blendContacts(initial, a.contact, b.contact, t)
-    a.joinContacts[k] = followerContacts(groom.fibers, mix(a.motion, b.motion), field, initial)
+    a.joinContacts[k] = followerContacts(
+      groom.fibers as Parameters<typeof followerContacts>[0],
+      mix(a.motion!, b.motion!),
+      field,
+      initial,
+    )
   }
 }

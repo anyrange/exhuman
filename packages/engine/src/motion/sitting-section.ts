@@ -104,7 +104,6 @@ export async function sittingSection(input: SectionInput) {
         sample.motion = advance(
           frame,
           t,
-          // @ts-expect-error hair-studio/preview.ts (B14) is untyped: its layer list default infers never[]
           meshes.map(({mesh: {geometry: g}}) => ({positions: g.attributes.position.array, index: g.index.array})),
         )
         if (groom.fibers) {

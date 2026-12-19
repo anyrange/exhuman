@@ -1,5 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
 import {origin, cell, size} from './contact.ts'
+import type {Matrix4} from 'three'
+import type {SurfaceFit, SurfaceLayer} from '../types/B14.ts'
 
 // Fitted body buffers are mutable. Compare to the last accepted rest shape,
 // never to the preceding render. Tiny pressure adjustments and floating-point
@@ -9,11 +10,11 @@ import {origin, cell, size} from './contact.ts'
 const tolerance = cell / 8
 const y0 = origin[1] - 2 * cell,
   y1 = origin[1] + (size[1] + 1) * cell
-function relevant(p, i, e) {
+function relevant(p: ArrayLike<number>, i: number, e: ArrayLike<number>): boolean {
   const y = p[i] * e[1] + p[i + 1] * e[5] + p[i + 2] * e[9] + e[13]
   return y >= y0 && y <= y1
 }
-function matches(a, b, e) {
+function matches(a: SurfaceLayer, b: SurfaceLayer, e: ArrayLike<number>): boolean {
   const p = a.positions,
     q = b.positions
   if (p.length !== q.length || a.index.length !== b.index.length) return false
@@ -33,7 +34,7 @@ function matches(a, b, e) {
   }
   return true
 }
-export function surfaceFit(prior, layers, matrix) {
+export function surfaceFit(prior: SurfaceFit | null | undefined, layers: SurfaceLayer[], matrix: Matrix4): SurfaceFit {
   if (
     prior &&
     prior.layers.length === layers.length &&

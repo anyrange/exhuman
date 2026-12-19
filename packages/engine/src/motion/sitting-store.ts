@@ -79,7 +79,7 @@ export function prepareStreamBody(data: StreamPage): void {
 // the exact terminal support field continue into the next solver interval.
 export function packStreamHair({samples}: PreviewTrack, rig: unknown): Int16Array[] {
   return samples.map(({motion}) => {
-    const packet = packLockMotion(motion, rig)
+    const packet = packLockMotion(motion!, rig as Parameters<typeof packLockMotion>[1])
     unpackLockMotion(packet, motion)
     return packet
   })
@@ -173,7 +173,6 @@ export function sittingCache(key: string, hair: string | undefined, budget = lim
             return value
           value.checkpoint = page.checkpoint
           value.samples.forEach((s: PreviewKey, i: number) => {
-            // @ts-expect-error hair-studio/locks/codec.ts (B15) is untyped: unpackLockMotion's target has no default
             s.motion = unpackLockMotion(page.motion[i])
             s.support = page.support[i]
             if (page.fan) s.fan = page.fan[i]
