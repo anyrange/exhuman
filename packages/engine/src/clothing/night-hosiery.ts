@@ -6,6 +6,8 @@ import {growPattern, releaseDamageChart} from './knit-damage.ts'
 import {stockingDetail} from './stocking-pack.ts'
 import type {GarmentItem} from '../types/state.ts'
 import type {HosieryBody} from '../types/B19.ts'
+import type {DamageSide} from '../types/B20.ts'
+import type {FittedBody} from '../types/B21.ts'
 
 // Keep the yarn directions in the existing stocking chart, in metres.
 // Three tiles with nine diamonds each close exactly over the .36 m seam.
@@ -88,7 +90,7 @@ function legPoint(
 }
 
 function placeRuns(body: HosieryBody, settings: ReturnType<typeof shellSettings>) {
-  const shell = buildShell(body, null, settings),
+  const shell = buildShell(body as unknown as FittedBody, null, settings),
     marks = []
   try {
     for (const [side, u, v, width, length, hole, angle, run] of [
@@ -100,14 +102,14 @@ function placeRuns(body: HosieryBody, settings: ReturnType<typeof shellSettings>
       ['l', 0.026, 0.59, 0.143, 0.101, 6, 0.12, 3],
       ['l', -0.018, 0.214, 0.106, 0.135, 5, -0.07, 0],
       ['l', 0.126, 0.356, 0.148, 0.1, 6, 0.4, 1],
-    ] as [string, number, number, number, number, number, number, number][]) {
+    ] as [DamageSide, number, number, number, number, number, number, number][]) {
       const center = legPoint(shell, side, u, v)
       if (!center) continue
       const [mark] = growPattern(shell, [], {center, side, region: 'leg'})
       if (!mark) continue
       const tangent = new Vector3().fromArray(mark.tangent)
       tangent.applyAxisAngle(new Vector3().fromArray(mark.normal), angle)
-      Object.assign(mark.pattern, {hole, run, stretch: 1.06})
+      Object.assign(mark.pattern!, {hole, run, stretch: 1.06})
       marks.push({...mark, id: marks.length + 1, width, length, tangent: tangent.toArray()})
     }
     return marks

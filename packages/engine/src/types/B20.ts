@@ -348,7 +348,7 @@ export interface GarmentMaterialOptions {
 export interface SurfaceSwatch {
   name: string
   fabric: string
-  params: [number, number, number, number]
+  params: number[]
 }
 
 /** Per-material shader uniform and image state tracked by `shader.ts`. */
@@ -397,7 +397,7 @@ export type GarmentMaterialWithDefines = MeshStandardMaterial & {
 /** Garment design module slice read by `createGarmentMaterial` (`night.ts`). */
 export interface NightDesign {
   materialFor?: (region?: string) => GarmentMaterialWithDefines | undefined
-  regions: Record<string, {fabric?: string; material?: {metalness?: number}}>
+  regions: Record<string, {fabric: string; material?: {metalness?: number}}>
   finish?: (material: MeshStandardMaterial, region?: string, options?: GarmentMaterialOptions) => void
 }
 

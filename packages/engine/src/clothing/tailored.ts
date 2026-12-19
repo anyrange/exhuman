@@ -292,13 +292,16 @@ export function createTailored(
     mesh = new Mesh(geo, materials)
     if (
       !body.dynamicPreview &&
-      (nightDesigns as Record<string, TailoredNightDesign | undefined>)[item.type]?.preparePreview
+      (nightDesigns as unknown as Record<string, TailoredNightDesign | undefined>)[item.type]?.preparePreview
     ) {
-      ;(nightDesigns as Record<string, TailoredNightDesign | undefined>)[item.type]!.preparePreview!(mesh)
+      ;(nightDesigns as unknown as Record<string, TailoredNightDesign | undefined>)[item.type]!.preparePreview!(mesh)
       // Share the compact full index list with the fitter. A prepared
       // library cut can still belong to the worker cache.
       cut = {...cut, indices: geo.index!.array}
-    } else if (!body.dynamicPreview && (nightDesigns as Record<string, TailoredNightDesign | undefined>)[item.type])
+    } else if (
+      !body.dynamicPreview &&
+      (nightDesigns as unknown as Record<string, TailoredNightDesign | undefined>)[item.type]
+    )
       previewSurfaceMesh(mesh)
     mesh.castShadow = mesh.receiveShadow = true
     group.add(mesh)
@@ -440,7 +443,7 @@ export function createTailored(
         pose ??= bind(body, ref, cut.positions)
         pose(frame, base)
         collar?.(frame, base)
-        ;(nightDesigns as Record<string, TailoredNightDesign | undefined>)[item.type]?.pose?.(
+        ;(nightDesigns as unknown as Record<string, TailoredNightDesign | undefined>)[item.type]?.pose?.(
           cut,
           ref,
           frame,
@@ -454,7 +457,7 @@ export function createTailored(
         tree,
         base,
         contacts,
-        (nightDesigns as Record<string, TailoredNightDesign | undefined>)[item.type]?.clearance,
+        (nightDesigns as unknown as Record<string, TailoredNightDesign | undefined>)[item.type]?.clearance,
       )
       if (applied) {
         original!.set(base)
@@ -467,7 +470,7 @@ export function createTailored(
             tree,
             base,
             null,
-            (nightDesigns as Record<string, TailoredNightDesign | undefined>)[item.type]?.clearance,
+            (nightDesigns as unknown as Record<string, TailoredNightDesign | undefined>)[item.type]?.clearance,
           )
         }
       }
@@ -503,7 +506,7 @@ export function createTailored(
         bodyColliders(support, {positions: p})[0].tree,
         positions,
         null,
-        (nightDesigns as Record<string, TailoredNightDesign | undefined>)[item.type]?.clearance,
+        (nightDesigns as unknown as Record<string, TailoredNightDesign | undefined>)[item.type]?.clearance,
       )
     publish()
   }

@@ -24,6 +24,7 @@ import type {
   PreviewLayout,
   PreviewMeshLayout,
 } from '../types/B12.ts'
+import type {GarmentMaterialWithDefines} from '../types/B20.ts'
 
 const byteChannels: ('contact' | 'supportA' | 'supportB' | 'fan' | 'layerShadow')[] = [
   'contact',
@@ -380,11 +381,15 @@ export function openPreview(
       mesh.name = item.name
       for (const material of mesh.material) {
         const region = material.name
-        updateGarmentMaterial(material, (item.regions[region] ?? item.regions.whole).material, {
-          region,
-          type: item.type,
-          legOpacity: item.regions.leg?.material.opacity,
-        })
+        updateGarmentMaterial(
+          material as GarmentMaterialWithDefines,
+          (item.regions[region] ?? item.regions.whole).material,
+          {
+            region,
+            type: item.type,
+            legOpacity: item.regions.leg?.material.opacity,
+          },
+        )
       }
     }
   }

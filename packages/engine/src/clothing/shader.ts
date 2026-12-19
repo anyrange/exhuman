@@ -410,7 +410,7 @@ export function createGarmentMaterial(
   input?: GarmentMaterialInput | null,
   options: GarmentMaterialOptions = {},
 ): T.MeshStandardMaterial {
-  const design = (nightDesigns as Record<string, NightDesign | undefined>)[options.type!]
+  const design = (nightDesigns as unknown as Record<string, NightDesign | undefined>)[options.type!]
   const material: GarmentMaterialWithDefines =
     design?.materialFor?.(options.region) ?? new T.MeshStandardMaterial({side: T.DoubleSide})
   material.name = options.region || 'Fabric'
@@ -450,7 +450,7 @@ export function createGarmentMaterial(
     uniforms: newUniforms(),
     images: new Map(),
   }
-  const profile = surfaceProfile(options.type, options.region, design)
+  const profile = surfaceProfile(options.type!, options.region!, design)
   if (profile && textileURL(profile.name)) {
     state.swatch = profile
     material.defines!.CLOTH_SWATCH = 1
