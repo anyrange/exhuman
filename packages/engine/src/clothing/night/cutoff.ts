@@ -340,14 +340,7 @@ function finishQuarter(b: NightBuilder, panel: CutoffPanel, fray: number): void 
         0.155 + v * 0.462,
         -0.17 + (1.88 + 0.18 * sin(43 * v)) * sin(PI * u) ** 0.45 * smooth((1 - v) / 0.14),
       ]
-      const flap = grid(
-        b,
-        'seams',
-        12,
-        34,
-        (u: number, v: number) => point(...path(u, v)),
-        flip,
-      )
+      const flap = grid(b, 'seams', 12, 34, (u: number, v: number) => point(...path(u, v)), flip)
       for (const row of flap) for (const [i, pt] of row.entries()) b.occlusion[pt.id] = 0.49 * bell((i - 10) / 1.7)
       for (const u of [0.72, 0.87]) line('stitch', v => path(u, mix(0.025, 0.955, v)), 0.83, 0.35, 42)
       line('seams', v => [0.004, mix(0.156, 0.82, v), -0.96 * smooth((v - 0.79) / 0.21)], 6, 1.02, 40)
@@ -563,14 +556,7 @@ function finishQuarter(b: NightBuilder, panel: CutoffPanel, fray: number): void 
     // A little more indigo survives in the left tear. Its lower layers
     // sit behind the two or three lightest weft strands.
     if (low && sign < 0) {
-      const patch = grid(
-        b,
-        'seams',
-        16,
-        6,
-        (x: number, v: number) => point(path(x), mix(0.819, 0.843, v), -1.21),
-        flip,
-      )
+      const patch = grid(b, 'seams', 16, 6, (x: number, v: number) => point(path(x), mix(0.819, 0.843, v), -1.21), flip)
       for (const row of patch) for (const pt of row) b.occlusion[pt.id] = 0.96
       // A few broken warp bundles caught under the upper lip pull free
       // toward the edge, revealing the darker weft in the slit.
