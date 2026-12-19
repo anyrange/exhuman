@@ -1,11 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {N, stride} from '../curves.ts'
+import type {AtlasLayer, CardAtlas, CardBuildOptions, CardStrip, LockInput} from '../../types/B15.ts'
 
 const {min, max, round, sqrt, floor, ceil} = Math
-const clamp = x => (x < 0 ? 0 : x > 1 ? 1 : x)
-export const hybridCards = (input, options) =>
+const clamp = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x)
+export const hybridCards = (input: Pick<LockInput, 'ids'>, options: CardBuildOptions): boolean =>
   options.hybrid ?? ((options.vertexBudget ?? 30000) > 3000 && input.ids.length > 512)
-function hash(v) {
+function hash(v: number): number {
   v = Math.imul(v ^ (v >>> 16), 0x7feb352d)
   v = Math.imul(v ^ (v >>> 15), 0x846ca68b)
   return ((v ^ (v >>> 16)) >>> 0) / 4294967296
@@ -13,11 +13,11 @@ function hash(v) {
 
 // A tile keeps one replicated texel of gutter in its coarsest mip.
 // Align the cells to that mip's lattice before generating any UVs.
-function layout(strips, size, hybrid) {
+function layout(strips: CardStrip[], size: number, hybrid: boolean): number {
   const n = strips.length
   let cost = Infinity,
-    cols,
-    rows
+    cols!: number,
+    rows!: number
   for (let x = 1; x <= min(n, floor(size / 6)); x++) {
     const y = ceil(n / x)
     if (y > floor(size / 6)) continue
@@ -38,11 +38,20 @@ function layout(strips, size, hybrid) {
   return pad
 }
 
-function layer(size) {
+function layer(size: number): AtlasLayer {
   return {size, coverage: new Uint8Array(size * size * 4), flow: new Uint8Array(size * size * 4)}
 }
 
-function accumulate(a, k, m, seed, variation, c, s, depth) {
+function accumulate(
+  a: Float32Array,
+  k: number,
+  m: number,
+  seed: number,
+  variation: number,
+  c: number,
+  s: number,
+  depth: number,
+): void {
   a[k] += m
   a[k + 1] += m * seed
   a[k + 2] += m * variation
@@ -56,7 +65,13 @@ function accumulate(a, k, m, seed, variation, c, s, depth) {
 // same station at the same V. Projecting them by station alone can stretch
 // one across the gap of a lock that fans out or narrows toward its end.
 // Reuse one pair of floats per knot for all the fibers in this strip.
-function projectRails({item, xyz, columns, rows, axis}, out, id, p, result) {
+function projectRails(
+  {item, xyz, columns, rows, axis}: CardStrip,
+  out: ArrayLike<number>,
+  id: number,
+  p: number,
+  result: Float32Array,
+): void {
   const {u, paths, radius} = item
   const step = 3 * columns
   let row = 1
@@ -92,11 +107,18 @@ function projectRails({item, xyz, columns, rows, axis}, out, id, p, result) {
 // Child copies live only during rasterization. Keep the actual fiber and
 // stagger the virtual ones within the lock. Optical depth accumulates before
 // conversion to opacity so denser regions fill without clipping the edges.
-function raster(input, strip, atlas, children, diameter, hybrid) {
+function raster(
+  input: LockInput,
+  strip: CardStrip,
+  atlas: AtlasLayer,
+  children: number,
+  diameter: number,
+  hybrid: boolean,
+): void {
   const {item, axis, tile, crossed} = strip
   const {members, paths, length, radius} = item
   const {size, coverage, flow} = atlas
-  const {x, y, w, h} = tile
+  const {x, y, w, h} = tile!
   const accum = new Float32Array(w * h * 6)
   const offsets = new Float32Array(children),
     ends = new Float32Array(children)
@@ -111,7 +133,7 @@ function raster(input, strip, atlas, children, diameter, hybrid) {
     const p = f * stride,
       start = paths[p + 2],
       end = paths[p + stride - 1]
-    if (hybrid) projectRails(strip, input.out, id, p, projected)
+    if (hybrid) projectRails(strip, input.out, id, p, projected!)
     const sparse = hybrid ? min(1, 0.35 + members.length * 0.08) : 1
     const weight = input.wisps?.[id] ? 0.15 : input.inner?.[id] ? 1.3 : 1
     const strength = diameter * weight * (crossed ? 0.78 : 1) * sparse
@@ -119,7 +141,7 @@ function raster(input, strip, atlas, children, diameter, hybrid) {
     for (let child = 0; child < children; child++) {
       offsets[child] = child ? 2 * hash(key * 31 + child) - 1 : 0
       ends[child] = child ? 1 / (1 - 0.075 * hash(key * 53 + child)) : 1
-      if (hybrid) tapers[child] = 0.56 + 0.22 * hash(key * 71 + child)
+      if (hybrid) tapers![child] = 0.56 + 0.22 * hash(key * 71 + child)
     }
     for (let j = 1; j < N; j++) {
       const l = p + 3 * (j - 1),
@@ -131,10 +153,10 @@ function raster(input, strip, atlas, children, diameter, hybrid) {
         b = min(h, ceil(v1 * h - 0.5))
       if (a >= b || dv <= 0) continue
       const width = hybrid
-        ? (projected[2 * j - 1] + projected[2 * j + 1]) * 0.5
+        ? (projected![2 * j - 1] + projected![2 * j + 1]) * 0.5
         : (radius[2 * (j - 1) + axis] + radius[2 * j + axis]) * 0.5
-      const left = hybrid ? projected[2 * j - 2] : paths[l + axis]
-      const across = (hybrid ? projected[2 * j] : paths[r + axis]) - left
+      const left = hybrid ? projected![2 * j - 2] : paths[l + axis]
+      const across = (hybrid ? projected![2 * j] : paths[r + axis]) - left
       const dx = across * width
       const dy = dv * length
       const inv = 1 / max(1e-15, dx * dx + dy * dy)
@@ -169,7 +191,9 @@ function raster(input, strip, atlas, children, diameter, hybrid) {
         for (let child = 0; child < children; child++) {
           const progress = q * ends[child]
           if (progress >= 1) continue
-          const fade = hybrid ? clamp((progress - tapers[child]) / (1 - tapers[child])) : clamp((progress - 0.7) / 0.3)
+          const fade = hybrid
+            ? clamp((progress - tapers![child]) / (1 - tapers![child]))
+            : clamp((progress - 0.7) / 0.3)
           const mass = scale * (1 - fade * fade * (3 - 2 * fade))
           const fx = center + offsets[child] * widthPx
           if (mass <= 1) {
@@ -220,7 +244,7 @@ function raster(input, strip, atlas, children, diameter, hybrid) {
 
 // Accumulate in doubled-angle space, then restore the positive-V orientation.
 // RG stores the *linear*, signed unit direction remapped to [0,1].
-function direction(flow, k, c, s) {
+function direction(flow: Uint8Array, k: number, c: number, s: number): void {
   const coherence = sqrt(c * c + s * s)
   const v = coherence > 1e-6 ? clamp(0.5 + (0.5 * c) / coherence) : 1
   flow[k] = round(127.5 + (s < 0 ? -127.5 : 127.5) * sqrt(1 - v))
@@ -228,7 +252,7 @@ function direction(flow, k, c, s) {
   flow[k + 2] = round(255 * min(1, coherence))
 }
 
-function gutters({size, coverage, flow}, x, y, w, h, pad) {
+function gutters({size, coverage, flow}: AtlasLayer, x: number, y: number, w: number, h: number, pad: number): void {
   for (let j = y - pad; j < y + h + pad; j++) {
     const row = min(y + h - 1, max(y, j)) * size
     for (let i = x - pad; i < x + w + pad; i++) {
@@ -246,7 +270,15 @@ function gutters({size, coverage, flow}, x, y, w, h, pad) {
 // Preserve integrated opacity for blended rendering. Only average direction
 // and pigment over occupied samples. A cutout exporter can separately request
 // threshold preservation by setting options.alphaCutoff (0..1).
-function downsample(prev, next, x, y, w, h, cutoff) {
+function downsample(
+  prev: AtlasLayer,
+  next: AtlasLayer,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  cutoff: number,
+): void {
   const {size, flow: a, coverage: b} = prev
   const {flow, coverage} = next
   let hits = 0
@@ -303,8 +335,8 @@ function downsample(prev, next, x, y, w, h, cutoff) {
  * coherence B, relative thickness-axis position A. Mips exclude level zero.
  * Stop sampling at mips.length, beyond which separate islands would bleed.
  */
-export function bakeAtlas(input, strips, size, options) {
-  const atlas = layer(size)
+export function bakeAtlas(input: LockInput, strips: CardStrip[], size: number, options: CardBuildOptions): CardAtlas {
+  const atlas = layer(size) as CardAtlas
   atlas.mips = []
   if (!strips.length) return atlas
   const hybrid = hybridCards(input, options)
@@ -315,17 +347,17 @@ export function bakeAtlas(input, strips, size, options) {
     throw Error('Invalid hair coverage parameters')
   for (const strip of strips) {
     raster(input, strip, atlas, children, diameter, hybrid)
-    const {x, y, w, h} = strip.tile
+    const {x, y, w, h} = strip.tile!
     gutters(atlas, x, y, w, h, pad)
   }
-  let previous = atlas
+  let previous: AtlasLayer = atlas
   for (let divisor = 2; divisor <= pad; divisor *= 2) {
     const next = layer(size / divisor)
     for (const {tile} of strips) {
-      const x = tile.x / divisor,
-        y = tile.y / divisor,
-        w = tile.w / divisor,
-        h = tile.h / divisor
+      const x = tile!.x / divisor,
+        y = tile!.y / divisor,
+        w = tile!.w / divisor,
+        h = tile!.h / divisor
       downsample(previous, next, x, y, w, h, round((options.alphaCutoff ?? 0) * 255))
       gutters(next, x, y, w, h, pad / divisor)
     }

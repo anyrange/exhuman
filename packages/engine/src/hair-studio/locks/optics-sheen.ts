@@ -1,10 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {N} from '../curves.ts'
+import type {LockFrames} from '../../types/B15.ts'
 
 // RG encode the signed normal/binormal components of a filtered unit tangent.
 // Blue records angular coherence, alpha records local ambient visibility.
 // A legacy bake without this map still follows the tangent of its own lock.
-export function neutralSheen(count) {
+export function neutralSheen(count: number): Uint8Array {
   const data = new Uint8Array(count * N * 4)
   for (let k = 0; k < data.length; k += 4) {
     data[k] = data[k + 1] = 128
@@ -18,7 +18,11 @@ export function neutralSheen(count) {
 // in opposite directions describe the same line of sheen. Perpendicular
 // crossings should not pull each other's highlight sideways. Filtering in
 // fitted space also avoids connecting opposite sides of a bend by guide ID.
-export function bakeSheen(groups, frames, visibility) {
+export function bakeSheen(
+  groups: number[][],
+  frames: Pick<LockFrames, 'centers' | 'tangents' | 'normals' | 'binormals'>,
+  visibility: Uint8Array,
+): Uint8Array {
   const {centers: p, tangents: t, normals: n, binormals: b} = frames
   if (!t || !groups.length) return neutralSheen(groups.length)
   const lo = [Infinity, Infinity, Infinity],
@@ -36,7 +40,7 @@ export function bakeSheen(groups, frames, visibility) {
     field = new Float32Array(plane * l * 8)
   const sample = new Float64Array(8),
     result = new Uint8Array(visibility.length)
-  const distance = (i, j) => Math.hypot(p[i] - p[j], p[i + 1] - p[j + 1], p[i + 2] - p[j + 2])
+  const distance = (i: number, j: number): number => Math.hypot(p[i] - p[j], p[i + 1] - p[j + 1], p[i + 2] - p[j + 2])
   for (let pass = 0; pass < 2; pass++)
     for (let s = 0; s < p.length / 3; s++) {
       const i = s * 3,

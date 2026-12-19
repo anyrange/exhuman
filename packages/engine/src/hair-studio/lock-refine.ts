@@ -1,15 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B14)
+import type {Groom} from '../types/state.ts'
+import type {GuideIdCollection, RefineEdit, RefinementRow} from '../types/B14.ts'
+
 // One row per edited guide: guide ID, signed gather %, bend smoothing %,
 // maximum stagger in millimetres. A selection is never part of the recipe.
-export const refinementRows = groom => groom.edits?.find(e => e.op === 'Refine')?.locks
+export const refinementRows = (groom: Pick<Groom, 'edits'>): RefinementRow[] | undefined =>
+  groom.edits?.find(e => e.op === 'Refine')?.locks as RefinementRow[] | undefined
 
-export function validRefinement(rows, count) {
+export function validRefinement(rows: unknown, count: number): rows is RefinementRow[] {
   if (!Array.isArray(rows) || !rows.length || rows.length > count) return false
-  const seen = new Set()
+  const seen = new Set<number>()
   for (const row of rows) {
     if (!Array.isArray(row) || row.length !== 4) return false
     for (const v of row) if (!Number.isInteger(v)) return false
-    const [id, gather, bend, tip] = row
+    const [id, gather, bend, tip] = row as RefinementRow
     if (
       seen.has(id) ||
       id < 0 ||
@@ -28,15 +31,21 @@ export function validRefinement(rows, count) {
 
 // Null leaves a mixed field alone. Copy changed rows so an undo checkpoint
 // can still refer to the previous edit. Reset removes the last empty edit.
-export function setRefinement(groom, ids, values) {
+export function setRefinement(
+  groom: Pick<Groom, 'edits'>,
+  ids: GuideIdCollection,
+  values: (number | null | undefined)[],
+): void {
   if (!(ids.size ?? ids.length)) return
   const edits = groom.edits,
     index = edits.findIndex(e => e.op === 'Refine')
-  const rows = new Map(edits[index]?.locks.map(row => [row[0], row]))
+  const rows = new Map<number, RefinementRow>(
+    (edits[index] as unknown as RefineEdit | undefined)?.locks.map(row => [row[0], row]),
+  )
   for (const id of ids) {
     const prev = rows.get(id)
     const next = values.map((v, i) => v ?? prev?.[i + 1] ?? 0)
-    if (next.some(Boolean)) rows.set(id, [id, ...next])
+    if (next.some(Boolean)) rows.set(id, [id, ...next] as RefinementRow)
     else rows.delete(id)
   }
   const locks = Array.from(rows.values()).sort((a, b) => a[0] - b[0])
@@ -44,7 +53,7 @@ export function setRefinement(groom, ids, values) {
   else if (index >= 0) edits.splice(index, 1)
 }
 
-function distance(out, k) {
+function distance(out: ArrayLike<number>, k: number): number {
   const x = out[k] - out[k - 3],
     y = out[k + 1] - out[k - 2],
     z = out[k + 2] - out[k - 1]
@@ -53,7 +62,14 @@ function distance(out, k) {
 
 // Move across the guide, never along its tangent. A short wisp and a long
 // follower need not end at the same height, even when fully gathered.
-function gatherStrand(out, start, guide, base, stride, gather) {
+function gatherStrand(
+  out: Float32Array,
+  start: number,
+  guide: ArrayLike<number>,
+  base: number,
+  stride: number,
+  gather: number,
+): void {
   let arc = 0,
     step = distance(out, start + 3)
   const weight = gather * (gather > 0 ? 0.0085 : 0.006)
@@ -92,7 +108,7 @@ function gatherStrand(out, start, guide, base, stride, gather) {
 
 // Length-weighted neighbours preserve straight sections with uneven
 // sampling. Give sharp corners most of the correction and pin both ends.
-function softenStrand(out, start, stride, bend, scratch) {
+function softenStrand(out: Float32Array, start: number, stride: number, bend: number, scratch: Float32Array): void {
   for (let pass = 0; pass < 2; pass++) {
     scratch.set(out.subarray(start, start + stride))
     let b = distance(scratch, 3)
@@ -111,8 +127,14 @@ function softenStrand(out, start, stride, bend, scratch) {
   }
 }
 
-export function refineFollowers(out, ids, guide, rows, stride) {
-  const byGuide = []
+export function refineFollowers(
+  out: Float32Array,
+  ids: ArrayLike<number>,
+  guide: ArrayLike<number>,
+  rows: RefinementRow[],
+  stride: number,
+): void {
+  const byGuide: (RefinementRow | undefined)[] = []
   for (const row of rows) byGuide[row[0]] = row
   const scratch = new Float32Array(stride)
   for (let i = 0; i < ids.length; i++) {
@@ -127,7 +149,7 @@ export function refineFollowers(out, ids, guide, rows, stride) {
 // Walk back along the settled strand, keyed by its original scissors ID.
 // Keep at least 80% of short hairs. The caller retains the earlier of a
 // scissor cut and this station so a stronger effect can never regrow a cut.
-export function staggerEnd(out, start, n, key, mm) {
+export function staggerEnd(out: ArrayLike<number>, start: number, n: number, key: number, mm: number): number {
   let length = 0
   for (let j = 1; j < n; j++) length += distance(out, start + 3 * j)
   const u = (Math.imul(key + 1, 2654435761) >>> 0) / 4294967296

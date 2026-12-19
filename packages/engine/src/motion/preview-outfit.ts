@@ -1,13 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
+import type {MotionItemCut, PreviewItem} from '../types/B12.ts'
 // Standing and streamed playback rebind stocking materials from the current
 // wardrobe. Keep other streamed garments conservative, including their drapes.
 // The veil bakes dye into vertex colours and the ribbon bakes opacity into shadows.
-export function motionOutfit(items, template) {
+export function motionOutfit(items: PreviewItem[], template: string) {
   const streamed = template === 'Sitting' || template === 'Take'
   return items.map(item => {
     const stocking = item.type === 'stocking'
     if (!item.regions || item.type === 'sunveil' || (streamed && !stocking)) return item
-    const {name, region, regions, drape, authoredDrape, ...cut} = item
+    const {name, region, regions, drape, authoredDrape, ...cut} = item as unknown as MotionItemCut
     // These knobs govern future pulls. Retain damageBake, even for a
     // partial run, because its vertex mask is captured in the layout.
     if (stocking) delete cut.damageProfile
@@ -35,12 +35,12 @@ export function motionOutfit(items, template) {
 // Only these parameters are consumed after joining section workers. Keep
 // thickness (other layers can touch it), the cut, pins and elastic pressure.
 // An unknown setting remains a dependency by default.
-export function beforePatternSolve(items) {
+export function beforePatternSolve(items: PreviewItem[]) {
   return items.map(item => {
     if (!item.pattern || !item.regions) return item
     const pattern = {...item.pattern}
     if (pattern.pleats) {
-      const {hem, press, stitch, ...cut} = pattern.pleats
+      const {hem, press, stitch, ...cut} = pattern.pleats as Record<string, unknown>
       pattern.pleats = cut
     }
     const regions = Object.fromEntries(
@@ -49,6 +49,6 @@ export function beforePatternSolve(items) {
         return [id, {...region, physical}]
       }),
     )
-    return {...item, pattern, regions}
+    return {...item, pattern, regions} as PreviewItem
   })
 }

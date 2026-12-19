@@ -2,6 +2,7 @@ import {animateIdentity} from '../motion/frame.ts'
 import {createDynamics} from './engine.ts'
 import {captureFrame, packFrames} from './cache.ts'
 import type {EpicFrame} from '../types/frame.ts'
+import type {AnimatedBody} from '../types/B12.ts'
 import type {EditorState} from '../types/state-link.ts'
 import type {
   BakeClip,
@@ -34,7 +35,7 @@ export async function bakeMotion(
     throw Error('Select a valid body animation range.')
   const frames = Math.floor((end - start) * fps + 0.0001) + 1
   if (frames < 2 || frames > 5500) throw Error('Choose between 2 and 5,500 samples.')
-  const player = animateIdentity(body, model, state, clip, {faceTrack: false, ground: false})
+  const player = animateIdentity(body as AnimatedBody, model, state, clip, {faceTrack: false, ground: false})
   const dynamics = createDynamics(body, model)
   const blocks: FrameBlock[] = []
   // Run the same source ticks even for a trimmed range or a different
@@ -59,7 +60,7 @@ export async function bakeMotion(
       // @ts-expect-error epic/soft-body.ts (B01) returns a union of the one- and two-cage controllers, so `restore` takes the intersection of their snapshots
       player.physics?.restore(cages)
     }
-    blocks.push(captureFrame(frame))
+    blocks.push(captureFrame(frame!))
     if (i % 6 === 0) await progress?.(i + 1, frames)
   }
   return packFrames(model, blocks, fps)
@@ -78,7 +79,7 @@ export async function solveContacts(
 ): Promise<ContactTrack> {
   const fps = clip.fps,
     frames = clip.frames
-  const player = animateIdentity(body, model, state, clip, {faceTrack: false, ground: false})
+  const player = animateIdentity(body as AnimatedBody, model, state, clip, {faceTrack: false, ground: false})
   const dynamics = createDynamics(body, model),
     before: ContactCheckpoint[] = [],
     samples: ContactSample[] = []

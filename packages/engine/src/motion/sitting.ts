@@ -1,16 +1,19 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {configure} from '../posing/poses.ts'
 import {digitAngles} from '../extremities/angles.ts'
 import {digitPose} from '../extremities/captured-toes.ts'
 import {createFolds} from '../extremities/folds.ts'
 import {createFootContact} from '../extremities/foot-contact.ts'
+import type {PoseResult, RestShape, EpicFrame} from '../types/frame.ts'
+import type {DigitSide} from '../types/state.ts'
+import type {PoseOptions} from '../types/B04.ts'
+import type {AnimatedBody, AnimatedState, ClipPose, PlayableClip, Retarget, SeatedFeetKeys} from '../types/B12.ts'
 
 const frames = 4655,
   fps = 30,
   length = (frames - 1) / fps
 export const sitting = {label: 'Sitting · foot motion', frames, fps, length, body: true, seated: true}
 
-export function seatedTrack(bytes, idle) {
+export function seatedTrack(bytes: ArrayBuffer, idle: PlayableClip): PlayableClip {
   const data = new Float32Array(bytes)
   if (data.length !== frames * 60 || !data.every(Number.isFinite)) throw Error('Invalid seated foot track')
   return {
@@ -19,7 +22,7 @@ export function seatedTrack(bytes, idle) {
       const sample = idle.sampler(),
         q = new Float32Array(60)
       const first = sample(0).raw.slice()
-      const feet = {right: q.subarray(0, 30), left: q.subarray(30)}
+      const feet: SeatedFeetKeys = {right: q.subarray(0, 30), left: q.subarray(30)}
       // Run a whole number of idle cycles, so the face and spine loop
       // with the capture. Ease between the end and start of each idle.
       const cycles = Math.round(length / idle.length)
@@ -41,35 +44,42 @@ export function seatedTrack(bytes, idle) {
   }
 }
 
-export function seatedSolver(body, model, s, rig, convert, sample) {
+export function seatedSolver(
+  body: AnimatedBody,
+  model: EpicFrame,
+  s: AnimatedState,
+  rig: (rest: RestShape, poseId?: string, options?: PoseOptions) => PoseResult,
+  convert: Retarget,
+  sample: (time: number) => ClipPose,
+) {
   const setup = configure(body),
     finish = createFolds(body),
     contact = createFootContact(body)
   const neutral = new Float64Array(body.jointNames.length * 9),
     idle = neutral.slice()
   const zero = sample(0)
-  convert(zero.rotations, zero.translations, neutral)
-  const upper = []
+  convert(zero.rotations!, zero.translations!, neutral)
+  const upper: [number, number][] = []
   body.jointNames.forEach((name, i) => {
     if (/^(spine_0\d|neck_0\d|head|clavicle_[lr])$/.test(name))
       upper.push([9 * i + 3, name.startsWith('clavicle') ? 0.03 : name.startsWith('spine') ? 0.055 : 0.48])
   })
-  const soles = {right: [], left: []}
+  const soles: Record<string, number[]> = {right: [], left: []}
   for (let k = 0; k < body.anchor.length; k += 3)
     if (body.anchor[k + 1] < 0.15) soles[body.anchor[k] < 0 ? 'right' : 'left'].push(k + 1)
-  return (keys, rest, d, options) => {
-    const {feet, weight} = keys
+  return (keys: ClipPose, rest: RestShape, d: Float64Array, options: PoseOptions) => {
+    const {feet, weight} = keys as Required<ClipPose>
     const digits = {...s.digits}
     for (const side in feet) {
       feet[side].correction = 0
-      digits[side] = {...digits[side], ...digitPose(feet[side])}
+      digits[side] = {...(digits[side] as DigitSide), ...digitPose(feet[side] as unknown as number[])}
     }
     idle.fill(0)
-    convert(keys.rotations, keys.translations, idle)
+    convert(keys.rotations!, keys.translations!, idle)
     const angles = digitAngles(digits, undefined, 'sitting') ?? {}
     function solve() {
       setup(d, 'sitting', {feet, angles}, rest)
-      for (const [k, gain] of upper) for (let j = k; j < k + 3; j++) d[j] += (idle[j] - neutral[j]) * gain * weight
+      for (const [k, gain] of upper) for (let j = k; j < k + 3; j++) d[j] += (idle[j] - neutral[j]) * gain * weight!
       const result = rig(rest, 'a', {...options, ground: false})
       finish(result, digits, {ground: false, rest})
       return result
@@ -87,19 +97,21 @@ export function seatedSolver(body, model, s, rig, convert, sample) {
       result.joints[body.jointNames.indexOf('calf_r') * 3 + 1] -
       result.joints[body.jointNames.indexOf('thigh_r') * 3 + 1] +
       0.029 +
-      feet.right.correction
+      feet.right.correction!
     angles.lowerarm_r = [0, 0, -rise * 169]
     result = solve()
     contact.apply(result.positions, {
-      left: (digits.left.padCompression ?? 70) * 0.01,
-      right: (digits.right.padCompression ?? 70) * 0.01,
+      left: ((digits.left!.padCompression as number | undefined) ?? 70) * 0.01,
+      right: ((digits.right!.padCompression as number | undefined) ?? 70) * 0.01,
     })
     return {...result, seated: true, digits, footPressure: contact.pressure}
   }
 }
 
 // Keep the idle blinks and small gaze changes around a shared point of interest.
-export function seatedExpression(names) {
+export function seatedExpression(
+  names: string[] | undefined,
+): ((raw: Float32Array, time: number, length: number) => void) | null {
   if (!names) return null
   const channels = ['L', 'R'].map(side =>
     [

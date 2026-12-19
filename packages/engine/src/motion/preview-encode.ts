@@ -1,9 +1,16 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {knitLength} from './preview-layout.ts'
+import type {
+  EncodedFrame,
+  PreviewAttribute,
+  PreviewKey,
+  PreviewLayout,
+  PreviewMeshEntry,
+  PreviewMeshLayout,
+} from '../types/B12.ts'
 
-function describe({id, mesh}) {
+function describe({id, mesh}: PreviewMeshEntry): PreviewMeshLayout {
   const {geometry: g, renderOrder, castShadow} = mesh
-  const attributes = {}
+  const attributes: Record<string, PreviewAttribute> = {}
   for (const [name, a] of Object.entries(g.attributes)) {
     if (name === 'position' || name === 'normal' || name === 'waleStrain' || name === 'knitMagnitude') continue
     attributes[name] = {array: a.array, itemSize: a.itemSize}
@@ -35,9 +42,21 @@ function describe({id, mesh}) {
 
 // The short standing loop fits in memory at full precision. Copy only
 // changing channels. Everything else is shared for a given mesh layout.
-export function encodePreview() {
-  let patch, layout, sources, width
-  function changed({mesh, id}, i) {
+export function encodePreview(): (
+  frame: EncodedFrame,
+  meshes: PreviewMeshEntry[],
+  motion?: Float32Array,
+) => PreviewKey {
+  let patch: EncodedFrame['refinement'],
+    layout: PreviewLayout,
+    sources: {
+      geometry: PreviewMeshEntry['mesh']['geometry']
+      index: {version: number}
+      version: number
+      waleIndices: Uint32Array | undefined
+    }[],
+    width: number
+  function changed({mesh, id}: PreviewMeshEntry, i: number): boolean {
     const {geometry: g} = mesh,
       s = sources[i]
     return (
@@ -58,11 +77,15 @@ export function encodePreview() {
         version: g.index.version,
         waleIndices: g.userData?.waleIndices,
       }))
-      layout = structuredClone({mask: r?.mask, weights: r?.weights.slice(0, r.base), meshes: meshes.map(describe)})
+      layout = structuredClone({
+        mask: r?.mask,
+        weights: r?.weights.slice(0, r.base),
+        meshes: meshes.map(describe),
+      }) as PreviewLayout
       width = knitLength(layout)
     }
     const positions = [(r ?? frame).positions, head.anchor, head.teeth, head.eyeLeft, head.eyeRight, head.lashes]
-    const strain = [],
+    const strain: (Float32Array | undefined)[] = [],
       knit = width ? new Float32Array(width) : undefined
     let offset = 0
     for (let i = 0; i < sources.length; i++) {
@@ -71,9 +94,9 @@ export function encodePreview() {
       strain.push(a.strain?.array.slice())
       const {waleIndices, count} = layout.meshes[i]
       if (waleIndices) {
-        knit.set(a.knitMagnitude.array, offset)
+        knit!.set(a.knitMagnitude.array, offset)
         offset += count
-        for (const id of waleIndices) knit[offset++] = a.waleStrain.array[id]
+        for (const id of waleIndices) knit![offset++] = a.waleStrain.array[id]
       }
     }
     return {

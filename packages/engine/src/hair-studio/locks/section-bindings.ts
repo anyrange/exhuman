@@ -1,13 +1,19 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import {N, stride} from '../curves.ts'
 import {localOffset} from './frames.ts'
 import {sectionRisks} from './contact-bends.ts'
 import {blockSize, blocksPerFiber, fiberSeed} from './view-bins.ts'
+import type {LockBindings, LockRig} from '../../types/B15.ts'
+import type {FrameBasis, LockContactProbe, LockSectionLayout} from '../../types/B16.ts'
 
 // Estimate the world-space error of replacing two spans by their chord.
 // Use perpendicular distance since trimming can redistribute knot spacing.
 // Preserve tight curls and abrupt changes of direction even at small scale.
-export function sectionLayout(fibers, contact, rig, fiberLocks) {
+export function sectionLayout(
+  fibers: {out: Float32Array; ids: Uint16Array},
+  contact?: LockContactProbe | null,
+  rig?: Pick<LockRig, 'frames'> | null,
+  fiberLocks?: Uint16Array,
+): LockSectionLayout {
   const {out, ids} = fibers,
     risks = sectionRisks(out, contact)
   const error = new Uint8Array(risks.length),
@@ -15,7 +21,7 @@ export function sectionLayout(fibers, contact, rig, fiberLocks) {
   const round = new Uint8Array(risks.length)
   let capacity = 0
   for (let i = 0; i < ids.length; i++) {
-    const kind = rig?.frames.kinds?.[fiberLocks[i]]
+    const kind = rig?.frames.kinds?.[fiberLocks![i]]
     const curve = kind === 'curl' || kind === 'braid' || kind === 'wave'
     for (let b = 0; b < blocksPerFiber; b++) {
       const s = i * blocksPerFiber + b,
@@ -49,7 +55,7 @@ export function sectionLayout(fibers, contact, rig, fiberLocks) {
 // A unit tangent in the lock basis, octahedrally encoded into two 11-bit
 // integers. Both fit exactly in the fourth float of the existing path texel.
 // Avoid fetching and collision-projecting two extra knots per ribbon vertex.
-export function packedTangent(frame, station, p, start, j) {
+export function packedTangent(frame: FrameBasis, station: number, p: Float32Array, start: number, j: number): number {
   const left = start + 3 * Math.max(0, j - 1),
     right = start + 3 * Math.min(N - 1, j + 1)
   const dx = p[right] - p[left],
@@ -78,7 +84,12 @@ export function packedTangent(frame, station, p, start, j) {
 
 // These texture-ready paths depend on the settled cut alone. Keep them
 // in the worker's fitted bake, separate from camera and live dye state.
-export function bindSections(fibers, rig, fiberLocks, contact) {
+export function bindSections(
+  fibers: {out: Float32Array; ids: Uint16Array},
+  rig: Pick<LockRig, 'frames'>,
+  fiberLocks: Uint16Array,
+  contact?: LockContactProbe | null,
+): LockBindings {
   const {out: p, ids} = fibers,
     n = ids.length
   const layout = sectionLayout(fibers, contact, rig, fiberLocks)

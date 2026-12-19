@@ -1,10 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {validExposure, validBindings} from './view-bins.ts'
 import {bakeStorage, loadLocks, saveLocks} from './cache.ts'
+import type {LockWorkerRequest} from '../../types/workers.ts'
+import type {LockBake, LockInput} from '../../types/B15.ts'
 
-async function prepare({input, key, rebuild}) {
-  const progress = value => self.postMessage({progress: value})
-  let bake, storageError
+async function prepare({input, key, rebuild}: LockWorkerRequest): Promise<void> {
+  const progress = (value: number) => self.postMessage({progress: value})
+  let bake: LockBake | undefined, storageError: string | undefined
   if (!rebuild) {
     try {
       const row = await loadLocks(key)
@@ -20,28 +21,28 @@ async function prepare({input, key, rebuild}) {
       )
         bake = row
     } catch (e) {
-      storageError = e.message || e.name
+      storageError = (e as Error).message || (e as Error).name
     }
   }
   const cached = !!bake
   if (!cached) {
     progress(0.06)
     const {buildLocks} = await import('./build.ts')
-    bake = buildLocks(input, progress)
+    bake = buildLocks(input as unknown as LockInput, progress)
   }
   const {buffers, bytes} = bakeStorage(bake)
   if (!cached) {
     try {
-      await saveLocks(key, bake, bytes)
+      await saveLocks(key, bake!, bytes)
       storageError = undefined
     } catch (e) {
-      storageError = e.message || e.name
+      storageError = (e as Error).message || (e as Error).name
     }
   }
-  self.postMessage({bake: {...bake, key, cached, bytes, storageError}}, buffers)
+  self.postMessage({bake: {...bake!, key, cached, bytes, storageError}}, buffers)
 }
 
-self.onmessage = ({data}) =>
+self.onmessage = ({data}: MessageEvent<LockWorkerRequest>) =>
   prepare(data).catch(e => {
-    self.postMessage({error: e.message || 'Hair lock generation failed'})
+    self.postMessage({error: (e as Error).message || 'Hair lock generation failed'})
   })

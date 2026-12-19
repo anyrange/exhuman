@@ -1,6 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import {lockContacts} from './motion-contact.ts'
 import {lockFriction} from './friction.ts'
+import type {ContactField} from '../../types/B14.ts'
+import type {LockRig} from '../../types/B15.ts'
+import type {
+  LockContactSurface,
+  LockMotionSettings,
+  LockMotionStats,
+  LockScalpCollider,
+  LockSeamSample,
+  LockSolver,
+  LockSolverOptions,
+  LockSolverSnapshot,
+  LockSolverState,
+} from '../../types/B16.ts'
 
 const {min, max, abs, sqrt, cos, sin} = Math
 const N = 24
@@ -11,8 +23,14 @@ const sleepAfter = 15
 // One dynamic spine per parent. A leaf normally borrows its spine's motion,
 // keeping its *own* rest curve. A colliding leaf can take ownership of its
 // state without a position reset. All state lives in stable leaf order.
-export function createLockSolver(rig, settings, {scalp, contact, colliders = []} = {}) {
-  const {frames, parent, parentCount} = rig
+export function createLockSolver(
+  rig: LockRig,
+  settings: LockMotionSettings,
+  {scalp, contact, colliders = []}: LockSolverOptions = {},
+): LockSolver {
+  const {frames, parent, parentCount} = rig as LockRig & {
+    frames: LockRig['frames'] & {holds: Float32Array; tie?: Int8Array}
+  }
   const {centers: rest, axes = rest, kinds, holds, tangents} = frames
   const locks = parent.length,
     count = locks * N
@@ -29,6 +47,7 @@ export function createLockSolver(rig, settings, {scalp, contact, colliders = []}
     const tie = tied ? (frames.tie?.[l] ?? -1) : -1
     const fixed = max(2, tie + 1, Math.floor(holds[l] * (N - 1)) + 1)
     first[l] = l * N + min(fixed, N)
+    // @ts-expect-error Uint8Array coerces boolean to 0/1 at runtime
     complex[l] = kind === 'curl' || kind === 'wave' || kind === 'braid'
     softness[l] = kind === 'short' ? 0.32 : kind === 'braid' ? 0.54 : kind === 'curl' ? 0.82 : 1
     for (let j = fixed; j < N; j++) mass[l * N + j] = min(1, (j - fixed + 1) * 0.32)
@@ -37,7 +56,7 @@ export function createLockSolver(rig, settings, {scalp, contact, colliders = []}
     if (leaders[g] < 0 || first[leaders[g]] === (leaders[g] + 1) * N) leaders[g] = l
   }
   const leader = new Uint32Array(locks),
-    order = []
+    order: number[] = []
   for (let l = 0; l < locks; l++) {
     leader[l] = leaders[parent[l]]
     if (parent[leader[l]] !== parent[l]) throw Error('Mismatched motion representative')
@@ -52,7 +71,7 @@ export function createLockSolver(rig, settings, {scalp, contact, colliders = []}
     spin = new Float32Array(locks)
   const quiet = new Uint8Array(locks),
     separate = new Uint8Array(locks)
-  const stats = {
+  const stats: LockMotionStats = {
     steps: 0,
     parents: 0,
     active: 0,
@@ -65,7 +84,7 @@ export function createLockSolver(rig, settings, {scalp, contact, colliders = []}
     gripping: 0,
     sliding: 0,
   }
-  const surfaces = lockContacts(frames, p, scalp, colliders, stats)
+  const surfaces = lockContacts(frames, p, scalp as LockScalpCollider | null | undefined, colliders, stats)
   const traction = lockFriction(frames, p, delta, surfaces, stats)
   const {fan} = traction
   const drive = new Float32Array(6)
@@ -107,7 +126,19 @@ export function createLockSolver(rig, settings, {scalp, contact, colliders = []}
     }
   }
   startNode[locks] = n
-  function advance(l, time, forceX, forceY, forceZ, ax, ay, az, wind, drag, stiff) {
+  function advance(
+    l: number,
+    time: number,
+    forceX: number,
+    forceY: number,
+    forceZ: number,
+    ax: number,
+    ay: number,
+    az: number,
+    wind: number,
+    drag: number,
+    stiff: number,
+  ): void {
     const begin = startNode[l] + 1,
       end = startNode[l + 1]
     const curve = complex[l],
@@ -193,7 +224,7 @@ export function createLockSolver(rig, settings, {scalp, contact, colliders = []}
     }
   }
 
-  function wake(lock) {
+  function wake(lock?: number): void {
     if (lock === undefined) quiet.fill(0)
     else quiet[lock] = 0
   }
@@ -201,7 +232,7 @@ export function createLockSolver(rig, settings, {scalp, contact, colliders = []}
   // Recover the individual rest spans once, outwards from the pin. Let the
   // tip draw in when a lock is pulled sideways. Preserve curl offsets by
   // constraining the axis. Clearance wins at infeasible sharp corners.
-  function limitStretch(a, b) {
+  function limitStretch(a: number, b: number): void {
     for (let i = a; i < b; i++) {
       const k = 3 * i
       const dx = p[k] - p[k - 3] + offset[k] - offset[k - 3]
@@ -213,13 +244,16 @@ export function createLockSolver(rig, settings, {scalp, contact, colliders = []}
       p[k] -= dx * s
       p[k + 1] -= dy * s
       p[k + 2] -= dz * s
-      if (p[k + 1] <= 1.53 && contact.gap(p[k], p[k + 1], p[k + 2]) < surfaces.margin[i] - 0.0001) {
-        contact.project(p, k, surfaces.margin[i])
+      if (
+        p[k + 1] <= 1.53 &&
+        (contact as LockContactSurface).gap!(p[k], p[k + 1], p[k + 2]) < surfaces.margin[i] - 0.0001
+      ) {
+        contact!.project(p, k, surfaces.margin[i])
         hit[i] = 1
       }
     }
   }
-  function setContact(next, steps = 1) {
+  function setContact(next: LockContactSurface | ContactField | null | undefined, steps = 1): void {
     // A fresh wrapper may share the same depth samples as the last key.
     if (restored || !next?.unchanged || next.gap !== contact?.gap) dirty = true
     restored = false
@@ -227,7 +261,12 @@ export function createLockSolver(rig, settings, {scalp, contact, colliders = []}
     materialSteps = next?.moving && steps > 0 ? steps : 0
     materialScale = materialSteps ? 1 / materialSteps : 0
   }
-  function step(time, shake = 0, inertia = [0, 0, 0], angular) {
+  function step(
+    time: number,
+    shake = 0,
+    inertia: ArrayLike<number> = [0, 0, 0],
+    angular?: {x: number; y: number; z: number} | null,
+  ): Float32Array {
     const fx = inertia[0] + shake,
       fy = inertia[1] - (angular ? 0 : 5),
       fz = inertia[2]
@@ -280,8 +319,8 @@ export function createLockSolver(rig, settings, {scalp, contact, colliders = []}
       if (quiet[l] >= sleepAfter) {
         if (
           (!primary && quiet[owner] < sleepAfter) ||
-          (dirty && surfaces.awake(contact, a, b)) ||
-          (friction && scale && traction.awake(contact, a, b))
+          (dirty && surfaces.awake(contact as LockContactSurface | null | undefined, a, b)) ||
+          (friction && scale && traction.awake(contact as LockContactSurface | null | undefined, a, b))
         )
           quiet[l] = 0
         else {
@@ -307,8 +346,20 @@ export function createLockSolver(rig, settings, {scalp, contact, colliders = []}
           p[k + 2] = rest[k + 2] + delta[d + 2] * t
         }
       }
-      const push = contact || scalp || colliders.length ? surfaces.resolve(contact, a, b, twist[l], hit, dirty) : 0
-      const grip = traction.correct(contact, a, b, scale, friction, dirty, surfaces.state.surfaceGap, hit)
+      const push =
+        contact || scalp || colliders.length
+          ? surfaces.resolve(contact as LockContactSurface | null | undefined, a, b, twist[l], hit, dirty)
+          : 0
+      const grip = traction.correct(
+        contact as LockContactSurface | null | undefined,
+        a,
+        b,
+        scale,
+        friction,
+        dirty,
+        surfaces.state.surfaceGap,
+        hit,
+      )
       if (grip > 0.000001) limitStretch(a, b)
       let speed = 0,
         error = 0,
@@ -355,17 +406,29 @@ export function createLockSolver(rig, settings, {scalp, contact, colliders = []}
     return delta
   }
 
-  const state = {positions: p, velocity, twist, spin, quiet, separate, drive, ...surfaces.state, ...traction.state}
-  function snapshot() {
-    const out = {steps: stats.steps, dirty, materialScale, materialSteps}
-    for (const [name, array] of Object.entries(state)) out[name] = array.slice()
-    return out
+  const state: LockSolverState = {
+    positions: p,
+    velocity,
+    twist,
+    spin,
+    quiet,
+    separate,
+    drive,
+    ...surfaces.state,
+    ...traction.state,
   }
-  function restore(saved) {
-    for (const [name, array] of Object.entries(state)) {
+  function snapshot(): LockSolverSnapshot {
+    const out: Record<string, unknown> = {steps: stats.steps, dirty, materialScale, materialSteps}
+    for (const [name, array] of Object.entries(state) as [keyof LockSolverState, Float32Array | Uint8Array][])
+      out[name] = array.slice()
+    return out as unknown as LockSolverSnapshot
+  }
+  function restore(saved: LockSolverSnapshot): void {
+    for (const [name, array] of Object.entries(state) as [keyof LockSolverState, Float32Array | Uint8Array][]) {
       if (saved?.[name]?.length !== array.length) throw Error('Hair motion checkpoint does not match rig')
     }
-    for (const [name, array] of Object.entries(state)) array.set(saved[name])
+    for (const [name, array] of Object.entries(state) as [keyof LockSolverState, Float32Array | Uint8Array][])
+      array.set(saved[name])
     stats.steps = saved.steps
     dirty = saved.dirty
     restored = true
@@ -391,22 +454,22 @@ export function createLockSolver(rig, settings, {scalp, contact, colliders = []}
 // hold. Equalize excessive velocity at the join with the adjacent velocities.
 // Shift each endpoint by A and its neighbor by A/4. The seam step shrinks by
 // 2A and the mean adjacent step grows by 3A/4. Keep the correction local.
-export function smoothLockSeam(samples) {
+export function smoothLockSeam(samples: LockSeamSample[]): void {
   if (samples.length < 5) return
-  const a = samples.at(-2).motion,
-    b = samples.at(-1).motion,
+  const a = samples.at(-2)!.motion,
+    b = samples.at(-1)!.motion,
     c = samples[0].motion,
     d = samples[1].motion
   if (!a || !b || !c || !d || a.length !== b.length || a.length !== c.length || a.length !== d.length)
     throw Error('Incompatible hair loop samples')
-  const previous = samples.at(-2).fan,
-    end = samples.at(-1).fan,
+  const previous = samples.at(-2)!.fan,
+    end = samples.at(-1)!.fan,
     start = samples[0].fan,
     next = samples[1].fan
   if (previous && end && start && next) {
     // Match the lateral spread velocity too. The encoded range is small
     // enough that one byte of noise is invisible. Never wrap at 0 or 255.
-    const byte = x => max(0, min(255, Math.round(x)))
+    const byte = (x: number): number => max(0, min(255, Math.round(x)))
     for (let j = 0; j < start.length; j++) {
       if (j % N === 0) continue
       const jump = start[j] - end[j],
@@ -439,10 +502,10 @@ export function smoothLockSeam(samples) {
       roll = spin - 0.5 * (b[k + 3] - a[k + 3] + d[k + 3] - c[k + 3])
     if (roll * spin > 0) adjust(k + 3, Math.sign(roll) * min(0.035, 0.5 * abs(spin), abs(roll) / 2.75))
   }
-  function adjust(k, shift) {
-    a[k] += 0.25 * shift
-    b[k] += shift
-    c[k] -= shift
-    d[k] -= 0.25 * shift
+  function adjust(k: number, shift: number): void {
+    a![k] += 0.25 * shift
+    b![k] += shift
+    c![k] -= shift
+    d![k] -= 0.25 * shift
   }
 }

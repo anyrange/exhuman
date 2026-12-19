@@ -6,6 +6,7 @@ import type {BufferAttribute, BufferGeometry} from 'three'
 import type {HeadedEngine} from '../types/B03.ts'
 import type {Portrait} from '../types/stage.ts'
 import type {EyeSample, PortraitHead} from '../types/B08.ts'
+import type {EpicFrame} from '../types/frame.ts'
 
 // The editor may be displaying a posed body, a blend of several scanned
 // heads or a free-standing face. Apply only the change from its edited eye
@@ -22,7 +23,7 @@ export function eyePreview(
     normals = normal.array as Float32Array
   const shading = normals.slice()
   const channels = eyeChannels(body.head.rawControls, model.head.raw)
-  const pose = facePlayer(body, model, settings)
+  const pose = facePlayer(body, model as unknown as EpicFrame, settings)
   function draw(frame: PortraitHead, pupil: number | undefined): void {
     portrait.moveEyes(frame, position.array, pupil)
     pigment.array.set(portrait.tint.subarray(0, 3 * HEAD))
@@ -37,8 +38,8 @@ export function eyePreview(
     computeNormals(positions, geometry.index!.array, shading)
     // An eye-only preview must retain the fitted fabric normals below the head.
     shading.set(normals.subarray(3 * HEAD), 3 * HEAD)
-    draw(head, sample.pupil)
-    return head.raw
+    draw(head as PortraitHead, sample.pupil)
+    return head.raw as Float32Array
   }
   function restore(): void {
     position.array = original

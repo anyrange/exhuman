@@ -8,6 +8,7 @@ import type {BodyFrame, EpicFrame, RefinementPatch} from './frame.ts'
 import type {EditorState} from './state-link.ts'
 import type {DynamicsProfile} from './state.ts'
 import type {PoserOptions} from './B01.ts'
+import type {PlayableClip} from './B12.ts'
 
 // ---------------------------------------------------------------------------------------------
 // posing/*
@@ -641,14 +642,8 @@ export interface OpenedBake {
   sample(time: number): EpicFrame
 }
 
-/** The clip fields a bake reads (`motion/routines.ts` clips). */
-export interface BakeClip {
-  /** Seconds. */
-  length: number
-  fps: number
-  frames: number
-  body?: boolean
-}
+/** The clip a bake plays (`motion/routines.ts` clips), with its source frame count. */
+export type BakeClip = PlayableClip & {frames: number}
 
 /** `bakeMotion` options. Times in seconds. */
 export interface BakeOptions {

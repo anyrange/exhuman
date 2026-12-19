@@ -1,6 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import {cell, origin, size} from '../contact.ts'
 import {packSupport} from './support.ts'
+import type {IndexArray} from '../../types/geometry.ts'
+import type {LockFieldSnapshot, LockFieldSurface, LockFieldUpdater} from '../../types/B16.ts'
 
 const {abs, ceil, floor, max, min, round, sqrt, fround} = Math
 const [W, H, D] = size,
@@ -12,7 +13,7 @@ const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
 // Positions and indices are routinely reused in place or copied across
 // workers. Compare the actual topology against our own snapshot.
-function sameTopology(previous, index) {
+function sameTopology(previous: IndexArray | undefined, index: IndexArray): boolean {
   if (!previous || previous.length !== index.length) return false
   for (let i = 0; i < index.length; i++) if (previous[i] !== index[i]) return false
   return true
@@ -21,7 +22,7 @@ function sameTopology(previous, index) {
 // The lock solver probes a small subset of the full contact texture. Keep
 // the dressed torso's two depth surfaces but evaluate the signed band only
 // at requested voxels. Working arrays belong to one animation stream.
-export function createLockField() {
+export function createLockField(): LockFieldUpdater {
   const near = new Float32Array(plane),
     far = new Float32Array(plane)
   const lastNear = new Float32Array(plane),
@@ -33,26 +34,40 @@ export function createLockField() {
   // One material sample per winning depth, [layer + 1, dx, dy, dz].
   // The two planes share the same layout as near and far. A zero owner
   // means newly visible geometry has no corresponding previous surface.
-  const history = [],
+  const history: {id: unknown; index: IndexArray; positions: Float32Array}[] = [],
     flow = new Float32Array(plane * 8)
   let v = new Float32Array(0),
     clip = new Uint8Array(0),
     initialized = false
 
-  function record(k, owner, previous, a, b, c, u, t) {
+  function record(
+    k: number,
+    owner: number,
+    previous: Float32Array | undefined,
+    a: number,
+    b: number,
+    c: number,
+    u: number,
+    t: number,
+  ): void {
     const h = k * 4
     flow[h] = owner
     if (!owner) return
     // Reuse this raster hit's barycentric coordinates on the old triangle.
     // Subtracting depth maps would miss sliding on an unchanged flat chest.
     for (let d = 1; d <= 3; d++, a++, b++, c++) {
-      const start = v[a] - previous[a]
-      const delta = a === b ? start : start + u * (v[b] - previous[b] - start) + t * (v[c] - previous[c] - start)
+      const start = v[a] - previous![a]
+      const delta = a === b ? start : start + u * (v[b] - previous![b] - start) + t * (v[c] - previous![c] - start)
       flow[h + d] = abs(delta) < 0.0001 ? 0 : delta * cell
     }
   }
 
-  function raster({positions: p, index, anchor, id}, e, layer, sameLayout) {
+  function raster(
+    {positions: p, index, anchor, id}: LockFieldSurface,
+    e: ArrayLike<number>,
+    layer: number,
+    sameLayout: boolean,
+  ): void {
     const old = history[layer]
     const matches =
       old &&
@@ -144,7 +159,7 @@ export function createLockField() {
     history[layer] = current
   }
 
-  function moving() {
+  function moving(): boolean {
     for (let i = 0; i < flow.length; i += 4) {
       if (flow[i] && (flow[i + 1] || flow[i + 2] || flow[i + 3])) return true
     }
@@ -153,7 +168,7 @@ export function createLockField() {
 
   // A projected lock center can be just beyond the XY silhouette. Find the
   // nearest occupied column there, without jumping through to a hidden layer.
-  function materialAt(x, y, z) {
+  function materialAt(x: number, y: number, z: number): number {
     const cx = round(x),
       cy = round(y)
     let k = cx + cy * W
@@ -180,7 +195,7 @@ export function createLockField() {
   // Full material displacement over one field update, in head-local metres.
   // The solver removes normal motion and distributes friction over substeps.
   // Never interpolate between different garments or opposite sides of a fold.
-  function motion(x, y, z, out, offset = 0) {
+  function motion(x: number, y: number, z: number, out: Float32Array | number[], offset = 0): false | 1 | 2 {
     out[offset] = out[offset + 1] = out[offset + 2] = 0
     const a = (x - ox) / cell,
       b = (y - oy) / cell,
@@ -227,10 +242,10 @@ export function createLockField() {
   // contribute their distance plus one cell per step. The first opposite
   // sign caps that direction at the interface (at least half a cell from
   // its neighbor), so cells farther along cannot affect this sample.
-  function depth(j, k) {
+  function depth(j: number, k: number): number {
     return fround(max(-10, min(10, max(near[j] - k, k - far[j]))))
   }
-  function alongY(i, j, k) {
+  function alongY(i: number, j: number, k: number): number {
     if (flags[i] & 1) return column[i]
     const d = depth(j, k),
       sign = d < 0 ? -1 : 1
@@ -246,7 +261,7 @@ export function createLockField() {
     column[i] = sign * best
     return column[i]
   }
-  function distance(i) {
+  function distance(i: number): number {
     if (flags[i] & 2) return raw[i]
     const k = floor(i / plane),
       j = i - k * plane,
@@ -266,7 +281,7 @@ export function createLockField() {
     raw[i] = sign * best
     return raw[i]
   }
-  function sample(i) {
+  function sample(i: number): void {
     if (flags[i] & 4) return
     const d =
       (distance(i) * 6 +
@@ -280,7 +295,7 @@ export function createLockField() {
     flags[i] |= 4
     data[i] = round(128 + (d * cell) / unit)
   }
-  function prepare(l, r) {
+  function prepare(l: number, r: number): void {
     sample(l)
     sample(l + 1)
     sample(l + W)
@@ -291,7 +306,7 @@ export function createLockField() {
     sample(r + W + 1)
     flags[l] |= 8
   }
-  function gap(x, y, z) {
+  function gap(x: number, y: number, z: number): number {
     if (y > 1.53) return 0.06
     const a = (x - ox) / cell,
       b = (y - oy) / cell,
@@ -313,7 +328,7 @@ export function createLockField() {
         128)
     )
   }
-  function project(p, i, margin = 0.006, h = 0.004) {
+  function project(p: Float32Array, i: number, margin = 0.006, h = 0.004): boolean {
     let moved = false
     for (let pass = 0; pass < 4; pass++) {
       const x = p[i],
@@ -341,7 +356,7 @@ export function createLockField() {
   // Each sweep can reach at most 10 cells and the filter and interpolation
   // each read one neighbor. Keep cached distances above/below changed rows,
   // including all voxels if the only movement is outside the field.
-  function invalidate() {
+  function invalidate(): boolean {
     let first = 0,
       last = plane - 1
     while (first < plane && near[first] === lastNear[first] && far[first] === lastFar[first]) first++
@@ -357,8 +372,9 @@ export function createLockField() {
   }
   // A fresh identity lets sleeping locks check for changed support.
   // Callers consume one field synchronously before advancing to the next.
-  const support = (target, offset) => packSupport(near, far, target, offset)
-  function update(surfaces, inverse) {
+  const support = (target?: Uint8Array<ArrayBuffer>, offset?: number): Uint8Array =>
+    packSupport(near, far, target, offset)
+  function update(surfaces: LockFieldSurface[], inverse?: {elements: ArrayLike<number>} | null): LockFieldSnapshot {
     near.fill(Infinity)
     far.fill(-Infinity)
     flow.fill(0)

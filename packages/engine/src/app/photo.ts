@@ -1,12 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {moods} from '../studio/rig-light.ts'
 import {solidBackdrop} from '../studio/stage.ts'
 import {preference} from './preferences.ts'
 import {Vector2} from 'three'
+import type {CaptureOptions, PhotoHost} from '../types/H1.ts'
 
 // Render at the camera aspect, including when the reference grid is using
 // the full canvas. The live buffer must survive a failed still as well.
-export function photo(ctx, max = Infinity, square = false, transparent = false, res = 0) {
+export function photo(ctx: PhotoHost, max = Infinity, square = false, transparent = false, res = 0): HTMLCanvasElement {
   const {renderer, cropGate} = ctx.stage
   if (!res && !(cropGate && ctx.dom?.references?.active)) return drawPhoto(ctx, max, square, transparent)
   const before = renderer.getSize(new Vector2()),
@@ -25,7 +25,7 @@ export function photo(ctx, max = Infinity, square = false, transparent = false, 
 }
 
 // Match the stage's elliptical CSS background when capturing transparent WebGL.
-function drawPhoto(ctx, max, square, transparent) {
+function drawPhoto(ctx: PhotoHost, max: number, square: boolean, transparent: boolean): HTMLCanvasElement {
   const {stage} = ctx
   stage.render({studioOnly: true})
   const image = stage.renderer.domElement,
@@ -35,7 +35,7 @@ function drawPhoto(ctx, max, square, transparent) {
   const out = document.createElement('canvas')
   out.width = square ? max : Math.round(w * scale)
   out.height = square ? max : Math.round(h * scale)
-  const g = out.getContext('2d')
+  const g = out.getContext('2d')!
   if (!transparent) paintBackground(ctx, g, out)
   if (square && (stage.cropGate || (ctx.isolatedHands && w < h))) {
     const fit = max / Math.max(w, h),
@@ -48,7 +48,7 @@ function drawPhoto(ctx, max, square, transparent) {
   } else g.drawImage(image, 0, 0, out.width, out.height)
   return out
 }
-function paintBackground(ctx, g, out) {
+function paintBackground(ctx: PhotoHost, g: CanvasRenderingContext2D, out: HTMLCanvasElement): void {
   const look = ctx.s.look,
     color = solidBackdrop(look)
   if (color) {
@@ -57,7 +57,7 @@ function paintBackground(ctx, g, out) {
     return
   }
   const bg = moods[look.light].bg
-  const [_, tx, ty] = bg.match(/at (\d+)% (\d+)%/)
+  const [_, tx, ty] = bg.match(/at (\d+)% (\d+)%/)!
   const cx = +tx * 0.01 * out.width,
     cy = +ty * 0.01 * out.height
   const rx = Math.SQRT2 * Math.max(cx, out.width - cx),
@@ -71,14 +71,17 @@ function paintBackground(ctx, g, out) {
   g.fillRect(0, 0, out.width, (out.height * rx) / ry)
   g.restore()
 }
-export function thumbnail(ctx) {
+export function thumbnail(ctx: PhotoHost): string {
   try {
     return photo(ctx, 240, true).toDataURL('image/jpeg', 0.88)
   } finally {
     if (ctx.dom?.references?.active) ctx.stage.render()
   }
 }
-export function capture(ctx, {size = preference('captureSize'), transparent = preference('transparentPNG')} = {}) {
+export function capture(
+  ctx: PhotoHost,
+  {size = preference('captureSize'), transparent = preference('transparentPNG')}: CaptureOptions = {},
+): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const {stage} = ctx,
       {renderer} = stage

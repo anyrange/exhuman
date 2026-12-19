@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B15)
 import {MathUtils, Vector3} from 'three'
 import {N} from '../curves.ts'
 import {scalpOrigin} from '../scalp-field.ts'
@@ -6,17 +5,29 @@ import {buildCards} from './cards.ts'
 import {portraitStrands} from './portrait-strands.ts'
 import {assembleGameGlb, lockPigment, png} from './game-glb.ts'
 import {gameRig} from './game-rig.ts'
+import type {StudioGroom} from '../../types/B14.ts'
+import type {
+  BuiltCards,
+  CardAtlas,
+  ExportFibers,
+  ExportHairLook,
+  GameManifestLevel,
+  LockBake,
+  LockPigmentSampler,
+  NormalizedGameClip,
+  PortraitStrandMesh,
+} from '../../types/B15.ts'
 
 const budget = 64000,
   size = 2048,
   detailSize = 128
 const {smoothstep, clamp} = MathUtils
-const byte = x => clamp(Math.round(x * 255), 0, 255)
+const byte = (x: number): number => clamp(Math.round(x * 255), 0, 255)
 
 // Roll the integrated extinction of the fitted strands into the color
 // texture. The pigment field follows the measured fibers through the
 // atlas, including where they fan out and cross.
-function strandMaps(atlas, groom) {
+function strandMaps(atlas: CardAtlas, groom: StudioGroom): Uint8Array[] {
   const {coverage, flow} = atlas
   const depth = 0.55 + 0.83 * (groom.coverage ?? 100) * 0.01
   // Limit the opacity of a single strip. Several layers still form
@@ -44,7 +55,7 @@ function strandMaps(atlas, groom) {
 
 // Detail strokes have a feathered edge and a wider highlight there.
 // U runs across the stroke, matching the tangent-space direction.
-function strandEdge() {
+function strandEdge(): Uint8Array[] {
   const data = new Uint8Array(detailSize ** 2 * 4),
     orientation = new Uint8Array(data.length)
   for (let i = 0; i < data.length; i += 4) {
@@ -60,10 +71,15 @@ function strandEdge() {
   return [png(detailSize, data, true), png(detailSize, orientation)]
 }
 
-function paintMesh(g, bake, look, {tint, pigment}) {
+function paintMesh(
+  g: BuiltCards | PortraitStrandMesh,
+  bake: LockBake,
+  look: ExportHairLook,
+  {tint, pigment}: LockPigmentSampler,
+) {
   const {frames} = bake.rig,
     {groom} = look
-  const detail = !!g.fiberIds,
+  const detail = !!(g as PortraitStrandMesh).fiberIds,
     n = g.lockIds.length
   const lightness = smoothstep(Math.max(tint.r, tint.g, tint.b), 0.04, 0.58)
   const {visibility, sheen} = bake.optics ?? {}
@@ -91,7 +107,7 @@ function paintMesh(g, bake, look, {tint, pigment}) {
     normal.normalize()
     strand.fromArray(frames.tangents, k)
     if (detail) {
-      v.fromArray(g.normals, i * 3)
+      v.fromArray((g as PortraitStrandMesh).normals, i * 3)
       if (normal.dot(v) < 0) v.negate()
       normal.lerp(v, 0.28).normalize()
     }
@@ -109,16 +125,18 @@ function paintMesh(g, bake, look, {tint, pigment}) {
     const crown = smoothstep(y, -0.085, 0.075)
     const face = smoothstep(z, -0.075, 0.055)
     const bounce = 0.925 + 0.15 * face + 0.155 * crown
-    const seed = detail ? Math.sin(189.73 * g.fiberIds[i]) : Math.sin(27.81 * id)
+    const seed = detail ? Math.sin(189.73 * (g as PortraitStrandMesh).fiberIds[i]) : Math.sin(27.81 * id)
     const variation = detail ? 1 + 0.19 * seed : 1 + 0.065 * seed
-    const color = pigment(id, t, frames.arcLengths[station], g.fiberIds?.[i]).multiplyScalar(
+    const color = pigment(id, t, frames.arcLengths[station], (g as PortraitStrandMesh).fiberIds?.[i]).multiplyScalar(
       Math.max(0.08, root) * tip * variation * (0.67 + 0.47 * light) * (detail ? 1 : 1.18) * bounce,
     )
     const boost = 1 + lightness * (0.26 + 0.55 * crown + 0.27 * face)
     colors[4 * i] = byte(1 - Math.max(0, 1 - color.r) ** boost)
     colors[4 * i + 1] = byte(1 - Math.max(0, 1 - color.g) ** boost)
     colors[4 * i + 2] = byte(1 - Math.max(0, 1 - color.b) ** boost)
-    colors[4 * i + 3] = detail ? byte(0.74 * Math.sqrt(g.weights[i])) : byte(1 - smoothstep(t, 0.9, 1))
+    colors[4 * i + 3] = detail
+      ? byte(0.74 * Math.sqrt((g as PortraitStrandMesh).weights[i]))
+      : byte(1 - smoothstep(t, 0.9, 1))
   }
   // Agree on the outward side of neighboring strips. Otherwise the
   // double-sided PBR normal can flip at the part or across an arch.
@@ -138,11 +156,11 @@ function paintMesh(g, bake, look, {tint, pigment}) {
     // A portable BLEND mesh has no per-pixel depth sorting. Render the
     // oblique and buried layers first, then exposed ribbons. Keep each
     // continuous ribbon together to avoid seams at individual triangles.
-    const order = []
-    for (const {indexStart, indexCount, first, columns} of g.cards) {
+    const order: {indexStart: number; indexCount: number; depth: number}[] = []
+    for (const {indexStart, indexCount, first, columns} of (g as BuiltCards).cards) {
       const row = 6 * (columns - 1)
       let rank = 0
-      const center = (offset, point) =>
+      const center = (offset: number, point: Vector3) =>
         point.fromArray(positions, offset).lerp(normal.fromArray(positions, offset + 3 * (columns - 1)), 0.5)
       for (let j = 0; j < indexCount; j += row) {
         const k = (first + (j / row) * columns) * 3,
@@ -172,7 +190,12 @@ function paintMesh(g, bake, look, {tint, pigment}) {
 
 // Standalone, head-local copy of the fitted groom. The cards carry
 // density and fine strokes break the silhouette. There is no volume mesh.
-export async function portraitGlb(bake, fibers, look, clip) {
+export async function portraitGlb(
+  bake: LockBake,
+  fibers: ExportFibers,
+  look: ExportHairLook,
+  clip: NormalizedGameClip,
+): Promise<{bytes: Uint8Array; level: GameManifestLevel}> {
   const cards = buildCards({...fibers, cut: look.groom.cut}, bake.clusters, bake.rig.frames, {
     size,
     vertexBudget: 34000,
@@ -186,7 +209,7 @@ export async function portraitGlb(bake, fibers, look, clip) {
     radius: 0.00015,
     guideWidths: look.groom.guideWidths,
   })
-  const meshes = detail.count ? [cards, detail] : [cards]
+  const meshes: (BuiltCards | PortraitStrandMesh)[] = detail.count ? [cards, detail] : [cards]
   const rig = gameRig(bake, clip, true, {portrait: true})
   const paint = lockPigment(bake, fibers, look)
   const gloss = (look.groom.gloss ?? 35) * 0.01

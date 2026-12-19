@@ -1,11 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B16)
 import * as T from 'three'
 import {N} from '../curves.ts'
 import {bindSections} from './section-bindings.ts'
 import {viewWeights, validExposure, blockSize, blocksPerFiber, fiberSeed} from './view-bins.ts'
+import type {StrandFibers} from '../../types/B14.ts'
+import type {LockBake} from '../../types/B15.ts'
+import type {
+  DetailSectionsResult,
+  LockContactProbe,
+  LockSectionLayout,
+  SectionSelectionHandle,
+} from '../../types/B16.ts'
 export {sectionLayout, packedTangent} from './section-bindings.ts'
 
-function floatTexture(width, height, rgba = false, data) {
+function floatTexture(width: number, height: number, rgba = false, data?: Float32Array): T.DataTexture {
   data ??= new Float32Array(width * height * (rgba ? 4 : 1))
   const texture = new T.DataTexture(data, width, height, rgba ? T.RGBAFormat : T.RedFormat, T.FloatType)
   texture.needsUpdate = true
@@ -23,7 +30,10 @@ export const fadeStart = 0.23,
 // the compact draw list then, and blend only seven combinations between
 // boundaries. A texture makes the new list available in this same render
 // even if Three already uploaded the geometry while traversing the scene.
-export function sectionSelection({exposure, fiberLocks, rig}, layout) {
+export function sectionSelection(
+  {exposure, fiberLocks, rig}: Pick<LockBake, 'exposure' | 'fiberLocks' | 'rig'>,
+  layout?: LockSectionLayout | null,
+): SectionSelectionHandle {
   if (!validExposure(exposure, fiberLocks.length)) throw Error('Invalid fitted exposure masks')
   const {masks} = exposure,
     locks = rig.parent.length,
@@ -31,8 +41,8 @@ export function sectionSelection({exposure, fiberLocks, rig}, layout) {
   const words = Math.ceil(sections / 32)
   const drawList = floatTexture(512, Math.ceil((layout?.capacity ?? sections) / 512))
   const represented = floatTexture(blocksPerFiber, locks)
-  const instances = drawList.image.data,
-    mass = represented.image.data
+  const instances = drawList.image.data as Float32Array,
+    mass = represented.image.data as Float32Array
   const histogram = new Uint32Array(mass.length * 8),
     counts = new Uint32Array(locks)
   for (const lock of fiberLocks) counts[lock]++
@@ -49,7 +59,7 @@ export function sectionSelection({exposure, fiberLocks, rig}, layout) {
     blocks = 0,
     refined = 0
 
-  function union(a, b, c, level, support) {
+  function union(a: number, b: number, c: number, level: number, support: boolean): void {
     count = fibers = blocks = refined = 0
     histogram.fill(0)
     let previous = -1
@@ -95,7 +105,7 @@ export function sectionSelection({exposure, fiberLocks, rig}, layout) {
     drawList.needsUpdate = true
   }
 
-  function select(x, y, z, level = 0, support = false) {
+  function select(x: number, y: number, z: number, level = 0, support = false): number {
     viewWeights(x, y, z, ids, weights)
     // Use the strongest contribution, not additive transparency. A section
     // visible in two neighboring samples must not appear twice as thick.
@@ -144,21 +154,26 @@ export function sectionSelection({exposure, fiberLocks, rig}, layout) {
   }
 }
 
-export function detailSections(bake, fibers, contact, wispStart) {
+export function detailSections(
+  bake: Pick<LockBake, 'exposure' | 'fiberLocks' | 'rig'> & {bindings?: LockBake['bindings']},
+  fibers: StrandFibers,
+  contact?: LockContactProbe | null,
+  wispStart?: number,
+): DetailSectionsResult {
   const {rig, fiberLocks} = bake,
     n = fiberLocks.length
   const {path, tipLengths, layout} = bake.bindings ?? bindSections(fibers, rig, fiberLocks, contact)
   const selection = sectionSelection(bake, layout)
   const texture = floatTexture(8 * N, Math.ceil(n / 8), true, path)
   const fiberInfo = floatTexture(256, Math.ceil(n / 256), true)
-  const info = fiberInfo.image.data
+  const info = fiberInfo.image.data as Float32Array
   for (let i = 0; i < n; i++) {
     info[i * 4] = fiberLocks[i]
-    info[i * 4 + 1] = fiberSeed(i + 9847) + (fibers.ids[i] >= wispStart ? 2 : 0)
+    info[i * 4 + 1] = fiberSeed(i + 9847) + (fibers.ids[i] >= wispStart! ? 2 : 0)
     info[i * 4 + 3] = tipLengths[i]
   }
   const geometry = new T.InstancedBufferGeometry(),
-    indices = []
+    indices: number[] = []
   for (let j = 1; j <= blockSize; j++) {
     const b = j * 2
     indices.push(b - 2, b - 1, b, b - 1, b + 1, b)
@@ -167,7 +182,7 @@ export function detailSections(bake, fibers, contact, wispStart) {
   geometry.setDrawRange(0, blockSize * 6)
   geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(2 * (blockSize + 1) * 3), 3))
   geometry.instanceCount = 0
-  function updateDye(weights) {
+  function updateDye(weights: Float32Array): void {
     for (let i = 0; i < n; i++) info[i * 4 + 2] = weights[fibers.ids[i]]
     fiberInfo.needsUpdate = true
   }
