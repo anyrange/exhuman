@@ -58,7 +58,16 @@ async function buildUi(ui: WebUi): Promise<void> {
     )
   }
   process.stderr.write('Building the web UI (first run only)…\n')
-  await vite.build({configFile: join(ui.root, ui.config), root: ui.root, logLevel: 'warn'})
+  // Vite keeps a NODE_ENV that is already set, and anything but "production" makes a development
+  // build, which includes the fake daemon and is refused by the web UI's build guard.
+  const nodeEnv = process.env.NODE_ENV
+  process.env.NODE_ENV = 'production'
+  try {
+    await vite.build({configFile: join(ui.root, ui.config), root: ui.root, logLevel: 'warn'})
+  } finally {
+    if (nodeEnv === undefined) delete process.env.NODE_ENV
+    else process.env.NODE_ENV = nodeEnv
+  }
 }
 
 function openBrowser(url: string): boolean {
