@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
 import * as beanie from './night/beanie.ts'
 import * as boots from './night/boots.ts'
 import * as buckles from './night/buckles.ts'

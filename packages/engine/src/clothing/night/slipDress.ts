@@ -1,8 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
 import {Vector3, CatmullRomCurve3, CanvasTexture, RepeatWrapping} from 'three'
 import {grid, mix, smooth, bell, settle, tape} from '../sand-finish.ts'
 import {bodyColliders} from '../cloth-contact.ts'
 import {waistHeight} from '../pattern-fit.ts'
+import type {MeshStandardMaterial} from 'three'
+import type {
+  ClothTree,
+  GridCell,
+  GridPanel,
+  NightBody,
+  NightBuilder,
+  NightCut,
+  NightFrame,
+  NightItem,
+} from '../../types/B17.ts'
+import type {CanvasDocumentLike} from '../../types/B18.ts'
+import type {DressFit, SettledNode} from '../../types/B19.ts'
+
+declare const document: CanvasDocumentLike | undefined
 
 const {abs, cos, sin, PI, sqrt} = Math
 // Let the inside of the thin shoulder binding sit closer than the main
@@ -25,7 +39,16 @@ export const regions = {
 }
 
 // The binding returns around the shoulder as a narrow, flattened cord.
-function strap(b, start, end, sign, mm, tree, arm, laceTop) {
+function strap(
+  b: NightBuilder,
+  start: Vector3,
+  end: Vector3,
+  sign: number,
+  mm: number,
+  tree: ClothTree,
+  arm: number,
+  laceTop: Vector3,
+): void {
   const points = [start]
   for (const [w, h, z] of [
     [0.627, 255, 89],
@@ -79,7 +102,7 @@ function strap(b, start, end, sign, mm, tree, arm, laceTop) {
       .lerp(frames[i + 1].n, 0.22)
       .normalize()
   }
-  const cord = grid(b, 'straps', 10, frames.length - 1, (u, v, i, j) => {
+  const cord = grid(b, 'straps', 10, frames.length - 1, (u: number, v: number, i: number, j: number) => {
     const {p, across, n} = frames[j]
     return p
       .clone()
@@ -115,7 +138,7 @@ const tucks = [
   [0.92, 0.85, 0.68, 0.58],
   [1.24, 1.11, 0.69, 0.44],
 ]
-function fallingFold(a, v) {
+function fallingFold(a: number, v: number): number {
   const billow = sin(v * PI)
   const drift =
     0.022 * billow * sin(7 * a + 3.4 * v + 0.9) + 0.012 * sin(13 * a - 5 * v) + 0.008 * sin(5 * a - 8 * v + 0.7)
@@ -163,12 +186,12 @@ function fallingFold(a, v) {
   )
 }
 // More courses at the two finished edges than on the floating panel.
-const course = v => v - (0.57 * sin(2 * PI * v)) / (2 * PI)
+const course = (v: number) => v - (0.57 * sin(2 * PI * v)) / (2 * PI)
 
 // Each column follows the same yarn from the binding to the edge.
 // Measuring across every row separately would shear the grain at the
 // neckline and at narrow folds where adjacent courses differ in length.
-function grain(b, panel, across) {
+function grain(b: NightBuilder, panel: Pick<GridCell, 'id'>[][], across: number): void {
   const row = panel[across]
   for (const line of panel)
     for (const [i, v] of line.entries()) {
@@ -187,10 +210,10 @@ const bandProfile = [
   [3.19, 1.68, 0.34],
   [3.66, -0.85, 0.85],
 ]
-function gatheredSeam(b, top, skirt) {
+function gatheredSeam(b: NightBuilder, top: GridPanel, skirt: GridPanel): void {
   const line = top[0]
   const profile = bandProfile
-  const band = grid(b, 'trim', line.length - 1, profile.length - 1, (u, v, i, j) => {
+  const band = grid(b, 'trim', line.length - 1, profile.length - 1, (u: number, v: number, i: number, j: number) => {
     const [y, z] = profile[j]
     const {p, normal} = line[i]
     const out = new Vector3(normal.x, 0, normal.z).normalize()
@@ -222,13 +245,13 @@ const returnProfile = [
   [12.43, 0.81, 0.01],
   [12.81, -0.4, 0.51],
 ]
-function hemReturn(b, skirt) {
-  const edge = skirt.at(-1)
+function hemReturn(b: NightBuilder, skirt: GridPanel): void {
+  const edge = skirt.at(-1)!
   const profile = returnProfile
-  const strip = grid(b, 'trim', edge.length - 1, profile.length - 1, (u, v, i, j) => {
+  const strip = grid(b, 'trim', edge.length - 1, profile.length - 1, (u: number, v: number, i: number, j: number) => {
     const [height, depth] = profile[j]
     const {p, normal} = edge[i]
-    const rise = skirt.at(-5)[i].p.clone().sub(p).normalize()
+    const rise = skirt.at(-5)![i].p.clone().sub(p).normalize()
     return p
       .clone()
       .addScaledVector(rise, height * 0.001)
@@ -247,17 +270,17 @@ function hemReturn(b, skirt) {
 
 // Work in millimetres relative to the wearer's waist. Both panels share
 // their gathered seam. The skirt then hangs free of the natural waist.
-export function cut(b, body, frame, item) {
-  const joint = (name, k) => frame.joints[body.jointNames.indexOf(name) * 3 + k]
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
+  const joint = (name: string, k: number) => frame.joints[body.jointNames.indexOf(name) * 3 + k]
   const mm = (joint('neck_01', 1) - b.waist) / 329
   const width = joint('thigh_l', 0) / (86.4 * mm)
-  const {ease, length} = item.regions.whole.fit
-  const tree = bodyColliders(body, frame)[0].tree
+  const {ease, length} = item.regions.whole.fit as unknown as DressFit
+  const tree = bodyColliders(body, frame)[0].tree as ClothTree
   const n = sectors,
     peak = 24,
     bustRows = 32
-  const point = (x, y, z) => new Vector3(x * mm, b.waist + y * mm, z * mm)
-  const top = grid(b, 'bodice', n, bustRows, (u, v, i) => {
+  const point = (x: number, y: number, z: number) => new Vector3(x * mm, b.waist + y * mm, z * mm)
+  const top = grid(b, 'bodice', n, bustRows, (u: number, v: number, i: number) => {
     // Carry each column diagonally along a gather, so the pinched parts
     // follow the yarn instead of walking across the mesh in little steps.
     const base = (u - 0.5) * 2 * PI
@@ -279,7 +302,7 @@ export function cut(b, body, frame, item) {
     const flat = front ? 2.55 + 1.25 * rise : 2.85
     const z = mix(mid, depth + ease * 0.28 * (front ? 1 : -1), sqrt(Math.max(0, 1 - abs(s) ** flat)))
     return point(s * span, h, z)
-  })
+  }) as unknown as GridPanel
   // Let the back neckline and the underarm binding hug the torso. Keep
   // the front free to bridge the hollow behind the centre of the V.
   top.fitWeight = (u, v) => smooth((v - 0.58) / 0.42) * smooth((abs(u - 0.5) - 0.212) / 0.08) * 0.82
@@ -298,7 +321,7 @@ export function cut(b, body, frame, item) {
     'skirt',
     n,
     58,
-    (u, t, i) => {
+    (u: number, t: number, i: number) => {
       const a = (u - 0.5) * 2 * PI,
         s = sin(a),
         c = cos(a),
@@ -327,7 +350,7 @@ export function cut(b, body, frame, item) {
       return new Vector3(x, h, z)
     },
     true,
-  )
+  ) as unknown as GridPanel
   skirt.fold = (u, v) => fallingFold(PI * 2 * (u - 0.5), course(v))
   settle(b, [top, skirt], tree, 0.0032)
   for (const panel of [skirt, top])
@@ -337,14 +360,14 @@ export function cut(b, body, frame, item) {
         // Narrow, angled tucks cross several mesh courses. The local horizon
         // alone can miss the trough between columns, so account for depth too.
         let shade = b.occlusion[v.id]
-        if (panel === top) shade = 0.36 * shade + 0.385 * smooth(-v.node.fold / 3.56)
+        if (panel === top) shade = 0.36 * shade + 0.385 * smooth(-(v.node as SettledNode).fold / 3.56)
         b.occlusion[v.id] = Math.min(1, shade * (1.57 + 1.14 * smooth(shade / 0.63)) + contact)
       }
   grain(b, top, 14)
   grain(b, skirt, 30)
   gatheredSeam(b, top, skirt)
   hemReturn(b, skirt)
-  const edge = top.at(-1)
+  const edge = top.at(-1)!
   const facing = edge.map(({p, normal}, i) => ({
     p: p.clone().lerp(top[bustRows - 1][i].p, 0.45),
     normal,
@@ -353,7 +376,7 @@ export function cut(b, body, frame, item) {
   for (const side of [-1, 1]) {
     const index = n / 2 + side * peak
     // The floral edge rises above the V and wraps around the side.
-    const lacePoint = (u, v) => {
+    const lacePoint = (u: number, v: number) => {
       const k = 44 * u,
         j = Math.floor(k)
       const l = edge[n / 2 + side * j],
@@ -383,7 +406,7 @@ export function cut(b, body, frame, item) {
         b.uv[2 * v.id + 1] = (j / 6) * 0.018
       }
     // A fine picot edging follows a smoothed path over the strap bend.
-    const rib = lace.at(-1)
+    const rib = lace.at(-1)!
     const rim = rib.map(({p}, i) => {
       const k = n / 2 + side * Math.round((i * 44) / 168)
       const local = (rib[i - 1] ?? rib[i]).p.clone().lerp((rib[i + 1] ?? rib[i]).p, 0.5)
@@ -434,15 +457,15 @@ const topStitch = /* glsl */ `
 `
 // Two embroidered scallop rows over a fine diamond net. Draw only the
 // yarn coverage so the dye, transparency and lighting remain editable.
-function laceFinish(material) {
-  const canvas = document.createElement('canvas')
+function laceFinish(material: MeshStandardMaterial): void {
+  const canvas = document!.createElement('canvas')
   canvas.width = 384
   canvas.height = 288
-  const g = canvas.getContext('2d')
+  const g = canvas.getContext('2d')!
   g.scale(16, 16)
   g.strokeStyle = 'white'
   g.lineCap = g.lineJoin = 'round'
-  const stitch = (width, path) => {
+  const stitch = (width: number, path: string) => {
     g.lineWidth = width
     g.stroke(new Path2D(path))
   }
@@ -512,9 +535,9 @@ function laceFinish(material) {
   }
 }
 
-export function finish(material, region) {
+export function finish(material: MeshStandardMaterial, region: string): void {
   if (region === 'lace' && typeof document !== 'undefined') return laceFinish(material)
-  if (regions[region]?.fabric !== 'jersey') return
+  if (regions[region as keyof typeof regions]?.fabric !== 'jersey') return
   const compile = material.onBeforeCompile
   const cloth = crepeSurface + (region === 'trim' ? topStitch : '')
   material.customProgramCacheKey = () => (region === 'trim' ? 'slip-trim-v9' : 'slip-crepe-v8')
@@ -545,13 +568,13 @@ export function finish(material, region) {
 }
 
 // Reuse the two displacement buffers over a sequence of poses.
-const poseBuffers = new WeakMap()
+const poseBuffers = new WeakMap<Float32Array, {deltas: Float32Array; scratch: Float32Array}>()
 const facingAt = Float32Array.from({length: sectors + 1}, (_, i) => (1 - cos((2 * PI * i) / sectors)) * 0.5)
 
 // The hanging courses span both thighs. Smooth only their deformation
 // around the body so a step cannot pull the centre fold toward just one
 // leg. The same weights move the rolled hem.
-export function pose(cut, ref, frame, body, p) {
+export function pose(cut: NightCut, ref: NightFrame, frame: NightFrame, body: NightBody, p: Float32Array): void {
   const rest = cut.positions,
     waist = waistHeight(ref)
   const first = cut.regions.indexOf('skirt'),
@@ -559,7 +582,7 @@ export function pose(cut, ref, frame, body, p) {
   const columns = sectors + 1,
     hem = trim + bandProfile.length * columns
   const j = frame.joints
-  const joint = name => 3 * body.jointNames.indexOf(name)
+  const joint = (name: string) => 3 * body.jointNames.indexOf(name)
   const hip = joint('pelvis'),
     l = joint('thigh_l'),
     r = joint('thigh_r')
@@ -571,7 +594,7 @@ export function pose(cut, ref, frame, body, p) {
     uz = z / span
   // When both knees bend forward, carry the front over both thighs and
   // let the rear hang from the seat instead of following either knee.
-  const knee = (k, h) => ((j[k + 2] - j[h + 2]) * ux - (j[k] - j[h]) * uz) / scale
+  const knee = (k: number, h: number) => ((j[k + 2] - j[h + 2]) * ux - (j[k] - j[h]) * uz) / scale
   const kl = joint('calf_l'),
     kr = joint('calf_r')
   const flex = smooth((Math.min(knee(kl, l), knee(kr, r)) - 0.09) / 0.21)
@@ -581,7 +604,7 @@ export function pose(cut, ref, frame, body, p) {
   const extraLength = smooth(((waist - rest[center + 1]) / scale - 0.39) / 0.18)
   const spanCount = 18
   const arms = [-1, 1].map(sign => {
-    const part = name => joint(name + (sign > 0 ? '_l' : '_r'))
+    const part = (name: string) => joint(name + (sign > 0 ? '_l' : '_r'))
     const hand = part('hand'),
       tip = part('middle_03'),
       elbow = part('lowerarm')
@@ -595,7 +618,7 @@ export function pose(cut, ref, frame, body, p) {
   })
   // Work in the wearer's heading, so turning as a whole doesn't change
   // the drape. Two box filters give a triangular falloff around each ring.
-  const heading = (k, t) =>
+  const heading = (k: number, t: number) =>
     t === 0 ? ux * rest[k] - uz * rest[k + 2] : t === 1 ? rest[k + 1] : uz * rest[k] + ux * rest[k + 2]
   const h = ref.joints
   const headingHip = [ux * h[hip] - uz * h[hip + 2], h[hip + 1], uz * h[hip] + ux * h[hip + 2]]
@@ -604,11 +627,11 @@ export function pose(cut, ref, frame, body, p) {
       deltas: new Float32Array((trim - first) * 3),
       scratch: new Float32Array(sectors),
     })
-  const {deltas, scratch} = poseBuffers.get(rest)
+  const {deltas, scratch} = poseBuffers.get(rest)!
   for (let row = first; row < trim; row += columns) {
     for (let t = 0; t < 3; t++) {
       const offset = (row - first) * 3 + t
-      const at = i => {
+      const at = (i: number) => {
         const k = (row + i) * 3
         return p[k + t] - heading(k, t)
       }
@@ -626,9 +649,9 @@ export function pose(cut, ref, frame, body, p) {
       }
     }
   }
-  const release = row => {
+  const release = (row: number) => {
     const high = trim - columns
-    const offset = u => 3 * (Math.max(first, Math.min(high, Math.min(row, high) + columns * u)) - first)
+    const offset = (u: number) => 3 * (Math.max(first, Math.min(high, Math.min(row, high) + columns * u)) - first)
     const mid = offset(0),
       m1 = offset(-1),
       p1 = offset(1),
