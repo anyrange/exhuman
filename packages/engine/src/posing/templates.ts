@@ -1,6 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import reference from './asian.pose.json' with {type: 'json'}
 import kawaii from './kawaii.pose.json' with {type: 'json'}
+import type {PoseTemplate} from '../types/B04.ts'
 
 // All entries use the rig's local XYZ axes in degrees. Mirrored limb
 // frames accept the same local angles on both sides. User offsets are
@@ -13,7 +13,7 @@ fitted.shortLabel = 'Fitted T'
 fitted.bilateral.thigh[1] += 1.55
 fitted.bilateral.calf[1] -= 2.95
 fitted.bilateral.foot[1] += 1.4
-const sitting = {
+const sitting: PoseTemplate = {
   label: 'Sitting',
   base: 'relaxed',
   joints: {
@@ -51,10 +51,10 @@ const sitting = {
   },
 }
 export const templates = {asianReference: reference, asianFitted: fitted, kawaii, sitting}
-export function templateFor(id) {
-  return Object.hasOwn(templates, id) ? templates[id] : null
+export function templateFor(id: string): PoseTemplate | null {
+  return Object.hasOwn(templates, id) ? templates[id as keyof typeof templates] : null
 }
-export function templateRotations({posture = {}, bilateral = {}, joints = {}}) {
+export function templateRotations({posture = {}, bilateral = {}, joints = {}}: PoseTemplate): Record<string, number[]> {
   const rotations = {...posture}
   for (const [bone, angles] of Object.entries(bilateral)) {
     rotations[bone + '_l'] = angles

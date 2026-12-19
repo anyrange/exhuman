@@ -292,7 +292,6 @@ export function createIdentity(
       evaluate: (targets = state?.targets ?? {}, id = 'a', opts = {}) => b.evaluate(targets, id, {...initial, ...opts}),
     }
 
-  // @ts-expect-error posing/index.ts (B04) is untyped: its inferred createPoser returns a narrower frame
   const pose = stanceSolver(b, createPoser({...b, ...skin, poseSkin: null}, rig.corrections))
   // b.evaluate already handles rest sculpting. Build only the posing helpers.
   const digits = {angles: digitAngles, finish: createFolds(b)}

@@ -1,35 +1,39 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 // Joint deltas in degrees about the fitted local axes. X runs down a limb,
 // Y controls abduction and Z bends the elbow and knee in the DNA frames.
 import {templates, templateRotations} from './templates.ts'
 const rad = Math.PI / 180
 export const poseIds = ['a', 't', 'relaxed', 'stride', 'squat', 'contrapposto', 'reach', ...Object.keys(templates)]
 import {prepareLegs} from './legs.ts'
-export function configure(data) {
+import type {Vec3} from '../types/geometry.ts'
+import type {RestShape} from '../types/frame.ts'
+import type {CompiledTemplate, PoseBody, PoseOptions} from '../types/B04.ts'
+export function configure(
+  data: Pick<PoseBody, 'jointNames' | 'anchor'>,
+): (d: Float64Array, id: string, options: PoseOptions, rest: RestShape) => void {
   const names = data.jointNames,
     legs = prepareLegs(data)
   const indices = Object.fromEntries(names.map((k, i) => [k, 9 * i]))
-  const compiled = new Map()
+  const compiled = new Map<string, CompiledTemplate>()
   for (const [id, template] of Object.entries(templates)) {
-    const rotations = Object.entries(templateRotations(template)).map(([name, xyz]) => {
+    const rotations = Object.entries(templateRotations(template)).map(([name, xyz]): [number, number[]] => {
       if (indices[name] === undefined || xyz.length !== 3 || !xyz.every(Number.isFinite))
         throw Error('Invalid pose channel ' + name)
       return [indices[name] + 3, xyz.map(v => v * rad)]
     })
     compiled.set(id, {base: template.base, rotations})
   }
-  return function angles(d, id, options, rest) {
+  return function angles(d: Float64Array, id: string, options: PoseOptions, rest: RestShape): void {
     const template = compiled.get(id),
       pose = template?.base ?? id
     d.fill(0)
     const scale = rad
-    function set(name, x = 0, y = 0, z = 0) {
+    function set(name: string, x = 0, y = 0, z = 0): void {
       const k = indices[name] + 3
       d[k] = x * scale
       d[k + 1] = y * scale
       d[k + 2] = z * scale
     }
-    function torso(yaw, roll, pitch) {
+    function torso(yaw: number, roll: number, pitch: number): void {
       for (let i = 1; i <= 4; i++) {
         set(
           'spine_0' + i,
@@ -58,7 +62,7 @@ export function configure(data) {
     }
     for (const s of [1, -1]) {
       const side = s === 1 ? '_l' : '_r'
-      const arm = (clav, upper, elbow, hand = [0, 0, 0]) => {
+      const arm = (clav: Vec3, upper: Vec3, elbow: number, hand: Vec3 = [0, 0, 0]) => {
         set('clavicle' + side, ...clav)
         set('upperarm' + side, ...upper)
         set('lowerarm' + side, 0, 0, elbow)
@@ -97,7 +101,7 @@ export function configure(data) {
           ['ring', [18, 25, 5]],
           ['middle', [15, 20, 4]],
           ['index', [10, 15, 3]],
-        ]) {
+        ] as [string, number[]][]) {
           for (let i = 0; i < 3; i++) set(name + '_0' + (i + 1) + side, 0, 0, bends[i] * finger)
         }
       }
@@ -121,7 +125,7 @@ export function configure(data) {
     for (const [name, a] of Object.entries(options.angles ?? {})) {
       if (indices[name] === undefined) continue
       const k = indices[name] + 3
-      for (let i = 0; i < 3; i++) d[k + i] += (a[i] ?? 0) * rad
+      for (let i = 0; i < 3; i++) d[k + i] += ((a as number[])[i] ?? 0) * rad
     }
   }
 }

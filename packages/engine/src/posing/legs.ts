@@ -1,47 +1,50 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 // Solve the two load-bearing chains against a common horizontal plane. The
 // fitted model determines segment lengths, foot clearance and pelvic height.
 import {Vector3, Quaternion, Matrix4, Euler} from 'three'
+import type {RestShape} from '../types/frame.ts'
+import type {PoseBody, PosedArrays, SeatedFeet} from '../types/B04.ts'
 
 const rad = Math.PI / 180
 const axisY = new Vector3(0, 1, 0),
   axisX = new Vector3(1, 0, 0)
-function rot(axis, degrees) {
+function rot(axis: Vector3, degrees: number): Quaternion {
   return new Quaternion().setFromAxisAngle(axis, degrees * rad)
 }
-function frame(x, y) {
+function frame(x: Vector3, y: Vector3): Quaternion {
   const z = new Vector3().crossVectors(x, y).normalize()
   return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, new Vector3().crossVectors(z, x), z))
 }
 
-export function prepareLegs(data) {
+export function prepareLegs(
+  data: Pick<PoseBody, 'jointNames' | 'anchor'>,
+): (rest: RestShape, d: Float64Array, id: string, feet?: SeatedFeet) => void {
   const joint = Object.fromEntries(data.jointNames.map((name, i) => [name, i]))
-  const soles = [[], []]
+  const soles: number[][] = [[], []]
   for (let k = 0; k < data.anchor.length; k += 3) {
     const x = data.anchor[k],
       y = data.anchor[k + 1]
     if (y < 0.143 && Math.abs(x) > 0.035) soles[+(x < 0)].push(k)
   }
-  const at = (array, i) => new Vector3().fromArray(array, i * 3)
-  const bind = (array, i) => new Quaternion().fromArray(array, i * 4).normalize()
+  const at = (array: ArrayLike<number>, i: number) => new Vector3().fromArray(array, i * 3)
+  const bind = (array: ArrayLike<number>, i: number) => new Quaternion().fromArray(array, i * 4).normalize()
   const euler = new Euler(0, 0, 0, 'ZYX')
-  return function support(rest, d, id, feet) {
+  return function support(rest: RestShape, d: Float64Array, id: string, feet?: SeatedFeet): void {
     const seated = id === 'sitting'
     if (!seated && id !== 'contrapposto' && id !== 'stride' && id !== 'squat') return
     const j = rest.joints,
       r = rest.rotations
-    const rotation = i =>
+    const rotation = (i: number) =>
       new Quaternion().setFromEuler(euler.fromArray([d[9 * i + 3], d[9 * i + 4], d[9 * i + 5], 'ZYX']))
     const pelvis = at(j, joint.pelvis)
     const pelvic = bind(r, joint.pelvis).multiply(rotation(joint.pelvis)).multiply(bind(r, joint.pelvis).conjugate())
-    const store = (i, parent, motion) => {
+    const store = (i: number, parent: Quaternion, motion: Quaternion) => {
       const q = bind(r, i).conjugate().multiply(parent.clone().conjugate()).multiply(motion).multiply(bind(r, i))
       euler.setFromQuaternion(q, 'ZYX')
       d[9 * i + 3] = euler.x
       d[9 * i + 4] = euler.y
       d[9 * i + 5] = euler.z
     }
-    const chain = s => {
+    const chain = (s: number) => {
       const suffix = s > 0 ? '_l' : '_r'
       const thigh = joint['thigh' + suffix],
         calf = joint['calf' + suffix]
@@ -98,7 +101,7 @@ export function prepareLegs(data) {
         low -= scale * ((target?.[24] ?? 0) * 0.001 + 0.001)
         low -= target?.correction ?? 0
       }
-      const solve = shift => {
+      const solve = (shift: number) => {
         const span = new Vector3(dx, -low - shift - hip.y, dz)
         const distance = span.length()
         const along = (l * l + distance * distance - m * m) / (2 * distance)
@@ -110,7 +113,7 @@ export function prepareLegs(data) {
           .multiplyScalar(along / distance)
           .addScaledVector(forward, h)
         const lower = span.clone().sub(upper)
-        function motion(i, from, to, direction) {
+        function motion(i: number, from: Vector3, to: Vector3, direction: Vector3): Quaternion {
           const flex = new Vector3(0, -s, 0).applyQuaternion(bind(r, i))
           const source = frame(to.clone().sub(from).normalize(), flex)
           const target = frame(direction.normalize(), new Vector3().crossVectors(normal, direction))
@@ -137,21 +140,23 @@ export function prepareLegs(data) {
 // Euler interpolation between two valid stances can momentarily lift one
 // foot. Shorten the opposite leg to level the soles without translating an
 // individual bone or changing the planted ankle's orientation.
-export function prepareFootLock(data) {
+export function prepareFootLock(
+  data: Pick<PoseBody, 'jointNames' | 'anchor'>,
+): (rest: RestShape, result: PosedArrays, d: Float64Array) => boolean {
   const joint = Object.fromEntries(data.jointNames.map((name, i) => [name, i]))
-  const soles = [[], []]
+  const soles: number[][] = [[], []]
   for (let k = 0; k < data.anchor.length; k += 3) {
     if (data.anchor[k + 1] < 0.13) soles[+(data.anchor[k] < 0)].push(k + 1)
   }
-  const vec = (j, i) => new Vector3().fromArray(j, 3 * i)
-  const quat = (r, i) => new Quaternion().fromArray(r, 4 * i).normalize()
+  const vec = (j: ArrayLike<number>, i: number) => new Vector3().fromArray(j, 3 * i)
+  const quat = (r: ArrayLike<number>, i: number) => new Quaternion().fromArray(r, 4 * i).normalize()
   const euler = new Euler(0, 0, 0, 'ZYX')
-  function low(ids, p) {
+  function low(ids: number[], p: ArrayLike<number>): number {
     let y = Infinity
     for (const i of ids) y = Math.min(y, p[i])
     return y
   }
-  return function lock(rest, result, d) {
+  return function lock(rest: RestShape, result: PosedArrays, d: Float64Array): boolean {
     const {positions: p, joints: j, rotations: r} = result
     const gap = low(soles[0], p) - low(soles[1], p)
     if (Math.abs(gap) < 0.0002) return false
@@ -173,10 +178,11 @@ export function prepareFootLock(data) {
     const pole = upper.clone().addScaledVector(norm, -norm.dot(upper)).normalize()
     const upper2 = norm.multiplyScalar(x).addScaledVector(pole, h)
     const lower2 = next.sub(upper2)
-    const align = (v, w, i) => new Quaternion().setFromUnitVectors(v.normalize(), w.normalize()).multiply(quat(r, i))
+    const align = (v: Vector3, w: Vector3, i: number) =>
+      new Quaternion().setFromUnitVectors(v.normalize(), w.normalize()).multiply(quat(r, i))
     const worldA = align(upper, upper2, hip),
       worldB = align(lower, lower2, knee)
-    const local = (i, parent, u, v) => {
+    const local = (i: number, parent: number, u: Quaternion, v: Quaternion) => {
       const q = quat(rest.rotations, i).conjugate().multiply(quat(rest.rotations, parent))
       q.multiply(u.clone().conjugate()).multiply(v)
       euler.setFromQuaternion(q, 'ZYX')

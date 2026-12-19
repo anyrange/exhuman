@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 // Fitted world-space FK with all the sparse skin weights intact.
 import {Matrix4, Quaternion, Vector3} from 'three'
 import {skinForShape} from './skin.ts'
@@ -7,9 +6,15 @@ import {configure, poseIds} from './poses.ts'
 import {createCorrectives} from './correctives.ts'
 import {prepareFootLock} from './legs.ts'
 import {createClearance} from './clearance.ts'
+import type {PoseResult, RestShape} from '../types/frame.ts'
+import type {PosedCorrections} from '../types/B03.ts'
+import type {PoseBody, PoseOptions} from '../types/B04.ts'
 export {poseIds}
 
-export function createPoser(data, corrections) {
+export function createPoser(
+  data: PoseBody,
+  corrections?: PosedCorrections,
+): (rest: RestShape, poseId?: string, options?: PoseOptions) => PoseResult {
   const {jointNames, parents} = data
   const updateSkin = skinForShape(data)
   const count = jointNames.length
@@ -19,9 +24,9 @@ export function createPoser(data, corrections) {
     rotations: new Float32Array(count * 4),
     poseEuler: new Float64Array(count * 3),
     skin: null,
-  }
+  } as unknown as PoseResult
   const {positions, joints, rotations} = result
-  const make = f => Array.from({length: count}, f)
+  const make = <T>(f: () => T): T[] => Array.from({length: count}, f)
   const q = make(() => new Quaternion()),
     world = make(() => new Quaternion())
   const bind = make(() => new Quaternion()),
@@ -39,8 +44,8 @@ export function createPoser(data, corrections) {
   const clearance = createClearance(data),
     control = d.slice(),
     lock = prepareFootLock(data)
-  let local
-  function forward(rest) {
+  let local: Float64Array | undefined
+  function forward(rest: RestShape): void {
     for (let i = 0; i < count; i++) {
       origin[i].fromArray(rest.joints, 3 * i)
       bind[i].fromArray(rest.rotations, 4 * i).normalize()
@@ -59,9 +64,9 @@ export function createPoser(data, corrections) {
       s.set(1 + d[k + 6], 1 + d[k + 7], 1 + d[k + 8])
       r.multiply(q[i])
       if (result.localTRS) {
-        t.toArray(local, 10 * i)
-        r.toArray(local, 10 * i + 3)
-        s.toArray(local, 10 * i + 7)
+        t.toArray(local!, 10 * i)
+        r.toArray(local!, 10 * i + 3)
+        s.toArray(local!, 10 * i + 7)
       }
       mat[i].compose(t, r, s)
       world[i].copy(r)
@@ -87,7 +92,7 @@ export function createPoser(data, corrections) {
       }
     }
   }
-  function deform(rest) {
+  function deform(rest: RestShape): void {
     const {offsets, jointIds, weights} = result.skin
     const a = rest.positions
     for (let i = 0, k = 0; k < a.length; i++, k += 3) {
@@ -109,7 +114,7 @@ export function createPoser(data, corrections) {
       positions[k + 2] = w
     }
   }
-  return function pose(rest, poseId = 'a', options = {}) {
+  return function pose(rest: RestShape, poseId = 'a', options: PoseOptions = {}): PoseResult {
     if (!poseIds.includes(poseId)) throw new RangeError('Unknown body pose ' + poseId)
     // Corrective joints have nonuniform scale. Decomposing a child world
     // matrix loses shear inherited from an ancestor, so expose exact local
@@ -132,9 +137,11 @@ export function createPoser(data, corrections) {
       // Fit the preset first. Automatic foot locks and arm clearance must
       // not counteract a manual reach, or shift the opposite support leg.
       const supports = poseId === 'stride' || poseId === 'squat' || poseId === 'contrapposto'
-      const manual = []
+      const manual: [number, number][] = []
       if (active && !options.channels) {
-        for (const [id, value] of Object.entries(options.manualAngles ?? options.angles ?? {})) {
+        for (const [id, value] of Object.entries(
+          (options.manualAngles ?? options.angles ?? {}) as Record<string, number[]>,
+        )) {
           if (!/^(upperarm|lowerarm|hand)_[lr]$/.test(id) && !(supports && /^(thigh|calf|foot)_[lr]$/.test(id)))
             continue
           const i = jointNames.indexOf(id)
@@ -172,7 +179,7 @@ export function createPoser(data, corrections) {
     let floor = Infinity
     for (let i = 1; i < positions.length; i += 3) floor = Math.min(floor, positions[i])
     if (floor) {
-      if (result.localTRS) local[1] -= floor
+      if (result.localTRS) local![1] -= floor
       for (let i = 1; i < positions.length; i += 3) positions[i] -= floor
       for (let i = 1; i < joints.length; i += 3) joints[i] -= floor
     }

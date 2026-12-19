@@ -1,20 +1,21 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 // Fast, pose-dependent soft tissue contact for the fixed DNA topology.
 // All patch coordinates use the canonical material domain. Joint motion,
 // local compression and the collision plane come from the current fit.
 import {smooth, topology} from '../math/mesh.ts'
+import type {Topology} from '../types/geometry.ts'
+import type {Clearance, ClearanceFlex, ClearanceFold, ClearanceGap, ClearanceSample, PoseBody} from '../types/B04.ts'
 
-const band = (x, a, b, c, d) => smooth(a, b, x) * smooth(d, c, x)
-export function createClearance(data) {
+const band = (x: number, a: number, b: number, c: number, d: number): number => smooth(a, b, x) * smooth(d, c, x)
+export function createClearance(data: Pick<PoseBody, 'anchor' | 'triangles' | 'jointNames' | 'topology'>): Clearance {
   const a = data.anchor
-  const {offsets, neighbors} = data.topology ?? topology(a.length / 3, data.triangles)
+  const {offsets, neighbors}: Topology = data.topology ?? topology(a.length / 3, data.triangles)
   const joint = Object.fromEntries(data.jointNames.map((k, i) => [k, i]))
-  const arms = [[], []],
-    sides = [[], []],
-    fold = [[], []],
-    flex = [],
-    bend = [],
-    inner = []
+  const arms: number[][] = [[], []],
+    sides: number[][] = [[], []],
+    fold: ClearanceFold[][] = [[], []],
+    flex: ClearanceFlex[] = [],
+    bend: ClearanceSample[] = [],
+    inner: ClearanceGap[] = []
   const seg = ['_l', '_r'].map(tag => ({
     arm: joint['upperarm' + tag],
     thigh: joint['thigh' + tag],
@@ -73,7 +74,7 @@ export function createClearance(data) {
     }
   }
   const landmarks = [1, -1].map(s => {
-    function closest(x, y, z) {
+    function closest(x: number, y: number, z: number): number {
       let d = Infinity,
         k = 0
       for (let i = 0; i < a.length; i += 3) {
@@ -93,7 +94,7 @@ export function createClearance(data) {
     ]
   })
   const grid = new Float32Array(64 * 64)
-  function placeArms(p, joints, angles) {
+  function placeArms(p: Float32Array, joints: Float32Array, angles: Float64Array): boolean {
     // Project the side wall into a sagittal height field. Small extra
     // abduction clears the hand and elbow on broader builds.
     let dirty = false
@@ -104,7 +105,7 @@ export function createClearance(data) {
       if (angles[a] < 0.07) continue
       const y0 = joints[3 * arm + 1],
         z0 = joints[3 * arm + 2]
-      const key = i => Math.floor((p[i + 1] - y0) * 60 + 56) * 64 + Math.floor((p[i + 2] - z0) * 60 + 32)
+      const key = (i: number) => Math.floor((p[i + 1] - y0) * 60 + 56) * 64 + Math.floor((p[i + 2] - z0) * 60 + 32)
       grid.fill(-1)
       for (const i of sides[h]) {
         const k = key(i)
@@ -135,7 +136,7 @@ export function createClearance(data) {
     weights = new Float32Array(ids.length),
     source = new Float32Array(a.length)
   let count = 0
-  function add(i, w) {
+  function add(i: number, w: number): void {
     if (w <= 0) return
     ids[count] = i
     weights[count] = w
@@ -143,7 +144,7 @@ export function createClearance(data) {
   }
   // Screened Laplacian on the narrow fold only. Alternating sweep order
   // avoids a directional bias from the mesh's vertex numbering.
-  function relax(p, passes) {
+  function relax(p: Float32Array, passes: number): void {
     for (let k = 0; k < count; k++) {
       const i = ids[k]
       source[i] = p[i]
@@ -174,7 +175,7 @@ export function createClearance(data) {
       }
     }
   }
-  function relief(p, palette, angles) {
+  function relief(p: Float32Array, palette: Float64Array, angles: Float64Array): void {
     count = 0
     const b = 12 * joint.spine_04
     for (let h = 0; h < 2; h++) {
@@ -182,7 +183,7 @@ export function createClearance(data) {
       const u = palette[b] * s,
         v = palette[b + 4] * s,
         w = palette[b + 8] * s
-      const project = i => p[i] * u + p[i + 1] * v + p[i + 2] * w
+      const project = (i: number) => p[i] * u + p[i + 1] * v + p[i + 2] * w
       // The fold follows the local frame of the upper spine. Two opposing
       // landmark pairs define its center line at the apex and lower border.
       const [c, d, e, f] = landmarks[h]

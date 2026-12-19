@@ -1,10 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {Quaternion, Vector3} from 'three'
+import type {JointTranslations} from '../types/state.ts'
+import type {PoseRig, TranslatablePose} from '../types/B04.ts'
 
 // Hand-placed offsets are metres in the parent's rotating frame. Apply after
 // automatic grounding and foot locks so those solvers can't undo a move.
 // Translation is additive in linear skinning, including for nested edits.
-export function translatePose(data, pose, moves, scale = 1) {
+export function translatePose(data: PoseRig, pose: TranslatablePose, moves: JointTranslations, scale = 1): void {
   const {parents, jointNames} = data
   const {positions, joints, rotations, skin, skinMatrices} = pose
   const delta = new Float64Array(joints.length),

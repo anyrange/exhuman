@@ -1,13 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B04)
 import {Euler, Quaternion, Vector3} from 'three'
+import type {EulerTuple} from 'three'
+import type {Vec3} from '../types/geometry.ts'
+import type {EditorState} from '../types/state-link.ts'
+import type {JointAngles} from '../types/state.ts'
+import type {IkChannel, IkContext, IkLeg, IkLink, IkSolve, IkStateSolve, IkView} from '../types/B04.ts'
 
 const deg = 180 / Math.PI
 const identity = new Quaternion()
 const unitZ = new Vector3(0, 0, 1)
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
-const wrap = x => x - 360 * Math.round(x / 360)
-const swing = (a, b) => new Quaternion().setFromUnitVectors(a.clone().normalize(), b.clone().normalize())
-const chains = []
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
+const wrap = (x: number) => x - 360 * Math.round(x / 360)
+const swing = (a: Vector3, b: Vector3) =>
+  new Quaternion().setFromUnitVectors(a.clone().normalize(), b.clone().normalize())
+const chains: string[][] = []
 for (const side of ['l', 'r']) {
   for (const names of [
     ['thigh', 'calf', 'foot'],
@@ -21,23 +26,26 @@ for (const side of ['l', 'r']) {
     chains.push(names.map(k => side + '_' + k))
 }
 
-export const freeMove = id => ['root', 'pelvis', 'c_root'].includes(id)
-const opposite = side => (side === 'l' ? 'r' : 'l')
-export const pairedJoint = id =>
+export const freeMove = (id: string): boolean => ['root', 'pelvis', 'c_root'].includes(id)
+const opposite = (side: string) => (side === 'l' ? 'r' : 'l')
+export const pairedJoint = (id: string): string =>
   id.replace(/_([lr])$/, (_, side) => '_' + opposite(side)).replace(/^([lr])_/, (_, side) => opposite(side) + '_')
-const reflect = v => v.clone().setX(-v.x)
+const reflect = (v: Vector3) => v.clone().setX(-v.x)
 
 // Reflect a change in the actual rotating joint frame. Quaternion rotation
 // axes are axial vectors, so reflection across X negates Y and Z.
-export function mirrorRotation(ctx, id, values) {
+export function mirrorRotation(ctx: IkContext, id: string, values: number[]): void {
   const other = pairedJoint(id),
     i = ctx.body.jointNames.indexOf(id),
     j = ctx.body.jointNames.indexOf(other)
   if (other === id || j < 0) return
-  const base = ctx.s.angles[id] || [0, 0, 0],
+  const base = (ctx.s.angles[id] as Vec3) || [0, 0, 0],
     m = ctx.model
-  const from = new Euler().fromArray([...m.poseEuler.slice(3 * i, 3 * i + 3), 'ZYX'])
-  const to = new Euler().fromArray([...values.map((v, k) => m.poseEuler[3 * i + k] + (v - base[k]) / deg), 'ZYX'])
+  const from = new Euler().fromArray([...m.poseEuler.slice(3 * i, 3 * i + 3), 'ZYX'] as unknown as EulerTuple)
+  const to = new Euler().fromArray([
+    ...values.map((v, k) => m.poseEuler[3 * i + k] + (v - base[k]) / deg),
+    'ZYX',
+  ] as unknown as EulerTuple)
   const world = new Quaternion().fromArray(m.rotations, 4 * i).normalize()
   const motion = world
     .clone()
@@ -52,24 +60,24 @@ export function mirrorRotation(ctx, id, values) {
 // Snapshot the actual posed frame once per gesture. Both engines use
 // parent * bind * ZYX. Cancel the incoming parent swing before storing
 // each new world rotation as an offset from the preset.
-function channel(ctx, i) {
+function channel(ctx: IkContext, i: number): IkChannel {
   const {body, model: m, s} = ctx,
     id = body.jointNames[i]
   const world = new Quaternion().fromArray(m.rotations, 4 * i).normalize()
-  const initial = new Euler().fromArray([...m.poseEuler.slice(3 * i, 3 * i + 3), 'ZYX'])
+  const initial = new Euler().fromArray([...m.poseEuler.slice(3 * i, 3 * i + 3), 'ZYX'] as unknown as EulerTuple)
   const local = new Quaternion().setFromEuler(initial).multiply(world.clone().invert())
-  const base = s.angles[id] || [0, 0, 0]
+  const base = (s.angles[id] as Vec3) || [0, 0, 0]
   const preset = base.map((x, k) => m.poseEuler[3 * i + k] * deg - x)
-  function write(angles, motion, parent = identity) {
+  function write(angles: JointAngles, motion: Quaternion, parent = identity): void {
     const q = local.clone().multiply(parent.clone().invert()).multiply(motion).multiply(world)
     const {x, y, z} = new Euler().setFromQuaternion(q, 'ZYX')
     // Equivalent Euler branches can be 180 degrees apart near a gimbal.
-    const offset = xyz => xyz.map((v, k) => wrap(v * deg - preset[k]))
+    const offset = (xyz: number[]) => xyz.map((v, k) => wrap(v * deg - preset[k]))
     const a = offset([x, y, z]),
       b = offset([x + Math.PI, Math.PI - y, z + Math.PI])
-    const cost = v => v.reduce((n, x, k) => n + wrap(x - base[k]) ** 2, 0)
+    const cost = (v: number[]) => v.reduce((n, x, k) => n + wrap(x - base[k]) ** 2, 0)
     const result = cost(a) <= cost(b) ? a : b
-    if (result.some(v => Math.abs(v) > 1e-6)) angles[id] = result
+    if (result.some(v => Math.abs(v) > 1e-6)) angles[id] = result as Vec3
     else delete angles[id]
   }
   return {world, write}
@@ -77,7 +85,7 @@ function channel(ctx, i) {
 
 // A gesture may lift both feet. Preserve the initial height while still
 // allowing the floor to support a foot that would otherwise sink.
-function groundHeight({body, model, s}) {
+function groundHeight({body, model, s}: IkContext): number {
   const root = body.jointNames[0]
   return model.joints[1] - model.restJoints[1] - (s.translations[root]?.[1] ?? 0)
 }
@@ -85,9 +93,14 @@ function groundHeight({body, model, s}) {
 // Roll around the displayed segment, which need not coincide with a
 // local Euler axis (and can span hidden helper joints). Capture both
 // sides independently so an asymmetric pose keeps its own bend.
-export function boneTwist(ctx, start, end, mirror = ctx.poseMirror) {
+export function boneTwist(
+  ctx: IkContext,
+  start: string,
+  end: string,
+  mirror = ctx.poseMirror,
+): ((state: EditorState, amount: number) => void) | undefined {
   const {body, model, s} = ctx
-  function roll(a, b) {
+  function roll(a: string, b: string): ((angles: JointAngles, amount: number) => void) | undefined {
     const i = body.jointNames.indexOf(a),
       j = body.jointNames.indexOf(b)
     if (i < 0 || j < 0) return
@@ -95,7 +108,8 @@ export function boneTwist(ctx, start, end, mirror = ctx.poseMirror) {
     if (axis.lengthSq() < 1e-12) return
     axis.normalize()
     const joint = channel(ctx, i)
-    return (angles, amount) => joint.write(angles, new Quaternion().setFromAxisAngle(axis, amount / deg))
+    return (angles: JointAngles, amount: number) =>
+      joint.write(angles, new Quaternion().setFromAxisAngle(axis, amount / deg))
   }
   const apply = roll(start, end)
   if (!apply) return
@@ -105,7 +119,7 @@ export function boneTwist(ctx, start, end, mirror = ctx.poseMirror) {
   const ground = s.poseGround,
     height = groundHeight(ctx)
   const supports = /^(pelvis|root|(thigh|calf|foot)_[lr]|[lr]_(upleg|lowleg|foot))$/.test(start)
-  return (state, amount) => {
+  return (state: EditorState, amount: number) => {
     state.angles = {...initial}
     if (supports && ground == null && !s.keepRootHeight) {
       if (amount) state.poseGround = height
@@ -119,10 +133,10 @@ export function boneTwist(ctx, start, end, mirror = ctx.poseMirror) {
 
 // A plane through the selected point cuts the reach sphere in a circle.
 // Clamp on that circle so reaching a limit never pushes into camera depth.
-function reach(start, delta, normal, min, max) {
+function reach(start: Vector3, delta: Vector3, normal: Vector3 | null | undefined, min: number, max: number): Vector3 {
   const depth = normal ? normal.clone().multiplyScalar(start.dot(normal)) : new Vector3()
   const v = start.clone().add(delta).sub(depth)
-  const radius = d => Math.sqrt(Math.max(0, d * d - depth.lengthSq()))
+  const radius = (d: number) => Math.sqrt(Math.max(0, d * d - depth.lengthSq()))
   const r = clamp(v.length(), radius(min), radius(max))
   if (v.lengthSq() < 1e-14) v.copy(start).sub(depth)
   return v.setLength(r).add(depth)
@@ -131,7 +145,15 @@ function reach(start, delta, normal, min, max) {
 // A joint at the end of one rigid link can move anywhere on a sphere.
 // Aim through the pointer instead of normalizing a point on the original
 // depth plane. The latter turns an upward drag on a straight leg into zero.
-function aim(link, delta, normal, pole, hinge, eye, leg) {
+function aim(
+  link: Vector3,
+  delta: Vector3,
+  normal: Vector3 | null | undefined,
+  pole: Vector3,
+  hinge: Vector3,
+  eye: Vector3 | undefined,
+  leg: boolean,
+): Vector3 {
   const length = link.length()
   const flat = reach(link, delta, normal, length, length)
   const inward = -delta.dot(link) / length
@@ -174,7 +196,13 @@ function aim(link, delta, normal, pole, hinge, eye, leg) {
   return flat.lerp(hit, mix).setLength(length)
 }
 
-function limb(ctx, names, id, normal, view) {
+function limb(
+  ctx: IkContext,
+  names: string[],
+  id: string,
+  normal: Vector3 | null | undefined,
+  view?: IkView | null,
+): IkSolve {
   const ids = names.map(k => ctx.body.jointNames.indexOf(k))
   const [hip, knee, ankle] = ids.map(i => channel(ctx, i))
   const [a, b, c] = ids.map(i => new Vector3().fromArray(ctx.model.joints, 3 * i))
@@ -190,12 +218,12 @@ function limb(ctx, names, id, normal, view) {
   const maxBend = Math.max(148 / deg, upper.angleTo(lower))
   const minReach = Math.sqrt(u * u + l * l + 2 * u * l * Math.cos(maxBend))
   const middle = id === names[1]
-  return (angles, delta, parent = identity) => {
-    let top, bottom
+  return (angles: JointAngles, delta: Vector3, parent = identity) => {
+    let top: Quaternion, bottom: Quaternion
     if (middle) {
       // Reference cells keep their calibrated plane. In the main view
       // allow depth to change, including a lift on the vertical arrow.
-      const steer = d =>
+      const steer = (d: Vector3) =>
         view?.fixed || (!normal && Math.abs(d.y) < 1e-9)
           ? reach(upper, d, normal, u, u)
           : aim(upper, d, normal, pole, hinge, view?.eye, leg)
@@ -218,7 +246,7 @@ function limb(ctx, names, id, normal, view) {
       // Carry the hand/foot with the selected joint. A little trailing
       // motion gives the hinge a bend without pinning the end in space.
       const goal = lower.clone().addScaledVector(upper.clone().sub(target), 0.2)
-      const angle = v => Math.atan2(v.dot(axis.clone().cross(target)), v.dot(target))
+      const angle = (v: Vector3) => Math.atan2(v.dot(axis.clone().cross(target)), v.dot(target))
       const initial = angle(rest)
       const bend = clamp(angle(goal), -maxBend, Math.max(0, initial))
       bottom = new Quaternion().setFromAxisAngle(axis, bend - initial).multiply(top)
@@ -255,10 +283,15 @@ function limb(ctx, names, id, normal, view) {
 
 // Hip sockets share a rigid pelvis. A paired drag shifts it and bends both
 // legs against their foot targets. A single drag pivots about the far socket.
-function hipDrag(ctx, id, normal, paired) {
+function hipDrag(
+  ctx: IkContext,
+  id: string,
+  normal: Vector3 | null | undefined,
+  paired: boolean | undefined,
+): IkStateSolve {
   const {body, model, s} = ctx
-  const index = k => body.jointNames.indexOf(k)
-  const point = i => new Vector3().fromArray(model.joints, i * 3)
+  const index = (k: string) => body.jointNames.indexOf(k)
+  const point = (i: number) => new Vector3().fromArray(model.joints, i * 3)
   const other = pairedJoint(id),
     p = body.parents[index(id)],
     root = body.jointNames[p]
@@ -275,16 +308,16 @@ function hipDrag(ctx, id, normal, paired) {
     across = point(index(id)).sub(fixed)
   const pelvis = channel(ctx, p),
     far = channel(ctx, index(other))
-  const legs = [id, other].map(name => {
-    const chain = chains.find(([start]) => start === name)
+  const legs = [id, other].map((name): IkLeg => {
+    const chain = chains.find(([start]) => start === name)!
     const [a, b, c] = chain.map(k => point(index(k)))
     const length = a.distanceTo(b) + b.distanceTo(c)
     return {solve: limb(ctx, chain, chain[2], null), span: c.sub(a), length}
   })
   const angles = {...s.angles},
     moves = {...s.translations}
-  const shift = new Vector3(...(moves[root] || [0, 0, 0]))
-  return (state, delta) => {
+  const shift = new Vector3(...((moves[root] || [0, 0, 0]) as Vec3))
+  return (state: EditorState, delta: Vector3) => {
     state.angles = {...angles}
     state.translations = {...moves}
     let move = delta.clone()
@@ -311,7 +344,7 @@ function hipDrag(ctx, id, normal, paired) {
       const rotation = swing(across, axis)
       const angle = rotation.angleTo(identity)
       if (angle > 35 / deg) rotation.slerp(identity, 1 - 35 / deg / angle)
-      const offset = v => v.clone().applyQuaternion(rotation).sub(v)
+      const offset = (v: Vector3) => v.clone().applyQuaternion(rotation).sub(v)
       move = offset(pivot.clone().sub(fixed))
       pelvis.write(state.angles, rotation)
       far.write(state.angles, identity, rotation)
@@ -321,17 +354,17 @@ function hipDrag(ctx, id, normal, paired) {
     // supplies the vertical part of the pivot translation.
     move.y = 0
     const local = move.applyQuaternion(inverse).add(shift)
-    if (local.lengthSq() > 1e-14) state.translations[root] = local.toArray().map(n => clamp(n, -4, 4))
+    if (local.lengthSq() > 1e-14) state.translations[root] = local.toArray().map(n => clamp(n, -4, 4)) as Vec3
   }
 }
 
 // Share a chest or head drag across nearby vertebrae. Stop above the
 // pelvis and cap each bend, even when the pointer crosses the chain.
 const vertebra = /^(spine_0[1-5]|neck_0[12]|c_spine[0-3]|c_neck)$/
-function torso(ctx, index) {
+function torso(ctx: IkContext, index: number): IkSolve | undefined {
   const {jointNames, parents} = ctx.body,
-    links = []
-  const point = i => new Vector3().fromArray(ctx.model.joints, 3 * i)
+    links: IkLink[] = []
+  const point = (i: number) => new Vector3().fromArray(ctx.model.joints, 3 * i)
   for (let i = index; links.length < 4 && vertebra.test(jointNames[parents[i]]); i = parents[i]) {
     const p = parents[i]
     links.unshift({
@@ -342,7 +375,7 @@ function torso(ctx, index) {
   }
   if (!links.length) return
   const span = links.reduce((v, {bone}) => v.add(bone), new Vector3())
-  return (angles, delta) => {
+  return (angles: JointAngles, delta: Vector3) => {
     const goal = span.clone().add(delta)
     let step = swing(span, goal).slerp(identity, 1 - 1 / links.length)
     // Small forward-kinematics iterations distribute the remaining swing
@@ -369,7 +402,12 @@ function torso(ctx, index) {
   }
 }
 
-function solveFor(ctx, id, normal, view) {
+function solveFor(
+  ctx: IkContext,
+  id: string,
+  normal: Vector3 | null | undefined,
+  view?: IkView | null,
+): IkSolve | undefined {
   const chain = chains.find(([, mid, end]) => id === mid || id === end)
   if (chain) return limb(ctx, chain, id, normal, view)
   // Other connected joints steer their parent instead of detaching the
@@ -384,7 +422,7 @@ function solveFor(ctx, id, normal, view) {
   const parent = channel(ctx, p)
   const link = new Vector3().fromArray(ctx.model.joints, 3 * i).sub(new Vector3().fromArray(ctx.model.joints, 3 * p))
   const length = link.length()
-  return (angles, delta) => {
+  return (angles: JointAngles, delta: Vector3) => {
     if (length <= 1e-6) return
     const motion = swing(link, reach(link, delta, normal, length, length))
     const limit = (freeMove(ctx.body.jointNames[p]) ? 12 : 45) / deg
@@ -394,11 +432,18 @@ function solveFor(ctx, id, normal, view) {
   }
 }
 
-export function poseDrag(ctx, id, normal, view) {
+export function poseDrag(
+  ctx: IkContext,
+  id: string,
+  normal: Vector3 | null | undefined,
+  view?: IkView | null,
+): IkStateSolve | undefined {
   const hip = /^(thigh_[lr]|[lr]_upleg)$/.test(id)
   const paired = view?.mirror ?? ctx.poseMirror
   if (freeMove(id)) return
-  const solve = hip ? hipDrag(ctx, id, normal, paired) : solveFor(ctx, id, normal, view)
+  const solve = (hip ? hipDrag(ctx, id, normal, paired) : solveFor(ctx, id, normal, view)) as
+    | (IkStateSolve & IkSolve)
+    | undefined
   if (!solve) return
   const other = pairedJoint(id)
   const mirror =
@@ -411,7 +456,7 @@ export function poseDrag(ctx, id, normal, view) {
   const ground = ctx.s.poseGround
   const lift = /^((calf|foot)_[lr]|[lr]_(lowleg|foot))$/.test(id) && !ctx.s.keepRootHeight
   const height = groundHeight(ctx)
-  return (s, delta) => {
+  return (s: EditorState, delta: Vector3) => {
     if (ground == null) delete s.poseGround
     else s.poseGround = ground
     if (hip) {
