@@ -1,18 +1,21 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {HEAD, LEFT, RIGHT, LIDS} from '../head/archive.ts'
 import {headFrame} from '../head/projection.ts'
 import {previewAttachments} from '../head/weld.ts'
+import type {SparseSkin} from '../types/geometry.ts'
+import type {EpicFrame} from '../types/frame.ts'
+import type {WeldedRest} from '../types/B06.ts'
+import type {FacePlay, FacePlayerBody, HeadPart} from '../types/B12.ts'
 
 // Clip playback and eye motion use the same fitted skin and attachment
 // transforms. A standalone Face Studio fit already lives in its rest frame.
-export function facePlayer(b, m, settings, bodyMoves = false) {
+export function facePlayer(b: FacePlayerBody, m: EpicFrame, settings: unknown, bodyMoves = false): FacePlay | null {
   const head = b.head,
     base = m.head
   if (!head || !base || !head.previewPose) return null
   const deform = head.previewPose(settings)
-  const first = deform(base.raw),
+  const first = deform(base.raw as Float32Array),
     vertices = first.slice()
-  const offsets = [
+  const offsets: [HeadPart, number][] = [
     ['anchor', 0],
     ['teeth', HEAD],
     ['eyeLeft', LEFT],
@@ -31,13 +34,13 @@ export function facePlayer(b, m, settings, bodyMoves = false) {
   const rest = m.rest ?? m
   const transform = rest.headProjection || headFrame(m.restPositions).multiply(headFrame(b.anchor).invert()).elements
   const palette = !bodyMoves && m.skinMatrices
-  const {offsets: starts, jointIds, weights} = m.skin ?? {}
+  const {offsets: starts, jointIds, weights} = (m.skin ?? {}) as SparseSkin
   const posed = source.slice()
   const detached = rest.attachmentTransform
   // A still A-pose may be grounded without a skin palette. Its vertical
   // translation is outside the reference attachment frame too.
   const unposed = detached && !bodyMoves ? new Float32Array(HEAD * 3) : posed
-  return function apply(raw) {
+  return function apply(raw: Float32Array) {
     const frame = frames[(index ^= 1)]
     frame.raw = raw
     deform(raw, vertices)
@@ -80,7 +83,7 @@ export function facePlayer(b, m, settings, bodyMoves = false) {
         posed[j + 2] = source[j + 2] + c
       }
     }
-    if (detached) previewAttachments(rest, frame, unposed, first, vertices)
+    if (detached) previewAttachments(rest as WeldedRest, frame, unposed, first, vertices)
     return {positions: posed, head: frame}
   }
 }

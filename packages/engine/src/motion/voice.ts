@@ -1,12 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
+import type {VoiceItem} from '../types/B12.ts'
 // One content-addressed attachment contains the UHV1 solve and the original
 // audio bytes. Channel names keep the clip independent of the current face.
 export const voiceRate = 16000,
   voiceFps = 50,
   maxVoiceSeconds = 600,
   maxVoiceBytes = 64 * 1024 * 1024
-export const voiceSlot = key => /^voice_[0-9a-f]{64}$/.test(key)
-export function checkVoice(slot, item) {
+export const voiceSlot = (key: string): boolean => /^voice_[0-9a-f]{64}$/.test(key)
+export function checkVoice(slot: string, item: VoiceItem): void {
   if (
     slot !== 'voice_' + item.id ||
     typeof item.name !== 'string' ||
@@ -23,7 +23,7 @@ export function checkVoice(slot, item) {
   )
     throw Error('Invalid voice recording.')
 }
-export function waveform(samples) {
+export function waveform(samples: ArrayLike<number>): number[] {
   const peaks = new Array(96).fill(0)
   let top = 0
   for (let i = 0; i < samples.length; i++) {
@@ -34,8 +34,8 @@ export function waveform(samples) {
   if (!Number.isFinite(top) || top === 0) throw Error('The recording is silent. Choose a file with speech.')
   return peaks.map(v => Math.round(100 * Math.sqrt(v / top)))
 }
-export function readVoice(bytes, names, meta = null) {
-  const check = ok => {
+export function readVoice(bytes: Uint8Array, names: string[], meta: Pick<VoiceItem, 'duration'> | null = null) {
+  const check = (ok: unknown): void => {
     if (!ok) throw Error('The voice bake is incomplete or incompatible. Import the recording again.')
   }
   check(bytes.length >= 16)
@@ -57,7 +57,7 @@ export function readVoice(bytes, names, meta = null) {
   check(
     meta ? length === meta.duration && bytes.length > end && bytes.length - end <= maxVoiceBytes : bytes.length === end,
   )
-  const channels = JSON.parse(new TextDecoder().decode(bytes.subarray(16, start)))
+  const channels: string[] = JSON.parse(new TextDecoder().decode(bytes.subarray(16, start)))
   check(Array.isArray(channels) && channels.length === width && new Set(channels).size === width)
   const ids = channels.map(k => names.indexOf(k))
   check(ids.every(i => i >= 0 && i < 263))
@@ -69,7 +69,7 @@ export function readVoice(bytes, names, meta = null) {
     audioBytes: bytes.subarray(end),
     sampler() {
       const raw = new Float32Array(263)
-      return t => {
+      return (t: number) => {
         const pos = Math.max(0, Math.min(frames - 1, t * voiceFps)),
           i = Math.floor(pos),
           f = pos - i
