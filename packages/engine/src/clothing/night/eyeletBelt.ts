@@ -247,7 +247,7 @@ function tail(
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const waist = cargoWaist(b, body, frame),
     {mm} = waist
-  const fit = item.regions.whole.fit as unknown as EyeletBeltFit
+  const fit = item.regions.whole.fit as EyeletBeltFit
   const shift = (50 - fit.height) * 0.38,
     lift = fit.offset - 3
   const arc = spaced(u => waist(u * PI * 2, shift, 6))

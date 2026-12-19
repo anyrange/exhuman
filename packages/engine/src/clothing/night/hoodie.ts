@@ -46,7 +46,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
   const joint = (name: string) => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)
   const mm = (joint('neck_01').y - b.waist) / 329
   const crown = shoulderHeight(body, frame, b.waist, mm) + 21
-  const {whole, sleeves, hood, cord, pocket} = item.regions as unknown as HoodieRegions
+  const {whole, sleeves, hood, cord, pocket} = item.regions as HoodieRegions
   const ease = whole.fit.ease * 0.68
   const length = (whole.fit.length - 100) * 2.3
   // NeDO indexes these four blocks of body, welt, sleeve and cuff.

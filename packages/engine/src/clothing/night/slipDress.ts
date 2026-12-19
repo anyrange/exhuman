@@ -274,7 +274,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
   const joint = (name: string, k: number) => frame.joints[body.jointNames.indexOf(name) * 3 + k]
   const mm = (joint('neck_01', 1) - b.waist) / 329
   const width = joint('thigh_l', 0) / (86.4 * mm)
-  const {ease, length} = item.regions.whole.fit as unknown as DressFit
+  const {ease, length} = item.regions.whole.fit as DressFit
   const tree = bodyColliders(body, frame)[0].tree as ClothTree
   const n = sectors,
     peak = 24,

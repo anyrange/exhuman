@@ -85,7 +85,7 @@ function shape(t: number): number[] {
 }
 
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
-  const {whole, cuff, crown} = item.regions as unknown as BeanieRegions
+  const {whole, cuff, crown} = item.regions as BeanieRegions
   const {world, rx, rz} = cranium(body, frame)
   const angle = ((29 + whole.fit.tilt) * PI) / 180,
     up = cos(angle),

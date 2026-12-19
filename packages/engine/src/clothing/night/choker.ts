@@ -24,7 +24,7 @@ export const regions = {
 // including at the central join, so the openings survive in silhouette.
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const {ring} = neckline(body, frame)
-  const fit = item.regions.whole.fit as unknown as ChokerFit
+  const fit = item.regions.whole.fit as ChokerFit
   const r = fit.thickness * 0.0005
   const span = 0.00225 + 0.38 * (r - 0.00075)
   const level = (a: number) => 0.013 + (fit.height - 50) * 0.00023 - 0.01 * Math.cos(a)

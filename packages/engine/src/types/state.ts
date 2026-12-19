@@ -620,6 +620,13 @@ export interface GarmentDamage {
  */
 export type GarmentFit = Record<string, number | boolean>
 /**
+ * A garment's `regions` read with the fit keys its design uses, region by region
+ * (`{whole: {ease: number}}` gives `whole.fit.ease: number`). A design narrows `item.regions` to it.
+ */
+export type FitRegions<F extends {[region: string]: {[key: string]: number}}> = {
+  [R in keyof F]: GarmentRegion & {fit: F[R]}
+}
+/**
  * Shader settings (clothing/shader-settings.ts normalizeMaterial): `shader`, `color`, `opacity`,
  * roughness/metalness and map URIs (`data:image/…` in the runtime state, `@map:<n>` in the archive).
  */

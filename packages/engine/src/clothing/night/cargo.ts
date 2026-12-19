@@ -37,7 +37,7 @@ export {finish} from './cargo-denim.ts'
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const waist = cargoWaist(b, body, frame),
     {rise} = waist
-  const {ease, length} = item.regions.whole.fit as unknown as CargoFit
+  const {ease, length} = item.regions.whole.fit as CargoFit
   const {point, hem} = waist.legs(max(-8, min(36, ease)), min(108, max(62, length)))
   for (const sign of [-1, 1]) {
     const P = (u: number, h: number, w = 0): Vector3 => point(sign, u, h, w)

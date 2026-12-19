@@ -4,6 +4,7 @@
 import type {Camera, Object3D, Vector3, WebGLProgramParametersWithUniforms, WebGLRenderer} from 'three'
 import type {NightBuilder, NightCut} from './B17.ts'
 import type {NumericArray} from './geometry.ts'
+import type {FitRegions} from './state.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Shared B18 shader and curve helpers
@@ -30,13 +31,13 @@ export interface SpacedCurve {
 // Eyelet belt (`eyeletBelt.ts`) and hip chain (`hipChain.ts`)
 
 /** Fit parameters of `eyeletBelt.ts` (`whole`). */
-export interface EyeletBeltFit {
+export type EyeletBeltFit = {
   height: number
   offset: number
 }
 
 /** Fit parameters of `hipChain.ts` (`whole`). */
-export interface HipChainFit {
+export type HipChainFit = {
   offset: number
   height: number
 }
@@ -54,7 +55,7 @@ export interface HipContour {
 export type GlassesPreviewPart = 'whole' | 'lenses'
 
 /** Fit parameters of `glasses.ts` (`whole`). */
-export interface GlassesFit {
+export type GlassesFit = {
   scale: number
   height: number
   offset: number
@@ -74,7 +75,7 @@ export interface GlassesPass {
 // High-top sneakers (`highTops.ts`)
 
 /** Fit parameters of `highTops.ts` (`whole`). */
-export interface HighTopFit {
+export type HighTopFit = {
   ease: number
   height: number
 }
@@ -94,21 +95,21 @@ export interface HighTopPattern extends NightCut {
 // Hoodie (`hoodie.ts`) and crew knit (`knitCrew.ts`)
 
 /** Fit regions of `hoodie.ts`. */
-export interface HoodieRegions {
-  whole: {fit: {ease: number; length: number}}
-  sleeves: {fit: {ease: number; length: number}}
-  hood: {fit: {height: number}}
-  cord: {fit: {length: number}}
-  pocket: {fit: {scale: number}}
-}
+export type HoodieRegions = FitRegions<{
+  whole: {ease: number; length: number}
+  sleeves: {ease: number; length: number}
+  hood: {height: number}
+  cord: {length: number}
+  pocket: {scale: number}
+}>
 
 /** Fit parameters of `knitCrew.ts` (`whole` and `sleeves`). */
-export interface KnitCrewWholeFit {
+export type KnitCrewWholeFit = {
   ease: number
   height: number
 }
 
-export interface KnitCrewSleeveFit {
+export type KnitCrewSleeveFit = {
   length: number
   ease: number
 }
@@ -127,14 +128,14 @@ export interface JointPoint {
 // Lace-tie top (`laceTie.ts`, `laceTie-flower.ts`) and long tee (`longTee.ts`)
 
 /** Fit regions of `laceTie.ts`. */
-export interface LaceTieRegions {
-  whole: {fit: {ease: number; length: number}}
-  cuffs: {fit: {length: number}}
-  ties: {fit: {length: number}}
-}
+export type LaceTieRegions = FitRegions<{
+  whole: {ease: number; length: number}
+  cuffs: {length: number}
+  ties: {length: number}
+}>
 
 /** Fit parameters of `longTee.ts` (`whole` and `sleeves`). */
-export interface LongTeeFit {
+export type LongTeeFit = {
   length: number
   ease: number
 }

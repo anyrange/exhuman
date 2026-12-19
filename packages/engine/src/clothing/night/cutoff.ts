@@ -60,7 +60,7 @@ function torn(b: NightBuilder, sign: number): NightGridBuilder {
   }
 }
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
-  const {whole, waistband, fringe} = item.regions as unknown as CutoffRegions,
+  const {whole, waistband, fringe} = item.regions as CutoffRegions,
     panels: CutoffPanel[] = []
   const hip = body.jointNames.indexOf('thigh_l') * 3
   const mm = (b.waist - frame.joints[hip + 1]) / 186,

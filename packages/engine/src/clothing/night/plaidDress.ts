@@ -180,7 +180,7 @@ function grain(b: NightBuilder, id: number, x: number, y: number, angle = 0): vo
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const at = (name: string) => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)
   const mm = (at('neck_01').y - b.waist) / 329
-  const {ease, length} = item.regions.whole.fit as unknown as DressFit
+  const {ease, length} = item.regions.whole.fit as DressFit
   const extra = Math.max(-3, Math.min(32, ease * 0.62))
   const drop = Math.max(0.73, Math.min(1.55, length / 100))
   const width = at('thigh_l').x / mm / 86.4

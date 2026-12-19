@@ -42,7 +42,7 @@ export function finish(material: MeshStandardMaterial & DefinedMaterial): void {
 // the wearer put the same chain over a crew neck or on bare skin.
 export function necklace(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): NecklaceChain {
   const {neck, ring, tree} = neckline(body, frame)
-  const {length, offset} = item.regions.whole.fit as unknown as NecklaceFit
+  const {length, offset} = item.regions.whole.fit as NecklaceFit
   const unit = (neck.y - b.waist) / 329
   // The lock necklace spans the loose printed tee at offset 40. Finer
   // chains follow the body and bridge the smaller seam of the fitted tee.

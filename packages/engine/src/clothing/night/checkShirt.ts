@@ -203,7 +203,7 @@ function armpit(u: number, v: number, front: boolean, sign: number): number {
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const joint = (name: string) => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)
   const mm = (joint('neck_01').y - b.waist) / 329
-  const {whole, sleeves} = item.regions as unknown as CheckShirtRegions
+  const {whole, sleeves} = item.regions as CheckShirtRegions
   const extra = whole.fit.ease * 0.36,
     drop = 2.4 * (whole.fit.length - 100)
   const crown = shoulderHeight(body, frame, b.waist, mm) + 0.4

@@ -55,7 +55,7 @@ function cord(b: NightBuilder, path: Vector3[], radius: number, segments: number
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const joint = (key: string) => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(key) * 3)
   const mm = (joint('neck_01').y - b.waist) / 329
-  const {whole, cuffs, ties} = item.regions as unknown as LaceTieRegions
+  const {whole, cuffs, ties} = item.regions as LaceTieRegions
   const ease = min(16, max(-6, whole.fit.ease)) * 0.62
   const length = min(1.6, max(0.35, whole.fit.length / 100))
   const crown = shoulderHeight(body, frame, b.waist, mm) + 4

@@ -3,12 +3,13 @@
 // Types only. Nothing here names a DOM-only type or imports types/context.ts or types/stage.ts.
 import type {Vector3} from 'three'
 import type {NightBody, NightFrame, GridPanel} from './B17.ts'
+import type {FitRegions} from './state.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Pendant chains (`pendant-chain.ts`, `pendant.ts`, `lockChain.ts`)
 
 /** Fit parameters of a necklace's `whole` region (`pendant-chain.ts` `necklace`). */
-export interface NecklaceFit {
+export type NecklaceFit = {
   length: number
   offset: number
 }
@@ -42,20 +43,20 @@ export interface PendantCharm {
 // Skirts, dresses and the tour tee
 
 /** Fit regions of `plaidMini.ts`. */
-export interface PlaidMiniRegions {
-  whole: {fit: {length: number; ease: number}}
-  pleats: {fit: {roundness: number}}
-  waistband: {fit: {height: number}}
-}
+export type PlaidMiniRegions = FitRegions<{
+  whole: {length: number; ease: number}
+  pleats: {roundness: number}
+  waistband: {height: number}
+}>
 
 /** Fit regions of `tourTee.ts`. */
-export interface TourTeeRegions {
-  whole: {fit: {ease: number; length: number}}
-  sleeves: {fit: {length: number}}
-}
+export type TourTeeRegions = FitRegions<{
+  whole: {ease: number; length: number}
+  sleeves: {length: number}
+}>
 
 /** Fit parameters of the `whole` region of `plaidDress.ts` and `slipDress.ts`. */
-export interface DressFit {
+export type DressFit = {
   ease: number
   length: number
 }

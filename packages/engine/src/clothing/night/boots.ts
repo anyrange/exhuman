@@ -120,7 +120,7 @@ function sizing(body: NightBody, frame: NightFrame, sign: number) {
 // per style and fit its two halves independently on each body refit.
 const patterns = new Map<string, BootPattern>()
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
-  const {height, ease} = item.regions.whole.fit as unknown as BootFit
+  const {height, ease} = item.regions.whole.fit as BootFit
   const cached = patterns.get(item.type)
   if (!cached || cached.height !== height || cached.ease !== ease) {
     const local = jacketBuilder({}) as NightBuilder
@@ -150,7 +150,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
 function boot(b: NightBuilder, item: NightItem): void {
   const short = item.type === 'buckles',
     tall = item.type === 'strider'
-  const {height, ease} = item.regions.whole.fit as unknown as BootFit
+  const {height, ease} = item.regions.whole.fit as BootFit
   const top = (short ? 168 : tall ? 244 : 210) + (height - 50) * 0.38
   const slack = max(-2, min(13, ease * 0.4))
   function grid(

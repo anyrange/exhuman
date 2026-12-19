@@ -135,7 +135,7 @@ function charm(b: NightBuilder, anchor: Vector3, mm: number, moon: boolean): voi
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const contour = plaidContour(body, frame, b.waist) as HipContour,
     mm = contour.unit
-  const {offset, height} = item.regions.whole.fit as unknown as HipChainFit
+  const {offset, height} = item.regions.whole.fit as HipChainFit
   const shift = (50 - height) * 0.4
   const drop = ((item.regions.links.fit.length as number) - 100) * 0.57
   const at = (angle: number, d: number, gap: number) => {

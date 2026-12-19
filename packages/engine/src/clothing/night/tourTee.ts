@@ -31,7 +31,7 @@ export const regions = {
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const joint = (name: string) => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)
   const mm = (joint('neck_01').y - b.waist) / 329
-  const {whole, sleeves} = item.regions as unknown as TourTeeRegions
+  const {whole, sleeves} = item.regions as TourTeeRegions
   const ease = whole.fit.ease * 0.5
   const drop = (whole.fit.length - 100) * 2.1
   const yoke = yokeEase(frame.positions, b.waist, mm)
