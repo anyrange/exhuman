@@ -1,9 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import * as T from 'three'
 import {clamp} from '../math/mesh.ts'
 import {footwear} from './floor.ts'
+import type {CropId, FocusAngle, Side, Stage, ViewId} from '../types/stage.ts'
+import type {Vec3, Viewpoint} from '../types/state.ts'
+import type {ViewpointInput} from '../types/B11.ts'
 
-const positions = {
+const positions: Record<string, number[]> = {
   front: [0, 0],
   threeQuarter: [0.65, 0.072],
   left: [Math.PI * 0.5, 0],
@@ -34,18 +36,18 @@ export const crops = {
   legs: 'Legs',
   feet: 'Feet',
 }
-export function readViewpoint(view) {
-  const point = a =>
+export function readViewpoint(view: ViewpointInput | null | undefined): Viewpoint | null {
+  const point = (a: unknown): a is Vec3 =>
     Array.isArray(a) && a.length === 3 && [0, 1, 2].every(i => Number.isFinite(a[i]) && Math.abs(a[i]) < 10000)
   if (!point(view?.position) || !point(view?.target)) return null
-  const {position, target, crop, side, up, depth, gate} = view
-  const axis = new T.Vector3().fromArray(position).sub(new T.Vector3().fromArray(target))
+  const {position, target, crop, side, up, depth, gate} = view!
+  const axis = new T.Vector3().fromArray(position!).sub(new T.Vector3().fromArray(target!))
   if (axis.length() < 1e-5) return null
-  const saved = {
-    position: [...position],
-    target: [...target],
-    crop: Object.hasOwn(crops, crop) ? crop : 'full',
-    side: ['left', 'both', 'right'].includes(side) ? side : 'both',
+  const saved: Viewpoint = {
+    position: [...position!],
+    target: [...target!],
+    crop: Object.hasOwn(crops, crop!) ? crop! : 'full',
+    side: ['left', 'both', 'right'].includes(side!) ? side! : 'both',
   }
   if (point(up)) {
     const vertical = new T.Vector3().fromArray(up)
@@ -58,13 +60,13 @@ export function readViewpoint(view) {
       saved.up = vertical.toArray()
   }
   // Preserve a distance behind the pivot in metres, independent of zoom.
-  if (Number.isFinite(depth) && depth > 0 && depth <= 1000) {
+  if (Number.isFinite(depth) && depth! > 0 && depth! <= 1000) {
     saved.depth = depth
-    if (Number.isFinite(gate) && gate >= 0.001 && gate <= 1000) saved.gate = gate
+    if (Number.isFinite(gate) && gate! >= 0.001 && gate! <= 1000) saved.gate = gate
   }
   return saved
 }
-export function cameraTools(stage, host) {
+export function cameraTools(stage: Omit<Stage, 'camera'> & {readonly camera: T.PerspectiveCamera}, host: HTMLElement) {
   const {orbit, render} = stage
   const v = new T.Vector3(),
     dir = new T.Vector3()
@@ -73,7 +75,7 @@ export function cameraTools(stage, host) {
   let token = 0,
     raf = 0,
     spin = false
-  function move(target, distance, azimuth, elevation, animated = true) {
+  function move(target: T.Vector3, distance: number, azimuth: number, elevation: number, animated = true): void {
     stop()
     const d0 = orbit.getDistance()
     const s0 = orbit.getAzimuthalAngle(),
@@ -84,7 +86,7 @@ export function cameraTools(stage, host) {
     from.copy(orbit.target)
     const begin = performance.now(),
       id = ++token
-    function tick(t) {
+    function tick(t: number): void {
       if (token !== id) return
       const u = animated && !matchMedia('(prefers-reduced-motion: reduce)').matches ? clamp((t - begin) / 345, 0, 1) : 1
       const r = u * u * (3 - 2 * u)
@@ -102,9 +104,9 @@ export function cameraTools(stage, host) {
     cancelAnimationFrame(raf)
     spin = false
   }
-  function save(crop, side) {
+  function save(crop: CropId, side: Side): Viewpoint {
     const {position, up} = stage.camera
-    const view = {position: position.toArray(), target: orbit.target.toArray(), crop, side}
+    const view: Viewpoint = {position: position.toArray(), target: orbit.target.toArray(), crop, side}
     if (!up.equals(T.Object3D.DEFAULT_UP)) view.up = up.toArray()
     if (stage.cropDepth > 0) {
       view.depth = stage.cropDepth
@@ -112,8 +114,8 @@ export function cameraTools(stage, host) {
     }
     return view
   }
-  function restore(input) {
-    const view = readViewpoint(input)
+  function restore(input: unknown): void {
+    const view = readViewpoint(input as ViewpointInput | null | undefined)
     if (!view) return
     stop()
     orbit.target.fromArray(view.target)
@@ -130,21 +132,21 @@ export function cameraTools(stage, host) {
     stage.camera.up.copy(T.Object3D.DEFAULT_UP)
     if (stage.cropDepth) stage.setCropDepth(0)
   }
-  function focus(crop = 'full', angle = null, animated = true, side = 'both') {
+  function focus(crop: CropId = 'full', angle: FocusAngle = null, animated = true, side: Side = 'both'): void {
     const m = stage.model,
       body = stage.figure.body
     if (!m) return
     level()
-    const box = stage.figure.geometry.boundingBox,
+    const box = stage.figure.geometry.boundingBox!,
       h = box.max.y
     const width = box.max.x - box.min.x
     const pad = stage.padding()
     let size = Math.max(h / pad, (width * 1.21) / stage.camera.aspect)
     v.set((box.max.x + box.min.x) * 0.32, h * (host.clientWidth < 540 ? 0.477 : 0.482), 0)
-    const joint = name => body.jointNames.indexOf(name)
-    function target(name, alt, y = 0) {
+    const joint = (name: string) => body.jointNames.indexOf(name)
+    function target(name: string, alt: string, y = 0): void {
       const i = joint(body.engine === 'epic' ? name : alt)
-      if (i >= 0) v.fromArray(m.joints, 3 * i)
+      if (i >= 0) v.fromArray(m!.joints, 3 * i)
       v.y += y
     }
     if (crop === 'far') {
@@ -214,7 +216,7 @@ export function cameraTools(stage, host) {
           else {
             // The foot joints exclude both the sole and the boot shaft.
             // Use the nearest ankle so single-foot crops still work in a pose.
-            const ankle = s => new T.Vector3().fromArray(m.joints, joint('foot_' + s) * 3)
+            const ankle = (s: string) => new T.Vector3().fromArray(m.joints, joint('foot_' + s) * 3)
             const here = ankle(right ? 'r' : 'l'),
               other = ankle(right ? 'l' : 'r')
             for (const shoe of shoes) {
@@ -246,7 +248,7 @@ export function cameraTools(stage, host) {
       // Use the current metacarpal plane. A static front camera collapses
       // most of the fingers onto each other in the relaxed and studio poses.
       const sign = side === 'right' ? -1 : 1
-      const at = name => new T.Vector3().fromArray(m.joints, joint(name + (sign > 0 ? '_l' : '_r')) * 3)
+      const at = (name: string) => new T.Vector3().fromArray(m.joints, joint(name + (sign > 0 ? '_l' : '_r')) * 3)
       const normal = at('index_01')
         .sub(at('pinky_01'))
         .cross(at('middle_01').sub(at('hand')))
@@ -256,12 +258,12 @@ export function cameraTools(stage, host) {
         return move(v, distance, Math.atan2(normal.x, normal.z), Math.asin(clamp(normal.y, -0.998, 0.998)), animated)
       }
     }
-    if (crop === 'feet' && body.engine === 'epic' && ['dorsal', 'toes', 'profile'].includes(angle)) {
+    if (crop === 'feet' && body.engine === 'epic' && ['dorsal', 'toes', 'profile'].includes(angle!)) {
       // Use the foot's own heading even for a turned-out stance. Leave
       // room for the complete lift when switching views mid-gesture.
       const sign = side === 'right' ? -1 : 1,
         suffix = sign > 0 ? '_l' : '_r'
-      const at = name => new T.Vector3().fromArray(m.joints, 3 * joint(name + suffix))
+      const at = (name: string) => new T.Vector3().fromArray(m.joints, 3 * joint(name + suffix))
       const ankle = at('foot'),
         ball = at('ball'),
         axis = ball.clone().sub(ankle)
@@ -290,11 +292,11 @@ export function cameraTools(stage, host) {
         .sub(new T.Vector3().fromArray(m.joints, joint('foot' + suffix) * 3))
       return move(v, distance, side === 'both' ? 0 : Math.atan2(forward.x, forward.z), 0.97, animated)
     }
-    const [yaw, pitch] = positions[angle] || [orbit.getAzimuthalAngle(), Math.PI / 2 - orbit.getPolarAngle()]
+    const [yaw, pitch] = positions[angle!] || [orbit.getAzimuthalAngle(), Math.PI / 2 - orbit.getPolarAngle()]
     const lateral = (crop === 'feet' || crop === 'hands') && side === 'right' ? -1 : 1
     move(v, distance, lateral * yaw, crop === 'feet' ? Math.max(pitch, 0.41) : pitch, animated)
   }
-  function detail(points) {
+  function detail(points: Vec3[] | null | undefined): void {
     if (!points?.length) return
     level()
     const box = new T.Box3().setFromPoints(points.map(p => new T.Vector3().fromArray(p)))
@@ -303,13 +305,13 @@ export function cameraTools(stage, host) {
     const distance = size / (2 * Math.tan((stage.camera.fov * Math.PI) / 360))
     move(v, distance, orbit.getAzimuthalAngle(), Math.PI / 2 - orbit.getPolarAngle())
   }
-  function orient(id, animated = true) {
+  function orient(id: ViewId, animated = true): void {
     if (!Object.hasOwn(positions, id)) return
     level()
     const [yaw, pitch] = positions[id]
     move(orbit.target, orbit.getDistance(), yaw, pitch, animated)
   }
-  function pan(dx, dy) {
+  function pan(dx: number, dy: number): void {
     stop()
     const scale = (2 * orbit.getDistance() * Math.tan((stage.camera.fov * Math.PI) / 360)) / host.clientHeight
     dir.set(-dx, dy, 0).applyQuaternion(stage.camera.quaternion).multiplyScalar(scale)
@@ -317,12 +319,12 @@ export function cameraTools(stage, host) {
     stage.camera.position.add(dir)
     orbit.update()
   }
-  function rotate(dx, dy) {
+  function rotate(dx: number, dy: number): void {
     const scale = 0.009
     const pitch = clamp(Math.PI / 2 - orbit.getPolarAngle() + dy * scale, -Math.PI / 2, Math.PI / 2)
     move(orbit.target, orbit.getDistance(), orbit.getAzimuthalAngle() - dx * scale, pitch, false)
   }
-  function zoom(factor, animated = true) {
+  function zoom(factor: number, animated = true): void {
     move(
       orbit.target,
       clamp(orbit.getDistance() / factor, orbit.minDistance, orbit.maxDistance),
@@ -331,7 +333,7 @@ export function cameraTools(stage, host) {
       animated,
     )
   }
-  function turntable() {
+  function turntable(): boolean {
     if (spin) {
       stop()
       return false
@@ -339,7 +341,7 @@ export function cameraTools(stage, host) {
     stop()
     spin = true
     let last = performance.now()
-    function step(t) {
+    function step(t: number): void {
       if (!spin) return
       const dt = Math.min(0.06, (t - last) * 0.001)
       last = t
@@ -352,12 +354,13 @@ export function cameraTools(stage, host) {
     raf = requestAnimationFrame(step)
     return true
   }
-  function name() {
+  function name(): string {
     if (stage.cropDepth || !stage.camera.up.equals(T.Object3D.DEFAULT_UP)) return 'Custom'
     const az = orbit.getAzimuthalAngle(),
       el = Math.PI / 2 - orbit.getPolarAngle()
     for (const [k, [a, e]] of Object.entries(positions)) {
-      if (Math.abs(Math.atan2(Math.sin(a - az), Math.cos(a - az))) < 0.024 && Math.abs(e - el) < 0.09) return views[k]
+      if (Math.abs(Math.atan2(Math.sin(a - az), Math.cos(a - az))) < 0.024 && Math.abs(e - el) < 0.09)
+        return views[k as ViewId]
     }
     return 'Custom'
   }

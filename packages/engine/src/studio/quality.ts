@@ -1,10 +1,17 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 // Embed profiles in the project so the same shot travels between computers.
 import epicTables from '../epic/tables.ts'
-const source = epicTables['studio/quality-presets.json']
+import type {
+  QualityInput,
+  QualityOptics,
+  QualityProfile,
+  QualitySection,
+  QualitySet,
+  QualitySource,
+} from '../types/B11.ts'
+const source = epicTables['studio/quality-presets.json'] as QualitySource
 export const profileNames = Object.keys(source.presets)
 export const qualitySource = source
-export const postLimits = {
+export const postLimits: Record<string, number[]> = {
   AutoExposureBias: [-15, 15],
   BloomIntensity: [0, 8],
   LensFlareIntensity: [0, 16],
@@ -16,10 +23,10 @@ export const postLimits = {
   MotionBlurMax: [0, 100],
   PathTracingMaxBounces: [1, 128],
 }
-export const defaultOptics = {fstop: 0, focus: 0}
-export const opticalLimits = {fstop: [0, 32], focus: [0, 10000]}
-const clamp = (v, [a, b]) => Math.max(a, Math.min(v, b))
-function factory(id) {
+export const defaultOptics: QualityOptics = {fstop: 0, focus: 0}
+export const opticalLimits: Record<string, number[]> = {fstop: [0, 32], focus: [0, 10000]}
+const clamp = (v: number, [a, b]: number[]) => Math.max(a, Math.min(v, b))
+function factory(id: number): QualityProfile {
   const name = profileNames[id]
   return {
     name: name ?? 'NewProfile',
@@ -28,24 +35,25 @@ function factory(id) {
     optics: {...defaultOptics},
   }
 }
-export function qualitySet(name = 'Epic') {
+export function qualitySet(name = 'Epic'): QualitySet {
   return {selected: Math.max(0, profileNames.indexOf(name)), profiles: profileNames.map((_, i) => factory(i))}
 }
-export const isBuiltIn = i => i >= 0 && i < profileNames.length
-export const currentQuality = q => (q?.studio ? null : (q?.profiles?.[q.selected] ?? null))
-export function qualityName(name, profiles) {
+export const isBuiltIn = (i: number) => i >= 0 && i < profileNames.length
+export const currentQuality = (q: QualitySet | null | undefined): QualityProfile | null =>
+  q?.studio ? null : (q?.profiles?.[q.selected] ?? null)
+export function qualityName(name: string, profiles: QualityProfile[]): string {
   let result = name,
     suffix = 1
   while (profiles.some(p => p.name === result)) result = name + '_' + suffix++
   return result
 }
-export function changeProfile(q, type, value) {
+export function changeProfile(q: QualitySet, type: string, value?: unknown): QualityProfile | null {
   const {profiles, selected} = q
   const p = profiles[selected]
   switch (type) {
     case 'select':
-      if (!Number.isInteger(value) || !profiles[value]) throw Error('Unknown rendering profile')
-      q.selected = value
+      if (!Number.isInteger(value) || !profiles[value as number]) throw Error('Unknown rendering profile')
+      q.selected = value as number
       break
     case 'reset':
       if (!isBuiltIn(selected)) throw Error('Choose a built-in profile to reset.')
@@ -77,7 +85,7 @@ export function changeProfile(q, type, value) {
   }
   return currentQuality(q)
 }
-export function verifiedQuality(q) {
+export function verifiedQuality(q: QualityInput): QualitySet {
   if (!q || !Array.isArray(q.profiles) || q.profiles.length < 3) throw Error('Invalid rendering profile list')
   const result = qualitySet()
   for (let i = 0; i < q.profiles.length; i++) {
@@ -90,26 +98,34 @@ export function verifiedQuality(q) {
       ['flags', {PreviewScreenPercentage: [1, 400]}],
       ['post', postLimits],
       ['optics', opticalLimits],
-    ]) {
+    ] as ['flags' | 'post' | 'optics', Record<string, number[]>][]) {
       for (const [key, base] of Object.entries(dst[set])) {
         const raw = row[set]?.[key]
         if (raw === undefined) continue
         if (typeof raw !== typeof base || (typeof raw === 'number' && !Number.isFinite(raw)))
           throw Error('Invalid rendering option ' + key)
         if (limits[key]) {
-          const safe = clamp(raw, limits[key])
-          dst[set][key] = ['PreviewScreenPercentage', 'PathTracingMaxBounces'].includes(key) ? Math.round(safe) : safe
-        } else if (typeof base === 'boolean') dst[set][key] = raw
+          const safe = clamp(raw as number, limits[key])
+          ;(dst[set] as QualitySection)[key] = ['PreviewScreenPercentage', 'PathTracingMaxBounces'].includes(key)
+            ? Math.round(safe)
+            : safe
+        } else if (typeof base === 'boolean') (dst[set] as QualitySection)[key] = raw as boolean
       }
     }
     result.profiles[i] = dst
   }
-  if (Number.isInteger(q.selected) && result.profiles[q.selected]) result.selected = q.selected
+  if (Number.isInteger(q.selected) && result.profiles[q.selected as number]) result.selected = q.selected as number
   if (q.studio === true) result.studio = true
   return result
 }
-export function renderDimensions(w, h, p, max, still = false) {
-  const requested = !still && p?.flags.bPreviewingScreenPercentage ? p.flags.PreviewScreenPercentage / 100 : 1
+export function renderDimensions(
+  w: number,
+  h: number,
+  p: QualityProfile | null | undefined,
+  max: number,
+  still = false,
+): [number, number] {
+  const requested = !still && p?.flags.bPreviewingScreenPercentage ? p.flags.PreviewScreenPercentage! / 100 : 1
   // Cap framebuffer memory when exporting oversized stills or supersampling.
   const factor = Math.min(requested, max / Math.max(1, w, h), Math.sqrt(((still ? 24 : 10) * 1e6) / Math.max(1, w * h)))
   return [Math.max(1, Math.round(w * factor)), Math.max(1, Math.round(h * factor))]

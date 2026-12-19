@@ -1,17 +1,21 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {ShaderChunk} from 'three'
 import {keyDiameterLimit} from './close-light.ts'
 import {keyFlagReceiver} from './key-flag.ts'
+import type {Light, SpotLight, WebGLProgramParametersWithUniforms} from 'three'
+import type {DefinedMaterial, FlaggedLight} from '../types/B11.ts'
 
 // A circular source with diameter D offsets each shadow ray by up to
 // D/2 * (1/blockerDepth - 1/receiverDepth) at the unit projection plane.
 // Perspective buffer depth is affine in reciprocal distance. This scale
 // converts a packed depth difference directly to a radius in shadow UV.
-export function keyDiskScale(key, diameter) {
-  if (!key?.isSpotLight || !key.castShadow || !Number.isFinite(diameter) || diameter <= 0) return 0
-  const {camera, focus} = key.shadow
-  const width = 2 * Math.tan(key.angle * focus)
-  return (0.0005 * Math.min(keyDiameterLimit, diameter) * (1 / camera.near - 1 / camera.far)) / width
+export function keyDiskScale(
+  key: (Light & {isSpotLight?: boolean}) | null | undefined,
+  diameter: number | undefined,
+): number {
+  if (!key?.isSpotLight || !key.castShadow || !Number.isFinite(diameter) || diameter! <= 0) return 0
+  const {camera, focus} = (key as SpotLight).shadow
+  const width = 2 * Math.tan((key as SpotLight).angle * focus)
+  return (0.0005 * Math.min(keyDiameterLimit, diameter!) * (1 / camera.near - 1 / camera.far)) / width
 }
 
 const disk = /* glsl */ `
@@ -74,10 +78,10 @@ const lighting =
 #endif
 ` + ShaderChunk.lights_fragment_begin.replace('getShadow( spotShadowMap[ i ]', 'keyDiskShadow( spotShadowMap[ i ]')
 
-export function keyDiskReceiver(material) {
+export function keyDiskReceiver(material: DefinedMaterial) {
   const scale = {value: 0}
   const flag = keyFlagReceiver(material)
-  function update(value, key) {
+  function update(value: number, key: FlaggedLight | null | undefined): void {
     flag.update(key)
     if (value > 0 !== scale.value > 0) {
       if (value > 0) material.defines.USE_KEY_DISK = 1
@@ -86,7 +90,7 @@ export function keyDiskReceiver(material) {
     }
     scale.value = value
   }
-  function compile(shader) {
+  function compile(shader: WebGLProgramParametersWithUniforms): void {
     // Keep the same uniform object on cached programs, including a round
     // trip through a profile that switches off shadow maps.
     shader.uniforms.keyDiskScale = scale

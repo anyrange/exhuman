@@ -1,27 +1,30 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {Color, DataTexture, LinearFilter, MathUtils, ShaderChunk, Vector2, Vector4} from 'three'
+import type {WebGLProgramParametersWithUniforms} from 'three'
+import type {DefinedMaterial, FlaggedLight, KeyFlag, KeyFlagControl, KeyFlagMap, LightLook} from '../types/B11.ts'
 
 // A finite studio flag projects from one edge of the beam. Dimensions are
 // fractions of the beam diameter, so it travels with the spotlight.
-export const keyFlagControls = [
-  ['keyFlagAngle', 'Flag rotation', -180, 180, 0, '°', 0.5],
-  ['keyFlagDepth', 'Flag depth', 0, 100, 25, '%', 0.1],
-  ['keyFlagLength', 'Flag length', 1, 100, 100, '%', 0.1],
-  ['keyFlagShift', 'Flag shift', -50, 50, 0, '%', 0.1],
-  ['keyFlagFeather', 'Flag feather', 1, 50, 10, '%', 0.1],
-].map(([id, label, min, max, initial, unit, step]) => ({id, label, min, max, default: initial, unit, step}))
+export const keyFlagControls: KeyFlagControl[] = (
+  [
+    ['keyFlagAngle', 'Flag rotation', -180, 180, 0, '°', 0.5],
+    ['keyFlagDepth', 'Flag depth', 0, 100, 25, '%', 0.1],
+    ['keyFlagLength', 'Flag length', 1, 100, 100, '%', 0.1],
+    ['keyFlagShift', 'Flag shift', -50, 50, 0, '%', 0.1],
+    ['keyFlagFeather', 'Flag feather', 1, 50, 10, '%', 0.1],
+  ] as [string, string, number, number, number, string, number][]
+).map(([id, label, min, max, initial, unit, step]) => ({id, label, min, max, default: initial, unit, step}))
 
 const size = 256
-const ramp = d => MathUtils.smoothstep(d, -0.5, 0.5)
-function createMap() {
+const ramp = (d: number) => MathUtils.smoothstep(d, -0.5, 0.5)
+function createMap(): KeyFlagMap {
   const map = new DataTexture(new Uint8Array(size * size * 4), size, size)
   map.minFilter = map.magFilter = LinearFilter
   map.name = 'Key flag'
   map.userData.keyFlag = {axis: new Vector4(), ends: new Vector2(), tint: new Color()}
-  return map
+  return map as KeyFlagMap
 }
 
-export function clearKeyFlag(spot) {
+export function clearKeyFlag(spot: FlaggedLight): void {
   if (!spot.map?.userData.keyFlag) return
   spot.map.dispose()
   spot.map = null
@@ -29,13 +32,13 @@ export function clearKeyFlag(spot) {
 
 // Ordinary materials receive the same mask via Three's projected lamp map.
 // Only moving the flag itself or changing its filter requires an upload.
-export function updateKeyFlag(spot, settings, color) {
+export function updateKeyFlag(spot: FlaggedLight, settings: LightLook, color: string): void {
   if (settings.keyFlag !== true) return clearKeyFlag(spot)
   const map = (spot.map ??= createMap())
-  const flag = map.userData.keyFlag
+  const flag = map.userData.keyFlag as KeyFlag
   const values = keyFlagControls.map(c => {
     const v = settings[c.id]
-    return Number.isFinite(v) ? MathUtils.clamp(v, c.min, c.max) : c.default
+    return Number.isFinite(v) ? MathUtils.clamp(v as number, c.min, c.max) : c.default
   })
   const signature = values.join(',') + color
   if (signature === flag.signature) return
@@ -48,7 +51,7 @@ export function updateKeyFlag(spot, settings, color) {
   axis.set(c, s, 0.5 - 0.01 * depth, 100 / feather)
   ends.set(0.01 * (shift - length * 0.5), 0.01 * (shift + length * 0.5))
   tint.set(color)
-  const data = map.image.data
+  const data = (map as DataTexture).image.data!
   for (let j = 0, k = 0; j < size; j++)
     for (let i = 0; i < size; i++) {
       const x = (i + 0.5) / size - 0.5,
@@ -83,10 +86,10 @@ vec3 studioKeyFlag(vec2 uv){
 #endif
 `
 
-export function keyFlagReceiver(material) {
+export function keyFlagReceiver(material: DefinedMaterial) {
   const uniforms = {flagAxis: {value: new Vector4()}, flagEnds: {value: new Vector2()}, flagTint: {value: new Color()}}
-  function update(key) {
-    const flag = key?.map?.userData.keyFlag
+  function update(key: FlaggedLight | null | undefined): void {
+    const flag = key?.map?.userData.keyFlag as KeyFlag | undefined
     if (!!flag !== !!material.defines.USE_KEY_FLAG) {
       if (flag) material.defines.USE_KEY_FLAG = 1
       else delete material.defines.USE_KEY_FLAG
@@ -97,7 +100,7 @@ export function keyFlagReceiver(material) {
     uniforms.flagEnds.value.copy(flag.ends)
     uniforms.flagTint.value.copy(flag.tint)
   }
-  function compile(shader) {
+  function compile(shader: WebGLProgramParametersWithUniforms): void {
     Object.assign(shader.uniforms, uniforms)
     if (!material.defines.USE_KEY_FLAG) return
     // The disk receiver may already have expanded the lighting chunk.

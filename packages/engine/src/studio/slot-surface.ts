@@ -1,10 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {Vector4} from 'three'
 import {materialSlot, setSlot, slotUniforms} from './material-slots.ts'
+import type {SlotLook} from '../types/B11.ts'
 
 export function slotSurface() {
   const uniforms = {...slotUniforms('Face', 'Body'), slotGains: {value: new Vector4(1, 1, 1, 1)}}
-  function update(look) {
+  function update(look: SlotLook): void {
     setSlot(uniforms, 'Face', look)
     setSlot(uniforms, 'Body', look)
     const a = materialSlot(look, 'Face'),

@@ -1,13 +1,16 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import * as T from 'three'
+import type {ContactLayout, ContactSource, SplicedAttribute} from '../types/B11.ts'
 
 // Grow GPU buffers in blocks. Moving a tool changes the active triangle
 // list, but usually needs no WebGL buffer reallocation.
 export function contactSurface() {
-  let geometry, layout, capacity, indexCapacity
-  function update(source, patch) {
+  let geometry: T.BufferGeometry | undefined,
+    layout: ContactLayout | null | undefined,
+    capacity: number,
+    indexCapacity: number
+  function update(source: T.BufferGeometry, patch: ContactSource | null | undefined): T.BufferGeometry {
     if (!patch) return source
-    const data = source.userData.toWelded ? patch.uvLayout() : patch
+    const data: ContactLayout = source.userData.toWelded ? patch.uvLayout() : patch
     const {index, parents, base, weld} = data
     const count = base + parents.length / 2
     if (
@@ -21,8 +24,12 @@ export function contactSurface() {
       capacity = Math.ceil(count / 8192) * 8192
       indexCapacity = Math.ceil(index.length / 49152) * 49152
       geometry.setIndex(new T.BufferAttribute(new Uint32Array(indexCapacity), 1).setUsage(T.DynamicDrawUsage))
-      for (const [key, a] of Object.entries(source.attributes)) {
-        const b = new T.BufferAttribute(new a.array.constructor(capacity * a.itemSize), a.itemSize, a.normalized)
+      for (const [key, a] of Object.entries(source.attributes as Record<string, T.BufferAttribute>)) {
+        const b = new T.BufferAttribute(
+          new (a.array.constructor as Float32ArrayConstructor)(capacity * a.itemSize),
+          a.itemSize,
+          a.normalized,
+        )
         geometry.setAttribute(key, b.setUsage(T.DynamicDrawUsage))
       }
       geometry.userData.toWelded = new Uint32Array(capacity)
@@ -30,8 +37,8 @@ export function contactSurface() {
     }
     const changed = layout !== data
     if (changed) {
-      geometry.index.array.set(index)
-      geometry.index.needsUpdate = true
+      geometry.index!.array.set(index)
+      geometry.index!.needsUpdate = true
       geometry.setDrawRange(0, index.length)
       const ids = geometry.userData.toWelded
       for (let i = 0; i < base; i++) ids[i] = weld ? weld[i] : i
@@ -39,8 +46,8 @@ export function contactSurface() {
       geometry.userData.contactLayout = data
       layout = data
     }
-    for (const [key, a] of Object.entries(source.attributes)) {
-      const dst = geometry.attributes[key],
+    for (const [key, a] of Object.entries(source.attributes as Record<string, T.BufferAttribute>)) {
+      const dst = geometry.attributes[key] as SplicedAttribute,
         array = dst.array
       const points = key === 'position' ? patch.positions : key === 'normal' ? patch.normals : null
       if (points) {
@@ -70,9 +77,9 @@ export function contactSurface() {
       }
       dst.needsUpdate = true
     }
-    geometry.boundingSphere = source.boundingSphere.clone()
+    geometry.boundingSphere = source.boundingSphere!.clone()
     geometry.boundingSphere.radius += 0.025
-    geometry.boundingBox = source.boundingBox.clone().expandByScalar(0.025)
+    geometry.boundingBox = source.boundingBox!.clone().expandByScalar(0.025)
     return geometry
   }
   return {

@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 // All intermediates contain linear premultiplied color. The browser composites
 // the final canvas against the same CSS backdrop as the non-processed studio.
 export const vertexShader = `

@@ -1,14 +1,16 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 // A 60 Hz compositor, a 30 Hz clip or a paused tab is not a GPU timer.
 // Measure submission separately and poll completed GPU queries without
 // blocking. On devices with no timer query, check for outstanding work.
+import type {WebGLRenderer} from 'three'
+import type {FrameStats, TimerQueryExtension} from '../types/B11.ts'
+
 export function pressureController() {
   let pressure = 0,
     over = 0,
     under = 0,
     severe = 0
   return {
-    sample(cpu, gpu, late) {
+    sample(cpu: number, gpu: number | null, late: boolean | null): number {
       // Timer queries and fences are issued every third frame. A fast
       // submission between observations says nothing about GPU headroom.
       // CPU overruns still count immediately, even without a GPU result.
@@ -44,24 +46,24 @@ export function pressureController() {
   }
 }
 
-export function frameBudget(renderer, stats) {
-  const gl = renderer.getContext(),
-    ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
+export function frameBudget(renderer: WebGLRenderer, stats: FrameStats) {
+  const gl = renderer.getContext() as WebGL2RenderingContext,
+    ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerQueryExtension | null
   const controller = pressureController(),
-    pool = [],
-    pending = []
-  let current,
-    fence,
+    pool: WebGLQuery[] = [],
+    pending: WebGLQuery[] = []
+  let current: WebGLQuery | null | undefined,
+    fence: WebGLSync | null | undefined,
     previous = -Infinity,
     pressure = 0,
     tick = 0
   Object.assign(stats, {targetMs: 1000 / 120, cpuMs: 0, gpuMs: null, pressure: 0, scale: 1})
-  function begin(dragging = false) {
+  function begin(dragging = false): number {
     const now = performance.now(),
       elapsed = now - previous
     previous = now
-    let late = null,
-      gpu = null
+    let late: boolean | null = null,
+      gpu: number | null = null
     if (fence) {
       late = gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED
       gl.deleteSync(fence)
@@ -70,7 +72,7 @@ export function frameBudget(renderer, stats) {
     if (ext && pending.length) {
       const invalid = gl.getParameter(ext.GPU_DISJOINT_EXT)
       while (pending.length && (invalid || gl.getQueryParameter(pending[0], gl.QUERY_RESULT_AVAILABLE))) {
-        const q = pending.shift()
+        const q = pending.shift()!
         if (!invalid) gpu = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6
         pool.push(q)
       }
@@ -86,15 +88,15 @@ export function frameBudget(renderer, stats) {
     }
     return active || dragging ? pressure : 0
   }
-  function end(start) {
+  function end(start: number): void {
     if (current) {
-      gl.endQuery(ext.TIME_ELAPSED_EXT)
+      gl.endQuery(ext!.TIME_ELAPSED_EXT)
       pending.push(current)
       current = null
     } else if (!ext && ++tick % 3 === 0) fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
     stats.cpuMs = performance.now() - start
   }
-  function dispose() {
+  function dispose(): void {
     if (fence) gl.deleteSync(fence)
     for (const q of [...pool, ...pending]) gl.deleteQuery(q)
   }

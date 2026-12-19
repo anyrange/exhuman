@@ -1,10 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {epicExportNotice, lipDetailNotice} from '../app/export-notice.ts'
 import {zipSync, strToU8} from 'fflate'
 import {catalog, materialSlot} from './material-slots.ts'
 import {exportGeometry, bakeOutfit} from './bake.ts'
+import type {Stage} from '../types/stage.ts'
+import type {
+  BakedTile,
+  MaterialSet,
+  SurfaceDescriptor,
+  SurfaceMapRow,
+  SurfaceTile,
+  TextureBundleOptions,
+} from '../types/B11.ts'
 
-const maps = [
+const maps: SurfaceMapRow[] = [
   ['BaseColor', 0, null, 'sRGB'],
   ['Normal', 2, null, 'linear'],
   ['Roughness', 1, 1, 'linear'],
@@ -14,7 +22,13 @@ const maps = [
 ]
 // gl.readPixels starts at the lower left. PNGs start at the upper left.
 // Keep padding and use neutral values outside painted/expanded chart edges.
-export function tilePixels(source, w, h, name, component) {
+export function tilePixels(
+  source: ArrayLike<number>,
+  w: number,
+  h: number,
+  name: string,
+  component: number | null,
+): Uint8ClampedArray<ArrayBuffer> {
   const data = new Uint8ClampedArray(4 * w * h)
   for (let row = 0; row < h; row++) {
     let s = (h - 1 - row) * w * 4
@@ -37,23 +51,38 @@ export function tilePixels(source, w, h, name, component) {
   }
   return data
 }
-async function encode(canvas, data, w, h) {
-  canvas.getContext('2d', {alpha: false}).putImageData(new ImageData(data, w, h), 0, 0)
-  const png = await new Promise((resolve, reject) =>
+async function encode(
+  canvas: HTMLCanvasElement,
+  data: Uint8ClampedArray<ArrayBuffer>,
+  w: number,
+  h: number,
+): Promise<Uint8Array> {
+  canvas.getContext('2d', {alpha: false})!.putImageData(new ImageData(data, w, h), 0, 0)
+  const png = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(b => (b ? resolve(b) : reject(Error('PNG encoding failed.'))), 'image/png'),
   )
   return new Uint8Array(await png.arrayBuffer())
 }
-export async function textureBundle(stage, size, {faceOnly = false, progress = () => {}} = {}) {
+export async function textureBundle(
+  stage: Stage,
+  size: number,
+  {faceOnly = false, progress = () => {}}: TextureBundleOptions = {},
+): Promise<Uint8Array> {
   await stage.figure.surface.library.ready()
   if (stage.figure.body.engine !== 'epic') throw Error('Use the MetaHuman topology to bake individual tiles.')
   const geometry = exportGeometry(stage.figure)
   const canvas = document.createElement('canvas')
-  const files = {}
-  const descriptor = {format: 'Humanoit surface', version: 1, normal: 'OpenGL +Y', uv: 'bottom-left', tiles: []}
+  const files: Record<string, Uint8Array> = {}
+  const descriptor: SurfaceDescriptor = {
+    format: 'Humanoit surface',
+    version: 1,
+    normal: 'OpenGL +Y',
+    uv: 'bottom-left',
+    tiles: [],
+  }
   const look = stage.look
   if (look?.creatorMaterials) {
-    const settings = structuredClone(look.creatorMaterials)
+    const settings = structuredClone(look.creatorMaterials) as MaterialSet
     if (faceOnly) delete settings.items.Body
     descriptor.materialOverrides = {
       ...settings,
@@ -66,13 +95,14 @@ export async function textureBundle(stage, size, {faceOnly = false, progress = (
         id = 1001 + tile
       progress('Baking ' + region.toLowerCase() + ' textures…')
       await new Promise(r => requestAnimationFrame(r))
-      const {maps: images, w, h} = bakeOutfit(stage, geometry, size, {tile})
-      const item = {region, id, width: w, height: h, maps: {}}
+      const {maps: images, w, h} = bakeOutfit(stage, geometry, size, {tile}) as BakedTile
+      const item: SurfaceTile = {region, id, width: w, height: h, maps: {}}
       descriptor.tiles.push(item)
       canvas.width = w
       canvas.height = h
-      const metal = (look && materialSlot(look, region)?.metal > 0) || (!tile && stage.figure.surface.makeup?.enabled)
-      const channels = metal ? [...maps, ['Metallic', 1, 2, 'linear']] : maps
+      const metal =
+        (look && (materialSlot(look, region)?.metal as number) > 0) || (!tile && stage.figure.surface.makeup?.enabled)
+      const channels: SurfaceMapRow[] = metal ? [...maps, ['Metallic', 1, 2, 'linear']] : maps
       for (const [name, index, component, colorSpace] of channels) {
         if (!tile && name === 'GarmentMask') continue
         const filename = region + '/' + name + '.' + id + '.png'

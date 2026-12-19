@@ -227,7 +227,7 @@ function layer(
 }
 function source(look: Record<string, unknown>, key: string): EyeAccessorySlot | undefined {
   const m = materialSlot(look, key)
-  if (eyeGraph(key, m?.source)) return m
+  if (eyeGraph(key, m?.source)) return m as EyeAccessorySlot
 }
 export function eyeOverlays(group: T.Object3D): {
   update(head: PortraitHead | undefined, look: Record<string, unknown>): void

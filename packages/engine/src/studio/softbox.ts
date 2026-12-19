@@ -1,10 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
+import type {LightShadow, OrthographicCamera, WebGLProgramParametersWithUniforms} from 'three'
+
 // The directional light uses a 2.8 m wide orthographic shadow frustum.
 // Three's PCF Soft path leaves shadowRadius unused. For this rig express it
 // as the filter radius in shadow texels at a 10 cm caster/receiver gap.
 // A receiver just under a cuff should see a sharp edge, while a skirt
 // several centimetres above a leg should cast a gradual penumbra.
-export function softboxRadius(shadow) {
+export function softboxRadius(shadow: LightShadow<OrthographicCamera>): number {
   const {camera, mapSize} = shadow
   return (0.1 * Math.tan((18 * Math.PI) / 180) * mapSize.x) / (camera.right - camera.left)
 }
@@ -57,6 +58,6 @@ float studioVisibility(sampler2D depths,vec2 size,float strength,float bias,floa
 
 // Only the garment and skin receivers need the large source. Preserve
 // Three's shared shader chunks and unrelated scenes in the same page.
-export function receiveSoftbox(shader) {
+export function receiveSoftbox(shader: WebGLProgramParametersWithUniforms): void {
   shader.fragmentShader = shader.fragmentShader.replace(shadowChunk, shadowChunk + '\n' + softKey)
 }

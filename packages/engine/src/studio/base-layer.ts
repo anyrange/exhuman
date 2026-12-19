@@ -1,33 +1,35 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {smooth} from '../math/mesh.ts'
 import {pref} from '../app/preferences.ts'
+import type {KnitBody, StudioTint} from '../types/B11.ts'
 
 // Preview and export have separate browser preferences. Neither edits an outfit.
-const validColor = value => typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value)
-export const defaultTint = {color: '#ffffff', opacity: 50}
-function readTint(value) {
+const validColor = (value: unknown): value is string => typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value)
+export const defaultTint: StudioTint = {color: '#ffffff', opacity: 50}
+function readTint(value: {color?: unknown; opacity: number} | null | undefined): StudioTint {
   return validColor(value?.color) && Number.isInteger(value.opacity) && value.opacity >= 0 && value.opacity <= 100
     ? {color: value.color, opacity: value.opacity}
     : defaultTint
 }
+// @ts-expect-error app/preferences.ts (P2) is untyped: pref's `initial` is optional
 export let studioTint = readTint(pref('studioOnePiece'))
 
+// @ts-expect-error app/preferences.ts (P2) is untyped: pref's `initial` is optional
 const stored = pref('baseLayerColor')
 export let baseColor = validColor(stored) ? stored : null
 // The dialog can preview both fabrics without committing browser preferences.
-export function previewLayers(tint, hex) {
+export function previewLayers(tint: {color?: unknown; opacity: number} | null | undefined, hex: unknown): void {
   studioTint = readTint(tint)
   baseColor = validColor(hex) ? hex : null
 }
 
 // Knit bridges small hollows. Diffuse only the shading normals in the
 // front panel, leaving the posed mesh and measurements exactly intact.
-export function knitNormals(body, seat = false) {
+export function knitNormals(body: KnitBody, seat = false): (source: Float32Array) => Float32Array {
   if (!body.topology) return source => source
   const {offsets, neighbors} = body.topology,
     {anchor} = body
-  const ids = [],
-    weights = []
+  const ids: number[] = [],
+    weights: number[] = []
   for (let j = 0; j < anchor.length; j += 3) {
     const x = Math.abs(anchor[j]),
       y = anchor[j + 1],

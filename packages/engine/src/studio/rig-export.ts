@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {portableTangents, shapeNormals} from '../rig/surface.ts'
 import {neutralStockings, stockingBinder, visibleGarments, garmentReport, isFittedStocking} from '../rig/garments.ts'
 import {bakeDental} from '../portrait/head-material.ts'
@@ -17,21 +16,28 @@ import {
   compactGarment,
   refineExportSurface,
 } from '../clothing/export.ts'
+import type {EngineRoot, EpicEngine} from '../types/engine.ts'
+import type {EpicFrame} from '../types/frame.ts'
+import type {SparseSkin} from '../types/geometry.ts'
+import type {GarmentItem} from '../types/state.ts'
+import type {Stage} from '../types/stage.ts'
+import type {ExpressionShape, GarmentOwner, HeadedEngine, RigAssembly, RigFrame} from '../types/B03.ts'
+import type {ExportObject, GlbOptions, GlbRig, PosedFrame} from '../types/B11.ts'
 
 // Transform each world-space bind into a local transform without assuming
 // storage order. The exported pose is the bind pose, preserving sculpt and
 // nonlinear contact corrections already evaluated on the visible surface.
-export function posedRig(b, m) {
+export function posedRig(b: Pick<EngineRoot, 'jointNames' | 'parents'>, m: PosedFrame) {
   const root = new T.Group()
   root.name = 'Skeleton'
-  const rest = b.jointNames.map((name, i) =>
+  const rest = b.jointNames.map((name: string, i: number) =>
     new T.Matrix4().compose(
       new T.Vector3().fromArray(m.joints, 3 * i),
       new T.Quaternion().fromArray(m.rotations, i * 4).normalize(),
       new T.Vector3().setScalar(m.scales?.[i] || 1),
     ),
   )
-  const bones = b.jointNames.map(name => Object.assign(new T.Bone(), {name}))
+  const bones = b.jointNames.map((name: string) => Object.assign(new T.Bone(), {name}))
   for (let i = 0; i < bones.length; i++) {
     const parent = b.parents[i],
       bone = bones[i]
@@ -42,8 +48,8 @@ export function posedRig(b, m) {
   root.updateMatrixWorld(true)
   return {root, bones, skeleton: new T.Skeleton(bones)}
 }
-export function skinSurface(g, b, m) {
-  let skinIndices, skinWeights
+export function skinSurface(g: T.BufferGeometry, b: EngineRoot, m: {skin?: SparseSkin | null}): void {
+  let skinIndices: Uint16Array, skinWeights: Float32Array
   if (m.skin) ({skinIndices, skinWeights} = applySkin4({...m.skin, baseIndex: b.baseIndex}))
   else {
     skinIndices = new Uint16Array(b.baseIndex.length * 4)
@@ -63,32 +69,42 @@ export function skinSurface(g, b, m) {
   g.setAttribute('skinIndex', new T.BufferAttribute(skinIndices, 4))
   g.setAttribute('skinWeight', new T.BufferAttribute(skinWeights, 4))
 }
-function prepare(stage, title, resolution, rigged, assembly, shapes, items = []) {
+function prepare(
+  stage: Stage,
+  title: string,
+  resolution: number | null,
+  rigged: boolean,
+  assembly?: RigAssembly,
+  shapes?: ExpressionShape[] | null,
+  items: GarmentItem[] = [],
+) {
   const figure = stage.figure,
     b = figure.body,
-    m = stage.model
+    m = stage.model!
   const out = new T.Group()
   out.name = title
   const {root, bones, skeleton} = assembly ?? posedRig(b, m)
   if (rigged) out.add(root)
   const g = exportGeometry(figure)
-  const material = rigged ? bakeOutfit(stage, g, resolution) : new T.MeshStandardMaterial({name: 'Body'})
-  if (rigged) skinSurface(g, b, m)
+  const material = rigged
+    ? (bakeOutfit(stage, g, resolution!) as T.MeshStandardMaterial)
+    : new T.MeshStandardMaterial({name: 'Body'})
+  if (rigged) skinSurface(g, b, m as EpicFrame)
   if (!assembly && m.refinement) refineExportSurface(g, m.refinement)
-  const bind = (geometry, mat, name, garment = false) => {
+  const bind = (geometry: T.BufferGeometry, mat: T.Material | T.Material[], name: string, garment = false) => {
     // Only known body parts participate in name-based face and shape layouts.
     if (!garment) {
       assembly?.skin(geometry, name, shapes)
       assembly?.multi?.apply(geometry, name)
-      if (assembly && mat.normalMap) portableTangents(geometry)
+      if (assembly && (mat as T.MeshStandardMaterial).normalMap) portableTangents(geometry)
       if (shapes && name === 'Fitted body') shapeNormals(geometry, b, m)
     }
     const mesh = rigged && geometry.attributes.skinWeight ? new T.SkinnedMesh(geometry, mat) : new T.Mesh(geometry, mat)
     mesh.name = name
     out.add(mesh)
-    if (mesh.isSkinnedMesh) {
-      mesh.bind(skeleton, new T.Matrix4())
-      if (!assembly?.multi || !assembly.mapping.has(name)) mesh.normalizeSkinWeights()
+    if ((mesh as T.SkinnedMesh).isSkinnedMesh) {
+      ;(mesh as T.SkinnedMesh).bind(skeleton, new T.Matrix4())
+      if (!assembly?.multi || !assembly.mapping.has(name)) (mesh as T.SkinnedMesh).normalizeSkinWeights()
       // Some cloth palettes pad a short row by repeating an existing joint
       // with weight zero. glTF reserves joint zero for unused components.
       const {skinIndex, skinWeight} = geometry.attributes
@@ -98,13 +114,19 @@ function prepare(stage, title, resolution, rigged, assembly, shapes, items = [])
   }
   const origin = figure.group,
     local = new T.Matrix4(),
-    owners = []
+    owners: GarmentOwner[] = []
   const head = bones[b.jointNames.indexOf('head')]
   const geometries = [g],
-    baked = [],
+    baked: {dispose(): void}[] = [],
     fabrics = garmentMaterials()
-  let bindSnapshot, cuticle
-  function addGarment(geometry, mat, owner, name, inactiveMarks = 0) {
+  let bindSnapshot: ((geometry: T.BufferGeometry) => void) | undefined, cuticle: T.Material | undefined
+  function addGarment(
+    geometry: T.BufferGeometry,
+    mat: T.Material | T.Material[],
+    owner: Pick<GarmentItem, 'id' | 'type' | 'name'>,
+    name: string,
+    inactiveMarks = 0,
+  ) {
     const mesh = bind(geometry, mat, name, true)
     const {id, type} = owner
     mesh.userData.exhumanGarment = {id, type, name: owner.name, snapshot: !assembly}
@@ -112,7 +134,7 @@ function prepare(stage, title, resolution, rigged, assembly, shapes, items = [])
     owners.push(mesh.userData.exhumanGarment)
     return mesh
   }
-  function accessory(obj) {
+  function accessory(obj: ExportObject): void {
     if (!obj.isMesh || obj === figure.mesh || obj.userData.eyePreview) return
     const garment = garmentOwner(obj, origin)
     // Neutral garments are rebuilt separately on the fitted identity.
@@ -152,27 +174,32 @@ function prepare(stage, title, resolution, rigged, assembly, shapes, items = [])
     // Keep their two material groups out of the facial accessory binder.
     const plateJoint = obj.userData.toeJoint ?? obj.userData.fingerJoint
     if (plateJoint) {
-      const enamel = rigged && obj.userData.fingerJoint && portableNailFilm(geometry, obj.material[0])
+      const enamel =
+        rigged && obj.userData.fingerJoint && portableNailFilm(geometry, (obj.material as T.MeshPhysicalMaterial[])[0])
       if (enamel) {
         baked.push(enamel)
         // The studio can show the actual skin beneath the outer fold.
         // Keep a single opaque cuticle material on the portable rig.
         if (!cuticle) {
-          cuticle = obj.material[1].clone()
+          cuticle = (obj.material as T.Material[])[1].clone()
           cuticle.transparent = false
           baked.push(cuticle)
         }
       }
-      const plate = new T.Mesh(geometry, enamel ? [enamel, cuticle] : obj.material)
+      const plate = new T.Mesh(geometry, enamel ? [enamel, cuticle!] : obj.material)
       plate.name = obj.name
       out.add(plate)
       if (rigged) bones[b.jointNames.indexOf(plateJoint)].attach(plate)
       return
     }
-    const dental = rigged && bakeDental(stage.renderer, obj.material, resolution)
+    const dental = rigged && bakeDental(stage.renderer, obj.material as T.MeshPhysicalMaterial, resolution!)
     if (dental) baked.push(dental)
-    const mesh = bind(geometry, dental?.mat ?? obj.material, obj.name || 'Accessory')
-    if (rigged && head && !mesh.isSkinnedMesh) head.attach(mesh)
+    const mesh = bind(
+      geometry,
+      (dental as {mat?: T.MeshStandardMaterial})?.mat ?? obj.material,
+      obj.name || 'Accessory',
+    )
+    if (rigged && head && !(mesh as T.SkinnedMesh).isSkinnedMesh) head.attach(mesh)
   }
   function dispose() {
     fabrics.dispose()
@@ -186,17 +213,17 @@ function prepare(stage, title, resolution, rigged, assembly, shapes, items = [])
     bind(g, material, 'Fitted body')
     origin.updateMatrixWorld(true)
     local.copy(origin.matrixWorld).invert()
-    origin.traverseVisible(accessory)
+    origin.traverseVisible(accessory as (object: T.Object3D) => void)
     if (assembly && !assembly.multi) {
       let bindStocking
-      neutralStockings(b, m, items, (item, obj, shell, inactiveMarks) => {
-        const geometry = shell.geometry.clone(),
+      neutralStockings(b as EpicEngine, m, items, (item, obj, shell, inactiveMarks) => {
+        const geometry = shell.geometry!.clone(),
           name = garmentName(item, obj)
         geometries.push(geometry)
         if (!compactGarment(geometry)) throw Error('The stocking has no remaining faces.')
         bindStocking ??= stockingBinder(b, g, bones.length)
         bindStocking(geometry, shell)
-        const mat = fabrics.knit(obj.material, geometry, {resolution, name, shell, item})
+        const mat = fabrics.knit((obj as T.Mesh).material, geometry, {resolution, name, shell, item})
         addGarment(geometry, mat, item, name, inactiveMarks)
       })
     }
@@ -208,12 +235,18 @@ function prepare(stage, title, resolution, rigged, assembly, shapes, items = [])
     throw error
   }
 }
-export async function glb(stage, title, resolution, rig, {state = rig?.state, onGarments} = {}) {
+export async function glb(
+  stage: Stage,
+  title: string,
+  resolution: number,
+  rig: GlbRig | null | undefined,
+  {state = rig?.state, onGarments}: GlbOptions = {},
+): Promise<Uint8Array> {
   await stage.figure.surface.library.ready()
   const {GLTFExporter} = await import('three/addons/exporters/GLTFExporter.js')
-  let assembly, stats
-  const b = stage.figure.body,
-    m = stage.model
+  let assembly: RigAssembly | undefined, stats: {changed: number} | undefined
+  const b = stage.figure.body as HeadedEngine,
+    m = stage.model as RigFrame
   if (rig) {
     const [{joinRig}, {reduceWeights}] = await Promise.all([import('../rig/combined.ts'), import('../rig/reduce.ts')])
     assembly = joinRig(posedRig(b, m), b, m, rig.state.head)
@@ -242,12 +275,12 @@ export async function glb(stage, title, resolution, rig, {state = rig?.state, on
     prepare(stage, title, resolution, true, assembly, rig?.shapes, items),
   )
   try {
-    const animations = []
+    const animations: T.AnimationClip[] = []
     if (rig) {
       const {animation, shapeReel} = await import('../rig/animation.ts')
       if (rig.motion)
         animations.push(
-          await animation(assembly, b, m, rig.state, rig.motion, (f, n) =>
+          await animation(assembly!, b, m, rig.state, rig.motion, (f, n) =>
             rig.progress?.('Sampling motion · ' + (f + 1) + ' / ' + n),
           ),
         )
@@ -256,10 +289,10 @@ export async function glb(stage, title, resolution, rig, {state = rig?.state, on
         version: 1,
         units: 'metres',
         bind: 'A',
-        ...assembly.stats,
-        optimized: stats.changed,
-        maxInfluences: assembly.multi?.maximum || 4,
-        weightSets: assembly.multi?.sets || 1,
+        ...assembly!.stats,
+        optimized: stats!.changed,
+        maxInfluences: assembly!.multi?.maximum || 4,
+        weightSets: assembly!.multi?.sets || 1,
         shapes: rig.shapes?.length || 0,
         shapeSource: 'UE 5.9 MetaHuman ARKit poses on fitted neutral face',
         limitations: [
@@ -277,11 +310,12 @@ export async function glb(stage, title, resolution, rig, {state = rig?.state, on
     const exporter = new GLTFExporter()
     exporter.register(writer => ({
       beforeParse() {
+        // @ts-expect-error GLTFWriter's types omit its `json` document
         writer.json.asset.copyright = credits.join('\n').trim()
       },
     }))
     const bytes = new Uint8Array(
-      await exporter.parseAsync(out, {binary: true, onlyVisible: true, trs: true, animations}),
+      (await exporter.parseAsync(out, {binary: true, onlyVisible: true, trs: true, animations})) as ArrayBuffer,
     )
     if (!rig) return bytes
     const {compactGlb} = await import('../rig/sparse.ts')
@@ -290,7 +324,7 @@ export async function glb(stage, title, resolution, rig, {state = rig?.state, on
     dispose()
   }
 }
-export async function obj(stage, title) {
+export async function obj(stage: Stage, title: string): Promise<string> {
   const {OBJExporter} = await import('three/addons/exporters/OBJExporter.js')
   const {out, dispose} = prepare(stage, title, null, false)
   try {
