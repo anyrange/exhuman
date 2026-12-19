@@ -1,5 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 import {Vector3} from 'three'
+import type {MeshStandardMaterial} from 'three'
+import type {NightBody, NightCordBuilder, NightCut, NightFrame} from '../../types/B17.ts'
+import type {ShaderCompile, SpacedCurve, WireShade} from '../../types/B18.ts'
 import {bell, mix, smooth} from '../sand-finish.ts'
 import {installMetal} from '../metal.ts'
 
@@ -19,7 +21,16 @@ export const nickel = {
 
 // The axis sets the plane of the wire loop. Roll each cross-section
 // around the averaged tangent, sharing normals through the closing link.
-export function wire(b, name, path, axis, radius, sides = 8, loop = true, shade = null) {
+export function wire(
+  b: NightCordBuilder,
+  name: string,
+  path: Vector3[],
+  axis: Vector3,
+  radius: number,
+  sides = 8,
+  loop = true,
+  shade: WireShade | null = null,
+): void {
   const n = path.length,
     start = b.regions.length
   let distance = 0
@@ -54,7 +65,7 @@ export function wire(b, name, path, axis, radius, sides = 8, loop = true, shade 
 
 // Equal distances along the cut keep hardware evenly spaced as the
 // horizontal section changes curvature from the front to the hips.
-export function spaced(curve, steps = 128) {
+export function spaced(curve: (u: number) => Vector3, steps = 128): SpacedCurve {
   const lengths = [0]
   let prev = curve(0)
   for (let i = 1; i <= steps; i++) {
@@ -63,7 +74,7 @@ export function spaced(curve, steps = 128) {
     prev = p
   }
   const length = lengths[steps]
-  function at(f) {
+  function at(f: number): number {
     const d = Math.max(0, Math.min(1, f)) * length
     let l = 0,
       h = steps
@@ -77,8 +88,8 @@ export function spaced(curve, steps = 128) {
   return {at, length}
 }
 
-export function finish(material, region) {
-  const compile = material.onBeforeCompile
+export function finish(material: MeshStandardMaterial, region: string): void {
+  const compile = material.onBeforeCompile as ShaderCompile
   if (region === 'whole' || region === 'tails') {
     // Fine scuffing on the grain and longer compression marks from the
     // rolling direction. Keep user-provided maps authoritative.
@@ -140,8 +151,17 @@ export function finish(material, region) {
 // In deep flexion the thigh pushes the lower edge of the belt up the
 // pelvis. Lift only the compressed front arc, blending across the fly
 // when one leg is raised. The sides remain anchored at the hips.
-export function liftFront(cut, ref, frame, body, p, height, depth, spread) {
-  const joint = name => new Vector3().fromArray(frame.joints, 3 * body.jointNames.indexOf(name))
+export function liftFront(
+  cut: NightCut,
+  ref: NightFrame,
+  frame: NightFrame,
+  body: NightBody,
+  p: Float32Array,
+  height: number,
+  depth: number,
+  spread: number,
+): void {
+  const joint = (name: string) => new Vector3().fromArray(frame.joints, 3 * body.jointNames.indexOf(name))
   const left = joint('thigh_l'),
     right = joint('thigh_r')
   const forward = left
@@ -149,7 +169,7 @@ export function liftFront(cut, ref, frame, body, p, height, depth, spread) {
     .sub(right)
     .cross(new Vector3(0, 1, 0))
     .normalize()
-  const flex = (side, hip) =>
+  const flex = (side: string, hip: Vector3) =>
     smooth(
       (joint('calf_' + side)
         .sub(hip)

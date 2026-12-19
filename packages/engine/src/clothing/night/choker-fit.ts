@@ -64,7 +64,6 @@ export function cord(b: NightCordBuilder, key: string, path: Vector3[], radius: 
     radius,
     cordSides,
     true,
-    // @ts-expect-error hipChain-hardware.ts (B18) is untyped: wire's shade default infers null
     (_: number, a: number) => 0.1 + 0.52 * Math.max(0, -sin(a)),
   )
 }
