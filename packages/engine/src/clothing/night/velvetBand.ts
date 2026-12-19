@@ -1,4 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
+import type {MeshStandardMaterial} from 'three'
+import type {ChokerFit, NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
+import type {ShaderCompile} from '../../types/B18.ts'
 import {neckline, cord, sweep, tau} from './choker-fit.ts'
 
 export const clearance = 0.0004
@@ -21,8 +23,8 @@ export const regions = {
 
 // A short black pile absorbs most of the specular return face-on. At a
 // grazing angle let the existing velvet fibre highlights show through.
-export function finish(material) {
-  const base = material.onBeforeCompile
+export function finish(material: MeshStandardMaterial): void {
+  const base = material.onBeforeCompile as ShaderCompile
   material.customProgramCacheKey = () => 'humanoit-velvet-ribbon'
   material.onBeforeCompile = shader => {
     base(shader)
@@ -41,10 +43,10 @@ export function finish(material) {
   }
 }
 
-export function cut(b, body, frame, item) {
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const {ring} = neckline(body, frame)
-  const {height, thickness, clearance: extra} = item.regions.whole.fit
-  const outline = [
+  const {height, thickness, clearance: extra} = item.regions.whole.fit as unknown as ChokerFit
+  const outline: [number, number][] = [
     [0, 0],
     [0.2, -0.97],
     [0.65, -1],
@@ -56,7 +58,7 @@ export function cut(b, body, frame, item) {
     [0.65, 1],
     [0.2, 0.97],
   ]
-  const point = (a, depth, h) =>
+  const point = (a: number, depth: number, h: number) =>
     ring(
       a,
       0.014 + (height - 50) * 0.00022 - 0.012 * Math.cos(a) + h * 0.0078,

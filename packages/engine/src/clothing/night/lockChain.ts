@@ -4,9 +4,7 @@ export {finish, clearance} from './pendant-chain.ts'
 
 export const regions = {
   whole: silver('Long chain', {offset: 0, length: 100}),
-  // @ts-expect-error pendant-chain.ts (B19) is untyped: silver's fit parameter infers required
   short: silver('Short chain'),
-  // @ts-expect-error pendant-chain.ts (B19) is untyped: silver's fit parameter infers required
   middle: silver('Ring'),
   charm: silver('Padlock', {}, '#eee5d6'),
   recess: silver('Keyhole', {}, '#302c29'),
