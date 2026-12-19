@@ -1,11 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {CatmullRomCurve3, Vector3} from 'three'
 import {random, smooth, lerp} from '../portrait/surface.ts'
+import type {Vec3} from '../types/geometry.ts'
 
 // Guide rails in millimeters relative to the head pivot. Each pair of rails
 // bounds a ribbon of locks. Separate ribbons can pass on either side of an ear
 // or shoulder without interpolating through that anatomy.
-const nape = [
+const nape: Vec3[] = [
   [2, 107, -23],
   [2, 118, -45],
   [2, 100, -75],
@@ -18,7 +18,7 @@ const nape = [
   [2, -326, -129],
   [2, -373, -120],
 ]
-const rear = [
+const rear: Vec3[] = [
   [2, 116, 3],
   [22, 126, -12],
   [66, 106, -46],
@@ -31,7 +31,7 @@ const rear = [
   [100, -317, -115],
   [87, -370, -111],
 ]
-const side = [
+const side: Vec3[] = [
   [2, 113, 40],
   [22, 126, 42],
   [70, 106, 25],
@@ -44,7 +44,7 @@ const side = [
   [119, -306, -95],
   [108, -349, -110],
 ]
-const tuck = [
+const tuck: Vec3[] = [
   [1, 58, 111],
   [21, 68, 118],
   [49, 48, 103],
@@ -57,7 +57,7 @@ const tuck = [
   [110, -264, -98],
   [133, -303, -85],
 ]
-const near = [
+const near: Vec3[] = [
   [1, 58, 111],
   [20, 67, 118],
   [42, 48, 117],
@@ -70,7 +70,7 @@ const near = [
   [75, -279, 150],
   [56, -315, 165],
 ]
-const far = [
+const far: Vec3[] = [
   [2, 112, 29],
   [22, 125, 35],
   [76, 96, 26],
@@ -83,7 +83,7 @@ const far = [
   [101, -304, 133],
   [138, -354, 158],
 ]
-const wisp = [
+const wisp: Vec3[] = [
   [1, 58, 110],
   [14, 62, 115],
   [24, 52, 118],
@@ -93,11 +93,11 @@ const wisp = [
   [89, -35, 38],
 ]
 
-export function cascade(count, samples) {
+export function cascade(count: number, samples: number): {src: Float32Array; cut: string; wispStart: number} {
   const rng = random(529812),
     src = new Float32Array(count * samples * 3)
   const {sin, cos} = Math
-  const bands = [
+  const bands: [sign: number, a: Vec3[], b: Vec3[], weight: number][] = [
     [-1, nape, rear, 82],
     [1, nape, rear, 82],
     [-1, rear, side, 57],

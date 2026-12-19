@@ -1,13 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {N} from './curves.ts'
 import {fractions} from './strand-spans.ts'
 import {viewAxes, visibility} from './strand-visibility.ts'
 import {groups, firstFiber, spatialBend, spanBudget, pixelsPerMetre} from './strand-budget.ts'
+import type {PortraitView, ProjectedStrands, SpanPlan, StrandPreviewInput} from '../types/B13.ts'
 
 const {min, max, sqrt, abs, round} = Math
-const clamp = t => max(0, min(1, t))
-const fract = t => t - Math.floor(t)
-function smooth(t) {
+const clamp = (t: number) => max(0, min(1, t))
+const fract = (t: number) => t - Math.floor(t)
+function smooth(t: number): number {
   const f = clamp(t)
   return f * f * (3 - 2 * f)
 }
@@ -15,7 +15,11 @@ function smooth(t) {
 // Reconstruct the same Hermite samples and tapers as sampleFiber. Keep
 // sample order along each fiber so that a merged interval can cross knots
 // without ever crossing a tip. No draw decision changes a source knot.
-export function projectStrands(input, axes, delta) {
+export function projectStrands(
+  input: StrandPreviewInput,
+  axes: number[],
+  delta?: ArrayLike<number> | null,
+): ProjectedStrands {
   const {path, info, shape, roots, choices, spans, finish, skin, surface} = input
   const point = [0, 0, 0]
   const count = choices.length / N,
@@ -130,7 +134,7 @@ export function projectStrands(input, axes, delta) {
 
 // Fit a signed lateral curve with zero displacement at both ends. Two
 // regularized least-squares coefficients preserve arches and S bends.
-function fitBend(x, y, lo, hi) {
+function fitBend(x: Float32Array, y: Float32Array, lo: number, hi: number): number {
   if (hi === lo + 1) return 0
   const dx = x[hi] - x[lo],
     dy = y[hi] - y[lo],
@@ -161,13 +165,13 @@ function fitBend(x, y, lo, hi) {
     m = (bb * ar - ab * br) / det,
     n = (aa * br - ab * ar) / det
   const gain = min(1, min(3.5, length * 0.23) / (abs(m) + 0.385 * abs(n) || 1))
-  const pack = v => round(max(-1, min(1, (v * gain) / 8)) * 32767) & 65535
+  const pack = (v: number) => round(max(-1, min(1, (v * gain) / 8)) * 32767) & 65535
   return pack(m) | (pack(n) << 16)
 }
 
 // While the head turns, reproject a 3D arch instead of dragging the last
 // screen-space correction around the head. A single vector fits in a word.
-function fitArch(x, y, z, lo, hi) {
+function fitArch(x: Float32Array, y: Float32Array, z: Float32Array, lo: number, hi: number): number {
   if (hi === lo + 1) return 0
   const dx = x[hi] - x[lo],
     dy = y[hi] - y[lo],
@@ -197,16 +201,21 @@ function fitArch(x, y, z, lo, hi) {
 // Allocate the next subdivision where losing it would be most visible.
 // Stop at a parent's score so the selected cuts always form a valid tree.
 export function reduceStrands(
-  samples,
-  weights,
-  budget,
-  {threshold = 0.047, guard = 0, bias = 0.74, spatial = false} = {},
-) {
+  samples: ProjectedStrands,
+  weights: ArrayLike<number>,
+  budget: number,
+  {
+    threshold = 0.047,
+    guard = 0,
+    bias = 0.74,
+    spatial = false,
+  }: {threshold?: number; guard?: number; bias?: number; spatial?: boolean} = {},
+): SpanPlan | null {
   const {x, y, z, width, arc, pigment, phase, starts, axes} = samples
   const costs = new Float32Array(x.length),
-    runs = []
+    runs: number[] = []
   let required = 0
-  function split(lo, hi, parent) {
+  function split(lo: number, hi: number, parent: number): void {
     if (hi <= lo + 1) return
     const dx = x[hi] - x[lo],
       dy = y[hi] - y[lo],
@@ -253,7 +262,7 @@ export function reduceStrands(
     for (let i = firstFiber(bucket); i < starts.length - 1; i += groups) addRuns(i)
   }
   ranges[groups] = runs.length
-  function addRuns(i) {
+  function addRuns(i: number): void {
     const start = starts[i],
       end = starts[i + 1] - 1
     let a = -1,
@@ -290,7 +299,7 @@ export function reduceStrands(
   }
   ranges[groups] = size
   return {words: words.subarray(0, size * 2), centers: centers.subarray(0, size * 3), ranges}
-  function emit(t) {
+  function emit(t: number): void {
     const i = runs[t],
       a = runs[t + 1],
       b = runs[t + 2]
@@ -317,7 +326,7 @@ export function reduceStrands(
   }
 }
 
-export function portraitSpans(input, direction, scale = 1) {
+export function portraitSpans(input: StrandPreviewInput, direction: Iterable<number>, scale = 1): PortraitView {
   const axes = viewAxes(direction),
     samples = projectStrands(input, axes)
   const weights = visibility(samples, input.body, axes, 1.3 / Math.sqrt(scale))
@@ -327,11 +336,21 @@ export function portraitSpans(input, direction, scale = 1) {
 
 // Preserve newly exposed ends and the opposite side of a moving lock.
 // Only the visibility changes here. Positions always follow the live rig.
-export function includeView(input, weights, axes, delta, scale = 1) {
+export function includeView(
+  input: StrandPreviewInput,
+  weights: Float32Array,
+  axes: number[],
+  delta: ArrayLike<number> | null,
+  scale = 1,
+): void {
   const extra = visibility(projectStrands(input, axes, delta), input.body, axes, 2.5 / Math.sqrt(scale))
   for (let j = 0; j < weights.length; j++) weights[j] = max(weights[j], 0.72 * extra[j])
 }
 
-export function movingSpans({samples, weights, scale = 1}) {
+export function movingSpans({
+  samples,
+  weights,
+  scale = 1,
+}: Pick<PortraitView, 'samples' | 'weights'> & {scale?: number}): SpanPlan | null {
   return reduceStrands(samples, weights, spanBudget(scale, true), {threshold: 0.063, bias: 0.83})
 }

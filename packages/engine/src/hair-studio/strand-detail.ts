@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import * as T from 'three'
 import {N, guides} from './curves.ts'
 import {rootDefaults, rootLength, rootPigmentGLSL} from './root-pigment.ts'
@@ -6,13 +5,14 @@ import {guideWidth} from './guide-width.ts'
 import {densityGrid} from './locks/optics.ts'
 import {bakeStrandLight} from './strand-light.ts'
 import {fractions} from './strand-spans.ts'
+import type {DetailUniforms, FloatTexture, HairFibers, HairGroom} from '../types/B13.ts'
 
 // Extra rows exist only in the draw call. The scissors, collision fields,
 // motion textures and saved assets all keep their original knot indices.
 const rowSize = 40
 export const detailDefaults = {...rootDefaults, strandDepth: 65, strandChroma: 0, tipFullness: 0, rootFade: 0}
 
-export function detailUniforms() {
+export function detailUniforms(): DetailUniforms {
   return {
     ...T.UniformsUtils.clone(T.UniformsLib.lights),
     orderedSpans: {value: null},
@@ -35,7 +35,7 @@ export function detailUniforms() {
 
 // Two short rows share one sampler. Changing either property leaves every
 // fitted path, motion sample, taper mask and lighting texture in place.
-export function updateGuideFinish(u, groom, fine) {
+export function updateGuideFinish(u: DetailUniforms, groom: HairGroom, fine: boolean): void {
   u.hasGuideWidths.value = !!groom.guideWidths
   if (!fine && !groom.guideWidths) {
     u.rootLengths.value?.dispose()
@@ -48,7 +48,7 @@ export function updateGuideFinish(u, groom, fine) {
     2,
     T.RedFormat,
     T.FloatType,
-  ))
+  ) as FloatTexture)
   let changed = false
   const values = map.image.data
   for (let i = 0; i < guides; i++) {
@@ -63,7 +63,12 @@ export function updateGuideFinish(u, groom, fine) {
   if (changed) map.needsUpdate = true
 }
 
-export function detailGeometry({out, ids, widths, times, shade, inner}, dye, wispStart, u) {
+export function detailGeometry(
+  {out, ids, widths, times, shade, inner}: HairFibers,
+  dye: ArrayLike<number>,
+  wispStart: number,
+  u: DetailUniforms,
+): T.InstancedBufferGeometry {
   const count = ids.length,
     rows = Math.ceil(count / rowSize),
     size = rowSize * rows
@@ -96,7 +101,7 @@ export function detailGeometry({out, ids, widths, times, shade, inner}, dye, wis
     // (authored undercoat or fine wisps), saving another texture lookup.
     info[i * 4 + 3] = (widths ? inner?.[i] : ids[i] >= wispStart) ? -length : length
   }
-  function map(data, width, format = T.RGBAFormat) {
+  function map(data: Float32Array, width: number, format: T.PixelFormat = T.RGBAFormat): T.DataTexture {
     const m = new T.DataTexture(data, width, rows, format, T.FloatType)
     m.needsUpdate = true
     return m
@@ -106,6 +111,7 @@ export function detailGeometry({out, ids, widths, times, shade, inner}, dye, wis
   if (shape) u.fiberShape.value = map(shape, rowSize * N, T.RGFormat)
   // Same length-weighted optical depth as Hybrid. Sample the rest field
   // along the studio light, so changing lights doesn't require a new bake.
+  // @ts-expect-error hair-studio/locks/optics.ts (B15) is untyped: densityGrid's target is optional
   const field = densityGrid(out)
   const {w, h, l, ox, oy, oz, scale} = field
   const grid = new T.Data3DTexture(bakeStrandLight(field), w, h, l)
@@ -123,7 +129,7 @@ export function detailGeometry({out, ids, widths, times, shade, inner}, dye, wis
   return geometry
 }
 
-export function releaseDetail(u) {
+export function releaseDetail(u: DetailUniforms): void {
   for (const key of ['fiberPath', 'fiberInfo', 'fiberShape', 'extinction', 'rootLengths']) {
     u[key].value?.dispose()
     u[key].value = null

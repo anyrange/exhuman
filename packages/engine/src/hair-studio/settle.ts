@@ -1,12 +1,21 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
 import {stride, N, children} from './curves.ts'
+import type {ContactField, DrapeScratch, GroomSource, HairFibers, HairGroom, StyledGuides} from '../types/B13.ts'
 const {abs, min, max, sqrt, sin, cos} = Math
-const distance = (p, i) => sqrt((p[i] - p[i - 3]) ** 2 + (p[i + 1] - p[i - 2]) ** 2 + (p[i + 2] - p[i - 1]) ** 2)
+const distance = (p: ArrayLike<number>, i: number): number =>
+  sqrt((p[i] - p[i - 3]) ** 2 + (p[i + 1] - p[i - 2]) ** 2 + (p[i + 2] - p[i - 1]) ** 2)
 
 // Measure clearance along the chosen side of the body. Spread the required
 // depth change over arc length so a lock can turn before hitting a collar.
 // Probing the signed field handles the current garment and body together.
-function planDrape(p, start, at, field, margin, side, {arc, depth, offset}) {
+function planDrape(
+  p: Float32Array,
+  start: number,
+  at: number,
+  field: ContactField,
+  margin: number,
+  side: number,
+  {arc, depth, offset}: DrapeScratch,
+): number {
   const hit = (at - start) / 3
   for (let j = 1; j < N; j++) {
     const k = start + 3 * j
@@ -43,7 +52,14 @@ function planDrape(p, start, at, field, margin, side, {arc, depth, offset}) {
 
 // Smooth new creases after transferring the guide displacement. Retain
 // the source curvature, then constrain length and clearance every pass.
-function softenDrape(p, start, first, field, margin, {arc, source}) {
+function softenDrape(
+  p: Float32Array,
+  start: number,
+  first: number,
+  field: ContactField,
+  margin: number,
+  {arc, source}: DrapeScratch,
+): void {
   const end = start + stride - 3
   for (let i = first; i <= end; i += 3) arc[(i - start) / 3] = distance(source, i - start)
   for (let pass = 0; pass < 5; pass++) {
@@ -76,7 +92,13 @@ function softenDrape(p, start, first, field, margin, {arc, source}) {
 // Follow the original lock until it approaches an obstacle. Swing the
 // remaining length over one side of the shoulder, beginning the turn a
 // few segments early. Never independently eject the buried endpoints.
-function route(p, start, field, margin, drape) {
+function route(
+  p: Float32Array,
+  start: number,
+  field: ContactField,
+  margin: number,
+  drape: DrapeScratch | null,
+): number {
   const end = start + stride
   let at = start + 6
   for (; at < end; at += 3) {
@@ -140,7 +162,12 @@ function route(p, start, field, margin, drape) {
 
 // The extra guides exist only during the rest fit. Keep the authored IDs
 // for painting, editing and the much smaller animation texture.
-export function settle(styled, fibers, field, follow = null) {
+export function settle(
+  styled: StyledGuides,
+  fibers: HairFibers,
+  field: ContactField,
+  follow: {base: GroomSource; groom: HairGroom} | null = null,
+): {guides: number; fitGuides: number; steps: number; touched: number} {
   const drape = follow
     ? {
         arc: new Float64Array(N),
@@ -154,10 +181,10 @@ export function settle(styled, fibers, field, follow = null) {
   // Always choose the same temporary guides from the original solve.
   // A density edit only changes which strands are drawn. Evaluate the
   // small contact sample directly if the preview omits some of them.
-  const original = follow ? follow.base.links.length : count
+  const original = follow ? follow.base.links!.length : count
   const extra = min(original, 3 * n),
     total = n + extra
-  const probes = count === original ? fibers : children(follow.base, styled, follow.groom, extra)
+  const probes = count === original ? fibers : children(follow!.base, styled, follow!.groom, extra)
   const source = new Float32Array(total * stride),
     groups = Array.from({length: n}, (_, i) => [i])
   source.set(styled.out)
@@ -167,7 +194,7 @@ export function settle(styled, fibers, field, follow = null) {
     groups[probes.ids[id]].push(n + i)
   }
   const p = source.slice(),
-    active = [],
+    active: {i: number; margin: number; free: boolean; tip: boolean}[] = [],
     len = new Float32Array(p.length / 3)
   for (let id = 0; id < total; id++) {
     const start = id * stride,

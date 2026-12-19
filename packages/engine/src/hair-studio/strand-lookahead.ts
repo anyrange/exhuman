@@ -1,7 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B13)
+import type {Vector3} from 'three'
+import type {OrderFibers, PreviewOrder, SpanPlan, XYZ} from '../types/B13.ts'
+import type {StrandOrderRequest, StrandOrderResponse} from '../types/workers.ts'
+
 // These views belong to the decoder's full outfit buffer. Transfer only
 // the two channels needed for sorting and recycle them with the result.
-function copyChannel(source, spare) {
+function copyChannel(source: Float32Array, spare: Float32Array | undefined): Float32Array {
   if (spare?.length !== source.length) return source.slice()
   spare.set(source)
   return spare
@@ -9,14 +12,14 @@ function copyChannel(source, spare) {
 
 // The decoder is one sample ahead. Sort that sample while the playhead
 // waits. Never queue jobs or wait for a late result on the render thread.
-export function strandLookahead({ids, inner, times}, guideSamples) {
-  let worker,
+export function strandLookahead({ids, inner, times}: OrderFibers, guideSamples: number) {
+  let worker: Worker | null | undefined,
     failed = false,
     busy = false,
-    plan,
-    slots,
-    ticket,
-    result
+    plan: SpanPlan | null | undefined,
+    slots: Uint32Array | null | undefined,
+    ticket: XYZ | null | undefined,
+    result: StrandOrderResponse | null | undefined
   const stats = {requests: 0, hits: 0, misses: 0}
   function dispose() {
     if (worker) {
@@ -26,23 +29,31 @@ export function strandLookahead({ids, inner, times}, guideSamples) {
     worker = plan = slots = ticket = result = null
     busy = false
   }
-  function fail(error) {
+  function fail(error: {preventDefault?(): void; message?: string}): void {
     error.preventDefault?.()
     console.warn('Sorting playback hair on the main thread.', error.message)
     dispose()
     failed = true
   }
-  function request(target, axis, sample, directory) {
+  function request(
+    target: SpanPlan,
+    axis: XYZ,
+    sample: {motion: Float32Array; contact?: Float32Array | null},
+    directory?: Uint32Array | null,
+  ): XYZ | undefined {
     if (busy || failed) return
     try {
-      const data = {axis: {x: axis.x, y: axis.y, z: axis.z}, motion: copyChannel(sample.motion, result?.motion)}
+      const data: StrandOrderRequest = {
+        axis: {x: axis.x, y: axis.y, z: axis.z},
+        motion: copyChannel(sample.motion, result?.motion),
+      }
       const transfer = [data.motion.buffer]
       if (!worker) {
         worker = new Worker(new URL('./strand-order-worker.ts', import.meta.url), {
           type: 'module',
           name: 'Strand playback',
         })
-        worker.onmessage = ({data}) => {
+        worker.onmessage = ({data}: MessageEvent<StrandOrderResponse>) => {
           busy = false
           result = data
         }
@@ -68,10 +79,10 @@ export function strandLookahead({ids, inner, times}, guideSamples) {
       ticket = data.axis
       return ticket
     } catch (error) {
-      fail(error)
+      fail(error as Error)
     }
   }
-  function consume(key, order, direction) {
+  function consume(key: XYZ | null | undefined, order: PreviewOrder, direction: Vector3): number | null {
     if (
       !key ||
       key !== ticket ||
