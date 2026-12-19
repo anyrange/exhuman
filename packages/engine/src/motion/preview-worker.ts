@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {readRuntime} from '../epic/package-reader.ts'
 import tables from '../epic/tables.ts'
 import {streamSitting} from './sitting-stream.ts'
@@ -23,10 +22,19 @@ import {previewCloth} from './preview-cloth.ts'
 import {clips} from './clip.ts'
 import {routines, routineLength} from './routines.ts'
 import {joinSections, previewDecoder} from './preview-decode.ts'
+import type {
+  FaceReference,
+  FrameRequest,
+  PreviewInput,
+  PreviewLoop,
+  PreviewPrepareKeys,
+  PreviewStats,
+  SectionReply,
+} from '../types/B12.ts'
 
 const {default: bakeVersion, bodyVersion = bakeVersion} = versions
 
-async function bake(input) {
+async function bake(input: PreviewInput) {
   if (input.take || input.template === 'Sitting') return streamSitting({...input, bakeVersion, bodyVersion})
   rememberBackend(input.garmentBackend)
   rememberOptimizer(input.pulloverOptimizer)
@@ -38,7 +46,7 @@ async function bake(input) {
   const stride = 3,
     count = routineLength * fps,
     keys = count / stride
-  let rawKey, identity, patternKey
+  let rawKey: string | undefined, identity: string | undefined, patternKey: string | undefined
   try {
     input.bakeVersion = bakeVersion
     input.bodyVersion = bodyVersion
@@ -58,13 +66,16 @@ async function bake(input) {
   return run()
 }
 
-async function prepare(input, {rawKey, identity, patternKey, fps, count, stride, keys}) {
+async function prepare(
+  input: PreviewInput,
+  {rawKey, identity, patternKey, fps, count, stride, keys}: PreviewPrepareKeys,
+) {
   const {body, groom} = input
   // Pattern attachments include the independent pullover trajectory,
   // but can be reused when only the pattern solver changes.
   const pullover = input.items.some(item => usesPulloverGrid(item.type))
-  let loop, key, trackKey
-  async function identify(next) {
+  let loop: PreviewLoop | undefined, key: string | undefined, trackKey: string | undefined
+  async function identify(next: string | undefined) {
     if (!next) {
       key = trackKey = undefined
       return
@@ -99,7 +110,7 @@ async function prepare(input, {rawKey, identity, patternKey, fps, count, stride,
         self.postMessage({progress: Math.floor((groom ? 78 : 99) * fraction), device: 'garment'})
       })
       const knit = stats?.knit?.map(s => ({...s, cached: true, seconds: 0}))
-      loop.stats = {...pattern, knit, sectionsCached: true, garmentCached: !!pattern.cached}
+      loop.stats = {...pattern, knit, sectionsCached: true, garmentCached: !!pattern!.cached}
       // The new generation must own a consistent facial reference even
       // when a simultaneous portrait edit changed the previous variant.
       if (loop.face.key !== identity) {
@@ -113,24 +124,26 @@ async function prepare(input, {rawKey, identity, patternKey, fps, count, stride,
   // preparing a sweater in the worker can mutate its derived drape.
   const actual = solvedOptimizer(loop.stats) ?? null
   if (!bodyCached && (patternKey || pullover)) {
-    await identify(pulloverKey(patternKey ? garmentKey(rawKey, loop.stats.backend) : rawKey, pullover, actual))
+    await identify(pulloverKey(patternKey ? garmentKey(rawKey, loop.stats!.backend) : rawKey, pullover, actual))
   }
   loop.patternKey = pulloverKey(patternKey, pullover, actual)
   const {samples, layouts, face, restored = false} = loop
   let published = restored && loop.generation
-  const prior = new WeakMap()
+  const prior = new WeakMap<object, FaceReference>()
   let update = bodyCached && face.key !== identity ? refitPreviewFace(input, face, prior) : null
   if (!restored) {
-    let packets
+    let packets: Int16Array[] | undefined
     if (groom) {
       // A previously saved body may have another facial identity. Use the
       // correct fitted skull for hair, keeping the stored body untouched.
       if (update) samples.forEach(update)
       const start = bodyCached ? 0 : 78
       self.postMessage({progress: start, device: 'hair'})
-      await fitHairLoop(input, samples, layouts, fps / stride, fraction => {
+      // @ts-expect-error hair-studio/preview.ts (B14) is untyped: fitHairLoop's inferred input requires `groom`
+      await fitHairLoop(input, samples, layouts, fps / stride, (fraction: number) => {
         self.postMessage({progress: start + Math.floor((99 - start) * fraction), device: 'hair'})
       })
+      // @ts-expect-error hair-studio/preview.ts (B14) is untyped: fitLoopJoin's inferred input requires `groom`
       if (!groom.rig) await fitLoopJoin(input, samples, layouts, stride)
       else {
         // Decode once even on a cold bake. The playhead and game clip must
@@ -192,7 +205,7 @@ async function prepare(input, {rawKey, identity, patternKey, fps, count, stride,
     },
     contactSlots ? [contactSlots.buffer] : [],
   )
-  return data => {
+  return (data: FrameRequest) => {
     if (data.face) {
       update = refitPreviewFace({...input, ...data.face}, face, prior)
       return
@@ -206,15 +219,21 @@ async function prepare(input, {rawKey, identity, patternKey, fps, count, stride,
   }
 }
 
-async function bakeBody(input, fps, stride, keys, identity) {
+async function bakeBody(
+  input: PreviewInput,
+  fps: number,
+  stride: number,
+  keys: number,
+  identity: string | undefined,
+): Promise<PreviewLoop> {
   const {body, template, base} = input
   self.postMessage({progress: 0})
   const parts = Math.max(1, Math.min(6, Math.floor((navigator.hardwareConcurrency || 4) / 2)))
   const overlap = 3,
     warm = 3
-  const tracks = {}
+  const tracks: Record<string, ArrayBuffer> = {}
   tracks.Idle = (await readRuntime('motion/Idle.fmo', {root: base})).buffer
-  const workers = []
+  const workers: Worker[] = []
   const clothEnd = input.groom ? 78 : 99
   const sweaters = input.items.filter(item => isPullover(item.type))
   // The pullover trajectory has its own warm-up. Applying both that and the
@@ -226,15 +245,15 @@ async function bakeBody(input, fps, stride, keys, identity) {
   const hasPatterns = input.items.some(item => item.pattern)
   const motionStart = settle.length ? 8 : 0
   const motionShare = hasPatterns || sweaters.length ? 25 : clothEnd
-  const report = (start, end, i) => fraction =>
+  const report = (start: number, end: number, i: number) => (fraction: number) =>
     self.postMessage({
       device: 'sweater',
       progress: start + Math.floor(((end - start) * (i + fraction)) / settle.length),
     })
   for (const [i, item] of settle.entries()) await prepareSweater(input, item, report(0, motionStart, i))
   let done = 0
-  function section(i) {
-    return new Promise((resolve, reject) => {
+  function section(i: number) {
+    return new Promise<SectionReply>((resolve, reject) => {
       const worker = new Worker(new URL('./section-worker.ts', import.meta.url), {
         type: 'module',
         name: 'Motion section ' + (i + 1),
@@ -242,7 +261,7 @@ async function bakeBody(input, fps, stride, keys, identity) {
       workers.push(worker)
       worker.onerror = e => reject(Error(e.message || 'Motion section failed'))
       worker.onmessageerror = () => reject(Error('Could not read motion section'))
-      worker.onmessage = ({data}) => {
+      worker.onmessage = ({data}: MessageEvent<SectionReply>) => {
         if (data.error) {
           reject(Error(data.error))
           return
@@ -289,7 +308,7 @@ async function bakeBody(input, fps, stride, keys, identity) {
     }
     const started = performance.now()
     async function knitLoop() {
-      const results = []
+      const results: PreviewStats[] = []
       for (const [i, item] of sweaters.entries()) {
         results.push(
           await previewSweater(input, item, samples, layouts, value => {
@@ -313,7 +332,7 @@ async function bakeBody(input, fps, stride, keys, identity) {
       }),
       knitLoop(),
     ])
-    let stats = pattern
+    let stats: PreviewStats | undefined = pattern
     if (knit.length) {
       const cached = (!pattern || !!pattern.cached) && knit.every(s => s.cached)
       stats = {
@@ -337,20 +356,24 @@ async function bakeBody(input, fps, stride, keys, identity) {
   }
 }
 
-let decoder
-self.onmessage = async ({data}) => {
+let decoder: ReturnType<typeof bake> | undefined
+self.onmessage = async ({data}: MessageEvent<PreviewInput | FrameRequest>) => {
   try {
     // A request for frame zero can arrive between posting ready and the
     // Web Lock release. Queue it on this bake rather than starting another.
     if (!decoder) {
-      decoder = bake(data)
+      decoder = bake(data as PreviewInput)
       await decoder
       return
     }
     const decode = await decoder,
-      frame = decode(data)
+      frame = decode(data as FrameRequest)
     if (frame) self.postMessage(frame, [frame.buffer])
   } catch (e) {
-    self.postMessage({error: e.message || 'Dynamic preview stopped', name: e.name, stack: e.stack})
+    self.postMessage({
+      error: (e as Error).message || 'Dynamic preview stopped',
+      name: (e as Error).name,
+      stack: (e as Error).stack,
+    })
   }
 }

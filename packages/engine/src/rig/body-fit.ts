@@ -67,7 +67,7 @@ export async function bodyMotionBasis(
   for (let i = 0; i < idleSamples; i++) {
     const keys = sample((idle.length * (i + 0.23)) / idleSamples)
     channels.fill(0)
-    convert(keys.rotations, keys.translations, channels)
+    convert(keys.rotations!, keys.translations!, channels)
     basis.push(pose(m.rest, 'a', {...options, channels}).skinMatrices!.slice())
   }
   await progress?.(1)

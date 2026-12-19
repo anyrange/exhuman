@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 import {sitting} from './sitting.ts'
 import {readRuntime} from '../epic/package-reader.ts'
 import tables from '../epic/tables.ts'
@@ -8,29 +7,46 @@ import {samePreviewLayout} from './preview-layout.ts'
 import {faceReference, refitPreviewFace} from './preview-face.ts'
 import {packStreamHair, prepareStreamBody, sittingCache} from './sitting-store.ts'
 import {streamHair, joinStreamHair} from './sitting-hair.ts'
+import type {
+  CapturedTake,
+  DecodedFrame,
+  DecodeRequest,
+  FaceReference,
+  FrameRequest,
+  HairCheckpoint,
+  PostingScope,
+  PreviewInput,
+  PreviewKey,
+  PreviewLayout,
+  StreamLane,
+  StreamPage,
+} from '../types/B12.ts'
+
+declare const self: PostingScope
 
 // Each interval has its own disk record and a single trailing interpolation
 // key. Retain a small window in memory, in playback order, in either direction.
 
-async function fetchBytes(base, file) {
+async function fetchBytes(base: string, file: string): Promise<ArrayBuffer> {
   const r = await fetch(new URL('motion/' + file, base))
   if (!r.ok) throw Error('Could not load ' + file)
   return r.arrayBuffer()
 }
-export async function streamSitting(input) {
+export async function streamSitting(input: PreviewInput) {
   const {body, base, take} = input
   const stride = take?.stride ?? 3,
     span = take ? 15 : 10,
     count = take?.count ?? sitting.frames,
     fps = take?.fps ?? sitting.fps
   const chunks = Math.ceil((count - 1) / (span * stride))
-  const locate = index => Math.min(chunks - 1, Math.floor(index / (span * stride)))
-  const wrap = k => ((k % chunks) + chunks) % chunks
-  const tracks = {}
+  const locate = (index: number) => Math.min(chunks - 1, Math.floor(index / (span * stride)))
+  const wrap = (k: number) => ((k % chunks) + chunks) % chunks
+  const tracks: Record<string, ArrayBuffer> = {}
   if (!take) tracks.Sitting = await fetchBytes(base, 'Sitting.bin')
   if (!take || take.voice) tracks.Idle = (await readRuntime('motion/Idle.fmo', {root: base})).buffer
-  const digest = async data => data && Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)))
-  const {raw, motion, bytes, ...spec} = take ?? sitting
+  const digest = async (data: ArrayBufferView | ArrayBuffer | null | undefined) =>
+    data && Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data as BufferSource)))
+  const {raw, motion, bytes, ...spec} = (take ?? sitting) as Partial<CapturedTake> & Partial<typeof sitting>
   const hashes = await Promise.all(
     [raw, motion, bytes, tracks.Sitting, tracks.Idle, input.model.skinMatrices].map(digest),
   )
@@ -56,18 +72,21 @@ export async function streamSitting(input) {
   }
   if (store.offline || coverage().estimate > room) fallback()
   const lanes = Math.min(chunks, take ? 4 : 2, Math.max(1, Math.floor((navigator.hardwareConcurrency || 4) / 2)))
-  const workers = Array.from({length: lanes}, () => ({busy: false}))
+  const workers: StreamLane[] = Array.from({length: lanes}, () => ({busy: false}))
   let cursor = locate(Math.min(count - 1, Math.max(0, Math.round((input.startTime || 0) * fps))))
   let direction = input.direction || 1,
     active = false,
     started = false,
-    request,
-    header,
-    update
+    request: DecodeRequest | null | undefined,
+    header: PreviewLayout[] | undefined,
+    update: ReturnType<typeof refitPreviewFace> | undefined
   const reference = faceReference(input.model, body),
-    prior = new WeakMap()
-  const ready = new Map(),
-    pending = new Map()
+    prior = new WeakMap<object, FaceReference>()
+  const ready = new Map<
+      number,
+      {samples: PreviewKey[]; checkpoint: HairCheckpoint | undefined; decode: (request: DecodeRequest) => DecodedFrame}
+    >(),
+    pending = new Map<number, Promise<HairCheckpoint | undefined>>()
   const restored = stored.size === chunks
   function publish() {
     if (active || !ready.has(cursor) || (fullTake && stored.size < chunks)) return
@@ -93,10 +112,10 @@ export async function streamSitting(input) {
       stats: {device: 'CPU', stream: true, cached: restored, ...coverage()},
     })
   }
-  function fail(e) {
+  function fail(e: Error): void {
     self.postMessage({error: e.message, stack: e.stack})
   }
-  function bake(lane, id, start, end) {
+  function bake(lane: StreamLane, id: number, start: number, end: number): Promise<StreamPage> {
     return new Promise((resolve, reject) => {
       const init = !lane.worker
       const worker = (lane.worker ??= new Worker(new URL('./section-worker.ts', import.meta.url), {
@@ -123,7 +142,7 @@ export async function streamSitting(input) {
       )
     })
   }
-  function decode(data) {
+  function decode(data: DecodeRequest): DecodedFrame | undefined {
     const id = locate(data.index),
       local = data.index - id * span * stride
     const slot = ready.get(id)
@@ -149,13 +168,13 @@ export async function streamSitting(input) {
     frame.index = data.index
     return frame
   }
-  const compatible = layouts =>
-    header.length === layouts.length && layouts.every((l, i) => samePreviewLayout(l, header[i]))
-  async function load(lane, id) {
+  const compatible = (layouts: PreviewLayout[]) =>
+    header!.length === layouts.length && layouts.every((l, i) => samePreviewLayout(l, header![i]))
+  async function load(lane: StreamLane, id: number): Promise<HairCheckpoint | undefined> {
     const start = id * span,
       end = Math.min(start + span, Math.ceil((count - 1) / stride))
     const saved = stored.has(id)
-    let data = (saved || (rig && !input.rebuild)) && (await store.read(id, saved))
+    let data = ((saved || (rig && !input.rebuild)) && (await store.read(id, saved))) as StreamPage | undefined
     if (data && header && !compatible(data.layouts)) data = undefined
     const repair = saved && !data
     const cached = !!data && (!rig || (!!data.checkpoint && (!fullTake || data.checkpoint.anchored)))
@@ -182,17 +201,17 @@ export async function streamSitting(input) {
             return
           }
         }
-        data.checkpoint = await fitHair(data, start, prior, () => active)
+        data.checkpoint = await fitHair!(data, start, prior, () => active)
         data.packedMotion = packStreamHair(data, rig)
       }
     }
-    const {samples, layouts} = data
+    const {samples, layouts} = data!
     if (!header) header = layouts
     if (!cached && !compatible(layouts)) throw Error('Seated garment layout changed between sections')
     const view = rig ? samples.map(s => ({...s})) : samples
     ready.set(id, {
       samples: view,
-      checkpoint: data.checkpoint,
+      checkpoint: data!.checkpoint,
       decode: previewDecoder(body, view, layouts, stride, take, start * stride, input.items),
     })
     if (rig) {
@@ -202,13 +221,13 @@ export async function streamSitting(input) {
     if (cached) publish()
     if (request && locate(request.index) === id) {
       const frame = decode(request)
-      self.postMessage(frame, [frame.buffer])
+      self.postMessage(frame, [frame!.buffer])
     }
     if (!cached) {
-      const result = await store.write(id, data, fullTake, input.rebuild || repair)
+      const result = await store.write(id, data!, fullTake, input.rebuild || repair)
       if (result) {
         for (const page of result.trimmed) stored.delete(page)
-        stored.set(id, result.bytes)
+        stored.set(id, result.bytes!)
       }
       if (!result || coverage().estimate > room) fallback()
       if (!active && fullTake)
@@ -216,9 +235,9 @@ export async function streamSitting(input) {
       else if (started) self.postMessage({coverage: coverage()})
       publish()
     }
-    return data.checkpoint
+    return data!.checkpoint
   }
-  function schedule() {
+  function schedule(): void {
     const window = Array.from({length: lanes + 2}, (_, i) => wrap(cursor + i * direction))
     for (const id of ready.keys()) if (!window.includes(id) && id !== wrap(cursor - direction)) ready.delete(id)
     for (const lane of workers) {
@@ -248,7 +267,7 @@ export async function streamSitting(input) {
   }
   self.postMessage({progress: fullTake ? Math.floor((99 * stored.size) / chunks) : 0, coverage: coverage()})
   schedule()
-  return data => {
+  return (data: FrameRequest) => {
     if (data.face) {
       update = refitPreviewFace({...input, ...data.face}, reference, prior)
       return

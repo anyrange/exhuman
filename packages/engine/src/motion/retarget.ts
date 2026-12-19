@@ -1,9 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B12)
 // Retargeting uses the operation
 // stack for the active preview asset.
 import {Quaternion, Vector3} from 'three'
 import {profile} from './retarget-data.ts'
 import {createFBIK} from './retarget-pbik.ts'
+import type {RestShape} from '../types/frame.ts'
+import type {AnimatedBody, Retarget, RetargetBone} from '../types/B12.ts'
 
 const q = () => new Quaternion(),
   v = () => new Vector3(),
@@ -11,23 +12,23 @@ const q = () => new Quaternion(),
 const rootBasis = q().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2)
 
 // Normalize each joint’s distance along the chain by its total length.
-function parameters(chain, key) {
+function parameters(chain: RetargetBone[], key: 'sourceBindT' | 'refT'): number[] {
   const lengths = [0]
   if (chain.length === 1) return [1]
   for (let i = 1; i < chain.length; i++)
     lengths.push(f(lengths[i - 1] + f(chain[i][key].distanceTo(chain[i - 1][key]))))
-  const total = lengths.at(-1)
+  const total = lengths.at(-1)!
   if (!(total > 1e-4)) throw new RangeError('Degenerate retarget chain at ' + chain[0].name)
   return lengths.map(d => f(d / total))
 }
 
-function fastLerp(out, a, b, t) {
+function fastLerp(out: Quaternion, a: Quaternion, b: Quaternion, t: number): Quaternion {
   if (!t) return out.copy(a)
   const k = a.dot(b) < 0 ? t - 1 : 1 - t
   return out.set(k * a.x + t * b.x, k * a.y + t * b.y, k * a.z + t * b.z, k * a.w + t * b.w).normalize()
 }
 
-function prepareChain(chain) {
+function prepareChain(chain: RetargetBone[]) {
   const src = parameters(chain, 'sourceBindT'),
     dst = parameters(chain, 'refT'),
     last = src.length - 1
@@ -54,13 +55,16 @@ function prepareChain(chain) {
   return {parent, alignment, pairs}
 }
 
-function prepareSkeleton(body, rest) {
+function prepareSkeleton(
+  body: Pick<AnimatedBody, 'jointNames' | 'parents'>,
+  rest: Pick<RestShape, 'joints' | 'rotations'>,
+) {
   const {joints, rotations} = rest
-  const byName = Object.create(null),
+  const byName: Record<string, RetargetBone> = Object.create(null),
     count = body.jointNames.length
   if (joints.length !== count * 3 || rotations.length !== count * 4)
     throw new RangeError('Retarget skeleton dimensions')
-  const bones = profile.source.map(([name, parentName, x, y, z, qx, qy, qz, qw]) => {
+  const bones = profile.source.map(([name, parentName, x, y, z, qx, qy, qz, qw]): RetargetBone => {
     const parent = byName[parentName]
     const i = body.jointNames.indexOf(name)
     if (i < 0 || body.parents[i] !== (parent?.i ?? -1))
@@ -107,7 +111,10 @@ function prepareSkeleton(body, rest) {
 
 // This separate pass exposes intermediate transforms for native solver
 // comparisons. All buffers are owned by the pass and reused on each frame.
-export function prepareRetargetPass(body, rest) {
+export function prepareRetargetPass(
+  body: Pick<AnimatedBody, 'jointNames' | 'parents'>,
+  rest: Pick<RestShape, 'joints' | 'rotations'>,
+) {
   const {bones, byName, count} = prepareSkeleton(body, rest)
   const chains = Object.values(profile.chains).map(names => prepareChain(names.map(n => byName[n])))
   const pelvis = byName.pelvis
@@ -117,7 +124,7 @@ export function prepareRetargetPass(body, rest) {
   const hipRotation = pelvis.sourceBindQ.clone().conjugate().multiply(pelvis.refQ)
   const goals = profile.pins.map(names => {
     const start = byName[names[0]],
-      end = byName[names.at(-1)]
+      end = byName[names.at(-1)!]
     const sourceLength = f(start.sourceBindT.distanceTo(end.sourceBindT))
     const targetLength = f(start.refT.distanceTo(end.refT))
     if (!(sourceLength > 1e-4 && targetLength > 1e-4)) throw new RangeError('Invalid IK reach at ' + end.name)
@@ -133,7 +140,7 @@ export function prepareRetargetPass(body, rest) {
   const ik = createFBIK(byName)
   const tmp = q(),
     align = q()
-  function fk(localRotations, localTranslations) {
+  function fk(localRotations: ArrayLike<number>, localTranslations: ArrayLike<number>): void {
     if (localRotations.length !== 4 * count || localTranslations.length !== 3 * count)
       throw new RangeError('Unexpected preview track length')
     for (let j = 0; j < bones.length; j++) {
@@ -173,23 +180,23 @@ export function prepareRetargetPass(body, rest) {
     // Stretch is relative to the source's straight-line bind reach.
     for (let i = 0; i < goals.length; i++) {
       const {start, end, ratio, rotation} = goals[i]
-      end.goalT.subVectors(end.sourceT, start.sourceT).multiplyScalar(ratio).add(start.worldT)
-      end.goalQ.multiplyQuaternions(end.sourceQ, rotation).normalize()
+      end.goalT!.subVectors(end.sourceT, start.sourceT).multiplyScalar(ratio).add(start.worldT)
+      end.goalQ!.multiplyQuaternions(end.sourceQ, rotation).normalize()
       // To avoid unstable Euler angles, snap nearly
       // vertical goals to +/-90 degrees pitch with zero roll. Expressed
       // in the converted DNA basis, its singularity test is x*y + z*w.
-      const {x, y, z, w} = end.goalQ,
+      const {x, y, z, w} = end.goalQ!,
         singularity = x * y + z * w
       if (Math.abs(singularity) > 0.4999995) {
         const sign = Math.sign(singularity)
-        end.goalQ.set(x, sign * x, sign * w, w).normalize()
+        end.goalQ!.set(x, sign * x, sign * w, w).normalize()
       }
     }
   }
   return {bones, byName, count, fk, ik}
 }
 
-function writeZYX(d, k, r) {
+function writeZYX(d: Float64Array, k: number, r: Quaternion): void {
   const {x, y, z, w} = r,
     sin = 2 * (w * y - z * x)
   d[k + 4] = Math.asin(Math.max(-1, Math.min(1, sin)))
@@ -207,7 +214,10 @@ function writeZYX(d, k, r) {
  * XYZW rotations, metric local translations and zeroed poser channels.
  * Returns the same output array. No sample state is carried across calls.
  */
-export function createRetargeter(body, rest) {
+export function createRetargeter(
+  body: Pick<AnimatedBody, 'jointNames' | 'parents'>,
+  rest: Pick<RestShape, 'joints' | 'rotations'>,
+): Retarget {
   const {bones, byName, count, fk, ik} = prepareRetargetPass(body, rest)
   const {pelvis} = byName,
     inv = q(),
@@ -218,16 +228,16 @@ export function createRetargeter(body, rest) {
     ik()
     // None translation mode and PBIK's final removal of stretch preserve
     // all local offsets except the free pelvis.
-    inv.copy(pelvis.parent.worldQ).conjugate()
+    inv.copy(pelvis.parent!.worldQ).conjugate()
     delta
-      .subVectors(pelvis.worldT, pelvis.parent.worldT)
+      .subVectors(pelvis.worldT, pelvis.parent!.worldT)
       .applyQuaternion(inv)
       .sub(pelvis.offset)
       .multiplyScalar(0.01)
       .toArray(d, 9 * pelvis.i)
     for (let j = 0; j < bones.length; j++) {
       const b = bones[j]
-      if (b.body || b.effector) b.local.multiplyQuaternions(inv.copy(b.parent.worldQ).conjugate(), b.worldQ)
+      if (b.body || b.effector) b.local.multiplyQuaternions(inv.copy(b.parent!.worldQ).conjugate(), b.worldQ)
       b.local.premultiply(b.invLocal).normalize()
       writeZYX(d, b.i * 9, b.local)
     }
