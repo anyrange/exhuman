@@ -2,7 +2,20 @@
 // studio wardrobe, the built-in content recipes and the lip presets. Phase 1c merges them into
 // the shared files. The template and face fitting workers reach `conform/*` through this file,
 // so it imports neither `context.ts` nor a DOM-only name, and no bridge to a page module.
-import type {BufferAttribute, Color, Group, Material, Matrix4, Mesh, Quaternion, Vector3} from 'three'
+import type {
+  Box3,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  Group,
+  Material,
+  Matrix4,
+  Mesh,
+  Object3D,
+  Quaternion,
+  Skeleton,
+  Vector3,
+} from 'three'
 import type {Topology} from './geometry.ts'
 import type {EpicArchive} from './engine.ts'
 import type {EpicFrame} from './frame.ts'
@@ -562,8 +575,8 @@ export type WardrobeBody = Pick<
   'anchor' | 'triangles' | 'topology' | 'jointNames' | 'vertexCount' | 'offsets' | 'jointIds' | 'weights'
 >
 
-/** The frame the wardrobe follows: the posed surface, its joints and the measurements (`values[7]`). */
-export type WardrobeFrame = Pick<EpicFrame, 'positions' | 'normals' | 'joints' | 'stature' | 'values'>
+/** The frame the wardrobe follows: the posed surface, its joints, the measurements (`values[7]`) and the tape samples (the satin skirt). */
+export type WardrobeFrame = Pick<EpicFrame, 'positions' | 'normals' | 'joints' | 'stature' | 'values' | 'samples'>
 
 /** The look fields the wardrobe reads. */
 export type WardrobeLook = Partial<
@@ -624,9 +637,10 @@ export interface FabricVertex extends FabricPoint {
   a: number
   b: number
   t: number
-  pressure?: number
-  bend?: number
-  sleeve?: number
+  /** Set by `cut` once every vertex exists. */
+  pressure: number
+  bend: number
+  sleeve: number
 }
 
 /** A cut vertex the relaxation moves. */
@@ -664,8 +678,8 @@ export interface FabricEase {
   value: number
 }
 
-/** The attributes of a garment geometry (`wardrobe/core.ts` `createGeometry`). */
-export interface GarmentAttributes {
+/** The attributes of a garment geometry (`wardrobe/core.ts` `createGeometry`). A type alias, so it fits three's attribute record. */
+export type GarmentAttributes = {
   position: BufferAttribute
   normal: BufferAttribute
   color: BufferAttribute
@@ -675,15 +689,10 @@ export interface GarmentAttributes {
 }
 
 /** A garment geometry with the attributes `createGeometry` sets. */
-export interface GarmentGeometry extends Omit<import('three').BufferGeometry, 'attributes'> {
-  attributes: GarmentAttributes
-}
+export type GarmentGeometry = BufferGeometry<GarmentAttributes>
 
 /** The skin attributes `wardrobe/core.ts` `weights` writes. */
-export interface SkinAttributes {
-  skinIndex: {array: ArrayLike<number> & {[i: number]: number}}
-  skinWeight: {array: ArrayLike<number> & {[i: number]: number}}
-}
+export type SkinAttributes = Pick<GarmentAttributes, 'skinIndex' | 'skinWeight'>
 
 /** Garment colours (`wardrobe/core.ts` `colors`). */
 export interface GarmentColors {
@@ -692,7 +701,7 @@ export interface GarmentColors {
 }
 
 /** A mesh whose material can be released (`wardrobe/core.ts` `release`). */
-export type ReleasableMesh = Mesh<import('three').BufferGeometry, Material | Material[]>
+export type ReleasableMesh = Mesh<BufferGeometry, Material | Material[]>
 
 /** One row of the satin skirt: a hem offset in millimetres or a fraction of the drop, a lift, a trim amount and a tone. */
 export interface SatinRow {
@@ -718,12 +727,32 @@ export interface WrapFrame {
   height(i: number, dx: number, dz: number): number
 }
 
-/** A node of the garment fitting BVH (`wardrobe/import.ts` `searchSurface`). */
-export interface SurfaceNode {
-  box: import('three').Box3
-  ids?: number[]
-  left?: SurfaceNode
-  right?: SurfaceNode
+/** A node of the garment fitting BVH (`wardrobe/import.ts` `searchSurface`): a leaf of triangle ids, or two children. */
+export type SurfaceNode =
+  | {box: Box3; ids: number[]; left?: undefined; right?: undefined}
+  | {box: Box3; ids?: undefined; left: SurfaceNode; right: SurfaceNode}
+
+/** A garment point bound to the body: its nearest triangle and the offset in that triangle's frame. */
+export interface GarmentSample {
+  ids: number[]
+  coeff: number[]
+  x: number
+  y: number
+  z: number
+}
+
+/** A material of an imported garment, with the members the wardrobe sets when they exist. */
+export type GarmentMaterial = Material & {color?: Color; wireframe?: boolean}
+
+/** A node of an imported GLB scene as `loadGarment` probes it: meshes add these members. */
+export type GLBNode = Object3D & {
+  isMesh?: boolean
+  isInstancedMesh?: boolean
+  isSkinnedMesh?: boolean
+  geometry?: BufferGeometry
+  material?: GarmentMaterial | GarmentMaterial[]
+  skeleton?: Skeleton
+  getVertexPosition?(index: number, target: Vector3): Vector3
 }
 
 /** The nearest body triangle of a garment point. */
@@ -735,8 +764,8 @@ export interface SurfaceHit {
 
 /** An imported garment panel. */
 export interface ImportedPanel {
-  mesh: Mesh
-  mats: Material[]
+  mesh: Mesh<BufferGeometry, GarmentMaterial | GarmentMaterial[]>
+  mats: GarmentMaterial[]
   original: (Color | undefined)[]
   fit?: (m: WardrobeFrame, ease: number) => void
 }
@@ -757,12 +786,16 @@ export interface GarmentImportInfo {
 }
 
 /** A loaded GLB garment (`wardrobe/import.ts` `loadGarment`). */
-export interface ImportedGarment {
+export interface ImportedGarment extends WardrobePiece {
   group: Group
   update(m: WardrobeFrame, look: WardrobeLook): Group
-  dispose(): void
   info: GarmentImportInfo
 }
 
+/** A file or blob `readLocalGLB` reads. */
+export interface GLBFile {
+  arrayBuffer(): Promise<ArrayBuffer>
+}
+
 /** What `readLocalGLB` accepts: a file or blob, bytes or a buffer. */
-export type GLBInput = {arrayBuffer(): Promise<ArrayBuffer>} | ArrayBufferView | ArrayBuffer
+export type GLBInput = GLBFile | ArrayBufferView | ArrayBuffer

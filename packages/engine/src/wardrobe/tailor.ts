@@ -1,5 +1,5 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {ClampToEdgeWrapping} from 'three'
+import type {DataTexture, Mesh, MeshPhysicalMaterial} from 'three'
 import {topology} from '../math/mesh.ts'
 import {creaseNormals} from './ease.ts'
 import {
@@ -26,11 +26,24 @@ import {
   colors,
   tint,
 } from './core.ts'
+import type {
+  ContactLimit,
+  FabricEase,
+  FabricPoint,
+  FabricVertex,
+  GarmentGeometry,
+  KneeKnot,
+  RelaxedVertex,
+  TailoredPiece,
+  WardrobeBody,
+  WardrobeFrame,
+  WardrobeLook,
+} from '../types/B05.ts'
 
 const hems = [
   0, 0.0016, 0.003, 0.0045, 0.007, 0.011, 0.021, 0.026, 0.0276, 0.029, 0.031, 0.035, 0.044, 0.058, 0.076, 0.1, 2,
 ]
-function fabricPoint(outer, x, y, z, length) {
+function fabricPoint(outer: boolean, x: number, y: number, z: number, length: number): FabricPoint {
   const X = abs(x)
   if (outer) {
     const cuff = 0.525 * (0.471 - X) + 0.606 * (y - 0.989) + 0.597 * (0.146 - z) - 0.021
@@ -55,36 +68,36 @@ function fabricPoint(outer, x, y, z, length) {
 
 // Intersect the pattern with the neutral skin triangles. Even a narrow seam
 // or folded lip gets a continuous ring of its own, independent of mesh density.
-function cut(body, outer, length) {
+function cut(body: WardrobeBody, outer: boolean, length: number): TailoredPiece {
   const {anchor: p, triangles: tri} = body,
     n = p.length / 3
-  const points = new Array(n),
-    vertices = [],
-    index = [],
-    cache = new Map()
+  const points = new Array<FabricPoint>(n),
+    vertices: FabricVertex[] = [],
+    index: number[] = [],
+    cache = new Map<number, number>()
   for (let i = 0; i < n; i++) {
     const v = (points[i] = fabricPoint(outer, p[i * 3], p[i * 3 + 1], p[i * 3 + 2], length))
     // Snap cuts close to an existing edge to avoid micrometre-wide slivers.
     if (v.d >= -0.00027 && v.d < 0.101) for (const h of hems) if (abs(h - v.d) < 0.00027) v.d = h
   }
-  function add(a, b, row) {
+  function add(a: number, b: number, row: number): number {
     if (b < a) {
       const t = a
       a = b
       b = t
     }
     const id = (a * n + b) * 32 + row
-    if (cache.has(id)) return cache.get(id)
+    if (cache.has(id)) return cache.get(id)!
     const A = points[a],
       B = points[b]
     const t = a === b ? 0 : (hems[row] - A.d) / (B.d - A.d)
     const L = a === b ? A : fabricPoint(outer, mix(A.x, B.x, t), mix(A.y, B.y, t), mix(A.z, B.z, t), length)
     const k = vertices.length
-    vertices.push({...L, d: a === b ? A.d : hems[row], a, b, t})
+    vertices.push({...L, d: a === b ? A.d : hems[row], a, b, t} as FabricVertex)
     cache.set(id, k)
     return k
   }
-  const poly = []
+  const poly: number[] = []
   for (let f = 0; f < tri.length; f += 3) {
     const d0 = points[tri[f]].d,
       d1 = points[tri[f + 1]].d,
@@ -120,7 +133,7 @@ function cut(body, outer, length) {
     attrs.uv.setXY(k, clamp(u), clamp(v))
   }
   const topo = topology(vertices.length, index)
-  const active = []
+  const active: RelaxedVertex[] = []
   for (let i = 0; i < vertices.length; i++) {
     const {d, x, y, z} = vertices[i]
     const X = abs(x)
@@ -155,10 +168,10 @@ function cut(body, outer, length) {
 
 // Across a deep knee flex the calf and thigh can almost touch. The back of
 // the trouser leg should span that crease instead of following its interior.
-function kneePattern(vertices) {
+function kneePattern(vertices: FabricVertex[]): KneeKnot[] {
   const pins = [0.343, 0.619]
   const rows = pins.map(y => vertices.flatMap((v, i) => (abs(v.y - y) < 0.017 && v.z < 0.016 ? [i] : [])))
-  const knots = []
+  const knots: KneeKnot[] = []
   for (let i = 0; i < vertices.length; i++) {
     const {x, y, z} = vertices[i]
     const blend = smooth(0.137, 0.085, abs(y - 0.481)) * smooth(0.016, -0.027, z)
@@ -166,7 +179,7 @@ function kneePattern(vertices) {
     const t = clamp((y - pins[0]) / (pins[1] - pins[0]))
     const edges = rows.map((band, k) => {
       const sx = x + (x < 0 ? -1 : 1) * (0.114 - (k ? 0.103 : 0.121)) * -1
-      const out = []
+      const out: [id: number, weight: number][] = []
       let sum = 0
       for (const id of band) {
         const v = vertices[id]
@@ -185,11 +198,11 @@ function kneePattern(vertices) {
 
 // Subtle sportswear panel seams, centre zip and pocket welts in the same
 // atlas as the twill. This keeps the details present in a standard GLB.
-function panelTexture(outer) {
+function panelTexture(outer: boolean): DataTexture {
   const w = 512,
     h = 1024,
     bytes = new Uint8Array(w * h * 4)
-  const line = (d, width) => smooth(width + 0.0009, width - 0.0005, abs(d))
+  const line = (d: number, width: number): number => smooth(width + 0.0009, width - 0.0005, abs(d))
   let seed = 65391
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
@@ -233,7 +246,7 @@ function panelTexture(outer) {
   return map
 }
 
-function easeAt(v, outer, fit) {
+function easeAt(v: FabricVertex, outer: boolean, fit: number): FabricEase {
   const {d, x, y, z, u, edge} = v
   const X = abs(x)
   const rib = smooth(0.031, 0.076, d)
@@ -250,8 +263,8 @@ function easeAt(v, outer, fit) {
   const spine = 1 - smooth(0.062, 0.018, X) * smooth(-0.032, -0.081, z)
   const anchor = outer ? armhole * elbow * spine : 1 - smooth(0.75, 0.895, y)
   const f = 0.5 + 0.325 * fit * anchor
-  let space,
-    fold,
+  let space: number,
+    fold: number,
     t = 0,
     tone = 1
   if (outer) {
@@ -298,7 +311,7 @@ function easeAt(v, outer, fit) {
 
 // Smooth the cloth across concave anatomy while keeping a conservative
 // gap from the underlying body. The rib knit holds cuffs and waist fixed.
-function relaxShape(piece) {
+function relaxShape(piece: TailoredPiece): void {
   const {active, work, source, normal, topo} = piece
   const {offsets, neighbors} = topo
   const p = piece.geometry.attributes.position.array
@@ -308,7 +321,7 @@ function relaxShape(piece) {
     if (pass === 0) w.set(r)
     for (let k = 0; k < active.length; k++) {
       const {i, passes} = active[k]
-      const relax = active[k].relax * (1 - piece.bend * piece.vertices[i].bend)
+      const relax = active[k].relax * (1 - piece.bend! * piece.vertices[i].bend)
       if (pass > passes) continue
       const j = 3 * i
       if (pass === passes) {
@@ -341,16 +354,16 @@ function relaxShape(piece) {
       w[j + 2] = z + normal[j + 2] * correction
     }
   }
-  if (piece.bend > 0.03)
+  if (piece.bend! > 0.03)
     for (const {i, blend, weights} of piece.bridge) {
-      const f = piece.bend * blend
+      const f = piece.bend! * blend
       for (let j = 0; j < 3; j++) {
         let target = 0
         for (const [k, w] of weights) target += p[3 * k + j] * w
         p[3 * i + j] = mix(p[3 * i + j], target, f)
       }
     }
-  if (piece.bend > 0.03 && piece.bridge.length)
+  if (piece.bend! > 0.03 && piece.bridge.length)
     for (let pass = 0; pass < 12; pass++) {
       work.set(p)
       for (const {i} of piece.bridge) {
@@ -358,7 +371,7 @@ function relaxShape(piece) {
           lo = offsets[i],
           hi = offsets[i + 1]
         const {y: h, z: d} = piece.vertices[i]
-        const f = 0.75 * piece.bend * smooth(0.01, -0.036, d) * smooth(0.139, 0.092, abs(h - 0.481))
+        const f = 0.75 * piece.bend! * smooth(0.01, -0.036, d) * smooth(0.139, 0.092, abs(h - 0.481))
         let x = 0,
           y = 0,
           z = 0
@@ -375,7 +388,7 @@ function relaxShape(piece) {
       }
     }
 }
-export function createTailored(body, outer) {
+export function createTailored(body: WardrobeBody, outer: boolean) {
   const name = outer ? 'Studio warm-up jacket' : 'Tapered track trousers'
   const mat = textile(name, 10, outer ? 16 : 20)
   // At a compressed joint the real clearance can be below a depth-buffer
@@ -386,7 +399,7 @@ export function createTailored(body, outer) {
     ['thigh_', 'calf_', 'foot_'].map(name => 3 * body.jointNames.indexOf(name + side)),
   )
   const outward = creaseNormals(body, outer)
-  function bent(p, [a, b, c]) {
+  function bent(p: ArrayLike<number>, [a, b, c]: number[]): number {
     const dx = p[a] - p[b],
       dy = p[a + 1] - p[b + 1],
       dz = p[a + 2] - p[b + 2]
@@ -397,8 +410,12 @@ export function createTailored(body, outer) {
     return smooth(-0.98, -0.47, angle)
   }
   mat.map = panelTexture(outer)
-  let piece, mesh, length, fit, shape
-  function update(m, look, safety) {
+  let piece: TailoredPiece | undefined,
+    mesh: Mesh<GarmentGeometry, MeshPhysicalMaterial> | undefined,
+    length: number | undefined,
+    fit: number | undefined,
+    shape: FabricEase[] | undefined
+  function update(m: WardrobeFrame, look: WardrobeLook, safety?: ContactLimit | null): Mesh {
     const next = outer ? 0 : clamp(0.5 + (look.bottomLength || 0) / 200) * 2 - 1
     if (!piece || next !== length) {
       if (mesh) release(mesh, false)
@@ -425,7 +442,7 @@ export function createTailored(body, outer) {
         a = 3 * v.a,
         b = 3 * v.b,
         t = v.t
-      const {amount, ratio, value} = shape[k]
+      const {amount, ratio, value} = shape![k]
       const x = mix(p[a], p[b], t),
         y = mix(p[a + 1], p[b + 1], t),
         z = mix(p[a + 2], p[b + 2], t)
@@ -450,7 +467,7 @@ export function createTailored(body, outer) {
     }
     relaxShape(piece)
     finish(piece.geometry)
-    return mesh
+    return mesh!
   }
   return {
     update,

@@ -1,16 +1,30 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import * as T from 'three'
 import {normals} from '../math/mesh.ts'
 import {min, max, abs, clamp, mix, vec, draw, weights, release} from './core.ts'
+import type {
+  GLBFile,
+  GLBInput,
+  GLBNode,
+  GarmentImportOptions,
+  GarmentSample,
+  ImportedGarment,
+  ImportedPanel,
+  SkinAttributes,
+  SurfaceHit,
+  SurfaceNode,
+  WardrobeBody,
+  WardrobeFrame,
+  WardrobeLook,
+} from '../types/B05.ts'
 
 // GLB byte imports are self-contained. In particular an embedded asset cannot
 // trigger a second file request through an image or a buffer URI.
-export async function readLocalGLB(input) {
-  if (typeof input?.arrayBuffer === 'function') input = await input.arrayBuffer()
+export async function readLocalGLB(input: GLBInput): Promise<T.Group> {
+  if (typeof (input as GLBFile)?.arrayBuffer === 'function') input = await (input as GLBFile).arrayBuffer()
   if (ArrayBuffer.isView(input)) input = new Uint8Array(input.buffer, input.byteOffset, input.byteLength).slice().buffer
   if (!(input instanceof ArrayBuffer) || input.byteLength < 20) throw Error('Select a binary .glb garment.')
   const v = new DataView(input),
-    u = i => v.getUint32(i, true)
+    u = (i: number): number => v.getUint32(i, true)
   if (
     u(0) !== 0x46546c67 ||
     u(4) !== 2 ||
@@ -36,10 +50,10 @@ export async function readLocalGLB(input) {
 }
 
 // Compact median-split BVH. It is needed only while a garment is being fitted.
-function searchSurface(body, slot) {
+function searchSurface(body: Pick<WardrobeBody, 'anchor' | 'triangles'>, slot: string): (v: T.Vector3) => SurfaceHit {
   const p = body.anchor,
     t = body.triangles,
-    ids = [],
+    ids: number[] = [],
     center = new Float32Array(t.length)
   for (let k = 0; k < t.length; k += 3) {
     const a = t[k] * 3,
@@ -59,7 +73,7 @@ function searchSurface(body, slot) {
     for (let i = 0; i < 3; i++) center[k + i] = (p[a + i] + p[b + i] + p[c + i]) / 3
   }
   const tmp = vec()
-  function build(ids) {
+  function build(ids: number[]): SurfaceNode {
     const box = new T.Box3()
     for (const k of ids) for (let i = 0; i < 3; i++) box.expandByPoint(tmp.fromArray(p, 3 * t[k + i]))
     if (ids.length < 11) return {box, ids}
@@ -74,11 +88,11 @@ function searchSurface(body, slot) {
     q = vec(),
     bary = vec(),
     near = vec()
-  let best, found, point
-  function distance(box) {
+  let best: number, found: number, point: T.Vector3
+  function distance(box: T.Box3): number {
     return tmp.copy(point).clamp(box.min, box.max).distanceToSquared(point)
   }
-  function visit(node) {
+  function visit(node: SurfaceNode): void {
     if (node.ids) {
       for (const k of node.ids) {
         tri.a.fromArray(p, 3 * t[k])
@@ -105,7 +119,7 @@ function searchSurface(body, slot) {
       if (l <= best) visit(node.left)
     }
   }
-  return v => {
+  return (v: T.Vector3): SurfaceHit => {
     point = v
     best = Infinity
     found = -1
@@ -115,17 +129,18 @@ function searchSurface(body, slot) {
   }
 }
 
-function align(meshes, slot) {
+function align(meshes: T.Mesh[], slot: string): void {
   const bounds = new T.Box3(),
     piece = new T.Box3()
-  for (const mesh of meshes) bounds.union(piece.setFromBufferAttribute(mesh.geometry.attributes.position))
+  for (const mesh of meshes)
+    bounds.union(piece.setFromBufferAttribute(mesh.geometry.attributes.position as T.BufferAttribute))
   const size = bounds.getSize(vec()),
     center = bounds.getCenter(vec()),
     ratio = size.x / max(0.001, size.y)
   if (size.y < 1e-6 || size.x < 1e-6) throw Error('Auto fit needs a garment oriented upright along +Y.')
   // Use the original aspect ratio to distinguish a top from a jacket or a
   // full-length trouser from a short skirt. Preserve relative accessory sizes.
-  let top, width, height, depth, z
+  let top: number, width: number, height: number, depth: number, z: number
   if (slot === 'outer') {
     top = 1.457
     width = max(0.432, min(0.987, 0.49 * ratio))
@@ -163,7 +178,7 @@ const a = vec(),
   binormal = vec(),
   q = vec(),
   r = vec()
-function frame(p, n, ids, f) {
+function frame(p: ArrayLike<number>, n: ArrayLike<number>, ids: number[], f: number[]): T.Vector3 {
   const i = 3 * ids[0],
     j = 3 * ids[1],
     k = 3 * ids[2]
@@ -182,21 +197,27 @@ function frame(p, n, ids, f) {
   binormal.crossVectors(normal, tangent).normalize()
   return r.copy(a).multiplyScalar(f[0]).addScaledVector(b, f[1]).addScaledVector(c, f[2])
 }
-function fitGeometry(body, geo, search, anchorNormals, auto) {
+function fitGeometry(
+  body: WardrobeBody,
+  geo: T.BufferGeometry,
+  search: (v: T.Vector3) => SurfaceHit,
+  anchorNormals: Float32Array,
+  auto: boolean,
+): (m: WardrobeFrame, ease: number) => void {
   const p = geo.attributes.position,
     n = p.count
   for (const [key, data] of [
     ['skinIndex', new Uint16Array(4 * n)],
     ['skinWeight', new Float32Array(4 * n)],
-  ])
+  ] as [string, Uint16Array | Float32Array][])
     geo.setAttribute(key, new T.BufferAttribute(data, 4))
-  const samples = [],
+  const samples: GarmentSample[] = [],
     v = vec()
   for (let i = 0; i < n; i++) {
     v.fromBufferAttribute(p, i)
     if (!Number.isFinite(v.x + v.y + v.z)) throw Error('Garment contains non-finite coordinates.')
     const {ids, coeff, near} = search(v)
-    weights(body, geo.attributes, i, ids, coeff)
+    weights(body, geo.attributes as SkinAttributes, i, ids, coeff)
     frame(body.anchor, anchorNormals, ids, coeff)
     v.sub(near)
     samples.push({
@@ -207,7 +228,7 @@ function fitGeometry(body, geo, search, anchorNormals, auto) {
       z: auto ? max(0.004, v.dot(normal)) : v.dot(normal),
     })
   }
-  return (m, ease) => {
+  return (m: WardrobeFrame, ease: number): void => {
     const scale = m.stature / 174
     for (let i = 0; i < n; i++) {
       const s = samples[i],
@@ -224,12 +245,16 @@ function fitGeometry(body, geo, search, anchorNormals, auto) {
   }
 }
 
-export async function loadGarment(body, bytes, {slot = 'outer', fit = 'auto'} = {}) {
+export async function loadGarment(
+  body: WardrobeBody,
+  bytes: GLBInput,
+  {slot = 'outer', fit = 'auto'}: GarmentImportOptions = {},
+): Promise<ImportedGarment> {
   if (!['outer', 'bottom', 'head'].includes(slot)) throw Error('Choose an outer, bottom or head garment slot.')
   if (!['auto', 'anchor'].includes(fit)) throw Error('Choose auto or anchor fitting.')
   const scene = await readLocalGLB(bytes),
     group = new T.Group(),
-    pieces = []
+    pieces: ImportedPanel[] = []
   group.name = 'Imported ' + slot
   const dispose = () => {
     for (const piece of pieces) release(piece.mesh)
@@ -237,7 +262,7 @@ export async function loadGarment(body, bytes, {slot = 'outer', fit = 'auto'} = 
     group.removeFromParent()
   }
   try {
-    scene.traverse(node => {
+    scene.traverse((node: GLBNode) => {
       if (!node.isMesh || !node.geometry?.attributes.position?.count) return
       if (node.isInstancedMesh) throw Error('Convert garment instances to mesh geometry before export.')
       const geo = node.geometry.clone()
@@ -258,20 +283,20 @@ export async function loadGarment(body, bytes, {slot = 'outer', fit = 'auto'} = 
         geo.setIndex(new T.BufferAttribute(index, 1))
       }
       const v = vec()
-      if (node.isSkinnedMesh) node.skeleton.update()
+      if (node.isSkinnedMesh) node.skeleton!.update()
       for (let i = 0; i < p.count; i++) {
-        node.getVertexPosition(i, v).applyMatrix4(node.matrixWorld)
+        node.getVertexPosition!(i, v).applyMatrix4(node.matrixWorld)
         p.setXYZ(i, v.x, v.y, v.z)
       }
       geo.morphAttributes = {}
       geo.deleteAttribute('tangent')
-      const mats = (Array.isArray(node.material) ? node.material : [node.material]).map(m => m.clone())
+      const mats = (Array.isArray(node.material) ? node.material : [node.material!]).map(m => m.clone())
       const mesh = draw(node.name || 'Garment panel', geo, mats.length === 1 ? mats[0] : mats)
       pieces.push({mesh, mats, original: mats.map(m => m.color?.clone())})
       group.add(mesh)
     })
     if (!pieces.length) throw Error('No triangle meshes found in this GLB.')
-    if (fit === 'auto') align(group.children, slot)
+    if (fit === 'auto') align(group.children as T.Mesh[], slot)
     const search = searchSurface(body, slot),
       n = normals(body.anchor, body.triangles)
     let vertices = 0
@@ -279,14 +304,14 @@ export async function loadGarment(body, bytes, {slot = 'outer', fit = 'auto'} = 
       vertices += item.mesh.geometry.attributes.position.count
       item.fit = fitGeometry(body, item.mesh.geometry, search, n, fit === 'auto')
     }
-    function update(m, look) {
+    function update(m: WardrobeFrame, look: WardrobeLook): T.Group {
       const amount = slot === 'outer' ? look.outerFit : slot === 'bottom' ? look.bottomFit : 0
       const ease = (clamp(0.5 + (amount || 0) * 0.005) - 0.5) * 0.025
       for (const p of pieces) {
-        p.fit(m, ease)
+        p.fit!(m, ease)
         p.mats.forEach((mat, i) => {
           mat.wireframe = look.shade === 'wire'
-          if (mat.color) mat.color.copy(p.original[i])
+          if (mat.color) mat.color.copy(p.original[i]!)
           if (mat.color && (look.shade === 'clay' || look.shade === 'rig')) mat.color.set('#c6c1bd')
         })
       }
@@ -297,10 +322,10 @@ export async function loadGarment(body, bytes, {slot = 'outer', fit = 'auto'} = 
     dispose()
     throw error
   } finally {
-    scene.traverse(node => {
+    scene.traverse((node: GLBNode) => {
       if (!node.isMesh) return
-      node.geometry.dispose()
-      for (const mat of Array.isArray(node.material) ? node.material : [node.material]) mat.dispose()
+      node.geometry!.dispose()
+      for (const mat of Array.isArray(node.material) ? node.material : [node.material!]) mat.dispose()
     })
   }
 }

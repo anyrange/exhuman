@@ -1,10 +1,21 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {Group} from 'three'
 import {createTailored} from './tailor.ts'
 import {contactLimit} from './ease.ts'
 import {createSatin} from './satin.ts'
 import {createWrap} from './wrap.ts'
 import {loadGarment, readLocalGLB} from './import.ts'
+import type {Mesh} from 'three'
+import type {
+  ContactLimit,
+  GLBInput,
+  GarmentImportInfo,
+  GarmentImportOptions,
+  ImportedGarment,
+  WardrobeBody,
+  WardrobeFrame,
+  WardrobeLook,
+  WardrobePiece,
+} from '../types/B05.ts'
 
 export const wardrobeItems = {
   outer: [
@@ -21,21 +32,28 @@ export const wardrobeItems = {
     {id: 'scarf', name: 'Draped headscarf'},
   ],
 }
-const factories = {
+const factories: Record<string, (body: WardrobeBody) => WardrobePiece> = {
   scarf: createWrap,
   longskirt: createSatin,
   warmup: body => createTailored(body, true),
   trousers: body => createTailored(body, false),
 }
-export function createWardrobe(body) {
+export function createWardrobe(body: WardrobeBody) {
   const group = new Group(),
-    stock = new Map(),
-    imports = new Map()
+    stock = new Map<string, WardrobePiece>(),
+    imports = new Map<string, ImportedGarment>()
   group.name = 'Wardrobe'
-  let safety
-  const pending = new Map()
+  let safety: ReturnType<typeof contactLimit> | undefined
+  const pending = new Map<string, symbol>()
   let disposed = false
-  function add(slot, id, m, look, limit, coat) {
+  function add(
+    slot: string,
+    id: string | undefined,
+    m: WardrobeFrame,
+    look: WardrobeLook,
+    limit: ContactLimit | null,
+    coat?: ArrayLike<number>,
+  ) {
     if (!id || id === 'none') return
     if (id !== 'custom' && !stock.has(id) && factories[id]) stock.set(id, factories[id](body))
     const piece = id === 'custom' ? imports.get(slot) : stock.get(id)
@@ -44,16 +62,16 @@ export function createWardrobe(body) {
     group.add(mesh)
     return mesh
   }
-  function update(m, look = {}) {
+  function update(m: WardrobeFrame, look: WardrobeLook = {}): void {
     group.clear()
     group.visible = look.clothing !== false
     if (!group.visible) return
     const limit = look.outer === 'warmup' || look.bottom === 'trousers' ? (safety ??= contactLimit(body))(m) : null
     add('bottom', look.bottom, m, look, limit)
     const coat = add('outer', look.outer, m, look, limit)
-    add('head', look.head, m, look, limit, coat?.geometry?.attributes.position.array)
+    add('head', look.head, m, look, limit, (coat as Mesh | undefined)?.geometry?.attributes.position.array)
   }
-  async function importGLB(bytes, options = {}) {
+  async function importGLB(bytes: GLBInput, options: GarmentImportOptions = {}): Promise<GarmentImportInfo> {
     const slot = options.slot || 'outer'
     if (disposed) throw Error('Wardrobe has been disposed.')
     const request = Symbol()
@@ -67,7 +85,7 @@ export function createWardrobe(body) {
     imports.set(slot, ready)
     return ready.info
   }
-  function removeImport(slot) {
+  function removeImport(slot: string): void {
     pending.delete(slot)
     imports.get(slot)?.dispose()
     imports.delete(slot)

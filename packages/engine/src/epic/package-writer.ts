@@ -44,6 +44,7 @@ export async function writeCharacterFile(
   if (!isCharacterFile(kind)) throw Error('Unsupported character package output.')
   if (kind === 'templates') {
     const {templates} = await import('../conform/apply.ts')
+    // @ts-expect-error CreatorFilesHost (state/index.ts) omits the editor's snapshot(), which conform/apply.ts templates reads
     return {bytes: await templates(ctx), suffix: '-templates.zip', type: 'application/zip'}
   }
   const part = kind === 'bodyState' ? 'body' : 'face'
