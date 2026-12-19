@@ -1,19 +1,36 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {digitControls} from './controls.ts'
 import {restProfile} from './rest-profile.ts'
+import type {
+  DetailDefaults,
+  DetailField,
+  DetailSides,
+  DetailValues,
+  DigitIdentity,
+  DigitIdentitySide,
+  DigitIdentitySource,
+  DigitIdentityState,
+  DigitValues,
+} from '../types/B09.ts'
+import type {DigitRestProfile} from '../types/state.ts'
 
-const sides = ['left', 'right']
+const sides: ('left' | 'right')[] = ['left', 'right']
 const identityKeys = new Set(['version', 'left', 'right'])
 const restKeys = new Set(['enabled', 'curl', 'tip'])
-const number = (value, min, max) => (Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : 0)
+const number = (value: unknown, min: number, max: number) =>
+  Number.isFinite(value) ? Math.min(max, Math.max(min, value as number)) : 0
 
 // A portable identity includes only local dimensions, nail settings, skin
 // detail and an optional gesture. Leave the supporting joints, measurements,
 // global materials, accessories and animation tracks on the target character.
-export function digitIdentities(part, fields, defaults, checked) {
+export function digitIdentities(
+  part: 'hand' | 'foot',
+  fields: DetailField[],
+  defaults: DetailDefaults,
+  checked: (input: unknown) => DetailSides,
+) {
   const feet = part === 'foot',
     area = feet ? 'Feet' : 'Hands',
-    detailKey = part + 'Detail'
+    detailKey = (part + 'Detail') as 'handDetail' | 'footDetail'
   const support = new Set(
     feet
       ? ['ankleFlex', 'ankleRoll', 'ankleTurn', 'ballFlex', 'ballRoll', 'ballTurn', 'archFlex']
@@ -26,23 +43,27 @@ export function digitIdentities(part, fields, defaults, checked) {
   const detailKeys = new Set(fields.map(c => c.id))
   const sideKeys = new Set(feet ? ['digits', 'relax', 'detail'] : ['digits', 'detail'])
 
-  function selected(side) {
+  function selected(side: string): ('left' | 'right')[] {
     if (side === 'both') return sides
-    if (!sides.includes(side)) throw Error('Choose left, right or both ' + area.toLowerCase() + '.')
-    return [side]
+    if (!sides.includes(side as 'left' | 'right')) throw Error('Choose left, right or both ' + area.toLowerCase() + '.')
+    return [side as 'left' | 'right']
   }
-  function invalid() {
+  function invalid(): never {
     throw Error('Invalid ' + part + ' identity.')
   }
-  function checkKeys(record, allowed) {
+  function checkKeys(record: unknown, allowed: Set<string>): asserts record is Record<string, unknown> {
     if (!record || typeof record !== 'object') invalid()
     const prototype = Object.getPrototypeOf(record)
     if (prototype !== Object.prototype && prototype !== null) invalid()
     for (const key of Object.keys(record)) if (!allowed.has(key)) invalid()
   }
 
-  function captureSide(source, side, detail) {
-    const digits = {}
+  function captureSide(
+    source: DigitValues | null | undefined,
+    side: 'left' | 'right',
+    detail: DetailValues | null,
+  ): DigitIdentitySide {
+    const digits: Record<string, number> = {}
     // An authored zero bend locks the joint during airborne motion. Keep
     // the distinction between an unset control and an explicit zero.
     for (const {id, min, max} of controls) {
@@ -51,19 +72,19 @@ export function digitIdentities(part, fields, defaults, checked) {
     }
     return feet ? {digits, relax: restProfile(source, side), detail} : {digits, detail}
   }
-  function capture(state, side = 'both') {
+  function capture(state: DigitIdentitySource, side = 'both'): DigitIdentity {
     const [first, second] = selected(side)
     const detail = checked(state.look?.[detailKey])
-    const read = key => captureSide(state.digits, key, detail[key] ?? null)
+    const read = (key: 'left' | 'right') => captureSide(state.digits, key, detail[key] ?? null)
     // Signed digit controls use mirrored joint-local frames. A single side
     // transfers to either limb without negating its angles.
-    const left = read(first)
+    const left = read(first!)
     return {version: 1, left, right: second ? read(second) : structuredClone(left)}
   }
 
-  function validateSide(input, side) {
+  function validateSide(input: unknown, side: 'left' | 'right'): DigitIdentitySide {
     checkKeys(input, sideKeys)
-    const {digits, relax, detail} = input
+    const {digits, relax, detail} = input as {digits: unknown; relax: DigitRestProfile; detail: unknown}
     checkKeys(digits, digitKeys)
     for (const value of Object.values(digits)) if (!Number.isFinite(value)) invalid()
     if (feet) {
@@ -83,13 +104,13 @@ export function digitIdentities(part, fields, defaults, checked) {
     }
     return captureSide({[side]: {...digits, relax}}, side, checked({[side]: detail})[side] ?? null)
   }
-  function validate(identity) {
+  function validate(identity: unknown): DigitIdentity {
     checkKeys(identity, identityKeys)
     if (identity.version !== 1) throw Error('Unsupported ' + part + ' identity version.')
     return {version: 1, left: validateSide(identity.left, 'left'), right: validateSide(identity.right, 'right')}
   }
 
-  function apply(state, identity, side = 'both', {pose = feet} = {}) {
+  function apply<S extends DigitIdentityState>(state: S, identity: unknown, side = 'both', {pose = feet} = {}): S {
     const targets = selected(side)
     const preset = validate(identity)
     for (const key of targets) {
@@ -105,7 +126,7 @@ export function digitIdentities(part, fields, defaults, checked) {
       if (feet) local.relax = relax
       if (detail) {
         state.look[detailKey] ??= {}
-        state.look[detailKey][key] = detail
+        state.look[detailKey]![key] = detail
       } else if (state.look[detailKey]) {
         delete state.look[detailKey][key]
         if (!Object.keys(state.look[detailKey]).length) delete state.look[detailKey]
@@ -116,7 +137,12 @@ export function digitIdentities(part, fields, defaults, checked) {
 
   // Compare normalized entries during inspector refresh without copying
   // the project or materializing a second preset for every visible card.
-  function same(state, identity, side = 'both', {pose = feet} = {}) {
+  function same(
+    state: Partial<DigitIdentityState>,
+    identity: DigitIdentity,
+    side = 'both',
+    {pose = feet} = {},
+  ): boolean {
     for (const key of selected(side)) {
       const {digits, relax, detail} = identity[key]
       const local = state.digits?.[key]
@@ -128,14 +154,14 @@ export function digitIdentities(part, fields, defaults, checked) {
       }
       if (feet) {
         const p = restProfile(state.digits, key)
-        if (p.enabled !== relax.enabled || p.tip !== relax.tip || p.curl.some((v, i) => v !== relax.curl[i]))
+        if (p.enabled !== relax!.enabled || p.tip !== relax!.tip || p.curl.some((v, i) => v !== relax!.curl[i]))
           return false
       }
-      const current = state.look?.[detailKey]?.[key]
+      const current = state.look?.[detailKey]?.[key] as DetailValues | undefined
       if (!!current !== !!detail) return false
       if (detail)
         for (const {id} of fields) {
-          if ((current[id] ?? defaults[key][id]) !== detail[id]) return false
+          if ((current![id] ?? defaults[key][id]) !== detail[id]) return false
         }
     }
     return true

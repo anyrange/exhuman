@@ -1,6 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
+import type {NailControlKit} from '../types/B09.ts'
+
 // Plate geometry is opt-in so older projects keep their original nail beds.
-export function addNailControls({shape, hands, fingers, feet, toes, labels, digitControls}) {
+export function addNailControls({shape, hands, fingers, feet, toes, labels, digitControls}: NailControlKit): void {
   const start = digitControls.length
   shape(feet, 'Nails', 'toePlates', 'Raised nail plates', 0, 100, '%', 100)
   // A zero amount inherits the project's nail polish. Store sRGB bytes
@@ -32,7 +33,8 @@ export function addNailControls({shape, hands, fingers, feet, toes, labels, digi
   for (const c of digitControls.slice(start)) c.plate = true
 
   const first = digitControls.length
-  const nail = (id, label, min, max, unit, step) => shape(hands, 'Nails', id, label, min, max, unit, step)
+  const nail = (id: string, label: string, min: number, max: number, unit?: string, step?: number) =>
+    shape(hands, 'Nails', id, label, min, max, unit, step)
   nail('fingerPlates', 'Raised fingernails', 0, 100, '%', 100)
   nail('fingerPlateEdge', 'Free edge', 0, 15, 'mm', 0.1)
   nail('fingerPlateTaper', 'Tip taper', 0, 100)

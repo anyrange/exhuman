@@ -1,8 +1,8 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {toes} from './controls.ts'
+import type {DigitControlValues} from '../types/B09.ts'
 
-export function digitPose(q) {
-  const c = {
+export function digitPose(q: number[]): DigitControlValues {
+  const c: DigitControlValues = {
     ballFlex: q[8],
     archFlex: Math.min(5, Math.max(-2, q[8] * 0.115)),
     metatarsalFan: Math.min(1.6, Math.max(0, q[23] * 0.21)),

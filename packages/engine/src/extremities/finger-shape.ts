@@ -1,11 +1,20 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {Vector3} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
+import type {DigitField, DigitLine, FingerSection} from '../types/B09.ts'
+import type {Topology} from '../types/geometry.ts'
 
 // The first web spans skin weighted to both digits. In the resting hand
 // frame, pull its palm-side margin toward the wrist and carry the dorsal
 // fold toward the thumb. Leave the bone pivots and distal phalanx alone.
-export function thumbWeb(index, thumb, ip, axis, across, pad, depth) {
+export function thumbWeb(
+  index: Vector3,
+  thumb: Vector3,
+  ip: Vector3,
+  axis: Vector3,
+  across: Vector3,
+  pad: Vector3,
+  depth: number,
+): ((p: Vector3, delta: Vector3) => void) | null {
   if (!depth) return null
   const d = new Vector3().subVectors(thumb, index)
   const finger = ip.clone().sub(thumb)
@@ -16,8 +25,8 @@ export function thumbWeb(index, thumb, ip, axis, across, pad, depth) {
   if (!(span > 0)) return null
   finger.divideScalar(finger.lengthSq())
   const amount = clamp(depth * 0.001, -0.1 * span, 0.18 * span)
-  const band = (x, a, b, c, e) => smooth(a, b, x) * smooth(e, c, x)
-  return (p, delta) => {
+  const band = (x: number, a: number, b: number, c: number, e: number) => smooth(a, b, x) * smooth(e, c, x)
+  return (p: Vector3, delta: Vector3) => {
     d.subVectors(p, index)
     const t = 1 + d.dot(axis) / length
     if (t <= -0.65 || t >= 1.2) return
@@ -37,7 +46,13 @@ export function thumbWeb(index, thumb, ip, axis, across, pad, depth) {
 // distally lengthens the proximal phalanx and shortens the middle one.
 // A thumb has only the MCP–IP and IP–tip spans. Carry the helper joints,
 // skin and nail bed with the same field, before articulation.
-export function fingerProportions(lines, reach, lengthChange, first, last = 0) {
+export function fingerProportions(
+  lines: DigitLine[],
+  reach: number,
+  lengthChange: number,
+  first: number,
+  last = 0,
+): DigitField | null {
   if (!(first || last)) return null
   const shifts = lines.length === 2 ? [first, -first] : [first, last - first, -last]
   // Opposed requests can otherwise consume much of a short middle bone.
@@ -51,7 +66,7 @@ export function fingerProportions(lines, reach, lengthChange, first, last = 0) {
   }
   if (!(factor > 0)) return null
   const v = new Vector3()
-  return (point, delta, weight) => {
+  return (point: Vector3, delta: Vector3, weight: number) => {
     for (let i = 0; i < lines.length; i++) {
       if (!shifts[i]) continue
       const {origin, v: axis} = lines[i]
@@ -68,22 +83,22 @@ export function fingerProportions(lines, reach, lengthChange, first, last = 0) {
 // Project along one continuous coordinate through the resting bend so
 // the two sides of a crease never switch abruptly between bone frames.
 export function fingerSections(
-  positions,
-  piece,
-  adjacency,
-  lines,
-  lateral,
-  reach,
-  shaft,
-  joint,
+  positions: ArrayLike<number>,
+  piece: number[],
+  adjacency: Topology,
+  lines: DigitLine[],
+  lateral: Vector3,
+  reach: number,
+  shaft: number,
+  joint: number,
   distal = 0,
   bias = 0,
   definition = 0,
-) {
+): DigitField | null {
   const relief = lines.length === 3 ? 0.18 * clamp(definition * 0.01, 0, 1) : 0
   if (!(shaft || joint || distal || bias || relief) || !piece.length) return null
   const base = lines[0].origin,
-    last = lines.at(-1),
+    last = lines.at(-1)!,
     thumb = lines.length === 2
   const axis = last.origin
     .clone()
@@ -91,16 +106,16 @@ export function fingerSections(
     .addScaledVector(last.v, 0.3 * reach)
     .normalize()
   const side = lateral.clone().addScaledVector(axis, -axis.dot(lateral)).normalize()
-  const dorsal = relief && axis.clone().cross(side)
+  const dorsal = (relief && axis.clone().cross(side)) as Vector3 | 0
   const a = new Vector3(),
     b = new Vector3()
   const pip = a.subVectors(lines[1].origin, base).dot(axis)
   const dip = a.subVectors(last.origin, base).dot(axis)
   const end = dip + 0.3 * reach * last.v.dot(axis)
   if (!(pip > 0.001 && (thumb || dip > pip + 0.001) && end > dip + 0.001)) return null
-  const sections = []
-  function add(z, width, skew = 0) {
-    sections.push({z, width, skew, lo: Infinity, hi: -Infinity, bottom: Infinity, top: -Infinity})
+  const sections: FingerSection[] = []
+  function add(z: number, width: number, skew = 0) {
+    sections.push({z, width, skew, lo: Infinity, hi: -Infinity, bottom: Infinity, top: -Infinity} as FingerSection)
   }
   add(pip * (thumb ? 0.5 : 0.62), shaft)
   add(pip, joint, bias)
@@ -145,8 +160,8 @@ export function fingerSections(
   // Leave the palm, web roots and distal nail surface untouched.
   const start = pip * (thumb ? 0.12 : 0.25)
   sections.unshift({...sections[0], z: start, width: 0, skew: 0})
-  sections.push({...sections.at(-1), z: end, width: 0, skew: 0})
-  return (point, delta, weight) => {
+  sections.push({...sections.at(-1)!, z: end, width: 0, skew: 0})
+  return (point: Vector3, delta: Vector3, weight: number) => {
     const z = a.subVectors(point, base).dot(axis)
     if (z <= start || z >= end) return
     let i = 1

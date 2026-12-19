@@ -1,10 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {Vector3} from 'three'
 import {createPatch} from '../dynamics/refine.ts'
 import {smooth} from '../math/mesh.ts'
 import {bedHeight} from './nail-bed.ts'
+import type {BufferGeometry, Mesh, Object3D} from 'three'
+import type {UvLayout} from '../types/B04.ts'
+import type {SeatBody, SeatPatch, SeatProfile, SeatVertex, RimSegment} from '../types/B09.ts'
 
-const profiles = new WeakMap()
+const profiles = new WeakMap<BufferGeometry, SeatProfile>()
 const zero = new Vector3(),
   X = new Vector3(1, 0, 0),
   Y = new Vector3(0, 1, 0),
@@ -12,7 +14,14 @@ const zero = new Vector3(),
 
 // Depress the centre more than the sides. The plate stays rigid in its
 // measured nail frame. Only its surrounding skin changes shape with pose.
-export function seatPlate(geometry, amount, positions, indices, first, count) {
+export function seatPlate(
+  geometry: BufferGeometry,
+  amount: number,
+  positions: Float32Array,
+  indices: Uint32Array | Uint16Array | number[],
+  first: number,
+  count: number,
+): void {
   if (!amount) return
   const start = positions[0],
     root = positions[1]
@@ -30,7 +39,7 @@ export function seatPlate(geometry, amount, positions, indices, first, count) {
     const lateral = Math.min(1, u * u)
     positions[i + 2] -= 0.00165 * size * amount * (1 - 0.68 * lateral) * (1 - 0.16 * v)
   }
-  const rim = []
+  const rim: RimSegment[] = []
   for (let j = 0; j < count; j++) {
     const i = 3 * (first + j),
       k = 3 * (first + ((j + 1) % count))
@@ -53,12 +62,12 @@ export function seatPlate(geometry, amount, positions, indices, first, count) {
 // Measure signed distance to the actual bevel in the nail's tangent plane.
 // The sides form narrow grooves with rounded banks. The distal bank fades
 // so the free edge can remain exposed. All lengths are in metres.
-function offset(profile, x, y, z, cache) {
+function offset(profile: SeatProfile, x: number, y: number, z: number, cache: SeatVertex) {
   const {size, amount, rim, face} = profile
   // A segment distance changes by at most the local pad motion. Inside
   // half the nearest/runner-up distance gap the same segment must win.
   // Always sample its position and the skin again, even for a rigid pose.
-  if (cache.key !== profile.key || (x - cache.x) ** 2 + (y - cache.y) ** 2 >= cache.radius2) {
+  if (cache.key !== profile.key || (x - cache.x!) ** 2 + (y - cache.y!) ** 2 >= cache.radius2!) {
     let first = Infinity,
       second = Infinity
     for (const p of rim) {
@@ -79,7 +88,7 @@ function offset(profile, x, y, z, cache) {
     cache.y = y
     cache.radius2 = 0.25 * (Math.sqrt(second) - Math.sqrt(first)) ** 2
   }
-  const edge = cache.edge,
+  const edge = cache.edge!,
     a = x - edge.x,
     b = y - edge.y
   const t = Math.max(0, Math.min(1, (a * edge.dx + b * edge.dy) * edge.inv))
@@ -91,7 +100,7 @@ function offset(profile, x, y, z, cache) {
   const tip = smooth(0.12, 0.73, direction),
     root = smooth(0.15, 0.95, -direction)
   const border = edge.z + t * edge.dz
-  const top = d < 0 ? face(x, y) : border
+  const top = d < 0 ? face!(x, y) : border
   const pressed = (Number.isFinite(top) ? top : border) - (0.28 + 0.22 * tip) * unit
   const seam = border - (0.16 + 0.24 * tip) * unit
   const crease = pressed + (seam - pressed) * smooth(-0.68, 0.14, d)
@@ -104,7 +113,7 @@ function offset(profile, x, y, z, cache) {
   return clear * smooth(-7 * unit, -4.4 * unit, z)
 }
 
-function concat(a, b) {
+function concat(a: ArrayLike<number>, b: ArrayLike<number>) {
   const out = new Uint32Array(a.length + b.length)
   out.set(a)
   out.set(b, a.length)
@@ -113,7 +122,7 @@ function concat(a, b) {
 
 // Layer local subdivisions on any existing pressure or tip patch. The
 // welded prefix and UV split always retain their respective original IDs.
-function layer(body, source, mask) {
+function layer(body: SeatBody, source: SeatPatch | null | undefined, mask: Uint8Array): SeatPatch {
   const input = source
     ? {
         anchor: source.positions,
@@ -127,12 +136,12 @@ function layer(body, source, mask) {
       }
     : body
   const next = createPatch(input, 2)(mask)
-  if (!source) return next
-  let uv
+  if (!source) return next as SeatPatch
+  let uv: UvLayout | undefined
   function uvLayout() {
     if (!uv) {
-      const a = source.uvLayout(),
-        b = next.uvLayout()
+      const a = source!.uvLayout(),
+        b = next.uvLayout() as UvLayout
       uv = {...b, base: a.base, parents: concat(a.parents, b.parents)}
     }
     return uv
@@ -140,7 +149,7 @@ function layer(body, source, mask) {
   return {...next, base: source.base, parents: concat(source.parents, next.parents), uvLayout}
 }
 
-function inherit(values, base, parents, start) {
+function inherit(values: Uint8Array, base: number, parents: ArrayLike<number>, start: number) {
   for (let i = start, j = 2 * (start - base); j < parents.length; i++, j += 2) {
     const a = values[parents[j]],
       b = values[parents[j + 1]]
@@ -150,7 +159,7 @@ function inherit(values, base, parents, start) {
 
 // Cache the small per-digit work lists. Only the dorsal support and its
 // immediate neighbours get extra samples. A shared web is never selected.
-function bind(body, source, active) {
+function bind(body: SeatBody, source: SeatPatch | null | undefined, active: Mesh[]) {
   const joints = body.jointNames.map(name => active.findIndex(n => n.userData.toeJoint === name) + 1)
   const base = body.anchor.length / 3,
     start = source?.count ?? base
@@ -173,9 +182,9 @@ function bind(body, source, active) {
   const slots = new Uint8Array(count)
   slots.set(selected)
   inherit(slots, base, parents, start)
-  const lists = active.map(() => []),
-    fan = new Array(count),
-    affected = []
+  const lists = active.map((): number[] => []),
+    fan: SeatVertex[] = new Array(count),
+    affected: SeatVertex[] = []
   for (let i = 0; i < count; i++)
     if (slots[i]) {
       lists[slots[i] - 1].push(i)
@@ -198,8 +207,8 @@ function bind(body, source, active) {
     z = new Vector3(),
     o = new Vector3()
   const weight = patch.weights
-  function fit(plate, list) {
-    const profile = profiles.get(plate.geometry)
+  function fit(plate: Mesh, list: number[]) {
+    const profile = profiles.get(plate.geometry)!
     o.setFromMatrixPosition(plate.matrix)
     x.setFromMatrixColumn(plate.matrix, 0)
     y.setFromMatrixColumn(plate.matrix, 1)
@@ -225,7 +234,7 @@ function bind(body, source, active) {
   const a = new Vector3(),
     b = new Vector3(),
     c = new Vector3()
-  function update(frame, plates) {
+  function update(frame: {positions: Float32Array; normals: Float32Array}, plates: Mesh[]) {
     p.set(frame.positions)
     n.set(frame.normals)
     if (source) {
@@ -275,10 +284,14 @@ function bind(body, source, active) {
   return {source, names: active.map(p => p.userData.toeJoint), update}
 }
 
-export function createNailSeats(body) {
-  let bound
-  function update(frame, group, source) {
-    const active = group?.userData?.seated && group.children.filter(plate => profiles.has(plate.geometry))
+export function createNailSeats(body: SeatBody) {
+  let bound: ReturnType<typeof bind> | null
+  function update(
+    frame: {positions: Float32Array; normals: Float32Array},
+    group: Object3D | null | undefined,
+    source: SeatPatch | null | undefined,
+  ) {
+    const active = group?.userData?.seated && (group.children as Mesh[]).filter(plate => profiles.has(plate.geometry))
     if (!active?.length) {
       bound = null
       return source
@@ -287,7 +300,7 @@ export function createNailSeats(body) {
       !bound ||
       bound.source !== source ||
       active.length !== bound.names.length ||
-      active.some((plate, i) => plate.userData.toeJoint !== bound.names[i])
+      active.some((plate: Mesh, i: number) => plate.userData.toeJoint !== bound!.names[i])
     )
       bound = bind(body, source, active)
     return bound.update(frame, active)

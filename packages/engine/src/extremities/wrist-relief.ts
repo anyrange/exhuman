@@ -1,10 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {Quaternion, Vector3} from 'three'
 import {smooth} from '../math/mesh.ts'
+import type {DigitValues, WristPose, WristSite} from '../types/B09.ts'
 
 // The direction back to the elbow in the hand frame measures actual wrist
 // bend, including a base pose or animation. Ignore rigid motion of the arm.
-function frame({joints, rotations}, {hand, forearm, cmc, mcp, sign}) {
+function frame({joints, rotations}: Omit<WristPose, 'positions'>, {hand, forearm, cmc, mcp, sign}: WristSite) {
   if (!joints || !rotations) return
   const rotation = new Quaternion().fromArray(rotations, 4 * hand)
   const norm = rotation.lengthSq()
@@ -16,7 +16,7 @@ function frame({joints, rotations}, {hand, forearm, cmc, mcp, sign}) {
   if (!Number.isFinite(length) || length < 1e-6) return
   const inverse = rotation.clone().conjugate()
   axis.applyQuaternion(inverse).multiplyScalar(sign / length)
-  let thumb
+  let thumb: number | undefined
   if (cmc >= 0 && mcp >= 0) {
     const ray = new Vector3().fromArray(joints, 3 * mcp).sub(new Vector3().fromArray(joints, 3 * cmc))
     const span = ray.length()
@@ -25,17 +25,22 @@ function frame({joints, rotations}, {hand, forearm, cmc, mcp, sign}) {
   return {origin, rotation, inverse, axis, length, thumb}
 }
 
-const bell = (x, y, a, b, w, h) => Math.exp(-0.5 * (((x - a) / w) ** 2 + ((y - b) / h) ** 2))
+const bell = (x: number, y: number, a: number, b: number, w: number, h: number) =>
+  Math.exp(-0.5 * (((x - a) / w) ** 2 + ((y - b) / h) ** 2))
 
 // Cache material points in a mirrored wrist frame. X runs toward the
 // fingers, Y toward the palm and Z toward the little finger. Scale the
 // support patch and its displacement together with the fitted forearm.
-function patch(positions, {origin, inverse, length}, sign) {
+function patch(
+  positions: ArrayLike<number>,
+  {origin, inverse, length}: {origin: Vector3; inverse: Quaternion; length: number},
+  sign: number,
+) {
   const scale = 0.105 * length,
     span = 4 * scale
   const v = new Vector3(),
-    outer = [],
-    thenar = []
+    outer: number[] = [],
+    thenar: number[] = []
   for (let k = 0; k < positions.length; k += 3) {
     v.fromArray(positions, k).sub(origin)
     if (Math.abs(v.x) > span || Math.abs(v.y) > span || Math.abs(v.z) > span) continue
@@ -78,9 +83,9 @@ function patch(positions, {origin, inverse, length}, sign) {
   return {outer, thenar}
 }
 
-export function createWristRelief({jointNames}) {
-  const sides = ['left', 'right']
-    .map((side, i) => {
+export function createWristRelief({jointNames}: {jointNames: string[]}) {
+  const sides = (['left', 'right'] as const)
+    .map((side, i): WristSite => {
       const tag = i ? '_r' : '_l'
       return {
         side,
@@ -89,12 +94,12 @@ export function createWristRelief({jointNames}) {
         cmc: jointNames.indexOf('thumb_01' + tag),
         mcp: jointNames.indexOf('thumb_02' + tag),
         forearm: jointNames.indexOf('lowerarm' + tag),
-        cache: new WeakMap(),
+        cache: new WeakMap<WristPose, {outer: number[]; thenar: number[]}>(),
       }
     })
     .filter(({hand, forearm}) => hand >= 0 && forearm >= 0)
   const delta = new Vector3()
-  function apply(p, points, rotation, gain) {
+  function apply(p: Float32Array, points: number[], rotation: Quaternion, gain: number) {
     if (!gain) return
     for (let i = 0; i < points.length; i += 4) {
       const k = points[i]
@@ -107,14 +112,18 @@ export function createWristRelief({jointNames}) {
       p[k + 2] += delta.z
     }
   }
-  return function relieve(out, values, rest) {
+  return function relieve<F extends WristPose>(
+    out: F,
+    values: DigitValues | null | undefined,
+    rest?: WristPose | null,
+  ): F {
     const p = out?.positions
-    if (!values || !p?.length || p.length !== rest?.positions?.length || p === rest.positions) return out
-    if (p.buffer && p.buffer === rest.positions.buffer) return out
+    if (!values || !p?.length || p.length !== rest?.positions?.length || p === rest!.positions) return out
+    if (p.buffer && p.buffer === rest!.positions.buffer) return out
     for (const site of sides) {
-      const amount = values[site.side]?.wristSupport ?? values.wristSupport
+      const amount = (values[site.side]?.wristSupport ?? values.wristSupport) as number
       if (!Number.isFinite(amount) || amount <= 0) continue
-      const base = frame(rest, site),
+      const base = frame(rest!, site),
         posed = frame(out, site)
       if (!base || !posed) continue
       // Extension compresses the outer wrist with ulnar deviation. The
@@ -124,10 +133,10 @@ export function createWristRelief({jointNames}) {
       const tuck = base.thumb == null || posed.thumb == null ? 0 : smooth(0.135, 0.235, posed.thumb - base.thumb)
       const gain = bend * Math.min(100, amount) * 0.01
       if (!gain || (!tilt && !tuck)) continue
-      let points = site.cache.get(rest)
+      let points = site.cache.get(rest!)
       if (!points) {
-        points = patch(rest.positions, base, site.sign)
-        site.cache.set(rest, points)
+        points = patch(rest!.positions, base, site.sign)
+        site.cache.set(rest!, points)
       }
       apply(p, points.outer, posed.rotation, gain * tilt)
       apply(p, points.thenar, posed.rotation, gain * tuck)

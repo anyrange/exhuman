@@ -1,12 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {templateFor} from '../posing/templates.ts'
 import {smooth, clamp} from '../math/mesh.ts'
 import {controlsFor, fingers, toes} from './controls.ts'
+import type {DigitValues} from '../types/B09.ts'
+import type {JointAngles} from '../types/state.ts'
 
 // When an inward splay reaches its neighbour, let the adjacent free rays
 // follow. Keep explicitly keyed rays authoritative. The ratio compensates
 // for the different phalanx lengths, so the tip gap remains nearly constant.
-function support(angles, lengths, slack) {
+function support(angles: number[], lengths: number[], slack: number): number[] {
   const projected = angles.slice()
   for (const [index, value] of angles.entries()) {
     if (!value) continue
@@ -25,7 +26,7 @@ function support(angles, lengths, slack) {
 // A spread pushes a chain of neighbours until the end of the foot.
 // Resist it continuously with the strongest opposing request in its path.
 // A tiny angle crossing zero must never switch a whole chain on or off.
-function toeSupport(angles) {
+function toeSupport(angles: number[]): number[] {
   const result = angles.map((angle, i) => {
     if (!angle) return 0
     const direction = Math.sign(angle)
@@ -48,7 +49,12 @@ function toeSupport(angles) {
 
 // Positive Z curls fingers toward the palm and lifts toes off the sole.
 // The two phalanges of a toe use opposite signs for extension and flexion.
-export function digitAngles(settings = {}, base, poseId, amount = 1) {
+export function digitAngles(
+  settings: DigitValues = {},
+  base: JointAngles | undefined,
+  poseId: string,
+  amount = 1,
+): JointAngles | undefined {
   const result = {...base}
   let dirty = false
   for (const [side, tag] of [
@@ -72,12 +78,12 @@ export function digitAngles(settings = {}, base, poseId, amount = 1) {
         pinkyMcp: 18,
         palmCup: 24,
       }
-      for (const key in target) c[key] += target[key] * c.pinch * 0.01
+      for (const key in target) c[key] += target[key as keyof typeof target] * c.pinch * 0.01
     }
-    function add(name, x, y, z) {
+    function add(name: string, x: number, y: number, z: number) {
       if (!x && !y && !z) return
       name += tag
-      const prior = result[name] ?? []
+      const prior = (result[name] ?? []) as number[]
       result[name] = [x + (prior[0] ?? 0), y + (prior[1] ?? 0), z + (prior[2] ?? 0)]
       dirty = true
     }
@@ -94,7 +100,7 @@ export function digitAngles(settings = {}, base, poseId, amount = 1) {
     add('thumb_03', 0, 0, c.thumbIp + 14 * grip + 5 * opp)
     const close = smooth(0.74, 1, grip)
     const ease =
-      ({t: 0.88, study: 0.38, relaxed: 0.38, reach: 0.75, squat: 0.56, contrapposto: 0.21}[
+      (({t: 0.88, study: 0.38, relaxed: 0.38, reach: 0.75, squat: 0.56, contrapposto: 0.21} as Record<string, number>)[
         templateFor(poseId)?.base ?? poseId
       ] ?? 0) * amount
     const tilts = support(

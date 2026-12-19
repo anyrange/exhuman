@@ -1,15 +1,19 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {BufferGeometry, Float32BufferAttribute, Uint8BufferAttribute} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
+import type {DigitControlValues, FingerSurface} from '../types/B09.ts'
 
 // Small C1 transition at skin contact. A hard clamp here creates a ridge
 // across the enamel and breaks the reflection of a continuous light source.
-const lift = x => (x < -0.08 ? 0 : x > 0.08 ? x : (x + 0.08) ** 2 / 0.32)
+const lift = (x: number) => (x < -0.08 ? 0 : x > 0.08 ? x : (x + 0.08) ** 2 / 0.32)
 
 // Build a single closed shell. The cuticle is a bank on this same surface,
 // with its outside edge below the skin, not an open flap around the plate.
 // Work in millimetres until the final conversion to object coordinates.
-export function fingerPlate({id, sign}, {surface, local, tip, radius}, c) {
+export function fingerPlate(
+  {id, sign}: {id: string; sign: number},
+  {surface, local, tip, radius}: Omit<FingerSurface, 'frame'>,
+  c: DigitControlValues,
+): {geo: BufferGeometry; channels: number[]; thick: number} {
   const edge = Math.max(0, c.fingerPlateEdge + c[id + 'NailEdge'])
   const taper = clamp((c.fingerPlateTaper + c[id + 'NailTaper']) * 0.01, 0, 1)
   // Fit the plate on the bed after measuring its growth axis. Narrowing
@@ -26,19 +30,19 @@ export function fingerPlate({id, sign}, {surface, local, tip, radius}, c) {
     base = tip * 0.044 - reach,
     end = tip + edge
   const N = 64
-  const gapField = [],
-    foldField = [],
-    blend = []
-  const coords = [],
-    vertices = [],
-    uv = [],
-    color = [],
-    channels = [],
-    enamel = [],
-    skin = []
+  const gapField: number[] = [],
+    foldField: number[] = [],
+    blend: number[] = []
+  const coords: number[] = [],
+    vertices: number[] = [],
+    uv: number[] = [],
+    color: number[] = [],
+    channels: number[] = [],
+    enamel: number[] = [],
+    skin: number[] = []
   // Measure a gentle C-section on this bed. Projecting the whole nail
   // onto the skin would imprint the coarse triangles and hook the free tip.
-  const cross = (t, half = 0.62) => {
+  const cross = (t: number, half = 0.62) => {
     const level = surface(0, tip * t)
     // A wide plate on a narrow finger may extend past one or both walls.
     for (let u = half; u > 0.05; u *= 0.65) {
@@ -60,7 +64,7 @@ export function fingerPlate({id, sign}, {surface, local, tip, radius}, c) {
   const enamelClearance = 0.11 + 0.03 * smooth(22, 65, c.fingerPlateArch)
   let extraRise = 0,
     extraLean = 0
-  function sample(a, b) {
+  function sample(a: number, b: number) {
     const t = b / tip
     const u = a / radius,
       dy = b - tip * 0.52
@@ -89,7 +93,7 @@ export function fingerPlate({id, sign}, {surface, local, tip, radius}, c) {
     extraRise = amount * clamp(distal.rise - crown.rise, 0, 0.09 * radius)
     extraLean = amount * 0.55 * (distal.lean - crown.lean)
   }
-  const profile = []
+  const profile: number[][] = []
   for (let i = 0; i < N; i++) {
     const a = (i * Math.PI * 2) / N,
       t = Math.sin(a),
@@ -106,7 +110,17 @@ export function fingerPlate({id, sign}, {surface, local, tip, radius}, c) {
     const seat = sample(0.96 * dx, center + 0.96 * (b - center))
     profile.push([dx, b, smooth(2.2, 0.93, roof - h), seat.h - seat.roof])
   }
-  function point(dx, b, r, drop, lip, tissue, shade, attached = 1, seat = -Infinity) {
+  function point(
+    dx: number,
+    b: number,
+    r: number,
+    drop: number,
+    lip: number,
+    tissue: number,
+    shade: number,
+    attached = 1,
+    seat = -Infinity,
+  ) {
     const {a, t, u, h: pad, roof} = sample(dx, b)
     const h = r > 0.96 ? Math.max(pad, roof + seat) : pad
     const [x, y] = local(a, b)
@@ -156,8 +170,8 @@ export function fingerPlate({id, sign}, {surface, local, tip, radius}, c) {
     clearance = 0
   // The pad can rise through the middle of a coarse triangle even when
   // both ends clear the skin. Measure the required lift along the seam.
-  const span = t => smooth(0.57, 0.81, t) * smooth(1.34, 0.95, t)
-  function check(i, j) {
+  const span = (t: number) => smooth(0.57, 0.81, t) * smooth(1.34, 0.95, t)
+  function check(i: number, j: number) {
     const b = 0.5 * (coords[2 * i + 1] + coords[2 * j + 1]),
       t = b / tip
     if (t < 0.68 || t > 1.02) return
@@ -165,12 +179,12 @@ export function fingerPlate({id, sign}, {surface, local, tip, radius}, c) {
     const z = 500 * (vertices[3 * i + 2] + vertices[3 * j + 2])
     clearance = Math.max(clearance, (h + 0.128 - z) / span(t))
   }
-  function face(a, b, c) {
+  function face(a: number, b: number, c: number) {
     const weight = channels[4 * a + 2] + channels[4 * b + 2] + channels[4 * c + 2]
     const faces = weight > 1.25 ? skin : enamel
     faces.push(a, b, c)
   }
-  function ring(r, drop = 0, lip = 0.2, tissue = 0, shade = 1) {
+  function ring(r: number, drop = 0, lip = 0.2, tissue = 0, shade = 1) {
     const first = vertices.length / 3
     for (const [x, y, attached, seat] of profile)
       point(r * x, center + r * (y - center), r, drop, lip, tissue, shade, attached, seat)
