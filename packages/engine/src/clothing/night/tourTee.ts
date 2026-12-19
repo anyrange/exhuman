@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B19)
 // A dropped-shoulder tour jersey with a shallow front tuck. Measurements are
 // millimetres in the fitting pose, scaled to the neck-to-waist distance.
 import {plaidContour} from './plaidMini-waist.ts'
@@ -7,9 +6,11 @@ import {bodyColliders} from '../cloth-contact.ts'
 import {yokeEase} from './yoke.ts'
 import {shoulderHeight} from '../jacket-builder.ts'
 import {grid, mix, smooth, bell, crease, settle, tape} from '../sand-finish.ts'
+import type {GridPanel, NightBody, NightBuilder, NightCut, NightFrame, NightItem} from '../../types/B17.ts'
+import type {TourTeeRegions} from '../../types/B19.ts'
 
 const {PI, cos, sin, sqrt} = Math
-function jersey(name, fit = {}) {
+function jersey(name: string, fit: Record<string, number> = {}) {
   return {
     name,
     fabric: 'jersey',
@@ -27,17 +28,17 @@ export const regions = {
   trim: jersey('Folded edges'),
 }
 
-export function cut(b, body, frame, item) {
-  const joint = name => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
+  const joint = (name: string) => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)
   const mm = (joint('neck_01').y - b.waist) / 329
-  const {whole, sleeves} = item.regions
+  const {whole, sleeves} = item.regions as unknown as TourTeeRegions
   const ease = whole.fit.ease * 0.5
   const drop = (whole.fit.length - 100) * 2.1
   const yoke = yokeEase(frame.positions, b.waist, mm)
   const crown = shoulderHeight(body, frame, b.waist, mm) + 12
   const atHip = plaidContour(body, frame, b.waist)
-  const parts = [],
-    finish = []
+  const parts: GridPanel[] = [],
+    finish: (() => void)[] = []
   const n = 44,
     low = 54,
     cap = 40,
@@ -56,7 +57,7 @@ export function cut(b, body, frame, item) {
         front ? 'front' : 'back',
         n,
         low + cap,
-        (u, v, i, j) => {
+        (u: number, v: number, i: number, j: number) => {
           const a = (u * PI) / 2,
             r = sin(a),
             s = cos(a),
@@ -119,7 +120,7 @@ export function cut(b, body, frame, item) {
           return new Vector3(sign * p.x * mm, b.waist + p.y * mm, p.z * mm)
         },
         flip,
-      )
+      ) as unknown as GridPanel
       // Use the unwrinkled cutting pattern to register the print. Stitches
       // travelling round a bend carry the ink with them, including the part
       // that rolls under at the tuck.
@@ -204,7 +205,7 @@ export function cut(b, body, frame, item) {
         'sleeves',
         cap,
         runs,
-        (u, v, i, j) => {
+        (u: number, v: number, i: number, j: number) => {
           const root = panel[low + i][n].p
           if (!j) return root.clone()
           const a = u * PI,
@@ -228,7 +229,7 @@ export function cut(b, body, frame, item) {
           return new Vector3(sign * x * mm, mix(root.y, y, out), mix(root.z, z, out))
         },
         !flip,
-      )
+      ) as unknown as GridPanel
       sleeve.fold = (u, v, p) => {
         const x = (sign * p.x) / mm - shoulder
         const c = -cos(PI * u)
@@ -264,9 +265,9 @@ export function cut(b, body, frame, item) {
               b.occlusion[node.id] + 0.87 * bell(i / 17) + 0.51 * bell((j - 1) / 1.62) * bell((i - 23) / 14),
             )
           }
-        tape(b, 'collar', panel.at(-1).slice(0, neck + 1), 16, -side)
+        tape(b, 'collar', panel.at(-1)!.slice(0, neck + 1), 16, -side)
         tape(b, 'trim', panel[0], 12, side)
-        tape(b, 'trim', sleeve.at(-1), 14, side)
+        tape(b, 'trim', sleeve.at(-1)!, 14, side)
         tape(
           b,
           'trim',
@@ -276,7 +277,7 @@ export function cut(b, body, frame, item) {
           false,
           0.63,
         )
-        if (front) tape(b, 'trim', panel.at(-1).slice(neck), 2, side, false)
+        if (front) tape(b, 'trim', panel.at(-1)!.slice(neck), 2, side, false)
       })
     }
   }
@@ -291,8 +292,15 @@ export {finish} from './tourTee-print.ts'
 // When the arm lowers, the hanging lower half of the sleeve is compressed
 // into the axilla. Carry this excess down the inner arm. Keep the cuff on
 // the upper arm swing, independent of the elbow twist and nearest skin.
-export function pose(cut, ref, frame, body, positions) {
-  const joint = (model, name) => new Vector3().fromArray(model.joints, body.jointNames.indexOf(name) * 3)
+export function pose(
+  cut: NightCut,
+  ref: NightFrame,
+  frame: NightFrame,
+  body: NightBody,
+  positions: Float32Array,
+): void {
+  const joint = (model: NightFrame, name: string) =>
+    new Vector3().fromArray(model.joints, body.jointNames.indexOf(name) * 3)
   const spine = 'spine_03',
     index = 4 * body.jointNames.indexOf(spine)
   const q = new Quaternion()
@@ -302,9 +310,9 @@ export function pose(cut, ref, frame, body, positions) {
     pivot = joint(frame, spine),
     origin = joint(ref, spine)
   const mm = (joint(ref, 'neck_01').y - origin.y) / 356
-  const local = p => p.sub(pivot).applyQuaternion(inverse).divideScalar(mm)
-  const neutral = p => p.sub(origin).divideScalar(mm)
-  const sleeve = side => {
+  const local = (p: Vector3) => p.sub(pivot).applyQuaternion(inverse).divideScalar(mm)
+  const neutral = (p: Vector3) => p.sub(origin).divideScalar(mm)
+  const sleeve = (side: string) => {
     const root = neutral(joint(ref, 'upperarm_' + side))
     const arm = local(joint(frame, 'upperarm_' + side))
     const rest = neutral(joint(ref, 'lowerarm_' + side))

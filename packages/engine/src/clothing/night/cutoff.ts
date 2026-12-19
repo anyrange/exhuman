@@ -1,10 +1,23 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B17)
 import {Vector3} from 'three'
+import type {MeshStandardMaterial} from 'three'
+import type {
+  ClothTree,
+  CutoffPanel,
+  CutoffRegions,
+  GridPanel,
+  GridSample,
+  NightBody,
+  NightBuilder,
+  NightCut,
+  NightFrame,
+  NightGridBuilder,
+  NightItem,
+} from '../../types/B17.ts'
 import {bodyColliders} from '../cloth-contact.ts'
 import {grid, settle, crease, bell, mix, smooth, snap} from '../sand-finish.ts'
 
 const {PI, sin, cos, sqrt, abs} = Math
-const denim = (name, color) => ({
+const denim = (name: string, color: string) => ({
   name,
   fabric: 'denim',
   color,
@@ -29,9 +42,12 @@ const columns = 60,
 // Omit one course under the torn weft. Keep all vertices on both lips
 // so they can still be fitted and sewn in the same pass as the legs.
 const ripRow = 46
-const tear = sign => (sign > 0 ? [34, 47] : [35, 49])
-const mouth = t => [0.376 + t * 0.624, 0.177 + 0.155 * sqrt(t) * (1.62 - 0.62 * t) + 0.021 * sin(PI * t)]
-function torn(b, sign) {
+const tear = (sign: number): [number, number] => (sign > 0 ? [34, 47] : [35, 49])
+const mouth = (t: number): [number, number] => [
+  0.376 + t * 0.624,
+  0.177 + 0.155 * sqrt(t) * (1.62 - 0.62 * t) + 0.021 * sin(PI * t),
+]
+function torn(b: NightBuilder, sign: number): NightGridBuilder {
   const start = b.positions.length / 3
   const [ripStart, ripEnd] = tear(sign)
   return {
@@ -43,9 +59,9 @@ function torn(b, sign) {
     },
   }
 }
-export function cut(b, body, frame, item) {
-  const {whole, waistband, fringe} = item.regions,
-    panels = []
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
+  const {whole, waistband, fringe} = item.regions as unknown as CutoffRegions,
+    panels: CutoffPanel[] = []
   const hip = body.jointNames.indexOf('thigh_l') * 3
   const mm = (b.waist - frame.joints[hip + 1]) / 186,
     width = frame.joints[hip] / (86.4 * mm)
@@ -60,7 +76,7 @@ export function cut(b, body, frame, item) {
         'legs',
         columns,
         rows,
-        (u, v, i, j) => {
+        (u: number, v: number, i: number, j: number) => {
           const a = u * PI * 0.5,
             r = sin(a),
             s = cos(a)
@@ -92,7 +108,7 @@ export function cut(b, body, frame, item) {
           )
         },
         sign === face,
-      )
+      ) as unknown as CutoffPanel
       panel.fitWeight = (u, v) => smooth((1 - u) / 0.12) * smooth(u / 0.19) * (front ? 0.27 : 0.84)
       panel.fold = (u, v, p) => {
         const h = (b.waist - p.y) / mm,
@@ -168,24 +184,30 @@ export function cut(b, body, frame, item) {
 
 // Place the details directly in the relaxed panel frame. Derive both the
 // pocket lip and the stitching on top of it from the same path.
-function finishQuarter(b, panel, fray) {
+function finishQuarter(b: NightBuilder, panel: CutoffPanel, fray: number): void {
   const {front, sign, flip} = panel
   let seed = (front ? 73 : 94) + sign
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
-  const sample = (u, v, lift = 0) => {
+  const sample = (u: number, v: number, lift = 0) => {
     const x = Math.min(columns, Math.max(0, u * columns)),
       y = Math.min(rows, Math.max(0, v * rows))
     const i = Math.min(columns - 1, Math.floor(x)),
       j = Math.min(rows - 1, Math.floor(y))
-    function at(key) {
-      const row = k => panel[k][i][key].clone().lerp(panel[k][i + 1][key], x - i)
+    function at(key: 'p' | 'normal'): Vector3 {
+      const row = (k: number) => panel[k][i][key].clone().lerp(panel[k][i + 1][key], x - i)
       return row(j).lerp(row(j + 1), y - j)
     }
     const normal = at('normal').normalize()
     return {p: at('p').addScaledVector(normal, lift * 0.001), normal}
   }
-  const point = (u, v, lift) => sample(u, v, lift).p
-  const line = (name, path, width, lift, n = 30) => {
+  const point = (u: number, v: number, lift?: number) => sample(u, v, lift).p
+  const line = (
+    name: string,
+    path: (t: number) => [number, number, number?],
+    width: number,
+    lift: number,
+    n = 30,
+  ): void => {
     const points = Array.from({length: n + 1}, (_, i) => sample(...path(i / n)))
     const cross = points.map(({normal}, i) =>
       new Vector3()
@@ -208,7 +230,7 @@ function finishQuarter(b, panel, fray) {
       name,
       n,
       flat ? 1 : welt.length - 1,
-      (u, v, i, j) => {
+      (u: number, v: number, i: number, j: number) => {
         const {p, normal} = points[i]
         const [across, h] = flat ? [v - 0.5, 0] : welt[j]
         const relief = flat ? lift : h * (lift + 1.12 + 0.16 * sin(2.6 * i) + 0.15 * cos(4 * i))
@@ -219,7 +241,7 @@ function finishQuarter(b, panel, fray) {
           .addScaledVector(normal, relief * 0.001)
       },
       true,
-    )
+    ) as unknown as GridPanel
     for (const [j, row] of strip.entries())
       for (const [i, vertex] of row.entries()) {
         // Carry stitch phase across both sides when the outside of a
@@ -259,17 +281,17 @@ function finishQuarter(b, panel, fray) {
       b.occlusion[pt.id] = Math.min(0.96, seam + shade + 1.28 * b.occlusion[pt.id])
     }
 
-  grid(b, 'waistband', columns, 10, (u, v) => point(u, v * 0.16, 1.4 + 0.65 * sin(PI * v)), flip)
+  grid(b, 'waistband', columns, 10, (u: number, v: number) => point(u, v * 0.16, 1.4 + 0.65 * sin(PI * v)), flip)
   // Turn both edges back to the panel, closing the narrow gaps visible in profile.
   for (const edge of [0, 0.16]) {
-    grid(b, 'waistband', columns, 3, (u, v) => point(u, edge, mix(-0.5, 1.5, v)), flip === (edge === 0))
+    grid(b, 'waistband', columns, 3, (u: number, v: number) => point(u, edge, mix(-0.5, 1.5, v)), flip === (edge === 0))
   }
   for (const v of [0.005, 0.155]) {
     line('seams', u => [u, v], 3.8, 1.42, columns)
     line('stitch', u => [u, v === 0.005 ? 0.025 : 0.137], 0.76, 2.35, columns)
   }
-  const loop = u => {
-    const arch = t => 3.2 * sin(PI * t) * smooth(t / 0.12) - 1.9 * smooth((t - 0.83) / 0.17)
+  const loop = (u: number) => {
+    const arch = (t: number) => 3.2 * sin(PI * t) * smooth(t / 0.12) - 1.9 * smooth((t - 0.83) / 0.17)
     const section = [
       [-0.46, 1.39],
       [-0.5, 2.3],
@@ -281,7 +303,14 @@ function finishQuarter(b, panel, fray) {
       [0.46, 1.39],
       [-0.46, 1.39],
     ]
-    grid(b, 'waistband', 8, 14, (x, y, i) => point(u + section[i][0] * 0.052, y * 0.188, section[i][1] + arch(y)), flip)
+    grid(
+      b,
+      'waistband',
+      8,
+      14,
+      (x: number, y: number, i: number) => point(u + section[i][0] * 0.052, y * 0.188, section[i][1] + arch(y)),
+      flip,
+    )
     for (const k of [-1, 1]) line('stitch', t => [u + 0.019 * k, t * 0.188, arch(t)], 0.73, 3.46, 14)
   }
   loop(front ? 0.315 : 0.195)
@@ -305,13 +334,20 @@ function finishQuarter(b, panel, fray) {
     line('stitch', v => [0.985, mix(0.17, 0.978, v)], 0.88, 2.54, 48)
     if (sign > 0) {
       snap(b, sample(0.018, 0.081), 0.0075, 0.0026)
-      const fly = t => 0.086 * cos(smooth((t - 0.62) / 0.42) * 1.49)
-      const path = (u, v) => [
+      const fly = (t: number) => 0.086 * cos(smooth((t - 0.62) / 0.42) * 1.49)
+      const path = (u: number, v: number): [number, number, number] => [
         0.001 + u * (fly(v) + 0.017),
         0.155 + v * 0.462,
         -0.17 + (1.88 + 0.18 * sin(43 * v)) * sin(PI * u) ** 0.45 * smooth((1 - v) / 0.14),
       ]
-      const flap = grid(b, 'seams', 12, 34, (u, v) => point(...path(u, v)), flip)
+      const flap = grid(
+        b,
+        'seams',
+        12,
+        34,
+        (u: number, v: number) => point(...path(u, v)),
+        flip,
+      ) as unknown as GridPanel
       for (const row of flap) for (const [i, pt] of row.entries()) b.occlusion[pt.id] = 0.49 * bell((i - 10) / 1.7)
       for (const u of [0.72, 0.87]) line('stitch', v => path(u, mix(0.025, 0.955, v)), 0.83, 0.35, 42)
       line('seams', v => [0.004, mix(0.156, 0.82, v), -0.96 * smooth((v - 0.79) / 0.21)], 6, 1.02, 40)
@@ -323,32 +359,37 @@ function finishQuarter(b, panel, fray) {
       line('seams', t => [0.006, mix(0.16, 0.674, t)], 8, 0.5, 40)
       line('stitch', t => [0.012, mix(0.16, 0.674, t)], 0.8, 1.74, 40)
     }
-    const pocket = (x, y) => [
+    const pocket = (x: number, y: number): [number, number] => [
       0.19 + 0.548 * x + 0.046 * y * (1 - 2 * x) + 0.096 * y ** 4 * (1 - x),
       0.395 - 0.078 * x + y * (0.314 + 0.116 * (1 - abs(2 * x - 1))),
     ]
     // Bar tacks pin the pocket corners to the seat. Sink the topstitch
     // there as well so there is no floating edge in a grazing view.
-    const tack = (x, y) => -1.94 * bell(Math.min(x, 1 - x) / 0.086) * bell(Math.min(y, 1 - y) / 0.128)
-    const patchEdge = (x, y) => [...pocket(x, y), tack(x, y)]
+    const tack = (x: number, y: number) => -1.94 * bell(Math.min(x, 1 - x) / 0.086) * bell(Math.min(y, 1 - y) / 0.128)
+    const patchEdge = (x: number, y: number): [number, number, number] => [...pocket(x, y), tack(x, y)]
     const patch = grid(
       b,
       'pockets',
       34,
       22,
-      (x, y) =>
+      (x: number, y: number) =>
         point(...pocket(x, y), 2.63 + tack(x, y) + 1.57 * sin(PI * x) * sin(PI * y) + 1.06 * crease((y - 0.1) / 0.048)),
       flip,
-    )
+    ) as unknown as GridPanel
     for (const [j, row] of patch.entries())
       for (const [i, pt] of row.entries()) {
         b.occlusion[pt.id] = 0.2 + 0.39 * bell((j - 3) / 1.2) + 0.38 * bell(Math.min(i, 34 - i, 22 - j) / 1.6)
       }
-    const edges = [t => [t, 0], t => [0, t], t => [t, 1], t => [1, t]]
+    const edges: ((t: number) => [number, number])[] = [t => [t, 0], t => [0, t], t => [t, 1], t => [1, t]]
     for (const edge of edges) {
       line('seams', t => patchEdge(...edge(t)), 7.8, 2.59)
       for (const margin of [0.032, 0.081])
-        line('stitch', t => patchEdge(...edge(t).map(x => mix(margin, 1 - margin, x))), 0.95, 3.78)
+        line(
+          'stitch',
+          t => patchEdge(...(edge(t).map(x => mix(margin, 1 - margin, x)) as [number, number])),
+          0.95,
+          3.78,
+        )
     }
   }
   // The cut edge has an exposed cross section and a short underside.
@@ -378,7 +419,7 @@ function finishQuarter(b, panel, fray) {
     'seams',
     120,
     rim.length - 1,
-    (u, v, i, j) => {
+    (u: number, v: number, i: number, j: number) => {
       const {p, normal, down, width} = ends[i]
       return p
         .clone()
@@ -386,12 +427,12 @@ function finishQuarter(b, panel, fray) {
         .addScaledVector(normal, rim[j][1] * width * 0.001)
     },
     flip,
-  )
+  ) as unknown as GridPanel
   for (const [j, row] of raw.entries()) for (const pt of row) b.occlusion[pt.id] = rim[j][2]
 
   // A broken bundle tapers, twists and sags away from the underlying cloth.
-  function yarn(n, shade, run, steps = 1, exposed = false) {
-    const thread = grid(b, 'fringe', n, steps, run, flip)
+  function yarn(n: number, shade: number, run: GridSample, steps = 1, exposed = false): void {
+    const thread = grid(b, 'fringe', n, steps, run, flip) as unknown as GridPanel
     for (const [j, row] of thread.entries())
       for (const vertex of row) {
         b.occlusion[vertex.id] = Math.min(0.94, shade + 0.21 * random())
@@ -492,9 +533,13 @@ function finishQuarter(b, panel, fray) {
   for (const low of [false, true]) {
     const left = low ? ripStart / columns : 0.564,
       right = low ? ripEnd / columns : 0.695
-    const path = t => mix(left, right, t)
-    const y = t => (low ? (ripRow + 0.5) / rows : (sign > 0 ? 0.56 : 0.533) - (sign > 0 ? 0.014 : 0.046) * (t - 0.5))
-    const lip = (t, k) => [path(t), y(t) + k * (low ? 0.011 : 0.028) + 0.002 * sin(29 * t + k)]
+    const path = (t: number) => mix(left, right, t)
+    const y = (t: number) =>
+      low ? (ripRow + 0.5) / rows : (sign > 0 ? 0.56 : 0.533) - (sign > 0 ? 0.014 : 0.046) * (t - 0.5)
+    const lip = (t: number, k: number): [number, number] => [
+      path(t),
+      y(t) + k * (low ? 0.011 : 0.028) + 0.002 * sin(29 * t + k),
+    ]
     for (const k of [-1, 1]) {
       line('seams', t => lip(t, k), low ? 3.6 : 5, 1.56, 25)
       for (let i = 0; i < 70; i++) {
@@ -518,7 +563,14 @@ function finishQuarter(b, panel, fray) {
     // A little more indigo survives in the left tear. Its lower layers
     // sit behind the two or three lightest weft strands.
     if (low && sign < 0) {
-      const patch = grid(b, 'seams', 16, 6, (x, v) => point(path(x), mix(0.819, 0.843, v), -1.21), flip)
+      const patch = grid(
+        b,
+        'seams',
+        16,
+        6,
+        (x: number, v: number) => point(path(x), mix(0.819, 0.843, v), -1.21),
+        flip,
+      ) as unknown as GridPanel
       for (const row of patch) for (const pt of row) b.occlusion[pt.id] = 0.96
       // A few broken warp bundles caught under the upper lip pull free
       // toward the edge, revealing the darker weft in the slit.
@@ -565,8 +617,14 @@ function finishQuarter(b, panel, fray) {
 // At very deep hip flexion the upper thigh and abdomen can meet on
 // opposite sides of the same fold. A vertex-only projection can tunnel
 // a whole face through the crease. Relax those faces before final contact.
-export function pose(cut, ref, frame, body, positions) {
-  const joint = name => new Vector3().fromArray(frame.joints, 3 * body.jointNames.indexOf(name))
+export function pose(
+  cut: NightCut,
+  ref: NightFrame,
+  frame: NightFrame,
+  body: NightBody,
+  positions: Float32Array,
+): void {
+  const joint = (name: string) => new Vector3().fromArray(frame.joints, 3 * body.jointNames.indexOf(name))
   const root = joint('pelvis'),
     left = joint('thigh_l'),
     right = joint('thigh_r')
@@ -579,14 +637,15 @@ export function pose(cut, ref, frame, body, positions) {
   const reach = Math.min(l.dot(forward), r.dot(forward))
   const flex = smooth((reach - 0.93) / 0.03)
   if (!flex) return
-  const tree = bodyColliders(body, frame)[0].tree
+  const tree = bodyColliders(body, frame)[0].tree as ClothTree
   const span = (columns + 1) * (rows + 1),
     mirror = 2 * span
   // The two front quarters share their centre-rise vertices.
-  const weld = i => (i >= mirror && i <= mirror + fork * (columns + 1) && i % (columns + 1) === 0 ? i - mirror : i)
+  const weld = (i: number) =>
+    i >= mirror && i <= mirror + fork * (columns + 1) && i % (columns + 1) === 0 ? i - mirror : i
   const active = new Uint8Array(cut.regions.length),
-    faces = [],
-    vertices = []
+    faces: number[] = [],
+    vertices: number[] = []
   const p = positions,
     t = cut.indices,
     local = new Vector3()
@@ -638,12 +697,12 @@ export function pose(cut, ref, frame, body, positions) {
       .addScaledVector(roll, weight * lower)
       .toArray(p, i)
   }
-  const move = (i, d) => {
+  const move = (i: number, d: number) => {
     p[i] += tree.nx * d
     p[i + 1] += tree.ny * d
     p[i + 2] += tree.nz * d
   }
-  const pressure = (x, y, z, gap) => {
+  const pressure = (x: number, y: number, z: number, gap: number) => {
     if (!tree.closest(x, y, z, 0.012, null)) return 0
     return flex * Math.max(0, gap - tree.nx * tree.dx - tree.ny * tree.dy - tree.nz * tree.dz)
   }
@@ -677,7 +736,7 @@ export function pose(cut, ref, frame, body, positions) {
 
 // These pieces share a shader. Select the finish per draw so wearing the
 // shorts only compiles the cloth and lighting code once per set of defines.
-const piece = {whole: 0, pockets: 0, waistband: 0, legs: 1, seams: 2, stitch: 3, fringe: 4}
+const piece = {whole: 0, pockets: 0, waistband: 0, legs: 1, seams: 2, stitch: 3, fringe: 4} as const
 const wash = /* glsl */ `
 uniform int g_cutoffPiece;
 bool cutoffDenim(){
@@ -759,14 +818,14 @@ void denimWash(inout vec3 dye,inout vec2 relief,inout float rough,vec2 yarn,floa
   if(!g_roughnessMapSet)rough+=.092*grain+.059*trough-.034*reliefY;
 }
 `
-export function finish(material, region) {
+export function finish(material: MeshStandardMaterial, region: string): void {
   if (!Object.hasOwn(piece, region)) return
   const compile = material.onBeforeCompile,
     cache = material.customProgramCacheKey
   material.customProgramCacheKey = () => cache.call(material) + '-cutoff-textiles'
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer)
-    shader.uniforms.g_cutoffPiece = {value: piece[region]}
+    shader.uniforms.g_cutoffPiece = {value: piece[region as keyof typeof piece]}
     shader.fragmentShader = shader.fragmentShader
       .replace('float clothPattern(vec2 uv){', wash + '$&\n  if(cutoffDenim())return 0.;')
       .replace(

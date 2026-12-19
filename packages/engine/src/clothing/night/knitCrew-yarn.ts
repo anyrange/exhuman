@@ -1,5 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 import {DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping} from 'three'
+import type {MeshStandardMaterial} from 'three'
+import type {DefinedMaterial} from '../../types/B11.ts'
+import type {FinishOptions, ShaderCompile} from '../../types/B18.ts'
 
 // A single pronounced knit V between purl channels. Rasterize short round
 // sections of spun yarn into a small, tileable height field. The two legs
@@ -14,8 +16,8 @@ function rasterize() {
   const data = new Uint8ClampedArray(count * 4)
   let seed = 56832
   const noise = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296 - 0.5
-  const index = (x, y) => ((y + n) % n) * n + ((x + n) % n)
-  function ball(x, y, z, r, angle, twist, dye) {
+  const index = (x: number, y: number) => ((y + n) % n) * n + ((x + n) % n)
+  function ball(x: number, y: number, z: number, r: number, angle: number, twist: number, dye: number) {
     const nx = Math.cos(angle),
       ny = Math.sin(angle)
     for (let j = Math.ceil(y - r); j < y + r; j++)
@@ -93,8 +95,8 @@ function rasterize() {
   return new Uint8Array(data.buffer)
 }
 
-let pixels
-export function ribPixels(prepared) {
+let pixels: Uint8Array | undefined
+export function ribPixels(prepared?: Uint8Array): Uint8Array {
   return (pixels ??= prepared ?? rasterize())
 }
 function cardiganRib() {
@@ -109,12 +111,16 @@ function cardiganRib() {
   return map
 }
 
-let loops,
+let loops: DataTexture | null | undefined,
   users = 0
-export function finish(material, region, {precompile} = {}) {
-  const compile = material.onBeforeCompile,
+export function finish(
+  material: MeshStandardMaterial & DefinedMaterial,
+  region?: string,
+  {precompile}: FinishOptions = {},
+): void {
+  const compile = material.onBeforeCompile as ShaderCompile,
     key = material.customProgramCacheKey()
-  let texture
+  let texture: DataTexture | null | undefined
   material.customProgramCacheKey = () => key + '-crew-knit-rib'
   material.onBeforeCompile = shader => {
     compile(shader)
@@ -178,7 +184,7 @@ export function finish(material, region, {precompile} = {}) {
   }
   material.addEventListener('dispose', () => {
     if (texture && !--users) {
-      loops.dispose()
+      loops!.dispose()
       loops = null
     }
     texture = null

@@ -1,5 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 import {BackSide, DoubleSide, MeshPhysicalMaterial, Vector3} from 'three'
+import type {Material, MeshStandardMaterial} from 'three'
+import type {NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
+import type {GlassesFit, GlassesPreviewPart, ShaderCompile} from '../../types/B18.ts'
 import {headFrame} from '../../head/projection.ts'
 
 // The fitted nose rests and earpieces need closer support than loose cloth.
@@ -32,7 +34,7 @@ export const regions = {
 
 // Use the same opaque scene sampler as the portrait's eye occlusion pass.
 // Back-side shadows keep the key from projecting opaque discs onto the eyes.
-export function materialFor(region) {
+export function materialFor(region: string): MeshPhysicalMaterial | undefined {
   if (region === 'whole')
     return new MeshPhysicalMaterial({
       side: DoubleSide,
@@ -116,16 +118,16 @@ const optics = /* glsl */ `
   #endif
 `
 // Keep the live preview policy out of the serialized material and shader key.
-const previewParts = new WeakMap()
-export function previewPart(material) {
+const previewParts = new WeakMap<Material, GlassesPreviewPart>()
+export function previewPart(material: Material): GlassesPreviewPart | undefined {
   return previewParts.get(material)
 }
 
-export function finish(material, region) {
+export function finish(material: MeshStandardMaterial, region: string): void {
   const lens = region === 'lenses',
     metal = region === 'hardware'
-  if (lens || region === 'whole') previewParts.set(material, region)
-  const fabric = material.onBeforeCompile
+  if (lens || region === 'whole') previewParts.set(material, region as GlassesPreviewPart)
+  const fabric = material.onBeforeCompile as ShaderCompile
   // The thin cheek wall transmits more light than the bridge and hinges.
   // Filter the scene through the resin, with a diffuse fallback for renderers
   // that disable transmission. A dyed material changes the filter as well.
@@ -188,11 +190,12 @@ export function finish(material, region) {
 // grow at the hinge, taper around the cheek and widen again at the nose.
 // Sample the same stations for every frame size so the fit can deform in place.
 function contours() {
-  const profile = []
+  const profile: number[][] = []
   let a = [10.4, -0.25],
     b = [6.8, 1.6]
-  function arc(n, p, q, r, s, t, u) {
-    const cubic = (a, b, c, d, v, w) => a * w ** 3 + 3 * b * v * w * w + 3 * c * w * v * v + d * v ** 3
+  function arc(n: number, p: number[], q: number[], r: number[], s: number[], t: number[], u: number[]): void {
+    const cubic = (a: number, b: number, c: number, d: number, v: number, w: number) =>
+      a * w ** 3 + 3 * b * v * w * w + 3 * c * w * v * v + d * v ** 3
     for (let i = 0; i < n; i++) {
       const v = i / n,
         w = 1 - v
@@ -267,14 +270,14 @@ const square = [
   [-0.96, -0.89],
   [-1, -0.74],
 ]
-const bell = v => Math.exp(-v * v)
+const bell = (v: number) => Math.exp(-v * v)
 const circle = Array.from({length: 20}, (_, i) => [Math.cos((-i * Math.PI) / 10), Math.sin((-i * Math.PI) / 10)])
 
 // Subdivide the longer spans at fixed intervals. This keeps each arm
 // flexible enough to hug the head while the fit slider is dragged.
-function bow(stations) {
-  const path = []
-  const span = (p, q) => Math.max(1e-6, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]))
+function bow(stations: number[][]): number[][] {
+  const path: number[][] = []
+  const span = (p: number[], q: number[]) => Math.max(1e-6, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]))
   for (let i = 0; i < stations.length - 1; i++) {
     const a = stations[i],
       b = stations[i + 1]
@@ -298,44 +301,44 @@ function bow(stations) {
       )
     }
   }
-  path.push(stations.at(-1))
+  path.push(stations.at(-1)!)
   return path
 }
 
-export function cut(b, body, frame, item) {
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   // The cheekbones set nominal frame size. Follow the nasal bridge and the
   // two ears separately on asymmetric faces, with no baked mesh positions.
-  const anchor = v => new Vector3().fromArray(frame.positions, 3 * v)
+  const anchor = (v: number) => new Vector3().fromArray(frame.positions, 3 * v)
   const center = anchor(3891).lerp(anchor(820), 0.5)
   const mm = anchor(9921).distanceTo(anchor(15919)) / 133
   const basis = headFrame(frame.positions)
   basis.scale(new Vector3().setScalar(mm / new Vector3().setFromMatrixColumn(basis, 0).length()))
   const inv = basis.clone().invert()
-  const local = v => anchor(v).sub(center).applyMatrix4(inv)
-  const {scale, height, offset} = item.regions.whole.fit
+  const local = (v: number) => anchor(v).sub(center).applyMatrix4(inv)
+  const {scale, height, offset} = item.regions.whole.fit as unknown as GlassesFit
   const size = 1 + 0.14 * Math.tanh((scale - 100) / 14)
   const rise = 1.52 + (height - 50) * 0.16
   // Moving down the bridge carries the eyewire forward with the nose.
   const depth = local(2935).z + offset + 3.07 - Math.min(0, rise) * 0.78
   const padReach = 6.62 + offset - 4 + Math.max(0, rise) * 0.28
-  let mid
+  let mid: number[] | undefined
   for (const side of [1, -1]) {
     // Small differences in the hinge pitch follow the individual ear.
     const ear = local(side === 1 ? 8143 : 14121),
       root = local(side === 1 ? 22111 : 19098)
     const wingDrop = 0.31 * side + 0.035 * (ear.y - 10)
-    const onRim = (x, y, z) => [
+    const onRim = (x: number, y: number, z: number): [number, number, number] => [
       size * 0.973 * x,
       rise + size * (y - wingDrop * (x / 75) ** 2),
       depth + size * (0.227 * y - 0.00118 * x * x) + z,
     ]
-    function vertex(region, [x, y, z], occlusion = 0) {
+    function vertex(region: string, [x, y, z]: [number, number, number], occlusion = 0): number {
       const p = new Vector3(x * side, y, z).applyMatrix4(basis).add(center)
       const id = b.vertex(region, p, (region === 'temples' ? z : x) * 0.001, y * 0.001)
       if (b.occlusion) b.occlusion[id] = occlusion
       return id
     }
-    function strip(a, c, count = a.length) {
+    function strip(a: number[], c: number[], count = a.length): void {
       for (let i = 0; i < count; i++) {
         const j = (i + 1) % a.length
         if (side === 1) b.quad(a[i], a[j], c[j], c[i])
@@ -361,7 +364,7 @@ export function cut(b, body, frame, item) {
 
     // Span the opening with a continuous low arch, including both bevels.
     // Reuse the centre contour so neither a mirrored ridge nor a slit forms.
-    const path = row => [...row.slice(bridge), row[0]]
+    const path = (row: number[]) => [...row.slice(bridge), row[0]]
     const lip = path(loops[9]),
       back = path(loops[10])
     let section = [...lip, ...back.reverse()]
@@ -388,7 +391,7 @@ export function cut(b, body, frame, item) {
 
     // A shallow crown gives reflected light some travel. Seat the edge
     // 0.1–0.2 mm inside the glazing channel to cover sub-pixel fit changes.
-    let prev
+    let prev: number[] | undefined
     const apex = vertex('lenses', onRim(37, -11, 1.55))
     // Concentrate the last three rings in the polished bevel. The
     // contact shadow at the seat also marks the end of the lens coating.
@@ -409,12 +412,17 @@ export function cut(b, body, frame, item) {
     }
 
     // Sweep rounded sections down the arms, then turn down behind each ear.
-    function solid(region, stations, section, point) {
+    function solid<S>(
+      region: string,
+      stations: S[],
+      section: number[][],
+      point: (row: S, u: number, v: number) => [number, number, number],
+    ): void {
       const rows = stations.map(row => section.map(([u, v]) => vertex(region, point(row, u, v))))
       for (let i = 1; i < rows.length; i++) strip(rows[i - 1], rows[i])
       for (let i = 1; i < section.length - 1; i++) {
         const a = rows[0],
-          c = rows.at(-1)
+          c = rows.at(-1)!
         if (side === 1) {
           b.tri(a[0], a[i + 1], a[i])
           b.tri(c[0], c[i], c[i + 1])
@@ -429,7 +437,8 @@ export function cut(b, body, frame, item) {
       top = ear.y + 2.63
     // A narrower front still has to clear the temples on the same head.
     const spread = Math.max(x, 69.25)
-    const temple = stations => solid('temples', stations, square, ([a, h, c, r, s], u, v) => [a + r * u, h + s * v, c])
+    const temple = (stations: number[][]) =>
+      solid('temples', stations, square, ([a, h, c, r, s], u, v) => [a + r * u, h + s * v, c])
     temple([
       [x - 0.24, y, z, 2.45, 3.74],
       [x + 0.25, y, z - 3, 2.32, 3.74],

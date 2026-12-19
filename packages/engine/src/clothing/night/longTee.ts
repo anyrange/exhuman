@@ -1,5 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B18)
 import {Vector3} from 'three'
+import type {MeshStandardMaterial} from 'three'
+import type {GridCell, GridPanel, NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
+import type {HipContour, LongTeeFit} from '../../types/B18.ts'
 import {plaidContour} from './plaidMini-waist.ts'
 import {bodyColliders} from '../cloth-contact.ts'
 import {shoulderHeight} from '../jacket-builder.ts'
@@ -59,7 +61,7 @@ const stitch = /* glsl */ `
     if(!g_roughnessMapSet)roughnessFactor-=stitch*.13;
   }
 `
-export function finish(material, region) {
+export function finish(material: MeshStandardMaterial, region: string): void {
   const base = material.onBeforeCompile,
     edge = region === 'finish'
   material.customProgramCacheKey = () => 'humanoit-fitted-jersey-' + (edge ? 'edge' : 'body')
@@ -78,7 +80,7 @@ export function finish(material, region) {
 // The jersey gathers across the bend of the elbow. The lighter net pulls
 // away from the seam in two diagonal fans instead. Distances are in mm
 // along the sleeve rather than absolute coordinates in the fitting pose.
-function relief(u, x, end, bend, face, sign, mesh) {
+function relief(u: number, x: number, end: number, bend: number, face: number, sign: number, mesh: boolean) {
   const a = PI * u,
     c = cos(a),
     s = face * sin(a)
@@ -137,21 +139,21 @@ function relief(u, x, end, bend, face, sign, mesh) {
 // Slim set-in sleeves and a shaped crew neck. Each half sleeve starts on
 // the armhole edge, including the curve beneath the shoulder. All panel
 // dimensions refer to the neck-to-waist distance of the wearer.
-export function cut(b, body, frame, item) {
-  const joint = name => new Vector3().fromArray(frame.joints, 3 * body.jointNames.indexOf(name))
+export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
+  const joint = (name: string) => new Vector3().fromArray(frame.joints, 3 * body.jointNames.indexOf(name))
   const mm = (joint('neck_01').y - b.waist) / 329
   const mesh = item.type === 'meshTop'
   const crown = shoulderHeight(body, frame, b.waist, mm) + (mesh ? 3 : 10)
-  const fit = item.regions.whole.fit,
-    armFit = item.regions.sleeves.fit
+  const fit = item.regions.whole.fit as unknown as LongTeeFit,
+    armFit = item.regions.sleeves.fit as unknown as LongTeeFit
   // The cropped pattern ends above the hips. Extended hems must follow
   // the seat and leave room for the waistband, including at the side seams.
-  const atHip = !mesh && fit.length > 100 ? plaidContour(body, frame, b.waist) : null
+  const atHip = !mesh && fit.length > 100 ? (plaidContour(body, frame, b.waist) as HipContour) : null
   const ease = fit.ease * 0.58,
     armEase = armFit.ease * 0.41
-  const panels = [],
-    bindings = [],
-    collar = []
+  const panels: GridPanel[] = [],
+    bindings: (() => void)[] = [],
+    collar: GridCell[][] = []
   const n = 38,
     neck = 18,
     low = 42,
@@ -160,8 +162,8 @@ export function cut(b, body, frame, item) {
     courses = 103
   // Half-cuffs and hem sections keep separate UVs. Join each row of the
   // rolled profile too, since its two one-sided edge tangents differ.
-  const turns = new Map()
-  function band(line, width, side) {
+  const turns = new Map<Vector3, number>()
+  function band(line: GridCell[], width: number, side: number) {
     const p = b.positions,
       first = p.length,
       stride = 3 * line.length
@@ -173,7 +175,7 @@ export function cut(b, body, frame, item) {
         turns.set(point, start)
         continue
       }
-      let other = turns.get(point)
+      let other = turns.get(point)!
       for (let j = start; j < p.length; j += stride, other += stride)
         for (let k = 0; k < 3; k++) p[j + k] = p[other + k] = (p[j + k] + p[other + k]) * 0.5
     }
@@ -195,7 +197,7 @@ export function cut(b, body, frame, item) {
         'body',
         n,
         rows,
-        (u, v, i, j) => {
+        (u: number, v: number, i: number, j: number) => {
           const a = (u * PI) / 2,
             r = sin(a)
           const hem = -28 - 6 * cos(a) ** 2 - (fit.length - 100) * 2.5
@@ -228,7 +230,7 @@ export function cut(b, body, frame, item) {
           return new Vector3(sign * x * mm, b.waist + y * mm, z * mm)
         },
         flip,
-      )
+      ) as unknown as GridPanel
       // Tension bridges the centre of the chest and the small of the back.
       // Draw in the sides so a fitted dress can sit over the shoulders.
       torso.fitWeight = (u, v) =>
@@ -251,7 +253,7 @@ export function cut(b, body, frame, item) {
         'sleeves',
         cap,
         courses,
-        (u, v, i, j) => {
+        (u: number, v: number, i: number, j: number) => {
           const root = torso[low + i][n].p
           if (!j) return root.clone()
           const a = PI * u,
@@ -288,7 +290,7 @@ export function cut(b, body, frame, item) {
           return new Vector3(sign * x * mm, mix(root.y, y, f), mix(root.z, z, f))
         },
         !flip,
-      )
+      ) as unknown as GridPanel
       sleeve.fitWeight = (u, v) => {
         const arm = mesh ? 0.42 : 0.6 - 0.52 * bell((v - 0.165) / 0.21)
         return (

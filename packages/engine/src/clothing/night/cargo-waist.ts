@@ -1,18 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B17)
 import {Vector3, Quaternion} from 'three'
+import type {CargoLegs, CargoWaistSurface, NightBody, NightBuilder, NightCut, NightFrame} from '../../types/B17.ts'
 import {bell, smooth} from '../sand-finish.ts'
 
 const {PI, sin, cos} = Math
 
 // A common crease centre for the rolled surface and its local occlusion.
-export function trouserBreak(h, side, out, t, sign) {
+export function trouserBreak(h: number, side: number, out: number, t: number, sign: number): number {
   const face = smooth((side + 0.13) / 0.95)
   return h - 1014 + face * (21 + 4 * sign * out + 19 * side) + 1.48 * sin(3 * t + sign)
 }
 
 // The waistband slopes down at the fly. Both the jeans and the separate
 // belt follow this same curved surface, including when the hips are edited.
-export function cargoWaist(b, body, frame) {
+export function cargoWaist(b: NightBuilder, body: NightBody, frame: NightFrame): CargoWaistSurface {
   const hip = body.jointNames.indexOf('thigh_l') * 3
   const mm = (b.waist - frame.joints[hip + 1]) / 186
   const p = frame.positions
@@ -28,8 +28,8 @@ export function cargoWaist(b, body, frame) {
     back = Math.max(back, -p[i + 2] / mm)
   }
   const width = side ? side / 171 : 1
-  const rise = (t, d = 0) => 112 + 36 * Math.cos(t) + d
-  function surface(t, d = 0, lift = 0) {
+  const rise = (t: number, d = 0): number => 112 + 36 * Math.cos(t) + d
+  function surface(t: number, d = 0, lift = 0): Vector3 {
     const h = rise(t, d)
     const x = Math.sin(t),
       z = Math.cos(t),
@@ -56,14 +56,14 @@ export function cargoWaist(b, body, frame) {
     )
   }
   Object.assign(surface, {rise, mm, width})
-  const {point} = trouser(b, body, frame, surface, 0, 100)
+  const {point} = trouser(b, body, frame, surface as CargoWaistSurface, 0, 100)
   // Project the loose belt tails onto the front of the default trousers.
-  surface.front = (x, y) => {
+  ;(surface as CargoWaistSurface).front = (x: number, y: number): number => {
     const sign = x >= 0 ? 1 : -1,
       h = (b.waist - y) / mm
     let left = 0,
       right = 1,
-      p
+      p!: Vector3
     for (let i = 0; i < 12; i++) {
       const u = (left + right) * 0.5
       p = point(sign, u, h)
@@ -72,26 +72,34 @@ export function cargoWaist(b, body, frame) {
     }
     return p.z
   }
-  surface.legs = (ease, length) => trouser(b, body, frame, surface, ease, length)
-  return surface
+  ;(surface as CargoWaistSurface).legs = (ease: number, length: number): CargoLegs =>
+    trouser(b, body, frame, surface as CargoWaistSurface, ease, length)
+  return surface as CargoWaistSurface
 }
 
 // Measure the leg along the skeleton, allowing a trouser break over a shoe.
 // u traces one continuous leg, from inner seam across front, over the side
 // at 1, back to the inner seam at 2. Heights are pattern mm below the waist.
-function trouser(b, body, frame, waist, ease, length) {
+function trouser(
+  b: NightBuilder,
+  body: NightBody,
+  frame: NightFrame,
+  waist: CargoWaistSurface,
+  ease: number,
+  length: number,
+): CargoLegs {
   const {mm, width, rise} = waist
-  const joint = name => frame.joints[body.jointNames.indexOf(name) * 3 + 1]
+  const joint = (name: string) => frame.joints[body.jointNames.indexOf(name) * 3 + 1]
   const knee = (b.waist - joint('calf_l')) / mm
   const ankle = (b.waist - joint('foot_l')) / mm
   const scale = (ankle - knee) / 400,
     lower = (knee - 332) / 288
-  const height = h => (h <= 332 ? h : h < 620 ? 332 + (h - 332) * lower : knee + (h - 620) * scale)
+  const height = (h: number) => (h <= 332 ? h : h < 620 ? 332 + (h - 332) * lower : knee + (h - 620) * scale)
   // A turned cuff settles over the instep, hanging almost level behind
   // the ankle. A raised front arc clears the laces without widening the rim.
-  const hem = u =>
+  const hem = (u: number) =>
     1079 - 53 * Math.max(0, (sin(u * PI) + 0.13) / 1.13) ** 1.18 + (length <= 100 ? 1.35 : 0.24) * (length - 100)
-  function point(sign, u, h, lift = 0) {
+  function point(sign: number, u: number, h: number, lift = 0): Vector3 {
     const t = u * PI,
       side = sin(t),
       out = -cos(t),
@@ -100,7 +108,7 @@ function trouser(b, body, frame, waist, ease, length) {
     // back eases more gradually from the seat into two loose thighs.
     const leg = smooth((h - 233 - 54 * bell(u / 0.3)) / (128 - 54 * bell(u / 0.3)))
     const waistPoint = h < 361 && waist(sign * a, h - rise(a), lift)
-    if (h < 165) return waistPoint
+    if (h < 165) return waistPoint as Vector3
     // Keep the hip clear of a belt tail and the cuff clear of the shoe.
     // The spare length bunches above the instep once the rim rests on it.
     const belt = smooth((side - 0.23) / 0.51)
@@ -246,17 +254,26 @@ function trouser(b, body, frame, waist, ease, length) {
 
 // Use the same leg motion for trousers and hanging belt ends. start/end
 // are offsets into the flat XYZ position buffer, with end exclusive.
-export function poseSide(cut, ref, frame, body, positions, side, start, end) {
+export function poseSide(
+  cut: NightCut,
+  ref: NightFrame,
+  frame: NightFrame,
+  body: NightBody,
+  positions: Float32Array,
+  side: 'l' | 'r',
+  start: number,
+  end: number,
+): void {
   const p = new Vector3(),
     bound = new Vector3(),
     rotation = new Quaternion()
   const size = (ref.stature || 169) / 169
-  const joint = name => body.jointNames.indexOf(name + '_' + side)
+  const joint = (name: string) => body.jointNames.indexOf(name + '_' + side)
   const foot = joint('foot'),
     knee = joint('calf'),
     thigh = joint('thigh'),
     twist = joint('calf_twist_01')
-  const delta = i =>
+  const delta = (i: number) =>
     new Quaternion()
       .fromArray(frame.rotations, i * 4)
       .multiply(new Quaternion().fromArray(ref.rotations, i * 4).invert())
