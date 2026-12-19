@@ -1,7 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {runtimeURL} from '../epic/package-reader.ts'
 import {Color} from 'three'
 import characters from './creator-character-data.json' with {type: 'json'}
+import type {CreatorCharacter, Makeup, MakeupLayers, MakeupLook, MakeupValue} from '../types/B08.ts'
 
 // The enum order and omitted property values are defined by
 // Material records store differences from defaults.
@@ -20,7 +20,7 @@ export const makeupTypes = Object.freeze({
   Blush: ['None', 'Angled', 'Apple', 'LowSweep', 'HighCurve'],
   Lips: ['None', 'Natural', 'Hollywood', 'Cupid'],
 })
-export const makeupDefaults = {
+export const makeupDefaults: MakeupLayers = {
   Foundation: {
     bApplyFoundation: false,
     PresetIndex: 0,
@@ -43,8 +43,8 @@ export const makeupDefaults = {
   Lips: {Type: 'None', Color: [0.22, 0.01, 0.008, 1], Roughness: 0.25, Opacity: 0.7, Metalness: 1},
 }
 export const makeupGroups = Object.keys(makeupDefaults)
-export const makeupAsset = id => runtimeURL('epic/makeup/' + id)
-export function maskName(group, layer) {
+export const makeupAsset = (id: string): string => runtimeURL('epic/makeup/' + id)
+export function maskName(group: string, layer: Record<string, MakeupValue> | null | undefined): string | null {
   if (!layer) return null
   return group === 'Foundation'
     ? layer.bApplyFoundation
@@ -52,34 +52,36 @@ export function maskName(group, layer) {
       : null
     : layer.Type === 'None'
       ? null
-      : layer.Type
+      : (layer.Type as string)
 }
-export const maskList = m => makeupGroups.map(k => maskName(k, m?.[k])).filter(Boolean)
-export const hasMakeup = m => !!m && makeupGroups.some(k => maskName(k, m[k]))
-export function checkedMakeup(input = {}) {
+export const maskList = (m: Makeup | null | undefined): string[] =>
+  makeupGroups.map(k => maskName(k, m?.[k])).filter(Boolean) as string[]
+export const hasMakeup = (m: Makeup | null | undefined): boolean => !!m && makeupGroups.some(k => maskName(k, m[k]))
+export function checkedMakeup(input: Record<string, unknown> = {}): Makeup {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Invalid makeup document.')
-  const out = {}
+  const out: Makeup = {}
   for (const [name, fields] of Object.entries(makeupDefaults)) {
-    const group = input[name] === undefined ? {} : input[name]
-    const valid = (ok, key) => {
+    const group = (input[name] === undefined ? {} : input[name]) as Record<string, MakeupValue>
+    const valid = (ok: unknown, key: string): void => {
       if (!ok) throw Error('Invalid makeup setting · ' + name + ' ' + key)
     }
     valid(group && typeof group === 'object' && !Array.isArray(group), 'layer')
-    const normalized = (out[name] = {})
-    for (const [key, reset] of Object.entries(fields)) {
+    const normalized: Record<string, MakeupValue> = (out[name] = {})
+    for (const [key, reset] of Object.entries(fields as Record<string, MakeupValue>)) {
       const value = Object.hasOwn(group, key) ? group[key] : reset
       if (Array.isArray(reset)) {
         valid(
           Array.isArray(value) && value.length === 4 && value.every(x => Number.isFinite(x) && x >= 0 && x <= 1),
           key,
         )
-        normalized[key] = value.slice()
+        normalized[key] = (value as number[]).slice()
         continue
       }
-      if (key === 'Type') valid(makeupTypes[name].includes(value), key)
-      else if (key === 'PresetIndex') valid(Number.isInteger(value) && value >= -1 && value < 35, key)
+      if (key === 'Type') valid((makeupTypes as Record<string, string[]>)[name].includes(value as string), key)
+      else if (key === 'PresetIndex')
+        valid(Number.isInteger(value) && (value as number) >= -1 && (value as number) < 35, key)
       else if (key === 'bApplyFoundation') valid(typeof value === 'boolean', key)
-      else valid(Number.isFinite(value) && value >= 0 && value <= 1, key)
+      else valid(Number.isFinite(value) && (value as number) >= 0 && (value as number) <= 1, key)
       normalized[key] = value
     }
   }
@@ -87,7 +89,7 @@ export function checkedMakeup(input = {}) {
 }
 // ShiftFoundationColor works in *linear* RGB. At constant hue the HSV
 // saturation shift is a uniform interpolation around the maximum channel.
-export function shiftFoundation(rgb, index, saturation = 0.1, value = 0.1) {
+export function shiftFoundation(rgb: number[], index: number, saturation: number = 0.1, value: number = 0.1): number[] {
   if (index === -1) return [...rgb.slice(0, 3), 1]
   const max = Math.max(...rgb.slice(0, 3)),
     min = Math.min(...rgb.slice(0, 3)),
@@ -100,15 +102,15 @@ export function shiftFoundation(rgb, index, saturation = 0.1, value = 0.1) {
   })
   return [...shifted, 1]
 }
-export const skinLinear = look => new Color(look.skin).toArray()
-export function namedMakeup(preset) {
-  const c = characters[String(preset).replace(/^ue:/, '')]
+export const skinLinear = (look: Pick<MakeupLook, 'skin'>): number[] => new Color(look.skin).toArray()
+export function namedMakeup(preset: unknown): Makeup | null {
+  const c = (characters as Record<string, CreatorCharacter | undefined>)[String(preset).replace(/^ue:/, '')]
   if (!c) return null
   const m = checkedMakeup(c.MakeupSettings)
   return m
 }
-export function makeupFor(look) {
-  const m = look.creatorMakeup ?? checkedMakeup()
+export function makeupFor(look: MakeupLook): MakeupLayers {
+  const m = (look.creatorMakeup ?? checkedMakeup()) as unknown as MakeupLayers
   const foundation = m.Foundation
   if (
     foundation.PresetIndex === -1 ||

@@ -1,11 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {lateralGain, lateralDisplacement} from './lateral-relief.ts'
+import type {Vector4} from 'three'
+import type {DetailValues} from '../types/B09.ts'
+import type {Vec2, Vec3} from '../types/geometry.ts'
 
 // Cross-sections in the same welded material chart as foot-detail.
 // Each station describes longitudinal position, distance from the midline,
 // dorsal height, transverse radius and elevation, all in millimetres.
 // The distal shoulders follow the individual rays over the toe roots.
-const paths = [
+const paths: number[][][] = [
   [
     [36, 124, 107, 10, 0],
     [60, 122, 79, 8, 0.68],
@@ -66,8 +68,8 @@ const border = [
   [153, 199, 16, 5, 0],
 ]
 
-const bell = x => Math.exp(-x * x)
-function profile(path, x, y, z, spread) {
+const bell = (x: number) => Math.exp(-x * x)
+function profile(path: number[][], x: number, y: number, z: number, spread: number) {
   if (z <= path[0][0] || z >= path[path.length - 1][0]) return 0
   let i = 1
   while (path[i][0] < z) i++
@@ -79,7 +81,7 @@ function profile(path, x, y, z, spread) {
     t = (z - a[0]) / span,
     h = t * t * (3 - 2 * t)
   // Continuous tangents keep grazing light smooth across stations.
-  function at(j) {
+  function at(j: number) {
     const u = lo === a ? 0 : ((b[j] - lo[j]) * span) / (b[0] - lo[0])
     const v = hi === b ? 0 : ((hi[j] - a[j]) * span) / (hi[0] - a[0])
     return a[j] + h * (b[j] - a[j]) + t * (1 - t) * ((1 - t) * u - t * v)
@@ -96,17 +98,17 @@ function profile(path, x, y, z, spread) {
 // the foot, and height in mm. Skin triangles here span several mm.
 // Share displacement between the physical mesh and a continuous normal
 // detail so the crest survives interpolation without doubling its height.
-const ankleLobes = [
+const ankleLobes: [center: Vec3, radius: Vec3, slope: Vec2, height: number][] = [
   [[159, 83, 30], [14, 7.1, 39], [0.3, 0.42], 3.9],
   [[163, 76, 18], [12, 6.9, 13], [0, 0.26], -3.24],
   [[165, 61, 11], [13, 11, 18], [0, 0.1], 2.7],
 ]
 const meshFraction = 0.49
-const percent = v => (Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0)
-export function ankleGain(d) {
+const percent = (v: unknown) => (Number.isFinite(v) ? Math.min(100, Math.max(0, v as number)) : 0)
+export function ankleGain(d: DetailValues | null | undefined): number {
   return 0.01 * percent(d?.ankleRidge) * (1 - 0.0052 * percent(d?.cushion))
 }
-function ankleProfile(x, y, z) {
+function ankleProfile(x: number, y: number, z: number) {
   let sum = 0
   for (const [[a, b, c], [rx, ry, rz], [sx, sy], h] of ankleLobes) {
     const dz = z - c,
@@ -118,7 +120,7 @@ function ankleProfile(x, y, z) {
   return sum * meshFraction
 }
 
-const vector = values => 'vec' + values.length + '(' + values.map(v => v.toFixed(4)).join(',') + ')'
+const vector = (values: number[]) => 'vec' + values.length + '(' + values.map(v => v.toFixed(4)).join(',') + ')'
 // The Studio shader converts one height unit to 0.105 mm.
 export const ankleNormalGLSL = `
 uniform vec2 ankleGain;
@@ -140,7 +142,14 @@ float ankleHeight(vec3 p){
 }
 `
 
-export function dorsalContours(x, y, z, d, routes, tendons) {
+export function dorsalContours<T>(
+  x: number,
+  y: number,
+  z: number,
+  d: DetailValues,
+  routes: {tendon: T; weight: number}[],
+  tendons: T[],
+): {relief: number; outer: number; warmth: number; tendon: number} {
   const cover = d.cushion * 0.01,
     spread = 1 + 0.5 * cover
   let tips = 0,
@@ -172,8 +181,8 @@ export function dorsalContours(x, y, z, d, routes, tendons) {
 // widths are often smaller than a single triangle. Express the signed
 // height in millimetres and evaluate its slope at each fragment. This
 // keeps the bright flank dependent on light direction, pose and cover.
-export function updateDorsal(shape, finish, d) {
-  const ratio = (v, limit = 100) => (Number.isFinite(v) ? Math.max(0, Math.min(limit, v)) * 0.01 : 0)
+export function updateDorsal(shape: Vector4, finish: Vector4, d: DetailValues | null | undefined): void {
+  const ratio = (v: unknown, limit = 100) => (Number.isFinite(v) ? Math.max(0, Math.min(limit, v as number)) * 0.01 : 0)
   const strength = ratio(d?.fineRelief, 150)
   const cover = ratio(d?.cushion)
   const tendon = strength * ratio(d?.tendon, 150) * (0.35 + 0.65 * ratio(d?.toeExtensors)) * (1 - 0.62 * cover)
@@ -185,7 +194,7 @@ export function updateDorsal(shape, finish, d) {
   )
   finish.set(
     ratio(d?.branchRelief),
-    Number.isFinite(d?.trunkSlant) ? Math.max(-9, Math.min(9, d.trunkSlant)) : 0,
+    Number.isFinite(d?.trunkSlant) ? Math.max(-9, Math.min(9, d!.trunkSlant)) : 0,
     ratio(d?.crestLight),
     lateralGain(d),
   )
@@ -195,7 +204,7 @@ export function updateDorsal(shape, finish, d) {
 // hollow in the dorsal chart. Columns are signed height, transverse and
 // longitudinal centre, two radii, tangent and change of tangent.
 // Short overlapping sections keep the flanks from forming parallel rails.
-const fineContours = [
+const fineContours: number[][][] = [
   [
     // Ankle recess and extensor bundle
     [-1.38, 159, 16, 4.5, 13, 0.14, 0.006],
@@ -257,7 +266,7 @@ const fineContours = [
   ],
 ]
 
-function lobes(sections) {
+function lobes(sections: number[][]) {
   return sections
     .map(
       ([h, x, z, w, l, slope, bend]) =>

@@ -1,15 +1,16 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {Mesh, Group, MeshStandardMaterial} from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import type {EpicArchive} from '../types/engine.ts'
+import type {EpicFrame} from '../types/frame.ts'
 
 // Studio prop. The front edge leaves room to tuck the heels back.
-export function studioSeat(body) {
+export function studioSeat(body: Pick<EpicArchive, 'jointNames'>) {
   const group = new Group()
   group.name = 'Studio sofa'
   group.visible = false
   group.rotation.y = 0.11
   const hip = body.jointNames.indexOf('thigh_l') * 3
-  function part(w, h, d, r, color, x, y, z) {
+  function part(w: number, h: number, d: number, r: number, color: number, x: number, y: number, z: number): void {
     const mesh = new Mesh(new RoundedBoxGeometry(w, h, d, 4, r), new MeshStandardMaterial({color, roughness: 0.87}))
     mesh.castShadow = mesh.receiveShadow = true
     mesh.position.set(x, y, z)
@@ -25,14 +26,14 @@ export function studioSeat(body) {
   }
   return {
     group,
-    update(m) {
+    update(m: Pick<EpicFrame, 'seated' | 'joints'>): void {
       group.visible = !!m.seated
       if (!group.visible) return
       group.scale.setScalar(m.joints[hip + 1] / 0.537)
       group.position.set(0, 0, m.joints[hip + 2])
     },
     dispose() {
-      for (const mesh of group.children) {
+      for (const mesh of group.children as Mesh<RoundedBoxGeometry, MeshStandardMaterial>[]) {
         mesh.geometry.dispose()
         mesh.material.dispose()
       }

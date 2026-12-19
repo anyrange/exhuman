@@ -1,11 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {Matrix3, Matrix4, Quaternion, Vector3} from 'three'
 import {beds} from './nails.ts'
 import {bedTriangles, bedHeight} from './nail-bed.ts'
 import {fingers} from './controls.ts'
+import type {BedHeight, BedSupport, FingerBed, FingerSurface, NailedBody, NailFrame} from '../types/B09.ts'
 
-const registrations = new WeakMap()
-const newFrame = () => ({
+const registrations = new WeakMap<NailedBody, FingerBed[]>()
+const newFrame = (): NailFrame => ({
   origin: new Vector3(),
   x: new Vector3(),
   y: new Vector3(),
@@ -16,11 +16,11 @@ const newFrame = () => ({
 // Fit an affine chart to the canonical bed once. Each fitted or posed finger
 // reuses the same weights, including when the nail's own width or length moves.
 // Exclude the hooked end of the pad from the frame, but keep it for contact.
-export function fingerBeds(body) {
-  if (registrations.has(body)) return registrations.get(body)
+export function fingerBeds(body: NailedBody): FingerBed[] {
+  if (registrations.has(body)) return registrations.get(body)!
   const {jointNames, jointIds, offsets, jointRotation, jointBase, anchor, nailMask} = body
-  const maps = new Map()
-  for (const side of ['left', 'right'])
+  const maps = new Map<number, FingerBed>()
+  for (const side of ['left', 'right'] as const)
     for (const id of fingers) {
       const sign = side === 'left' ? 1 : -1,
         name = id + '_03'
@@ -41,14 +41,14 @@ export function fingerBeds(body) {
       })
     }
   const v = new Vector3()
-  for (let i = 0; i < nailMask.length; i++) maps.get(jointIds[offsets[i]])?.indices.push(i)
+  for (let i = 0; i < nailMask!.length; i++) maps.get(jointIds[offsets[i]])?.indices.push(i)
   for (const [joint, map] of maps) {
     const center = new Vector3().fromArray(jointBase, 3 * joint).multiplyScalar(0.01)
     const inv = new Quaternion().fromArray(jointRotation, 4 * joint).conjugate()
     const [lo, hi, x, r] = map.bed
     const gram = new Matrix3().set(0, 0, 0, 0, 0, 0, 0, 0, 0)
     for (const i of map.indices) {
-      if (!nailMask[i]) continue
+      if (!nailMask![i]) continue
       map.mask.push(i)
       v.fromArray(anchor, i * 3)
         .sub(center)
@@ -57,7 +57,7 @@ export function fingerBeds(body) {
       // Across × forward must point dorsally on both hands.
       const u = (-map.sign * (v.z - x)) / r,
         t = (v.x - lo) / (hi - lo)
-      if (Math.abs(u) > 0.91 || t < 0.01 || t > 0.83 || nailMask[i] < 0.24) continue
+      if (Math.abs(u) > 0.91 || t < 0.01 || t > 0.83 || nailMask![i] < 0.24) continue
       const weights = new Vector3(1, u, t)
       map.samples.push({k: i * 3, weights})
       for (let a = 0; a < 3; a++)
@@ -70,14 +70,14 @@ export function fingerBeds(body) {
   const list = [...maps.values()]
   // Include the skin around the mask. A narrow or oblique bed can put
   // a side fold a triangle beyond the painted nail.
-  const supports = list.map(map => ({mask: map.indices}))
+  const supports = list.map((map): BedSupport => ({mask: map.indices}))
   bedTriangles(body, supports)
   list.forEach((map, i) => (map.faces = supports[i].faces))
   registrations.set(body, list)
   return list
 }
 
-export function fingerFrame(map, p, frame) {
+export function fingerFrame(map: FingerBed, p: ArrayLike<number>, frame: NailFrame): NailFrame {
   const {origin, x, y, z} = frame
   origin.set(0, 0, 0)
   x.set(0, 0, 0)
@@ -100,17 +100,17 @@ export function fingerFrame(map, p, frame) {
 // The contour needs many more contact samples than there are faces in a
 // fingertip. Bucket the projected triangles, retaining exact barycentric
 // intersection inside each cell (including overlaps with the pad below).
-function bedSampler(faces, rest, {origin, x, y, z}) {
-  const cell = v => Math.floor(v / 0.003)
-  const cells = new Map(),
-    points = new Map(),
+function bedSampler(faces: number[], rest: ArrayLike<number>, {origin, x, y, z}: NailFrame) {
+  const cell = (v: number) => Math.floor(v / 0.003)
+  const cells = new Map<string, number[] | BedHeight | null>(),
+    points = new Map<number, [number, number]>(),
     v = new Vector3()
-  function point(i) {
+  function point(i: number) {
     if (!points.has(i)) {
       v.fromArray(rest, 3 * i).sub(origin)
       points.set(i, [cell(v.dot(x)), cell(v.dot(y))])
     }
-    return points.get(i)
+    return points.get(i)!
   }
   for (let k = 0; k < faces.length; k += 3) {
     const a = faces[k],
@@ -123,29 +123,37 @@ function bedSampler(faces, rest, {origin, x, y, z}) {
       for (let j = Math.min(ay, by, cy); j <= Math.max(ay, by, cy); j++) {
         const key = i + ',' + j
         if (!cells.has(key)) cells.set(key, [])
-        cells.get(key).push(a, b, c)
+        ;(cells.get(key) as number[]).push(a, b, c)
       }
     }
   }
-  for (const [key, tri] of cells) cells.set(key, bedHeight(tri, rest, origin, x, y, z))
-  return (a, b) => cells.get(cell(a) + ',' + cell(b))?.(a, b) ?? -Infinity
+  for (const [key, tri] of cells) cells.set(key, bedHeight(tri as number[], rest, origin, x, y, z))
+  return (a: number, b: number) =>
+    (cells.get(cell(a) + ',' + cell(b)) as BedHeight | null | undefined)?.(a, b) ?? -Infinity
 }
 
 // Fit one straight axis through the fitted fingertip, including both side
 // walls. The upper ridge alone can wander laterally as the pad rounds off.
 // Using actual edge intersections keeps mesh sampling density out of the fit.
-function growthAxis(faces, positions, {origin, x, y}, height, span, radius) {
+function growthAxis(
+  faces: number[],
+  positions: ArrayLike<number>,
+  {origin, x, y}: NailFrame,
+  height: (a: number, b: number) => number,
+  span: number,
+  radius: number,
+) {
   const cuts = [0.04, 0.16, 0.28, 0.4, 0.52, 0.64, 0.76].map(t => ({b: span * t, lo: Infinity, hi: -Infinity}))
-  const points = new Map(),
+  const points = new Map<number, {x: number; y: number}>(),
     v = new Vector3()
-  function point(i) {
+  function point(i: number) {
     if (!points.has(i)) {
       v.fromArray(positions, 3 * i)
         .sub(origin)
         .multiplyScalar(1000)
       points.set(i, {x: v.dot(x), y: v.dot(y)})
     }
-    return points.get(i)
+    return points.get(i)!
   }
   for (let j = 0; j < faces.length; j++) {
     const a = point(faces[j]),
@@ -169,7 +177,7 @@ function growthAxis(faces, positions, {origin, x, y}, height, span, radius) {
     const mid = (lo + hi) * 0.5
     // Aim between the center of the pad and its dorsal crest. The
     // latter helps keep the two shallow folds seated at the same height.
-    const samples = []
+    const samples: [number, number][] = []
     let high = -Infinity
     for (let j = -10; j <= 10; j++) {
       const u = mid + (j * (hi - lo)) / 22,
@@ -197,7 +205,11 @@ function growthAxis(faces, positions, {origin, x, y}, height, span, radius) {
   return {offset: n ? (sx - slope * sy) / n : 0, angle: Math.atan(slope)}
 }
 
-export function fingerBedSurface(map, rest, rotations = map.jointRotation) {
+export function fingerBedSurface(
+  map: FingerBed,
+  rest: ArrayLike<number>,
+  rotations: ArrayLike<number> = map.jointRotation,
+): FingerSurface {
   const frame = newFrame()
   const {origin, x, y, z, radius} = fingerFrame(map, rest, frame)
   // The painted mask follows the finger well through articulation but can
@@ -216,7 +228,7 @@ export function fingerBedSurface(map, rest, rotations = map.jointRotation) {
   const height = bedSampler(map.faces, rest, frame)
   // All design dimensions are in millimetres. The added edge starts at
   // the actual tip of this finger, not at the end of the painted mask.
-  const raw = (a, b) => 1000 * height(0.001 * a, 0.001 * b)
+  const raw = (a: number, b: number) => 1000 * height(0.001 * a, 0.001 * b)
   const v = new Vector3()
   let tip = 0
   for (const i of map.indices)
@@ -228,12 +240,12 @@ export function fingerBedSurface(map, rest, rotations = map.jointRotation) {
         .dot(y),
     )
   const span = tip * 1000,
-    w = radius * 1000
+    w = radius! * 1000
   const {angle, offset} = growthAxis(map.faces, rest, frame, raw, span, w)
   const c = Math.cos(angle),
     s = Math.sin(angle)
-  const local = (a, b) => [offset + c * a + s * b, c * b - s * a]
-  const surface = (a, b) => raw(...local(a, b))
+  const local = (a: number, b: number): [number, number] => [offset + c * a + s * b, c * b - s * a]
+  const surface = (a: number, b: number) => raw(...local(a, b))
   tip = 0
   for (const i of map.indices) {
     v.fromArray(rest, 3 * i).sub(origin)

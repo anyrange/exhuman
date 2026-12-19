@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {previewSurfaceMesh} from '../clothing/preview-geometry.ts'
 import * as T from 'three'
 import {controlsFor} from './controls.ts'
@@ -10,13 +9,26 @@ import {cuticleShader} from './finger-cuticle.ts'
 import {nailFilm} from './finger-nail-film.ts'
 import {enamelLight} from './enamel-light.ts'
 import {clamp} from '../math/mesh.ts'
+import type {
+  CreatorNailSkin,
+  DetailValues,
+  DigitControlValues,
+  DigitValues,
+  FingerNailOptions,
+  FingerNails,
+  FingerPlateEntry,
+  NailLook,
+  PlateSync,
+  SideControls,
+} from '../types/B09.ts'
 
-const bindings = new WeakMap()
-const sides = ['left', 'right']
+const bindings = new WeakMap<T.Mesh, FingerNails>()
+const sides: ('left' | 'right')[] = ['left', 'right']
 const layer = /^fingerPlate(Tint|Red|Green|Blue|Gloss|Sheer|Cool)$/
-const creatorSkin = look => look.skinSource === 'creator' && look.creatorSkin?.Skin
+const creatorSkin = (look: NailLook) =>
+  (look.skinSource === 'creator' && look.creatorSkin?.Skin) as CreatorNailSkin | false | undefined
 
-function paint({geo, channels, thick, enamel, map, film}, c, look) {
+function paint({geo, channels, thick, enamel, map, film}: FingerPlateEntry, c: DigitControlValues, look: NailLook) {
   const creator = creatorSkin(look),
     local = c.fingerPlateTint > 0
   const polish = local
@@ -32,7 +44,7 @@ function paint({geo, channels, thick, enamel, map, film}, c, look) {
   const gloss = c.fingerPlateGloss * 0.01,
     sheer = c.fingerPlateSheer * 0.01
   const skin = new T.Color(look.skin ?? '#e7bbaa'),
-    detail = look.handDetail?.[map.side]
+    detail = look.handDetail?.[map.side] as DetailValues | undefined
   const warmth = (detail?.cuticleWarmth ?? 0) * 0.01 + 0.004 * (detail?.tipWarmth ?? 0)
   const rim = handTone(skin.clone().multiply(new T.Color(1.02, 0.92, 0.88)), detail, warmth)
   const nail = handTone(skin.clone().lerp(new T.Color('#f5c8c2'), 0.24), detail, 0)
@@ -75,17 +87,19 @@ function paint({geo, channels, thick, enamel, map, film}, c, look) {
   enamel.metalness = creator ? creator.FingernailMetallic : 0
 }
 
-const controls = digits => Object.fromEntries(sides.map(s => [s, controlsFor(digits, s, 'fingerPlates') ?? {}]))
-const clayMode = look => look.clothing === false && look.shade && look.shade !== 'studio'
-const shapeKey = (bySide, look) => JSON.stringify([!!clayMode(look), bySide], (k, v) => (layer.test(k) ? undefined : v))
+const controls = (digits: DigitValues): SideControls =>
+  Object.fromEntries(sides.map(s => [s, controlsFor(digits, s, 'fingerPlates') ?? {}]))
+const clayMode = (look: NailLook) => look.clothing === false && look.shade && look.shade !== 'studio'
+const shapeKey = (bySide: SideControls, look: NailLook) =>
+  JSON.stringify([!!clayMode(look), bySide], (k: string, v: unknown) => (layer.test(k) ? undefined : v))
 
-export function fingerNailGroup(mesh) {
+export function fingerNailGroup(mesh: T.Mesh): T.Group | undefined {
   return bindings.get(mesh)?.group
 }
-export function disposeFingerNails(mesh) {
+export function disposeFingerNails(mesh: T.Mesh): void {
   bindings.get(mesh)?.dispose()
 }
-export function recolorFingerNails(mesh, look) {
+export function recolorFingerNails(mesh: T.Mesh, look: NailLook): void {
   bindings.get(mesh)?.recolor(look)
 }
 
@@ -97,23 +111,23 @@ export function createFingerNails({
   look = {},
   digits = {},
   geometry = mesh.geometry,
-}) {
+}: FingerNailOptions): FingerNails {
   disposeFingerNails(mesh)
   const features = geometry.attributes.features
   const group = new T.Group()
   group.name = 'Fingernails'
-  const plates = [],
-    prior = []
+  const plates: FingerPlateEntry[] = [],
+    prior: [number, number][] = []
   const light = enamelLight({fingers: true})
   const clay = clayMode(look),
-    maps = clay ? {} : enamelMaps()
+    maps: {normalMap?: T.Texture; roughnessMap?: T.Texture} = clay ? {} : enamelMaps()
   const folds = new T.MeshStandardMaterial({name: 'Cuticles', roughness: 0.54, vertexColors: true})
   if (!clay) {
     folds.transparent = true
     folds.onBeforeCompile = shader => cuticleShader(shader, maps.roughnessMap)
   }
   let bySide = controls(digits),
-    finish
+    finish: string | undefined
   for (const map of fingerBeds(body)) {
     const c = bySide[map.side]
     if (!c.fingerPlates) continue
@@ -122,9 +136,9 @@ export function createFingerNails({
     const enamel = new T.MeshPhysicalMaterial({name: 'Fingernail enamel', vertexColors: true, ...maps})
     const film = clay ? null : nailFilm(body, map, shape.thick)
     if (film) {
-      enamel.clearcoatNormalMap = maps.normalMap
+      enamel.clearcoatNormalMap = maps.normalMap!
       enamel.clearcoatNormalScale.setScalar(0.92)
-      enamel.clearcoatRoughnessMap = maps.roughnessMap
+      enamel.clearcoatRoughnessMap = maps.roughnessMap!
     }
     const plate = new T.Mesh(shape.geo, clay ? [mesh.material, mesh.material] : [enamel, folds])
     previewSurfaceMesh(plate)
@@ -142,7 +156,7 @@ export function createFingerNails({
   }
   if (features) features.needsUpdate = true
   mesh.add(group)
-  function update(positions, joints) {
+  function update(positions: ArrayLike<number>, joints?: ArrayLike<number>) {
     for (const {plate, map, frame, film} of plates) {
       const {origin, x, y, z} = fingerFrame(map, positions, frame)
       film?.update(joints, frame)
@@ -150,7 +164,7 @@ export function createFingerNails({
       plate.matrixWorldNeedsUpdate = true
     }
   }
-  function recolor(look, next = bySide) {
+  function recolor(look: NailLook, next = bySide) {
     bySide = next
     light(look, plates)
     const skin = creatorSkin(look)
@@ -165,7 +179,7 @@ export function createFingerNails({
         skin.FingernailMetallic,
       ],
       sides.map(s => {
-        const d = look.handDetail?.[s]
+        const d = look.handDetail?.[s] as DetailValues | undefined
         return d && [d.saturation, d.lightness, d.cool, d.cuticleWarmth, d.tipWarmth]
       }),
       sides.map(s => Object.entries(bySide[s]).filter(([k]) => layer.test(k))),
@@ -190,7 +204,7 @@ export function createFingerNails({
     }
     bindings.delete(mesh)
   }
-  function changed(next, rotations = body.jointRotation) {
+  function changed(next: ArrayLike<number>, rotations: ArrayLike<number> = body.jointRotation) {
     if (restRotations !== rotations)
       for (const {map} of plates) {
         const k = 4 * map.joint
@@ -211,8 +225,8 @@ export function createFingerNails({
   return api
 }
 
-export function syncFingerNails({body, mesh, m, look, geometry}) {
-  const digits = m.digits ?? {}
+export function syncFingerNails({body, mesh, m, look, geometry}: PlateSync): void {
+  const digits: DigitValues = m.digits ?? {}
   if (
     body.engine !== 'epic' ||
     look.shade === 'wire' ||

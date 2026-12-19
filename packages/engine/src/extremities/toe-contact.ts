@@ -1,6 +1,6 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 import {layerTree} from '../clothing/cloth-contact.ts'
 import {smooth} from '../math/mesh.ts'
+import type {ContactPatch, ContactPoint, RayWall, RayWeight, ToeSurfaceContact, WebLimit, XYZ} from '../types/B10.ts'
 
 // Quasi-static unilateral contact between adjacent digit surfaces. Bind the
 // welded vertex IDs once. No history or velocity is shared across poses.
@@ -12,10 +12,10 @@ const shell = 0.00054,
 // A curled fifth toe can fold against its own web before meeting the
 // fourth. Limit the gather by the remaining transverse clearance to the
 // less mobile proximal skin, accounting for how both endpoints move.
-export function webLimit(ray) {
+export function webLimit(ray: {surface: RayWeight[]}): WebLimit {
   const tip = ray.surface.filter(v => v.rayWeight > 0.75)
   const base = ray.surface.filter(v => v.rayWeight < 0.5)
-  return (p, {x, y, z}, travel) => {
+  return (p: ArrayLike<number>, {x, y, z}: XYZ, travel: number) => {
     const demand = travel
     for (const a of tip) {
       const i = a.k
@@ -38,10 +38,14 @@ export function webLimit(ray) {
   }
 }
 
-export function createToeSurfaceContact(triangles, rays, nailMask) {
-  const map = new Map(),
-    points = []
-  const patches = rays.map(({walls}, d) => {
+export function createToeSurfaceContact(
+  triangles: ArrayLike<number>,
+  rays: {walls: RayWall[][]}[],
+  nailMask: ArrayLike<number> | undefined,
+): ToeSurfaceContact {
+  const map = new Map<number, number>(),
+    points: ContactPoint[] = []
+  const patches = rays.map(({walls}, d): ContactPatch => {
     const sides = walls.map(wall =>
       wall.map(({k, mobility}) => {
         const i = points.length
@@ -50,7 +54,7 @@ export function createToeSurfaceContact(triangles, rays, nailMask) {
           k,
           d,
           mobility: nailMask?.[k / 3] ? 0 : mobility,
-          links: new Set(),
+          links: new Set<number>(),
           w: 0,
           area: 0,
           depth: 0,
@@ -72,9 +76,9 @@ export function createToeSurfaceContact(triangles, rays, nailMask) {
       c = points[k]
     if (a.d !== b.d || a.d !== c.d) continue
     patches[a.d].indices.push(i, j, k)
-    a.links.add(j).add(k)
-    b.links.add(i).add(k)
-    c.links.add(i).add(j)
+    ;(a.links as Set<number>).add(j).add(k)
+    ;(b.links as Set<number>).add(i).add(k)
+    ;(c.links as Set<number>).add(i).add(j)
   }
   for (const v of points) v.links = Array.from(v.links)
   const p = new Float32Array(points.length * 3),
@@ -129,7 +133,7 @@ export function createToeSurfaceContact(triangles, rays, nailMask) {
   // Project each vertex against its closest opposing triangle in both
   // directions. Distribute the normal correction with barycentric gradients
   // and inverse mass weights. Pins remain colliders, including nail margins.
-  function push(i, x, y, z, d) {
+  function push(i: number, x: number, y: number, z: number, d: number) {
     const v = points[i],
       k = 3 * i
     const amount = d * v.w
@@ -140,7 +144,7 @@ export function createToeSurfaceContact(triangles, rays, nailMask) {
     v.pressure += 1
   }
   let overlap = 0
-  function query(side, target) {
+  function query(side: number[], target: ContactPatch) {
     const {tree, indices} = target
     if (!tree) return
     for (const i of side) {
@@ -165,7 +169,7 @@ export function createToeSurfaceContact(triangles, rays, nailMask) {
       push(c, x, y, z, -v * d)
     }
   }
-  function project(amount) {
+  function project(amount: number) {
     frame()
     overlap = 0
     delta.fill(0)
@@ -220,7 +224,7 @@ export function createToeSurfaceContact(triangles, rays, nailMask) {
       p[k + 2] += n[k + 2] * d
     }
   }
-  return (positions, amount, ground) => {
+  return (positions: Float32Array, amount: number, ground: boolean) => {
     if (!amount || !points.length) return
     for (let i = 0, k = 0; i < points.length; i++, k += 3) {
       const v = points[i],

@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {createToeRefinement} from '../extremities/toe-refinement.ts'
 import {createFootDetail} from '../extremities/foot-detail.ts'
 import {createHandDetail, raisedFingernails} from '../extremities/hand-detail.ts'
@@ -19,13 +18,26 @@ import {inheritSource} from './material-slots.ts'
 import {eyeKeys} from '../portrait/eye-settings.ts'
 import {lashDefaults} from '../portrait/head-properties.ts'
 import {seconds} from '../platform/clock.ts'
+import type {EngineRoot} from '../types/engine.ts'
+import type {EpicFrame} from '../types/frame.ts'
+import type {SurfacePreview} from '../types/stage.ts'
+import type {HeadedEngine} from '../types/B03.ts'
+import type {SkirtFrame} from '../types/B02.ts'
+import type {WardrobeFrame} from '../types/B05.ts'
+import type {EyeSample, PortraitFrame, PortraitHead, PortraitOptions} from '../types/B08.ts'
+import type {HandDetailOptions, PlateSync, SeatPatch} from '../types/B09.ts'
+import type {FootDetailOptions, ToePlateSync, ToeRefineBody} from '../types/B10.ts'
+import type {ContactSource, DefinedMaterial, FigureLook, OverrideUniforms, SplitAttribute} from '../types/B11.ts'
 
 // The source switch gates the whole material pass, independently of
 // slot assignment. Keep clothes, pose, camera and authored values unchanged.
 const defaultInputs = Object.fromEntries(
-  [...Object.keys(studioLook).filter(k => /^(skin|nail|lip)/.test(k)), ...eyeKeys].map(k => [k, studioLook[k]]),
+  [...Object.keys(studioLook).filter(k => /^(skin|nail|lip)/.test(k)), ...eyeKeys].map(k => [
+    k,
+    studioLook[k as keyof typeof studioLook],
+  ]),
 )
-export function materialView(look) {
+export function materialView(look: FigureLook) {
   if (inheritSource(look)) return look
   return {
     ...look,
@@ -39,24 +51,28 @@ export function materialView(look) {
     creatorMakeup: null,
     creatorDental: undefined,
     creatorLashes: {...lashDefaults, bEnableGrooms: look.creatorLashes?.bEnableGrooms ?? lashDefaults.bEnableGrooms},
-  }
+  } as unknown as FigureLook
 }
 // The temporary standing routine has no decoded garment group, but it
 // shares the final player's presentation path. Ordinary pose edits and
 // unrecorded clip playback retain the interactive update path.
-export function isDynamicFrame(frame) {
+export function isDynamicFrame(frame: Pick<EpicFrame, 'preview' | 'routinePreview'> | null | undefined) {
   return !!(frame?.preview || frame?.routinePreview)
 }
 
-export function updateBodyBounds(geometry, frame, editing = false) {
+export function updateBodyBounds(
+  geometry: T.BufferGeometry,
+  frame: Pick<EpicFrame, 'preview' | 'blendPreview' | 'routinePreview'>,
+  editing = false,
+) {
   geometry.computeBoundingBox()
   if (editing || frame.preview || frame.blendPreview) {
-    geometry.boundingBox.getBoundingSphere((geometry.boundingSphere ??= new T.Sphere()))
+    geometry.boundingBox!.getBoundingSphere((geometry.boundingSphere ??= new T.Sphere()))
   } else if (frame.routinePreview && !geometry.morphAttributes.position) {
     // Keep the same tight picking sphere as computeBoundingSphere without
     // its second bounding-box scan. Body positions are packed XYZ triples.
     const sphere = (geometry.boundingSphere ??= new T.Sphere())
-    const {x, y, z} = geometry.boundingBox.getCenter(sphere.center)
+    const {x, y, z} = geometry.boundingBox!.getCenter(sphere.center)
     const p = geometry.attributes.position.array
     let radius2 = 0
     for (let i = 0; i < p.length; i += 3) {
@@ -69,14 +85,14 @@ export function updateBodyBounds(geometry, frame, editing = false) {
   } else geometry.computeBoundingSphere()
 }
 
-export async function createFigure(body) {
-  let seatNormals
+export async function createFigure(body: EngineRoot) {
+  let seatNormals: ((source: Float32Array) => Float32Array) | undefined
   const geometry = new T.BufferGeometry()
   geometry.setIndex(new T.BufferAttribute(body.triangles || body.indices, 1))
   const surface = await createSurface(body, {studio: true}),
     smoothKnit = knitNormals(body)
   // The UV baker compiles fabricGLSL separately and retains the export layer.
-  surface.material.defines.STUDIO_PREVIEW = 1
+  ;(surface.material as T.MeshStandardMaterial & DefinedMaterial).defines.STUDIO_PREVIEW = 1
   // A viewport-only sculpt material. The fitted material stays ready for UV baking.
   const clay = new T.MeshStandardMaterial({name: 'Plain clay', color: new T.Color(0.48, 0.477, 0.485), roughness: 0.72})
   for (const [key, attr] of Object.entries(surface.attributes)) geometry.setAttribute(key, attr)
@@ -96,20 +112,20 @@ export async function createFigure(body) {
   // Keep simulation, picking and sculpting on welded points. Only expand the
   // render mesh at UV seams for materials that sample the texture tiles.
   const contact = contactSurface(),
-    tips = createToeRefinement(body)
+    tips = createToeRefinement(body as ToeRefineBody)
   let first = true,
-    preview,
-    current,
-    split,
-    patch,
+    preview: ReturnType<typeof eyePreview> | null | undefined,
+    current: EpicFrame | undefined,
+    split: T.BufferGeometry | undefined,
+    patch: SeatPatch | null | undefined,
     slotUVs = false
   function syncMapped() {
     const bodyUVs =
-      surface.uniforms.bodyDetailMap.value &&
+      (surface.uniforms as OverrideUniforms).bodyDetailMap!.value &&
       mesh.material === surface.material &&
       surface.uniforms.clayMode.value === 0
     if (!(bodyUVs || surface.overrides.enabled || surface.makeup.enabled || slotUVs) || body.engine !== 'epic') {
-      mesh.geometry = contact.update(geometry, patch)
+      mesh.geometry = contact.update(geometry, patch as ContactSource | null | undefined)
       return
     }
     const indices = body.baseIndex
@@ -125,14 +141,18 @@ export async function createFigure(body) {
       )
       split.userData.toWelded = indices
     }
-    for (const [key, attr] of Object.entries(geometry.attributes)) {
-      let dst = split.attributes[key]
+    for (const [key, attr] of Object.entries(geometry.attributes) as [string, T.BufferAttribute][]) {
+      let dst = split.attributes[key] as SplitAttribute
       const stride = attr.itemSize
       if (!dst) {
-        dst = new T.BufferAttribute(new attr.array.constructor(indices.length * stride), stride, attr.normalized)
+        dst = new T.BufferAttribute(
+          new (attr.array.constructor as Float32ArrayConstructor)(indices.length * stride),
+          stride,
+          attr.normalized,
+        )
         split.setAttribute(key, dst)
       } else if (dst.sourceVersion === attr.version && dst.source === attr.array) continue
-      if (stride === 3) expand(attr.array, indices, dst.array)
+      if (stride === 3) expand(attr.array, indices, dst.array as Float32Array)
       else
         for (let j = 0, k = 0; j < indices.length; j++) {
           const s = indices[j] * stride
@@ -144,69 +164,77 @@ export async function createFigure(body) {
     }
     split.boundingSphere = geometry.boundingSphere
     split.boundingBox = geometry.boundingBox
-    mesh.geometry = contact.update(split, patch)
+    mesh.geometry = contact.update(split, patch as ContactSource | null | undefined)
   }
-  function animateEyes(sample, settings) {
+  function animateEyes(sample: EyeSample | null | undefined, settings?: unknown) {
     if (!sample) {
       if (!preview) return false
       preview.restore()
       preview = null
     } else {
       if (!portrait?.group.visible || !current?.head) return false
-      preview ??= eyePreview(body, geometry, portrait, current, settings)
+      preview ??= eyePreview(body as HeadedEngine, geometry, portrait, current as {head: PortraitHead}, settings)
       preview.update(sample)
     }
     syncMapped()
     return true
   }
-  function fittedNormals(source, tailored) {
+  function fittedNormals(source: Float32Array, tailored: unknown) {
     const normals = smoothKnit(source)
     if (!tailored || body.engine !== 'epic') return normals
     seatNormals ??= knitNormals(body, true)
     return seatNormals(normals)
   }
   function exportNormals() {
-    const normal = geometry.attributes.normal
+    const normal = geometry.attributes.normal as T.BufferAttribute
     if (!surface.uniforms.baseLayer.value) return normal
-    return new T.BufferAttribute(fittedNormals(normal.array, surface.uniforms.tailored.value), 3)
+    return new T.BufferAttribute(fittedNormals(normal.array as Float32Array, surface.uniforms.tailored.value), 3)
   }
-  function setSurface(m) {
+  function setSurface(m: SurfacePreview) {
     for (const [key, src] of [
       ['position', m.positions],
       ['normal', m.normals],
-    ]) {
+    ] as [string, Float32Array][]) {
       if (!geometry.attributes[key])
         geometry.setAttribute(key, new T.BufferAttribute(src, 3).setUsage(T.DynamicDrawUsage))
       else {
-        geometry.attributes[key].array = src
+        ;(geometry.attributes[key] as T.BufferAttribute).array = src
         geometry.attributes[key].needsUpdate = true
       }
     }
   }
-  function previewSurface(m) {
+  function previewSurface(m: SurfacePreview) {
     surface.shadows.update(group)
     setSurface(m)
     // Partial sculpt previews have no newly posed nails or toe normals.
-    if (!patch?.seated) patch = current.refinement
+    if (!patch?.seated) patch = current!.refinement as SeatPatch | null | undefined
     syncMapped()
   }
-  function syncDigits(m, look) {
-    syncFingerNails({body, mesh, m, look, geometry})
-    const plates = syncToePlates({body, mesh, m, look, geometry})
+  function syncDigits(m: EpicFrame, look: FigureLook) {
+    syncFingerNails({body, mesh, m, look, geometry} as PlateSync)
+    const plates = syncToePlates({body, mesh, m, look, geometry} as ToePlateSync)
     patch = tips.update(m, look, plates)
     if (patch?.seated) setSurface(patch.seated)
     syncMapped()
   }
-  let detail, detailKey, detailRest, detailPositions, detailNormals
-  let hands, handKey, handRest
-  function update(m, look = studioLook, contactOnly = false) {
+  let detail: ReturnType<typeof createFootDetail> | null | undefined,
+    detailKey: string | undefined,
+    detailRest: ArrayLike<number> | undefined,
+    detailPositions: Float32Array | undefined,
+    detailNormals: Float32Array | undefined
+  let hands: ReturnType<typeof createHandDetail> | null | undefined,
+    handKey: string | undefined,
+    handRest: Float32Array | undefined
+  function update(m: EpicFrame, look: FigureLook = studioLook as FigureLook, contactOnly = false) {
     surface.uniforms.shinDefinition.value = m.shinDefinition ?? 0
     const settings = body.engine === 'epic' && look.footDetail
     const key = settings && Object.keys(settings).length ? JSON.stringify(settings) : ''
-    if (key !== detailKey || (key && detailRest !== m.restPositions && !detail.sameRest(m.restPositions))) {
+    if (key !== detailKey || (key && detailRest !== m.restPositions && !detail!.sameRest(m.restPositions))) {
       detail?.dispose()
       detailKey = key
-      detail = key ? createFootDetail({body, mesh: {geometry}, rest: m.restPositions, settings}) : null
+      detail = key
+        ? createFootDetail({body, mesh: {geometry}, rest: m.restPositions, settings} as FootDetailOptions)
+        : null
     }
     detailRest = m.restPositions
     const skin = body.engine === 'epic' && look.handDetail
@@ -219,7 +247,13 @@ export async function createFigure(body) {
       handRest = m.restPositions
       handKey = handSettings
       hands = handSettings
-        ? createHandDetail({body, mesh: {geometry}, rest: handRest, settings: skin, digits: m.digits})
+        ? createHandDetail({
+            body,
+            mesh: {geometry},
+            rest: handRest,
+            settings: skin,
+            digits: m.digits,
+          } as HandDetailOptions)
         : null
     } else if (hands && handRest !== m.restPositions) {
       handRest = m.restPositions
@@ -235,7 +269,7 @@ export async function createFigure(body) {
         positions: detailPositions,
         digits: m.digits,
         time: seconds(),
-        pressure: m.footPressure ?? m.dynamics?.pressure,
+        pressure: m.footPressure ?? (m.dynamics?.pressure as ArrayLike<number> | undefined),
         covered: look.fittedStockings || look.closedFootwear,
       })
       if (hands?.displaced) hands.update({positions: detailPositions, normal: m.normals})
@@ -244,7 +278,7 @@ export async function createFigure(body) {
         // on the rest of the body, including simulated contact surfaces.
         detail?.shade(detailPositions, m.normals, detailNormals)
         hands.shade(detailPositions, detail ? detailNormals : m.normals, detailNormals)
-      } else if (look.bodyEditing || isDynamicFrame(m)) detail.shade(detailPositions, m.normals, detailNormals)
+      } else if (look.bodyEditing || isDynamicFrame(m)) detail!.shade(detailPositions, m.normals, detailNormals)
       else normals(detailPositions, body.triangles, detailNormals)
       m = {...m, positions: detailPositions, normals: detailNormals}
     }
@@ -262,16 +296,20 @@ export async function createFigure(body) {
     const sculpt = !dressed && look.shade !== 'studio'
     mesh.material = sculpt ? clay : surface.material
     const mode = look.shade === 'rig' ? 'clay' : look.shade
-    const frame = body.engine === 'epic' ? -m.values[28] * 0.5 : m.values.frame * 0.01
+    const frame =
+      body.engine === 'epic' ? -m.values[28] * 0.5 : (m.values as unknown as Record<string, number>).frame * 0.01
     const covered = look.showHair === false || (dressed && look.head && look.head !== 'none')
-    const dirty = portrait?.update(m, {
-      ...look,
-      mode,
-      frame,
-      hair: covered ? 'none' : look.hair,
-      skin: new T.Color(look.skin),
-      hairColor: new T.Color(look.hairColor),
-    })
+    const dirty = portrait?.update(
+      m as PortraitFrame,
+      {
+        ...look,
+        mode,
+        frame,
+        hair: covered ? 'none' : look.hair,
+        skin: new T.Color(look.skin),
+        hairColor: new T.Color(look.hairColor),
+      } as PortraitOptions,
+    )
     if (portrait) portrait.group.visible = mode !== 'wire'
     studio?.update(m, look, !covered && mode !== 'wire')
     // The material switch can disable the source maps. Slot selection still needs both UV tiles.
@@ -281,17 +319,17 @@ export async function createFigure(body) {
     if (skirt) {
       skirt.group.visible = dressed && !!look.skirt && (!look.bottom || look.bottom === 'none')
       if (skirt.group.visible)
-        skirt.update(m, {
+        skirt.update(m as SkirtFrame, {
           mode,
           color: new T.Color(look.shorts),
           trim: new T.Color(look.trim),
           length: look.skirtLength * 0.01,
         })
     }
-    wardrobe?.update(m, look)
+    wardrobe?.update(m as WardrobeFrame, look)
     first = false
   }
-  function updatePolish(look) {
+  function updatePolish(look: FigureLook) {
     const view = materialView(look)
     surface.updatePolish(view)
     recolorToePlates(mesh, view)

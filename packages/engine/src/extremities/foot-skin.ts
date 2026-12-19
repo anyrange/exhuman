@@ -1,11 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
+import type {Vector2, Vector4} from 'three'
+import type {DetailSides} from '../types/B09.ts'
 import {toes as digitIds} from './controls.ts'
 import {ankleNormalGLSL, fineContourGLSL} from './dorsal-contours.ts'
 import {lateralGLSL} from './lateral-relief.ts'
 import {footVeinGLSL} from './foot-veins.ts'
 // Supply side-specific values without adding another vertex attribute.
-export function updateFootFinish(target, detail, toes, joints) {
-  const amount = (value, min = 0) => (Number.isFinite(value) ? Math.max(min, Math.min(1, value * 0.01)) : 0)
+export function updateFootFinish(
+  target: Vector4,
+  detail: DetailSides | null | undefined,
+  toes: Vector2 | null | undefined,
+  joints: Vector2[] | null | undefined,
+): Vector4 {
+  const amount = (value: unknown, min = 0) =>
+    Number.isFinite(value) ? Math.max(min, Math.min(1, (value as number) * 0.01)) : 0
   toes?.set(amount(detail?.left?.toeMatte), amount(detail?.right?.toeMatte))
   if (joints)
     for (const [i, id] of digitIds.entries()) {

@@ -1,8 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {lashTop, lashBottom} from './pigment.ts'
 import {smooth, bell, spot, sat} from './surface.ts'
 import {browTint} from './brows.ts'
 import {createStubble} from './stubble.ts'
+import type {StubbleOptions} from './stubble.ts'
+import type {Accents, BrowStyle, TintLayer} from '../types/B08.ts'
 
 // Evaluate cosmetic masks on the unposed template so they stay attached to
 // the skin through changes of identity, closed lids and facial expressions.
@@ -16,16 +17,16 @@ export const accents = [
   {group: 'Skin', id: 'cheekWarmth', label: 'Cheek tint'},
   {group: 'Lips', id: 'lowerLipShade', label: 'Below lip shadow'},
 ]
-export function createAccents(anchor, pigment) {
-  const masks = [],
-    arches = []
-  function line(x, y, z, path, dy, ry, rz) {
+export function createAccents(anchor: Float32Array, pigment: TintLayer): Accents {
+  const masks: number[][] = [],
+    arches: [i: number, x: number, y: number, side: number][] = []
+  function line(x: number, y: number, z: number, path: number[], dy: number, ry: number, rz: number): number {
     let best = 0
     for (let j = 1; j < path.length; j++) {
       const i = path[j - 1] * 3,
         k = path[j] * 3
       const t = sat((x * 0.001 - anchor[i]) / (anchor[k] - anchor[i]))
-      const at = d => 1000 * ((1 - t) * anchor[i + d] + t * anchor[k + d])
+      const at = (d: number): number => 1000 * ((1 - t) * anchor[i + d] + t * anchor[k + d])
       const d = ((x - at(0)) / 2) ** 2 + ((y + 1600 - at(1) - dy) / ry) ** 2 + ((z - at(2)) / rz) ** 2
       best = Math.max(best, Math.exp(-d))
     }
@@ -72,9 +73,9 @@ export function createAccents(anchor, pigment) {
   const tint = pigment.tint.slice()
   // exhuman: procedural stubble shares this tint (portrait/stubble.ts).
   const stubble = createStubble(anchor)
-  let last
-  function update(options, dirty, style) {
-    const values = accents.map(k => sat((options[k.id] || 0) * 0.01))
+  let last: string | undefined
+  function update(options: StubbleOptions, dirty: boolean, style: BrowStyle): boolean {
+    const values = accents.map(k => sat(((options[k.id] as number) || 0) * 0.01))
     const [a, b, c, d, e, f, g, h] = values
     const key = values.join('/') + '/' + style.key + '/' + stubble.key(options)
     if (key === last && !dirty) return false

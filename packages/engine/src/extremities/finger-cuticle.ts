@@ -1,4 +1,4 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
+import type {Texture, WebGLProgramParametersWithUniforms} from 'three'
 import {handColorGLSL} from './hand-color.ts'
 
 // Both material groups share the same skin-to-enamel response. In the
@@ -59,7 +59,7 @@ material.roughness=clamp(material.roughness+.11*foldSkin*variation,.0525,1.);
 #endif
 `
 
-export function cuticleShader(shader, texture) {
+export function cuticleShader(shader: WebGLProgramParametersWithUniforms, texture?: Texture | null): void {
   if (texture) shader.uniforms.foldGrain = {value: texture}
   const grain = texture ? '#define LIVING_CUTICLE\nuniform sampler2D foldGrain;' : '#define foldGrain roughnessMap'
   shader.vertexShader =

@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {shinGLSL} from '../epic/shin.ts'
 import {jewelryShadows} from '../clothing/jewelry-shadow.ts'
 import {receiveSoftbox} from './softbox.ts'
@@ -19,6 +18,10 @@ import * as T from 'three'
 import {smooth} from '../math/mesh.ts'
 import {defaults, featureMasks, complexionUniforms, dermisGLSL} from '../portrait/complexion.ts'
 import {acquireMicro} from '../skin/micro.ts'
+import type {EngineRoot} from '../types/engine.ts'
+import type {Look} from '../types/state.ts'
+import type {DefinedMaterial, QualitySet, SurfaceLateUniforms} from '../types/B11.ts'
+import type {DetailSides} from '../types/B09.ts'
 import {acquireBodyDetail, bodyDetailGLSL, bodyTextureSlot} from '../skin/body-detail.ts'
 import {skinDefaults} from '../skin/parameters.ts'
 import {librarySlot} from '../skin/library.ts'
@@ -46,7 +49,7 @@ export const studioLook = {
   shade: 'studio',
   details: 74,
 }
-export function garmentField(body) {
+export function garmentField(body: EngineRoot): Float32Array {
   // Studio one-piece edge and leg coordinate in the neutral pose.
   const field = new Float32Array((body.anchor.length / 3) * 2)
   const mhr = body.engine === 'momentum'
@@ -215,7 +218,7 @@ SurfaceInfo surfaceAt(float facing,float nasal) {
  return material;
 }`
 
-export async function createSurface(body, {studio = false} = {}) {
+export async function createSurface(body: EngineRoot, {studio = false}: {studio?: boolean} = {}) {
   const complexion = complexionUniforms(),
     skin = skinMaterial(complexion)
   const overrides = createOverrides(),
@@ -254,6 +257,7 @@ export async function createSurface(body, {studio = false} = {}) {
   const material = new T.MeshStandardMaterial({color: 0xffffff, roughness: 0.54})
   const library = librarySlot(message => {
     material.userData.skinLibraryStatus = message
+    // @ts-expect-error three's Material event map has only 'dispose'; the studio adds 'bodytexture'
     material.dispatchEvent({type: 'bodytexture'})
   })
   Object.assign(uniforms, library.uniforms)
@@ -287,19 +291,20 @@ export async function createSurface(body, {studio = false} = {}) {
     loadLipRelief(),
     studio && body.engine === 'epic' ? acquireBodyDetail() : null,
   ])
-  uniforms.bodyDetailMap = {value: detail?.texture ?? null}
-  uniforms.bodyDefinition = {value: 0}
+  ;(uniforms as typeof uniforms & SurfaceLateUniforms).bodyDetailMap = {value: detail?.texture ?? null}
+  ;(uniforms as typeof uniforms & SurfaceLateUniforms).bodyDefinition = {value: 0}
   const bodyMaps =
     detail &&
-    bodyTextureSlot(detail, uniforms.bodyDetailMap, message => {
+    bodyTextureSlot(detail, (uniforms as typeof uniforms & SurfaceLateUniforms).bodyDetailMap, message => {
       material.userData.bodyTextureStatus = message
+      // @ts-expect-error three's Material event map has only 'dispose'; the studio adds 'bodytexture'
       material.dispatchEvent({type: 'bodytexture'})
     })
   if (bodyMaps) material.addEventListener('dispose', bodyMaps.dispose)
   const lips = lipTextures(scan)
-  uniforms.lipScan = lips.uniform
+  ;(uniforms as typeof uniforms & SurfaceLateUniforms).lipScan = lips.uniform
   material.addEventListener('dispose', lips.dispose)
-  uniforms.skinMicro = {value: micro.texture}
+  ;(uniforms as typeof uniforms & SurfaceLateUniforms).skinMicro = {value: micro.texture}
   material.addEventListener('dispose', micro.release)
   // Shared attributes are also expanded at UV seams and in the export baker.
   const attributes = {
@@ -315,7 +320,7 @@ export async function createSurface(body, {studio = false} = {}) {
     pigment,
     shade: new T.BufferAttribute(ao, 4),
   }
-  uniforms.nailTransmission = {value: nailTransmission(attributes.shade)}
+  ;(uniforms as typeof uniforms & SurfaceLateUniforms).nailTransmission = {value: nailTransmission(attributes.shade)}
   const attrs = `
     attribute vec3 form,pigment,lipBand;
     varying vec2 vTileUV;
@@ -335,7 +340,7 @@ export async function createSurface(body, {studio = false} = {}) {
   const assign =
     'vTileUV=uv; vLipBand=lipBand; vOptics=optics; vFeatures=features; vCut=cut; vForm=form; vPigment=pigment; vShade=shade; vFootRelief=footRelief; vFootField=footField; vFootVein=footVein; vFootStyle=footStyle;'
   const shadows = jewelryShadows(material)
-  const keyDisk = keyDiskReceiver(material)
+  const keyDisk = keyDiskReceiver(material as T.MeshStandardMaterial & DefinedMaterial)
   material.onBeforeCompile = shader => {
     receiveSoftbox(shader)
     Object.assign(shader.uniforms, uniforms)
@@ -526,18 +531,18 @@ export async function createSurface(body, {studio = false} = {}) {
     // Only the tint blends. The one-piece stays opaque and keeps its fabric shading.
     uniforms.studioFabric.value.set(studioTint.color).lerp(uniforms.skinColor.value, 1 - studioTint.opacity / 100)
   }
-  function quality(q) {
+  function quality(q: QualitySet | null | undefined): void {
     const flags = currentQuality(q)?.flags
     uniforms.skinRenderFlags.value.set(
       flags?.bSubsurfaceScattering === false ? 0 : 1,
       flags?.bTransmissionForAllLights === false ? 0 : 1,
     )
   }
-  function updatePolish(look) {
+  function updatePolish(look: Look): void {
     complexion.update(look)
   }
-  function update(look, tint) {
-    quality(look.quality)
+  function update(look: Look, tint?: ArrayLike<number> | null): void {
+    quality(look.quality as QualitySet | undefined)
     slots.update(look)
     overrides.update(look)
     makeup.update(look)
@@ -546,13 +551,13 @@ export async function createSurface(body, {studio = false} = {}) {
     const skinValues = skin.update(look)
     library.update(inheritSource(look) ? look.skinLibrary : 'procedural', skinValues)
     bodyMaps?.select(skinValues.skinBodyTexture)
-    uniforms.bodyDefinition.value =
+    ;(uniforms as typeof uniforms & SurfaceLateUniforms).bodyDefinition.value =
       detail && look.shade === 'studio' && inheritSource(look) ? skinValues.skinBodyDefinition * 0.01 : 0
     const base = look.clothing === false
     uniforms.baseLayer.value = base
     uniforms.tailored.value = body.engine === 'epic' && !!look.tailored
     uniforms.seamTension.value = (look.seamTension ?? 70) / 70
-    const feet = look.footDetail
+    const feet = look.footDetail as DetailSides | undefined
     uniforms.ankleGain.value.set(ankleGain(feet?.left), ankleGain(feet?.right))
     updateFootFinish(uniforms.footFinish.value, feet, uniforms.toeMatte.value, uniforms.toeJoints.value)
     updateDorsal(uniforms.dorsalLeft.value, uniforms.crestLeft.value, feet?.left)

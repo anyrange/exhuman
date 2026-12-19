@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {tearDetail} from '../clothing/tear-render.ts'
 import {previewGeometry} from '../clothing/preview-geometry.ts'
 import * as T from 'three'
@@ -12,11 +11,26 @@ import {studioLook} from './fabric.ts'
 import {createWire} from './wire.ts'
 import {fitGate, readOptics} from './optics.ts'
 import {qualityPipeline} from './quality-pipeline.ts'
+import type {EngineRoot, EpicEngine} from '../types/engine.ts'
+import type {BodyFrame, EpicFrame} from '../types/frame.ts'
+import type {Look} from '../types/state.ts'
+import type {
+  Comparison,
+  PresentedLook,
+  RenderOptions,
+  StageLayer,
+  StageOptions,
+  StudioFloor,
+  SurfacePreview,
+} from '../types/stage.ts'
+import type {KeptFrame, OpticsState, QualitySet, StageLens} from '../types/B11.ts'
 
 // OrbitControls can move the target without emitting change until it has
 // travelled 1 mm. At eye distance that's several pixels in an on-demand view.
 class PreviewOrbit extends OrbitControls {
-  update(delta) {
+  declare previousTarget: T.Vector3 | undefined
+  declare state: number
+  override update(delta?: number | null) {
     const changed = super.update(delta)
     this.previousTarget ??= this.target.clone()
     const panned = this.previousTarget.distanceToSquared(this.target) > 1e-16
@@ -28,7 +42,14 @@ class PreviewOrbit extends OrbitControls {
 
 // The contact shadow takes five passes. Both feet remain planted in the
 // standing routines, including the live phase before the bake arrives.
-export function updateFloorShadow(floor, geometry, frame, last, now, group) {
+export function updateFloorShadow(
+  floor: StudioFloor,
+  geometry: T.BufferGeometry,
+  frame: Pick<EpicFrame, 'blendPreview' | 'preview' | 'routinePreview'>,
+  last: number,
+  now: number,
+  group?: T.Object3D | null,
+) {
   if (!floor.floor.visible) return 0
   const playback = frame.blendPreview || isDynamicFrame(frame)
   if (playback && last && now - last < 100) return last
@@ -37,13 +58,13 @@ export function updateFloorShadow(floor, geometry, frame, last, now, group) {
 }
 
 // The viewport, saved thumbnail and opaque captures share the same color.
-export function solidBackdrop(look) {
+export function solidBackdrop(look: {backdrop?: unknown}) {
   return typeof look.backdrop === 'string' && /^#[\da-f]{6}$/i.test(look.backdrop) ? look.backdrop : null
 }
 
-export async function createStage(host, body, {panOnDrag = false} = {}) {
+export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDrag = false}: StageOptions = {}) {
   const scene = new T.Scene()
-  let camera = new T.PerspectiveCamera(20, 1, 0.012, 80)
+  let camera = new T.PerspectiveCamera(20, 1, 0.012, 80) as StageLens
   const renderer = new T.WebGLRenderer({
     antialias: true,
     alpha: true,
@@ -86,13 +107,14 @@ export async function createStage(host, body, {panOnDrag = false} = {}) {
     floor = createFloor(renderer, scene, {key: light.key})
   const figure = await createFigure(body),
     wire = createWire(body, figure.mesh)
+  // @ts-expect-error three's Material event map has only 'dispose'; the studio adds 'bodytexture'
   figure.surface.material.addEventListener('bodytexture', () => render())
   const seat = studioSeat(body)
   scene.add(figure.group, wire.lines, seat.group)
-  let state,
-    appearance,
+  let state: BodyFrame | undefined,
+    appearance: PresentedLook | undefined,
     ready = false,
-    reference = null,
+    reference: Comparison | null = null,
     sequence = 0
   // Include each temporal quality sample, after camera and skull transforms.
   scene.onBeforeRender = (renderer, scene, camera) => {
@@ -106,19 +128,19 @@ export async function createStage(host, body, {panOnDrag = false} = {}) {
     reference?.figure.strandShadows?.restore()
   }
   let baseDistance = 5,
-    cameraState,
+    cameraState: OpticsState | undefined,
     cropDepth = 0,
     cropGate = 0,
     lensFar = camera.far
   const viewport = host.classList.contains('canvas-host') ? host.parentElement : null
   const screenX = new T.Vector3()
-  const onRender = new Set(),
-    onUpdate = new Set()
+  const onRender = new Set<() => void>(),
+    onUpdate = new Set<StageLayer>()
   function spacing() {
     const first = figure.geometry.boundingBox,
       other = reference?.figure.geometry.boundingBox
     if (!other) return 0
-    const a = (first.max.x - first.min.x) * 0.5,
+    const a = (first!.max.x - first!.min.x) * 0.5,
       b = (other.max.x - other.min.x) * 0.5
     return Math.max(0.76, a + b + 0.17) * 0.5
   }
@@ -142,9 +164,11 @@ export async function createStage(host, body, {panOnDrag = false} = {}) {
   }
   function setProjection(ortho = false) {
     if (!!camera.isOrthographicCamera === ortho) return
-    const next = ortho
-      ? new T.OrthographicCamera(-1, 1, 1, -1, -10, 80)
-      : new T.PerspectiveCamera(camera.fov, camera.aspect, 0.012, 80)
+    const next = (
+      ortho
+        ? new T.OrthographicCamera(-1, 1, 1, -1, -10, 80)
+        : new T.PerspectiveCamera(camera.fov, camera.aspect, 0.012, 80)
+    ) as StageLens
     next.fov = camera.fov
     next.aspect = camera.aspect
     next.position.copy(camera.position)
@@ -153,17 +177,17 @@ export async function createStage(host, body, {panOnDrag = false} = {}) {
     camera = orbit.object = next
     setOptics(cameraState)
   }
-  function setLens(mm) {
+  function setLens(mm: number) {
     setOptics({focal: mm})
   }
   function syncField() {
-    const c = readOptics(cameraState, cropGate || camera.aspect || 1, body.native?.camera)
+    const c = readOptics(cameraState, cropGate || camera.aspect || 1, (body as EpicEngine).native?.camera)
     camera.fov = fitGate(c.vfov, camera.aspect, cropGate)
     orbit.minDistance = Math.min(0.11, 0.025 / Math.tan((c.vfov * Math.PI) / 360))
     orbit.maxDistance = Math.max(15, 6 / Math.tan((c.vfov * Math.PI) / 360))
     return c
   }
-  function setOptics(state) {
+  function setOptics(state: OpticsState | undefined) {
     cameraState = state
     const previous = camera.fov,
       c = syncField()
@@ -184,7 +208,7 @@ export async function createStage(host, body, {panOnDrag = false} = {}) {
   }
   // Opt-in close-up crop. The lens remains unchanged while the back
   // plane follows the subject through a dolly or orbit.
-  function setCropDepth(depth, gate = 0) {
+  function setCropDepth(depth: number, gate = 0) {
     cropDepth = Number.isFinite(depth) && depth > 0 ? depth : 0
     const next = cropDepth && Number.isFinite(gate) && gate > 0 ? gate : 0
     if (cropGate !== next) {
@@ -203,10 +227,10 @@ export async function createStage(host, body, {panOnDrag = false} = {}) {
       camera.updateProjectionMatrix()
     }
   }
-  let preview = null,
+  let preview: (() => void) | null = null,
     orbitFrame = 0,
     lastFloor = 0
-  function render({studioOnly = false} = {}) {
+  function render({studioOnly = false}: RenderOptions = {}) {
     if (!ready) return
     if (orbitFrame) {
       cancelAnimationFrame(orbitFrame)
@@ -271,11 +295,12 @@ export async function createStage(host, body, {panOnDrag = false} = {}) {
     if (!viewport) return
     const active = !!cropGate && !preview
     viewport.classList.toggle('camera-gate', active)
+    // @ts-expect-error setProperty coerces the numeric gate to a string
     if (active) host.style.setProperty('--gate', cropGate)
     else host.style.removeProperty('--gate')
     measure()
   }
-  let lastWidth, lastHeight
+  let lastWidth: number | undefined, lastHeight: number | undefined
   function measure() {
     const w = host.clientWidth,
       h = host.clientHeight
@@ -293,10 +318,10 @@ export async function createStage(host, body, {panOnDrag = false} = {}) {
     if (!measure()) return
     if (cropGate) syncField()
     else if (Number.isFinite(cameraState?.fov))
-      camera.fov = readOptics(cameraState, camera.aspect, body.native?.camera).vfov
+      camera.fov = readOptics(cameraState, camera.aspect, (body as EpicEngine).native?.camera).vfov
     camera.updateProjectionMatrix()
     if (ready) {
-      const next = framing().d
+      const next = framing()!.d
       // Retain the user's pivot, orientation and zoom when docking a panel.
       if (!cropGate && Math.abs(orbit.getDistance() / baseDistance - 1) < 0.01) {
         camera.position
@@ -319,7 +344,7 @@ export async function createStage(host, body, {panOnDrag = false} = {}) {
     for (const node of [figure.group, floor.floor, wire.lines]) node.position.set(0, node.position.y, 0)
     renderer.shadowMap.needsUpdate = true
   }
-  async function compare(model, look, caption) {
+  async function compare(model: BodyFrame | null, look: Look, caption?: unknown) {
     clearComparison()
     if (!model) {
       frame()
@@ -331,11 +356,12 @@ export async function createStage(host, body, {panOnDrag = false} = {}) {
       other.dispose()
       return
     }
+    // @ts-expect-error three's Material event map has only 'dispose'; the studio adds 'bodytexture'
     other.surface.material.addEventListener('bodytexture', () => render())
     other.surface.keyDisk.update(keyDiskScale(light.activeKey, appearance?.keyDiameter), light.activeKey)
     const shadow = createFloor(renderer, scene)
     const topology = createWire(body, other.mesh)
-    other.update(model, {...look, quality: appearance?.quality})
+    other.update(model as EpicFrame, {...look, quality: appearance?.quality})
     shadow.refresh(other.geometry)
     topology.update(look.shade === 'wire')
     shadow.surface.uniforms.deep.value = floor.surface.uniforms.deep.value
@@ -347,52 +373,57 @@ export async function createStage(host, body, {panOnDrag = false} = {}) {
       floor: shadow,
       wire: topology,
       caption,
-      stature: model.values[body.engine === 'epic' ? 0 : 'height'],
+      stature: (model.values as Record<string, number>)[body.engine === 'epic' ? 0 : 'height'],
     }
     frame()
   }
-  function previewSurface(frame) {
-    state = {...state, positions: frame.positions, normals: frame.normals, values: frame.values ?? state.values}
+  function previewSurface(frame: SurfacePreview) {
+    state = {
+      ...state,
+      positions: frame.positions,
+      normals: frame.normals,
+      values: frame.values ?? state!.values,
+    } as BodyFrame
     figure.previewSurface(frame)
-    wire.update(appearance.shade === 'wire')
+    wire.update(appearance!.shade === 'wire')
     render()
   }
-  function update(m, look = studioLook, fit = false, contactOnly = false) {
+  function update(m: BodyFrame, look: PresentedLook = studioLook as PresentedLook, fit = false, contactOnly = false) {
     // Update wearable geometry in the same frame as body edits and motion playback.
     for (const updateLayer of onUpdate) look = updateLayer(m, look) ?? look
     state = m
     appearance = look
-    seat.update(m)
+    seat.update(m as EpicFrame)
     if (contactOnly && ready && !fit && !reference) {
       // The pose, camera, styling and ground contact stay fixed while
       // sliding a thigh band. Keep the moving shadow on the wearer live.
-      figure.update(m, look, true)
+      figure.update(m as EpicFrame, look, true)
       wire.update(look.shade === 'wire')
       renderer.shadowMap.needsUpdate = true
       render()
       return
     }
     quality.apply(look)
-    figure.update(m, look)
+    figure.update(m as EpicFrame, look)
     wire.update(look.shade === 'wire')
     const mood = light.setMood(look.light, look)
     const diskScale = keyDiskScale(light.activeKey, look.keyDiameter)
     figure.surface.keyDisk.update(diskScale, light.activeKey)
     if (reference) reference.figure.surface.keyDisk.update(diskScale, light.activeKey)
     const backdrop = solidBackdrop(look)
-    const deep = backdrop ? new T.Color(backdrop).getHSL({}).l < 0.28 : mood.deep > 0.5
-    host.parentElement.dataset.tone = deep ? 'dark' : 'light'
+    const deep = backdrop ? new T.Color(backdrop).getHSL({} as T.HSL).l < 0.28 : mood.deep > 0.5
+    host.parentElement!.dataset.tone = deep ? 'dark' : 'light'
     // As with the mood gradients, leave exported transparent pixels intact.
     host.style.background = backdrop || mood.bg
     floor.surface.uniforms.deep.value = mood.deep
     if (reference) {
       reference.floor.surface.uniforms.deep.value = mood.deep
       const other = reference.look
-      reference.figure.surface.quality(appearance.quality)
+      reference.figure.surface.quality(appearance!.quality as QualitySet)
       if (other.clothing !== look.clothing || other.shade !== look.shade) {
         other.clothing = look.clothing
         other.shade = look.shade
-        reference.figure.update(reference.model, {...other, quality: appearance.quality})
+        reference.figure.update(reference.model, {...other, quality: appearance!.quality})
         reference.wire.update(other.shade === 'wire')
       }
     }
@@ -408,6 +439,7 @@ export async function createStage(host, body, {panOnDrag = false} = {}) {
     else render()
   }
   if (figure.studio)
+    // @ts-expect-error hair-studio/index.ts (B14) is untyped: the stage adds its `render`
     figure.studio.render = (shadows = true) => {
       if (shadows) renderer.shadowMap.needsUpdate = true
       render()
@@ -436,7 +468,7 @@ export async function createStage(host, body, {panOnDrag = false} = {}) {
     if (dragging) requestOrbit()
     dragging = false
   })
-  function setPreview(draw) {
+  function setPreview(draw: (() => void) | null) {
     preview = draw
     if (cropGate) layoutGate()
   }
@@ -506,10 +538,10 @@ export async function createStage(host, body, {panOnDrag = false} = {}) {
   }
 }
 
-export function keepFrame(m) {
+export function keepFrame(m: KeptFrame) {
   // Pose engines deliberately reuse buffers on the next edit.
   const frozen = {...m}
-  for (const k of Object.keys(m)) if (ArrayBuffer.isView(m[k])) frozen[k] = m[k].slice()
+  for (const k of Object.keys(m)) if (ArrayBuffer.isView(m[k])) frozen[k] = (m[k] as Float32Array).slice()
   if (m.skin) frozen.skin = Object.fromEntries(Object.entries(m.skin).map(([key, v]) => [key, v.slice()]))
   return frozen
 }

@@ -8,6 +8,7 @@ import type {EpicFrame} from '../types/frame.ts'
 import type {EditorState} from '../types/state-link.ts'
 import type {DigitSide, Digits} from '../types/state.ts'
 import type {AirToePose, DynamicsSource} from '../types/B04.ts'
+import type {RelaxModel} from '../types/B10.ts'
 
 const sides: ('left' | 'right')[] = ['left', 'right']
 const keyed = (pose: ArrayLike<number> | undefined, id: number) => Math.abs(pose?.[id * 3 + 2] ?? 0) > 1e-6
@@ -35,8 +36,8 @@ export function motionToeInputs(digits: Digits | null | undefined): Pick<Digits,
 // Measure clearance of the entire sole and pitch relative to this foot's
 // own rest frame. Absolute-time inputs keep a seek identical to playback.
 export function airToes(
-  body: Pick<EpicArchive, 'jointNames' | 'anchor'>,
-  model: Pick<EpicFrame, 'restJoints' | 'digits'>,
+  body: Pick<EpicArchive, 'jointNames' | 'anchor' | 'triangles'>,
+  model: Pick<EpicFrame, 'restJoints' | 'digits'> & RelaxModel,
   digits = model.digits,
 ): ((source: DynamicsSource, moving?: boolean) => DynamicsSource) | undefined {
   if (!sides.some(side => digits?.[side]?.relax?.enabled === true)) return

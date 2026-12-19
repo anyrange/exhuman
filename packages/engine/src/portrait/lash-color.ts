@@ -1,11 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
+import type {LashPigment} from '../types/B08.ts'
 // Keep the material in linear RGB. The editor's UV picker is a UI texture.
-const saturate = x => Math.max(0, Math.min(1, x))
+const saturate = (x: number): number => Math.max(0, Math.min(1, x))
 const b = 0.3
 const D = 5.969 - 0.215 * b + 2.532 * b ** 2 - 10.73 * b ** 3 + 5.574 * b ** 4 + 0.245 * b ** 5
 const coeff = [0.506, 0.841, 1.653],
   red = [0.343, 0.733, 1.924]
-export function lashColor({Melanin, Redness, DyeColor}) {
+export function lashColor({Melanin, Redness, DyeColor}: LashPigment): number[] {
   const amount = -Math.log(Math.max(1 - saturate(Melanin), 0.0001)),
     r = saturate(Redness)
   const raw = coeff.map((base, i) => {

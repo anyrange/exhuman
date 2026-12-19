@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import * as T from 'three'
 import {gunzipSync} from 'fflate'
 import {
@@ -11,17 +10,18 @@ import {
   hasMakeup,
   shiftFoundation,
 } from './makeup.ts'
+import type {Makeup, MakeupLook, MakeupMask, MakeupUniforms} from '../types/B08.ts'
 
-const pending = new Map(),
-  loaded = new Map()
-function layout(id) {
+const pending = new Map<string, Promise<void>>(),
+  loaded = new Map<string, MakeupMask>()
+function layout(id: string): [size: number, channels: number] {
   if (id === 'Foundation') return [1024, 2]
   if (makeupTypes.Blush.includes(id)) return [4096, 1]
   if (makeupTypes.Eyes.includes(id)) return [2048, 2]
   if (makeupTypes.Lips.includes(id)) return [2048, 1]
   throw Error('Unknown makeup layer.')
 }
-export async function decodeMask(id, encoded) {
+export async function decodeMask(id: string, encoded: Uint8Array<ArrayBuffer>): Promise<MakeupMask> {
   const [size, channels] = layout(id),
     stride = size * channels
   const data =
@@ -34,7 +34,7 @@ export async function decodeMask(id, encoded) {
   for (let k = stride; k < data.length; k++) data[k] += data[k - stride]
   return {data, size, channels}
 }
-function prepareMask(id) {
+function prepareMask(id: string): Promise<void> | undefined {
   if (loaded.has(id)) return
   if (!pending.has(id)) {
     const load = async () => {
@@ -49,11 +49,12 @@ function prepareMask(id) {
   }
   return pending.get(id)
 }
-export const prepareMakeup = m => Promise.all(maskList(m).map(prepareMask))
-export const masksReady = m => maskList(m).every(id => loaded.has(id))
+export const prepareMakeup = (m: Makeup | null | undefined): Promise<(void | undefined)[]> =>
+  Promise.all(maskList(m).map(prepareMask))
+export const masksReady = (m: Makeup | null | undefined): boolean => maskList(m).every(id => loaded.has(id))
 
-function texture(id) {
-  const {data, size, channels} = loaded.get(id)
+function texture(id: string): T.DataTexture {
+  const {data, size, channels} = loaded.get(id)!
   const t = new T.DataTexture(data, size, size, channels === 2 ? T.RGFormat : T.RedFormat)
   t.name = 'Makeup · ' + id
   t.generateMipmaps = true
@@ -63,8 +64,13 @@ function texture(id) {
   t.needsUpdate = true
   return t
 }
-export function makeupMaterial() {
-  const uniforms = {
+export function makeupMaterial(): {
+  uniforms: MakeupUniforms
+  dispose(): void
+  update(look: MakeupLook): void
+  readonly enabled: boolean
+} {
+  const uniforms: MakeupUniforms = {
     makeupOn: {value: false},
     paintShape: {value: new T.Vector2()},
     paintFlags: {value: new T.Vector4()},
@@ -72,11 +78,11 @@ export function makeupMaterial() {
     paintFinish: {value: new T.Vector4()},
     paintExtra: {value: new T.Vector3()},
   }
-  const active = {}
+  const active: Record<string, string | null> = {}
   for (const key of ['Base', 'Conceal', 'Cheek', 'Primary', 'Secondary', 'Lip'])
     uniforms['paint' + key] = {value: new T.Color()}
   for (const group of makeupGroups) uniforms['paint' + group + 'Mask'] = {value: null}
-  function dispose() {
+  function dispose(): void {
     for (const group of makeupGroups) {
       const slot = uniforms['paint' + group + 'Mask']
       slot.value?.dispose()
@@ -84,7 +90,7 @@ export function makeupMaterial() {
       active[group] = null
     }
   }
-  function update(look) {
+  function update(look: MakeupLook): void {
     const m = look.creatorMakeup
     const use = look.shade === 'studio' && hasMakeup(m)
     uniforms.makeupOn.value = use
@@ -95,7 +101,7 @@ export function makeupMaterial() {
     if (!masksReady(m)) throw Error('Prepare makeup textures before showing this appearance.')
     const {Foundation: f, Blush: b, Eyes: e, Lips: l} = makeupFor(look)
     for (const [i, g] of makeupGroups.entries()) {
-      const id = maskName(g, m[g])
+      const id = maskName(g, m![g])
       uniforms.paintFlags.value.setComponent(i, id ? 1 : 0)
       if (id === active[g]) continue
       const slot = uniforms['paint' + g + 'Mask']
@@ -103,7 +109,7 @@ export function makeupMaterial() {
       slot.value = id ? texture(id) : null
       active[g] = id
     }
-    const color = (key, v) => uniforms['paint' + key].value.fromArray(v)
+    const color = (key: string, v: number[]) => uniforms['paint' + key].value.fromArray(v)
     color('Base', f.Color)
     color('Conceal', shiftFoundation(f.Color, 0, 0, 0.17))
     color('Cheek', b.Color)

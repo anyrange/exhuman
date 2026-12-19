@@ -1,12 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {Quaternion, Vector3} from 'three'
 import {smooth} from '../math/mesh.ts'
+import type {BedRow, DigitBody} from '../types/B09.ts'
 
 // Measurements in the last phalanx frame of the canonical welded body.
 // Each row gives the axial start/end, transverse center/radius, and the
 // height of the dorsal crest at the cuticle and free margin, in millimetres.
 // The nail plate is continuous with the digit on this topology.
-export const beds = {
+export const beds: Record<string, BedRow> = {
   thumb_03: [13.7, 29.2, 0.95, 6.6, 4.4, 3.4],
   index_03: [10.2, 23.8, -0.32, 5.4, 4.9, 3.2],
   middle_03: [9.8, 23.3, -0.34, 5.5, 6.3, 5.1],
@@ -19,7 +19,7 @@ export const beds = {
   littletoe_02: [11.4, 18.8, 0.42, 3.85, 2.5, 0.41],
 }
 
-export function createNailMask(data) {
+export function createNailMask(data: Omit<DigitBody, 'weights' | 'triangles'>): Float32Array {
   const {anchor, jointNames, jointBase, jointRotation, offsets, jointIds} = data
   const mask = new Float32Array(anchor.length / 3)
   const v = new Vector3()

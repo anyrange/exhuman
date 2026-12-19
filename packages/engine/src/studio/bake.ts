@@ -1,19 +1,23 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import * as T from 'three'
 import {fabricGLSL} from './fabric.ts'
+import type {Figure, Stage} from '../types/stage.ts'
+import type {BakedTile} from '../types/B11.ts'
 
 // Pack the two UDIMs side by side. Rendering in UV space keeps the procedural
 // face, cloth cuts, pigment and tailoring seams attached after skinning.
-export function expandAttribute(src, ids) {
+export function expandAttribute(
+  src: T.BufferAttribute | T.InterleavedBufferAttribute,
+  ids: ArrayLike<number>,
+): T.BufferAttribute {
   const count = src.itemSize
-  const out = new src.array.constructor(ids.length * count)
+  const out = new (src.array.constructor as Float32ArrayConstructor)(ids.length * count)
   for (let i = 0, d = 0; i < ids.length; i++) {
     const s = ids[i] * count
     for (let j = 0; j < count; j++) out[d++] = src.array[s + j]
   }
   return new T.BufferAttribute(out, count, src.normalized)
 }
-export function exportGeometry(figure) {
+export function exportGeometry(figure: Pick<Figure, 'body' | 'geometry' | 'exportNormals'>): T.BufferGeometry {
   const {body: b, geometry: g} = figure
   const out = new T.BufferGeometry(),
     map = b.baseIndex
@@ -27,7 +31,7 @@ export function exportGeometry(figure) {
 }
 // Grow each chart through empty texels only, simultaneously on all channels.
 // A queue avoids rescanning millions of texels for each level of padding.
-export function dilate(layers, w, h, levels) {
+export function dilate(layers: Uint8Array[], w: number, h: number, levels: number): void {
   const n = w * h,
     src = new Uint32Array(layers[0].buffer)
   const arrays = layers.map(a => new Uint32Array(a.buffer))
@@ -44,7 +48,7 @@ export function dilate(layers, w, h, levels) {
     )
       queue[tail++] = i
   }
-  function copy(i, j) {
+  function copy(i: number, j: number): void {
     if (src[j]) return
     for (const a of arrays) a[j] = a[i]
     queue[tail++] = j
@@ -60,7 +64,7 @@ export function dilate(layers, w, h, levels) {
     }
   }
 }
-function materialMap(pixels, w, h, name, srgb = false) {
+function materialMap(pixels: Uint8Array, w: number, h: number, name: string, srgb = false): T.DataTexture {
   const tex = new T.DataTexture(pixels, w, h)
   tex.name = name
   tex.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace
@@ -70,10 +74,15 @@ function materialMap(pixels, w, h, name, srgb = false) {
   tex.needsUpdate = true
   return tex
 }
-export function bakeOutfit(stage, geometry, resolution = 2048, {tile = null} = {}) {
+export function bakeOutfit(
+  stage: Pick<Stage, 'figure' | 'renderer' | 'look'>,
+  geometry: T.BufferGeometry,
+  resolution = 2048,
+  {tile = null}: {tile?: number | null} = {},
+): BakedTile | T.MeshStandardMaterial {
   const {figure, renderer} = stage,
     {surface, body} = figure
-  const mode = stage.look.shade
+  const mode = stage.look!.shade
   const tiles = body.engine === 'epic' ? 2 : 1
   const single = tile !== null
   const h = Math.min(resolution, Math.floor(renderer.capabilities.maxTextureSize / tiles)),
@@ -152,7 +161,7 @@ export function bakeOutfit(stage, geometry, resolution = 2048, {tile = null} = {
     alpha = renderer.getClearAlpha(),
     color = renderer.getClearColor(new T.Color())
   const target = new T.WebGLRenderTarget(w, h, {depthBuffer: false, stencilBuffer: false})
-  const maps = []
+  const maps: Uint8Array[] = []
   try {
     renderer.setRenderTarget(target)
     renderer.setClearColor(0, 0)

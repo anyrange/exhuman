@@ -1,9 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
+import type {DetailValues} from '../types/B09.ts'
+import type {Vec3} from '../types/geometry.ts'
+
 // The outside of the foot rolls from the shin to the fifth metatarsal.
 // A chart projected onto the instep collapses this nearly vertical wall.
 // Use overlapping, oblique sections in the mirrored 3D rest frame instead.
 // Centre, longitudinal and transverse directions, two radii and height (mm).
-const lobes = [
+const lobes: [center: Vec3, along: Vec3, across: Vec3, radius: number, length: number, height: number][] = [
   [[168, 43, 7], [0.3, -0.67, 0.68], [-0.1, 0.69, 0.72], 15, 32, 2.18],
   [[171, 46, 28], [0.3, -0.67, 0.68], [-0.1, 0.69, 0.72], 7, 15, -2.45],
   [[172, 47, 37], [0.35, -0.61, 0.71], [-0.18, 0.7, 0.69], 5, 10, 0.5],
@@ -19,7 +21,7 @@ const lobes = [
 // The short third radius confines a lobe to the near side of the foot.
 const depth = 1 / (15 * 15)
 const sections = lobes.map(([center, t, u, r, l, height]) => {
-  const entry = (i, j) =>
+  const entry = (i: number, j: number) =>
     t[i] * t[j] * (1 / (l * l) - depth) + u[i] * u[j] * (1 / (r * r) - depth) + (i === j ? depth : 0)
   const diagonal = [entry(0, 0), entry(1, 1), entry(2, 2)]
   const cross = [entry(0, 1), entry(1, 2), entry(2, 0)]
@@ -28,11 +30,11 @@ const sections = lobes.map(([center, t, u, r, l, height]) => {
   const fraction = height < 0 ? 0.4 : 0.12
   return {center, diagonal, cross, height, fraction}
 })
-const ratio = x => (Number.isFinite(x) ? Math.min(1, Math.max(0, x * 0.01)) : 0)
-export function lateralGain(d) {
+const ratio = (x: unknown) => (Number.isFinite(x) ? Math.min(1, Math.max(0, (x as number) * 0.01)) : 0)
+export function lateralGain(d: DetailValues | null | undefined): number {
   return 1.2 * ratio(d?.lateralChannel) * (1 - 0.62 * ratio(d?.cushion))
 }
-export function lateralDisplacement(x, y, z, gain) {
+export function lateralDisplacement(x: number, y: number, z: number, gain: number): number {
   if (!gain || x < 90 || y > 165 || z > 165) return 0
   let sum = 0
   for (const {center, diagonal, cross, height, fraction} of sections) {
@@ -49,7 +51,7 @@ export function lateralDisplacement(x, y, z, gain) {
   return sum * gain
 }
 
-const vector = a => 'vec3(' + a.map(x => x.toFixed(8)).join(',') + ')'
+const vector = (a: number[]) => 'vec3(' + a.map(x => x.toFixed(8)).join(',') + ')'
 // The signed height measures depth relative to the adjacent skin. Only
 // the fraction of the gradient missing from the mesh belongs in the normal.
 export const lateralGLSL = `

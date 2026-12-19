@@ -1,24 +1,51 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {addNailControls} from './nail-controls.ts'
+import type {
+  DigitArea,
+  DigitControlKind,
+  DigitControlSet,
+  DigitControlSpec,
+  DigitControlValues,
+  DigitValues,
+} from '../types/B09.ts'
+import type {DigitSide} from '../types/state.ts'
 // Left and right DNA joints have mirrored local frames. The same signed
 // local rotation therefore creates a visually mirrored gesture.
 export const fingers = ['thumb', 'index', 'middle', 'ring', 'pinky']
 export const toes = ['bigtoe', 'indextoe', 'middletoe', 'ringtoe', 'littletoe']
-export const digitControls = []
+export const digitControls: DigitControlSpec[] = []
 export const toeLabels = ['Big toe', 'Second toe', 'Third toe', 'Fourth toe', 'Little toe']
 const labels = ['Thumb', 'Index', 'Middle', 'Ring', 'Little', ...toeLabels]
-const hands = 'Hands',
-  feet = 'Feet'
-function control(area, group, kind, id, label, min, max, unit = '%', step = 1) {
+const hands: DigitArea = 'Hands',
+  feet: DigitArea = 'Feet'
+function control(
+  area: DigitArea,
+  group: string,
+  kind: DigitControlKind,
+  id: string,
+  label: string,
+  min: number,
+  max: number,
+  unit = '%',
+  step = 1,
+) {
   digitControls.push({id, label, area, group, min, max, step, unit, kind})
 }
-function shape(area, group, id, label, min, max, unit = '%', step = 1) {
+function shape(
+  area: DigitArea,
+  group: string,
+  id: string,
+  label: string,
+  min: number,
+  max: number,
+  unit = '%',
+  step = 1,
+) {
   control(area, group, 'shape', id, label, min, max, unit, step)
 }
-function angle(area, group, id, label, min, max) {
+function angle(area: DigitArea, group: string, id: string, label: string, min: number, max: number) {
   control(area, group, 'pose', id, label, min, max, '°', 1)
 }
-function action(area, group, id, label, min = 0, max = 100) {
+function action(area: DigitArea, group: string, id: string, label: string, min = 0, max = 100) {
   control(area, group, 'pose', id, label, min, max)
 }
 action(hands, 'Gesture', 'grip', 'Grip')
@@ -105,7 +132,7 @@ for (const [i, id] of toes.entries()) {
 }
 for (const [i, id] of [...fingers, ...toes].entries()) {
   const group = labels[i],
-    area = i < 5 ? hands : feet
+    area: DigitArea = i < 5 ? hands : feet
   shape(area, group, id + 'Length', 'Length', -22, 24)
   if (area === hands) {
     if (i) {
@@ -199,15 +226,19 @@ export const digitPresets = {
 }
 addNailControls({shape, angle, hands, fingers, feet, toes, labels, action, digitControls})
 const keys = Object.fromEntries(digitControls.map(c => [c.id, c]))
-export function controlsFor(settings, side, kind) {
-  const values = Object.create(null)
-  const local = settings?.[side]
+export function controlsFor(
+  settings: DigitValues | null | undefined,
+  side: string,
+  kind: DigitControlSet,
+): DigitControlValues | null {
+  const values: DigitControlValues = Object.create(null)
+  const local = settings?.[side] as DigitSide | undefined
   let active = false
   for (const id in keys) {
     const c = keys[id]
     if ((c.fingerPlate ? 'fingerPlates' : c.plate ? 'plates' : c.kind) !== kind) continue
     const raw = local?.[id] ?? settings?.[id]
-    const v = Number.isFinite(raw) ? Math.min(c.max, Math.max(c.min, raw)) : 0
+    const v = Number.isFinite(raw) ? Math.min(c.max, Math.max(c.min, raw as number)) : 0
     values[id] = v
     active ||= v !== 0
   }

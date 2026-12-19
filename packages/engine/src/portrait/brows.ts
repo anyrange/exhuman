@@ -1,7 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import * as T from 'three'
 import {browY, browWidth} from './pigment.ts'
 import {sat, lerp, bell, smooth, random} from './surface.ts'
+import type {Binder, BrowAnatomy, BrowOptions, BrowSide, BrowStyle} from '../types/B08.ts'
 
 // Work in the neutral skin's millimetre frame. A guide and its neighbours
 // share a general direction but each hair has its own root, tip and colour.
@@ -10,15 +10,15 @@ const guides = 208,
   segments = 6
 const strands = 2 * guides * cluster
 const vertices = 2 * (segments + 1) * strands
-export function browStyle(options, m, anatomy) {
+export function browStyle(options: BrowOptions, m: number, anatomy: BrowAnatomy | undefined): BrowStyle {
   const length = sat((options.browLength || 0) * 0.01)
   const soft = sat((options.browSoftness || 0) * 0.01)
   const start = 11.65 - 1.1 * length
   const span = 42.8 + 8.9 * length
   const density = options.browDensity ?? 68
   // The generated curve always owns the complete shadow and fill mask.
-  const sides = ['right', 'left'].map(side => {
-    const amount = k => Math.max(-1, Math.min(1, (anatomy?.[side]?.[k] || 0) / 100))
+  const sides = (['right', 'left'] as const).map((side): BrowSide => {
+    const amount = (k: string): number => Math.max(-1, Math.min(1, (anatomy?.[side]?.[k] || 0) / 100))
     // Leave room on the temple for the longest individual strands.
     return {
       start: 3.4 * amount('hairStart'),
@@ -52,11 +52,11 @@ export function browStyle(options, m, anatomy) {
     key: [m, density, length, soft, ...sides.flatMap(Object.values)].join('/'),
   }
 }
-function pathX(t, side, b) {
+function pathX(t: number, side: number, b: BrowStyle): number {
   const a = b.sides[+(side > 0)]
   return b.start + b.span * t + a.start * (1 - t) + a.end * t
 }
-function pathY(t, side, b) {
+function pathY(t: number, side: number, b: BrowStyle): number {
   const {shift, drop, head, peak, bend, body, dip} = b.sides[+(side > 0)]
   // Measure from the first follicles, independently of the arch position.
   const inner = dip * smooth(0.21, 0.05, t)
@@ -77,7 +77,7 @@ function pathY(t, side, b) {
     b.length * (0.58 * Math.sin(Math.PI * t) - 3.3 * smooth(0.53, 1.04, t))
   )
 }
-function width(t, b, side) {
+function width(t: number, b: BrowStyle, side: number): number {
   const a = b.sides[+(side > 0)]
   const fullness = lerp(lerp(a.inner, a.middle, smooth(0.1, 0.53, t)), a.outer, smooth(0.56, 0.92, t))
   // Widen the follicle field independently of individual fibre calibre.
@@ -93,8 +93,8 @@ function width(t, b, side) {
 }
 // Sample the outer band of the same guides as the ribbons and shadow.
 // Individual stray tips and pigment opacity are deliberately excluded.
-export function browEnvelope(b, stations) {
-  const src = []
+export function browEnvelope(b: BrowStyle, stations: number[]): Float32Array {
+  const src: number[] = []
   for (const side of [-1, 1])
     for (const t of stations) {
       const x = pathX(t, side, b),
@@ -104,7 +104,7 @@ export function browEnvelope(b, stations) {
     }
   return new Float32Array(src)
 }
-export function browTint(x, y, side, b) {
+export function browTint(x: number, y: number, side: number, b: BrowStyle): number {
   const a = b.sides[+(side > 0)]
   const t = (x - b.start - a.start) / (b.span + a.end - a.start)
   const d = (y - pathY(sat(t), side, b)) / (width(sat(t), b, side) + 0.42)
@@ -115,7 +115,7 @@ export function browTint(x, y, side, b) {
 
 // Shared topology for all styles. Geometry carries the true tapered
 // silhouettes and vertex alpha so ordinary glTF viewers retain the groom.
-export function createBrows(parent) {
+export function createBrows(parent: T.Object3D): T.MeshStandardMaterial {
   const g = new T.BufferGeometry()
   const uv = new Float32Array(vertices * 2),
     indices = new Uint16Array(strands * segments * 6)
@@ -177,9 +177,13 @@ export function createBrows(parent) {
 // The guide field is intentionally independent on each side. The first
 // few rows grow upright. Farther out, upper and lower rows cross into
 // each other before the outer hairs turn and follow the temple.
-export function browWarp(geometry, b, bind) {
+export function browWarp(
+  geometry: T.BufferGeometry,
+  b: BrowStyle,
+  bind: Binder,
+): (positions: Float32Array, head?: {anchor: Float32Array; scale: number}) => void {
   const dst = new Float32Array(vertices * 3)
-  const colors = geometry.attributes.color
+  const colors = geometry.attributes.color as T.BufferAttribute
   const xs = new Float32Array(segments + 1),
     ys = xs.slice()
   const density = sat(b.density * 0.01)
@@ -298,7 +302,7 @@ export function browWarp(geometry, b, bind) {
     project(positions, head)
     const scale = head?.scale ?? 1
     for (let j = 2; j < positions.length; j += 3) positions[j] += dst[j] * scale
-    const attr = geometry.attributes.browOffset
+    const attr = geometry.attributes.browOffset as T.BufferAttribute
     for (let i = 0; i < positions.length; i += 6)
       for (let k = i; k < i + 3; k++) {
         const offset = (positions[k] - positions[k + 3]) * 0.5

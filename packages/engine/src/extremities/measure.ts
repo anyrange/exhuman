@@ -1,31 +1,45 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 // Editor-specific measurements on the neutral rig. Attachment records map
 // each sample back onto the posed joint or the original triangle edge.
 import {Quaternion, Vector3} from 'three'
 import {fingers, toes, digitControls} from './controls.ts'
-const point = (p, i) => new Vector3().fromArray(p, 3 * i)
+import type {
+  DigitArea,
+  DigitMetric,
+  DigitPart,
+  DigitRow,
+  EdgePoint,
+  ExtremityPart,
+  ExtremityReport,
+  MarkerSample,
+  MeasureBody,
+  MeasureFrame,
+  SweepRange,
+} from '../types/B09.ts'
+const point = (p: ArrayLike<number>, i: number) => new Vector3().fromArray(p, 3 * i)
 const definitions = new Map(digitControls.map(c => [c.id, c]))
-const cache = new WeakMap(),
-  reports = new WeakMap()
+const cache = new WeakMap<Float32Array, Record<string, ExtremityPart>>(),
+  reports = new WeakMap<Float32Array, Map<string, ExtremityReport>>()
 const sideSuffix = {left: '_l', right: '_r'}
-const labels = {
+const labels: Record<DigitArea, string[]> = {
   Hands: ['Thumb', 'Index', 'Middle', 'Ring', 'Little'],
   Feet: ['Big toe', 'Second toe', 'Third toe', 'Fourth toe', 'Little toe'],
 }
-const project = (p, i, v) => v.x * p[3 * i] + v.y * p[3 * i + 1] + v.z * p[3 * i + 2]
-export const digitNames = area => (area === 'Hands' ? fingers : toes)
-export const digitLabel = (area, id) => labels[area][digitNames(area).indexOf(id)]
-function rigParts(b) {
+const project = (p: ArrayLike<number>, i: number, v: Vector3) =>
+  v.x * p[3 * i] + v.y * p[3 * i + 1] + v.z * p[3 * i + 2]
+export const digitNames = (area: string): string[] => (area === 'Hands' ? fingers : toes)
+export const digitLabel = (area: DigitArea, id: string): string | undefined =>
+  labels[area][digitNames(area).indexOf(id)]
+function rigParts(b: MeasureBody): Record<string, ExtremityPart> {
   const {jointNames: names, anchor, offsets, weights, jointIds, topology} = b
-  if (cache.has(anchor)) return cache.get(anchor)
-  const parts = {}
+  if (cache.has(anchor)) return cache.get(anchor)!
+  const parts: Record<string, ExtremityPart> = {}
   for (const [side, suffix] of Object.entries(sideSuffix)) {
     const sign = side === 'left' ? 1 : -1
-    const bone = stem => names.indexOf(stem + suffix)
-    for (const area of ['Hands', 'Feet']) {
+    const bone = (stem: string) => names.indexOf(stem + suffix)
+    for (const area of ['Hands', 'Feet'] as const) {
       const hand = area === 'Hands',
         ids = digitNames(area)
-      const digits = ids.map((id, index) => {
+      const digits = ids.map((id, index): DigitPart => {
         const numbers = hand ? (index ? [1, 2, 3] : [2, 3]) : [1, 2]
         const chain = numbers.map(n => bone(id + '_0' + n))
         return {id, chain, vertices: [], edges: [], label: labels[area][index]}
@@ -33,7 +47,7 @@ function rigParts(b) {
       const which = names.map(name => (name.endsWith(suffix) ? ids.indexOf(name.split('_')[0]) : -1))
       const owner = new Int8Array(anchor.length / 3).fill(-1),
         sum = new Float32Array(5),
-        foot = []
+        foot: number[] = []
       for (let i = 0; i < owner.length; i++) {
         if (sign * anchor[3 * i] <= 0) continue
         if (hand ? Math.abs(anchor[i * 3]) < 0.309 : anchor[i * 3 + 1] > 0.247) continue
@@ -58,7 +72,7 @@ function rigParts(b) {
           }
         }
       }
-      const footEdges = []
+      const footEdges: number[] = []
       if (!hand) {
         const selected = new Set(foot)
         for (const i of foot)
@@ -84,12 +98,12 @@ function rigParts(b) {
   return parts
 }
 // Use the same skin ownership at the web spaces for measurement and jewelry.
-export function digitSurface(body, area, side, id) {
+export function digitSurface(body: MeasureBody, area: string, side: string, id: string): DigitPart | undefined {
   return rigParts(body)[area + side].digits.find(d => d.id === id)
 }
 
-function sweep(edges, p, axis, plane, ...directions) {
-  const result = directions.map(() => ({min: Infinity, max: -Infinity}))
+function sweep(edges: number[], p: ArrayLike<number>, axis: Vector3, plane: number, ...directions: Vector3[]) {
+  const result = directions.map((): SweepRange => ({min: Infinity, max: -Infinity}))
   for (let i = 0; i < edges.length; i += 2) {
     const a = edges[i],
       b = edges[i + 1],
@@ -113,22 +127,27 @@ function sweep(edges, p, axis, plane, ...directions) {
   }
   return result
 }
-const joint = i => ({joint: i}),
-  vertex = i => ({a: i})
+const joint = (i: number): MarkerSample => ({joint: i}),
+  vertex = (i: number): MarkerSample => ({a: i})
 
 // Measure across the finger's own lateral axis in each neutral section.
 // Bisect the hinge tangents at the PIP so resting flexion cannot turn a
 // perpendicular width into a longer, oblique slice through the joint.
-function measureFingerWidths(m, site, {id, chain, edges}, metrics) {
+function measureFingerWidths(
+  m: MeasureFrame,
+  site: ExtremityPart,
+  {id, chain, edges}: DigitPart,
+  metrics: Record<string, DigitMetric>,
+) {
   const [base, pip, dip] = chain.map(i => point(m.restJoints, i))
   const incoming = pip.clone().sub(base).normalize()
   const outgoing = dip.clone().sub(pip).normalize()
   const rotation = new Quaternion().fromArray(m.restRotations, 4 * chain[1]).normalize()
   const lateral = new Vector3(0, 0, site.sign).applyQuaternion(rotation)
-  function width(name, label, center, axis) {
+  function width(name: string, label: string, center: Vector3, axis: Vector3) {
     const across = lateral.clone().addScaledVector(axis, -lateral.dot(axis))
-    let mm = null,
-      path = []
+    let mm: number | null = null,
+      path: EdgePoint[] = []
     if (axis.lengthSq() && across.lengthSq() > 1e-10) {
       const [r] = sweep(edges, m.restPositions, axis, center.dot(axis), across.normalize())
       if (r.lo && r.hi && r.max > r.min) {
@@ -145,9 +164,9 @@ function measureFingerWidths(m, site, {id, chain, edges}, metrics) {
   return joint != null && shaft != null ? joint / shaft : null
 }
 
-function readDigit(m, site, d) {
+function readDigit(m: MeasureFrame, site: ExtremityPart, d: DigitPart): DigitRow {
   const {id, chain, vertices, edges, label} = d
-  const last = chain.at(-1),
+  const last = chain.at(-1)!,
     p = m.restPositions,
     j = m.restJoints
   const rot = new Quaternion().fromArray(m.restRotations, 4 * last).normalize()
@@ -166,14 +185,14 @@ function readDigit(m, site, d) {
   }
   const distal = end - at
   if (!(distal > 0)) throw Error(label + ' has no measurable distal surface.')
-  const segments = []
+  const segments: number[] = []
   for (let i = 1; i < chain.length; i++) segments.push(1000 * point(j, chain[i]).distanceTo(point(j, chain[i - 1])))
   segments.push(distal * 1000)
   const widthPlane = at + distal * 0.5
   const section = sweep(edges, p, axis, widthPlane, across, up)
   const sizes = section.map(r => (Number.isFinite(r.max - r.min) && r.max > r.min ? r.max - r.min : null))
-  const metrics = {}
-  function add(which, value, path) {
+  const metrics: Record<string, DigitMetric> = {}
+  function add(which: string, value: number | null, path: MarkerSample[]) {
     const key = id + which,
       c = definitions.get(key)
     metrics[which] = {id: key, control: c, mm: value, path}
@@ -185,47 +204,55 @@ function readDigit(m, site, d) {
   )
   for (const [k, which] of ['Width', 'Depth'].entries()) {
     const r = section[k]
-    add(which, sizes[k] == null ? null : sizes[k] * 1000, r.lo ? [r.lo, r.hi] : [])
+    add(which, sizes[k] == null ? null : sizes[k] * 1000, r.lo ? [r.lo, r.hi!] : [])
   }
-  const row = {id, label, chain, tip, segments, metrics}
+  const row: DigitRow = {id, label, chain, tip, segments, metrics}
   if (site.hand && chain.length === 3) row.pipToShaft = measureFingerWidths(m, site, d, metrics)
   return row
 }
-export function sampleMetric(b, m, area, side, id) {
+export function sampleMetric(
+  b: MeasureBody,
+  m: MeasureFrame,
+  area: string,
+  side: string,
+  id: string,
+): DigitMetric | undefined {
   const s = rigParts(b)[area + side]
   const d = s.digits.find(x => id.startsWith(x.id))
   if (d) return readDigit(m, s, d).metrics[id.slice(d.id.length)]
   return measureExtremity(b, m, area, side).overall.find(r => r.id === id)
 }
-export function measureExtremity(b, m, area, side) {
+export function measureExtremity(b: MeasureBody, m: MeasureFrame, area: string, side: string): ExtremityReport {
   const s = rigParts(b)[area + side]
   const {restPositions: p, restJoints: j} = m
   if (!reports.has(p)) reports.set(p, new Map())
-  const previous = reports.get(p),
+  const previous = reports.get(p)!,
     key = area + side
-  if (previous.has(key)) return previous.get(key)
+  if (previous.has(key)) return previous.get(key)!
   const rows = s.digits.map(d => readDigit(m, s, d)),
-    overall = []
-  const add = (id, label, mm, path) => overall.push({id, label, control: definitions.get(id), mm, path})
-  const span = (id, label, a, b) => add(id, label, 1000 * point(j, a).distanceTo(point(j, b)), [joint(a), joint(b)])
+    overall: DigitMetric[] = []
+  const add = (id: string, label: string, mm: number | null, path: MarkerSample[]) =>
+    overall.push({id, label, control: definitions.get(id), mm, path})
+  const span = (id: string, label: string, a: number, b: number) =>
+    add(id, label, 1000 * point(j, a).distanceTo(point(j, b)), [joint(a), joint(b)])
   if (s.hand) {
     const mid = rows[2]
     span('palmLength', 'Wrist to middle MCP', s.root, mid.chain[0])
     span('palmWidth', 'Index to little MCP', rows[1].chain[0], rows[4].chain[0])
-    add('reach', 'Wrist to tip · chain', overall[0].mm + mid.metrics.Length.mm, [
+    add('reach', 'Wrist to tip · chain', overall[0].mm! + mid.metrics.Length.mm!, [
       joint(s.root),
       ...mid.metrics.Length.path,
     ])
   } else {
-    const axis = point(j, s.ball).sub(point(j, s.root))
+    const axis = point(j, s.ball!).sub(point(j, s.root))
     axis.y = 0
     axis.normalize()
     const cross = new Vector3(axis.z, 0, -axis.x)
-    function projected(which, label, v) {
+    function projected(which: string, label: string, v: Vector3) {
       let lo = Infinity,
         hi = -Infinity,
-        i,
-        j
+        i!: number,
+        j!: number
       for (const k of s.foot) {
         const val = project(p, k, v)
         if (val < lo) {
@@ -241,12 +268,12 @@ export function measureExtremity(b, m, area, side) {
     }
     projected('footSpan', 'Heel to toe · axial', axis)
     projected('footWidth', 'Max width · axial', cross)
-    const [section] = sweep(s.footEdges, p, axis, project(j, s.ball, axis), cross, new Vector3(0, 1, 0))
+    const [section] = sweep(s.footEdges, p, axis, project(j, s.ball!, axis), cross, new Vector3(0, 1, 0))
     add(
       'forefootWidth',
       'Width at ball',
       section.lo ? 1000 * (section.max - section.min) : null,
-      section.lo ? [section.lo, section.hi] : [],
+      section.lo ? [section.lo, section.hi!] : [],
     )
     span('mtp', 'First to fifth MTP', rows[0].chain[0], rows[4].chain[0])
   }
@@ -254,16 +281,29 @@ export function measureExtremity(b, m, area, side) {
   previous.set(key, result)
   return result
 }
-export function markerPosition(m, sample) {
+export function markerPosition(m: Pick<MeasureFrame, 'joints' | 'positions'>, sample: MarkerSample): Vector3 {
   if (sample.joint !== undefined) return point(m.joints, sample.joint)
-  const a = point(m.positions, sample.a)
-  return sample.b === undefined ? a : a.lerp(point(m.positions, sample.b), sample.t)
+  const a = point(m.positions, sample.a!)
+  return sample.b === undefined ? a : a.lerp(point(m.positions, sample.b), sample.t!)
 }
-export function measurementCSV(b, m, {fingerWidths = false} = {}) {
+export function measurementCSV(b: MeasureBody, m: MeasureFrame, {fingerWidths = false} = {}): string {
   const extra = fingerWidths ? ',PIP width (mm),Mid-shaft width (mm),PIP to shaft ratio' : ''
   const lines = ['Area,Side,Region,Metric,Millimetres,Control' + extra]
-  const emit = (r, description, metric, item, row) => {
-    const cells = [r.area, r.side, description, metric, item.mm?.toFixed(4) ?? '', item.control?.id ?? '']
+  const emit = (
+    r: ExtremityReport,
+    description: string,
+    metric: string | undefined,
+    item: Pick<DigitMetric, 'mm' | 'control'>,
+    row?: DigitRow | null,
+  ) => {
+    const cells: (string | undefined)[] = [
+      r.area,
+      r.side,
+      description,
+      metric,
+      item.mm?.toFixed(4) ?? '',
+      item.control?.id ?? '',
+    ]
     if (fingerWidths)
       cells.push(
         row?.metrics.PipWidth?.mm?.toFixed(4),
@@ -286,11 +326,16 @@ export function measurementCSV(b, m, {fingerWidths = false} = {}) {
 }
 // Invert the local shape response on the actual body. There is no universal
 // percentage-to-mm ratio. A guarded secant method avoids a long re-fit loop.
-export function solveMeasurement(metric, goal, read, tolerance = 0.012) {
+export function solveMeasurement(
+  metric: Pick<DigitMetric, 'control'>,
+  goal: number,
+  read: (x: number) => number,
+  tolerance = 0.012,
+) {
   if (!Number.isFinite(goal) || goal <= 0) throw Error('Enter a positive measurement in millimetres.')
   const c = metric.control
   if (!c) throw Error('This dimension is a readout.')
-  const value = x => {
+  const value = (x: number) => {
     const y = read(x)
     if (!Number.isFinite(y)) throw Error('No complete section at this setting.')
     return {x, mm: y}

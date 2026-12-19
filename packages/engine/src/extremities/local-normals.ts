@@ -1,11 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {expand, normals} from '../math/mesh.ts'
+import type {LocalShade} from '../types/B09.ts'
 
 // A lifted point changes every corner of every incident triangle. For an
 // exact normal at those corners, sum *all* their faces in the original order.
 // Keep the second ring in the compact working mesh only. Its normals and
 // those of the rest of the body stay under the caller's control.
-export function localNormals(count, indices, charts) {
+export function localNormals(count: number, indices: ArrayLike<number>, charts: Iterable<{i: number}>[]): LocalShade {
   const active = new Uint8Array(count)
   for (const chart of charts) for (const {i} of chart) active[i] = 1
   const ring = active.slice()
@@ -16,9 +16,9 @@ export function localNormals(count, indices, charts) {
     if (active[a] || active[b] || active[c]) ring[a] = ring[b] = ring[c] = 1
   }
   const map = new Int32Array(count).fill(-1),
-    ids = [],
-    faces = []
-  function add(i) {
+    ids: number[] = [],
+    faces: number[] = []
+  function add(i: number) {
     if (map[i] < 0) {
       map[i] = ids.length
       ids.push(i)
@@ -37,7 +37,7 @@ export function localNormals(count, indices, charts) {
     triangles = Uint32Array.from(faces)
   const points = new Float32Array(3 * local.length),
     normal = new Float32Array(points.length)
-  return function shade(positions, source, out) {
+  return function shade(positions: ArrayLike<number>, source: Float32Array, out: Float32Array) {
     expand(positions, local, points)
     normals(points, triangles, normal)
     if (source !== out) out.set(source)

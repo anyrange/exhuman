@@ -1,5 +1,7 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {MathUtils, Vector3, Vector4} from 'three'
+import type {Material, WebGLProgramParametersWithUniforms} from 'three'
+import type {EnamelProgram, LitPlate, NailLook} from '../types/B09.ts'
+import type {Vec3} from '../types/geometry.ts'
 
 // One close strip has parallax. Two curved plates facing the same direction
 // need not share a catchlight when they are far apart. Project its tangent
@@ -22,7 +24,7 @@ const projectStrip = `
 // elliptical Gaussian in world directions. It affects the dielectric lobes
 // only, so the diffuse bed still receives the shadow of the finger above it.
 // No environment texture, camera coordinates or extra shadow samplers.
-const functions = (count, fingers) => `
+const functions = (count: number, fingers: boolean) => `
 ${fingers ? 'uniform vec4 polishPlane;' : ''}
 uniform vec4 polishCards[${count}];
 vec3 polishRadiance(vec3 V,vec3 N,float roughness){
@@ -50,7 +52,7 @@ vec3 polishRadiance(vec3 V,vec3 N,float roughness){
 `
 // The card convolution for fingernails incorporates the actual pixel
 // footprint. Avoid adding a second blur from Three's environment-map LOD.
-const response = (base, coat, coverage = '') => `
+const response = (base: string, coat: string, coverage = '') => `
 reflectedLight.indirectSpecular+=${coverage}polishRadiance(geometryViewDir,geometryNormal,${base})
   *EnvironmentBRDF(geometryNormal,geometryViewDir,material.specularColor,material.specularF90,material.roughness);
 #ifdef USE_CLEARCOAT
@@ -59,9 +61,10 @@ clearcoatSpecularIndirect+=polishRadiance(geometryViewDir,geometryClearcoatNorma
 #endif
 `
 const rad = MathUtils.degToRad
-const valid = (x, min, max, def) => (Number.isFinite(x) ? MathUtils.clamp(x, min, max) : def)
+const valid = (x: unknown, min: number, max: number, def: number) =>
+  Number.isFinite(x) ? MathUtils.clamp(x as number, min, max) : def
 
-function placeStrip(plane, look, active) {
+function placeStrip(plane: Vector4, look: NailLook, active: boolean) {
   const p = look.keyTarget
   if (
     active &&
@@ -79,7 +82,7 @@ function placeStrip(plane, look, active) {
 
 // The ten enamel materials of a pair share a uniform, including when the
 // two sides have different pigments. A moving lamp never rebuilds a nail.
-export function enamelLight({fingers = false} = {}) {
+export function enamelLight({fingers = false} = {}): (look: NailLook, plates: Iterable<LitPlate>) => void {
   const lighting = fingers
     ? 'if(polishCards[0].w>0.){' +
       response(
@@ -91,14 +94,14 @@ export function enamelLight({fingers = false} = {}) {
     : response('material.roughness', 'material.clearcoatRoughness')
   const cards = {value: Array.from({length: fingers ? 18 : 12}, () => new Vector4())}
   const plane = {value: new Vector4(0, 0, 0, 0)}
-  const basePrograms = new WeakMap()
+  const basePrograms = new WeakMap<Material, EnamelProgram>()
   const axis = new Vector3(),
     right = new Vector3(),
     up = new Vector3(),
     pitch = new Vector3()
   let enabled = false,
-    previous
-  function compile(shader) {
+    previous: [number, number, number, number, boolean] | undefined
+  function compile(shader: WebGLProgramParametersWithUniforms) {
     shader.uniforms.polishCards = cards
     if (fingers) shader.uniforms.polishPlane = plane
     const end = '#include <lights_fragment_end>'
@@ -106,7 +109,7 @@ export function enamelLight({fingers = false} = {}) {
       .replace('void main() {', functions(cards.value.length, fingers) + '\nvoid main() {')
       .replace(end, end + '\n' + lighting)
   }
-  return function update(look, plates) {
+  return function update(look: NailLook, plates: Iterable<LitPlate>) {
     const power = valid(look.polishPower, 0, 200, 0) * 0.01 * 2 ** valid(look.exposure, -8, 8, 0)
     // A finger already uses the film program. Keep its uniform set stable
     // at zero power, or a cached variant can restore a stale lamp array.
@@ -115,25 +118,25 @@ export function enamelLight({fingers = false} = {}) {
       enabled = needed
       for (const {enamel, film} of plates) {
         if (film)
-          enamel.onBeforeCompile = shader => {
+          enamel.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
             film.compile(shader)
             compile(shader)
           }
         else if (enabled) {
           // The toe plate already shades its own folds. Keep that contact
           // term while reflections are active and on return to zero.
-          const base = Object.hasOwn(enamel, 'onBeforeCompile') && enamel.onBeforeCompile
+          const base = Object.hasOwn(enamel, 'onBeforeCompile') && (enamel.onBeforeCompile as EnamelProgram)
           if (base) basePrograms.set(enamel, base)
           enamel.onBeforeCompile = base
-            ? shader => {
+            ? (shader: WebGLProgramParametersWithUniforms) => {
                 base(shader)
                 compile(shader)
               }
             : compile
         } else if (basePrograms.has(enamel)) {
-          enamel.onBeforeCompile = basePrograms.get(enamel)
+          enamel.onBeforeCompile = basePrograms.get(enamel)!
           basePrograms.delete(enamel)
-        } else delete enamel.onBeforeCompile
+        } else delete (enamel as {onBeforeCompile?: unknown}).onBeforeCompile
         enamel.needsUpdate = true
       }
     }
@@ -155,7 +158,7 @@ export function enamelLight({fingers = false} = {}) {
       return
     previous = [power, angle, elevation, size, strip]
     if (strip) pitch.set(Math.cos(rad(angle)), 0, -Math.sin(rad(angle)))
-    function panel(i, az, el, w, h, radiance, roll = 0) {
+    function panel(i: number, az: number, el: number, w: number, h: number, radiance: number, roll = 0) {
       axis.setFromSphericalCoords(1, rad(90 - el), rad(az + angle))
       right.set(0, 1, 0).cross(axis).normalize().applyAxisAngle(axis, rad(roll))
       if (strip) {
@@ -168,9 +171,9 @@ export function enamelLight({fingers = false} = {}) {
         radiance /= size * size
       }
       up.crossVectors(axis, right)
-      cards.value[i].set(...axis, power * radiance)
-      cards.value[i + 1].set(...right, Math.sin(rad(w)))
-      cards.value[i + 2].set(...up, Math.sin(rad(h)))
+      cards.value[i].set(...(axis as unknown as Vec3), power * radiance)
+      cards.value[i + 1].set(...(right as unknown as Vec3), Math.sin(rad(w)))
+      cards.value[i + 2].set(...(up as unknown as Vec3), Math.sin(rad(h)))
     }
     if (strip) {
       // Compact key, two narrow strips and wall, ceiling and floor returns.

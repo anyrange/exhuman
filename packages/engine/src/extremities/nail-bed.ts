@@ -1,12 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {Vector3} from 'three'
+import type {BufferAttribute} from 'three'
+import type {BedFace, BedHeight, BedHit, BedSupport, FoldAnchor, RimPoint} from '../types/B09.ts'
 
 // Store only triangles incident to the nail mask. A curled neighboring
 // digit must never become a supporting surface for this plate.
-export function bedTriangles(body, maps) {
+export function bedTriangles(body: {triangles?: ArrayLike<number> | null}, maps: BedSupport[]): void {
   if (!body.triangles) return
-  const index = new Map(),
-    pad = new Map()
+  const index = new Map<number, BedSupport>(),
+    pad = new Map<number, BedSupport>()
   for (const map of maps) {
     map.faces = []
     for (const i of map.mask) index.set(i, map)
@@ -21,24 +22,32 @@ export function bedTriangles(body, maps) {
       b = tri[k + 1],
       c = tri[k + 2]
     const map = index.get(a) ?? index.get(b) ?? index.get(c)
-    if (map) map.faces.push(a, b, c)
+    if (map) map.faces!.push(a, b, c)
     const owner = map ?? pad.get(a) ?? pad.get(b) ?? pad.get(c)
-    if (owner) owner.padFaces.push(a, b, c)
+    if (owner) owner.padFaces!.push(a, b, c)
   }
 }
 
 // The quadratic fit gives a smooth crown but can miss the shoulder of
 // the nail by several tenths of a millimetre. Project onto the fitted
 // triangles along the bed normal, once per rebuild in the neutral pose.
-export function bedHeight(faces, positions, origin, x, y, z, samples) {
+export function bedHeight(
+  faces: ArrayLike<number> | null | undefined,
+  positions: ArrayLike<number>,
+  origin: Vector3,
+  x: Vector3,
+  y: Vector3,
+  z: Vector3,
+  samples?: Vector3[],
+): BedHeight | null {
   if (!faces?.length) return null
-  const local = new Map()
+  const local = new Map<number, Vector3>()
   // The same surface is sampled at every shoulder, fold and crown
   // point. Bin in the bed's XY frame, retaining exact ray intersections.
   const stride = 16,
-    bins = Array.from({length: stride * stride}, () => [])
-  const cell = x => Math.min(stride - 1, Math.max(0, Math.floor(x / 0.0015) + stride / 2))
-  function point(i) {
+    bins = Array.from({length: stride * stride}, (): BedFace[] => [])
+  const cell = (x: number) => Math.min(stride - 1, Math.max(0, Math.floor(x / 0.0015) + stride / 2))
+  function point(i: number) {
     let p = local.get(i)
     if (!p) {
       const v = new Vector3().fromArray(positions, i * 3).sub(origin)
@@ -63,7 +72,7 @@ export function bedHeight(faces, positions, origin, x, y, z, samples) {
     const face = {a, u, v, det, offset: i}
     for (let j = y0; j <= y1; j++) for (let k = x0; k <= x1; k++) bins[j * stride + k].push(face)
   }
-  return (s, t, hit) => {
+  return (s: number, t: number, hit?: BedHit) => {
     let h = -Infinity
     for (const {a, u, v, det, offset} of bins[cell(t) * stride + cell(s)]) {
       const dx = s - a.x,
@@ -75,7 +84,7 @@ export function bedHeight(faces, positions, origin, x, y, z, samples) {
       if (z <= h) continue
       h = z
       if (hit) {
-        hit.i = 3 * faces[offset]
+        hit.i = 3 * faces![offset]
         hit.j = 3 * faces[offset + 1]
         hit.k = 3 * faces[offset + 2]
       }
@@ -89,15 +98,20 @@ export function bedHeight(faces, positions, origin, x, y, z, samples) {
 // can pull away from the rigid nail by a fraction of a millimetre. Only
 // tuck the soft rim inward on that side, never lift it above the enamel.
 // Coordinates are metres. Clamp the correction on edge-on triangles.
-export function fitLivingFold(height, rows, count, position) {
+export function fitLivingFold(
+  height: BedHeight | null | undefined,
+  rows: number[],
+  count: number,
+  position: BufferAttribute,
+): ((p: ArrayLike<number>, m: ArrayLike<number>) => void) | undefined {
   if (!height || !rows.length) return
-  const anchors = [],
+  const anchors: FoldAnchor[] = [],
     source = position.array.slice()
   for (let j = 0; j < count; j++) {
     const index = 3 * (rows[3] + j),
       x = source[index],
       y = source[index + 1]
-    const a = {x, y, column: j, last: 0}
+    const a = {x, y, column: j, last: 0} as FoldAnchor
     a.z = height(x, y, a)
     if (Number.isFinite(a.z)) anchors.push(a)
   }
@@ -105,7 +119,7 @@ export function fitLivingFold(height, rows, count, position) {
     v = new Vector3(),
     normal = new Vector3(),
     offset = new Vector3()
-  return (p, m) => {
+  return (p: ArrayLike<number>, m: ArrayLike<number>) => {
     let dirty = false
     for (const a of anchors) {
       const {x, y, z, i, j, k} = a
@@ -131,7 +145,7 @@ export function fitLivingFold(height, rows, count, position) {
   }
 }
 
-function smoothRing(values, passes) {
+function smoothRing(values: number[], passes: number) {
   const n = values.length
   for (let j = 0; j < passes; j++) {
     const ring = values
@@ -144,9 +158,13 @@ function smoothRing(values, passes) {
 // narrow toes. Draw unsupported shoulders inward by at most 0.8 mm,
 // then fit height in both directions. The authored free edge is added
 // afterwards, so extending the nail never pulls it down into the toe.
-export function fitBedRim(profile, point, height) {
+export function fitBedRim(
+  profile: number[][],
+  point: (i: number, scale: number) => RimPoint,
+  height: BedHeight | null | undefined,
+): {scale: number; lift: number}[] | undefined {
   if (!height) return
-  const gap = ({x, y, h, free}) => h - height(x, y) - (0.00017 + 0.00026 * free)
+  const gap = ({x, y, h, free}: RimPoint) => h - height(x, y) - (0.00017 + 0.00026 * free)
   const scale = smoothRing(
     profile.map((_, i) => {
       const p = point(i, 1)
@@ -175,7 +193,12 @@ export function fitBedRim(profile, point, height) {
 // A peak in the original bed can fall strictly inside a new triangle.
 // Test both meshes' samples and lift the plate as one piece so a corner
 // of the old skin cannot show as a dark speck through the enamel.
-export function clearBed(vertices, faces, height, samples) {
+export function clearBed(
+  vertices: ArrayLike<number>,
+  faces: ArrayLike<number>,
+  height: BedHeight | null | undefined,
+  samples: Iterable<{x: number; y: number; z: number}>,
+): number {
   if (!height) return 0
   const top = bedHeight(
     faces,
@@ -187,7 +210,7 @@ export function clearBed(vertices, faces, height, samples) {
   )
   let clearance = Infinity
   for (const {x, y, z} of samples) {
-    const h = top(x, y)
+    const h = top!(x, y)
     if (Number.isFinite(h)) clearance = Math.min(clearance, h - z)
   }
   for (let i = 0; i < vertices.length; i += 3) {

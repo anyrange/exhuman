@@ -63,7 +63,7 @@ export interface RestShape {
   /** One value per archive contour (`epic/tapes.ts` `readMeasures`). */
   values: number[]
   stature: number
-  head?: HeadFrame
+  head?: HeadFrame | null
   headProjection?: Mat4Elements
   attachmentTransform?: Mat4Elements
   surveyCorrection?: unknown
@@ -104,13 +104,13 @@ export interface FrameCore {
 
 /** A frame of the epic (MetaHuman) engine: `epic/index.ts` `evaluate`. */
 export interface EpicFrame extends FrameCore, PoseResult, FrameOverlays {
-  seated: boolean
-  digits: EditorState['digits'] | undefined
-  head: HeadFrame | undefined
+  seated?: boolean
+  digits: EditorState['digits'] | null | undefined
+  head: HeadFrame | null | undefined
   rest: RestShape
-  shinDefinition: number
-  creatorValues: number[]
-  creatorSamples: TapeSamples | undefined
+  shinDefinition?: number
+  creatorValues?: number[]
+  creatorSamples?: TapeSamples | undefined
   values: number[]
   samples: TapeSamples | undefined
   raw: RawCoefficients

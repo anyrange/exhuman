@@ -1,14 +1,15 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {Vector2, Vector3} from 'three'
 import {smooth} from '../math/mesh.ts'
+import type {BufferAttribute, InterleavedBufferAttribute, Material, WebGLProgramParametersWithUniforms} from 'three'
+import type {NailContactOptions} from '../types/B09.ts'
 
 // The welded visibility attribute belongs to a single figure, even when
 // its draw mesh is expanded at UV seams. Share one response per foot
 // with that figure's skin shader, leaving the packed shadow channels intact.
-const responses = new WeakMap()
-export function nailTransmission(visibility) {
+const responses = new WeakMap<BufferAttribute | InterleavedBufferAttribute, Vector2>()
+export function nailTransmission(visibility: BufferAttribute | InterleavedBufferAttribute): Vector2 {
   if (!responses.has(visibility)) responses.set(visibility, new Vector2())
-  return responses.get(visibility)
+  return responses.get(visibility)!
 }
 
 // Short-range attenuation on the toe itself. The plate and its pad
@@ -27,13 +28,13 @@ export function nailContact({
   visibility,
   definition = 0,
   span = 0,
-}) {
+}: NailContactOptions): (amount: number) => void {
   let last = 0,
-    field
+    field: {i: number; shade: number}[] | undefined
   function sample() {
-    const result = [],
+    const result: {i: number; shade: number}[] = [],
       p = new Vector3()
-    const rim = []
+    const rim: {k: number; weight: number}[] = []
     for (let j = 0; j < profile.length; j++) {
       const [u, t] = profile[j]
       const base = 1 - smooth(0.04, 0.55, t)
@@ -47,7 +48,7 @@ export function nailContact({
     // A soft penumbra around the sides of a seated nail. Distances
     // include height so an extended plate cannot paint the pad below.
     const spread = 0.00177 - definition * (0.00055 - 0.0001 * span)
-    function probe(i) {
+    function probe(i: number) {
       p.fromArray(rest, 3 * i).sub(origin)
       const u = p.dot(x),
         v = p.dot(y),
@@ -68,7 +69,7 @@ export function nailContact({
     map.pad.forEach(probe)
     return result
   }
-  return amount => {
+  return (amount: number) => {
     if (last === amount || visibility?.itemSize !== 4) return
     field ??= sample()
     for (const {i, shade} of field) visibility.setW(i, Math.min(1, shade * amount))
@@ -80,8 +81,8 @@ export function nailContact({
 
 // Apply visibility to the reflected light including clearcoat. Darkening
 // the bed pigment alone leaves a bright outline on shaded side walls.
-export function shadeNail(material) {
-  material.onBeforeCompile = shader => {
+export function shadeNail(material: Material): void {
+  material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     shader.vertexShader =
       'attribute vec3 nailContact; varying vec3 vNailContact;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvNailContact=nailContact;')

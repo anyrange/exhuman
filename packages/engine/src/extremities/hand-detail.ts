@@ -1,79 +1,103 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {clamp, smooth, normals} from '../math/mesh.ts'
 import {handChart} from './hand-landmarks.ts'
 import {localNormals} from './local-normals.ts'
+import type {
+  DetailDefaults,
+  DetailField,
+  DetailRow,
+  DetailSides,
+  DetailValues,
+  DigitValues,
+  HandDetailOptions,
+  HandDriver,
+  HandEntry,
+  HandFold,
+  LocalShade,
+  NailedBody,
+} from '../types/B09.ts'
+import type {BufferGeometry} from 'three'
+import type {Side} from '../types/state.ts'
 
 // Reuse the same triangle patch through parameter drags and pose changes.
-const patches = new WeakMap()
+const patches = new WeakMap<NailedBody, Record<string, LocalShade>>()
 
 // No handDetail entry means the original skin, including on older projects.
 // Surface parameters are local to one hand and have no effect on the light rig.
-export const handFields = [
-  ['tendon', 'Extensor tendons', 44, 0, 150],
-  ['tendonFlex', 'Tendon response', 45],
-  ['knuckle', 'Knuckle contours', 35, 0, 150],
-  ['cushion', 'Soft tissue depth', 32],
-  ['ridge', 'Finger joint relief', 0, 0, 150],
-  ['distalRidge', 'End joint relief', 0, -50, 150],
-  ['tendonLight', 'Tendon lightness', 22],
-  ['knuckleSheen', 'Knuckle sheen', 32, 0, 150],
-  ['knuckleLight', 'Knuckle lightness', 0, -100],
-  ['knuckleContrast', 'Knuckle contrast', 20],
-  ['blanch', 'Pale knuckle crests', 28, 0, 150],
-  ['veinColor', 'Vein color', 38, 0, 150],
-  ['veinRelief', 'Vein relief', 12, 0, 150],
-  ['veinWidth', 'Vein width', 100, 40, 160],
-  ['veinPattern', 'Vein layout', 50],
-  ['veinSweep', 'Vein sweep', 0, -100],
-  ['lightness', 'Hand lightness', 0, -100],
-  ['saturation', 'Hand saturation', 0, -100],
-  ['cool', 'Cool undertone', 0, -100],
-  ['pigment', 'Pigment variation', 35, 0, 150],
-  ['backWarmth', 'Back of hand warmth', 0, -100, 150],
-  ['mcpWarmth', 'Base knuckles', 42, -100, 150],
-  ['pipWarmth', 'Middle joints', 53, -100, 150],
-  ['dipWarmth', 'End joints', 40, -100, 150],
-  ['tipWarmth', 'Fingertips', 28, -100, 150],
-  ['thumbWarmth', 'Thumb pad warmth', 12, -100, 150],
-  ['thumbLight', 'Thumb lightness', 0, -100],
-  ['thumbContrast', 'Thumb pad contrast', 0, 0, 125],
-  ['webFlush', 'Thumb web flush', 30],
-  ['webScatter', 'Finger web translucency', 25, 0, 125],
-  ['cuticleWarmth', 'Nail folds', 24, -100, 150],
-  ['wrinkles', 'Joint creases', 18],
-  ['roughness', 'Surface roughness', 0, -100],
-].map(([id, label, value, min = 0, max = 100]) => ({id, label, value, min, max, unit: '%', step: 1}))
+export const handFields: DetailField[] = (
+  [
+    ['tendon', 'Extensor tendons', 44, 0, 150],
+    ['tendonFlex', 'Tendon response', 45],
+    ['knuckle', 'Knuckle contours', 35, 0, 150],
+    ['cushion', 'Soft tissue depth', 32],
+    ['ridge', 'Finger joint relief', 0, 0, 150],
+    ['distalRidge', 'End joint relief', 0, -50, 150],
+    ['tendonLight', 'Tendon lightness', 22],
+    ['knuckleSheen', 'Knuckle sheen', 32, 0, 150],
+    ['knuckleLight', 'Knuckle lightness', 0, -100],
+    ['knuckleContrast', 'Knuckle contrast', 20],
+    ['blanch', 'Pale knuckle crests', 28, 0, 150],
+    ['veinColor', 'Vein color', 38, 0, 150],
+    ['veinRelief', 'Vein relief', 12, 0, 150],
+    ['veinWidth', 'Vein width', 100, 40, 160],
+    ['veinPattern', 'Vein layout', 50],
+    ['veinSweep', 'Vein sweep', 0, -100],
+    ['lightness', 'Hand lightness', 0, -100],
+    ['saturation', 'Hand saturation', 0, -100],
+    ['cool', 'Cool undertone', 0, -100],
+    ['pigment', 'Pigment variation', 35, 0, 150],
+    ['backWarmth', 'Back of hand warmth', 0, -100, 150],
+    ['mcpWarmth', 'Base knuckles', 42, -100, 150],
+    ['pipWarmth', 'Middle joints', 53, -100, 150],
+    ['dipWarmth', 'End joints', 40, -100, 150],
+    ['tipWarmth', 'Fingertips', 28, -100, 150],
+    ['thumbWarmth', 'Thumb pad warmth', 12, -100, 150],
+    ['thumbLight', 'Thumb lightness', 0, -100],
+    ['thumbContrast', 'Thumb pad contrast', 0, 0, 125],
+    ['webFlush', 'Thumb web flush', 30],
+    ['webScatter', 'Finger web translucency', 25, 0, 125],
+    ['cuticleWarmth', 'Nail folds', 24, -100, 150],
+    ['wrinkles', 'Joint creases', 18],
+    ['roughness', 'Surface roughness', 0, -100],
+  ] as DetailRow[]
+).map(([id, label, value, min = 0, max = 100]) => ({id, label, value, min, max, unit: '%', step: 1}))
 const source = Object.fromEntries(handFields.map(c => [c.id, c.value]))
-export const sourceHandDetail = {left: {...source}, right: {...source, veinPattern: 36}}
-export function checkedHandDetail(input) {
-  const sides = {}
-  for (const side of ['left', 'right']) {
-    const d = input?.[side]
+export const sourceHandDetail: DetailDefaults = {left: {...source}, right: {...source, veinPattern: 36}}
+export function checkedHandDetail(input: unknown): DetailSides {
+  const sides: DetailSides = {}
+  for (const side of ['left', 'right'] as const) {
+    const d = (input as Record<string, unknown> | null | undefined)?.[side] as Record<string, unknown> | undefined
     if (!d || typeof d !== 'object' || Array.isArray(d)) continue
     sides[side] = Object.fromEntries(
       handFields.map(({id, min, max}) => [
         id,
-        Number.isFinite(d[id]) ? clamp(d[id], min, max) : sourceHandDetail[side][id],
+        Number.isFinite(d[id]) ? clamp(d[id] as number, min, max) : sourceHandDetail[side][id],
       ]),
     )
   }
   return sides
 }
 
-function length(positions, i, j) {
+function length(positions: ArrayLike<number>, i: number, j: number) {
   const x = positions[i] - positions[j],
     y = positions[i + 1] - positions[j + 1],
     z = positions[i + 2] - positions[j + 2]
   return Math.sqrt(x * x + y * y + z * z)
 }
 
-function bindHand(body, side, d, rest, attrs, raised) {
+function bindHand(
+  body: NailedBody,
+  side: string,
+  d: DetailValues,
+  rest: ArrayLike<number>,
+  attrs: BufferGeometry['attributes'],
+  raised: boolean,
+) {
   const {samples, web} = handChart(body, side)
   const {footField: field, footRelief: relief, footVein: vein, footStyle: style} = attrs
   const cover = 1 - 0.007 * d.cushion
-  const entries = [],
-    folds = []
-  const drivers = new Map()
+  const entries: HandEntry[] = [],
+    folds: HandFold[] = []
+  const drivers = new Map<number, HandDriver>()
   for (const p of samples) {
     const {k, i, mask, mcp, contour, owner, tendon, nail, dorsal, fold} = p
     const skin = mask * (1 - nail)
@@ -148,33 +172,33 @@ function bindHand(body, side, d, rest, attrs, raised) {
       m,
     )
     const wall = skin * (p.wall ?? 0)
-    if (wall && d.webFlush) folds.push({m, light, warmth, wall, rim: skin * p.rim})
+    if (wall && d.webFlush) folds.push({m, light, warmth, wall, rim: skin * p.rim!})
     if (skin * crest === 0) continue
     const entry = {k, m, light, wall, shift: skin * crest, tendon: skin * tendon * cover * d.tendon * 0.012, owner}
     entries.push(entry)
     if (owner && tendon > 0.12 && d.tendonFlex) {
       if (!drivers.has(owner)) drivers.set(owner, {a: p, b: p, drive: 0})
-      const ray = drivers.get(owner)
+      const ray = drivers.get(owner)!
       if (ray.a.y > p.y) ray.a = p
       if (ray.b.y < p.y) ray.b = p
     }
   }
   // Compare an intact dorsal span before adding relief. A shorter projected
   // length due to the camera alone must never tighten a tendon.
-  let span
-  function rebind(positions) {
+  let span!: number
+  function rebind(positions: ArrayLike<number>) {
     for (const ray of drivers.values()) {
       ray.rest = length(positions, ray.a.k, ray.b.k)
       ray.drive = 0
     }
-    span = folds.length ? length(positions, web.thumb.k, web.index.k) : 0
+    span = folds.length ? length(positions, web!.thumb.k!, web!.index.k!) : 0
   }
   rebind(rest)
   for (const entry of entries) entry.driver = drivers.get(entry.owner)
   let previous = 0
-  function flush(positions) {
+  function flush(positions: ArrayLike<number>) {
     if (!(span > 0.001)) return false
-    const width = length(positions, web.thumb.k, web.index.k)
+    const width = length(positions, web!.thumb.k!, web!.index.k!)
     const gain = 0.01 * d.webFlush * smooth(1.08, 0.75, width / span)
     if (gain === previous) return false
     previous = gain
@@ -186,11 +210,11 @@ function bindHand(body, side, d, rest, attrs, raised) {
     }
     return true
   }
-  function update(positions, normal) {
+  function update(positions: Float32Array, normal: ArrayLike<number>) {
     const colorChanged = flush(positions)
     for (const ray of drivers.values()) {
-      if (ray.rest < 0.01) continue
-      const strain = length(positions, ray.a.k, ray.b.k) / ray.rest - 1
+      if (ray.rest! < 0.01) continue
+      const strain = length(positions, ray.a.k, ray.b.k) / ray.rest! - 1
       ray.drive = 0.01 * d.tendonFlex * (smooth(0.001, 0.06, strain) * 0.48 - smooth(-0.001, -0.08, strain) * 0.38)
     }
     for (const entry of entries) {
@@ -208,25 +232,31 @@ function bindHand(body, side, d, rest, attrs, raised) {
   return {side, samples, entries, update, rebind}
 }
 
-export function raisedFingernails(digits, side) {
+export function raisedFingernails(digits: DigitValues | null | undefined, side: Side): boolean {
   return !!(digits?.[side]?.fingerPlates ?? digits?.fingerPlates)
 }
 
-export function createHandDetail({body, mesh, rest = body.anchor, settings = sourceHandDetail, digits}) {
+export function createHandDetail({
+  body,
+  mesh,
+  rest = body.anchor,
+  settings = sourceHandDetail,
+  digits,
+}: HandDetailOptions) {
   const attrs = mesh.geometry.attributes
   const fields = [attrs.footField, attrs.footVein, attrs.footStyle, attrs.footRelief]
   const hands = Object.entries(checkedHandDetail(settings)).map(([side, d]) =>
-    bindHand(body, side, d, rest, attrs, raisedFingernails(digits, side)),
+    bindHand(body, side, d, rest, attrs, raisedFingernails(digits, side as Side)),
   )
   const displaced = hands.some(h => h.entries.length)
-  let scratch, patch
+  let scratch: Float32Array | undefined, patch: LocalShade | undefined
   for (const f of fields) f.needsUpdate = true
   return {
     displaced,
     rebind(positions = body.anchor) {
       for (const hand of hands) hand.rebind(positions)
     },
-    shade(positions, source, out) {
+    shade(positions: ArrayLike<number>, source: Float32Array, out: Float32Array) {
       if (!patch) {
         const cache = patches.get(body) ?? {}
         patches.set(body, cache)
@@ -240,11 +270,11 @@ export function createHandDetail({body, mesh, rest = body.anchor, settings = sou
       }
       patch(positions, source, out)
     },
-    update({positions, normal}) {
+    update({positions, normal}: {positions: Float32Array; normal?: Float32Array | null}) {
       const n =
         normal ?? (displaced && normals(positions, body.triangles, (scratch ??= new Float32Array(positions.length))))
       let changed = false
-      for (const hand of hands) if (hand.update(positions, n)) changed = true
+      for (const hand of hands) if (hand.update(positions, n as Float32Array)) changed = true
       if (changed) attrs.footField.needsUpdate = true
       if (changed || displaced) attrs.footRelief.needsUpdate = true
     },

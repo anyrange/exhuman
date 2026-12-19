@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {setSlot, slotUniforms} from '../studio/material-slots.ts'
 import {eyeLook} from './eye-settings.ts'
 import {creatorEyesOn} from './creator-eyes.ts'
@@ -7,6 +6,8 @@ import {defaults} from './complexion.ts'
 import {diameter, irisCentre, irisEditor} from './iris.ts'
 import {lashTop, lashBottom} from './pigment.ts'
 import {lerp, sat} from './surface.ts'
+import type {NumericArray} from '../types/geometry.ts'
+import type {CorneaUniforms, IrisLook, PortraitHead, PortraitSource} from '../types/B08.ts'
 
 // Opposite-side partners of the welded lash lines, in nasal to temporal
 // order. Look direction rotates the globe independently of these samples.
@@ -38,7 +39,7 @@ const rim = [
     7577, 21725,
   ],
 ]
-function sample(a, row, x, out) {
+function sample(a: NumericArray, row: number[], x: number, out?: T.Vector3): number {
   let k = 1
   while (k < row.length - 1 && Math.abs(a[3 * row[k]]) < x) k++
   const i = 3 * row[k - 1],
@@ -51,7 +52,7 @@ function sample(a, row, x, out) {
 
 // Card roots can sit above or below the edited lid by over a millimetre.
 // Follow the actual rim, preserving the card's local curl and direction.
-export function lashRoot(a, top, root) {
+export function lashRoot(a: NumericArray, top: boolean | number, root: T.Vector3): void {
   const row = lids[root.x < 0 ? 0 : 1][top ? 0 : 1]
   sample(a, row, Math.abs(root.x), root)
   root.y += top ? 0.00008 : -0.00009
@@ -60,8 +61,8 @@ export function lashRoot(a, top, root) {
 
 // The articulated meshes carry positions in head space. Recover the eye
 // frame from diametrically opposite rest vertices, even after a gaze edit.
-function orientation(rest) {
-  const poles = []
+function orientation(rest: Float32Array): (p: NumericArray, out: T.Matrix3) => T.Matrix3 {
+  const poles: number[] = []
   for (const axis of [0, 1])
     for (const sign of [-1, 1]) {
       let best = 0
@@ -72,7 +73,7 @@ function orientation(rest) {
     x = v.clone(),
     y = v.clone(),
     z = v.clone()
-  function frame(p, out) {
+  function frame(p: NumericArray, out: T.Matrix3): T.Matrix3 {
     x.fromArray(p, poles[1]).sub(v.fromArray(p, poles[0])).normalize()
     y.fromArray(p, poles[3]).sub(v.fromArray(p, poles[2]))
     z.crossVectors(x, y).normalize()
@@ -83,7 +84,14 @@ function orientation(rest) {
   return (p, out) => frame(p, out).multiply(inv)
 }
 
-export function cornea(data, side, origin) {
+export function cornea(
+  data: PortraitSource,
+  side: number,
+  origin: T.Vector3,
+): {
+  material: T.MeshStandardMaterial
+  update(options: IrisLook & Record<string, unknown>, head: PortraitHead | undefined, pupil?: number): void
+} {
   const pigment = irisEditor(side)
   const material = new T.MeshStandardMaterial({map: pigment.map, roughness: 0.23})
   material.name = 'Cornea and iris'
@@ -91,7 +99,7 @@ export function cornea(data, side, origin) {
     lower = rim[side < 0 ? 0 : 1]
   const key = side < 0 ? 'eyeRight' : 'eyeLeft'
   const keySlot = side === 1 ? 'EyeLeft' : 'EyeRight'
-  const uniforms = {
+  const uniforms: CorneaUniforms = {
     ...slotUniforms('EyeShell', 'LacrimalFluid', keySlot),
     eyeAxis: {value: new T.Matrix3()},
     eyeOffset: {value: origin.clone()},
@@ -105,8 +113,8 @@ export function cornea(data, side, origin) {
     eyeDepth: {value: 1},
     eyePulse: {value: 0},
   }
-  uniforms.tintGlobe = uniforms['tint' + keySlot]
-  uniforms.finishGlobe = uniforms['finish' + keySlot]
+  uniforms.tintGlobe = uniforms['tint' + keySlot] as CorneaUniforms['tintGlobe']
+  uniforms.finishGlobe = uniforms['finish' + keySlot] as CorneaUniforms['finishGlobe']
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = vertexHeader + shader.vertexShader.replace('#include <begin_vertex>', vertex)
@@ -119,8 +127,12 @@ export function cornea(data, side, origin) {
   }
   material.customProgramCacheKey = () => 'forma-eye-2'
   material.addEventListener('dispose', () => pigment.normal?.dispose())
-  let last, orient
-  function update(options, head, pupil = 0) {
+  let last: ArrayLike<number> | undefined, orient: ReturnType<typeof orientation> | undefined
+  function update(
+    options: IrisLook & Record<string, unknown>,
+    head: PortraitHead | undefined,
+    pupil: number = 0,
+  ): void {
     options = eyeLook(options, side === 1 ? 'left' : 'right')
     for (const key of [keySlot, 'EyeShell', 'LacrimalFluid']) setSlot(uniforms, key, options)
     uniforms.eyePulse.value = pupil
@@ -133,7 +145,7 @@ export function cornea(data, side, origin) {
     if (a === last) return
     last = a
     if (head) {
-      orient ??= orientation(head.layout[key + 'Base'])
+      orient ??= orientation(head.layout[(key + 'Base') as `${typeof key}Base`])
       orient(head[key], uniforms.eyeAxis.value)
       uniforms.eyeOffset.value.set(0, 0, 0)
     } else {
@@ -141,7 +153,7 @@ export function cornea(data, side, origin) {
       uniforms.eyeOffset.value.copy(origin)
     }
     const start = Math.abs(a[upper[0] * 3]),
-      end = Math.abs(a[lower.at(-1) * 3])
+      end = Math.abs(a[lower.at(-1)! * 3])
     uniforms.eyeSpan.value.set(start * 1000, Math.max(1, (end - start) * 1000))
     const line = uniforms.eyeLids.value
     for (let i = 0; i <= 32; i++) {

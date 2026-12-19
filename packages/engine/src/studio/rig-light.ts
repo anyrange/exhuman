@@ -1,18 +1,19 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import * as T from 'three'
 import {closeLight, lightSetting, tintKey, tintLamp, tintAmbient} from './close-light.ts'
 import {softboxRadius} from './softbox.ts'
+import type {LightMood, LightMoodId, LightSetting} from '../types/stage.ts'
+import type {LightLook} from '../types/B11.ts'
 const keyOffset = new T.Vector3(-2.45, 3.2, 3.25)
 const rimOffset = new T.Vector3(2.2, 1.4, -3.3)
-const elevation = v => T.MathUtils.radToDeg(Math.atan2(v.y, Math.hypot(v.x, v.z)))
+const elevation = (v: T.Vector3) => T.MathUtils.radToDeg(Math.atan2(v.y, Math.hypot(v.x, v.z)))
 export const defaultKeyElevation = elevation(keyOffset)
 export const defaultRimElevation = elevation(rimOffset)
 // Rotate a lamp about its target. Keeping the radius fixed preserves
 // shadow clipping distances when switching from studio to frontal light.
-function lightVector(out, offset, rotation, height) {
+function lightVector(out: T.Vector3, offset: T.Vector3, rotation: number, height: number | undefined): T.Vector3 {
   out.copy(offset)
   if (Number.isFinite(height)) {
-    const angle = T.MathUtils.degToRad(height)
+    const angle = T.MathUtils.degToRad(height!)
     const radius = offset.length()
     out.y = 0
     out.setLength(radius * Math.cos(angle))
@@ -20,12 +21,17 @@ function lightVector(out, offset, rotation, height) {
   }
   return out.applyAxisAngle(T.Object3D.DEFAULT_UP, ((rotation || 0) * Math.PI) / 180)
 }
-export function keyVector(out, settings = {}, mood = settings.light) {
-  const height = settings.keyElevation ?? moods[mood]?.elevation
-  const rotation = (settings.lightAngle || 0) + (moods[mood]?.turn || 0)
-  return lightVector(out, keyOffset, rotation, Number.isFinite(height) ? T.MathUtils.clamp(height, -30, 80) : undefined)
+export function keyVector(out: T.Vector3, settings: LightLook = {}, mood: unknown = settings.light): T.Vector3 {
+  const height = settings.keyElevation ?? moods[mood as LightMoodId]?.elevation
+  const rotation = (settings.lightAngle || 0) + (moods[mood as LightMoodId]?.turn || 0)
+  return lightVector(
+    out,
+    keyOffset,
+    rotation,
+    Number.isFinite(height) ? T.MathUtils.clamp(height!, -30, 80) : undefined,
+  )
 }
-export const moods = {
+export const moods: Record<LightMoodId, LightMood> = {
   nocturne: {
     name: 'Nocturne',
     bg: 'radial-gradient(ellipse at 48% 41%, #384252 0%, #262d39 38%, #171b24 76%, #13151e 100%)',
@@ -85,12 +91,14 @@ export const moods = {
 // the shader so ordinary projects retain the original light count.
 export const localLights = [-1, 1].map((sign, i) => {
   const id = 'point' + (i + 1)
-  const controls = [
-    ['Power', 'Intensity', 0, 20, 0, 'cd', 0.01],
-    ['X', 'Horizontal', -300, 300, sign * 80, 'cm', 0.1],
-    ['Y', 'Height', -100, 350, 135, 'cm', 0.1],
-    ['Z', 'Depth', -300, 300, 60, 'cm', 0.1],
-  ].map(([suffix, label, min, max, initial, unit, step]) => ({
+  const controls = (
+    [
+      ['Power', 'Intensity', 0, 20, 0, 'cd', 0.01],
+      ['X', 'Horizontal', -300, 300, sign * 80, 'cm', 0.1],
+      ['Y', 'Height', -100, 350, 135, 'cm', 0.1],
+      ['Z', 'Depth', -300, 300, 60, 'cm', 0.1],
+    ] as [string, string, number, number, number, string, number][]
+  ).map(([suffix, label, min, max, initial, unit, step]) => ({
     id: id + suffix,
     label,
     min,
@@ -101,9 +109,14 @@ export const localLights = [-1, 1].map((sign, i) => {
   }))
   return {id, label: 'Point light ' + (i + 1), color: id + 'Color', controls}
 })
-function updatePoint(light, fields, settings, exposure) {
-  const value = ({id, min, max, default: fallback}) =>
-    Number.isFinite(settings[id]) ? T.MathUtils.clamp(settings[id], min, max) : fallback
+function updatePoint(
+  light: T.PointLight,
+  fields: (typeof localLights)[number],
+  settings: LightLook,
+  exposure: number,
+): void {
+  const value = ({id, min, max, default: fallback}: (typeof fields.controls)[number]) =>
+    Number.isFinite(settings[id]) ? T.MathUtils.clamp(settings[id] as number, min, max) : fallback
   const [power, x, y, z] = fields.controls.map(value)
   const tint = settings[fields.color]
   light.intensity = exposure * power
@@ -112,10 +125,10 @@ function updatePoint(light, fields, settings, exposure) {
   light.color.set(typeof tint === 'string' && /^#[0-9a-f]{6}$/i.test(tint) ? tint : '#ffffff')
 }
 
-export function makeLight(scene) {
+export function makeLight(scene: T.Scene) {
   const hemi = new T.HemisphereLight()
   scene.add(hemi)
-  function light(x, y, z) {
+  function light(x: number, y: number, z: number): T.DirectionalLight {
     const l = new T.DirectionalLight()
     l.position.set(x, y, z)
     l.target.position.set(0, 1, 0)
@@ -140,28 +153,32 @@ export function makeLight(scene) {
     return lamp
   })
   const defaults = [key, fill, edge, back].map(l => l.position.clone())
-  function setMood(name = 'nocturne', settings = {}) {
-    const m = moods[name] || moods.nocturne
+  function setMood(name = 'nocturne', settings: LightLook = {}): LightMood {
+    const m = moods[name as LightMoodId] || moods.nocturne
     const exposure = 2 ** (settings.exposure || 0)
     const independent = settings.rimIndependent === true
     const rim = independent ? lightSetting(settings, 'rimPower', 100) : settings.edgePower
     const gain = [settings.keyPower, settings.fillPower, rim, settings.edgePower]
-    const ambient = Number.isFinite(settings.ambientPower) ? T.MathUtils.clamp(settings.ambientPower, 0, 200) * 0.01 : 1
+    const ambient = Number.isFinite(settings.ambientPower)
+      ? T.MathUtils.clamp(settings.ambientPower!, 0, 200) * 0.01
+      : 1
     // Change occluded key light independently of the fill and ambient terms.
     key.shadow.intensity = Number.isFinite(settings.keyShadow)
-      ? T.MathUtils.clamp(settings.keyShadow, 0, 100) * 0.01
+      ? T.MathUtils.clamp(settings.keyShadow!, 0, 100) * 0.01
       : 0.76
     hemi.color.set(m.hemi[0])
     hemi.groundColor.set(m.hemi[1])
     hemi.intensity = m.hemi[2] * exposure * ambient
     key.shadow.radius = name === 'softbox' ? softboxRadius(key.shadow) : 1
     tintAmbient(hemi, settings)
-    for (const [i, [l, v]] of [
-      [key, m.key],
-      [fill, m.fill],
-      [edge, m.edge],
-      [back, m.back],
-    ].entries()) {
+    for (const [i, [l, v]] of (
+      [
+        [key, m.key],
+        [fill, m.fill],
+        [edge, m.edge],
+        [back, m.back],
+      ] as [T.DirectionalLight, LightSetting][]
+    ).entries()) {
       l.color.set(v[0])
       l.intensity = v[1] * (gain[i] ?? 100) * 0.01 * exposure
       if (l === key) {

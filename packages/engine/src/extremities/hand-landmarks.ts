@@ -1,17 +1,31 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {Vector3, Quaternion} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
 import {fingers} from './controls.ts'
+import type {
+  BackProfile,
+  ChartPoint,
+  FingerProfile,
+  FirstWeb,
+  HandChart,
+  HandFrame,
+  HandRay,
+  HandSample,
+  NailedBody,
+  WebProbe,
+} from '../types/B09.ts'
 
 // The two charts are built once from each installed rig. All distances
 // below are millimetres on its rest surface, independent of the camera.
-const charts = new WeakMap()
-const bell = x => Math.exp(-x * x)
-const dot = (a, b, n) => (a.x - b.x) * n.x + (a.y - b.y) * n.y + (a.z - b.z) * n.z
-export function handFrame(body, side) {
+const charts = new WeakMap<NailedBody, Record<string, HandChart>>()
+const bell = (x: number) => Math.exp(-x * x)
+const dot = (a: Vector3, b: Vector3, n: Vector3) => (a.x - b.x) * n.x + (a.y - b.y) * n.y + (a.z - b.z) * n.z
+export function handFrame(
+  body: Pick<NailedBody, 'jointNames' | 'jointBase' | 'jointRotation'>,
+  side: string,
+): HandFrame {
   const sign = side === 'left' ? 1 : -1
-  const id = name => body.jointNames.indexOf(name + (sign > 0 ? '_l' : '_r'))
-  const p = name => new Vector3().fromArray(body.jointBase, 3 * id(name)).multiplyScalar(10)
+  const id = (name: string) => body.jointNames.indexOf(name + (sign > 0 ? '_l' : '_r'))
+  const p = (name: string) => new Vector3().fromArray(body.jointBase, 3 * id(name)).multiplyScalar(10)
   const wrist = p('hand'),
     index = p('index_01'),
     little = p('pinky_01')
@@ -23,11 +37,11 @@ export function handFrame(body, side) {
   const xScale = 60 / dot(little, index, across),
     yScale = 75 / dot(mid, wrist, forward)
   const v = new Vector3()
-  const chart = point => {
+  const chart = (point: Vector3): ChartPoint => {
     v.subVectors(point, wrist)
     return [xScale * v.dot(across), yScale * v.dot(forward), v.dot(up)]
   }
-  const ray = fingers.map((name, i) => {
+  const ray = fingers.map((name, i): HandRay => {
     const thumb = i === 0
     const joints = [1, 2, 3].map(k => p(name + '_0' + k))
     const [base, middle, tip] = joints
@@ -48,7 +62,7 @@ export function handFrame(body, side) {
 
 // Extensor routes fan out from the wrist to the individual joint centers.
 // Use independent emergence lengths to avoid a repeated comb of ridges.
-function backProfile(x, y, z, rays) {
+function backProfile(x: number, y: number, z: number, rays: HandRay[]): BackProfile {
   const dorsal = smooth(-1.5, 10, z + 0.003 * x * x) * smooth(49, 30, Math.abs(x))
   let tendon = 0,
     contour = 0,
@@ -150,24 +164,24 @@ function backProfile(x, y, z, rays) {
 
 // Two sides of the first web. Measure the aperture farther out, between
 // the thumb shaft and the flank of the index, to avoid the shared seam.
-function firstWeb(chart, rays) {
+function firstWeb(chart: HandFrame['chart'], rays: HandRay[]): FirstWeb | null {
   const [tx, ty, tz] = chart(rays[0].middle),
     [ix, iy, iz] = chart(rays[1].base)
   const dx = ix - tx,
     dy = iy - ty,
     dz = iz - tz
   if (Math.min(dx, dy, dz) < 2) return null
-  const probe = (x, y, z) => ({x, y, z, distance: Infinity})
+  const probe = (x: number, y: number, z: number): WebProbe => ({x, y, z, distance: Infinity})
   const thumb = probe(tx - 0.14 * dx, ty + 0.72 * dy, tz)
   const index = probe(ix - 0.63 * dx, iy + 0.14 * dy, iz - 0.12 * dz)
-  function nearest(probe, p, z) {
+  function nearest(probe: WebProbe, p: HandSample, z: number) {
     const dist = (p.x - probe.x) ** 2 + (p.y - probe.y) ** 2 + (z - probe.z) ** 2
     if (dist < probe.distance) {
       probe.k = p.k
       probe.distance = dist
     }
   }
-  function sample(p, z) {
+  function sample(p: HandSample, z: number) {
     const {x, y} = p,
       f = (y - ty) / dy
     if (x > ix + dx || f < -1.7 || f > 2) return
@@ -186,7 +200,7 @@ function firstWeb(chart, rays) {
   return {thumb, index, sample}
 }
 
-function fingerProfile(p, ray) {
+function fingerProfile(p: Vector3, ray: HandRay): FingerProfile {
   const {base, middle, tip, thumb, tangent, top, lateral, axis, pad} = ray
   const hinge = dot(p, middle, tangent),
     end = dot(p, tip, tangent),
@@ -216,7 +230,7 @@ function fingerProfile(p, ray) {
     ? bell((end + 4.5) / 6.25) * smooth(1, -3.5, end)
     : bell((end + 7.45) / 11.5) * smooth(2, -2.5, end)
   const distal = smooth(-0.5, 4.8, height) * bell(u / 6.5) * slope
-  const profile = {pip, dip, tip: cap, crease, line, ridge, distal}
+  const profile: FingerProfile = {pip, dip, tip: cap, crease, line, ridge, distal}
   if (thumb) {
     // The fleshy side of the thumb wraps farther around the free edge
     // than the flat nail bed. Follow that surface through opposition.
@@ -242,13 +256,13 @@ function fingerProfile(p, ray) {
   return profile
 }
 
-function build(body, side) {
+function build(body: NailedBody, side: string): HandChart {
   const {anchor, offsets, jointIds, weights, triangles} = body
   const tag = side === 'left' ? '_l' : '_r'
   const ids = body.jointNames.map(name => (name.endsWith(tag) ? fingers.indexOf(name.split('_')[0]) : -1))
   const {chart, ray, wrist} = handFrame(body, side)
   const web = firstWeb(chart, ray)
-  const samples = [],
+  const samples: HandSample[] = [],
     point = new Vector3(),
     influence = new Float32Array(5)
   const nails = body.nailMask
@@ -271,7 +285,7 @@ function build(body, side) {
     const finger = influence[owner] > 0.12 ? fingerProfile(point, ray[owner]) : null
     const nail = nails?.[i] ?? 0
     const thumb = owner === 0 && finger ? smooth(0.08, 0.56, influence[0]) : 0
-    const sample = {i, k, x, y, nail, mask, ...back, ...finger, thumb, fold: 0}
+    const sample: HandSample = {i, k, x, y, nail, mask, ...back, ...finger, thumb, fold: 0}
     if (!nail) web?.sample(sample, z)
     samples.push(sample)
     if (!nail) adjacent.set(i, sample)
@@ -289,11 +303,11 @@ function build(body, side) {
   return {samples, web}
 }
 
-export function handChart(body, side) {
+export function handChart(body: NailedBody, side: string): HandChart {
   let cache = charts.get(body)
   if (!cache) charts.set(body, (cache = {}))
   return (cache[side] ??= build(body, side))
 }
-export function handSamples(body, side) {
+export function handSamples(body: NailedBody, side: string): HandSample[] {
   return handChart(body, side).samples
 }

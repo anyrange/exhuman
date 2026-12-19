@@ -1,17 +1,27 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {applyLashSlot, setSlot, slotUniforms} from '../studio/material-slots.ts'
 import {lashColor} from './lash-color.ts'
 import * as T from 'three'
 import {headAsset, lashTypes, dentalDefaults, lashDefaults} from './head-properties.ts'
 import epicTables from '../epic/tables.ts'
-const files = epicTables['portrait/head-textures.json']
+import type {NumericArray} from '../types/geometry.ts'
+import type {
+  DentalSettings,
+  HeadImage,
+  HeadMaterialOptions,
+  HeadPart,
+  HeadTextureTable,
+  LashPigment,
+  PortraitHead,
+  UpdatePositions,
+} from '../types/B08.ts'
+const files = epicTables['portrait/head-textures.json'] as HeadTextureTable
 
 // The same decoded pixel data may be used by two different viewports.
 // Textures and shaders themselves are owned and disposed by the portrait.
-const images = new Map()
-let loading,
+const images = new Map<string, HeadImage>()
+let loading: Promise<void> | undefined,
   ready = false
-async function image(id) {
+async function image(id: string): Promise<HTMLImageElement> {
   const [h, w] = files[id].shape
   const response = await fetch(headAsset(id + '.png'))
   if (!response.ok) throw Error('Missing head texture · ' + id)
@@ -26,7 +36,7 @@ async function image(id) {
   if (img.width !== w || img.height !== h) throw Error('Unexpected texture dimensions · ' + id)
   return img
 }
-export async function prepareHeadMaterials() {
+export async function prepareHeadMaterials(): Promise<void> {
   if (typeof Image === 'undefined') return
   if (!loading)
     loading = (async () => {
@@ -42,7 +52,7 @@ export async function prepareHeadMaterials() {
     })
   return loading
 }
-function texture(id, srgb = false) {
+function texture(id: string, srgb: boolean = false): T.Texture {
   const tex = new T.Texture(images.get(id))
   tex.name = id
   tex.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace
@@ -52,11 +62,11 @@ function texture(id, srgb = false) {
 }
 // LOD0 coverage is a linear single-channel mask. Store it as alpha too,
 // so the same coverage is available to clients loading the GLB.
-function coverage(id) {
-  const img = images.get(id),
+function coverage(id: string): T.CanvasTexture {
+  const img = images.get(id)!,
     {width, height} = img
   const canvas = Object.assign(document.createElement('canvas'), {width, height})
-  const c = canvas.getContext('2d')
+  const c = canvas.getContext('2d')!
   c.drawImage(img, 0, 0)
   const pixels = c.getImageData(0, 0, width, height),
     d = pixels.data
@@ -70,11 +80,11 @@ function coverage(id) {
   t.name = id + ' coverage'
   return t
 }
-export const hasHeadMaps = () => ready
-export function lashTint(settings, color) {
+export const hasHeadMaps = (): boolean => ready
+export function lashTint(settings: LashPigment | null | undefined, color: T.Color): void {
   if (settings) color.fromArray(lashColor(settings))
 }
-export function lashCards(group, head, updatePositions) {
+export function lashCards(group: T.Object3D, head: PortraitHead, updatePositions: UpdatePositions): HeadPart {
   const {faces, vertex, uv} = head.layout.lashAtlas
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.BufferAttribute(new Float32Array(vertex.length * 3), 3).setUsage(T.DynamicDrawUsage))
@@ -93,23 +103,23 @@ export function lashCards(group, head, updatePositions) {
   obj.visible = false
   obj.receiveShadow = true
   group.add(obj)
-  let selected
+  let selected: string | undefined
   return {
-    update(current, opts) {
+    update(current: PortraitHead | undefined, opts?: HeadMaterialOptions): void {
       const id = current?.lashStyle,
         s = opts?.creatorLashes || lashDefaults
-      obj.visible = !!current && !s.bEnableGrooms && id !== 'none' && images.has(id)
+      obj.visible = !!current && !s.bEnableGrooms && id !== 'none' && images.has(id!)
       if (!obj.visible) return
       if (selected !== id) {
         mat.map?.dispose()
-        mat.map = coverage(id)
+        mat.map = coverage(id!)
         mat.needsUpdate = true
         selected = id
       }
       mat.roughness = s.Roughness
       lashTint(s, mat.color)
       applyLashSlot(mat, opts ?? {})
-      updatePositions(g, vertex, current.lashes)
+      updatePositions(g, vertex, current!.lashes)
     },
     dispose() {
       obj.removeFromParent()
@@ -183,8 +193,12 @@ float oralLight(vec3 dir){
   return (1.-smoothstep(.55,1.45,boundary))*smoothstep(.03,.4,l.z);
 }
 `
-const shaders = new WeakMap()
-export function dentalMaterial() {
+const shaders = new WeakMap<T.Material, Record<string, T.IUniform>>()
+export function dentalMaterial(): {
+  mat: T.MeshPhysicalMaterial
+  update(s: DentalSettings | undefined, a: NumericArray, look?: HeadMaterialOptions): void
+  dispose(): void
+} {
   const mat = new T.MeshPhysicalMaterial({
     side: T.DoubleSide,
     roughness: 1,
@@ -251,7 +265,7 @@ export function dentalMaterial() {
   }
   return {
     mat,
-    update(s = dentalDefaults, a, look = {}) {
+    update(s: DentalSettings = dentalDefaults, a: NumericArray, look: HeadMaterialOptions = {}): void {
       setSlot(uniforms, 'Teeth', look)
       const top = 12104 * 3,
         low = 12071 * 3,
@@ -275,8 +289,8 @@ export function dentalMaterial() {
     },
     dispose() {
       shaders.delete(mat)
-      for (const k of ['dentalBase', 'dentalStructure', 'dentalSurface']) uniforms[k].value.dispose()
-      mat.normalMap.dispose()
+      for (const k of ['dentalBase', 'dentalStructure', 'dentalSurface'] as const) uniforms[k].value!.dispose()
+      mat.normalMap!.dispose()
       mat.dispose()
     },
   }
@@ -284,7 +298,11 @@ export function dentalMaterial() {
 
 // Bake the same editable shader, sampled in DNA UV coordinates, once per
 // export. Color and linear roughness are packed into a single GPU readback.
-export function bakeDental(renderer, material, resolution = 2048) {
+export function bakeDental(
+  renderer: T.WebGLRenderer,
+  material: T.MeshPhysicalMaterial,
+  resolution: number = 2048,
+): {mat: T.MeshStandardMaterial; dispose(): void} | undefined {
   const uniforms = shaders.get(material)
   if (!uniforms) return
   const size = Math.min(resolution || 2048, 2048, renderer.capabilities.maxTextureSize)

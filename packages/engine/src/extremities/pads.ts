@@ -1,17 +1,17 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {Quaternion, Vector3} from 'three'
 import {smooth} from '../math/mesh.ts'
+import type {DigitBody, PosedBuffers} from '../types/B09.ts'
 
 // The outer toe lies lower than its neighbour in the fitted bind. During
 // extension the pads can pass through one another before the rays diverge.
 // Resolve this short interval along the posed transverse axis of the foot.
 // Keep the keyed joint rotations unchanged.
-export function createToeContact(data, sign) {
+export function createToeContact(data: DigitBody, sign: number) {
   const {anchor, jointNames, offsets, jointIds, weights} = data
   const joint = jointNames.indexOf('ball' + (sign > 0 ? '_l' : '_r'))
-  const small = [],
-    adjacent = [],
-    target = []
+  const small: number[] = [],
+    adjacent: number[] = [],
+    target: [number, number][] = []
   for (let k = 0; k < anchor.length; k += 3) {
     const x = anchor[k] * sign,
       y = anchor[k + 1],
@@ -29,7 +29,7 @@ export function createToeContact(data, sign) {
   }
   const q = new Quaternion(),
     axis = new Vector3()
-  return function resolve(out, controls) {
+  return function resolve(out: PosedBuffers, controls: Record<string, number>) {
     const pressure = Math.max(controls.littletoeMtp, -controls.littletoeIp, -0.22 * controls.toeCurl)
     if (pressure <= 0) return
     q.fromArray(out.rotations, 4 * joint)

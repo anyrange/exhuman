@@ -1,9 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {glassesPass} from '../clothing/night/glasses-pass.ts'
 import {frameBudget} from './frame-budget.ts'
 import * as T from 'three'
 import {vertexShader, glareShader, compositeShader, resolveShader} from './quality-glsl.ts'
 import {currentQuality, renderDimensions} from './quality.ts'
+import type {Orbit, PipelineStats, QualityLook, QualitySet, StageCamera} from '../types/B11.ts'
 
 const sceneSamples = [
   [0, 0],
@@ -12,7 +12,7 @@ const sceneSamples = [
   [-0.375, -0.125],
   [0.125, -0.375],
 ]
-const shader = (fragmentShader, bindings) => {
+const shader = (fragmentShader: string, bindings: Record<string, unknown>) => {
   const uniforms = Object.fromEntries(Object.entries(bindings).map(([k, value]) => [k, {value}]))
   return new T.ShaderMaterial({
     uniforms,
@@ -25,7 +25,7 @@ const shader = (fragmentShader, bindings) => {
     toneMapped: false,
   })
 }
-export function qualityPipeline(renderer) {
+export function qualityPipeline(renderer: T.WebGLRenderer) {
   const glasses = glassesPass(renderer)
   const float = renderer.extensions.has('EXT_color_buffer_float')
   const type = float ? T.HalfFloatType : T.UnsignedByteType
@@ -39,8 +39,8 @@ export function qualityPipeline(renderer) {
   // space. Three uses the XR target flag for display-referred output,
   // including shader conversion and an unencoded RGBA8 attachment.
   // A linear HDR intermediate here changes lace, hair and floor brightness.
-  const display = new T.WebGLRenderTarget(1, 1, {colorSpace: renderer.outputColorSpace})
-  display.isXRRenderTarget = true
+  const display = new T.WebGLRenderTarget(1, 1, {colorSpace: renderer.outputColorSpace as T.ColorSpace})
+  ;(display as T.WebGLRenderTarget & {isXRRenderTarget: boolean}).isXRRenderTarget = true
   const buffer = [target(), target()]
   const present = shader(
     `
@@ -80,7 +80,7 @@ export function qualityPipeline(renderer) {
   // all of them when Three queries the new program's link status.
   if (renderer.getPixelRatio() > 1.25) {
     renderer.compile(quad, view)
-    renderer.properties.get(present).currentProgram.getUniforms()
+    ;(renderer.properties.get(present) as {currentProgram: {getUniforms(): unknown}}).currentProgram.getUniforms()
   }
   const previous = new T.Matrix4(),
     now = new T.Matrix4(),
@@ -93,16 +93,16 @@ export function qualityPipeline(renderer) {
     refinements = 0,
     live = false,
     active = false
-  const stats = {width: 0, height: 0, samples: 0, hdr: float, processing: false}
+  const stats = {width: 0, height: 0, samples: 0, hdr: float, processing: false} as PipelineStats
   const budget = frameBudget(renderer, stats)
-  let evict
+  let evict: number | undefined
   function trim() {
     clearTimeout(evict)
     evict = 0
     display.setSize(1, 1)
     for (const t of fast) t.setSize(1, 1)
   }
-  function pass(material, to) {
+  function pass(material: T.ShaderMaterial, to: T.WebGLRenderTarget | null): void {
     quad.material = material
     renderer.setRenderTarget(to)
     renderer.render(quad, view)
@@ -118,8 +118,8 @@ export function qualityPipeline(renderer) {
     active = false
     valid = false
   }
-  function apply(appearance) {
-    const profile = currentQuality(appearance?.quality)
+  function apply(appearance: QualityLook | null | undefined): void {
+    const profile = currentQuality(appearance?.quality as QualitySet | undefined)
     const shadows = profile?.flags.bDynamicShadows !== false
     if (renderer.shadowMap.enabled !== shadows) {
       renderer.shadowMap.enabled = shadows
@@ -132,14 +132,20 @@ export function qualityPipeline(renderer) {
     }
     if (!profile && active) clear()
   }
-  function draw(scene, camera, orbit, look, still = false) {
+  function draw(
+    scene: T.Scene,
+    camera: StageCamera,
+    orbit: Orbit,
+    look: QualityLook | null | undefined,
+    still = false,
+  ): void {
     cancel()
     const output = renderer.getRenderTarget()
     const adaptive = !still && !output
     const start = performance.now()
     const dragging = adaptive && orbit.state >= 0
     const pressure = adaptive ? budget.begin(dragging) : 0
-    function paint(level) {
+    function paint(level: number): void {
       const transmission = renderer.transmissionResolutionScale
       renderer.transmissionResolutionScale = level ? Math.min(transmission, 0.5) : transmission
       camera.userData.dragging = dragging
@@ -164,8 +170,16 @@ export function qualityPipeline(renderer) {
         request = requestAnimationFrame(() => paint(0))
       }, 145)
   }
-  function renderScene(scene, camera, orbit, look, still, pressure, output) {
-    const profile = currentQuality(look?.quality)
+  function renderScene(
+    scene: T.Scene,
+    camera: StageCamera,
+    orbit: Orbit,
+    look: QualityLook | null | undefined,
+    still: boolean,
+    pressure: number,
+    output: T.WebGLRenderTarget | null,
+  ): void {
+    const profile = currentQuality(look?.quality as QualitySet | undefined)
     const canvas = renderer.domElement
     const desired = pressure === 4 ? 0.625 : pressure === 3 ? 0.72 : pressure === 2 ? 0.86 : 1
     const scale = (stats.scale = Math.max(desired, Math.min(1, 1.25 / renderer.getPixelRatio())))
@@ -225,7 +239,7 @@ export function qualityPipeline(renderer) {
     else u.motion.value.identity()
     previous.copy(now)
     const proj = camera.projectionMatrix.elements
-    const perspective = !!camera.isPerspectiveCamera
+    const perspective = !!(camera as T.PerspectiveCamera).isPerspectiveCamera
     u.projection.value.set(proj[0], proj[5], proj[10], proj[14])
     u.perspective.value = perspective
     u.indirectLight.value = f.bGlobalIllumination && pressure < 3

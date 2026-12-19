@@ -1,16 +1,26 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {runtimeURL} from '../epic/package-reader.ts'
 import * as T from 'three'
 import {materialSlot} from '../studio/material-slots.ts'
 import {eyeGraph, graph, parameters, ramps} from './eye-graph.ts'
+import type {Affine3x4, EyeAccessoryFit, EyeAccessoryPart} from '../types/B03.ts'
+import type {
+  EyeAccessoryLayer,
+  EyeAccessorySlot,
+  EyeAccessoryStyle,
+  EyeSurfaceLook,
+  PortraitHead,
+} from '../types/B08.ts'
 
-let data, pending, tearNormal, loading
-export async function prepareEyeSurfaces(look) {
+let data: EyeAccessoryFit | undefined,
+  pending: Promise<void> | null | undefined,
+  tearNormal: HTMLImageElement | undefined,
+  loading: Promise<void> | null | undefined
+export async function prepareEyeSurfaces(look: EyeSurfaceLook): Promise<void> {
   const slots = look.creatorMaterials?.items
   const shell = eyeGraph('EyeShell', slots?.EyeShell?.source),
     tear = eyeGraph('LacrimalFluid', slots?.LacrimalFluid?.source)
   if (!shell && !tear) return
-  const jobs = []
+  const jobs: Promise<void>[] = []
   if (!data) {
     pending ??= import('../dna/face.ts')
       .then(m => m.eyeAccessoryFit())
@@ -89,7 +99,7 @@ void main(){
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
-function shellLayer() {
+function shellLayer(): EyeAccessoryStyle<T.MeshPhysicalMaterial> {
   const mat = new T.MeshPhysicalMaterial({name: 'Eye occlusion', transmission: 1, depthWrite: false})
   const u = {
     shellRadius: {value: new Float32Array(16)},
@@ -107,22 +117,22 @@ function shellLayer() {
     shader.fragmentShader = shellFS
   }
   mat.customProgramCacheKey = () => 'ultrahuman-eye-shell-1'
-  function update(item) {
+  function update(item: EyeAccessorySlot): void {
     const p = parameters('EyeShell', item.source, item.graph),
-      {radius, hardness} = ramps(p)
+      {radius, hardness} = ramps(p as Record<string, number>)
     u.shellRadius.value.set(radius)
     u.shellHardness.value.set(hardness)
-    u.blurColor.value.fromArray(p['Blur color'])
-    u.shadowTint.value.fromArray(p.ShadowTint)
+    u.blurColor.value.fromArray(p['Blur color'] as number[])
+    u.shadowTint.value.fromArray(p.ShadowTint as number[])
     if (item.color) u.shadowTint.value.set(item.color)
-    u.shellBlur.value = graph.blurScale * p['Blur Size']
-    u.shellShadow.value = p.ShadowMultiply
+    u.shellBlur.value = graph.blurScale * (p['Blur Size'] as number)
+    u.shellShadow.value = p.ShadowMultiply as number
     u.shellStrength.value = item.strength
   }
   return {mat, update}
 }
 
-function tearLayer() {
+function tearLayer(): EyeAccessoryStyle<T.MeshPhysicalMaterial> {
   const map = new T.Texture(tearNormal)
   map.flipY = false
   map.wrapS = map.wrapT = T.RepeatWrapping
@@ -165,8 +175,8 @@ function tearLayer() {
       )
   }
   mat.customProgramCacheKey = () => 'ultrahuman-tear-film-1'
-  function update(item) {
-    const p = parameters('LacrimalFluid', item.source, item.graph)
+  function update(item: EyeAccessorySlot): void {
+    const p = parameters('LacrimalFluid', item.source, item.graph) as Record<string, number>
     u.tearOffset.value = T.MathUtils.clamp(p.DepthOffset * 0.01, -0.01, 0.01)
     u.tearFades.value.set(p.FadeStart, p.FadeEnd)
     mat.opacity = T.MathUtils.clamp(p.Opacity * item.strength, 0, 1)
@@ -175,7 +185,12 @@ function tearLayer() {
   return {mat, update}
 }
 
-function layer(group, name, geometry, style) {
+function layer(
+  group: T.Object3D,
+  name: string,
+  geometry: EyeAccessoryPart,
+  style: EyeAccessoryStyle<T.MeshPhysicalMaterial>,
+): EyeAccessoryLayer {
   const {uv, triangles, ids} = geometry
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.BufferAttribute(new Float32Array(3 * ids.length), 3).setUsage(T.DynamicDrawUsage))
@@ -188,11 +203,11 @@ function layer(group, name, geometry, style) {
   group.add(obj)
   const v = new T.Vector3()
   return {
-    show(item) {
+    show(item: EyeAccessorySlot | false | null | undefined): void {
       obj.visible = !!item && item.strength > 0
-      if (obj.visible) style.update(item)
+      if (obj.visible) style.update(item as EyeAccessorySlot)
     },
-    set(points, matrix) {
+    set(points: ArrayLike<number>, matrix: T.Matrix4): void {
       const a = g.attributes.position
       for (let i = 0; i < ids.length; i++)
         v.fromArray(points, 3 * ids[i])
@@ -210,21 +225,29 @@ function layer(group, name, geometry, style) {
     },
   }
 }
-function source(look, key) {
+function source(look: Record<string, unknown>, key: string): EyeAccessorySlot | undefined {
   const m = materialSlot(look, key)
-  if (eyeGraph(key, m?.source)) return m
+  if (eyeGraph(key, m?.source)) return m as EyeAccessorySlot
 }
-export function eyeOverlays(group) {
+export function eyeOverlays(group: T.Object3D): {
+  update(head: PortraitHead | undefined, look: Record<string, unknown>): void
+  dispose(): void
+} {
   const v = new T.Vector3(),
     forward = new T.Matrix4(),
     inverse = new T.Matrix4()
-  let shell, tear, previous, previousLeft, previousRight, points
-  function transform(input) {
+  let shell: EyeAccessoryLayer | undefined,
+    tear: EyeAccessoryLayer | undefined,
+    previous: Float32Array | undefined,
+    previousLeft: Float32Array | undefined,
+    previousRight: Float32Array | undefined,
+    points: {shell: Float32Array; tear: Float32Array} | undefined
+  function transform(input: Float32Array): Float32Array {
     const result = new Float32Array(input.length)
     for (let i = 0; i < input.length; i += 3) v.fromArray(input, i).applyMatrix4(inverse).toArray(result, i)
     return result
   }
-  function update(head, look) {
+  function update(head: PortraitHead | undefined, look: Record<string, unknown>): void {
     if (!data) return
     const show = head && look.mode === 'studio'
     const occlusion = show && source(look, 'EyeShell'),
@@ -234,17 +257,19 @@ export function eyeOverlays(group) {
     shell?.show(occlusion)
     tear?.show(fluid)
     if (!occlusion && !fluid) return
-    const {anchor, eyeLeft, eyeRight, layout} = head
+    const {anchor, eyeLeft, eyeRight, layout} = head!
     if (previous !== anchor || previousLeft !== eyeLeft || previousRight !== eyeRight) {
-      forward.set(...layout.dnaToAnchor, 0, 0, 0, 1).premultiply(new T.Matrix4().makeScale(0.01, 0.01, 0.01))
+      forward
+        .set(...(layout.dnaToAnchor as unknown as Affine3x4), 0, 0, 0, 1)
+        .premultiply(new T.Matrix4().makeScale(0.01, 0.01, 0.01))
       inverse.copy(forward).invert()
       points = data.fit(transform(anchor), transform(eyeLeft), transform(eyeRight))
       previous = anchor
       previousLeft = eyeLeft
       previousRight = eyeRight
     }
-    if (occlusion) shell?.set(points.shell, forward)
-    if (fluid) tear?.set(points.tear, forward)
+    if (occlusion) shell?.set(points!.shell, forward)
+    if (fluid) tear?.set(points!.tear, forward)
   }
   return {
     update,

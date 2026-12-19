@@ -1,17 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 import {DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping} from 'three'
+import type {Color} from 'three'
+import type {EnamelMaps} from '../types/B10.ts'
 
 // A seamless height field in the plate frame. One tile covers 24 mm on
 // every toe. The longer correlation along the growth axis is based on
 // profilometry (PMID 29394012). Only slopes affect lighting, never albedo.
 const size = 128
-function field(x, y, w, h) {
+function field(x: number, y: number, w: number, h: number) {
   const i = Math.floor(x),
     j = Math.floor(y)
-  const ramp = t => t * t * (3 - 2 * t)
+  const ramp = (t: number) => t * t * (3 - 2 * t)
   const u = ramp(x - i),
     v = ramp(y - j)
-  function hash(a, b) {
+  function hash(a: number, b: number) {
     let n = Math.imul(a & (w - 1), 73856093) ^ Math.imul(b & (h - 1), 19349663)
     n = Math.imul(n ^ (n >>> 16), 0x7feb352d)
     return (n ^ (n >>> 15)) / 2147483648
@@ -34,7 +35,7 @@ function buildMaps() {
     // both standard glTF channels without recombining image sources.
     finish.set([255, Math.round(218 + 22 * wear + 14 * grain), 255, 255], i * 4)
   }
-  const at = (x, y) => relief[(x & (size - 1)) + size * (y & (size - 1))]
+  const at = (x: number, y: number) => relief[(x & (size - 1)) + size * (y & (size - 1))]
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       const dx = 0.044 * (at(x - 1, y) - at(x + 1, y)),
@@ -50,10 +51,10 @@ function buildMaps() {
 
 // Only the small immutable byte arrays persist. All ten plates of a figure
 // share one pair of GPU textures, released with the last plate of that figure.
-let pixels
-export function enamelMaps() {
+let pixels: {normal: Uint8Array; finish: Uint8Array} | undefined
+export function enamelMaps(): EnamelMaps {
   pixels ??= buildMaps()
-  function texture(data) {
+  function texture(data: Uint8Array) {
     const map = new DataTexture(data, size, size)
     map.minFilter = LinearMipmapLinearFilter
     map.magFilter = LinearFilter
@@ -71,9 +72,10 @@ export function enamelMaps() {
 // Transmission falls exponentially and favors longer wavelengths (PMID
 // 32533856). The effective RGB coefficients include scatter, in mm^-1.
 // They are artistic parameters, not measured spectrophotometric values.
-export function bedResponse(bed, scatter, thickness, load) {
+export function bedResponse(bed: Color, scatter: Color, thickness: number, load: number): Color {
   const path = 2 * thickness
-  const mix = (v, k, loss, blanch) => k + (v * (1 + load * blanch) - k) * Math.exp(-loss * path)
+  const mix = (v: number, k: number, loss: number, blanch: number) =>
+    k + (v * (1 + load * blanch) - k) * Math.exp(-loss * path)
   return bed.setRGB(
     mix(bed.r, scatter.r, 0.35, 0.035),
     mix(bed.g, scatter.g, 0.55, 0.28),

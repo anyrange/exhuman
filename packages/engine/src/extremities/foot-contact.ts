@@ -1,16 +1,17 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 // A short-range, displacement-driven plantar contact model. Positions are
 // welded, in world metres. Floor height is independent of the camera. There
 // is no implicit re-registration or inferred weight on a lifted foot.
 import {smooth, clamp} from '../math/mesh.ts'
 import {toes} from './controls.ts'
+import type {FootLoad} from '../types/B10.ts'
+import type {EpicArchive} from '../types/engine.ts'
 
-export function createFootContact(data) {
+export function createFootContact(data: Pick<EpicArchive, 'anchor' | 'jointIds' | 'jointNames' | 'offsets'>) {
   const {anchor, jointIds, jointNames, offsets} = data
   const pressure = new Float32Array(anchor.length / 3)
   const feet = ['left', 'right'].map((side, h) => {
     const sign = h ? -1 : 1,
-      groups = Array.from({length: 8}, () => [])
+      groups = Array.from({length: 8}, (): number[] => [])
     for (let i = 0, k = 0; k < anchor.length; i++, k += 3) {
       if (anchor[k] * sign <= 0 || anchor[k + 1] > 0.117) continue
       const d = toes.indexOf(jointNames[jointIds[offsets[i]]].split('_')[0])
@@ -36,7 +37,7 @@ export function createFootContact(data) {
       }
     return {side, groups, freedom}
   })
-  function apply(positions, {floor = 0, load = 1, left = load, right = load} = {}) {
+  function apply(positions: Float32Array, {floor = 0, load = 1, left = load, right = load}: FootLoad = {}) {
     const p = positions
     pressure.fill(0)
     for (const {side, groups, freedom} of feet) {

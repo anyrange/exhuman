@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 import {digitIdentities} from './digit-presets.ts'
 import {checkedFootDetail, footFields, sourceFootDetail} from './foot-detail.ts'
 

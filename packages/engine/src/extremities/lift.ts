@@ -1,20 +1,21 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 // Preview only. Work in the already posed frame so a fitted or imported
 // character keeps its own sculpt, knee pole and authored toe rotations.
 import {Matrix4, Quaternion, Vector3} from 'three'
 import {clamp, normals, smooth} from '../math/mesh.ts'
+import type {SparseSkin} from '../types/geometry.ts'
+import type {LiftBody, LiftLeg, LiftModel, LiftSource, LiftTransform} from '../types/B10.ts'
 
 const up = new Vector3(0, 1, 0)
 const rise = 0.058,
   advance = 0.038,
   pitch = (8 * Math.PI) / 180
-const align = (a, b) => new Quaternion().setFromUnitVectors(a.normalize(), b.normalize())
+const align = (a: Vector3, b: Vector3) => new Quaternion().setFromUnitVectors(a.normalize(), b.normalize())
 
-function bindLeg(body, skin, side) {
+function bindLeg(body: LiftBody, skin: SparseSkin, side: 'left' | 'right'): LiftLeg {
   const {jointNames, parents, anchor} = body
   const {jointIds, weights, offsets} = skin
   const sign = side === 'left' ? 1 : -1
-  const bone = name => jointNames.indexOf(name + (sign > 0 ? '_l' : '_r'))
+  const bone = (name: string) => jointNames.indexOf(name + (sign > 0 ? '_l' : '_r'))
   const thigh = bone('thigh'),
     calf = bone('calf'),
     foot = bone('foot'),
@@ -26,7 +27,7 @@ function bindLeg(body, skin, side) {
   // All twist and corrective joints inherit the motion of their segment.
   // Collapse repeated weights once. Fade cross-pelvis influences at the
   // midline to keep the supporting leg completely at rest.
-  const samples = []
+  const samples: number[] = []
   for (let i = 0; i < anchor.length / 3; i++) {
     const fade = smooth(0, 0.022, sign * anchor[3 * i])
     if (!fade) continue
@@ -44,8 +45,8 @@ function bindLeg(body, skin, side) {
   return {thigh, calf, foot, ball, part, samples: Float32Array.from(samples)}
 }
 
-function solve(leg, joints, amount) {
-  const at = i => new Vector3().fromArray(joints, i * 3)
+function solve(leg: LiftLeg, joints: ArrayLike<number>, amount: number): (LiftTransform | null)[] {
+  const at = (i: number) => new Vector3().fromArray(joints, i * 3)
   const hip = at(leg.thigh),
     knee = at(leg.calf),
     ankle = at(leg.foot)
@@ -85,7 +86,7 @@ function solve(leg, joints, amount) {
     pole.applyAxisAngle(axis, angle * steer)
   }
   const joint = hip.clone().addScaledVector(axis, along).addScaledVector(pole, radius)
-  function transform(from, to, turn) {
+  function transform(from: Vector3, to: Vector3, turn: Quaternion): LiftTransform {
     const matrix = new Matrix4().makeRotationFromQuaternion(turn)
     matrix.setPosition(to.clone().sub(from.clone().applyQuaternion(turn)))
     return {matrix, turn}
@@ -101,8 +102,8 @@ function solve(leg, joints, amount) {
 
 // Output buffers live until the next call. Always sample from the original
 // editor pose, including on reversals. Zero returns that exact pose.
-export function createLegLift(body, model) {
-  const legs = {}
+export function createLegLift(body: LiftBody, model: LiftModel) {
+  const legs: Partial<Record<'left' | 'right', LiftLeg>> = {}
   const positions = model.positions.slice(),
     joints = model.joints.slice()
   const rotations = model.rotations.slice(),
@@ -111,7 +112,7 @@ export function createLegLift(body, model) {
     start = new Vector3(),
     delta = new Vector3(),
     q = new Quaternion()
-  return function lift(source, side, amount) {
+  return function lift<F extends LiftSource>(source: F, side: string, amount: number) {
     if (!(amount > 0)) return source
     if (side !== 'left' && side !== 'right') throw new RangeError('Choose one foot to lift')
     const leg = (legs[side] ??= bindLeg(body, model.skin, side))
@@ -121,7 +122,7 @@ export function createLegLift(body, model) {
     rotations.set(source.rotations)
     for (const [i, link] of leg.part.entries()) {
       if (!link) continue
-      const {matrix, turn} = transforms[link]
+      const {matrix, turn} = transforms[link]!
       v.fromArray(source.joints, 3 * i)
         .applyMatrix4(matrix)
         .toArray(joints, 3 * i)
@@ -138,7 +139,7 @@ export function createLegLift(body, model) {
       for (let j = 1; j <= 3; j++) {
         const w = samples[i + j]
         if (!w) continue
-        delta.copy(start).applyMatrix4(transforms[j].matrix).sub(start)
+        delta.copy(start).applyMatrix4(transforms[j]!.matrix).sub(start)
         v.addScaledVector(delta, w)
       }
       v.toArray(positions, k)

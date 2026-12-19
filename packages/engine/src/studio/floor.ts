@@ -1,21 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import * as T from 'three'
 import {templates} from '../clothing/definitions.ts'
+import type {MotionPreviewOverlay} from '../types/frame.ts'
+import type {FloorOptions, FootwearItem} from '../types/B11.ts'
 
 // Live layers are children of the figure. Decoded playback replaces them
 // with one group of meshes carrying their original garment IDs.
-export function footwear(group, preview) {
-  const shoes = []
+export function footwear(group: T.Object3D, preview: MotionPreviewOverlay | null | undefined): T.BufferGeometry[] {
+  const shoes: T.BufferGeometry[] = []
   for (const layer of group.children) {
     if (!layer.visible) continue
     if (layer === preview?.group) {
-      for (const mesh of layer.children) {
+      for (const mesh of layer.children as T.Mesh[]) {
         if (!mesh.visible) continue
-        const item = preview.items.find(i => i.id === mesh.userData.previewGarmentId)
-        if (templates[item?.type]?.slot === 'feet') shoes.push(mesh.geometry)
+        const item = (preview.items as FootwearItem[]).find(i => i.id === mesh.userData.previewGarmentId)
+        if (templates[item?.type as string]?.slot === 'feet') shoes.push(mesh.geometry)
       }
     } else if (templates[(layer.userData.exhumanGarment ?? layer.userData.ultrahumanGarment)?.type]?.slot === 'feet') {
-      for (const mesh of layer.children) if (mesh.visible && mesh.isMesh) shoes.push(mesh.geometry)
+      for (const mesh of layer.children as T.Mesh[]) if (mesh.visible && mesh.isMesh) shoes.push(mesh.geometry)
     }
   }
   return shoes
@@ -23,10 +24,10 @@ export function footwear(group, preview) {
 
 // Orthographic silhouette with exponential height rejection. Short and long
 // kernels supply the hard contact and the much broader ambient shadow.
-export function createFloor(renderer, scene, {closeUp = false, key} = {}) {
+export function createFloor(renderer: T.WebGLRenderer, scene: T.Scene, {closeUp = false, key}: FloorOptions = {}) {
   const side = closeUp ? 1.9 : 3.7,
     sz = closeUp ? 1536 : 768
-  const rt = n =>
+  const rt = (n: number) =>
     new T.WebGLRenderTarget(n, n, {minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false})
   const source = rt(sz),
     tmp = rt(sz),
@@ -167,15 +168,15 @@ export function createFloor(renderer, scene, {closeUp = false, key} = {}) {
   const offset = floor.position.y
   const bounds = new T.Box3(),
     temp = new T.Box3()
-  function refresh(geometry, group, preview) {
+  function refresh(geometry: T.BufferGeometry, group?: T.Object3D | null, preview?: MotionPreviewOverlay | null): void {
     caster.geometry = geometry
     const shoes = group ? footwear(group, preview) : []
-    while (sourceScene.children.length > shoes.length + 1) sourceScene.remove(sourceScene.children.at(-1))
+    while (sourceScene.children.length > shoes.length + 1) sourceScene.remove(sourceScene.children.at(-1)!)
     let ground = 0
     bounds.makeEmpty()
     for (const [i, shoe] of shoes.entries()) {
       const extra = sourceScene.children[i + 1]
-      if (extra) extra.geometry = shoe
+      if (extra) (extra as T.Mesh).geometry = shoe
       else {
         const mesh = new T.Mesh(shoe, project)
         mesh.frustumCulled = false
@@ -183,8 +184,8 @@ export function createFloor(renderer, scene, {closeUp = false, key} = {}) {
       }
       // Playback rewrites positions in place without recomputing bounds.
       // Preserve any lift of the bare feet above the original ground.
-      bounds.union(temp.setFromBufferAttribute(shoe.attributes.position))
-      ground = Math.min(ground, bounds.min.y - Math.max(0, geometry.boundingBox.min.y))
+      bounds.union(temp.setFromBufferAttribute(shoe.attributes.position as T.BufferAttribute))
+      ground = Math.min(ground, bounds.min.y - Math.max(0, geometry.boundingBox!.min.y))
     }
     // Move only the contact plane and its projection, never the rig.
     floor.position.y = ground + offset
@@ -203,8 +204,8 @@ export function createFloor(renderer, scene, {closeUp = false, key} = {}) {
       cast.uniforms.slope.value.set(direction.x / y, direction.z / y)
       power.value = 0.54 * T.MathUtils.smoothstep(direction.y, 0, 0.35) * Math.min(1, key.intensity / 2)
     }
-    for (const contact of sourceScene.children) {
-      let shadow = contact.children[0]
+    for (const contact of sourceScene.children as T.Mesh[]) {
+      let shadow = contact.children[0] as T.Mesh | undefined
       if (!shadow && power.value) {
         shadow = new T.Mesh(contact.geometry, cast)
         shadow.frustumCulled = false
@@ -224,7 +225,7 @@ export function createFloor(renderer, scene, {closeUp = false, key} = {}) {
     renderer.setClearColor(0, 0)
     renderer.setRenderTarget(source)
     renderer.render(sourceScene, top)
-    function pass(src, target, x, y) {
+    function pass(src: T.WebGLRenderTarget, target: T.WebGLRenderTarget, x: number, y: number): void {
       blur.uniforms.image.value = src.texture
       blur.uniforms.d.value.set(x / side, y / side)
       renderer.setRenderTarget(target)

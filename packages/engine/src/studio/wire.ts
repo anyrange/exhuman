@@ -1,8 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import * as T from 'three'
-export function createWire(body, mesh) {
+import type {WireBody, WireMesh} from '../types/B11.ts'
+import type {ContactLayout} from '../types/B11.ts'
+export function createWire(body: WireBody, mesh: WireMesh) {
   const {quads, baseIndex, indices} = body
-  const edges = []
+  const edges: number[] = []
   const n = quads ? 4 : 3,
     source = quads || indices
   for (let i = 0; i < source.length; i += n)
@@ -23,15 +24,15 @@ export function createWire(body, mesh) {
   lines.name = 'Topology guides'
   lines.renderOrder = 3
   lines.visible = false
-  let refined, layout
-  function update(visible) {
+  let refined: T.BufferGeometry | undefined, layout: ContactLayout | undefined
+  function update(visible: boolean): void {
     lines.visible = visible
     mesh.material.polygonOffset = visible
     mesh.material.polygonOffsetFactor = 1
     mesh.material.polygonOffsetUnits = 1.5
     if (!visible) return
     const position = mesh.geometry.attributes.position,
-      data = mesh.geometry.userData.contactLayout
+      data = mesh.geometry.userData.contactLayout as ContactLayout | undefined
     if (!data) {
       lines.geometry = geometry
       geometry.setAttribute('position', position)
@@ -39,12 +40,12 @@ export function createWire(body, mesh) {
     }
     if (data !== layout) {
       const count = data.index.length * 2
-      if (!refined || count > refined.index.count) {
+      if (!refined || count > refined.index!.count) {
         refined?.dispose()
         refined = new T.BufferGeometry()
         refined.setIndex(new T.BufferAttribute(new Uint32Array(Math.ceil(count / 98304) * 98304), 1))
       }
-      const out = refined.index.array,
+      const out = refined.index!.array,
         tri = data.index
       let k = 0
       for (let i = 0; i < tri.length; i += 3) {
@@ -65,11 +66,11 @@ export function createWire(body, mesh) {
         }
       }
       refined.setDrawRange(0, k)
-      refined.index.needsUpdate = true
+      refined.index!.needsUpdate = true
       layout = data
     }
-    refined.setAttribute('position', position)
-    lines.geometry = refined
+    refined!.setAttribute('position', position)
+    lines.geometry = refined!
   }
   function dispose() {
     lines.removeFromParent()

@@ -1,9 +1,10 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {BufferAttribute, Color, Vector3, Vector4} from 'three'
 import {cuticleShader} from './finger-cuticle.ts'
 import {clamp, smooth} from '../math/mesh.ts'
+import type {BufferGeometry, Material, MeshPhysicalMaterial, WebGLProgramParametersWithUniforms} from 'three'
+import type {FilmUniforms, NailFrame, NailedBody} from '../types/B09.ts'
 
-const films = new WeakMap()
+const films = new WeakMap<Material, FilmUniforms>()
 
 // Treat the air-backed margin as a thin scattering sheet. The backing and
 // cast shadow stay in place when a lamp or the viewing direction changes.
@@ -93,8 +94,8 @@ outgoingLight/=1.-pass;
 #endif
 `
 
-export function nailFilm(body, map, thickness) {
-  const name = key => body.jointNames.indexOf(key + (map.side === 'left' ? '_r' : '_l')) * 3
+export function nailFilm(body: Pick<NailedBody, 'jointNames'>, map: {side: string}, thickness: number) {
+  const name = (key: string) => body.jointNames.indexOf(key + (map.side === 'left' ? '_r' : '_l')) * 3
   const wrist = name('hand'),
     middle = name('middle_01'),
     index = name('index_01'),
@@ -102,14 +103,14 @@ export function nailFilm(body, map, thickness) {
   const a = new Vector3(),
     b = new Vector3()
   const center = new Vector4(0, 0, 0, 0)
-  const uniforms = {
+  const uniforms: FilmUniforms = {
     skinDisc: {value: center},
     palmColor: {value: new Color()},
     edgeDelta: {value: new Vector3()},
     nailClarity: {value: 0},
     nailBacking: {value: 1},
   }
-  function update(joints, {origin, x, y, z}) {
+  function update(joints: ArrayLike<number> | null | undefined, {origin, x, y, z}: NailFrame) {
     if (
       !joints ||
       Math.min(wrist, middle, index, little) < 0 ||
@@ -122,7 +123,7 @@ export function nailFilm(body, map, thickness) {
     a.fromArray(joints, wrist).lerp(b.fromArray(joints, middle), 0.5).sub(origin)
     center.set(a.dot(x), a.dot(y), a.dot(z), radius)
   }
-  function set(enamel, skin, edge, bed, polish, tint, sheer) {
+  function set(enamel: Material, skin: Color, edge: Color, bed: Color, polish: Color, tint: number, sheer: number) {
     films.set(enamel, uniforms)
     uniforms.palmColor.value.copy(skin)
     const base = bed.clone().lerp(polish, tint)
@@ -136,7 +137,7 @@ export function nailFilm(body, map, thickness) {
       enamel.needsUpdate = true
     }
   }
-  function compile(shader) {
+  function compile(shader: WebGLProgramParametersWithUniforms) {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = shader.vertexShader.replace(
       'void main() {',
@@ -164,7 +165,7 @@ export function nailFilm(body, map, thickness) {
 
 // Bake the bed transition and normal-incidence transmission into a GLB
 // geometry clone. Keep the camera, reflected lights and palm out of albedo.
-export function portableNailFilm(geometry, enamel) {
+export function portableNailFilm(geometry: BufferGeometry, enamel: MeshPhysicalMaterial) {
   const gap = geometry.getAttribute('nailGap')
   if (!gap) return
   geometry.deleteAttribute('nailGap')
@@ -178,7 +179,7 @@ export function portableNailFilm(geometry, enamel) {
   const fold = new Uint8Array(rgb.count)
   for (const group of geometry.groups)
     if (group.materialIndex === 1) {
-      for (let i = group.start; i < group.start + group.count; i++) fold[geometry.index.getX(i)] = 1
+      for (let i = group.start; i < group.start + group.count; i++) fold[geometry.index!.getX(i)] = 1
     }
   const material = enamel.clone()
   material.transparent = false

@@ -1,5 +1,5 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B09)
 import {veinPath} from './foot-veins.ts'
+import type {VeinKnot, VeinRoute} from '../types/B09.ts'
 
 // The dorsal chart runs from the wrist (0) to the MCP row (75).
 // Across the hand, the index and little knuckles are at −30 and +30.
@@ -11,8 +11,8 @@ const wrist = [8, 0],
   middle = [0.5, 36],
   radial = [-17, 23],
   outer = [15, 33]
-const route = (weight, ...points) => ({weight, points})
-export const handVeinRoutes = [
+const route = (weight: string, ...points: VeinKnot[]): VeinRoute => ({weight, points})
+export const handVeinRoutes: VeinRoute[] = [
   route(
     'central',
     [[4, -46], 1.45, 0],
@@ -39,7 +39,7 @@ export const handVeinRoutes = [
 
 // Share the continuous, pixel-filtered tube profile in footVeinGLSL.
 // A fourth-power soft maximum keeps one crest at shared junctions.
-function routeGLSL({points, weight}) {
+function routeGLSL({points, weight}: VeinRoute) {
   return `  {
 ${veinPath(points, 'width', '0.')}
     path*=${weight};

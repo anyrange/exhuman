@@ -1,30 +1,31 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 // A fitted foot can relax on top of an existing pose. Work in the current
 // joint frames so that a lifted, rolled or retargeted foot keeps its axes.
 import {Matrix4, Quaternion, Vector3} from 'three'
 import {clamp, normals, smooth} from '../math/mesh.ts'
 import {toes} from './controls.ts'
 import {restProfile} from './rest-profile.ts'
+import type {DigitRestProfile} from '../types/state.ts'
+import type {RelaxBody, RelaxModel, RelaxOut, RelaxRay, RelaxSource, RelaxVertex} from '../types/B10.ts'
 
 const rad = Math.PI / 180
 const defaults = restProfile()
 const limits = [60, 43, 43, 42, 37]
-const number = (v, fallback) => (Number.isFinite(v) ? v : fallback)
-const rotation = (a, i) => new Quaternion().fromArray(a, 4 * i).normalize()
-const point = (a, i) => new Vector3().fromArray(a, 3 * i)
-const lateral = q => new Vector3(0, 0, 1).applyQuaternion(q)
-const local = (a, i, parent) => rotation(a, parent).invert().multiply(rotation(a, i))
+const number = (v: unknown, fallback: number) => (Number.isFinite(v) ? (v as number) : fallback)
+const rotation = (a: ArrayLike<number>, i: number) => new Quaternion().fromArray(a, 4 * i).normalize()
+const point = (a: ArrayLike<number>, i: number) => new Vector3().fromArray(a, 3 * i)
+const lateral = (q: Quaternion) => new Vector3(0, 0, 1).applyQuaternion(q)
+const local = (a: ArrayLike<number>, i: number, parent: number) => rotation(a, parent).invert().multiply(rotation(a, i))
 
-function bind(body, model, side) {
+function bind(body: RelaxBody, model: RelaxModel, side: 'left' | 'right') {
   const {skin, restPositions, restJoints, restRotations} = model
   const sign = side === 'left' ? 1 : -1
-  const index = name => body.jointNames.indexOf(name + (sign > 0 ? '_l' : '_r'))
+  const index = (name: string) => body.jointNames.indexOf(name + (sign > 0 ? '_l' : '_r'))
   const ball = index('ball')
-  const owner = []
+  const owner: RelaxRay[] = []
   const rays = toes.map((name, d) => {
     const base = index(name + '_01'),
       tip = index(name + '_02')
-    const ray = {
+    const ray: RelaxRay = {
       name,
       d,
       base,
@@ -52,7 +53,7 @@ function bind(body, model, side) {
       if (!ray || !skin.weights[j]) continue
       let v = ray.vertices.at(-1)
       if (v?.k !== 3 * i) {
-        v = {k: 3 * i, sum, weight: 0, ip: 0, dip: 0}
+        v = {k: 3 * i, sum, weight: 0, ip: 0, dip: 0} as RelaxVertex
         ray.vertices.push(v)
       }
       v.weight += skin.weights[j]
@@ -87,19 +88,26 @@ function bind(body, model, side) {
 }
 
 // Signed flexion already consumed by the incoming local rotation.
-function flex(delta) {
+function flex(delta: Quaternion) {
   if (delta.w < 0) return (2 * Math.atan2(delta.z, -delta.w)) / rad
   return (-2 * Math.atan2(delta.z, delta.w)) / rad
 }
-function budget(value, used, low, high) {
+function budget(value: number, used: number, low: number, high: number) {
   return clamp(value, Math.min(0, low - used), Math.max(0, high - used))
 }
-function turn(rotation, origin) {
+function turn(rotation: Quaternion, origin: Vector3) {
   const offset = origin.clone().applyQuaternion(rotation).negate().add(origin)
   return new Matrix4().makeRotationFromQuaternion(rotation).setPosition(offset)
 }
 
-function bend(source, out, ray, amount, profile, record) {
+function bend(
+  source: RelaxSource,
+  out: RelaxOut,
+  ray: RelaxRay,
+  amount: number,
+  profile: DigitRestProfile | null | undefined,
+  record: Record<string, number> | undefined,
+) {
   const {base, tip, ball, d, name, vertices} = ray
   const curl = number(profile?.curl?.[d], defaults.curl[d])
   if (!curl) return false
@@ -108,7 +116,7 @@ function bend(source, out, ray, amount, profile, record) {
     b = rotation(r, tip)
   const start = point(j, base),
     middle = point(j, tip)
-  const end = ray.pivot.clone().applyQuaternion(b).add(middle)
+  const end = ray.pivot!.clone().applyQuaternion(b).add(middle)
   // Release the central toes first. Angle targets use lift progress, so
   // reversing the preview or seeking a frame never accumulates rotations.
   const t = smooth([0.18, 0.1, 0.04, 0.07, 0.15][d], 1, amount)
@@ -131,7 +139,7 @@ function bend(source, out, ray, amount, profile, record) {
   const x = new Vector3(),
     y = new Vector3(),
     z = new Vector3()
-  function pose(scale, write) {
+  function pose(scale: number, write: boolean) {
     const angle = -rad * scale
     const root = new Quaternion().setFromAxisAngle(lateral(a), angle * mtp)
     const hinge = new Quaternion().setFromAxisAngle(lateral(b), angle * ip)
@@ -191,9 +199,15 @@ function bend(source, out, ray, amount, profile, record) {
 
 // Own scratch buffers per fitted identity. Call with the unrelaxed pose
 // each frame. Results remain valid until the next call on this evaluator.
-export function createToeRelax(body, model) {
-  const feet = {}
-  return (source, side, amount, profile, record) => {
+export function createToeRelax(body: RelaxBody, model: RelaxModel) {
+  const feet: Partial<Record<'left' | 'right', {rays: RelaxRay[]; out: RelaxOut}>> = {}
+  return <F extends RelaxSource>(
+    source: F,
+    side: 'left' | 'right',
+    amount: number,
+    profile?: DigitRestProfile | null,
+    record?: Record<string, number>,
+  ) => {
     if (!(amount > 0)) return source
     const {rays, out} = (feet[side] ??= {
       rays: bind(body, model, side),

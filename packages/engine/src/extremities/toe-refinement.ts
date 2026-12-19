@@ -1,9 +1,11 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 import {createPatch, reconstruct} from '../dynamics/refine.ts'
 import {layerTree} from '../clothing/cloth-contact.ts'
 import {smooth} from '../math/mesh.ts'
 import {createNailSeats} from './nail-seat.ts'
 import {toes} from './controls.ts'
+import type {Mesh, Object3D} from 'three'
+import type {SeatBody, SeatPatch} from '../types/B09.ts'
+import type {ToeCollider, ToeLook, ToeRefineBody, ToeRefineFrame} from '../types/B10.ts'
 
 // Rounding is limited to 0.35 mm. Two pads can approach by twice that.
 // Nail plates are rigid, but their fold changes with the pose. Refit the
@@ -11,9 +13,9 @@ import {toes} from './controls.ts'
 // The padded plane that separates all their corners also separates the
 // new midpoints and child triangles. Only a clear edge can move.
 const limit = 0.00035
-function faceClearance(plate, p, face) {
+function faceClearance(plate: Mesh, p: ArrayLike<number>, face: number[]) {
   const m = plate.matrix.elements,
-    {min, max} = plate.geometry.boundingBox
+    {min, max} = plate.geometry.boundingBox!
   let gap = 0
   for (let axis = 0; axis < 3; axis++) {
     const j = 4 * axis,
@@ -35,7 +37,7 @@ function faceClearance(plate, p, face) {
   return gap
 }
 
-function bind(body, active) {
+function bind(body: SeatBody, active: number) {
   const {triangles, anchor, nailMask, jointNames, offsets, jointIds} = body
   const count = anchor.length / 3,
     mask = new Uint8Array(count),
@@ -43,7 +45,7 @@ function bind(body, active) {
   // Keep the ball and shared webbing in a separate collider. Otherwise
   // excluding a digit from its own proximity query also excludes the
   // surface that the same digit approaches in a tight curl.
-  const groups = [null, []],
+  const groups: (number[] | null)[] = [null, []],
     sides = [0, 0]
   const regions = jointNames.map(name => {
     const [digit, bone, side] = name.split('_')
@@ -54,7 +56,7 @@ function bind(body, active) {
     groups.push([])
     return groups.length - 1
   })
-  const ids = []
+  const ids: number[] = []
   for (let i = 0; i < count; i++) {
     const region = regions[jointIds[offsets[i]]]
     part[i] = region
@@ -67,13 +69,13 @@ function bind(body, active) {
   // An edge may have two skin endpoints opposite a feathered nail
   // vertex. Keep the original triangles attached to that edge so a
   // wider plate or shifted cuticle remains supported after posing.
-  const support = new Map()
-  const edge = (a, b) => Math.min(a, b) * count + Math.max(a, b)
-  function protect(a, b, c) {
+  const support = new Map<number, number[]>()
+  const edge = (a: number, b: number) => Math.min(a, b) * count + Math.max(a, b)
+  function protect(a: number, b: number, c: number) {
     if (!mask[a] || !mask[b]) return
     const key = edge(a, b)
     if (!support.has(key)) support.set(key, [3 * a, 3 * b])
-    support.get(key).push(3 * c)
+    support.get(key)!.push(3 * c)
   }
   for (let j = 0; j < triangles.length; j += 3) {
     const a = triangles[j],
@@ -81,7 +83,7 @@ function bind(body, active) {
       c = triangles[j + 2]
     if (!(part[a] || part[b] || part[c])) continue
     const region = part[a] === part[b] && part[b] === part[c] ? part[a] : 1
-    groups[region].push(a, b, c)
+    groups[region]!.push(a, b, c)
     protect(a, b, c)
     protect(b, c, a)
     protect(c, a, b)
@@ -89,16 +91,22 @@ function bind(body, active) {
   const patch = createPatch(body, 1)(mask)
   const {positions: p, parents, base} = patch
   const corners = Array.from({length: parents.length / 2}, (_, j) =>
-    support.get(edge(parents[2 * j], parents[2 * j + 1])),
+    support.get(edge(parents[2 * j], parents[2 * j + 1]))!,
   )
-  const nearBed = Uint8Array.from(corners, face => face.some(i => nailMask[i / 3]))
+  const nearBed = Uint8Array.from(corners, face => face.some(i => nailMask[i / 3]) as unknown as number)
   const raised = new Uint8Array(groups.length)
   const fade = new Float32Array(count)
-  const colliders = []
+  const colliders: ToeCollider[] = []
   for (let i = 1; i < groups.length; i++)
-    if (groups[i].length) colliders.push({region: i, positions: p, indices: Uint32Array.from(groups[i])})
+    if (groups[i]!.length)
+      colliders.push({region: i, positions: p, indices: Uint32Array.from(groups[i]!)} as ToeCollider)
 
-  function update(frame, plates, left, right) {
+  function update(
+    frame: {positions: Float32Array; normals: Float32Array},
+    plates: Mesh[],
+    left: number,
+    right: number,
+  ) {
     for (const i of ids) {
       const gain = sides[part[i]] === 1 ? left : right
       fade[i] = gain * smooth(limit, limit + 0.0015, frame.positions[3 * i + 1])
@@ -155,10 +163,10 @@ function bind(body, active) {
 
 // Viewport only. Never attach this render patch to the simulation frame,
 // since the pressure cache, export and clothing use the fitted vertex IDs.
-export function createToeRefinement(body) {
+export function createToeRefinement(body: ToeRefineBody) {
   const seats = createNailSeats(body)
-  let bound
-  function smoothTips(frame, look, plates) {
+  let bound: ReturnType<typeof bind> | null | undefined
+  function smoothTips(frame: ToeRefineFrame, look: ToeLook, plates: Object3D | null | undefined) {
     if (frame.refinement) return frame.refinement
     const detail = look.footDetail
     const left = Math.min(100, detail?.left?.tipSmoothness || 0) * 0.01
@@ -175,10 +183,10 @@ export function createToeRefinement(body) {
       return null
     }
     if (bound?.active !== active) bound = bind(body, active)
-    return bound.update(frame, plates?.children ?? [], left, right)
+    return bound.update(frame, (plates?.children ?? []) as Mesh[], left, right)
   }
-  function update(frame, look, plates) {
-    return seats.update(frame, plates, smoothTips(frame, look, plates))
+  function update(frame: ToeRefineFrame, look: ToeLook, plates: Object3D | null | undefined) {
+    return seats.update(frame, plates, smoothTips(frame, look, plates) as SeatPatch | null)
   }
   return {
     update,

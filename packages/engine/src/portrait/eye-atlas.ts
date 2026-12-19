@@ -1,14 +1,14 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 // Local two-target bake. Albedo survives a glTF export, unlike view-dependent
 // corneal reflections and the dynamic tear line in cornea.js.
 import {eyeAsset, irisNumber, materialConstants as mc, creatorEyesOn} from './creator-eyes.ts'
 import {gunzipSync} from 'fflate'
+import type {CreatorEyeMaterial, CreatorEyes, EyeBaker, EyeLookFields, EyeMapRecord} from '../types/B08.ts'
 
-const sources = new Map(),
+const sources = new Map<string, EyeMapRecord>(),
   n = 1024 * 1024
 export const eyeTile = 768
-let baker
-async function read(name, length) {
+let baker: EyeBaker | undefined
+async function read(name: string, length: number): Promise<Uint8Array> {
   const response = await fetch(eyeAsset(name + '.bin'))
   if (!response.ok) throw Error('Cannot load the local eye map ' + name + '.')
   const bytes =
@@ -18,26 +18,27 @@ async function read(name, length) {
   if (bytes.length !== length) throw Error('Invalid eye map ' + name + '.')
   return bytes
 }
-async function request(name, size) {
+async function request(name: string, size: number): Promise<Uint8Array> {
   let rec = sources.get(name)
   if (!rec) {
-    rec = {}
+    rec = {} as EyeMapRecord
     sources.set(name, rec)
     rec.load = read(name, size)
-      .then(bytes => (rec.bytes = bytes))
+      .then(bytes => (rec!.bytes = bytes))
       .catch(e => {
         sources.delete(name)
         throw e
       })
   }
-  return rec.load
+  return rec.load!
 }
-const source = name => sources.get(name)?.bytes
-const label = eye => 'iris-' + irisNumber(eye.Iris.IrisPattern)
-export function hasEyeMaps(pair) {
+const source = (name: string): Uint8Array | undefined => sources.get(name)?.bytes
+const label = (eye: CreatorEyeMaterial | Record<string, Record<string, unknown>>): string =>
+  'iris-' + irisNumber(eye.Iris.IrisPattern as string)
+export function hasEyeMaps(pair: CreatorEyes): boolean {
   return !!(source('picker') && source('sclera') && source(label(pair.EyeLeft)) && source(label(pair.EyeRight)))
 }
-export async function prepareEyeMaps(pair) {
+export async function prepareEyeMaps(pair: CreatorEyes | null | undefined): Promise<void> {
   if (!pair || typeof window === 'undefined') return
   await Promise.all([
     request('picker', 512 * 256 * 4),
@@ -47,15 +48,16 @@ export async function prepareEyeMaps(pair) {
   ])
   if (!baker || baker.lost()) baker = makeBaker()
 }
-export const prepareLookEyes = look => (creatorEyesOn(look) ? prepareEyeMaps(look.creatorEyes) : null)
+export const prepareLookEyes = (look: EyeLookFields): Promise<void> | null =>
+  creatorEyesOn(look) ? prepareEyeMaps(look.creatorEyes) : null
 // exhuman: the two iris colours an eye picks from the colour chart, as sRGB [0..1] triples, for
 // describing presets. Samples the chart at the centre tap of paint() and applies the global
 // saturation and tint like pigmentFibre; it ignores the masks, so it is a swatch, not a bake.
-export async function irisColors(iris) {
+export async function irisColors(iris: CreatorEyeMaterial['Iris']): Promise<{primary: number[]; secondary: number[]}> {
   const chart = await request('picker', 512 * 256 * 4)
-  const linear = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
-  const srgb = c => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)
-  const pick = (u, v) => {
+  const linear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+  const srgb = (c: number): number => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)
+  const pick = (u: number, v: number): number[] => {
     const x = Math.min(511, Math.max(0, Math.round(u * 512 - 0.5))),
       y = Math.min(255, Math.max(0, Math.round(v * 256 - 0.5)))
     const rgb = [0, 1, 2].map(d => linear(chart[(y * 512 + x) * 4 + d] / 255))
@@ -146,36 +148,41 @@ void main(){
  vec2 norm=transpose(spin)*(layer.rg*2.-1.);
  normals=vec4(.5+vec2(norm.x,-norm.y)*.5*limbus*(1.-hole),.5,1.);
 }`
-function makeBaker() {
+function makeBaker(): EyeBaker {
   const target =
     typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(eyeTile, eyeTile) : document.createElement('canvas')
   target.width = target.height = eyeTile
-  const gl = target.getContext('webgl2', {alpha: false, depth: false, antialias: false, preserveDrawingBuffer: false})
+  const gl = target.getContext('webgl2', {
+    alpha: false,
+    depth: false,
+    antialias: false,
+    preserveDrawingBuffer: false,
+  }) as WebGL2RenderingContext
   if (!gl) throw Error('The Creator eye material requires WebGL 2.')
-  function shader(type, source) {
-    const s = gl.createShader(type)
+  function shader(type: number, source: string): WebGLShader {
+    const s = gl.createShader(type)!
     gl.shaderSource(s, source)
     gl.compileShader(s)
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s))
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)!)
     return s
   }
   const program = gl.createProgram()
   for (const [type, src] of [
     [gl.VERTEX_SHADER, vertex],
     [gl.FRAGMENT_SHADER, fragment],
-  ]) {
+  ] as [number, string][]) {
     const stage = shader(type, src)
     gl.attachShader(program, stage)
     gl.deleteShader(stage)
   }
   gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program))
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program)!)
   gl.useProgram(program)
   gl.disable(gl.DITHER)
-  const slots = new Map(),
-    uniform = name => {
+  const slots = new Map<string, WebGLUniformLocation | null>(),
+    uniform = (name: string): WebGLUniformLocation | null => {
       if (!slots.has(name)) slots.set(name, gl.getUniformLocation(program, name))
-      return slots.get(name)
+      return slots.get(name)!
     }
   const framebuffer = gl.createFramebuffer()
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
@@ -189,12 +196,21 @@ function makeBaker() {
   gl.drawBuffers(attachments)
   if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
     throw Error('Eye material framebuffer unavailable.')
-  const cache = new Map()
-  function bind(id, key, name, type, data, w = 1024, h = 1024, wrap = gl.CLAMP_TO_EDGE) {
+  const cache = new Map<string, WebGLTexture>()
+  function bind(
+    id: number,
+    key: string,
+    name: string,
+    type: number,
+    data: Uint8Array,
+    w: number = 1024,
+    h: number = 1024,
+    wrap: number = gl.CLAMP_TO_EDGE,
+  ): void {
     gl.activeTexture(gl.TEXTURE0 + id)
     const first = !cache.has(key)
     if (first) cache.set(key, gl.createTexture())
-    const texture = cache.get(key)
+    const texture = cache.get(key)!
     gl.bindTexture(gl.TEXTURE_2D, texture)
     if (first) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
@@ -206,13 +222,13 @@ function makeBaker() {
     }
     gl.uniform1i(uniform(name), id)
   }
-  bind(0, 'picker', 'picker', gl.SRGB8_ALPHA8, source('picker'), 512, 256)
-  bind(1, 'sclera', 'base', gl.SRGB8, source('sclera').subarray(0, 3 * n), 1024, 1024, gl.REPEAT)
-  bind(2, 'veins', 'veins', gl.SRGB8, source('sclera').subarray(3 * n), 1024, 1024, gl.REPEAT)
-  const u3 = (key, val) => gl.uniform3f(uniform(key), val[0], val[1], val[2])
-  const u4 = (key, a, b, c, d) => gl.uniform4f(uniform(key), a, b, c, d)
-  u3('shade', mc['Iris Shadow Details Color'])
-  function bake(eye, centre, out, normals) {
+  bind(0, 'picker', 'picker', gl.SRGB8_ALPHA8, source('picker')!, 512, 256)
+  bind(1, 'sclera', 'base', gl.SRGB8, source('sclera')!.subarray(0, 3 * n), 1024, 1024, gl.REPEAT)
+  bind(2, 'veins', 'veins', gl.SRGB8, source('sclera')!.subarray(3 * n), 1024, 1024, gl.REPEAT)
+  const u3 = (key: string, val: ArrayLike<number>) => gl.uniform3f(uniform(key), val[0], val[1], val[2])
+  const u4 = (key: string, a: number, b: number, c: number, d: number) => gl.uniform4f(uniform(key), a, b, c, d)
+  u3('shade', mc['Iris Shadow Details Color'] as number[])
+  function bake(eye: CreatorEyeMaterial, centre: number[], out: Uint8Array, normals: Uint8Array): boolean {
     const {Iris: i, Sclera: s, Pupil: p, Cornea: c} = eye
     const key = label(eye),
       pattern = source(key)
@@ -239,7 +255,7 @@ function makeBaker() {
   }
   return {bake, lost: () => gl.isContextLost()}
 }
-export function bakeEye(eye, centre, data, normals) {
+export function bakeEye(eye: CreatorEyeMaterial, centre: number[], data: Uint8Array, normals: Uint8Array): boolean {
   if (baker?.lost()) baker = makeBaker()
   return !!baker?.bake(eye, centre, data, normals)
 }

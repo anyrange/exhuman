@@ -1,14 +1,17 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B11)
 import {MathUtils, SpotLight} from 'three'
 import {clearKeyFlag, keyFlagControls, updateKeyFlag} from './key-flag.ts'
+import type {Color, HemisphereLight, Light, Object3D} from 'three'
+import type {CloseSource, LightLook} from '../types/B11.ts'
 
 // A finite lamp has a changing direction across the subject. Its brightness
 // slider measures incident light at the aim point, independent of distance.
-const number = (x, lo, hi, base) => (Number.isFinite(x) ? MathUtils.clamp(x, lo, hi) : base)
-const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
-const aim = value => Array.isArray(value) && value.length === 3 && [0, 1, 2].every(i => Number.isFinite(value[i]))
+const number = (x: unknown, lo: number, hi: number, base: number) =>
+  Number.isFinite(x) ? MathUtils.clamp(x as number, lo, hi) : base
+const color = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+const aim = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.length === 3 && [0, 1, 2].every(i => Number.isFinite(value[i]))
 export const keyDiameterLimit = 80
-const limits = {
+const limits: Record<string, number[]> = {
   keyDiameter: [0, keyDiameterLimit],
   rimPower: [0, 200],
   rimAngle: [-180, 180],
@@ -16,14 +19,14 @@ const limits = {
   ...Object.fromEntries(keyFlagControls.map(({id, min, max}) => [id, [min, max]])),
 }
 
-export function lightSetting(look, id, fallback) {
+export function lightSetting(look: LightLook, id: string, fallback?: number): number {
   const [lo, hi] = limits[id]
-  return number(look[id], lo, hi, fallback)
+  return number(look[id], lo, hi, fallback!)
 }
 
 // Imported settings also reach the color picker and the aim controls,
 // which need the same fallback as the renderer for malformed values.
-export function normalizeCloseLights(look) {
+export function normalizeCloseLights(look: LightLook): void {
   for (const id of ['keyColor', 'keyFlagColor', 'fillColor', 'rimColor', 'ambientColor', 'backdrop'])
     if (!color(look[id])) delete look[id]
   for (const id of ['keyTarget', 'fillTarget']) if (!aim(look[id])) delete look[id]
@@ -36,16 +39,16 @@ export function normalizeCloseLights(look) {
   }
 }
 
-export function tintLamp(light, value) {
+export function tintLamp(light: Light, value: unknown): void {
   if (color(value)) light.color.set(value)
 }
-export function tintAmbient(hemi, settings) {
+export function tintAmbient(hemi: HemisphereLight, settings: LightLook): void {
   if (!color(settings.ambientColor)) return
   hemi.color.set(settings.ambientColor)
   hemi.groundColor.copy(hemi.color)
 }
 
-export function tintKey(light, settings) {
+export function tintKey(light: {color: Color}, settings: LightLook): void {
   const c = light.color
   if (color(settings.keyColor)) c.set(settings.keyColor)
   if (!Number.isFinite(settings.keyWarmth) || !settings.keyWarmth) return
@@ -60,9 +63,9 @@ export function tintKey(light, settings) {
   c.g = Math.max(0, c.g - change * scale)
 }
 
-export function closeLight(scene, source, role = 'key') {
-  let spot
-  function update(settings) {
+export function closeLight(scene: Object3D, source: CloseSource, role = 'key') {
+  let spot: SpotLight | null | undefined
+  function update(settings: LightLook): void {
     source.visible = settings[role + 'Spot'] !== true
     if (source.visible) {
       if (spot) {

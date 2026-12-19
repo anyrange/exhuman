@@ -1,22 +1,22 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B08)
 import {creatorEyesOn} from './creator-eyes.ts'
 import {bakeEye, eyeTile} from './eye-atlas.ts'
 import {Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace} from 'three'
 import {defaults} from './complexion.ts'
 import {lerp, smooth, sat, random, TAU, bell} from './surface.ts'
+import type {CreatorEyeMaterial, IrisField, IrisLook} from '../types/B08.ts'
 
 export const diameter = 26.18
-export const irisCentre = side => [-0.37 * side, -1.18]
+export const irisCentre = (side: number): [x: number, y: number] => [-0.37 * side, -1.18]
 const size = eyeTile,
   pixels = size / diameter
-const fields = new Map()
+const fields = new Map<number, IrisField>()
 
 // Periodic value noise in turns and radius. Wrapping before hashing keeps
 // the nasal seam invisible even where the fibres fork across it.
-function noise(seed) {
+function noise(seed: number): (turn: number, count: number, r: number) => number {
   const rand = random(seed),
     table = Float32Array.from({length: 65536}, () => rand() * 2 - 1)
-  return (turn, count, r) => {
+  return (turn: number, count: number, r: number): number => {
     const x = turn * count,
       i = Math.floor(x),
       j = Math.floor(r)
@@ -38,7 +38,7 @@ function noise(seed) {
 // angular phase bend fibres around dark clefts in the collarette.
 const columns = 1024,
   rows = 160
-function stroma(seed) {
+function stroma(seed: number): Float32Array {
   const n = noise(seed),
     out = new Float32Array(columns * rows * 9)
   for (let x = 0; x < columns; x++) {
@@ -79,10 +79,10 @@ function stroma(seed) {
 // Draw vessels in the fixed globe atlas. Each branch drifts smoothly,
 // splitting into smaller tributaries. A broader, defocused layer sits
 // underneath the more meandering surface capillaries.
-function sclera(seed, cx, cy) {
+function sclera(seed: number, cx: number, cy: number): Uint8Array {
   const rand = random(seed),
     out = new Uint8Array(size * size * 4)
-  function stroke(x, y, width, strength, deep) {
+  function stroke(x: number, y: number, width: number, strength: number, deep: boolean): void {
     const u = (x + cx) * pixels + size * 0.5 - 0.5,
       v = (y + cy) * pixels + size * 0.5 - 0.5
     const radius = width * pixels + (deep ? 1.22 : 0.47)
@@ -98,7 +98,7 @@ function sclera(seed, cx, cy) {
         out[k] = Math.max(out[k], Math.round(strength * Math.exp(-d2)))
       }
   }
-  function grow(x, y, angle, width, limit, level, deep) {
+  function grow(x: number, y: number, angle: number, width: number, limit: number, level: number, deep: boolean): void {
     const step = 0.032,
       phase = rand() * TAU,
       sway = deep ? 0.12 : 0.38
@@ -163,12 +163,12 @@ function sclera(seed, cx, cy) {
   return out
 }
 
-function template(side) {
-  if (fields.has(side)) return fields.get(side)
+function template(side: number): IrisField {
+  if (fields.has(side)) return fields.get(side)!
   const seed = side < 0 ? 7891 : 80997
   const [cx, cy] = irisCentre(side),
-    samples = [],
-    vessels = []
+    samples: number[] = [],
+    vessels: number[] = []
   const atlas = stroma(seed),
     base = sclera(seed, cx, cy),
     grain = random(seed)
@@ -193,8 +193,12 @@ function template(side) {
   return field
 }
 
-const byte = x => Math.round(Math.min(255, Math.max(0, x)))
-export function irisEditor(side) {
+const byte = (x: number): number => Math.round(Math.min(255, Math.max(0, x)))
+export function irisEditor(side: number): {
+  map: DataTexture
+  update(look: IrisLook): number
+  readonly normal: DataTexture | undefined
+} {
   const {base, atlas, seed, vessels, samples} = template(side)
   let pattern = atlas,
     patternSeed = 0
@@ -206,10 +210,10 @@ export function irisEditor(side) {
   map.magFilter = LinearFilter
   map.minFilter = LinearMipmapLinearFilter
   map.anisotropy = 4
-  let last, radius, detail
-  function update(look) {
+  let last: string | undefined, radius: number, detail: DataTexture | undefined
+  function update(look: IrisLook): number {
     if (creatorEyesOn(look)) {
-      const eye = look.creatorEyes[side === 1 ? 'EyeLeft' : 'EyeRight']
+      const eye = look.creatorEyes![side === 1 ? 'EyeLeft' : 'EyeRight'] as CreatorEyeMaterial
       const id = JSON.stringify(eye)
       if (id === last) return radius
       if (!detail) {
@@ -219,7 +223,7 @@ export function irisEditor(side) {
         detail.magFilter = LinearFilter
         detail.minFilter = LinearMipmapLinearFilter
       }
-      if (bakeEye(eye, irisCentre(side), data, detail.image.data)) {
+      if (bakeEye(eye, irisCentre(side), data, detail.image.data as Uint8Array)) {
         map.needsUpdate = true
         detail.needsUpdate = true
         last = id
