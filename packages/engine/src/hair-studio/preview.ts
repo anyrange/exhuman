@@ -10,6 +10,8 @@ import {createLockSolver, lockDt, smoothLockSeam} from './locks/motion.ts'
 import {createLockField} from './locks/field.ts'
 import {packFan} from './locks/friction.ts'
 import type {HeadFrame} from '../types/frame.ts'
+import type {LockRig} from '../types/B15.ts'
+import type {LockSeamSample} from '../types/B16.ts'
 import type {
   HairPreviewAdvance,
   PreviewHairBody,
@@ -38,7 +40,7 @@ export function previewHair(
   // any: untyped B13/B16 contact field and hair solver modules
   let contact: any, solver: any
   if (rig) {
-    solver = createLockSolver(rig, settings, {
+    solver = createLockSolver(rig as LockRig, settings, {
       scalp: field,
       colliders: earColliders as never[],
     } as Parameters<typeof createLockSolver>[2])
@@ -186,7 +188,7 @@ export function fitHairLoop(
     }
     progress((i + 1) / samples.length)
   }
-  if (groom.rig) smoothLockSeam(samples)
+  if (groom.rig) smoothLockSeam(samples as LockSeamSample[])
 }
 
 // The last and first keys can differ substantially even after the cloth

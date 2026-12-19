@@ -191,7 +191,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
     const solver: typeof physics = (physics =
       shakeWorker ??
       (hybrid
-        ? createLockSolver(session.bake!.rig, look!.groom, {
+        ? createLockSolver(session.bake!.rig, look!.groom!, {
             scalp,
             contact: liveField ?? contact,
             colliders: earColliders as never[],
@@ -362,7 +362,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
         stop()
         liveTime = liveField = null
         liveUpdate?.reset?.()
-        live = createLiveLocks(session.bake!.rig, s, {scalp, colliders: earColliders, contact})
+        live = createLiveLocks(session.bake!.rig, s!, {scalp, colliders: earColliders, contact})
         physics = live.solver
       }
       if (liveTime === null || now - liveTime >= 100) {
