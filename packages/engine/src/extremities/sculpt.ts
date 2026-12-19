@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 // Map anatomical controls to the fitted DNA skeleton and the welded surface.
 // Prefixes include half-angle, joint-pad and tendon helper bones.
 import {Quaternion, Vector3} from 'three'
@@ -6,23 +5,35 @@ import {clamp, smooth, topology, normals} from '../math/mesh.ts'
 import {fingerProportions, fingerSections, thumbWeb} from './finger-shape.ts'
 import {toeSections} from './toe-sections.ts'
 import {controlsFor, digitControls, fingers, toes} from './controls.ts'
+import type {Topology} from '../types/geometry.ts'
+import type {DigitBody, DigitControlValues, DigitLine, DigitValues} from '../types/B09.ts'
+import type {
+  DigitDomain,
+  DigitWarp,
+  DomainPoint,
+  DomainVertex,
+  DomainWeb,
+  FoldBody,
+  SculptRest,
+  XYZ,
+} from '../types/B10.ts'
 
-const bell = (v, c, r) => Math.exp(-((v - c) ** 2) / (r * r))
-const band = (v, a, b, c, d) => smooth(a, b, v) * smooth(d, c, v)
-const point = (a, k) => new Vector3().fromArray(a, k)
-const unit = (q, i, s) => new Vector3().setComponent(i, s).applyQuaternion(q)
-const dot = (p, v, o) => (p.x - o.x) * v.x + (p.y - o.y) * v.y + (p.z - o.z) * v.z
+const bell = (v: number, c: number, r: number) => Math.exp(-((v - c) ** 2) / (r * r))
+const band = (v: number, a: number, b: number, c: number, d: number) => smooth(a, b, v) * smooth(d, c, v)
+const point = (a: ArrayLike<number>, k: number) => new Vector3().fromArray(a, k)
+const unit = (q: Quaternion, i: number, s: number) => new Vector3().setComponent(i, s).applyQuaternion(q)
+const dot = (p: XYZ, v: XYZ, o: XYZ) => (p.x - o.x) * v.x + (p.y - o.y) * v.y + (p.z - o.z) * v.z
 
-function domain(data, hand, sign) {
+function domain(data: DigitBody, hand: boolean, sign: number): DigitDomain {
   const {anchor, jointNames, offsets, jointIds, weights} = data
   const tag = sign > 0 ? '_l' : '_r'
   const names = hand ? fingers : toes
-  const bone = key => jointNames.indexOf(key + tag)
+  const bone = (key: string) => jointNames.indexOf(key + tag)
   const root = bone(hand ? 'hand' : 'foot')
   const digitOf = jointNames.map(name => names.indexOf(name.split('_')[0]))
-  const joints = [],
-    vertices = [],
-    pieces = names.map(() => [])
+  const joints: DomainPoint[] = [],
+    vertices: DomainVertex[] = [],
+    pieces: number[][] = names.map(() => [])
   // Each surface sample carries the summed influence of each whole digit.
   // In the web spaces this retains the continuous blend across both sides.
   const influence = new Float32Array(5)
@@ -34,7 +45,7 @@ function domain(data, hand, sign) {
       const d = digitOf[jointIds[j]]
       if (d !== -1) influence[d] += weights[j]
     }
-    const parts = []
+    const parts: DomainPoint['parts'] = []
     for (let d = 0; d < 5; d++)
       if (influence[d] > 0.0001) {
         parts.push([d, influence[d]])
@@ -56,7 +67,7 @@ function domain(data, hand, sign) {
   }
   // Opposing surfaces at the base of the little toe are very close in
   // space but separated by several edge rings along the plantar fold.
-  const web = []
+  const web: DomainWeb[] = []
   if (!hand) {
     const near = vertices.filter(({k}) => anchor[k + 1] < 0.035 && Math.abs(anchor[k]) > 0.171 && anchor[k + 2] > 0.092)
     for (const {k: i} of near) {
@@ -65,8 +76,8 @@ function domain(data, hand, sign) {
         band(anchor[i + 2], 0.113, 0.127, 0.142, 0.157) *
         smooth(0.028, 0.016, anchor[i + 1])
       if (!weight) continue
-      const ids = [],
-        weights = []
+      const ids: number[] = [],
+        weights: number[] = []
       let sum = 0
       for (const {k: j} of near) {
         const d =
@@ -75,7 +86,7 @@ function domain(data, hand, sign) {
         if (d >= 1) continue
         ids.push(j)
         weights.push((1 - d) ** 3)
-        sum += weights.at(-1)
+        sum += weights.at(-1)!
       }
       const ridge =
         bell(Math.abs(anchor[i]), 0.197, 0.005) * bell(anchor[i + 2], 0.133, 0.006) * bell(anchor[i + 1], 0.012, 0.007)
@@ -86,19 +97,26 @@ function domain(data, hand, sign) {
   return {hand, sign, names, bone, root, vertices, joints, pieces, web, controls}
 }
 
-function digitFrame(rest, domain, d, controls, adjacency, acrossAxis) {
+function digitFrame(
+  rest: SculptRest,
+  domain: DigitDomain,
+  d: number,
+  controls: DigitControlValues,
+  adjacency: Topology,
+  acrossAxis: Vector3,
+) {
   const {hand, sign, bone, names, pieces} = domain,
     id = names[d]
   const finger = hand && d > 0
   const ids = finger ? [1, 2, 3] : hand ? [2, 3] : [1, 2]
   const chain = ids.map(i => bone(id + '_0' + i))
   const points = chain.map(i => point(rest.joints, i * 3))
-  const last = points.at(-1)
-  const q = new Quaternion().fromArray(rest.rotations, 4 * chain.at(-1)).normalize()
+  const last = points.at(-1)!
+  const q = new Quaternion().fromArray(rest.rotations, 4 * chain.at(-1)!).normalize()
   const lateral = unit(q, 2, sign)
   const tangent = unit(q, 0, sign)
   const normal = unit(q, 1, hand ? sign : -sign)
-  const lines = []
+  const lines: DigitLine[] = []
   let start = 0
   for (let k = 0; k < points.length; k++) {
     const origin = points[k],
@@ -132,7 +150,7 @@ function digitFrame(rest, domain, d, controls, adjacency, acrossAxis) {
     left = Math.min(left, x)
     right = Math.max(right, x)
   }
-  const c = key => controls[id + key]
+  const c = (key: string) => controls[id + key]
   const width = c('Width') * 0.01,
     depth = c('Depth') * 0.01,
     taper = c('Taper') * 0.01
@@ -145,7 +163,7 @@ function digitFrame(rest, domain, d, controls, adjacency, acrossAxis) {
     cx = (left + right) * 0.5
   const ry = Math.max(0.003, (high - low) * 0.5),
     rx = Math.max(0.003, (right - left) * 0.5)
-  const total = lines.at(-1).start + maxT
+  const total = lines.at(-1)!.start + maxT
   const near = points[0]
   const proportions =
     hand && fingerProportions(lines, maxT, len, c(finger ? 'PipPosition' : 'IpPosition'), c('DipPosition'))
@@ -180,7 +198,7 @@ function digitFrame(rest, domain, d, controls, adjacency, acrossAxis) {
       )
   const knob = hand ? controls.knuckleHeight * 0.001 : 0
   const center = new Vector3()
-  function apply(p, delta, alpha, across, space, mesh) {
+  function apply(p: Vector3, delta: Vector3, alpha: number, across: Vector3, space: number, mesh: boolean) {
     // A continuous medial axis, extending past the final joint, drives
     // longitudinal growth. Accessory joint centers use the same deformation.
     let closest = Infinity,
@@ -229,7 +247,7 @@ function digitFrame(rest, domain, d, controls, adjacency, acrossAxis) {
     if (knob) {
       const b =
         bell(axial, lines[1].start, 0.009) +
-        0.67 * bell(axial, lines.at(-1).start, 0.007) +
+        0.67 * bell(axial, lines.at(-1)!.start, 0.007) +
         0.8 * bell(progress, 0, 0.012)
       delta.addScaledVector(seg.n, -knob * b * smooth(0.05, 0.75, -y / ry) * alpha)
     }
@@ -251,7 +269,7 @@ function digitFrame(rest, domain, d, controls, adjacency, acrossAxis) {
   return {apply, rx, width, offset}
 }
 
-function handWarp(rest, domain, c) {
+function handWarp(rest: SculptRest, domain: DigitDomain, c: DigitControlValues): DigitWarp {
   const wrist = point(rest.joints, 3 * domain.root)
   const q = new Quaternion().fromArray(rest.rotations, 4 * domain.root).normalize()
   const axis = unit(q, 0, domain.sign),
@@ -275,7 +293,7 @@ function handWarp(rest, domain, c) {
     )
   return {
     across,
-    apply(p, delta, mesh) {
+    apply(p: Vector3, delta: Vector3, mesh: boolean) {
       const t = dot(p, axis, wrist) / length,
         u = dot(p, across, wrist),
         v = dot(p, pad, wrist)
@@ -304,7 +322,7 @@ function handWarp(rest, domain, c) {
   }
 }
 
-function footWarp(rest, domain, c) {
+function footWarp(rest: SculptRest, domain: DigitDomain, c: DigitControlValues): DigitWarp {
   const ankle = point(rest.joints, 3 * domain.root)
   const axis = point(rest.joints, 3 * domain.bone('ball')).sub(ankle)
   axis.y = 0
@@ -316,7 +334,7 @@ function footWarp(rest, domain, c) {
   const contours = c.innerBall || c.outerBall || c.instepFullness
   return {
     across,
-    apply(p, delta, mesh) {
+    apply(p: Vector3, delta: Vector3, mesh: boolean) {
       const h = p.y / ankle.y,
         t = dot(p, axis, ankle) / length,
         u = dot(p, across, ankle)
@@ -372,7 +390,14 @@ function footWarp(rest, domain, c) {
 // Apply resting alignment in the fitted foot, after length and spacing. Use
 // one continuous displacement field across the toe webs so facing surfaces
 // move together instead of passing through each other on converging angles.
-function alignFoot(site, c, positions, joints, rotations, across) {
+function alignFoot(
+  site: DigitDomain,
+  c: DigitControlValues,
+  positions: Float32Array,
+  joints: Float32Array,
+  rotations: Float32Array,
+  across: Vector3,
+) {
   const {sign, bone} = site
   const forward = new Vector3(-across.z, 0, across.x).multiplyScalar(sign)
   const up = new Vector3(0, 1, 0),
@@ -429,7 +454,7 @@ function alignFoot(site, c, positions, joints, rotations, across) {
   })
   const hallux = rays[0].origin
   // Signed lateral distance from this ray's axis at the sample depth.
-  const lateral = ({origin, length, splay}) =>
+  const lateral = ({origin, length, splay}: {origin: Vector3; length: number; splay: number}) =>
     dot(p, across, origin) - splay * smooth(0, length, dot(p, forward, origin))
   for (const {k, parts} of site.vertices) {
     p.fromArray(positions, k)
@@ -482,17 +507,17 @@ function alignFoot(site, c, positions, joints, rotations, across) {
   }
 }
 
-export function createDigitSculpt(data) {
+export function createDigitSculpt(data: FoldBody) {
   const sites = [1, -1].map(sign => [domain(data, true, sign), domain(data, false, sign)])
   const adjacency = data.topology ?? topology(data.anchor.length / 3, data.triangles)
   const {neighbors, offsets} = adjacency
   const temp = new Float32Array(data.anchor.length)
-  return function sculpt(rest, settings = {}) {
+  return function sculpt<R extends SculptRest>(rest: R, settings: DigitValues = {}) {
     const controls = ['left', 'right'].map(side => controlsFor(settings, side, 'shape'))
     if (!controls.some(Boolean)) return rest
     const positions = rest.positions.slice(),
       joints = rest.joints.slice()
-    let rotations = rest.rotations
+    let rotations: Float32Array = rest.rotations
     const p = new Vector3(),
       delta = new Vector3()
     for (let h = 0; h < 2; h++) {
@@ -550,15 +575,15 @@ export function createDigitSculpt(data) {
           }
           for (let i = 0; i < 5; i++) spaces[i] += per[i] - raw[i]
         }
-        function move(src, dest, {k, parts}, mesh) {
+        function move(src: Float32Array, dest: Float32Array, {k, parts}: DomainPoint, mesh: boolean) {
           p.fromArray(src, k)
           delta.set(0, 0, 0)
           frame.apply(p, delta, mesh)
           for (const [d, w] of parts) {
             columns[d].apply(p, delta, w, frame.across, spaces[d], mesh)
             if (hand && d === 0) {
-              delta.addScaledVector(frame.across, w * c.thumbPlacement * 0.001)
-              delta.addScaledVector(frame.axis, w * c.thumbReach * 0.001)
+              delta.addScaledVector(frame.across, w * c!.thumbPlacement * 0.001)
+              delta.addScaledVector(frame.axis!, w * c!.thumbReach * 0.001)
             }
           }
           if (!hand && mesh && delta.y < 0) delta.y *= smooth(0, 0.007, p.y)

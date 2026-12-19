@@ -17,7 +17,7 @@ const zero = new Vector3(),
 export function seatPlate(
   geometry: BufferGeometry,
   amount: number,
-  positions: Float32Array,
+  positions: Float32Array | number[],
   indices: Uint32Array | Uint16Array | number[],
   first: number,
   count: number,

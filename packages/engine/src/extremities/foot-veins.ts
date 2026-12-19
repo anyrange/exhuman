@@ -1,4 +1,5 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
+import type {VeinKnot} from '../types/B09.ts'
+import type {FootVeinPath} from '../types/B10.ts'
 // Reference coordinates (mm) unroll the instep toward the front of the ankle.
 // The arch is a collector between marginal veins. Tributaries approach between
 // metatarsals. The proximal network reconnects instead of recursively forking.
@@ -22,7 +23,7 @@ const web1 = [143, 137],
 // Each vector gives visibility at the original, swept, lateral and double
 // arch settings. Blend whole paths, with shared junctions in the same chart.
 // Fine paths form a separate layer so they can be suppressed on soft skin.
-const route = (visibility, points, fine = false) => ({visibility, points, fine})
+const route = (visibility: number[], points: VeinKnot[], fine = false): FootVeinPath => ({visibility, points, fine})
 // The swept layout has a single visible stem. Its uneven forks
 // emerge gradually between the long extensor tendons. The transverse
 // drainage is buried, so no closed ring is visible over the ball.
@@ -31,7 +32,7 @@ const split = [152.5, 26],
   upstream = [146.5, 10]
 const lateralFork = [163, 78],
   inlet = [154, 31]
-export const footVeinPaths = [
+export const footVeinPaths: FootVeinPath[] = [
   route(
     [0, 0.91, 0, 0],
     [
@@ -320,13 +321,13 @@ export const footVeinRoutes = footVeinPaths.map(path => path.points)
 // Precompute cubic coefficients in the segment's local chord frame. The
 // fragment shader only evaluates the curves near the sampled patch. This
 // leaves the existing texture unit budget intact in both live and UV passes.
-export function veinSpan(route, i) {
+export function veinSpan(route: VeinKnot[], i: number): number[][] {
   const [[x, y], r, a] = route[i],
     [[u, v], s, b] = route[i + 1]
   const dx = u - x,
     dy = v - y,
     len = Math.hypot(dx, dy)
-  function slope(k) {
+  function slope(k: number) {
     const [[x0, y0]] = route[Math.max(0, k - 1)],
       [[x1, y1]] = route[Math.min(route.length - 1, k + 1)]
     const tx = x1 - x0,
@@ -335,12 +336,13 @@ export function veinSpan(route, i) {
   }
   // Derivatives share the same arc-length parameter on either side of
   // a knot. A turning point has zero derivative to avoid overshoot.
-  function derivative(k, attr, tangent) {
+  function derivative(k: number, attr: 1 | 2, tangent: number) {
     if (k === 0 || k === route.length - 1) return 0
     const before = route[k - 1],
       at = route[k],
       after = route[k + 1]
-    const gradient = (p, q) => (q[attr] - p[attr]) / Math.hypot(q[0][0] - p[0][0], q[0][1] - p[0][1])
+    const gradient = (p: VeinKnot, q: VeinKnot) =>
+      (q[attr] - p[attr]) / Math.hypot(q[0][0] - p[0][0], q[0][1] - p[0][1])
     const a = gradient(before, at),
       b = gradient(at, after)
     if (a * b <= 0) return 0
@@ -359,8 +361,8 @@ export function veinSpan(route, i) {
 }
 // Both extremities use the same filtered tube and slope accumulator.
 // Emit the entire declaration and call site together when its layout changes.
-export function veinPath(points, width = 'w', branch = 'branch') {
-  const vec = values => 'vec' + values.length + '(' + values.map(t => t.toFixed(5)).join(',') + ')'
+export function veinPath(points: VeinKnot[], width = 'w', branch = 'branch'): string {
+  const vec = (values: number[]) => 'vec' + values.length + '(' + values.map(t => t.toFixed(5)).join(',') + ')'
   const calls = points
     .slice(1)
     .map(
@@ -369,7 +371,7 @@ export function veinPath(points, width = 'w', branch = 'branch') {
     )
   return '    vec4 path=vec4(0.);\n' + calls.join('\n')
 }
-function emitPath({points, visibility, fine}) {
+function emitPath({points, visibility, fine}: FootVeinPath) {
   const gains = visibility.map(x => x.toFixed(2)).join(',')
   const factor = 'dot(blend,vec4(' + gains + '))' + (fine ? '*style.y' : '')
   return `  gain=${factor};

@@ -537,7 +537,9 @@ export interface EpicPoseOut {
   rotations: Float32Array
   skin: SparseSkin
   skinMatrices: Float64Array | null
-  poseEuler?: Float64Array
+  poseEuler: Float64Array
+  localTRS: Float64Array | null
+  balancedShoulders: boolean
 }
 
 // ---------------------------------------------------------------------------------------------

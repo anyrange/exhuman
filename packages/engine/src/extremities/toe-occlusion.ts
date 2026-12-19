@@ -1,15 +1,18 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 // Local cosine-weighted obscurance from oriented skin patches. A symmetric
 // alternative to tracing rays per vertex (Bunnell, GPU Gems 2, ch. 14).
 // Input positions in metres, unit normals, all indexed by welded skin ID.
+import type {DetailSides} from '../types/B09.ts'
+import type {ToeOcclusion} from '../types/B10.ts'
+import type {EpicArchive} from '../types/engine.ts'
+
 const horizon = 0.0012
 // A small radius confines soft shadows to close contact. Grid spacing
 // always follows the largest active search radius, in metres.
-function radius(value) {
-  return Number.isFinite(value) ? Math.max(4, Math.min(10.5, value)) * 0.001 : 0.0105
+function radius(value: unknown) {
+  return Number.isFinite(value) ? Math.max(4, Math.min(10.5, value as number)) * 0.001 : 0.0105
 }
-const smooth = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
-function cell(x, y, z) {
+const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
+function cell(x: number, y: number, z: number) {
   return (x & 31) | ((y & 31) << 5) | ((z & 31) << 10)
 }
 
@@ -17,7 +20,17 @@ function cell(x, y, z) {
 // fourth power at about one sample spacing, with the same variance in the
 // cosine product for opposing walls. This keeps contact dark even between
 // samples. Widen the horizon blend to 1.2 mm for facing patches to smooth sub-edge gaps.
-function exchange(p, i0, i1, j0, j1, same, target, max2, limits) {
+function exchange(
+  p: Float32Array,
+  i0: number,
+  i1: number,
+  j0: number,
+  j1: number,
+  same: boolean,
+  target: Float32Array,
+  max2: number,
+  limits: Float32Array | null,
+) {
   for (let i = i0; i < i1; i += 8) {
     const x = p[i],
       y = p[i + 1],
@@ -58,11 +71,15 @@ function exchange(p, i0, i1, j0, j1, same, target, max2, limits) {
   }
 }
 
-export function createToeOcclusion({anchor, triangles}, active, settings) {
+export function createToeOcclusion(
+  {anchor, triangles}: Pick<EpicArchive, 'anchor' | 'triangles'>,
+  active: Uint8Array,
+  settings: DetailSides | null | undefined,
+): ToeOcclusion {
   // Only the domain uses the rest chart. Follow the forefoot arc, fade
   // before the instep, and keep the entire toe web inside the domain.
-  const ids = [],
-    t = [],
+  const ids: number[] = [],
+    t: number[] = [],
     mask = new Float32Array(active.length)
   for (let i = 0; i < active.length; i++) {
     if (!active[i]) continue
@@ -74,7 +91,7 @@ export function createToeOcclusion({anchor, triangles}, active, settings) {
       mask[i] = w
     }
   }
-  if (!ids.length) return (p, n, target) => target.fill(0)
+  if (!ids.length) return (p: ArrayLike<number>, n: ArrayLike<number>, target: Float32Array) => target.fill(0)
   const left = radius(settings?.left?.toeShadowRange),
     right = radius(settings?.right?.toeShadowRange)
   let min = Infinity,
@@ -107,7 +124,7 @@ export function createToeOcclusion({anchor, triangles}, active, settings) {
     bounds = new Float32Array(6 * ids.length)
   const start = new Int32Array(ids.length + 1)
 
-  function measure(p) {
+  function measure(p: ArrayLike<number>) {
     area.fill(0)
     for (let f = 0; f < t.length; f += 3) {
       const a = 3 * t[f],
@@ -132,7 +149,7 @@ export function createToeOcclusion({anchor, triangles}, active, settings) {
 
   // Pack nearby patches together so the pair loop reads contiguous memory.
   // The grid wraps, but the exact distance test rejects all aliased pairs.
-  function group(p, n) {
+  function group(p: ArrayLike<number>, n: ArrayLike<number>) {
     let count = 0
     index.fill(-1)
     for (const i of ids) {
@@ -189,7 +206,7 @@ export function createToeOcclusion({anchor, triangles}, active, settings) {
     }
     return count
   }
-  return function update(p, n, target) {
+  return function update(p: ArrayLike<number>, n: ArrayLike<number>, target: Float32Array) {
     target.fill(0)
     measure(p)
     const count = group(p, n)

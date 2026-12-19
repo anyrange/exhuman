@@ -1,24 +1,26 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 import {Vector3} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
+import type {Topology} from '../types/geometry.ts'
+import type {DigitField} from '../types/B09.ts'
+import type {ToeSlice} from '../types/B10.ts'
 
 // Material coordinates on the fitted, unposed mesh. Adjust cross-sections
 // around their own centers while leaving the joint pivots in place.
 export function toeSections(
-  positions,
-  piece,
-  adjacency,
-  base,
-  joint,
-  tangent,
-  across,
-  sign,
-  shaft,
-  knuckle,
-  pulp,
-  bias,
-  {height = 0, shift = 0, tilt = 0} = {},
-) {
+  positions: ArrayLike<number>,
+  piece: number[],
+  adjacency: Topology,
+  base: Vector3,
+  joint: Vector3,
+  tangent: Vector3,
+  across: Vector3,
+  sign: number,
+  shaft: number,
+  knuckle: number,
+  pulp: number,
+  bias: number,
+  {height = 0, shift = 0, tilt = 0}: {height?: number; shift?: number; tilt?: number} = {},
+): DigitField | null {
   const raised = height || shift || tilt
   if (!(shaft || knuckle || pulp || bias || raised) || !piece.length) return null
   const v = new Vector3()
@@ -40,7 +42,7 @@ export function toeSections(
   // tessellation density and drifts toward the larger neighboring section.
   const a = new Vector3(),
     b = new Vector3()
-  const slices = stations.map(t => {
+  const slices = stations.map((t): ToeSlice | null => {
     let left = Infinity,
       right = -Infinity,
       bottom = Infinity,
@@ -76,8 +78,8 @@ export function toeSections(
     let i = 0
     while (stations[i + 1] < t) i++
     const q = smooth(stations[i], stations[i + 1], t)
-    const lo = slices[i],
-      hi = slices[i + 1]
+    const lo = slices[i]!,
+      hi = slices[i + 1]!
     const x = v.dot(side) - (lo.x + q * (hi.x - lo.x))
     const y = v.dot(up) - (lo.y + q * (hi.y - lo.y))
     const rx = Math.max(0.002, lo.rx + q * (hi.rx - lo.rx))

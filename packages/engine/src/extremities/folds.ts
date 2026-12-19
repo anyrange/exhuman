@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 // Stabilize compression on the palm side of each hinge. Anchoring patches
 // to the source surface keeps pressure continuous as a bend is animated.
 import {Quaternion, Vector3} from 'three'
@@ -6,18 +5,20 @@ import {topology, smooth, normals} from '../math/mesh.ts'
 import {fingers, toes, controlsFor} from './controls.ts'
 import {createFootRig} from './foot-rig.ts'
 import {createToeContact} from './pads.ts'
+import type {DigitValues} from '../types/B09.ts'
+import type {FoldBody, FoldOptions, FoldPatch, FootPoseOut} from '../types/B10.ts'
 
-const band = (x, a, b) => smooth(b, a, Math.abs(x))
+const band = (x: number, a: number, b: number) => smooth(b, a, Math.abs(x))
 // The crease needs room to shorten in the flexion plane, but averaging
 // across that plane narrows the entire digit. Estimate where the plantar
 // surface folds back against itself in material space. Use that same mask
 // throughout a gesture so a near-contact cannot flicker across frames.
-function toeClearance(data) {
+function toeClearance(data: FoldBody) {
   const {anchor: p, triangles, jointNames, jointIds, offsets} = data
   const normal = normals(p, triangles)
   const free = new Float32Array(p.length / 3),
     owner = new Int8Array(free.length)
-  const samples = []
+  const samples: number[] = []
   // Interdigital contact is a separate constraint. Only the same digit
   // and the ball of the foot can form the opposed walls of this flexure.
   const digit = jointNames.map(name => toes.indexOf(name.split('_')[0]))
@@ -58,14 +59,14 @@ function toeClearance(data) {
   return free
 }
 
-export function createFolds(data) {
+export function createFolds(data: FoldBody) {
   const {anchor, jointNames, jointRotation, jointBase} = data
   const {offsets, neighbors} = data.topology ?? topology(anchor.length / 3, data.triangles)
   const p = new Vector3()
   const sides = ['left', 'right'].map((side, h) => {
     const sign = h ? -1 : 1,
       tag = h ? '_r' : '_l'
-    const patches = []
+    const patches: FoldPatch[] = []
     for (const id of ['hand', ...fingers, ...toes]) {
       const wrist = id === 'hand',
         hand = wrist || fingers.includes(id)
@@ -76,7 +77,7 @@ export function createFolds(data) {
         const inverse = new Quaternion().fromArray(jointRotation, 4 * index).conjugate()
         const radius = hand ? [0.052, 0.036, 0.018, 0.013][level] : level === 1 ? 0.038 : 0.021
         const width = hand ? [0.036, 0.02, 0.013, 0.011][level] : id === 'bigtoe' ? 0.021 : 0.016
-        const patch = []
+        const patch: FoldPatch['patch'] = []
         for (let i = 0; i < anchor.length; i += 3) {
           if (Math.abs(anchor[i] - origin.x) > 0.048 || Math.abs(anchor[i + 1] - origin.y) > 0.048) continue
           p.fromArray(anchor, i).sub(origin).applyQuaternion(inverse).multiplyScalar(sign)
@@ -114,11 +115,11 @@ export function createFolds(data) {
   const source = new Float32Array(anchor.length),
     mask = new Float32Array(anchor.length / 3)
   const active = new Uint32Array(mask.length)
-  let compressed, strength
-  let footRig, clearance
+  let compressed: Uint32Array | undefined, strength: Float32Array | undefined
+  let footRig: ReturnType<typeof createFootRig> | undefined, clearance: Float32Array | undefined
   // Gauss-Seidel relaxation with alternating sweep order. Extra plantar passes
   // approach the same target gradually as the whole-foot gesture rises.
-  function relax(pos, i, amount) {
+  function relax(pos: Float32Array, i: number, amount?: number) {
     const k = i * 3,
       w = mask[i],
       end = offsets[i + 1]
@@ -150,7 +151,7 @@ export function createFolds(data) {
     return x * x + y * y + z * z
   }
   const turn = new Quaternion()
-  return function finish(out, values, options = {}) {
+  return function finish(out: FootPoseOut, values: DigitValues | null | undefined, options: FoldOptions = {}) {
     const {ground = true} = options
     const enhance = () => {
       footRig ??= createFootRig(data)
@@ -160,7 +161,7 @@ export function createFolds(data) {
     let n = 0,
       leftCurl = 0,
       rightCurl = 0
-    const contacts = []
+    const contacts: [ReturnType<typeof createToeContact>, Record<string, number>][] = []
     for (const {side, patches, resolve} of sides) {
       const c = controlsFor(values, side, 'pose')
       if (!c) continue
@@ -246,7 +247,7 @@ export function createFolds(data) {
         let residual = 0
         for (let j = 0; j < count; j++) {
           const i = compressed[pass & 1 ? count - 1 - j : j]
-          residual = Math.max(residual, relax(pos, i, strength[i]))
+          residual = Math.max(residual, relax(pos, i, strength[i])!)
         }
         if (residual < 0.000005 ** 2) break
       }

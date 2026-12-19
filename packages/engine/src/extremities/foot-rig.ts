@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 // Surface hinges for DNA meshes whose lesser toes have only two native
 // phalanges. All bands follow vertex identity, including in a rolled pose.
 import {Quaternion, Vector3} from 'three'
@@ -7,24 +6,37 @@ import {toes, controlsFor} from './controls.ts'
 import {createNailMask} from './nails.ts'
 import {createToeSurfaceContact, webLimit} from './toe-contact.ts'
 import {createFootContact} from './foot-contact.ts'
+import type {Topology} from '../types/geometry.ts'
+import type {DigitValues} from '../types/B09.ts'
+import type {
+  FoldBody,
+  FoldOptions,
+  FootLeg,
+  FootPoseOut,
+  FootRay,
+  RayFold,
+  RayWall,
+  SoleSample,
+  XYZ,
+} from '../types/B10.ts'
 
 const rad = Math.PI / 180
-const bell = x => Math.exp(-x * x)
-const point = (p, k) => new Vector3().fromArray(p, k)
-const quat = (p, i) => new Quaternion().fromArray(p, 4 * i).normalize()
-const axis = (q, index, sign = 1) => new Vector3().setComponent(index, sign).applyQuaternion(q)
-const move = (p, k, v, a) => {
+const bell = (x: number) => Math.exp(-x * x)
+const point = (p: ArrayLike<number>, k: number) => new Vector3().fromArray(p, k)
+const quat = (p: ArrayLike<number>, i: number) => new Quaternion().fromArray(p, 4 * i).normalize()
+const axis = (q: Quaternion, index: number, sign = 1) => new Vector3().setComponent(index, sign).applyQuaternion(q)
+const move = (p: Float32Array, k: number, v: XYZ, a: number) => {
   p[k] += a * v.x
   p[k + 1] += a * v.y
   p[k + 2] += a * v.z
 }
 
-function prepare(data, side, sign) {
+function prepare(data: FoldBody, side: 'left' | 'right', sign: number): FootLeg {
   const {anchor, jointNames, jointBase, jointRotation, offsets, jointIds, weights} = data
-  const bone = name => jointNames.indexOf(name + (sign > 0 ? '_l' : '_r'))
+  const bone = (name: string) => jointNames.indexOf(name + (sign > 0 ? '_l' : '_r'))
   const foot = bone('foot'),
     ball = bone('ball')
-  const rays = toes.map((id, d) => {
+  const rays = toes.map((id, d): FootRay => {
     const tip = bone(id + '_02'),
       base = bone(id + '_01')
     const inv = quat(jointRotation, tip).invert()
@@ -43,7 +55,7 @@ function prepare(data, side, sign) {
       shaft: [[], []],
     }
   })
-  const sole = []
+  const sole: SoleSample[] = []
   for (let i = 0, k = 0; k < anchor.length; i++, k += 3) {
     const x = anchor[k] * sign,
       y = anchor[k + 1],
@@ -103,7 +115,7 @@ function prepare(data, side, sign) {
 // its neighbour still has room. A chain fits if every consecutive sum
 // of signed gaps fits inside the travel interval. Permit the smallest
 // symmetric extension needed, up to one extra 5 mm gather per side.
-function projectTurn(offsets, gaps, cap) {
+function projectTurn(offsets: number[], gaps: number[], cap: number) {
   const min = -0.003
   let required = 0,
     run = 0
@@ -127,13 +139,13 @@ function projectTurn(offsets, gaps, cap) {
 
 // Signed gap along the posed transverse axis. Opposite skin samples only
 // constrain one another when their height and longitudinal positions agree.
-function separation(p, leg, across, gather, turned) {
+function separation(p: Float32Array, leg: FootLeg, across: XYZ, gather: number, turned: boolean) {
   const {rays, compliance} = leg
   const edges = turned ? 'shaft' : 'edges'
   // Increase the safety margin towards the web clearance only when
   // turning two adjacent tips towards each other loads the chain.
-  const shell = turned ? 0.00046 + 0.00039 * leg.convergence : 0.00046
-  const gaps = [],
+  const shell = turned ? 0.00046 + 0.00039 * leg.convergence! : 0.00046
+  const gaps: number[] = [],
     offsets = [0, 0, 0, 0, 0]
   const {x, y, z} = across
   for (let d = 0; d < 4; d++) {
@@ -181,7 +193,7 @@ function separation(p, leg, across, gather, turned) {
     }
   if (compliance && offsets[4] < 0) {
     const guard = turned ? leg.shaftGuard : leg.guard
-    offsets[4] += compliance * (guard(p, across, offsets[4]) - offsets[4])
+    offsets[4] += compliance * (guard!(p, across, offsets[4]) - offsets[4])
   }
   const cap = 0.003 + 0.002 * gather
   if (turned) projectTurn(offsets, gaps, cap)
@@ -191,7 +203,7 @@ function separation(p, leg, across, gather, turned) {
 
 // Fade between the two contact regions during the first half degree.
 // A keyed zero retains the original gather and skin displacement.
-function separate(p, leg, across, strength, gather, turn) {
+function separate(p: Float32Array, leg: FootLeg, across: XYZ, strength: number, gather: number, turn: number) {
   const usual = turn < 1 && strength ? separation(p, leg, across, gather, false) : null
   const turned = turn ? separation(p, leg, across, gather, true) : null
   for (const {d, surface} of leg.rays) {
@@ -204,7 +216,13 @@ function separate(p, leg, across, strength, gather, turn) {
 // The short plantar crease can invert when lateral turning combines
 // with flexion at both distal hinges. Only relax compressed one-rings,
 // keeping the shaft sides, dorsal skin and rigid nail pad out of the solve.
-function relaxFold(p, rest, {offsets, neighbors}, fold, load) {
+function relaxFold(
+  p: Float32Array,
+  rest: ArrayLike<number>,
+  {offsets, neighbors}: Topology,
+  fold: RayFold[],
+  load: number,
+) {
   for (const {k, flexor} of fold) {
     const i = k / 3,
       start = offsets[i],
@@ -239,7 +257,7 @@ function relaxFold(p, rest, {offsets, neighbors}, fold, load) {
 // A plumper shaft can fill a web without moving its nail or forcing
 // neighboring toes apart. Reserve half of the distance for each wall.
 // The transverse projection also accounts for unevenly sampled surfaces.
-function fillWebs(p, rays, across, amount) {
+function fillWebs(p: Float32Array, rays: {walls: RayWall[][]}[], across: XYZ, amount: number) {
   const {x, y, z} = across
   for (let d = 0; d < 4; d++) {
     const a = rays[d].walls[1],
@@ -266,11 +284,11 @@ function fillWebs(p, rays, across, amount) {
   }
 }
 
-export function createFootRig(data) {
+export function createFootRig(data: FoldBody) {
   const feet = [prepare(data, 'left', 1), prepare(data, 'right', -1)]
   const contact = createFootContact(data)
-  let nailMask
-  function deform(out, values, {rest, ground = true} = {}) {
+  let nailMask: Float32Array | undefined
+  function deform(out: FootPoseOut, values: DigitValues | null | undefined, {rest, ground = true}: FoldOptions = {}) {
     const p = out.positions
     let changed = false
     const load = {left: 0, right: 0}
@@ -284,7 +302,7 @@ export function createFootRig(data) {
       if (!c && !turn) continue
       if (turn) {
         let convergence = 0
-        for (let i = 1; i < tips.length; i++) convergence = Math.max(convergence, tips[i - 1] - tips[i])
+        for (let i = 1; i < tips!.length; i++) convergence = Math.max(convergence, tips![i - 1] - tips![i])
         leg.convergence = smooth(0, 36, convergence)
       }
       if (c?.toeCompliance && data.triangles?.length) {
@@ -320,7 +338,7 @@ export function createFootRig(data) {
         folds = c.plantarFolds * 0.01
       changed = true
       load[side] = c.padCompression * 0.01
-      const frame = quat(out.rotations, foot).multiply(rest ? quat(rest.rotations, foot).invert() : baseline)
+      const frame = quat(out.rotations, foot).multiply(rest ? quat(rest.rotations!, foot).invert() : baseline)
       const up = axis(frame, 1),
         width = axis(frame, 0, sign)
       const across = axis(quat(out.rotations, ball), 2, -sign)
@@ -338,8 +356,8 @@ export function createFootRig(data) {
         const root = point(out.joints, 3 * tip)
         let span = length
         if (angle && rest) {
-          const start = point(rest.joints, 3 * tip),
-            dir = axis(quat(rest.rotations, tip), 0, sign)
+          const start = point(rest.joints!, 3 * tip),
+            dir = axis(quat(rest.rotations!, tip), 0, sign)
           span = 0.55 * length
           for (const {k, dip} of surface)
             if (dip > 0.8) span = Math.max(span, point(rest.positions, k).sub(start).dot(dir))
@@ -382,7 +400,7 @@ export function createFootRig(data) {
       if (c.toeSideFill) fillWebs(p, rays, across, c.toeSideFill * 0.01)
       if (turn && rest?.positions && data.topology)
         for (const {d, id, fold} of rays) {
-          const squeeze = smooth(5, 18, Math.min(Math.abs(tips[d]), c[id + 'Ip'], c[id + 'Dip'] || 0))
+          const squeeze = smooth(5, 18, Math.min(Math.abs(tips![d]), c[id + 'Ip'], c[id + 'Dip'] || 0))
           if (squeeze) relaxFold(p, rest.positions, data.topology, fold, squeeze)
         }
     }
@@ -400,7 +418,7 @@ export function createFootRig(data) {
         out.footPressure = contact.pressure.slice()
       }
     }
-    for (const leg of feet) if (leg.compliance) leg.contact(p, leg.compliance, ground)
+    for (const leg of feet) if (leg.compliance) leg.contact!(p, leg.compliance, ground)
     return out
   }
   return deform

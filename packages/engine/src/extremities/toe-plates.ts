@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B10)
 import {previewSurfaceMesh} from '../clothing/preview-geometry.ts'
 import * as T from 'three'
 import {bedResponse, enamelMaps} from './toe-enamel.ts'
@@ -9,17 +8,29 @@ import {seatPlate} from './nail-seat.ts'
 import {beds} from './nails.ts'
 import {controlsFor, toes} from './controls.ts'
 import {smooth} from '../math/mesh.ts'
+import type {
+  CreatorToeSkin,
+  ToeBedMap,
+  ToePlateBody,
+  ToePlateEntry,
+  ToePlateOptions,
+  ToePlates,
+  ToePlateShape,
+  ToePlateSync,
+  ToeVisibility,
+} from '../types/B10.ts'
+import type {DetailSides, DetailValues, DigitControlValues, DigitValues, NailedBody, NailLook} from '../types/B09.ts'
 
-const fitted = new WeakMap(),
-  attachments = new WeakMap()
+const fitted = new WeakMap<NailedBody, ToeBedMap[]>(),
+  attachments = new WeakMap<T.Object3D, ToePlates>()
 const V = T.Vector3
-const sat = x => Math.min(1, Math.max(0, x))
-const sides = ['left', 'right']
+const sat = (x: number) => Math.min(1, Math.max(0, x))
+const sides: ('left' | 'right')[] = ['left', 'right']
 
 // Fit a smooth second-order surface to each canonical nail bed. We store only
 // the projection weights, so a new body shape uses its own metric curvature.
 // The distal overhang is excluded because those vertices turn sharply plantar.
-function coefficients(samples) {
+function coefficients(samples: {k: number; b: number[]}[]): number[][] {
   const n = 6
   const a = Array.from({length: n}, (_, i) => [
     ...Array.from({length: n}, (_, j) => samples.reduce((s, p) => s + p.b[i] * p.b[j], 0)),
@@ -37,10 +48,10 @@ function coefficients(samples) {
   }
   return a.map(row => row.slice(n))
 }
-function registration(body) {
-  if (fitted.has(body)) return fitted.get(body)
-  const {anchor, jointNames, offsets, jointIds, jointBase, jointRotation, nailMask} = body
-  const maps = []
+function registration(body: NailedBody): ToeBedMap[] {
+  if (fitted.has(body)) return fitted.get(body)!
+  const {anchor, jointNames, offsets, jointIds, jointBase, jointRotation, nailMask} = body as ToePlateBody
+  const maps: ToeBedMap[] = []
   for (const side of sides)
     for (const id of toes) {
       const sign = side === 'left' ? 1 : -1
@@ -49,9 +60,9 @@ function registration(body) {
       const center = new V().fromArray(jointBase, 3 * joint).multiplyScalar(0.01)
       const inv = new T.Quaternion().fromArray(jointRotation, joint * 4).conjugate()
       const [lo, hi, x, r] = beds[name],
-        samples = [],
-        mask = [],
-        pad = []
+        samples: {k: number; b: number[]}[] = [],
+        mask: number[] = [],
+        pad: number[] = []
       const p = new V()
       for (let i = 0; i < nailMask.length; i++) {
         if (jointIds[offsets[i]] !== joint) continue
@@ -75,7 +86,7 @@ function registration(body) {
   fitted.set(body, maps)
   return maps
 }
-function measure(map, positions, out) {
+function measure(map: ToeBedMap, positions: ArrayLike<number>, out: T.Vector3[]): T.Vector3[] {
   for (let i = 0; i < out.length; i++) {
     const w = map.weights[i],
       v = out[i].set(0, 0, 0)
@@ -88,14 +99,14 @@ function measure(map, positions, out) {
   }
   return out
 }
-function frame([o, x, y], matrix) {
+function frame([o, x, y]: T.Vector3[], matrix: T.Matrix4): T.Matrix4 {
   x.normalize()
   y.addScaledVector(x, -x.dot(y)).normalize()
   return matrix.makeBasis(x, y, new V().crossVectors(x, y)).setPosition(o)
 }
 // Match the linear-light complexion adjustment in foot-skin.js. The plate
 // sits outside the skin shader, and applied polish carries its own color.
-function footTone(color, detail, id, amount) {
+function footTone(color: T.Color, detail: DetailValues | undefined, id: string, amount: number): T.Color {
   // A living fold follows the full skin adjustment. The translucent
   // nail bed shows a smaller share through the overlying keratin.
   const warm = (detail?.[id + 'Warmth'] ?? 0) * 0.01 * amount
@@ -103,7 +114,7 @@ function footTone(color, detail, id, amount) {
   const saturation = (detail?.saturation ?? 0) * 0.0063
   const light = 2 ** (((detail?.lightness ?? 0) + local) * 0.01)
   const grey = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b
-  const channel = x => Math.max(0, x + (x - grey) * saturation) * light
+  const channel = (x: number) => Math.max(0, x + (x - grey) * saturation) * light
   const red = warm > 0 ? 0.071 : -0.02,
     green = warm > 0 ? -0.204 : -0.145,
     blue = warm > 0 ? -0.164 : -0.097
@@ -113,10 +124,15 @@ function footTone(color, detail, id, amount) {
     channel(color.b) * (1 + blue * warm),
   )
 }
-function plateShape(map, rest, c, visibility) {
+function plateShape(
+  map: ToeBedMap,
+  rest: ArrayLike<number>,
+  c: DigitControlValues,
+  visibility: ToeVisibility,
+): ToePlateShape {
   const {id, sign} = map,
     big = id === 'bigtoe'
-  const q = k => c[id + 'Nail' + k] ?? 0
+  const q = (k: string) => c[id + 'Nail' + k] ?? 0
   const fit = measure(
     map,
     rest,
@@ -146,14 +162,14 @@ function plateShape(map, rest, c, visibility) {
   const transmission = 0.01 * (c.toePlateTranslucency ?? 0)
   const ivory = 0.01 * (c.toePlateIvory ?? 0)
   const satin = 0.01 * (c.toePlateSatin ?? 0)
-  const vertex = [],
-    tri = [],
-    colors = [],
-    weights = [],
-    blend = [],
-    uv = []
+  const vertex: number[] = [],
+    tri: number[] = [],
+    colors: number[] = [],
+    weights: number[] = [],
+    blend: number[] = [],
+    uv: number[] = []
   const phase = toes.indexOf(id) + Number(sign < 0) * 5
-  function add(a, b, h, shade = 1, edgeMix = 0, skin = 0, moon = 0, softness = 0) {
+  function add(a: number, b: number, h: number, shade = 1, edgeMix = 0, skin = 0, moon = 0, softness = 0) {
     vertex.push(a, b, h)
     // Preserve physical texel size while the bed width, tilt and aspect vary.
     uv.push(a / 0.024 + 0.5 + phase * 0.381966, b / 0.024 + 0.5 + phase * 0.271828)
@@ -162,7 +178,7 @@ function plateShape(map, rest, c, visibility) {
     colors.push(0, 0, 0)
   }
   const N = 56
-  const profile = []
+  const profile: number[][] = []
   for (let i = 0; i < N; i++) {
     const angle = (i * Math.PI * 2) / N
     const dx = Math.cos(angle),
@@ -182,9 +198,9 @@ function plateShape(map, rest, c, visibility) {
   }
   // The side wall extends into the toe proximally, closing the slight
   // cavity under the plate. Only the distal rim carries a light free edge.
-  const plateRows = [],
-    foldRows = []
-  const samples = []
+  const plateRows: number[] = [],
+    foldRows: number[] = []
+  const samples: T.Vector3[] = []
   const sideShift = -sign * q('Lateral') * 0.001,
     tipShift = q('Axial') * 0.001
   const shifted = sideShift || tipShift
@@ -194,7 +210,7 @@ function plateShape(map, rest, c, visibility) {
   // before fitting height, keeping the full plate on supported skin.
   const target = width * 0.85,
     margin = 0.0004
-  function sideSpan(direction) {
+  function sideSpan(direction: number): number {
     if (!height) return target
     let span = target
     for (const y of [-0.35 * half, 0, 0.35 * half]) {
@@ -229,13 +245,13 @@ function plateShape(map, rest, c, visibility) {
   // project beyond the pad, while the root and both flanks need support.
   // Limit the added distance to the pad relative to the neutral
   // shoulder. Check the free edge slightly inboard of its overhang.
-  const limits = []
-  function fits(fraction) {
+  const limits: number[] = []
+  function fits(fraction: number): boolean {
     center = mid + fraction * sideShift
     along = fraction * tipShift
     for (let i = 0; i < N; i++) {
       const p = surface(i, profile[i][1] > 0.48 ? 0.85 : 0.96, 'shoulder', 1, 0)
-      const gap = p.h - height(p.x, p.y)
+      const gap = p.h - height!(p.x, p.y)
       if (!fraction) {
         limits[i] = Math.max(0.00129, Number.isFinite(gap) ? gap + 0.00031 : 0)
         continue
@@ -262,7 +278,7 @@ function plateShape(map, rest, c, visibility) {
   const exposed = smooth(-0.38, 1.1, extension)
   const base = xx * (center / width) ** 2 + xy * (center / width) * (along / half) + yy * (along / half) ** 2
   let clearance = 0
-  function surface(i, r, part, scale, extra) {
+  function surface(i: number, r: number, part: string, scale: number, extra: number) {
     const [sx, sy] = profile[i]
     const distal = sat((sy - 0.22) * 2.2),
       fade = 1 - sat((sy - 0.02) * 2.6)
@@ -284,7 +300,7 @@ function plateShape(map, rest, c, visibility) {
     return {x: X, y: Y, h, free: distal, u, t, fade}
   }
   const rim = fitBedRim(profile, (i, scale) => surface(i, 0.96, 'shoulder', scale, 0), height)
-  function ring(r, drop, shade, part, join = true) {
+  function ring(r: number, drop: number, shade: number, part: string, join = true): void {
     const start = vertex.length / 3
     if (part === 'fold') foldRows.push(start)
     else if (r >= 0.56 && drop < 1) plateRows.push(start)
@@ -399,8 +415,8 @@ function plateShape(map, rest, c, visibility) {
   // Estimate visibility across each radial section AFTER seating the
   // plate. Measure height above the local bed so a curved nail alone
   // cannot cast a false shadow. Both banks shade the bottom of the fold.
-  let occlusion
-  function foldOcclusion() {
+  let occlusion: Float32Array | undefined
+  function foldOcclusion(): Float32Array {
     const shadow = new Float32Array(vertex.length / 3)
     const relief = Float32Array.from(shadow, (_, i) => {
       const u = vertex[3 * i] / width,
@@ -412,7 +428,7 @@ function plateShape(map, rest, c, visibility) {
       if (!closed) continue
       const plate = plateRows.map(row => row + j),
         skin = foldRows.map(row => row + j)
-      function horizon(i, bank) {
+      function horizon(i: number, bank: number[]): number {
         const h = relief[i]
         let highest = 0
         for (const k of bank) {
@@ -477,8 +493,8 @@ function plateShape(map, rest, c, visibility) {
   const contact = new T.BufferAttribute(new Float32Array(vertex.length), 3)
   geo.setAttribute('nailContact', contact)
   const gloss = (c.toePlateGloss ?? 0) * 0.01
-  function paint(look, enamel, load) {
-    const creator = look.skinSource === 'creator' && look.creatorSkin?.Skin
+  function paint(look: NailLook, enamel: T.MeshPhysicalMaterial, load: number): void {
+    const creator = (look.skinSource === 'creator' && look.creatorSkin?.Skin) as CreatorToeSkin | false | undefined
     const local = c.toePlateTint > 0
     const polish = local
       ? new T.Color().setRGB(c.toePlateRed / 255, c.toePlateGreen / 255, c.toePlateBlue / 255, T.SRGBColorSpace)
@@ -489,7 +505,7 @@ function plateShape(map, rest, c, visibility) {
       (local ? c.toePlateTint * 0.01 : creator ? creator.ToenailTintIntensity : (look.nailTint ?? 18) * 0.01) +
         q('Polish') * 0.01,
     )
-    const detail = look.footDetail?.[map.side]
+    const detail = look.footDetail?.[map.side] as DetailValues | undefined
     const skin = new T.Color(look.skin ?? '#e7bbaa')
     const lip = footTone(skin.clone().multiply(new T.Color(1.02, 0.9, 0.86)), detail, id, 1)
     const blush = (detail?.cuticleWarmth ?? 0) * 0.01
@@ -501,7 +517,7 @@ function plateShape(map, rest, c, visibility) {
     // The fold shades the sides and root. The outer bevel also loses
     // some reflected light where it turns away beneath the free tip.
     contact.array.fill(0)
-    function attenuate(i, depth) {
+    function attenuate(i: number, depth: number): void {
       contact.setXYZ(
         i,
         depth * (1 - 0.36 * definition),
@@ -518,15 +534,15 @@ function plateShape(map, rest, c, visibility) {
         const side = (1 - smooth(0.04, 0.56, t)) * 0.62 + (1 - smooth(0.56, 0.97, t)) * 0.28
         for (const row of plateRows) {
           const w = smooth(plateRows[0], shoulder, row)
-          const wall = 1 - 0.53 * smooth(shoulder, plateRows.at(-1), row)
+          const wall = 1 - 0.53 * smooth(shoulder, plateRows.at(-1)!, row)
           const inner = smooth(shoulder - 2 * N, shoulder + N, row) * groove
           const outer = smooth(shoulder - N, shoulder + 2 * N, row) * bevel
-          const base = side * w * wall + 0.64 * occlusion[row + j]
+          const base = side * w * wall + 0.64 * occlusion![row + j]
           attenuate(row + j, amount * ((1 - 0.44 * definition) * base + definition * (inner + outer)))
         }
         for (const row of foldRows) {
           const inward = 1 - smooth(foldRows[1], foldRows[4], row)
-          const base = side * 0.45 * inward + (0.15 + 0.46 * inward) * occlusion[row + j]
+          const base = side * 0.45 * inward + (0.15 + 0.46 * inward) * occlusion![row + j]
           attenuate(row + j, amount * ((1 - 0.44 * definition) * base + 0.53 * definition * groove * inward))
         }
       }
@@ -566,7 +582,7 @@ function plateShape(map, rest, c, visibility) {
           .lerp(free, weights[i + 1])
       // Light loss is neutral. Allow only a small amount of warmer
       // return on the skin side of the recess, never on the enamel.
-      const depth = shadeFold && occlusion[i / 4] * shadeFold * (weights[i + 1] < 0 ? 0.68 : 1)
+      const depth = shadeFold && occlusion![i / 4] * shadeFold * (weights[i + 1] < 0 ? 0.68 : 1)
       if (depth) {
         color.multiplyScalar(Math.exp(-1.53 * depth))
         if (weights[i + 1] < 0) color.r *= 1 + 0.07 * depth
@@ -590,28 +606,38 @@ function plateShape(map, rest, c, visibility) {
     enamel.clearcoatRoughness = sat(0.19 - 0.046 * tint - 0.14 * gloss + 0.22 * matte + 0.34 * satin)
     enamel.metalness = creator ? creator.ToenailMetallic : 0
   }
-  const conform = fitLivingFold(height, foldRows, N, geo.attributes.position)
+  const conform = fitLivingFold(height, foldRows, N, geo.attributes.position as T.BufferAttribute)
   return {geo, paint, shadow, conform}
 }
 
-export function disposeToePlates(mesh) {
+export function disposeToePlates(mesh: T.Object3D): void {
   attachments.get(mesh)?.dispose()
 }
 
-export function createToePlates({body, mesh, rest, look = {}, digits = {}, geometry = mesh.geometry, enabled}) {
+export function createToePlates({
+  body,
+  mesh,
+  rest,
+  look = {},
+  digits = {},
+  geometry = mesh.geometry,
+  enabled,
+}: ToePlateOptions): ToePlates {
   disposeToePlates(mesh)
   const features = geometry.attributes.features
   const group = new T.Group()
   group.name = 'Toe nail plates'
   group.userData.footDetail = true
-  const plates = [],
-    prior = []
+  const plates: ToePlateEntry[] = [],
+    prior: [number, number][] = []
   const light = enamelLight()
   const layer = new T.MeshStandardMaterial({name: 'Nail folds', roughness: 0.58, vertexColors: true})
   shadeNail(layer)
-  const sideControls = Object.fromEntries(sides.map(s => [s, controlsFor(digits, s, 'plates') ?? {}]))
+  const sideControls: Record<string, DigitControlValues> = Object.fromEntries(
+    sides.map(s => [s, controlsFor(digits, s, 'plates') ?? {}]),
+  )
   const clay = look.clothing === false && look.shade && look.shade !== 'studio'
-  const maps = clay ? {} : enamelMaps()
+  const maps: Partial<ReturnType<typeof enamelMaps>> = clay ? {} : enamelMaps()
   for (const map of registration(body)) {
     const c = sideControls[map.side]
     if (!(enabled ?? !!c.toePlates)) continue
@@ -635,7 +661,7 @@ export function createToePlates({body, mesh, rest, look = {}, digits = {}, geome
   }
   if (features) features.needsUpdate = true
   mesh.add(group)
-  function update(positions) {
+  function update(positions: ArrayLike<number>) {
     const minYBySide = {left: Infinity, right: Infinity}
     for (const {plate, map, axes, conform} of plates) {
       const m = frame(measure(map, positions, axes), plate.matrix).elements
@@ -648,7 +674,7 @@ export function createToePlates({body, mesh, rest, look = {}, digits = {}, geome
     }
     return {minYBySide, minY: Math.min(minYBySide.left, minYBySide.right)}
   }
-  function dispose() {
+  function dispose(): void {
     if (attachments.get(mesh) !== api) return
     group.removeFromParent()
     for (const {plate, enamel, shadow} of plates) {
@@ -665,14 +691,14 @@ export function createToePlates({body, mesh, rest, look = {}, digits = {}, geome
     }
     attachments.delete(mesh)
   }
-  let finish
-  function recolor(look, pressure) {
+  let finish: string | undefined
+  function recolor(look: NailLook, pressure?: ArrayLike<number> | null): void {
     light(look, plates)
-    const skin = look.skinSource === 'creator' && look.creatorSkin?.Skin
+    const skin = (look.skinSource === 'creator' && look.creatorSkin?.Skin) as CreatorToeSkin | false | undefined
     const polish = skin
       ? [skin.ToenailTintColor, skin.ToenailTintIntensity, skin.ToenailMetallic, skin.ToenailRoughness]
       : [look.nailColor, look.nailTint]
-    const {left, right} = look.footDetail ?? {}
+    const {left, right} = (look.footDetail ?? {}) as DetailSides
     const key = JSON.stringify([
       polish,
       look.skin,
@@ -701,22 +727,22 @@ export function createToePlates({body, mesh, rest, look = {}, digits = {}, geome
     finish = key
   }
   recolor(look)
-  const api = {update, recolor, dispose, group, rest}
+  const api: ToePlates = {update, recolor, dispose, group, rest}
   attachments.set(mesh, api)
   update(rest)
   return api
 }
 
-export function recolorToePlates(mesh, look) {
+export function recolorToePlates(mesh: T.Object3D, look: NailLook): void {
   attachments.get(mesh)?.recolor(look)
 }
 
-export function syncToePlates({body, mesh, m, look, geometry}) {
-  const digits = m.digits ?? {}
+export function syncToePlates({body, mesh, m, look, geometry}: ToePlateSync): T.Group | undefined {
+  const digits = (m.digits ?? {}) as DigitValues
   if (
     body.engine !== 'epic' ||
     !sides.some(s => digits[s]?.toePlates ?? digits.toePlates) ||
-    (look.clothing !== false && (look.stockings > 0 || look.fittedStockings || look.closedFootwear)) ||
+    (look.clothing !== false && (look.stockings! > 0 || look.fittedStockings || look.closedFootwear)) ||
     look.shade === 'wire'
   ) {
     disposeToePlates(mesh)
@@ -731,17 +757,17 @@ export function syncToePlates({body, mesh, m, look, geometry}) {
     api.key !== key ||
     (api.rest !== m.restPositions &&
       registration(body).some(({indices, padFaces}) => {
-        const differs = k =>
-          api.rest[k] !== m.restPositions[k] ||
-          api.rest[k + 1] !== m.restPositions[k + 1] ||
-          api.rest[k + 2] !== m.restPositions[k + 2]
+        const differs = (k: number) =>
+          api!.rest[k] !== m.restPositions[k] ||
+          api!.rest[k + 1] !== m.restPositions[k + 1] ||
+          api!.rest[k + 2] !== m.restPositions[k + 2]
         return indices.some(differs) || padFaces?.some(i => differs(3 * i))
       }))
   ) {
     api = createToePlates({body, mesh, rest: m.restPositions, digits, look, geometry})
     api.key = key
   }
-  api.recolor(look, m.footPressure ?? m.dynamics?.pressure ?? null)
+  api.recolor(look, m.footPressure ?? (m.dynamics?.pressure as ArrayLike<number> | undefined) ?? null)
   api.update(m.positions)
   return api.group
 }
