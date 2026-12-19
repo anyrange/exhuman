@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B22)
 import {previewSurfaceMesh} from './preview-geometry.ts'
 import {nightDesigns} from './night.ts'
 import {templates, usesPulloverGrid} from './definitions.ts'
@@ -18,8 +17,29 @@ import {jacketSleeves} from './jacket-sleeves.ts'
 import {jacketCollar} from './jacket-collar.ts'
 import {jacketBows} from './jacket-bows.ts'
 import {createGarmentMaterial, updateGarmentMaterial} from './shader.ts'
+import type {MeshStandardMaterial, Object3D} from 'three'
+import type {GarmentItem} from '../types/state.ts'
+import type {
+  ColliderTree,
+  DrapeRecord,
+  LatticeFollow,
+  PreparedFit,
+  PreviewShell,
+  PreviewSurfaceInput,
+  StretchReply,
+  TailoredBody,
+  TailoredCloth,
+  TailoredCut,
+  TailoredDrag,
+  TailoredLayer,
+  TailoredMesh,
+  TailoredModel,
+  TailoredNightDesign,
+  TailoredOptions,
+} from '../types/B22.ts'
+import type {GarmentMaterialOptions} from '../types/B20.ts'
 
-const cuts = {
+const cuts: Record<string, unknown> = {
   ...stretchCuts,
   sweater: [sweaterBody, sweaterSleeves],
   jacket: [jacketBody, jacketSleeves, jacketCollar, jacketBows],
@@ -27,12 +47,12 @@ const cuts = {
 
 // Cut in the model's spread-arm pose, even when loading a saved walking pose.
 // Keep a private copy because the body solver reuses its output arrays.
-function spreadArms(body, model) {
+function spreadArms(body: TailoredBody, model: TailoredModel): boolean {
   const wrist = body.jointNames.indexOf('hand_l') * 3,
     arm = body.jointNames.indexOf('upperarm_l') * 3
   return Math.abs(model.joints[wrist + 1] - model.joints[arm + 1]) < 0.065 && model.joints[wrist] > 0.49
 }
-export function fittingPose(body, model) {
+export function fittingPose(body: TailoredBody, model: TailoredModel): TailoredModel {
   const ref = spreadArms(body, model)
     ? model
     : createPoser({...body, ...model.skin, poseSkin: null})(model.rest, 'asianFitted', {})
@@ -47,27 +67,35 @@ export function fittingPose(body, model) {
 
 // Non-stretch layers do not retain collision triangles. Bind their display
 // buffers once per gesture, leaving the pattern, pins and drape untouched.
-export function garmentPreview(body, model, base, groups, shells) {
+export function garmentPreview(
+  body: TailoredBody,
+  model: TailoredModel,
+  base: Float32Array,
+  groups: Object3D[],
+  shells: Map<unknown, PreviewShell> | null | undefined,
+): (frame: PreviewSurfaceInput | null | undefined, pose: {positions: ArrayLike<number>}) => void {
   const ref = {positions: base, rotations: model.rotations, skin: model.skin}
-  let tree
-  const surfaces = []
+  let tree: ColliderTree | undefined
+  const surfaces: ((frame: PreviewSurfaceInput | null | undefined, pose: {positions: ArrayLike<number>}) => void)[] = []
   for (const group of groups)
     group.traverseVisible(mesh => {
-      if (!mesh.isMesh) return
-      const {position, normal} = mesh.geometry.attributes,
-        index = mesh.geometry.index
+      if (!(mesh as Mesh).isMesh) return
+      const {position, normal} = (mesh as Mesh).geometry.attributes as Record<string, BufferAttribute>,
+        index = (mesh as Mesh).geometry.index
       if (!position?.count || position.itemSize !== 3) return
       const p = position.array,
         n = normal?.array
-      const shell = shells?.get(mesh.geometry)
+      const shell = shells?.get((mesh as Mesh).geometry)
       const fitted = shell?.posePreview(shell.collision)
-      let update, out, shade
+      let update: LatticeFollow['surface'] | undefined,
+        out: Float32Array | undefined,
+        shade: Float32Array | null | undefined
       surfaces.push((frame, pose) => {
         if (!out) {
           if (!frame) return
           // A knee drag needn't bind all the sleeves and trim. Check both
           // the old and new skin positions before building the lattice.
-          const box = mesh.geometry.boundingBox
+          const box = (mesh as Mesh).geometry.boundingBox
           if (frame.pose && box && !fitted) {
             let near = false
             for (let i = 0; i < base.length; i += 3) {
@@ -86,17 +114,17 @@ export function garmentPreview(body, model, base, groups, shells) {
             tree ??= bodyColliders({triangles: body.triangles}, ref)[0].tree
             update = bind(body, ref, p, tree).surface
           }
-          out = p.slice()
-          shade = n && index ? n.slice() : null
+          out = (p as Float32Array).slice()
+          shade = n && index ? (n as Float32Array).slice() : null
         }
         if (frame) {
           if (fitted) fitted(pose, out, shade)
-          else update(frame, out)
+          else update!(frame, out)
         }
         position.array = frame ? out : p
         position.needsUpdate = true
         if (shade) {
-          if (frame && !fitted) normals(out, index.array, shade)
+          if (frame && !fitted) normals(out, index!.array, shade)
           normal.array = frame ? shade : n
           normal.needsUpdate = true
         }
@@ -107,31 +135,38 @@ export function garmentPreview(body, model, base, groups, shells) {
   }
 }
 
-export function createTailored(body, item, {refresh, identity, prepared} = {}) {
+export function createTailored(
+  body: TailoredBody,
+  item: GarmentItem,
+  {refresh, identity, prepared}: TailoredOptions = {},
+) {
   const group = new Group(),
-    pins = new Map()
-  let key,
-    rest,
-    ref,
-    mesh,
-    cut,
-    pose,
-    collar,
-    base,
-    positions,
-    strain,
-    cloth,
-    last,
-    drag,
+    pins = new Map<number, Float32Array>()
+  let key: string,
+    rest: Float32Array,
+    ref: TailoredModel,
+    mesh: TailoredMesh,
+    cut: TailoredCut,
+    pose: LatticeFollow | null,
+    collar: ((frame: TailoredModel, out: Float32Array) => void) | null,
+    base: Float32Array,
+    positions: Float32Array,
+    strain: Float32Array,
+    cloth: TailoredCloth,
+    last: Float32Array | null,
+    drag: TailoredDrag | null,
     peak = 0,
     dirty = false
   const support = {triangles: body.triangles}
-  let contacts, previewPositions, previewNormals, worker
+  let contacts: Float32Array | null,
+    previewPositions: Float32Array | null,
+    previewNormals: Float32Array | null,
+    worker: Worker | null
   function cancelFit() {
     worker?.terminate()
     worker = null
   }
-  function previewSurface({delta, scale}) {
+  function previewSurface({delta, scale}: PreviewSurfaceInput): void {
     if (!contacts) return
     cancelFit()
     const t = body.triangles,
@@ -159,14 +194,20 @@ export function createTailored(body, item, {refresh, identity, prepared} = {}) {
     attr.array = out
     attr.needsUpdate = true
     const normal = mesh.geometry.attributes.normal
-    previewNormals ??= normal.array
+    previewNormals ??= normal.array as Float32Array
     if (normal.array === previewNormals) normal.array = new Float32Array(out.length)
-    normals(out, cut.indices, normal.array)
+    normals(out, cut.indices, normal.array as Float32Array)
     normal.needsUpdate = true
   }
-  let cutId, settings, legacyFit, applied, delta, original, rotations
+  let cutId: string,
+    settings: string,
+    legacyFit: string,
+    applied: DrapeRecord | null,
+    delta: Float32Array | null,
+    original: Float32Array | null,
+    rotations: Float32Array
   const still = templates[item.type].stretchFit ? null : restFit({pullover: usesPulloverGrid(item.type)})
-  let supports = []
+  let supports: TailoredLayer[] = []
   // The dependency follows the lower cut and fit (including its adjustments),
   // independently of dye edits and the transient pose sampled for this bake.
   function currentKey() {
@@ -199,10 +240,10 @@ export function createTailored(body, item, {refresh, identity, prepared} = {}) {
         positions: Array.from(pinIds.length ? positions : unbaked),
         indices: Array.from(cut.indices),
         groups: cut.groups,
-        bodyPositions: Array.from(last),
+        bodyPositions: Array.from(last!),
         bodyIndices: Array.from(body.triangles),
         pins: pinIds,
-        ...(supports.length ? {supports: supports.map(layer => layer.contactSurface())} : {}),
+        ...(supports.length ? {supports: supports.map(layer => layer.contactSurface!())} : {}),
         physical: Object.fromEntries(Object.entries(item.regions).map(([name, r]) => [name, r.physical])),
       },
     }
@@ -215,14 +256,14 @@ export function createTailored(body, item, {refresh, identity, prepared} = {}) {
     pins.clear()
     drag = null
   }
-  function build(model, signature, fit, frame) {
+  function build(model: TailoredModel, signature: string, fit: string, frame: TailoredModel): void {
     // A library cut is only offered on this instance's first update. Edits
     // and later pose changes always go through the live fitter as usual.
     const initial = prepared?.(body, model, frame, item)
     prepared = null
     ref = initial?.ref ?? fittingPose(body, model)
     const next = initial?.cut ?? cutPanels(body, ref, item, cuts[item.type])
-    const geo = new BufferGeometry()
+    const geo = new BufferGeometry<Record<string, BufferAttribute>>()
     const materials = next.groups.map(({name, start, count}, i) => {
       geo.addGroup(start, count, i)
       return createGarmentMaterial(item.regions[name].material, {
@@ -230,7 +271,7 @@ export function createTailored(body, item, {refresh, identity, prepared} = {}) {
         type: item.type,
         preset: item.preset,
         refresh,
-      })
+      } as GarmentMaterialOptions)
     })
     clear()
     cut = next
@@ -249,12 +290,16 @@ export function createTailored(body, item, {refresh, identity, prepared} = {}) {
     geo.setAttribute('uv', new BufferAttribute(cut.uv, 2))
     geo.setAttribute('strain', new BufferAttribute(strain, 1))
     mesh = new Mesh(geo, materials)
-    if (!body.dynamicPreview && nightDesigns[item.type]?.preparePreview) {
-      nightDesigns[item.type].preparePreview(mesh)
+    if (
+      !body.dynamicPreview &&
+      (nightDesigns as Record<string, TailoredNightDesign | undefined>)[item.type]?.preparePreview
+    ) {
+      ;(nightDesigns as Record<string, TailoredNightDesign | undefined>)[item.type]!.preparePreview!(mesh)
       // Share the compact full index list with the fitter. A prepared
       // library cut can still belong to the worker cache.
-      cut = {...cut, indices: geo.index.array}
-    } else if (!body.dynamicPreview && nightDesigns[item.type]) previewSurfaceMesh(mesh)
+      cut = {...cut, indices: geo.index!.array}
+    } else if (!body.dynamicPreview && (nightDesigns as Record<string, TailoredNightDesign | undefined>)[item.type])
+      previewSurfaceMesh(mesh)
     mesh.castShadow = mesh.receiveShadow = true
     group.add(mesh)
     cloth = {positions, indices: cut.indices, thickness: 0.002}
@@ -275,12 +320,12 @@ export function createTailored(body, item, {refresh, identity, prepared} = {}) {
   // During a body edit the stretch panels already follow the skin.
   // Leave that preview visible while finishing the exact cut off-thread.
   // A new gesture, pose, project or garment update supersedes this job.
-  function finishStretch(model, fit) {
+  function finishStretch(model: TailoredModel, fit: string): void {
     const next = fittingPose(body, model)
     const {positions: points, joints, stature, samples} = next
     const regions = Object.fromEntries(Object.entries(item.regions).map(([k, r]) => [k, {fit: r.fit}]))
     const job = (worker = new Worker(new URL('./stretch-worker.ts', import.meta.url), {type: 'module'}))
-    job.onmessage = ({data}) => {
+    job.onmessage = ({data}: MessageEvent<StretchReply>) => {
       if (job !== worker) return
       cancelFit()
       ref = next
@@ -291,7 +336,7 @@ export function createTailored(body, item, {refresh, identity, prepared} = {}) {
       if (cloth.contactKey) cloth.contactKey[2] = cutId
       cut.positions = data.positions
       cut.uv.set(data.uv)
-      cut.occlusion.set(data.occlusion)
+      cut.occlusion!.set(data.occlusion)
       const attrs = mesh.geometry.attributes
       attrs.uv.needsUpdate = attrs.occlusion.needsUpdate = true
       base = data.base
@@ -300,7 +345,7 @@ export function createTailored(body, item, {refresh, identity, prepared} = {}) {
       publish()
       refresh?.(true)
     }
-    job.onmessageerror = job.onerror = e => {
+    job.onmessageerror = job.onerror = (e: Event & {message?: string}) => {
       if (job !== worker) return
       cancelFit()
       console.warn('Finishing stretch garment fit on the main thread.', e.message)
@@ -312,12 +357,18 @@ export function createTailored(body, item, {refresh, identity, prepared} = {}) {
       ref: {positions: points, joints, stature, samples: {4: samples?.[4]}},
       item: {type: item.type, regions},
     })
-    positions.set(previewPositions)
+    positions.set(previewPositions!)
     mesh.geometry.attributes.position.array = positions
     previewPositions = null
     last = null
   }
-  function update(frame, next, dt, diagnostic = '', layers = []) {
+  function update(
+    frame: TailoredModel,
+    next: GarmentItem,
+    dt: number,
+    diagnostic = '',
+    layers: TailoredLayer[] = [],
+  ): void {
     cancelFit()
     item = next
     const model = identity?.() ?? frame
@@ -346,10 +397,10 @@ export function createTailored(body, item, {refresh, identity, prepared} = {}) {
     }
     const p = frame.positions
     rotations = frame.rotations
-    const drape = item.drape
+    const drape = item.drape as DrapeRecord | undefined
     if (usesPulloverGrid(item.type)) supports = layers.filter(layer => layer.contactSurface)
     settings = currentKey()
-    let current
+    let current: DrapeRecord | null
     if (!still) current = null
     else if (body.dynamicPreview) {
       const match = drape && (drape.key === settings || drape.key === legacyFit + settings.slice(8))
@@ -367,7 +418,7 @@ export function createTailored(body, item, {refresh, identity, prepared} = {}) {
       original = applied ? new Float32Array(base.length) : null
     }
     for (let i = 0; i < p.length; i++) {
-      if (!moved && last[i] !== p[i]) moved = true
+      if (!moved && last![i] !== p[i]) moved = true
       if (same && ref.positions[i] !== p[i]) same = false
       if (moved && !same) break
     }
@@ -389,25 +440,42 @@ export function createTailored(body, item, {refresh, identity, prepared} = {}) {
         pose ??= bind(body, ref, cut.positions)
         pose(frame, base)
         collar?.(frame, base)
-        nightDesigns[item.type]?.pose?.(cut, ref, frame, body, base, item)
+        ;(nightDesigns as Record<string, TailoredNightDesign | undefined>)[item.type]?.pose?.(
+          cut,
+          ref,
+          frame,
+          body,
+          base,
+          item,
+        )
       }
       const tree = bodyColliders(support, {positions: p})[0].tree
-      project(tree, base, contacts, nightDesigns[item.type]?.clearance)
+      project(
+        tree,
+        base,
+        contacts,
+        (nightDesigns as Record<string, TailoredNightDesign | undefined>)[item.type]?.clearance,
+      )
       if (applied) {
-        original.set(base)
-        if (rotations.every((v, i) => Math.abs(v - applied.rotations[i]) < 1e-6)) {
-          for (let i = 0; i < base.length; i++) base[i] += delta[i]
+        original!.set(base)
+        if (rotations.every((v, i) => Math.abs(v - applied!.rotations[i]) < 1e-6)) {
+          for (let i = 0; i < base.length; i++) base[i] += delta![i]
         } else {
           pose ??= bind(body, ref, cut.positions)
-          pose.drape(frame, base, delta, applied.rotations)
-          project(tree, base, null, nightDesigns[item.type]?.clearance)
+          pose.drape(frame, base, delta!, applied.rotations)
+          project(
+            tree,
+            base,
+            null,
+            (nightDesigns as Record<string, TailoredNightDesign | undefined>)[item.type]?.clearance,
+          )
         }
       }
     }
     positions.set(base)
     strain.fill(0)
     peak = 0
-    function lift(index, target) {
+    function lift(index: number, target: ArrayLike<number>): void {
       const j = 3 * index,
         dx = target[0] - base[j],
         dy = target[1] - base[j + 1],
@@ -431,7 +499,12 @@ export function createTailored(body, item, {refresh, identity, prepared} = {}) {
     for (const [i, target] of pins) lift(i, target)
     if (drag) lift(drag.index, drag.target)
     if (pins.size || drag)
-      project(bodyColliders(support, {positions: p})[0].tree, positions, null, nightDesigns[item.type]?.clearance)
+      project(
+        bodyColliders(support, {positions: p})[0].tree,
+        positions,
+        null,
+        (nightDesigns as Record<string, TailoredNightDesign | undefined>)[item.type]?.clearance,
+      )
     publish()
   }
   function publish() {
@@ -467,15 +540,19 @@ export function createTailored(body, item, {refresh, identity, prepared} = {}) {
       return dirty
     },
     diagnostics: () => ({strain: peak, damage: 0}),
-    pick(hit) {
+    pick(hit: {
+      object: Object3D
+      face?: {a: number; b: number; c: number; materialIndex: number} | null
+      point: Vector3
+    }) {
       if (hit.object !== mesh || !hit.face) return
       const {a, b, c, materialIndex} = hit.face,
         local = group.worldToLocal(hit.point.clone()),
         v = new Vector3()
-      const dist = i => v.fromArray(positions, i * 3).distanceToSquared(local)
+      const dist = (i: number) => v.fromArray(positions, i * 3).distanceToSquared(local)
       return {index: [a, b, c].sort((i, j) => dist(i) - dist(j))[0], region: cut.groups[materialIndex].name}
     },
-    pull(index, target) {
+    pull(index: number, target: ArrayLike<number>) {
       drag = {index, target}
       dirty = true
     },
@@ -483,7 +560,7 @@ export function createTailored(body, item, {refresh, identity, prepared} = {}) {
       drag = null
       dirty = true
     },
-    pin(index, enabled) {
+    pin(index: number, enabled?: boolean) {
       const set = enabled ?? !pins.has(index)
       if (set) pins.set(index, positions.slice(index * 3, index * 3 + 3))
       else pins.delete(index)

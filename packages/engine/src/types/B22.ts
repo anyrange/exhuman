@@ -3,10 +3,24 @@
 // the tailored lattice binding, the pull contour overlay, the couture cut and runtime, and
 // the tailored runtime.
 // Types only. Nothing here names a DOM-only type or imports types/context.ts or types/stage.ts.
-import type {Camera, Matrix4, Object3D, Quaternion, Vector3, Vector4} from 'three'
+import type {
+  BufferAttribute,
+  BufferGeometry,
+  Camera,
+  Matrix4,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  Quaternion,
+  Vector3,
+  Vector4,
+} from 'three'
 import type {Tape} from './B01.ts'
 import type {GarmentUniforms} from './B20.ts'
-import type {GarmentRegion} from './state.ts'
+import type {GarmentItem, GarmentRegion} from './state.ts'
+import type {PoseBody} from './B04.ts'
+import type {RestShape} from './frame.ts'
+import type {SparseSkin, TypedArray} from './geometry.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Sewing pattern (`pattern.ts`, `pleated-skirt.ts`). Millimetres, +y down. Type aliases (not
@@ -584,4 +598,128 @@ export interface ClothSheetSolve {
 export interface SurfaceClearance {
   begin(tree: ColliderTree): void
   project(tree: ColliderTree, positions: Float32Array, i: number, gap: number): void
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tailored garments (`tailored.ts`)
+
+/** The engine body as the tailored runtime reads it (the skin comes from the model). */
+export type TailoredBody = Omit<PoseBody, 'offsets' | 'jointIds' | 'weights' | 'poseSkin'> & {
+  dynamicPreview?: boolean
+}
+
+/** The posed model (identity or frame) a tailored garment is cut on and follows. */
+export interface TailoredModel {
+  positions: Float32Array
+  joints: Float32Array
+  rotations: Float32Array
+  restPositions: Float32Array
+  rest: RestShape
+  skin: SparseSkin
+  stature?: number
+  samples?: {readonly [index: number]: Tape | undefined}
+  refinement?: unknown
+  pose?: unknown
+}
+
+/** The drag preview sample `garmentPreview` and `previewSurface` receive. */
+export interface PreviewSurfaceInput {
+  pose?: unknown
+  delta: ArrayLike<number>
+  scale: number
+}
+
+/** A fitted shell's pose preview, as `garmentPreview` reads it. */
+export interface PreviewShell {
+  collision: unknown
+  posePreview(
+    collision: unknown,
+  ):
+    | ((pose: {positions: ArrayLike<number>}, out: Float32Array, shade: Float32Array | null | undefined) => void)
+    | undefined
+}
+
+/** `cutPanels` and the night designs' prepared cuts. */
+export interface TailoredCut {
+  positions: Float32Array
+  uv: Float32Array
+  indices: TypedArray
+  groups: NamedGroup[]
+  regions: ArrayLike<unknown>
+  occlusion?: Float32Array
+}
+
+/** A prepared fit handed over by the wardrobe for the first build. */
+export interface PreparedFit {
+  ref?: TailoredModel
+  cut?: TailoredCut
+  contacts?: Float32Array | null
+  base?: Float32Array
+}
+
+/** A contact surface published to the pullover layer above. */
+export interface ContactSurface {
+  positions: number[]
+  indices: number[]
+}
+
+/** The collision surface a tailored garment publishes to the layers below. */
+export interface TailoredCloth {
+  positions: Float32Array
+  indices: ArrayLike<number>
+  thickness: number
+  contactKey?: unknown[]
+  contactSurface?: () => ContactSurface
+}
+
+/** A lower layer as `update` reads it. */
+export interface TailoredLayer {
+  contactKey?: unknown
+  contactSurface?: () => ContactSurface
+}
+
+export interface TailoredOptions {
+  refresh?: (force?: boolean) => void
+  identity?: () => TailoredModel
+  prepared?:
+    | ((body: TailoredBody, model: TailoredModel, frame: TailoredModel, item: GarmentItem) => PreparedFit | undefined)
+    | null
+}
+
+/** A saved drape bake (`item.drape`, clothing/drape.ts normalizeDrape). */
+export interface DrapeRecord {
+  key: string
+  offsets: ArrayLike<number>
+  rotations: ArrayLike<number>
+}
+
+export interface TailoredDrag {
+  index: number
+  target: ArrayLike<number>
+}
+
+/** The stretch worker reply (`stretch-worker.ts`). */
+export interface StretchReply {
+  positions: Float32Array
+  uv: ArrayLike<number>
+  occlusion: ArrayLike<number>
+  base: Float32Array
+  contacts: Float32Array
+}
+
+/** A tailored garment mesh: plain (non-interleaved) attributes, one garment material per group. */
+export type TailoredMesh = Mesh<BufferGeometry<Record<string, BufferAttribute>>, MeshStandardMaterial[]>
+
+/** The night design hooks a tailored garment calls (clothing/night.ts `nightDesigns`). */
+export interface TailoredNightDesign {
+  preparePreview?(mesh: TailoredMesh): void
+  pose?(
+    cut: TailoredCut,
+    ref: TailoredModel,
+    frame: TailoredModel,
+    body: TailoredBody,
+    base: Float32Array,
+    item: GarmentItem,
+  ): void
+  clearance?: number
 }
