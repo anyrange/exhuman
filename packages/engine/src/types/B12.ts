@@ -515,7 +515,7 @@ export interface PreviewMessage extends Partial<DecodedFrame> {
   progress?: number
   device?: string
   saving?: boolean
-  coverage?: unknown
+  coverage?: StreamCoverage
   waiting?: boolean
   uncached?: boolean
   restored?: boolean
@@ -527,7 +527,7 @@ export interface PreviewMessage extends Partial<DecodedFrame> {
   layouts?: PreviewLayout[]
   hairKey?: string
   contactSlots?: TypedArray
-  gameClip?: unknown
+  gameClip?: GameClip | null
   streamed?: boolean
   seated?: boolean
 }
@@ -854,6 +854,22 @@ export interface LockClipReceipt {
   trackKey: string
   keys: number
   generation: string
+}
+
+/** A published hair lock clip (`preview-worker.ts` `gameClip`): its receipt and loop timing. */
+export interface GameClip extends LockClipReceipt {
+  hairKey: string | undefined
+  fps: number
+  stride: number
+  bakeVersion: string
+  bodyVersion: string
+}
+
+/** How much of a streamed take is baked (`sitting-stream.ts` `coverage`). */
+export interface StreamCoverage {
+  fullTake?: boolean
+  done: number
+  total: number
 }
 
 /**

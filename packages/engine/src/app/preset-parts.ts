@@ -1,10 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {digitControls} from '../extremities/index.ts'
 import {normalizeProject, labelOf} from './storage.ts'
 import {stateFor} from './runtime.ts'
+import type {DocumentSlice, RuntimeSlice} from '../types/context.ts'
+import type {EditorState} from '../types/state.ts'
+import type {PresetUi, ProjectJson, SavedProject} from '../types/H1.ts'
 
 const copy = structuredClone
-const bodyFields = [
+const bodyFields: (keyof EditorState)[] = [
   'preset',
   'scale',
   'prior',
@@ -20,17 +22,17 @@ const bodyFields = [
   'detail',
   'clean',
 ]
-function attachment(dst, src, key) {
+function attachment(dst: EditorState, src: EditorState, key: string): void {
   if (src.attachments?.[key]) dst.attachments[key] = copy(src.attachments[key])
   else delete dst.attachments[key]
 }
 // Full-weight replacement at the project boundary. Keep the receiving
 // presentation, expression, rig pose, name and project ID. In particular,
 // never transplant a body attachment when the user has selected Head only.
-export function applyParts(current, source, part) {
+export function applyParts(current: EditorState, source: EditorState, part: string): EditorState {
   if (!['head', 'body', 'both'].includes(part) || current.engine !== 'epic' || source.engine !== 'epic')
     throw Error('Choose a MetaHuman preset to apply individual parts.')
-  const state = copy(current)
+  const state: ProjectJson = copy(current)
   if (part !== 'body') {
     const {expression, rawExpression} = state.head
     state.head = {...copy(source.head), expression, rawExpression}
@@ -39,9 +41,9 @@ export function applyParts(current, source, part) {
   if (part !== 'head') {
     for (const k of bodyFields) state[k] = copy(source[k])
     attachment(state, source, 'body')
-    for (const side of [null, 'left', 'right']) {
-      const from = side ? source.digits[side] : source.digits,
-        to = side ? state.digits[side] : state.digits
+    for (const side of [null, 'left', 'right'] as const) {
+      const from: ProjectJson = side ? source.digits[side] : source.digits,
+        to: ProjectJson = side ? state.digits[side] : state.digits
       if (side) {
         if (from.relax) to.relax = copy(from.relax)
         else delete to.relax
@@ -56,11 +58,17 @@ export function applyParts(current, source, part) {
   return state
 }
 
-export function presetChoices(ctx, id, saved) {
+export function presetChoices(
+  ctx: Pick<DocumentSlice, 's' | 'snapshot' | 'saveId' | 'replace' | 'task' | 'notify'> &
+    Pick<RuntimeSlice, 'library'> &
+    PresetUi,
+  id: string,
+  saved?: SavedProject | null,
+) {
   if (ctx.s.engine !== 'epic' || (saved && saved.state.engine !== 'epic')) return []
   const name = saved?.state.name ?? labelOf(id)
-  const head = !!saved || !!ctx.library.get(id)?.faceId
-  const use = part =>
+  const head = !!saved || !!ctx.library!.get(id)?.faceId
+  const use = (part: string) =>
     ctx.task('Applying ' + name + '…', async () => {
       const next = saved ? normalizeProject(saved.state, ctx.library) : stateFor(id, 'epic', ctx.library)
       const state = applyParts(ctx.snapshot(), next, part)

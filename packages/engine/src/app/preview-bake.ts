@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {motionOutfit} from '../motion/preview-outfit.ts'
 import {captureTake} from '../motion/take.ts'
 import {fitKey, fullFitKey} from '../clothing/drape.ts'
@@ -22,16 +21,34 @@ import {previewJobs} from '../motion/preview-jobs.ts'
 import {openPreview, previewIndex} from '../motion/preview-cache.ts'
 import {liveRoutine} from '../motion/preview-live.ts'
 import {attr, div, span, h} from './ui.ts'
+import type {EpicEngine} from '../types/engine.ts'
+import type {EpicFrame} from '../types/frame.ts'
+import type {
+  DecodedFrame,
+  PreviewClient,
+  PreviewInfo,
+  PreviewInput,
+  PreviewMessage,
+  PreviewStats,
+} from '../types/B12.ts'
+import type {
+  BakedModelHost,
+  GameClipReceipt,
+  PreviewBakeHost,
+  PreviewPlayer,
+  PreviewRequestOptions,
+  StudioWithAsset,
+} from '../types/H1.ts'
 
 // Only simulation inputs matter. Camera, viewport materials, lighting,
 // hair visibility and other display-only changes can use the same bake.
-function inputs(ctx, template) {
-  const {s, model} = ctx
+function inputs(ctx: PreviewBakeHost, template: string): string {
+  const {s, model} = ctx as PreviewBakeHost & BakedModelHost
   const {look} = s
   const outfit = previewOutfit(s, ctx.clothing.previewSnapshot())
   const custom = outfit.items.some(i => i.type === 'custom' || i.type === 'sunveil')
   const surface = fitKey(model.restPositions, ctx.runtime.root, {type: custom ? 'custom' : 'body'})
-  const studio = ctx.stage.figure.studio
+  const studio = ctx.stage.figure.studio as StudioWithAsset
   return JSON.stringify([
     template,
     s.pose,
@@ -68,8 +85,13 @@ function inputs(ctx, template) {
   ])
 }
 
-export function previewBake(ctx, swap, failed, live = liveRoutine) {
-  const matches = stats =>
+export function previewBake(
+  ctx: PreviewBakeHost,
+  swap: (player: PreviewPlayer) => void,
+  failed: (error: unknown) => void,
+  live = liveRoutine,
+) {
+  const matches = (stats: PreviewStats | null | undefined) =>
     (!stats?.backend || stats.backend === garmentBackend()) &&
     (!solvedOptimizer(stats) || solvedOptimizer(stats) === pulloverOptimizer())
   const jobs = previewJobs(
@@ -85,7 +107,7 @@ export function previewBake(ctx, swap, failed, live = liveRoutine) {
   )
   // Retain only the publication receipt when the preview is stopped.
   // A streamed take or a different actor can never supply the game loop.
-  let receipt
+  let receipt: GameClipReceipt | null | undefined
   async function gameHairClip() {
     const last = receipt
     if (!last) return null
@@ -102,8 +124,8 @@ export function previewBake(ctx, swap, failed, live = liveRoutine) {
     if (!valid()) return null
     // Recompute the worker's content digests as well as the quick edit key.
     // Reading the model this way does not refit the live hair or move playback.
-    const {model, state} = previewInput(ctx, template, true)
-    const {rig} = ctx.stage.figure.studio.locks
+    const {model, state} = previewInput(ctx, template, true) as unknown as PreviewInput
+    const {rig} = ctx.stage.figure.studio!.locks
     const input = {
       body: ctx.runtime.root,
       model,
@@ -112,8 +134,8 @@ export function previewBake(ctx, swap, failed, live = liveRoutine) {
       ...previewOutfit(ctx.s, ctx.clothing.previewSnapshot()),
       bodyVersion: clip.bodyVersion,
       bakeVersion: clip.bakeVersion,
-      groom: {settings: ctx.s.look.groom, scale: model.head.scale, lockKey: clip.hairKey, rig},
-    }
+      groom: {settings: ctx.s.look.groom, scale: model.head!.scale, lockKey: clip.hairKey, rig},
+    } as unknown as PreviewInput
     const raw = await previewBodyKey(input, [routines[template], clip.fps, clip.stride, clip.keys])
     const body = pulloverKey(
       input.items.some(item => item.pattern) ? garmentKey(raw) : raw,
@@ -124,48 +146,50 @@ export function previewBake(ctx, swap, failed, live = liveRoutine) {
     if (!channels || !valid()) return null
     return {...channels, clipName: routines[template].label, fps: clip.fps / clip.stride, loop: true}
   }
-  let player,
-    active,
-    faceTimer,
-    liveTemplate,
+  let player: ReturnType<typeof openPreview> | null | undefined,
+    active: PreviewClient | null | undefined,
+    faceTimer: ReturnType<typeof setTimeout> | undefined,
+    liveTemplate: string | null | undefined,
     generation = 0
   const identity = () => JSON.stringify([ctx.s.head, ctx.s.attachments.face?.id])
-  function refreshFace(template) {
+  function refreshFace(template: string): void {
     clearTimeout(faceTimer)
-    if (!player || identity() === active.face) return
+    if (!player || identity() === active!.face) return
     const update = () => {
       if (ctx.pending || ctx.loading) {
         faceTimer = setTimeout(update, 80)
         return
       }
       try {
-        player.updateFace(previewInput(ctx, template, true))
-        active.face = identity()
+        player!.updateFace(previewInput(ctx, template, true) as unknown as PreviewInput)
+        active!.face = identity()
       } catch (e) {
         failed(e)
       }
     }
     faceTimer = setTimeout(update, 100)
   }
-  let caption,
-    connection,
-    fitWatch,
-    timer,
-    overlay,
-    bar,
-    label,
-    percent,
-    current,
-    pending,
-    activeStats,
+  let caption: string,
+    connection: PreviewClient | null | undefined,
+    fitWatch: AbortController | null | undefined,
+    timer: ReturnType<typeof setTimeout> | undefined,
+    overlay: HTMLElement | null | undefined,
+    bar: HTMLProgressElement,
+    label: HTMLElement,
+    percent: HTMLElement,
+    current: string | null | undefined,
+    pending: string | null | undefined,
+    activeStats: PreviewStats | null | undefined,
     handoff = false
-  function progress(value, device, saving, coverage) {
+  function progress(value: number, device?: string, saving?: boolean, coverage?: PreviewMessage['coverage']): void {
     if (!overlay) {
+      // @ts-expect-error app/ui.ts (P2) is untyped: span's children have no default
       label = span()
+      // @ts-expect-error app/ui.ts (P2) is untyped: span's children have no default
       percent = span()
       bar = attr(h('progress'), {max: 100, 'aria-label': 'Dynamic bake'})
       overlay = div('dynamic-progress', div('split', label, percent), bar)
-      ctx.dom.host.parentElement.append(overlay)
+      ctx.dom.host.parentElement!.append(overlay!)
     }
     if (value && label.textContent && bar.value === value && !device && !saving && !coverage) return
     const solver = device === 'both' || device === 'garment' ? garmentDevice() : null
@@ -200,7 +224,7 @@ export function previewBake(ctx, swap, failed, live = liveRoutine) {
     overlay = null
   }
   function request(
-    template,
+    template: string,
     {
       immediate = false,
       rebuild = false,
@@ -209,8 +233,8 @@ export function previewBake(ctx, swap, failed, live = liveRoutine) {
       fullTake = false,
       take,
       automatic = false,
-    } = {},
-  ) {
+    }: PreviewRequestOptions = {},
+  ): void {
     const timeline = template === 'Sitting' || !!take
     caption = take?.label ?? template
     const {keys, override, ring, probe} = take ? ctx.dynamics.tools() : {}
@@ -236,7 +260,7 @@ export function previewBake(ctx, swap, failed, live = liveRoutine) {
     // Keep even a paused or rebuilding player and its future stream layouts
     // on the latest appearance while their physical inputs are unchanged.
     const reuse = !rebuild && key === current && matches(activeStats)
-    if (reuse) player.updateOutfit(previewOutfit(ctx.s, ctx.clothing.previewSnapshot()).items)
+    if (reuse) player!.updateOutfit(previewOutfit(ctx.s, ctx.clothing.previewSnapshot()).items)
     if (!rebuild && key === pending) return
     detach()
     if (reuse) return refreshFace(template)
@@ -248,16 +272,16 @@ export function previewBake(ctx, swap, failed, live = liveRoutine) {
         timer = setTimeout(start, 150)
         return
       }
-      const fail = error => {
+      const fail = (error: unknown) => {
         if (token !== generation) return
         detach()
         failed(error)
       }
       try {
-        let info,
-          index,
+        let info: (PreviewMessage & PreviewInfo) | undefined,
+          index: number,
           starting = false,
-          client = null
+          client: PreviewClient | null = null
         // Real progress is a cache miss. Disk hits and parked decoders go
         // straight to their final first frame without flashing a live pose.
         // A manual rebuild of the same loop can keep its exact player.
@@ -298,7 +322,7 @@ export function previewBake(ctx, swap, failed, live = liveRoutine) {
         const {hair, groom} = ctx.s.look
         if (hair === 'studio' && groom && !groom.pending && groom.renderMode !== 'strands') {
           const {studio} = ctx.stage.figure
-          const preparing = studio.prepareMotion(ctx.model, groom)
+          const preparing = studio!.prepareMotion(ctx.model, groom)
           if (preparing) {
             progress(0)
             label.textContent = 'Preparing hair'
@@ -307,14 +331,14 @@ export function previewBake(ctx, swap, failed, live = liveRoutine) {
             // restore can take its direct path to the final decoder.
             const watch = (fitWatch = new AbortController())
             if (!timeline)
-              studio.watchLocks?.(status => {
+              studio!.watchLocks?.((status: {generating?: boolean}) => {
                 if (status.generating) startLive()
               }, watch.signal)
             try {
               await preparing
             } catch (error) {
               if (token !== generation) return
-              if (error.name !== 'AbortError') throw error
+              if ((error as Error).name !== 'AbortError') throw error
               timer = setTimeout(start, 150)
               return
             } finally {
@@ -332,7 +356,7 @@ export function previewBake(ctx, swap, failed, live = liveRoutine) {
         client = connection = jobs.acquire(
           key,
           () => {
-            const input = previewInput(ctx, template)
+            const input = previewInput(ctx, template) as unknown as PreviewInput
             input.rebuild = rebuild
             if (!timeline && input.items.some(item => item.pattern)) input.garmentBackend = garmentBackend()
             if (!timeline && input.items.some(item => usesPulloverGrid(item.type)))
@@ -375,7 +399,7 @@ export function previewBake(ctx, swap, failed, live = liveRoutine) {
               return
             }
             if (data.ready) {
-              info = data
+              info = data as PreviewMessage & PreviewInfo
               if (!info.restored) rememberBackend(info.stats?.backend)
               if (!info.restored) rememberOptimizer(solvedOptimizer(info.stats))
               if (!timeline && client.face !== identity()) {
@@ -395,17 +419,17 @@ export function previewBake(ctx, swap, failed, live = liveRoutine) {
             // A scrub can land while the first exact frame is in flight.
             if (handoff && index !== previewIndex(info, ctx.motion.time)) {
               index = previewIndex(info, ctx.motion.time)
-              client.postMessage({index, buffer: data.buffer}, [data.buffer])
+              client.postMessage({index, buffer: data.buffer}, [data.buffer!])
               return
             }
             const {items} = previewOutfit(ctx.s, ctx.clothing.previewSnapshot())
             const result = openPreview(
-              ctx.runtime.root,
-              ctx.model,
+              ctx.runtime.root as EpicEngine,
+              ctx.model as EpicFrame,
               items,
               client,
               info,
-              data,
+              data as DecodedFrame,
               ctx.stage.figure.studio?.prepareOrder,
             )
             connection = null

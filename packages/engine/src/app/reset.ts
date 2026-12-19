@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {creatorOn, skinFor} from '../skin/creator.ts'
 import {eyeKeys} from '../portrait/eye-settings.ts'
 import {appearanceControls} from '../portrait/complexion.ts'
@@ -7,16 +6,18 @@ import {ocularControls} from '../head/ocular.ts'
 import {materialFiles} from '../studio/material-slots.ts'
 import {textureSlots} from '../studio/overrides.ts'
 import {digitControls} from '../extremities/index.ts'
+import type {EditorState} from '../types/state.ts'
+import type {HeadCatalog, ProjectJson} from '../types/H1.ts'
 
 // Undo entries share this object within a project. Saving advances the reset
 // point even for entries made before Save. Opening another project starts a new one.
-export function resetPoint(state, record) {
+export function resetPoint(state: EditorState, record?: {id?: string; updated?: number} | null) {
   const copy = structuredClone(state)
   delete copy.viewpoint
   return {state: copy, id: record?.id, updated: record?.updated}
 }
 
-export function restoreKeys(target, source, keys) {
+export function restoreKeys(target: ProjectJson, source: ProjectJson, keys: string[]): void {
   for (const key of keys) {
     if (source && Object.hasOwn(source, key)) target[key] = structuredClone(source[key])
     else delete target[key]
@@ -25,15 +26,15 @@ export function restoreKeys(target, source, keys) {
 
 // An absent bend is free to relax. Only write a local zero when it's an
 // explicit lock or needed to override an existing shared bend.
-export function copyDigitValue(digits, to, source, from, id) {
+export function copyDigitValue(digits: ProjectJson, to: string, source: ProjectJson, from: string, id: string): void {
   const value = source[from][id] ?? source[id]
   if (value == null && digits[id] == null) delete digits[to][id]
   else digits[to][id] = value ?? 0
 }
 
-export function restoreNailPolish(s, base, nail = 'Toenail') {
+export function restoreNailPolish(s: EditorState, base: EditorState, nail = 'Toenail'): void {
   if (creatorOn(s.look)) {
-    restoreKeys(s.look.creatorSkin.Skin, skinFor(base.look, base.preset).Skin, [
+    restoreKeys(s.look.creatorSkin!.Skin, skinFor(base.look, base.preset).Skin, [
       nail + 'TintColor',
       nail + 'TintIntensity',
     ])
@@ -68,7 +69,7 @@ const sizes = {Hands: ['hands'], Feet: ['length', 'feet', 'instep', 'ankles']}
 
 // Work on a fresh snapshot. Neither the saved project nor another tab's
 // attachments should change when resetting an inspector.
-export function restoreTab(s, base, tab, sub, head) {
+export function restoreTab(s: EditorState, base: EditorState, tab: string, sub: string | undefined, head: HeadCatalog) {
   if (tab === 'Body') {
     restoreKeys(s, base, [
       'preset',
@@ -92,8 +93,8 @@ export function restoreTab(s, base, tab, sub, head) {
   if (tab === 'Hands' || tab === 'Feet') {
     const ids = digitControls.filter(c => c.area === tab).map(c => c.id)
     restoreKeys(s.digits, base.digits, ids)
-    for (const side of ['left', 'right']) restoreKeys(s.digits[side], base.digits[side], ids)
-    restoreKeys(s.detail, base.detail, sizes[tab])
+    for (const side of ['left', 'right'] as const) restoreKeys(s.digits[side], base.digits[side], ids)
+    restoreKeys(s.detail, base.detail, sizes[tab as keyof typeof sizes])
     if (tab === 'Hands') {
       restoreNailPolish(s, base, 'Fingernail')
       restoreKeys(s.look, base.look, ['handDetail'])
@@ -101,7 +102,7 @@ export function restoreTab(s, base, tab, sub, head) {
     if (tab === 'Feet') {
       restoreNailPolish(s, base)
       restoreKeys(s.look, base.look, ['footDetail'])
-      for (const side of ['left', 'right']) restoreKeys(s.digits[side], base.digits[side], ['relax'])
+      for (const side of ['left', 'right'] as const) restoreKeys(s.digits[side], base.digits[side], ['relax'])
     }
   }
   if (tab === 'Eyes') {
@@ -109,13 +110,13 @@ export function restoreTab(s, base, tab, sub, head) {
     for (const [field, controls] of [
       ['values', head.controls],
       ['expression', head.expressions],
-    ])
+    ] as const)
       restoreKeys(
         s.head[field],
         base.head[field],
         controls.filter(c => c.group === 'Eyes').map(c => c.id),
       )
-    for (const side of ['left', 'right']) {
+    for (const side of ['left', 'right'] as const) {
       const anatomy = (s.head.anatomy ??= {})
       restoreKeys(
         (anatomy[side] ??= {}),

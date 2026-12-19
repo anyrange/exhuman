@@ -1,4 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch H1)
 import {checkNeckFit} from '../survey/neck.ts'
 import {tx} from './project-library.ts'
 import {athleticKey} from '../epic/definition.ts'
@@ -43,25 +42,42 @@ import {validateSections} from '../survey/sections.ts'
 import {mergeSections} from './section-editor.ts'
 import {clamp, slug} from './ui.ts'
 import {unzipSync, zipSync, strToU8, strFromU8} from 'fflate'
+import type {Unzipped, UnzipFileInfo} from 'fflate'
+import type {BodyTargets, EditorState, Look, Wardrobe} from '../types/state.ts'
+import type {PresetLibrary} from '../types/engine.ts'
+import type {
+  ClothPreviewDrape,
+  ClothPreviewFit,
+  FaceEvaluation,
+  LookFieldCheck,
+  NativeEntry,
+  OutfitRow,
+  ProjectJson,
+  ProjectReadOptions,
+  RecentHairstyleRow,
+  SavedFace,
+  SavedHairstyle,
+  SavedProject,
+} from '../types/H1.ts'
 
 const current = 'forma.current.v4'
-const json = key => {
+const json = (key: string): ProjectJson => {
   try {
-    return JSON.parse(localStorage.getItem(key))
+    return JSON.parse(localStorage.getItem(key)!)
   } catch {
     return null
   }
 }
 const forbidden = new Set(['prototype', '__proto__', 'constructor'])
-function plain(x) {
+function plain(x: unknown): boolean {
   return x != null && typeof x === 'object' && !Array.isArray(x)
 }
-function safe(v, level = 0, rigEntry = false) {
+function safe(v: ProjectJson, level = 0, rigEntry = false): ProjectJson {
   if (level > 18) throw Error('Project nesting is too deep')
   if (Array.isArray(v)) return v.map(t => safe(t, level + 1))
   if (plain(v))
     return Object.fromEntries(
-      Object.entries(v)
+      Object.entries(v as Record<string, ProjectJson>)
         .filter(([k]) => !forbidden.has(k))
         .map(([k, x]) => [
           k,
@@ -74,17 +90,28 @@ function safe(v, level = 0, rigEntry = false) {
   if (typeof v === 'number' && (!Number.isFinite(v) || Math.abs(v) > 1e7)) throw Error('Invalid project value')
   return v
 }
-const okKey = k => typeof k === 'string' && /^ue:[a-zA-Z0-9_-]+$/.test(k)
-const core = ['targets', 'detail', 'look', 'angles', 'head', 'digits', 'ranges', 'blend', 'material', 'attachments']
-export function nativeProject(entry, previous) {
+const okKey = (k: unknown) => typeof k === 'string' && /^ue:[a-zA-Z0-9_-]+$/.test(k)
+const core = [
+  'targets',
+  'detail',
+  'look',
+  'angles',
+  'head',
+  'digits',
+  'ranges',
+  'blend',
+  'material',
+  'attachments',
+] as const
+export function nativeProject(entry: NativeEntry, previous?: Pick<EditorState, 'pose'>): EditorState {
   const s = project('neutral')
   s.preset = entry.id
   s.name = entry.kind === 'fixed' ? fixedLabel(entry.name) : entry.name
-  s.prior = Array.from(entry.prior)
+  s.prior = Array.from(entry.prior!)
   s.sourceRaw = Array.from(entry.raw)
   s.pose = previous?.pose && Object.hasOwn(poses, previous.pose) ? previous.pose : 'a'
   s.head.preset = entry.faceId || 'neutral'
-  const f = (entry.values[28] || 0) > 0
+  const f = (entry.values![28] || 0) > 0
   s.look = {
     ...lookFor('neutral', 'epic'),
     ...(f
@@ -105,15 +132,15 @@ export function nativeProject(entry, previous) {
   }
   const skin = namedSkin(entry.id)
   if (skin) {
-    s.look.creatorSkin = skin
+    s.look.creatorSkin = skin as unknown as Look['creatorSkin']
     s.look.skinSource = 'creator'
     // The editor reapplies these properties *after* decoding the .face file.
     // They are not patch scale, vertical body scale or expression channels.
-    const settings = faceEvaluation[entry.id.replace(/^ue:/, '')]
+    const settings = (faceEvaluation as Record<string, FaceEvaluation>)[entry.id.replace(/^ue:/, '')]
     s.head.scale = settings.HeadScale ?? 1
     s.head.detailScale = settings.GlobalDelta ?? 1
     s.head.hfStrength = settings.HighFrequencyDelta ?? 1
-    s.head.hfVariant = s.head.hfStrength ? skin.Skin.FaceTextureIndex + 1 : 0
+    s.head.hfVariant = s.head.hfStrength ? (skin.Skin.FaceTextureIndex as number) + 1 : 0
   }
   const eyes = namedEyes(entry.id)
   if (eyes) {
@@ -122,7 +149,7 @@ export function nativeProject(entry, previous) {
   }
   return s
 }
-export function fixedLabel(name) {
+export function fixedLabel(name: string): string {
   const [frame, height, shape] = name.split('_')
   return [
     frame === 'f' ? 'F' : 'M',
@@ -130,18 +157,18 @@ export function fixedLabel(name) {
     {nrw: 'Average', unw: 'Light', ovw: 'Heavy'}[shape],
   ].join(' · ')
 }
-export function labelOf(key) {
+export function labelOf(key: string): string {
   if (key === athleticKey) return 'Athletic'
   return names[key] || (/^ue:[fm]_/.test(key) ? fixedLabel(key.slice(3)) : key.replace(/^ue:/, ''))
 }
 import {profile as dynamicsProfile} from '../dynamics/engine.ts'
-export function normalizeProject(input, library) {
+export function normalizeProject(input: ProjectJson, library?: PresetLibrary | null): EditorState {
   if (!plain(input) || (!input.preset && !input.targets)) throw Error('Choose an exhuman project or MetaHuman DNA file')
   // Garment images and pattern records have their own validation and size limits.
   const {wardrobe, faceLibrary, lipLibrary, ...ordinary} = input
   // Only these fixed-size, validated charts can exceed the normal string
   // budget. Keep that budget even for matching keys elsewhere in the file.
-  const maps = {}
+  const maps: {faceMap?: unknown; lipMap?: unknown} = {}
   if (plain(ordinary.look)) {
     const {faceMap, lipMap, ...look} = ordinary.look
     if (faceMap != null) unpackFaceMap(faceMap)
@@ -158,19 +185,19 @@ export function normalizeProject(input, library) {
   if (!native && key !== 'neutral' && !presetsFor(engine).includes(key))
     throw Error('This project references an unavailable preset')
   const base = native ? nativeProject(native) : project(key, engine)
-  const s = {...base}
+  const s: ProjectJson = {...base}
   if (faceLibrary != null) {
     if (engine !== 'epic' || !Array.isArray(faceLibrary) || faceLibrary.length > 64)
       throw Error('Invalid project face library.')
     s.faceLibrary = faceLibrary.map(checkedFace)
-    if (new Set(s.faceLibrary.map(row => row.id)).size !== s.faceLibrary.length)
+    if (new Set(s.faceLibrary.map((row: SavedFace) => row.id)).size !== s.faceLibrary.length)
       throw Error('Duplicate face identifier.')
   }
   if (lipLibrary != null) {
     if (engine !== 'epic' || !Array.isArray(lipLibrary) || lipLibrary.length > maxLipPresets)
       throw Error('Invalid project lip library.')
     s.lipLibrary = lipLibrary.map(checkedLipPreset)
-    if (new Set(s.lipLibrary.map(row => row.id)).size !== s.lipLibrary.length)
+    if (new Set(s.lipLibrary.map((row: {id: string}) => row.id)).size !== s.lipLibrary.length)
       throw Error('Duplicate lip preset identifier.')
   }
   if (engine === 'epic' && source.startClip === 'SunDance') s.startClip = source.startClip
@@ -193,7 +220,7 @@ export function normalizeProject(input, library) {
   if (viewpoint) s.viewpoint = viewpoint
   for (const k of core) s[k] = {...base[k], ...(plain(source[k]) ? source[k] : {})}
   // Older projects carried an unused default donor even when no blend was applied.
-  const available = id => presetsFor(engine).includes(id) || (okKey(id) && library?.get(id))
+  const available = (id: string) => presetsFor(engine).includes(id) || (okKey(id) && library?.get(id))
   if (!s.blend.raw && !available(s.blend.key)) {
     if (s.blend.amount) throw Error('This project references an unavailable preset for blending')
     // Rig signatures include the original serialized blend, even at zero weight.
@@ -209,8 +236,11 @@ export function normalizeProject(input, library) {
         else if (row?.weight === 0 && typeof row.key === 'string' && row.key.startsWith('body:')) row.key = athleticKey
       }
     }
-  const canBlend = id => available(id) || (engine === 'epic' && id === athleticKey)
-  if (Array.isArray(s.layers) && s.layers.some(layer => layer?.sources?.some?.(row => !canBlend(row?.key))))
+  const canBlend = (id: string) => available(id) || (engine === 'epic' && id === athleticKey)
+  if (
+    Array.isArray(s.layers) &&
+    s.layers.some((layer: ProjectJson) => layer?.sources?.some?.((row: ProjectJson) => !canBlend(row?.key)))
+  )
     throw Error('This project references an unavailable preset for blending')
   if ('muscleDefinition' in s.detail) {
     const v = s.detail.muscleDefinition
@@ -221,7 +251,7 @@ export function normalizeProject(input, library) {
   // Hide only an unchanged default, retaining it for one-click recovery.
   if (!['none', 'crop', 'bun', 'studio'].includes(s.look.hair)) s.look.hair = 'none'
   if (typeof source.look?.showHair !== 'boolean') {
-    const oldCut = native ? (native.values[28] > 0 ? 'bun' : 'crop') : key === 'neutral' ? 'none' : 'bun'
+    const oldCut = native ? (native.values![28] > 0 ? 'bun' : 'crop') : key === 'neutral' ? 'none' : 'bun'
     const automatic =
       engine === 'epic' &&
       base.look.hair === 'none' &&
@@ -262,7 +292,7 @@ export function normalizeProject(input, library) {
   for (const [k, check] of [
     ['creatorDental', dentalSettings],
     ['creatorLashes', lashSettings],
-  ]) {
+  ] as LookFieldCheck[]) {
     if (source.look && source.look[k] == null) delete s.look[k]
     else if (s.look[k]) s.look[k] = check(s.look[k])
   }
@@ -275,7 +305,7 @@ export function normalizeProject(input, library) {
   checkNeckFit(s.head.neckFit)
   if (source.head && source.head.lashes == null) s.head.lashes = 'default'
   s.digits = {...s.digits, left: {...s.digits.left}, right: {...s.digits.right}}
-  for (const side of ['left', 'right']) {
+  for (const side of ['left', 'right'] as const) {
     if (s.digits[side].relax != null) s.digits[side].relax = restProfile(s.digits, side)
   }
   const sections = source.detail?.sections ?? source.sections
@@ -344,7 +374,9 @@ export function normalizeProject(input, library) {
   if (source.clothing !== undefined) s.look.clothing = source.clothing !== false
   if (source.engine == null && !source.ranges && Object.hasOwn(presets, key)) {
     // Legacy prototypes incorrectly used every preset input as a lock.
-    s.targets = Object.fromEntries(Object.entries(s.targets).filter(([k, v]) => presets[key][k] !== v))
+    s.targets = Object.fromEntries(
+      Object.entries(s.targets).filter(([k, v]) => (presets as Record<string, BodyTargets>)[key][k] !== v),
+    )
   }
   if (
     !plain(s.translations) ||
@@ -369,20 +401,20 @@ export function normalizeProject(input, library) {
         layer.anchor != null &&
         (!Array.isArray(layer.anchor) ||
           layer.anchor.length !== 429 ||
-          !layer.anchor.every(x => Number.isFinite(x) && Math.abs(x) < 500))
+          !layer.anchor.every((x: number) => Number.isFinite(x) && Math.abs(x) < 500))
       )
         throw Error('Invalid blend origin')
       if (
         layer.pins != null &&
         (!plain(layer.pins) ||
-          Object.entries(layer.pins).some(
+          Object.entries(layer.pins as BodyTargets).some(
             ([id, v]) =>
               !/^([0-9]|[12][0-9])$/.test(id) || [5, 22].includes(+id) || !Number.isFinite(v) || Math.abs(v) > 1000,
           ))
       )
         throw Error('Invalid blend pins')
     }
-    for (const [k, v] of Object.entries(s.targets))
+    for (const [k, v] of Object.entries(s.targets as BodyTargets))
       if (!/^([0-9]|[12][0-9])$/.test(k) || [5, 22].includes(+k) || !Number.isFinite(v) || Math.abs(v) > 1000)
         delete s.targets[k]
     if (
@@ -427,7 +459,7 @@ export function normalizeProject(input, library) {
     ...referenceSlots,
     ...rigSlots,
   ]
-  for (const [slot, x] of Object.entries(s.attachments)) {
+  for (const [slot, x] of Object.entries(s.attachments as Record<string, ProjectJson>)) {
     if (!plain(x) || typeof x.id !== 'string' || !/^[0-9a-f]{64}$/.test(x.id))
       throw Error('Invalid attachment reference')
     if (voiceSlot(slot)) checkVoice(slot, x)
@@ -443,41 +475,47 @@ export function legacyDraft() {
 }
 // Only remember the library selection. Edits stay in the open tab until Save.
 const selection = 'forma.savedProjectId'
-export function lastSavedProject(records) {
+export function lastSavedProject(records: SavedProject[]): SavedProject | undefined {
   const id = json(selection) ?? legacyDraft()?.resetPoint?.id
   return records.find(row => row.id === id)
 }
-export function rememberSavedProject(id) {
+export function rememberSavedProject(id: string | null | undefined): void {
   try {
     localStorage.setItem(selection, JSON.stringify(id || ''))
   } catch {}
 }
 export {pref, setPref} from './preferences.ts'
-function copyRecent(assets, from, id) {
-  const rows = assets.getAll(recentRange(from))
+function copyRecent(assets: IDBObjectStore, from: string, id: string) {
+  const rows = assets.getAll(recentRange(from)) as IDBRequest<RecentHairstyleRow[]>
   rows.onsuccess = () => {
     for (const row of rows.result) assets.add(row, recentPrefix(id) + row.recentId)
   }
-  const outfits = assets.getAll(outfitRange(from))
+  const outfits = assets.getAll(outfitRange(from)) as IDBRequest<OutfitRow[]>
   outfits.onsuccess = () => {
     for (const row of outfits.result) assets.add(row, outfitPrefix(id) + row.id)
   }
   return rows
 }
-export function forkProjectHistory(from, id) {
+export function forkProjectHistory(from: string, id: string) {
   return tx('assets', 'readwrite', assets => copyRecent(assets, from, id))
 }
 
 // Measure the actual serialized wardrobe, including shared images only once.
 // The editor checks the proposed replacement here before committing a bake.
 const wardrobeBudget = 32e6
-export function checkWardrobeSize(wardrobe) {
-  const data = packWardrobe(wardrobe)
+export function checkWardrobeSize(wardrobe: Wardrobe) {
+  const data = packWardrobe(wardrobe) as Wardrobe
   const bytes = strToU8(JSON.stringify(data))
   if (bytes.length > wardrobeBudget) throw Error('Reduce garment textures or layers to keep the wardrobe under 32 MB.')
   return {data, bytes}
 }
-export async function saveProject(state, thumb, id = crypto.randomUUID(), copyHistory = false, cloth = []) {
+export async function saveProject(
+  state: EditorState,
+  thumb: string,
+  id: string = crypto.randomUUID(),
+  copyHistory = false,
+  cloth: ClothPreviewFit[] = [],
+): Promise<string> {
   // Use the same wardrobe version locally as in the portable project.
   if (state.wardrobe) state = {...state, wardrobe: checkWardrobeSize(state.wardrobe).data}
   // Fork only the recipes, in the same transaction as the new project.
@@ -486,7 +524,7 @@ export async function saveProject(state, thumb, id = crypto.randomUUID(), copyHi
     'readwrite',
     (projects, t) => {
       if (copyHistory) {
-        copyRecent(t.objectStore('assets'), state.hairHistoryId, id)
+        copyRecent(t.objectStore('assets'), state.hairHistoryId!, id)
         state = {...state, hairHistoryId: id}
       }
       return projects.put({id, updated: Date.now(), thumb, state, cloth}, id)
@@ -498,31 +536,39 @@ export async function saveProject(state, thumb, id = crypto.randomUUID(), copyHi
 // A completed preview can fill in the cache beside the saved settings.
 // Check the revision inside the write transaction so a later save (even
 // from another tab) or a deletion always wins. Preserve the save time.
-export async function cacheClothPreview(project, id, drape) {
+export async function cacheClothPreview(
+  project: SavedProject | null | undefined,
+  id: string,
+  drape: ClothPreviewDrape,
+): Promise<void> {
   const fit = project?.cloth?.find(entry => entry.id === id)
   if (!fit || fit.key !== drape.key || !samePose(fit.pose, drape.rotations)) return
   await tx('projects', 'readwrite', projects => {
-    const read = projects.get(project.id)
+    const read = projects.get(project!.id) as IDBRequest<SavedProject | undefined>
     read.onsuccess = () => {
       const row = read.result
-      if (row?.updated !== project.updated) return
-      const entry = row.cloth?.find(entry => entry.id === id)
+      if (row?.updated !== project!.updated) return
+      const entry = row!.cloth?.find(entry => entry.id === id)
       if (!entry || entry.key !== drape.key || !samePose(entry.pose, drape.rotations)) return
       entry.preview = drape
-      projects.put(row, row.id)
+      projects.put(row, row!.id)
     }
     return read
   })
   fit.preview = drape
 }
-export const removeProject = id => tx('projects', 'readwrite', t => t.delete(id))
+export const removeProject = (id: string) => tx('projects', 'readwrite', t => t.delete(id))
 // String keys with a prefix cannot collide with content-addressed assets.
 // Store only a recipe, a thumbnail and a reference to the immutable wig.
 export async function listHairstyles() {
-  const rows = await tx('assets', 'readonly', t => t.getAll(IDBKeyRange.bound('hair:', 'hair:~')))
+  const rows = await tx(
+    'assets',
+    'readonly',
+    t => t.getAll(IDBKeyRange.bound('hair:', 'hair:~')) as IDBRequest<SavedHairstyle[]>,
+  )
   return rows.sort((a, b) => b.updated - a.updated)
 }
-export async function saveHairstyle({name, thumb, groom, color, item}) {
+export async function saveHairstyle({name, thumb, groom, color, item}: Omit<SavedHairstyle, 'id' | 'updated'>) {
   if (!name.trim() || groom.pending || !/^#[0-9a-f]{6}$/i.test(color))
     throw Error('Choose a name and a finished hairstyle.')
   validateGroom(groom, !!item)
@@ -531,53 +577,57 @@ export async function saveHairstyle({name, thumb, groom, color, item}) {
   await tx('assets', 'readwrite', t => t.add(row, 'hair:' + row.id))
   return row
 }
-export const removeHairstyle = id => tx('assets', 'readwrite', t => t.delete('hair:' + id))
+export const removeHairstyle = (id: string) => tx('assets', 'readwrite', t => t.delete('hair:' + id))
 // Recent recipes share the immutable asset with the applied and library copies.
 // Keep this index outside the undo stack and project snapshots.
-const recentPrefix = projectId => 'recent:' + projectId + ':'
-const recentRange = projectId => IDBKeyRange.bound(recentPrefix(projectId), recentPrefix(projectId) + '~')
-export async function listRecentHairstyles(projectId) {
-  const rows = await tx('assets', 'readonly', t => t.getAll(recentRange(projectId)))
+const recentPrefix = (projectId: string) => 'recent:' + projectId + ':'
+const recentRange = (projectId: string) => IDBKeyRange.bound(recentPrefix(projectId), recentPrefix(projectId) + '~')
+export async function listRecentHairstyles(projectId: string) {
+  const rows = await tx('assets', 'readonly', t => t.getAll(recentRange(projectId)) as IDBRequest<RecentHairstyleRow[]>)
   return rows.sort((a, b) => b.updated - a.updated)
 }
-export async function saveRecentHairstyle(projectId, {recentId, name, groom, item, color, thumb}) {
+export async function saveRecentHairstyle(
+  projectId: string,
+  {recentId, name, groom, item, color, thumb}: Omit<RecentHairstyleRow, 'updated'>,
+) {
   if (!projectId || !recentId || groom.pending || !item || !/^#[0-9a-f]{6}$/i.test(color))
     throw Error('Cannot keep an unfinished hairstyle.')
   validateGroom(groom, true)
   const row = {recentId, name, groom: structuredClone(groom), item, color, thumb, updated: Date.now()}
   await tx('assets', 'readwrite', t => t.put(row, recentPrefix(projectId) + recentId))
 }
-export const removeRecentHairstyle = (projectId, recentId) =>
+export const removeRecentHairstyle = (projectId: string, recentId: string) =>
   tx('assets', 'readwrite', t => t.delete(recentPrefix(projectId) + recentId))
-async function digest(bytes) {
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+async function digest(bytes: ArrayBuffer | ArrayBufferView): Promise<string> {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource))
   return Array.from(hash, n => n.toString(16).padStart(2, '0')).join('')
 }
-export async function saveAsset(bytes, name, metadata = {}) {
+export async function saveAsset(bytes: ArrayBuffer | Uint8Array, name: string, metadata: Record<string, unknown> = {}) {
   const id = await digest(bytes)
   await tx('assets', 'readwrite', t => t.put(bytes, id))
   return {id, name: name.slice(0, 144), ...metadata}
 }
-export async function getAsset(id) {
-  const bytes = await tx('assets', 'readonly', t => t.get(id))
+export async function getAsset(id: string): Promise<ArrayBuffer | Uint8Array> {
+  const bytes = await tx('assets', 'readonly', t => t.get(id) as IDBRequest<ArrayBuffer | Uint8Array | undefined>)
   if (!bytes) throw Error('Missing source file. Open the bundled project to restore it.')
   return bytes
 }
 // A shared project scope follows the existing hair history through Save As.
 // Only the outfit travels between characters. No body or reference assets.
-const outfitPrefix = scope => (scope ? 'outfit:project:' + scope + ':' : 'outfit:library:')
-const outfitRange = scope => IDBKeyRange.bound(outfitPrefix(scope), outfitPrefix(scope) + '~')
+const outfitPrefix = (scope: string | null | undefined) => (scope ? 'outfit:project:' + scope + ':' : 'outfit:library:')
+const outfitRange = (scope: string | null | undefined) =>
+  IDBKeyRange.bound(outfitPrefix(scope), outfitPrefix(scope) + '~')
 // A new bake on a hidden alternative should refresh the same recent look.
 // Keep the full stack in the stored snapshot, including both top bakes.
-function recentOutfitKey(data) {
+function recentOutfitKey(data: Wardrobe) {
   const items = data.items.map(({region, drape, ...item}) => (item.visible ? {...item, drape} : item))
   return digest(strToU8(JSON.stringify({items, maps: data.maps})))
 }
-export async function listOutfits(scope) {
-  const rows = await tx('assets', 'readonly', t => t.getAll(outfitRange(scope)))
+export async function listOutfits(scope?: string | null): Promise<OutfitRow[]> {
+  const rows = await tx('assets', 'readonly', t => t.getAll(outfitRange(scope)) as IDBRequest<OutfitRow[]>)
   rows.sort((a, b) => b.updated - a.updated)
   if (!scope) return rows
-  const latest = new Map()
+  const latest = new Map<string, OutfitRow & {previous: string[]}>()
   for (const row of rows) {
     const key = row.lookKey || (await recentOutfitKey(row.data))
     const copy = latest.get(key)
@@ -586,17 +636,22 @@ export async function listOutfits(scope) {
   }
   return [...latest.values()]
 }
-export async function saveOutfit(wardrobe, thumb, scope, name = outfitName(wardrobe)) {
+export async function saveOutfit(
+  wardrobe: Wardrobe,
+  thumb: string,
+  scope?: string | null,
+  name: string = outfitName(wardrobe),
+): Promise<OutfitRow> {
   if (!name.trim() || !outfitName(wardrobe)) throw Error('Choose a name and a visible garment.')
   // The editor may keep editing these regions while the digest is running.
   const data = structuredClone(checkWardrobeSize(wardrobe).data)
   const id = scope ? await recentOutfitKey(data) : crypto.randomUUID()
-  const row = {id, name: name.trim().slice(0, 64), thumb, updated: Date.now(), data}
+  const row: OutfitRow = {id, name: name.trim().slice(0, 64), thumb, updated: Date.now(), data}
   if (scope) row.lookKey = id
   await tx('assets', 'readwrite', t => {
     const add = t.put(row, outfitPrefix(scope) + id)
     if (scope) {
-      const recent = t.getAll(outfitRange(scope))
+      const recent = t.getAll(outfitRange(scope)) as IDBRequest<OutfitRow[]>
       recent.onsuccess = () => {
         const rows = recent.result.sort((a, b) => b.updated - a.updated)
         for (const old of rows.slice(6)) t.delete(outfitPrefix(scope) + old.id)
@@ -606,7 +661,7 @@ export async function saveOutfit(wardrobe, thumb, scope, name = outfitName(wardr
   })
   return row
 }
-export const removeOutfit = ({id, previous = []}, scope) =>
+export const removeOutfit = ({id, previous = []}: Pick<OutfitRow, 'id' | 'previous'>, scope?: string | null) =>
   tx('assets', 'readwrite', t => {
     for (const key of previous) t.delete(outfitPrefix(scope) + key)
     return t.delete(outfitPrefix(scope) + id)
@@ -614,7 +669,7 @@ export const removeOutfit = ({id, previous = []}, scope) =>
 
 // A private face collection travels in the project archive. The browser
 // library holds independent copies and never stores the rest of the project.
-export function checkedFace(row) {
+export function checkedFace(row: ProjectJson): SavedFace {
   if (
     !plain(row) ||
     typeof row.id !== 'string' ||
@@ -633,7 +688,7 @@ export function checkedFace(row) {
     throw Error('Invalid saved face.')
   return {id: row.id, name: row.name.trim(), thumb: row.thumb, ...checkedRecipe(row)}
 }
-export function checkedRecipe(row) {
+export function checkedRecipe(row: Pick<SavedFace, 'head' | 'look' | 'lighting'>) {
   // Reuse the editor's existing decoders for controls and the fixed-size
   // pigment map. No recursive collections or attachment references.
   return captureFace(
@@ -641,50 +696,58 @@ export function checkedRecipe(row) {
   )
 }
 export async function listFaces() {
-  const rows = await tx('assets', 'readonly', t => t.getAll(IDBKeyRange.bound('face:', 'face:~')))
+  const rows = await tx(
+    'assets',
+    'readonly',
+    t => t.getAll(IDBKeyRange.bound('face:', 'face:~')) as IDBRequest<(SavedFace & {updated: number})[]>,
+  )
   return rows.sort((a, b) => b.updated - a.updated).map(checkedFace)
 }
-export async function saveFace(row) {
+export async function saveFace(row: ProjectJson) {
   const face = checkedFace(row)
   await tx('assets', 'readwrite', t => t.put({...face, updated: Date.now()}, 'face:' + face.id))
 }
-export const removeFace = id => tx('assets', 'readwrite', t => t.delete('face:' + id))
+export const removeFace = (id: string) => tx('assets', 'readwrite', t => t.delete('face:' + id))
 
 // Browser presets live alongside the face library. Only explicit copies
 // made in This project are carried in the project archive.
 export const maxLipPresets = 32
 const lipLibraryBudget = 25e6
 export async function listLipPresets() {
-  const rows = await tx('assets', 'readonly', t => t.getAll(IDBKeyRange.bound('lip:', 'lip:~')))
+  const rows = await tx(
+    'assets',
+    'readonly',
+    t => t.getAll(IDBKeyRange.bound('lip:', 'lip:~')) as IDBRequest<ProjectJson[]>,
+  )
   return rows.sort((a, b) => b.updated - a.updated).map(checkedLipPreset)
 }
-export async function saveLipPreset(row) {
+export async function saveLipPreset(row: ProjectJson) {
   const preset = checkedLipPreset(row)
   await tx('assets', 'readwrite', t => t.put({...preset, updated: Date.now()}, 'lip:' + preset.id))
 }
-export const removeLipPreset = id => tx('assets', 'readwrite', t => t.delete('lip:' + id))
+export const removeLipPreset = (id: string) => tx('assets', 'readwrite', t => t.delete('lip:' + id))
 
 // Keep the ordinary JSON budget even for files with a personalized surface.
 // The extra space only covers the fixed-size base64 chart and its key.
 const projectBudget = 2e6,
   lipBudget = 700000
-function projectLimit(doc) {
+function projectLimit(doc: ProjectJson): number {
   const chart = doc?.look?.lipMap
   const extra = typeof chart === 'string' ? Math.min(lipBudget, chart.length + 32) : 0
   return projectBudget + extra
 }
-function checkProjectSize(doc, length) {
+function checkProjectSize(doc: ProjectJson, length: number): void {
   if (length > projectLimit(doc)) throw Error('This archive exceeds the local project budget')
 }
-function readDocument(bytes) {
+function readDocument(bytes: Uint8Array): ProjectJson {
   if (bytes.byteLength > projectBudget + lipBudget) throw Error('Choose a valid exhuman file')
-  const doc = JSON.parse(strFromU8(bytes))
+  const doc: ProjectJson = JSON.parse(strFromU8(bytes))
   checkProjectSize(doc, bytes.byteLength)
   return doc
 }
-export async function projectFiles(s) {
-  const {wardrobe, faceLibrary, lipLibrary, ...doc} = s
-  const files = {}
+export async function projectFiles(s: EditorState): Promise<Record<string, Uint8Array>> {
+  const {wardrobe, faceLibrary, lipLibrary, ...doc}: ProjectJson = s
+  const files: Record<string, Uint8Array> = {}
   if (faceLibrary?.length) {
     const data = strToU8(JSON.stringify(faceLibrary))
     if (data.length > 48e6 || faceLibrary.length > 64)
@@ -712,7 +775,7 @@ export async function projectFiles(s) {
   files['project.json'] = json
   return files
 }
-export function assemblyIncludesProject(s) {
+export function assemblyIncludesProject(s: Pick<EditorState, 'attachments'>): boolean {
   return ['body', 'face'].every(slot => {
     const source = s.attachments?.[slot]
     return !source || source.format === 'creator-' + slot
@@ -721,7 +784,10 @@ export function assemblyIncludesProject(s) {
 
 // An imported identity cannot be reopened faithfully without its source.
 // In that case the assembly carries the fitted model and editing records only.
-export async function assemblyProjectFiles(s, read = getAsset) {
+export async function assemblyProjectFiles(
+  s: EditorState,
+  read: (id: string) => Promise<ArrayBuffer | Uint8Array> = getAsset,
+): Promise<Record<string, Uint8Array>> {
   if (!assemblyIncludesProject(s)) return {}
   const copy = detachRig({...s, attachments: {...s.attachments}})
   const files = await projectFiles(copy)
@@ -734,19 +800,23 @@ export async function assemblyProjectFiles(s, read = getAsset) {
   return files
 }
 
-export async function bundle(s, thumbnail) {
+export async function bundle(s: EditorState, thumbnail?: string | null): Promise<Uint8Array> {
   const files = await projectFiles(s)
   if (thumbnail) files['thumbnail.jpg'] = Uint8Array.from(atob(thumbnail.split(',')[1]), c => c.charCodeAt(0))
   for (const item of Object.values(s.attachments || {}))
     files['assets/' + item.id] = new Uint8Array(await getAsset(item.id))
   return zipSync(files, {level: 1})
 }
-export async function readProject(bytes, library, {referencesOnly = false, faceOnly = false} = {}) {
+export async function readProject(
+  bytes: Uint8Array,
+  library?: PresetLibrary | null,
+  {referencesOnly = false, faceOnly = false}: ProjectReadOptions = {},
+): Promise<EditorState> {
   if (bytes.byteLength > 256e6) throw Error('The project is too large to load in this browser')
   if (bytes[0] === 80 && bytes[1] === 75) {
     let total = 0
-    const files = unzipSync(bytes, {
-      filter: f => {
+    const files: Unzipped = unzipSync(bytes, {
+      filter: (f: UnzipFileInfo) => {
         if (
           f.name !== 'project.json' &&
           (faceOnly ||
@@ -802,4 +872,4 @@ export async function readProject(bytes, library, {referencesOnly = false, faceO
 // exhuman writes .exhuman and still opens projects saved by Humanoit and its earlier names.
 export const projectExtension = '.exhuman'
 export const projectTypes = projectExtension + ',.humanoit,.ultrahuman,.forma'
-export const projectFilename = s => slug(s.name) + projectExtension
+export const projectFilename = (s: Pick<EditorState, 'name'>) => slug(s.name) + projectExtension
