@@ -1,12 +1,5 @@
 import {damageHold, damageRegions} from './definitions.ts'
-import type {
-  DamageBake,
-  DamageBakeInput,
-  DamageMark,
-  DamageMarkInput,
-  DamagePattern,
-  WardrobeVersionItem,
-} from '../types/B20.ts'
+import type {DamageBake, DamageBakeInput, DamageMark, DamageMarkInput, WardrobeVersionItem} from '../types/B20.ts'
 
 export const MAX_DAMAGE_MARKS = 128
 
@@ -61,7 +54,7 @@ function readMark(mark: DamageMarkInput | null | undefined, ids: Set<number>): D
     throw Error('Invalid damage anchor orientation.')
   const out: DamageMark = {id, kind, side, region, point, normal, tangent, width, length, progress, seed}
   if (mark!.pattern !== undefined) {
-    const {hole, run, stretch, dx, dy} = (mark!.pattern ?? {}) as DamagePattern
+    const {hole, run, stretch, dx, dy} = mark!.pattern ?? {}
     if (
       !Number.isInteger(hole) ||
       hole < 0 ||

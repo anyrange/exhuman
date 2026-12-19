@@ -114,14 +114,14 @@ export function garmentContacts(
     out.push({
       id: item.id,
       side: item.side,
-      region: (leg ? 'legs' : waist ? 'torso' : null) as GarmentLoad['region'],
+      region: leg ? 'legs' : waist ? 'torso' : null,
       plane,
       ...bandLoad(contact, leg, offset),
       half,
       bulge,
       recovery,
       spread: sliding ? clamp(half * 2.3, 0.014, 0.026) : 0,
-      sweep: (sliding && width <= 20 ? [0.35, 0.75] : null) as GarmentLoad['sweep'],
+      sweep: sliding && width <= 20 ? [0.35, 0.75] : null,
     })
   }
   return out

@@ -58,7 +58,7 @@ export function adaptiveCords(
   // The refraction pass can be half the height of the color pass. Share
   // the shape measurements, but keep independent hysteresis and GPU lists.
   function detail(name: string): CordDetailPass {
-    const compact = previewIndexBuffer(geo, name) as BufferAttribute,
+    const compact = previewIndexBuffer(geo, name),
       preview = compact.array
     const split = new Uint8Array(points)
     let lastVersion = -1,

@@ -93,9 +93,7 @@ export function validBindings(data: Partial<LockBindings> | null | undefined, n:
     path.length === 8 * N * Math.ceil(n / 8) * 4 &&
     tipLengths instanceof Float32Array &&
     tipLengths.length === n &&
-    ['risks', 'error', 'body', 'round'].every(
-      key => layout?.[key] instanceof Uint8Array && (layout[key] as Uint8Array).length === m,
-    ) &&
+    ['risks', 'error', 'body', 'round'].every(key => layout?.[key] instanceof Uint8Array && layout[key].length === m) &&
     Number.isInteger(layout!.capacity) &&
     layout!.capacity >= 2 * m &&
     layout!.capacity <= 4 * m

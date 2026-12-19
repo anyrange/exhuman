@@ -4,7 +4,6 @@ import type {
   ClothTree,
   CutoffPanel,
   CutoffRegions,
-  GridPanel,
   GridSample,
   NightBody,
   NightBuilder,

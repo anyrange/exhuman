@@ -1,13 +1,5 @@
 import {Vector3} from 'three'
-import type {
-  CargoWaistSurface,
-  GridPanel,
-  NightBody,
-  NightBuilder,
-  NightCut,
-  NightFrame,
-  NightItem,
-} from '../../types/B17.ts'
+import type {CargoWaistSurface, NightBody, NightBuilder, NightCut, NightFrame, NightItem} from '../../types/B17.ts'
 import type {EyeletBeltFit} from '../../types/B18.ts'
 import {grid, smooth, bell, mix} from '../sand-finish.ts'
 import {cargoWaist, poseSide} from './cargo-waist.ts'

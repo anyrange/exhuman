@@ -82,7 +82,7 @@ function reliefMaps(groups: (ImageBitmap | undefined)[][], maxTextureSize: numbe
   for (const [i, rows] of layers.entries()) {
     if (!supported[i]) continue
     const layer = texture(rows, i + 1, maxTextureSize, size)!
-    const canvas = layer.image as HTMLCanvasElement
+    const canvas = layer.image
     data.set(canvas.getContext('2d')!.getImageData(0, 0, 2 * size, size).data, i && supported[0] ? 8 * size * size : 0)
     canvas.width = canvas.height = 1
     layer.dispose()

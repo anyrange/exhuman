@@ -714,11 +714,7 @@ export const removeFace = (id: string) => tx('assets', 'readwrite', t => t.delet
 export const maxLipPresets = 32
 const lipLibraryBudget = 25e6
 export async function listLipPresets() {
-  const rows = await tx(
-    'assets',
-    'readonly',
-    t => t.getAll(IDBKeyRange.bound('lip:', 'lip:~')) as IDBRequest<ProjectJson[]>,
-  )
+  const rows = await tx('assets', 'readonly', t => t.getAll(IDBKeyRange.bound('lip:', 'lip:~')))
   return rows.sort((a, b) => b.updated - a.updated).map(checkedLipPreset)
 }
 export async function saveLipPreset(row: ProjectJson) {

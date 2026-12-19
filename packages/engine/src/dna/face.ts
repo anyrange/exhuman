@@ -419,7 +419,7 @@ export async function importFaceDNA(
       if (!head && rig.registerNeutral) {
         const digest = await hash(bytes)
         requireDNA(digest, 'Open the editor on localhost or HTTPS to register an imported face.')
-        identity = rig.registerNeutral('dna:' + digest, snapshot) as string
+        identity = rig.registerNeutral('dna:' + digest, snapshot)
         remember(rig, identity, snapshot, layers, t)
         head = {preset: identity}
       }

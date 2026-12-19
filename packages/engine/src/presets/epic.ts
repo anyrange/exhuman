@@ -270,7 +270,7 @@ async function verified(
       'Incorrect archive for ' + filename,
     )
   }
-  return gunzipSync(compressed) as Uint8Array<ArrayBuffer>
+  return gunzipSync(compressed)
 }
 async function readDeltas(entry: PresetEntry, options: PresetReadOptions): Promise<BodyResiduals> {
   const bytes = await verified(entry.name + '.delta.bin', entry.deltaSize, entry.deltaSHA256, options)

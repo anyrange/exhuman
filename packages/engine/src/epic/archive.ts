@@ -9,7 +9,7 @@ async function decompress(buf: Uint8Array<ArrayBuffer>): Promise<ArrayBuffer> {
     return new Response(stream).arrayBuffer()
   }
   const {gunzipSync} = await import('fflate')
-  return gunzipSync(buf).buffer as ArrayBuffer
+  return gunzipSync(buf).buffer
 }
 export async function readEpic({
   bytes,

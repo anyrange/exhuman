@@ -242,10 +242,7 @@ export async function bake(
     current() && download(bytes, name + suffix, mime, {covered: false})
   if (type === 'game') {
     const {packageHair} = await import('./locks/package.ts')
-    const result = (await packageHair(ctx, name, onProgress, signal, {target, animation})) as {
-      bytes: Uint8Array
-      clipName: string
-    }
+    const result = await packageHair(ctx, name, onProgress, signal, {target, animation})
     if (!(await save(result.bytes, (target === 'mobile' ? '-game' : '-game-' + target) + '.zip', 'application/zip')))
       return
     ctx.notify('Game hair exported · ' + target + ' · ' + result.clipName)

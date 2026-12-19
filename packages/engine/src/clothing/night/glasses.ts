@@ -126,7 +126,7 @@ export function previewPart(material: Material): GlassesPreviewPart | undefined 
 export function finish(material: MeshStandardMaterial, region: string): void {
   const lens = region === 'lenses',
     metal = region === 'hardware'
-  if (lens || region === 'whole') previewParts.set(material, region as GlassesPreviewPart)
+  if (lens || region === 'whole') previewParts.set(material, region)
   const fabric = material.onBeforeCompile as ShaderCompile
   // The thin cheek wall transmits more light than the bridge and hinges.
   // Filter the scene through the resin, with a diffuse fallback for renderers
