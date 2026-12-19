@@ -404,13 +404,6 @@ export type GarmentMaterialWithDefines = MeshStandardMaterial & {
   defaultAttributeValues?: Record<string, number[]>
 }
 
-/** Garment design module slice read by `createGarmentMaterial` (`night.ts`). */
-export interface NightDesign {
-  materialFor?: (region?: string) => GarmentMaterialWithDefines | undefined
-  regions: Record<string, {fabric: string; material?: {metalness?: number}}>
-  finish?: (material: MeshStandardMaterial, region?: string, options?: GarmentMaterialOptions) => void
-}
-
 /** Mesh carrying garment materials for `syncKnitShadow` / `disposeKnitShadow`. */
 export type KnitShadowMesh = Mesh<BufferGeometry, MeshStandardMaterial[]>
 

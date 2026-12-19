@@ -22,7 +22,6 @@ import type {
   KnitCasterMaterial,
   KnitShadowMesh,
   KnitShadowState,
-  NightDesign,
   ShaderField,
   ShaderSourcePair,
 } from '../types/B20.ts'
@@ -410,7 +409,7 @@ export function createGarmentMaterial(
   input?: GarmentMaterialInput | null,
   options: GarmentMaterialOptions = {},
 ): T.MeshStandardMaterial {
-  const design = (nightDesigns as unknown as Record<string, NightDesign | undefined>)[options.type!]
+  const design = nightDesigns[options.type!]
   const material: GarmentMaterialWithDefines =
     design?.materialFor?.(options.region) ?? new T.MeshStandardMaterial({side: T.DoubleSide})
   material.name = options.region || 'Fabric'

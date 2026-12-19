@@ -34,7 +34,6 @@ import type {
   TailoredLayer,
   TailoredMesh,
   TailoredModel,
-  TailoredNightDesign,
   TailoredOptions,
 } from '../types/B22.ts'
 import type {GarmentMaterialOptions} from '../types/B20.ts'
@@ -300,19 +299,12 @@ export function createTailored(
     geo.setAttribute('uv', new BufferAttribute(cut.uv, 2))
     geo.setAttribute('strain', new BufferAttribute(strain, 1))
     mesh = new Mesh(geo, materials)
-    if (
-      !body.dynamicPreview &&
-      (nightDesigns as unknown as Record<string, TailoredNightDesign | undefined>)[item.type]?.preparePreview
-    ) {
-      ;(nightDesigns as unknown as Record<string, TailoredNightDesign | undefined>)[item.type]!.preparePreview!(mesh)
+    if (!body.dynamicPreview && nightDesigns[item.type]?.preparePreview) {
+      nightDesigns[item.type].preparePreview!(mesh)
       // Share the compact full index list with the fitter. A prepared
       // library cut can still belong to the worker cache.
       cut = {...cut, indices: geo.index!.array}
-    } else if (
-      !body.dynamicPreview &&
-      (nightDesigns as unknown as Record<string, TailoredNightDesign | undefined>)[item.type]
-    )
-      previewSurfaceMesh(mesh)
+    } else if (!body.dynamicPreview && nightDesigns[item.type]) previewSurfaceMesh(mesh)
     mesh.castShadow = mesh.receiveShadow = true
     group.add(mesh)
     cloth = {positions, indices: cut.indices, thickness: 0.002}
@@ -453,22 +445,10 @@ export function createTailored(
         pose ??= bind(body, ref, cut.positions)
         pose(frame, base)
         collar?.(frame, base)
-        ;(nightDesigns as unknown as Record<string, TailoredNightDesign | undefined>)[item.type]?.pose?.(
-          cut,
-          ref,
-          frame,
-          body,
-          base,
-          item,
-        )
+        nightDesigns[item.type]?.pose?.(cut, ref, frame, body, base, item)
       }
       const tree = bodyColliders(support, {positions: p})[0].tree
-      project(
-        tree,
-        base,
-        contacts,
-        (nightDesigns as unknown as Record<string, TailoredNightDesign | undefined>)[item.type]?.clearance,
-      )
+      project(tree, base, contacts, nightDesigns[item.type]?.clearance)
       if (applied) {
         original!.set(base)
         if (rotations.every((v, i) => Math.abs(v - applied!.rotations[i]) < 1e-6)) {
@@ -476,12 +456,7 @@ export function createTailored(
         } else {
           pose ??= bind(body, ref, cut.positions)
           pose.drape(frame, base, delta!, applied.rotations)
-          project(
-            tree,
-            base,
-            null,
-            (nightDesigns as unknown as Record<string, TailoredNightDesign | undefined>)[item.type]?.clearance,
-          )
+          project(tree, base, null, nightDesigns[item.type]?.clearance)
         }
       }
     }
@@ -512,12 +487,7 @@ export function createTailored(
     for (const [i, target] of pins) lift(i, target)
     if (drag) lift(drag.index, drag.target)
     if (pins.size || drag)
-      project(
-        bodyColliders(support, {positions: p})[0].tree,
-        positions,
-        null,
-        (nightDesigns as unknown as Record<string, TailoredNightDesign | undefined>)[item.type]?.clearance,
-      )
+      project(bodyColliders(support, {positions: p})[0].tree, positions, null, nightDesigns[item.type]?.clearance)
     publish()
   }
   function publish() {

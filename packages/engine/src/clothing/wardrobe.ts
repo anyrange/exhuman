@@ -9,7 +9,7 @@ import {fingers, toes} from '../extremities/controls.ts'
 import {isBandStack, blankAccessory, readAccessory} from '../content/accessories.ts'
 import {damageHold, damageRegions, templates, includedAccessories, jewelry} from './definitions.ts'
 import {normalizeDamageBake, wardrobeVersion} from './damage-record.ts'
-import type {FabricSwatch, GarmentOptions, NightDesign, RegionOptions} from '../types/B24.ts'
+import type {FabricSwatch, GarmentOptions, RegionOptions} from '../types/B24.ts'
 import type {AccessoryDesign} from '../types/B23.ts'
 import type {GarmentFit, GarmentItem, GarmentMaterial, GarmentRegion, ViewSide, Wardrobe} from '../types/state.ts'
 
@@ -161,7 +161,7 @@ function baseRegions(type: string, design?: AccessoryDesign): Record<string, Gar
     return {whole: metal}
   }
   if (Object.hasOwn(nightDesigns, type)) {
-    const {regions} = (nightDesigns as unknown as Record<string, NightDesign>)[type]
+    const {regions} = nightDesigns[type]
     return Object.fromEntries(
       Object.entries(regions).map(([id, spec]) => {
         const part = region(spec.name, spec.fabric, {color: spec.color, fit: {...spec.fit}})
