@@ -126,7 +126,7 @@ export async function createFigure(body: EngineRoot) {
       mesh.material === surface.material &&
       surface.uniforms.clayMode.value === 0
     if (!(bodyUVs || surface.overrides.enabled || surface.makeup.enabled || slotUVs) || body.engine !== 'epic') {
-      mesh.geometry = contact.update(geometry, patch as ContactSource | null | undefined)
+      mesh.geometry = contact.update(geometry, patch)
       return
     }
     const indices = body.baseIndex
@@ -165,7 +165,7 @@ export async function createFigure(body: EngineRoot) {
     }
     split.boundingSphere = geometry.boundingSphere
     split.boundingBox = geometry.boundingBox
-    mesh.geometry = contact.update(split, patch as ContactSource | null | undefined)
+    mesh.geometry = contact.update(split, patch)
   }
   function animateEyes(sample: EyeSample | null | undefined, settings?: unknown) {
     if (!sample) {
@@ -327,7 +327,7 @@ export async function createFigure(body: EngineRoot) {
           length: look.skirtLength * 0.01,
         })
     }
-    wardrobe?.update(m as WardrobeFrame, look)
+    wardrobe?.update(m, look)
     first = false
   }
   function updatePolish(look: FigureLook) {

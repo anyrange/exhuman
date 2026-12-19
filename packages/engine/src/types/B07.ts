@@ -3,29 +3,19 @@
 import type {DataArrayTexture, DataTexture, IUniform, Vector2, Vector3, Vector4} from 'three'
 import type {libraryItems} from '../../../setup/content-catalog.mjs'
 import type {NumericArray} from './geometry.ts'
-import type {Look} from './state.ts'
+import type {CreatorSkin, CreatorSkinGroup, CreatorSkinValue, Look} from './state.ts'
 import type {Uniforms} from './three-ext.ts'
 
 // ---------------------------------------------------------------------------------------------
-// skin/creator.ts
+// skin/creator.ts (CreatorSkin, CreatorSkinGroup and CreatorSkinValue live in state.ts)
 
-/** One Creator skin field: a number, a freckle mask name or an RGBA colour. */
-export type CreatorSkinValue = number | string | number[]
-/** A Creator skin group (`Skin`, `Freckles`, one accent region): field name → value. */
-export type CreatorSkinGroup = Record<string, CreatorSkinValue>
+export type {CreatorSkin, CreatorSkinGroup, CreatorSkinValue}
 /** `checkedSkin` input: a saved or preset Creator skin, validated field by field. */
 export interface CreatorSkinInput {
   Skin?: Record<string, unknown>
   Freckles?: Record<string, unknown>
   Accents?: Record<string, Record<string, unknown>>
   resolution?: number
-}
-/** `checkedSkin` output: every group complete, `resolution` 1024 or 2048. */
-export interface CreatorSkin {
-  Skin: CreatorSkinGroup
-  Freckles: CreatorSkinGroup
-  Accents: Record<string, CreatorSkinGroup>
-  resolution: number
 }
 
 // ---------------------------------------------------------------------------------------------

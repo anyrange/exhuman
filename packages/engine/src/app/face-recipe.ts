@@ -91,7 +91,7 @@ export function captureFace(s: Pick<EditorState, 'engine' | 'head' | 'attachment
   const head = structuredClone(s.head)
   delete (head as Partial<HeadSettings>).expression
   delete (head as Partial<HeadSettings>).rawExpression
-  if (head.teeth) delete (head.teeth as Partial<HeadSettings['teeth']>).jawOpen
+  if (head.teeth) delete head.teeth.jawOpen
   return {head, look: structuredClone(pick(s.look, keys)), lighting: structuredClone(pick(s.look, lights))}
 }
 export function useFace(s: EditorState, card: FaceRecipe, withLight = false): void {

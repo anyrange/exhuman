@@ -498,6 +498,18 @@ export interface CreatorEyePair {
   EyeRight: Record<string, CreatorParameters>
 }
 
+/** One Creator skin field: a number, a freckle mask name or an RGBA colour. */
+export type CreatorSkinValue = number | string | number[]
+/** A Creator skin group (`Skin`, `Freckles`, one accent region): field name → value. */
+export type CreatorSkinGroup = Record<string, CreatorSkinValue>
+/** `checkedSkin` output: every group complete, `resolution` 1024 or 2048. */
+export interface CreatorSkin {
+  Skin: CreatorSkinGroup
+  Freckles: CreatorSkinGroup
+  Accents: Record<string, CreatorSkinGroup>
+  resolution: number
+}
+
 /**
  * The look (`s.look`): studio/fabric.ts `studioLook` + app/models.ts lookFor(), plus optional
  * Creator material sets, groom, details and light overrides. It stays an open bag: code also
@@ -537,7 +549,7 @@ export interface Look extends AppearanceSliders, SkinSliders, LightSettings {
   creatorEyes?: CreatorEyePair
   /** Per-side eye overrides (portrait/eye-settings.ts checkedSides). */
   eyeSides?: Partial<Record<Side, Record<string, unknown>>>
-  creatorSkin?: Record<string, CreatorParameters>
+  creatorSkin?: CreatorSkin
   skinSource?: 'creator' | 'studio'
   creatorFinish?: boolean
   creatorMakeup?: Record<string, CreatorParameters>

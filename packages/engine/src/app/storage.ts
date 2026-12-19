@@ -43,7 +43,7 @@ import {mergeSections} from './section-editor.ts'
 import {clamp, slug} from './ui.ts'
 import {unzipSync, zipSync, strToU8, strFromU8} from 'fflate'
 import type {Unzipped, UnzipFileInfo} from 'fflate'
-import type {BodyTargets, EditorState, Look, Wardrobe} from '../types/state.ts'
+import type {BodyTargets, EditorState, Wardrobe} from '../types/state.ts'
 import type {PresetLibrary} from '../types/engine.ts'
 import type {
   ClothPreviewDrape,
@@ -132,7 +132,7 @@ export function nativeProject(entry: NativeEntry, previous?: Pick<EditorState, '
   }
   const skin = namedSkin(entry.id)
   if (skin) {
-    s.look.creatorSkin = skin as unknown as Look['creatorSkin']
+    s.look.creatorSkin = skin
     s.look.skinSource = 'creator'
     // The editor reapplies these properties *after* decoding the .face file.
     // They are not patch scale, vertical body scale or expression channels.
