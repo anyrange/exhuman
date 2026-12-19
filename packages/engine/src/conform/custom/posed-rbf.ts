@@ -1,12 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {Reader, requireDNA, equalBytes} from '../../dna/format.ts'
+import type {Quat} from '../../types/geometry.ts'
 
 // Parse offsets from the known assembly archive only. Never take a size or
 // offset from the candidate. rbfb 1.0 is LOD indices, size-prefixed solvers,
 // then poses. Only raw XYZW samples may change in a posed neutral.
-function ranges(template) {
+function ranges(template: Uint8Array): {driver: number; offset: number; samples: number}[] {
   const r = new Reader(template),
-    out = []
+    out: {driver: number; offset: number; samples: number}[] = []
   const skip = () => r.take(r.u32() * 2)
   skip()
   const lists = r.u32()
@@ -32,9 +32,14 @@ function ranges(template) {
   requireDNA(floats === 1144, 'Unexpected RBF target count.')
   return out
 }
-const view = data => new DataView(data.buffer, data.byteOffset, data.byteLength)
-const q = (v, o) => [v.getFloat32(o), v.getFloat32(o + 4), v.getFloat32(o + 8), v.getFloat32(o + 12)]
-function multiply([x, y, z, w], [a, b, c, d]) {
+const view = (data: Uint8Array): DataView => new DataView(data.buffer, data.byteOffset, data.byteLength)
+const q = (v: DataView, o: number): Quat => [
+  v.getFloat32(o),
+  v.getFloat32(o + 4),
+  v.getFloat32(o + 8),
+  v.getFloat32(o + 12),
+]
+function multiply([x, y, z, w]: Quat, [a, b, c, d]: Quat): Quat {
   return [
     w * a + x * d + y * c - z * b,
     w * b - x * c + y * d + z * a,
@@ -42,22 +47,22 @@ function multiply([x, y, z, w], [a, b, c, d]) {
     w * d - x * a - y * b - z * c,
   ]
 }
-const close = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 2e-6)
+const close = (a: Quat, b: ArrayLike<number>): boolean => a.every((v, i) => Math.abs(v - b[i]) < 2e-6)
 
 /** Accept a single rigid change of basis per driver. All 72 neutral targets
  * in the bundled archetype are identity, so the first transformed quaternion
  * determines every other sample unambiguously, including repeated drivers. */
-export function compatiblePosedRBF(candidate, template) {
+export function compatiblePosedRBF(candidate: Uint8Array | null | undefined, template: Uint8Array): boolean {
   if (candidate?.length !== template.length) return false
   const data = view(candidate),
     base = view(template),
-    drivers = new Map()
+    drivers = new Map<number, Quat>()
   let last = 0
   for (const {driver, offset, samples} of ranges(template)) {
     if (!equalBytes(candidate.subarray(last, offset), template.subarray(last, offset))) return false
     const change = q(data, offset)
     if (!close(q(base, offset), [0, 0, 0, 1]) || !(Math.abs(Math.hypot(...change) - 1) < 2e-6)) return false
-    if (drivers.has(driver) && !close(change, drivers.get(driver))) return false
+    if (drivers.has(driver) && !close(change, drivers.get(driver)!)) return false
     drivers.set(driver, change)
     last = offset + 16 * samples
     for (let i = offset + 16; i < last; i += 16) if (!close(q(data, i), multiply(change, q(base, i)))) return false
@@ -65,7 +70,7 @@ export function compatiblePosedRBF(candidate, template) {
   return equalBytes(candidate.subarray(last), template.subarray(last))
 }
 
-export function writePosedTargets(bytes, targets) {
+export function writePosedTargets(bytes: Uint8Array, targets: ArrayLike<number>): void {
   const template = bytes.slice(),
     dst = view(bytes)
   let index = 0

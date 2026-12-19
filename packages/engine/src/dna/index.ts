@@ -96,7 +96,7 @@ export async function importBodyDNA(
       requireDNA(layer?.revision === table.parts[key], 'Expected matching MetaHuman body solvers.')
       if (equalBytes(layer.payload, table[key] as Uint8Array)) continue
       requireDNA(
-        variant === 'combined' && key === 'rbfb' && compatiblePosedRBF(layer.payload, table[key]),
+        variant === 'combined' && key === 'rbfb' && compatiblePosedRBF(layer.payload, table[key] as Uint8Array),
         'Expected matching MetaHuman body solvers.',
       )
       posed = true

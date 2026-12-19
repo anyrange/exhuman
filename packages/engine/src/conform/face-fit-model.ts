@@ -1,12 +1,12 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {readRuntime} from '../epic/package-reader.ts'
 import {HEAD, JOINTS, LIDS} from '../head/archive.ts'
+import type {FaceFitModel, FaceFitPatch} from '../types/B05.ts'
 
 const digest = 'b32ac801edd1bcdf9d166d6767b06f7ceab5ee095e2668a2200fef87e9e9979f'
 
 // The character-rig converter stores the neutral points, observation
 // weights and full precision regional bases in one numerical archive.
-async function load() {
+async function load(): Promise<FaceFitModel> {
   const packed = await readRuntime('head/conform-v1.bin')
   const raw = globalThis.DecompressionStream
     ? await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
@@ -20,14 +20,17 @@ async function load() {
   if (header.getUint32(0) !== 0x55464831 || count !== JOINTS + LIDS || regions !== 22)
     throw Error('Invalid face fitting model.')
   let cursor = 12
-  function read(Type, n) {
+  function read<T extends Float32Array | Uint32Array | Uint8Array>(
+    Type: new (buffer: ArrayBuffer, byteOffset: number, length: number) => T,
+    n: number,
+  ): T {
     const values = new Type(raw, cursor, n)
     cursor += values.byteLength
     return values
   }
   const mean = read(Float32Array, 3 * count),
     mask = read(Float32Array, HEAD)
-  const patches = [],
+  const patches: FaceFitPatch[] = [],
     decoder = new TextDecoder()
   for (let index = 0; index < regions; index++) {
     const [n, modes, bytes] = read(Uint32Array, 3)
@@ -50,15 +53,16 @@ async function load() {
   return {mean, mask, patches}
 }
 
-let model
-export function readFaceFitModel() {
+let model: Promise<FaceFitModel> | undefined
+export function readFaceFitModel(): Promise<FaceFitModel> {
   return (model ??= load().catch(error => {
     model = undefined
     throw error
   }))
 }
 
-export async function faceFitMask() {
+export async function faceFitMask(): Promise<Uint8Array> {
   const {mask} = await readFaceFitModel()
+  // @ts-expect-error the map stores each boolean as 0 or 1
   return Uint8Array.from(mask, w => w > 0)
 }

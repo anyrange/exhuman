@@ -1,12 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 // The template's original polygon partition is stronger than a vertex count.
 // Accept either diagonal and either winding of every quad. Require exactly
 // one copy of each polygon. This rejects a wrong order and new hole fills
 // even when the artist's DCC preserved the total vertex and triangle counts.
-const checked = new WeakMap(),
+import type {ConformMesh, MatchOptions, TemplateIndex, TemplateLayout, TemplateMatch} from '../types/B05.ts'
+
+const checked = new WeakMap<TemplateLayout, TemplateIndex>(),
   threshold = 1.2e-5,
   cell = threshold * 2
-function key(a, b, c, n) {
+function key(a: number, b: number, c: number, n: number): number {
   if (a > b) {
     const x = a
     a = b
@@ -24,11 +25,11 @@ function key(a, b, c, n) {
   }
   return (a * n + b) * n + c
 }
-const gridKey = (u, v) => Math.floor(u / cell) * 262144 + Math.floor(v / cell)
-function indexLayout(t) {
-  if (checked.has(t)) return checked.get(t)
-  const triangles = new Map(),
-    grid = new Map(),
+const gridKey = (u: number, v: number): number => Math.floor(u / cell) * 262144 + Math.floor(v / cell)
+function indexLayout(t: TemplateLayout): TemplateIndex {
+  if (checked.has(t)) return checked.get(t)!
+  const triangles = new Map<number, number>(),
+    grid = new Map<number, number[]>(),
     size = t.count
   for (let i = 0; i < t.faces.length; i += 4) {
     const a = t.vertex[t.faces[i]],
@@ -46,15 +47,15 @@ function indexLayout(t) {
     const j = t.tex[i] * 2,
       h = gridKey(t.uv[j], t.uv[j + 1])
     if (!grid.has(h)) grid.set(h, [])
-    grid.get(h).push(i)
+    grid.get(h)!.push(i)
   }
   const result = {triangles, grid}
   checked.set(t, result)
   return result
 }
-function near(t, grid, u, v) {
+function near(t: TemplateLayout, grid: TemplateIndex['grid'], u: number, v: number): number[] | undefined {
   let best = threshold ** 2,
-    found
+    found: number[] | undefined
   const h = gridKey(u, v)
   for (let a = -1; a <= 1; a++)
     for (let b = -1; b <= 1; b++) {
@@ -73,26 +74,27 @@ function near(t, grid, u, v) {
     }
   return found
 }
-function uvTable(mesh, t, grid) {
+function uvTable(mesh: ConformMesh, t: TemplateLayout, grid: TemplateIndex['grid']): {table: number[][]; mode: string} {
   if (!mesh.uv.length || mesh.tex.some(i => i < 0))
     throw Error('Missing UVs. Choose original point order if this mesh still follows the template.')
-  const transforms = [
+  const transforms: [scale: number, offset: number, name: string][] = [
     [1, 0, 'original'],
     [2, 0, 'packed atlas'],
   ]
   if (t.slot === 'body') transforms.push([1, 1, 'body tile'])
   // V may have been inverted by a glTF exporter.
-  const attempts = []
+  const attempts: {get: (i: number) => number[] | undefined; score: number; mode: string}[] = []
   for (const [sx, ox, key] of transforms)
     for (const flip of [false, true]) {
-      const get = i => near(t, grid, mesh.uv[i * 2] * sx + ox, flip ? 1 - mesh.uv[i * 2 + 1] : mesh.uv[i * 2 + 1])
+      const get = (i: number): number[] | undefined =>
+        near(t, grid, mesh.uv[i * 2] * sx + ox, flip ? 1 - mesh.uv[i * 2 + 1] : mesh.uv[i * 2 + 1])
       let score = 0
       for (let i = 0; i < mesh.tex.length; i += Math.max(1, Math.floor(mesh.tex.length / 191)))
         if (get(mesh.tex[i])) score++
       attempts.push({get, score, mode: key + (flip ? ' · flipped V' : '')})
     }
   const {get, score, mode} = attempts.sort((a, b) => b.score - a.score)[0]
-  const table = []
+  const table: number[][] = []
   if (score)
     for (const id of mesh.tex) {
       if (table[id]) continue
@@ -105,7 +107,11 @@ function uvTable(mesh, t, grid) {
     throw Error('This UV set does not match the selected template. Restore the UVs or use original point order.')
   return {table, mode}
 }
-export function matchTemplate(mesh, t, {byUV = true, seamToleranceCm = 0.01} = {}) {
+export function matchTemplate(
+  mesh: ConformMesh,
+  t: TemplateLayout,
+  {byUV = true, seamToleranceCm = 0.01}: MatchOptions = {},
+): TemplateMatch {
   const n = mesh.positions.length / 3,
     src = mesh.triangles
   if (src.length !== t.triangleCount * 3 || n < t.count)
@@ -121,7 +127,7 @@ export function matchTemplate(mesh, t, {byUV = true, seamToleranceCm = 0.01} = {
         '.',
     )
   const {triangles, grid} = indexLayout(t)
-  const {table, mode} = byUV ? uvTable(mesh, t, grid) : {mode: 'point order'}
+  const {table, mode}: {table?: number[][]; mode: string} = byUV ? uvTable(mesh, t, grid) : {mode: 'point order'}
   const map = new Int32Array(n).fill(-1),
     used = new Uint8Array(t.faces.length / 4)
   if (!byUV) {
@@ -129,16 +135,16 @@ export function matchTemplate(mesh, t, {byUV = true, seamToleranceCm = 0.01} = {
     else if (n === t.vertex.length) map.set(t.vertex)
     else throw Error('The point count changed. Use the original UVs to join split seams.')
   }
-  function assign(source, dest) {
+  function assign(source: number, dest: number): void {
     if (map[source] !== -1 && map[source] !== dest)
       throw Error('UVs map one point to multiple template vertices. Check the seams and vertex order.')
     map[source] = dest
   }
   if (byUV) {
-    const ambiguous = new Set(),
-      multi = new Set()
+    const ambiguous = new Set<number>(),
+      multi = new Set<number>()
     for (let i = 0; i < src.length; i++) {
-      const ids = table[mesh.tex[i]]
+      const ids = table![mesh.tex[i]]
       if (ids.length === 1) assign(src[i], ids[0])
       else {
         ambiguous.add(src[i])
@@ -150,7 +156,7 @@ export function matchTemplate(mesh, t, {byUV = true, seamToleranceCm = 0.01} = {
     // a duplicate at the same position in a fully split GLB.
     if (ambiguous.size) {
       const p = mesh.positions,
-        known = new Map()
+        known = new Map<number, number>()
       for (let i = 0; i < n; i++) if (multi.has(map[i])) known.set(map[i], i)
       for (const i of ambiguous)
         if (map[i] === -1) {
@@ -167,7 +173,7 @@ export function matchTemplate(mesh, t, {byUV = true, seamToleranceCm = 0.01} = {
         }
     }
   }
-  const mismatch = i =>
+  const mismatch = (i: number): Error =>
     Error(
       'Triangle ' +
         (i / 3 + 1) +
@@ -178,14 +184,14 @@ export function matchTemplate(mesh, t, {byUV = true, seamToleranceCm = 0.01} = {
     const a = src[i],
       b = src[i + 1],
       c = src[i + 2]
-    let code
+    let code: number | undefined
     if (byUV) {
       // The teeth layout has overlapping UVs. The neighboring triangle
       // disambiguates these without using the imported point order.
-      const A = table[mesh.tex[i]],
-        B = table[mesh.tex[i + 1]],
-        C = table[mesh.tex[i + 2]]
-      let pa, pb, pc
+      const A = table![mesh.tex[i]],
+        B = table![mesh.tex[i + 1]],
+        C = table![mesh.tex[i + 2]]
+      let pa: number | undefined, pb: number | undefined, pc: number | undefined
       for (const x of A)
         for (const y of B)
           for (const z of C) {
@@ -205,9 +211,9 @@ export function matchTemplate(mesh, t, {byUV = true, seamToleranceCm = 0.01} = {
             pc = z
           }
       if (code === undefined) throw mismatch(i)
-      assign(a, pa)
-      assign(b, pb)
-      assign(c, pc)
+      assign(a, pa!)
+      assign(b, pb!)
+      assign(c, pc!)
     } else code = triangles.get(key(map[a], map[b], map[c], t.count))
     if (code === undefined) throw mismatch(i)
     const face = code >> 2,

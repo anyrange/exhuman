@@ -1,22 +1,35 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 // Matching-topology body conformation. Input and results use Y-up centimetres,
 // before any heel correction. Only the packed rig defines basis or skin data.
 import {deform} from '../epic/shape.ts'
 import {updateHelpers} from '../epic/bind.ts'
 import {packModel} from './fit-runtime.ts'
+import type {EpicEngine} from '../types/engine.ts'
+import type {
+  CheckedNumbers,
+  FitError,
+  FitModel,
+  FitTask,
+  FitWorkerMessage,
+  FitWorkerReply,
+  TemplateFit,
+  TemplateFitDiagnostics,
+  TemplateFitOptions,
+  TemplateFitSolve,
+  TemplateFitter,
+} from '../types/B05.ts'
 
 const V = 54412,
   B = 342
-const instances = new WeakMap()
-async function background(model) {
+const instances = new WeakMap<EpicEngine, Promise<TemplateFitter>>()
+async function background(model: FitModel): Promise<TemplateFitter> {
   // Pass only the trusted arrays needed by this solver to the dedicated
   // worker. The user's original rig and input coordinates remain usable.
   const worker = new Worker(new URL('./fit-worker.ts', import.meta.url), {type: 'module', name: 'Template fit'})
   let sequence = 0,
-    failed
-  const tasks = new Map()
-  function request(payload, transfer = []) {
-    return new Promise((resolve, reject) => {
+    failed: Error | undefined
+  const tasks = new Map<number, FitTask>()
+  function request<T>(payload: Omit<FitWorkerMessage, 'id'>, transfer: Transferable[] = []): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
       if (failed) {
         reject(failed)
         return
@@ -31,7 +44,7 @@ async function background(model) {
       }
     })
   }
-  worker.onmessage = ({data}) => {
+  worker.onmessage = ({data}: MessageEvent<FitWorkerReply>) => {
     const task = tasks.get(data.id)
     if (!task) return
     tasks.delete(data.id)
@@ -47,7 +60,7 @@ async function background(model) {
   const root = new URL(import.meta.env?.BASE_URL || './', document.baseURI).href
   const transfer = Object.values(model)
     .filter(ArrayBuffer.isView)
-    .map(a => a.buffer)
+    .map(a => (a as ArrayBufferView<ArrayBuffer>).buffer)
   try {
     await request({init: {model, root}}, transfer)
   } catch (error) {
@@ -65,7 +78,7 @@ async function background(model) {
     },
   }
 }
-async function runtime(b) {
+async function runtime(b: EpicEngine): Promise<TemplateFitter> {
   let task = instances.get(b)
   if (!task) {
     task = (async () => {
@@ -79,7 +92,7 @@ async function runtime(b) {
   }
   return task
 }
-export async function releaseTemplateFit(b) {
+export async function releaseTemplateFit(b: EpicEngine): Promise<void> {
   const task = instances.get(b)
   if (!task) return
   instances.delete(b)
@@ -87,17 +100,17 @@ export async function releaseTemplateFit(b) {
   app.dispose?.()
 }
 
-function check(ok, msg) {
+function check(ok: unknown, msg: string): asserts ok {
   if (!ok) throw new RangeError(msg)
 }
-function coordinates(p, n, name) {
+function coordinates(p: CheckedNumbers | null | undefined, n: number, name: string): Float32Array {
   check(
     p && p.length === n * 3 && typeof p.every === 'function' && p.every(x => Number.isFinite(x) && Math.abs(x) <= 1e5),
     'Expected finite ' + name + ' XYZ triplets in centimetres.',
   )
   return p instanceof Float32Array ? p : Float32Array.from(p)
 }
-function quaternions(values) {
+function quaternions(values: ArrayLike<number>): Float32Array {
   check(values?.length === 4 * B, 'Expected 342 world-space XYZW quaternions.')
   const q = new Float32Array(values)
   for (let i = 0; i < q.length; i += 4) {
@@ -107,7 +120,7 @@ function quaternions(values) {
   }
   return q
 }
-function mapping(ids, n) {
+function mapping(ids: ArrayLike<number> | null, n: number): Int32Array | null {
   if (ids == null) {
     check(n === V, 'Body-only and sparse targets need combined vertex ids.')
     return null
@@ -123,7 +136,7 @@ function mapping(ids, n) {
   }
   return output
 }
-function error(observed, ids, predicted) {
+function error(observed: ArrayLike<number>, ids: ArrayLike<number> | null, predicted: ArrayLike<number>): FitError {
   let sum = 0,
     max = 0
   const n = observed.length / 3
@@ -139,7 +152,13 @@ function error(observed, ids, predicted) {
   }
   return {rmsMm: 10 * Math.sqrt(sum / n), maxMm: 10 * Math.sqrt(max)}
 }
-function bind(b, raw, scale, translationCm, positions) {
+function bind(
+  b: EpicEngine,
+  raw: ArrayLike<number>,
+  scale: number,
+  translationCm: Float32Array,
+  positions: Float32Array,
+): Float32Array {
   const joints = new Float32Array(3 * B)
   for (let i = 0, q = 0; i < joints.length; ++i) {
     let value = b.jointBase[i]
@@ -167,7 +186,11 @@ function bind(b, raw, scale, translationCm, positions) {
  * records both errors and whether the second result was chosen.
  * No floor shift is implicit. All XYZ buffer values are centimetres.
  */
-export async function fitTemplate(b, positionsCm, options = {}) {
+export async function fitTemplate(
+  b: EpicEngine,
+  positionsCm: CheckedNumbers | null | undefined,
+  options: TemplateFitOptions = {},
+): Promise<TemplateFit> {
   const {
     ids: sourceIds = null,
     jointsCm = null,
@@ -185,7 +208,7 @@ export async function fitTemplate(b, positionsCm, options = {}) {
     robustPose = true,
   } = options
   signal?.throwIfAborted()
-  const count = positionsCm?.length / 3
+  const count = positionsCm?.length! / 3
   check(Number.isInteger(count) && count >= 3 && count <= V, 'Invalid template vertex count.')
   const positions = coordinates(positionsCm, count, 'template'),
     ids = mapping(sourceIds, count)
@@ -209,8 +232,8 @@ export async function fitTemplate(b, positionsCm, options = {}) {
   signal?.throwIfAborted()
   const cfg = {positions, ids, scale, flags, strength, inputAngles}
   const retry = robustPose && fitPose && !inputAngles && count >= 30455
-  let solved,
-    poseRetry = null
+  let solved: TemplateFitSolve | undefined,
+    poseRetry: TemplateFitDiagnostics['poseRetry'] = null
   try {
     solved = await app.run(cfg)
   } catch (error) {
@@ -221,44 +244,44 @@ export async function fitTemplate(b, positionsCm, options = {}) {
   // rotation branches. Retry only far outside the reference fit range.
   if (retry) {
     const initial = solved && error(positions, ids, solved.fittedPositionsCm)
-    if (!initial || initial.rmsMm > 14 || solved.gui.slice(450).some(x => Math.abs(x) > Math.PI)) {
-      let candidate
+    if (!initial || initial.rmsMm > 14 || solved!.gui.slice(450).some(x => Math.abs(x) > Math.PI)) {
+      let candidate: TemplateFitSolve | undefined
       try {
         candidate = await app.run({...cfg, flags: flags | 64})
       } catch (error) {
         if (!solved) throw error
       }
-      const cost = s => (s ? s.info[4 + s.info[4]] : Infinity)
+      const cost = (s: TemplateFitSolve | undefined): number => (s ? s.info[4 + s.info[4]] : Infinity)
       const alternative = candidate && error(positions, ids, candidate.fittedPositionsCm)
       const accepted =
-        !!candidate && (!initial || (cost(candidate) < cost(solved) && alternative.rmsMm < initial.rmsMm))
+        !!candidate && (!initial || (cost(candidate) < cost(solved) && alternative!.rmsMm < initial.rmsMm))
       poseRetry = {initialRmsMm: initial?.rmsMm ?? null, alternativeRmsMm: alternative?.rmsMm ?? null, accepted}
       const elapsed = (solved?.elapsed || 0) + (candidate?.elapsed || 0)
       if (accepted) solved = candidate
-      solved.elapsed = elapsed
+      solved!.elapsed = elapsed
       signal?.throwIfAborted()
     }
   }
-  const {raw, gui, fittedPositionsCm, vertexDeltasCm, seamDeltasCm, reconstructedPositionsCm, names, info} = solved
+  const {raw, gui, fittedPositionsCm, vertexDeltasCm, seamDeltasCm, reconstructedPositionsCm, names, info} = solved!
   const prior = Array.from(b.fitter.fitter.fromRaw(raw))
   const translationCm = Float32Array.from(gui.subarray(444, 447), x => 100 * x)
   const restPositionsCm = deform(b, raw)
   for (let i = 0; i < restPositionsCm.length; ++i)
     restPositionsCm[i] =
-      solved.scale * (restPositionsCm[i] + translationCm[i % 3] + vertexDeltasCm[i] + seamDeltasCm[i])
-  const fittedJointsCm = bind(b, raw, solved.scale, translationCm, restPositionsCm)
-  let jointDeltasCm = targetJoints ? await app.jointDeltas(fittedJointsCm, targetJoints, solved.scale) : null
+      solved!.scale * (restPositionsCm[i] + translationCm[i % 3] + vertexDeltasCm[i] + seamDeltasCm[i])
+  const fittedJointsCm = bind(b, raw, solved!.scale, translationCm, restPositionsCm)
+  let jointDeltasCm = targetJoints ? await app.jointDeltas(fittedJointsCm, targetJoints, solved!.scale) : null
   const restJointsCm = fittedJointsCm.slice()
-  if (jointDeltasCm) for (let i = 0; i < restJointsCm.length; ++i) restJointsCm[i] += solved.scale * jointDeltasCm[i]
-  let restRotations = b.jointRotation.slice()
+  if (jointDeltasCm) for (let i = 0; i < restJointsCm.length; ++i) restJointsCm[i] += solved!.scale * jointDeltasCm[i]
+  let restRotations: Float32Array = b.jointRotation.slice()
   if (estimateJoints) {
-    const reference = restPositionsCm.map((v, i) => v - solved.scale * (vertexDeltasCm[i] + seamDeltasCm[i]))
-    const referenceJoints = bind(b, raw, solved.scale, translationCm, reference)
+    const reference = restPositionsCm.map((v, i) => v - solved!.scale * (vertexDeltasCm[i] + seamDeltasCm[i]))
+    const referenceJoints = bind(b, raw, solved!.scale, translationCm, reference)
     const estimated = await app.estimate(
       restPositionsCm,
       restJointsCm,
       restRotations,
-      solved.scale,
+      solved!.scale,
       reference,
       referenceJoints,
     )
@@ -270,7 +293,7 @@ export async function fitTemplate(b, positionsCm, options = {}) {
   signal?.throwIfAborted()
   const pose = Object.fromEntries(names.slice(444).map((name, i) => [name, gui[i + 444]]))
   const fit = error(positions, ids, fittedPositionsCm)
-  const diagnostics = {
+  const diagnostics: TemplateFitDiagnostics = {
     solver: 'js',
     poseRetry,
     estimateJoints: !!estimateJoints,
@@ -284,7 +307,7 @@ export async function fitTemplate(b, positionsCm, options = {}) {
     neckSeam: !!info[10],
     rbfSolvers: info[11],
     twistSwingSetups: info[12],
-    elapsedMs: solved.elapsed,
+    elapsedMs: solved!.elapsed,
     rmsMm: fit.rmsMm,
     maxMm: fit.maxMm,
     initial: error(positions, ids, b.base),
@@ -300,7 +323,7 @@ export async function fitTemplate(b, positionsCm, options = {}) {
   return {
     prior,
     raw,
-    scale: solved.scale,
+    scale: solved!.scale,
     translationCm,
     gui,
     pose,

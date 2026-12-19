@@ -1,14 +1,14 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {Matrix4, Quaternion, Vector3} from 'three'
 import {JOINTS} from '../head/archive.ts'
+import type {FaceFitModel, FaceFitPatch, FaceRegionBlock} from '../types/B05.ts'
 
 // In centimetres, minimize the squared observation residual plus a penalty
 // on PCA coefficients and on separation between regions at shared points.
 // The latter two weights were calibrated on known template fits.
 const prior = 0.1,
   agreement = 0.5
-const vector = n => new Float64Array(n)
-function dot(x, y) {
+const vector = (n: number): Float64Array => new Float64Array(n)
+function dot(x: ArrayLike<number>, y: ArrayLike<number>): number {
   let sum = 0
   for (let i = 0; i < x.length; i++) sum += x[i] * y[i]
   return sum
@@ -16,7 +16,7 @@ function dot(x, y) {
 
 // Keep the large XYZ products in a separate loop. Each basis column is
 // packed as floats while the normal equation is accumulated in doubles.
-function dotColumn(values, column) {
+function dotColumn(values: ArrayLike<number>, column: ArrayLike<number>): number {
   let x = 0,
     y = 0,
     z = 0
@@ -30,7 +30,7 @@ function dotColumn(values, column) {
 
 // Solve in each region's local frame. Scale belongs to the preceding
 // alignment step. The neck can change shape but its frame stays attached.
-function region(p, mean, offset) {
+function region(p: FaceFitPatch, mean: Float32Array, offset: number): FaceRegionBlock {
   const {ids, modes, pca, weights, origin} = p,
     n = ids.length * 3
   const columns = Array.from({length: modes}, (_, i) => pca.subarray(n * i, n * (i + 1)))
@@ -62,7 +62,13 @@ function region(p, mean, offset) {
   }
 }
 
-function combine(out, columns, x, offset, count) {
+function combine(
+  out: Float64Array,
+  columns: Float32Array[],
+  x: ArrayLike<number>,
+  offset: number,
+  count: number,
+): void {
   out.fill(0)
   for (let j = 0; j < count; j++) {
     const w = x[offset + j],
@@ -79,7 +85,7 @@ function combine(out, columns, x, offset, count) {
 // The block diagonal of the normal matrix is small and positive definite.
 // Its Cholesky factors precondition the global solve. Only the last three
 // columns (infinitesimal rotations) change as the local shape develops.
-function factorRegion(block, first) {
+function factorRegion(block: FaceRegionBlock, first: boolean): void {
   const {columns, diagonal, factor: l, local, modes} = block
   const n = columns.length
   if (n > modes) {
@@ -108,7 +114,7 @@ function factorRegion(block, first) {
   }
 }
 
-function precondition(blocks, r, z) {
+function precondition(blocks: FaceRegionBlock[], r: Float64Array, z: Float64Array): number {
   for (const {offset, columns, factor: l} of blocks) {
     const n = columns.length
     for (let i = 0; i < n; i++) {
@@ -127,7 +133,11 @@ function precondition(blocks, r, z) {
 
 // Apply a Gauss-Newton step by conjugate gradients without materializing
 // dense cross-region derivatives for all overlapping points.
-function solveStep(blocks, normal, gradient) {
+function solveStep(
+  blocks: FaceRegionBlock[],
+  normal: (direction: Float64Array, out: Float64Array) => void,
+  gradient: Float64Array,
+): Float64Array {
   const n = gradient.length,
     x = vector(n),
     z = vector(n),
@@ -151,7 +161,11 @@ function solveStep(blocks, normal, gradient) {
   return x
 }
 
-export function fitRegions({mean, patches, mask}, observed, target) {
+export function fitRegions(
+  {mean, patches, mask}: FaceFitModel,
+  observed: Uint8Array,
+  target: Float64Array,
+): {change: Float64Array; patches: number[][]} {
   let size = 0
   const blocks = patches.map(p => {
     const b = region(p, mean, size)
@@ -177,7 +191,7 @@ export function fitRegions({mean, patches, mask}, observed, target) {
     sum = vector(mean.length)
   // A point can participate in multiple regions. Track both its blended
   // displacement and the sum needed for all pairwise continuity errors.
-  function project(parameters, pose) {
+  function project(parameters: Float64Array, pose: boolean): void {
     change.fill(0)
     sum.fill(0)
     for (const b of blocks) {
@@ -205,7 +219,7 @@ export function fitRegions({mean, patches, mask}, observed, target) {
 
   // For displacements u₁…uₙ at the same vertex, the derivative of half
   // the sum of squared pairwise distances at uᵢ is n*uᵢ - sum(u).
-  function normal(parameters, out, pose = false, first = false) {
+  function normal(parameters: Float64Array, out: Float64Array, pose = false, first = false): void {
     project(parameters, pose)
     if (pose) for (const b of blocks) factorRegion(b, first)
     for (let k = 0; k < change.length; k++) change[k] = confidence[(k / 3) | 0] * (change[k] - (pose ? target[k] : 0))

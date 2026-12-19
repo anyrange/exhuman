@@ -1,11 +1,13 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {epicExportNotice} from '../app/export-notice.ts'
 import {assembly} from '../dna/archive.ts'
 import {faceLayout} from '../dna/face.ts'
 import {Reader} from '../dna/format.ts'
 import {zipSync, strToU8} from 'fflate'
+import type {Zippable} from 'fflate'
+import type {FaceLayout, FaceSnapshotField} from '../types/B03.ts'
+import type {ConformSlot, TemplateLayout} from '../types/B05.ts'
 
-export const slots = {
+export const slots: Record<ConformSlot, string> = {
   combined: 'Full character',
   body: 'Body',
   head: 'Head',
@@ -13,20 +15,25 @@ export const slots = {
   eyeLeft: 'Left eye',
   eyeRight: 'Right eye',
 }
-const cache = new Map()
-function indexList(r, count) {
+const cache = new Map<string, Promise<TemplateLayout>>()
+function indexList(r: Reader, count?: number): Uint32Array {
   const len = r.u32()
   if (count !== undefined && len !== count) throw Error('Template layout size mismatch')
   return Uint32Array.from({length: len}, () => r.u32())
 }
-async function topology(slot) {
-  let meta, ids
+async function topology(slot: string): Promise<TemplateLayout> {
+  let meta: FaceLayout, ids: Uint32Array | null | undefined
   if (slot === 'combined' || slot === 'body') {
     const a = await assembly(),
       k = slot + '0'
-    ids = slot === 'body' ? a.bodyIndex0 : null
-    meta = {name: slot + '_lod0_mesh', count: ids?.length || a.counts[0], layout: a[k + 'Topology'], uv: a[k + 'UV']}
-  } else meta = await faceLayout(slot)
+    ids = slot === 'body' ? (a.bodyIndex0 as Uint32Array) : null
+    meta = {
+      name: slot + '_lod0_mesh',
+      count: ids?.length || a.counts[0],
+      layout: a[k + 'Topology'] as Uint8Array,
+      uv: a[k + 'UV'] as Uint8Array,
+    }
+  } else meta = await faceLayout(slot as FaceSnapshotField)
   const uvReader = new Reader(meta.uv),
     n = uvReader.u32()
   const uv = new Float32Array(n * 2)
@@ -48,13 +55,13 @@ async function topology(slot) {
   }
   return {slot, count: meta.count, name: meta.name, ids, uv, vertex, tex, faces, triangleCount}
 }
-export function layout(slot) {
+export function layout(slot: string): Promise<TemplateLayout> {
   if (!Object.hasOwn(slots, slot)) throw Error('Choose a template slot')
   if (!cache.has(slot)) cache.set(slot, topology(slot))
-  return cache.get(slot)
+  return cache.get(slot)!
 }
 
-export function templateOBJ(t, p) {
+export function templateOBJ(t: TemplateLayout, p: ArrayLike<number>): string {
   if (p.length !== 3 * t.count) throw Error('Template geometry changed vertex count')
   const lines = [
     '# exhuman · Creator template, neutral space, Y up, centimetres',
@@ -73,16 +80,23 @@ export function templateOBJ(t, p) {
   }
   return lines.join('\n') + '\n'
 }
-export async function templatePositions(slot, rest, neutral) {
+export async function templatePositions(
+  slot: string,
+  rest: ArrayLike<number>,
+  neutral: Record<string, Float32Array>,
+): Promise<Float32Array> {
   if (slot === 'combined') return Float32Array.from(rest, x => x * 100)
   if (slot === 'body') {
     const {ids} = await layout('body')
-    return Float32Array.from({length: ids.length * 3}, (_, i) => rest[ids[(i / 3) | 0] * 3 + (i % 3)] * 100)
+    return Float32Array.from({length: ids!.length * 3}, (_, i) => rest[ids![(i / 3) | 0] * 3 + (i % 3)] * 100)
   }
   return neutral[slot].slice()
 }
-export async function templatePackage(rest, neutral) {
-  const files = {}
+export async function templatePackage(
+  rest: ArrayLike<number>,
+  neutral: Record<string, Float32Array>,
+): Promise<Uint8Array> {
+  const files: Zippable = {}
   for (const slot of Object.keys(slots)) {
     const t = await layout(slot)
     const p = await templatePositions(slot, rest, neutral)

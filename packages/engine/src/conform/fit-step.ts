@@ -1,15 +1,23 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {deform} from '../epic/shape.ts'
 import {controls, skeleton, rawFor, jointCenters, blendSkin, applySkin} from './fit-skeleton.ts'
+import type {
+  FitAxis,
+  FitConstraint,
+  FitFrame,
+  FitModel,
+  FitPoseDerivative,
+  FitSkeleton,
+  FitStepOptions,
+} from '../types/B05.ts'
 
 const N = 581
 
 // The identity model is linear before skinning. Differentiate the much
 // smaller set of bone matrices for pose, then interpolate their derivatives
 // using exactly the same skin weights as the forward evaluation.
-function poseJacobian(rig, frame, axes, active) {
+function poseJacobian(rig: FitSkeleton, frame: FitFrame, axes: FitAxis[], active: Uint8Array): FitPoseDerivative[][] {
   const {state, centers, palette} = frame
-  const blocks = Array.from({length: centers.length / 3}, () => [])
+  const blocks = Array.from({length: centers.length / 3}, (): FitPoseDerivative[] => [])
   const tmp = state.slice(),
     h = 0.002
   for (const {id} of axes) {
@@ -32,8 +40,16 @@ function poseJacobian(rig, frame, axes, active) {
 
 // Solve the normal equations in double precision. Locking or equating
 // controls is done before factorization so neither leaks into a free mode.
-function solve(matrix, rhs, active, twins, state, penalty, damping) {
-  const ids = []
+function solve(
+  matrix: Float64Array,
+  rhs: Float64Array,
+  active: Uint8Array,
+  twins: Int32Array | null,
+  state: Float64Array,
+  penalty: Float64Array,
+  damping: number,
+): Float64Array {
+  const ids: number[] = []
   for (let i = 0; i < N; i++) {
     if (!active[i]) continue
     const d = matrix[i * N + i]
@@ -78,13 +94,13 @@ function solve(matrix, rhs, active, twins, state, penalty, damping) {
   return step
 }
 
-export function optimizer(b) {
+export function optimizer(b: FitModel) {
   const {names, axes} = controls(b),
     rig = skeleton(b, axes)
   const twins = Int32Array.from(b.rawNames, name =>
     name.includes('_r_') ? b.rawNames.indexOf(name.replace('_r_', '_l_')) : -1,
   )
-  function evaluate(state) {
+  function evaluate(state: Float64Array): FitFrame {
     const raw = rawFor(b, state),
       rest = deform(b, raw),
       centers = jointCenters(b, raw, rest)
@@ -94,7 +110,11 @@ export function optimizer(b) {
     const positions = applySkin(state, rest, blend)
     return {state, raw, rest, centers, palette, blend, positions}
   }
-  function step(frame, {active, penalty, symmetry = false, damping = 0, poseChain = 0}, constraints) {
+  function step(
+    frame: FitFrame,
+    {active, penalty, symmetry = false, damping = 0, poseChain = 0}: FitStepOptions,
+    constraints: (add: FitConstraint) => void,
+  ): {change: Float64Array; cost: number} {
     const {state, blend, positions, rest} = frame,
       scale = state[580]
     const a = new Float64Array(N * N),
@@ -110,7 +130,17 @@ export function optimizer(b) {
     // One residual can constrain a point (pin) or distance along a normal
     // (scan). Keep the sparse local basis here, then add its 15 global
     // linear combinations to the accumulated system once per iteration.
-    function add(i, tx, ty, tz, weight, nx = 0, ny = 0, nz = 0, isJoint = false) {
+    function add(
+      i: number,
+      tx: number,
+      ty: number,
+      tz: number,
+      weight: number,
+      nx = 0,
+      ny = 0,
+      nz = 0,
+      isJoint = false,
+    ): void {
       const k = i * 3,
         m = 4 * k
       let count = 0

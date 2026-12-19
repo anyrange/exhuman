@@ -1,9 +1,9 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {Quaternion, Vector3} from 'three'
+import type {EndEstimate, FitAxis, FitModel, FitSkeleton, VolumeFit, VolumeSample} from '../types/B05.ts'
 
 // Fit a rigid map to weighted paired surface samples. The dominant
 // eigenvector of Horn's symmetric 4x4 matrix is a unit quaternion.
-function volume(source, target, indices) {
+function volume(source: ArrayLike<number>, target: ArrayLike<number>, indices: VolumeSample[]): VolumeFit | null {
   const center = new Vector3(),
     destination = new Vector3(),
     a = new Vector3(),
@@ -67,7 +67,7 @@ function volume(source, target, indices) {
         const angle = 0.5 * Math.atan2(2 * h[i * 4 + j], h[i * 5] - h[j * 5])
         const c = Math.cos(angle),
           s = Math.sin(angle)
-        const rotate = (m, k, l) => {
+        const rotate = (m: number[], k: number, l: number): void => {
           const x = m[k],
             y = m[l]
           m[k] = c * x + s * y
@@ -86,8 +86,8 @@ function volume(source, target, indices) {
   return {center, destination, rotation}
 }
 
-function samples(b, groups, known) {
-  const sets = Array.from(b.parents, () => [])
+function samples(b: FitModel, groups: Int16Array, known?: Uint8Array): VolumeSample[][] {
+  const sets = Array.from(b.parents, (): VolumeSample[] => [])
   for (let i = 0; i < b.vertexCount; i++) {
     if (known && !known[i]) continue
     for (let t = b.offsets[i]; t < b.offsets[i + 1]; t++) {
@@ -98,7 +98,14 @@ function samples(b, groups, known) {
   return sets
 }
 
-export function seedPose(b, state, axes, rig, target, known) {
+export function seedPose(
+  b: FitModel,
+  state: Float64Array,
+  axes: FitAxis[],
+  rig: FitSkeleton,
+  target: Float32Array,
+  known: Uint8Array,
+): void {
   const active = new Set(axes.map(x => x.j))
   const group = new Int16Array(b.parents.length).fill(-1)
   for (let j = 1; j < group.length; j++) group[j] = active.has(j) ? j : group[b.parents[j]]
@@ -108,7 +115,7 @@ export function seedPose(b, state, axes, rig, target, known) {
   for (let j = 0; j < group.length; j++) {
     if (j) {
       const fit = sets[j].length > 12 && volume(b.base, target, sets[j])
-      delta[j] = fit?.rotation ?? delta[b.parents[j]]
+      delta[j] = (fit as VolumeFit | null)?.rotation ?? delta[b.parents[j]]
     }
     delta[j]
       .clone()
@@ -118,7 +125,15 @@ export function seedPose(b, state, axes, rig, target, known) {
   rig.fromAngles(state, rotations)
 }
 
-export function estimateEnds(b, reference, positions, joints, rotations, scale, referenceJoints) {
+export function estimateEnds(
+  b: FitModel,
+  reference: Float32Array,
+  positions: Float32Array,
+  joints: Float32Array,
+  rotations: Float32Array,
+  scale: number,
+  referenceJoints: Float32Array,
+): EndEstimate {
   const group = new Int16Array(b.parents.length).fill(-1)
   for (let j = 1; j < group.length; j++) {
     if (/^(hand|foot)_[lr]$/.test(b.jointNames[j])) group[j] = j

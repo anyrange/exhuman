@@ -1,14 +1,14 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch B05)
 import {HEAD, JOINTS, TEETH, EYE, readHead} from '../head/archive.ts'
 import {readFaceFitModel} from './face-fit-model.ts'
 import {fitRegions} from './face-fit-regions.ts'
+import type {FaceSolve, FaceTarget} from '../types/B05.ts'
 
-export async function creatorFaceModel(db) {
+export async function creatorFaceModel(db?: Awaited<ReturnType<typeof readHead>> | null) {
   return db ?? readHead()
 }
 
 const parts = {head: HEAD, teeth: TEETH, eyeLeft: EYE, eyeRight: EYE}
-function valid(points, count) {
+function valid(points: ArrayLike<number>, count: number): boolean {
   if (points.length !== 3 * count) return false
   for (let i = 0; i < points.length; i++) {
     if (!Number.isFinite(points[i]) || Math.abs(points[i]) >= 1000) return false
@@ -16,7 +16,7 @@ function valid(points, count) {
   return true
 }
 
-export async function solveFace(target) {
+export async function solveFace(target: FaceTarget | null | undefined): Promise<FaceSolve> {
   if (!target?.head) throw Error('Select a head before solving facial regions.')
   for (const [key, count] of Object.entries(parts)) {
     const points = target[key]
@@ -39,7 +39,7 @@ export async function solveFace(target) {
   if (!change.every(Number.isFinite) || patches.some(row => !row.every(x => Number.isFinite(x) && Math.abs(x) < 500)))
     throw Error('The facial solve failed. Check pose and alignment.')
   // Each mesh needs a distinct buffer for transfer out of the face worker.
-  const delta = {}
+  const delta: FaceSolve['delta'] = {}
   let k = 0
   for (const [name, count] of Object.entries({joints: JOINTS, ...parts})) {
     delta[name] = Float32Array.from(change.subarray(k, k + 3 * count))
