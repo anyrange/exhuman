@@ -8,14 +8,7 @@
 //
 // Members built by the mixed host files phase 2 rewrites (clothing workspace, motion, dynamics,
 // foot lift, eye playback) are bridges to those files.
-import type {
-  EngineRoot,
-  EngineRuntime,
-  IdentityFile,
-  PresetLibrary,
-  RangeEndpoints,
-  EpicSolveOptions,
-} from './engine.ts'
+import type {EngineRoot, EngineRuntime, IdentityFile, PresetLibrary, RangeBounds, EpicSolveOptions} from './engine.ts'
 import type {BodyFrame} from './frame.ts'
 import type {CameraTools, CropId, Side, Stage} from './stage.ts'
 import type {EditorState} from './state-link.ts'
@@ -93,7 +86,7 @@ export interface DocumentSlice {
   /** The IndexedDB project list. */
   saved: unknown[]
   rebounds?: boolean
-  cachedBounds?: RangeEndpoints[] | null
+  cachedBounds?: RangeBounds[] | null
 }
 
 // --- EngineRuntime + BodySolver: identity, solve, ranges --------------------------------------
@@ -136,7 +129,8 @@ export interface RuntimeSlice {
   planBlend(s?: EditorState): Promise<BlendPlan | null>
   prepareBlend(s?: EditorState): Promise<void>
   warmBlend(keys: string[]): Promise<void>
-  rangeTable(): RangeEndpoints[]
+  /** The native solver's control limits at the current height (min and max only). */
+  rangeTable(): RangeBounds[]
   presetChoices(): [key: string, label: string][]
   restoreAssets(): Promise<void>
 }

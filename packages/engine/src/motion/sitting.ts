@@ -79,7 +79,7 @@ export function seatedSolver(
     const angles = digitAngles(digits, undefined, 'sitting') ?? {}
     function solve() {
       setup(d, 'sitting', {feet, angles}, rest)
-      for (const [k, gain] of upper) for (let j = k; j < k + 3; j++) d[j] += (idle[j] - neutral[j]) * gain * weight!
+      for (const [k, gain] of upper) for (let j = k; j < k + 3; j++) d[j] += (idle[j] - neutral[j]) * gain * weight
       const result = rig(rest, 'a', {...options, ground: false})
       finish(result, digits, {ground: false, rest})
       return result

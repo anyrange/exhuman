@@ -40,9 +40,9 @@ export const level = (options: StubbleOptions, key: string, fallback: number) =>
 export function stubbleMasks(anchor: ArrayLike<number>, count = 24049): number[][] {
   const rows: number[][] = []
   for (let i = 0; i < Math.min(count, anchor.length / 3) * 3; i += 3) {
-    const x = Math.abs(anchor[i]! * 1000),
-      y = anchor[i + 1]! * 1000 - 1600,
-      z = anchor[i + 2]! * 1000
+    const x = Math.abs(anchor[i] * 1000),
+      y = anchor[i + 1] * 1000 - 1600,
+      z = anchor[i + 2] * 1000
     if (y > -15 || y < -175 || x > 70 || z < 5 || (x > 58 && z < 35)) continue
     // Keep the vermilion and the mouth corners clean.
     let lips = 0
@@ -86,9 +86,9 @@ export function stubbleMasks(anchor: ArrayLike<number>, count = 24049): number[]
 export function scalpMask(anchor: ArrayLike<number>, count = 24049): number[][] {
   const rows: number[][] = []
   for (let i = 0; i < Math.min(count, anchor.length / 3) * 3; i += 3) {
-    const x = anchor[i]! * 1000,
-      y = anchor[i + 1]! * 1000 - 1610,
-      z = anchor[i + 2]! * 1000 - 10
+    const x = anchor[i] * 1000,
+      y = anchor[i + 1] * 1000 - 1610,
+      z = anchor[i + 2] * 1000 - 10
     if (y < -102 || Math.abs(x) > 85) continue
     const a = Math.atan2(x, z),
       b = Math.atan2(y, Math.hypot(x, z))
@@ -130,7 +130,7 @@ export function createStubble(anchor: ArrayLike<number>) {
     const skin = options.skin ?? {r: 0.5, g: 0.35, b: 0.28}
     // Short hair over skin: the colour the skin takes where it is densest.
     const shade = (i: number, w: number, ratio: number[]) => {
-      for (let d = 0; d < 3; d++) tint[i + d]! *= 1 - w + w * ratio[d]!
+      for (let d = 0; d < 3; d++) tint[i + d] *= 1 - w + w * ratio[d]
     }
     const amount = level(options, 'stubble', 0)
     const color = colorOf(options)
@@ -139,17 +139,16 @@ export function createStubble(anchor: ArrayLike<number>) {
       const ratio = ratioOf(color, skin)
       for (const [i, ...masks] of rows) {
         let cover = 0
-        for (let k = 0; k < masks.length; k++) cover = Math.max(cover, masks[k]! * zones[k]!)
+        for (let k = 0; k < masks.length; k++) cover = Math.max(cover, masks[k] * zones[k])
         // Follicles vary from vertex to vertex; a fixed hash keeps it stable across edits.
-        const w = sat(cover * amount * 0.72 * grainAt(i!))
-        if (w) shade(i!, w, ratio)
+        const w = sat(cover * amount * 0.72 * grainAt(i))
+        if (w) shade(i, w, ratio)
       }
     }
     const scalp = level(options, 'scalpShade', 0)
     if (scalp && options.hairColor) {
       const ratio = ratioOf(options.hairColor, skin)
-      for (const [i, mask] of (scalpRows ??= scalpMask(anchor)))
-        shade(i!, sat(mask! * scalp * 0.92 * grainAt(i!)), ratio)
+      for (const [i, mask] of (scalpRows ??= scalpMask(anchor))) shade(i, sat(mask * scalp * 0.92 * grainAt(i)), ratio)
     }
   }
   return {key, apply}

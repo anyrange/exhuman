@@ -15,7 +15,6 @@ import type {
   GarmentPreviewGroup,
   HeadPart,
   GarmentPreviewMesh,
-  NightDesigns,
   PreviewClient,
   PreviewDamageBake,
   PreviewFrame,
@@ -76,13 +75,8 @@ function garmentGroup(items: PreviewItem[], descriptions: PreviewMeshLayout[]): 
           m.color.set(0xffffff)
         }
     }
-    // @ts-expect-error clothing/night.ts (B19) keys its designs by name; a garment type is any string
     nightDesigns[item.type]?.preparePreview?.(mesh)
-    if (
-      (nightDesigns as unknown as NightDesigns)[item.type] &&
-      !(nightDesigns as unknown as NightDesigns)[item.type]!.preparePreview
-    )
-      previewSurfaceMesh(mesh, true)
+    if (nightDesigns[item.type] && !nightDesigns[item.type].preparePreview) previewSurfaceMesh(mesh, true)
     mesh.userData.previewGarmentId = desc.id
     mesh.name = item.name
     mesh.renderOrder = desc.renderOrder

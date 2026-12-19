@@ -1052,7 +1052,7 @@ export function drapeShawl(profile: (x: number, y: number) => number, height: nu
 const layouts = new Map<string, {u: Float64Array; v: Float64Array}>()
 export function longWrapLayout(w: number, h: number) {
   const key = w + 'x' + h
-  if (layouts.has(key)) return layouts.get(key)!
+  if (layouts.has(key)) return layouts.get(key)
   const {sample, end} = drapeShawl(() => 0, 50)
   const u = new Float64Array(w + 1),
     v = new Float64Array(h + 1)

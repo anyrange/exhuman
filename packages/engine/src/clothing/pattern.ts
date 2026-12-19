@@ -359,7 +359,7 @@ export function cutPanel(pattern: Pattern, panelId: string, a: EdgeCut, b: EdgeC
       return panel.points[i]
     })
   const all = panel.points,
-    [i, j] = cuts.map(p => all.indexOf(p!)).sort((u, v) => u - v)
+    [i, j] = cuts.map(p => all.indexOf(p)).sort((u, v) => u - v)
   if (j - i < 2 || all.length - j + i < 2) throw new Error('Cut across the inside of the panel.')
   const midpoint = lerp(all[i], all[j], 0.5)
   if (!insidePanel(panel, midpoint)) throw new Error('The cut must stay inside the panel.')

@@ -68,7 +68,7 @@ export async function prepareLocks(
   // original arrays at any point, including while computing the SHA digests.
   const input = {cut: source.cut} as LockInput
   for (const name of fields)
-    if (source[name] != null) (input as unknown as Record<string, unknown>)[name] = source[name]!.slice()
+    if (source[name] != null) (input as unknown as Record<string, unknown>)[name] = source[name].slice()
   onProgress?.(0)
   signal?.throwIfAborted()
   const versions = import.meta.env
@@ -99,7 +99,7 @@ export async function prepareLocks(
         finish(e)
       }
     }
-    job!.clients.add(update)
+    job.clients.add(update)
     signal?.addEventListener('abort', abort, {once: true})
     update()
   })

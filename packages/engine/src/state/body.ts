@@ -37,7 +37,7 @@ type ImportedBody = ReturnType<typeof captureState> & Pick<CreatorBodyFile, 'cre
 
 const cm = (a: ArrayLike<number>): Float32Array => Float32Array.from(a, x => x * 100)
 const near = (a: Float32Array | readonly number[], b: ArrayLike<number> | undefined, t: number): boolean =>
-  a?.length === b?.length && a.every((x, i) => Math.abs(x - b![i]) <= t)
+  a?.length === b?.length && a.every((x, i) => Math.abs(x - b[i]) <= t)
 const closePins = (a: BodyTargets, b: BodyTargets): boolean =>
   Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => Math.abs(a[k] - b[k]) <= 1e-6)
 function linear(rotations: ArrayLike<number>): Float32Array {

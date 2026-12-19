@@ -31,7 +31,7 @@ export const regions = {
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const joint = (name: string) => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)
   const mm = (joint('neck_01').y - b.waist) / 329
-  const {whole, sleeves} = item.regions as unknown as TourTeeRegions
+  const {whole, sleeves} = item.regions as TourTeeRegions
   const ease = whole.fit.ease * 0.5
   const drop = (whole.fit.length - 100) * 2.1
   const yoke = yokeEase(frame.positions, b.waist, mm)
@@ -120,7 +120,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           return new Vector3(sign * p.x * mm, b.waist + p.y * mm, p.z * mm)
         },
         flip,
-      ) as unknown as GridPanel
+      )
       // Use the unwrinkled cutting pattern to register the print. Stitches
       // travelling round a bend carry the ink with them, including the part
       // that rolls under at the tuck.
@@ -229,7 +229,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           return new Vector3(sign * x * mm, mix(root.y, y, out), mix(root.z, z, out))
         },
         !flip,
-      ) as unknown as GridPanel
+      )
       sleeve.fold = (u, v, p) => {
         const x = (sign * p.x) / mm - shoulder
         const c = -cos(PI * u)

@@ -43,7 +43,7 @@ import {mergeSections} from './section-editor.ts'
 import {clamp, slug} from './ui.ts'
 import {unzipSync, zipSync, strToU8, strFromU8} from 'fflate'
 import type {Unzipped, UnzipFileInfo} from 'fflate'
-import type {BodyTargets, EditorState, Look, Wardrobe} from '../types/state.ts'
+import type {BodyTargets, EditorState, Wardrobe} from '../types/state.ts'
 import type {PresetLibrary} from '../types/engine.ts'
 import type {
   ClothPreviewDrape,
@@ -132,7 +132,7 @@ export function nativeProject(entry: NativeEntry, previous?: Pick<EditorState, '
   }
   const skin = namedSkin(entry.id)
   if (skin) {
-    s.look.creatorSkin = skin as unknown as Look['creatorSkin']
+    s.look.creatorSkin = skin
     s.look.skinSource = 'creator'
     // The editor reapplies these properties *after* decoding the .face file.
     // They are not patch scale, vertical body scale or expression channels.
@@ -548,10 +548,10 @@ export async function cacheClothPreview(
     read.onsuccess = () => {
       const row = read.result
       if (row?.updated !== project!.updated) return
-      const entry = row!.cloth?.find(entry => entry.id === id)
+      const entry = row.cloth?.find(entry => entry.id === id)
       if (!entry || entry.key !== drape.key || !samePose(entry.pose, drape.rotations)) return
       entry.preview = drape
-      projects.put(row, row!.id)
+      projects.put(row, row.id)
     }
     return read
   })
@@ -714,11 +714,7 @@ export const removeFace = (id: string) => tx('assets', 'readwrite', t => t.delet
 export const maxLipPresets = 32
 const lipLibraryBudget = 25e6
 export async function listLipPresets() {
-  const rows = await tx(
-    'assets',
-    'readonly',
-    t => t.getAll(IDBKeyRange.bound('lip:', 'lip:~')) as IDBRequest<ProjectJson[]>,
-  )
+  const rows = await tx('assets', 'readonly', t => t.getAll(IDBKeyRange.bound('lip:', 'lip:~')))
   return rows.sort((a, b) => b.updated - a.updated).map(checkedLipPreset)
 }
 export async function saveLipPreset(row: ProjectJson) {

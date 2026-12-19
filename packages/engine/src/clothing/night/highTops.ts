@@ -122,7 +122,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
         width = Math.max(width, Math.abs(point.dot(lateral) - 0.006 * length))
       tip = Math.max(tip, z)
     }
-    const fit = item.regions.whole.fit as unknown as HighTopFit
+    const fit = item.regions.whole.fit as HighTopFit
     const sx = (Math.max(width / 0.046, length * 0.93) + fit.ease * 0.002) * 0.001
     const sy = (ankle.y - floor) / 77,
       sz = Math.max(length, tip / 0.177) * 0.001

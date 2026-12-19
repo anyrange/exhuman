@@ -106,7 +106,7 @@ export function fingerSections(
     .addScaledVector(last.v, 0.3 * reach)
     .normalize()
   const side = lateral.clone().addScaledVector(axis, -axis.dot(lateral)).normalize()
-  const dorsal = (relief && axis.clone().cross(side)) as Vector3 | 0
+  const dorsal = relief && axis.clone().cross(side)
   const a = new Vector3(),
     b = new Vector3()
   const pip = a.subVectors(lines[1].origin, base).dot(axis)

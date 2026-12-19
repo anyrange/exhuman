@@ -19,14 +19,12 @@ export async function writeDNA(
   }
   if (kind !== 'combined' && kind !== 'body') throw Error('Unknown character DNA layout.')
   const {exportBodyDNA} = await import('../dna/index.ts')
-  return exportBodyDNA(root, model, {variant: kind, name, state, includeMetadata} as Parameters<
-    typeof exportBodyDNA
-  >[2])
+  return exportBodyDNA(root, model, {variant: kind, name, state, includeMetadata})
 }
 
 export async function writeRecords(
   ctx: CreatorFilesHost,
-  kinds: Array<'face' | 'body'>,
+  kinds?: Array<'face' | 'body'>,
 ): Promise<{body?: Uint8Array; face?: Uint8Array}> {
   const {creatorFiles} = await import('../state/index.ts')
   return creatorFiles(ctx, kinds)

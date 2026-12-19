@@ -37,14 +37,14 @@ export {finish} from './cargo-denim.ts'
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const waist = cargoWaist(b, body, frame),
     {rise} = waist
-  const {ease, length} = item.regions.whole.fit as unknown as CargoFit
+  const {ease, length} = item.regions.whole.fit as CargoFit
   const {point, hem} = waist.legs(max(-8, min(36, ease)), min(108, max(62, length)))
   for (const sign of [-1, 1]) {
     const P = (u: number, h: number, w = 0): Vector3 => point(sign, u, h, w)
     const W = (u: number, d: number, w: number): Vector3 => waist(sign * u * PI * 0.5, d, w)
     const H = (u: number, d: number): number => rise(u * PI * 0.5, d)
     const section = (name: string, n: number, m: number, sample: GridSample): GridPanel =>
-      grid(b, name, n, m, sample, sign === 1) as unknown as GridPanel
+      grid(b, name, n, m, sample, sign === 1)
     // Four quarters join at a common central rise until the fork, then each
     // front is joined to its own back at the inseam. Increase sampling over
     // the ankle to resolve the narrower stacked folds.
@@ -130,7 +130,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           .addScaledVector(normal, h * r)
           .addScaledVector(a, r * size * cos(t))
           .addScaledVector(c, r * size * sin(t))
-      }) as unknown as GridPanel
+      })
       for (const [j, row] of head.entries()) for (const v of row) b.occlusion[v.id] = profile[j][2]
     }
     // Waist facing, roll and double topstitch at the lower edge.

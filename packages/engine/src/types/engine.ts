@@ -215,6 +215,9 @@ export interface MomentumControl {
 
 export type BodyControl = EpicControl | MomentumControl
 
+/** The limits of one body control (`NativeBody.ranges`, `ctx.rangeTable()`, `ctx.bounds`). */
+export type RangeBounds = Pick<RangeEndpoints, 'min' | 'max'>
+
 /** A row of `rangeTable` (`epic/ranges.ts` `endpoints`): fixed limits and the height-scaled endpoints. */
 export interface RangeEndpoints {
   min: number

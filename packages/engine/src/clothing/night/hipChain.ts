@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
-import type {GridPanel, NightBody, NightBuilder, NightCut, NightFrame, NightItem} from '../../types/B17.ts'
-import type {HipChainFit, HipContour} from '../../types/B18.ts'
+import type {NightBody, NightBuilder, NightCut, NightFrame, NightItem} from '../../types/B17.ts'
+import type {HipChainFit} from '../../types/B18.ts'
 import {grid, smooth, bell} from '../sand-finish.ts'
 import {plaidContour} from './plaidMini-waist.ts'
 import {leather, nickel, wire, spaced, liftFront} from './hipChain-hardware.ts'
@@ -133,9 +133,9 @@ function charm(b: NightBuilder, anchor: Vector3, mm: number, moon: boolean): voi
 }
 
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
-  const contour = plaidContour(body, frame, b.waist) as HipContour,
+  const contour = plaidContour(body, frame, b.waist),
     mm = contour.unit
-  const {offset, height} = item.regions.whole.fit as unknown as HipChainFit
+  const {offset, height} = item.regions.whole.fit as HipChainFit
   const shift = (50 - height) * 0.4
   const drop = ((item.regions.links.fit.length as number) - 100) * 0.57
   const at = (angle: number, d: number, gap: number) => {
@@ -203,7 +203,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
         return strap(u, sign * x, z)
       },
       sign > 0,
-    ) as unknown as GridPanel
+    )
     for (const [j, row] of panel.entries())
       for (const [i, {id}] of row.entries()) {
         // The turned welt shelters the leather directly beneath it.

@@ -193,7 +193,6 @@ async function exportStill(ctx: ExportHost, kind: string) {
           ...lipDetailNotice,
         ].join('\n'),
       )
-      // @ts-expect-error epic/package-writer.ts (B01) declares kinds as required; omitted, creatorFiles writes both records
       const records = await writeRecords(ctx)
       files['state/' + name + '.body'] = records.body!
       files['state/' + name + '.face'] = records.face!

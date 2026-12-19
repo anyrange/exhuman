@@ -124,7 +124,7 @@ export function previewBake(
     if (!valid()) return null
     // Recompute the worker's content digests as well as the quick edit key.
     // Reading the model this way does not refit the live hair or move playback.
-    const {model, state} = previewInput(ctx, template, true) as unknown as PreviewInput
+    const {model, state} = previewInput(ctx, template, true)
     const {rig} = ctx.stage.figure.studio!.locks!
     const input = {
       body: ctx.runtime.root,
@@ -134,7 +134,7 @@ export function previewBake(
       ...previewOutfit(ctx.s, ctx.clothing.previewSnapshot()),
       bodyVersion: clip.bodyVersion,
       bakeVersion: clip.bakeVersion,
-      groom: {settings: ctx.s.look.groom, scale: model.head!.scale, lockKey: clip.hairKey, rig},
+      groom: {settings: ctx.s.look.groom, scale: model.head.scale, lockKey: clip.hairKey, rig},
     } as unknown as PreviewInput
     const raw = await previewBodyKey(input, [routines[template], clip.fps, clip.stride, clip.keys])
     const body = pulloverKey(

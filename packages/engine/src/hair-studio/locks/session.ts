@@ -49,13 +49,7 @@ export function lockSession(
     scalp: LockSessionFit['scalp'],
     contact: LockSessionFit['contact'],
     wispStart: number | undefined,
-  ) => HybridHairView = hybridHair as unknown as (
-    bake: PreparedLockBake,
-    fibers: StrandFibers,
-    scalp: LockSessionFit['scalp'],
-    contact: LockSessionFit['contact'],
-    wispStart: number | undefined,
-  ) => HybridHairView,
+  ) => HybridHairView = hybridHair,
 ) {
   let fit: LockSessionFit | null | undefined,
     job: LockSessionTask | null | undefined,

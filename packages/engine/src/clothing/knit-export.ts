@@ -261,7 +261,7 @@ function pixels(
   let a: number, b: number, c: number
   const sample = (attr?: {array: ArrayLike<number>} | null, fallback = 0) =>
     attr ? a * attr.array[i] + b * attr.array[j] + c * attr.array[k] : fallback
-  const restAt = (d: number) => a * rest![3 * i + d] + b * rest![3 * j + d] + c * rest![3 * k + d]
+  const restAt = (d: number) => a * rest[3 * i + d] + b * rest[3 * j + d] + c * rest[3 * k + d]
   function prepare(f: KnitAtlasFace, bx: number, by: number, cx: number, cy: number) {
     i = f.ids[0]
     j = f.ids[1]
@@ -514,7 +514,7 @@ export function bakeKnit(
     })
     const s = regions[i]
     if (s.emissionMap) {
-      out.emissiveMap = emissiveMap!
+      out.emissiveMap = emissiveMap
       out.emissive.copy(s.emissionColor)
       out.emissiveIntensity = s.emissionPower
     }

@@ -240,15 +240,7 @@ function motionFeatures(
     return row
   })
   const options = {stiffness: 53, damping: 16, wind: 0}
-  const solver = (
-    simulate as unknown as (
-      styled: {out: Float32Array; holds: Float32Array},
-      opts: {stiffness: number; damping: number; wind: number},
-    ) => {
-      step(t: number, shake: number, inertia: number[], pulse: {x: number; y: number; z: number}): void
-      delta: Float32Array
-    }
-  )({out: rest, holds: pins}, options)
+  const solver = simulate({out: rest, holds: pins}, options)
   const pulses = [
     {x: 0, y: 60, z: 0},
     {x: 60, y: 0, z: 0},

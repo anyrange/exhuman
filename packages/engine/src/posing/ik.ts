@@ -316,7 +316,7 @@ function hipDrag(
   })
   const angles = {...s.angles},
     moves = {...s.translations}
-  const shift = new Vector3(...((moves[root] || [0, 0, 0]) as Vec3))
+  const shift = new Vector3(...(moves[root] || [0, 0, 0]))
   return (state: EditorState, delta: Vector3) => {
     state.angles = {...angles}
     state.translations = {...moves}

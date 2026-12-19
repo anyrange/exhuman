@@ -104,7 +104,7 @@ export function makeStrokeTool(
       for (let k = 0; k < a.length; k++) row.push((old?.[k + 1] ?? 0) + (b[k] - a[k]))
       regions.push(row)
     }
-    h.strokes![key] = {id: mark.id, mirror, vector, regions}
+    h.strokes[key] = {id: mark.id, mirror, vector, regions}
   }
   return apply
 }

@@ -573,7 +573,7 @@ export function strands(
   function geometry(): T.BufferGeometry {
     updateGuideFinish(uniforms, finish, fine)
     return fine
-      ? detailGeometry(fibers as Parameters<typeof detailGeometry>[0], dye, wispStart, uniforms)
+      ? detailGeometry(fibers, dye, wispStart, uniforms)
       : shared
         ? sharedRibbon(fibers, dye, uniforms.centers!)
         : ribbons(fibers, dye, wispStart)
@@ -623,7 +623,7 @@ export function strands(
     if (!playback || !reduced || !lastCamera || !preview?.ready || preview.order.transition.pending) return
     const m = orientation.multiplyMatrices(lastCamera.matrixWorldInverse, world).elements
     axis.set(m[2], m[6], m[10]).normalize()
-    lookahead ??= strandLookahead(fibers as Parameters<typeof strandLookahead>[0], guideSamples)
+    lookahead ??= strandLookahead(fibers, guideSamples)
     return lookahead.request(preview.order.transition.target, axis, sample, slots)
   }
   function stopLookahead(): void {

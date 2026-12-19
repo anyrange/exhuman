@@ -694,7 +694,7 @@ export function createToePlates({
   let finish: string | undefined
   function recolor(look: NailLook, pressure?: ArrayLike<number> | null): void {
     light(look, plates)
-    const skin = (look.skinSource === 'creator' && look.creatorSkin?.Skin) as CreatorToeSkin | false | undefined
+    const skin = look.skinSource === 'creator' && look.creatorSkin?.Skin
     const polish = skin
       ? [skin.ToenailTintColor, skin.ToenailTintIntensity, skin.ToenailMetallic, skin.ToenailRoughness]
       : [look.nailColor, look.nailTint]

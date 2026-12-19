@@ -1,5 +1,5 @@
 import type {SandBuilder} from '../types/B23.ts'
-import type {CutBody, NightDesign, PanelCut, StretchCut, StretchFrame, TriangleTree} from '../types/B24.ts'
+import type {CutBody, PanelCut, StretchCut, StretchFrame, TriangleTree} from '../types/B24.ts'
 import type {GarmentItem} from '../types/state.ts'
 import {jacketBuilder} from './jacket-builder.ts'
 import {bodyColliders} from './cloth-contact.ts'
@@ -60,11 +60,6 @@ export function refitStretch(body: CutBody, ref: StretchFrame, item: Pick<Garmen
   const {positions, uv, occlusion} = cutPanels(body, ref, item)
   const base = positions.slice(),
     contacts = new Float32Array(base.length)
-  project(
-    bodyColliders(body, ref)[0].tree,
-    base,
-    contacts,
-    (nightDesigns as unknown as Record<string, NightDesign>)[item.type]?.clearance,
-  )
+  project(bodyColliders(body, ref)[0].tree, base, contacts, nightDesigns[item.type]?.clearance)
   return {positions, uv, occlusion, base, contacts}
 }

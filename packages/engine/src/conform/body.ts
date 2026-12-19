@@ -3,7 +3,7 @@ import {writeDNA} from '../epic/package-writer.ts'
 import {readIdentity} from '../epic/identity-files.ts'
 import {project, faceSettings} from '../app/models.ts'
 import type {EpicEngine} from '../types/engine.ts'
-import type {CreatorRoot, EditorState} from '../types/state.ts'
+import type {CreatorRoot} from '../types/state.ts'
 import type {BodyConform, ConformMesh, ConformOptions, ConformPart, NeutralFrame, TemplateFit} from '../types/B05.ts'
 
 export function rigFromFile(
@@ -79,7 +79,7 @@ export async function bakeBody(
   current: Omit<NeutralFrame, 's'>,
   options: ConformOptions = {},
 ) {
-  const state = project('neutral') as unknown as EditorState
+  const state = project('neutral')
   state.name = name
   state.pose = 'a'
   state.parametric = true

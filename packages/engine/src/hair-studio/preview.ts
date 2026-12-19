@@ -44,7 +44,7 @@ export function previewHair(
     solver = createLockSolver(rig as LockRig, settings!, {
       scalp: field,
       colliders: earColliders as never[],
-    } as Parameters<typeof createLockSolver>[2])
+    })
   } else {
     const base = (src ? {src} : preset(settings!.cut)) as {src: Float32Array}
     const roots = new Float32Array(base.src.length / N)
@@ -180,11 +180,11 @@ export function fitHairLoop(
     if (i < 0) continue
     sample.motion = motion
     if (groom.rig) {
-      sample.support = advance.support!()
+      sample.support = advance.support()
       sample.fan = advance.fan!()
     }
     if (!groom.rig && groom.fibers) {
-      sample.contact = advance.contacts!(groom.fibers)
+      sample.contact = advance.contacts(groom.fibers)
       sample.contactSize = Math.ceil((groom.fibers.ids.length * N) / 1024) * 4096
     }
     progress((i + 1) / samples.length)

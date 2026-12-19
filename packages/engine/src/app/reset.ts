@@ -94,7 +94,7 @@ export function restoreTab(s: EditorState, base: EditorState, tab: string, sub: 
     const ids = digitControls.filter(c => c.area === tab).map(c => c.id)
     restoreKeys(s.digits, base.digits, ids)
     for (const side of ['left', 'right'] as const) restoreKeys(s.digits[side], base.digits[side], ids)
-    restoreKeys(s.detail, base.detail, sizes[tab as keyof typeof sizes])
+    restoreKeys(s.detail, base.detail, sizes[tab])
     if (tab === 'Hands') {
       restoreNailPolish(s, base, 'Fingernail')
       restoreKeys(s.look, base.look, ['handDetail'])

@@ -293,11 +293,11 @@ export function attachAnchors(
   if (!frame?.positions || !body?.triangles?.length) return []
   let surface = surfaces.get(body)
   if (!surface || surface.triangles !== body.triangles) {
-    surface = {triangles: body.triangles!}
-    surfaces.set(body!, surface)
+    surface = {triangles: body.triangles}
+    surfaces.set(body, surface)
   }
   const p = frame.positions,
-    t = body!.triangles!,
+    t = body!.triangles,
     x = mesh.positions
   const tree: ColliderTree = bodyColliders(surface, {positions: p})[0].tree
   const anchors: PatternAnchor[] = []

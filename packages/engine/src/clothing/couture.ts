@@ -53,7 +53,7 @@ function poseCache(positions: Float32Array): PoseCache {
   function store(frame: CoutureFrame, load: number, half: number): void {
     for (const key of fields) {
       const a = frame[key]
-      if (last[key]?.length === a.length) last[key]!.set(a)
+      if (last[key]?.length === a.length) last[key].set(a)
       else last[key] = a.slice()
     }
     force = load

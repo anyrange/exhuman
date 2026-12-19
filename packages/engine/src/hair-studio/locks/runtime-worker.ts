@@ -90,7 +90,7 @@ export function buildRuntimeZip({files, bake, fibers, scalp}: RuntimeZipInput): 
     if (key.startsWith('locks/') || !(files[key] instanceof Uint8Array)) throw Error('Invalid Runtime file ' + key)
   }
   const recipe = JSON.parse(strFromU8(files['style.json']))
-  const guides = files['hold.f32']?.byteLength! / 4
+  const guides = files['hold.f32']?.byteLength / 4
   if (
     !recipe.groom ||
     recipe.samples !== N ||

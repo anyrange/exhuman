@@ -1,7 +1,6 @@
 import {HEAD, LEFT, RIGHT, LIDS} from '../head/archive.ts'
 import {headFrame} from '../head/projection.ts'
 import {previewAttachments} from '../head/weld.ts'
-import type {SparseSkin} from '../types/geometry.ts'
 import type {EpicFrame} from '../types/frame.ts'
 import type {WeldedRest} from '../types/B06.ts'
 import type {FacePlay, FacePlayerBody, HeadPart} from '../types/B12.ts'
@@ -34,7 +33,7 @@ export function facePlayer(b: FacePlayerBody, m: EpicFrame, settings: unknown, b
   const rest = m.rest ?? m
   const transform = rest.headProjection || headFrame(m.restPositions).multiply(headFrame(b.anchor).invert()).elements
   const palette = !bodyMoves && m.skinMatrices
-  const {offsets: starts, jointIds, weights} = (m.skin ?? {}) as SparseSkin
+  const {offsets: starts, jointIds, weights} = m.skin ?? {}
   const posed = source.slice()
   const detached = rest.attachmentTransform
   // A still A-pose may be grounded without a skin palette. Its vertical

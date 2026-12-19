@@ -4,7 +4,6 @@ import type {
   ClothTree,
   CutoffPanel,
   CutoffRegions,
-  GridPanel,
   GridSample,
   NightBody,
   NightBuilder,
@@ -60,7 +59,7 @@ function torn(b: NightBuilder, sign: number): NightGridBuilder {
   }
 }
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
-  const {whole, waistband, fringe} = item.regions as unknown as CutoffRegions,
+  const {whole, waistband, fringe} = item.regions as CutoffRegions,
     panels: CutoffPanel[] = []
   const hip = body.jointNames.indexOf('thigh_l') * 3
   const mm = (b.waist - frame.joints[hip + 1]) / 186,
@@ -241,7 +240,7 @@ function finishQuarter(b: NightBuilder, panel: CutoffPanel, fray: number): void 
           .addScaledVector(normal, relief * 0.001)
       },
       true,
-    ) as unknown as GridPanel
+    )
     for (const [j, row] of strip.entries())
       for (const [i, vertex] of row.entries()) {
         // Carry stitch phase across both sides when the outside of a
@@ -340,14 +339,7 @@ function finishQuarter(b: NightBuilder, panel: CutoffPanel, fray: number): void 
         0.155 + v * 0.462,
         -0.17 + (1.88 + 0.18 * sin(43 * v)) * sin(PI * u) ** 0.45 * smooth((1 - v) / 0.14),
       ]
-      const flap = grid(
-        b,
-        'seams',
-        12,
-        34,
-        (u: number, v: number) => point(...path(u, v)),
-        flip,
-      ) as unknown as GridPanel
+      const flap = grid(b, 'seams', 12, 34, (u: number, v: number) => point(...path(u, v)), flip)
       for (const row of flap) for (const [i, pt] of row.entries()) b.occlusion[pt.id] = 0.49 * bell((i - 10) / 1.7)
       for (const u of [0.72, 0.87]) line('stitch', v => path(u, mix(0.025, 0.955, v)), 0.83, 0.35, 42)
       line('seams', v => [0.004, mix(0.156, 0.82, v), -0.96 * smooth((v - 0.79) / 0.21)], 6, 1.02, 40)
@@ -375,7 +367,7 @@ function finishQuarter(b: NightBuilder, panel: CutoffPanel, fray: number): void 
       (x: number, y: number) =>
         point(...pocket(x, y), 2.63 + tack(x, y) + 1.57 * sin(PI * x) * sin(PI * y) + 1.06 * crease((y - 0.1) / 0.048)),
       flip,
-    ) as unknown as GridPanel
+    )
     for (const [j, row] of patch.entries())
       for (const [i, pt] of row.entries()) {
         b.occlusion[pt.id] = 0.2 + 0.39 * bell((j - 3) / 1.2) + 0.38 * bell(Math.min(i, 34 - i, 22 - j) / 1.6)
@@ -427,12 +419,12 @@ function finishQuarter(b: NightBuilder, panel: CutoffPanel, fray: number): void 
         .addScaledVector(normal, rim[j][1] * width * 0.001)
     },
     flip,
-  ) as unknown as GridPanel
+  )
   for (const [j, row] of raw.entries()) for (const pt of row) b.occlusion[pt.id] = rim[j][2]
 
   // A broken bundle tapers, twists and sags away from the underlying cloth.
   function yarn(n: number, shade: number, run: GridSample, steps = 1, exposed = false): void {
-    const thread = grid(b, 'fringe', n, steps, run, flip) as unknown as GridPanel
+    const thread = grid(b, 'fringe', n, steps, run, flip)
     for (const [j, row] of thread.entries())
       for (const vertex of row) {
         b.occlusion[vertex.id] = Math.min(0.94, shade + 0.21 * random())
@@ -563,14 +555,7 @@ function finishQuarter(b: NightBuilder, panel: CutoffPanel, fray: number): void 
     // A little more indigo survives in the left tear. Its lower layers
     // sit behind the two or three lightest weft strands.
     if (low && sign < 0) {
-      const patch = grid(
-        b,
-        'seams',
-        16,
-        6,
-        (x: number, v: number) => point(path(x), mix(0.819, 0.843, v), -1.21),
-        flip,
-      ) as unknown as GridPanel
+      const patch = grid(b, 'seams', 16, 6, (x: number, v: number) => point(path(x), mix(0.819, 0.843, v), -1.21), flip)
       for (const row of patch) for (const pt of row) b.occlusion[pt.id] = 0.96
       // A few broken warp bundles caught under the upper lip pull free
       // toward the edge, revealing the darker weft in the slit.

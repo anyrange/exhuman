@@ -361,7 +361,7 @@ export function createJewelry(body: MeasureBody, identity?: (() => JewelryFrame)
       }
       const finish = item.regions.whole.material
       if (!mesh) {
-        mesh = new Mesh(jewelryGeometry(design!), [
+        mesh = new Mesh(jewelryGeometry(design), [
           createMetal(finish as unknown as Parameters<typeof createMetal>[0]),
         ]) as JewelryPiece
         previewSurfaceMesh(mesh)
@@ -372,11 +372,11 @@ export function createJewelry(body: MeasureBody, identity?: (() => JewelryFrame)
       }
       mesh.name = item.side === 'both' ? side : item.name
       if (mesh.cut !== key || mesh.rest !== rest.positions) {
-        Object.assign(mesh, fitJewelry(body, rest, item, side, design!, mesh.geometry))
+        Object.assign(mesh, fitJewelry(body, rest, item, side, design, mesh.geometry))
         if (mesh.bandShadow) {
           // Atlas identity changes only on a refit, never on a joint rotation.
           const {bandShadow, contactShade} = mesh
-          bandShadow!.key = signature + JSON.stringify(bandShadow) + contactShade
+          bandShadow.key = signature + JSON.stringify(bandShadow) + contactShade
         }
         mesh.userData.jewelryJoint = body.jointNames[mesh.joint]
         mesh.rest = rest.positions

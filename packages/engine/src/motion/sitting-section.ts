@@ -107,9 +107,9 @@ export async function sittingSection(input: SectionInput) {
         if (groom.fibers) {
           sample.contact = advance.contacts(groom.fibers)
           sample.contactSize = Math.ceil((groom.fibers.ids.length * N) / 1024) * 4096
-          transfer.push(sample.contact!.buffer as ArrayBuffer)
+          transfer.push(sample.contact.buffer as ArrayBuffer)
         }
-        transfer.push(sample.motion!.buffer as ArrayBuffer)
+        transfer.push(sample.motion.buffer as ArrayBuffer)
         if (previous)
           for (let k = previousKey + 1; k < i; k++) {
             const key = samples[k - start],

@@ -44,7 +44,7 @@ function prepareYarn() {
 // nor the artist's images belong in the library's cache.
 function variant({shader, knitVersion, twoSided, opacity, ...values}: GarmentMaterial) {
   const settings: Record<string, unknown> = {shader, knitVersion, twoSided, opacity: opacity! < 1 ? 0.5 : 1}
-  for (const {key, type} of materialFields(shader, knitVersion)!) {
+  for (const {key, type} of materialFields(shader, knitVersion)) {
     if (type === 'texture' && values[key]) settings[key] = 'data:image/png;base64,AA=='
   }
   return settings

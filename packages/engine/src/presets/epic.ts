@@ -270,7 +270,7 @@ async function verified(
       'Incorrect archive for ' + filename,
     )
   }
-  return gunzipSync(compressed) as Uint8Array<ArrayBuffer>
+  return gunzipSync(compressed)
 }
 async function readDeltas(entry: PresetEntry, options: PresetReadOptions): Promise<BodyResiduals> {
   const bytes = await verified(entry.name + '.delta.bin', entry.deltaSize, entry.deltaSHA256, options)
@@ -628,7 +628,7 @@ function blendFile(
     }
     // With no subsequent body edits we already have the exact reconstructed
     // surface. Avoid refitting a second identity on every pointer sample.
-    const projected = joined ? body.head!.couple(rest, h, !!options.inspectTeeth, options.posePreview?.face) : rest
+    const projected = joined ? body.head.couple(rest, h, !!options.inspectTeeth, options.posePreview?.face) : rest
     const head = joined
       ? (projected as {head?: HeadFrame}).head
       : options.bodyStateOnly

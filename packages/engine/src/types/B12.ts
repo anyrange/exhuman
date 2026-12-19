@@ -533,9 +533,6 @@ export interface PreviewMessage extends Partial<DecodedFrame> {
   seated?: boolean
 }
 
-/** A night design module as the preview reads it (`clothing/night.ts` `nightDesigns`). */
-export type NightDesigns = Record<string, {preparePreview?: (mesh: GarmentPreviewMesh) => void} | undefined>
-
 /** The decoded garment preview a frame carries (`frame.preview`, `openPreview`). */
 export interface PreviewOverlay extends MotionPreviewOverlay {
   strandOrder?: unknown

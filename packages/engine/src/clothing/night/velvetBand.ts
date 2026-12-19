@@ -45,7 +45,7 @@ export function finish(material: MeshStandardMaterial): void {
 
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const {ring} = neckline(body, frame)
-  const {height, thickness, clearance: extra} = item.regions.whole.fit as unknown as ChokerFit
+  const {height, thickness, clearance: extra} = item.regions.whole.fit as ChokerFit
   const outline: [number, number][] = [
     [0, 0],
     [0.2, -0.97],

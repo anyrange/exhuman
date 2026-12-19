@@ -39,7 +39,7 @@ async function prepare({input, key, rebuild}: LockWorkerRequest): Promise<void> 
       storageError = (e as Error).message || (e as Error).name
     }
   }
-  self.postMessage({bake: {...bake!, key, cached, bytes, storageError}}, buffers)
+  self.postMessage({bake: {...bake, key, cached, bytes, storageError}}, buffers)
 }
 
 self.onmessage = ({data}: MessageEvent<LockWorkerRequest>) =>

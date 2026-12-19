@@ -197,7 +197,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
             scalp,
             contact: liveField ?? contact,
             colliders: earColliders as never[],
-          } as Parameters<typeof createLockSolver>[2])
+          })
         : simulate(current!, look!.groom!, earColliders as never[], scalp, contact)))
     let clock = 0,
       last = performance.now(),
@@ -370,7 +370,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
       if (liveTime === null || now - liveTime >= 100) {
         if (hybrid) {
           liveField = (liveUpdate ??= createLockField())(surfaces(m), parent.matrix.clone().invert())
-          session.view!.useSupport(liveField.support())
+          session.view.useSupport(liveField.support())
         } else view.useSurface(contactField(surfaces(m), parent.matrix.clone().invert()))
         liveTime = now
       }
@@ -434,17 +434,17 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
     } else if (source) clear()
     if (base?.cut !== s.cut) {
       base = s.cut === 'custom' ? ({...asset, cut: s.cut} as HairBase) : {...preset(s.cut), cut: s.cut}
-      const roots = new Float32Array(base!.src.length / N)
-      for (let k = 0; k < roots.length; k += 3) roots.set(base!.src.subarray(k * N, k * N + 3), k)
-      bind = base!.anchors
+      const roots = new Float32Array(base.src.length / N)
+      for (let k = 0; k < roots.length; k += 3) roots.set(base.src.subarray(k * N, k * N + 3), k)
+      bind = base.anchors
         ? bindEpicRoots(base as EpicGroomData, body, base!.links!.length)
         : (project ??= projector(body, true, true))(roots)
-      base!.roots = roots
-      if (base!.fibers) {
-        const points = new Float32Array(base!.fibers.length / N)
-        for (let k = 0; k < points.length; k += 3) points.set(base!.fibers.subarray(k * N, k * N + 3), k)
+      base.roots = roots
+      if (base.fibers) {
+        const points = new Float32Array(base.fibers.length / N)
+        for (let k = 0; k < points.length; k += 3) points.set(base.fibers.subarray(k * N, k * N + 3), k)
         base!.bindFibers = base!.anchors ? bindEpicRoots(base as EpicGroomData, body) : project!(points)
-        base!.fiberRoots = new Float32Array(points.length)
+        base.fiberRoots = new Float32Array(points.length)
       }
       key = null
     }
@@ -481,16 +481,16 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
       return
     }
     base!.bindFibers?.(base!.fiberRoots!, head as HeadFrame | undefined)
-    if (base!.strandOnly && (base!.endHeight !== s.endHeight || base!.tipVariation !== s.tipVariation)) {
+    if (base.strandOnly && (base.endHeight !== s.endHeight || base.tipVariation !== s.tipVariation)) {
       // The cut never moves a root, so existing scalp bindings stay valid.
-      base = {...base!, ...cutSource(asset as StrandOnlyAsset, s), endHeight: s.endHeight, tipVariation: s.tipVariation}
+      base = {...base, ...cutSource(asset as StrandOnlyAsset, s), endHeight: s.endHeight, tipVariation: s.tipVariation}
     }
     const styled: StyledGroom = style(base, s, roots)
     const fibers = children(base, styled, s)
-    const follow = cut === 'custom' && !base!.strandOnly && s.fit?.follow ? {base, groom: s} : null
+    const follow = cut === 'custom' && !base.strandOnly && s.fit?.follow ? {base, groom: s} : null
     // The close crop is fixed to the scalp. Its nape hairs should stay on
     // the skin instead of being routed around the collar like long locks.
-    stats = base!.closeCrop ? null : settle(styled, fibers, field, follow as never)
+    stats = base.closeCrop ? null : settle(styled, fibers, field, follow as never)
     trimFibers(base, fibers, s)
     fitKey = signature
     if (!edited && view && identical(current!.out, styled.out) && identical(view.fibers.out, fibers.out)) {
@@ -507,7 +507,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
     current = styled
     scalp = scalpField(body, head)
     contact = field
-    view = strands(base!, current, s, scalp, fibers, contact, {
+    view = strands(base, current, s, scalp, fibers, contact, {
       body: () => fitKey && {...fitKey.layers[0], inverse: fitKey.inverse},
       render: () => {
         if (root.visible && view?.mesh.visible) api.render?.(false)
@@ -516,7 +516,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
     root.add(view.mesh, view.guides)
     session.bind({base, current, fibers, scalp, contact})
     key = next
-    base!.prev = roots
+    base.prev = roots
     view.guides.visible = mode === 'Guides'
     view.mesh.visible = !view.guides.visible && !source?.visible
   }

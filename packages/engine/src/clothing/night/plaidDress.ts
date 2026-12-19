@@ -180,7 +180,7 @@ function grain(b: NightBuilder, id: number, x: number, y: number, angle = 0): vo
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const at = (name: string) => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)
   const mm = (at('neck_01').y - b.waist) / 329
-  const {ease, length} = item.regions.whole.fit as unknown as DressFit
+  const {ease, length} = item.regions.whole.fit as DressFit
   const extra = Math.max(-3, Math.min(32, ease * 0.62))
   const drop = Math.max(0.73, Math.min(1.55, length / 100))
   const width = at('thigh_l').x / mm / 86.4
@@ -238,7 +238,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
             return p
           },
           reverse,
-        ) as unknown as GridPanel
+        )
         rows.fold = (u, v, p) => {
           const y = (p.y - b.waist) / mm
           if (!high)
@@ -389,7 +389,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
         return p
       },
       sign < 0,
-    ) as unknown as GridPanel
+    )
     // Close to the tee along its whole length. Use the final normal so
     // the raised welts run continuously over the shoulder.
     for (const [j, row] of strip.entries())
@@ -546,7 +546,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
         p.z += face * lip * cos(a)
         return p
       }
-      const rows = grid(b, region, N, M, point, sign === face) as unknown as GridPanel
+      const rows = grid(b, region, N, M, point, sign === face)
       if (!inner) shell = rows
       const tangent = new Vector3(),
         down = new Vector3(),

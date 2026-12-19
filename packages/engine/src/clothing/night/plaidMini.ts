@@ -153,7 +153,7 @@ const fold = [
 const repeats = 24
 
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
-  const {whole, pleats, waistband} = item.regions as unknown as PlaidMiniRegions
+  const {whole, pleats, waistband} = item.regions as PlaidMiniRegions
   const at = plaidContour(body, frame, b.waist),
     mm = at.unit
   const ease = whole.fit.ease * 0.48

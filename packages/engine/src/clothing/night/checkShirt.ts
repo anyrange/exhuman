@@ -203,7 +203,7 @@ function armpit(u: number, v: number, front: boolean, sign: number): number {
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const joint = (name: string) => new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name) * 3)
   const mm = (joint('neck_01').y - b.waist) / 329
-  const {whole, sleeves} = item.regions as unknown as CheckShirtRegions
+  const {whole, sleeves} = item.regions as CheckShirtRegions
   const extra = whole.fit.ease * 0.36,
     drop = 2.4 * (whole.fit.length - 100)
   const crown = shoulderHeight(body, frame, b.waist, mm) + 0.4
@@ -300,7 +300,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           return at(sign * mix(x, tx, t), mix(h, ty, lift), front ? mix(relaxed, depth, armhole) : depth)
         },
         side < 0,
-      ) as unknown as GridPanel
+      )
       torso.fold = (u, v, p) => {
         const h = (p.y - b.waist) / mm
         const shift = sin(h * 0.013 + sign + u * 3) * 4 + sign * 3
@@ -367,7 +367,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           return new Vector3(sign * x * mm, mix(root.y, y, t), mix(root.z, z, t))
         },
         side > 0,
-      ) as unknown as GridPanel
+      )
       sleeve.fold = (u, v) => {
         const a = u * PI,
           c = cos(a),
@@ -417,7 +417,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           return root.clone().lerp(edge, v)
         },
         side > 0,
-      ) as unknown as GridPanel
+      )
       cuff.fold = (u, v) =>
         smooth(v * 6) *
         (2.6 * crease((v - 0.82) / 0.19) + 2 * crease((v - 0.13) / 0.16) + sin(4 * u * PI + 3 * v + sign) * sin(PI * v))
@@ -487,7 +487,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
               return k.p.clone().addScaledVector(k.normal, 0.001 + sin(PI * v) * 0.004)
             },
             side > 0,
-          ) as unknown as GridPanel
+          )
           for (const [j, row] of collar.entries()) for (const [i, k] of row.entries()) uv(k, 6.4 * i, 6 * j)
           tape(b, 'seams', edge, 2, side, false, 1)
         }
@@ -527,7 +527,7 @@ function turnHem(b: NightBuilder, panel: GridPanel, end: boolean, width: number)
         .addScaledVector(normal, 0.001 * h)
     },
     end ? panel.flip : !panel.flip,
-  ) as unknown as GridPanel
+  )
   const stitch: SurfacePoint[] = []
   for (const [i, k] of row.entries()) {
     const p = next[i].p.clone().sub(k.p)
@@ -577,7 +577,7 @@ function button(b: NightBuilder, p: Vector3, normal: Vector3, radius: number): v
   const cap = grid(b, 'snaps', 24, rim.length - 1, (u: number, v: number, i: number, j: number) => {
     const [r, h] = rim[j]
     return local(r * cos(u * PI * 2), r * sin(u * PI * 2), h)
-  }) as unknown as GridPanel
+  })
   for (const [j, row] of cap.entries()) for (const k of row) b.occlusion[k.id] = j <= 1 ? 0.66 : j >= 9 ? 0.28 : 0
   for (const side of [-1, 1]) {
     const x = 0.25 * side
@@ -585,7 +585,7 @@ function button(b: NightBuilder, p: Vector3, normal: Vector3, radius: number): v
       const hole = grid(b, 'snaps', 8, 2, (u: number, v: number) => {
         const r = 0.143 * (1 - 0.98 * v)
         return local(x + r * cos(2 * u * PI), y + r * sin(2 * u * PI), 0.26 + 0.065 * sin(PI * v))
-      }) as unknown as GridPanel
+      })
       for (const [j, row] of hole.entries()) for (const k of row) b.occlusion[k.id] = j === 0 ? 0.16 : 0.98
     }
     grid(b, 'seams', 6, 5, (u: number, v: number) => {
@@ -631,7 +631,7 @@ function placket(
       return p.addScaledVector(normal, lift * 0.001)
     },
     sign < 0,
-  ) as unknown as GridPanel
+  )
   for (const [j, row] of facing.entries())
     for (const [i, k] of row.entries()) {
       uv(k, across[i] * 5.6 + 2, 12 + b.uv[panel[j][0].id * 2 + 1] * 1000 + smooth((j - 56) / 36) * 57)
@@ -676,7 +676,7 @@ function placket(
       .normalize()
     b.occlusion[k.id] = Math.max(b.occlusion[k.id], 0.58)
     return p.addScaledVector(n, lift)
-  }) as unknown as GridPanel
+  })
   for (const [j, row] of pocket.entries())
     for (const [i, k] of row.entries()) {
       uv(k, (i + j) * 4.5 + 20, (i - j) * 4.5)

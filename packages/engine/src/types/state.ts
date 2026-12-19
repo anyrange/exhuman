@@ -498,6 +498,18 @@ export interface CreatorEyePair {
   EyeRight: Record<string, CreatorParameters>
 }
 
+/** One Creator skin field: a number, a freckle mask name or an RGBA colour. */
+export type CreatorSkinValue = number | string | number[]
+/** A Creator skin group (`Skin`, `Freckles`, one accent region): field name → value. */
+export type CreatorSkinGroup = Record<string, CreatorSkinValue>
+/** `checkedSkin` output: every group complete, `resolution` 1024 or 2048. */
+export interface CreatorSkin {
+  Skin: CreatorSkinGroup
+  Freckles: CreatorSkinGroup
+  Accents: Record<string, CreatorSkinGroup>
+  resolution: number
+}
+
 /**
  * The look (`s.look`): studio/fabric.ts `studioLook` + app/models.ts lookFor(), plus optional
  * Creator material sets, groom, details and light overrides. It stays an open bag: code also
@@ -537,7 +549,7 @@ export interface Look extends AppearanceSliders, SkinSliders, LightSettings {
   creatorEyes?: CreatorEyePair
   /** Per-side eye overrides (portrait/eye-settings.ts checkedSides). */
   eyeSides?: Partial<Record<Side, Record<string, unknown>>>
-  creatorSkin?: Record<string, CreatorParameters>
+  creatorSkin?: CreatorSkin
   skinSource?: 'creator' | 'studio'
   creatorFinish?: boolean
   creatorMakeup?: Record<string, CreatorParameters>
@@ -619,6 +631,13 @@ export interface GarmentDamage {
  * −18..18°, scale 20..220 %, turn −180..180°, … plus a few boolean switches.
  */
 export type GarmentFit = Record<string, number | boolean>
+/**
+ * A garment's `regions` read with the fit keys its design uses, region by region
+ * (`{whole: {ease: number}}` gives `whole.fit.ease: number`). A design narrows `item.regions` to it.
+ */
+export type FitRegions<F extends {[region: string]: {[key: string]: number}}> = {
+  [R in keyof F]: GarmentRegion & {fit: F[R]}
+}
 /**
  * Shader settings (clothing/shader-settings.ts normalizeMaterial): `shader`, `color`, `opacity`,
  * roughness/metalness and map URIs (`data:image/…` in the runtime state, `@map:<n>` in the archive).

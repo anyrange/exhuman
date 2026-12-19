@@ -118,12 +118,12 @@ export function createWristRelief({jointNames}: {jointNames: string[]}) {
     rest?: WristPose | null,
   ): F {
     const p = out?.positions
-    if (!values || !p?.length || p.length !== rest?.positions?.length || p === rest!.positions) return out
-    if (p.buffer && p.buffer === rest!.positions.buffer) return out
+    if (!values || !p?.length || p.length !== rest?.positions?.length || p === rest.positions) return out
+    if (p.buffer && p.buffer === rest.positions.buffer) return out
     for (const site of sides) {
       const amount = (values[site.side]?.wristSupport ?? values.wristSupport) as number
       if (!Number.isFinite(amount) || amount <= 0) continue
-      const base = frame(rest!, site),
+      const base = frame(rest, site),
         posed = frame(out, site)
       if (!base || !posed) continue
       // Extension compresses the outer wrist with ulnar deviation. The
@@ -133,10 +133,10 @@ export function createWristRelief({jointNames}: {jointNames: string[]}) {
       const tuck = base.thumb == null || posed.thumb == null ? 0 : smooth(0.135, 0.235, posed.thumb - base.thumb)
       const gain = bend * Math.min(100, amount) * 0.01
       if (!gain || (!tilt && !tuck)) continue
-      let points = site.cache.get(rest!)
+      let points = site.cache.get(rest)
       if (!points) {
-        points = patch(rest!.positions, base, site.sign)
-        site.cache.set(rest!, points)
+        points = patch(rest.positions, base, site.sign)
+        site.cache.set(rest, points)
       }
       apply(p, points.outer, posed.rotation, gain * tilt)
       apply(p, points.thenar, posed.rotation, gain * tuck)

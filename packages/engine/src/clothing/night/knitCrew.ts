@@ -117,7 +117,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
   const mm = (joint('neck_01').y - b.waist) / 329
   const world = (x: number, y: number, z: number): Vec3 => [mm * x, b.waist + y * mm, mm * z]
   const shape = allowances(frame, b.waist, mm)
-  const {ease, height} = item.regions.whole.fit as unknown as KnitCrewWholeFit,
+  const {ease, height} = item.regions.whole.fit as KnitCrewWholeFit,
     tuck = height / 100,
     extra = 0.5 * ease
   const yoke = yokeEase(frame.positions, b.waist, mm)
@@ -312,7 +312,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
     })
   }
   for (const [k, sign] of [-1, 1].entries())
-    sleeve(b, world, sign, joint, armholes[k], item.regions.sleeves.fit as unknown as KnitCrewSleeveFit, tuck, mm)
+    sleeve(b, world, sign, joint, armholes[k], item.regions.sleeves.fit as KnitCrewSleeveFit, tuck, mm)
 }
 
 function sleeve(

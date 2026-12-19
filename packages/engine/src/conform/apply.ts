@@ -148,7 +148,7 @@ export async function buildConform(
     report.body = body.diagnostics
   }
   let input: Record<string, Float32Array> = {}
-  for (const id of ['head', 'teeth', 'eyeLeft', 'eyeRight']) if (parts[id]?.positions) input[id] = parts[id].positions!
+  for (const id of ['head', 'teeth', 'eyeLeft', 'eyeRight']) if (parts[id]?.positions) input[id] = parts[id].positions
   // A welded head is expressed in body space. Align its neutral vertices
   // into the rig calibration frame before choosing a facial identity.
   if (body && parts.combined && options.fitCombinedHead && !input.head && options.replaceMesh !== false) {

@@ -84,7 +84,7 @@ export function bedHeight(
       if (z <= h) continue
       h = z
       if (hit) {
-        hit.i = 3 * faces![offset]
+        hit.i = 3 * faces[offset]
         hit.j = 3 * faces[offset + 1]
         hit.k = 3 * faces[offset + 2]
       }

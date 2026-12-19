@@ -144,8 +144,8 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
   const mm = (joint('neck_01').y - b.waist) / 329
   const mesh = item.type === 'meshTop'
   const crown = shoulderHeight(body, frame, b.waist, mm) + (mesh ? 3 : 10)
-  const fit = item.regions.whole.fit as unknown as LongTeeFit,
-    armFit = item.regions.sleeves.fit as unknown as LongTeeFit
+  const fit = item.regions.whole.fit as LongTeeFit,
+    armFit = item.regions.sleeves.fit as LongTeeFit
   // The cropped pattern ends above the hips. Extended hems must follow
   // the seat and leave room for the waistband, including at the side seams.
   const atHip = !mesh && fit.length > 100 ? (plaidContour(body, frame, b.waist) as HipContour) : null
@@ -230,7 +230,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           return new Vector3(sign * x * mm, b.waist + y * mm, z * mm)
         },
         flip,
-      ) as unknown as GridPanel
+      )
       // Tension bridges the centre of the chest and the small of the back.
       // Draw in the sides so a fitted dress can sit over the shoulders.
       torso.fitWeight = (u, v) =>
@@ -290,7 +290,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           return new Vector3(sign * x * mm, mix(root.y, y, f), mix(root.z, z, f))
         },
         !flip,
-      ) as unknown as GridPanel
+      )
       sleeve.fitWeight = (u, v) => {
         const arm = mesh ? 0.42 : 0.6 - 0.52 * bell((v - 0.165) / 0.21)
         return (

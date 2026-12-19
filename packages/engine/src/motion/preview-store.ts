@@ -230,7 +230,7 @@ function restoreTrack(samples: PreviewKey[], hair: StoredHairKey[] | undefined):
   const width = hair?.[0]?.motion?.length
   if (
     !width ||
-    hair!.some(
+    hair.some(
       s =>
         !(s?.motion instanceof Float32Array) ||
         s.motion.length !== width ||
@@ -238,7 +238,7 @@ function restoreTrack(samples: PreviewKey[], hair: StoredHairKey[] | undefined):
     )
   )
     return false
-  samples.forEach((s, i) => Object.assign(s, hair![i]))
+  samples.forEach((s, i) => Object.assign(s, hair[i]))
   return true
 }
 

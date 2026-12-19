@@ -1,4 +1,4 @@
-import type {LibrarySession, NightDesign} from '../types/B24.ts'
+import type {LibrarySession} from '../types/B24.ts'
 import type {GarmentItem} from '../types/state.ts'
 import {bodyColliders} from './cloth-contact.ts'
 import {nightDesigns} from './night.ts'
@@ -25,7 +25,7 @@ export function fitLibraryPiece(
   item: Pick<GarmentItem, 'type' | 'regions'>,
   stretch: boolean,
 ) {
-  const design = (nightDesigns as unknown as Record<string, NightDesign>)[item.type]
+  const design = nightDesigns[item.type]
   const cut = cutPanels(body, ref, item)
   const base = cut.positions.slice()
   const contacts = stretch ? new Float32Array(base.length) : null

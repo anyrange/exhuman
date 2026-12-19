@@ -1,13 +1,5 @@
 import {Vector3} from 'three'
-import type {
-  CargoWaistSurface,
-  GridPanel,
-  NightBody,
-  NightBuilder,
-  NightCut,
-  NightFrame,
-  NightItem,
-} from '../../types/B17.ts'
+import type {CargoWaistSurface, NightBody, NightBuilder, NightCut, NightFrame, NightItem} from '../../types/B17.ts'
 import type {EyeletBeltFit} from '../../types/B18.ts'
 import {grid, smooth, bell, mix} from '../sand-finish.ts'
 import {cargoWaist, poseSide} from './cargo-waist.ts'
@@ -111,7 +103,7 @@ function edge(
   ]
   const rim = grid(b, name, n, profile.length - 1, (u: number, v: number, i: number, j: number) =>
     path(u, ...(profile[j] as unknown as [number, number])),
-  ) as unknown as GridPanel
+  )
   for (const [j, row] of rim.entries()) for (const {id} of row) b.occlusion[id] = profile[j][2]
 }
 
@@ -247,7 +239,7 @@ function tail(
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const waist = cargoWaist(b, body, frame),
     {mm} = waist
-  const fit = item.regions.whole.fit as unknown as EyeletBeltFit
+  const fit = item.regions.whole.fit as EyeletBeltFit
   const shift = (50 - fit.height) * 0.38,
     lift = fit.offset - 3
   const arc = spaced(u => waist(u * PI * 2, shift, 6))

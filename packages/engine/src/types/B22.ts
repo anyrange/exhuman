@@ -706,17 +706,3 @@ export interface StretchReply {
 
 /** A tailored garment mesh: plain (non-interleaved) attributes, one garment material per group. */
 export type TailoredMesh = Mesh<BufferGeometry<Record<string, BufferAttribute>>, MeshStandardMaterial[]>
-
-/** The night design hooks a tailored garment calls (clothing/night.ts `nightDesigns`). */
-export interface TailoredNightDesign {
-  preparePreview?(mesh: TailoredMesh): void
-  pose?(
-    cut: TailoredCut,
-    ref: TailoredModel,
-    frame: TailoredModel,
-    body: TailoredBody,
-    base: Float32Array,
-    item: GarmentItem,
-  ): void
-  clearance?: number
-}

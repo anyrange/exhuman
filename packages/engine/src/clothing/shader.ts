@@ -22,7 +22,6 @@ import type {
   KnitCasterMaterial,
   KnitShadowMesh,
   KnitShadowState,
-  NightDesign,
   ShaderField,
   ShaderSourcePair,
 } from '../types/B20.ts'
@@ -252,7 +251,7 @@ function assignImage(state: GarmentMaterialState, key: string, uri: string | nul
   let resource = textures.get(id)
   if (!resource) {
     const image = new Image(),
-      texture = new T.Texture(image as unknown as TexImageSource)
+      texture = new T.Texture(image)
     texture.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace
     texture.wrapS = texture.wrapT = T.RepeatWrapping
     texture.anisotropy = 4
@@ -269,7 +268,7 @@ function assignImage(state: GarmentMaterialState, key: string, uri: string | nul
     image.src = uri
   }
   const apply = (refresh: boolean) => {
-    state.uniforms['g_' + key].value = resource!.texture
+    state.uniforms['g_' + key].value = resource.texture
     state.uniforms['g_' + key + 'Set'].value = true
     if (refresh && state.refresh) refreshMap(binding)
   }
@@ -410,7 +409,7 @@ export function createGarmentMaterial(
   input?: GarmentMaterialInput | null,
   options: GarmentMaterialOptions = {},
 ): T.MeshStandardMaterial {
-  const design = (nightDesigns as unknown as Record<string, NightDesign | undefined>)[options.type!]
+  const design = nightDesigns[options.type!]
   const material: GarmentMaterialWithDefines =
     design?.materialFor?.(options.region) ?? new T.MeshStandardMaterial({side: T.DoubleSide})
   material.name = options.region || 'Fabric'

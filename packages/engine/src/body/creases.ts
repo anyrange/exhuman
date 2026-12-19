@@ -50,7 +50,7 @@ export function makeFairing(
     }
   }
   const indices = Int32Array.from(active, i => 3 * i)
-  const coords = Int32Array.from(active.flatMap(i => links[i]!))
+  const coords = Int32Array.from(active.flatMap(i => links[i]))
   const offsets = new Int32Array(active.length + 1)
   const blends = Float32Array.from(active, i => mask[i])
   const articulated = active.flatMap((v, i) => (fold[v] ? [[i, fold[v]]] : []))

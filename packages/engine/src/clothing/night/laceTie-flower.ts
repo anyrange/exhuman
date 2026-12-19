@@ -209,7 +209,7 @@ export function finish(material: MeshStandardMaterial & DefinedMaterial, region:
   if (!['sleeves', 'cuffs', 'panels'].includes(region) || typeof document === 'undefined') return
   rose ??= floralNet()
   users++
-  material.map = rose!
+  material.map = rose
   if (region === 'panels') material.defines.LACE_BODICE = 1
   if (region === 'cuffs') material.defines.LACE_CUFF = 1
   if (region === 'sleeves') material.defines.LACE_ARM = 1

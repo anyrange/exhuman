@@ -254,7 +254,7 @@ export function pleatedMesh(pattern: Pattern, {body, frame, item, layer = 0}: Pa
     groups,
   }
   if (seated)
-    seatPleats(mesh, body as LapBody, frame!, {
+    seatPleats(mesh, body as LapBody, frame, {
       width,
       rows: 2 * rows + 1,
       waist,

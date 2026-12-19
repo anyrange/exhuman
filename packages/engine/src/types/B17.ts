@@ -5,8 +5,8 @@ import type {BufferAttribute, Material, Vector3} from 'three'
 import type {EpicArchive} from './engine.ts'
 import type {FrameCore} from './frame.ts'
 import type {NumericArray} from './geometry.ts'
-import type {GarmentItem} from './state.ts'
-import type {SeamNode} from './B23.ts'
+import type {FitRegions, GarmentItem} from './state.ts'
+import type {GridRows, GridVertex} from './B23.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Shared night-garment builder, body, frame, item and collider shapes
@@ -85,22 +85,11 @@ export interface SurfacePoint {
   normal: Vector3
 }
 
-/** One cell of a `grid(...)` panel before and after `settle(...)`. */
-export interface GridCell {
-  id: number
-  p: Vector3
-  v: number
-  /** Set when `settle` sews the panels (`sand-finish.ts`). */
-  node: SeamNode
-  normal: Vector3
-}
+/** One cell of a `grid(...)` panel before and after `settle(...)` (B23 `GridVertex`). */
+export type GridCell = GridVertex
 
-/** A 2D panel returned by `grid(...)`, with optional `settle` callbacks and winding flag. */
-export type GridPanel = GridCell[][] & {
-  flip: boolean
-  fitWeight?: (u: number, v: number) => number
-  fold?: (u: number, v: number, p: Vector3) => number
-}
+/** A 2D panel returned by `grid(...)`, with optional `settle` callbacks and winding flag (B23 `GridRows`). */
+export type GridPanel = GridRows
 
 /** The sampling callback of `grid(...)`. */
 export type GridSample = (u: number, v: number, i: number, j: number) => Vector3
@@ -126,7 +115,7 @@ export interface CordDetailPass {
 export type WireframeMaterial = Material & {wireframe?: boolean}
 
 /** Fit parameters of `choker.ts`. */
-export interface ChokerFit {
+export type ChokerFit = {
   height: number
   thickness: number
   clearance: number
@@ -136,17 +125,17 @@ export interface ChokerFit {
 // Beanie (`beanie.ts`)
 
 /** Fit regions of `beanie.ts`. */
-export interface BeanieRegions {
-  whole: {fit: {ease: number; height: number; tilt: number}}
-  cuff: {fit: {height: number}}
-  crown: {fit: {length: number}}
-}
+export type BeanieRegions = FitRegions<{
+  whole: {ease: number; height: number; tilt: number}
+  cuff: {height: number}
+  crown: {length: number}
+}>
 
 // ---------------------------------------------------------------------------------------------
 // Boots (`boots.ts`)
 
 /** Fit parameters of `boots.ts` (shared with `buckles.ts` and `strider.ts`). */
-export interface BootFit {
+export type BootFit = {
   height: number
   ease: number
 }
@@ -181,7 +170,7 @@ export interface CargoWaistSurface {
 }
 
 /** Fit parameters of `cargo.ts`. */
-export interface CargoFit {
+export type CargoFit = {
   length: number
   ease: number
 }
@@ -211,10 +200,10 @@ export interface CargoPocketsArgs {
 // Checked shirt (`checkShirt.ts`)
 
 /** Fit regions of `checkShirt.ts`. */
-export interface CheckShirtRegions {
-  whole: {fit: {length: number; ease: number}}
-  sleeves: {fit: {length: number; ease: number}}
-}
+export type CheckShirtRegions = FitRegions<{
+  whole: {length: number; ease: number}
+  sleeves: {length: number; ease: number}
+}>
 
 /** Elbow-bend sleeve deforming callback with its blend weight (`checkShirt.ts` `pose`). */
 export interface SleeveBend {
@@ -226,11 +215,11 @@ export interface SleeveBend {
 // Cutoff denim shorts (`cutoff.ts`)
 
 /** Fit regions of `cutoff.ts`. */
-export interface CutoffRegions {
-  whole: {fit: {ease: number; length: number}}
-  waistband: {fit: {height: number}}
-  fringe: {fit: {scale: number}}
-}
+export type CutoffRegions = FitRegions<{
+  whole: {ease: number; length: number}
+  waistband: {height: number}
+  fringe: {scale: number}
+}>
 
 /** A relaxed quarter panel of `cutoff.ts` with its side tags. */
 export type CutoffPanel = GridPanel & {

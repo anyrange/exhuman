@@ -37,7 +37,7 @@ function atlasMap(atlas: CardAtlas, key: 'coverage' | 'flow'): T.DataTexture {
       data: m[key],
       width: m.size,
       height: m.size,
-    })) as unknown as T.DataTexture['mipmaps']
+    }))
     tex.minFilter = T.LinearMipMapLinearFilter
     tex.anisotropy = 4
   }

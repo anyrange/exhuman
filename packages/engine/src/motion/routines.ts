@@ -76,7 +76,7 @@ export async function loadRoutine(
         const start = opening(t - 4.2),
           w = ease((t - 4.2) / 0.8)
         for (const key of ['translations', 'scales', 'raw'] as const) mix(pose[key]!, start[key]!, w)
-        const q = pose.rotations!
+        const q = pose.rotations
         // @ts-expect-error three types slerpFlat's buffers as number[]; it reads and writes typed arrays alike
         for (let i = 0; i < q.length; i += 4) Quaternion.slerpFlat(q, i, q, i, start.rotations, i, w)
       }
@@ -89,7 +89,7 @@ export async function loadRoutine(
       }
       if (eyes) {
         const eye = eyes[Math.round(t * idle.fps) % eyes.length]
-        pose.raw.set(eyeChannels(names!, pose.raw)(eye))
+        pose.raw.set(eyeChannels(names, pose.raw)(eye))
         pose.pupil = eye.pupil
       }
       return pose

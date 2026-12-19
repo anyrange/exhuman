@@ -125,7 +125,7 @@ function checkStrands({src, fibers, links}: Pick<StrandOnlyAsset, 'src' | 'fiber
 function encodeStrands(obj: StrandOnlyAsset): ArrayBuffer {
   if (obj.positions !== undefined || obj.indices !== undefined || obj.flowMap !== undefined || obj.widths !== undefined)
     throw Error('A strand-only asset cannot contain a wig mesh, flow map or width samples.')
-  const locked = hasLockIds(obj as Parameters<typeof hasLockIds>[0], guides, followers),
+  const locked = hasLockIds(obj, guides, followers),
     fields = strandFields(locked)
   for (const [name, type, count] of fields)
     if (!(obj[name] instanceof type) || (obj[name] as HairTypedArray).length !== count)
@@ -185,12 +185,11 @@ export function encodeAsset(obj: HairAsset): ArrayBuffer {
   if (obj.strandOnly || obj.follicleIds !== undefined) throw Error('Invalid strand-only hair asset.')
   const n = obj.src?.length || 0,
     m = obj.links?.length || 0
-  const locked = hasLockIds(obj as Parameters<typeof hasLockIds>[0], n / stride, m)
+  const locked = hasLockIds(obj, n / stride, m)
   if (n % stride || n > guides * stride || m > 20000 || !!m !== !!n || (obj.fibers?.length ?? 0) !== m * stride)
     throw Error('Invalid hair curve counts.')
   const map = obj.flowMap
-  if (map && !validFlowMap(map as Parameters<typeof validFlowMap>[0], obj.indices.length))
-    throw Error('Invalid hair flow map.')
+  if (map && !validFlowMap(map, obj.indices.length)) throw Error('Invalid hair flow map.')
   if (
     obj.widths !== undefined &&
     (!map?.coverage || !m || !(obj.widths instanceof Uint8Array) || obj.widths.length !== m * N)

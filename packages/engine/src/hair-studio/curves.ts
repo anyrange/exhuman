@@ -228,7 +228,7 @@ export function zoneOptions(s: HairGroom, x: number, z: number): HairGroom {
   for (const [zone, values] of Object.entries(own))
     for (const [k, v] of Object.entries(values ?? {}))
       if (weights[zone] && Number.isFinite(v) && Number.isFinite(s[k]))
-        (opts[k] as number) += weights[zone] * (v! - (s[k] as number))
+        (opts[k] as number) += weights[zone] * (v - (s[k] as number))
   return opts
 }
 // exhuman: negative volume tightens a strand toward the head, never through it. The scalp is

@@ -257,7 +257,7 @@ export function eyeOverlays(group: T.Object3D): {
     shell?.show(occlusion)
     tear?.show(fluid)
     if (!occlusion && !fluid) return
-    const {anchor, eyeLeft, eyeRight, layout} = head!
+    const {anchor, eyeLeft, eyeRight, layout} = head
     if (previous !== anchor || previousLeft !== eyeLeft || previousRight !== eyeRight) {
       forward
         .set(...(layout.dnaToAnchor as unknown as Affine3x4), 0, 0, 0, 1)

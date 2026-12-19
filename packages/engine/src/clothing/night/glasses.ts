@@ -126,7 +126,7 @@ export function previewPart(material: Material): GlassesPreviewPart | undefined 
 export function finish(material: MeshStandardMaterial, region: string): void {
   const lens = region === 'lenses',
     metal = region === 'hardware'
-  if (lens || region === 'whole') previewParts.set(material, region as GlassesPreviewPart)
+  if (lens || region === 'whole') previewParts.set(material, region)
   const fabric = material.onBeforeCompile as ShaderCompile
   // The thin cheek wall transmits more light than the bridge and hinges.
   // Filter the scene through the resin, with a diffuse fallback for renderers
@@ -315,7 +315,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
   basis.scale(new Vector3().setScalar(mm / new Vector3().setFromMatrixColumn(basis, 0).length()))
   const inv = basis.clone().invert()
   const local = (v: number) => anchor(v).sub(center).applyMatrix4(inv)
-  const {scale, height, offset} = item.regions.whole.fit as unknown as GlassesFit
+  const {scale, height, offset} = item.regions.whole.fit as GlassesFit
   const size = 1 + 0.14 * Math.tanh((scale - 100) / 14)
   const rise = 1.52 + (height - 50) * 0.16
   // Moving down the bridge carries the eyewire forward with the nose.

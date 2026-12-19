@@ -163,34 +163,6 @@ export interface StretchMessage {
   item: Pick<GarmentItem, 'type' | 'regions'>
 }
 
-/** The members of a night design (`night.ts` `nightDesigns`) the wardrobe, cuts and library read. */
-export interface NightDesign {
-  cut: PanelCut
-  /** The default regions of the design. */
-  regions: Record<
-    string,
-    {
-      name: string
-      fabric: string
-      color?: string
-      fit?: GarmentFit
-      physical?: Partial<FabricPhysics>
-      material?: unknown
-    }
-  >
-  /** Extra clearance from the body, metres. */
-  clearance?: number
-  /** Moves the cut from the rest frame into the posed frame. */
-  pose?: (
-    cut: StretchCut,
-    ref: StretchFrame,
-    frame: StretchFrame,
-    body: CutBody,
-    out: Float32Array,
-    item: Pick<GarmentItem, 'type' | 'regions'>,
-  ) => void
-}
-
 // ---------------------------------------------------------------------------------------------
 // Cloth services, bakes and the solve cache (`cloth-host.ts`, `bake-request.ts`, `solve-cache.ts`)
 

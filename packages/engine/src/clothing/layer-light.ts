@@ -188,7 +188,7 @@ export function layerLightTrack(items: GarmentItem[] | null | undefined, meshes:
     const type = item?.type,
       slot = slots.get(type!)
     if (!slot) continue
-    const opacity = desc.regions.map(k => (item!.regions[k] ?? item!.regions.whole).material.opacity!)
+    const opacity = desc.regions.map(k => (item!.regions[k] ?? item!.regions.whole).material.opacity)
     layers.push({
       j,
       type,
@@ -205,7 +205,7 @@ export function layerLightTrack(items: GarmentItem[] | null | undefined, meshes:
   for (const dst of layers) {
     dst.sources = occluders(layers, dst)
     dst.offset = size
-    if (dst.sources!.length) size += dst.count
+    if (dst.sources.length) size += dst.count
   }
   if (!size) return
   const byFrame = new WeakMap<object, Uint8Array>(),

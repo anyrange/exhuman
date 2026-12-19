@@ -9,7 +9,7 @@ import type {CheckedLipPreset, LipFinishControl, LipRecipe, LipValues, PresetVal
 // Only the named lip controls travel between characters. The same id can
 // appear in two domains, e.g. upperLip means fullness or movement.
 const mouth = controls.filter(c => c.group === 'Mouth').map(c => c.id)
-const profile = anatomy.Lips.map(c => c.id) as string[]
+const profile = anatomy.Lips.map(c => c.id)
 const pose = expressions.filter(c => c.group === 'Mouth' || c.id === 'jawOpen').map(c => c.id)
 const finish: LipFinishControl[] = [...appearanceControls, ...accents].filter(c => c.group === 'Lips')
 const sides = ['left', 'right']

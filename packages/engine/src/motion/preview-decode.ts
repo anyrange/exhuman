@@ -124,7 +124,7 @@ export function previewDecoder(
     const next = a.id === b.id ? b : a,
       blend = step / (interval || 1)
     const join = boundary && boundary.id === id && key === samples.length - 2 && step
-    const last = join ? boundary! : next,
+    const last = join ? boundary : next,
       t = join ? step / stride : blend
     if (
       (a.knit?.length ?? 0) !== knitSize ||
@@ -195,7 +195,7 @@ export function previewDecoder(
     if (join) {
       if (a.motion) mix(motion!, a.motion, boundary!.motion!, t)
       if (a.contact) blendContacts(contact!, a.contact, boundary!.contact!, t)
-      for (let i = 6; i < positions.length; i++) mix(positions[i], a.positions[i], boundary!.positions[i], t)
+      for (let i = 6; i < positions.length; i++) mix(positions[i], a.positions[i], boundary.positions[i], t)
       for (let i = 0; i < strain.length; i++) if (strain[i]) mix(strain[i]!, a.strain[i]!, boundary!.strain[i]!, t)
       if (knit) mix(knit, a.knit!, boundary!.knit!, t)
     }

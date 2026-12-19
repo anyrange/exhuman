@@ -419,11 +419,11 @@ export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDra
     if (reference) {
       reference.floor.surface.uniforms.deep.value = mood.deep
       const other = reference.look
-      reference.figure.surface.quality(appearance!.quality as QualitySet)
+      reference.figure.surface.quality(appearance.quality as QualitySet)
       if (other.clothing !== look.clothing || other.shade !== look.shade) {
         other.clothing = look.clothing
         other.shade = look.shade
-        reference.figure.update(reference.model, {...other, quality: appearance!.quality})
+        reference.figure.update(reference.model, {...other, quality: appearance.quality})
         reference.wire.update(other.shade === 'wire')
       }
     }

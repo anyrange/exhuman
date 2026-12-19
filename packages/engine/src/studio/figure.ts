@@ -23,11 +23,10 @@ import type {EpicFrame} from '../types/frame.ts'
 import type {SurfacePreview} from '../types/stage.ts'
 import type {HeadedEngine} from '../types/B03.ts'
 import type {SkirtFrame} from '../types/B02.ts'
-import type {WardrobeFrame} from '../types/B05.ts'
 import type {EyeSample, PortraitFrame, PortraitHead, PortraitOptions} from '../types/B08.ts'
 import type {HandDetailOptions, PlateSync, SeatPatch} from '../types/B09.ts'
 import type {FootDetailOptions, ToePlateSync, ToeRefineBody} from '../types/B10.ts'
-import type {ContactSource, DefinedMaterial, FigureLook, OverrideUniforms, SplitAttribute} from '../types/B11.ts'
+import type {DefinedMaterial, FigureLook, OverrideUniforms, SplitAttribute} from '../types/B11.ts'
 
 // The source switch gates the whole material pass, independently of
 // slot assignment. Keep clothes, pose, camera and authored values unchanged.
@@ -122,11 +121,11 @@ export async function createFigure(body: EngineRoot) {
     slotUVs = false
   function syncMapped() {
     const bodyUVs =
-      (surface.uniforms as OverrideUniforms).bodyDetailMap!.value &&
+      (surface.uniforms as OverrideUniforms).bodyDetailMap.value &&
       mesh.material === surface.material &&
       surface.uniforms.clayMode.value === 0
     if (!(bodyUVs || surface.overrides.enabled || surface.makeup.enabled || slotUVs) || body.engine !== 'epic') {
-      mesh.geometry = contact.update(geometry, patch as ContactSource | null | undefined)
+      mesh.geometry = contact.update(geometry, patch)
       return
     }
     const indices = body.baseIndex
@@ -165,7 +164,7 @@ export async function createFigure(body: EngineRoot) {
     }
     split.boundingSphere = geometry.boundingSphere
     split.boundingBox = geometry.boundingBox
-    mesh.geometry = contact.update(split, patch as ContactSource | null | undefined)
+    mesh.geometry = contact.update(split, patch)
   }
   function animateEyes(sample: EyeSample | null | undefined, settings?: unknown) {
     if (!sample) {
@@ -327,7 +326,7 @@ export async function createFigure(body: EngineRoot) {
           length: look.skirtLength * 0.01,
         })
     }
-    wardrobe?.update(m as WardrobeFrame, look)
+    wardrobe?.update(m, look)
     first = false
   }
   function updatePolish(look: FigureLook) {

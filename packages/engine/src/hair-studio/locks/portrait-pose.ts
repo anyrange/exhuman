@@ -224,13 +224,13 @@ export function validatePortraitPose(pose: Partial<PackedPortraitPose> | null | 
     fixed! > count ||
     stride !== count - fixed! ||
     samples !== fixed! + stride! * keys! ||
-    samples! > maxSamples ||
-    height !== ceil((2 * samples!) / limit) ||
-    width !== min(2 * samples!, limit) ||
+    samples > maxSamples ||
+    height !== ceil((2 * samples) / limit) ||
+    width !== min(2 * samples, limit) ||
     !(index instanceof Uint32Array) ||
     index.length !== count ||
     !(data instanceof Uint16Array) ||
-    data.length !== width! * height! * 4
+    data.length !== width * height * 4
   )
     throw Error('Invalid portrait pose layout')
   let pin = 0,
@@ -241,7 +241,7 @@ export function validatePortraitPose(pose: Partial<PackedPortraitPose> | null | 
     if (entry !== expected) throw Error('Invalid portrait pose index')
   }
   if (pin !== fixed || free !== count) throw Error('Invalid portrait fixed station count')
-  for (let i = 0; i < 8 * samples!; i += 8) {
+  for (let i = 0; i < 8 * samples; i += 8) {
     const x = data[i + 4] - 32767.5,
       y = data[i + 5] - 32767.5,
       z = data[i + 6] - 32767.5,

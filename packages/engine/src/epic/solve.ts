@@ -129,7 +129,7 @@ function evaluateRow(row: FitRow, x: NumericArray, J: Float64Array, offset: numb
     for (let i = 0; i < x.length; i++) value += j[i] * x[i]
   } else {
     J.fill(0, offset, offset + x.length)
-    for (const seg of row.segments!) {
+    for (const seg of row.segments) {
       const {d, idx} = seg
       let vx = seg.x,
         vy = seg.y,

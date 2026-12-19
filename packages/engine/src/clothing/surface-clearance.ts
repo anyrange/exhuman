@@ -13,7 +13,7 @@ export function surfaceClearance(count: number) {
     const a = tree.positions
     if (indices === tree.triangles && a.length === skin?.length) {
       let i = 0
-      while (i < a.length && a[i] === skin![i]) i++
+      while (i < a.length && a[i] === skin[i]) i++
       if (i === a.length) return
     }
     if (skin?.length !== a.length) skin = a.slice()
