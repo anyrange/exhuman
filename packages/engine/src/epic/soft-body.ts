@@ -8,8 +8,10 @@ import type {
   CageBindingCache,
   CageFrame,
   CagePoint,
+  CageSnapshot,
   CageSpec,
   SculptedRest,
+  SoftBodyMotion,
   TissueNode,
 } from '../types/B01.ts'
 
@@ -317,7 +319,7 @@ export function cageMotion(
 
 // Cages on different joints have independent transforms and integration
 // histories. Both act on the freshly skinned positions before normals.
-export function softBodyMotion(body: Pick<EpicArchive, 'jointNames'>, rest: SculptedRest) {
+export function softBodyMotion(body: Pick<EpicArchive, 'jointNames'>, rest: SculptedRest): SoftBodyMotion | null {
   const chest = cageMotion(body, rest, rest.breastCages as Cage[] | null | undefined, 'spine_04')
   const hips = cageMotion(body, rest, rest.gluteCages as Cage[] | null | undefined, 'pelvis')
   if (!chest || !hips) return chest || hips
@@ -326,8 +328,8 @@ export function softBodyMotion(body: Pick<EpicArchive, 'jointNames'>, rest: Scul
       chest.apply(frame, time, seek)
       hips.apply(frame, time, seek)
     },
-    snapshot: () => [chest.snapshot(), hips.snapshot()],
-    restore(state: (Float64Array | null)[] | null | undefined): void {
+    snapshot: (): [CageSnapshot, CageSnapshot] => [chest.snapshot(), hips.snapshot()],
+    restore(state: [CageSnapshot, CageSnapshot] | null | undefined): void {
       chest.restore(state?.[0])
       hips.restore(state?.[1])
     },

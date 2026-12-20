@@ -57,7 +57,6 @@ export async function bakeMotion(
         cages = player.physics?.snapshot()
       frame = evaluate(t)
       dynamics.restore(contact)
-      // @ts-expect-error epic/soft-body.ts (B01) returns a union of the one- and two-cage controllers, so `restore` takes the intersection of their snapshots
       player.physics?.restore(cages)
     }
     blocks.push(captureFrame(frame!))

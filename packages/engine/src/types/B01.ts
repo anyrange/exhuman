@@ -408,6 +408,30 @@ export interface CageFrame {
   positions: Float32Array
 }
 
+/** Mass, volume ratio and Jacobian diagnostics of one tissue cage (`epic/tissue.ts`). */
+export interface TissueStats {
+  mass: number
+  volumeRatio: number
+  minJ: number
+  elements: number
+}
+
+/** Saved state of one cage controller (`cageMotion` `snapshot` / `restore`). */
+export type CageSnapshot = Float64Array | null
+
+/** Saved state of `softBodyMotion`: one cage snapshot, or a chest/hip pair. */
+export type SoftBodySnapshot = CageSnapshot | [CageSnapshot, CageSnapshot]
+
+/** Soft-body controller returned by `softBodyMotion` (one or two cage pairs). */
+export interface SoftBodyMotion {
+  apply(frame: CageFrame, time?: number, seek?: boolean): void
+  snapshot(): SoftBodySnapshot
+  // Method syntax: `softBodyMotion` may return either a one- or two-cage controller,
+  // and each accepts snapshots produced by a controller with the same cage layout.
+  restore(state: SoftBodySnapshot | undefined): void
+  stats(): TissueStats[]
+}
+
 /** One row of `breastControls` / `gluteControls` before `.map`. */
 export type TissueControlRow = [id: string, label: string, min: number, max: number, unit: string, tip: string]
 
