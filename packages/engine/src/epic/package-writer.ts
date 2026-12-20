@@ -1,6 +1,7 @@
 // Package writers produce bytes in memory. The caller controls the local save,
 // download gate and filename. None of these paths writes to the installed pack.
 import type {CreatorFilesHost} from '../state/index.ts'
+import type {DocumentSlice, RuntimeSlice} from '../types/context.ts'
 import type {EpicEngine} from '../types/engine.ts'
 import type {EpicFrame} from '../types/frame.ts'
 import type {EditorState} from '../types/state.ts'
@@ -36,13 +37,12 @@ export function isCharacterFile(kind: string): boolean {
   return kinds.has(kind)
 }
 export async function writeCharacterFile(
-  ctx: CreatorFilesHost,
+  ctx: CreatorFilesHost & Pick<DocumentSlice, 'snapshot'> & Pick<RuntimeSlice, 'runtime' | 'activeFile'>,
   kind: string,
 ): Promise<{bytes: Uint8Array | undefined; suffix: string; type?: string}> {
   if (!isCharacterFile(kind)) throw Error('Unsupported character package output.')
   if (kind === 'templates') {
     const {templates} = await import('../conform/apply.ts')
-    // @ts-expect-error CreatorFilesHost (state/index.ts) omits the editor's snapshot(), which conform/apply.ts templates reads
     return {bytes: await templates(ctx), suffix: '-templates.zip', type: 'application/zip'}
   }
   const part = kind === 'bodyState' ? 'body' : 'face'
