@@ -55,8 +55,7 @@ function evaluate(rest: LockFrames) {
   const centers = new Float32Array(3 * count),
     twist = new Float32Array(count),
     width = new Uint16Array(count)
-  // any: untyped B16 transportFrames return buffer
-  let frame: any
+  let frame: ReturnType<typeof transportFrames> | undefined
   return (delta: Float32Array, fan?: Uint8Array) => {
     for (let s = 0, i = 0, k = 0; s < count; s++, i += 3, k += 4) {
       centers[i] = rest.centers[i] + delta[k]
@@ -68,7 +67,7 @@ function evaluate(rest: LockFrames) {
     }
     followCurlAxes(rest, centers)
     frame = transportFrames(rest, centers, frame, twist)
-    const {normals: n, tangents: t} = frame as {normals: Float32Array; tangents: Float32Array; binormals: Float32Array}
+    const {normals: n, tangents: t} = frame
     let slip = 0
     for (let s = 0, i = 0; s < count; s++, i += 3) {
       const kind = rest.kinds[(s / N) | 0]

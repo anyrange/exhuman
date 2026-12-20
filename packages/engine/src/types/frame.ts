@@ -11,7 +11,7 @@
 //              dynamics (`dynamics/engine.ts`, `dynamics/refine.ts`, `dynamics/air-toes.ts`),
 //              the editor drag preview (`app/editor.ts` `draw`) and `epic/projection.ts`.
 import type {Group} from 'three'
-import type {Mat4Elements, QuatBuffer, SparseSkin, TypedArray, Vec3Buffer} from './geometry.ts'
+import type {Mat4Elements, QuatBuffer, SparseSkin, Vec3Buffer} from './geometry.ts'
 import type {EditorState} from './state-link.ts'
 
 /** Identity coefficients over the archive's `rawNames` (429 for epic). The analytic fitter makes `Float64Array`, the native solver `Float32Array`. */
@@ -175,7 +175,7 @@ export interface MotionPreviewOverlay {
   items: unknown[]
   scalp: HeadFrame | undefined
   hairKey: string | undefined
-  contactSlots: TypedArray | undefined
+  contactSlots: Uint32Array | undefined
   pupil?: number
 }
 

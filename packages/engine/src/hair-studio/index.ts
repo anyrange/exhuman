@@ -17,7 +17,6 @@ import {simulate, shakeForce, dt} from './dynamics.ts'
 import {strands} from './render.ts'
 import {decodeAsset, fittedGeometry, validateGroomAsset} from './import.ts'
 import {bindEpicRoots} from './epic-grooms.ts'
-import type {TypedArray} from '../types/geometry.ts'
 import type {HeadFrame} from '../types/frame.ts'
 import type {ObjectUserData} from '../types/three-ext.ts'
 import type {ScalpRadius} from '../types/B08.ts'
@@ -65,8 +64,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
     source: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial> | null | undefined,
     view: StrandView | null | undefined,
     current: StyledGroom | null | undefined,
-    // any: untyped B13/B16 solver or Worker held in one slot
-    physics: any,
+    physics: ReturnType<typeof simulate> | ReturnType<typeof createLockSolver> | Worker | null | undefined,
     request: number | undefined,
     model: HairStudioFrame | undefined,
     look: HairLook | undefined,
@@ -78,10 +76,9 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
     fitKey: SurfaceFit | null | undefined,
     stats: unknown,
     liveTime: number | null = null,
-    // any: untyped B16 live lock field, updater and solver handles
-    liveField: any,
-    liveUpdate: any,
-    live: any
+    liveField: ReturnType<ReturnType<typeof createLockField>> | null | undefined,
+    liveUpdate: ReturnType<typeof createLockField> | null | undefined,
+    live: ReturnType<typeof createLiveLocks> | null | undefined
   let shakeWorker: Worker | null | undefined
   let mode = 'Hybrid',
     preferred: string | undefined,
@@ -190,7 +187,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
         shakeWorker = null
       }
     }
-    const solver: typeof physics = (physics =
+    const solver = (physics =
       shakeWorker ??
       (hybrid
         ? createLockSolver(session.bake!.rig, look!.groom!, {
@@ -209,7 +206,12 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
       let changed = false
       if (clock >= 3.6 && !look!.groom!.wind) acc = 0
       while (acc >= interval) {
-        if (!shakeWorker) solver.step(clock, pulse ? shakeForce(clock) : 0, clock < 0.09 ? kick : undefined)
+        if (!shakeWorker)
+          (solver as ReturnType<typeof simulate> | ReturnType<typeof createLockSolver>).step(
+            clock,
+            pulse ? shakeForce(clock) : 0,
+            clock < 0.09 ? kick : undefined,
+          )
         clock += interval
         acc -= interval
         changed = true
@@ -217,11 +219,15 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
       if (shakeWorker) changed = ready
       if (changed) {
         ready = false
-        if (hybrid) hybrid.applyMotion(solver.delta, solver.fan)
+        if (hybrid)
+          hybrid.applyMotion(
+            (solver as ReturnType<typeof createLockSolver>).delta,
+            (solver as ReturnType<typeof createLockSolver>).fan,
+          )
         else {
-          ;(view!.motion.image.data as Float32Array).set(pose ?? solver.delta)
+          ;(view!.motion.image.data as Float32Array).set(pose ?? (solver as ReturnType<typeof simulate>).delta)
           view!.motion.needsUpdate = true
-          if (view!.guides.visible) view!.paint(solver.p)
+          if (view!.guides.visible) view!.paint((solver as ReturnType<typeof simulate>).p)
         }
         // Only the Hybrid core casts shadows. Moving transparent strands
         // or guide lines leaves the existing light-space depth map valid.
@@ -284,7 +290,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
       }
       return
     }
-    view!.useContact(preview.contact, preview.contactSlots as Uint32Array | undefined, preview.strandOrder)
+    view!.useContact(preview.contact, preview.contactSlots, preview.strandOrder)
     if (motion && motion.length !== view!.motion.image.data!.length)
       throw Error('Hair guides changed during playback. Rebuild Dynamic.')
     if (motion) {
@@ -376,9 +382,10 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
       }
       material(true)
       if (hybrid) {
-        const steps = physics.stats.steps
-        const motion = live.update(parent.matrix, now / 1000, liveField)
-        if (steps !== physics.stats.steps) hybrid.applyMotion(motion, physics.fan)
+        const steps = (physics as ReturnType<typeof createLockSolver>).stats.steps
+        const motion = live!.update(parent.matrix, now / 1000, liveField)
+        if (steps !== (physics as ReturnType<typeof createLockSolver>).stats.steps)
+          hybrid.applyMotion(motion, (physics as ReturnType<typeof createLockSolver>).fan)
       } else if (!physics && previous?.angleTo(old)! > 0.004)
         shake(false, [(previous!.y - old.y) * 200, 0, (previous!.x - old.x) * 160])
       return
@@ -562,7 +569,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
   const nextSkull = new T.Group(),
     nextWorld = new T.Matrix4(),
     followNext = follower(body.anchor, nextSkull)
-  function prepareOrder(sample: OrderSample, slots?: TypedArray | null): unknown {
+  function prepareOrder(sample: OrderSample, slots?: Uint32Array | null): unknown {
     if (!playing || !root.visible || !view?.mesh.visible || !parent.parent) return
     followNext(sample.positions[0], sample.positions[1])
     nextWorld

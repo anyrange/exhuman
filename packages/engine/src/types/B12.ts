@@ -485,7 +485,7 @@ export interface PreviewInfo {
   seated?: boolean
   streamed?: boolean
   hairKey: string | undefined
-  contactSlots?: TypedArray
+  contactSlots?: Uint32Array
   coverage?: unknown
 }
 
@@ -522,7 +522,7 @@ export interface PreviewMessage extends Partial<DecodedFrame> {
   length?: number
   layouts?: PreviewLayout[]
   hairKey?: string
-  contactSlots?: TypedArray
+  contactSlots?: Uint32Array
   gameClip?: GameClip | null
   streamed?: boolean
   seated?: boolean
