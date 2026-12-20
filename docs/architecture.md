@@ -29,9 +29,15 @@ web UI ───── WebSocket /v1/rpc ─────────┘         
   exposes `window.exhuman`. Commands call the functions the editor's panels call and wait on the
   editor's own ready signals, never on clicks or sleeps. Under `?qa` it pins the clock and random
   seeds, so renders repeat exactly.
-- **History**: every edit journals the full state before and after (about 20 KB of JSON). Undo,
-  redo and snapshot restore hand a stored state back to the editor and verify it. Sessions live in
-  `~/.exhuman/sessions/<name>/`.
+- **History** keeps each distinct state once per session. Undo, redo and snapshot restore give the
+  full state back to the editor and verify it. Under `$EXH_HOME/sessions/<name>/`, `session.json`
+  holds the current state reference, the undo and redo stacks, and named snapshots. Its references
+  are SHA-256 filenames in `objects/`, which also holds command details and inputs. Back up the
+  whole session directory while the session is parked.
+- Each edit writes its new objects before atomically replacing the index. Reopening verifies the
+  referenced objects. Older, single-file parked sessions migrate on their next successful save.
+  Each save removes up to 16 unreachable objects left by trimmed history, discarded redo steps,
+  deleted snapshots or an interrupted save. Closing with `--forget true` removes the directory.
 
 ## Features
 

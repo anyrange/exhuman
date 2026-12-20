@@ -36,25 +36,17 @@ export function clientLabel(value: unknown): string {
 
 /** The list row of a session that is only on disk, or null when there is none. */
 async function parkedInfo(name: string) {
-  const data = await Session.load(name)
+  const data = await Session.parked(name)
   if (!data) return null
   return {
     name,
     status: 'parked' as const,
     busy: false,
     queued: 0,
-    preset: data.meta.preset,
-    characterName: (data.state as any)?.name ?? null,
-    revision: data.journal.revision,
-    undo: data.journal.undo.length,
-    redo: data.journal.redo.length,
-    snapshots: [...data.journal.snapshots.keys()],
+    ...data,
     stateHash: null,
-    createdAt: data.meta.createdAt,
     lastUsed: null as any,
     openMs: 0,
-    source: data.meta.source ?? null,
-    savedPath: data.meta.savedPath ?? null,
     crashReason: undefined,
   }
 }
@@ -167,7 +159,7 @@ export class Manager {
       if (live.status === 'ready' || live.status === 'crashed') return live
     }
     const opening = (async () => {
-      const stored = await Session.load(name)
+      const stored = await Session.parked(name)
       if (!stored)
         throw new ExhError(
           'no_session',
@@ -189,7 +181,10 @@ export class Manager {
     const parked = []
     for (const name of await Session.stored()) {
       if (this.sessions.has(name)) continue
-      const row = await parkedInfo(name)
+      const row = await parkedInfo(name).catch((error: unknown) => {
+        this.log(`[${name}] could not list parked session: ${String(error)}`)
+        return null
+      })
       if (row) parked.push(row)
     }
     const live = [...this.sessions.values()].map(s => s.info())
