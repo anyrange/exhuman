@@ -7,7 +7,7 @@ import type {EpicArchive, PoseSkinTable} from './engine.ts'
 import type {BodyFrame, EpicFrame, RefinementPatch} from './frame.ts'
 import type {EditorState} from './state-link.ts'
 import type {DynamicsProfile} from './state.ts'
-import type {PoserOptions} from './B01.ts'
+import type {PoserOptions, SoftBodySnapshot} from './B01.ts'
 import type {PlayableClip} from './B12.ts'
 
 // ---------------------------------------------------------------------------------------------
@@ -665,7 +665,7 @@ export interface ContactTrack {
 /** `solveContacts` `before[i]`. */
 export interface ContactCheckpoint {
   contact: DynamicsHistory | null
-  cages: unknown
+  cages: SoftBodySnapshot | undefined
 }
 
 /** `solveContacts` `samples[i]`. */

@@ -55,13 +55,12 @@ export async function sittingSection(input: SectionInput) {
     // The captured feet already contain their own support and pressure.
     // The standing stance pass would put them back on the floor.
     if (reset) sim.reset()
+    // `tools` is only null when `cached` is truthy (line 52), so both solver calls see non-null tools.
     const frame = cached
       ? pose
       : take?.physics
-        ? // @ts-expect-error clothing/contact.ts (B24) is untyped: its inferred garment loads are not GarmentLoad
-          sim.step(pose, state.dynamics, tools, time)
-        : // @ts-expect-error clothing/contact.ts (B24) is untyped: its inferred garment loads are not GarmentLoad
-          sim.garments(pose, state.dynamics, tools)
+        ? sim.step(pose, state.dynamics, tools!, time)
+        : sim.garments(pose, state.dynamics, tools!)
     const layers: unknown[] = [],
       meshes: PreviewMeshEntry[] = []
     for (const item of garments) {

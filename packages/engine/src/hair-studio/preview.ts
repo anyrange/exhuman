@@ -164,7 +164,7 @@ export function previewHair(
 export function fitHairLoop(
   {body, model, groom}: {body: PreviewHairBody; model: {head?: HeadFrame | null}; groom?: PreviewHairConfig | null},
   samples: PreviewHairSample[],
-  layouts: Record<string, PreviewLayout>,
+  layouts: readonly PreviewLayout[],
   fps: number,
   progress: (fraction: number) => void,
 ): void {
@@ -174,7 +174,8 @@ export function fitHairLoop(
   for (let i = -warm; i < samples.length; i++) {
     const sample = samples[(i + samples.length) % samples.length]
     const {positions, joints} = sample
-    const layers = layouts[sample.id].meshes.map(({index}, j) => ({positions: positions[6 + j], index}))
+    // `joinSections` / `loadPreview` assigns a numeric layout `id` before hair fitting runs.
+    const layers = layouts[sample.id!].meshes.map(({index}, j) => ({positions: positions[6 + j], index}))
     const frame = {positions: positions[0].subarray(0, body.anchor.length), joints, head: {anchor: positions[1]}}
     const motion = advance(frame, i / fps, layers)
     if (i < 0) continue
@@ -198,7 +199,7 @@ export function fitHairLoop(
 export function fitLoopJoin(
   {body, groom}: {body: PreviewHairBody; groom?: PreviewHairConfig | null},
   samples: PreviewHairSample[],
-  layouts: Record<string, PreviewLayout>,
+  layouts: readonly PreviewLayout[],
   stride: number,
 ): void {
   const a = samples.at(-1),
@@ -213,7 +214,8 @@ export function fitLoopJoin(
     const mix = (p: Float32Array, q: Float32Array) => p.map((v, i) => v + (q[i] - v) * t)
     const positions = a.positions.map((p, i) => mix(p, b.positions[i]))
     follow(positions[0], positions[1])
-    const layers = layouts[a.id].meshes.map(({index}, i) => ({positions: positions[6 + i], index}))
+    // `joinSections` / `loadPreview` assigns a numeric layout `id` before hair fitting runs.
+    const layers = layouts[a.id!].meshes.map(({index}, i) => ({positions: positions[6 + i], index}))
     const field = contactField(
       [
         {positions: positions[0].subarray(0, body.anchor.length), index: body.triangles, anchor: body.anchor},

@@ -372,8 +372,9 @@ export interface PreviewKey extends PreviewChannels {
   layout?: PreviewLayout
   id?: number
   loads: number[]
+  contact?: Uint32Array | undefined
   contactSize?: number
-  joinContacts?: unknown[]
+  joinContacts?: (Uint32Array | null | undefined)[]
   support?: Uint8Array
   /** Facial deltas between physics keys (`take.ts` `bakeFaceKeys`). */
   expressions?: Int16Array[]
@@ -836,14 +837,21 @@ export interface PreviewRow {
   hair: {key: string; bytes: number}[]
 }
 
+/** A stored lock hair key: packed Int16 motion with its garment support and optional fan bytes. */
+export interface StoredLockKey {
+  motion: Int16Array
+  support: Uint8Array
+  fan?: Uint8Array
+}
+
 /** A stored hair key: packed lock motion with its garment support, or strand motion with contacts. */
 export interface StoredHairKey {
   motion: Float32Array | Int16Array
   support?: Uint8Array
   fan?: Uint8Array
-  contact?: Uint8Array | Uint32Array
+  contact?: Uint32Array
   contactSize?: number
-  joinContacts?: unknown[]
+  joinContacts?: (Uint32Array | null | undefined)[]
 }
 
 /** The published lock clip a game export reads (`gameClip` of the worker's ready message). */

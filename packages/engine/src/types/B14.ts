@@ -559,15 +559,16 @@ export interface HairPreviewAdvance {
 
 /** One motion sample updated in place by `fitHairLoop` / `fitLoopJoin`. */
 export interface PreviewHairSample {
-  id: string
+  /** Layout index assigned by `joinSections` before hair fitting. */
+  id?: number
   positions: Float32Array[]
   joints: Float32Array
   motion?: Float32Array
-  support?: unknown
-  fan?: unknown
+  support?: Uint8Array
+  fan?: Uint8Array
   contact?: Uint32Array
   contactSize?: number
-  joinContacts?: Uint32Array[]
+  joinContacts?: (Uint32Array | null | undefined)[]
 }
 
 /** Per-sample garment mesh layout table passed to `fitHairLoop` / `fitLoopJoin`. */
