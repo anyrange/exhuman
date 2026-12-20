@@ -7,7 +7,7 @@ import {Button} from '~/components/ui/button'
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from '~/components/ui/collapsible'
 import {Tooltip, TooltipContent, TooltipTrigger} from '~/components/ui/tooltip'
 import {cn} from '~/lib/utils'
-import {regionColor, type Garment} from './clothing'
+import {fitNote, fitStatus, regionColor, type Garment} from './clothing'
 import {GarmentEditor, type GarmentEditorProps} from './GarmentEditor'
 import {GarmentPicture} from './GarmentPicture'
 
@@ -15,24 +15,24 @@ export const wornControl = (id: string) => `worn.${id}`
 
 export function WornGarmentRow({
   garment,
-  shown,
   open,
   onOpenChange,
   ...editor
 }: GarmentEditorProps & {
   readonly garment: Garment
-  readonly shown: boolean
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
 }) {
-  const {item, touched} = editor
+  const {item, shown, touched} = editor
   const action = useAction(`worn:${item.id}`)
   const dimmed = !item.visible || !shown
   const colors = [...new Set(item.regions.flatMap(region => regionColor(item, region) ?? []))]
+  const status = fitStatus(item, shown)
+  const note = fitNote(status)
   const detail = [
     item.visible ? undefined : 'Hidden',
     item.fabric === null ? undefined : humanize(item.fabric),
-    item.fit ?? undefined,
+    status,
   ].filter(part => part !== undefined)
   return (
     <Collapsible
@@ -63,7 +63,9 @@ export function WornGarmentRow({
           <span className="flex min-w-0 flex-1 flex-col">
             <span className={cn('truncate text-xs font-medium', dimmed && 'text-muted-foreground')}>{item.name}</span>
             <span className="flex items-center gap-1.5 text-2xs text-muted-foreground">
-              <span className="truncate">{detail.join(', ')}</span>
+              <span className="truncate" title={note}>
+                {detail.join(', ')}
+              </span>
               <span className="flex shrink-0 gap-0.5" aria-hidden>
                 {colors.slice(0, 5).map(color => (
                   <span

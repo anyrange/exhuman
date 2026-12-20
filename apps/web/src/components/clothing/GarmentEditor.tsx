@@ -9,10 +9,21 @@ import {SwitchRow} from '~/components/inspector/SwitchRow'
 import type {Touched} from '~/components/inspector/touched'
 import {useAction} from '~/components/inspector/useAction'
 import {ValueRow} from '~/components/inspector/ValueRow'
-import {DYES, fitControls, regionColor, regionFabric, regionLabel, type FitSwitch, type Wardrobe} from './clothing'
+import {
+  DYES,
+  fitControls,
+  fitNote,
+  fitStatus,
+  regionColor,
+  regionFabric,
+  regionLabel,
+  type FitSwitch,
+  type Wardrobe,
+} from './clothing'
 
 export interface GarmentEditorProps {
   readonly item: WornGarment
+  readonly shown: boolean
   readonly touched: Touched
   readonly fabrics: ReadonlyArray<string>
   readonly ranges: Wardrobe['fitRanges']
@@ -110,7 +121,8 @@ function RegionControls(props: RegionProps) {
 }
 
 export function GarmentEditor({region: picked, onRegion, ...props}: GarmentEditorProps) {
-  const {item} = props
+  const {item, shown} = props
+  const note = fitNote(fitStatus(item, shown))
   const region =
     picked !== undefined && item.regions.includes(picked)
       ? picked
@@ -135,6 +147,7 @@ export function GarmentEditor({region: picked, onRegion, ...props}: GarmentEdito
         </div>
       ) : null}
       <RegionControls key={region} {...props} region={region} />
+      {note !== undefined ? <Hint>{note}</Hint> : null}
     </div>
   )
 }
