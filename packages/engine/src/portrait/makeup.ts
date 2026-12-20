@@ -42,7 +42,7 @@ export const makeupDefaults: MakeupLayers = {
   Blush: {Type: 'None', Color: [0.224, 0.011, 0.02, 1], Intensity: 0.4, Roughness: 0.6},
   Lips: {Type: 'None', Color: [0.22, 0.01, 0.008, 1], Roughness: 0.25, Opacity: 0.7, Metalness: 1},
 }
-export const makeupGroups = Object.keys(makeupDefaults)
+export const makeupGroups = Object.keys(makeupDefaults) as (keyof MakeupLayers)[]
 export const makeupAsset = (id: string): string => runtimeURL('epic/makeup/' + id)
 export function maskName(group: string, layer: Record<string, MakeupValue> | null | undefined): string | null {
   if (!layer) return null
@@ -57,17 +57,17 @@ export function maskName(group: string, layer: Record<string, MakeupValue> | nul
 export const maskList = (m: Makeup | null | undefined): string[] =>
   makeupGroups.map(k => maskName(k, m?.[k])).filter(Boolean) as string[]
 export const hasMakeup = (m: Makeup | null | undefined): boolean => !!m && makeupGroups.some(k => maskName(k, m[k]))
-export function checkedMakeup(input: Record<string, unknown> = {}): Makeup {
+export function checkedMakeup(input: Record<string, unknown> = {}): MakeupLayers {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Invalid makeup document.')
-  const out: Makeup = {}
-  for (const [name, fields] of Object.entries(makeupDefaults)) {
+  const out: Partial<Record<keyof MakeupLayers, Record<string, MakeupValue>>> = {}
+  for (const [name, fields] of Object.entries(makeupDefaults) as [keyof MakeupLayers, Record<string, MakeupValue>][]) {
     const group = (input[name] === undefined ? {} : input[name]) as Record<string, MakeupValue>
     const valid = (ok: unknown, key: string): void => {
       if (!ok) throw Error('Invalid makeup setting · ' + name + ' ' + key)
     }
     valid(group && typeof group === 'object' && !Array.isArray(group), 'layer')
     const normalized: Record<string, MakeupValue> = (out[name] = {})
-    for (const [key, reset] of Object.entries(fields as Record<string, MakeupValue>)) {
+    for (const [key, reset] of Object.entries(fields)) {
       const value = Object.hasOwn(group, key) ? group[key] : reset
       if (Array.isArray(reset)) {
         valid(
@@ -85,7 +85,7 @@ export function checkedMakeup(input: Record<string, unknown> = {}): Makeup {
       normalized[key] = value
     }
   }
-  return out
+  return out as MakeupLayers
 }
 // ShiftFoundationColor works in *linear* RGB. At constant hue the HSV
 // saturation shift is a uniform interpolation around the maximum channel.
@@ -103,14 +103,14 @@ export function shiftFoundation(rgb: number[], index: number, saturation: number
   return [...shifted, 1]
 }
 export const skinLinear = (look: Pick<MakeupLook, 'skin'>): number[] => new Color(look.skin).toArray()
-export function namedMakeup(preset: unknown): Makeup | null {
+export function namedMakeup(preset: unknown): MakeupLayers | null {
   const c = (characters as Record<string, CreatorCharacter | undefined>)[String(preset).replace(/^ue:/, '')]
   if (!c) return null
   const m = checkedMakeup(c.MakeupSettings)
   return m
 }
 export function makeupFor(look: MakeupLook): MakeupLayers {
-  const m = (look.creatorMakeup ?? checkedMakeup()) as unknown as MakeupLayers
+  const m = look.creatorMakeup ?? checkedMakeup()
   const foundation = m.Foundation
   if (
     foundation.PresetIndex === -1 ||

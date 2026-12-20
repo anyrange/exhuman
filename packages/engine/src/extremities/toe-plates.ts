@@ -19,7 +19,7 @@ import type {
   ToePlateSync,
   ToeVisibility,
 } from '../types/B10.ts'
-import type {DetailSides, DetailValues, DigitControlValues, DigitValues, NailedBody, NailLook} from '../types/B09.ts'
+import type {DetailValues, DigitControlValues, DigitValues, NailedBody, NailLook} from '../types/B09.ts'
 
 const fitted = new WeakMap<NailedBody, ToeBedMap[]>(),
   attachments = new WeakMap<T.Object3D, ToePlates>()
@@ -505,7 +505,7 @@ function plateShape(
       (local ? c.toePlateTint * 0.01 : creator ? creator.ToenailTintIntensity : (look.nailTint ?? 18) * 0.01) +
         q('Polish') * 0.01,
     )
-    const detail = look.footDetail?.[map.side] as DetailValues | undefined
+    const detail = look.footDetail?.[map.side]
     const skin = new T.Color(look.skin ?? '#e7bbaa')
     const lip = footTone(skin.clone().multiply(new T.Color(1.02, 0.9, 0.86)), detail, id, 1)
     const blush = (detail?.cuticleWarmth ?? 0) * 0.01
@@ -698,7 +698,7 @@ export function createToePlates({
     const polish = skin
       ? [skin.ToenailTintColor, skin.ToenailTintIntensity, skin.ToenailMetallic, skin.ToenailRoughness]
       : [look.nailColor, look.nailTint]
-    const {left, right} = (look.footDetail ?? {}) as DetailSides
+    const {left, right} = look.footDetail ?? {}
     const key = JSON.stringify([
       polish,
       look.skin,

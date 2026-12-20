@@ -20,10 +20,11 @@ import {lashDefaults} from '../portrait/head-properties.ts'
 import {seconds} from '../platform/clock.ts'
 import type {EngineRoot} from '../types/engine.ts'
 import type {EpicFrame} from '../types/frame.ts'
+import type {Look} from '../types/state.ts'
 import type {SurfacePreview} from '../types/stage.ts'
 import type {HeadedEngine} from '../types/B03.ts'
 import type {SkirtFrame} from '../types/B02.ts'
-import type {EyeSample, PortraitFrame, PortraitHead, PortraitOptions} from '../types/B08.ts'
+import type {EyeSample, PortraitFrame, PortraitHead} from '../types/B08.ts'
 import type {HandDetailOptions, PlateSync, SeatPatch} from '../types/B09.ts'
 import type {FootDetailOptions, ToePlateSync, ToeRefineBody} from '../types/B10.ts'
 import type {DefinedMaterial, FigureLook, OverrideUniforms, SplitAttribute} from '../types/B11.ts'
@@ -35,8 +36,8 @@ const defaultInputs = Object.fromEntries(
     k,
     studioLook[k as keyof typeof studioLook],
   ]),
-)
-export function materialView(look: FigureLook) {
+) as Partial<Look>
+export function materialView(look: FigureLook): FigureLook {
   if (inheritSource(look)) return look
   return {
     ...look,
@@ -50,7 +51,7 @@ export function materialView(look: FigureLook) {
     creatorMakeup: null,
     creatorDental: undefined,
     creatorLashes: {...lashDefaults, bEnableGrooms: look.creatorLashes?.bEnableGrooms ?? lashDefaults.bEnableGrooms},
-  } as unknown as FigureLook
+  }
 }
 // The temporary standing routine has no decoded garment group, but it
 // shares the final player's presentation path. Ordinary pose edits and
@@ -299,17 +300,14 @@ export async function createFigure(body: EngineRoot) {
     const frame =
       body.engine === 'epic' ? -m.values[28] * 0.5 : (m.values as unknown as Record<string, number>).frame * 0.01
     const covered = look.showHair === false || (dressed && look.head && look.head !== 'none')
-    const dirty = portrait?.update(
-      m as PortraitFrame,
-      {
-        ...look,
-        mode,
-        frame,
-        hair: covered ? 'none' : look.hair,
-        skin: new T.Color(look.skin),
-        hairColor: new T.Color(look.hairColor),
-      } as PortraitOptions,
-    )
+    const dirty = portrait?.update(m as PortraitFrame, {
+      ...look,
+      mode,
+      frame,
+      hair: covered ? 'none' : look.hair,
+      skin: new T.Color(look.skin),
+      hairColor: new T.Color(look.hairColor),
+    })
     if (portrait) portrait.group.visible = mode !== 'wire'
     studio?.update(m, look, !covered && mode !== 'wire')
     // The material switch can disable the source maps. Slot selection still needs both UV tiles.

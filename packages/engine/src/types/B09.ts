@@ -18,7 +18,7 @@ import type {
 import type {PatchBody, UvLayout} from './B04.ts'
 import type {EpicArchive} from './engine.ts'
 import type {EpicFrame, RefinementPatch} from './frame.ts'
-import type {DigitRestProfile, Digits, Look} from './state.ts'
+import type {DetailSides, DetailValues, DigitRestProfile, Digits, Look} from './state.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Controls (`extremities/controls.ts`, `nail-controls.ts`)
@@ -100,11 +100,7 @@ export interface DetailField {
   step: number
 }
 
-/** Field id → value for one side. */
-export type DetailValues = Record<string, number>
-
-/** Per-side detail (`checkedHandDetail`, `checkedFootDetail`): a side is absent when it has none. */
-export type DetailSides = Partial<Record<'left' | 'right', DetailValues>>
+export type {DetailValues, DetailSides}
 
 /** The defaults of both sides (`sourceHandDetail`, `sourceFootDetail`). */
 export type DetailDefaults = Record<'left' | 'right', DetailValues>
@@ -126,13 +122,16 @@ export interface DigitIdentity {
 /** The project fields `digitIdentities` reads and writes (`apply`, `same`). */
 export interface DigitIdentityState {
   digits: Digits
-  look: {handDetail?: Record<string, unknown>; footDetail?: Record<string, unknown>}
+  look: {handDetail?: DetailSides; footDetail?: DetailSides}
 }
 
 /** What `capture` reads: a project, or a preset's digits and detail. */
 export interface DigitIdentitySource {
   digits?: DigitValues | null
-  look?: DigitIdentityState['look']
+  look?: {
+    handDetail?: Partial<Record<'left' | 'right', Record<string, number | undefined>>>
+    footDetail?: Partial<Record<'left' | 'right', Record<string, number | undefined>>>
+  }
 }
 
 // ---------------------------------------------------------------------------------------------

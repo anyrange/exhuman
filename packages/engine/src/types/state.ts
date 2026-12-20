@@ -511,6 +511,100 @@ export interface CreatorSkin {
   resolution: number
 }
 
+/** Creator dental settings (`dentalSettings`): RGBA colours, plaque and the exhuman shifts. */
+export type DentalSettings = {
+  TeethColor: number[]
+  GumColor: number[]
+  PlaqueColor: number[]
+  PlaqueAmount: number
+  Whiteness?: number
+  GumTone?: number
+}
+/** Creator lash settings (`lashSettings`). */
+export type LashSettings = {
+  UpperLength: number
+  LowerLength: number
+  FibreWidth: number
+  Curl: number
+  Fan: number
+  Clumping: number
+  DyeColor: number[]
+  Melanin: number
+  Redness: number
+  Roughness: number
+  SaltAndPepper: number
+  Lightness: number
+  bEnableGrooms: boolean
+}
+
+/** A Creator makeup layer value: an RGBA colour, a number, a flag or a type name. */
+export type MakeupValue = number | number[] | boolean | string
+/** A makeup document (`checkedMakeup`): layer → parameter → value. */
+export type Makeup = Record<string, Record<string, MakeupValue>>
+/** The four layers `checkedMakeup` and `makeupFor` return, as `makeupMaterial` reads them. */
+export type MakeupLayers = {
+  Foundation: {
+    bApplyFoundation: boolean
+    PresetIndex: number
+    Color: number[]
+    Intensity: number
+    Roughness: number
+    Concealer: number
+  }
+  Eyes: {
+    Type: string
+    Edge: number
+    SecondaryStrength: number
+    PrimaryColor: number[]
+    SecondaryColor: number[]
+    Roughness: number
+    Opacity: number
+    Metalness: number
+  }
+  Blush: {Type: string; Color: number[]; Intensity: number; Roughness: number}
+  Lips: {Type: string; Color: number[]; Roughness: number; Opacity: number; Metalness: number}
+}
+
+/** Hand or foot skin detail sliders for one side (`hand-detail.ts`, `foot-detail.ts`). */
+export type DetailValues = Record<string, number>
+/** Per-side hand or foot detail (`checkedHandDetail`, `checkedFootDetail`): a side is absent when it has none. */
+export type DetailSides = Partial<Record<'left' | 'right', DetailValues>>
+
+/** One section of a rendering profile: Unreal setting name to value. */
+export type QualitySection = Record<string, number | boolean | string>
+/** A profile's engine flags; only the preview screen percentage is read by name. */
+export type QualityFlags = QualitySection & {bPreviewingScreenPercentage?: boolean; PreviewScreenPercentage?: number}
+/** Depth of field: f-stop and focus distance (cm); 0 is off. */
+export type QualityOptics = Record<string, number> & {fstop: number; focus: number}
+/** A profile's post-processing settings (`studio/quality-presets.json` `post`). */
+export type QualityPost = {
+  BloomIntensity: number
+  AutoExposureMethod: string
+  AutoExposureBias: number
+  AutoExposureApplyPhysicalCameraExposure: boolean
+  LensFlareIntensity: number
+  VignetteIntensity: number
+  BlueCorrection: number
+  ExpandGamut: number
+  ToneCurveAmount: number
+  MotionBlurAmount: number
+  MotionBlurMax: number
+  PathTracingMaxBounces: number
+}
+/** One rendering profile. */
+export interface QualityProfile {
+  name: string
+  flags: QualityFlags
+  post: QualityPost
+  optics: QualityOptics
+}
+/** `look.quality`: the profiles and the selected one; `studio` means the studio renderer. */
+export interface QualitySet {
+  selected: number
+  profiles: QualityProfile[]
+  studio?: boolean
+}
+
 /**
  * The look (`s.look`): studio/fabric.ts `studioLook` + app/models.ts lookFor(), plus optional
  * Creator material sets, groom, details and light overrides. It stays an open bag: code also
@@ -545,28 +639,28 @@ export interface Look extends AppearanceSliders, SkinSliders, LightSettings {
   bottomLength: number
   scarfColor: HexColor
   groom?: Groom
-  /** 'creator' when `creatorEyes` drives the eyes. */
-  eyeSource?: 'creator'
+  /** 'creator' when `creatorEyes` drives the eyes, 'studio' when studio eye controls override them. */
+  eyeSource?: 'creator' | 'studio'
   creatorEyes?: CreatorEyePair
   /** Per-side eye overrides (portrait/eye-settings.ts checkedSides). */
   eyeSides?: Partial<Record<Side, Record<string, unknown>>>
-  creatorSkin?: CreatorSkin
+  creatorSkin?: CreatorSkin | null
   skinSource?: 'creator' | 'studio'
   creatorFinish?: boolean
-  creatorMakeup?: Record<string, CreatorParameters>
+  creatorMakeup?: MakeupLayers | null
   /** The skin color the makeup was authored on. */
   makeupBase?: HexColor
   creatorMaterials?: Record<string, unknown>
-  creatorDental?: CreatorParameters
-  creatorLashes?: CreatorParameters
+  creatorDental?: DentalSettings
+  creatorLashes?: LashSettings
   /** Packed face pigment chart (skin/face-map.ts). */
-  faceMap?: string
+  faceMap?: string | null
   /** Packed lip chart, base64 (lips/map.ts). */
-  lipMap?: string
-  footDetail?: Record<string, unknown>
-  handDetail?: Record<string, unknown>
+  lipMap?: string | null
+  footDetail?: DetailSides
+  handDetail?: DetailSides
   /** Render quality preset (studio/quality.ts verifiedQuality). */
-  quality?: unknown
+  quality?: QualitySet
   /** 0..100. */
   seamTension?: number
   tailored?: boolean

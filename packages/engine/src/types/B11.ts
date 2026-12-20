@@ -20,7 +20,18 @@ import type {
 } from 'three'
 import type {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import type {Topology} from './geometry.ts'
-import type {EditorState, GarmentItem, Look, Viewpoint} from './state.ts'
+import type {
+  EditorState,
+  GarmentItem,
+  Look,
+  QualityFlags,
+  QualityOptics,
+  QualityPost,
+  QualityProfile,
+  QualitySection,
+  QualitySet,
+  Viewpoint,
+} from './state.ts'
 import type {ExpressionShape, GarmentReport} from './B03.ts'
 
 // ---------------------------------------------------------------------------------------------
@@ -227,45 +238,7 @@ export interface KnitBody {
 // ---------------------------------------------------------------------------------------------
 // Quality profiles (`quality.ts`)
 
-/** One section of a rendering profile: Unreal setting name to value. */
-export type QualitySection = Record<string, number | boolean | string>
-
-/** A profile's engine flags; only the preview screen percentage is read by name. */
-export type QualityFlags = QualitySection & {bPreviewingScreenPercentage?: boolean; PreviewScreenPercentage?: number}
-
-/** Depth of field: f-stop and focus distance (cm); 0 is off. */
-export type QualityOptics = Record<string, number> & {fstop: number; focus: number}
-
-/** A profile's post-processing settings (`studio/quality-presets.json` `post`). */
-export type QualityPost = {
-  BloomIntensity: number
-  AutoExposureMethod: string
-  AutoExposureBias: number
-  AutoExposureApplyPhysicalCameraExposure: boolean
-  LensFlareIntensity: number
-  VignetteIntensity: number
-  BlueCorrection: number
-  ExpandGamut: number
-  ToneCurveAmount: number
-  MotionBlurAmount: number
-  MotionBlurMax: number
-  PathTracingMaxBounces: number
-}
-
-/** One rendering profile. */
-export interface QualityProfile {
-  name: string
-  flags: QualityFlags
-  post: QualityPost
-  optics: QualityOptics
-}
-
-/** `state.quality`: the profiles and the selected one; `studio` means the studio renderer. */
-export interface QualitySet {
-  selected: number
-  profiles: QualityProfile[]
-  studio?: boolean
-}
+export type {QualityFlags, QualityOptics, QualityPost, QualityProfile, QualitySection, QualitySet}
 
 /** `studio/quality-presets.json`. */
 export interface QualitySource {
@@ -374,7 +347,7 @@ export type PipelineStats = FrameStats & {
 
 /** A look the pipeline reads its rendering profile from. */
 export interface QualityLook {
-  quality?: unknown
+  quality?: QualitySet
 }
 
 /** The orbit controls; `state` (−1 when idle) is internal to three but read by the stage. */

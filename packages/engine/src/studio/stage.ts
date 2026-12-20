@@ -23,7 +23,7 @@ import type {
   StudioFloor,
   SurfacePreview,
 } from '../types/stage.ts'
-import type {KeptFrame, OpticsState, QualitySet, StageLens} from '../types/B11.ts'
+import type {KeptFrame, OpticsState, StageLens} from '../types/B11.ts'
 
 // OrbitControls can move the target without emitting change until it has
 // travelled 1 mm. At eye distance that's several pixels in an on-demand view.
@@ -419,7 +419,7 @@ export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDra
     if (reference) {
       reference.floor.surface.uniforms.deep.value = mood.deep
       const other = reference.look
-      reference.figure.surface.quality(appearance.quality as QualitySet)
+      reference.figure.surface.quality(appearance.quality)
       if (other.clothing !== look.clothing || other.shade !== look.shade) {
         other.clothing = look.clothing
         other.shade = look.shade
