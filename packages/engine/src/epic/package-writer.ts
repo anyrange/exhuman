@@ -1,16 +1,31 @@
 // Package writers produce bytes in memory. The caller controls the local save,
 // download gate and filename. None of these paths writes to the installed pack.
+import type {BodyExportOptions} from '../types/B03.ts'
 import type {CreatorFilesHost} from '../state/index.ts'
 import type {DocumentSlice, RuntimeSlice} from '../types/context.ts'
 import type {EpicEngine} from '../types/engine.ts'
 import type {EpicFrame} from '../types/frame.ts'
 import type {EditorState} from '../types/state.ts'
 
-export async function writeDNA(
+export function writeDNA(
+  root: EpicEngine,
+  kind: 'face',
+  model: EpicFrame | null,
+  state: {name?: string; head?: Partial<EditorState['head']>},
+  options?: {includeMetadata?: boolean},
+): Promise<Uint8Array<ArrayBuffer>>
+export function writeDNA(
   root: EpicEngine,
   kind: string,
   model: EpicFrame,
   state: EditorState,
+  options?: {includeMetadata?: boolean},
+): Promise<Uint8Array<ArrayBuffer>>
+export async function writeDNA(
+  root: EpicEngine,
+  kind: string,
+  model: EpicFrame | null,
+  state: EditorState | {name?: string; head?: Partial<EditorState['head']>},
   {includeMetadata = true}: {includeMetadata?: boolean} = {},
 ) {
   const {name, head} = state
@@ -20,7 +35,7 @@ export async function writeDNA(
   }
   if (kind !== 'combined' && kind !== 'body') throw Error('Unknown character DNA layout.')
   const {exportBodyDNA} = await import('../dna/index.ts')
-  return exportBodyDNA(root, model, {variant: kind, name, state, includeMetadata})
+  return exportBodyDNA(root, model!, {variant: kind, name, state, includeMetadata} as BodyExportOptions)
 }
 
 export async function writeRecords(

@@ -426,6 +426,8 @@ export interface FaceBlendSource {
 
 /** The template parts a mesh can fill. */
 export type ConformSlot = 'combined' | 'body' | 'head' | 'teeth' | 'eyeLeft' | 'eyeRight'
+/** The four facial neutral meshes (`HeadNeutral` fields read by conform and template export). */
+export type FaceConformSlot = 'head' | 'teeth' | 'eyeLeft' | 'eyeRight'
 
 /** A joint of an imported GLB rig (`conform/geometry.js` `readGLB`), metres. */
 export interface MeshJoint {

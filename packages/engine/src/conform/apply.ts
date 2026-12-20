@@ -45,10 +45,7 @@ export async function templates(
   ctx: Pick<DocumentSlice, 'snapshot'> & Pick<RuntimeSlice, 'runtime' | 'activeFile'>,
 ): Promise<Uint8Array> {
   const {s, restPositions} = neutralFrame(ctx)
-  return templatePackage(
-    restPositions,
-    (ctx.runtime.root as EpicEngine).head!.neutral(s.head) as unknown as Record<string, Float32Array>,
-  )
+  return templatePackage(restPositions, (ctx.runtime.root as EpicEngine).head!.neutral(s.head))
 }
 const bounds = (p: ArrayLike<number>, k: number): [number, number] => {
   let lo = Infinity,
