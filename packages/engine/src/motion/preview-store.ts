@@ -14,6 +14,7 @@ import type {
   PreviewLoop,
   PreviewRow,
   StoredHairKey,
+  StoredLockKey,
 } from '../types/B12.ts'
 // Derived data only. Keep this database separate from the project library
 // so browser quota errors and cache upgrades cannot damage a saved project.
@@ -219,7 +220,7 @@ function restoreTrack(samples: PreviewKey[], hair: StoredHairKey[] | undefined):
   if (hair?.[0]?.motion instanceof Int16Array) {
     if (hair.some(s => !(s?.support instanceof Uint8Array) || s.support.byteLength !== supportBytes)) return false
     try {
-      // @ts-expect-error hair-studio/locks/codec.ts (B15) is untyped: unpackLockMotion's target has no default
+      // @ts-expect-error restoreTrack only checks hair[0].motion instanceof Int16Array and relies on unpackLockMotion throwing on non-Int16Array entries inside try/catch; narrowing each s.motion requires a runtime check
       for (const s of hair) s.motion = unpackLockMotion(s.motion)
     } catch (error) {
       console.warn('Invalid cached lock motion', error)
@@ -256,7 +257,7 @@ export async function loadLockClipChannels({key, trackKey, keys, generation}: Lo
     const tx = db.transaction(['bakes', 'frames'], 'readonly')
     const header = tx.objectStore('bakes').get(key)
     const store = tx.objectStore('frames')
-    let track: IDBRequest<StoredHairKey[]> | undefined
+    let track: IDBRequest<StoredLockKey[]> | undefined
     header.onsuccess = () => {
       const row: PreviewRow | undefined = header.result
       if (
@@ -280,7 +281,6 @@ export async function loadLockClipChannels({key, trackKey, keys, generation}: Lo
       )
     )
       return null
-    // @ts-expect-error hair-studio/locks/codec.ts (B15) is untyped: unpackLockMotion's target has no default
     const motion = frames.map(s => unpackLockMotion(s.motion))
     if (motion.some(p => p.length !== width)) return null
     return {motion, fan: hasFan ? frames.map(s => s.fan) : undefined, support: frames.map(s => s.support)}

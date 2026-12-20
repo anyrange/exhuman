@@ -837,6 +837,13 @@ export interface PreviewRow {
   hair: {key: string; bytes: number}[]
 }
 
+/** A stored lock hair key: packed Int16 motion with its garment support and optional fan bytes. */
+export interface StoredLockKey {
+  motion: Int16Array
+  support: Uint8Array
+  fan?: Uint8Array
+}
+
 /** A stored hair key: packed lock motion with its garment support, or strand motion with contacts. */
 export interface StoredHairKey {
   motion: Float32Array | Int16Array
