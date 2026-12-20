@@ -3,8 +3,10 @@
   "compilerOptions": {
     "module": "Preserve",
     "moduleResolution": "Bundler",
+    "rewriteRelativeImportExtensions": false,
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": []
   },
+  "references": [{"path": "./tsconfig.api.json"}],
   "include": ["src/host/**/*.ts"]
 }
