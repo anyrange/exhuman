@@ -12,7 +12,8 @@ exh <command> --help     exh describe [command] [--search text]     exh guide [t
 - `--session NAME` or `EXH_SESSION` picks the session (default `default`). The daemon starts with
   the first command and stops after 20 idle minutes. Sessions resume exactly after a restart.
 - `exh run steps.json` (or `-` for stdin) runs a JSON array of `{"command","input"}` as one atomic
-  step.
+  step. A batch containing `render` or `render.sheet` reports each PNG’s path and metadata.
+  Set `out` in the step’s input to choose where the daemon writes the PNG.
 - `exh guide` prints the agent guide: workflow, conventions and the command map. `exh describe`
   lists every command; `exh describe <command>` prints its arguments, JSON schemas and examples.
 
