@@ -139,11 +139,9 @@ async function prepare(
       if (update) samples.forEach(update)
       const start = bodyCached ? 0 : 78
       self.postMessage({progress: start, device: 'hair'})
-      // @ts-expect-error hair-studio/preview.ts (B14) is untyped: fitHairLoop's inferred input requires `groom`
       await fitHairLoop(input, samples, layouts, fps / stride, (fraction: number) => {
         self.postMessage({progress: start + Math.floor((99 - start) * fraction), device: 'hair'})
       })
-      // @ts-expect-error hair-studio/preview.ts (B14) is untyped: fitLoopJoin's inferred input requires `groom`
       if (!groom.rig) await fitLoopJoin(input, samples, layouts, stride)
       else {
         // Decode once even on a cold bake. The playhead and game clip must
