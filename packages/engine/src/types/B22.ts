@@ -646,7 +646,7 @@ export interface TailoredCut {
   uv: Float32Array
   indices: TypedArray
   groups: NamedGroup[]
-  regions: ArrayLike<unknown>
+  regions: string[]
   occlusion?: Float32Array
 }
 

@@ -37,7 +37,7 @@ export function fittedOutfit(
         i.type,
         i.side,
         i.pattern,
-        (i.drape as {key?: unknown} | undefined)?.key,
+        i.drape?.key,
         Object.values(i.regions).map(r => [r.fit, r.physical, r.contact]),
       ]),
     ])

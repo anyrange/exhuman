@@ -754,6 +754,56 @@ export interface GarmentRegion {
   /** An imported Z-fabric record (clothing/wardrobe-zfab.ts). */
   zfab?: unknown
 }
+/** The two authored stocking damage mark kinds. */
+export type DamageKind = 'run' | 'opening'
+/** Left or right stocking side on a damage mark. */
+export type DamageSide = 'l' | 'r'
+/** Pattern variant parameters of a generator-2 damage mark. */
+export interface DamagePattern {
+  hole: number
+  run: number
+  stretch: number
+  dx: number
+  dy: number
+}
+/** One validated rest-space damage mark stored in a `DamageBake`. */
+export interface DamageMark {
+  id: number
+  kind: DamageKind
+  side: DamageSide
+  region: string
+  point: [number, number, number]
+  normal: [number, number, number]
+  tangent: [number, number, number]
+  width: number
+  length: number
+  progress: number
+  seed: number
+  pattern?: DamagePattern
+}
+/** Validated stocking damage bake record stored on a wardrobe item (`damage-record.ts`). */
+export interface DamageBake {
+  version: 1
+  chart: 1
+  generator: 1 | 2
+  marks: DamageMark[]
+}
+
+/** A validated drape bake persisted on a wardrobe item (`clothing/drape.ts` `normalizeDrape`). */
+export interface SavedDrape {
+  version: 1
+  key: string
+  rotations: number[]
+  offsets: string
+}
+/** A drape record a rest fit chooses: a saved drape or a derived preview, with the backend that solved it. */
+export type FitRecord = SavedDrape & {backend?: string | null; optimizer?: string | null}
+
+/** A validated jewelry accessory snapshot stored on a wardrobe item (`content/accessories.ts` `readAccessory`). */
+export type AccessoryRecord = ReturnType<typeof import('../content/accessories.ts').readAccessory>
+/** A validated jewelry accessory design (`AccessoryRecord['design']`). */
+export type AccessoryDesign = AccessoryRecord['design']
+
 /** One worn garment, shoe or accessory. Items are stored outermost first. */
 export interface GarmentItem {
   /** A UUID, or a safe id (`[A-Za-z0-9_-]{1,80}`) from an older file. */
@@ -769,15 +819,15 @@ export interface GarmentItem {
   regions: Record<string, GarmentRegion>
   preset?: string
   /** Jewelry: the accessory recipe (content/accessories.ts). */
-  accessory?: unknown
+  accessory?: AccessoryRecord
   /** Rings and toe rings: the digit they sit on. */
   digit?: string
   /** Stockings: 2. */
   fitVersion?: number
   damageProfile?: 'classic' | 'staged'
-  damageBake?: unknown
+  damageBake?: DamageBake
   /** An explicit cloth bake (clothing/drape.ts normalizeDrape). */
-  drape?: unknown
+  drape?: FitRecord
   /** Loose garments: the sewing pattern (clothing/pattern.ts). */
   pattern?: {kind: string; panels: Array<{id: string; name?: string; [key: string]: unknown}>; [key: string]: unknown}
 }

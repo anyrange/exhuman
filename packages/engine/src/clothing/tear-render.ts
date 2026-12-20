@@ -122,10 +122,10 @@ function release(state: TearRenderState) {
 // A neutral export can build and discard its own shell synchronously.
 // Keep the CPU pixels alive until the portable maps have been written.
 export async function withTearPixels<T>(
-  items: readonly {damageBake?: unknown}[],
+  items: readonly {damageBake?: DamageBake}[],
   bake: () => T | Promise<T>,
 ): Promise<T> {
-  if (!items.some(item => (item.damageBake as DamageBake | undefined)?.generator === 2)) return bake()
+  if (!items.some(item => item.damageBake?.generator === 2)) return bake()
   const token: TearRenderState = {slots: []}
   retain(token)
   try {

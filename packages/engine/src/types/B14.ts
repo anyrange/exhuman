@@ -24,7 +24,7 @@ import type {
 import type {EpicArchive, EngineRoot} from './engine.ts'
 import type {EpicFrame, MotionPreviewOverlay} from './frame.ts'
 import type {IndexArray, TypedArray, Vec3Buffer} from './geometry.ts'
-import type {EditorState, Groom, Look} from './state.ts'
+import type {EditorState, FitRecord, Groom, Look} from './state.ts'
 import type {Binder, Deform, ScalpRadius} from './B08.ts'
 import type {LockSessionStatus, PreparedLockBake} from './B15.ts'
 import type {ContactField, DetailUniforms, HairFibers, LockGroup, ScalpField} from './B13.ts'
@@ -582,7 +582,7 @@ export interface PreviewLayout {
 /** Saved cloth drape snapshot held on a garment layer or saved project. */
 export interface ClothFitSnapshot {
   id: string
-  preview?: {key?: unknown; rotations?: unknown} | null
+  preview?: FitRecord | null
   pose?: Float32Array
   [key: string]: unknown
 }

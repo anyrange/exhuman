@@ -496,7 +496,7 @@ export function resetGarment(wardrobe: Wardrobe, id = wardrobe.selected) {
   return (wardrobe.items[i] = createGarment(type, {id, name, side, digit, visible, accessory}))
 }
 function defaultRegions(item: Pick<GarmentItem, 'type' | 'accessory' | 'regions'>) {
-  const defaults = baseRegions(item.type, (item.accessory as {design?: AccessoryDesign} | undefined)?.design)
+  const defaults = baseRegions(item.type, item.accessory?.design)
   // A legacy stocking can be upgraded even if it predates named presets.
   for (const [key, region] of Object.entries(defaults)) {
     const knitVersion = item.regions[key]?.material.knitVersion

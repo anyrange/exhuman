@@ -1,6 +1,6 @@
 import {DataTexture, LinearMipmapLinearFilter, LinearFilter, RepeatWrapping} from 'three'
 import type {IUniform} from 'three'
-import type {DefinedMaterial} from '../types/B20.ts'
+import type {GarmentMaterialWithDefines} from '../types/B20.ts'
 
 // One seamless repeat of three knit and three purl columns, eight courses.
 // Rasterize the upper envelope of round strands once. Unlike a screen-space
@@ -123,7 +123,11 @@ function yarnTile(): DataTexture {
 
 let thread: DataTexture | null = null,
   users = 0
-export function bindWool(material: DefinedMaterial, uniform: IUniform<DataTexture | null>, enabled: boolean): void {
+export function bindWool(
+  material: GarmentMaterialWithDefines,
+  uniform: IUniform<DataTexture | null>,
+  enabled: boolean,
+): void {
   if (Boolean(uniform.value) === enabled) return
   if (enabled) {
     uniform.value = thread ??= yarnTile()

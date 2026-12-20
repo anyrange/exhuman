@@ -31,8 +31,7 @@ export interface GarmentTemplate {
   digit?: string
 }
 
-/** A design of the included accessory package (`content/accessories.ts`). */
-export type AccessoryDesign = ReturnType<typeof import('../content/accessories.ts').accessoryPackage>['designs'][number]
+export type {AccessoryDesign} from './state.ts'
 
 /** The coverage flags `underLayer` adds to the look. `hairCover` is the beanie's fit. */
 export interface CoverFlags {

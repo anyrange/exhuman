@@ -181,7 +181,7 @@ function sweaterCollar(
 // Cut a second collar around the lowered arm and blend in chest space.
 export function bindSweaterCollar(
   body: Pick<WardrobeBody, 'jointNames'>,
-  ref: CutFrame,
+  ref: Pick<CutFrame, 'positions' | 'joints' | 'rotations'>,
   item: Pick<GarmentItem, 'regions'>,
   cut: Pick<PanelMesh, 'regions' | 'positions'>,
 ): CollarBinding {

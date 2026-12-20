@@ -20,6 +20,7 @@ import type {
   DynamicsProfile,
   EditorState,
   EngineId,
+  FitRecord,
   GarmentDamage,
   GarmentItem,
   GarmentMaterial,
@@ -258,7 +259,7 @@ export interface PreviewState {
 }
 
 /** A worn garment as a preview worker sees it. */
-export type PreviewItem = GarmentItem & {authoredDrape?: unknown}
+export type PreviewItem = GarmentItem & {authoredDrape?: FitRecord}
 
 /** A groom's bake input (`studio.bakeInput`); the hair modules own its fields. */
 export interface PreviewGroom {
@@ -700,8 +701,8 @@ export interface MotionRegion {
 export interface PreviewFit {
   id: string
   key?: unknown
-  pose?: unknown
-  preview?: {key?: unknown; rotations?: unknown} | null
+  pose?: readonly number[] | Float32Array
+  preview?: FitRecord | null
 }
 
 /** The frame `previewInput` copies for a worker (the producer side of `PreviewModel`). */

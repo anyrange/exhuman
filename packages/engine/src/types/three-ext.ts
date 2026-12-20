@@ -7,7 +7,7 @@
 // Every key is optional: an object only carries the keys its producer set. The producers are
 // named on each key; a key read under two names (`exhumanGarment`, legacy `ultrahumanGarment`)
 // is listed under both.
-import type {BufferAttribute, Color, IUniform, Vector2, Vector4} from 'three'
+import type {BufferAttribute, Color, IUniform, Material, Vector2, Vector4} from 'three'
 import type {TypedArray} from './geometry.ts'
 
 /** Marks a garment's group or exported mesh (`clothing/workspace.ts`, `studio/rig-export.ts`). */
@@ -99,6 +99,9 @@ export type SourceTrackedAttribute = BufferAttribute & {
   sourceVersion?: number
   source?: TypedArray
 }
+
+/** A material whose runtime `defines` map is populated and mutated (`studio/*`, `clothing/night/*`). */
+export type DefinedMaterial = Material & {defines: Record<string, unknown>}
 
 /** Uniforms of a shader material or an `onBeforeCompile` hook, one entry per name: `Uniforms<{deep: number}>`. */
 export type Uniforms<T> = {[K in keyof T]: IUniform<T[K]>}

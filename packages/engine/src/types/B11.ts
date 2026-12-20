@@ -66,7 +66,7 @@ export type LightLook = Partial<Look>
 export type ShaderHook = (shader: WebGLProgramParametersWithUniforms) => void
 
 /** A material whose `defines` a receiver toggles. */
-export type DefinedMaterial = Material & {defines: Record<string, unknown>}
+export type {DefinedMaterial} from './three-ext.ts'
 
 /** The wire overlay's body: render quads (epic) or triangles, mapped to the welded vertices. */
 export interface WireBody {
