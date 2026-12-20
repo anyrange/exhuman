@@ -1,8 +1,3 @@
-// @ts-nocheck -- phase-1 untyped; remove when typed (batch F-B)
-// Typed (F-B), but the header stays: apps/server, apps/web and bench reach this file through
-// packages/setup/character-maps/index.mjs and check it under noUncheckedIndexedAccess, which the
-// engine tsconfig rules out for math/ hot loops (a `!` on every index). Remove it once those
-// projects stop checking it.
 // All runtime geometry uses right-handed, Y-up coordinates and faces +Z.
 export function normals(
   positions: ArrayLike<number>,
