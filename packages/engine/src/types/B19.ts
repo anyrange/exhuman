@@ -92,4 +92,4 @@ export interface NightSurfaceProfile {
 }
 
 /** The body `dyeNightTights` places stocking runs on (`anchor` keys the cached placements). */
-export type HosieryBody = NightBody & {anchor?: unknown}
+export type HosieryBody = NightBody & {anchor?: Float32Array}

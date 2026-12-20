@@ -6,7 +6,7 @@ import type {EpicArchive} from './engine.ts'
 import type {HeadFrame} from './frame.ts'
 import type {EncodedFace, FaceStateRecord, HeadSettings} from './state.ts'
 import type {Affine3x4, FaceSnapshot} from './B03.ts'
-import type {FaceBlendSource, FaceDetailPatch, FaceRegionState} from './B05.ts'
+import type {FaceBlendSource, FaceRegionState} from './B05.ts'
 
 // ---------------------------------------------------------------------------------------------
 // head/archive.ts: the face archive
@@ -59,6 +59,8 @@ export interface HeadPatch {
   limits: RegionLimits
   /** Regions sharing a point with this one (`createIdentity`). */
   neighbours: number[]
+  /** Cached by `conform/face-projection.ts` `projection`. */
+  projection?: {values: Float64Array; points: Float32Array}
 }
 
 /** A licensed Creator face of the archive library (`readLibrary`). */

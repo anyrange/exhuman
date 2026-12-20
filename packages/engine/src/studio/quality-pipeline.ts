@@ -3,7 +3,7 @@ import {frameBudget} from './frame-budget.ts'
 import * as T from 'three'
 import {vertexShader, glareShader, compositeShader, resolveShader} from './quality-glsl.ts'
 import {currentQuality, renderDimensions} from './quality.ts'
-import type {Orbit, PipelineStats, QualityLook, QualitySet, StageCamera} from '../types/B11.ts'
+import type {Orbit, PipelineStats, QualityLook, StageCamera} from '../types/B11.ts'
 
 const sceneSamples = [
   [0, 0],
@@ -119,7 +119,7 @@ export function qualityPipeline(renderer: T.WebGLRenderer) {
     valid = false
   }
   function apply(appearance: QualityLook | null | undefined): void {
-    const profile = currentQuality(appearance?.quality as QualitySet | undefined)
+    const profile = currentQuality(appearance?.quality)
     const shadows = profile?.flags.bDynamicShadows !== false
     if (renderer.shadowMap.enabled !== shadows) {
       renderer.shadowMap.enabled = shadows
@@ -179,7 +179,7 @@ export function qualityPipeline(renderer: T.WebGLRenderer) {
     pressure: number,
     output: T.WebGLRenderTarget | null,
   ): void {
-    const profile = currentQuality(look?.quality as QualitySet | undefined)
+    const profile = currentQuality(look?.quality)
     const canvas = renderer.domElement
     const desired = pressure === 4 ? 0.625 : pressure === 3 ? 0.72 : pressure === 2 ? 0.86 : 1
     const scale = (stats.scale = Math.max(desired, Math.min(1, 1.25 / renderer.getPixelRatio())))

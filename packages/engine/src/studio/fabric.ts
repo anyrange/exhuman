@@ -21,7 +21,6 @@ import {acquireMicro} from '../skin/micro.ts'
 import type {EngineRoot} from '../types/engine.ts'
 import type {Look} from '../types/state.ts'
 import type {DefinedMaterial, QualitySet, SurfaceLateUniforms} from '../types/B11.ts'
-import type {DetailSides} from '../types/B09.ts'
 import {acquireBodyDetail, bodyDetailGLSL, bodyTextureSlot} from '../skin/body-detail.ts'
 import {skinDefaults} from '../skin/parameters.ts'
 import {librarySlot} from '../skin/library.ts'
@@ -542,7 +541,7 @@ export async function createSurface(body: EngineRoot, {studio = false}: {studio?
     complexion.update(look)
   }
   function update(look: Look, tint?: ArrayLike<number> | null): void {
-    quality(look.quality as QualitySet | undefined)
+    quality(look.quality)
     slots.update(look)
     overrides.update(look)
     makeup.update(look)
@@ -557,7 +556,7 @@ export async function createSurface(body: EngineRoot, {studio = false}: {studio?
     uniforms.baseLayer.value = base
     uniforms.tailored.value = body.engine === 'epic' && !!look.tailored
     uniforms.seamTension.value = (look.seamTension ?? 70) / 70
-    const feet = look.footDetail as DetailSides | undefined
+    const feet = look.footDetail
     uniforms.ankleGain.value.set(ankleGain(feet?.left), ankleGain(feet?.right))
     updateFootFinish(uniforms.footFinish.value, feet, uniforms.toeMatte.value, uniforms.toeJoints.value)
     updateDorsal(uniforms.dorsalLeft.value, uniforms.crestLeft.value, feet?.left)

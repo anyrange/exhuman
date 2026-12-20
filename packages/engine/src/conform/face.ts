@@ -3,8 +3,7 @@ import {writeDNA} from '../epic/package-writer.ts'
 import {readIdentity} from '../epic/identity-files.ts'
 import {hash} from '../dna/state.ts'
 import type {EpicEngine} from '../types/engine.ts'
-import type {EpicFrame} from '../types/frame.ts'
-import type {CreatorRoot, EditorState} from '../types/state.ts'
+import type {EditorState} from '../types/state.ts'
 import type {AlignmentOptions, FaceConform, FaceParts, FaceSolve, FaceWorkerReply} from '../types/B05.ts'
 
 function solve(parts: FaceParts): Promise<FaceSolve> {
@@ -25,17 +24,15 @@ function solve(parts: FaceParts): Promise<FaceSolve> {
     worker.postMessage({base, parts})
   })
 }
-const names = ['head', 'teeth', 'eyeLeft', 'eyeRight']
+const names = ['head', 'teeth', 'eyeLeft', 'eyeRight'] as const
 export async function conformFace(
   b: EpicEngine,
   settings: EditorState['head'],
   input: Record<string, Float32Array>,
   options: AlignmentOptions = {},
 ): Promise<FaceConform> {
-  const current: Record<string, Float32Array> = b.head!.neutral(settings) as unknown as Record<string, Float32Array>
-  const base: Record<string, Float32Array> = input.head
-    ? (b.head!.neutral() as unknown as Record<string, Float32Array>)
-    : current
+  const current = b.head!.neutral(settings)
+  const base = input.head ? b.head!.neutral() : current
   const {parts, transforms} = await alignParts(input, base, options)
   const snapshot: FaceConform['snapshot'] = {}
   let templateFit: unknown,
@@ -43,7 +40,7 @@ export async function conformFace(
   if (input.head) {
     const {delta, patches} = await solve(parts)
     templateFit = patches
-    for (const id of ['joints', ...names]) {
+    for (const id of ['joints', ...names] as const) {
       const predicted = base[id].map((x: number, i: number) => x + delta[id][i])
       snapshot[id] = parts[id] ?? predicted
       if (parts[id]) {
@@ -63,7 +60,7 @@ export async function conformFace(
   } else {
     // Standalone eye or teeth replacements must never pull the head toward
     // a second solve. Retain every untouched mesh and the current bind pose.
-    for (const id of ['joints', ...names, 'eyelashes']) snapshot[id] = parts[id] ?? current[id]
+    for (const id of ['joints', ...names, 'eyelashes'] as const) snapshot[id] = parts[id] ?? current[id]
     templateFit = settings.templateFit
   }
   return {snapshot, templateFit, transforms, diagnostics}
@@ -74,13 +71,19 @@ export async function bakeFace(b: EpicEngine, fit: Pick<FaceConform, 'snapshot' 
   // separately so detail can be attenuated or blended after reopening.
   const ids = ['head', 'teeth', 'eyeLeft', 'eyeRight', 'joints', 'eyelashes']
   const p = Float32Array.from(ids.filter(k => fit.snapshot[k]).flatMap(k => Array.from(fit.snapshot[k])))
-  const digest = await hash(p as unknown as Uint8Array)
+  const digest = await hash(p)
   if (!digest) throw Error('Use HTTPS or localhost to register a facial identity.')
   const key = b.head!.registerNeutral('dna:' + digest, fit.snapshot)
-  const bytes = await writeDNA(b, 'face', null as unknown as EpicFrame, {name, head: {preset: key}} as EditorState, {
-    includeMetadata: false,
-  })
-  const result = await readIdentity(b as unknown as CreatorRoot, 'face', bytes)
+  const bytes = await writeDNA(
+    b,
+    'face',
+    null,
+    {name, head: {preset: key}},
+    {
+      includeMetadata: false,
+    },
+  )
+  const result = await readIdentity(b, 'face', bytes)
   const head = {...result.head}
   if (fit.templateFit) head.templateFit = fit.templateFit
   return {head, bytes, name}

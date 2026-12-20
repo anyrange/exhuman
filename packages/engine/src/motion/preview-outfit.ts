@@ -7,7 +7,7 @@ export function motionOutfit(items: PreviewItem[], template: string) {
   return items.map(item => {
     const stocking = item.type === 'stocking'
     if (!item.regions || item.type === 'sunveil' || (streamed && !stocking)) return item
-    const {name, region, regions, drape, authoredDrape, ...cut} = item as unknown as MotionItemCut
+    const {name, region, regions, drape, authoredDrape, ...cut} = item as MotionItemCut
     // These knobs govern future pulls. Retain damageBake, even for a
     // partial run, because its vertex mask is captured in the layout.
     if (stocking) delete cut.damageProfile

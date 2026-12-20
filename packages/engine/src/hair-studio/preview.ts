@@ -38,8 +38,8 @@ export function previewHair(
   const field = scalpField(body, head)
   const surface = new Matrix4()
   const updateField = rig ? createLockField() : contactField
-  // any: untyped B13/B16 contact field and hair solver modules
-  let contact: any, solver: any
+  let contact: ReturnType<ReturnType<typeof createLockField>> | ReturnType<typeof contactField> | undefined,
+    solver: ReturnType<typeof createLockSolver> | ReturnType<typeof simulate>
   if (rig) {
     solver = createLockSolver(rig as LockRig, settings!, {
       scalp: field,
@@ -54,8 +54,8 @@ export function previewHair(
     const styled = style(base, settings!, fitted)
     if (rest) styled.out.set(rest as Float32Array)
     solver = simulate(styled, settings!, earColliders as never[], field, {
-      project: (p: Float32Array, k: number, m: number) => contact.project(p, k, m),
-    } as unknown as Parameters<typeof simulate>[4])
+      project: (p, k, m) => (contact as ReturnType<typeof contactField>).project(p, k, m),
+    })
   }
   const parent = new Object3D(),
     follow = follower(body.anchor, parent)
@@ -116,19 +116,25 @@ export function previewHair(
       // Integrate on one fixed clock even for 24/25 fps or fractional final
       // samples. The remainder belongs to the checkpoint, not the page.
       carry += elapsed
-      solver.setContact(contact, Math.floor((carry + 1e-9) / lockDt))
+      ;(solver as ReturnType<typeof createLockSolver>).setContact(
+        contact as ReturnType<ReturnType<typeof createLockField>>,
+        Math.floor((carry + 1e-9) / lockDt),
+      )
       while (carry + 1e-9 >= lockDt) {
         carry -= lockDt
-        solver.step(time - carry, 0, acceleration, angular)
+        ;(solver as ReturnType<typeof createLockSolver>).step(time - carry, 0, acceleration, angular)
       }
-    } else for (let i = 0; i < steps; i++) solver.step(time + i * dt, 0, acceleration, angular)
+    } else
+      for (let i = 0; i < steps; i++)
+        (solver as ReturnType<typeof simulate>).step(time + i * dt, 0, acceleration, angular)
     return solver.delta.slice()
   }
   if (rig) {
     ;(advance as HairPreviewAdvance).delta = solver.delta
-    ;(advance as HairPreviewAdvance).stats = solver.stats
-    ;(advance as HairPreviewAdvance).support = () => contact?.support()
-    ;(advance as HairPreviewAdvance).fan = () => packFan(solver.fan)
+    ;(advance as HairPreviewAdvance).stats = (solver as ReturnType<typeof createLockSolver>).stats
+    ;(advance as HairPreviewAdvance).support = () =>
+      (contact as ReturnType<ReturnType<typeof createLockField>> | undefined)?.support()
+    ;(advance as HairPreviewAdvance).fan = () => packFan((solver as ReturnType<typeof createLockSolver>).fan)
     // The overlapping page endpoint is already available on seek. Rebuild
     // its material reference without storing a dressed mesh per checkpoint.
     ;(advance as HairPreviewAdvance).prime = fitSurface
@@ -140,11 +146,11 @@ export function previewHair(
       center: lastCenter.toArray(),
       velocity: lastVelocity.toArray(),
       omega: lastOmega.toArray(),
-      state: solver.snapshot(),
+      state: (solver as ReturnType<typeof createLockSolver>).snapshot(),
     })
     ;(advance as HairPreviewAdvance).restore = (s: HairPreviewSnapshot) => {
       ;(updateField as {reset(): void}).reset()
-      solver.restore(s.state)
+      ;(solver as ReturnType<typeof createLockSolver>).restore(s.state)
       previous.fromArray(s.previous)
       lastCenter.fromArray(s.center)
       lastVelocity.fromArray(s.velocity)

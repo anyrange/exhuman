@@ -339,7 +339,7 @@ function normalizeRegion(base: GarmentRegion, source: unknown, maps: unknown, ty
       if (typeof val !== 'string' || !val.startsWith('@map:')) continue
       const id = val.slice(5)
       if (!/^\d+$/.test(id) || !Array.isArray(maps) || !Object.hasOwn(maps, id)) throw Error('Missing garment texture.')
-      material[key] = maps[id as unknown as number]
+      material[key] = maps[id as `${number}`]
     }
     base.material = normalizeMaterial(material, base.material as never)
     // Older woven garments stored a sheen value even though this shader
@@ -496,7 +496,7 @@ export function resetGarment(wardrobe: Wardrobe, id = wardrobe.selected) {
   return (wardrobe.items[i] = createGarment(type, {id, name, side, digit, visible, accessory}))
 }
 function defaultRegions(item: Pick<GarmentItem, 'type' | 'accessory' | 'regions'>) {
-  const defaults = baseRegions(item.type, (item.accessory as {design?: AccessoryDesign} | undefined)?.design)
+  const defaults = baseRegions(item.type, item.accessory?.design)
   // A legacy stocking can be upgraded even if it predates named presets.
   for (const [key, region] of Object.entries(defaults)) {
     const knitVersion = item.regions[key]?.material.knitVersion

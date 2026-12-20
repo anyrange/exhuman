@@ -18,10 +18,10 @@ export function wardrobeVersion(items: readonly WardrobeVersionItem[]): 1 | 2 {
 const chartRegions: string[] = damageRegions({type: 'stocking'} as Parameters<typeof damageRegions>[0]).filter(
   (key: string) => key !== 'whole',
 )
-function vector(v: unknown): number[] {
+function vector(v: unknown): [number, number, number] {
   if (!Array.isArray(v) || v.length !== 3) throw Error('Invalid damage anchor.')
   for (let i = 0; i < 3; i++) if (!Number.isFinite(v[i]) || Math.abs(v[i]) > 10) throw Error('Invalid damage anchor.')
-  return v.slice()
+  return v.slice() as [number, number, number]
 }
 const dimension = (n: number): boolean => Number.isFinite(n) && n > 0 && n <= 1
 

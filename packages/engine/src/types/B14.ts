@@ -22,11 +22,12 @@ import type {
   Vector4,
 } from 'three'
 import type {EpicArchive, EngineRoot} from './engine.ts'
-import type {EpicFrame, HeadFrame, MotionPreviewOverlay} from './frame.ts'
-import type {IndexArray, TypedArray, Vec3Buffer} from './geometry.ts'
-import type {EditorState, Groom, Look} from './state.ts'
+import type {EpicFrame, MotionPreviewOverlay} from './frame.ts'
+import type {IndexArray, Vec3Buffer} from './geometry.ts'
+import type {EditorState, FitRecord, Groom, Look} from './state.ts'
 import type {Binder, Deform, ScalpRadius} from './B08.ts'
 import type {LockSessionStatus, PreparedLockBake} from './B15.ts'
+import type {LockSolverSnapshot} from './B16.ts'
 import type {ContactField, DetailUniforms, HairFibers, LockGroup, ScalpField} from './B13.ts'
 
 // ---------------------------------------------------------------------------------------------
@@ -135,12 +136,14 @@ export type RefinementRow = [id: number, gather: number, bend: number, tip: numb
 export interface RefineEdit {
   op: 'Refine'
   locks: RefinementRow[]
+  [key: string]: unknown
 }
 
 /** A `'Shape'` edit entry in `groom.edits`. */
 export interface ShapeEdit {
   op: 'Shape'
   hits: [number, ...number[]][]
+  [key: string]: unknown
 }
 
 /** Collection of guide ids passed to `setRefinement` (`Set<number>` or `number[]`). */
@@ -412,6 +415,8 @@ export type StrandUniforms = DetailUniforms &
 /** Motion preview sample passed to `prepareOrder`. */
 export interface OrderSample {
   positions: Float32Array[]
+  motion?: Float32Array
+  contact?: Uint8Array | null
 }
 
 /** Return value of `strands(...)` (`render.ts`). */
@@ -426,7 +431,7 @@ export interface StrandView {
   update(look: HairLook, dynamic?: boolean): void
   useContact(data?: Uint8Array | null, slots?: Uint32Array | null, key?: unknown): void
   useSurface(field: ContactField): void
-  prepareOrder(world: Matrix4, sample: OrderSample, slots?: TypedArray | null): unknown
+  prepareOrder(world: Matrix4, sample: OrderSample, slots?: Uint32Array | null): unknown
   suspend(): boolean
   resume(): boolean
   withPortraitOrder<R>(camera: Camera, still: Float32Array, draw: () => R): R
@@ -473,7 +478,7 @@ export interface HairStudioApi {
   prepareMotion(frame: HairStudioFrame, settings: StudioGroom): Promise<unknown> | undefined
   bakeInput(frame: HairStudioFrame, settings: StudioGroom): HairBakeInput
   ensureLocks(options?: {rebuild?: boolean}): Promise<unknown>
-  prepareOrder(sample: OrderSample, slots?: TypedArray | null): unknown
+  prepareOrder(sample: OrderSample, slots?: Uint32Array | null): unknown
   watchLocks: (fn: (status: LockSessionStatus & {generating?: boolean}) => void, signal?: AbortSignal) => void
   readonly lockStatus: LockSessionStatus
   readonly locks: PreparedLockBake | null | undefined
@@ -540,7 +545,7 @@ export interface HairPreviewSnapshot {
   center: number[]
   velocity: number[]
   omega: number[]
-  state: unknown
+  state: LockSolverSnapshot
 }
 
 /** Callable advance function returned by `previewHair(...)`. */
@@ -582,7 +587,7 @@ export interface PreviewLayout {
 /** Saved cloth drape snapshot held on a garment layer or saved project. */
 export interface ClothFitSnapshot {
   id: string
-  preview?: {key?: unknown; rotations?: unknown} | null
+  preview?: FitRecord | null
   pose?: Float32Array
   [key: string]: unknown
 }

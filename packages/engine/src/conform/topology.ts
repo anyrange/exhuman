@@ -5,7 +5,7 @@ import {Reader} from '../dna/format.ts'
 import {zipSync, strToU8} from 'fflate'
 import type {Zippable} from 'fflate'
 import type {FaceLayout, FaceSnapshotField} from '../types/B03.ts'
-import type {ConformSlot, TemplateLayout} from '../types/B05.ts'
+import type {ConformSlot, FaceConformSlot, TemplateLayout} from '../types/B05.ts'
 
 export const slots: Record<ConformSlot, string> = {
   combined: 'Full character',
@@ -83,18 +83,18 @@ export function templateOBJ(t: TemplateLayout, p: ArrayLike<number>): string {
 export async function templatePositions(
   slot: string,
   rest: ArrayLike<number>,
-  neutral: Record<string, Float32Array>,
+  neutral: Record<FaceConformSlot, Float32Array>,
 ): Promise<Float32Array> {
   if (slot === 'combined') return Float32Array.from(rest, x => x * 100)
   if (slot === 'body') {
     const {ids} = await layout('body')
     return Float32Array.from({length: ids!.length * 3}, (_, i) => rest[ids![(i / 3) | 0] * 3 + (i % 3)] * 100)
   }
-  return neutral[slot].slice()
+  return neutral[slot as FaceConformSlot].slice()
 }
 export async function templatePackage(
   rest: ArrayLike<number>,
-  neutral: Record<string, Float32Array>,
+  neutral: Record<FaceConformSlot, Float32Array>,
 ): Promise<Uint8Array> {
   const files: Zippable = {}
   for (const slot of Object.keys(slots)) {

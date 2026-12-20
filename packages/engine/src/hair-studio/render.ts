@@ -16,7 +16,6 @@ import {scalpOrigin, scalpProjectionGLSL} from './scalp-field.ts'
 import {fitHeadwear, headwearGLSL} from './headwear.ts'
 import {keyVector} from '../studio/rig-light.ts'
 import {N, stride, children, accentMask, defaultAccent} from './curves.ts'
-import type {TypedArray} from '../types/geometry.ts'
 import type {CameraUserData} from '../types/three-ext.ts'
 import type {StrandPreviewUniforms} from '../types/B13.ts'
 import type {
@@ -275,9 +274,14 @@ export function strands(
     volume.image.data = field.data
     volume.needsUpdate = true
   }
-  // any: untyped B13 strandLookahead handle
-  let ticket: unknown, lookahead: any, lastCamera: T.Camera | undefined
-  function useContact(data?: Uint8Array | null, slots?: Uint32Array | null, key?: unknown): void {
+  let ticket: ReturnType<ReturnType<typeof strandLookahead>['request']> | null | undefined,
+    lookahead: ReturnType<typeof strandLookahead> | null | undefined,
+    lastCamera: T.Camera | undefined
+  function useContact(
+    data?: Uint8Array | null,
+    slots?: Uint32Array | null,
+    key?: ReturnType<ReturnType<typeof strandLookahead>['request']> | null,
+  ): void {
     ticket = key
     // 0 live drape, 1 dense clip, 2 compact clip, 3 clip with no contacts.
     const mode = !data ? 0 : !slots ? 1 : slots.length ? 2 : 3
@@ -608,23 +612,22 @@ export function strands(
     return ribbonOrder(mesh.geometry, fibers, direction ? guideSamples : 0)
   }
   let order: StrandOrderHandle | null = makeOrder(),
-    // any: untyped B13 strandPreview handle
-    preview: any,
+    preview: ReturnType<typeof strandPreview> | null | undefined,
     reduced = false,
     borrowed = 0
   function restorePreview(): void {
     if (!borrowed) return
     ;(mesh.geometry as T.InstancedBufferGeometry).instanceCount = borrowed
-    uniforms.orderedSpans.value = preview.order.texture
-    uniforms.spanIndices.value = preview.order.indices ?? emptySlots
+    uniforms.orderedSpans.value = preview!.order.texture
+    uniforms.spanIndices.value = preview!.order.indices ?? emptySlots
     borrowed = 0
   }
-  function prepareOrder(world: T.Matrix4, sample: OrderSample, slots?: TypedArray | null): unknown {
+  function prepareOrder(world: T.Matrix4, sample: OrderSample, slots?: Uint32Array | null): unknown {
     if (!playback || !reduced || !lastCamera || !preview?.ready || preview.order.transition.pending) return
     const m = orientation.multiplyMatrices(lastCamera.matrixWorldInverse, world).elements
     axis.set(m[2], m[6], m[10]).normalize()
     lookahead ??= strandLookahead(fibers, guideSamples)
-    return lookahead.request(preview.order.transition.target, axis, sample, slots)
+    return lookahead.request(preview.order.transition.target!, axis, sample, slots)
   }
   function stopLookahead(): void {
     lookahead?.dispose()
@@ -651,15 +654,15 @@ export function strands(
     }
     if (reduced) {
       const delta = motion.version !== restVersion ? (motion.image.data as Float32Array) : null
-      const plan = preview.order
-      if (!playback && !delta && !mode && preview.orbiting && !plan.transition.pending) {
-        ;(mesh.geometry as T.InstancedBufferGeometry).instanceCount = plan.sortView(direction)
-        uniforms.spanIndices.value = plan.indices
+      const plan = preview!.order
+      if (!playback && !delta && !mode && preview!.orbiting && !plan.transition.pending) {
+        ;(mesh.geometry as T.InstancedBufferGeometry).instanceCount = plan.sortView(direction!)
+        uniforms.spanIndices.value = plan.indices!
       } else {
         ;(mesh.geometry as T.InstancedBufferGeometry).instanceCount =
-          lookahead?.consume(ticket, plan, direction) ?? plan.sort(direction, delta, offsets, slots)
+          lookahead?.consume(ticket, plan, direction!) ?? plan.sort(direction!, delta, offsets, slots)
       }
-      uniforms.orderedSpans.value = preview.order.texture
+      uniforms.orderedSpans.value = preview!.order.texture
     } else order!(wide, direction, motion.image.data as Float32Array, offsets, slots)
     motionVersion = motion.version
   }

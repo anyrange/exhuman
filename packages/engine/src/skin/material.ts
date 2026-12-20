@@ -28,7 +28,7 @@ export function skinMaterial(complexion: ComplexionSlice): SkinMaterial {
   const lut = diffusionMap(),
     color = new T.Color()
   const map = complexion.uniforms.dermis.value
-  let stamp: string | undefined,
+  let stamp: string | null | undefined,
     patchesLoaded = false
   const uniforms = {skinDiffusion: {value: lut}} as SkinUniforms
   for (const key of [

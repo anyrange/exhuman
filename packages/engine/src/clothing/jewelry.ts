@@ -362,7 +362,7 @@ export function createJewelry(body: MeasureBody, identity?: (() => JewelryFrame)
       const finish = item.regions.whole.material
       if (!mesh) {
         mesh = new Mesh(jewelryGeometry(design), [
-          createMetal(finish as unknown as Parameters<typeof createMetal>[0]),
+          createMetal(finish as Parameters<typeof createMetal>[0]),
         ]) as JewelryPiece
         previewSurfaceMesh(mesh)
         mesh.castShadow = mesh.receiveShadow = true

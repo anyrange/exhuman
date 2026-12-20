@@ -11,7 +11,6 @@ import type {
   PatternJoin,
   PatternMesh,
   PatternMeshOptions,
-  PatternPanel,
   PatternSeam,
   PlanePoint,
   SeamSpan,

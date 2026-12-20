@@ -15,21 +15,16 @@ import type {
 } from 'three'
 import type {IndexArray, TypedArray} from './geometry.ts'
 import type {EngineRoot, EpicArchive, EpicTables} from './engine.ts'
-import type {
-  DynamicsFrameState,
-  EpicFrame,
-  HeadFrame,
-  MotionPreviewOverlay,
-  RefinementPatch,
-  RestShape,
-} from './frame.ts'
+import type {DynamicsFrameState, EpicFrame, HeadFrame, MotionPreviewOverlay, RestShape} from './frame.ts'
 import type {
   DynamicsProfile,
   EditorState,
   EngineId,
+  FitRecord,
   GarmentDamage,
   GarmentItem,
   GarmentMaterial,
+  GarmentRegion,
   Groom,
 } from './state.ts'
 import type {HeadArchive, HeadPreviewState} from './B06.ts'
@@ -265,7 +260,7 @@ export interface PreviewState {
 }
 
 /** A worn garment as a preview worker sees it. */
-export type PreviewItem = GarmentItem & {authoredDrape?: unknown}
+export type PreviewItem = GarmentItem & {authoredDrape?: FitRecord}
 
 /** A groom's bake input (`studio.bakeInput`); the hair modules own its fields. */
 export interface PreviewGroom {
@@ -491,7 +486,7 @@ export interface PreviewInfo {
   seated?: boolean
   streamed?: boolean
   hairKey: string | undefined
-  contactSlots?: TypedArray
+  contactSlots?: Uint32Array
   coverage?: unknown
 }
 
@@ -528,7 +523,7 @@ export interface PreviewMessage extends Partial<DecodedFrame> {
   length?: number
   layouts?: PreviewLayout[]
   hairKey?: string
-  contactSlots?: TypedArray
+  contactSlots?: Uint32Array
   gameClip?: GameClip | null
   streamed?: boolean
   seated?: boolean
@@ -685,7 +680,7 @@ export type ImportedNode = Object3D & {
 }
 
 /** A garment as `motionOutfit` reads it for the body key: any field may be dropped or loosened. */
-export interface MotionItemCut {
+export type MotionItemCut = Omit<PreviewItem, 'name' | 'region' | 'regions' | 'drape' | 'authoredDrape'> & {
   name?: unknown
   region?: unknown
   regions: Record<string, MotionRegion>
@@ -695,20 +690,19 @@ export interface MotionItemCut {
 }
 
 /** A region as the body key keeps it (`motionOutfit`). */
-export interface MotionRegion {
+export type MotionRegion = Omit<GarmentRegion, 'name' | 'material' | 'damage'> & {
   name?: unknown
   material?: GarmentMaterial
   damage?: Partial<GarmentDamage>
   opacity?: number
-  [key: string]: unknown
 }
 
 /** An automatic pullover fit (`clothing.previewSnapshot()`): the settled drape and the pose it was settled in. */
 export interface PreviewFit {
   id: string
   key?: unknown
-  pose?: unknown
-  preview?: {key?: unknown; rotations?: unknown} | null
+  pose?: readonly number[] | Float32Array
+  preview?: FitRecord | null
 }
 
 /** The frame `previewInput` copies for a worker (the producer side of `PreviewModel`). */

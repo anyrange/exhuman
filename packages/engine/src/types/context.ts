@@ -66,6 +66,8 @@ export interface DocumentSlice {
   redo: Checkpoint[]
   /** Busy flag: edits are ignored while set. */
   loading: boolean
+  /** Mirror pose edits to the paired joint (`app/editor.ts`). */
+  poseMirror?: boolean
   snapshot(includeView?: boolean): EditorState
   checkpoint(): Checkpoint
   remember(snapshot: Checkpoint | null | undefined): void

@@ -18,6 +18,7 @@
 // stripping (scripts/equivalence checks that).
 
 import type {Quaternion} from 'three'
+import type {EpicEngine} from './engine.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Primitives
@@ -510,6 +511,100 @@ export interface CreatorSkin {
   resolution: number
 }
 
+/** Creator dental settings (`dentalSettings`): RGBA colours, plaque and the exhuman shifts. */
+export type DentalSettings = {
+  TeethColor: number[]
+  GumColor: number[]
+  PlaqueColor: number[]
+  PlaqueAmount: number
+  Whiteness?: number
+  GumTone?: number
+}
+/** Creator lash settings (`lashSettings`). */
+export type LashSettings = {
+  UpperLength: number
+  LowerLength: number
+  FibreWidth: number
+  Curl: number
+  Fan: number
+  Clumping: number
+  DyeColor: number[]
+  Melanin: number
+  Redness: number
+  Roughness: number
+  SaltAndPepper: number
+  Lightness: number
+  bEnableGrooms: boolean
+}
+
+/** A Creator makeup layer value: an RGBA colour, a number, a flag or a type name. */
+export type MakeupValue = number | number[] | boolean | string
+/** A makeup document (`checkedMakeup`): layer → parameter → value. */
+export type Makeup = Record<string, Record<string, MakeupValue>>
+/** The four layers `checkedMakeup` and `makeupFor` return, as `makeupMaterial` reads them. */
+export type MakeupLayers = {
+  Foundation: {
+    bApplyFoundation: boolean
+    PresetIndex: number
+    Color: number[]
+    Intensity: number
+    Roughness: number
+    Concealer: number
+  }
+  Eyes: {
+    Type: string
+    Edge: number
+    SecondaryStrength: number
+    PrimaryColor: number[]
+    SecondaryColor: number[]
+    Roughness: number
+    Opacity: number
+    Metalness: number
+  }
+  Blush: {Type: string; Color: number[]; Intensity: number; Roughness: number}
+  Lips: {Type: string; Color: number[]; Roughness: number; Opacity: number; Metalness: number}
+}
+
+/** Hand or foot skin detail sliders for one side (`hand-detail.ts`, `foot-detail.ts`). */
+export type DetailValues = Record<string, number>
+/** Per-side hand or foot detail (`checkedHandDetail`, `checkedFootDetail`): a side is absent when it has none. */
+export type DetailSides = Partial<Record<'left' | 'right', DetailValues>>
+
+/** One section of a rendering profile: Unreal setting name to value. */
+export type QualitySection = Record<string, number | boolean | string>
+/** A profile's engine flags; only the preview screen percentage is read by name. */
+export type QualityFlags = QualitySection & {bPreviewingScreenPercentage?: boolean; PreviewScreenPercentage?: number}
+/** Depth of field: f-stop and focus distance (cm); 0 is off. */
+export type QualityOptics = Record<string, number> & {fstop: number; focus: number}
+/** A profile's post-processing settings (`studio/quality-presets.json` `post`). */
+export type QualityPost = {
+  BloomIntensity: number
+  AutoExposureMethod: string
+  AutoExposureBias: number
+  AutoExposureApplyPhysicalCameraExposure: boolean
+  LensFlareIntensity: number
+  VignetteIntensity: number
+  BlueCorrection: number
+  ExpandGamut: number
+  ToneCurveAmount: number
+  MotionBlurAmount: number
+  MotionBlurMax: number
+  PathTracingMaxBounces: number
+}
+/** One rendering profile. */
+export interface QualityProfile {
+  name: string
+  flags: QualityFlags
+  post: QualityPost
+  optics: QualityOptics
+}
+/** `look.quality`: the profiles and the selected one; `studio` means the studio renderer. */
+export interface QualitySet {
+  selected: number
+  profiles: QualityProfile[]
+  studio?: boolean
+}
+
 /**
  * The look (`s.look`): studio/fabric.ts `studioLook` + app/models.ts lookFor(), plus optional
  * Creator material sets, groom, details and light overrides. It stays an open bag: code also
@@ -544,28 +639,28 @@ export interface Look extends AppearanceSliders, SkinSliders, LightSettings {
   bottomLength: number
   scarfColor: HexColor
   groom?: Groom
-  /** 'creator' when `creatorEyes` drives the eyes. */
-  eyeSource?: 'creator'
+  /** 'creator' when `creatorEyes` drives the eyes, 'studio' when studio eye controls override them. */
+  eyeSource?: 'creator' | 'studio'
   creatorEyes?: CreatorEyePair
   /** Per-side eye overrides (portrait/eye-settings.ts checkedSides). */
   eyeSides?: Partial<Record<Side, Record<string, unknown>>>
-  creatorSkin?: CreatorSkin
+  creatorSkin?: CreatorSkin | null
   skinSource?: 'creator' | 'studio'
   creatorFinish?: boolean
-  creatorMakeup?: Record<string, CreatorParameters>
+  creatorMakeup?: MakeupLayers | null
   /** The skin color the makeup was authored on. */
   makeupBase?: HexColor
   creatorMaterials?: Record<string, unknown>
-  creatorDental?: CreatorParameters
-  creatorLashes?: CreatorParameters
+  creatorDental?: DentalSettings
+  creatorLashes?: LashSettings
   /** Packed face pigment chart (skin/face-map.ts). */
-  faceMap?: string
+  faceMap?: string | null
   /** Packed lip chart, base64 (lips/map.ts). */
-  lipMap?: string
-  footDetail?: Record<string, unknown>
-  handDetail?: Record<string, unknown>
+  lipMap?: string | null
+  footDetail?: DetailSides
+  handDetail?: DetailSides
   /** Render quality preset (studio/quality.ts verifiedQuality). */
-  quality?: unknown
+  quality?: QualitySet
   /** 0..100. */
   seamTension?: number
   tailored?: boolean
@@ -646,6 +741,8 @@ export interface GarmentMaterial {
   shader: string
   color?: HexColor
   opacity?: number
+  metalness?: number
+  roughness?: number
   [setting: string]: unknown
 }
 export interface GarmentRegion {
@@ -659,6 +756,56 @@ export interface GarmentRegion {
   /** An imported Z-fabric record (clothing/wardrobe-zfab.ts). */
   zfab?: unknown
 }
+/** The two authored stocking damage mark kinds. */
+export type DamageKind = 'run' | 'opening'
+/** Left or right stocking side on a damage mark. */
+export type DamageSide = 'l' | 'r'
+/** Pattern variant parameters of a generator-2 damage mark. */
+export interface DamagePattern {
+  hole: number
+  run: number
+  stretch: number
+  dx: number
+  dy: number
+}
+/** One validated rest-space damage mark stored in a `DamageBake`. */
+export interface DamageMark {
+  id: number
+  kind: DamageKind
+  side: DamageSide
+  region: string
+  point: [number, number, number]
+  normal: [number, number, number]
+  tangent: [number, number, number]
+  width: number
+  length: number
+  progress: number
+  seed: number
+  pattern?: DamagePattern
+}
+/** Validated stocking damage bake record stored on a wardrobe item (`damage-record.ts`). */
+export interface DamageBake {
+  version: 1
+  chart: 1
+  generator: 1 | 2
+  marks: DamageMark[]
+}
+
+/** A validated drape bake persisted on a wardrobe item (`clothing/drape.ts` `normalizeDrape`). */
+export interface SavedDrape {
+  version: 1
+  key: string
+  rotations: number[]
+  offsets: string
+}
+/** A drape record a rest fit chooses: a saved drape or a derived preview, with the backend that solved it. */
+export type FitRecord = SavedDrape & {backend?: string | null; optimizer?: string | null}
+
+/** A validated jewelry accessory snapshot stored on a wardrobe item (`content/accessories.ts` `readAccessory`). */
+export type AccessoryRecord = ReturnType<typeof import('../content/accessories.ts').readAccessory>
+/** A validated jewelry accessory design (`AccessoryRecord['design']`). */
+export type AccessoryDesign = AccessoryRecord['design']
+
 /** One worn garment, shoe or accessory. Items are stored outermost first. */
 export interface GarmentItem {
   /** A UUID, or a safe id (`[A-Za-z0-9_-]{1,80}`) from an older file. */
@@ -674,15 +821,15 @@ export interface GarmentItem {
   regions: Record<string, GarmentRegion>
   preset?: string
   /** Jewelry: the accessory recipe (content/accessories.ts). */
-  accessory?: unknown
+  accessory?: AccessoryRecord
   /** Rings and toe rings: the digit they sit on. */
   digit?: string
   /** Stockings: 2. */
   fitVersion?: number
   damageProfile?: 'classic' | 'staged'
-  damageBake?: unknown
+  damageBake?: DamageBake
   /** An explicit cloth bake (clothing/drape.ts normalizeDrape). */
-  drape?: unknown
+  drape?: FitRecord
   /** Loose garments: the sewing pattern (clothing/pattern.ts). */
   pattern?: {kind: string; panels: Array<{id: string; name?: string; [key: string]: unknown}>; [key: string]: unknown}
 }
@@ -958,13 +1105,6 @@ export interface EncodedFace extends Omit<FaceStateRecord, 'normals' | 'lods'> {
 // before the engine types exist; types/engine.ts and types/frame.ts own the full shapes and
 // phase 1c replaces these with them.
 
-/** A body control as the archive codec sees it (`root.contours[id]`). */
-export interface BodyContour {
-  name: string
-  /** 'Semantic' controls have no unit; the others are lengths. */
-  type: string
-}
-
 /** The face database of the head (`root.head` internals): patch regions and their mean. */
 export interface FaceDatabase {
   /** Neutral face points (cm), 3 × 30705. */
@@ -987,28 +1127,12 @@ export interface FacePatchState {
   details: Array<{patch: {unit: number; offsets: ArrayLike<number>}; amount: number}>
 }
 
-/** The character model root (`loadEpic`), only the members the state codec calls. */
-export interface CreatorRoot {
-  native: {
-    /** GUI controls (the first 444) → raw controls. */
-    archiveRaw(gui: Float32Array): Float32Array
-    /** Raw controls → GUI controls. */
-    archiveGui(raw: ArrayLike<number>): ArrayLike<number>
-    /** Body normals of one LOD for positions in cm. */
-    archiveNormals(lod: number, positions: Float32Array, faces: Uint16Array | null): Float32Array
-  }
-  /** Bind rotations, one xyzw quaternion per joint. */
-  jointRotation: ArrayLike<number>
-  /** Joints derived from others: [joint, [[source joint, weight], …]]. */
-  dependent: Array<[number, Array<[number, number]>]>
-  /** Body controls by id. */
-  contours: Record<string, BodyContour>
-  head: {
-    openFaceState(id: string, state: FaceStateRecord): Promise<unknown>
-    archiveFace(head: HeadSettings): Promise<EncodedFace>
-    neutral(head: HeadSettings): {modelVertices: ArrayLike<number>}
-  }
-}
+/**
+ * The character model root the state codec reads and writes (`loadEpic`): the epic engine. The
+ * codec calls `native` (archive GUI ↔ raw controls, body normals) and `head` (face archive), which
+ * `loadEpic` and `enableHead` load before any Creator file is read or written.
+ */
+export type CreatorRoot = EpicEngine
 
 /** A fitted body in the bind pose (the solver's BodyFrame, rest members only). Metres. */
 export interface FittedBody {

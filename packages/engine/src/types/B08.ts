@@ -20,7 +20,17 @@ import type {EpicArchive} from './engine.ts'
 import type {HeadFrame} from './frame.ts'
 import type {StubbleOptions} from '../portrait/stubble.ts'
 import type {Surface} from '../portrait/surface.ts'
-import type {AppearanceSliders, HairCut, Look, ShadeMode} from './state.ts'
+import type {
+  AppearanceSliders,
+  DentalSettings,
+  HairCut,
+  LashSettings,
+  Look,
+  Makeup,
+  MakeupLayers,
+  MakeupValue,
+  ShadeMode,
+} from './state.ts'
 
 // ---------------------------------------------------------------------------------------------
 // The head frame and the body the portrait reads
@@ -85,12 +95,10 @@ export type PortraitMode = ShadeMode
  * `Color`s, the viewport mode, the body frame score and the hair cut to show. The Creator dental
  * and lash sets are the checked ones (`app/storage.ts` runs `dentalSettings`, `lashSettings`).
  */
-export type PortraitOptions = Omit<LookFields, 'skin' | 'hairColor' | 'hair' | 'creatorDental' | 'creatorLashes'> & {
+export type PortraitOptions = Omit<LookFields, 'skin' | 'hairColor' | 'hair'> & {
   skin: Color
   hairColor: Color
   hair: HairCut
-  creatorDental?: DentalSettings | undefined
-  creatorLashes?: LashSettings | undefined
   mode: PortraitMode
   /** The body frame score, −1..1. */
   frame: number
@@ -425,34 +433,7 @@ export interface CreatorCharacter {
 // ---------------------------------------------------------------------------------------------
 // head-properties.ts, head-material.ts, lash-color.ts
 
-/**
- * Creator dental settings (`dentalSettings`): RGBA colours, plaque and the exhuman shifts. Type
- * literals, like `LashSettings`, so both fit `look.creatorDental` (`CreatorParameters`).
- */
-export type DentalSettings = {
-  TeethColor: number[]
-  GumColor: number[]
-  PlaqueColor: number[]
-  PlaqueAmount: number
-  Whiteness?: number
-  GumTone?: number
-}
-/** Creator lash settings (`lashSettings`). */
-export type LashSettings = {
-  UpperLength: number
-  LowerLength: number
-  FibreWidth: number
-  Curl: number
-  Fan: number
-  Clumping: number
-  DyeColor: number[]
-  Melanin: number
-  Redness: number
-  Roughness: number
-  SaltAndPepper: number
-  Lightness: number
-  bEnableGrooms: boolean
-}
+export type {DentalSettings, LashSettings}
 /** The lash fields `lashColor` reads. */
 export interface LashPigment {
   Melanin: number
@@ -504,36 +485,10 @@ export interface LashGroup {
 // ---------------------------------------------------------------------------------------------
 // makeup.ts, makeup-material.ts
 
-/** A Creator makeup layer value: an RGBA colour, a number, a flag or a type name. */
-export type MakeupValue = number | number[] | boolean | string
-/** A makeup document (`checkedMakeup`): layer → parameter → value. */
-export type Makeup = Record<string, Record<string, MakeupValue>>
-/** The four layers `makeupFor` returns, as `makeupMaterial` reads them. */
-export interface MakeupLayers {
-  Foundation: {
-    bApplyFoundation: boolean
-    PresetIndex: number
-    Color: number[]
-    Intensity: number
-    Roughness: number
-    Concealer: number
-  }
-  Eyes: {
-    Type: string
-    Edge: number
-    SecondaryStrength: number
-    PrimaryColor: number[]
-    SecondaryColor: number[]
-    Roughness: number
-    Opacity: number
-    Metalness: number
-  }
-  Blush: {Type: string; Color: number[]; Intensity: number; Roughness: number}
-  Lips: {Type: string; Color: number[]; Roughness: number; Opacity: number; Metalness: number}
-}
+export type {MakeupValue, Makeup, MakeupLayers}
 /** The look fields the makeup reads. */
 export interface MakeupLook {
-  creatorMakeup?: Makeup | undefined
+  creatorMakeup?: MakeupLayers | null | undefined
   makeupBase?: string | undefined
   skin?: string | undefined
   shade?: string | undefined

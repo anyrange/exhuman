@@ -264,11 +264,11 @@ export async function bake(
   }
   if (type === 'abc') {
     const {exportGroomAlembic} = await import('./alembicExport.ts')
-    const data: Record<string, unknown> = {},
+    const data: Partial<GroomBuffers> & Record<string, unknown> = {},
       tint = new T.Color(look.hairColor)
     abcData(data, 'guide', studio.styled!.out, s, tint)
     abcData(data, 'render', studio.view!.fibers.out, s, tint, studio.view!.fibers.ids, studio.view!.fibers.widths)
-    return save(exportGroomAlembic(data as unknown as GroomBuffers), '.abc')
+    return save(exportGroomAlembic(data as GroomBuffers), '.abc')
   }
   const recipe: HairRecipe = {
     version: 1,

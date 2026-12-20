@@ -17,13 +17,12 @@ import {jacketSleeves} from './jacket-sleeves.ts'
 import {jacketCollar} from './jacket-collar.ts'
 import {jacketBows} from './jacket-bows.ts'
 import {createGarmentMaterial, updateGarmentMaterial} from './shader.ts'
-import type {MeshStandardMaterial, Object3D} from 'three'
+import type {Object3D} from 'three'
 import type {GarmentItem} from '../types/state.ts'
 import type {
   ColliderTree,
   DrapeRecord,
   LatticeFollow,
-  PreparedFit,
   PreviewShell,
   PreviewSurfaceInput,
   StretchReply,
@@ -36,7 +35,6 @@ import type {
   TailoredModel,
   TailoredOptions,
 } from '../types/B22.ts'
-import type {GarmentMaterialOptions} from '../types/B20.ts'
 
 const cuts: Record<string, unknown> = {
   ...stretchCuts,
@@ -272,22 +270,14 @@ export function createTailored(
         type: item.type,
         preset: item.preset,
         refresh,
-      } as GarmentMaterialOptions)
+      })
     })
     clear()
     cut = next
     cutId = cutKey(model.restPositions, cut, item.type, fit)
     if (body.dynamicPreview && item.drape) legacyFit = fullFitKey(model.restPositions)
     original = applied = delta = null
-    collar =
-      item.type === 'sweater'
-        ? bindSweaterCollar(
-            body,
-            ref as unknown as Parameters<typeof bindSweaterCollar>[1],
-            item,
-            cut as unknown as Parameters<typeof bindSweaterCollar>[3],
-          )
-        : null
+    collar = item.type === 'sweater' ? bindSweaterCollar(body, ref, item, cut) : null
     positions = cut.positions.slice()
     contacts = initial?.contacts ?? (!still && !body.dynamicPreview ? new Float32Array(positions.length) : null)
     previewPositions = previewNormals = null

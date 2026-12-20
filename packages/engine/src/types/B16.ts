@@ -4,7 +4,6 @@
 // Types only. Worker entry points (`worker.ts`, `runtime-worker.ts`) reach B16 modules, so
 // nothing here names a DOM-only type or imports types/context.ts or types/stage.ts.
 import type {
-  BufferGeometry,
   Camera,
   Color,
   Data3DTexture,
@@ -18,17 +17,8 @@ import type {
   Vector4,
 } from 'three'
 import type {IndexArray, Vec3Buffer} from './geometry.ts'
-import type {ContactField, HairLook, ScalpField, StrandFibers, StudioGroom} from './B14.ts'
-import type {
-  BuiltCards,
-  LockBake,
-  LockBindings,
-  LockClusters,
-  LockExposure,
-  LockFrames,
-  LockOptics,
-  LockRig,
-} from './B15.ts'
+import type {ContactField, HairLook, ScalpField} from './B14.ts'
+import type {BuiltCards, LockBindings, LockClusters, LockExposure, LockFrames, LockOptics, LockRig} from './B15.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Clustering (`cluster.ts`)

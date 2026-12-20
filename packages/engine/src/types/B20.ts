@@ -12,7 +12,6 @@ import type {
   DataTexture,
   DepthPackingStrategies,
   IUniform,
-  Material,
   Mesh,
   MeshStandardMaterial,
   ShaderMaterial,
@@ -22,49 +21,20 @@ import type {
   Vector4,
   WebGLProgramParametersWithUniforms,
 } from 'three'
-import type {GarmentItem, GarmentMaterial} from './state.ts'
+import type {
+  DamageBake,
+  DamageKind,
+  DamageMark,
+  DamagePattern,
+  DamageSide,
+  GarmentItem,
+  GarmentMaterial,
+} from './state.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Damage records (`damage-record.ts`, `damage-test.ts`)
 
-/** The two authored stocking damage mark kinds. */
-export type DamageKind = 'run' | 'opening'
-
-/** Left or right stocking side on a damage mark. */
-export type DamageSide = 'l' | 'r'
-
-/** Pattern variant parameters of a generator-2 damage mark. */
-export interface DamagePattern {
-  hole: number
-  run: number
-  stretch: number
-  dx: number
-  dy: number
-}
-
-/** One validated rest-space damage mark stored in a `DamageBake`. */
-export interface DamageMark {
-  id: number
-  kind: DamageKind
-  side: DamageSide
-  region: string
-  point: number[]
-  normal: number[]
-  tangent: number[]
-  width: number
-  length: number
-  progress: number
-  seed: number
-  pattern?: DamagePattern
-}
-
-/** Validated stocking damage bake record stored on a wardrobe item. */
-export interface DamageBake {
-  version: 1
-  chart: 1
-  generator: 1 | 2
-  marks: DamageMark[]
-}
+export type {DamageBake, DamageKind, DamageMark, DamagePattern, DamageSide}
 
 /** Unchecked input to `readMark` (`damage-record.ts`). */
 export interface DamageMarkInput {
@@ -347,6 +317,7 @@ export interface ShaderSourcePair {
 export interface GarmentMaterialOptions {
   type?: string
   region?: string
+  preset?: string
   pleated?: boolean
   precompile?: boolean
   refresh?: () => void
@@ -393,12 +364,7 @@ export interface GarmentImageBinding {
   apply: (refresh: boolean) => void
 }
 
-/** Material whose runtime `defines` map is read or mutated (`shader-twill.ts`, `shader-wool.ts`). */
-export type DefinedMaterial = Material & {
-  defines?: Record<string, unknown>
-}
-
-/** Standard material with runtime `defines` and `defaultAttributeValues` (`metal.ts`, `shader.ts`). */
+/** Standard material with runtime `defines` and `defaultAttributeValues` (`metal.ts`, `shader.ts`, `shader-twill.ts`, `shader-wool.ts`). */
 export type GarmentMaterialWithDefines = MeshStandardMaterial & {
   defines?: Record<string, unknown>
   defaultAttributeValues?: Record<string, number[]>

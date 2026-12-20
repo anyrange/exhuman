@@ -24,7 +24,15 @@ import type {AccessoryDesign, CutFrame, LayerTree, PanelMesh, PatternLayout, San
 import type {IndexArray} from './geometry.ts'
 import type {BindFrame, BindReference} from './B22.ts'
 import type {TapePoint} from './B01.ts'
-import type {FabricPhysics, GarmentContact, GarmentDamage, GarmentFit, GarmentItem} from './state.ts'
+import type {
+  FabricPhysics,
+  FitRecord,
+  GarmentContact,
+  GarmentDamage,
+  GarmentFit,
+  GarmentItem,
+  SavedDrape,
+} from './state.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Contact trees (`cloth-contact.ts`)
@@ -241,12 +249,7 @@ export interface GarmentPacket {
 // Drapes (`drape.ts`)
 
 /** A saved cloth bake: the drape key, the joint rotations it was baked at and the base64 int16 offsets (0.01 mm). */
-export interface SavedDrape {
-  version: 1
-  key: string
-  rotations: number[]
-  offsets: string
-}
+export type {SavedDrape}
 
 // ---------------------------------------------------------------------------------------------
 // The wardrobe store (`wardrobe.ts`)
@@ -514,7 +517,7 @@ export interface SupportFootprint {
 // Automatic rest fits (`rest-fit.ts`)
 
 /** A drape record a rest fit chooses: a saved drape or a derived preview, with the backend that solved it. */
-export type FitRecord = SavedDrape & {backend?: string | null; optimizer?: string | null}
+export type {FitRecord}
 
 /** The rest-fit state of a layer the queue reads and drives. */
 export interface RestState {

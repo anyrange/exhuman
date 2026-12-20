@@ -82,7 +82,7 @@ export function createGarmentPrograms(stage: ProgramStage) {
       // skin needs ordered back/front passes. Link those on the same
       // compile-only materials before the first pointer move.
       const knit = materials.filter(
-        m => m.defines.CLOTH_KNIT && m.transparent && m.side === DoubleSide && m.forceSinglePass,
+        m => m.defines!.CLOTH_KNIT && m.transparent && m.side === DoubleSide && m.forceSinglePass,
       )
       if (knit.length) {
         mesh.material = knit
@@ -127,7 +127,10 @@ export function createGarmentPrograms(stage: ProgramStage) {
       for (const {type, regions, visible} of items) {
         if (!visible || (only && type !== only) || !supported.has(type)) continue
         const layers = receivesLayerLight(type, items)
-        const parts = Object.entries(regions).map(([id, r]) => [id, variant(r.material)])
+        const parts: [string, ReturnType<typeof variant>][] = Object.entries(regions).map(([id, r]) => [
+          id,
+          variant(r.material),
+        ])
         const key = JSON.stringify([type, layers, parts, linear, transmission, renderer.shadowMap.enabled])
         let entry = cache.get(key)
         if (entry) {
@@ -138,11 +141,8 @@ export function createGarmentPrograms(stage: ProgramStage) {
           cache.set(key, entry)
           fresh.push(entry)
           for (const [region, settings] of parts) {
-            const m = createGarmentMaterial(
-              settings as Parameters<typeof createGarmentMaterial>[0],
-              {type, region, precompile: true} as Parameters<typeof createGarmentMaterial>[1],
-            ) as unknown as ProgramMaterial
-            if (layers) m.defines.CLOTH_LAYER_CONTACT = 1
+            const m: ProgramMaterial = createGarmentMaterial(settings, {type, region, precompile: true})
+            if (layers) m.defines!.CLOTH_LAYER_CONTACT = 1
             entry.materials.push(m)
           }
         }

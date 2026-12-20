@@ -9,17 +9,8 @@ import {indentation as travel} from '../dynamics/loads.ts'
 export {createPressurePreview} from '../dynamics/loads.ts'
 import type {Vector3} from 'three'
 import type {BandLoad, ElasticEdge, GarmentLoad, LoadPatch} from '../types/B04.ts'
-import type {
-  BandInput,
-  ContactLayer,
-  DamageBakeRecord,
-  DamageRecordMark,
-  ElasticPoint,
-  TearRun,
-  WaistPattern,
-  WaistSample,
-} from '../types/B24.ts'
-import type {GarmentContact, GarmentItem, Look, Wardrobe} from '../types/state.ts'
+import type {BandInput, ContactLayer, ElasticPoint, TearRun, WaistPattern, WaistSample} from '../types/B24.ts'
+import type {DamageMark, GarmentContact, GarmentItem, Look, Wardrobe} from '../types/state.ts'
 import type {EpicFrame} from '../types/frame.ts'
 import type {WardrobeBody} from '../types/B05.ts'
 
@@ -50,7 +41,7 @@ export function hasContacts(
     if (item.visible === false) return false
     if (presses(item)) return true
     const layer = layerFor?.(item.id)
-    const runs = layer?.tearFields?.() ?? (item.damageBake as DamageBakeRecord | undefined)?.marks
+    const runs = layer?.tearFields?.() ?? item.damageBake?.marks
     return runs?.some(r => r.kind !== 'run' && wornOn(item, r.side)) || layer?.gripContacts?.()?.length
   })
 }
@@ -141,7 +132,7 @@ export function fittedBandKeys(wardrobe: Pick<Wardrobe, 'items'> | null | undefi
       out.push({type, side, width, ratio, stiffness, depth, bulge, recovery, height, tilt, offset})
     }
     if (item.damageBake && offset < 5) {
-      const marks = (item.damageBake as DamageBakeRecord).marks.filter(m => m.kind === 'opening' && withinCut(item, m))
+      const marks = item.damageBake.marks.filter(m => m.kind === 'opening' && withinCut(item, m))
       if (marks.length) out.push({type, side, offset, marks})
     }
   }
@@ -163,18 +154,14 @@ export function contactSignature(wardrobe: Pick<Wardrobe, 'items'> | null | unde
 const wornOn = (item: Pick<GarmentItem, 'side'>, side: string) =>
   (item.side !== 'left' && item.side !== 'right') || side === item.side[0]
 const support: LoadPatch['region'][] = ['legs', 'feet']
-function withinCut(item: GarmentItem, mark: DamageRecordMark) {
+function withinCut(item: GarmentItem, mark: DamageMark) {
   const fit = item.regions.band.fit as {highTop?: boolean; height?: number; tilt?: number},
     linked = fit.highTop && item.side === 'both'
   const edge = linked ? 0.87 : bandEdge(fit.height ?? 54) - (item.regions.band.contact?.width ?? 25) * 0.001
   return wornOn(item, mark.side) && bandCoordinate(...mark.point, linked ? 0 : fit.tilt) <= edge
 }
 function authoredRuns(item: GarmentItem): TearRun[] {
-  return (
-    (item.damageBake as DamageBakeRecord | undefined)?.marks
-      .filter(m => m.kind === 'opening' && withinCut(item, m))
-      .map(damageRun as unknown as (mark: DamageRecordMark) => TearRun) ?? []
-  )
+  return item.damageBake?.marks.filter(m => m.kind === 'opening' && withinCut(item, m)).map(damageRun) ?? []
 }
 
 // Before a layer exists (first worker tick, headless export) the fitted cut

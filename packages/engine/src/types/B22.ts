@@ -20,7 +20,7 @@ import type {GarmentUniforms} from './B20.ts'
 import type {GarmentItem, GarmentRegion} from './state.ts'
 import type {PoseBody} from './B04.ts'
 import type {RestShape} from './frame.ts'
-import type {FitRecord} from './B24.ts'
+import type {FitRecord, TriangleTree} from './B24.ts'
 import type {SparseSkin, TypedArray} from './geometry.ts'
 
 // ---------------------------------------------------------------------------------------------
@@ -149,18 +149,7 @@ export interface BodySections {
 }
 
 /** The nearest-triangle query of `clothing/cloth-contact.ts` `bodyColliders(...)[0].tree`. */
-export interface ColliderTree {
-  closest(x: number, y: number, z: number, max: number, filter: null): boolean
-  nx: number
-  ny: number
-  nz: number
-  dx: number
-  dy: number
-  dz: number
-  face: number
-  u: number
-  v: number
-}
+export type ColliderTree = TriangleTree
 
 /** A pin bound to a skin triangle with its offset in triangle axes. */
 export interface PatternAnchor {
@@ -646,7 +635,7 @@ export interface TailoredCut {
   uv: Float32Array
   indices: TypedArray
   groups: NamedGroup[]
-  regions: ArrayLike<unknown>
+  regions: string[]
   occlusion?: Float32Array
 }
 

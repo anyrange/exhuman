@@ -15,7 +15,7 @@ export function eyePreview(
   body: HeadedEngine,
   geometry: BufferGeometry,
   portrait: Portrait,
-  model: {head: PortraitHead},
+  model: EpicFrame & {head: PortraitHead},
   settings: unknown,
 ): {update(sample: EyeSample): Float32Array; restore(): void} {
   const {position, normal, pigment} = geometry.attributes as Record<string, BufferAttribute>
@@ -23,7 +23,7 @@ export function eyePreview(
     normals = normal.array as Float32Array
   const shading = normals.slice()
   const channels = eyeChannels(body.head.rawControls, model.head.raw)
-  const pose = facePlayer(body, model as unknown as EpicFrame, settings)
+  const pose = facePlayer(body, model, settings)
   function draw(frame: PortraitHead, pupil: number | undefined): void {
     portrait.moveEyes(frame, position.array, pupil)
     pigment.array.set(portrait.tint.subarray(0, 3 * HEAD))

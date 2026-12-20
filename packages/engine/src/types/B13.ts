@@ -415,7 +415,7 @@ export interface StrandOrderMessage {
   guideSamples?: number
   plan?: SpanPlan
   slots?: Uint32Array | null
-  contact?: Float32Array
+  contact?: Uint8Array
   words?: Uint32Array
 }
 

@@ -433,7 +433,7 @@ export function pose(
     new Vector3().fromArray(model.joints, body.jointNames.indexOf(key) * 3)
   const waist = waistHeight(ref)
   const mm = (joint(ref, 'neck_01').y - waist) / 329
-  const length = cuffSpan(item.regions.cuffs.fit as unknown as {length: number})
+  const length = cuffSpan(item.regions.cuffs.fit as {length: number})
   const arm = (side: string) => {
     const origin = joint(ref, 'hand_' + side)
     const hand = joint(frame, 'hand_' + side)

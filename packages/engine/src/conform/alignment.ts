@@ -1,5 +1,5 @@
 import {Matrix4, Quaternion, Vector3} from 'three'
-import type {Alignment, AlignmentOptions, FaceParts} from '../types/B05.ts'
+import type {Alignment, AlignmentOptions, FaceConformSlot, FaceParts} from '../types/B05.ts'
 
 // Jacobi diagonalization of a real symmetric 4x4 matrix. The eigenvector
 // with greatest eigenvalue is the best fit unit quaternion. This also
@@ -147,7 +147,7 @@ export function solveAlignment(
 
 export async function alignParts(
   input: Record<string, ArrayLike<number>>,
-  base: Record<string, ArrayLike<number>>,
+  base: Record<FaceConformSlot, ArrayLike<number>>,
   {translation = true, rotation = true, scale = true}: AlignmentOptions = {},
 ): Promise<{parts: FaceParts; transforms: Record<string, Alignment>}> {
   const names = Object.keys(input)
@@ -155,8 +155,8 @@ export async function alignParts(
   for (const name of names) {
     if (
       !['head', 'teeth', 'eyeLeft', 'eyeRight'].includes(name) ||
-      !base[name] ||
-      base[name].length !== input[name]?.length ||
+      !base[name as FaceConformSlot] ||
+      base[name as FaceConformSlot].length !== input[name]?.length ||
       input[name].length > 24049 * 3 ||
       input[name].length % 3 !== 0
     )
@@ -172,7 +172,7 @@ export async function alignParts(
   // One head fit carries all attached surfaces. Loose eyes and teeth each
   // receive their own registration against the current neutral pose.
   for (const part of input.head ? ['head'] : names) {
-    const fit = solveAlignment(input[part], base[part], input.head ? options : {})
+    const fit = solveAlignment(input[part], base[part as FaceConformSlot], input.head ? options : {})
     transforms[part] = fit
     const matrix = new Matrix4().fromArray(fit.matrix).scale(new Vector3().setScalar(fit.scale))
     for (const name of input.head ? names : [part]) {

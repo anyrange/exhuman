@@ -16,7 +16,6 @@ import type {
   HeadPart,
   GarmentPreviewMesh,
   PreviewClient,
-  PreviewDamageBake,
   PreviewFrame,
   PreviewInfo,
   PreviewItem,
@@ -58,12 +57,7 @@ function garmentGroup(items: PreviewItem[], descriptions: PreviewMeshLayout[]): 
     const mesh = new Mesh(g, materials)
     if (desc.tearIds && item.damageBake) {
       const active = new Set(desc.tearIds)
-      bindTears(
-        materials,
-        (item.damageBake as PreviewDamageBake).marks.filter(m => active.has(m.id)).map(damageRun),
-        undefined,
-        mesh,
-      )
+      bindTears(materials, item.damageBake.marks.filter(m => active.has(m.id)).map(damageRun), undefined, mesh)
     }
     // Older shawl previews carried just the two original dye regions.
     // Reapplying the region colour would draw a seam across a fold.

@@ -167,16 +167,16 @@ function packMaps(
 const kind = (u: Record<string, T.IUniform>) => shaderOptions[u.g_kind.value][0]
 const sheer = (u: Record<string, T.IUniform>) => ['hosiery', 'silk', 'lace'].includes(kind(u) as string)
 
-function texturePixels(tex: T.Texture<HTMLImageElement & {data?: Uint8ClampedArray | Uint8Array}> | null | undefined) {
+function texturePixels(tex: T.Texture | null | undefined) {
   if (!tex) return null
-  const {width, height} = tex.image
-  let {data} = tex.image
+  const {width, height} = tex.image as HTMLImageElement & {data?: Uint8ClampedArray | Uint8Array}
+  let {data} = tex.image as HTMLImageElement & {data?: Uint8ClampedArray | Uint8Array}
   if (!data) {
     const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height
     const c = canvas.getContext('2d')!
-    c.drawImage(tex.image, 0, 0)
+    c.drawImage(tex.image as HTMLImageElement, 0, 0)
     data = c.getImageData(0, 0, width, height).data
   }
   return {
@@ -316,7 +316,7 @@ export function garmentMaterials() {
         src as Parameters<typeof bakeKnit>[0],
         g,
         {...options, name} as never,
-        texturePixels as unknown as Parameters<typeof bakeKnit>[3],
+        texturePixels,
         maps as Parameters<typeof bakeKnit>[4],
       )
       for (const m of materials) fitted.add(m)

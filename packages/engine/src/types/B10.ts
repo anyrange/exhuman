@@ -23,7 +23,6 @@ import type {
   BedSupport,
   DetailSides,
   DetailValues,
-  DigitControlValues,
   DigitPlateFrame,
   DigitValues,
   NailedBody,

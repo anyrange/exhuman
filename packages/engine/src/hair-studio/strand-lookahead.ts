@@ -4,8 +4,8 @@ import type {StrandOrderRequest, StrandOrderResponse} from '../types/workers.ts'
 
 // These views belong to the decoder's full outfit buffer. Transfer only
 // the two channels needed for sorting and recycle them with the result.
-function copyChannel(source: Float32Array, spare: Float32Array | undefined): Float32Array {
-  if (spare?.length !== source.length) return source.slice()
+function copyChannel<T extends Float32Array | Uint8Array>(source: T, spare: T | undefined): T {
+  if (spare?.length !== source.length) return source.slice() as T
   spare.set(source)
   return spare
 }
@@ -38,14 +38,14 @@ export function strandLookahead({ids, inner, times}: OrderFibers, guideSamples: 
   function request(
     target: SpanPlan,
     axis: XYZ,
-    sample: {motion: Float32Array; contact?: Float32Array | null},
+    sample: {motion?: Float32Array; contact?: Uint8Array | null},
     directory?: Uint32Array | null,
   ): XYZ | undefined {
     if (busy || failed) return
     try {
       const data: StrandOrderRequest = {
         axis: {x: axis.x, y: axis.y, z: axis.z},
-        motion: copyChannel(sample.motion, result?.motion),
+        motion: copyChannel(sample.motion!, result?.motion),
       }
       const transfer = [data.motion.buffer]
       if (!worker) {

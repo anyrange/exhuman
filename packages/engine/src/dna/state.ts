@@ -138,7 +138,7 @@ function projectState(b: EpicEngine, s: any): EditorState | null {
   if (embedded) state.blend.raw = s.blend.raw
   return state
 }
-export async function hash(data: Uint8Array): Promise<string | null> {
+export async function hash(data: ArrayBufferView | ArrayBuffer): Promise<string | null> {
   if (!globalThis.crypto?.subtle) return null
   return Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', data as BufferSource)), v =>
     v.toString(16).padStart(2, '0'),

@@ -6,7 +6,8 @@
 // Payloads built by another batch's module are bridges (see engine.ts).
 import type {RawCoefficients} from './frame.ts'
 import type {EpicTables} from './engine.ts'
-import type {GeometryGroup, IndexArray, TypedArray} from './geometry.ts'
+import type {GeometryGroup, IndexArray} from './geometry.ts'
+import type {LockInput} from './B15.ts'
 
 /** Every worker reports failure as a message; some add the stack. */
 export interface WorkerError {
@@ -114,7 +115,7 @@ export type PreviewWorkerResponse =
       length?: number
       layouts: unknown
       hairKey: string | undefined
-      contactSlots?: TypedArray
+      contactSlots?: Uint32Array
       gameClip?: unknown
       coverage?: unknown
     }
@@ -214,7 +215,7 @@ export interface StrandOrderRequest {
   guideSamples?: unknown
   plan?: unknown
   slots?: unknown
-  contact?: Float32Array
+  contact?: Uint8Array
   /** The previous result's words, handed back for reuse. */
   words?: Uint32Array
 }
@@ -223,7 +224,7 @@ export interface StrandOrderResponse {
   size: number
   words: Uint32Array
   motion: Float32Array
-  contact: Float32Array | undefined
+  contact: Uint8Array | undefined
 }
 
 // --- hair-studio/strand-preview-worker.ts  ←→  hair-studio/strand-preview.ts -----------------
@@ -252,7 +253,7 @@ export interface StrandPreviewResponse {
 
 export interface LockWorkerRequest {
   key: string
-  input: {ids: ArrayLike<number>} & Record<string, unknown>
+  input: LockInput
   rebuild: boolean
 }
 

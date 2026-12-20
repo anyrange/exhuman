@@ -392,7 +392,10 @@ export interface FacePatchTemplate {
 }
 
 /** A bound region with the head's adjacency and the projection cache (`head/identity.ts`). */
-export interface FaceRegion extends BoundFacePatch {
+export interface FaceRegion extends Omit<BoundFacePatch, 'ids' | 'pca' | 'origin'> {
+  ids: Uint32Array | Uint16Array
+  pca: Float32Array | Int16Array
+  origin: Float32Array | number[]
   /** Regions sharing a point with this one. */
   neighbours: number[]
   mirror?: string
@@ -426,6 +429,8 @@ export interface FaceBlendSource {
 
 /** The template parts a mesh can fill. */
 export type ConformSlot = 'combined' | 'body' | 'head' | 'teeth' | 'eyeLeft' | 'eyeRight'
+/** The four facial neutral meshes (`HeadNeutral` fields read by conform and template export). */
+export type FaceConformSlot = 'head' | 'teeth' | 'eyeLeft' | 'eyeRight'
 
 /** A joint of an imported GLB rig (`conform/geometry.js` `readGLB`), metres. */
 export interface MeshJoint {

@@ -8,7 +8,6 @@ import type {
   HeadPatch,
   Landmark,
   MarkerSet,
-  RegionBounds,
   RegionLimits,
 } from '../types/B06.ts'
 const regionNames: Record<string, string> = {

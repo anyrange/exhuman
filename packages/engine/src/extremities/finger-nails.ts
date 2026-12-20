@@ -11,7 +11,6 @@ import {enamelLight} from './enamel-light.ts'
 import {clamp} from '../math/mesh.ts'
 import type {
   CreatorNailSkin,
-  DetailValues,
   DigitControlValues,
   DigitValues,
   FingerNailOptions,
@@ -44,7 +43,7 @@ function paint({geo, channels, thick, enamel, map, film}: FingerPlateEntry, c: D
   const gloss = c.fingerPlateGloss * 0.01,
     sheer = c.fingerPlateSheer * 0.01
   const skin = new T.Color(look.skin ?? '#e7bbaa'),
-    detail = look.handDetail?.[map.side] as DetailValues | undefined
+    detail = look.handDetail?.[map.side]
   const warmth = (detail?.cuticleWarmth ?? 0) * 0.01 + 0.004 * (detail?.tipWarmth ?? 0)
   const rim = handTone(skin.clone().multiply(new T.Color(1.02, 0.92, 0.88)), detail, warmth)
   const nail = handTone(skin.clone().lerp(new T.Color('#f5c8c2'), 0.24), detail, 0)
@@ -179,7 +178,7 @@ export function createFingerNails({
         skin.FingernailMetallic,
       ],
       sides.map(s => {
-        const d = look.handDetail?.[s] as DetailValues | undefined
+        const d = look.handDetail?.[s]
         return d && [d.saturation, d.lightness, d.cool, d.cuticleWarmth, d.tipWarmth]
       }),
       sides.map(s => Object.entries(bySide[s]).filter(([k]) => layer.test(k))),

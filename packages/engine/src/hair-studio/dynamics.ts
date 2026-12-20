@@ -20,7 +20,7 @@ export function simulate(
   settings: DynamicsSettings,
   colliders: Collider[] = [],
   scalp?: ScalpField | null,
-  contact?: ContactField | null,
+  contact?: Pick<ContactField, 'project'> | null,
 ): StrandSolver {
   const {out: rest, holds} = styled
   const p = rest.slice(),
@@ -168,7 +168,7 @@ export function bakeMotion(
   colliders: Collider[],
   frames = 90,
   scalp?: ScalpField | null,
-  contact?: ContactField | null,
+  contact?: Pick<ContactField, 'project'> | null,
 ): Float32Array {
   const solver = simulate(styled, s, colliders, scalp, contact),
     out = new Float32Array(frames * styled.out.length)

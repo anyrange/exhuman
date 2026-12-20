@@ -39,9 +39,7 @@ export function setRefinement(
   if (!(ids.size ?? ids.length)) return
   const edits = groom.edits,
     index = edits.findIndex(e => e.op === 'Refine')
-  const rows = new Map<number, RefinementRow>(
-    (edits[index] as unknown as RefineEdit | undefined)?.locks.map(row => [row[0], row]),
-  )
+  const rows = new Map<number, RefinementRow>((edits[index] as RefineEdit | undefined)?.locks.map(row => [row[0], row]))
   for (const id of ids) {
     const prev = rows.get(id)
     const next = values.map((v, i) => v ?? prev?.[i + 1] ?? 0)

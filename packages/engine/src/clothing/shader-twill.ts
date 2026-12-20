@@ -1,6 +1,6 @@
 import {DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping} from 'three'
 import type {IUniform} from 'three'
-import type {DefinedMaterial} from '../types/B20.ts'
+import type {GarmentMaterialWithDefines} from '../types/B20.ts'
 
 // Seamless 2/2 twill. Each pick shifts the crossing by one end. Store slopes,
 // yarn brightness and mottled dye separately so filtering preserves the
@@ -73,7 +73,7 @@ function twillTile(): DataTexture {
 let tile: DataTexture | null | undefined,
   users = 0
 export function bindTwill(
-  material: DefinedMaterial,
+  material: GarmentMaterialWithDefines,
   uniform: IUniform<DataTexture | null>,
   enabled: boolean,
   couture = false,

@@ -145,7 +145,7 @@ function decodeStrands(buf: ArrayBuffer): StrandOnlyAsset {
   const fields = strandFields(flag)
   if (samples !== N || n !== guides || m !== followers || flag > 1 || buf.byteLength !== strandSize(fields))
     throw Error('Invalid strand-only hair file.')
-  const obj = {strandOnly: true} as unknown as Record<string, unknown>
+  const obj: Record<string, unknown> = {strandOnly: true}
   let pos = 20
   for (const [name, type, count] of fields) {
     obj[name] = new type(buf, pos, count)
@@ -169,8 +169,8 @@ export function validateGroomAsset(g: StudioGroom, asset: HairAsset | null | und
       g.guideWidths?.some((v, i) => i >= count && v !== 100) ||
       g.edits?.some(
         e =>
-          (e.op === 'Shape' && (e as unknown as ShapeEdit).hits.some(missing)) ||
-          (e.op === 'Refine' && (e as unknown as RefineEdit).locks.some(missing)),
+          (e.op === 'Shape' && (e as ShapeEdit).hits.some(missing)) ||
+          (e.op === 'Refine' && (e as RefineEdit).locks.some(missing)),
       )
     )
       throw Error('The hairstyle references a missing hair guide.')

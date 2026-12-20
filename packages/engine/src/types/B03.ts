@@ -5,7 +5,7 @@ import type {SparseSkin} from './geometry.ts'
 import type {EpicEvaluateOptions, ResidualFree} from './B01.ts'
 import type {BodyTargets, EpicEngine, HeadRuntime, PoseId} from './engine.ts'
 import type {EpicFrame, HeadFrame} from './frame.ts'
-import type {CreatorRoot, EditorState, HeadSettings, RigSettings} from './state.ts'
+import type {EditorState, HeadSettings, RigSettings} from './state.ts'
 import type {ClipPose, PlayableClip} from './B12.ts'
 import type {FittedLayer} from './B21.ts'
 
@@ -323,10 +323,10 @@ export interface EyeAccessoryFit {
 // dna/index.ts
 
 /**
- * The root the DNA importers and exporters take. `epic/identity-files.ts` (B01) passes its
- * `CreatorRoot` view of the same epic root; `requireBody` and the face `model` check `engine`.
+ * The root the DNA importers and exporters take: the epic root (`epic/identity-files.ts` passes
+ * the same root the state codec takes, `CreatorRoot`). `requireBody` and the face `model` check `engine`.
  */
-export type DNARoot = EpicEngine | (CreatorRoot & {engine?: undefined})
+export type DNARoot = EpicEngine
 
 // ---------------------------------------------------------------------------------------------
 // dna/identity.ts
