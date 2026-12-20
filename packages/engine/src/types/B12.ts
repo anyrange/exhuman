@@ -24,6 +24,7 @@ import type {
   GarmentDamage,
   GarmentItem,
   GarmentMaterial,
+  GarmentRegion,
   Groom,
 } from './state.ts'
 import type {HeadArchive, HeadPreviewState} from './B06.ts'
@@ -679,7 +680,7 @@ export type ImportedNode = Object3D & {
 }
 
 /** A garment as `motionOutfit` reads it for the body key: any field may be dropped or loosened. */
-export interface MotionItemCut {
+export type MotionItemCut = Omit<PreviewItem, 'name' | 'region' | 'regions' | 'drape' | 'authoredDrape'> & {
   name?: unknown
   region?: unknown
   regions: Record<string, MotionRegion>
@@ -689,12 +690,11 @@ export interface MotionItemCut {
 }
 
 /** A region as the body key keeps it (`motionOutfit`). */
-export interface MotionRegion {
+export type MotionRegion = Omit<GarmentRegion, 'name' | 'material' | 'damage'> & {
   name?: unknown
   material?: GarmentMaterial
   damage?: Partial<GarmentDamage>
   opacity?: number
-  [key: string]: unknown
 }
 
 /** An automatic pullover fit (`clothing.previewSnapshot()`): the settled drape and the pose it was settled in. */

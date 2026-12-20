@@ -7,6 +7,7 @@
 import type {RawCoefficients} from './frame.ts'
 import type {EpicTables} from './engine.ts'
 import type {GeometryGroup, IndexArray} from './geometry.ts'
+import type {LockInput} from './B15.ts'
 
 /** Every worker reports failure as a message; some add the stack. */
 export interface WorkerError {
@@ -252,7 +253,7 @@ export interface StrandPreviewResponse {
 
 export interface LockWorkerRequest {
   key: string
-  input: {ids: ArrayLike<number>} & Record<string, unknown>
+  input: LockInput
   rebuild: boolean
 }
 

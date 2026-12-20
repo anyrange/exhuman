@@ -421,7 +421,7 @@ export function buildShell(
     occlusion: 1,
     uv: 2,
   })) {
-    const arr = ((attrs as unknown as Record<string, Float32Array>)[name] = new Float32Array(total * size))
+    const arr = (attrs[name as keyof FittedShellAttrs] = new Float32Array(total * size))
     geometry.setAttribute(
       name,
       new BufferAttribute(arr, size).setUsage(name === 'uv' ? StaticDrawUsage : DynamicDrawUsage),

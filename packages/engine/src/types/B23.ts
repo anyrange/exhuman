@@ -403,7 +403,7 @@ export interface ProgramStage {
 }
 
 /** A compile-only garment material: its defines and, on glass, the transmission. */
-export type ProgramMaterial = Material & {defines: Record<string, unknown>; transmission?: number}
+export type ProgramMaterial = Material & {defines?: Record<string, unknown>; transmission?: number}
 
 /** A scene node that may carry a transmissive material. */
 export type TransmissiveNode = Object3D & {material?: {transmission?: number}}

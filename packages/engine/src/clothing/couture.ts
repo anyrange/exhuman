@@ -22,7 +22,6 @@ import type {
   CoutureRef,
   CoutureSheet,
   PoseCache,
-  SurfaceClearance,
 } from '../types/B22.ts'
 
 const vector = (p: ArrayLike<number>, i: number) => new Vector3().fromArray(p, i * 3)
@@ -77,7 +76,7 @@ export function createCouture(body: CoutureBody, item: GarmentItem, identity: ()
     anchors: Record<string, CoutureAnchor>,
     drag: CoutureDrag | null | undefined,
     cloth: CoutureCloth | undefined,
-    clearance: SurfaceClearance
+    clearance: ReturnType<typeof surfaceClearance>
   const pins = new Map<number, Float32Array>(),
     sheets: ClothSheetSolve[] = []
   let targets: PoseCache
@@ -105,7 +104,7 @@ export function createCouture(body: CoutureBody, item: GarmentItem, identity: ()
       }
     }
     cut = cutCouture(body, ref, item)
-    clearance = surfaceClearance(cut.bindings.length) as unknown as SurfaceClearance
+    clearance = surfaceClearance(cut.bindings.length)
     if (item.type === 'suntunic') {
       const indices: number[] = []
       for (const g of cut.groups)
