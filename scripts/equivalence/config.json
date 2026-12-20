@@ -50,6 +50,8 @@
         "packages/engine/src/content/starter.ts": "7a414e592ae6c1a022c5ccfc8f79b674f44b0a50",
         "packages/engine/src/hair-studio/curves.ts": "cbfafb8a6dcacd6feff3f2de6b07e6e78cbc0c1f",
         "packages/engine/src/hair-studio/index.ts": "3e35437c5f76a132e8dba7f5eb7b87572c8cdf7b",
+        "packages/engine/src/host/EngineClock.ts": "a6c62abb8a085152ee82977f3a1c8760885a054f",
+        "packages/engine/src/host/IdGenerator.ts": "dbb189d5e65e055abf75a728117c4ab9e9df0b08",
         "packages/engine/src/portrait/accents.ts": "5641f7d8e2daeb00b0862fbea41ae8bae03557ab",
         "packages/engine/src/portrait/eye-atlas.ts": "23c8283fd2b0fbf11893f4edc0e908be5c67d274",
         "packages/engine/src/portrait/follicles.ts": "1eb65fa264817e74baf8651fbbfd11001a26860f",

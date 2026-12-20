@@ -24,10 +24,43 @@ const ENGINE_FMT_IGNORE = [
   'packages/engine/src/hair-studio/alembicExport.ts',
   'packages/engine/src/hair-studio/types.ts',
 ]
-// The engine stays out of lint through phase 1 (ENGINE-PORT-PLAN §4.4): the typing batches may
-// change types only, and fixing lint findings would change code. Phase 2 (its first milestone,
-// P2-M1) narrows this to what stays upstream and fixes the findings in reviewed commits.
-const ENGINE_LINT_IGNORE = ['packages/engine/**']
+// Lint the new host from day one. Keep upstream code on the phase-1 baseline.
+const ENGINE_LINT_IGNORE = [
+  'packages/engine/*.*',
+  'packages/engine/{public,test}/**',
+  'packages/engine/src/*.*',
+  ...[
+    'app',
+    'assembly',
+    'automation',
+    'body',
+    'clothing',
+    'conform',
+    'content',
+    'dna',
+    'dynamics',
+    'epic',
+    'extremities',
+    'hair-studio',
+    'head',
+    'lips',
+    'math',
+    'motion',
+    'platform',
+    'portrait',
+    'posing',
+    'precision',
+    'presets',
+    'rig',
+    'skin',
+    'skirt',
+    'state',
+    'studio',
+    'survey',
+    'types',
+    'wardrobe',
+  ].map(dir => 'packages/engine/src/' + dir + '/**'),
+]
 const GENERATED = [
   '**/dist/**',
   '**/node_modules/**',
@@ -102,7 +135,7 @@ export default defineConfig({
     overrides: [
       {
         // The contracts and the new UI are written to stricter rules than the code they replace.
-        files: ['packages/contracts/**', 'apps/web/**', 'apps/server/src/rpc/**'],
+        files: ['packages/contracts/**', 'apps/web/**', 'apps/server/src/rpc/**', 'packages/engine/src/host/**'],
         plugins: ['eslint', 'oxc', 'react', 'typescript', 'unicorn'],
         rules: {
           'oxc/no-accumulating-spread': 'error',
