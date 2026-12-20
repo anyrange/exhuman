@@ -6,7 +6,7 @@ import type {EpicArchive} from './engine.ts'
 import type {HeadFrame} from './frame.ts'
 import type {EncodedFace, FaceStateRecord, HeadSettings} from './state.ts'
 import type {Affine3x4, FaceSnapshot} from './B03.ts'
-import type {FaceBlendSource, FaceDetailPatch, FaceRegionState} from './B05.ts'
+import type {FaceBlendSource, FaceRegionState} from './B05.ts'
 
 // ---------------------------------------------------------------------------------------------
 // head/archive.ts: the face archive

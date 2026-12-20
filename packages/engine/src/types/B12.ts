@@ -15,14 +15,7 @@ import type {
 } from 'three'
 import type {IndexArray, TypedArray} from './geometry.ts'
 import type {EngineRoot, EpicArchive, EpicTables} from './engine.ts'
-import type {
-  DynamicsFrameState,
-  EpicFrame,
-  HeadFrame,
-  MotionPreviewOverlay,
-  RefinementPatch,
-  RestShape,
-} from './frame.ts'
+import type {DynamicsFrameState, EpicFrame, HeadFrame, MotionPreviewOverlay, RestShape} from './frame.ts'
 import type {
   DynamicsProfile,
   EditorState,

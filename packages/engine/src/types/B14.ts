@@ -22,7 +22,7 @@ import type {
   Vector4,
 } from 'three'
 import type {EpicArchive, EngineRoot} from './engine.ts'
-import type {EpicFrame, HeadFrame, MotionPreviewOverlay} from './frame.ts'
+import type {EpicFrame, MotionPreviewOverlay} from './frame.ts'
 import type {IndexArray, TypedArray, Vec3Buffer} from './geometry.ts'
 import type {EditorState, Groom, Look} from './state.ts'
 import type {Binder, Deform, ScalpRadius} from './B08.ts'

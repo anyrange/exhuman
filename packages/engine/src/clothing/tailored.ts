@@ -17,13 +17,12 @@ import {jacketSleeves} from './jacket-sleeves.ts'
 import {jacketCollar} from './jacket-collar.ts'
 import {jacketBows} from './jacket-bows.ts'
 import {createGarmentMaterial, updateGarmentMaterial} from './shader.ts'
-import type {MeshStandardMaterial, Object3D} from 'three'
+import type {Object3D} from 'three'
 import type {GarmentItem} from '../types/state.ts'
 import type {
   ColliderTree,
   DrapeRecord,
   LatticeFollow,
-  PreparedFit,
   PreviewShell,
   PreviewSurfaceInput,
   StretchReply,
