@@ -95,12 +95,7 @@ export function bindRuntime(ctx: RuntimeHost): void {
       const meta = s.attachments[kind]
       if (!meta) continue
       const identity = await asset(kind + '/' + meta.id, async () =>
-        readIdentity(
-          engine.root as unknown as CreatorRoot,
-          kind,
-          (await getAsset(meta.id)) as Uint8Array<ArrayBuffer>,
-          meta,
-        ),
+        readIdentity(engine.root as CreatorRoot, kind, (await getAsset(meta.id)) as Uint8Array<ArrayBuffer>, meta),
       )
       if (kind === 'body') return identity
     }
@@ -115,7 +110,7 @@ export function bindRuntime(ctx: RuntimeHost): void {
         if (!engine.athletic) throw Error('This blend requires the local Athletic body data.')
         const name = 'Athletic'
         const file = await readIdentity(
-          engine.root as unknown as CreatorRoot,
+          engine.root as CreatorRoot,
           'body',
           engine.athletic as Uint8Array<ArrayBuffer>,
           {
@@ -400,7 +395,7 @@ export function bindRuntime(ctx: RuntimeHost): void {
     const source = project('neutral'),
       previous = ctx.s.engine === 'epic' ? ctx.snapshot() : project('neutral')
     const face = kind === 'face'
-    const result = await asset(kind + '/' + id, () => readIdentity(b as unknown as CreatorRoot, kind, bytes, meta))
+    const result = await asset(kind + '/' + id, () => readIdentity(b, kind, bytes, meta))
     if (face) {
       source.head = {...result.head, teeth: previous.head.teeth, lashes: previous.head.lashes}
     } else {
@@ -422,7 +417,7 @@ export function bindRuntime(ctx: RuntimeHost): void {
   ctx.importDNA = async (file, bytes, metadata) => {
     const {root: b, library} = (await engineFor('epic')) as EpicRuntime
     const type = await dnaKind(bytes)
-    const result = await asset(type + '/' + metadata.id, () => readIdentity(b as unknown as CreatorRoot, type, bytes))
+    const result = await asset(type + '/' + metadata.id, () => readIdentity(b, type, bytes))
     if (type === 'face') {
       const state = ctx.s.engine === 'epic' ? ctx.snapshot() : project('neutral')
       state.head = {...faceSettings(), ...result.head}

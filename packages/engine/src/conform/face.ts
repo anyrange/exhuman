@@ -4,7 +4,7 @@ import {readIdentity} from '../epic/identity-files.ts'
 import {hash} from '../dna/state.ts'
 import type {EpicEngine} from '../types/engine.ts'
 import type {EpicFrame} from '../types/frame.ts'
-import type {CreatorRoot, EditorState} from '../types/state.ts'
+import type {EditorState} from '../types/state.ts'
 import type {AlignmentOptions, FaceConform, FaceParts, FaceSolve, FaceWorkerReply} from '../types/B05.ts'
 
 function solve(parts: FaceParts): Promise<FaceSolve> {
@@ -80,7 +80,7 @@ export async function bakeFace(b: EpicEngine, fit: Pick<FaceConform, 'snapshot' 
   const bytes = await writeDNA(b, 'face', null as unknown as EpicFrame, {name, head: {preset: key}} as EditorState, {
     includeMetadata: false,
   })
-  const result = await readIdentity(b as unknown as CreatorRoot, 'face', bytes)
+  const result = await readIdentity(b, 'face', bytes)
   const head = {...result.head}
   if (fit.templateFit) head.templateFit = fit.templateFit
   return {head, bytes, name}

@@ -18,6 +18,7 @@
 // stripping (scripts/equivalence checks that).
 
 import type {Quaternion} from 'three'
+import type {EpicEngine} from './engine.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Primitives
@@ -958,13 +959,6 @@ export interface EncodedFace extends Omit<FaceStateRecord, 'normals' | 'lods'> {
 // before the engine types exist; types/engine.ts and types/frame.ts own the full shapes and
 // phase 1c replaces these with them.
 
-/** A body control as the archive codec sees it (`root.contours[id]`). */
-export interface BodyContour {
-  name: string
-  /** 'Semantic' controls have no unit; the others are lengths. */
-  type: string
-}
-
 /** The face database of the head (`root.head` internals): patch regions and their mean. */
 export interface FaceDatabase {
   /** Neutral face points (cm), 3 × 30705. */
@@ -987,28 +981,12 @@ export interface FacePatchState {
   details: Array<{patch: {unit: number; offsets: ArrayLike<number>}; amount: number}>
 }
 
-/** The character model root (`loadEpic`), only the members the state codec calls. */
-export interface CreatorRoot {
-  native: {
-    /** GUI controls (the first 444) → raw controls. */
-    archiveRaw(gui: Float32Array): Float32Array
-    /** Raw controls → GUI controls. */
-    archiveGui(raw: ArrayLike<number>): ArrayLike<number>
-    /** Body normals of one LOD for positions in cm. */
-    archiveNormals(lod: number, positions: Float32Array, faces: Uint16Array | null): Float32Array
-  }
-  /** Bind rotations, one xyzw quaternion per joint. */
-  jointRotation: ArrayLike<number>
-  /** Joints derived from others: [joint, [[source joint, weight], …]]. */
-  dependent: Array<[number, Array<[number, number]>]>
-  /** Body controls by id. */
-  contours: Record<string, BodyContour>
-  head: {
-    openFaceState(id: string, state: FaceStateRecord): Promise<unknown>
-    archiveFace(head: HeadSettings): Promise<EncodedFace>
-    neutral(head: HeadSettings): {modelVertices: ArrayLike<number>}
-  }
-}
+/**
+ * The character model root the state codec reads and writes (`loadEpic`): the epic engine. The
+ * codec calls `native` (archive GUI ↔ raw controls, body normals) and `head` (face archive), which
+ * `loadEpic` and `enableHead` load before any Creator file is read or written.
+ */
+export type CreatorRoot = EpicEngine
 
 /** A fitted body in the bind pose (the solver's BodyFrame, rest members only). Metres. */
 export interface FittedBody {

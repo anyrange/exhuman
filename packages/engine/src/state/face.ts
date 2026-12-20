@@ -101,7 +101,7 @@ export async function importCreatorFace(
     hash = await fingerprint(bytes)
   if (metadata.id && metadata.id !== hash) throw Error('Face file digest mismatch.')
   const id = 'dna:' + hash
-  await b.head.openFaceState(id, s)
+  await b.head!.openFaceState(id, s)
   const head = faceSettings(id)
   head.symmetry = s.symmetry
   head.detailScale = s.factor
@@ -115,14 +115,14 @@ export async function exportCreatorFace(
   positions: ArrayLike<number>,
   source: Uint8Array | ArrayBuffer | null,
 ): Promise<Uint8Array> {
-  const data = await b.head.archiveFace(h)
+  const data = await b.head!.archiveFace(h)
   const original = source || (await originalBytes(h.preset, 'face'))
   const wrapper = await bodyNormals(b, positions)
   if (original) {
     const base = readFaceState(original)
     const preset = faceSettings(h.preset)
     preset.detailScale = base.factor
-    const initial = b.head.neutral(preset).modelVertices
+    const initial = b.head!.neutral(preset).modelVertices
     if (
       equal(data.evaluated, initial) &&
       data.factor === base.factor &&

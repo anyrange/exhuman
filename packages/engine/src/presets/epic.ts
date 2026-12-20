@@ -28,7 +28,7 @@ import type {
 } from '../types/engine.ts'
 import type {EpicFrame, HeadFrame, RawCoefficients, RestShape} from '../types/frame.ts'
 import type {NumericArray, SparseSkin} from '../types/geometry.ts'
-import type {CreatorRoot, HeadSettings} from '../types/state.ts'
+import type {HeadSettings} from '../types/state.ts'
 import type {
   ActiveDonor,
   BlendIdentity,
@@ -106,11 +106,7 @@ function unpackSnapshot(bytes: Uint8Array) {
 // Measurement targets use centimetres at the UI
 // boundary. The inverse fit runs before the stored uniform scale is applied.
 // Anatomical semantic axes have no units and never receive that factor.
-function savedTargets(
-  // any: state/body.ts passes the epic root as its CreatorRoot view (types/state.ts), which has no contour array
-  body: any,
-  entry: {targets?: Record<string, number> | null; scale?: number},
-): BodyTargets {
+function savedTargets(body: EpicEngine, entry: {targets?: Record<string, number> | null; scale?: number}): BodyTargets {
   const active: BodyTargets = {}
   for (const [key, target] of Object.entries(entry.targets ?? {})) {
     const i = body.contours.findIndex(
@@ -137,7 +133,7 @@ export async function loadEpicPresetFile(
   ])
   let file, raw: Float32Array
   if (kind === 'fixed') {
-    file = await readIdentity(body as unknown as CreatorRoot, 'body', bytes)
+    file = await readIdentity(body, 'body', bytes)
     check(file.info.fixed === name, 'Incorrect compatibility body.')
     raw = Float32Array.from(body.fitter.fitter.toRaw(file.prior))
   } else {
@@ -304,11 +300,7 @@ function coreJoints(body: EpicArchive, raw: NumericArray): Float32Array {
 // Fixed DNA and user-edited frames have no serialized PCA residual fields.
 // Invert the surface and joint evaluators in the model's centimetre space.
 // Static snapshots use their original offsets directly, avoiding inversion.
-function residuals(
-  // any: state/body.ts passes the epic root as its CreatorRoot view (types/state.ts), which has no archive arrays
-  body: any,
-  file: BlendIdentity,
-): BodyResiduals {
+function residuals(body: EpicEngine, file: BlendIdentity): BodyResiduals {
   let state = blendStates.get(file)
   if (state) return state
   check(
@@ -318,7 +310,7 @@ function residuals(
   const scale = file.scale ?? 1
   const p = deform(body, file.raw),
     j = coreJoints(body, file.raw)
-  const heel = body.contours[0].vertex[0] * 3 + 1
+  const heel = body.contours[0].vertex![0] * 3 + 1
   const floor = file.floor ?? Math.abs(file.restPositions[heel]) < 0.00001
   const lift = floor ? p[heel] : 0
   const cm = 100 / scale
@@ -331,12 +323,7 @@ function residuals(
   blendStates.set(file, state)
   return state
 }
-function withoutResidual(
-  // any: state/body.ts passes the epic root as its CreatorRoot view (types/state.ts), which has no archive arrays
-  body: any,
-  raw: NumericArray,
-  offset: BodyResiduals,
-): ResidualFree {
+function withoutResidual(body: EpicEngine, raw: NumericArray, offset: BodyResiduals): ResidualFree {
   const {positions, restJoints} = reconstruct(body, raw, {
     ...offset,
     v: new Float32Array(offset.v.length),
@@ -345,8 +332,7 @@ function withoutResidual(
   return {restPositions: Float32Array.from(positions, v => v * 0.01), restJoints}
 }
 function reconstruct(
-  // any: state/body.ts passes the epic root as its CreatorRoot view (types/state.ts), which has no archive arrays
-  body: any,
+  body: EpicEngine,
   raw: NumericArray,
   offset: BodyResiduals,
   positions: Float32Array = deform(body, raw),
@@ -367,7 +353,7 @@ function reconstruct(
   for (const [v, j] of body.surface)
     for (let k = 0; k < 3; k++) joints[3 * j + k] = positions[3 * v + k] + strength * offset.j[3 * j + k]
   const {scale} = offset
-  const y = offset.floor ? Math.fround(positions[body.contours[0].vertex[0] * 3 + 1] * scale) : 0
+  const y = offset.floor ? Math.fround(positions[body.contours[0].vertex![0] * 3 + 1] * scale) : 0
   for (let i = 0; i < positions.length; i++) positions[i] = Math.fround(positions[i] * scale) - (i % 3 === 1 ? y : 0)
   for (let i = 3; i < joints.length; i++) joints[i] = (Math.fround(joints[i] * scale) - (i % 3 === 1 ? y : 0)) * 0.01
   joints.fill(0, 0, 3)
@@ -376,12 +362,7 @@ function reconstruct(
 function copySkin(skin: SparseSkin): SparseSkin {
   return {offsets: skin.offsets.slice(), weights: skin.weights.slice(), jointIds: skin.jointIds.slice()}
 }
-function capture(
-  // any: state/body.ts passes the epic root as its CreatorRoot view (types/state.ts), which has no solver
-  body: any,
-  description: CaptureDescription,
-  data: CaptureData,
-): CapturedIdentity {
+function capture(body: EpicEngine, description: CaptureDescription, data: CaptureData): CapturedIdentity {
   const {id, name, kind, faceId, scale, floor, head} = description
   const {raw, positions, restJoints, restRotations} = data
   const sourceRaw = Array.from(raw),

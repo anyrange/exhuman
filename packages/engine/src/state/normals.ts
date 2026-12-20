@@ -37,7 +37,7 @@ export async function bodyNormals(
   const normals = new Float32Array(3 * lodCounts.reduce((sum, v) => sum + v, 0))
   let k = 0
   for (let lod = 0; lod < 4; lod++) {
-    const layer = b.native.archiveNormals(lod, lod ? transfer(a, lod, cm) : cm, faces[lod])
+    const layer = b.native!.archiveNormals(lod, lod ? transfer(a, lod, cm) : cm, faces[lod])
     normals.set(layer, k)
     k += layer.length
   }

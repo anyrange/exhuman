@@ -3,7 +3,6 @@ import {writeDNA} from '../epic/package-writer.ts'
 import {readIdentity} from '../epic/identity-files.ts'
 import {project, faceSettings} from '../app/models.ts'
 import type {EpicEngine} from '../types/engine.ts'
-import type {CreatorRoot} from '../types/state.ts'
 import type {BodyConform, ConformMesh, ConformOptions, ConformPart, NeutralFrame, TemplateFit} from '../types/B05.ts'
 
 export function rigFromFile(
@@ -99,7 +98,7 @@ export async function bakeBody(
   const variant = keepMesh ? 'combined' : fit.variant!
   if (keepMesh) state.head = structuredClone(options.head || faceSettings())
   const bytes = await writeDNA(b, variant, frame, state)
-  const file = await readIdentity(b as unknown as CreatorRoot, 'body', bytes)
+  const file = await readIdentity(b, 'body', bytes)
   if (!file.state) throw Error('The fitted control vector could not be saved. Check the pose or surface scale.')
   return {state: file.state, bytes, name, file}
 }

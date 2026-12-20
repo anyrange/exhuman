@@ -98,7 +98,7 @@ export async function importCreatorBody(
   const faceId = source ? 'ue:' + source : 'neutral',
     head = faceSettings(faceId)
   const name = source || metadata.name?.replace(/\.[^.]+$/, '') || 'Imported body'
-  const raw = b.native.archiveRaw(s.gui.subarray(0, 444))
+  const raw = b.native!.archiveRaw(s.gui.subarray(0, 444))
   const {unit, zero} = endpoints(b, raw, s)
   const data = {...unit, raw, restRotations: rotations(b, s.axes), zeroDelta: zero}
   const entry = {
@@ -122,10 +122,10 @@ export function encodeBody(
   {scale = 1, targets = {}, delta = 1, unit = null, zero = null, type = 18}: EncodeBodyOptions = {},
 ): BodyStateRecord {
   const gui = new Float32Array(580)
-  gui.set(b.native.archiveGui(m.raw))
+  gui.set(b.native!.archiveGui(m.raw))
   // Respect the small rounding in the actual GUI → raw pass when solving
   // offsets. Repeating this conversion on open must not add another fit.
-  const raw = b.native.archiveRaw(gui.subarray(0, 444))
+  const raw = b.native!.archiveRaw(gui.subarray(0, 444))
   const offset = (frame: FittedBody): BodyResiduals =>
     residuals(b, {restPositions: frame.restPositions, restJoints: frame.restJoints, raw, scale})
   let {v, j, seam, floor} = offset(m)
@@ -147,7 +147,7 @@ export function encodeBody(
     }
   } else delta = 1
   const pins = Object.entries(targets).map(([i, value]): [string, number] => {
-    const c = b.contours[i]
+    const c = b.contours[i as `${number}`]
     if (!c) throw Error('Unknown body constraint.')
     return [c.name, c.type === 'Semantic' ? value : value / scale]
   })

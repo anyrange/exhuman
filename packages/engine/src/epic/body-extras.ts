@@ -41,12 +41,12 @@ const validControl = (x: number): boolean => Number.isFinite(x) && Math.abs(x) <
 function archiveControls(b: EpicArchive, fitter: ReturnType<typeof makeFitter> | undefined) {
   const {globalCount: m, globalBasis: basis} = b,
     n = b.rawNames.length
-  function check(values: Float32Array | number[], count: number): void {
+  function check(values: Float32Array | readonly number[], count: number): void {
     if (values.length !== count || !values.every(validControl)) throw Error('Incompatible body state control layout.')
   }
   // The saved local channels include independent left and right residuals.
   // Only the shared global projection is needed from the measurement fit.
-  function archiveGui(values: Float32Array | number[]): Float32Array {
+  function archiveGui(values: Float32Array | readonly number[]): Float32Array {
     check(values, n)
     fitter ??= makeFitter(b, [])
     const gui = new Float32Array(n + m)
@@ -59,7 +59,7 @@ function archiveControls(b: EpicArchive, fitter: ReturnType<typeof makeFitter> |
     }
     return gui
   }
-  function archiveRaw(values: Float32Array | number[]): Float32Array {
+  function archiveRaw(values: Float32Array | readonly number[]): Float32Array {
     check(values, n + m)
     const gui = values instanceof Float32Array ? values : Float32Array.from(values)
     const raw = gui.slice(0, n)
