@@ -174,7 +174,13 @@ export async function createFigure(body: EngineRoot) {
       preview = null
     } else {
       if (!portrait?.group.visible || !current?.head) return false
-      preview ??= eyePreview(body as HeadedEngine, geometry, portrait, current as {head: PortraitHead}, settings)
+      preview ??= eyePreview(
+        body as HeadedEngine,
+        geometry,
+        portrait,
+        current as EpicFrame & {head: PortraitHead},
+        settings,
+      )
       preview.update(sample)
     }
     syncMapped()

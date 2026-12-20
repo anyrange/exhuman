@@ -339,7 +339,7 @@ function normalizeRegion(base: GarmentRegion, source: unknown, maps: unknown, ty
       if (typeof val !== 'string' || !val.startsWith('@map:')) continue
       const id = val.slice(5)
       if (!/^\d+$/.test(id) || !Array.isArray(maps) || !Object.hasOwn(maps, id)) throw Error('Missing garment texture.')
-      material[key] = maps[id as unknown as number]
+      material[key] = maps[id as `${number}`]
     }
     base.material = normalizeMaterial(material, base.material as never)
     // Older woven garments stored a sheen value even though this shader

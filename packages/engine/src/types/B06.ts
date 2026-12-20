@@ -59,6 +59,8 @@ export interface HeadPatch {
   limits: RegionLimits
   /** Regions sharing a point with this one (`createIdentity`). */
   neighbours: number[]
+  /** Cached by `conform/face-projection.ts` `projection`. */
+  projection?: {values: Float64Array; points: Float32Array}
 }
 
 /** A licensed Creator face of the archive library (`readLibrary`). */

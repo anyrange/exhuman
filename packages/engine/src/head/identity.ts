@@ -7,7 +7,7 @@ import {allPresets, semantics} from './catalog.ts'
 import {applyTransforms, hasRegions} from './regions.ts'
 import {applyStrokes} from './strokes.ts'
 import {createSculpt} from './sculpt.ts'
-import type {FaceBlendSource, FaceDetailPatch, FaceRegion, FaceRegionState} from '../types/B05.ts'
+import type {FaceBlendSource, FaceDetailPatch, FaceRegionState} from '../types/B05.ts'
 import type {
   BlendItem,
   FaceIdentity,
@@ -308,9 +308,7 @@ export function shapeDelta(db: HeadArchive, state: FaceRegionState[], settings: 
   const detailScale = clamp(Number(settings.detailScale ?? 1), 0, 2)
   const headScale = clamp(Number(settings.scale ?? 1), 0.75, 1.3)
   const direct = db.regions && (hasRegions(settings) || nativeIdentity(db, settings.preset)?.archive)
-  const change = direct
-    ? db.regions!.geometry(state, detailScale)
-    : projectRegions(db as unknown as {mean: Float32Array; patches: FaceRegion[]}, state, detailScale, strength)
+  const change = direct ? db.regions!.geometry(state, detailScale) : projectRegions(db, state, detailScale, strength)
   if (direct && strength !== 1) for (let i = 0; i < change.length; i++) change[i] *= strength
   if (headScale !== 1) {
     const pivot = 84 * 3

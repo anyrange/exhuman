@@ -392,7 +392,10 @@ export interface FacePatchTemplate {
 }
 
 /** A bound region with the head's adjacency and the projection cache (`head/identity.ts`). */
-export interface FaceRegion extends BoundFacePatch {
+export interface FaceRegion extends Omit<BoundFacePatch, 'ids' | 'pca' | 'origin'> {
+  ids: Uint32Array | Uint16Array
+  pca: Float32Array | Int16Array
+  origin: Float32Array | number[]
   /** Regions sharing a point with this one. */
   neighbours: number[]
   mirror?: string

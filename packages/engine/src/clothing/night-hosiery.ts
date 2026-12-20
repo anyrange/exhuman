@@ -7,7 +7,7 @@ import {stockingDetail} from './stocking-pack.ts'
 import type {GarmentItem} from '../types/state.ts'
 import type {HosieryBody} from '../types/B19.ts'
 import type {DamageSide} from '../types/B20.ts'
-import type {FittedBody} from '../types/B21.ts'
+import type {FittedBody, FittedShell} from '../types/B21.ts'
 
 // Keep the yarn directions in the existing stocking chart, in metres.
 // Three tiles with nine diamonds each close exactly over the .36 m seam.
@@ -48,13 +48,7 @@ function legDensity() {
 
 // Locate the front of the leg in the same rest chart used by the Tear tool.
 // Only the design is constant. The editable anchors belong to this wearer.
-function legPoint(
-  // any: fitted-shell.ts (B21) is untyped; buildShell's inferred chart fields (attrs, baseVertex) are too loose to index
-  shell: any,
-  side: string,
-  u: number,
-  v: number,
-): Vector3 | undefined {
+function legPoint(shell: FittedShell, side: string, u: number, v: number): Vector3 | undefined {
   const {
     geometry,
     keys,
@@ -66,7 +60,7 @@ function legPoint(
   let face: number | undefined,
     best = 0.015 ** 2
   for (const {start, count, materialIndex} of geometry.groups) {
-    if (keys[materialIndex] !== 'leg') continue
+    if (keys[materialIndex!] !== 'leg') continue
     for (let i = start; i < start + count; i += 3) {
       const a = restFaces[i],
         b = restFaces[i + 1],
@@ -89,8 +83,8 @@ function legPoint(
   return center.multiplyScalar(1 / 3)
 }
 
-function placeRuns(body: HosieryBody, settings: ReturnType<typeof shellSettings>) {
-  const shell = buildShell(body as unknown as FittedBody, null, settings),
+function placeRuns(body: HosieryBody & FittedBody, settings: ReturnType<typeof shellSettings>) {
+  const shell = buildShell(body, null, settings),
     marks = []
   try {
     for (const [side, u, v, width, length, hole, angle, run] of [
@@ -131,7 +125,12 @@ function addRuns(item: GarmentItem, body?: HosieryBody): void {
     key = JSON.stringify(settings)
   let saved = placements.get(body)
   if (saved?.key !== key || saved.anchor !== body.anchor || saved.triangles !== body.triangles) {
-    saved = {key, anchor: body.anchor, triangles: body.triangles, marks: placeRuns(body, settings)}
+    saved = {
+      key,
+      anchor: body.anchor,
+      triangles: body.triangles,
+      marks: placeRuns(body as HosieryBody & FittedBody, settings),
+    }
     placements.set(body, saved)
   }
   if (saved.marks.length) item.damageBake = {version: 1, chart: 1, generator: 2, marks: structuredClone(saved.marks)}

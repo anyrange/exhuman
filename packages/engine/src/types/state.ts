@@ -741,6 +741,8 @@ export interface GarmentMaterial {
   shader: string
   color?: HexColor
   opacity?: number
+  metalness?: number
+  roughness?: number
   [setting: string]: unknown
 }
 export interface GarmentRegion {
