@@ -60,7 +60,7 @@ export async function loadCommand(
 ): Promise<{def: AnyCommand; consumedSecond: boolean} | undefined> {
   const prefix = first.split('.', 1)[0] ?? ''
   const group = COMMAND_PREFIX_GROUPS[prefix]
-  if (group) {
+  if (group && Object.hasOwn(COMMAND_PREFIX_GROUPS, prefix)) {
     const list = await groups[group]()
     const exact = list.find(c => c.name === first)
     if (exact) return {def: exact, consumedSecond: false}

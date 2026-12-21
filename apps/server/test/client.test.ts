@@ -367,6 +367,9 @@ describe('lazy command loader and CLI fast paths', () => {
       consumedSecond: false,
     })
     expect(await loadCommand('no.such.command')).toBeUndefined()
+    expect(await loadCommand('constructor')).toBeUndefined()
+    expect(await loadCommand('toString')).toBeUndefined()
+    expect(await loadCommand('__proto__.status')).toBeUndefined()
   })
 
   it('serves --version, help, unknown commands, and the `exh run <file|->` fast path', async () => {
