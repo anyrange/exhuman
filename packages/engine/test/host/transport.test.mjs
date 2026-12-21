@@ -138,7 +138,7 @@ function createMemoryWebSocketPair() {
 function makeDaemonClientLayer(daemonSocket) {
   return RpcClient.layerProtocolSocket({
     retryTransientErrors: false,
-    retryPolicy: Schedule.stop,
+    retryPolicy: Schedule.recurs(0),
     pingInterval: '30 seconds',
     pingTimeout: '60 seconds',
   }).pipe(

@@ -564,40 +564,52 @@ export async function startEngineTransport(options: EngineTransportOptions): Pro
     onDisconnect?.(reason)
   }
 
-  const acquireSocket = Effect.sync(() => {
-    const ws = createWebSocket(bootstrap.url, protocols)
-    let isOpen = ws.readyState === 1
-    if (isOpen) {
-      Deferred.doneUnsafe(opened, Exit.void)
-    } else {
-      const onOpen = () => {
-        isOpen = true
-        ws.removeEventListener('open', onOpen)
-        ws.removeEventListener('error', onEarlyError)
-        ws.removeEventListener('close', onEarlyClose)
+  const acquireSocket = Effect.acquireRelease(
+    Effect.sync(() => {
+      const ws = createWebSocket(bootstrap.url, protocols)
+      let isOpen = ws.readyState === 1
+      if (isOpen) {
         Deferred.doneUnsafe(opened, Exit.void)
+      } else {
+        const onOpen = () => {
+          isOpen = true
+          ws.removeEventListener('open', onOpen)
+          ws.removeEventListener('error', onEarlyError)
+          ws.removeEventListener('close', onEarlyClose)
+          Deferred.doneUnsafe(opened, Exit.void)
+        }
+        const onEarlyError = () => {
+          if (isOpen) return
+          ws.removeEventListener('open', onOpen)
+          ws.removeEventListener('error', onEarlyError)
+          ws.removeEventListener('close', onEarlyClose)
+          Deferred.doneUnsafe(opened, Exit.fail(new Error('Engine RPC WebSocket handshake failed.')))
+        }
+        const onEarlyClose = (event: Socket.WebSocketEvent) => {
+          if (isOpen) return
+          ws.removeEventListener('open', onOpen)
+          ws.removeEventListener('error', onEarlyError)
+          ws.removeEventListener('close', onEarlyClose)
+          const code = typeof event.code === 'number' ? ` (${event.code})` : ''
+          Deferred.doneUnsafe(opened, Exit.fail(new Error(`Engine RPC WebSocket closed before opening${code}.`)))
+        }
+        ws.addEventListener('open', onOpen)
+        ws.addEventListener('error', onEarlyError)
+        ws.addEventListener('close', onEarlyClose)
       }
-      const onEarlyError = () => {
-        if (isOpen) return
-        ws.removeEventListener('open', onOpen)
-        ws.removeEventListener('error', onEarlyError)
-        ws.removeEventListener('close', onEarlyClose)
-        Deferred.doneUnsafe(opened, Exit.fail(new Error('Engine RPC WebSocket handshake failed.')))
-      }
-      const onEarlyClose = (event: Socket.WebSocketEvent) => {
-        if (isOpen) return
-        ws.removeEventListener('open', onOpen)
-        ws.removeEventListener('error', onEarlyError)
-        ws.removeEventListener('close', onEarlyClose)
-        const code = typeof event.code === 'number' ? ` (${event.code})` : ''
-        Deferred.doneUnsafe(opened, Exit.fail(new Error(`Engine RPC WebSocket closed before opening${code}.`)))
-      }
-      ws.addEventListener('open', onOpen)
-      ws.addEventListener('error', onEarlyError)
-      ws.addEventListener('close', onEarlyClose)
-    }
-    return ws
-  })
+      return ws
+    }),
+    ws =>
+      Effect.sync(() => {
+        if (ws.readyState === 0 || ws.readyState === 1) {
+          try {
+            ws.close(1000, 'Engine transport closed')
+          } catch {
+            ws.close()
+          }
+        }
+      }),
+  )
 
   const singleSocketServer = SocketServer.SocketServer.of({
     address: NetAddress.inetAddressUnsafe(NetAddress.ipv4Loopback, 0),

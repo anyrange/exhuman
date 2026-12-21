@@ -3,9 +3,20 @@
 import {lstat, mkdir, readFile, rename, rm, writeFile, readdir} from 'node:fs/promises'
 import {join} from 'node:path'
 import {EventEmitter} from 'node:events'
+import type {
+  EngineExportFormat,
+  EngineHello,
+  Preset,
+  RenderRequest,
+  RenderedImage,
+  SheetRequest,
+  TextureResolution,
+} from '@exhuman/contracts'
+import type * as Effect from 'effect/Effect'
 import {ExhError, classifyPageError, pageErrorMessage} from '../errors.ts'
 import {Journal, type JournalEntry, type RecordMeta, type State, diffValues, sameState, stateHash} from '../journal.ts'
 import {paths} from '../paths.ts'
+import type {EngineRpcClient, EngineRpcConnectionHandle, PendingEngineConnectionHandle} from '../rpc/EngineTransport.ts'
 import {decodeJournal, encodeJournal, indexSchema, objectName, type ParkedIndex} from './parked-journal.ts'
 import type {EngineHost} from './engine.ts'
 
@@ -80,9 +91,20 @@ export function validSessionName(name: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name)
 }
 
-/** Headless engine entry page: editor.html by default, shell-free index.html behind EXH_ENGINE_HOST=1. */
+/** Opt-in typed daemon <-> page Effect RPC transport behind EXH_ENGINE_RPC=1. */
+export function engineRpcEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.EXH_ENGINE_RPC === '1' || env.EXH_ENGINE_RPC === 'true'
+}
+
+/** Headless engine entry page: editor.html by default, shell-free index.html behind EXH_ENGINE_HOST=1 or EXH_ENGINE_RPC=1. */
 export function enginePageEntry(env: NodeJS.ProcessEnv = process.env): 'editor.html' | 'index.html' {
-  return env.EXH_ENGINE_HOST === '1' || env.EXH_ENGINE_HOST === 'true' ? 'index.html' : 'editor.html'
+  return env.EXH_ENGINE_HOST === '1' || env.EXH_ENGINE_HOST === 'true' || engineRpcEnabled(env)
+    ? 'index.html'
+    : 'editor.html'
+}
+
+function jsonSafeState(state: State): Record<string, unknown> {
+  return JSON.parse(JSON.stringify(state)) as Record<string, unknown>
 }
 
 /** Function source that can be evaluated as an expression in the page. */
@@ -107,9 +129,11 @@ export class Session {
   /** Where the last page open spent its time: engine start (Vite + Chrome, 0 when warm), page load to the editor's ready signal, hook install + first state read. */
   openPhases = {engineMs: 0, pageMs: 0, hookMs: 0}
   crashReason = ''
+  engineHello: EngineHello | null = null
   private engine: EngineHost
   private context: any = null
   private page: any = null
+  private rpc: EngineRpcConnectionHandle | null = null
   private queue: Promise<unknown> = Promise.resolve()
   private pending = 0
   private log: (line: string) => void
@@ -148,6 +172,9 @@ export class Session {
   get state(): State | null {
     return this.lastState
   }
+  get hasEngineRpc(): boolean {
+    return this.rpc !== null && !this.rpc.isClosed()
+  }
 
   emit(type: string, data: Record<string, unknown> = {}) {
     const hash = type === 'state.changed' && this.lastState ? {stateHash: stateHash(this.lastState)} : {}
@@ -178,9 +205,15 @@ export class Session {
   async openPage(preset: string): Promise<void> {
     const t0 = Date.now()
     this.status = 'starting'
+    const useRpc = engineRpcEnabled()
     const info = await this.engine.start()
+    const transport = useRpc ? await this.engine.ensureTransport() : null
     const tPage = Date.now()
+    let pendingRpc: PendingEngineConnectionHandle | null = null
+    let rpcConn: EngineRpcConnectionHandle | null = null
     for (let attempt = 0; ; attempt++) {
+      pendingRpc = null
+      rpcConn = null
       await this.closePage()
       this.context = await this.engine.newContext()
       const page = await this.context.newPage()
@@ -215,6 +248,19 @@ export class Session {
         if (this.status === 'ready' && this.page === page) this.markCrashed('The editor page closed unexpectedly.')
       })
       page.setDefaultTimeout(180000)
+      if (transport) {
+        const reg = await transport.register(this.name, {
+          onDisconnect: reason => {
+            if (this.status === 'ready' && this.rpc === rpcConn) {
+              this.markCrashed(`The engine RPC channel closed unexpectedly: ${reason}`)
+            }
+          },
+        })
+        pendingRpc = reg
+        await page.addInitScript((cfg: unknown) => {
+          ;(globalThis as {__EXH_ENGINE_RPC__?: unknown}).__EXH_ENGINE_RPC__ = cfg
+        }, reg.bootstrap)
+      }
       await page.goto(`${info.url}${enginePageEntry()}?qa=1&preset=${encodeURIComponent(preset)}`)
       let result = ''
       try {
@@ -230,6 +276,8 @@ export class Session {
       // A first start can race Vite's dependency optimizer ("Outdated Optimize Dep"); reload once it settles.
       const stale = errors.some(e => STALE.test(e))
       if (result === 'ready') break
+      await pendingRpc?.cancel().catch(() => {})
+      pendingRpc = null
       if (stale && attempt < 2) {
         this.log(`[${this.name}] reloading after stale optimized deps`)
         continue
@@ -248,7 +296,21 @@ export class Session {
       throw new ExhError('engine_error', `The editor failed to start: ${message}`)
     }
     const tHook = Date.now()
-    await this.page.evaluate(`import('/src/automation/headless.ts').then(m => { m.install(window.exh); return true })`)
+    if (pendingRpc) {
+      try {
+        rpcConn = await pendingRpc.awaitConnected(30_000)
+        this.rpc = rpcConn
+        this.engineHello = rpcConn.hello
+      } catch (error) {
+        await pendingRpc.cancel().catch(() => {})
+        await this.closePage()
+        throw error
+      }
+    } else {
+      await this.page.evaluate(
+        `import('/src/automation/headless.ts').then(m => { m.install(window.exh); return true })`,
+      )
+    }
     this.status = 'ready'
     this.crashReason = ''
     this.lastState = await this.readState()
@@ -265,6 +327,10 @@ export class Session {
   }
 
   async closePage() {
+    const rpc = this.rpc
+    this.rpc = null
+    this.engineHello = null
+    await rpc?.close().catch(() => {})
     const context = this.context
     this.page = null
     this.context = null
@@ -339,20 +405,145 @@ export class Session {
     }
   }
 
+  /** Invoke a typed EngineRpcs operation on this session's active RPC channel. */
+  async callEngineRpc<A, E>(fn: (client: EngineRpcClient) => Effect.Effect<A, E>): Promise<A> {
+    this.ensureLive()
+    const rpc = this.rpc
+    if (!rpc) {
+      throw new ExhError('unavailable', `Session "${this.name}" is not connected over EngineRpcs.`)
+    }
+    try {
+      return await rpc.call(fn)
+    } catch (error) {
+      if (this.status === 'crashed') this.ensureLive()
+      throw error
+    }
+  }
+
+  async waitIdle(): Promise<void> {
+    if (this.rpc) {
+      await this.callEngineRpc(client => client['Engine.Idle']())
+      return
+    }
+    await this.evaluate((h: any) => h.idle())
+  }
+
   async readState(): Promise<State> {
-    const state = await this.evaluate<State>((h: any) => h.snapshot())
+    const state = this.rpc
+      ? ((await this.callEngineRpc(client => client['Document.Get']())).state as State)
+      : await this.evaluate<State>((h: any) => h.snapshot())
     this.lastState = state
     return state
   }
 
   async restoreState(state: State): Promise<void> {
-    await this.evaluate((h: any, s: any) => h.restore(s), state)
+    if (this.rpc) {
+      await this.callEngineRpc(client => client['Document.Restore']({state: jsonSafeState(state)}))
+    } else {
+      await this.evaluate((h: any, s: any) => h.restore(s), state)
+    }
     const now = await this.readState()
     if (!sameState(now, state)) {
       const diff = diffValues(state, now, 5, '', 8)
       this.log(`[${this.name}] restore mismatch ${JSON.stringify(diff)}`)
       throw new ExhError('engine_error', 'The editor did not reproduce the stored state exactly.', undefined, {diff})
     }
+  }
+
+  async resetPreset(preset: Preset): Promise<void> {
+    if (this.rpc) {
+      await this.callEngineRpc(client => client['Document.Reset']({preset}))
+      return
+    }
+    await this.evaluate(async (h: any, key: string) => {
+      const engine = await h.modules.engineFor('epic')
+      const state = h.modules.stateFor(key, 'epic', engine.library)
+      await h.replace(state, {fit: true, keep: false})
+    }, preset)
+  }
+
+  async saveProject(): Promise<{name: string; bytes: Uint8Array}> {
+    if (this.rpc) {
+      return await this.callEngineRpc(client => client['Project.Save']())
+    }
+    const project = (await this.evaluate((h: any) => h.saveProject())) as {name: string; base64: string}
+    const name = (project.name || 'character').replace(/[^\w.-]+/g, '-').toLowerCase() + '.exhuman'
+    return {name, bytes: Buffer.from(project.base64, 'base64')}
+  }
+
+  async openProject(bytes: Uint8Array): Promise<void> {
+    if (this.rpc) {
+      await this.callEngineRpc(client => client['Project.Open']({bytes}))
+      return
+    }
+    await this.evaluate((h: any, b64: string) => h.openProject(b64), Buffer.from(bytes).toString('base64'))
+  }
+
+  async renderStill(request: RenderRequest): Promise<RenderedImage> {
+    if (this.rpc) {
+      return await this.callEngineRpc(client => client['Render.Still'](request))
+    }
+    const result = (await this.evaluate(
+      async (h: any, o: any) => ({
+        ...(await h.render(o)),
+        settling: !!h.ctx.stage?.figure?.studio?.settling,
+      }),
+      request,
+    )) as {width: number; height: number; base64: string; camera: RenderedImage['camera']; settling: boolean}
+    return {
+      image: {
+        format: request.format,
+        width: result.width,
+        height: result.height,
+        bytes: Buffer.from(result.base64, 'base64'),
+      },
+      camera: result.camera,
+      settling: result.settling,
+    }
+  }
+
+  async renderSheet(request: SheetRequest): Promise<{width: number; height: number; bytes: Uint8Array}> {
+    if (this.rpc) {
+      const image = await this.callEngineRpc(client => client['Render.Sheet'](request))
+      return {width: image.width, height: image.height, bytes: image.bytes}
+    }
+    const tiles = request.tiles.map(tile => ({
+      label: tile.label,
+      base64: Buffer.from(tile.image.bytes).toString('base64'),
+    }))
+    const sheet = (await this.evaluate((h: any, o: any) => h.sheet(o.tiles, o), {
+      tiles,
+      columns: request.columns,
+      tileWidth: request.tileWidth,
+      tileHeight: request.tileHeight,
+    })) as {width: number; height: number; base64: string}
+    return {width: sheet.width, height: sheet.height, bytes: Buffer.from(sheet.base64, 'base64')}
+  }
+
+  async exportFile(
+    format: EngineExportFormat,
+    resolution?: typeof TextureResolution.Type,
+  ): Promise<{name: string; bytes: Uint8Array; notices: string[]}> {
+    if (this.rpc) {
+      const file = await this.callEngineRpc(client =>
+        client['Export.File']({format, ...(resolution !== undefined ? {resolution} : {})}),
+      )
+      return {name: file.name, bytes: file.bytes, notices: [...file.notices]}
+    }
+    if (format === 'animation') {
+      const rigged = await this.evaluate((h: any) => !!h.ctx.s.rig)
+      if (!rigged)
+        throw new ExhError(
+          'unavailable',
+          "Animation export needs a character rig, which is built in the editor's Pose → Rig step.",
+          'Use export glb for a rigged model in the current pose.',
+        )
+    }
+    const file = (await this.evaluate(
+      (h: any, o: any) => h.exportFile(o.format === 'glb' ? 'glb' : o.format, {resolution: o.resolution}),
+      {format, resolution},
+    )) as {name: string; base64: string; notices?: string[]}
+    return {name: file.name, bytes: Buffer.from(file.base64, 'base64'), notices: file.notices ?? []}
   }
 
   async setViewport(width: number, height: number) {

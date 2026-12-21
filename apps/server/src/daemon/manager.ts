@@ -227,7 +227,7 @@ export class Manager {
         return {
           ...image,
           format: request.format,
-          bytes: Buffer.from(image.base64, 'base64'),
+          bytes: Buffer.from(image.bytes),
           revision: session.journal.revision,
           ms: Date.now() - t0,
         }
