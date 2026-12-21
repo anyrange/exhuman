@@ -780,6 +780,13 @@ export async function startHeadlessPage(): Promise<void> {
         if (focus) ctx.focus(focus as CropId, false)
 
         const api = headlessMod.install(ctx) as HeadlessApi
+        // Let the stage ResizeObserver apply the full-viewport .canvas-host style
+        // injected by headless.install() before signalling ready.
+        await new Promise<void>(resolve =>
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => resolve())
+          }),
+        )
         // Preserve post-hook deterministic surface clock order using Effect EngineClock.
         setClock(clock.surfaceSeconds)
         api.modules = {...api.modules, engineFor: loadEngine}
