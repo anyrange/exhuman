@@ -4,11 +4,13 @@
 // Nothing it produces is written inside the repository.
 import assert from 'node:assert/strict'
 import {execFile} from 'node:child_process'
-import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
+import {existsSync} from 'node:fs'
+import {mkdir, mkdtemp, readFile, rm, stat, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterAll, beforeAll, test} from 'vite-plus/test'
 import {fileURLToPath} from 'node:url'
+import {runRemote} from '../../src/client.ts'
 import {inspectGlb} from '../../src/glb.ts'
 
 const bin = fileURLToPath(new URL('../../bin/exh.mjs', import.meta.url))
@@ -137,10 +139,35 @@ test('edit, undo, snapshot, batch rollback, save/reopen, render and export', asy
   const png = join(dir, 'face.png')
   const render = await ok(['-s', A, 'render', 'face', '--width', '320', '--height', '240', '--out', png])
   assert.equal(render.width, 320)
+  assert.equal('imageBase64' in render, false)
   const bytes = await readFile(png)
   assert.equal(bytes.subarray(1, 4).toString(), 'PNG')
   assert.equal(bytes.readUInt32BE(16), 320)
   assert.equal(bytes.readUInt32BE(20), 240)
+
+  // Batch render: writes the requested PNG and omits inline base64 from CLI stdout.
+  const batchPng = join(dir, 'batch-front.png')
+  const batchRender = await ok(['-s', A, 'run', '-'], {
+    stdin: JSON.stringify([{command: 'render', input: {view: 'front', width: 256, height: 256, out: batchPng}}]),
+  })
+  const batchStep = batchRender.results[0].result
+  assert.equal(batchStep.path, batchPng)
+  assert.equal('imageBase64' in batchStep, false)
+  assert.ok(JSON.stringify(batchRender).length < 4096, 'batch render stdout should contain metadata only')
+  const batchBytes = await readFile(batchPng)
+  assert.equal(batchBytes.subarray(1, 4).toString(), 'PNG')
+  assert.equal(batchBytes.readUInt32BE(16), 256)
+  assert.equal(batchBytes.readUInt32BE(20), 256)
+
+  // Explicit includeImage: true preserves imageBase64 for both direct and batched renders.
+  const inlinePng = join(dir, 'inline-batch.png')
+  const inlineBatch = (await runRemote(
+    'run',
+    {commands: [{command: 'render', input: {view: 'front', width: 128, height: 128, out: inlinePng}}]},
+    {session: A, includeImage: true},
+  )) as {results: Array<{result: {path: string; imageBase64?: string}}>}
+  assert.equal(inlineBatch.results[0]!.result.path, inlinePng)
+  assert.equal(inlineBatch.results[0]!.result.imageBase64, (await readFile(inlinePng)).toString('base64'))
 
   // Export: rigged GLB with skins.
   const glbPath = join(dir, 'a.glb')
@@ -164,4 +191,47 @@ test('errors are structured', async t => {
   assert.equal(bad.json.error.code, 'invalid_input')
   const missing = await exh(['-s', A, 'snapshot.restore', 'nope'])
   assert.equal(missing.json.error.code, 'not_found')
+})
+
+test('daemon recovers from stale records, works in long EXH_HOME paths, and cleans up on stop', async t => {
+  if (skip) return t.skip(skip)
+  const root = await mkdtemp(join(tmpdir(), 'exh-lifecycle-'))
+  const longHome = join(root, 'nested-dir-'.repeat(8), 'home')
+  assert.ok(Buffer.byteLength(longHome) > 104, 'path should exceed Unix socket sun_path limit')
+  const env = {...process.env, EXH_HOME: longHome}
+  const runInHome = (args: string[]): Promise<{code: number; json: any}> =>
+    new Promise(resolve => {
+      execFile(process.execPath, [bin, '--json', ...args], {env}, (error, stdout) => {
+        let json: any = null
+        try {
+          json = JSON.parse(stdout)
+        } catch {
+          json = {raw: stdout}
+        }
+        resolve({code: error ? ((error as any).code ?? 1) : 0, json})
+      })
+    })
+  try {
+    await mkdir(longHome, {recursive: true, mode: 0o700})
+    const daemonFile = join(longHome, 'daemon.json')
+    // Seed a stale daemon.json pointing to a non-existent PID and closed port.
+    await writeFile(
+      daemonFile,
+      JSON.stringify({pid: 999999, port: 1, token: 'stale', url: 'http://127.0.0.1:1', api: 1, startedAt: ''}),
+      {mode: 0o600},
+    )
+    const status = await runInHome(['daemon.status', '--no-gpu'])
+    assert.equal(status.code, 0, JSON.stringify(status.json))
+    assert.notEqual(status.json.pid, 999999)
+    assert.equal((await stat(daemonFile)).mode & 0o777, 0o600)
+
+    const stopped = await runInHome(['daemon.stop'])
+    assert.equal(stopped.code, 0, JSON.stringify(stopped.json))
+    assert.equal(stopped.json.stopping, true)
+    for (let i = 0; i < 150 && existsSync(daemonFile); i++) await new Promise(r => setTimeout(r, 20))
+    assert.equal(existsSync(daemonFile), false, 'daemon.json should be removed on shutdown')
+  } finally {
+    await runInHome(['daemon.stop']).catch(() => {})
+    await rm(root, {recursive: true, force: true})
+  }
 })

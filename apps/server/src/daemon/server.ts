@@ -12,6 +12,27 @@ import {issueCode, redeemCode, serveUi, sessionCookie} from './ui.ts'
 
 export const API_VERSION = 1
 
+/**
+ * Remove inline PNG bytes (`imageBase64`) from a `/v1/run` result unless the
+ * caller explicitly passed `includeImage: true`. Covers both top-level renders
+ * (`render`, `render.sheet`) and steps nested inside a `run` batch.
+ */
+export function stripUnrequestedImages(command: string, result: unknown, includeImage: unknown): unknown {
+  if (includeImage === true || !result || typeof result !== 'object') return result
+  const record = result as Record<string, unknown>
+  if ('imageBase64' in record) delete record.imageBase64
+  if (command === 'run' && Array.isArray(record.results)) {
+    for (const step of record.results) {
+      if (!step || typeof step !== 'object') continue
+      const stepResult = (step as {result?: unknown}).result
+      if (stepResult && typeof stepResult === 'object' && 'imageBase64' in stepResult) {
+        delete (stepResult as Record<string, unknown>).imageBase64
+      }
+    }
+  }
+  return result
+}
+
 async function body(req: IncomingMessage, limit = 32 * 1024 * 1024): Promise<any> {
   const chunks: Buffer[] = []
   let size = 0
@@ -92,8 +113,7 @@ export async function startServer(manager: Manager, token: string, port: number)
         const result: any = await manager.run(request)
         // Time spent in the daemon (validation, queue wait, page work, journal), so clients can see transport overhead.
         res.setHeader('X-Exh-Ms', (performance.now() - t0).toFixed(1))
-        if (result && typeof result === 'object' && 'imageBase64' in result && !request.includeImage)
-          delete result.imageBase64
+        stripUnrequestedImages(request.command, result, request.includeImage)
         return send(200, {result})
       }
       if (parts[0] === 'v1' && parts[1] === 'sessions' && parts[2] && parts.length === 4) {
