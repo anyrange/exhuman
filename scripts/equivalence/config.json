@@ -51,6 +51,7 @@
         "packages/engine/src/hair-studio/curves.ts": "cbfafb8a6dcacd6feff3f2de6b07e6e78cbc0c1f",
         "packages/engine/src/hair-studio/index.ts": "3e35437c5f76a132e8dba7f5eb7b87572c8cdf7b",
         "packages/engine/src/host/AssetStore.ts": "e186fb7e85a5e5523c7200db75a12b8bd22b27f3",
+        "packages/engine/src/host/BodySolver.ts": "33c0327d2c9f80a06757050326d732cebf71a23f",
         "packages/engine/src/host/Document.ts": "e825ce39193dd01bfa886b339af6147852ba3182",
         "packages/engine/src/host/EngineClock.ts": "a6c62abb8a085152ee82977f3a1c8760885a054f",
         "packages/engine/src/host/EngineRuntime.ts": "93c5f273319ba3179ea744d6fd4c1e2f02dfb3c9",
