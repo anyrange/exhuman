@@ -1,7 +1,8 @@
 // Turns `exh <command> [positional...] [--flag value] [key=value]` into a command
 // input object, using only the command's zod schema (spec.ts `fields`).
 import {ExhError} from './errors.ts'
-import {fields, type AnyCommand, type FieldInfo} from './spec.ts'
+import {fields, type FieldInfo} from './fields.ts'
+import type {AnyCommand} from './spec.ts'
 
 export interface Globals {
   session?: string | undefined

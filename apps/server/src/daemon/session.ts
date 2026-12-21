@@ -1,11 +1,12 @@
 // One named session = one browser page hosting the editor + its journal.
 // Commands on a session run one at a time; different sessions run concurrently.
-import {mkdir, readFile, rename, rm, writeFile, readdir} from 'node:fs/promises'
+import {lstat, mkdir, readFile, rename, rm, writeFile, readdir} from 'node:fs/promises'
 import {join} from 'node:path'
 import {EventEmitter} from 'node:events'
 import {ExhError, classifyPageError, pageErrorMessage} from '../errors.ts'
 import {Journal, type JournalEntry, type RecordMeta, type State, diffValues, sameState, stateHash} from '../journal.ts'
 import {paths} from '../paths.ts'
+import {decodeJournal, encodeJournal, indexSchema, objectName, type ParkedIndex} from './parked-journal.ts'
 import type {EngineHost} from './engine.ts'
 
 export type SessionStatus = 'starting' | 'ready' | 'crashed' | 'closed' | 'parked'
@@ -14,8 +15,8 @@ export interface SessionMeta {
   name: string
   preset: string
   createdAt: string
-  source?: string
-  savedPath?: string
+  source?: string | undefined
+  savedPath?: string | undefined
 }
 
 const READY_CHECK = `(() => {
@@ -26,7 +27,54 @@ const READY_CHECK = `(() => {
   return ''
 })()`
 
-let persistSeq = 0
+// A parked read must finish with the same generation it opened. An edit, an idle park
+// and a forget can overlap outside the editor queue. Other sessions have independent queues.
+const diskQueues = new Map<string, Promise<unknown>>()
+
+async function withDisk<T>(dir: string, fn: () => Promise<T>): Promise<T> {
+  const key = dir.toLowerCase()
+  const previous = diskQueues.get(key) ?? Promise.resolve()
+  const run = previous.then(fn, fn)
+  diskQueues.set(key, run)
+  try {
+    return await run
+  } finally {
+    if (diskQueues.get(key) === run) diskQueues.delete(key)
+  }
+}
+
+function sessionDir(name: string) {
+  if (!validSessionName(name)) throw new ExhError('invalid_input', 'Invalid session name.')
+  return join(paths().sessions, name)
+}
+
+interface SavedSession {
+  meta: SessionMeta
+  state: State | null
+  journal: Journal
+}
+
+async function readIndex(dir: string): Promise<ParkedIndex | SavedSession | null> {
+  const bytes = await readFile(join(dir, 'session.json'), 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  })
+  if (bytes === null) return null
+  const data = JSON.parse(bytes)
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid parked session.')
+  if (data.version !== undefined) return indexSchema.parse(data)
+  if (
+    !data.meta ||
+    typeof data.meta !== 'object' ||
+    Array.isArray(data.meta) ||
+    typeof data.meta.name !== 'string' ||
+    typeof data.meta.preset !== 'string' ||
+    typeof data.meta.createdAt !== 'string'
+  ) {
+    throw new Error('Invalid parked session.')
+  }
+  return {meta: data.meta, state: data.state ?? null, journal: Journal.fromJSON(data.journal)}
+}
 
 export function validSessionName(name: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name)
@@ -66,6 +114,7 @@ export class Session {
   private pending = 0
   private log: (line: string) => void
   private lastState: State | null = null
+  private objectIds = new WeakMap<object, string>()
   private viewport = {width: 1024, height: 1024}
   /** Latest preview-frame ticket per viewer (see frame()). */
   private frameTickets = new Map<string, number>()
@@ -79,6 +128,7 @@ export class Session {
     events: EventEmitter,
     log: (line: string) => void,
     journal = new Journal(),
+    objectIds = new WeakMap<object, string>(),
   ) {
     this.name = name
     this.meta = meta
@@ -86,10 +136,11 @@ export class Session {
     this.events = events
     this.log = log
     this.journal = journal
+    this.objectIds = objectIds
   }
 
   get dir() {
-    return join(paths().sessions, this.name)
+    return sessionDir(this.name)
   }
   get busy() {
     return this.pending > 0
@@ -423,20 +474,78 @@ export class Session {
   // --- persistence ------------------------------------------------------------------
 
   async persist() {
-    await mkdir(this.dir, {recursive: true, mode: 0o700})
-    const data = JSON.stringify({meta: this.meta, state: this.lastState, journal: this.journal.toJSON()})
-    // Unique temp names: two persists may overlap (they each rename their own file).
-    const temp = join(this.dir, `session.json.${process.pid}.${++persistSeq}.tmp`)
-    await writeFile(temp, data, {mode: 0o600})
-    await rename(temp, join(this.dir, 'session.json'))
+    const dir = this.dir
+    if (this.status === 'closed') throw new Error('Cannot persist a closed session.')
+    await withDisk(dir, async () => {
+      if (this.status === 'closed') throw new Error('Cannot persist a closed session.')
+      const objects = join(dir, 'objects')
+      await mkdir(dir, {recursive: true, mode: 0o700})
+      if (!(await lstat(dir)).isDirectory()) throw new Error('Invalid parked session directory.')
+      await mkdir(objects, {recursive: true, mode: 0o700})
+      if (!(await lstat(objects)).isDirectory()) {
+        throw new Error('Invalid parked session directory.')
+      }
+      const names = new Set(
+        (await readdir(objects, {withFileTypes: true}))
+          .filter(e => e.isFile() && objectName.test(e.name))
+          .map(e => e.name),
+      )
+      const {index, pending, reachable} = encodeJournal(this.meta, this.lastState, this.journal, names, this.objectIds)
+      // One private staging file per session, reused after a daemon crash. Publish the index
+      // last so the previous index (including an inline legacy journal) always remains readable.
+      const temp = join(dir, '.journal-pending')
+      await rm(temp, {force: true})
+      const publish = async (path: string, bytes: string) => {
+        try {
+          await writeFile(temp, bytes, {mode: 0o600, flag: 'wx'})
+          await rename(temp, path)
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException)?.code !== 'EEXIST') await rm(temp, {force: true}).catch(() => {})
+          throw error
+        }
+      }
+      for (const [id, bytes] of pending) await publish(join(objects, id), bytes)
+      await publish(join(dir, 'session.json'), JSON.stringify(index))
+
+      // A clear or interrupted migration can leave many orphans. Retire at most 16 on
+      // each successful commit, and retry failures later without failing a published edit.
+      let budget = 16
+      for (const id of names) {
+        if (reachable.has(id)) continue
+        await rm(join(objects, id)).catch((error: unknown) =>
+          this.log(`[${this.name}] journal cleanup: ${String(error)}`),
+        )
+        if (--budget === 0) break
+      }
+    })
   }
 
-  static async load(name: string): Promise<{meta: SessionMeta; state: State | null; journal: Journal} | null> {
-    try {
-      const data = JSON.parse(await readFile(join(paths().sessions, name, 'session.json'), 'utf8'))
-      return {meta: data.meta, state: data.state ?? null, journal: Journal.fromJSON(data.journal)}
-    } catch {
-      return null
+  static async load(name: string, ids?: WeakMap<object, string>): Promise<SavedSession | null> {
+    const dir = sessionDir(name)
+    return withDisk(dir, async () => {
+      const data = await readIndex(dir)
+      if (!data || !('version' in data)) return data
+      return decodeJournal(data, id => readFile(join(dir, 'objects', id), 'utf8'), ids)
+    })
+  }
+
+  /** Listing a parked session only needs its index. */
+  static async parked(name: string) {
+    const dir = sessionDir(name)
+    const data = await withDisk(dir, () => readIndex(dir))
+    if (!data) return null
+    const {meta, journal} = data
+    return {
+      preset: meta.preset,
+      characterName:
+        'version' in data ? data.characterName : typeof data.state?.name === 'string' ? data.state.name : null,
+      revision: journal.revision,
+      undo: journal.undo.length,
+      redo: journal.redo.length,
+      snapshots: journal.snapshots instanceof Map ? [...journal.snapshots.keys()] : journal.snapshots.map(s => s.name),
+      createdAt: meta.createdAt,
+      source: meta.source ?? null,
+      savedPath: meta.savedPath ?? null,
     }
   }
 
@@ -450,7 +559,8 @@ export class Session {
   }
 
   static async forget(name: string) {
-    await rm(join(paths().sessions, name), {recursive: true, force: true})
+    const dir = sessionDir(name)
+    await withDisk(dir, () => rm(dir, {recursive: true, force: true}))
   }
 
   /** `inside` is true when called from a command already running on this session's queue. */

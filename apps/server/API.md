@@ -166,7 +166,8 @@ Run one command. Body:
 - Response: `{"result": …}` — the command's output. The `X-Exh-Ms` header carries the time spent in the daemon (validation, queue, page work, journal), so clients can tell transport overhead from work. Mutating session commands add
   `{changed: [paths], revision, diff: [{path, from, to}]}`.
 - `render` / `render.sheet` return `{path, width, height, bytes, camera, …}`; with
-  `"includeImage": true` the PNG is also inlined as `imageBase64`. Otherwise read
+  `"includeImage": true` the PNG is also inlined as `imageBase64` (including for
+  render steps nested inside `run` batches). Otherwise `imageBase64` is omitted; read
   the file at `path` (the daemon runs on this machine), or stream it with `Files.Read` on the socket.
 - Commands on one session run strictly one after another (queued); different
   sessions run in parallel.
