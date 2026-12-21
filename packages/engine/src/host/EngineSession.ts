@@ -1,0 +1,722 @@
+import * as Context from 'effect/Context'
+import * as Effect from 'effect/Effect'
+import * as Latch from 'effect/Latch'
+import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
+import * as PubSub from 'effect/PubSub'
+import * as Schema from 'effect/Schema'
+import * as Semaphore from 'effect/Semaphore'
+import * as Stream from 'effect/Stream'
+import * as SubscriptionRef from 'effect/SubscriptionRef'
+import type {DocumentOrigin, EditOptions, EditPhase} from '../types/context.ts'
+import type {EngineKey, EngineRuntime as LoadedRuntime, RangeBounds} from '../types/engine.ts'
+import type {BodyFrame, EpicFrame} from '../types/frame.ts'
+import type {RuntimeBlendPlan, RuntimeFitOptions} from '../types/H1.ts'
+import type {EditorState, Viewpoint, Wardrobe} from '../types/state.ts'
+import * as AssetStore from './AssetStore.ts'
+import * as BodySolver from './BodySolver.ts'
+import * as Document from './Document.ts'
+import * as EngineRuntime from './EngineRuntime.ts'
+
+export type SessionErrorReason = 'uninitialized' | 'rigInvalid' | 'setupFailed' | 'taskFailed'
+
+export class SessionError extends Schema.TaggedError<SessionError>()('SessionError', {
+  reason: Schema.Literals(['uninitialized', 'rigInvalid', 'setupFailed', 'taskFailed']),
+  cause: Schema.Defect(),
+}) {
+  override get message() {
+    switch (this.reason) {
+      case 'uninitialized':
+        return 'Engine session has not been initialized.'
+      case 'rigInvalid':
+        return 'Rig validation failed for this project.'
+      case 'setupFailed':
+        return 'Failed to configure the character scene.'
+      case 'taskFailed':
+        return 'Session task failed.'
+    }
+  }
+}
+
+export type SessionFailure =
+  | SessionError
+  | Document.EditRejected
+  | Document.RigLocked
+  | BodySolver.IdentityError
+  | AssetStore.AssetMissing
+  | AssetStore.AttachmentError
+  | EngineRuntime.EngineLoadError
+
+export interface SessionStatus {
+  readonly ready: boolean
+  readonly busy: boolean
+  readonly label: string
+}
+
+export interface SessionSetupOptions {
+  readonly fit?: boolean | undefined
+  readonly restore?: boolean | undefined
+  readonly id?: string | undefined
+  readonly origin?: DocumentOrigin | null | undefined
+  readonly keep?: boolean | undefined
+  readonly newProject?: boolean | undefined
+  readonly fresh?: boolean | undefined
+}
+
+export interface SessionReplaceOptions {
+  readonly fit?: boolean | undefined
+  readonly keep?: boolean | undefined
+  readonly restore?: boolean | undefined
+  readonly newProject?: boolean | undefined
+  readonly fresh?: boolean | undefined
+  readonly id?: string | undefined
+  readonly origin?: DocumentOrigin | null | undefined
+}
+
+export interface SessionDrawOptions {
+  readonly fit?: boolean | undefined
+  readonly follow?: boolean | undefined
+  readonly ranges?: boolean | undefined
+}
+
+/**
+ * Seam for M3 (Stage, Capture, Groom) and M4 (Wardrobe, Motion, Dynamics, FootLift)
+ * subsystems that still live outside Effect services during M2.
+ */
+export interface SessionSubsystems {
+  readonly hasStage: () => boolean
+  readonly isComparing: () => boolean
+  readonly setBusyLabel: (label: string) => void
+  readonly saveViewpoint: () => Viewpoint | undefined
+  readonly confirmReplace: (wardrobe: Wardrobe | undefined) => boolean
+  readonly clearTests: (wardrobe: Wardrobe | undefined) => () => void
+  readonly beforeSetup: (prepared: Document.PreparedTransition) => {readonly resumeTime: number | null}
+  readonly onProjectClip: (clip: unknown) => void
+  readonly configureStage: (
+    identity: BodySolver.SolvedIdentity,
+    prepared: Document.PreparedTransition,
+    changeEngine: boolean,
+  ) => Promise<void>
+  readonly restoreAssets: () => Promise<void>
+  readonly applyViewpointBeforeDraw: (viewpoint: Viewpoint) => void
+  readonly applyViewpointAfterDraw: (viewpoint: Viewpoint | undefined, refit: boolean) => void
+  readonly afterSetup: (resumeTime: number | null) => Promise<void>
+  readonly present: (frame: BodyFrame, state: EditorState, fit: boolean) => void
+  readonly stopMotionForPose: () => boolean
+  readonly reframeAfterPose: (reframePair: boolean) => void
+  readonly checkRig?: (state: EditorState, readAsset: (id: string) => Promise<Uint8Array<ArrayBuffer>>) => Promise<void>
+}
+
+export const noopSubsystems: SessionSubsystems = {
+  hasStage: () => true,
+  isComparing: () => false,
+  setBusyLabel: () => {},
+  saveViewpoint: () => undefined,
+  confirmReplace: () => true,
+  clearTests: () => () => {},
+  beforeSetup: () => ({resumeTime: null}),
+  onProjectClip: () => {},
+  configureStage: async () => {},
+  restoreAssets: async () => {},
+  applyViewpointBeforeDraw: () => {},
+  applyViewpointAfterDraw: () => {},
+  afterSetup: async () => {},
+  present: () => {},
+  stopMotionForPose: () => false,
+  reframeAfterPose: () => {},
+}
+
+export class EngineSession extends Context.Service<
+  EngineSession,
+  {
+    readonly initialize: (state: EditorState, options?: SessionSetupOptions) => Effect.Effect<void, SessionFailure>
+    readonly ready: Effect.Effect<void>
+    readonly idle: Effect.Effect<void>
+    readonly status: Effect.Effect<SessionStatus>
+    readonly statusChanges: Stream.Stream<SessionStatus>
+    readonly currentState: Effect.Effect<EditorState, Document.EditRejected>
+    readonly snapshot: (options?: {
+      readonly includeView?: boolean | undefined
+    }) => Effect.Effect<EditorState, Document.EditRejected>
+    readonly edit: (
+      write: (state: EditorState) => void,
+      options?: EditOptions & {readonly phase?: EditPhase | undefined},
+    ) => Effect.Effect<Document.DocumentEditResult, SessionFailure>
+    readonly editSync: (
+      write: (state: EditorState) => void,
+      phase?: EditPhase,
+      options?: EditOptions,
+    ) => Effect.Effect<Document.DocumentEditResult | undefined, Document.EditRejected | Document.RigLocked>
+    readonly abortEdit: () => Effect.Effect<boolean>
+    readonly replace: (
+      state: EditorState,
+      options?: SessionReplaceOptions,
+    ) => Effect.Effect<Document.Revision, SessionFailure>
+    readonly restore: (
+      state: EditorState,
+      options?: {readonly fit?: boolean | undefined; readonly origin?: DocumentOrigin | null | undefined},
+    ) => Effect.Effect<Document.Revision, SessionFailure>
+    readonly setup: (state: EditorState, options?: SessionSetupOptions) => Effect.Effect<void, SessionFailure>
+    readonly undo: Effect.Effect<Option.Option<Document.Revision>, SessionFailure>
+    readonly redo: Effect.Effect<Option.Option<Document.Revision>, SessionFailure>
+    readonly task: <A, E>(label: string, effect: Effect.Effect<A, E>) => Effect.Effect<A, E>
+    readonly setPose: (id: string) => Effect.Effect<void, SessionFailure>
+    readonly draw: (options?: SessionDrawOptions) => Effect.Effect<BodyFrame, SessionFailure>
+    readonly openIdentity: (state: EditorState) => Effect.Effect<BodySolver.SolvedIdentity, SessionFailure>
+    readonly planBlend: (state?: EditorState) => Effect.Effect<RuntimeBlendPlan | null, SessionFailure>
+    readonly prepareBlend: (state?: EditorState) => Effect.Effect<void, SessionFailure>
+    readonly bounds: Effect.Effect<RangeBounds[], SessionFailure>
+    readonly measurements: Effect.Effect<string, SessionFailure>
+    // Synchronous accessors for the thin M2-M4 compatibility bridge in host/boot.ts.
+    readonly identitySync: () => BodySolver.SolvedIdentity | null
+    readonly modelSync: () => BodyFrame | undefined
+    readonly setModelSync: (frame: BodyFrame | undefined) => void
+    readonly isBusySync: () => boolean
+    readonly setBusySync: (busy: boolean) => void
+    readonly reboundsSync: () => boolean
+    readonly setReboundsSync: (value: boolean) => void
+    readonly cachedBoundsSync: () => RangeBounds[] | null
+    readonly setCachedBoundsSync: (bounds: RangeBounds[] | null) => void
+    readonly rangeTableSync: () => RangeBounds[]
+    readonly boundsSync: () => RangeBounds[]
+    readonly fitIdentitySync: (follow?: boolean, state?: EditorState, options?: RuntimeFitOptions) => BodyFrame
+    readonly drawSync: (fit?: boolean, follow?: boolean, ranges?: boolean) => BodyFrame
+    readonly snapshotSync: (includeView?: boolean) => EditorState
+    readonly presetChoicesSync: () => [key: string, label: string][]
+    readonly blendChoicesSync: () => [key: string, label: string][]
+  }
+>()('exh/engine/EngineSession') {}
+
+async function defaultCheckRig(
+  state: EditorState,
+  readAsset: (id: string) => Promise<Uint8Array<ArrayBuffer>>,
+): Promise<void> {
+  const rigSchemaMod = await import('../rig/schema.ts')
+  if (rigSchemaMod.isRigged(state)) {
+    await rigSchemaMod.checkRig(state, readAsset)
+  }
+}
+
+const make = (subsystems: SessionSubsystems = noopSubsystems) =>
+  Effect.gen(function* () {
+    const doc = yield* Document.Document
+    const solver = yield* BodySolver.BodySolver
+    const assets = yield* AssetStore.AssetStore
+
+    const semaphore = yield* Semaphore.make(1)
+    const readyLatch = yield* Latch.make(false)
+    const idleLatch = yield* Latch.make(true)
+    const statusRef = yield* SubscriptionRef.make<SessionStatus>({ready: false, busy: false, label: ''})
+    yield* Effect.addFinalizer(() => PubSub.shutdown(statusRef.pubsub))
+
+    let identity: BodySolver.SolvedIdentity | null = null
+    let model: BodyFrame | undefined
+    let cachedBounds: RangeBounds[] | null = null
+    let rebounds = false
+    let readyFlag = false
+    let busyDepth = 0
+    let externalBusy = false
+    let busyLabel = ''
+
+    const currentRaw = (): ArrayLike<number> | null | undefined => (model as EpicFrame | undefined)?.raw
+
+    const syncStatus = Effect.suspend(() => {
+      const busy = busyDepth > 0 || externalBusy
+      subsystems.setBusyLabel(busy ? busyLabel : '')
+      return SubscriptionRef.set(statusRef, {
+        ready: readyFlag,
+        busy,
+        label: busy ? busyLabel : '',
+      })
+    })
+
+    const withBusy = <A, E, R>(label: string, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+      Effect.acquireUseRelease(
+        Effect.gen(function* () {
+          busyDepth++
+          const previousLabel = busyLabel
+          busyLabel = label
+          if (busyDepth === 1 && !externalBusy) {
+            yield* idleLatch.close
+          }
+          yield* syncStatus
+          return previousLabel
+        }),
+        () => effect,
+        previousLabel =>
+          Effect.gen(function* () {
+            busyDepth = Math.max(0, busyDepth - 1)
+            busyLabel = previousLabel
+            if (busyDepth === 0 && !externalBusy) {
+              yield* idleLatch.open
+            }
+            yield* syncStatus
+          }),
+      )
+
+    const fitIdentitySync = (follow = false, state?: EditorState, options?: RuntimeFitOptions): BodyFrame => {
+      const activeIdentity = identity
+      const activeState = state ?? doc.stateSync()
+      if (!activeIdentity || !activeState) {
+        throw Error('EngineSession has not been initialized.')
+      }
+      return solver.solve(activeIdentity, activeState, {
+        follow,
+        ...options,
+      })
+    }
+
+    const rangeTableSync = (): RangeBounds[] => {
+      const activeIdentity = identity
+      const activeState = doc.stateSync()
+      if (!activeIdentity || !activeState) return []
+      return solver.ranges(activeIdentity, activeState, model)
+    }
+
+    const boundsSync = (): RangeBounds[] => {
+      if (!cachedBounds) cachedBounds = rangeTableSync()
+      return cachedBounds
+    }
+
+    const drawSync = (fit = false, follow = false, ranges = false): BodyFrame => {
+      const activeState = doc.stateSync()
+      if (!activeState) throw Error('EngineSession has not been initialized.')
+      const frame = fitIdentitySync(follow, activeState, {inspectTeeth: false})
+      model = frame
+      if (ranges) cachedBounds = rangeTableSync()
+      subsystems.present(frame, activeState, fit)
+      return frame
+    }
+
+    const openIdentityInternal = Effect.fn('EngineSession.openIdentityInternal')(function* (state: EditorState) {
+      const opened = yield* solver.open(state, identity?.blendPlan)
+      identity = opened
+      doc.setStateSync(state)
+      return opened
+    })
+
+    const applyPreparedSetup = Effect.fn('EngineSession.applyPreparedSetup')(function* (
+      prepared: Document.PreparedTransition,
+    ) {
+      const {state, viewpoint, fit, restore, keep, newProject} = prepared
+      const {resumeTime} = subsystems.beforeSetup(prepared)
+      const changeEngine = !identity || identity.engine !== state.engine || !subsystems.hasStage()
+
+      const rigCheck = subsystems.checkRig ?? defaultCheckRig
+      yield* Effect.tryPromise({
+        try: () => rigCheck(state, id => Effect.runPromise(assets.get(id))),
+        catch: cause => new SessionError({reason: 'rigInvalid', cause}),
+      })
+
+      const opened = yield* openIdentityInternal(state)
+
+      if (!restore && (!keep || newProject)) {
+        subsystems.onProjectClip(state.startClip)
+      }
+
+      yield* Effect.tryPromise({
+        try: async () => {
+          await subsystems.configureStage(opened, prepared, changeEngine)
+          await subsystems.restoreAssets()
+        },
+        catch: cause => new SessionError({reason: 'setupFailed', cause}),
+      })
+
+      if (viewpoint) {
+        subsystems.applyViewpointBeforeDraw(viewpoint)
+      }
+
+      drawSync(fit || changeEngine, false, true)
+      subsystems.applyViewpointAfterDraw(viewpoint, fit || changeEngine)
+
+      if (resumeTime != null) {
+        yield* Effect.tryPromise({
+          try: () => subsystems.afterSetup(resumeTime),
+          catch: cause => new SessionError({reason: 'setupFailed', cause}),
+        })
+      }
+    })
+
+    const initialize = Effect.fn('EngineSession.initialize')(function* (
+      state: EditorState,
+      options: SessionSetupOptions = {},
+    ) {
+      yield* semaphore.withPermit(
+        withBusy(
+          'Loading…',
+          Effect.gen(function* () {
+            const prepared = yield* doc.initialize(state, options)
+            yield* applyPreparedSetup(prepared)
+            readyFlag = true
+            yield* readyLatch.open
+            yield* syncStatus
+          }),
+        ),
+      )
+    })
+
+    const runEditBody = (
+      write: (state: EditorState) => void,
+      phase: EditPhase,
+      options: EditOptions,
+    ): Effect.Effect<Document.DocumentEditResult, Document.EditRejected | Document.RigLocked> =>
+      doc.edit(write, {
+        ...options,
+        phase,
+        snapshotSolvedRaw: currentRaw,
+        afterWrite: (_state, meta) => {
+          const {measure, resetFit, scene = true, range, fit} = meta.options
+          const adjust = meta.end && Boolean(range || measure || rebounds)
+          if (scene) {
+            const frame = drawSync(Boolean(fit), Boolean(measure && !resetFit), adjust)
+            if (meta.end) rebounds = false
+            return (frame as EpicFrame | undefined)?.raw
+          }
+          if (adjust) {
+            cachedBounds = rangeTableSync()
+          }
+          if (meta.end) rebounds = false
+          return currentRaw()
+        },
+        onRollback: () => {
+          rebounds = false
+          try {
+            drawSync(false, false, true)
+          } catch {
+            // Preserve the original EditRejected failure if the rollback redraw also fails.
+          }
+        },
+      })
+
+    const edit = Effect.fn('EngineSession.edit')(function* (
+      write: (state: EditorState) => void,
+      options: EditOptions & {readonly phase?: EditPhase | undefined} = {},
+    ) {
+      const {phase = 'commit', ...rest} = options
+      return yield* semaphore.withPermit(runEditBody(write, phase, rest))
+    })
+
+    // Synchronous path for ctx.edit(): skips when an exclusive session task is active,
+    // preserving editor.ts/boot.ts semantics without blocking the JS thread.
+    const editSync = (
+      write: (state: EditorState) => void,
+      phase: EditPhase = 'commit',
+      options: EditOptions = {},
+    ): Effect.Effect<Document.DocumentEditResult | undefined, Document.EditRejected | Document.RigLocked> =>
+      Effect.suspend(() => {
+        if (busyDepth > 0 || externalBusy) return Effect.succeed(undefined)
+        return runEditBody(write, phase, options)
+      })
+
+    const abortEdit = Effect.fn('EngineSession.abortEdit')(function* () {
+      const restored = yield* doc.abortEdit(() => {
+        rebounds = false
+        drawSync(false, false, true)
+      })
+      return Option.isSome(restored)
+    })
+
+    const replace = Effect.fn('EngineSession.replace')(function* (
+      state: EditorState,
+      options: SessionReplaceOptions = {},
+    ) {
+      return yield* semaphore.withPermit(
+        withBusy(
+          '',
+          doc.replace(state, {
+            fit: options.fit,
+            keep: options.keep,
+            restore: options.restore,
+            newProject: options.newProject,
+            fresh: options.fresh,
+            id: options.id,
+            origin: options.origin,
+            snapshotSolvedRaw: currentRaw,
+            confirm: nextState => Effect.sync(() => subsystems.confirmReplace(nextState.wardrobe)),
+            apply: prepared =>
+              Effect.gen(function* () {
+                const restoreTests = subsystems.clearTests(prepared.state.wardrobe)
+                const outcome = yield* Effect.exit(applyPreparedSetup(prepared))
+                if (outcome._tag === 'Failure') {
+                  restoreTests()
+                  return yield* Effect.failCause(outcome.cause)
+                }
+              }),
+            rollback: prev =>
+              applyPreparedSetup({
+                state: prev.s,
+                viewpoint: undefined,
+                origin: prev.origin,
+                fit: false,
+                restore: true,
+                keep: false,
+                newProject: false,
+                fresh: false,
+                id: undefined,
+              }),
+          }),
+        ),
+      )
+    })
+
+    const restore = Effect.fn('EngineSession.restore')(function* (
+      state: EditorState,
+      options: {readonly fit?: boolean | undefined; readonly origin?: DocumentOrigin | null | undefined} = {},
+    ) {
+      return yield* semaphore.withPermit(
+        withBusy(
+          '',
+          doc.restore(state, {
+            fit: options.fit,
+            origin: options.origin,
+            snapshotSolvedRaw: currentRaw,
+            apply: prepared => applyPreparedSetup(prepared),
+            rollback: prev =>
+              applyPreparedSetup({
+                state: prev.s,
+                viewpoint: undefined,
+                origin: prev.origin,
+                fit: false,
+                restore: true,
+                keep: false,
+                newProject: false,
+                fresh: false,
+                id: undefined,
+              }),
+          }),
+        ),
+      )
+    })
+
+    const setup = Effect.fn('EngineSession.setup')(function* (state: EditorState, options: SessionSetupOptions = {}) {
+      if (options.restore) {
+        yield* restore(state, {fit: options.fit, origin: options.origin})
+        return
+      }
+      if (!readyFlag) {
+        yield* initialize(state, options)
+        return
+      }
+      yield* semaphore.withPermit(
+        withBusy(
+          '',
+          doc.restore(state, {
+            fit: options.fit ?? true,
+            origin: options.origin,
+            snapshotSolvedRaw: currentRaw,
+            apply: prepared =>
+              applyPreparedSetup({
+                ...prepared,
+                restore: Boolean(options.restore),
+                keep: Boolean(options.keep),
+                newProject: Boolean(options.newProject),
+                fresh: Boolean(options.fresh),
+                id: options.id,
+              }),
+          }),
+        ),
+      )
+    })
+
+    const travel = (dir: -1 | 1, label: string) =>
+      Effect.suspend(() =>
+        semaphore.withPermit(
+          withBusy(
+            label,
+            (dir < 0 ? doc.undo : doc.redo)({
+              comparing: subsystems.isComparing(),
+              snapshotSolvedRaw: currentRaw,
+              confirm: nextState => Effect.sync(() => subsystems.confirmReplace(nextState.wardrobe)),
+              apply: prepared =>
+                Effect.gen(function* () {
+                  const restoreTests = subsystems.clearTests(prepared.state.wardrobe)
+                  const outcome = yield* Effect.exit(applyPreparedSetup(prepared))
+                  if (outcome._tag === 'Failure') {
+                    restoreTests()
+                    return yield* Effect.failCause(outcome.cause)
+                  }
+                }),
+              rollback: prev =>
+                applyPreparedSetup({
+                  state: prev.s,
+                  viewpoint: undefined,
+                  origin: prev.origin,
+                  fit: false,
+                  restore: true,
+                  keep: false,
+                  newProject: false,
+                  fresh: false,
+                  id: undefined,
+                }),
+            }),
+          ),
+        ),
+      )
+
+    const undo = travel(-1, 'Undoing…').pipe(Effect.withSpan('EngineSession.undo'))
+    const redo = travel(1, 'Redoing…').pipe(Effect.withSpan('EngineSession.redo'))
+
+    const task = <A, E>(label: string, effect: Effect.Effect<A, E>): Effect.Effect<A, E> =>
+      semaphore.withPermit(withBusy(label, effect)).pipe(Effect.withSpan('EngineSession.task'))
+
+    const setPose = Effect.fn('EngineSession.setPose')(function* (id: string) {
+      const current = yield* doc.current
+      const isolatedHands = subsystems.stopMotionForPose()
+      const reframePair =
+        isolatedHands && (id !== current.pose || Boolean(current.poseOffsets) || current.poseGround != null)
+      yield* edit(
+        s => {
+          if (s.poseOffsets) {
+            s.angles = {}
+            s.translations = {}
+            s.poseOffsets = null
+            delete s.keepRootHeight
+          }
+          delete s.poseGround
+          s.pose = id
+        },
+        {panel: false},
+      )
+      subsystems.reframeAfterPose(reframePair)
+    })
+
+    const draw = Effect.fn('EngineSession.draw')(function* (options: SessionDrawOptions = {}) {
+      if (!identity) {
+        return yield* Effect.fail(new SessionError({reason: 'uninitialized', cause: Error('Session not initialized')}))
+      }
+      return yield* Effect.try({
+        try: () => drawSync(Boolean(options.fit), Boolean(options.follow), Boolean(options.ranges)),
+        catch: cause => new SessionError({reason: 'setupFailed', cause}),
+      })
+    })
+
+    const openIdentity = Effect.fn('EngineSession.openIdentity')(function* (state: EditorState) {
+      return yield* openIdentityInternal(state)
+    })
+
+    const planBlend = Effect.fn('EngineSession.planBlend')(function* (state?: EditorState) {
+      if (!identity) {
+        return yield* Effect.fail(new SessionError({reason: 'uninitialized', cause: Error('Session not initialized')}))
+      }
+      const target = state ?? (yield* doc.current)
+      return yield* solver.planBlend(identity, target, identity.blendPlan)
+    })
+
+    const prepareBlend = Effect.fn('EngineSession.prepareBlend')(function* (state?: EditorState) {
+      if (!identity) {
+        return yield* Effect.fail(new SessionError({reason: 'uninitialized', cause: Error('Session not initialized')}))
+      }
+      const target = state ?? (yield* doc.current)
+      yield* solver.prepareBlend(identity, target)
+    })
+
+    const bounds: Effect.Effect<RangeBounds[], SessionFailure> = Effect.suspend(() => {
+      if (!identity) {
+        return Effect.fail(new SessionError({reason: 'uninitialized', cause: Error('Session not initialized')}))
+      }
+      return Effect.succeed(boundsSync())
+    }).pipe(Effect.withSpan('EngineSession.bounds'))
+
+    const measurements: Effect.Effect<string, SessionFailure> = Effect.gen(function* () {
+      if (!identity) {
+        return yield* Effect.fail(new SessionError({reason: 'uninitialized', cause: Error('Session not initialized')}))
+      }
+      const state = yield* doc.current
+      return solver.measurements(identity, state, model, boundsSync())
+    }).pipe(Effect.withSpan('EngineSession.measurements'))
+
+    const snapshot = Effect.fn('EngineSession.snapshot')(function* (options?: {
+      readonly includeView?: boolean | undefined
+    }) {
+      return yield* doc.snapshot({
+        includeView: options?.includeView,
+        saveView: subsystems.isComparing() ? undefined : subsystems.saveViewpoint,
+        solvedRaw: currentRaw(),
+      })
+    })
+
+    const snapshotSync = (includeView = false): EditorState =>
+      doc.snapshotSync({
+        includeView,
+        saveView: subsystems.isComparing() ? undefined : subsystems.saveViewpoint,
+        solvedRaw: currentRaw(),
+      })
+
+    const ready: Effect.Effect<void> = readyLatch.await.pipe(Effect.withSpan('EngineSession.ready'))
+
+    const idle: Effect.Effect<void> = Effect.gen(function* () {
+      yield* readyLatch.await
+      yield* idleLatch.await
+    }).pipe(Effect.withSpan('EngineSession.idle'))
+
+    const status: Effect.Effect<SessionStatus> = SubscriptionRef.get(statusRef)
+
+    const currentEngineKey = (): EngineKey => {
+      const state = doc.stateSync()
+      return state?.engine === 'momentum' ? 'momentum' : 'epic'
+    }
+
+    const presetChoicesSync = () => solver.presetChoices(currentEngineKey())
+
+    const blendChoicesSync = () => {
+      const runtime: LoadedRuntime | undefined = identity?.runtime
+      if (!runtime) return presetChoicesSync()
+      return solver.blendChoices(runtime, currentEngineKey())
+    }
+
+    return EngineSession.of({
+      initialize,
+      ready,
+      idle,
+      status,
+      statusChanges: SubscriptionRef.changes(statusRef),
+      currentState: doc.current,
+      snapshot,
+      edit,
+      editSync,
+      abortEdit,
+      replace,
+      restore,
+      setup,
+      undo,
+      redo,
+      task,
+      setPose,
+      draw,
+      openIdentity,
+      planBlend,
+      prepareBlend,
+      bounds,
+      measurements,
+      identitySync: () => identity,
+      modelSync: () => model,
+      setModelSync: frame => {
+        model = frame
+      },
+      isBusySync: () => busyDepth > 0 || externalBusy,
+      setBusySync: busy => {
+        externalBusy = busy
+        if (busy) idleLatch.closeUnsafe()
+        else if (busyDepth === 0) idleLatch.openUnsafe()
+      },
+      reboundsSync: () => rebounds,
+      setReboundsSync: value => {
+        rebounds = value
+      },
+      cachedBoundsSync: () => cachedBounds,
+      setCachedBoundsSync: value => {
+        cachedBounds = value
+      },
+      rangeTableSync,
+      boundsSync,
+      fitIdentitySync,
+      drawSync,
+      snapshotSync,
+      presetChoicesSync,
+      blendChoicesSync,
+    })
+  })
+
+export const layer = Layer.effect(EngineSession, make())
+
+export const layerWith = (subsystems: SessionSubsystems) => Layer.effect(EngineSession, make(subsystems))

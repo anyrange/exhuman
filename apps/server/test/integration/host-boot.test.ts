@@ -58,6 +58,22 @@ async function makeIsolatedEnv(flag: '0' | '1'): Promise<{env: NodeJS.ProcessEnv
 function normalizeState(state: Record<string, unknown>): Record<string, unknown> {
   const copy = structuredClone(state)
   if (typeof copy.hairHistoryId === 'string') copy.hairHistoryId = '<normalized>'
+  const wardrobe = copy.wardrobe as {items?: Array<{id?: unknown}> | string; selected?: unknown} | undefined
+  if (wardrobe && typeof wardrobe === 'object') {
+    const idMap = new Map<string, string>()
+    if (Array.isArray(wardrobe.items)) {
+      for (const [index, item] of wardrobe.items.entries()) {
+        if (typeof item.id === 'string') {
+          const normalized = `<garment-${index}>`
+          idMap.set(item.id, normalized)
+          item.id = normalized
+        }
+      }
+    }
+    if (typeof wardrobe.selected === 'string') {
+      wardrobe.selected = idMap.get(wardrobe.selected) ?? '<garment-selected>'
+    }
+  }
   return copy
 }
 
@@ -264,11 +280,260 @@ test('flagged EXH_ENGINE_HOST=1 boots shell-free index.html and retains default 
     assert.equal(hostProbe.canvasWidth, 1024)
     assert.equal(hostProbe.canvasHeight, 1024)
     assert.deepEqual(hostProbe.viewpoint, defaultProbe.viewpoint)
+
+    // Direct in-page parity for edit, in-page undo/redo (ctx.travel / EngineSession), replace, and restore.
+    const runInPageLifecycle = async (flag: '0' | '1') => {
+      if (flag === '1') process.env.EXH_ENGINE_HOST = '1'
+      else delete process.env.EXH_ENGINE_HOST
+      const sess = new Session(
+        `inpage-${flag}`,
+        {name: `inpage-${flag}`, preset: 'neutral', createdAt: new Date().toISOString()},
+        engine,
+        new EventEmitter(),
+        () => {},
+      )
+      await sess.openPage('neutral')
+      try {
+        return await sess.evaluate<{
+          hasServices: boolean
+          afterEdit: Record<string, unknown>
+          afterUndo: Record<string, unknown>
+          afterRedo: Record<string, unknown>
+          afterReplace: Record<string, unknown>
+          afterRestore: Record<string, unknown>
+          afterEffectUndo: Record<string, unknown> | null
+          afterEffectRedo: Record<string, unknown> | null
+          historyDepth: {undo: number; redo: number}
+        }>(async () => {
+          const w = window as unknown as {
+            exh: {
+              s: Record<string, unknown>
+              undo: unknown[]
+              redo: unknown[]
+              travel: (dir: number) => Promise<void> | undefined
+            }
+            exhHost?: {
+              document?: unknown
+              bodySolver?: unknown
+              session?: {
+                edit: (write: (s: Record<string, unknown>) => void) => unknown
+                undo: unknown
+                redo: unknown
+                status: unknown
+              }
+              runEffect?: <T>(eff: unknown) => Promise<T>
+            }
+            exhuman: {
+              snapshot: () => Record<string, unknown>
+              edit: (write: (s: Record<string, unknown>) => void, opts?: Record<string, unknown>) => Promise<void>
+              replace: (state: Record<string, unknown>, opts?: Record<string, unknown>) => Promise<unknown>
+              restore: (state: Record<string, unknown>) => Promise<void>
+              modules: {
+                engineFor: (k: string) => Promise<{library: unknown}>
+                stateFor: (id: string, engine: string, lib: unknown) => Record<string, unknown>
+              }
+            }
+          }
+          const h = w.exhuman
+          const base = h.snapshot()
+
+          await h.edit(
+            s => {
+              ;(s.targets as Record<string, number>)[1] = 63
+            },
+            {measure: true},
+          )
+          await h.edit(s => {
+            ;(s.look as Record<string, unknown>).exposure = 0.25
+          })
+          const afterEdit = h.snapshot()
+
+          await w.exh.travel(-1)
+          const afterUndo = h.snapshot()
+
+          await w.exh.travel(1)
+          const afterRedo = h.snapshot()
+
+          const eng = await h.modules.engineFor('epic')
+          const asian = h.modules.stateFor('asian', 'epic', eng.library)
+          await h.replace(asian, {fit: true, keep: false})
+          const afterReplace = h.snapshot()
+
+          await h.restore(base)
+          const afterRestore = h.snapshot()
+
+          let afterEffectUndo: Record<string, unknown> | null = null
+          let afterEffectRedo: Record<string, unknown> | null = null
+          const hasServices = Boolean(w.exhHost?.document && w.exhHost?.bodySolver && w.exhHost?.session)
+          if (w.exhHost?.session && w.exhHost.runEffect) {
+            const status = await w.exhHost.runEffect<{ready: boolean; busy: boolean}>(w.exhHost.session.status)
+            if (!status.ready || status.busy) throw Error('EngineSession status not ready/idle')
+            await w.exhHost.runEffect(
+              w.exhHost.session.edit(s => {
+                ;(s.look as Record<string, unknown>).exposure = -0.2
+              }),
+            )
+            await w.exhHost.runEffect(w.exhHost.session.undo)
+            afterEffectUndo = h.snapshot()
+            await w.exhHost.runEffect(w.exhHost.session.redo)
+            afterEffectRedo = h.snapshot()
+          }
+
+          return {
+            hasServices,
+            afterEdit,
+            afterUndo,
+            afterRedo,
+            afterReplace,
+            afterRestore,
+            afterEffectUndo,
+            afterEffectRedo,
+            historyDepth: {undo: w.exh.undo.length, redo: w.exh.redo.length},
+          }
+        })
+      } finally {
+        await sess.close()
+      }
+    }
+
+    const defaultLife = await runInPageLifecycle('0')
+    const hostLife = await runInPageLifecycle('1')
+    assert.equal(defaultLife.hasServices, false)
+    assert.equal(hostLife.hasServices, true)
+    assert.deepEqual(normalizeState(hostLife.afterEdit), normalizeState(defaultLife.afterEdit))
+    assert.deepEqual(normalizeState(hostLife.afterUndo), normalizeState(defaultLife.afterUndo))
+    assert.deepEqual(normalizeState(hostLife.afterRedo), normalizeState(defaultLife.afterRedo))
+    assert.deepEqual(normalizeState(hostLife.afterReplace), normalizeState(defaultLife.afterReplace))
+    assert.deepEqual(normalizeState(hostLife.afterRestore), normalizeState(defaultLife.afterRestore))
+    assert.deepEqual(normalizeState(hostLife.afterEffectUndo!), normalizeState(hostLife.afterRestore))
+    assert.equal((hostLife.afterEffectRedo!.look as Record<string, unknown>).exposure, -0.2)
   } finally {
     if (prevFlag === undefined) delete process.env.EXH_ENGINE_HOST
     else process.env.EXH_ENGINE_HOST = prevFlag
     await engine.stop()
   }
+})
+
+async function exerciseEditUndoRestorePath(flag: '0' | '1') {
+  const {env, dir} = await makeIsolatedEnv(flag)
+  const session = `history-${flag}-${process.pid}`
+  const opened = await ok(['session.open', session, '--preset', 'neutral', '--replace'], env, dir)
+  assert.equal(opened.status, 'ready')
+
+  await ok(['-s', session, 'snapshot.create', 'base'], env, dir)
+  const baseState = await ok(['-s', session, 'state.get'], env, dir)
+
+  // Three distinct edits: measure edit, expression edit, low-level state.set edit.
+  await ok(['-s', session, 'body.set', 'waist=64', '--pin', 'height'], env, dir)
+  await ok(['-s', session, 'face.expression', 'smile=0.7'], env, dir)
+  await ok(['-s', session, 'state.set', 'look.exposure', '0.35'], env, dir)
+  await ok(['-s', session, 'snapshot.create', 'edited'], env, dir)
+
+  const editedState = await ok(['-s', session, 'state.get'], env, dir)
+  const editedMeasure = await ok(['-s', session, 'body.measure'], env, dir)
+  const editedPngPath = join(dir, 'edited.png')
+  await ok(['-s', session, 'render', '--width', '256', '--height', '340', '--out', editedPngPath], env, dir)
+  const editedPng = await readFile(editedPngPath)
+
+  // Multi-step undo -> verify state & measurements -> redo step by step -> verify exact render parity.
+  const undo2 = await ok(['-s', session, 'undo', '2'], env, dir)
+  assert.equal((undo2.undone as unknown[]).length, 2)
+  const afterUndo2State = await ok(['-s', session, 'state.get'], env, dir)
+  const afterUndo2Measure = await ok(['-s', session, 'body.measure'], env, dir)
+
+  const redo1 = await ok(['-s', session, 'redo', '1'], env, dir)
+  assert.equal((redo1.redone as unknown[]).length, 1)
+  const afterRedo1State = await ok(['-s', session, 'state.get'], env, dir)
+
+  await ok(['-s', session, 'redo', '1'], env, dir)
+  const afterRedo2State = await ok(['-s', session, 'state.get'], env, dir)
+  assert.deepEqual(
+    normalizeState(afterRedo2State.value as Record<string, unknown>),
+    normalizeState(editedState.value as Record<string, unknown>),
+  )
+  const redonePngPath = join(dir, 'redone.png')
+  await ok(['-s', session, 'render', '--width', '256', '--height', '340', '--out', redonePngPath], env, dir)
+  const redonePng = await readFile(redonePngPath)
+  assert.equal(Buffer.compare(redonePng, editedPng), 0, 'redo must reproduce byte-identical render')
+
+  // Replace via session.reset, then undo back to edited state.
+  await ok(['-s', session, 'session.reset', '--preset', 'asian'], env, dir)
+  const resetState = await ok(['-s', session, 'state.get'], env, dir)
+  await ok(['-s', session, 'undo', '1'], env, dir)
+  const afterResetUndoState = await ok(['-s', session, 'state.get'], env, dir)
+  assert.deepEqual(
+    normalizeState(afterResetUndoState.value as Record<string, unknown>),
+    normalizeState(editedState.value as Record<string, unknown>),
+  )
+
+  // Exact restore to base snapshot, then verify atomic batch rollback preserves base state.
+  const restored = await ok(['-s', session, 'snapshot.restore', 'base'], env, dir)
+  assert.equal(restored.exact, true)
+  const restoredState = await ok(['-s', session, 'state.get'], env, dir)
+  assert.deepEqual(
+    normalizeState(restoredState.value as Record<string, unknown>),
+    normalizeState(baseState.value as Record<string, unknown>),
+  )
+  const restoredPngPath = join(dir, 'restored.png')
+  await ok(['-s', session, 'render', '--width', '256', '--height', '340', '--out', restoredPngPath], env, dir)
+  const restoredPng = await readFile(restoredPngPath)
+
+  const failedBatch = await exh(
+    [
+      '-s',
+      session,
+      'run',
+      '--input',
+      JSON.stringify({
+        commands: [
+          {command: 'face.expression', input: {values: {smile: 0.9}}},
+          {command: 'body.set', input: {values: {nonexistentControl: 99}}},
+        ],
+      }),
+    ],
+    env,
+    dir,
+  )
+  assert.notEqual(failedBatch.code, 0)
+  const afterRollbackState = await ok(['-s', session, 'state.get'], env, dir)
+  assert.deepEqual(
+    normalizeState(afterRollbackState.value as Record<string, unknown>),
+    normalizeState(baseState.value as Record<string, unknown>),
+  )
+
+  await ok(['-s', session, 'session.close', '--forget'], env, dir)
+
+  return {
+    editedState: normalizeState(editedState.value as Record<string, unknown>),
+    editedMeasure,
+    afterUndo2State: normalizeState(afterUndo2State.value as Record<string, unknown>),
+    afterUndo2Measure,
+    afterRedo1State: normalizeState(afterRedo1State.value as Record<string, unknown>),
+    resetState: normalizeState(resetState.value as Record<string, unknown>),
+    restoredState: normalizeState(restoredState.value as Record<string, unknown>),
+    editedPng,
+    restoredPng,
+  }
+}
+
+test('edit, undo/redo, replace, and restore match identically between default and EXH_ENGINE_HOST=1', async t => {
+  if (skip) return t.skip(skip)
+  const baseline = await exerciseEditUndoRestorePath('0')
+  const flagged = await exerciseEditUndoRestorePath('1')
+
+  assert.deepEqual(flagged.editedState, baseline.editedState)
+  assert.deepEqual(flagged.editedMeasure, baseline.editedMeasure)
+  assert.deepEqual(flagged.afterUndo2State, baseline.afterUndo2State)
+  assert.deepEqual(flagged.afterUndo2Measure, baseline.afterUndo2Measure)
+  assert.deepEqual(flagged.afterRedo1State, baseline.afterRedo1State)
+  assert.deepEqual(flagged.resetState, baseline.resetState)
+  assert.deepEqual(flagged.restoredState, baseline.restoredState)
+  assert.equal(Buffer.compare(flagged.editedPng, baseline.editedPng), 0, 'edited PNG must match across both paths')
+  assert.equal(
+    Buffer.compare(flagged.restoredPng, baseline.restoredPng),
+    0,
+    'restored PNG must match across both paths',
+  )
 })
 
 test('real engine operations match identically between default and flagged EXH_ENGINE_HOST=1 paths', async t => {

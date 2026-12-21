@@ -19,12 +19,15 @@ test('index.html boots the shell-free host entry without editor shell assets', (
   }
 })
 
-test('boot.ts avoids editor shell imports and delays epic/tables evaluation until runtime load', () => {
+test('boot.ts wires M2 host services without editor shell or static epic/tables imports', () => {
   const bootPath = join(engineRoot, 'src/host/boot.ts')
   const {specifiers} = scan(bootPath)
   const staticImports = specifiers.filter(s => s.kind === 'static').map(s => s.value)
   assert.ok(!staticImports.some(s => s.includes('tables.ts')), 'boot.ts must not statically import epic/tables.ts')
   assert.ok(!staticImports.some(s => s.includes('/app/')), 'boot.ts must not statically import app/ modules before catalog check')
+  for (const required of ['./Document.ts', './BodySolver.ts', './EngineSession.ts']) {
+    assert.ok(staticImports.includes(required), `boot.ts must import ${required}`)
+  }
 
   const allImports = specifiers.map(s => s.value)
   for (const forbidden of [
@@ -38,10 +41,16 @@ test('boot.ts avoids editor shell imports and delays epic/tables evaluation unti
     'app/inspector.js',
     'app/eye-playback.ts',
     'app/measurement-preview.ts',
+    'app/reset.ts',
+    'rig/schema.ts',
+    'epic/identity-files.ts',
     'app/nixie/',
   ]) {
     assert.ok(!allImports.some(s => s.includes(forbidden)), `boot.ts must not import ${forbidden}`)
   }
+
+  const source = readFileSync(bootPath, 'utf8')
+  assert.ok(!source.includes('bindRuntime('), 'boot.ts must delegate solver/runtime operations to BodySolver, not bindRuntime')
 })
 
 test('createHeadlessEyePlayback uses EngineClock, supports nested still suspension and cancels on disposal', async t => {
