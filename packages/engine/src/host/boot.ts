@@ -1,3 +1,22 @@
+/**
+ * Shell-free headless engine boot entry (`packages/engine/index.html`, gated by `EXH_ENGINE_HOST=1`).
+ *
+ * M1 services owned here:
+ * - EngineClock, IdGenerator, AssetStore, EngineRuntime
+ *
+ * M2 services owned here:
+ * - Document (state, Revision, SubscriptionRef changes, origin/hairHistoryId, rig lock, 90-step undo/redo)
+ * - BodySolver (identity resolution/cache, regional blend planning, synchronous solve/ranges/measurements)
+ * - EngineSession (Semaphore serialization, Latch ready/idle signals, edit/replace/restore/undo/redo/setup/draw)
+ *
+ * Residual responsibilities intentionally deferred past M2:
+ * - M3 (Stage, Capture, Groom): `createStage` / `cameraTools` lifecycle, `restoreAssets` (surface overrides,
+ *   studio groom attach, imported GLB garments), `focus()`, and `headless.ts` `render`/`sheet`/`settled`.
+ * - M4 (Wardrobe, Motion): `clothingWorkspace`, `dynamics`, `motionPlayback`, `footLift`, and
+ *   `createHeadlessEyePlayback` (already on EngineClock).
+ * - M5 (Exporter, ProjectCodec, cutover): `storage.readProject`/`bundle`, `headless.ts` download capture and
+ *   `exportFile`, removal of the legacy `ctx` facade and `editor.html` path.
+ */
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as ManagedRuntime from 'effect/ManagedRuntime'
@@ -15,22 +34,17 @@ import type {
   MotionPlayback,
   ReplaceOptions,
 } from '../types/context.ts'
-import type {
-  EngineKey,
-  EngineRoot,
-  EngineRuntime as LoadedRuntime,
-  EpicEngine,
-  IdentityFile,
-  RangeBounds,
-} from '../types/engine.ts'
+import type {EngineKey, EngineRoot, EngineRuntime as LoadedRuntime, IdentityFile, RangeBounds} from '../types/engine.ts'
 import type {BodyFrame, EpicFrame} from '../types/frame.ts'
-import type {FaceShape} from '../types/B06.ts'
+import type {RuntimeBlendPlan, RuntimeFitOptions, RuntimeHost, StageWithImports, StudioWithAsset} from '../types/H1.ts'
 import type {CameraTools, CropId, Side, Stage} from '../types/stage.ts'
-import type {CreatorRoot, EditorState} from '../types/state.ts'
-import type {RuntimeFitOptions, RuntimeHost} from '../types/H1.ts'
+import type {AttachmentRef, EditorState} from '../types/state.ts'
 import * as AssetStore from './AssetStore.ts'
+import * as BodySolver from './BodySolver.ts'
+import * as Document from './Document.ts'
 import * as EngineClock from './EngineClock.ts'
 import * as EngineRuntime from './EngineRuntime.ts'
+import * as EngineSession from './EngineSession.ts'
 import * as IdGenerator from './IdGenerator.ts'
 
 export type EyeMode = 'off' | 'idle' | 'follow'
@@ -105,11 +119,14 @@ export function createHeadlessEyePlayback(
   }
 }
 
-export const layer = Layer.mergeAll(
-  EngineClock.layer,
-  IdGenerator.layer,
-  EngineRuntime.layer.pipe(Layer.provideMerge(AssetStore.layer)),
-)
+export function makeLayer(subsystems: EngineSession.SessionSubsystems = EngineSession.noopSubsystems) {
+  const base = Layer.mergeAll(EngineClock.layer, IdGenerator.layer, AssetStore.layer)
+  const withRuntime = EngineRuntime.layer.pipe(Layer.provideMerge(base))
+  const withCore = Layer.mergeAll(Document.layer, BodySolver.layer).pipe(Layer.provideMerge(withRuntime))
+  return EngineSession.layerWith(subsystems).pipe(Layer.provideMerge(withCore))
+}
+
+export const layer = makeLayer()
 
 interface SetupOptions {
   fit?: boolean | undefined
@@ -172,9 +189,14 @@ interface HeadlessContext extends Omit<RuntimeHost, 'eyes'> {
 
 interface HeadlessApi {
   modules: Record<string, unknown>
-  openProject: (base64: string) => Promise<{name: string}>
-  guard: <T>(fn: () => T | Promise<T>) => Promise<T>
   idle: (timeout?: number) => Promise<void>
+  guard: <T>(fn: () => T | Promise<T>) => Promise<T>
+  edit: (write: (state: EditorState) => void, options?: EditOptions) => Promise<void>
+  replace: (state: EditorState, options?: ReplaceOptions) => Promise<boolean | undefined>
+  restore: (state: EditorState) => Promise<void>
+  snapshot: () => EditorState
+  task: <T>(label: string, fn: () => Promise<T>) => Promise<T | undefined>
+  openProject: (base64: string) => Promise<{name: string}>
   fromBase64: (text: string) => Uint8Array<ArrayBuffer>
 }
 
@@ -185,6 +207,10 @@ export interface HeadlessHostHandle {
   readonly ids: IdGenerator.IdGenerator['Service']
   readonly assets: AssetStore.AssetStore['Service']
   readonly runtime: EngineRuntime.EngineRuntime['Service']
+  readonly document: Document.Document['Service']
+  readonly bodySolver: BodySolver.BodySolver['Service']
+  readonly session: EngineSession.EngineSession['Service']
+  readonly runEffect: <A, E>(effect: Effect.Effect<A, E, never>) => Promise<A>
   readonly dispose: () => Promise<void>
 }
 
@@ -194,19 +220,21 @@ interface HeadlessWindow extends Window {
   exhuman?: HeadlessApi
 }
 
-function creatorSource(file: IdentityFile | null | undefined, s: EditorState): boolean {
-  return (
-    s.engine === 'epic' &&
-    (file?.kind === 'preset' ||
-      file?.kind === 'archive' ||
-      file?.kind === 'blend' ||
-      s.attachments?.body?.format === 'creator-body' ||
-      s.layers?.length > 0)
-  )
+const importSlots = ['outer', 'bottom', 'head'] as const
+const clone = structuredClone
+
+function matchingAttachment(a: AttachmentRef | null | undefined, b: AttachmentRef | null | undefined): boolean {
+  return a?.id === b?.id && a?.fit === b?.fit
 }
 
-function adapt(body: EngineRoot, file: IdentityFile | null | undefined): EngineRoot {
-  return file ? ({...body, evaluate: file.evaluate} as EpicEngine) : body
+function unwrapFailure(error: unknown): Error {
+  if (error instanceof Document.EditRejected || error instanceof EngineSession.SessionError) {
+    if (error.cause instanceof Error) return unwrapFailure(error.cause)
+    if (typeof error.cause === 'string' && error.cause.length > 0) return Error(error.cause)
+    return Error(error.message)
+  }
+  if (error instanceof Error) return error
+  return Error(String(error))
 }
 
 function showPackMessage(app: HTMLElement): void {
@@ -233,8 +261,6 @@ function showBootError(app: HTMLElement, message: string): void {
   app.replaceChildren(box)
 }
 
-const clone = structuredClone
-
 export async function startHeadlessPage(): Promise<void> {
   const app = document.querySelector<HTMLElement>('#app') ?? document.body
   const host = document.querySelector<HTMLElement>('#view') ?? document.createElement('div')
@@ -244,7 +270,139 @@ export async function startHeadlessPage(): Promise<void> {
     app.replaceChildren(host)
   }
 
-  const managed = ManagedRuntime.make(layer)
+  const dom: HeadlessDom = {
+    host,
+    references: {active: false},
+    busy: {textContent: ''},
+  }
+
+  // Mutable M3/M4 subsystem slots bound once stage/wardrobe/motion modules load after catalog verification.
+  let ctx!: HeadlessContext
+  let currentStage: Stage | undefined
+  let currentView: CameraTools | undefined
+  let createStageWithViewFn:
+    | ((el: HTMLElement, root: EngineRoot) => Promise<{stage: Stage; view: CameraTools}>)
+    | undefined
+  let readAttachmentFn: ((id: string) => Promise<Uint8Array<ArrayBuffer>>) | undefined
+
+  const restoreAssets = async (): Promise<void> => {
+    if (!currentStage || !readAttachmentFn) return
+    const state = ctx.s
+    await currentStage.figure.surface.overrides.restore(
+      state.attachments,
+      readAttachmentFn,
+      currentStage.renderer.capabilities.maxTextureSize,
+    )
+    const hair = currentStage.figure.studio as StudioWithAsset | null | undefined
+    const item = state.attachments.groom
+    if (hair && hair.assetId !== item?.id) {
+      hair.attach(item?.id, item ? await readAttachmentFn(item.id) : null)
+    }
+    const wardrobe = currentStage.figure.wardrobe
+    if (!wardrobe) return
+    const active = ((currentStage as StageWithImports).imports ??= {})
+    for (const slot of importSlots) {
+      const file = state.attachments[slot]
+      if (matchingAttachment(active[slot], file)) continue
+      if (file) {
+        await wardrobe.importGLB(await readAttachmentFn(file.id), {
+          slot,
+          fit: (file.fit as 'anchor' | 'auto' | undefined) || 'auto',
+        })
+      } else {
+        wardrobe.removeImport(slot)
+      }
+      active[slot] = file ? clone(file) : null
+    }
+  }
+
+  const subsystems: EngineSession.SessionSubsystems = {
+    hasStage: () => currentStage !== undefined,
+    isComparing: () => ctx.comparing,
+    setBusyLabel: label => {
+      dom.busy.textContent = label
+    },
+    saveViewpoint: () =>
+      currentView ? currentView.save(ctx.crop, ctx.crop === 'eyes' ? ctx.eyeSelection || 'both' : ctx.side) : undefined,
+    confirmReplace: wardrobe => ctx.clothing.confirmReplace(wardrobe),
+    clearTests: wardrobe => ctx.clothing.clearTests(wardrobe),
+    beforeSetup: prepared => {
+      ctx.footLift.cancel(false)
+      const continuing =
+        ctx.motion.dynamic && !ctx.motion.clothing && prepared.restore && prepared.state.engine === 'epic'
+      const resumeTime =
+        ctx.motion.dynamic && !ctx.motion.clothing && !continuing && !prepared.newProject ? ctx.motion.time : null
+      if (!continuing) ctx.motion.stop(false)
+      ctx.clothing.clear()
+      ctx.dynamics.clear()
+      return {resumeTime}
+    },
+    onProjectClip: clip => {
+      ctx.motion.projectClip(clip as Parameters<MotionPlayback['projectClip']>[0])
+    },
+    configureStage: async (identity, prepared, changeEngine) => {
+      if (changeEngine) {
+        ctx.eyes.set('off')
+        currentView?.dispose()
+        currentStage?.dispose()
+        if (!createStageWithViewFn) throw Error('Stage constructors are not loaded.')
+        const created = await createStageWithViewFn(host, identity.runtime.root)
+        currentStage = created.stage
+        currentView = created.view
+      } else if (ctx.comparing && currentStage) {
+        currentStage.clearComparison()
+      }
+      ctx.comparing = false
+      currentView?.stop()
+      ctx.clothing.attach()
+      currentStage?.setOptics(prepared.state.camera ?? {})
+      currentStage?.setProjection(Boolean(prepared.state.camera?.ortho))
+    },
+    restoreAssets,
+    applyViewpointBeforeDraw: viewpoint => {
+      ctx.crop = viewpoint.crop
+      if (ctx.crop === 'eyes') ctx.eyeSelection = viewpoint.side
+      else ctx.side = viewpoint.side
+    },
+    applyViewpointAfterDraw: (viewpoint, refit) => {
+      if (viewpoint) {
+        currentView?.restore(viewpoint)
+      } else if (refit) {
+        ctx.crop = 'full'
+      }
+    },
+    afterSetup: async resumeTime => {
+      if (resumeTime != null) await Promise.resolve(ctx.motion.startRoutine(resumeTime))
+    },
+    present: (frame, state, fit) => {
+      if (ctx.motion.dynamic && ctx.motion.active) {
+        ctx.motion.refresh()
+        return
+      }
+      const simulate = ctx.dynamics.active() || (state.look.clothing !== false && ctx.dynamics.hasGarments())
+      const shown = simulate && !ctx.motion.active ? ctx.dynamics.update(frame, 0, true, undefined) : frame
+      currentStage?.update(shown, state.look, fit)
+      if (ctx.footLift.active) ctx.footLift.update(shown, false)
+      ctx.motion?.refresh()
+    },
+    stopMotionForPose: () => {
+      ctx.motion.stop(false)
+      return ctx.isolatedHands
+    },
+    reframeAfterPose: reframePair => {
+      if (reframePair || ['head', 'feet', 'hands'].includes(ctx.crop)) {
+        ctx.focus(ctx.crop)
+      } else if (
+        ctx.crop === 'full' &&
+        currentStage &&
+        currentStage.orbit.getDistance() >= 0.9 * currentStage.baseDistance
+      ) {
+        ctx.focus('full')
+      }
+    },
+  }
+
+  const managed = ManagedRuntime.make(makeLayer(subsystems))
   window.addEventListener(
     'pagehide',
     () => {
@@ -261,6 +419,9 @@ export async function startHeadlessPage(): Promise<void> {
     const ids = yield* IdGenerator.IdGenerator
     const assets = yield* AssetStore.AssetStore
     const engineRuntime = yield* EngineRuntime.EngineRuntime
+    const doc = yield* Document.Document
+    const bodySolver = yield* BodySolver.BodySolver
+    const session = yield* EngineSession.EngineSession
 
     const initialData = yield* engineRuntime.load(engineKey)
 
@@ -269,13 +430,81 @@ export async function startHeadlessPage(): Promise<void> {
       return managed.runPromise(engineRuntime.load(target))
     }
 
-    const readAttachment = (id: string): Promise<Uint8Array<ArrayBuffer>> => managed.runPromise(assets.get(id))
+    readAttachmentFn = (id: string) => managed.runPromise(assets.get(id))
 
-    const bootState = yield* Effect.tryPromise({
+    const runSessionEdit = (write: (state: EditorState) => void, phase: EditPhase, options: EditOptions): void => {
+      const exit = managed.runSyncExit(session.editSync(write, phase, options))
+      if (exit._tag === 'Success') return
+      const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
+      if (err instanceof Document.RigLocked) {
+        ctx.notify(err.message)
+        return
+      }
+      ctx.error(unwrapFailure(err ?? exit.cause))
+    }
+
+    const runSessionReplace = async (state: EditorState, options: ReplaceOptions = {}): Promise<boolean> => {
+      const replaceOptions: EngineSession.SessionReplaceOptions = {
+        fit: typeof options.fit === 'boolean' ? options.fit : undefined,
+        keep: typeof options.keep === 'boolean' ? options.keep : undefined,
+        restore: typeof options.restore === 'boolean' ? options.restore : undefined,
+        newProject: Boolean(options.newProject),
+        fresh: typeof options.fresh === 'boolean' ? options.fresh : undefined,
+        id: options.id,
+        origin: options.origin as DocumentOrigin | null | undefined,
+      }
+      const exit = await managed.runPromiseExit(session.replace(state, replaceOptions))
+      if (exit._tag === 'Success') return true
+      const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
+      if (err instanceof Document.EditRejected && err.reason === 'replaceDeclined') return false
+      throw unwrapFailure(err ?? exit.cause)
+    }
+
+    const runSessionRestore = async (state: EditorState, options?: {fit?: boolean; origin?: DocumentOrigin | null}) => {
+      const exit = await managed.runPromiseExit(session.restore(state, options))
+      if (exit._tag === 'Success') return
+      const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
+      throw unwrapFailure(err ?? exit.cause)
+    }
+
+    const runSessionSetup = async (state: EditorState, options: SetupOptions = {}) => {
+      const exit = await managed.runPromiseExit(session.setup(state, options))
+      if (exit._tag === 'Success') return
+      const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
+      throw unwrapFailure(err ?? exit.cause)
+    }
+
+    const runSessionTask = async <T>(label: string, fn: () => Promise<T>): Promise<T | undefined> => {
+      if (session.isBusySync()) return undefined
+      const exit = await managed.runPromiseExit(
+        session.task(
+          label,
+          Effect.tryPromise({
+            try: fn,
+            catch: cause => cause,
+          }),
+        ),
+      )
+      if (exit._tag === 'Success') return exit.value
+      const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
+      ctx.error(unwrapFailure(err ?? exit.cause))
+      return undefined
+    }
+
+    const runSessionTravel = (dir: number): Promise<void> | undefined => {
+      const stack = dir < 0 ? doc.undoStackSync() : doc.redoStackSync()
+      if (!stack.length || session.isBusySync()) return undefined
+      return managed.runPromiseExit(dir < 0 ? session.undo : session.redo).then(exit => {
+        if (exit._tag === 'Success') return
+        const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
+        ctx.error(unwrapFailure(err ?? exit.cause))
+      })
+    }
+
+    yield* Effect.tryPromise({
       try: async () => {
         const [
           runtimeMod,
-          resetMod,
           preferencesMod,
           storageMod,
           footLiftMod,
@@ -285,18 +514,9 @@ export async function startHeadlessPage(): Promise<void> {
           stageMod,
           viewMod,
           qualityMod,
-          eyeAccessoriesMod,
-          eyeAtlasMod,
-          headMaterialMod,
-          makeupMaterialMod,
-          epicGroomsMod,
-          headRegionsMod,
-          identityFilesMod,
-          rigSchemaMod,
           headlessMod,
         ] = await Promise.all([
           import('../app/runtime.ts'),
-          import('../app/reset.ts'),
           import('../app/preferences.ts'),
           import('../app/storage.ts'),
           import('../app/foot-lift.ts'),
@@ -306,16 +526,13 @@ export async function startHeadlessPage(): Promise<void> {
           import('../studio/stage.ts'),
           import('../studio/view.ts'),
           import('../studio/quality.ts'),
-          import('../portrait/eye-accessories.ts'),
-          import('../portrait/eye-atlas.ts'),
-          import('../portrait/head-material.ts'),
-          import('../portrait/makeup-material.ts'),
-          import('../hair-studio/epic-grooms.ts'),
-          import('../head/regions.ts'),
-          import('../epic/identity-files.ts'),
-          import('../rig/schema.ts'),
           import('../automation/headless.ts'),
         ])
+
+        createStageWithViewFn = async (el, root) => {
+          const createdStage = await stageMod.createStage(el, root, {panOnDrag: true})
+          return {stage: createdStage, view: viewMod.cameraTools(createdStage, el)}
+        }
 
         const preset = params.get('preset') ?? ''
         const initial = runtimeMod.stateFor(preset, engineKey, initialData.library)
@@ -329,91 +546,114 @@ export async function startHeadlessPage(): Promise<void> {
         }
         if (params.get('sculpt') === 'off') initial.custom = false
 
-        const identityCache = new Map<string, IdentityFile>()
-        async function cachedIdentity(cacheKey: string, load: () => Promise<IdentityFile>): Promise<IdentityFile> {
-          const existing = identityCache.get(cacheKey)
-          if (existing) return existing
-          const loaded = await load()
-          if (identityCache.size >= 10) {
-            const first = identityCache.keys().next().value
-            if (first !== undefined) identityCache.delete(first)
-          }
-          identityCache.set(cacheKey, loaded)
-          return loaded
-        }
-
-        async function resolveIdentity(s: EditorState, engine: LoadedRuntime): Promise<IdentityFile | null> {
-          if (s.engine !== 'epic') return null
-          for (const kind of ['face', 'body'] as const) {
-            const meta = s.attachments[kind]
-            if (!meta) continue
-            const file = await cachedIdentity(kind + '/' + meta.id, async () =>
-              identityFilesMod.readIdentity(engine.root as CreatorRoot, kind, await readAttachment(meta.id), meta),
-            )
-            if (kind === 'body') return file
-          }
-          if (s.preset.startsWith('ue:') && engine.library) {
-            const library = engine.library
-            return cachedIdentity(s.preset, () => library.load(s.preset))
-          }
-          return null
-        }
-
-        const dom: HeadlessDom = {
-          host,
-          references: {active: false},
-          busy: {textContent: ''},
-        }
-
-        let currentStage!: Stage
-        let currentView!: CameraTools
-
-        const ctx: HeadlessContext = {
+        // Thin compatibility facade over M2 Effect services (Document, BodySolver, EngineSession)
+        // plus M3/M4 residual subsystems. No duplicate state is kept here.
+        ctx = {
           dom,
           inspector: {select() {}, refresh() {}},
           files: {
-            async activate(next) {
-              const prev = ctx.checkpoint()
-              const restoreTests = ctx.clothing.clearTests(next.state.wardrobe)
-              try {
-                ctx.undo = []
-                ctx.redo = []
-                await ctx.setup(next.state, {
-                  origin: next.origin,
-                  id: next.id,
-                  fresh: next.fresh,
-                  newProject: true,
-                })
-                return true
-              } catch (error) {
-                restoreTests()
-                await ctx.setup(prev.s, {origin: prev.origin, fit: false, restore: true})
-                throw error
-              }
-            },
+            activate: next =>
+              runSessionReplace(next.state, {
+                newProject: true,
+                origin: next.origin,
+                ...(next.id !== undefined ? {id: next.id} : {}),
+                ...(next.fresh !== undefined ? {fresh: next.fresh} : {}),
+              }),
           },
-          s: initial,
-          runtime: initialData,
-          library: initialData.library,
-          body: initialData.root,
-          file: null,
-          activeFile: null,
-          fixed: false,
-          layers: null,
-          model: undefined,
-          origin: null,
+          get s(): EditorState {
+            return doc.stateSync() ?? initial
+          },
+          set s(value: EditorState) {
+            doc.setStateSync(value)
+          },
+          get runtime(): LoadedRuntime {
+            return session.identitySync()?.runtime ?? initialData
+          },
+          set runtime(_value: LoadedRuntime) {},
+          get library() {
+            return session.identitySync()?.library ?? initialData.library
+          },
+          set library(_value) {},
+          get body(): EngineRoot {
+            return session.identitySync()?.body ?? initialData.root
+          },
+          set body(_value: EngineRoot) {},
+          get file(): IdentityFile | null | undefined {
+            return session.identitySync()?.file ?? null
+          },
+          set file(_value: IdentityFile | null | undefined) {},
+          get activeFile(): IdentityFile | null | undefined {
+            return session.identitySync()?.activeFile ?? null
+          },
+          set activeFile(value: IdentityFile | null | undefined) {
+            const id = session.identitySync()
+            if (id) id.activeFile = value
+          },
+          get fixed(): boolean {
+            return session.identitySync()?.fixed ?? false
+          },
+          set fixed(_value: boolean) {},
+          get layers(): RuntimeBlendPlan | null | undefined {
+            return session.identitySync()?.blendPlan ?? null
+          },
+          set layers(value: RuntimeBlendPlan | null | undefined) {
+            const id = session.identitySync()
+            if (id) id.blendPlan = value ?? null
+          },
+          get model(): BodyFrame | undefined {
+            return session.modelSync()
+          },
+          set model(value: BodyFrame | undefined) {
+            session.setModelSync(value)
+          },
+          get origin(): DocumentOrigin | null {
+            return doc.originSync()
+          },
+          set origin(value: DocumentOrigin | null) {
+            doc.setOriginSync(value)
+          },
           get saveId() {
-            return ctx.origin?.id
+            return doc.originSync()?.id
           },
-          pending: null,
-          undo: [],
-          redo: [],
-          loading: false,
+          get pending(): Checkpoint | null {
+            return doc.pendingSync()
+          },
+          set pending(value: Checkpoint | null) {
+            doc.setPendingSync(value)
+          },
+          get undo(): Checkpoint[] {
+            return doc.undoStackSync()
+          },
+          set undo(value: Checkpoint[]) {
+            doc.setUndoStackSync(value)
+          },
+          get redo(): Checkpoint[] {
+            return doc.redoStackSync()
+          },
+          set redo(value: Checkpoint[]) {
+            doc.setRedoStackSync(value)
+          },
+          get loading(): boolean {
+            return session.isBusySync()
+          },
+          set loading(value: boolean) {
+            session.setBusySync(value)
+          },
           poseMirror: true,
           resolution: preferencesMod.preference('textureSize'),
           saved: [],
-          rebounds: false,
-          cachedBounds: null,
+          get rebounds(): boolean {
+            return session.reboundsSync()
+          },
+          set rebounds(value: boolean) {
+            session.setReboundsSync(value)
+          },
+          get cachedBounds(): RangeBounds[] | null {
+            return session.cachedBoundsSync()
+          },
+          set cachedBounds(value: RangeBounds[] | null) {
+            session.setCachedBoundsSync(value)
+          },
           tab: 'Body',
           sub: 'Params',
           tabs: {},
@@ -421,44 +661,43 @@ export async function startHeadlessPage(): Promise<void> {
           side: 'both',
           eyeSelection: 'both',
           get isolatedHands() {
-            return ctx.crop === 'handPair' && (ctx.stage?.cropDepth ?? 0) > 0
+            return ctx.crop === 'handPair' && (currentStage?.cropDepth ?? 0) > 0
           },
           comparing: false,
           compareKey: null,
           get bounds() {
-            return (ctx.cachedBounds ??= ctx.rangeTable())
+            return session.boundsSync()
           },
-          get stage() {
-            return currentStage
+          get stage(): Stage {
+            return currentStage!
           },
           set stage(value: Stage) {
             currentStage = value
           },
-          get view() {
-            return currentView
+          get view(): CameraTools {
+            return currentView!
           },
           set view(value: CameraTools) {
             currentView = value
           },
-          // Bound below by bindRuntime and subsystem constructors.
+          // Bound below by M4 subsystem constructors.
           eyes: undefined as unknown as HeadlessEyePlayback,
           clothing: undefined as unknown as ClothingWorkspace,
           dynamics: undefined as unknown as DynamicsLab,
           motion: undefined as unknown as MotionPlayback,
           footLift: undefined as unknown as FootLift,
-          openIdentity: async () => {},
-          fitIdentity: (() => undefined) as unknown as (
-            follow?: boolean,
-            s?: EditorState,
-            options?: RuntimeFitOptions,
-          ) => BodyFrame,
-          planBlend: async () => null,
-          prepareBlend: async () => {},
+          openIdentity: async (state: EditorState) => {
+            await managed.runPromise(session.openIdentity(state))
+          },
+          fitIdentity: (follow = false, state?: EditorState, options?: RuntimeFitOptions) =>
+            session.fitIdentitySync(follow, state, options),
+          planBlend: (state?: EditorState) => managed.runPromise(session.planBlend(state)),
+          prepareBlend: (state?: EditorState) => managed.runPromise(session.prepareBlend(state)),
           warmBlend: async () => {},
-          rangeTable: () => [],
-          presetChoices: () => [],
-          blendChoices: () => [],
-          restoreAssets: async () => {},
+          rangeTable: () => session.rangeTableSync(),
+          presetChoices: () => session.presetChoicesSync(),
+          blendChoices: () => session.blendChoicesSync(),
+          restoreAssets,
           compareFrame: async () => {
             throw Error('Comparison is unavailable in headless mode.')
           },
@@ -478,246 +717,41 @@ export async function startHeadlessPage(): Promise<void> {
           error(error: unknown) {
             console.error(error)
           },
-          snapshot(includeView = false) {
-            const copy = clone(ctx.s)
-            if (includeView && ctx.view && !ctx.comparing) {
-              copy.viewpoint = ctx.view.save(ctx.crop, ctx.crop === 'eyes' ? ctx.eyeSelection || 'both' : ctx.side)
-            }
-            const raw = (ctx.model as EpicFrame | undefined)?.raw
-            if (copy.engine === 'epic' && raw && Object.keys(copy.targets).length) {
-              copy.solved = Array.from(raw)
-            }
-            return copy
+          snapshot: (includeView = false) => session.snapshotSync(includeView),
+          checkpoint: (): Checkpoint => ({s: session.snapshotSync(false), origin: doc.originSync()}),
+          remember: entry => {
+            managed.runSync(doc.remember(entry))
           },
-          checkpoint(): Checkpoint {
-            return {s: ctx.snapshot(), origin: ctx.origin}
+          task: runSessionTask,
+          draw: (fit = false, follow = false, ranges = false) => {
+            session.drawSync(fit, follow, ranges)
           },
-          remember(entry) {
-            if (!entry) return
-            ctx.undo.push(entry)
-            if (ctx.undo.length > 90) ctx.undo.shift()
-            ctx.redo.length = 0
+          edit: (write: (state: EditorState) => void, phase: EditPhase = 'commit', options: EditOptions = {}) => {
+            runSessionEdit(write, phase, options)
           },
-          async task<T>(label: string, fn: () => Promise<T>): Promise<T | undefined> {
-            if (ctx.loading) return undefined
-            ctx.loading = true
-            dom.busy.textContent = label
-            try {
-              return await fn()
-            } catch (error) {
-              ctx.error(error)
-              return undefined
-            } finally {
-              ctx.loading = false
-              dom.busy.textContent = ''
-            }
-          },
-          draw(fit = false, follow = false, ranges = false) {
-            const m = ctx.fitIdentity(follow, ctx.s, {inspectTeeth: false})
-            ctx.model = m
-            if (ranges) ctx.cachedBounds = ctx.rangeTable()
-            if (ctx.motion.dynamic && ctx.motion.active) {
-              ctx.motion.refresh()
-              return
-            }
-            const simulate = ctx.dynamics.active() || (ctx.s.look.clothing !== false && ctx.dynamics.hasGarments())
-            const shown = simulate && !ctx.motion.active ? ctx.dynamics.update(m, 0, true, undefined) : m
-            ctx.stage.update(shown, ctx.s.look, fit)
-            if (ctx.footLift.active) ctx.footLift.update(shown, false)
-            ctx.motion?.refresh()
-          },
-          edit(write: (s: EditorState) => void, phase: EditPhase = 'commit', options: EditOptions = {}) {
-            if (ctx.loading) return
-            if (!ctx.pending) ctx.pending = ctx.checkpoint()
-            const end = phase !== 'drag'
-            const {measure, resetFit, scene = true, range, fit} = options
-            try {
-              write(ctx.s)
-              if (
-                rigSchemaMod.isRigged(ctx.pending.s) &&
-                rigSchemaMod.identityKey(ctx.s) !== rigSchemaMod.identityKey(ctx.pending.s)
-              ) {
-                ctx.s = ctx.pending.s
-                ctx.pending = null
-                ctx.notify(rigSchemaMod.lockMessage)
-                return
-              }
-              if (measure) {
-                ctx.s.solved = null
-                const layer = ctx.s.layers.at(-1)
-                if (layer?.sources.some(v => v.weight > 0)) layer.sealed = true
-              }
-              const adjust = end && !!(range || measure || ctx.rebounds)
-              if (scene) ctx.draw(!!fit, !!(measure && !resetFit), adjust)
-              else if (adjust) ctx.cachedBounds = ctx.rangeTable()
-              if (
-                measure &&
-                scene &&
-                ctx.s.ranges?.creatorFit &&
-                Object.keys(ctx.pending.s.targets).length &&
-                !Object.keys(ctx.s.targets).length
-              ) {
-                const raw = (ctx.model as EpicFrame | undefined)?.raw
-                if (raw) ctx.s.solved = Array.from(raw)
-              }
-              if (end) {
-                ctx.rebounds = false
-                if (JSON.stringify(ctx.pending.s) !== JSON.stringify(ctx.snapshot())) ctx.remember(ctx.pending)
-                ctx.pending = null
-              }
-            } catch (error) {
-              ctx.abortEdit(error)
-            }
-          },
-          abortEdit(error: unknown) {
-            const saved = ctx.pending
-            ctx.pending = null
-            if (saved) {
-              ctx.s = saved.s
-              ctx.draw(false, false, true)
-            }
+          abortEdit: (error: unknown) => {
+            managed.runSync(session.abortEdit())
             ctx.error(error)
           },
-          async setup(state: EditorState, options: SetupOptions = {}) {
-            const {fit = true, restore = false, id, origin, keep = false, newProject = false, fresh = false} = options
-            ctx.footLift.cancel(false)
-            const continuing = ctx.motion.dynamic && !ctx.motion.clothing && restore && state.engine === 'epic'
-            const resume =
-              ctx.motion.dynamic && !ctx.motion.clothing && !continuing && !newProject ? ctx.motion.time : null
-            if (!continuing) ctx.motion.stop(false)
-            ctx.clothing.clear()
-            ctx.dynamics.clear()
-            const changeEngine = ctx.s?.engine !== state.engine || !ctx.stage
-            const viewpoint = state.viewpoint
-            if (viewpoint) {
-              state = {...state}
-              delete state.viewpoint
+          setup: runSessionSetup,
+          replace: runSessionReplace,
+          travel: runSessionTravel,
+          setPose: (id: string) => {
+            const exit = managed.runSyncExit(session.setPose(id))
+            if (exit._tag === 'Failure') {
+              const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
+              if (err instanceof Document.RigLocked) ctx.notify(err.message)
+              else ctx.error(unwrapFailure(err ?? exit.cause))
             }
-            // Assign the project history scope via Effect IdGenerator before the first checkpoint.
-            if (state.engine === 'epic') state.hairHistoryId ??= id || ids.next()
-            if (origin?.state?.hairHistoryId) state.hairHistoryId = origin.state.hairHistoryId
-            if (rigSchemaMod.isRigged(state)) await rigSchemaMod.checkRig(state, readAttachment)
-            await ctx.openIdentity(state)
-            if (!restore && (!keep || newProject)) ctx.motion.projectClip(state.startClip)
-            if (changeEngine) {
-              ctx.eyes.set('off')
-              ctx.view?.dispose()
-              ctx.stage?.dispose()
-              const createdStage = await stageMod.createStage(host, ctx.runtime.root, {panOnDrag: true})
-              ctx.stage = createdStage
-              ctx.view = viewMod.cameraTools(createdStage, host)
-            } else if (ctx.comparing) {
-              ctx.stage.clearComparison()
-            }
-            ctx.comparing = false
-            ctx.view.stop()
-            ctx.clothing.attach()
-            ctx.stage.setOptics(state.camera ?? {})
-            ctx.stage.setProjection(!!state.camera?.ortho)
-            await ctx.restoreAssets()
-            const point = resetMod.resetPoint(state, undefined)
-            ctx.origin = origin ?? {state: point.state, ...(point.id !== undefined ? {id: point.id} : {})}
-            if (fresh && ctx.origin) ctx.origin.fresh = true
-            ctx.pending = null
-            if (viewpoint) {
-              ctx.crop = viewpoint.crop
-              if (ctx.crop === 'eyes') ctx.eyeSelection = viewpoint.side
-              else ctx.side = viewpoint.side
-            }
-            ctx.draw(fit || changeEngine, false, true)
-            if (viewpoint) {
-              ctx.view.restore(viewpoint)
-            } else if (fit || changeEngine) {
-              ctx.crop = 'full'
-            }
-            if (resume != null) await Promise.resolve(ctx.motion.startRoutine(resume))
-          },
-          async replace(state: EditorState, options: ReplaceOptions = {}) {
-            if (options.newProject) {
-              return ctx.files.activate({
-                state,
-                origin: options.origin as DocumentOrigin | null | undefined,
-                id: options.id,
-                fresh: typeof options.fresh === 'boolean' ? options.fresh : undefined,
-              })
-            }
-            if (
-              rigSchemaMod.isRigged(ctx.s) &&
-              ctx.s.rig?.signature === state.rig?.signature &&
-              rigSchemaMod.identityKey(ctx.s) !== rigSchemaMod.identityKey(state)
-            ) {
-              throw Error(rigSchemaMod.lockMessage)
-            }
-            if (!ctx.clothing.confirmReplace(state.wardrobe)) return false
-            const prev = ctx.checkpoint()
-            const restoreTests = ctx.clothing.clearTests(state.wardrobe)
-            try {
-              await ctx.setup(state, {
-                origin: ctx.origin,
-                fit: typeof options.fit === 'boolean' ? options.fit : undefined,
-                keep: typeof options.keep === 'boolean' ? options.keep : undefined,
-                restore: typeof options.restore === 'boolean' ? options.restore : undefined,
-                id: options.id,
-              })
-              ctx.remember(prev)
-              return true
-            } catch (error) {
-              restoreTests()
-              await ctx.setup(prev.s, {origin: prev.origin, fit: false, restore: true})
-              throw error
-            }
-          },
-          travel(dir: number) {
-            const from = dir < 0 ? ctx.undo : ctx.redo
-            const to = dir < 0 ? ctx.redo : ctx.undo
-            if (!from.length || ctx.loading) return undefined
-            return ctx.task(dir < 0 ? 'Undoing…' : 'Redoing…', async () => {
-              const next = from.at(-1)
-              if (!next || !ctx.clothing.confirmReplace(next.s.wardrobe)) return
-              const last = ctx.checkpoint()
-              const fit = last.s.preset !== next.s.preset || ctx.comparing
-              const restoreTests = ctx.clothing.clearTests(next.s.wardrobe)
-              try {
-                await ctx.setup(clone(next.s), {fit, origin: next.origin, restore: true})
-                to.push(last)
-                from.pop()
-              } catch (error) {
-                restoreTests()
-                await ctx.setup(last.s, {fit: false, origin: last.origin, restore: true})
-                throw error
-              }
-            })
-          },
-          setPose(id: string) {
-            ctx.motion.stop(false)
-            const reframePair =
-              ctx.isolatedHands && (id !== ctx.s.pose || !!ctx.s.poseOffsets || ctx.s.poseGround != null)
-            ctx.edit(
-              s => {
-                if (s.poseOffsets) {
-                  s.angles = {}
-                  s.translations = {}
-                  s.poseOffsets = null
-                  delete s.keepRootHeight
-                }
-                delete s.poseGround
-                s.pose = id
-              },
-              'commit',
-              {panel: false},
-            )
-            if (reframePair || ['head', 'feet', 'hands'].includes(ctx.crop)) ctx.focus(ctx.crop)
-            else if (ctx.crop === 'full' && ctx.stage.orbit.getDistance() >= 0.9 * ctx.stage.baseDistance)
-              ctx.focus('full')
           },
           focus(id: CropId, animated = true, eyeSide: Side = ctx.eyeSelection || 'both') {
             ctx.crop = id
             const side = id === 'eyes' ? eyeSide : ctx.side
-            if (id === 'full' && ctx.comparing) {
-              ctx.view.stop()
-              ctx.stage.frame()
-            } else {
-              ctx.view.focus(
+            if (id === 'full' && ctx.comparing && currentStage && currentView) {
+              currentView.stop()
+              currentStage.frame()
+            } else if (currentView) {
+              currentView.focus(
                 id,
                 ['head', 'eyes', 'mouth', 'full', 'far', 'handPair'].includes(id)
                   ? 'front'
@@ -734,48 +768,20 @@ export async function startHeadlessPage(): Promise<void> {
         ctx.footLift = footLiftMod.footLift(ctx as unknown as Parameters<typeof footLiftMod.footLift>[0])
         ctx.eyes = createHeadlessEyePlayback(clock, sample => {
           const headFrame = (ctx.model as EpicFrame | undefined)?.head
-          if (!ctx.stage || (ctx.loading && sample) || ctx.motion?.active || headFrame?.inspectTeeth) return
-          if (ctx.stage.figure.animateEyes(sample, ctx.s.head)) {
-            ctx.stage.renderer.shadowMap.needsUpdate = true
-            ctx.stage.render()
+          if (!currentStage || (ctx.loading && sample) || ctx.motion?.active || headFrame?.inspectTeeth) return
+          if (currentStage.figure.animateEyes(sample, ctx.s.head)) {
+            currentStage.renderer.shadowMap.needsUpdate = true
+            currentStage.render()
           }
         })
         ctx.clothing = workspaceMod.clothingWorkspace(ctx)
         ctx.dynamics = dynamicsMod.dynamics(ctx)
         ctx.motion = motionMod.motionPlayback(ctx)
-        runtimeMod.bindRuntime(ctx as unknown as RuntimeHost)
 
-        // Route identity loading through Effect EngineRuntime and AssetStore
-        // instead of app/runtime.ts's module-level engineFor cache.
-        ctx.openIdentity = async (s: EditorState) => {
-          const engine = await loadEngine(s.engine)
-          const file = await resolveIdentity(s, engine)
-          if (s.engine === 'epic' && s.detail?.muscleDefinition && !engine.athletic) {
-            throw Error('This project requires the local Athletic body data.')
-          }
-          await Promise.all([
-            eyeAccessoriesMod.prepareEyeSurfaces(s.look),
-            eyeAtlasMod.prepareLookEyes(s.look),
-            makeupMaterialMod.prepareMakeup(s.look.creatorMakeup),
-            epicGroomsMod.prepareEpicGroom(s.look.groom?.cut),
-            s.engine === 'epic' ? headMaterialMod.prepareHeadMaterials() : null,
-          ])
-          if (headRegionsMod.hasRegions(s.head as unknown as FaceShape) || creatorSource(file, s)) {
-            await (engine.root as EpicEngine).head?.enableCreator()
-          }
-          ctx.s = s
-          ctx.runtime = engine
-          ctx.library = engine.library
-          ctx.file = file
-          ctx.body = adapt(engine.root, file)
-          ctx.fixed = !s.parametric && !!(file?.kind === 'fixed' || file?.fixed || file?.info?.fixed)
-          await ctx.prepareBlend(s)
-        }
-
-        await ctx.setup(initial, {origin: undefined, fresh: false})
+        await managed.runPromise(session.initialize(initial, {origin: undefined, fresh: false}))
 
         const view = params.get('view')
-        if (view) ctx.view.orient(view as Parameters<CameraTools['orient']>[0], false)
+        if (view && currentView) currentView.orient(view as Parameters<CameraTools['orient']>[0], false)
         const focus = params.get('focus')
         if (focus) ctx.focus(focus as CropId, false)
 
@@ -789,12 +795,55 @@ export async function startHeadlessPage(): Promise<void> {
         )
         // Preserve post-hook deterministic surface clock order using Effect EngineClock.
         setClock(clock.surfaceSeconds)
+
+        const legacyIdle = api.idle
+        api.idle = async (timeout?: number) => {
+          await managed.runPromise(session.idle)
+          if (ctx.clothing?.baking || ctx.motion?.loading || ctx.pending) {
+            await legacyIdle(timeout)
+            return
+          }
+          await currentStage?.figure?.surface?.library?.ready?.()
+        }
+        api.snapshot = () => session.snapshotSync(false)
+        api.edit = async (write, options = {}) => {
+          await api.idle()
+          await api.guard(async () => {
+            const exit = await managed.runPromiseExit(session.edit(write, {phase: 'commit', ...options}))
+            if (exit._tag === 'Success') return
+            const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
+            if (err instanceof Document.RigLocked) {
+              ctx.notify(err.message)
+              return
+            }
+            ctx.error(unwrapFailure(err ?? exit.cause))
+          })
+        }
+        api.replace = async (state, options = {}) => {
+          await api.idle()
+          return api.guard(() =>
+            runSessionReplace(state, {
+              fit: false,
+              keep: true,
+              ...(ctx.saveId !== undefined ? {id: ctx.saveId} : {}),
+              ...options,
+            }),
+          )
+        }
+        api.restore = async state => {
+          await api.idle()
+          await api.guard(() => runSessionRestore(state))
+        }
+        api.task = async (label, fn) => {
+          await api.idle()
+          return api.guard(() => runSessionTask(label, fn))
+        }
         api.modules = {...api.modules, engineFor: loadEngine}
         api.openProject = async (base64: string) => {
           await api.idle()
           const library = (await loadEngine('epic')).library
           const state = await storageMod.readProject(api.fromBase64(base64), library)
-          await api.guard(() => ctx.replace(state, {newProject: true}))
+          await api.guard(() => runSessionReplace(state, {newProject: true}))
           return {name: ctx.s.name}
         }
 
@@ -807,14 +856,16 @@ export async function startHeadlessPage(): Promise<void> {
           ids,
           assets,
           runtime: engineRuntime,
+          document: doc,
+          bodySolver,
+          session,
+          runEffect: effect => managed.runPromise(effect),
           dispose: () => managed.dispose(),
         }
         document.documentElement.dataset.ready = 'true'
       },
       catch: cause => (cause instanceof Error ? cause : Error(String(cause))),
     })
-
-    return bootState
   })
 
   try {

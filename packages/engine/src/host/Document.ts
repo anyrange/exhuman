@@ -1,3 +1,4 @@
+import * as Cause from 'effect/Cause'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
@@ -506,7 +507,7 @@ const make = (providedBackend?: DocumentBackend) =>
           if (options.rollback) {
             yield* options.rollback(prev).pipe(Effect.ignore)
           }
-          return yield* Effect.fail(new EditRejected({reason: 'replaceFailed', cause: applyResult.cause}))
+          return yield* Effect.fail(new EditRejected({reason: 'replaceFailed', cause: Cause.squash(applyResult.cause)}))
         }
       }
 
@@ -550,7 +551,7 @@ const make = (providedBackend?: DocumentBackend) =>
           if (options.rollback) {
             yield* options.rollback(prev).pipe(Effect.ignore)
           }
-          return yield* Effect.fail(new EditRejected({reason: 'restoreFailed', cause: applyResult.cause}))
+          return yield* Effect.fail(new EditRejected({reason: 'restoreFailed', cause: Cause.squash(applyResult.cause)}))
         }
       }
 
@@ -596,7 +597,9 @@ const make = (providedBackend?: DocumentBackend) =>
             if (options.rollback) {
               yield* options.rollback(last).pipe(Effect.ignore)
             }
-            return yield* Effect.fail(new EditRejected({reason: 'travelFailed', cause: applyResult.cause}))
+            return yield* Effect.fail(
+              new EditRejected({reason: 'travelFailed', cause: Cause.squash(applyResult.cause)}),
+            )
           }
         }
 
