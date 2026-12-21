@@ -1,7 +1,7 @@
 // exhd: the warm exhuman daemon. Started on demand by the CLI (or `exh daemon.start`).
 import {randomBytes} from 'node:crypto'
 import {appendFileSync, mkdirSync} from 'node:fs'
-import {rm, writeFile} from 'node:fs/promises'
+import {rename, rm, writeFile} from 'node:fs/promises'
 import {paths, preferredPorts} from '../paths.ts'
 import {readDaemonFile, healthy, type DaemonInfo} from '../client.ts'
 import {Manager} from './manager.ts'
@@ -51,7 +51,17 @@ async function main() {
     startedAt: new Date().toISOString(),
     home: p.home,
   }
-  const record = () => writeFile(p.daemonFile, JSON.stringify(info, null, 2), {mode: 0o600})
+  let recordSeq = 0
+  const record = async () => {
+    const tmp = `${p.daemonFile}.${process.pid}.${++recordSeq}.tmp`
+    try {
+      await writeFile(tmp, JSON.stringify(info, null, 2), {mode: 0o600})
+      await rename(tmp, p.daemonFile)
+    } catch (error) {
+      await rm(tmp, {force: true}).catch(() => {})
+      throw error
+    }
+  }
   await record()
   log(`daemon listening on ${info.url} (pid ${process.pid})`)
   manager.engine.onReady = engine => {
