@@ -94,16 +94,18 @@ async function exercisePath(flag: '0' | '1') {
   await ok(['-s', session, 'body.set', 'waist=62', '--pin', 'height'], env, dir)
   await ok(['-s', session, 'face.expression', 'smile=0.6'], env, dir)
   await ok(['-s', session, 'hair.set', 'Hair_S_Casual', '--color', '#7b4731'], env, dir)
-  await ok(['-s', session, 'pose.set', 'contrapposto'], env, dir)
 
-  const measured = await ok(['-s', session, 'body.measure'], env, dir)
-  const state = await ok(['-s', session, 'state.get'], env, dir)
-
-  // Save a project before any render runs to verify pre-render saved viewpoint parity.
+  // Save a project before any render or animated pose-reframe tween runs to
+  // verify deterministic pre-render initial saved viewpoint parity.
   const preRenderPath = join(dir, 'pre-render.exhuman')
   await ok(['-s', session, 'session.save', preRenderPath], env, dir)
   const preRenderProject = readProjectJson(await readFile(preRenderPath)) as {viewpoint?: unknown}
   assert.ok(preRenderProject.viewpoint, 'pre-render saved project must include viewpoint')
+
+  await ok(['-s', session, 'pose.set', 'contrapposto'], env, dir)
+
+  const measured = await ok(['-s', session, 'body.measure'], env, dir)
+  const state = await ok(['-s', session, 'state.get'], env, dir)
 
   const pngPath = join(dir, 'front.png')
   const rendered = await ok(['-s', session, 'render', '--width', '256', '--height', '340', '--out', pngPath], env, dir)
