@@ -16,9 +16,9 @@ export interface JournalEntry {
   changed: string[]
   at: string
   /** Who sent the command: cli, mcp, web, api... */
-  client?: string
+  client?: string | undefined
   /** Consecutive steps with the same key merge into one undo step (one slider drag). */
-  coalesce?: string
+  coalesce?: string | undefined
 }
 
 export interface RecordMeta {
@@ -32,7 +32,7 @@ export interface Snapshot {
   state: State
   hash: string
   at: string
-  note?: string
+  note?: string | undefined
 }
 
 /** JSON with object keys sorted, so equal states serialize identically. */
@@ -138,10 +138,11 @@ export class Journal {
     const top = this.undo.at(-1)
     if (meta.coalesce && top?.coalesce === meta.coalesce && !this.redo.length && sameState(top.after, before)) {
       this.revision += 1
-      Object.assign(top, {after, input, revision: this.revision, at, changed: diffPaths(top.before, after)})
+      const merged = {...top, after, input, revision: this.revision, at, changed: diffPaths(top.before, after)}
       // A drag that ends where it started leaves no step behind.
-      if (!top.changed.length) this.undo.pop()
-      return {...top, before, changed, merged: true}
+      if (!merged.changed.length) this.undo.pop()
+      else this.undo[this.undo.length - 1] = merged
+      return {...merged, before, changed, merged: true}
     }
     this.revision += 1
     const entry: JournalEntry = {revision: this.revision, command, input, before, after, changed, at}
