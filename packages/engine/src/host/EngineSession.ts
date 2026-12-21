@@ -12,11 +12,12 @@ import type {DocumentOrigin, EditOptions, EditPhase} from '../types/context.ts'
 import type {EngineKey, EngineRuntime as LoadedRuntime, RangeBounds} from '../types/engine.ts'
 import type {BodyFrame, EpicFrame} from '../types/frame.ts'
 import type {RuntimeBlendPlan, RuntimeFitOptions} from '../types/H1.ts'
-import type {EditorState, Viewpoint, Wardrobe} from '../types/state.ts'
+import type {EditorState, Wardrobe} from '../types/state.ts'
 import * as AssetStore from './AssetStore.ts'
 import * as BodySolver from './BodySolver.ts'
 import * as Document from './Document.ts'
 import * as EngineRuntime from './EngineRuntime.ts'
+import * as Stage from './Stage.ts'
 
 export type SessionErrorReason = 'uninitialized' | 'rigInvalid' | 'setupFailed' | 'taskFailed'
 
@@ -43,6 +44,7 @@ export type SessionFailure =
   | Document.EditRejected
   | Document.RigLocked
   | BodySolver.IdentityError
+  | Stage.StageError
   | AssetStore.AssetMissing
   | AssetStore.AttachmentError
   | EngineRuntime.EngineLoadError
@@ -80,50 +82,42 @@ export interface SessionDrawOptions {
 }
 
 /**
- * Seam for M3 (Stage, Capture, Groom) and M4 (Wardrobe, Motion, Dynamics, FootLift)
- * subsystems that still live outside Effect services during M2.
+ * Seam for M4 (Wardrobe, Motion, Dynamics, FootLift) subsystems that still live
+ * outside Effect services during M3.
  */
 export interface SessionSubsystems {
-  readonly hasStage: () => boolean
-  readonly isComparing: () => boolean
+  readonly stageHost?: (() => HTMLElement | undefined) | undefined
   readonly setBusyLabel: (label: string) => void
-  readonly saveViewpoint: () => Viewpoint | undefined
   readonly confirmReplace: (wardrobe: Wardrobe | undefined) => boolean
   readonly clearTests: (wardrobe: Wardrobe | undefined) => () => void
   readonly beforeSetup: (prepared: Document.PreparedTransition) => {readonly resumeTime: number | null}
   readonly onProjectClip: (clip: unknown) => void
-  readonly configureStage: (
-    identity: BodySolver.SolvedIdentity,
-    prepared: Document.PreparedTransition,
-    changeEngine: boolean,
-  ) => Promise<void>
-  readonly restoreAssets: () => Promise<void>
-  readonly applyViewpointBeforeDraw: (viewpoint: Viewpoint) => void
-  readonly applyViewpointAfterDraw: (viewpoint: Viewpoint | undefined, refit: boolean) => void
+  readonly beforeStageMount: () => void
+  readonly onStageAttached: () => void
   readonly afterSetup: (resumeTime: number | null) => Promise<void>
-  readonly present: (frame: BodyFrame, state: EditorState, fit: boolean) => void
+  readonly presentFrame: (
+    frame: BodyFrame,
+    state: EditorState,
+    fit: boolean,
+    presentStage: (shown: BodyFrame, fitStage: boolean) => void,
+  ) => void
   readonly stopMotionForPose: () => boolean
-  readonly reframeAfterPose: (reframePair: boolean) => void
   readonly checkRig?: (state: EditorState, readAsset: (id: string) => Promise<Uint8Array<ArrayBuffer>>) => Promise<void>
 }
 
 export const noopSubsystems: SessionSubsystems = {
-  hasStage: () => true,
-  isComparing: () => false,
   setBusyLabel: () => {},
-  saveViewpoint: () => undefined,
   confirmReplace: () => true,
   clearTests: () => () => {},
   beforeSetup: () => ({resumeTime: null}),
   onProjectClip: () => {},
-  configureStage: async () => {},
-  restoreAssets: async () => {},
-  applyViewpointBeforeDraw: () => {},
-  applyViewpointAfterDraw: () => {},
+  beforeStageMount: () => {},
+  onStageAttached: () => {},
   afterSetup: async () => {},
-  present: () => {},
+  presentFrame: (frame, _state, fit, presentStage) => {
+    presentStage(frame, fit)
+  },
   stopMotionForPose: () => false,
-  reframeAfterPose: () => {},
 }
 
 export class EngineSession extends Context.Service<
@@ -202,6 +196,7 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
     const doc = yield* Document.Document
     const solver = yield* BodySolver.BodySolver
     const assets = yield* AssetStore.AssetStore
+    const stage = yield* Stage.Stage
 
     const semaphore = yield* Semaphore.make(1)
     const readyLatch = yield* Latch.make(false)
@@ -284,7 +279,9 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
       const frame = fitIdentitySync(follow, activeState, {inspectTeeth: false})
       model = frame
       if (ranges) cachedBounds = rangeTableSync()
-      subsystems.present(frame, activeState, fit)
+      subsystems.presentFrame(frame, activeState, fit, (shown, fitStage) => {
+        stage.present(shown, activeState.look, {fit: fitStage})
+      })
       return frame
     }
 
@@ -300,7 +297,7 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
     ) {
       const {state, viewpoint, fit, restore, keep, newProject} = prepared
       const {resumeTime} = subsystems.beforeSetup(prepared)
-      const changeEngine = !identity || identity.engine !== state.engine || !subsystems.hasStage()
+      const changeEngine = !identity || identity.engine !== state.engine || !stage.isMountedSync()
 
       const rigCheck = subsystems.checkRig ?? defaultCheckRig
       yield* Effect.tryPromise({
@@ -314,20 +311,27 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
         subsystems.onProjectClip(state.startClip)
       }
 
-      yield* Effect.tryPromise({
-        try: async () => {
-          await subsystems.configureStage(opened, prepared, changeEngine)
-          await subsystems.restoreAssets()
-        },
-        catch: cause => new SessionError({reason: 'setupFailed', cause}),
-      })
+      if (changeEngine) {
+        subsystems.beforeStageMount()
+        const host = subsystems.stageHost?.()
+        if (host) {
+          yield* stage.mount(host, opened.runtime.root)
+        }
+      } else {
+        stage.clearComparison()
+      }
+      stage.camera.stop()
+      subsystems.onStageAttached()
+      stage.setOptics(state.camera)
+      stage.setProjection(Boolean(state.camera?.ortho))
+      yield* stage.attach(state)
 
       if (viewpoint) {
-        subsystems.applyViewpointBeforeDraw(viewpoint)
+        stage.camera.applyViewpointBeforeDraw(viewpoint)
       }
 
       drawSync(fit || changeEngine, false, true)
-      subsystems.applyViewpointAfterDraw(viewpoint, fit || changeEngine)
+      stage.camera.applyViewpointAfterDraw(viewpoint, fit || changeEngine)
 
       if (resumeTime != null) {
         yield* Effect.tryPromise({
@@ -524,7 +528,7 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
           withBusy(
             label,
             (dir < 0 ? doc.undo : doc.redo)({
-              comparing: subsystems.isComparing(),
+              comparing: stage.comparingSync(),
               snapshotSolvedRaw: currentRaw,
               confirm: nextState => Effect.sync(() => subsystems.confirmReplace(nextState.wardrobe)),
               apply: prepared =>
@@ -577,7 +581,7 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
         },
         {panel: false},
       )
-      subsystems.reframeAfterPose(reframePair)
+      stage.camera.reframeAfterPose(reframePair)
     })
 
     const draw = Effect.fn('EngineSession.draw')(function* (options: SessionDrawOptions = {}) {
@@ -630,7 +634,7 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
     }) {
       return yield* doc.snapshot({
         includeView: options?.includeView,
-        saveView: subsystems.isComparing() ? undefined : subsystems.saveViewpoint,
+        saveView: stage.comparingSync() ? undefined : stage.camera.save,
         solvedRaw: currentRaw(),
       })
     })
@@ -638,7 +642,7 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
     const snapshotSync = (includeView = false): EditorState =>
       doc.snapshotSync({
         includeView,
-        saveView: subsystems.isComparing() ? undefined : subsystems.saveViewpoint,
+        saveView: stage.comparingSync() ? undefined : stage.camera.save,
         solvedRaw: currentRaw(),
       })
 

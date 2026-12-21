@@ -58,7 +58,7 @@ export interface CaptureCameraInput {
 }
 
 export interface StillOptions {
-  readonly view?: ViewId | undefined
+  readonly view?: ViewId | null | undefined
   readonly crop?: CropId | undefined
   readonly camera?: CaptureCameraInput | undefined
   readonly width?: number | undefined
@@ -245,7 +245,7 @@ const make = (hooks: CaptureHooks = noopHooks, providedBackend?: CaptureBackend)
     })
 
     const still = Effect.fn('Capture.still')(function* (options: StillOptions = {}) {
-      const view = options.view ?? 'front'
+      const view = options.view === undefined ? 'front' : options.view
       const crop = options.crop ?? 'full'
       const width = options.width ?? 1024
       const height = options.height ?? 1024
@@ -295,7 +295,7 @@ const make = (hooks: CaptureHooks = noopHooks, providedBackend?: CaptureBackend)
         })
       } else {
         stage.camera.focus(crop, {animated: false})
-        if (options.view !== undefined || view) {
+        if (view) {
           stage.camera.orient(view, false)
         }
       }

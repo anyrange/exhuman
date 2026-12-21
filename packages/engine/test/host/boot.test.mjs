@@ -19,13 +19,20 @@ test('index.html boots the shell-free host entry without editor shell assets', (
   }
 })
 
-test('boot.ts wires M2 host services without editor shell or static epic/tables imports', () => {
+test('boot.ts wires M3 host services without editor shell or static epic/tables imports', () => {
   const bootPath = join(engineRoot, 'src/host/boot.ts')
   const {specifiers} = scan(bootPath)
   const staticImports = specifiers.filter(s => s.kind === 'static').map(s => s.value)
   assert.ok(!staticImports.some(s => s.includes('tables.ts')), 'boot.ts must not statically import epic/tables.ts')
   assert.ok(!staticImports.some(s => s.includes('/app/')), 'boot.ts must not statically import app/ modules before catalog check')
-  for (const required of ['./Document.ts', './BodySolver.ts', './EngineSession.ts']) {
+  for (const required of [
+    './Document.ts',
+    './BodySolver.ts',
+    './Stage.ts',
+    './Groom.ts',
+    './EngineSession.ts',
+    './Capture.ts',
+  ]) {
     assert.ok(staticImports.includes(required), `boot.ts must import ${required}`)
   }
 
@@ -41,7 +48,11 @@ test('boot.ts wires M2 host services without editor shell or static epic/tables 
     'app/inspector.js',
     'app/eye-playback.ts',
     'app/measurement-preview.ts',
+    'app/photo.ts',
     'app/reset.ts',
+    'studio/stage.ts',
+    'studio/view.ts',
+    'hair-studio/epic-grooms.ts',
     'rig/schema.ts',
     'epic/identity-files.ts',
     'app/nixie/',
@@ -51,6 +62,8 @@ test('boot.ts wires M2 host services without editor shell or static epic/tables 
 
   const source = readFileSync(bootPath, 'utf8')
   assert.ok(!source.includes('bindRuntime('), 'boot.ts must delegate solver/runtime operations to BodySolver, not bindRuntime')
+  assert.ok(!source.includes('createStage('), 'boot.ts must delegate stage creation to Stage service')
+  assert.ok(!source.includes('cameraTools('), 'boot.ts must delegate camera tools creation to Stage service')
 })
 
 test('createHeadlessEyePlayback uses EngineClock, supports nested still suspension and cancels on disposal', async t => {

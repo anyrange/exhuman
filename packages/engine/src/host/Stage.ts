@@ -132,6 +132,8 @@ export class Stage extends Context.Service<
     readonly setComparingSync: (comparing: boolean) => void
     readonly compareKeySync: () => string | null
     readonly setCompareKeySync: (key: string | null) => void
+    readonly lastShakeKickSync: () => readonly [number, number, number] | undefined
+    readonly clearShakeKickSync: () => void
   }
 >()('exh/engine/Stage') {}
 
@@ -169,6 +171,7 @@ const make = (providedBackend?: StageBackend) =>
     let eyeSelection: Side = 'both'
     let comparing = false
     let compareKey: string | null = null
+    let lastShakeKick: readonly [number, number, number] | undefined
 
     const mountedLatch = yield* Latch.make(false)
     const statusRef = yield* SubscriptionRef.make<StageStatus>({
@@ -199,6 +202,7 @@ const make = (providedBackend?: StageBackend) =>
       currentEngine = null
       comparing = false
       compareKey = null
+      lastShakeKick = undefined
       mountedLatch.closeUnsafe()
       try {
         view?.dispose()
@@ -338,7 +342,26 @@ const make = (providedBackend?: StageBackend) =>
     })
 
     const present = (frame: BodyFrame, look: PresentedLook, options?: StagePresentOptions): void => {
-      currentStage?.update(frame, look, Boolean(options?.fit), Boolean(options?.contactOnly))
+      const stage = currentStage
+      if (!stage) return
+      const studio = stage.figure?.studio
+      const portraitGroup = studio?.root?.visible ? stage.figure.portrait?.group : undefined
+      const prevQuat = portraitGroup ? portraitGroup.quaternion.clone() : undefined
+      const prevSim = studio?.simulation
+      stage.update(frame, look, Boolean(options?.fit), Boolean(options?.contactOnly))
+      if (studio) {
+        const nextSim = studio.simulation
+        if (!nextSim) {
+          lastShakeKick = undefined
+        } else if (nextSim !== prevSim && portraitGroup && prevQuat) {
+          const nextQuat = portraitGroup.quaternion
+          const change = prevQuat.angleTo(nextQuat)
+          lastShakeKick =
+            change > 0.004 && change < 1.4
+              ? [(prevQuat.y - nextQuat.y) * 200, 0, (prevQuat.x - nextQuat.x) * 160]
+              : undefined
+        }
+      }
     }
 
     const render = (options?: RenderOptions): void => {
@@ -491,6 +514,10 @@ const make = (providedBackend?: StageBackend) =>
       compareKeySync: () => compareKey,
       setCompareKeySync: next => {
         compareKey = next
+      },
+      lastShakeKickSync: () => lastShakeKick,
+      clearShakeKickSync: () => {
+        lastShakeKick = undefined
       },
     })
   })

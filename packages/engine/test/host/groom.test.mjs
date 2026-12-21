@@ -376,3 +376,97 @@ test('Groom.prepare and Groom.installed delegate through AssetStore and backend 
     }).pipe(Effect.provide(makeHarness({rawStage, failTables: true}))),
   )
 })
+
+test('Stage.present records head-rotation kick and Groom.settle replays it deterministically for t < 0.09s', async () => {
+  const recordedKicks = []
+  const motionData = new Float32Array(12)
+  let physics = null
+  const quat = {
+    x: 0,
+    y: 0,
+    z: 0,
+    w: 1,
+    clone() {
+      const snap = {x: this.x, y: this.y, z: this.z, w: this.w}
+      return {
+        ...snap,
+        angleTo(other) {
+          const dot = Math.min(1, Math.max(-1, snap.x * other.x + snap.y * other.y + snap.z * other.z + snap.w * other.w))
+          return 2 * Math.acos(Math.abs(dot))
+        },
+      }
+    },
+  }
+  const studio = {
+    root: {visible: true},
+    mode: 'Strands',
+    lockStatus: {phase: 'idle'},
+    locks: null,
+    hybrid: null,
+    styled: {out: new Float32Array(9), holds: new Float32Array(1)},
+    colliders: [],
+    scalp: null,
+    contact: null,
+    get simulation() {
+      return physics
+    },
+    get settling() {
+      return physics !== null
+    },
+    view: {motion: {image: {data: motionData}, needsUpdate: false}, guides: {visible: false}},
+    stop() {
+      physics = null
+    },
+    render() {},
+  }
+  const rawStage = {
+    look: {groom: {cut: 'Hair_S_Casual', wind: 0}},
+    figure: {portrait: {group: {quaternion: quat}}, studio},
+    update() {
+      // Simulate head yaw rotation starting a strand shake.
+      quat.y = 0.1
+      quat.w = Math.sqrt(1 - 0.01)
+      physics = {delta: new Float32Array(12), p: new Float32Array(9), step() {}}
+    },
+    dispose() {},
+  }
+
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const stage = yield* Stage.Stage
+      const groom = yield* Groom.Groom
+      yield* stage.mount({}, {engine: 'epic'})
+
+      stage.present({tag: 'posed'}, {light: 'nocturne'})
+      const kick = stage.lastShakeKickSync()
+      assert.ok(kick && Math.abs(kick[0] + 20) < 1e-6, `expected yaw kick -20, got ${JSON.stringify(kick)}`)
+
+      const result = yield* groom.settle({seconds: 0.2})
+      assert.equal(result.settled, true)
+      assert.equal(result.steps, 24)
+      assert.equal(stage.lastShakeKickSync(), undefined)
+      // Steps with clock < 0.09 (i = 0..10 at 1/120s) receive the kick; later steps receive undefined.
+      assert.equal(recordedKicks.filter(k => k !== undefined).length, 11)
+      assert.equal(recordedKicks.filter(k => k === undefined).length, 13)
+    }).pipe(
+      Effect.provide(
+        makeHarness({
+          rawStage,
+          groomBackend: {
+            createStrandSolver() {
+              const delta = new Float32Array(12)
+              const p = new Float32Array(9)
+              return {
+                delta,
+                p,
+                step(_time, _shake, inertia) {
+                  recordedKicks.push(inertia)
+                },
+              }
+            },
+          },
+        }),
+      ),
+    ),
+  )
+})

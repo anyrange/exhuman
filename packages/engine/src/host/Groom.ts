@@ -258,6 +258,7 @@ const make = (providedBackend?: GroomBackend) =>
 
       const resolved = yield* ensureBackend('settleFailed', groom?.cut)
       const usePulse = Boolean(options?.pulse)
+      const kick = stage.lastShakeKickSync()
 
       const stepped = yield* Effect.try({
         try: (): {readonly steps: number; readonly mode: GroomSettleMode} => {
@@ -268,25 +269,40 @@ const make = (providedBackend?: GroomBackend) =>
               const totalSteps = Math.max(0, Math.ceil(targetSeconds / interval - 1e-9) - startStep)
               for (let i = 0; i < totalSteps; i++) {
                 const clock = (startStep + i) * interval
-                activeSim.step(clock, usePulse ? resolved.shakeForce(clock) : 0)
+                activeSim.step(clock, usePulse ? resolved.shakeForce(clock) : 0, clock < 0.09 ? kick : undefined)
               }
               const finalDelta = activeSim.delta.slice()
               const finalFan = activeSim.fan.slice()
               studio.stop()
+              stage.clearShakeKickSync()
               hybrid.applyMotion(finalDelta, finalFan)
               studio.render?.(true)
               return {steps: totalSteps, mode: 'hybrid'}
             }
 
+            // When a head-rotation kick started a strand shake and rest geometry is present,
+            // step a fresh deterministic StrandSolver from t=0 so the result is independent
+            // of how many rAF ticks elapsed before settle() was called.
+            const solver =
+              kick && studio.styled && groom
+                ? resolved.createStrandSolver(
+                    studio.styled,
+                    groom,
+                    studio.colliders ?? [],
+                    studio.scalp,
+                    studio.contact,
+                  )
+                : activeSim
             const interval = resolved.strandDt
             const totalSteps = Math.max(0, Math.ceil(targetSeconds / interval - 1e-9))
             for (let i = 0; i < totalSteps; i++) {
               const clock = i * interval
-              activeSim.step(clock, usePulse ? resolved.shakeForce(clock) : 0)
+              solver.step(clock, usePulse ? resolved.shakeForce(clock) : 0, clock < 0.09 ? kick : undefined)
             }
-            const finalDelta = activeSim.delta.slice()
-            const finalP = 'p' in activeSim ? activeSim.p.slice() : undefined
+            const finalDelta = solver.delta.slice()
+            const finalP = 'p' in solver ? solver.p.slice() : undefined
             studio.stop()
+            stage.clearShakeKickSync()
             if (studio.view) {
               ;(studio.view.motion.image.data as Float32Array).set(finalDelta)
               studio.view.motion.needsUpdate = true
@@ -310,11 +326,12 @@ const make = (providedBackend?: GroomBackend) =>
             const totalSteps = Math.max(0, Math.ceil(targetSeconds / interval - 1e-9))
             for (let i = 0; i < totalSteps; i++) {
               const clock = i * interval
-              solver.step(clock, usePulse ? resolved.shakeForce(clock) : 0)
+              solver.step(clock, usePulse ? resolved.shakeForce(clock) : 0, clock < 0.09 ? kick : undefined)
             }
             const finalDelta = solver.delta.slice()
             const finalP = solver.p.slice()
             studio.stop()
+            stage.clearShakeKickSync()
             if (studio.view) {
               ;(studio.view.motion.image.data as Float32Array).set(finalDelta)
               studio.view.motion.needsUpdate = true
@@ -325,6 +342,7 @@ const make = (providedBackend?: GroomBackend) =>
           }
 
           studio.stop()
+          stage.clearShakeKickSync()
           studio.render?.(false)
           return {steps: 0, mode: currentMode}
         },
