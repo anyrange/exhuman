@@ -519,35 +519,37 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
     })
 
     const travel = (dir: -1 | 1, label: string) =>
-      semaphore.withPermit(
-        withBusy(
-          label,
-          (dir < 0 ? doc.undo : doc.redo)({
-            comparing: subsystems.isComparing(),
-            snapshotSolvedRaw: currentRaw,
-            confirm: nextState => Effect.sync(() => subsystems.confirmReplace(nextState.wardrobe)),
-            apply: prepared =>
-              Effect.gen(function* () {
-                const restoreTests = subsystems.clearTests(prepared.state.wardrobe)
-                const outcome = yield* Effect.exit(applyPreparedSetup(prepared))
-                if (outcome._tag === 'Failure') {
-                  restoreTests()
-                  return yield* Effect.failCause(outcome.cause)
-                }
-              }),
-            rollback: prev =>
-              applyPreparedSetup({
-                state: prev.s,
-                viewpoint: undefined,
-                origin: prev.origin,
-                fit: false,
-                restore: true,
-                keep: false,
-                newProject: false,
-                fresh: false,
-                id: undefined,
-              }),
-          }),
+      Effect.suspend(() =>
+        semaphore.withPermit(
+          withBusy(
+            label,
+            (dir < 0 ? doc.undo : doc.redo)({
+              comparing: subsystems.isComparing(),
+              snapshotSolvedRaw: currentRaw,
+              confirm: nextState => Effect.sync(() => subsystems.confirmReplace(nextState.wardrobe)),
+              apply: prepared =>
+                Effect.gen(function* () {
+                  const restoreTests = subsystems.clearTests(prepared.state.wardrobe)
+                  const outcome = yield* Effect.exit(applyPreparedSetup(prepared))
+                  if (outcome._tag === 'Failure') {
+                    restoreTests()
+                    return yield* Effect.failCause(outcome.cause)
+                  }
+                }),
+              rollback: prev =>
+                applyPreparedSetup({
+                  state: prev.s,
+                  viewpoint: undefined,
+                  origin: prev.origin,
+                  fit: false,
+                  restore: true,
+                  keep: false,
+                  newProject: false,
+                  fresh: false,
+                  id: undefined,
+                }),
+            }),
+          ),
         ),
       )
 

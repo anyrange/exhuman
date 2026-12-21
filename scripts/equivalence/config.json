@@ -55,7 +55,7 @@
         "packages/engine/src/host/Document.ts": "5c8afd087977b434db7a5751345052c981470a9e",
         "packages/engine/src/host/EngineClock.ts": "a6c62abb8a085152ee82977f3a1c8760885a054f",
         "packages/engine/src/host/EngineRuntime.ts": "93c5f273319ba3179ea744d6fd4c1e2f02dfb3c9",
-        "packages/engine/src/host/EngineSession.ts": "ddf038ff1cc53f6005e692ecfe5644bf02d18b98",
+        "packages/engine/src/host/EngineSession.ts": "836f2089f2d575740adf312fa3c1b29750dcf7a2",
         "packages/engine/src/host/IdGenerator.ts": "dbb189d5e65e055abf75a728117c4ab9e9df0b08",
         "packages/engine/src/host/boot.ts": "9a29cfbaa84e74f33a1c2b8790b225096498047c",
         "packages/engine/src/portrait/accents.ts": "5641f7d8e2daeb00b0862fbea41ae8bae03557ab",
