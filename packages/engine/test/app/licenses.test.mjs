@@ -15,7 +15,9 @@ test('generated notices match installed runtime packages and scoped license',()=
     assert.ok(sameNotice(read('public/licenses/'+file),expected),file+' is stale. Run vp run licenses:generate.')
   }
   const deps=read('public/licenses/Dependencies.txt')
-  for(const pkg of Object.keys(JSON.parse(read('package.json')).dependencies)){
+  const runtimeDeps=JSON.parse(read('package.json')).dependencies
+  for(const [pkg,spec] of Object.entries(runtimeDeps)){
+    if(pkg.startsWith('@exhuman/')){assert.equal(spec,'workspace:*',pkg);continue}
     assert.ok(deps.includes('\n'+pkg+' '),pkg)
   }
 })
