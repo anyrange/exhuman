@@ -32,6 +32,11 @@ export function validSessionName(name: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name)
 }
 
+/** Headless engine entry page: editor.html by default, shell-free index.html behind EXH_ENGINE_HOST=1. */
+export function enginePageEntry(env: NodeJS.ProcessEnv = process.env): 'editor.html' | 'index.html' {
+  return env.EXH_ENGINE_HOST === '1' || env.EXH_ENGINE_HOST === 'true' ? 'index.html' : 'editor.html'
+}
+
 /** Function source that can be evaluated as an expression in the page. */
 export function functionSource(fn: Function): string {
   const src = fn.toString().trim()
@@ -159,7 +164,7 @@ export class Session {
         if (this.status === 'ready' && this.page === page) this.markCrashed('The editor page closed unexpectedly.')
       })
       page.setDefaultTimeout(180000)
-      await page.goto(`${info.url}editor.html?qa=1&preset=${encodeURIComponent(preset)}`)
+      await page.goto(`${info.url}${enginePageEntry()}?qa=1&preset=${encodeURIComponent(preset)}`)
       let result = ''
       try {
         result = await Promise.race([

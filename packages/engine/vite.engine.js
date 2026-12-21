@@ -32,7 +32,7 @@ export function engineConfig({mode}){
       fs:{deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/tmp/hair-research/**','**/.exh-home/**']}},
     preview:{host:'127.0.0.1',port:5848,strictPort:true},
     build:{outDir:web?'output/web':'dist',copyPublicDir:false,target:'es2022',chunkSizeWarningLimit:800,
-      rollupOptions:{input:{editor:'editor.html'}}}
+      rollupOptions:{input:{editor:'editor.html',index:'index.html'}}}
   }
 }
 // The plain Vite config the daemon loads.
