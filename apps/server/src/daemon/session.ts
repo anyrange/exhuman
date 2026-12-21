@@ -61,8 +61,18 @@ async function readIndex(dir: string): Promise<ParkedIndex | SavedSession | null
   })
   if (bytes === null) return null
   const data = JSON.parse(bytes)
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid parked session.')
   if (data.version !== undefined) return indexSchema.parse(data)
-  if (!data.meta) throw new Error('Invalid parked session.')
+  if (
+    !data.meta ||
+    typeof data.meta !== 'object' ||
+    Array.isArray(data.meta) ||
+    typeof data.meta.name !== 'string' ||
+    typeof data.meta.preset !== 'string' ||
+    typeof data.meta.createdAt !== 'string'
+  ) {
+    throw new Error('Invalid parked session.')
+  }
   return {meta: data.meta, state: data.state ?? null, journal: Journal.fromJSON(data.journal)}
 }
 
@@ -113,6 +123,7 @@ export class Session {
     events: EventEmitter,
     log: (line: string) => void,
     journal = new Journal(),
+    objectIds = new WeakMap<object, string>(),
   ) {
     this.name = name
     this.meta = meta
@@ -120,6 +131,7 @@ export class Session {
     this.events = events
     this.log = log
     this.journal = journal
+    this.objectIds = objectIds
   }
 
   get dir() {
@@ -460,6 +472,7 @@ export class Session {
     const dir = this.dir
     if (this.status === 'closed') throw new Error('Cannot persist a closed session.')
     await withDisk(dir, async () => {
+      if (this.status === 'closed') throw new Error('Cannot persist a closed session.')
       const objects = join(dir, 'objects')
       await mkdir(dir, {recursive: true, mode: 0o700})
       if (!(await lstat(dir)).isDirectory()) throw new Error('Invalid parked session directory.')
@@ -478,8 +491,13 @@ export class Session {
       const temp = join(dir, '.journal-pending')
       await rm(temp, {force: true})
       const publish = async (path: string, bytes: string) => {
-        await writeFile(temp, bytes, {mode: 0o600, flag: 'wx'})
-        await rename(temp, path)
+        try {
+          await writeFile(temp, bytes, {mode: 0o600, flag: 'wx'})
+          await rename(temp, path)
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException)?.code !== 'EEXIST') await rm(temp, {force: true}).catch(() => {})
+          throw error
+        }
       }
       for (const [id, bytes] of pending) await publish(join(objects, id), bytes)
       await publish(join(dir, 'session.json'), JSON.stringify(index))
@@ -497,12 +515,12 @@ export class Session {
     })
   }
 
-  static async load(name: string): Promise<SavedSession | null> {
+  static async load(name: string, ids?: WeakMap<object, string>): Promise<SavedSession | null> {
     const dir = sessionDir(name)
     return withDisk(dir, async () => {
       const data = await readIndex(dir)
       if (!data || !('version' in data)) return data
-      return decodeJournal(data, id => readFile(join(dir, 'objects', id), 'utf8'))
+      return decodeJournal(data, id => readFile(join(dir, 'objects', id), 'utf8'), ids)
     })
   }
 
@@ -514,7 +532,8 @@ export class Session {
     const {meta, journal} = data
     return {
       preset: meta.preset,
-      characterName: 'version' in data ? data.characterName : (data.state?.name ?? null),
+      characterName:
+        'version' in data ? data.characterName : typeof data.state?.name === 'string' ? data.state.name : null,
       revision: journal.revision,
       undo: journal.undo.length,
       redo: journal.redo.length,

@@ -101,14 +101,15 @@ export class Manager {
     let meta = {name, preset, createdAt: new Date().toISOString()} as Session['meta']
     let journal: Session['journal'] | undefined
     let state = null as Session['state']
+    const objectIds = new WeakMap<object, string>()
     if (live?.status === 'crashed') {
       ;({meta, journal} = live)
       state = live.state
     } else if (resume && !replace) {
-      const stored = await Session.load(name)
+      const stored = await Session.load(name, objectIds)
       if (stored) ({meta, journal, state} = stored)
     }
-    const session = new Session(name, meta, this.engine, this.events, this.log, journal)
+    const session = new Session(name, meta, this.engine, this.events, this.log, journal, objectIds)
     this.sessions.set(name, session)
     try {
       await session.openPage(meta.preset || preset)

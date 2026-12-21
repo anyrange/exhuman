@@ -92,7 +92,11 @@ export function encodeJournal(
   return {index, pending, reachable}
 }
 
-export async function decodeJournal(index: ParkedIndex, read: (id: string) => Promise<string>) {
+export async function decodeJournal(
+  index: ParkedIndex,
+  read: (id: string) => Promise<string>,
+  ids?: WeakMap<object, string>,
+) {
   const cache = new Map<string, State>()
   const object = async (id: string) => {
     const cached = cache.get(id)
@@ -102,18 +106,21 @@ export async function decodeJournal(index: ParkedIndex, read: (id: string) => Pr
     const value = JSON.parse(bytes)
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid parked journal object.')
     cache.set(id, value)
+    ids?.set(value, id)
     return value
   }
   const steps = async (refs: ParkedIndex['journal']['undo']) => {
     const entries: JournalEntry[] = []
     for (const step of refs) {
       const row = details.parse(await object(step.details))
-      entries.push({
+      const entry: JournalEntry = {
         ...row,
         input: row.input,
         before: await object(step.before),
         after: await object(step.after),
-      })
+      }
+      ids?.set(entry, step.details)
+      entries.push(entry)
     }
     return entries
   }

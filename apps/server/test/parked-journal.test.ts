@@ -31,9 +31,15 @@ const state = (n: number) => ({name: 'sample', n, array: [2, 1, 0]})
 const idOf = (s: State) => digest(canonical(s))
 const contents = (s: Session) => readFile(join(s.dir, 'session.json'), 'utf8')
 const index = async (s: Session) => indexSchema.parse(JSON.parse(await contents(s)))
-async function live(initial: State, journal = new Journal()) {
+async function live(
+  initial: State,
+  journal = new Journal(),
+  name = meta.name,
+  objectIds = new WeakMap<object, string>(),
+) {
   let page = initial
-  const s = new Session(meta.name, meta, {} as EngineHost, new EventEmitter(), () => {}, journal)
+  const sessionMeta = name === meta.name ? meta : {...meta, name}
+  const s = new Session(name, sessionMeta, {} as EngineHost, new EventEmitter(), () => {}, journal, objectIds)
   vi.spyOn(s, 'evaluate').mockImplementation(async (_fn, input) => {
     if (input !== undefined) page = input as State
     return structuredClone(page)
@@ -150,6 +156,35 @@ it('retains the previous index and its objects when the final rename fails', asy
   try {
     await expect(s.persist()).rejects.toThrow('failed to publish index')
     expect(await contents(s)).toBe(previous)
+    await expect(stat(join(s.dir, '.journal-pending'))).rejects.toMatchObject({code: 'ENOENT'})
+    expect((await Session.load(meta.name))?.state).toEqual(state(0))
+  } finally {
+    failure.mockImplementation(fs.rename)
+  }
+  // A leftover staging file from a hard crash is cleared and reused on the next save.
+  await writeFile(join(s.dir, '.journal-pending'), 'partial-crash-bytes')
+  await s.persist()
+  await expect(stat(join(s.dir, '.journal-pending'))).rejects.toMatchObject({code: 'ENOENT'})
+  expect((await Session.load(meta.name))?.state).toEqual(state(1))
+  expect(await readdir(join(s.dir, 'objects'))).toEqual([idOf(state(1))])
+})
+
+it('retains the previous v2 index and cleans up staging when an object rename fails', async () => {
+  const s = await live(state(0))
+  await s.persist()
+  const previous = await contents(s)
+  await s.restoreState(state(1))
+  const fs = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
+  const targetObject = join(s.dir, 'objects', idOf(state(1)))
+  const failure = vi.mocked(rename).mockImplementation(async (src, dest) => {
+    if (dest === targetObject) throw new Error('failed to publish object')
+    return fs.rename(src, dest)
+  })
+  try {
+    await expect(s.persist()).rejects.toThrow('failed to publish object')
+    expect(await contents(s)).toBe(previous)
+    await expect(stat(join(s.dir, '.journal-pending'))).rejects.toMatchObject({code: 'ENOENT'})
+    await expect(stat(targetObject)).rejects.toMatchObject({code: 'ENOENT'})
     expect((await Session.load(meta.name))?.state).toEqual(state(0))
   } finally {
     failure.mockImplementation(fs.rename)
@@ -205,4 +240,148 @@ it('serializes reads, replacement and forget and leaves other directories alone'
   await expect(a.persist()).rejects.toThrow()
   await Session.forget(meta.name)
   expect(await readFile(file, 'utf8')).toBe('keep')
+})
+
+it('rejects invalid legacy metadata and skips damaged parked sessions when listing', async () => {
+  const healthy = await live(state(1), new Journal(), 'healthy')
+  await healthy.persist()
+  const damagedDir = join(home, 'sessions', 'damaged')
+  await mkdir(damagedDir, {recursive: true})
+  const cases = [
+    'null',
+    '[]',
+    '"scalar"',
+    '{not-json',
+    JSON.stringify({meta: 'not-an-object', state: state(0)}),
+    JSON.stringify({meta: {name: 'damaged', preset: 'synthetic'}, state: state(0)}),
+    JSON.stringify({meta: {name: 42, preset: 'synthetic', createdAt: new Date(0).toISOString()}, state: state(0)}),
+  ]
+  for (const payload of cases) {
+    await writeFile(join(damagedDir, 'session.json'), payload)
+    await expect(Session.load('damaged')).rejects.toThrow()
+    await expect(Session.parked('damaged')).rejects.toThrow()
+  }
+  const logs: string[] = []
+  const manager = new Manager(line => logs.push(line))
+  const rows = await manager.list()
+  expect(rows.map(r => r.name)).toEqual(['healthy'])
+  expect(logs.some(line => line.includes('[damaged] could not list parked session'))).toBe(true)
+  // Valid legacy session with a non-string state.name normalizes characterName to null.
+  await writeFile(
+    join(damagedDir, 'session.json'),
+    JSON.stringify({meta: {...meta, name: 'damaged'}, state: {name: 123, n: 0}, journal: new Journal()}),
+  )
+  expect(await Session.parked('damaged')).toMatchObject({characterName: null, revision: 0})
+})
+
+it('refuses to persist a closed session even when queued behind disk work', async () => {
+  const s = await live(state(0))
+  await s.persist()
+  await s.close()
+  await expect(s.persist()).rejects.toThrow(/closed session/i)
+
+  const queued = await live(state(1), new Journal(), 'queued-close')
+  await queued.persist()
+  await queued.restoreState(state(2))
+  // Queue a disk operation first, then enqueue persist() while still live, then close before it runs.
+  const fs = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
+  const {promise: hold, resolve: release} = Promise.withResolvers<void>()
+  const {promise: blocked, resolve: notifyBlocked} = Promise.withResolvers<void>()
+  const blocker = await live(state(10), new Journal(), 'queued-close')
+  const holdRename = vi.mocked(rename).mockImplementationOnce(async (src, dest) => {
+    notifyBlocked()
+    await hold
+    return fs.rename(src, dest)
+  })
+  try {
+    const firstPersist = blocker.persist()
+    await blocked
+    const secondPersist = queued.persist()
+    queued.status = 'closed'
+    const forget = Session.forget('queued-close')
+    release()
+    await firstPersist
+    await expect(secondPersist).rejects.toThrow(/closed session/i)
+    await forget
+    await expect(stat(queued.dir)).rejects.toMatchObject({code: 'ENOENT'})
+  } finally {
+    holdRename.mockImplementation(fs.rename)
+  }
+})
+
+it('cleans up intermediate objects when a coalesced drag returns to its starting state', async () => {
+  const s = await live(state(0))
+  await s.persist()
+  s.journal.record('set', {n: 1}, state(0), state(1), {coalesce: 'drag'})
+  await s.restoreState(state(1))
+  await s.persist()
+  expect(await stat(join(s.dir, 'objects', idOf(state(1))))).toBeTruthy()
+  s.journal.record('set', {n: 0}, state(1), state(0), {coalesce: 'drag'})
+  await s.restoreState(state(0))
+  await s.persist()
+  const loaded = await Session.load(meta.name)
+  expect(loaded?.state).toEqual(state(0))
+  expect(loaded?.journal.undo).toHaveLength(0)
+  expect(await readdir(join(s.dir, 'objects'))).toEqual([idOf(state(0))])
+})
+
+it('reuses cached object digests on resume and stays exact across 200-step history and subsequent edits', async () => {
+  const s = await live(state(0))
+  let before = state(0)
+  for (let i = 1; i <= 205; i++) {
+    const after = state(i)
+    s.journal.record('set', {n: i}, structuredClone(before), after, i === 205 ? {coalesce: 'tail'} : {})
+    if (i === 50) s.journal.snapshot('mid', after, 'milestone')
+    before = after
+  }
+  await s.restoreState(before)
+  await s.persist()
+  await s.undo(2)
+  const objectsDir = join(s.dir, 'objects')
+  const beforeFiles = new Map<string, bigint>()
+  for (const name of await readdir(objectsDir)) {
+    beforeFiles.set(name, (await stat(join(objectsDir, name), {bigint: true})).mtimeNs)
+  }
+
+  const ids = new WeakMap<object, string>()
+  const loaded = await Session.load(meta.name, ids)
+  if (!loaded?.state) throw new Error('Missing parked 200-step session')
+  expect(loaded.journal.undo).toHaveLength(198)
+  expect(loaded.journal.redo).toHaveLength(2)
+  expect(loaded.journal.snapshots.get('mid')?.state).toEqual(state(50))
+  expect(ids.get(loaded.state)).toBe(idOf(state(203)))
+  expect(ids.get(loaded.journal.undo[0]!)).toMatch(/^[0-9a-f]{64}$/)
+  expect(ids.get(loaded.journal.redo[0]!)).toMatch(/^[0-9a-f]{64}$/)
+  expect(ids.get(loaded.journal.snapshots.get('mid')!.state)).toBe(idOf(state(50)))
+
+  const reopened = await live(loaded.state, loaded.journal, meta.name, ids)
+  await reopened.persist()
+  for (const [name, mtimeNs] of beforeFiles) {
+    expect((await stat(join(objectsDir, name), {bigint: true})).mtimeNs).toBe(mtimeNs)
+  }
+
+  // Subsequent redo, coalesced edit on the resumed top entry, and a new edit after resume.
+  await reopened.redo(2)
+  expect(reopened.state).toEqual(state(205))
+  reopened.journal.record('set', {n: 206}, structuredClone(state(205)), state(206), {coalesce: 'tail'})
+  await reopened.restoreState(state(206))
+  await reopened.persist()
+  reopened.journal.record('set', {n: 207}, structuredClone(state(206)), state(207))
+  await reopened.restoreState(state(207))
+  await reopened.persist()
+
+  // Existing retained objects (including snapshot 'mid' and step 200) were never rewritten.
+  const midId = idOf(state(50))
+  expect((await stat(join(objectsDir, midId), {bigint: true})).mtimeNs).toBe(beforeFiles.get(midId))
+
+  const final = await Session.load(meta.name)
+  expect(final?.state).toEqual(state(207))
+  expect(final?.journal.undo).toHaveLength(200)
+  expect(final?.journal.redo).toHaveLength(0)
+  expect(final?.journal.undo.at(-2)).toMatchObject({before: state(204), after: state(206), input: {n: 206}})
+  expect(final?.journal.undo.at(-1)).toMatchObject({before: state(206), after: state(207), input: {n: 207}})
+  expect(final?.journal.snapshots.get('mid')?.state).toEqual(state(50))
+  // Coalesced intermediate state(205) and evicted state(5) were cleaned up.
+  await expect(stat(join(objectsDir, idOf(state(205))))).rejects.toMatchObject({code: 'ENOENT'})
+  await expect(stat(join(objectsDir, idOf(state(5))))).rejects.toMatchObject({code: 'ENOENT'})
 })
