@@ -1,0 +1,23 @@
+{
+  // Emit declarations for the upstream engine modules so src/host/** can run
+  // under strict workspace checks (noUncheckedIndexedAccess,
+  // exactOptionalPropertyTypes) without imposing them on packed numerical loops.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "rootDir": "..",
+    "outDir": "node_modules/.cache/engine-api"
+  },
+  "files": ["src/hair-studio/locks/runtime-worker.ts"],
+  "include": [
+    "src/**/*",
+    "src/**/*.json",
+    "../setup/character-catalog.mjs",
+    "../setup/content-catalog.mjs",
+    "../setup/package-catalog.mjs",
+    "../setup/*.json"
+  ],
+  "exclude": ["src/host/**", "src/**/*-worker.ts", "src/hair-studio/locks/worker.ts", "src/app/nixie/**"]
+}

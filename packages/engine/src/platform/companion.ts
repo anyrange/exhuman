@@ -1,7 +1,7 @@
 import {web} from './host.ts'
 
 /** The page's Companion connection, installed by the desktop pairing code (dropped in exhuman). */
-interface CompanionClient {
+export interface CompanionClient {
   connected?: boolean
   /** Versions of the Companion services (content.ts reads `packages`). */
   services: {packages?: unknown}
