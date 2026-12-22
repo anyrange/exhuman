@@ -255,7 +255,7 @@ export const toolName = (command: string) => command.replace(/[.-]/g, '_')
 
 const SESSION_PROPERTY = {
   type: 'string',
-  description: 'Session name (default: the server --session, EXH_SESSION or "default")',
+  description: 'Session name (default: the server --session or EXH_SESSION)',
 }
 
 const AGENT_PROPERTY = {
@@ -362,8 +362,43 @@ export const inputIssues = (issue: SchemaIssue.Issue) =>
     message: entry.message,
   }))
 
+const known = new WeakMap<AnyCommand, ReadonlyMap<string, FieldInfo>>()
+const fieldMap = (command: AnyCommand): ReadonlyMap<string, FieldInfo> => {
+  let map = known.get(command)
+  if (map === undefined) known.set(command, (map = new Map(fields(command).map(field => [field.key, field]))))
+  return map
+}
+
+/** Arguments that the command does not have and that `foldInput` cannot place. */
+export const unknownKeys = (command: AnyCommand, input: unknown): ReadonlyArray<string> =>
+  Predicate.isObject(input) && command.assignments === undefined
+    ? Object.keys(input).filter(key => !fieldMap(command).has(key))
+    : []
+
+/**
+ * JSON callers get the short cuts of the CLI: `{"height": 178}` for `{"values": {"height": 178}}` where
+ * bare key=value arguments fill a record, and `"front,left"` for a list of names.
+ */
+export const foldInput = (command: AnyCommand, input: unknown): unknown => {
+  if (!Predicate.isObject(input) || Array.isArray(input)) return input
+  const map = fieldMap(command)
+  const out: Record<string, unknown> = {}
+  const loose: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(input)) {
+    const field = map.get(key)
+    if (field === undefined && command.assignments !== undefined) loose[key] = value
+    else if (field?.kind === 'array' && field.item === 'string' && Predicate.isString(value))
+      out[key] = value.split(',').map(name => name.trim())
+    else out[key] = value
+  }
+  if (command.assignments === undefined || Object.keys(loose).length === 0) return out
+  const given = out[command.assignments]
+  if (given !== undefined && (!Predicate.isObject(given) || Array.isArray(given))) return input
+  return {...out, [command.assignments]: {...loose, ...(given as object | undefined)}}
+}
+
 export const decodeCommandInput = (command: AnyCommand, input: unknown) =>
-  Schema.decodeUnknownEffect(command.input)(input ?? {}, {errors: 'all'}).pipe(
+  Schema.decodeUnknownEffect(command.input)(foldInput(command, input ?? {}), {errors: 'all'}).pipe(
     Effect.mapError(
       error =>
         new InvalidInput({

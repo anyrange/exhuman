@@ -16,6 +16,7 @@ import {jacketBody} from './jacket-body.ts'
 import {jacketSleeves} from './jacket-sleeves.ts'
 import {jacketCollar} from './jacket-collar.ts'
 import {jacketBows} from './jacket-bows.ts'
+import {coverSurface, tuckUnder, type CoverSurface} from './tuck.ts'
 import {createGarmentMaterial, updateGarmentMaterial} from './shader.ts'
 import type {Object3D} from 'three'
 import type {GarmentItem} from '../types/state.ts'
@@ -211,6 +212,9 @@ export function createTailored(
     rotations: Float32Array
   const still = templates[item.type].stretchFit ? null : restFit({pullover: usesPulloverGrid(item.type)})
   let supports: TailoredLayer[] = []
+  let cover: CoverSurface | null | undefined,
+    untucked: Float32Array | null = null,
+    tucked = ''
   // The dependency follows the lower cut and fit (including its adjustments),
   // independently of dye edits and the transient pose sampled for this bake.
   function currentKey() {
@@ -288,6 +292,7 @@ export function createTailored(
     contacts = initial?.contacts ?? (!still && !body.dynamicPreview ? new Float32Array(positions.length) : null)
     previewPositions = previewNormals = null
     base = initial?.base ?? positions.slice()
+    cover = undefined
     strain = new Float32Array(cut.regions.length)
     if (cut.occlusion) geo.setAttribute('occlusion', new BufferAttribute(cut.occlusion, 1))
     geo.setIndex(new BufferAttribute(cut.indices, 1))
@@ -487,7 +492,25 @@ export function createTailored(
       project(bodyColliders(support, {positions: p})[0].tree, positions, null, nightDesigns[item.type]?.clearance)
     publish()
   }
+  // The panels over this garment, in the pose just solved. The solved positions are kept aside, so
+  // that taking the outer garment off, or posing it, starts from them again.
+  function tuck(over: {readonly surface: CoverSurface; readonly version: number; readonly id: string}[]): void {
+    if (!mesh || !last || previewPositions || body.dynamicPreview) return
+    const attr = mesh.geometry.attributes.position
+    const stamp = () => over.map(o => o.id + ':' + o.version).join() + '|' + attr.version
+    if (tucked === stamp()) return
+    if (untucked) positions.set(untucked)
+    const before = over.length ? positions.slice() : null
+    let moved = false
+    for (const {surface} of over) if (tuckUnder(surface, positions, cut.indices)) moved = true
+    // Cloth drawn in past the edge of its cover must still clear the skin.
+    if (moved) project(bodyColliders(support, {positions: last})[0].tree, positions, null, 0.001)
+    if (moved || untucked) publish()
+    untucked = moved ? before : null
+    tucked = stamp()
+  }
   function publish() {
+    untucked = null
     const g = mesh.geometry
     previewNormals = null
     g.attributes.position.needsUpdate = g.attributes.strain.needsUpdate = true
@@ -510,6 +533,13 @@ export function createTailored(
       return !!applied && applied === item.drape && applied.key === settings
     },
     dispose: clear,
+    tuck,
+    /** The panels that hide what is worn beneath, with a version that changes with their positions. */
+    get cover() {
+      if (!mesh) return null
+      if (cover === undefined) cover = coverSurface(item.type, positions, cut.indices, cut.groups)
+      return cover && {surface: cover, version: mesh.geometry.attributes.position.version, id: mesh.uuid}
+    },
     get cloth() {
       return cloth
     },

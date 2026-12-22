@@ -3,13 +3,14 @@
 import type {CliCommand} from '@exhuman/contracts'
 import {parseCommandArgs, splitGlobals, type Globals} from './argv.ts'
 import {ExhError, toErrorBody} from './errors.ts'
+import {readableJson} from './json.ts'
 import {commands, resolveCommand} from './manifest.ts'
 import {VERSION} from './version.ts'
 
 function print(value: unknown, globals: Globals) {
   const json = globals.json || !process.stdout.isTTY
   if (json) {
-    process.stdout.write(JSON.stringify(value, null, globals.compact ? undefined : 2) + '\n')
+    process.stdout.write((globals.compact ? JSON.stringify(value) : readableJson(value)) + '\n')
     return
   }
   process.stdout.write(human(value) + '\n')
@@ -71,7 +72,14 @@ export function commandHelp(def: CliCommand): string {
   if (def.fields.length) {
     out.push('', 'Options:')
     for (const f of def.fields) {
-      const type = f.kind === 'enum' ? f.values!.join('|') : f.kind === 'array' ? `${f.item},...` : f.kind
+      const type =
+        f.kind === 'enum'
+          ? f.values!.join('|')
+          : f.kind === 'array'
+            ? `${f.item},...`
+            : f.kind === 'unknown'
+              ? 'value'
+              : f.kind
       const flag = `--${f.key.replace(/[A-Z]/g, c => '-' + c.toLowerCase())} <${type}>`
       const extra = [
         f.optional ? '' : 'required',
@@ -183,7 +191,7 @@ export async function main(argv: string[]): Promise<number> {
   } catch (error) {
     const body = toErrorBody(error)
     if (globals.json || !process.stdout.isTTY)
-      process.stdout.write(JSON.stringify({error: body}, null, globals.compact ? undefined : 2) + '\n')
+      process.stdout.write((globals.compact ? JSON.stringify({error: body}) : readableJson({error: body})) + '\n')
     else process.stderr.write(`error [${body.code}]: ${body.message}${body.hint ? `\nhint: ${body.hint}` : ''}\n`)
     return body.code === 'invalid_input' || body.code === 'unknown_command' ? 2 : 1
   }

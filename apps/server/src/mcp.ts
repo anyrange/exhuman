@@ -13,17 +13,21 @@ import {
 import {
   allCommands,
   closestNames,
+  fields,
   findCommand,
   mcpToolCommand,
   mcpTools,
   personOnlyViolation,
   returnsImage,
+  toolName,
+  unknownKeys,
   type AnyCommand,
 } from '@exhuman/contracts'
 import {runRemote} from './client.ts'
 import {runLocal} from './commands/local.ts'
 import {ExhError, toErrorBody} from './errors.ts'
 import {guideText} from './guide.ts'
+import {readableJson} from './json.ts'
 import {VERSION} from './version.ts'
 
 type Content = {type: 'text'; text: string} | {type: 'image'; data: string; mimeType: string}
@@ -43,6 +47,15 @@ export async function callCommand(
   try {
     const refused = personOnlyViolation(def, input)
     if (refused) throw new ExhError(refused.code, refused.message, refused.hint)
+    const unknown = unknownKeys(def, input)
+    if (unknown.length) {
+      const names = fields(def).map(field => field.key)
+      throw new ExhError(
+        'invalid_input',
+        `Unknown argument ${unknown.map(key => `"${key}"`).join(', ')} for ${def.name}.`,
+        names.length ? `Arguments: ${names.join(', ')}.` : 'It takes no arguments.',
+      )
+    }
     const image = returnsImage(def)
     const result =
       def.scope === 'local'
@@ -56,10 +69,10 @@ export async function callCommand(
       content.push({type: 'image', data: imageBase64 as string, mimeType: 'image/png'})
     }
     if (def.name === 'guide') content.unshift({type: 'text', text: (data as any).guide})
-    else content.unshift({type: 'text', text: JSON.stringify(data, null, 2)})
+    else content.unshift({type: 'text', text: readableJson(data)})
     return {content}
   } catch (error) {
-    return {isError: true, content: [{type: 'text', text: JSON.stringify({error: toErrorBody(error)}, null, 2)}]}
+    return {isError: true, content: [{type: 'text', text: readableJson({error: toErrorBody(error)})}]}
   }
 }
 
@@ -83,7 +96,9 @@ export async function handleTool(name: string, args: Record<string, unknown>, de
   }
   if (name === 'describe') return callCommand(describe, rest, caller)
   if (name === 'invoke') {
-    const def = findCommand(String(rest.command))
+    // The tools are named body_set, the commands body.set. Either name means the command.
+    const wanted = String(rest.command)
+    const def = findCommand(wanted) ?? allCommands.find(command => toolName(command.name) === toolName(wanted))
     if (!def) {
       return {
         isError: true,

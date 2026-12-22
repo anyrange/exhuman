@@ -36,8 +36,51 @@ export const namedKeys = (keys: readonly string[]): Named[] => keys.map(id => ({
 export function unknownControl(list: readonly Named[], key: string, kind = 'control'): string {
   const keys = list.map(c => (typeof c.id === 'string' ? c.id : keyOf(c.label ?? c.id)))
   const near = closestNames(key, keys)
-  const valid = near.length && keys.length > 30 ? '' : ' Valid: ' + keys.join(', ')
+  const valid = keys.length > 30 ? '' : ' Valid: ' + keys.join(', ')
   return 'Unknown ' + kind + ' "' + key + '".' + (near.length ? ' Did you mean ' + near.join(', ') + '?' : '') + valid
+}
+
+interface Choice {
+  readonly id: string
+  readonly name?: string | undefined
+  /** What it looks like, which is what people ask for: "tank" or "shoes". */
+  readonly about?: string | undefined
+}
+
+const wordsOf = (text: string): string[] =>
+  text
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(word => word.length > 2)
+
+/** Answers a wrong pick with the choices that match its words, or with all of them. */
+export function unknownChoice(kind: string, wanted: string, choices: readonly Choice[], limit = 6): string {
+  const words = wordsOf(wanted)
+  // "shorts" is not "short", but "skirts" is a skirt: whole words first, then without the plural.
+  const matching = (same: (a: string, b: string) => boolean) =>
+    choices.filter(({id, name = '', about = ''}) =>
+      wordsOf(`${id} ${name} ${about}`).some(own => words.some(word => same(own, word))),
+    )
+  const single = (word: string) => word.replace(/s$/, '')
+  const close = closestNames(
+    wanted,
+    choices.map(c => c.id),
+  )
+  const near =
+    [
+      matching((a, b) => a === b),
+      choices.filter(c => close.includes(c.id)),
+      matching((a, b) => single(a) === single(b)),
+    ]
+      .find(found => found.length)
+      ?.slice(0, limit) ?? []
+  const label = ({id, name, about}: Choice) => ((about ?? name) ? `${id} (${about ?? name})` : id)
+  return (
+    `Unknown ${kind} "${wanted}".` +
+    (near.length ? ` Closest: ${near.map(label).join('; ')}.` : '') +
+    (near.length && choices.length > 15 ? '' : ` Valid: ${choices.map(c => c.id).join(', ')}`)
+  )
 }
 
 export function findControl<T extends Named>(list: readonly T[], key: string, kind = 'control'): T {

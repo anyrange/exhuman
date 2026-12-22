@@ -2,6 +2,7 @@
 import {
   EngineFailure,
   EPIC_NOTICE,
+  EPIC_NOTICE_SHORT,
   InvalidInput,
   NAMED_VIEW_NAMES,
   NAMED_VIEWS,
@@ -63,6 +64,9 @@ const renderOne = Effect.fnUntraced(function* (
  */
 export const renderFrame = (session: LiveSession, {format, quality, ...input}: FrameRequest, live = false) =>
   renderOne(session, {...input, transparent: false}, {format, quality, settle: false, live})
+
+const round = (metres: number) => Math.round(metres * 1e4) / 1e4
+const tenthsOfMm = ([x, y, z]: readonly [number, number, number]) => [round(x), round(y), round(z)] as const
 
 const GAME_OPTIONS = ['bones', 'twistBones', 'lod', 'expressions'] as const
 
@@ -179,8 +183,8 @@ export const outputHandlers: SessionHandlers = {
         height: image.height,
         view: input.view,
         bytes: image.bytes.length,
-        camera,
-        notice: EPIC_NOTICE,
+        camera: {...camera, position: tenthsOfMm(camera.position), target: tenthsOfMm(camera.target)},
+        notice: EPIC_NOTICE_SHORT,
         imageBase64: Buffer.from(image.bytes).toString('base64'),
       }
     }),
@@ -215,7 +219,7 @@ export const outputHandlers: SessionHandlers = {
         height: sheet.height,
         views: input.views,
         bytes: sheet.bytes.length,
-        notice: EPIC_NOTICE,
+        notice: EPIC_NOTICE_SHORT,
         imageBase64: Buffer.from(sheet.bytes).toString('base64'),
       }
     }),
@@ -260,7 +264,7 @@ export const outputHandlers: SessionHandlers = {
         overlap: compared.outline?.overlap ?? null,
         bands: compared.outline?.bands ?? [],
         bytes: compared.image.bytes.length,
-        notice: EPIC_NOTICE,
+        notice: EPIC_NOTICE_SHORT,
         imageBase64: Buffer.from(compared.image.bytes).toString('base64'),
       }
     }),

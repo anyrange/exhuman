@@ -15,6 +15,7 @@ import type {EditOptions} from '../types/context.ts'
 import type {EngineRoot, EpicEngine} from '../types/engine.ts'
 import type {BodyFrame, EpicFrame, MotionPreviewOverlay} from '../types/frame.ts'
 import type {LiftSurface} from '../types/app.ts'
+import type {createTailored} from '../clothing/tailored.ts'
 import type {PresentedLook, Stage as RawStage} from '../types/stage.ts'
 import type {EditorState, GarmentItem, Wardrobe as WardrobeState} from '../types/state.ts'
 import * as Document from './Document.ts'
@@ -127,6 +128,8 @@ export interface GarmentLayerRest {
   snapshot: () => {key: string | undefined; pose: Float32Array | number[] | undefined; preview?: FitRecord | null}
 }
 
+export type GarmentCover = Parameters<ReturnType<typeof createTailored>['tuck']>[0][number]
+
 export interface GarmentLayerInstance extends ContactLayer {
   readonly group: Group
   readonly cloth?: unknown
@@ -159,6 +162,9 @@ export interface GarmentLayerInstance extends ContactLayer {
   useTest?: (test: unknown) => void
   contactCurrent?: (item: GarmentItem) => boolean
   diagnostics?: () => Record<string, unknown>
+  /** What this garment hides of the ones beneath it, and drawing its own hidden part in. */
+  readonly cover?: GarmentCover | null | undefined
+  tuck?: (over: GarmentCover[]) => void
 }
 
 export interface WardrobeRecord {
@@ -301,6 +307,7 @@ export interface WardrobeBackend {
   readonly damageRegions: (item: GarmentItem | undefined) => readonly string[]
   readonly surfaceFamily: (item: GarmentItem | undefined) => string | undefined
   readonly isPullover: (type: string) => boolean
+  readonly hides?: (outer: string, inner: string) => boolean
   readonly hasClothing: (state: EditorState) => boolean
   readonly fittedBandKeys: (wardrobe: WardrobeState | undefined) => unknown
   readonly underLayer: (look: PresentedLook, items: GarmentItem[]) => PresentedLook
@@ -514,6 +521,7 @@ async function loadDefaultBackend(): Promise<WardrobeBackend> {
     dynamicsMod,
     drapeMod,
     nedoMod,
+    tuckMod,
   ] = await Promise.all([
     loadClothVersions(),
     import('../clothing/definitions.ts'),
@@ -533,6 +541,7 @@ async function loadDefaultBackend(): Promise<WardrobeBackend> {
     import('../dynamics/engine.ts'),
     import('../clothing/drape.ts'),
     import('../clothing/nedo.ts'),
+    import('../clothing/tuck.ts'),
   ])
 
   return {
@@ -544,6 +553,7 @@ async function loadDefaultBackend(): Promise<WardrobeBackend> {
     damageRegions: item => (item ? definitionsMod.damageRegions(item) : []),
     surfaceFamily: item => (item ? definitionsMod.surfaceFamily(item) : undefined),
     isPullover: type => definitionsMod.isPullover(type),
+    hides: tuckMod.hides,
     hasClothing: state => visibilityMod.hasClothing(state),
     fittedBandKeys: wardrobe => contactMod.fittedBandKeys(wardrobe),
     underLayer: (look, items) => layersMod.underLayer(look, items) as PresentedLook,
@@ -835,6 +845,17 @@ const make = (providedBackend?: WardrobeBackend) =>
       previewGroup = null
     }
 
+    /** Keep what an outer garment covers beneath it: no shirt through a jacket, no waistband through a jumper. */
+    const tuckWorn = (resolved: WardrobeBackend, items: ReadonlyArray<GarmentItem>): void => {
+      const worn = items.filter(item => item.visible !== false)
+      for (const [i, inner] of worn.entries()) {
+        const tuck = records.get(inner.id)?.instance.tuck
+        if (!tuck) continue
+        const over = worn.slice(0, i).filter(outer => resolved.hides?.(outer.type, inner.type))
+        tuck(over.flatMap(outer => records.get(outer.id)?.instance.cover ?? []))
+      }
+    }
+
     const trimHidden = (resolved: WardrobeBackend, items: ReadonlyArray<GarmentItem>): void => {
       const state = getState()
       const selectedId = state ? resolved.selectedGarment(state.wardrobe)?.id : undefined
@@ -939,6 +960,7 @@ const make = (providedBackend?: WardrobeBackend) =>
           const refresh = (geometryChanged?: boolean) => {
             if (records.get(capturedId) !== createdRecord || attachedStage !== capturedStage) return
             if (geometryChanged) {
+              tuckWorn(resolved, getState()?.wardrobe?.items ?? [])
               capturedStage.renderer.shadowMap.needsUpdate = true
               shadeOutfit((capturedStage.model as EpicFrame | undefined)?.preview)
             }
@@ -1002,6 +1024,7 @@ const make = (providedBackend?: WardrobeBackend) =>
       }
 
       if (animated) return resolved.underLayer(look, items)
+      tuckWorn(resolved, items)
       if (!publication && !readPlayback().active && !activeBake && !dt) {
         trimHidden(resolved, items)
       }
