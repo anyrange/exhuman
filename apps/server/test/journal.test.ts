@@ -18,6 +18,42 @@ test('canonical JSON ignores key order', () => {
   assert.equal(stateHash({x: 1}).length, 16)
 })
 
+test('comparing states gives the answer of their canonical JSON', () => {
+  const values = [
+    undefined,
+    null,
+    true,
+    0,
+    -0,
+    NaN,
+    1.5,
+    '',
+    'a',
+    [],
+    [undefined],
+    [null],
+    [NaN],
+    [1, [2]],
+    {},
+    {a: undefined},
+    {a: null},
+    {a: NaN},
+    {a: 1, b: 2},
+    {b: 2, a: 1},
+    {a: [1, {c: 3}]},
+    {a: [1, {c: 4}]},
+    {a: {b: {}}},
+    {a: {b: []}},
+    new Date(0),
+    new Date(1),
+    {at: new Date(0)},
+    {at: new Date(1)},
+  ]
+  for (const a of values)
+    for (const b of values)
+      assert.equal(sameState(a, b), canonical(a) === canonical(b), `${canonical(a)} and ${canonical(b)}`)
+})
+
 test('diffs report changed paths and small values', () => {
   const a = base()
   const b = structuredClone(a)
