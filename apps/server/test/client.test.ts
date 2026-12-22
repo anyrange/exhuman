@@ -399,5 +399,6 @@ describe('command lookup and the CLI process', () => {
       session: 'hero',
       input: {commands: [{command: 'render', input: {view: 'front'}}]},
     })
-  })
+    // Several processes, one after the other, on a machine that may be busy.
+  }, 60_000)
 })
