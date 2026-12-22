@@ -255,9 +255,12 @@ function assignImage(state: GarmentMaterialState, key: string, uri: string | nul
     texture.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace
     texture.wrapS = texture.wrapT = T.RepeatWrapping
     texture.anisotropy = 4
-    resource = {id, texture, listeners: new Set(), ready: false}
+    let loaded = () => {}
+    resource = {id, texture, listeners: new Set(), ready: false, loaded: new Promise(resolve => (loaded = resolve))}
     textures.set(id, resource)
+    image.onerror = loaded
     image.onload = () => {
+      loaded()
       if (!resource!.listeners.size) return
       if (uri !== stockingFolds && uri !== stockingWeave && (image.naturalWidth > 512 || image.naturalHeight > 512))
         return
@@ -276,6 +279,23 @@ function assignImage(state: GarmentMaterialState, key: string, uri: string | nul
   resource.listeners.add(apply)
   state.images.set(key, binding)
   if (resource.ready) apply(false)
+}
+
+// An export may run right after a fit or a material change. Wait for the same
+// image objects that drive the shader, including their size checks.
+export async function readyGarmentMaps(group: T.Object3D): Promise<void> {
+  const pending = new Set<GarmentImageResource>()
+  group.traverseVisible(object => {
+    const {material} = object as T.Mesh
+    for (const m of material ? [material].flat() : [])
+      for (const {resource} of owners.get(m)?.images.values() ?? []) if (!resource.ready) pending.add(resource)
+  })
+  for (const resource of pending) {
+    await resource.loaded
+    if (resource.ready || [stockingFolds, stockingWeave].includes(resource.id.slice(resource.id.indexOf(':') + 1)))
+      continue
+    throw Error('A garment texture could not load. Check the material maps before exporting.')
+  }
 }
 
 function changed(state: GarmentMaterialState, input?: GarmentMaterialInput | null): boolean {

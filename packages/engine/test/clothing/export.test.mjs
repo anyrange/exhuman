@@ -156,3 +156,25 @@ test('OBJ emits only visible garment triangles in character space and excludes c
   assert.equal(text.match(/^f /gm).length,2)
   assert.equal(group.children[1].children[0].geometry.index.count,6)
 })
+
+test('a game export tiles the fabric weave, the default export and the live material keep theirs',()=>{
+  const plain=garmentMaterials(),game=garmentMaterials({weave:true})
+  for(const [shader,type] of [['wool','sweater'],['jersey','sandTop'],['satin','dress']]){
+    const live=createGarmentMaterial({shader,weaveTiling:11,rotation:30},{type})
+    const before=plain.portable(live,mesh())
+    assert.equal(before.map,null)
+    assert.equal(before.normalMap,null)
+    const m=game.portable(live,mesh())
+    assert.equal(m.map.colorSpace,T.SRGBColorSpace)
+    assert.equal(m.normalMap.colorSpace,T.NoColorSpace)
+    assert.equal(m.map.wrapS,T.RepeatWrapping)
+    assert.ok(m.map.image.data.some(x=>x!==255))
+    assert.ok(Math.abs(m.map.rotation+Math.PI/6)<1e-6)
+    assert.equal(m.normalMap.repeat.x,m.map.repeat.x)
+    assert.equal(live.map,null)
+    assert.equal(live.normalMap,null)
+    live.dispose()
+  }
+  plain.dispose()
+  game.dispose()
+})

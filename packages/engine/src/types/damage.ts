@@ -352,6 +352,8 @@ export interface GarmentImageResource {
   texture: Texture
   listeners: Set<(refresh: boolean) => void>
   ready: boolean
+  /** Settles once the image has loaded or failed. */
+  loaded: Promise<void>
 }
 
 /** Active binding of one image slot on one garment material. */
@@ -405,6 +407,7 @@ export type FabricShader = WebGLProgramParametersWithUniforms
 export interface BrowserImage {
   src: string
   onload: (() => void) | null
+  onerror: (() => void) | null
   readonly naturalWidth: number
   readonly naturalHeight: number
 }
