@@ -9,6 +9,8 @@ export const FIT_RANGES = {
   stretch: [25, 200],
   height: [0, 100],
   tilt: [-18, 18],
+  around: [0, 180],
+  slim: [0, 100],
   scale: [20, 220],
   turn: [-180, 180],
   thickness: [0.5, 4],
@@ -52,6 +54,7 @@ export const WornGarment = Schema.Struct({
     description: 'The catalog.list garments id it was made from',
   }),
   visible: Schema.Boolean,
+  side: Schema.optionalKey(Schema.String).annotate({description: "A hair clip's side"}),
   color: Schema.NullOr(Schema.String),
   fabric: Schema.NullOr(Schema.String),
   regions: Schema.Array(Schema.String),
@@ -100,7 +103,7 @@ export const clothingAdd = defineCommand({
   input: Schema.Struct({
     garment: Schema.String.annotate({
       description:
-        'Preset id, e.g. knitCrew, plaidMini, trousers, capri, halterTop, motoJacket, boots, hoodie, sweater, pleats, tights',
+        'Preset id, e.g. knitCrew, plaidMini, trousers, capri, halterTop, motoJacket, boots, canvasLow, hoodie, sweater, pleats, tights, buttonClip (a hair clip; add several)',
     }),
     color: Schema.optionalKey(HexColor.annotate({description: 'Dye the whole garment'})),
   }),
@@ -112,7 +115,11 @@ export const clothingAdd = defineCommand({
     color: Schema.optionalKey(Schema.NullOr(Schema.String)),
   }),
   positional: ['garment'],
-  examples: [{cli: '--session hero clothing.add hoodie --color #3d5a80'}, {cli: '--session hero clothing.add boots'}],
+  examples: [
+    {cli: '--session hero clothing.add hoodie --color #3d5a80'},
+    {cli: '--session hero clothing.add canvasLow', note: 'low canvas sneakers with a white sole'},
+    {cli: '--session hero clothing.add buttonClip --color #f2b632', note: 'each one more takes the next free place'},
+  ],
 })
 
 export const clothingLook = defineCommand({
@@ -174,18 +181,22 @@ export const clothingFit = defineCommand({
   summary:
     'Garment fit/material/fabric values per region: ease, length, offset, stretch, height (tuck), tilt, scale, ...',
   description:
-    'group fit keys: ease -50..100, length 25..250, offset 0..50, stretch 25..200, height 0..100, tilt -18..18, scale 20..220, turn -180..180, thickness .5..4, clearance 0..5. trousers are drafted from the body, in mm around one leg: thighEase 40..210, kneeEase 30..210, hem 300..650 (opening), waistHeight -35..60, break 0..25, pleat 0..32, shoe 0..35 (room for the shoe; 24 clears boots, less keeps a narrow leg), press 0..100 (crease, %), length 84..106 (% of the inseam). Only keys the region already has are written (see clothing.list --regions true). --fabric switches the fabric (catalog.list fabrics).',
+    'group fit keys: ease -50..100, length 25..250, offset 0..50, stretch 25..200, height 0..100, tilt -18..18, scale 20..220, turn -180..180, thickness .5..4, clearance 0..5. trousers are drafted from the body, in mm around one leg: thighEase 40..210, kneeEase 30..210, hem 300..650 (opening), waistHeight -35..60, break 0..25, pleat 0..32, shoe 0..35 (room for the shoe; 24 clears boots, less keeps a narrow leg), press 0..100 (crease, %), length 84..106 (% of the inseam). buttonClip sits on the hair: --side, around 0..180 (° from the face to the back of the head), height 0..100 (ears to crown), scale 20..220 (size, %), turn (rotation), offset (mm off the hair); a dye colors its button, --region thread or clip the rest. highTops and canvasLow: slim 0..100 (0 roomy, 100 close to the foot). Only keys the region already has are written (see clothing.list --regions true). --fabric switches the fabric (catalog.list fabrics).',
   input: Schema.Struct({
     garment: GarmentRef,
     region: Schema.String.pipe(withDefault('whole')),
     group: Schema.Literals(['fit', 'material', 'physical', 'contact']).pipe(withDefault('fit')),
     values: RegionValues.pipe(withDefault({})),
     fabric: Schema.optionalKey(Schema.String),
+    side: Schema.optionalKey(
+      Schema.Literals(['left', 'right']).annotate({description: "The character's side, for a hair clip"}),
+    ),
   }),
   output: Schema.Struct({
     id: Schema.String,
     region: Schema.String,
     values: RegionValues,
+    side: Schema.optionalKey(Schema.String),
     fabric: Schema.optionalKey(Schema.String),
   }),
   positional: ['garment'],
@@ -198,6 +209,8 @@ export const clothingFit = defineCommand({
       note: 'slim cut, for low shoes',
     },
     {cli: '--session hero clothing.fit trousers thighEase=145 kneeEase=140 hem=485 pleat=18', note: 'relaxed, pleated'},
+    {cli: '--session hero clothing.fit buttonClip around=80 height=55 scale=130 turn=20 --side right'},
+    {cli: '--session hero clothing.fit highTops slim=70', note: 'closer to the foot'},
   ],
 })
 

@@ -135,7 +135,8 @@ export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDra
   const viewport = host.classList.contains('canvas-host') ? host.parentElement : null
   const screenX = new T.Vector3()
   const onRender = new Set<() => void>(),
-    onUpdate = new Set<StageLayer>()
+    onUpdate = new Set<StageLayer>(),
+    onPosed = new Set<(frame: BodyFrame) => void>()
   function spacing() {
     const first = figure.geometry.boundingBox,
       other = reference?.figure.geometry.boundingBox
@@ -411,6 +412,7 @@ export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDra
     }
     quality.apply(look)
     figure.update(m as EpicFrame, look)
+    for (const place of onPosed) place(m)
     wire.update(look.shade === 'wire')
     const mood = light.setMood(look.light, look)
     const diskScale = keyDiskScale(light.activeKey, look.keyDiameter)
@@ -496,6 +498,7 @@ export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDra
     previewSurface,
     onRender,
     onUpdate,
+    onPosed,
     light,
     floor,
     figure,

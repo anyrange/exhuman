@@ -23,6 +23,8 @@ export interface GarmentTemplate {
   stretchFit?: boolean
   draped?: boolean
   side?: string
+  /** Worn like jewelry, but with regions of its own instead of an accessory recipe. */
+  authored?: boolean
   contact?: string
   damage?: readonly string[]
   slide?: boolean

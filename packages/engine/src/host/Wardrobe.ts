@@ -14,10 +14,12 @@ import type {BakeSnapshot, ContactLayer, FitRecord, LayerMesh, LibraryModel, Pos
 import type {EditOptions} from '../types/context.ts'
 import type {EngineRoot, EpicEngine} from '../types/engine.ts'
 import type {BodyFrame, EpicFrame, MotionPreviewOverlay} from '../types/frame.ts'
+import type {DrawnHead} from '../clothing/hair-clip.ts'
 import type {LiftSurface} from '../types/app.ts'
 import type {createTailored} from '../clothing/tailored.ts'
 import type {PresentedLook, Stage as RawStage} from '../types/stage.ts'
 import type {EditorState, GarmentItem, Wardrobe as WardrobeState} from '../types/state.ts'
+import {drawnHead} from './drawn-head.ts'
 import * as Document from './Document.ts'
 import * as EngineClock from './EngineClock.ts'
 import * as IdGenerator from './IdGenerator.ts'
@@ -160,6 +162,8 @@ export interface GarmentLayerInstance extends ContactLayer {
   /** Null forgets the preview, so that the next update fits exactly. */
   previewSurface?: (surface: LiftSurface | null) => void
   useTest?: (test: unknown) => void
+  /** Rigid head pieces: seats them once the head and its hair are drawn. */
+  place?: (head: DrawnHead) => void
   contactCurrent?: (item: GarmentItem) => boolean
   diagnostics?: () => Record<string, unknown>
   /** What this garment hides of the ones beneath it, and drawing its own hidden part in. */
@@ -1112,6 +1116,16 @@ const make = (providedBackend?: WardrobeBackend) =>
       return result ?? look
     }
 
+    const onPosed = (frame: BodyFrame): void => {
+      if (!backend || !attachedStage) return
+      let head: DrawnHead | undefined
+      for (const {instance} of instancesSync()) {
+        if (!instance.place) continue
+        head ??= drawnHead(attachedStage.figure, frame)
+        if (head) instance.place(head)
+      }
+    }
+
     const cancelBakeSync = (): void => {
       if (!activeBake) return
       activeBake.controller.abort()
@@ -1142,6 +1156,7 @@ const make = (providedBackend?: WardrobeBackend) =>
     const detachStageSync = (): void => {
       if (!attachedStage) return
       attachedStage.onUpdate.delete(onFrame)
+      attachedStage.onPosed.delete(onPosed)
       if (attachedStage.figure?.studio && hairFit && attachedStage.figure.studio.wornLayers === hairFit.read) {
         delete attachedStage.figure.studio.wornLayers
       }
@@ -1169,6 +1184,7 @@ const make = (providedBackend?: WardrobeBackend) =>
         attachedStage.figure.studio.wornLayers = hairFit.read
       }
       attachedStage.onUpdate.add(onFrame)
+      attachedStage.onPosed.add(onPosed)
       publishStatusSync()
     }
 

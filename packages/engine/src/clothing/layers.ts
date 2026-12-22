@@ -2,6 +2,7 @@ import {surfaceFamily} from './definitions.ts'
 import {createCouture} from './couture.ts'
 import {createTailored} from './tailored.ts'
 import {createFitted} from './fitted.ts'
+import {createHairClip} from './hair-clip.ts'
 import {createJewelry} from './jewelry.ts'
 import {createLoose} from './loose.ts'
 export {underLayer} from './definitions.ts'
@@ -23,7 +24,7 @@ export function createLayer(
 ) {
   switch (surfaceFamily(item)) {
     case 'jewelry':
-      return createJewelry(body, identity)
+      return item.type === 'buttonClip' ? createHairClip() : createJewelry(body, identity)
     case 'couture':
       return createCouture(body, item, identity!, refresh)
     case 'loose':

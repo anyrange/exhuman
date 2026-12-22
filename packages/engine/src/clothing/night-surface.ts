@@ -20,7 +20,7 @@ export function surfaceProfile(
   const panel = design?.regions[region]
   if (!panel || panel.material?.metalness! > 0.2 || type === 'glasses') return
   let name: string | undefined
-  if (type === 'highTops') {
+  if (type === 'highTops' || type === 'canvasLow') {
     if (['canvas', 'tongue', 'piping', 'whole'].includes(region)) name = 'canvas'
     else if (region === 'laces') name = 'woven'
   } else if (panel.fabric === 'leather') {

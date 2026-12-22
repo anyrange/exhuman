@@ -1,6 +1,7 @@
 // Serializable design state includes explicit bakes. Live test pins and damage belong
 // to the preview. A missing wardrobe keeps the original Style project intact.
 import {nightDesigns} from './night.ts'
+import {clipRegions} from './hair-clip-fit.ts'
 import {trouserRanges} from './night/trouser-block.ts'
 import {normalizeDrape} from './drape.ts'
 import {createPattern, normalizePattern} from './pattern.ts'
@@ -11,6 +12,7 @@ import {isBandStack, blankAccessory, readAccessory} from '../content/accessories
 import {damageHold, damageRegions, templates, includedAccessories, jewelry} from './definitions.ts'
 import {normalizeDamageBake, wardrobeVersion} from './damage-record.ts'
 import type {FabricSwatch, GarmentOptions, RegionOptions} from '../types/wardrobe.ts'
+import type {NightRegion} from '../types/night.ts'
 import type {AccessoryDesign} from '../types/garments.ts'
 import type {GarmentFit, GarmentItem, GarmentMaterial, GarmentRegion, ViewSide, Wardrobe} from '../types/state.ts'
 
@@ -70,6 +72,8 @@ const ranges = {
     stretch: [25, 200],
     height: percent,
     tilt: [-18, 18],
+    around: [0, 180],
+    slim: percent,
     scale: [20, 220],
     turn: [-180, 180],
     inclination: [-15, 15],
@@ -115,7 +119,7 @@ function numeric(
 ): number | boolean {
   if (typeof fallback === 'boolean') return typeof raw === 'boolean' ? raw : fallback
   if (!Number.isFinite(raw)) return fallback
-  if (group === 'fit' && key === 'scale' && templates[type!]?.surface === 'jewelry')
+  if (group === 'fit' && key === 'scale' && templates[type!]?.surface === 'jewelry' && type !== 'buttonClip')
     return Math.min(150, Math.max(40, raw as number))
   if (group === 'fit' && type === 'trousers' && Object.hasOwn(trouserRanges, key)) {
     const [low, high] = trouserRanges[key as keyof typeof trouserRanges]
@@ -158,15 +162,15 @@ function region(
 }
 function baseRegions(type: string, design?: AccessoryDesign): Record<string, GarmentRegion> {
   const {fabric, color} = templates[type]
-  if (templates[type].surface === 'jewelry') {
+  if (templates[type].surface === 'jewelry' && !templates[type].authored) {
     const metal = region('Metal', fabric, {fit: {...design!.fit}})
     if (design!.digit) metal.fit.inclination ??= 0
     if (isBandStack(design!)) metal.fit.bandShadow ??= 0
     Object.assign(metal.material, design!.finish)
     return {whole: metal}
   }
-  if (Object.hasOwn(nightDesigns, type)) {
-    const {regions} = nightDesigns[type]
+  if (type === 'buttonClip' || Object.hasOwn(nightDesigns, type)) {
+    const regions: Record<string, NightRegion> = type === 'buttonClip' ? clipRegions : nightDesigns[type].regions
     return Object.fromEntries(
       Object.entries(regions).map(([id, spec]) => {
         const part = region(spec.name, spec.fabric, {color: spec.color, fit: {...spec.fit}})
@@ -374,7 +378,7 @@ function buildGarment(type: string, options: GarmentOptions, maps?: unknown) {
   if (!read(templates, type)) throw Error('Unknown garment type.')
   const template = templates[type]
   let accessory
-  if (template.surface === 'jewelry') {
+  if (template.surface === 'jewelry' && !template.authored) {
     // Only the original IDs predate embedded recipes.
     const legacy = read(jewelry, type)
     accessory = readAccessory(
@@ -550,6 +554,9 @@ export function editRegion(item: GarmentItem, key: string, group: string, proper
   // local overrides on other fields and the elastic settings on each edge.
   if (group !== 'material' && !Object.hasOwn(ranges, group)) throw Error('Unknown garment setting.')
   let targets = affected(item, key, group === 'material' || group === 'physical')
+  // A dyed clip keeps its metal and its thread, which have regions of their own.
+  if (item.type === 'buttonClip' && key === 'whole' && property === 'color')
+    targets = [item.regions.whole, item.regions.button]
   if (group === 'damage') {
     const keys = damageRegions(item)
     if (!keys.includes(key)) return item.regions[key]

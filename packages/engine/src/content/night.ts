@@ -23,6 +23,7 @@ export const nightPresets = [
   piece('buckles', 'Double-buckle boots', 'feet'),
   piece('strider', 'Harness boots', 'feet'),
   piece('highTops', 'Canvas high-tops', 'feet'),
+  piece('canvasLow', 'Low canvas sneakers', 'feet'),
   piece('beanie', 'Ribbed beanie', 'hat'),
   piece('glasses', 'Black frames', 'eyes'),
   piece('choker', 'Loop choker', 'collar'),

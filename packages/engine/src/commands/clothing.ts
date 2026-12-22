@@ -46,6 +46,7 @@ export const clothingHandlers = {
       type: item.type,
       preset: item.preset ?? null,
       visible: item.visible !== false,
+      ...(item.type === 'buttonClip' ? {side: item.side} : {}),
       color: item.regions?.whole?.material?.color ?? null,
       fabric: item.regions?.whole?.fabric ?? null,
       regions: Object.keys(item.regions ?? {}),
@@ -166,9 +167,12 @@ export const clothingHandlers = {
         )
     if (input.fabric && !Object.hasOwn(fabrics, input.fabric))
       throw Error('Unknown fabric. Valid: ' + Object.keys(fabrics).join(', '))
+    if (input.side && item.type !== 'buttonClip')
+      throw Error('--side moves a hair clip; ' + nameOf(item) + ' has none.')
     await h.edit(
       s => {
         const target = worn(s.wardrobe, input.garment)
+        if (input.side) target.side = input.side
         if (input.fabric) setFabric(target, input.region, input.fabric)
         for (const [k, v] of Object.entries(input.values)) editRegion(target, input.region, input.group, k, v)
       },
@@ -179,6 +183,7 @@ export const clothingHandlers = {
       id: item.id,
       region: input.region,
       fabric: after.fabric,
+      ...(input.side ? {side: input.side} : {}),
       values: pick({...after[input.group]}, Object.keys(input.values)),
     }
   },

@@ -53,6 +53,7 @@ export const FLATS = [
   'belt',
   'ring',
   'band',
+  'button',
 ] as const
 export type Flat = (typeof FLATS)[number]
 
@@ -82,7 +83,7 @@ export const flatOf = (garment: Cut): Flat => {
     case 'feet':
       return /boot/.test(words) ? 'boot' : 'shoe'
     default:
-      return SLOT_FLAT[slotOf(garment) ?? ''] ?? (/ring/.test(words) ? 'ring' : 'band')
+      return SLOT_FLAT[slotOf(garment) ?? ''] ?? (/clip/.test(words) ? 'button' : /ring/.test(words) ? 'ring' : 'band')
   }
 }
 
@@ -141,6 +142,8 @@ const FIT: Readonly<Record<string, FitSpec>> = {
   height: {label: 'Height', unit: '%'},
   tilt: {label: 'Tilt', unit: '°', neutral: 0},
   scale: {label: 'Size', unit: '%', neutral: 100},
+  around: {label: 'Around the head', unit: '°'},
+  slim: {label: 'Slim fit', unit: '%', neutral: 0},
   turn: {label: 'Rotation', unit: '°', neutral: 0},
   thickness: {label: 'Metal thickness', unit: 'mm'},
   clearance: {label: 'Clearance', unit: 'mm'},

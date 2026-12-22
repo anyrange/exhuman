@@ -159,6 +159,8 @@ export interface Stage {
   previewSurface(frame: SurfacePreview): void
   onRender: Set<() => void>
   onUpdate: Set<StageLayer>
+  /** Runs in each stage update once the figure, its head and its hair stand in the new frame. */
+  onPosed: Set<(frame: BodyFrame) => void>
   light: StudioLight
   floor: StudioFloor
   figure: Figure

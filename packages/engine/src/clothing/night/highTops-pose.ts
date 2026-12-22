@@ -6,12 +6,22 @@ import {smooth} from '../sand-finish.ts'
 // A rigid outsole follows the ankle. Blend the quarters toward the shin
 // around that same pivot so a flexed ankle cannot pull apart the eyelets
 // or stretch the bow across contact triangles on opposite sides of a fold.
-export function pose(
+export const pose = (
   cut: NightCut,
   ref: NightFrame,
   frame: NightFrame,
   body: NightBody,
   positions: Float32Array,
+): void => posePair(cut, ref, frame, body, positions, 1)
+
+/** `give` is how much of the ankle's bend the collar takes: all of a shaft, little of a low cut. */
+export function posePair(
+  cut: NightCut,
+  ref: NightFrame,
+  frame: NightFrame,
+  body: NightBody,
+  positions: Float32Array,
+  give: number,
 ): void {
   const p = new Vector3(),
     rotation = new Quaternion()
@@ -31,7 +41,7 @@ export function pose(
     const size = (ref.stature || 169) / 169
     for (let i = side * half; i < (side + 1) * half; i += 3) {
       p.fromArray(cut.positions, i).sub(pivot)
-      const bend = smooth((p.y / size + 0.062) / 0.148) * (1 - smooth((p.z / size - 0.052) / 0.094))
+      const bend = give * smooth((p.y / size + 0.062) / 0.148) * (1 - smooth((p.z / size - 0.052) / 0.094))
       rotation.copy(sole).slerp(collar, bend)
       p.applyQuaternion(rotation).add(ankle).toArray(positions, i)
     }
