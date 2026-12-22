@@ -64,6 +64,9 @@ describe('hair mapping', () => {
       assert.strictEqual((yield* readHair).lashes.dye, '#5b4a86')
       yield* invoke('hair.color', {color: '#452b21', rootColor: '#14110f'}, web)
       assert.strictEqual((yield* readHair).rootColor, '#14110f')
+      yield* invoke('hair.color', {color: '#452b21', rootLength: 60, accent: '#d9a860', streaks: 40}, web)
+      const {rootLength, accent, streaks} = yield* readHair
+      assert.deepStrictEqual({rootLength, accent, streaks}, {rootLength: 60, accent: '#d9a860', streaks: 40})
       yield* invoke('hair.color', {color: '#452b21', rootColor: 'none'}, web)
       assert.isNull((yield* readHair).rootColor)
       yield* invoke('hair.groom', {values: {curl: 60}, zone: 'back'}, web)

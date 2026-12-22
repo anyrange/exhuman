@@ -139,7 +139,7 @@ export const renderCompare = defineCommand({
   description: [
     'Writes one PNG: the reference, the render and both outlines (red: only the reference, blue: only the render).',
     "When the reference has a plain backdrop, bands lists the width of both figures from head to foot in % of the figure's height,",
-    'and overlap says how much of the outlines agree. Fix the band that differs most, then compare again.',
+    'with arms, torso and legs apart in parts; overlap says how much of the outlines agree. Fix the band with the least overlap first.',
     '--area picks one figure of a turnaround, or the face, as fractions of the picture: left,top,width,height.',
     'Outlines only compare when both show the same part of the body in a similar pose. Judge faces by eye.',
   ].join('\n'),

@@ -553,6 +553,9 @@ export type MakeupLayers = {
     SecondaryStrength: number
     PrimaryColor: number[]
     SecondaryColor: number[]
+    /** The character's left eye, where it is painted differently. */
+    LeftPrimaryColor?: number[]
+    LeftSecondaryColor?: number[]
     Roughness: number
     Opacity: number
     Metalness: number

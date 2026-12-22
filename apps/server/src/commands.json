@@ -1259,7 +1259,7 @@
     "name": "makeup.set",
     "group": "face",
     "summary": "Creator makeup: Foundation, Eyes, Blush, Lips layers (type, #hex colors, intensity/roughness/opacity 0..1).",
-    "description": "Types — Eyes: None, ThinLiner, SoftSmokey, FullThinLiner, CatEye, PandaSmudge, DramaticSmudge, DoubleMod, ClassicBar;\nBlush: None, Angled, Apple, LowSweep, HighCurve; Lips: None, Natural, Hollywood, Cupid.\nFields — Foundation: bApplyFoundation, PresetIndex (0–34 shade), Intensity, Roughness, Concealer;\nEyes: Type, PrimaryColor, SecondaryColor, Roughness, Opacity, Edge, SecondaryStrength, Metalness;\nBlush: Type, Color, Intensity, Roughness; Lips: Type, Color, Roughness, Opacity, Metalness. Colors as #hex.",
+    "description": "Types — Eyes: None, ThinLiner, SoftSmokey, FullThinLiner, CatEye, PandaSmudge, DramaticSmudge, DoubleMod, ClassicBar;\nBlush: None, Angled, Apple, LowSweep, HighCurve; Lips: None, Natural, Hollywood, Cupid.\nFields — Foundation: bApplyFoundation, PresetIndex (0–34 shade), Intensity, Roughness, Concealer;\nEyes: Type, PrimaryColor, SecondaryColor, Roughness, Opacity, Edge, SecondaryStrength, Metalness; LeftPrimaryColor and LeftSecondaryColor paint the left eye differently (none = as the right);\nBlush: Type, Color, Intensity, Roughness; Lips: Type, Color, Roughness, Opacity, Metalness. Colors as #hex.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -1272,6 +1272,9 @@
       },
       {
         "cli": "--session hero makeup.set Eyes Type=CatEye"
+      },
+      {
+        "cli": "--session hero makeup.set Eyes Type=SoftSmokey PrimaryColor=#e8882a LeftPrimaryColor=#6f9fd8"
       }
     ],
     "fields": [
@@ -1312,7 +1315,7 @@
     "name": "hair.set",
     "group": "hair",
     "summary": "Apply a hairstyle (Epic studio grooms like Hair_S_Casual / Hair_M_BobStraight, or procedural cuts), optionally with a color.",
-    "description": "Same as clicking a card in Hair → Hairstyle → Library: the cut is fitted to the head and replaces any headwear.\nStudio grooms (20,000 strands, from setup): Hair_M_BobStraight (\"Bob Straight\"), Hair_S_Casual (\"Short Casual\").\nProcedural cuts (no download, editable): silk, bob, waves, coils, tail, braid, cascade.\nUse \"none\" to remove hair. Color defaults to the style's own color.",
+    "description": "Same as clicking a card in Hair → Hairstyle → Library: the cut is fitted to the head and replaces any headwear.\nStudio grooms (20,000 strands, from setup): Hair_M_BobStraight (\"Bob Straight\"), Hair_S_Casual (\"Short Casual\").\nProcedural cuts (no download, editable): silk, bob, shag (short, layered, ends flicked out), waves, coils, tail, braid, cascade.\nUse \"none\" to remove hair. Color defaults to the style's own color.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -1346,7 +1349,8 @@
   {
     "name": "hair.color",
     "group": "hair",
-    "summary": "Tint the current hairstyle (#hex). Optional root color for dark roots (\"none\" removes it).",
+    "summary": "Tint the current hairstyle (#hex). Optional root color for dark roots or an ombré (\"none\" removes it).",
+    "description": "The roots reach rootLength mm along each hair (0..120, default 20) and fade into the color over rootFeather mm (1..80, default 14).\nA long, soft root on short hair colors only the ends.\nstreaks (0..100) dyes that share of the locks in the accent color, below the roots. 0 removes them.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -1355,6 +1359,12 @@
     "examples": [
       {
         "cli": "--session hero hair.color #975b3d"
+      },
+      {
+        "cli": "--session hero hair.color #c08a4e --root-color #3b2417 --root-length 60 --root-feather 50"
+      },
+      {
+        "cli": "--session hero hair.color #6b4327 --accent #d9a860 --streaks 40"
       }
     ],
     "fields": [
@@ -1367,6 +1377,28 @@
         "key": "rootColor",
         "kind": "unknown",
         "optional": true
+      },
+      {
+        "key": "rootLength",
+        "kind": "number",
+        "optional": true
+      },
+      {
+        "key": "rootFeather",
+        "kind": "number",
+        "optional": true
+      },
+      {
+        "key": "accent",
+        "kind": "string",
+        "optional": true,
+        "description": "Color of the streaks"
+      },
+      {
+        "key": "streaks",
+        "kind": "number",
+        "optional": true,
+        "description": "Share of the locks in the accent color"
       }
     ]
   },
@@ -1577,7 +1609,7 @@
     "name": "clothing.add",
     "group": "clothing",
     "summary": "Add a garment, shoe or accessory from the library (catalog.list garments); conflicting pieces are hidden.",
-    "description": "Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose in the browser. Settling loose cloth over lower layers needs the optional native cloth solver (not installed by exhuman); without it the authored tailored fit is used. motoJacket and trousers are tailored to the body and never need it.",
+    "description": "Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose in the browser. Settling loose cloth over lower layers needs the optional native cloth solver (not installed by exhuman); without it the authored tailored fit is used. motoJacket, trousers, halterTop and capri are cut to the body and never need it.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -1596,7 +1628,7 @@
         "key": "garment",
         "kind": "string",
         "optional": false,
-        "description": "Preset id, e.g. knitCrew, plaidMini, trousers, motoJacket, boots, hoodie, sweater, pleats, tights"
+        "description": "Preset id, e.g. knitCrew, plaidMini, trousers, capri, halterTop, motoJacket, boots, hoodie, sweater, pleats, tights"
       },
       {
         "key": "color",
@@ -1845,8 +1877,8 @@
   {
     "name": "pose.joint",
     "group": "pose",
-    "summary": "Rotate a joint (degrees, local XYZ) on top of the pose; optionally mirror to the other side.",
-    "description": "Joints: head, neck_01, spine_04 (chest), spine_02, pelvis, and clavicle/upperarm/lowerarm/hand/thigh/calf/foot/ball with _l/_r, plus any rig joint name. --translation (cm) moves a joint. --mirror copies the rotation to the other side, not the translation.",
+    "summary": "Set the rotation of a joint (degrees, local XYZ) on top of the pose; optionally mirror to the other side.",
+    "description": "Joints: head, neck_01, spine_04 (chest), spine_02, pelvis, and clavicle/upperarm/lowerarm/hand/thigh/calf/foot/ball with _l/_r, plus any rig joint name. --translation (cm) moves a joint. --mirror copies the rotation to the other side, not the translation.\nIt replaces what this joint had before (pose.params lists it); it does not add to it.\nAxes: x twists the bone around its own length.\ny+ brings the arm, forearm, thigh and shin in toward the middle, lowers the clavicle, and leans spine, neck and head to the character’s left.\nz+ moves the arm, forearm, spine and head back, and the thigh and shin forward: elbows and knees bend with z-.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -2308,7 +2340,7 @@
     "name": "render.compare",
     "group": "output",
     "summary": "Hold the character against a reference picture: side by side at the same size, with measured outlines.",
-    "description": "Writes one PNG: the reference, the render and both outlines (red: only the reference, blue: only the render).\nWhen the reference has a plain backdrop, bands lists the width of both figures from head to foot in % of the figure's height,\nand overlap says how much of the outlines agree. Fix the band that differs most, then compare again.\n--area picks one figure of a turnaround, or the face, as fractions of the picture: left,top,width,height.\nOutlines only compare when both show the same part of the body in a similar pose. Judge faces by eye.",
+    "description": "Writes one PNG: the reference, the render and both outlines (red: only the reference, blue: only the render).\nWhen the reference has a plain backdrop, bands lists the width of both figures from head to foot in % of the figure's height,\nwith arms, torso and legs apart in parts; overlap says how much of the outlines agree. Fix the band with the least overlap first.\n--area picks one figure of a turnaround, or the face, as fractions of the picture: left,top,width,height.\nOutlines only compare when both show the same part of the body in a similar pose. Judge faces by eye.",
     "scope": "session",
     "readOnly": true,
     "positional": [

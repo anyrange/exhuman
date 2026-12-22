@@ -383,6 +383,7 @@ export function createTailored(
         model === frame &&
         !pins.size &&
         !drag &&
+        !nightDesigns[item.type]?.recut &&
         spreadArms(body, model) &&
         typeof Worker !== 'undefined'
       ) {

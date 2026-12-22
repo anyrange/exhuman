@@ -46,4 +46,15 @@ test('outlines compare at one height and axis, whatever the size and place of th
     ],
   )
   assert.ok(wide.overlap > 0.7 && wide.overlap < 0.8)
+  assert.deepEqual(wide.bands.map(band => band.overlap), [1, 0.75, 0.75, 0.75])
+  assert.ok(wide.bands.every(band => band.parts === undefined))
+})
+
+test('a band names the pieces of an outline, so arms are told from the torso', () => {
+  const arms = (gap, wide) => [head, [80, 120, 60, 180], [80 - gap, 120 + gap, 60, 70], ...[80 - gap, 120 + gap - wide].map(x => [x, x + wide, 60, 140])]
+  const [a, b] = [arms(20, 8), arms(28, 8)].map(boxes => outlineOf(picture(200, 200, boxes), 'backdrop'))
+  const {bands} = compareOutlines(a, b, 4)
+  assert.deepEqual(bands[2].parts, {reference: [5, 25, 5], render: [5, 25, 5]})
+  assert.equal(bands[2].reference, bands[2].render)
+  assert.ok(bands[2].overlap < 0.8)
 })

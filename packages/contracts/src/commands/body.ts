@@ -130,6 +130,9 @@ export const bodySet = defineCommand({
   output: Schema.Struct({
     values: Schema.Record(Schema.String, FittedTarget),
     height: Schema.optionalKey(Schema.Finite),
+    missed: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
+      description: 'Values the body could not reach together with everything else that is pinned',
+    }),
   }),
   assignments: 'values',
   examples: [

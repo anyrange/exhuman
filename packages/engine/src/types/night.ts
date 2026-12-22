@@ -36,6 +36,8 @@ export interface NightDesign {
   regions: Record<string, NightRegion>
   /** Extra clearance from the body, metres. */
   clearance?: number
+  /** The cut's vertices depend on the wearer's shape, so a new shape rebuilds the garment. */
+  recut?: boolean
   /** Moves the cut from the rest frame into the posed frame. */
   pose?(
     cut: NightPoseCut,

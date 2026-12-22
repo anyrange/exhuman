@@ -64,6 +64,11 @@ function texture(id: string): T.DataTexture {
   t.needsUpdate = true
   return t
 }
+/** Whether the shader needs `PAINT_LEFT_EYE`. Code for a rare look may not change how the common skin compiles. */
+export const paintsLeftEye = (look: MakeupLook): boolean => {
+  const eyes = look.shade === 'studio' ? look.creatorMakeup?.Eyes : undefined
+  return !!eyes && eyes.Type !== 'None' && !!(eyes.LeftPrimaryColor ?? eyes.LeftSecondaryColor)
+}
 export function makeupMaterial(): {
   uniforms: MakeupUniforms
   dispose(): void
@@ -79,7 +84,7 @@ export function makeupMaterial(): {
     paintExtra: {value: new T.Vector3()},
   }
   const active: Record<string, string | null> = {}
-  for (const key of ['Base', 'Conceal', 'Cheek', 'Primary', 'Secondary', 'Lip'])
+  for (const key of ['Base', 'Conceal', 'Cheek', 'Primary', 'Secondary', 'LeftPrimary', 'LeftSecondary', 'Lip'])
     uniforms['paint' + key] = {value: new T.Color()}
   for (const group of makeupGroups) uniforms['paint' + group + 'Mask'] = {value: null}
   function dispose(): void {
@@ -115,6 +120,8 @@ export function makeupMaterial(): {
     color('Cheek', b.Color)
     color('Primary', e.PrimaryColor)
     color('Secondary', e.SecondaryColor)
+    color('LeftPrimary', e.LeftPrimaryColor ?? e.PrimaryColor)
+    color('LeftSecondary', e.LeftSecondaryColor ?? e.SecondaryColor)
     color('Lip', l.Color)
     uniforms.paintShape.value.set(e.Edge ?? 0.5, e.SecondaryStrength ?? 1)
     uniforms.paintOpacity.value.set(f.Intensity, e.Opacity, b.Intensity, l.Opacity)
@@ -140,6 +147,9 @@ uniform vec2 paintShape;
 uniform sampler2D paintFoundationMask,paintEyesMask,paintBlushMask,paintLipsMask;
 uniform vec4 paintFlags,paintOpacity,paintFinish;
 uniform vec3 paintExtra,paintBase,paintConceal,paintCheek,paintPrimary,paintSecondary,paintLip;
+#ifdef PAINT_LEFT_EYE
+uniform vec3 paintLeftPrimary,paintLeftSecondary;
+#endif
 struct MakeupSample {float metal;float coverage;float specular;float fuzz;};
 MakeupSample applyMakeup(inout vec3 base,inout float rough,float cavity){
   MakeupSample s=MakeupSample(0.,0.,.5,1.);
@@ -157,8 +167,14 @@ MakeupSample applyMakeup(inout vec3 base,inout float rough,float cavity){
   base=mix(base,paintBase,foundation.x);
   base=mix(base,paintConceal,foundation.y);
   base=mix(base,paintCheek,cheek);
+  #ifdef PAINT_LEFT_EYE
+  bool leftEye=st.x>.5;
+  base=mix(base,leftEye?paintLeftPrimary:paintPrimary,eyes.x);
+  base=mix(base,leftEye?paintLeftSecondary:paintSecondary,eyes.y);
+  #else
   base=mix(base,paintPrimary,eyes.x);
   base=mix(base,paintSecondary,eyes.y);
+  #endif
   base=mix(base,paintLip,lip);
   float r=mix(rough,paintFinish.x,foundation.x);
   r=mix(r,.6,foundation.y);

@@ -145,6 +145,10 @@ export const hairParams = defineCommand({
     style: HairStyle,
     color: Schema.NullOr(Schema.String),
     rootColor: Schema.NullOr(Schema.String),
+    rootLength: Schema.NullOr(Schema.Finite).annotate({description: 'mm; null without a root color'}),
+    rootFeather: Schema.NullOr(Schema.Finite).annotate({description: 'mm; null without a root color'}),
+    accent: Schema.NullOr(Schema.String).annotate({description: 'Color of the streaks'}),
+    streaks: Schema.Finite.annotate({description: 'Share of the locks in the accent color, %'}),
     renderMode: Schema.NullOr(Schema.String),
     groom: Schema.Array(GroomControl),
     zones: Schema.NullOr(GroomZones),
@@ -167,7 +171,7 @@ export const hairSet = defineCommand({
   description: [
     'Same as clicking a card in Hair → Hairstyle → Library: the cut is fitted to the head and replaces any headwear.',
     'Studio grooms (20,000 strands, from setup): Hair_M_BobStraight ("Bob Straight"), Hair_S_Casual ("Short Casual").',
-    'Procedural cuts (no download, editable): silk, bob, waves, coils, tail, braid, cascade.',
+    'Procedural cuts (no download, editable): silk, bob, shag (short, layered, ends flicked out), waves, coils, tail, braid, cascade.',
     'Use "none" to remove hair. Color defaults to the style\'s own color.',
   ].join('\n'),
   input: Schema.Struct({
@@ -196,14 +200,24 @@ export const hairColor = defineCommand({
   runsIn: 'page',
   readOnly: false,
   mcp: true,
-  summary: 'Tint the current hairstyle (#hex). Optional root color for dark roots ("none" removes it).',
+  summary: 'Tint the current hairstyle (#hex). Optional root color for dark roots or an ombré ("none" removes it).',
+  description:
+    'The roots reach rootLength mm along each hair (0..120, default 20) and fade into the color over rootFeather mm (1..80, default 14).\nA long, soft root on short hair colors only the ends.\nstreaks (0..100) dyes that share of the locks in the accent color, below the roots. 0 removes them.',
   input: Schema.Struct({
     color: HexColor,
     rootColor: Schema.optionalKey(Schema.Union([HexColor, Schema.Literal('none')])),
+    rootLength: Schema.optionalKey(Schema.Finite.check(Schema.isBetween({minimum: 0, maximum: 120}))),
+    rootFeather: Schema.optionalKey(Schema.Finite.check(Schema.isBetween({minimum: 1, maximum: 80}))),
+    accent: Schema.optionalKey(HexColor.annotate({description: 'Color of the streaks'})),
+    streaks: Schema.optionalKey(Percent.annotate({description: 'Share of the locks in the accent color'})),
   }),
   output: Schema.Struct({color: Schema.String}),
   positional: ['color'],
-  examples: [{cli: '--session hero hair.color #975b3d'}],
+  examples: [
+    {cli: '--session hero hair.color #975b3d'},
+    {cli: '--session hero hair.color #c08a4e --root-color #3b2417 --root-length 60 --root-feather 50'},
+    {cli: '--session hero hair.color #6b4327 --accent #d9a860 --streaks 40'},
+  ],
 })
 
 export const hairGroom = defineCommand({

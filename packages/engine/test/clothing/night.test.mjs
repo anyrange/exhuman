@@ -183,9 +183,12 @@ test('each cut has finite material groups and stable indices after a body refit 
       const regions=Object.fromEntries(Object.entries(item.regions).map(([k,r])=>[k,{fit:r.fit}]))
       const next=cutPanels({triangles:body.triangles,jointNames:body.jointNames},
         {positions,joints,stature,samples:{4:samples?.[4]}},{type,regions})
-      assert.equal(next.positions.length,layer.positions.length,id)
-      assert.equal(next.indices.length,geometry.index.count,id)
-      assert.ok(next.indices.every((v,i)=>v===geometry.index.array[i]),id)
+      // A piece cut from the skin gets new indices with every body, so its layer is built again instead.
+      if(!nightDesigns[type].recut){
+        assert.equal(next.positions.length,layer.positions.length,id)
+        assert.equal(next.indices.length,geometry.index.count,id)
+        assert.ok(next.indices.every((v,i)=>v===geometry.index.array[i]),id)
+      }
       assert.ok(next.occlusion.every(Number.isFinite),id)
       layer.update(posed,item,0)
       assert.equal(layer.group.children[0].geometry,geometry,id)

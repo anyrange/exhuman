@@ -58,3 +58,13 @@ test('All 16 source masks match the packed UE textures, including the empty Pand
   }
   assert.equal(digests.size,16)
 })
+
+test('the left eye can have its own colors, and only the eyes',()=>{
+  const blue=[.1,.3,.7,1]
+  const m=checkedMakeup({Eyes:{Type:'SoftSmokey',LeftPrimaryColor:blue}})
+  assert.deepEqual(m.Eyes.LeftPrimaryColor,blue)
+  assert.ok(!('LeftSecondaryColor' in m.Eyes))
+  assert.deepEqual(checkedMakeup(m),m)
+  assert.ok(!('LeftPrimaryColor' in checkedMakeup({Lips:{LeftPrimaryColor:blue}}).Lips))
+  assert.throws(()=>checkedMakeup({Eyes:{LeftPrimaryColor:[2,0,0,1]}}),/LeftPrimaryColor/)
+})
