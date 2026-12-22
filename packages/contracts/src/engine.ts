@@ -18,6 +18,18 @@ import {
 import {Preset} from './session.ts'
 
 export const ENGINE_PROTOCOL = 1
+export const ENGINE_RPC_PATH = '/v1/engine-rpc'
+export const ENGINE_RPC_SUBPROTOCOL = 'exh-engine-rpc.v1'
+export const ENGINE_RPC_AUTH_PREFIX = 'exh-auth.'
+/** Maximum single SchemaBinary RPC frame size (256 MiB, covering full GLB/assembly exports). */
+export const ENGINE_RPC_MAX_FRAME_BYTES = 256 * 1024 * 1024
+
+export const EngineTransportBootstrap = Schema.Struct({
+  url: Schema.String,
+  token: Schema.String,
+  protocol: Schema.Literal(ENGINE_PROTOCOL),
+})
+export type EngineTransportBootstrap = typeof EngineTransportBootstrap.Type
 
 export const EngineError = Schema.Union([InvalidInput, FeatureUnavailable, SetupRequired, EngineFailure, EngineBusy])
 export type EngineError = typeof EngineError.Type
@@ -41,12 +53,14 @@ export const RenderRequest = Schema.Struct({
   background: Schema.optionalKey(HexColor),
   format: ImageFormat,
   quality: Schema.optionalKey(Schema.Finite.check(Schema.isBetween({minimum: 0.3, maximum: 1}))),
+  settle: Schema.optionalKey(Schema.Boolean),
 })
 export type RenderRequest = typeof RenderRequest.Type
 
 export const RenderedImage = Schema.Struct({
   image: EncodedImage,
   camera: Viewpoint,
+  settling: Schema.optionalKey(Schema.Boolean),
 })
 export type RenderedImage = typeof RenderedImage.Type
 

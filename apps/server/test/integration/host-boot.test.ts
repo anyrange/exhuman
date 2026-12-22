@@ -14,6 +14,10 @@ import {EngineHost} from '../../src/daemon/engine.ts'
 import {Session} from '../../src/daemon/session.ts'
 import {inspectGlb} from '../../src/glb.ts'
 
+// These tests compare editor.html with EXH_ENGINE_HOST=1. EXH_ENGINE_RPC=1 also selects index.html, so
+// an inherited value would make them compare the new page with itself.
+delete process.env.EXH_ENGINE_RPC
+
 const bin = fileURLToPath(new URL('../../bin/exh.mjs', import.meta.url))
 let skip: string | false = false
 const tempDirs: string[] = []

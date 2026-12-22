@@ -9,9 +9,22 @@ import * as RpcSchema from 'effect/rpc/RpcSchema'
 import * as RpcSerialization from 'effect/rpc/RpcSerialization'
 import {
   CommandInvokeRpc,
+  CommandRunRpc,
+  DocumentGetRpc,
+  DocumentResetRpc,
+  DocumentRestoreRpc,
+  ENGINE_PROTOCOL,
+  ENGINE_RPC_AUTH_PREFIX,
+  ENGINE_RPC_MAX_FRAME_BYTES,
+  ENGINE_RPC_PATH,
+  ENGINE_RPC_SUBPROTOCOL,
+  EngineBusy,
   EngineCrashed,
   EngineFailure,
+  EngineHelloRpc,
+  EngineIdleRpc,
   EngineRpcs,
+  EngineTransportBootstrap,
   EventsSubscribeRpc,
   ExhRpcs,
   ExportFileRpc,
@@ -151,6 +164,12 @@ const sheet = unary(RenderSheetRpc, Rpc.exitSchema(RenderSheetRpc))
 const exportFile = unary(ExportFileRpc, Rpc.exitSchema(ExportFileRpc))
 const projectSave = unary(ProjectSaveRpc, Rpc.exitSchema(ProjectSaveRpc))
 const projectOpen = unary(ProjectOpenRpc, Rpc.exitSchema(ProjectOpenRpc))
+const engineHello = unary(EngineHelloRpc, Rpc.exitSchema(EngineHelloRpc))
+const engineIdle = unary(EngineIdleRpc, Rpc.exitSchema(EngineIdleRpc))
+const documentGet = unary(DocumentGetRpc, Rpc.exitSchema(DocumentGetRpc))
+const documentRestore = unary(DocumentRestoreRpc, Rpc.exitSchema(DocumentRestoreRpc))
+const documentReset = unary(DocumentResetRpc, Rpc.exitSchema(DocumentResetRpc))
+const commandRun = unary(CommandRunRpc, Rpc.exitSchema(CommandRunRpc))
 
 describe('every RPC', () => {
   it.effect('can be encoded in both message formats', () =>
@@ -325,6 +344,62 @@ describe('RPC payloads with binary data', () => {
         )
         checkFailure(wire, still, new EngineFailure({reason: 'WebGL context lost', stage: 'render'}))
         checkFailure(wire, projectOpen, new SetupRequired({missing: ['epic-character']}))
+      }
+    }),
+  )
+
+  it.effect('Engine session lifecycle, state and transport bootstrap contracts round-trip cleanly', () =>
+    Effect.gen(function* () {
+      assert.strictEqual(ENGINE_PROTOCOL, 1)
+      assert.strictEqual(ENGINE_RPC_PATH, '/v1/engine-rpc')
+      assert.strictEqual(ENGINE_RPC_SUBPROTOCOL, 'exh-engine-rpc.v1')
+      assert.strictEqual(ENGINE_RPC_AUTH_PREFIX, 'exh-auth.')
+      assert.isAbove(ENGINE_RPC_MAX_FRAME_BYTES, 64 * 1024 * 1024)
+      const bootstrap = Schema.decodeUnknownSync(EngineTransportBootstrap)({
+        url: 'ws://127.0.0.1:51234/v1/engine-rpc',
+        token: 'a'.repeat(64),
+        protocol: ENGINE_PROTOCOL,
+      })
+      assert.strictEqual(bootstrap.protocol, ENGINE_PROTOCOL)
+
+      const sampleState = {
+        version: 3,
+        engine: 'epic',
+        preset: 'neutral',
+        name: 'Contract Test',
+        targets: {'0': 170, '1': 62},
+        look: {skin: '#c89173', clothing: true},
+        solved: [0.1, 0.2, 0.3],
+      }
+      for (const wire of yield* serializations) {
+        checkPayload(wire, engineHello, {protocol: ENGINE_PROTOCOL})
+        checkSuccess(wire, engineHello, {
+          protocol: ENGINE_PROTOCOL,
+          renderer: 'ANGLE (Apple, Apple M4)',
+          vendor: 'Google Inc. (Apple)',
+          version: '1',
+        })
+        checkSuccess(wire, engineIdle, undefined)
+        checkSuccess(wire, documentGet, {state: sampleState})
+        checkPayload(wire, documentRestore, {state: sampleState})
+        checkSuccess(wire, documentRestore, undefined)
+        checkPayload(wire, documentReset, {preset: 'neutral'})
+        checkSuccess(wire, documentReset, undefined)
+        checkPayload(wire, commandRun, {command: 'state.get', input: {depth: 2}})
+        checkSuccess(wire, commandRun, {output: {ok: true}})
+        checkPayload(wire, still, {
+          view: 'front',
+          crop: 'full',
+          width: 512,
+          height: 683,
+          transparent: false,
+          format: 'jpeg',
+          quality: 0.82,
+          settle: false,
+        })
+        checkSuccess(wire, still, {image: image(), camera: viewpoint, settling: true})
+        checkFailure(wire, engineHello, new EngineBusy({operation: 'setup'}))
+        checkFailure(wire, documentRestore, new InvalidInput({reason: 'Invalid saved state.'}))
       }
     }),
   )
