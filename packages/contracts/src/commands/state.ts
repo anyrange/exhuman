@@ -121,7 +121,7 @@ const Catalogs = Schema.Struct({
   exports: rowsOrIds(CATALOG_ROWS.exports, Schema.String),
 })
 
-// On the wire this stays the open record of the zod spec, so a daemon may add a catalog that this
+// On the wire this stays the open record, so a daemon may add a catalog that this
 // contract does not know yet.
 const CatalogOutput = Schema.Record(Schema.String, Schema.Unknown).pipe(
   Schema.decodeTo(

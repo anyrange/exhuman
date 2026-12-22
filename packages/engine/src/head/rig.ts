@@ -52,7 +52,7 @@ export function expressionMap(
 }
 
 // LOD 0 controls -> multiplicative pose-space correctives -> sparse linear
-// joint channels. Neck RBF inputs stay at zero because Humanoit poses the neck.
+// joint channels. Neck RBF inputs stay at zero because the pose layer poses the neck.
 export function evaluateChannels(
   db: Pick<
     HeadArchive,

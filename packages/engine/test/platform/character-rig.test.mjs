@@ -10,7 +10,7 @@ import pins from '../../../setup/character-pins.json' with {type:'json'}
 import files from '../../../setup/pack-files.json' with {type:'json'}
 
 async function sandbox(t){
-  const dir=await mkdtemp(join(tmpdir(),'humanoit-test-rig-'))
+  const dir=await mkdtemp(join(tmpdir(),'exhuman-test-rig-'))
   t.after(()=>rm(dir,{force:true,recursive:true}))
   const outputs=Object.fromEntries(recipe.outputs.map(key=>[key,join(dir,key)]))
   const run=(sources,opts={})=>convertRig({sources,outputs,...opts})

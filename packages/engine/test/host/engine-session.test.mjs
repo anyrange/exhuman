@@ -189,7 +189,6 @@ function makeHarness(hookOverrides = {}, motionOverrides = {}) {
 
   const wardrobeBackend = {
     clothVersions: {'/api/clothing/bake': 'unavailable', '/api/clothing/nedo/garment': 'unavailable'},
-    canAutoFit: () => false,
     templates: {},
     garmentPresets: [],
     nightLooks: [],

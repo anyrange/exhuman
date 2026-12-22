@@ -15,7 +15,7 @@ const researchNotice = [
 ].join('\n')
 
 const confirmResearch = createExportNotice(
-  'humanoit.export.safe-hair.v1',
+  'exhuman.export.safe-hair.v1',
   'Portrait hair terms',
   `
   <p>This hairstyle uses SAFE-Hair. Its <a href="./licenses/SAFE-Hair.txt" target="_blank" rel="noopener">model and reference data terms</a>

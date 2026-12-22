@@ -39,7 +39,7 @@ export function matchesHash(record,size,hash){
 }
 export const entries=Object.entries(files)
 export const textileKeys=entries.filter(([,record])=>record.group==='textiles').map(([key])=>key)
-export const packageBase='/api/humanoit/packages'
+export const packageBase='/api/exh/packages'
 export const fileRoute=key=>packageBase+'/file/'+key
 export const modelRoute=id=>packageBase+'/model/'+id
 export const models={

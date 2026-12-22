@@ -62,7 +62,8 @@ async function bake(input: PreviewInput) {
   // Serialize publication for the same body so the next worker can reuse
   // the first worker's garment solve. Terminating a worker releases its lock.
   const run = () => prepare(input, {rawKey, identity, patternKey, fps, count, stride, keys})
-  if (rawKey && navigator.locks?.request) return navigator.locks.request('forma.dynamic.' + (patternKey ?? rawKey), run)
+  if (rawKey && navigator.locks?.request)
+    return navigator.locks.request('exhuman.dynamic.' + (patternKey ?? rawKey), run)
   return run()
 }
 

@@ -7,7 +7,7 @@ const maxEntries = 12
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     let blocked = false
-    const request = indexedDB.open('forma.hair-locks', 1)
+    const request = indexedDB.open('exhuman.hair-locks', 1)
     request.onupgradeneeded = () => {
       request.result.createObjectStore('usage')
       request.result.createObjectStore('geometry')

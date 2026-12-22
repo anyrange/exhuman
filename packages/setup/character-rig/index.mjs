@@ -41,7 +41,7 @@ export async function convertRig({sources,outputs,signal,progress=()=>{}}){
   }
   const {available,python,reason}=await runtime(signal)
   if(!available)throw Error(reason)
-  const scratch=await mkdtemp(join(tmpdir(),'humanoit-rig-'))
+  const scratch=await mkdtemp(join(tmpdir(),'exhuman-rig-'))
   const staged=Object.fromEntries(recipe.outputs.map((key,i)=>[key,join(scratch,String(i))]))
   const writes=[]
   try{

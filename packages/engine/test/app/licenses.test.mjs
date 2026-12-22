@@ -42,7 +42,7 @@ test('Notices link to local credits and distinguish separately installed assets'
 
 test('covered exports require agreement, reuse it for one revision and fail closed on dismissal',async t=>{
   // Simulate dialog results with a private fake DOM. Never accept any actual terms.
-  const store=new Map([['humanoit.export.unreal.older','accepted']])
+  const store=new Map([['exhuman.export.unreal.older','accepted']])
   const dialogs=[]
   const document={
     body:{append(){}},

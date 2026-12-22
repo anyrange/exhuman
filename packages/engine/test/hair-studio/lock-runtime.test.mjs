@@ -43,7 +43,7 @@ test('Runtime archive retains legacy files and round trips hierarchy, station fr
   for(const name in files)assert.deepEqual(archive[name],files[name])
   assert.deepEqual(readStyle(zip).groom,JSON.parse(strFromU8(files['style.json'])).groom)
   const m=JSON.parse(strFromU8(archive['locks/manifest.json']))
-  assert.equal(m.schema,'forma.hair.locks')
+  assert.equal(m.schema,'exhuman.hair.locks')
   assert.equal(m.version,1)
   assert.equal(m.exposure,undefined)
   assert.ok(m.arrays.detailOrder)

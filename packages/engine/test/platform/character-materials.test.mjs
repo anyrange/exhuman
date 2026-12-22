@@ -16,7 +16,7 @@ const paths=[...recipe.inputs,...recipe.direct]
 const names=paths.map(path=>basename(path))
 
 async function staging(t){
-  const root=await mkdtemp(join(tmpdir(),'humanoit-materials-'))
+  const root=await mkdtemp(join(tmpdir(),'exhuman-materials-'))
   t.after(()=>rm(root,{recursive:true,force:true}))
   return {root,outputs:Object.fromEntries(recipe.outputs.map(key=>[key,join(root,basename(key))]))}
 }

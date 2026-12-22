@@ -118,11 +118,11 @@ export function checkedMaterialSet(src: MaterialSetInput): MaterialSet {
   return result
 }
 export const readMaterialDocument = (v: {format: string; version: number; instance: MaterialInput}) => {
-  check(['Humanoit material', 'Ultrahuman material'].includes(v?.format) && v.version === 1)
+  check(['exhuman material', 'Humanoit material', 'Ultrahuman material'].includes(v?.format) && v.version === 1)
   return checkedInstance(v.instance)
 }
 export const materialDocument = (item: MaterialInput) => ({
-  format: 'Humanoit material',
+  format: 'exhuman material',
   version: 1,
   instance: checkedInstance(item),
 })

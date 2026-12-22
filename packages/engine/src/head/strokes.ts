@@ -81,7 +81,7 @@ export function makeStrokeTool(
     }
     const state = cache.map(p => ({...p, weights: p.weights.slice()}))
     if (before.pins?.length) {
-      // The high-weight neighbouring pins are a Humanoit extension.
+      // The high-weight neighbouring pins are an extension.
       // Never reinterpret an earlier stroke using this algorithm.
       const targets = new Map<number, number[]>([[mark.vertex, d]])
       if (sym && mirror !== mark.id) targets.set(db.mirror[mark.vertex], [-d[0], d[1], d[2]])

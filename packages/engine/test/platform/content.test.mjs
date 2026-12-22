@@ -65,7 +65,7 @@ test('starter IDs and the independently versioned Humanoit library stay consiste
 })
 
 test('a later site release can install verified data, recover corruption and reuse the local cache',async t=>{
-  const root=await mkdtemp(join(tmpdir(),'humanoit-library-'))
+  const root=await mkdtemp(join(tmpdir(),'exhuman-library-'))
   t.after(()=>rm(root,{recursive:true,force:true}))
   const file=Buffer.from('synthetic map')
   const manifest=Buffer.from(JSON.stringify({format:'humanoit-content-1',id:'fixture',version:2,files:[pin(file)]}))
@@ -79,7 +79,7 @@ test('a later site release can install verified data, recover corruption and reu
     progress(bytes.length)
   }
   const origin=await listen(t,createServer(packageHandler({root,pack:root,download})))
-  const request=(route,key=revision,method='GET')=>fetch(origin+route,{method,headers:{origin,'X-Humanoit':key}})
+  const request=(route,key=revision,method='GET')=>fetch(origin+route,{method,headers:{origin,'X-Exh-Revision':key}})
   const check=async()=> (await request(libraryStatusRoute)).json()
   const install=async()=> (await (await request(libraryRoute,revision,'POST')).text()).trim().split('\n').map(JSON.parse).at(-1)
   assert.deepEqual(await check(),{installed:false})
@@ -99,7 +99,7 @@ test('a later site release can install verified data, recover corruption and reu
 })
 
 test('cancelling a package preserves finished maps and a retry downloads just the rest',async t=>{
-  const root=await mkdtemp(join(tmpdir(),'humanoit-cancel-'))
+  const root=await mkdtemp(join(tmpdir(),'exhuman-cancel-'))
   t.after(()=>rm(root,{recursive:true,force:true}))
   const maps=[Buffer.from('synthetic color'),Buffer.from('synthetic roughness')]
   const manifest=Buffer.from(JSON.stringify({format:'humanoit-content-1',id:'cancel',version:1,files:maps.map(pin)}))
@@ -121,7 +121,7 @@ test('cancelling a package preserves finished maps and a retry downloads just th
 })
 
 test('invalid library manifests never trigger file requests',async t=>{
-  const root=await mkdtemp(join(tmpdir(),'humanoit-bad-manifest-'))
+  const root=await mkdtemp(join(tmpdir(),'exhuman-bad-manifest-'))
   t.after(()=>rm(root,{recursive:true,force:true}))
   const file=pin(Buffer.from('synthetic map'))
   for(const bad of [{id:'../invalid'},{version:0},{files:[]},{files:[null]},{files:[{...file,sha256:'bad'}]},

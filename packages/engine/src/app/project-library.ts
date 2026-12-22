@@ -1,9 +1,7 @@
-import type {SavedProject} from '../types/app.ts'
-// The launcher reads browser saves before loading the character engine.
 let dbPromise: Promise<IDBDatabase> | undefined
 function database() {
   dbPromise ??= new Promise((resolve, reject) => {
-    const q = indexedDB.open('forma.library', 1)
+    const q = indexedDB.open('exhuman.library', 1)
     q.onupgradeneeded = () => {
       for (const key of ['projects', 'assets']) q.result.createObjectStore(key)
     }
@@ -25,9 +23,4 @@ export async function tx<T>(
     t.oncomplete = () => resolve(q.result)
     t.onabort = t.onerror = () => reject(t.error || Error('Cannot access the project library'))
   })
-}
-export async function listProjects(): Promise<SavedProject[]> {
-  return (await tx('projects', 'readonly', t => t.getAll() as IDBRequest<SavedProject[]>)).sort(
-    (a, b) => b.updated - a.updated,
-  )
 }

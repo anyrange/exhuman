@@ -12,7 +12,7 @@ import pins from '../../../setup/character-pins.json' with {type:'json'}
 const names=recipe.inputs.map(path=>basename(path))
 const outputPaths=dir=>Object.fromEntries(recipe.outputs.map(key=>[key,join(dir,key)]))
 async function sandbox(t){
-  const dir=await mkdtemp(join(tmpdir(),'humanoit-test-surfaces-'))
+  const dir=await mkdtemp(join(tmpdir(),'exhuman-test-surfaces-'))
   t.after(()=>rm(dir,{force:true,recursive:true}))
   return dir
 }

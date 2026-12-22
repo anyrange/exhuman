@@ -11,7 +11,7 @@ import sources from './body-sources.json' with {type:'json'}
 import groomCatalog from './epic-grooms.json' with {type:'json'}
 
 const allowed=new Set(runtime.map(key=>'/'+key))
-const groomList='/api/humanoit/grooms'
+const groomList='/api/exh/grooms'
 const groomFiles=Object.entries(groomCatalog).map(([cut])=>{
   const files=['bin','jpg'].map(ext=>'epic/grooms/'+cut+'.'+ext)
   for(const key of files)allowed.add('/'+key)
@@ -19,9 +19,9 @@ const groomFiles=Object.entries(groomCatalog).map(([cut])=>{
 })
 const local=new Set(['127.0.0.1','::1','::ffff:127.0.0.1'])
 const mime={'.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'}
-const manifest='/api/humanoit/epic-tables'
-const detail='/api/humanoit/body-detail'
-const athletic='/api/humanoit/athletic-body'
+const manifest='/api/exh/epic-tables'
+const detail='/api/exh/body-detail'
+const athletic='/api/exh/athletic-body'
 const textures=new Map(sources.textures.map((_,i)=>[detail+'/'+i,i]))
 textures.set(detail,2)
 

@@ -1,21 +1,14 @@
-import {companionBackend, companionEnabled} from '../platform/companion.ts'
-import {web} from '../platform/host.ts'
 import type {SolveStats, StorageGlobal} from '../types/wardrobe.ts'
-import type {GarmentItem} from '../types/state.ts'
 
 export const garmentURL = '/api/clothing/nedo/garment'
 export const supportedBackend = (backend: unknown): backend is string =>
   backend === 'metal' || backend === 'cuda' || backend === 'cpu'
-export const canAutoFit = (item: Pick<GarmentItem, 'pattern'>) =>
-  !web || companionEnabled(item.pattern ? 'garment' : 'cloth')
 
-// Reading a cached solve must never start a device probe. Web pairing
-// supplies a last-known backend to both realms. The local Vite service
-// reports it on the solve itself, so pass that hint to new workers too.
-const pref = 'humanoit.dev.garmentBackend'
+// Reading a cached solve must never start a device probe. The local service
+// reports its backend on the solve itself, so pass that hint to new workers too.
+const pref = 'exhuman.garmentBackend'
 let localBackend: string | null | undefined
 export function garmentBackend() {
-  if (web) return companionBackend('garment')
   if (localBackend === undefined) {
     localBackend = null
     try {
@@ -27,7 +20,7 @@ export function garmentBackend() {
 }
 
 export function rememberBackend(backend: unknown) {
-  if (web || !supportedBackend(backend) || backend === localBackend) return
+  if (!supportedBackend(backend) || backend === localBackend) return
   localBackend = backend
   try {
     ;(globalThis as StorageGlobal).localStorage?.setItem(pref, backend)
@@ -51,10 +44,9 @@ export function garmentDevice() {
 
 // The pullover optimizer and pattern solver have separate self-tests. A Mac
 // may have a working pattern interpreter and only a CPU tailored runtime.
-const optimizerPref = 'humanoit.dev.pulloverOptimizer'
+const optimizerPref = 'exhuman.pulloverOptimizer'
 let optimizer: string | null | undefined
 export function pulloverOptimizer() {
-  if (web) return companionBackend('cloth')
   if (optimizer === undefined) {
     optimizer = null
     try {
@@ -64,7 +56,7 @@ export function pulloverOptimizer() {
   return optimizer
 }
 export function rememberOptimizer(device: string | null | undefined) {
-  if (web || device === optimizer || !['metal', 'cpu'].includes(device!)) return
+  if (device === optimizer || !['metal', 'cpu'].includes(device!)) return
   optimizer = device
   try {
     ;(globalThis as StorageGlobal).localStorage?.setItem(optimizerPref, device!)

@@ -6,7 +6,7 @@ import type {FabricShader, GarmentMaterialWithDefines, MetalFinish} from '../typ
 // The exported standard material uses the destination scene's reflections.
 export function createMetal(finish: MetalFinish): MeshStandardMaterial {
   const material: GarmentMaterialWithDefines = new MeshStandardMaterial({name: 'whole'})
-  material.customProgramCacheKey = () => 'humanoit-polished-metal'
+  material.customProgramCacheKey = () => 'exh-polished-metal'
   material.onBeforeCompile = shader => installMetal(shader, !!material.defines!.BAND_OCCLUSION)
   return updateMetal(material, finish)
 }

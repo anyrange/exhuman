@@ -14,7 +14,7 @@ import {installCharacter} from '../../../setup/character-install.mjs'
 
 const digest=(bytes,hash='sha256')=>createHash(hash).update(bytes).digest('hex')
 async function temp(t){
-  const dir=await mkdtemp(join(tmpdir(),'humanoit-assembly-'))
+  const dir=await mkdtemp(join(tmpdir(),'exhuman-assembly-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
   return dir
 }
@@ -105,11 +105,11 @@ test('character setup accepts no URLs, request bodies, foreign origins or stale 
   t.after(()=>{server.close();server.closeAllConnections()})
   const origin='http://127.0.0.1:'+server.address().port
   const item=characterPackages.maps
-  const post=(headers,body)=>fetch(origin+item.route,{method:'POST',headers:{origin,'x-humanoit':item.revision,...headers},body})
+  const post=(headers,body)=>fetch(origin+item.route,{method:'POST',headers:{origin,'x-exh-revision':item.revision,...headers},body})
   assert.deepEqual(await (await fetch(origin+characterBase)).json(),{present:[],installed:[]})
   assert.equal((await fetch(origin+item.route+'?url=external')).status,404)
   assert.equal((await post({origin:'https://example.org'})).status,403)
-  assert.equal((await post({'x-humanoit':'old'})).status,400)
+  assert.equal((await post({'x-exh-revision':'old'})).status,400)
   assert.equal((await post({},'path')).status,400)
   const result=await post({})
   assert.match(result.headers.get('content-type'),/ndjson/)

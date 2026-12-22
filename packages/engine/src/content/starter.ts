@@ -35,9 +35,9 @@ export const petite = {
 }
 
 export const starter = {
-  id: 'humanoit-starter',
+  id: 'exhuman-starter',
   revision: 3,
-  title: 'Humanoit Starter',
+  title: 'Starter',
   publisher: 'Humanoit',
   dependencies: ['character'],
   bodies: [petite],

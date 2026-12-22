@@ -13,7 +13,7 @@ const inputs=new Map(pins.groups.grooms.inputs.map(name=>[name.slice(0,-'.uasset
 
 async function run(signal,convert){
   signal?.throwIfAborted()
-  const dir=await mkdtemp(join(tmpdir(),'humanoit-groom-'))
+  const dir=await mkdtemp(join(tmpdir(),'exhuman-groom-'))
   try{
     await stageDecoder(dir)
     signal?.throwIfAborted()

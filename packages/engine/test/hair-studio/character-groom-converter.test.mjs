@@ -29,7 +29,7 @@ test('bad source bytes, unlisted styles and pre-cancelled jobs fail before the d
 })
 
 test('the decoder must match the exact licensed library before staging or loading',async t=>{
-  const dir=await mkdtemp(join(tmpdir(),'humanoit-decoder-test-'))
+  const dir=await mkdtemp(join(tmpdir(),'exhuman-decoder-test-'))
   const original=process.env.EXH_GROOM_OODLE
   t.after(async()=>{
     if(original===undefined)delete process.env.EXH_GROOM_OODLE

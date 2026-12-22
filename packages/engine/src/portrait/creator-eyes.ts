@@ -95,13 +95,13 @@ export function eyeMatches(a: CreatorEyes, b: CreatorEyes): boolean {
   )
 }
 export const eyePresetFile = (pair: Parameters<typeof checkedPair>[0], name: unknown): EyePresetFile => ({
-  format: 'humanoit.eyes/1',
+  format: 'exhuman.eyes/1',
   name: String(name).slice(0, 72),
   eyes: checkedPair(pair),
 })
 export function readEyePreset(value: unknown): EyePresetFile {
   const o = typeof value === 'string' ? JSON.parse(value) : value
-  if (!['humanoit.eyes/1', 'ultrahuman.eyes/1'].includes(o?.format) || typeof o.name !== 'string')
+  if (!['exhuman.eyes/1', 'humanoit.eyes/1', 'ultrahuman.eyes/1'].includes(o?.format) || typeof o.name !== 'string')
     bad('Choose an eye settings JSON file.')
   return eyePresetFile(o.eyes, o.name)
 }

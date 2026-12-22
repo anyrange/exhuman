@@ -14,7 +14,7 @@ import {characterPackages,managedFolder} from '../../../setup/character-catalog.
 const key='Runtime/epic/form-v1.bin'
 const fixture=process.env.EXH_TEST_BODY_DNA
 async function temp(t){
-  const root=await mkdtemp(join(tmpdir(),'humanoit-body-'))
+  const root=await mkdtemp(join(tmpdir(),'exhuman-body-'))
   t.after(()=>rm(root,{recursive:true,force:true}))
   return root
 }

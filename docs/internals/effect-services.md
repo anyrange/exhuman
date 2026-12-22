@@ -1,38 +1,53 @@
 # Effect services
 
-How new server code in [`apps/server`](../../apps/server) is written while the daemon moves to
+How the daemon in [`apps/server`](../../apps/server) is built with
 [Effect](https://effect.website) 4. The approach follows
 [t3code](https://github.com/pingdotgg/t3code)'s; see [LICENSES.md](../../LICENSES.md#ideas-and-documentation).
-
-The daemon today is plain TypeScript: zod command specs, a session manager, a journal and one
-shared Chrome. It is being ported module by module. Apply this page to modules you add or port. Do
-not convert a module only because you edited a line in it. Versions are pinned in the
-[workspace catalog](../../pnpm-workspace.yaml).
+Versions are pinned in the [workspace catalog](../../pnpm-workspace.yaml).
 
 ## The path of a request
 
 ```
 exh CLI ─┐
-web UI  ─┼─► POST /v1/run ─► command spec ─► session queue ─► engine page (`engine`)
-exh mcp ─┘                                                └─► daemon code (`run`)
+exh mcp ─┼─► POST /v1/run ─┐
+web UI  ─┴─► /v1/rpc ──────┴─► CommandRunner ─► session queue ─► engine page (Command.Run)
+                                                             └─► handler in the daemon
 ```
 
-Every entry point ends in the same command spec in
-[`commands/`](../../apps/server/src/commands), which is why a new spec shows up in the CLI, the API,
-the UI palette and MCP at once. Keep it that way:
+Every command is declared once, in [`packages/contracts`](../../packages/contracts/src/commands). The CLI,
+the API, the UI palette and MCP all read it from there. Keep it that way:
 
-- [`cli.ts`](../../apps/server/src/cli.ts), [`mcp.ts`](../../apps/server/src/mcp.ts) and
-  [`daemon/server.ts`](../../apps/server/src/daemon/server.ts) translate formats. If you are about
-  to write a file, retry, or call a second command in one of them, the code belongs in a service
-  and the spec's `run` should call it.
+- [`cli.ts`](../../apps/server/src/cli.ts), [`mcp.ts`](../../apps/server/src/mcp.ts),
+  [`daemon/server.ts`](../../apps/server/src/daemon/server.ts) and [`rpc/`](../../apps/server/src/rpc)
+  translate formats. If you are about to write a file, retry, or call a second command in one of
+  them, the code belongs in a service or a handler.
 - Engine commands ([`packages/engine/src/commands`](../../packages/engine/src/commands)) make one
-  change to the character and are reached over the engine RPC. Queueing, journaling and timeouts stay on the daemon side.
+  change to the character. Queueing, journaling and rollback stay in the daemon.
+- The CLI starts without loading Effect or the contracts: it reads
+  [`commands.json`](../../apps/server/src/commands.json), which `vp run commands:generate` writes from the
+  contracts.
 - Pure helpers (parsing a PNG header, formatting a size) are ordinary functions. Only things that
   hold a resource or touch the outside world become services.
 
-The services the port is heading for are the ones the daemon already has under other names: the
-engine host (Chrome and the page server), the session manager, the journal, the asset setup and the web UI
-build. Add to one of those before inventing another.
+## The services
+
+| Service ([`services/`](../../apps/server/src/services)) | Its one job |
+| --- | --- |
+| `CommandRunner` | Decode, find the handler, queue, journal, announce |
+| `Sessions` | Open, find, reopen, list, park and close sessions |
+| `SessionStore` | Sessions on disk |
+| `EngineHost` | The page server and the shared Chrome |
+| `EngineTransport` | The WebSocket the engine pages connect to |
+| `Files` | Files written for people, and reading them back |
+| `EventHub` | The activity feed |
+| `Activity`, `Shutdown` | When the daemon was last used, and stopping it |
+| `Setup` | Which character files are installed |
+| `DaemonLog` | The log file |
+
+[`LiveSession.ts`](../../apps/server/src/services/LiveSession.ts) is not a service: `Sessions` makes one per open
+session. [`daemon/layer.ts`](../../apps/server/src/daemon/layer.ts) wires everything, and
+[`daemon/main.ts`](../../apps/server/src/daemon/main.ts) is one scoped program: closing it stops the server,
+saves and closes the sessions, then closes Chrome. Add to one of these before inventing another.
 
 ## A service, start to finish
 
@@ -79,14 +94,15 @@ What the example shows, and what we hold each other to:
 | File | One service per file: errors, the tag with its interface, `make`, `layer`. There is no second name for the interface; refer to `Snapshots['Service']`. |
 | Dependencies | `yield*` them inside `make`. A parameter or a module-level variable would hide them from the layer's type, and then a test cannot replace them. Plain settings may be parameters. |
 | Spans | A public operation is an `Effect.fn('Service.operation')`, so a slow command can be read from its trace. Code that runs per frame or per server-sent event uses `Effect.fnUntraced`, with a comment. |
-| Running | Only the CLI's entry file, the HTTP adapter, MCP callbacks and React call `runPromise`. |
-| Sharing | Chrome and the page server exist once per daemon. Their layer is built once, in the daemon's main file. |
+| Running | Only the CLI's entry files, the HTTP adapter, MCP callbacks and React call `runPromise`. |
+| Sharing | Chrome and the page server exist once per daemon. Their layer is built once, in `daemon/main.ts`. |
 
 ## Errors that agents read
 
 An agent decides its next step from `{error: {code, message, hint}}`, the CLI's exit code and MCP's
-`isError`, so those are API. A port keeps every existing code: `unavailable`, `page_crashed`,
-`invalid_input` and the rest.
+`isError`, so those are API. The errors a command can answer with are classes in
+[`packages/contracts`](../../packages/contracts/src/errors.ts). Anything else goes to the log, and the client gets
+`internal`.
 
 - Fail with a tagged error that carries what a reader needs (which session, which file, which
   step), and keep the original failure in `cause`. An error that did not come from another failure,
@@ -101,7 +117,8 @@ An agent decides its next step from `{error: {code, message, hint}}`, the CLI's 
 
 ## Testing a service
 
-Run the real service with a test layer for what it cannot have in a unit test: the filesystem,
-Chrome, the clock. Use `@effect/vitest`. If a test has to replace the service it is about, the
+Run the real service with a test layer for what it cannot have in a unit test. For the daemon that is
+the engine: [`test/support/standIn.ts`](../../apps/server/test/support/standIn.ts) is an `EngineHost` whose pages
+hold a synthetic document, and `startServices` or `startDaemon` run everything above it. Use `@effect/vitest`. If a test has to replace the service it is about, the
 service is doing two jobs. Behaviour that needs the real engine goes to
 [`test/integration`](../../apps/server/test/integration), which starts its own daemon.

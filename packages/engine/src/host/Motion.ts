@@ -168,12 +168,7 @@ export interface DynamicsInstance {
 }
 
 export interface MotionPreviewBaker {
-  readonly acquire: (
-    key: string,
-    create: () => {input: unknown; face: unknown},
-    rebuild?: boolean,
-    options?: {interactive?: boolean},
-  ) => PreviewClient
+  readonly acquire: (key: string, create: () => {input: unknown; face: unknown}, rebuild?: boolean) => PreviewClient
   readonly disposeAll: () => void
 }
 
@@ -306,10 +301,7 @@ export class Motion extends Context.Service<
     readonly redrawSync: () => void
     readonly stillPromise: <T>(fn: () => T | Promise<T>) => Promise<T>
     readonly projectClipSync: (id: string | null | undefined) => void
-    readonly startRoutineSync: (
-      at?: number,
-      options?: {rebuild?: boolean; garmentTest?: boolean; automatic?: boolean},
-    ) => void
+    readonly startRoutineSync: (at?: number, options?: {rebuild?: boolean; garmentTest?: boolean}) => void
     readonly hasClipSync: (id: string) => boolean
     readonly setEyeModeSync: (mode: string | null | undefined) => void
     readonly eyeModeSync: () => EyeMode
@@ -368,7 +360,6 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
     drapeMod,
     clothHostMod,
     definitionsMod,
-    companionMod,
     restSettingsMod,
     dynamicsEngineMod,
     dynamicsCacheMod,
@@ -389,7 +380,6 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
     import('../clothing/drape.ts'),
     import('../clothing/cloth-host.ts'),
     import('../clothing/definitions.ts'),
-    import('../platform/companion.ts'),
     import('../motion/preview-rest-settings.ts'),
     import('../dynamics/engine.ts'),
     import('../dynamics/cache.ts'),
@@ -450,20 +440,19 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
     createPreviewBaker: onSpawned => {
       const spawned = new Set<Worker>()
       const jobs = previewJobsMod.previewJobs(
-        options => {
+        () => {
           const worker = new Worker(new URL('../motion/preview-worker.ts', import.meta.url), {
             type: 'module',
             name: 'Dynamic preview',
           })
           spawned.add(worker)
           onSpawned?.(worker)
-          companionMod.attachCompanionWorker(worker, options)
           return worker
         },
         {canReuse: info => matchesStats(info.stats)},
       )
       return {
-        acquire: (key, create, rebuild, options) => jobs.acquire(key, create, rebuild, options),
+        acquire: (key, create, rebuild) => jobs.acquire(key, create, rebuild),
         disposeAll: () => {
           for (const worker of spawned) {
             try {
@@ -1282,14 +1271,7 @@ const make = (providedBackend?: MotionBackend) =>
         return false
       }
 
-      const {
-        rebuild = false,
-        direction: reqDir = 1,
-        bodyOnly = false,
-        fullTake = false,
-        take,
-        automatic = false,
-      } = options
+      const {rebuild = false, direction: reqDir = 1, bodyOnly = false, fullTake = false, take} = options
       const timeline = templateName === 'Sitting' || Boolean(take)
       const bakeCtx = {
         s: state,
@@ -1434,7 +1416,6 @@ const make = (providedBackend?: MotionBackend) =>
               return {input, face: identityKey()}
             },
             rebuild,
-            {interactive: !automatic},
           )
           bakeConnection = client
           client.onerror = failBake

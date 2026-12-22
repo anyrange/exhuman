@@ -16,7 +16,7 @@ import {parseTable} from '../../src/platform/table.ts'
 const group=pins.groups.motion
 
 async function stage(t){
-  const dir=await mkdtemp(join(tmpdir(),'humanoit-motion-'))
+  const dir=await mkdtemp(join(tmpdir(),'exhuman-motion-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
   const outputs=Object.fromEntries(group.outputs.map((key,i)=>[key,join(dir,'file-'+i)]))
   return {dir,outputs}

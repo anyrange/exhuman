@@ -1,4 +1,3 @@
-import {localFetch} from '../platform/companion.ts'
 import {garmentURL, rememberOptimizer} from './cloth-host.ts'
 import {usesPulloverGrid} from './definitions.ts'
 import {cachedSolve} from './solve-cache.ts'
@@ -13,7 +12,6 @@ export async function requestBake<T = BakeMessage>(
   progress: ((value: number) => void) | undefined,
   rebuild = false,
   decode?: (msg: BakeMessage) => T,
-  interactive = true,
 ) {
   const packet = JSON.stringify(input)
   const pullover = url !== garmentURL && usesPulloverGrid((input as {type: string}).type)
@@ -22,7 +20,7 @@ export async function requestBake<T = BakeMessage>(
     packet,
     signal,
     rebuild,
-    () => send(url, packet, signal, progress, rebuild, interactive),
+    () => send(url, packet, signal, progress, rebuild),
     (msg): T => {
       const result = decode ? decode(msg) : (msg as T)
       if (pullover) rememberOptimizer(msg.stats?.optimizer)
@@ -38,13 +36,11 @@ async function send(
   signal: AbortSignal | undefined,
   progress: ((value: number) => void) | undefined,
   rebuild: boolean,
-  interactive: boolean,
 ): Promise<BakeMessage> {
   const headers: Record<string, string> = {'Content-Type': 'application/json'}
   if (rebuild) headers['Cache-Control'] = 'no-cache'
   if (progress) headers.Accept = 'application/x-ndjson'
-  const key = url === garmentURL ? 'garment' : 'cloth'
-  const res = await localFetch(key, url, {method: 'POST', headers, body, signal}, {interactive})
+  const res = await fetch(url, {method: 'POST', headers, body, signal})
   const type = res.headers.get('content-type') || ''
   if (type.includes('application/json')) {
     const result = await res.json()

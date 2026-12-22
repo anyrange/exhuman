@@ -11,7 +11,7 @@ import pins from '../../../setup/character-pins.json' with {type:'json'}
 import files from '../../../setup/pack-files.json' with {type:'json'}
 
 async function stage(t,recipe){
-  const dir=await mkdtemp(join(tmpdir(),'humanoit-dna-test-'))
+  const dir=await mkdtemp(join(tmpdir(),'exhuman-dna-test-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
   const outputs=Object.fromEntries(recipe.outputs.map((key,i)=>[key,join(dir,String(i))]))
   return {dir,outputs}

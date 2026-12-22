@@ -93,7 +93,7 @@ export function finish(material: MeshStandardMaterial, region: string): void {
   if (region === 'whole' || region === 'tails') {
     // Fine scuffing on the grain and longer compression marks from the
     // rolling direction. Keep user-provided maps authoritative.
-    material.customProgramCacheKey = () => 'humanoit-belt-leather-' + region
+    material.customProgramCacheKey = () => 'exh-belt-leather-' + region
     material.onBeforeCompile = shader => {
       compile(shader)
       shader.fragmentShader = shader.fragmentShader.replace(
@@ -117,7 +117,7 @@ export function finish(material: MeshStandardMaterial, region: string): void {
     }
     return
   }
-  material.customProgramCacheKey = () => 'humanoit-belt-nickel'
+  material.customProgramCacheKey = () => 'exh-belt-nickel'
   material.onBeforeCompile = shader => {
     compile(shader)
     installMetal(shader)

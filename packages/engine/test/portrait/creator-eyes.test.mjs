@@ -13,7 +13,7 @@ test('Eye material records cover the two defaults, all eye pairs and the local f
     const pair=checkedPair(original)
     assert.ok(eyeMatches(pair,original))
     const file=eyePresetFile(pair,'A')
-    assert.equal(file.format,'humanoit.eyes/1')
+    assert.equal(file.format,'exhuman.eyes/1')
     assert.deepEqual(readEyePreset(JSON.stringify(file)).eyes,pair)
     assert.deepEqual(readEyePreset({...file,format:'ultrahuman.eyes/1'}),file)
     for(const eye of Object.values(pair)){

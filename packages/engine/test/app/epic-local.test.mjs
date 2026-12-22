@@ -43,8 +43,8 @@ test('The private pack is loopback only and unrelated requests pass through',asy
     const res={setHeader(){},writeHead(code){status=code},end(){return status}}
     return epicRequest(req,res,()=>null)
   }
-  for(const url of ['/api/humanoit/epic-tables','/epic/form-v1.bin','/api/humanoit/body-detail','/body/momentum.fmr','/stockings/stocking-folds.png',
-    '/api/humanoit/athletic-body','/api/humanoit/body-detail/0']){
+  for(const url of ['/api/exh/epic-tables','/epic/form-v1.bin','/api/exh/body-detail','/body/momentum.fmr','/stockings/stocking-folds.png',
+    '/api/exh/athletic-body','/api/exh/body-detail/0']){
     assert.equal(await request(url,{origin:'https://example.org'}),403)
     assert.equal(await request(url,{host:'example.org'}),403)
     assert.equal(await request(url,{'sec-fetch-site':'cross-site'}),403)
@@ -53,7 +53,7 @@ test('The private pack is loopback only and unrelated requests pass through',asy
     assert.ok([200,404].includes(await request(url,{origin},'127.0.0.1','HEAD')))
   }
   for(const url of ['/epic/../Tables/rig/mapping.json','/epic/not-listed.bin','/epic/','/stockings/anything.png',
-    '/api/humanoit/body-detail/../Skin/000.bin','/Skin/surface-2-2048.bin',
-    '/api/humanoit/body-sources','/BodySources/Athletic.body','/api/humanoit/body-detail/9'])
+    '/api/exh/body-detail/../Skin/000.bin','/Skin/surface-2-2048.bin',
+    '/api/exh/body-sources','/BodySources/Athletic.body','/api/exh/body-detail/9'])
     assert.equal(await request(url),null)
 })

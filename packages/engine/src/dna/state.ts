@@ -4,7 +4,9 @@ import type {EditorState} from '../types/state.ts'
 import type {DNADescriptor, DNALayer, RestoredEditor} from '../types/rig.ts'
 // The optional metadata only restores editor controls. Native geometry,
 // joints, UVs, normal vectors, skinning and behavior always come first.
-const field = 'forma.body.v1'
+const field = 'exhuman.body.v1'
+/** The same field in files saved by Humanoit. */
+const legacyField = 'forma.body.v1'
 const record = (v: unknown) => v && typeof v === 'object' && !Array.isArray(v)
 const finite = (value: unknown, bound: number): boolean => Number.isFinite(value) && Math.abs(value as number) <= bound
 const vector = (a: unknown, n: number, bound: number): boolean =>
@@ -163,7 +165,7 @@ export async function restore(
   descriptor: DNADescriptor,
   layers: Map<string, DNALayer>,
 ): Promise<RestoredEditor> {
-  const raw = descriptor.meta.get(field)
+  const raw = descriptor.meta.get(field) ?? descriptor.meta.get(legacyField)
   if (!raw || raw.length > 65536) return {}
   try {
     const data = JSON.parse(raw)

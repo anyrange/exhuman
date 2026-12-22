@@ -29,7 +29,7 @@ export function silver(name: string, fit?: GarmentFit, color = '#dcd4c8') {
 export function finish(material: MeshStandardMaterial & DefinedMaterial): void {
   const base = material.onBeforeCompile as ShaderCompile
   material.defines.CLOTH_LINKS = 1
-  material.customProgramCacheKey = () => 'humanoit-neck-metal'
+  material.customProgramCacheKey = () => 'exh-neck-metal'
   material.onBeforeCompile = shader => {
     // Apply cavity attenuation and diagnostics to the reflected light too.
     installMetal(shader)

@@ -17,7 +17,7 @@ export async function solveKey(url: string, version: string | undefined, packet:
 
 function database() {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('humanoit.cloth', 1)
+    const request = indexedDB.open('exhuman.cloth', 1)
     request.onupgradeneeded = () => {
       request.result.createObjectStore('index')
       request.result.createObjectStore('results')

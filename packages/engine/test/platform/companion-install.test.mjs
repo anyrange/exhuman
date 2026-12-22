@@ -16,7 +16,7 @@ import files from '../../../setup/pack-files.json' with {type:'json'}
 import tables from '../../../setup/epic-tables.json' with {type:'json'}
 
 async function setup(t){
-  const home=await mkdtemp(join(tmpdir(),'humanoit-first-run-'))
+  const home=await mkdtemp(join(tmpdir(),'exhuman-first-run-'))
   t.after(()=>rm(home,{recursive:true,force:true}))
   const paths=companionPaths(home,{})
   const handler=packageHandler(paths)

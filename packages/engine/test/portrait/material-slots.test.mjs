@@ -88,8 +88,8 @@ test('typed instance edits preserve raw graph defaults and the source colors',()
     assert.deepEqual(item.source,raw)
     const copy=readMaterialDocument(JSON.parse(JSON.stringify(materialDocument(item))))
     assert.deepEqual(copy,item)
-    assert.equal(materialDocument(item).format,'Humanoit material')
-    assert.deepEqual(readMaterialDocument({...materialDocument(item),format:'Ultrahuman material'}),item)
+    assert.equal(materialDocument(item).format,'exhuman material')
+    assert.deepEqual(readMaterialDocument({...materialDocument(item),format:'Humanoit material'}),item)
     s.creatorMaterials.items[key]=copy
   }
   const r=ramps(parameters('EyeShell',surfaces.EyeShell))

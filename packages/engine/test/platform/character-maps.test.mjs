@@ -14,7 +14,7 @@ const keys=['Runtime/studio/epic.ao','Runtime/studio/epic.skin']
 const fixture=process.env.EXH_TEST_MAPS_BODY
 
 async function sandbox(t){
-  const dir=await mkdtemp(join(tmpdir(),'humanoit-maps-test-'))
+  const dir=await mkdtemp(join(tmpdir(),'exhuman-maps-test-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
   const outputs=Object.fromEntries(keys.map(key=>[key,join(dir,key)]))
   return {dir,outputs,pack:join(dir,'pack'),root:join(dir,'models')}

@@ -18,7 +18,7 @@ const spec=pins.groups.head
 const target='Runtime/head/model-v1.bin'
 
 async function stage(t){
-  const root=await mkdtemp(join(tmpdir(),'humanoit-face-'))
+  const root=await mkdtemp(join(tmpdir(),'exhuman-face-'))
   t.after(()=>rm(root,{recursive:true,force:true}))
   return {root,output:join(root,'generated')}
 }

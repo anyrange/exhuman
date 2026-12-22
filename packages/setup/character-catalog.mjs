@@ -3,7 +3,7 @@
 import pins from './character-pins.json' with {type:'json'}
 import files from './pack-files.json' with {type:'json'}
 
-export const characterBase='/api/humanoit/packages/character'
+export const characterBase='/api/exh/packages/character'
 export const characterRoute=id=>characterBase+'/'+id
 export const sourceHost='https://cdn.unrealengine.com/dependencies'
 export const revision=pins.revision

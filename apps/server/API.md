@@ -69,6 +69,7 @@ delete `ui-key`.
 ## Errors
 
 Non-2xx responses carry `{"error": {"code", "message", "hint"?, "details"?}}`.
+For input that does not fit the command, `details.issues` lists `{path, message}` for each problem.
 
 | code | HTTP | meaning |
 |---|---|---|
