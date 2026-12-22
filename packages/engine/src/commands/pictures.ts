@@ -9,9 +9,11 @@ const picture = (name: string) => `/thumbs/garments/${encodeURIComponent(name)}.
 
 /**
  * A garment with a slot is pictured by its id, one without by its type. Accessories from installed
- * packs have no picture, and neither has the plain tee, an exhuman preset.
+ * packs have no picture, and neither have the presets in `drawn`: the web UI draws those itself.
  */
+const drawn = new Set(['plainTee', 'motoJacket', 'trousers'])
+
 export const garmentPicture = ({id, type, slot}: PicturedGarment): string | null =>
-  type === 'accessory' || id === 'plainTee' ? null : picture(slot ? id : type)
+  type === 'accessory' || drawn.has(id) ? null : picture(slot ? id : type)
 
 export const lookPicture = (look: {readonly ref: string | number}): string => picture(`look-${look.ref}`)

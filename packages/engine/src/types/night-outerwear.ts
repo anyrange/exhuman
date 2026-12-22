@@ -226,3 +226,15 @@ export type CutoffPanel = GridPanel & {
   front: boolean
   sign: number
 }
+
+// ---------------------------------------------------------------------------------------------
+// Moto jacket (`motoJacket.ts`, `moto-trim.ts`)
+
+/** Fit regions of `motoJacket.ts`. */
+export type MotoRegions = FitRegions<{
+  whole: {length: number; ease: number}
+  sleeves: {length: number; ease: number}
+}>
+
+/** A fitted panel read at `u`, `v`, raised `h` mm off its surface (`moto-trim.ts`). */
+export type MotoSurface = (u: number, v: number, h?: number) => SurfacePoint
