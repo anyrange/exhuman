@@ -217,9 +217,8 @@ test('the engine page boots, edits, undoes and restores', async t => {
         entry: document.querySelector('#app')?.getAttribute('data-entry') ?? null,
         canvasWidth: host?.clientWidth ?? 0,
         canvasHeight: host?.clientHeight ?? 0,
-        viewpoint: (window as unknown as {exhuman: {snapshot: (v: boolean) => {viewpoint: unknown}}}).exhuman.snapshot(
-          true,
-        ).viewpoint,
+        viewpoint: (window as unknown as {exh: {snapshot: (v: boolean) => {viewpoint: unknown}}}).exh.snapshot(true)
+          .viewpoint,
       }
     })
     await hostSession.close()
