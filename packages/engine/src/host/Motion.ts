@@ -1050,7 +1050,7 @@ const make = (providedBackend?: MotionBackend) =>
         }
         footLiftLeg = side
         footLiftPhase = 1
-        showFootLiftSync(true)
+        showFootLiftSync(false)
         publishStateSync()
         return
       }

@@ -59,7 +59,7 @@
         "packages/engine/src/host/EngineSession.ts": "dc5dcf29c646e055c640909d86064c927c82f04f",
         "packages/engine/src/host/Groom.ts": "2af051630d87d12f48b264a0979c29f958f3f8f8",
         "packages/engine/src/host/IdGenerator.ts": "dbb189d5e65e055abf75a728117c4ab9e9df0b08",
-        "packages/engine/src/host/Motion.ts": "7341b68ea16cb29c28edf8f9730db039cd1606dc",
+        "packages/engine/src/host/Motion.ts": "7345d64404e58c57131bb1c4c6e0888a51d45b9a",
         "packages/engine/src/host/Stage.ts": "dcdc3c7e07e1b092f7017c42f18e860c6373a94e",
         "packages/engine/src/host/Wardrobe.ts": "15e9cde54cff4784b28484f2b1c2cf394e245b7a",
         "packages/engine/src/host/boot.ts": "be68c49d2572f930ea761dd6a85931c1513d1d6d",
