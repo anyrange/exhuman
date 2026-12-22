@@ -276,6 +276,7 @@ export const semantics: SemanticSlider[] = [
   ['Jaw and chin', 'chinWidth', 'Chin width', [5542, 6.2, 0, 0], [10985, 3, 0, 0]],
   ['Ears', 'earSize', 'Ear size', ['ear_L', 0, 0, 0, 0.14]],
   ['Ears', 'earHeight', 'Ear height', ['ear_L', 0, 5.6, 0]],
+  ['Ears', 'earDepth', 'Ear position (back to forward)', ['ear_L', 0, 0, 8]],
   ['Ears', 'earAngle', 'Ear angle', ['ear_L', 1, 0, 0, 0, 0, -9], [8020, 3, 0, 0], [8143, 3, 0, 0]],
 ]
 const def = (id: string, label: string, group: string, min = -100, max = 100, step = 1, value = 0): FaceControl => ({

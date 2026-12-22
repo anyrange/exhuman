@@ -35,6 +35,11 @@ export const FaceParams = Schema.Struct({
   shape: Schema.optionalKey(Schema.Array(FaceShapeControl)),
   anatomy: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(FaceAnatomyRow))),
   expression: Schema.optionalKey(FaceExpression),
+  smoothing: Schema.optionalKey(
+    Schema.Struct({cheeks: Schema.Finite, chin: Schema.Finite, forehead: Schema.Finite}).annotate({
+      description: 'face.smooth, with the shape section',
+    }),
+  ),
 })
 export type FaceParams = typeof FaceParams.Type
 
@@ -117,6 +122,29 @@ export const faceExpression = defineCommand({
   examples: [
     {cli: '--session hero face.expression smile'},
     {cli: '--session hero face.expression browRaise=0.5 --gaze 0.3,0'},
+  ],
+})
+
+const smoothing = {cheeks: Schema.Finite, chin: Schema.Finite, forehead: Schema.Finite}
+
+export const faceSmooth = defineCommand({
+  name: 'face.smooth',
+  group: 'face',
+  scope: 'session',
+  runsIn: 'page',
+  readOnly: false,
+  summary: 'Smooth folds and bumps of the face shape: --amount 0..100 everywhere, or cheeks, chin, forehead.',
+  description:
+    'Reversible: it is a layer over the face shape, and 0 removes it. The lips, eyes, nose, ears and neck keep their shape. The amount is applied first, then the areas you name.',
+  input: Schema.Struct({
+    amount: Schema.optionalKey(Bounded(0, 100).annotate({description: 'All three areas'})),
+    values: Schema.Record(Schema.String, Bounded(0, 100)).pipe(withDefault({})),
+  }),
+  output: Schema.Struct({smoothing: Schema.Struct(smoothing)}),
+  assignments: 'values',
+  examples: [
+    {cli: '--session hero face.smooth --amount 40'},
+    {cli: '--session hero face.smooth forehead=70 cheeks=30'},
   ],
 })
 
@@ -407,6 +435,7 @@ export const faceCommands = [
   faceParams,
   faceSet,
   faceExpression,
+  faceSmooth,
   lookParams,
   eyesSet,
   eyesPreset,

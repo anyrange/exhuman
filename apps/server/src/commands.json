@@ -1096,6 +1096,38 @@
     ]
   },
   {
+    "name": "face.smooth",
+    "group": "face",
+    "summary": "Smooth folds and bumps of the face shape: --amount 0..100 everywhere, or cheeks, chin, forehead.",
+    "description": "Reversible: it is a layer over the face shape, and 0 removes it. The lips, eyes, nose, ears and neck keep their shape. The amount is applied first, then the areas you name.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero face.smooth --amount 40"
+      },
+      {
+        "cli": "--session hero face.smooth forehead=70 cheeks=30"
+      }
+    ],
+    "fields": [
+      {
+        "key": "amount",
+        "kind": "number",
+        "optional": true,
+        "description": "All three areas"
+      },
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": true,
+        "defaultValue": {}
+      }
+    ]
+  },
+  {
     "name": "look.params",
     "group": "face",
     "summary": "Skin, eye, lip and makeup controls with ranges and current values (colors as #hex), plus the tone, finish and type choices.",
