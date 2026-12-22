@@ -220,6 +220,8 @@ export interface BrowStyle {
   span: number
   m: number
   density: number
+  /** How far the hairs stand off the skin in layers, 0..1. */
+  raise: number
   /** Right, then left. */
   sides: BrowSide[]
   key: string
@@ -230,6 +232,7 @@ export interface BrowOptions {
   browLength?: number | undefined
   browSoftness?: number | undefined
   browDensity?: number | undefined
+  browLift?: number | undefined
 }
 
 // ---------------------------------------------------------------------------------------------

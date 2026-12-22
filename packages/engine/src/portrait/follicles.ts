@@ -1,7 +1,17 @@
 // Short facial hairs share the shadow's neutral-template masks. Sample by triangle area
 // so a dense lip topology doesn't get a denser beard than the cheeks.
 import {BufferAttribute, BufferGeometry, DoubleSide, type Group, Mesh, MeshBasicMaterial, Vector3} from 'three'
-import {colorOf, level, stubbleDefaults, stubbleMasks, stubbleZones, type StubbleOptions} from './stubble.ts'
+import {
+  chinLevel,
+  colorOf,
+  level,
+  soulLevel,
+  soulPatch,
+  stubbleDefaults,
+  stubbleMasks,
+  stubbleZones,
+  type StubbleOptions,
+} from './stubble.ts'
 import {random} from './surface.ts'
 
 type Surface = {anchor: Float32Array; triangles: ArrayLike<number>}
@@ -37,7 +47,10 @@ export function follicles({anchor, triangles}: Surface) {
       const lean = rand() * 1.6 - 0.8,
         length = 0.00055 + 0.00155 * rand(),
         lift = 0.2 + 0.6 * rand()
-      if (threshold < Math.max(...weights)) roots.push({x, y, z, v, w, weights, threshold, lean, length, lift})
+      if (threshold >= Math.max(...weights)) continue
+      const place = (k: number) => u * anchor[x + k] + v * anchor[y + k] + w * anchor[z + k]
+      const patch = soulPatch(anchor, Math.abs(place(0) * 1000), place(1) * 1000 - 1600, place(2) * 1000)
+      roots.push({x, y, z, v, w, weights, patch, threshold, lean, length, lift})
     }
   }
   return roots
@@ -67,10 +80,14 @@ export function facialHair(data: Surface, group: Group) {
     roots ??= follicles(data)
     mat.color.setRGB(color.r, color.g, color.b)
     const zones = stubbleZones.map(k => amount * level(options, 'stubble' + k, stubbleDefaults[k] / 100))
-    const key = zones.join('/')
+    const own = soulLevel(options)
+    const soul = own === undefined ? undefined : amount * own
+    const key = zones.concat(soul ?? -1).join('/')
     if (key !== last) {
       last = key
-      active = roots.filter(f => zones.some((weight, k) => weight * f.weights[k] > f.threshold))
+      active = roots.filter(f =>
+        zones.some((weight, k) => (k === 1 ? chinLevel(weight, soul, f.patch) : weight) * f.weights[k] > f.threshold),
+      )
       // Keep exported buffers compact too. A draw range alone leaves stale triangles.
       geometry.dispose()
       geometry = mesh.geometry = new BufferGeometry()

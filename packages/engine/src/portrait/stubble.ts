@@ -2,7 +2,7 @@
 // cosmetic accents (accents.ts), so it follows identity, expressions and poses and adds no assets.
 // look.stubble (0..100) is the overall density; look.stubbleColor the hair colour (default: the
 // scalp hair colour); look.stubbleMustache, ...Chin, ...Jaw, ...Cheeks, ...Neck (0..100) scale
-// each zone. look.scalpShade (0..100), independent of the beard, tints the scalp inside the
+// each zone, and look.stubbleSoul the patch under the lower lip (unset, it follows the chin). look.scalpShade (0..100), independent of the beard, tints the scalp inside the
 // hairline with the scalp hair colour: the skin under a fade or a buzz cut.
 import {Color} from 'three'
 import {lipBounds} from './pigment.ts'
@@ -33,48 +33,63 @@ export const level = (options: StubbleOptions, key: string, fallback: number) =>
   return typeof value === 'number' && Number.isFinite(value) ? sat(value * 0.01) : fallback
 }
 
+/** The level of the soul patch; undefined follows the chin. */
+export const soulLevel = (options: StubbleOptions): number | undefined =>
+  options.stubbleSoul == null ? undefined : level(options, 'stubbleSoul', 1)
+/** The chin level at one place: the soul patch's own level inside it. */
+export const chinLevel = (chin: number, soul: number | undefined, patch: number): number =>
+  soul === undefined ? chin : chin + patch * (soul - chin)
+
 /**
- * Per-vertex zone weights in head-template millimetres (x across, y up from 1.6 m, z forward),
- * the same frame as accents.ts. Returns [vertex*3, mustache, chin, jaw, cheeks, neck] rows.
+ * Zone weights [mustache, chin, jaw, cheeks, neck] of one place on the neutral template, in
+ * millimetres (x across from the midline, y up from 1.6 m, z forward), the frame accents.ts uses.
  */
+export function facialZones(anchor: ArrayLike<number>, x: number, y: number, z: number): number[] | undefined {
+  if (y > -15 || y < -175 || x > 70 || z < 5 || (x > 58 && z < 35)) return
+  // Keep the vermilion and the mouth corners clean.
+  let lips = 0
+  if (x < 31 && z > 80 && y < -45 && y > -85) {
+    const [top, bottom] = lipBounds(anchor, x)
+    lips = smooth(top + 1.6, top - 0.2, y) * smooth(bottom - 1.6, bottom + 0.2, y) * smooth(30, 24, x)
+  }
+  const open = 1 - lips
+  // The lower border of the jaw, from below the ear lobe (z 25, y -75) to under the chin
+  // (z 115, y -108); below it is the neck.
+  const border = -66 - 0.37 * z
+  const face = smooth(border - 8, border + 6, y)
+  // The beard's upper edge across the cheek: from the sideburn (z 25, y -28) down to the
+  // corner of the mouth (z 100, y -60).
+  const cheekLine = -17.3 - 0.427 * z
+  // Under the nose, sloping down from the nostrils to the corners of the mouth.
+  const top = -41 - 0.55 * Math.max(0, x - 11)
+  const mustache = open * smooth(top + 2.5, top - 2.5, y) * smooth(-74, -64, y) * smooth(30, 22, x) * smooth(85, 100, z)
+  // The bare patches flanking the soul patch soften into the chin.
+  const tuft = smooth(10, 3, x)
+  const chin =
+    open * smooth(-68, -76, y) * smooth(35, 13, x) * smooth(60, 85, z) * face * Math.max(tuft, smooth(-78, -96, y))
+  // The side of the face in front of the ear, above the jaw border.
+  const side = smooth(14, 28, x) * smooth(12, 33, z) * face * open
+  // The cheeks thin out toward the line; the jaw below is full.
+  const lower = smooth(cheekLine - 4, cheekLine - 18, y)
+  const jaw = side * lower
+  const cheeks = side * smooth(cheekLine + 6, cheekLine - 8, y) * (1 - lower)
+  const depth = border - y
+  const neck = smooth(-3, 4, depth) * smooth(55, 25, depth) * smooth(62, 44, x) * smooth(6, 34, z)
+  if (Math.max(mustache, chin, jaw, cheeks, neck) > 0.001) return [mustache, chin, jaw, cheeks, neck]
+}
+/** The small tuft below the lower lip, inside the chin zone: 0..1. */
+export function soulPatch(anchor: ArrayLike<number>, x: number, y: number, z: number): number {
+  if (x > 13 || y > -45 || y < -95 || z < 80) return 0
+  const below = lipBounds(anchor, x)[1] - y
+  return smooth(1, 4, below) * smooth(15, 9, below) * smooth(13, 7, x + Math.max(0, below - 5) * 0.54)
+}
+
+/** Per-vertex zone weights: [vertex*3, mustache, chin, jaw, cheeks, neck] rows. */
 export function stubbleMasks(anchor: ArrayLike<number>, count = 24049): number[][] {
   const rows: number[][] = []
   for (let i = 0; i < Math.min(count, anchor.length / 3) * 3; i += 3) {
-    const x = Math.abs(anchor[i] * 1000),
-      y = anchor[i + 1] * 1000 - 1600,
-      z = anchor[i + 2] * 1000
-    if (y > -15 || y < -175 || x > 70 || z < 5 || (x > 58 && z < 35)) continue
-    // Keep the vermilion and the mouth corners clean.
-    let lips = 0
-    if (x < 31 && z > 80 && y < -45 && y > -85) {
-      const [top, bottom] = lipBounds(anchor, x)
-      lips = smooth(top + 1.6, top - 0.2, y) * smooth(bottom - 1.6, bottom + 0.2, y) * smooth(30, 24, x)
-    }
-    const open = 1 - lips
-    // The lower border of the jaw, from below the ear lobe (z 25, y -75) to under the chin
-    // (z 115, y -108); below it is the neck.
-    const border = -66 - 0.37 * z
-    const face = smooth(border - 8, border + 6, y)
-    // The beard's upper edge across the cheek: from the sideburn (z 25, y -28) down to the
-    // corner of the mouth (z 100, y -60).
-    const cheekLine = -17.3 - 0.427 * z
-    // Under the nose, sloping down from the nostrils to the corners of the mouth.
-    const top = -41 - 0.55 * Math.max(0, x - 11)
-    const mustache =
-      open * smooth(top + 2.5, top - 2.5, y) * smooth(-74, -64, y) * smooth(30, 22, x) * smooth(85, 100, z)
-    // The bare patches flanking the soul patch soften into the chin.
-    const tuft = smooth(10, 3, x)
-    const chin =
-      open * smooth(-68, -76, y) * smooth(35, 13, x) * smooth(60, 85, z) * face * Math.max(tuft, smooth(-78, -96, y))
-    // The side of the face in front of the ear, above the jaw border.
-    const side = smooth(14, 28, x) * smooth(12, 33, z) * face * open
-    // The cheeks thin out toward the line; the jaw below is full.
-    const lower = smooth(cheekLine - 4, cheekLine - 18, y)
-    const jaw = side * lower
-    const cheeks = side * smooth(cheekLine + 6, cheekLine - 8, y) * (1 - lower)
-    const depth = border - y
-    const neck = smooth(-3, 4, depth) * smooth(55, 25, depth) * smooth(62, 44, x) * smooth(6, 34, z)
-    if (Math.max(mustache, chin, jaw, cheeks, neck) > 0.001) rows.push([i, mustache, chin, jaw, cheeks, neck])
+    const zones = facialZones(anchor, Math.abs(anchor[i] * 1000), anchor[i + 1] * 1000 - 1600, anchor[i + 2] * 1000)
+    if (zones) rows.push([i, ...zones])
   }
   return rows
 }
@@ -108,6 +123,7 @@ const ratioOf = (color: Rgb, skin: Rgb) => [
 
 export function createStubble(anchor: ArrayLike<number>) {
   const rows = stubbleMasks(anchor)
+  let soulRows: Float32Array | undefined
   let scalpRows: number[][] | undefined
   function key(options: StubbleOptions): string {
     const amount = level(options, 'stubble', 0),
@@ -121,6 +137,7 @@ export function createStubble(anchor: ArrayLike<number>) {
       c?.r,
       c?.g,
       c?.b,
+      soulLevel(options) ?? 'chin',
     ]
       .concat([scalp, h?.r, h?.g, h?.b, options.skin?.r, options.skin?.g, options.skin?.b])
       .join('/')
@@ -137,9 +154,15 @@ export function createStubble(anchor: ArrayLike<number>) {
     if (amount && color) {
       const zones = stubbleZones.map(z => level(options, 'stubble' + z, stubbleDefaults[z] * 0.01))
       const ratio = ratioOf(color, skin)
-      for (const [i, ...masks] of rows) {
+      const soul = soulLevel(options)
+      if (soul !== undefined)
+        soulRows ??= Float32Array.from(rows, ([i]) =>
+          soulPatch(anchor, Math.abs(anchor[i] * 1000), anchor[i + 1] * 1000 - 1600, anchor[i + 2] * 1000),
+        )
+      for (const [row, [i, ...masks]] of rows.entries()) {
         let cover = 0
-        for (let k = 0; k < masks.length; k++) cover = Math.max(cover, masks[k] * zones[k])
+        for (let k = 0; k < masks.length; k++)
+          cover = Math.max(cover, masks[k] * (k === 1 ? chinLevel(zones[k], soul, soulRows?.[row] ?? 0) : zones[k]))
         // Follicles vary from vertex to vertex; a fixed hash keeps it stable across edits.
         const w = sat(cover * amount * 0.72 * grainAt(i))
         if (w) shade(i, w, ratio)

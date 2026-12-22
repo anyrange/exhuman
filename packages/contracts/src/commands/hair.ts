@@ -1,6 +1,7 @@
 import * as Schema from 'effect/Schema'
 import {defineCommand} from '../command.ts'
 import {HexColor, withDefault} from '../primitives.ts'
+import {Beard, beardSet} from './beard.ts'
 
 export const GROOM_RANGES = {
   length: [35, 160],
@@ -90,7 +91,13 @@ export const Brows = Schema.Struct({
   density: Schema.NullOr(Schema.Finite),
   length: Schema.NullOr(Schema.Finite),
   softness: Schema.NullOr(Schema.Finite),
-  ranges: Schema.Struct({density: Range, length: Range, softness: Range}),
+  lift: Schema.optionalKey(Schema.Finite),
+  ranges: Schema.Struct({
+    density: Range,
+    length: Range,
+    softness: Range,
+    lift: Schema.optionalKey(Range),
+  }),
 })
 export type Brows = typeof Brows.Type
 
@@ -106,6 +113,7 @@ export const Stubble = Schema.Struct({
     jaw: Schema.Finite,
     cheeks: Schema.Finite,
     neck: Schema.Finite,
+    soul: Schema.optionalKey(Schema.Finite),
   }),
   range: Range,
 })
@@ -154,6 +162,7 @@ export const hairParams = defineCommand({
     zones: Schema.NullOr(GroomZones),
     brows: Brows,
     stubble: Schema.optionalKey(Stubble),
+    beard: Schema.optionalKey(Beard),
     lashes: Lashes,
   }),
   examples: [{cli: '--session hero hair.params'}],
@@ -272,12 +281,15 @@ export const browsSet = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: 'Eyebrows: color (#hex), density, length, softness (0..100).',
+  summary: 'Eyebrows: color (#hex), density, length, softness and lift (0..100).',
+  description:
+    'lift raises the hairs off the skin in layers, for bushy brows. The shape is in the anatomy rows: face.params anatomy --group Brows.',
   input: Schema.Struct({
     color: Schema.optionalKey(HexColor),
     density: Schema.optionalKey(Percent),
     length: Schema.optionalKey(Percent),
     softness: Schema.optionalKey(Percent),
+    lift: Schema.optionalKey(Percent),
   }),
   output: Schema.Struct({
     brows: Schema.Struct({
@@ -285,6 +297,7 @@ export const browsSet = defineCommand({
       density: Schema.optional(Schema.Finite),
       length: Schema.optional(Schema.Finite),
       softness: Schema.optional(Schema.Finite),
+      lift: Schema.optional(Schema.Finite),
     }),
   }),
   examples: [{cli: '--session hero brows.set --color #2a1d18 --density 80'}],
@@ -297,12 +310,12 @@ export const stubbleSet = defineCommand({
   runsIn: 'page',
   readOnly: false,
   summary:
-    'Stubble and beard shadow: --amount 0..100, --color #hex or hair, zones mustache, chin, jaw, cheeks, neck (0..100), and --scalp shade under short hair.',
+    'Stubble and beard shadow: --amount 0..100, --color #hex or hair, zones mustache, soul, chin, jaw, cheeks, neck (0..100), and --scalp shade under short hair.',
   description: [
     'A procedural layer on the skin (no grooms or extra assets): amount is the overall density, from a',
     'five-o-clock shadow (~25) through stubble (~50) to a dense short beard (~85). The colour follows the',
     'scalp hair unless set. Zone values scale each area; defaults mustache 100, chin 100, jaw 100, cheeks 70,',
-    'neck 45. --amount 0 removes it.',
+    'neck 45; soul, the patch under the lower lip, follows the chin until set. --amount 0 removes it.',
     '--scalp 0..100 (independent of amount) tints the scalp inside the hairline with the hair colour: the',
     'skin under a fade, a buzz cut or a sparse short groom (pair it with hair.groom taper).',
   ].join('\n'),
@@ -326,6 +339,7 @@ export const stubbleSet = defineCommand({
       jaw: Schema.NullOr(Schema.Finite),
       cheeks: Schema.NullOr(Schema.Finite),
       neck: Schema.NullOr(Schema.Finite),
+      soul: Schema.optionalKey(Schema.NullOr(Schema.Finite)),
     }).annotate({description: 'Zone values are null until set'}),
   }),
   assignments: 'values',
@@ -368,4 +382,13 @@ export const lashesSet = defineCommand({
   examples: [{cli: '--session hero lashes.set LongCurl Curl=0.7'}],
 })
 
-export const hairCommands = [hairParams, hairSet, hairColor, hairGroom, browsSet, stubbleSet, lashesSet] as const
+export const hairCommands = [
+  hairParams,
+  hairSet,
+  hairColor,
+  hairGroom,
+  browsSet,
+  stubbleSet,
+  beardSet,
+  lashesSet,
+] as const

@@ -42,6 +42,7 @@ if (commandsByName.size !== allCommands.length) {
 
 export const findCommand = (name: string): AnyCommand | undefined => commandsByName.get(name)
 
+export * from './beard.ts'
 export * from './body.ts'
 export * from './clothing.ts'
 export * from './face.ts'

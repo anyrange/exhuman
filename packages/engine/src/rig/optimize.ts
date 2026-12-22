@@ -4,6 +4,8 @@
 import * as T from 'three'
 import {MeshoptSimplifier} from 'meshoptimizer/meshopt_simplifier.module.js'
 
+export const simplifierReady: Promise<void> = MeshoptSimplifier.ready
+
 /** Two-vertex-wide hair strands in one mesh, `rows` pairs of vertices each. */
 interface Strands {
   rows: number
@@ -11,7 +13,14 @@ interface Strands {
 const strandMeshes: Record<string, Strands> = {
   'Individual brow hairs': {rows: 7},
   'Articulated lashes': {rows: 11},
+  'Beard hairs': {rows: 7},
 }
+
+const strandsOf = (name: string, geometry: T.BufferGeometry): Strands | undefined =>
+  geometry.userData.hairRows ? {rows: geometry.userData.hairRows as number} : strandMeshes[name]
+
+/** Triangles of a beard at the full level of a rigged export. */
+const beardBudget = 24000
 
 /** Expressions whose shape the simplifier watches, next to the neutral face. */
 const watched = [
@@ -164,6 +173,10 @@ function rebuild(geometry: T.BufferGeometry, parts: Region[]): (attr: T.BufferAt
   return move
 }
 
+/** Rows each strand keeps at a share of the triangles. */
+const rowsAt = (rows: number, share: number): number =>
+  Math.max(2, Math.min(rows, Math.round(1 + (rows - 1) * Math.max(0.34, share))))
+
 /**
  * Thin a mesh of separate strands: fewer rows along each one, then fewer and wider strands. Edge
  * collapse would turn them into slivers and drop them.
@@ -171,7 +184,7 @@ function rebuild(geometry: T.BufferGeometry, parts: Region[]): (attr: T.BufferAt
 function thinStrands(geometry: T.BufferGeometry, {rows}: Strands, share: number): void {
   const step = rows * 2,
     total = geometry.attributes.position.count / step
-  const keptRows = Math.max(2, Math.min(rows, Math.round(1 + (rows - 1) * Math.max(0.34, share))))
+  const keptRows = rowsAt(rows, share)
   const perStrand = 2 * (keptRows - 1)
   const kept = Math.min(total, Math.max(1, Math.round((share * trianglesOf(geometry)) / perStrand)))
   const every = total / kept
@@ -203,6 +216,19 @@ function thinStrands(geometry: T.BufferGeometry, {rows}: Strands, share: number)
   rebuild(geometry, [{indices: Uint32Array.from(indices)}])
 }
 
+/**
+ * A still picture draws every hair of a beard. In a rigged export each of its vertices is stored again for
+ * every expression, so the full level already has fewer, wider hairs. `hairRows` notes their rows.
+ * Await `simplifierReady` first.
+ */
+export function thinBeard(geometry: T.BufferGeometry): void {
+  const share = beardBudget / trianglesOf(geometry)
+  if (share >= 1) return
+  const strand = strandMeshes['Beard hairs']
+  thinStrands(geometry, strand, share)
+  geometry.userData = {...geometry.userData, hairRows: rowsAt(strand.rows, share)}
+}
+
 export interface LevelStats {
   target: number
   trianglesBefore: number
@@ -231,7 +257,7 @@ export async function levelsOf(out: T.Object3D, {gaps}: LevelOptions = {}) {
     if (!isMesh || !geometry) return
     geometries.add(geometry)
     if (name === hairCards) hair.add(geometry)
-    const strand = strandMeshes[name]
+    const strand = strandsOf(name, geometry)
     if (
       strand &&
       geometry.index?.count === (geometry.attributes.position.count / (2 * strand.rows)) * (strand.rows - 1) * 6

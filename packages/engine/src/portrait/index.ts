@@ -6,6 +6,7 @@ import * as T from 'three'
 import {follower, sat} from './surface.ts'
 import {createAccents} from './accents.ts'
 import {facialHair} from './follicles.ts'
+import {beardStrands} from './beard.ts'
 import {pigmentation} from './pigment.ts'
 import {eyes} from './eyes.ts'
 import {hair} from './hair.ts'
@@ -39,6 +40,7 @@ export function createPortrait(
   const pigment = pigmentation(data.anchor)
   const finish = createAccents(data.anchor, pigment)
   const stubble = facialHair(data, group)
+  const beard = beardStrands(data, group)
   const socket = periocular(data, finish)
   const eye = eyes(data, group)
   const groom = hair(data, group)
@@ -69,6 +71,7 @@ export function createPortrait(
     eye.update(f, options, head, m.preview?.pupil ?? 0)
     groom.update(options)
     stubble(head?.anchor ?? data.anchor, options)
+    beard(head?.anchor ?? data.anchor, options)
     articulate.update(head, options)
     surfaces.update(head, options)
     const brow = browStyle(options, f, head?.brows)

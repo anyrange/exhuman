@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,Float32BufferAttribute,Group,Mesh,PlaneGeometry,SkinnedMesh,SphereGeometry,Uint16BufferAttribute} from 'three'
-import {levelsOf} from '../../src/rig/optimize.ts'
+import {levelsOf,simplifierReady,thinBeard} from '../../src/rig/optimize.ts'
 import {layerGaps} from '../../src/rig/layers.ts'
 
 function skinnedGrid(segments=12){
@@ -144,6 +144,28 @@ test('lashes and brows lose rows and strands, and widen, but stay whole strands'
   assert.ok(roots.length>=10&&Math.max(...roots)>.35&&Math.min(...roots)<.05,'strands are spread over the whole brow')
   restore()
   assert.equal(triangles(g),strands*12)
+})
+
+test('a dense beard goes into a rig with fewer, wider hairs, and its levels thin those',async()=>{
+  await simplifierReady
+  const rows=7,strands=4000,p=[],index=[]
+  for(let s=0;s<strands;s++)for(let r=0;r<rows;r++){
+    const v=p.length/3
+    p.push(s*.001,r*.001,0,s*.001+.0001,r*.001,0)
+    if(r<rows-1)index.push(v,v+1,v+2,v+1,v+3,v+2)
+  }
+  const g=new BufferGeometry(),live=g.userData
+  g.setAttribute('position',new Float32BufferAttribute(p,3))
+  g.setIndex(index)
+  thinBeard(g)
+  assert.equal(triangles(g),24000)
+  assert.ok(g.userData.hairRows<rows&&live.hairRows===undefined)
+  assert.equal(g.attributes.position.count%(2*g.userData.hairRows),0)
+  const mesh=new Mesh(g)
+  mesh.name='Beard hairs'
+  const {show}=await levelsOf(sceneOf(mesh))
+  show(.5)
+  assert.ok(triangles(g)<=12100&&triangles(g)>=11000)
 })
 
 const radii=g=>{

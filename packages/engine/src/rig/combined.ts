@@ -310,9 +310,15 @@ function layouts(name: string, g: T.BufferGeometry, m: RigFrame, b: EpicArchive)
   if (name === 'Eyelash cards') return from((m.head.layout as HeadLayout).lashAtlas.vertex, LIDS)
   if (name === 'Left eye' || name === 'Right eye')
     return Int32Array.from({length: count}, (_, i) => i + (name === 'Left eye' ? LEFT : RIGHT))
-  if (name === 'Individual brow hairs' || name === 'Articulated lashes') {
-    const brow = name === 'Individual brow hairs',
-      step = brow ? 14 : 22
+  // Hairs of the face, by the vertices of one hair; the lashes follow the lids instead.
+  const step = {
+    'Individual brow hairs': 14,
+    'Beard hairs': 2 * (g.userData.hairRows ?? 7),
+    'Facial stubble': 3,
+    'Articulated lashes': 22,
+  }[name]
+  if (step) {
+    const brow = name !== 'Articulated lashes'
     const ref = brow ? m.positions : m.head.lashes
     const coords = new Float32Array(brow ? HEAD * 3 : ref.length)
     if (brow) coords.set(ref.subarray(0, HEAD * 3))

@@ -2,6 +2,7 @@ import {lashTop, lashBottom} from './pigment.ts'
 import {smooth, bell, spot, sat} from './surface.ts'
 import {browTint} from './brows.ts'
 import {createStubble} from './stubble.ts'
+import {createBeardShadow} from './beard.ts'
 import type {StubbleOptions} from './stubble.ts'
 import type {Accents, BrowStyle, TintLayer} from '../types/portrait.ts'
 
@@ -73,11 +74,12 @@ export function createAccents(anchor: Float32Array, pigment: TintLayer): Accents
   const tint = pigment.tint.slice()
   // exhuman: procedural stubble shares this tint (portrait/stubble.ts).
   const stubble = createStubble(anchor)
+  const beard = createBeardShadow(anchor)
   let last: string | undefined
   function update(options: StubbleOptions, dirty: boolean, style: BrowStyle): boolean {
     const values = accents.map(k => sat(((options[k.id] as number) || 0) * 0.01))
     const [a, b, c, d, e, f, g, h] = values
-    const key = values.join('/') + '/' + style.key + '/' + stubble.key(options)
+    const key = values.join('/') + '/' + style.key + '/' + stubble.key(options) + '/' + beard.key(options)
     if (key === last && !dirty) return false
     last = key
     tint.set(pigment.tint)
@@ -102,6 +104,7 @@ export function createAccents(anchor: Float32Array, pigment: TintLayer): Accents
       }
     }
     stubble.apply(tint, options)
+    beard.apply(tint, options)
     return true
   }
   return {tint, update}

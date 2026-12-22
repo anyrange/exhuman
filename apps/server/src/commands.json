@@ -1497,7 +1497,8 @@
   {
     "name": "brows.set",
     "group": "hair",
-    "summary": "Eyebrows: color (#hex), density, length, softness (0..100).",
+    "summary": "Eyebrows: color (#hex), density, length, softness and lift (0..100).",
+    "description": "lift raises the hairs off the skin in layers, for bushy brows. The shape is in the anatomy rows: face.params anatomy --group Brows.",
     "scope": "session",
     "readOnly": false,
     "positional": [],
@@ -1526,14 +1527,19 @@
         "key": "softness",
         "kind": "number",
         "optional": true
+      },
+      {
+        "key": "lift",
+        "kind": "number",
+        "optional": true
       }
     ]
   },
   {
     "name": "stubble.set",
     "group": "hair",
-    "summary": "Stubble and beard shadow: --amount 0..100, --color #hex or hair, zones mustache, chin, jaw, cheeks, neck (0..100), and --scalp shade under short hair.",
-    "description": "A procedural layer on the skin (no grooms or extra assets): amount is the overall density, from a\nfive-o-clock shadow (~25) through stubble (~50) to a dense short beard (~85). The colour follows the\nscalp hair unless set. Zone values scale each area; defaults mustache 100, chin 100, jaw 100, cheeks 70,\nneck 45. --amount 0 removes it.\n--scalp 0..100 (independent of amount) tints the scalp inside the hairline with the hair colour: the\nskin under a fade, a buzz cut or a sparse short groom (pair it with hair.groom taper).",
+    "summary": "Stubble and beard shadow: --amount 0..100, --color #hex or hair, zones mustache, soul, chin, jaw, cheeks, neck (0..100), and --scalp shade under short hair.",
+    "description": "A procedural layer on the skin (no grooms or extra assets): amount is the overall density, from a\nfive-o-clock shadow (~25) through stubble (~50) to a dense short beard (~85). The colour follows the\nscalp hair unless set. Zone values scale each area; defaults mustache 100, chin 100, jaw 100, cheeks 70,\nneck 45; soul, the patch under the lower lip, follows the chin until set. --amount 0 removes it.\n--scalp 0..100 (independent of amount) tints the scalp inside the hairline with the hair colour: the\nskin under a fade, a buzz cut or a sparse short groom (pair it with hair.groom taper).",
     "scope": "session",
     "readOnly": false,
     "positional": [],
@@ -1569,6 +1575,97 @@
         "kind": "unknown",
         "optional": true,
         "description": "#hex, or \"hair\" to follow the hair colour"
+      },
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": true,
+        "defaultValue": {}
+      }
+    ]
+  },
+  {
+    "name": "beard.set",
+    "group": "hair",
+    "summary": "Beard or mustache of real strands: a style (short, full, long, goatee, vandyke, chinstrap, muttonchops, mustache, handlebar, soulpatch, none), then length in mm, density, color, curl, gray.",
+    "description": "The hairs are generated on the face, follow every expression and pose, and are exported in GLBs.\nGiving a style starts from its own values; without one the current beard is changed. \"none\" shaves it.\n--length 1..80 is in millimetres at the chin (the cheeks stay shorter), --mustache-length 1..25 cuts\nthe mustache on its own. The color follows the scalp hair unset; --gray turns that share of the hairs gray.\nZone values (mustache, soul, chin, jaw, cheeks, neck, 0..100) thin or fill each area, e.g. mustache=0 for a beard without one.\nFor a five-o-clock shadow use stubble.set; both can be combined.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "style"
+    ],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero beard.set full --length 25 --density 90",
+        "input": {
+          "style": "full",
+          "length": 25,
+          "density": 90
+        }
+      },
+      {
+        "cli": "--session hero beard.set goatee --color #2a2019"
+      },
+      {
+        "cli": "--session hero beard.set --gray 30 cheeks=40 mustache=0"
+      },
+      {
+        "cli": "--session hero beard.set none"
+      }
+    ],
+    "fields": [
+      {
+        "key": "style",
+        "kind": "enum",
+        "optional": true,
+        "values": [
+          "none",
+          "short",
+          "full",
+          "long",
+          "goatee",
+          "vandyke",
+          "chinstrap",
+          "muttonchops",
+          "mustache",
+          "handlebar",
+          "soulpatch"
+        ]
+      },
+      {
+        "key": "length",
+        "kind": "number",
+        "optional": true,
+        "description": "Millimetres at the chin"
+      },
+      {
+        "key": "mustacheLength",
+        "kind": "number",
+        "optional": true,
+        "description": "Millimetres; until set it follows --length"
+      },
+      {
+        "key": "density",
+        "kind": "number",
+        "optional": true
+      },
+      {
+        "key": "color",
+        "kind": "unknown",
+        "optional": true,
+        "description": "#hex, or \"hair\" to follow the hair colour"
+      },
+      {
+        "key": "curl",
+        "kind": "number",
+        "optional": true
+      },
+      {
+        "key": "gray",
+        "kind": "number",
+        "optional": true,
+        "description": "Share of gray hairs"
       },
       {
         "key": "values",

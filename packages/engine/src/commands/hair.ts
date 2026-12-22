@@ -1,4 +1,15 @@
-import {GROOM_RANGES, GROOM_ZONE_IDS, GROOM_ZONE_KEYS, LASH_DEFAULTS, LASH_SHAPES} from '@exhuman/contracts'
+import {
+  BEARD_RANGES,
+  BEARD_ZONES,
+  beardKey,
+  beardOf,
+  beardReport,
+  GROOM_RANGES,
+  GROOM_ZONE_IDS,
+  GROOM_ZONE_KEYS,
+  LASH_DEFAULTS,
+  LASH_SHAPES,
+} from '@exhuman/contracts'
 import {cuts, guides, settings as groomSettings, validateGroom} from '../hair-studio/curves.ts'
 import {random} from '../portrait/surface.ts'
 import type {GroomEdit} from '../types/state.ts'
@@ -146,15 +157,24 @@ export const hairHandlers = {
       if (input.density != null) s.look.browDensity = input.density
       if (input.length != null) s.look.browLength = input.length
       if (input.softness != null) s.look.browSoftness = input.softness
+      if (input.lift != null) s.look.browLift = input.lift
       s.look.shade = 'studio'
     })
     const l = ctx.s.look
-    return {brows: {color: l.browColor, density: l.browDensity, length: l.browLength, softness: l.browSoftness}}
+    return {
+      brows: {
+        color: l.browColor,
+        density: l.browDensity,
+        length: l.browLength,
+        softness: l.browSoftness,
+        lift: l.browLift ?? 0,
+      },
+    }
   },
 
   'stubble.set': async (h, input) => {
     const {ctx} = h
-    const zones = ['mustache', 'chin', 'jaw', 'cheeks', 'neck']
+    const zones = ['mustache', 'soul', 'chin', 'jaw', 'cheeks', 'neck']
     const key = (zone: string) => 'stubble' + zone[0]!.toUpperCase() + zone.slice(1)
     for (const k of Object.keys(input.values))
       if (!zones.includes(k)) throw Error('Unknown stubble zone "' + k + '". Valid: ' + zones.join(', '))
@@ -175,6 +195,30 @@ export const hairHandlers = {
         ...Object.fromEntries(zones.map(z => [z, l[key(z)] ?? null])),
       },
     }
+  },
+
+  'beard.set': async (h, input) => {
+    const {ctx} = h
+    const zones: readonly string[] = BEARD_ZONES
+    for (const k of Object.keys(input.values))
+      if (!zones.includes(k)) throw Error('Unknown beard zone "' + k + '". Valid: ' + zones.join(', '))
+    const {style, color, values, ...numbers} = input
+    const settings = {...numbers, ...values}
+    if (style === 'none' && Object.keys(settings).length) throw Error('"none" shaves the beard; it takes no values.')
+    if (!style && !beardOf(ctx.s.look)) throw Error('There is no beard yet. Give a style, e.g. beard.set full.')
+    await h.edit(s => {
+      if (style) {
+        // A new style starts from its own values; the colour and the gray stay with the person.
+        for (const k of [...BEARD_ZONES, ...Object.keys(BEARD_RANGES)]) if (k !== 'gray') delete s.look[beardKey(k)]
+        if (style === 'none') delete s.look.beard
+        else s.look.beard = style
+      }
+      if (color === 'hair') delete s.look.beardColor
+      else if (color) s.look.beardColor = color
+      for (const [k, v] of Object.entries(settings)) s.look[beardKey(k)] = v
+      s.look.shade = 'studio'
+    })
+    return {beard: beardReport(ctx.s.look)}
   },
 
   'lashes.set': async (h, input) => {

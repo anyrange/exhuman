@@ -80,6 +80,7 @@ function prepare(
   shapes?: ExpressionShape[] | null,
   items: GarmentItem[] = [],
   game = false,
+  thinBeard?: (geometry: T.BufferGeometry) => void,
 ) {
   const figure = stage.figure,
     b = figure.body,
@@ -148,6 +149,7 @@ function prepare(
     const geometry = obj.geometry.clone()
     geometry.applyMatrix4(new T.Matrix4().multiplyMatrices(local, obj.matrixWorld))
     geometries.push(geometry)
+    if (obj.name === 'Beard hairs') thinBeard?.(geometry)
     if (garment) {
       if (!compactGarment(geometry)) return
       const name = garmentName(garment, obj)
@@ -272,6 +274,7 @@ export async function glb(
   {state = rig?.state, onGarments}: GlbOptions = {},
 ): Promise<Uint8Array> {
   await stage.figure.surface.library.ready()
+  await readyGarmentMaps(stage.figure.group)
   let assembly: RigAssembly | undefined, stats: {changed: number} | undefined
   const b = stage.figure.body as HeadedEngine,
     m = stage.model as RigFrame
@@ -299,8 +302,10 @@ export async function glb(
     await rig.progress?.('Baking materials…')
   }
   const items = visibleGarments(state)
+  const optimize = rig && (await import('../rig/optimize.ts'))
+  await optimize?.simplifierReady
   const {out, garments, dispose} = await withTearPixels(items, () =>
-    prepare(stage, title, resolution, true, assembly, rig?.shapes, items),
+    prepare(stage, title, resolution, true, assembly, rig?.shapes, items, false, optimize?.thinBeard),
   )
   try {
     const animations: T.AnimationClip[] = []
@@ -416,15 +421,21 @@ export async function gameGlbs(
   {state, shapes, progress}: Pick<GlbRig, 'state' | 'shapes' | 'progress'>,
   {lods, onGarments, ...skeleton}: GameGlbOptions,
 ): Promise<GameLevel[]> {
-  const [{joinRig}, {reduceGameRig, skinRigidParts}, {fitTextures}, {levelsOf}, {layerGaps}, {compactGlb}] =
-    await Promise.all([
-      import('../rig/combined.ts'),
-      import('../rig/game.ts'),
-      import('../rig/fit-textures.ts'),
-      import('../rig/optimize.ts'),
-      import('../rig/layers.ts'),
-      import('../rig/sparse.ts'),
-    ])
+  const [
+    {joinRig},
+    {reduceGameRig, skinRigidParts},
+    {fitTextures},
+    {levelsOf, thinBeard, simplifierReady},
+    {layerGaps},
+    {compactGlb},
+  ] = await Promise.all([
+    import('../rig/combined.ts'),
+    import('../rig/game.ts'),
+    import('../rig/fit-textures.ts'),
+    import('../rig/optimize.ts'),
+    import('../rig/layers.ts'),
+    import('../rig/sparse.ts'),
+  ])
   await stage.figure.surface.library.ready()
   await readyGarmentMaps(stage.figure.group)
   const b = stage.figure.body as HeadedEngine,
@@ -432,8 +443,9 @@ export async function gameGlbs(
   const assembly = joinRig(posedRig(b, m), b, m, state.head)
   await progress?.('Baking materials…')
   const items = visibleGarments(state)
+  await simplifierReady
   const {out, garments, dispose} = await withTearPixels(items, () =>
-    prepare(stage, title, resolution, true, assembly, shapes, items, true),
+    prepare(stage, title, resolution, true, assembly, shapes, items, true, thinBeard),
   )
   const textures = fitTextures(out, resolution)
   try {

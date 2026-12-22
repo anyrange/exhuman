@@ -52,7 +52,15 @@ exh --session hero hair.groom taper=75
 exh --session hero stubble.set --amount 40 --scalp 70
 ```
 
-Web UI: **Hair**, with Style, Color, Brows and Lashes. Taper and stubble are CLI and MCP only.
+A beard or a mustache is made of strands. Pick a style, then change its length (millimetres at the
+chin), density, colour or single zones:
+
+```sh
+exh --session hero beard.set full --length 25 --density 90
+exh --session hero beard.set --gray 20 cheeks=50
+```
+
+Web UI: **Hair**, with Style, Color, Brows and Lashes. Taper, stubble and beards are CLI and MCP only.
 
 ## 4. Clothing
 

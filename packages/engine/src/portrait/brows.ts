@@ -16,6 +16,7 @@ export function browStyle(options: BrowOptions, m: number, anatomy: BrowAnatomy 
   const start = 11.65 - 1.1 * length
   const span = 42.8 + 8.9 * length
   const density = options.browDensity ?? 68
+  const raise = sat((options.browLift || 0) * 0.01)
   // The generated curve always owns the complete shadow and fill mask.
   const sides = (['right', 'left'] as const).map((side): BrowSide => {
     const amount = (k: string): number => Math.max(-1, Math.min(1, (anatomy?.[side]?.[k] || 0) / 100))
@@ -48,8 +49,9 @@ export function browStyle(options: BrowOptions, m: number, anatomy: BrowAnatomy 
     span,
     m,
     density,
+    raise,
     sides,
-    key: [m, density, length, soft, ...sides.flatMap(Object.values)].join('/'),
+    key: [m, density, length, soft, raise, ...sides.flatMap(Object.values)].join('/'),
   }
 }
 function pathX(t: number, side: number, b: BrowStyle): number {
@@ -113,6 +115,30 @@ export function browTint(x: number, y: number, side: number, b: BrowStyle): numb
   return (1 - 0.68 * gaps) * bell(1.16 * d) * smooth(0.006, 0.22 + 0.045 * b.soft, t) * smooth(1.03, 0.66, t)
 }
 
+// Keep subpixel hairs from sparkling on wider shots.
+// Spread a very fine ribbon over a pixel and conserve its coverage.
+// `browOffset` is each vertex's offset from the middle of its hair.
+export function fineRibbons(obj: T.Mesh, mat: T.Material): void {
+  const viewport = {value: new T.Vector4()}
+  obj.onBeforeRender = renderer => renderer.getCurrentViewport(viewport.value)
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.browViewport = viewport
+    shader.vertexShader =
+      'attribute vec3 browOffset; uniform vec4 browViewport;\n' +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `
+      #include <project_vertex>
+      vec4 across=modelViewMatrix*vec4(browOffset,0.);
+      float widthPx=length(across.xy)*projectionMatrix[1][1]*browViewport.w/max(.00001,gl_Position.w);
+      float spread=clamp(1.16/max(.001,widthPx),1.,12.);
+      gl_Position.xy+=(projectionMatrix*across).xy*(spread-1.);
+      vColor.a/=spread;
+    `,
+      )
+  }
+}
+
 // Shared topology for all styles. Geometry carries the true tapered
 // silhouettes and vertex alpha so ordinary glTF viewers retain the groom.
 export function createBrows(parent: T.Object3D): T.MeshStandardMaterial {
@@ -148,26 +174,7 @@ export function createBrows(parent: T.Object3D): T.MeshStandardMaterial {
   mat.name = 'Eyebrows'
   mat.forceSinglePass = true
   const obj = new T.Mesh(g, mat)
-  // Keep subpixel hairs from sparkling on wider shots.
-  // Spread a very fine ribbon over a pixel and conserve its coverage.
-  const viewport = {value: new T.Vector4()}
-  obj.onBeforeRender = renderer => renderer.getCurrentViewport(viewport.value)
-  mat.onBeforeCompile = shader => {
-    shader.uniforms.browViewport = viewport
-    shader.vertexShader =
-      'attribute vec3 browOffset; uniform vec4 browViewport;\n' +
-      shader.vertexShader.replace(
-        '#include <project_vertex>',
-        `
-      #include <project_vertex>
-      vec4 across=modelViewMatrix*vec4(browOffset,0.);
-      float widthPx=length(across.xy)*projectionMatrix[1][1]*browViewport.w/max(.00001,gl_Position.w);
-      float spread=clamp(1.16/max(.001,widthPx),1.,12.);
-      gl_Position.xy+=(projectionMatrix*across).xy*(spread-1.);
-      vColor.a/=spread;
-    `,
-      )
-  }
+  fineRibbons(obj, mat)
   obj.name = 'Individual brow hairs'
   obj.receiveShadow = true
   parent.add(obj)
@@ -238,6 +245,8 @@ export function browWarp(
         const bend = arch + 0.21 * noise() + 0.079 * inner
         const tilt = noise() * 0.36
         const lift = 0.13 + rand() * 0.42
+        // Raised brows stand in layers: every third hair of a lock the highest.
+        const layer = (strand + 0.5) / cluster
         const edge = smooth(0.68, 1.26, Math.abs(root))
         const fullness = (1 - 0.23 * edge) * (1 - 0.28 * outer) * (1 - 0.23 * inner)
         const radius =
@@ -284,7 +293,7 @@ export function browWarp(
             dy = ys[c] - ys[a]
           const taper = (0.65 + 0.35 * smooth(0, 0.24, u)) * (1 - 0.92 * u * u)
           const mass = (radius * taper) / Math.max(0.001, Math.hypot(dx, dy))
-          const h = 0.052 + lift * Math.sin(u * 2.73)
+          const h = 0.052 + (lift + b.raise * (0.5 + 1.1 * layer)) * Math.sin(u * 2.73)
           const opacity = sat(alpha * (0.25 + 0.75 * smooth(0, 0.33, u)) * (1 - 0.75 * smooth(0.57, 1, u)))
           for (const s of [-1, 1]) {
             dst[3 * v] = side * (xs[k] - s * dy * mass) * 0.001
