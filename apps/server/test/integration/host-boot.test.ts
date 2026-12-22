@@ -548,3 +548,317 @@ test('real engine operations match identically between default and flagged EXH_E
   assert.deepEqual(flagged.glb, baseline.glb)
   assert.equal(Buffer.compare(flagged.png, baseline.png), 0, 'rendered PNG bytes must match across both boot paths')
 })
+
+async function exerciseStageCaptureGroomPath(flag: '0' | '1') {
+  const {env, dir} = await makeIsolatedEnv(flag)
+  const session = `m3-parity-${flag}-${process.pid}`
+  const opened = await ok(['session.open', session, '--preset', 'asian', '--replace'], env, dir)
+  assert.equal(opened.status, 'ready')
+
+  // Procedural hybrid hair (triggers lock bake) + tint + scene lighting + pose head turn (triggers shake).
+  await ok(['-s', session, 'hair.set', 'waves', '--color', '#975b3d'], env, dir)
+  await ok(['-s', session, 'scene.light', 'daylight', 'exposure=0.2'], env, dir)
+  await ok(['-s', session, 'pose.set', 'contrapposto'], env, dir)
+
+  // Transparent face close-up, solid-background three-quarter, explicit camera, and labelled contact sheet.
+  const transparentFacePath = join(dir, 'face-transparent.png')
+  await ok(
+    [
+      '-s',
+      session,
+      'render',
+      'face',
+      '--transparent',
+      '--width',
+      '256',
+      '--height',
+      '256',
+      '--out',
+      transparentFacePath,
+    ],
+    env,
+    dir,
+  )
+  const bgThreeQuarterPath = join(dir, 'three-quarter-bg.png')
+  await ok(
+    [
+      '-s',
+      session,
+      'render',
+      'three-quarter',
+      '--background',
+      '#202020',
+      '--width',
+      '256',
+      '--height',
+      '320',
+      '--out',
+      bgThreeQuarterPath,
+    ],
+    env,
+    dir,
+  )
+  const explicitCamPath = join(dir, 'explicit-cam.png')
+  await ok(
+    [
+      '-s',
+      session,
+      'render',
+      '--camera',
+      JSON.stringify({position: [0.35, 1.52, 0.75], target: [0, 1.5, 0]}),
+      '--width',
+      '256',
+      '--height',
+      '256',
+      '--out',
+      explicitCamPath,
+    ],
+    env,
+    dir,
+  )
+  const sheetPath = join(dir, 'sheet.png')
+  await ok(
+    [
+      '-s',
+      session,
+      'render.sheet',
+      '--views',
+      'front,face,back',
+      '--tileWidth',
+      '160',
+      '--tileHeight',
+      '200',
+      '--out',
+      sheetPath,
+    ],
+    env,
+    dir,
+  )
+
+  const state = await ok(['-s', session, 'state.get'], env, dir)
+  await ok(['-s', session, 'session.close', '--forget'], env, dir)
+
+  return {
+    state: normalizeState(state.value as Record<string, unknown>),
+    transparentFace: await readFile(transparentFacePath),
+    bgThreeQuarter: await readFile(bgThreeQuarterPath),
+    explicitCam: await readFile(explicitCamPath),
+    sheet: await readFile(sheetPath),
+  }
+}
+
+test('Stage framing, Capture stills/sheets, Groom.settle, and teardown match across default and EXH_ENGINE_HOST=1', async t => {
+  if (skip) return t.skip(skip)
+
+  // 1) Direct in-page M3 service verification on EXH_ENGINE_HOST=1:
+  //    Stage framing, Groom.settle (lock bake + deterministic strand settle), Capture.still/sheet,
+  //    and scoped teardown via exhHost.dispose().
+  const engine = new EngineHost(() => {})
+  const prevFlag = process.env.EXH_ENGINE_HOST
+  try {
+    process.env.EXH_ENGINE_HOST = '1'
+    const sess = new Session(
+      'm3-services-probe',
+      {name: 'm3-services-probe', preset: 'neutral', createdAt: new Date().toISOString()},
+      engine,
+      new EventEmitter(),
+      () => {},
+    )
+    await sess.openPage('neutral')
+    try {
+      const probe = await sess.evaluate<{
+        hasM3Services: boolean
+        installedCount: number
+        wavesSettle: {settled: boolean; lockBaked: boolean; mode: string}
+        casualSettle: {settled: boolean; steps: number; mode: string; ms: number}
+        stillInfo: {format: string; width: number; height: number; settling: boolean; floorVisibleAfter: boolean}
+        sheetInfo: {format: string; width: number; height: number}
+        framedCrop: string
+        mountedAfterDispose: boolean
+        canvasCountAfterDispose: number
+      }>(async () => {
+        const w = window as unknown as {
+          exh: {
+            s: Record<string, unknown>
+            stage: {floors: Array<{visible: boolean}>}
+          }
+          exhHost?: {
+            stage?: {
+              isMountedSync: () => boolean
+              cropSync: () => string
+              camera: {
+                focus: (crop: string, opts?: {animated?: boolean}) => void
+                orient: (view: string, animated?: boolean) => void
+                save: () => {crop: string}
+              }
+            }
+            groom?: {
+              installed: unknown
+              settle: (opts?: Record<string, unknown>) => unknown
+              isSettlingSync: () => boolean
+            }
+            capture?: {
+              still: (opts?: Record<string, unknown>) => unknown
+              sheet: (tiles: unknown[], opts: Record<string, unknown>) => unknown
+            }
+            runEffect: <T>(eff: unknown) => Promise<T>
+            dispose: () => Promise<void>
+          }
+          exhuman: {
+            snapshot: () => Record<string, unknown>
+            edit: (write: (s: Record<string, unknown>) => void) => Promise<void>
+            replace: (state: Record<string, unknown>) => Promise<unknown>
+            modules: {
+              installedGrooms: () => Promise<Array<{cut: string; name: string; id: string}>>
+              groomSettings: (cut: string) => Record<string, unknown>
+            }
+          }
+        }
+        const host = w.exhHost
+        const hasM3Services = Boolean(host?.stage && host?.groom && host?.capture)
+        if (!host?.stage || !host.groom || !host.capture) {
+          throw Error('M3 Effect services missing from window.exhHost')
+        }
+
+        const installed = await host.runEffect<Array<{cut: string; name: string; id: string}>>(host.groom.installed)
+
+        // Procedural hybrid hair -> Groom.settle drives lock bake directly without sleeps.
+        const wavesNext = w.exhuman.snapshot()
+        Object.assign(wavesNext.look as Record<string, unknown>, {
+          hair: 'studio',
+          groom: {...structuredClone(w.exhuman.modules.groomSettings('waves')), title: 'Waves'},
+          hairColor: '#975b3d',
+          showHair: true,
+          head: 'none',
+          shade: 'studio',
+        })
+        await w.exhuman.replace(wavesNext)
+        const wavesSettle = await host.runEffect<{settled: boolean; lockBaked: boolean; mode: string}>(
+          host.groom.settle(),
+        )
+
+        // Epic strand groom + head rotation -> Groom.settle settles synchronously from t=0.
+        const casual = installed.find(g => g.cut === 'Hair_S_Casual')
+        if (!casual) throw Error('Hair_S_Casual missing from installed grooms')
+        const casualNext = w.exhuman.snapshot()
+        Object.assign(casualNext.look as Record<string, unknown>, {
+          hair: 'studio',
+          groom: {
+            ...structuredClone(w.exhuman.modules.groomSettings(casual.cut)),
+            title: casual.name,
+            libraryId: casual.id,
+          },
+          hairColor: '#7b4731',
+          showHair: true,
+          head: 'none',
+          shade: 'studio',
+        })
+        await w.exhuman.replace(casualNext)
+        await w.exhuman.edit(s => {
+          s.pose = 'contrapposto'
+        })
+        const t0 = performance.now()
+        const casualRes = await host.runEffect<{settled: boolean; steps: number; mode: string}>(host.groom.settle())
+        const casualMs = Math.round(performance.now() - t0)
+
+        // Stage framing + Capture.still (transparent hides & restores floors) + Capture.sheet.
+        host.stage.camera.focus('head', {animated: false})
+        host.stage.camera.orient('threeQuarter', false)
+        const framedCrop = host.stage.cropSync()
+
+        const still = await host.runEffect<{
+          format: string
+          width: number
+          height: number
+          base64: string
+          settling: boolean
+        }>(host.capture.still({view: 'front', crop: 'head', width: 192, height: 192, transparent: true}))
+        const floorVisibleAfter = w.exh.stage.floors.every(f => f.visible)
+
+        const sheet = await host.runEffect<{format: string; width: number; height: number}>(
+          host.capture.sheet(
+            [
+              {label: 'head-1', base64: still.base64},
+              {label: 'head-2', base64: still.base64},
+            ],
+            {columns: 2, tileWidth: 128, tileHeight: 128},
+          ),
+        )
+
+        // Scoped disposal tears down the WebGL stage and removes its canvas cleanly.
+        await host.dispose()
+        const mountedAfterDispose = host.stage.isMountedSync()
+        const canvasCountAfterDispose = document.querySelectorAll('#view canvas').length
+
+        return {
+          hasM3Services,
+          installedCount: installed.length,
+          wavesSettle,
+          casualSettle: {...casualRes, ms: casualMs},
+          stillInfo: {
+            format: still.format,
+            width: still.width,
+            height: still.height,
+            settling: still.settling,
+            floorVisibleAfter,
+          },
+          sheetInfo: sheet,
+          framedCrop,
+          mountedAfterDispose,
+          canvasCountAfterDispose,
+        }
+      })
+
+      assert.equal(probe.hasM3Services, true)
+      assert.ok(probe.installedCount >= 1)
+      assert.equal(probe.wavesSettle.settled, true)
+      assert.equal(probe.wavesSettle.lockBaked, true)
+      assert.equal(probe.casualSettle.settled, true)
+      assert.equal(probe.casualSettle.mode, 'strands')
+      assert.equal(probe.casualSettle.steps, 432)
+      assert.ok(
+        probe.casualSettle.ms < 2000,
+        `synchronous strand settle should beat 3.6s rAF, took ${probe.casualSettle.ms}ms`,
+      )
+      assert.equal(probe.framedCrop, 'head')
+      assert.equal(probe.stillInfo.format, 'png')
+      assert.equal(probe.stillInfo.settling, false)
+      assert.equal(probe.stillInfo.floorVisibleAfter, true)
+      assert.equal(probe.sheetInfo.format, 'png')
+      assert.equal(probe.sheetInfo.width, 256)
+      assert.equal(probe.mountedAfterDispose, false)
+      assert.equal(probe.canvasCountAfterDispose, 0)
+    } finally {
+      await sess.close()
+    }
+  } finally {
+    if (prevFlag === undefined) delete process.env.EXH_ENGINE_HOST
+    else process.env.EXH_ENGINE_HOST = prevFlag
+    await engine.stop()
+  }
+
+  // 2) Full CLI render/sheet/hair parity comparing default editor.html vs EXH_ENGINE_HOST=1.
+  const baseline = await exerciseStageCaptureGroomPath('0')
+  const flagged = await exerciseStageCaptureGroomPath('1')
+  assert.deepEqual(flagged.state, baseline.state)
+  assert.equal(
+    Buffer.compare(flagged.transparentFace, baseline.transparentFace),
+    0,
+    'transparent face PNG must match across both boot paths',
+  )
+  assert.equal(
+    Buffer.compare(flagged.bgThreeQuarter, baseline.bgThreeQuarter),
+    0,
+    'solid-background three-quarter PNG must match across both boot paths',
+  )
+  assert.equal(
+    Buffer.compare(flagged.explicitCam, baseline.explicitCam),
+    0,
+    'explicit-camera PNG must match across both boot paths',
+  )
+  assert.equal(
+    Buffer.compare(flagged.sheet, baseline.sheet),
+    0,
+    'labelled contact sheet PNG must match across both boot paths',
+  )
+})
