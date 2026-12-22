@@ -57,10 +57,12 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
     a => mix(0.14, 0.24, smooth((a - 1.2) / 1.2)),
   )
   // Around one leg from the inseam, over the front crease and the outseam, to the back crease.
-  const opening = (h: number) =>
+  const drafted = (h: number) =>
     h < knee
       ? mix(m.thigh + fit.thighEase, m.calf + fit.kneeEase, max(0, (h - rise) / (knee - rise)))
       : mix(m.calf + fit.kneeEase, fit.hem, (h - knee) / (bottom - knee))
+  // Ease the corners of the draft at the fork and the knee.
+  const opening = (h: number) => [-90, -60, -30, 0, 30, 60, 90].reduce((sum, d) => sum + drafted(h + d), 0) / 7
   const sections = new Map<number, ReturnType<typeof m.section>>()
   const slice = (y: number) => {
     const k = Math.round(y / 8)
@@ -68,25 +70,32 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
     if (!found) sections.set(k, (found = m.section(k * 8, true)))
     return found
   }
-  const around = (h: number, t: number): [number, number] => {
+  const centre = (h: number) => {
     const y = top - h,
-      low = smooth((h - bottom + 190) / 150)
-    const {rx, rz} = legSection(opening(h), mix(0.93, 0.88, smooth((h - rise) / (knee - rise))))
-    const cx = max(rx + 3, m.axis(y, 'x')),
-      z = m.axis(y, 'z') + mix(4, -4, smooth((h - rise) / (knee - rise))) * s + 9 * low
-    const [ex, ez] = turn(t, rx, rz)
-    const r = Math.hypot(ex, ez)
-    // The cloth hangs clear of the leg and, at the hem, of the shoe that will go under it.
-    // A laced boot stands off the leg most over the instep, and its pull loop stands off the calf.
-    const up = (y - m.ankle) / s,
-      face = sin(t)
-    const shoe =
-      face > 0
-        ? mix(0.85, 2.35, face ** 0.36) * smooth((235 - up) / 125)
-        : mix(0.85, 1.4, -face) * smooth((275 - up) / 85)
-    const need = slice(y).reach(cx, z, ex / r, ez / r) + 6 + fit.shoe * shoe * s
-    const room = r + 0.5 * (need - r + sqrt((need - r) ** 2 + 36)) - 1.4
-    return [max(1.5, cx + (ex / r) * room), z + (ez / r) * room]
+      down = smooth((h - rise) / (knee - rise))
+    const {rx, rz} = legSection(opening(h), mix(0.93, 0.88, down))
+    const z = m.axis(y, 'z') + mix(4, -4, down) * s + 9 * smooth((h - bottom + 190) / 150)
+    return {rx, rz, x: max(rx + 3, m.axis(y, 'x')), z}
+  }
+  const shaft = 170
+  const around = (h: number, t: number): [number, number] => {
+    const c = centre(h),
+      [ex, ez] = turn(t, c.rx, c.rz),
+      r = Math.hypot(ex, ez),
+      dx = ex / r,
+      dz = ez / r
+    // The cloth hangs clear of the leg, and of the shoe that will go under it. A laced boot stands
+    // off most over the instep, its pull loop off the calf. Above the shaft the leg falls straight.
+    const up = (top - h - m.ankle) / s,
+      face = sin(t),
+      boot = up > shaft ? top - m.ankle - shaft * s : h
+    const stand =
+      face > 0 ? mix(0.85, 2.35, face ** 0.36) * mix(0.45, 1, smooth((190 - up) / 90)) : mix(0.85, 1.4, -face)
+    const b = up > shaft ? centre(boot) : c
+    const shoe = fit.shoe * stand * s - 0.16 * (h < boot ? boot - h : 0)
+    const need = 6 + max(slice(top - h).reach(c.x, c.z, dx, dz), slice(top - boot).reach(b.x, b.z, dx, dz) + shoe)
+    const room = r + 0.5 * (need - r + sqrt((need - r) ** 2 + 64)) - 2
+    return [max(1.5, c.x + dx * room), c.z + dz * room]
   }
   const pleats = (u: number, h: number) => fit.pleat * 0.3 * bell((u - 0.52) / 0.3) * smooth((h - band) / 90)
   const surface = (u: number, h: number): Vector3 => {
