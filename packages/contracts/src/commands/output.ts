@@ -183,6 +183,16 @@ export const GAME_BONE_NAMES = ['mixamo', 'mixamo-colon', 'godot', 'ue5'] as con
 export const GameBoneNames = Schema.Literals(GAME_BONE_NAMES)
 export type GameBoneNames = typeof GameBoneNames.Type
 
+/** How the hair cards of a game export are drawn. */
+export const GAME_HAIR = ['layered', 'mask', 'blend'] as const
+export const GameHair = Schema.Literals(GAME_HAIR)
+export type GameHair = typeof GameHair.Type
+
+/** How a game export stores the textures that need no alpha. */
+export const GAME_TEXTURES = ['jpeg', 'png'] as const
+export const GameTextures = Schema.Literals(GAME_TEXTURES)
+export type GameTextures = typeof GameTextures.Type
+
 /** Each level is a share of the triangles (up to 1) or a triangle budget (whole numbers above 1). */
 export const GameLods = Schema.Array(Schema.Finite.check(Schema.isGreaterThan(0)))
   .check(Schema.isBetweenLength(1, 6))
@@ -259,6 +269,12 @@ export const GameSummary = Schema.Struct({
   up: Schema.Literal('+Y'),
   forward: Schema.Literal('+Z'),
   height: Schema.Finite.annotate({description: 'Height of the mesh in metres, hair and shoes included'}),
+  lift: Schema.Finite.annotate({
+    description: 'How far the character was raised, in metres, so that the soles stand at 0',
+  }),
+  hiddenSkin: Count.annotate({
+    description: 'Triangles of skin left out because clothes hide them (0 with fullBody)',
+  }),
   expressions: Schema.Array(Schema.String).annotate({description: 'Blendshapes of the face (ARKit names)'}),
   materials: Schema.Array(
     Schema.Struct({
@@ -288,6 +304,7 @@ export const exportCommand = defineCommand({
     '  glb        rigged GLB in the current pose as bind pose, with clothing and baked hair (Y-up, metres)',
     '  game       GLB for Godot, Unreal, Unity or Three.js: A-pose, 52 humanoid bones, face blendshapes, fitted outfit;',
     '             --bones picks the bone names, --lod writes one file per level (hero_LOD0.glb, hero_LOD1.glb, ...).',
+    '             The soles stand at 0 and skin under clothes is left out (--full-body keeps it).',
     '             The files are read back and checked: see `game.valid` and `game.problems`',
     '  obj        surface model',
     '  animation  animation GLB (requires a rig built in Pose → Rig; otherwise reports unavailable)',
@@ -330,6 +347,23 @@ export const exportCommand = defineCommand({
       Schema.Boolean.annotate({
         description:
           'game: face blendshapes (default true). false makes smaller files whose face can be simplified too',
+      }),
+    ),
+    fullBody: Schema.optionalKey(
+      Schema.Boolean.annotate({
+        description:
+          'game: keep the skin that clothes hide (default false), for example to take clothes off in the game',
+      }),
+    ),
+    hair: Schema.optionalKey(
+      GameHair.annotate({
+        description:
+          'game: layered (default) draws a cut-out core and soft blended edges over it, mask only the core (cheapest), blend one blended mesh',
+      }),
+    ),
+    textures: Schema.optionalKey(
+      GameTextures.annotate({
+        description: 'game: jpeg (default) for textures without alpha, or png for lossless ones in a larger file',
       }),
     ),
   }),

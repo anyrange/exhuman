@@ -10,6 +10,8 @@ export interface SyntheticGame {
   readonly scale?: number
   /** Lay the character down along Z. */
   readonly zUp?: boolean
+  /** Height of the lowest point, in metres. */
+  readonly ground?: number
   readonly triangles?: number
   /** Last changes to the document. */
   readonly edit?: (json: {nodes: Json[]; meshes: Json[]; images: Json[]; skins: Json[]}) => void
@@ -24,6 +26,7 @@ export function gameGlb({
   texture = {width: 1024, height: 512},
   scale = 1,
   zUp = false,
+  ground = 0,
   triangles = 12,
   edit,
 }: SyntheticGame = {}): Uint8Array {
@@ -48,7 +51,9 @@ export function gameGlb({
   const turn = ([x, y, z]: readonly [number, number, number]) =>
     [x, zUp ? -z : y, zUp ? y : z].map(v => v * scale) as [number, number, number]
 
-  const corners = Array.from({length: 8}, (_, i) => turn([i & 1 ? 0.7 : -0.7, i & 2 ? 1.8 : 0, i & 4 ? 0.2 : -0.2]))
+  const corners = Array.from({length: 8}, (_, i) =>
+    turn([i & 1 ? 0.7 : -0.7, i & 2 ? 1.8 : ground, i & 4 ? 0.2 : -0.2]),
+  )
   const box = [
     0, 1, 2, 1, 3, 2, 4, 6, 5, 5, 6, 7, 0, 2, 4, 2, 6, 4, 1, 5, 3, 3, 5, 7, 0, 4, 1, 1, 4, 5, 2, 3, 6, 3, 7, 6,
   ]

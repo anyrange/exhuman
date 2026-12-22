@@ -1,6 +1,6 @@
 // Studio shapes: the stage, the figure and its surface, lights, floor, quality pipeline, bakes and
 // exports.
-import type {GameBoneNames} from '@exhuman/contracts'
+import type {GameBoneNames, GameHair, GameTextures} from '@exhuman/contracts'
 import type {
   BufferAttribute,
   BufferGeometry,
@@ -372,6 +372,10 @@ export type LodTarget = number
 export interface GameGlbOptions {
   bones?: GameBoneNames
   twistBones?: boolean
+  /** Keep the skin that clothes hide. */
+  fullBody?: boolean
+  hair?: GameHair
+  textures?: GameTextures
   lods: readonly LodTarget[]
   onGarments?: GlbOptions['onGarments']
 }

@@ -8,7 +8,8 @@ exh --session hero export game --bones godot --lod 1,0.5,0.25 --resolution 1024 
 ```
 
 This writes `hero_LOD0.glb`, `hero_LOD1.glb` and `hero_LOD2.glb`. The files hold the fitted outfit
-with its fabric weave, the baked hair, and one skeleton that every mesh is skinned to. `export glb`
+with its fabric weave, the baked hair, and one skeleton that every mesh is skinned to. The soles stand
+at height 0, and skin that clothes hide is left out, so that it cannot show through them. `export glb`
 keeps the current pose and the full facial rig instead.
 
 ## Options
@@ -19,11 +20,14 @@ keeps the current pose and the full facial rig instead.
 | `--twist-bones` | Keep 8 twist bones in the arms and legs: 60 bones instead of 52 | off |
 | `--lod` | Up to 6 levels, most detailed first. Either shares of the triangles (`1,0.5,0.25`) or budgets (`1,100000,40000`, where `1` is full detail) | `1` |
 | `--expressions` | `false` leaves out the 51 ARKit blendshapes of the face | on |
+| `--full-body` | Keep the skin under the clothes, for example to change clothes in the game | off |
+| `--hair` | `layered`: a cut-out core with soft blended edges over it. `mask`: only cut out, the cheapest. `blend`: one blended mesh | `layered` |
+| `--textures` | `jpeg` for every texture without alpha, or `png` for lossless ones (about five times larger) | `jpeg` |
 | `--resolution` | Highest texture height. The skin atlas is twice as wide: head and body lie side by side | `2048` |
 
 The levels share one error budget for the whole character, so seams and laces shrink first and the
-face stays closest to the original. A dressed character has 500,000 to 700,000 triangles at full
-detail. Around 60,000 it still holds up at conversation distance. Chains and glasses are the first
+face stays closest to the original. At full detail, garments over 30,000 triangles (laced shoes) lose
+what moves the surface by less than 0.25 mm. Around 60,000 it still holds up at conversation distance. Chains and glasses are the first
 parts to break.
 
 ## Result
@@ -33,6 +37,8 @@ The written files are read back and checked. `game` in the result has:
 - `lods`: path, size, triangles, vertices, bones, meshes, materials, textures and `deviation` (how
   far the surface may be from the full mesh, in metres) of each file
 - `materials`: name, alpha mode and texture sizes, and `expressions`: the blendshape names
+- `lift`: how far the character was raised to stand on its soles, and `hiddenSkin`: the triangles of skin
+  left out under clothes
 - `valid`, and `problems` with a `level`, `severity`, `code` and `message`
 
 An `error` means that an engine would import the file wrongly: skin weights that do not add up to 1,
@@ -48,9 +54,17 @@ The files carry standard glTF materials. Some of the look needs a shader in your
 | --- | --- |
 | `Fitted body` | Opaque. Use a subsurface profile. Ignore the alpha of the base colour |
 | `Left eye`, `Right eye` | Opaque. The alpha of the base colour is iris height, not opacity. Add a smooth clear coat |
-| `Baked hair cards` | Blended, both sides, multiplied by `COLOR_0`. For masked hair, start at a cutoff of 0.24 and use dithering or alpha to coverage. The anisotropy map gives the strand direction |
+| `Baked hair cards` | Cut out, both sides, multiplied by `COLOR_0`. Alpha to coverage or dithering softens the edges. The anisotropy map gives the strand direction |
+| `Hair fringe` | The same cards, blended. Draw it after the core and without writing depth |
 | `Individual brow hairs`, `Articulated lashes` | Blended, both sides, multiplied by `COLOR_0` |
-| Fabrics | The weave textures repeat through `KHR_texture_transform`. If your importer ignores it, set the tiling by hand |
+| Clothes | Parts that differ only in colour share a material: their colour is in `COLOR_0`. In Unreal, check that the material reads the vertex colour. Some weave textures repeat through `KHR_texture_transform`: if your importer ignores it, set the tiling by hand |
+
+Blendshapes are only on the meshes that they move. The skin is two meshes with one material: `Fitted body
+face` has them, `Fitted body` has none. Set a blendshape by name on every mesh that has it.
+
+One blended hair mesh cannot sort its own strands, so locks at the back show through the front. The
+core of `layered` hair writes depth and hides them. `mask` hair looks harder and thinner at the hairline;
+use it for crowds and phones.
 
 ## Engine notes
 
@@ -69,8 +83,9 @@ ambient occlusion.
 
 ## Limits
 
-- Covered skin sits 2 mm or more below tight clothes, so that it does not show through when a joint
-  bends. On coarse levels a speck can still show at a sharply bent knee or elbow.
+- Skin stays for 25 mm inside every opening, under sheer clothes, and where one can
+  look under loose ones, such as skirts. It sits 4 mm or more below
+  tight cloth, but a speck can still show beside a narrow strap when the hip bends by 90°.
 - Animations are not included. Retarget them to the exported A-pose.
 - Cloth is skinned, not simulated, and the live skin and strand lighting stays in the editor.
 - The files are made from Epic Games' content: see the [terms](export.md#terms).

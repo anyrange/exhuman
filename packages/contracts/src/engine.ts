@@ -1,7 +1,7 @@
 import * as Schema from 'effect/Schema'
 import * as Rpc from 'effect/rpc/Rpc'
 import * as RpcGroup from 'effect/rpc/RpcGroup'
-import {GameBoneNames, GameLods, TextureResolution} from './commands/output.ts'
+import {GameBoneNames, GameHair, GameLods, GameTextures, TextureResolution} from './commands/output.ts'
 import {GpuMode} from './daemon.ts'
 import {EngineBusy, EngineFailure, FeatureUnavailable, InvalidInput, SetupRequired} from './errors.ts'
 import {OutlineMatch} from './outline.ts'
@@ -107,6 +107,9 @@ export const GameExportRequest = Schema.Struct({
   bones: Schema.optionalKey(GameBoneNames),
   twistBones: Schema.optionalKey(Schema.Boolean),
   expressions: Schema.optionalKey(Schema.Boolean),
+  fullBody: Schema.optionalKey(Schema.Boolean),
+  hair: Schema.optionalKey(GameHair),
+  textures: Schema.optionalKey(GameTextures),
   lods: GameLods,
 })
 export type GameExportRequest = typeof GameExportRequest.Type

@@ -2616,7 +2616,7 @@
     "name": "export",
     "group": "output",
     "summary": "Export the character: glb (rigged), game (engine-ready GLB with LODs), obj, animation glb, measurements csv, material maps, assembly zip or project.",
-    "description": "Formats (same code as the editor's Export menu):\n  glb        rigged GLB in the current pose as bind pose, with clothing and baked hair (Y-up, metres)\n  game       GLB for Godot, Unreal, Unity or Three.js: A-pose, 52 humanoid bones, face blendshapes, fitted outfit;\n             --bones picks the bone names, --lod writes one file per level (hero_LOD0.glb, hero_LOD1.glb, ...).\n             The files are read back and checked: see `game.valid` and `game.problems`\n  obj        surface model\n  animation  animation GLB (requires a rig built in Pose → Rig; otherwise reports unavailable)\n  csv        all body measurements, face distances and the survey report\n  maps       material texture ZIP; faceMaps: face texture ZIP\n  assembly   ZIP with GLB, project, measurements, preview and Creator records\n  project    .exhuman editable project (same as session.save)\nThe upstream confirmation dialogs are bypassed; their licence notices are returned in `notices`.",
+    "description": "Formats (same code as the editor's Export menu):\n  glb        rigged GLB in the current pose as bind pose, with clothing and baked hair (Y-up, metres)\n  game       GLB for Godot, Unreal, Unity or Three.js: A-pose, 52 humanoid bones, face blendshapes, fitted outfit;\n             --bones picks the bone names, --lod writes one file per level (hero_LOD0.glb, hero_LOD1.glb, ...).\n             The soles stand at 0 and skin under clothes is left out (--full-body keeps it).\n             The files are read back and checked: see `game.valid` and `game.problems`\n  obj        surface model\n  animation  animation GLB (requires a rig built in Pose → Rig; otherwise reports unavailable)\n  csv        all body measurements, face distances and the survey report\n  maps       material texture ZIP; faceMaps: face texture ZIP\n  assembly   ZIP with GLB, project, measurements, preview and Creator records\n  project    .exhuman editable project (same as session.save)\nThe upstream confirmation dialogs are bypassed; their licence notices are returned in `notices`.",
     "scope": "session",
     "readOnly": true,
     "positional": [
@@ -2704,6 +2704,33 @@
         "kind": "boolean",
         "optional": true,
         "description": "game: face blendshapes (default true). false makes smaller files whose face can be simplified too"
+      },
+      {
+        "key": "fullBody",
+        "kind": "boolean",
+        "optional": true,
+        "description": "game: keep the skin that clothes hide (default false), for example to take clothes off in the game"
+      },
+      {
+        "key": "hair",
+        "kind": "enum",
+        "optional": true,
+        "description": "game: layered (default) draws a cut-out core and soft blended edges over it, mask only the core (cheapest), blend one blended mesh",
+        "values": [
+          "layered",
+          "mask",
+          "blend"
+        ]
+      },
+      {
+        "key": "textures",
+        "kind": "enum",
+        "optional": true,
+        "description": "game: jpeg (default) for textures without alpha, or png for lossless ones in a larger file",
+        "values": [
+          "jpeg",
+          "png"
+        ]
       }
     ]
   }
