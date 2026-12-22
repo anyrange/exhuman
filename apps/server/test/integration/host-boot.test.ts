@@ -862,3 +862,289 @@ test('Stage framing, Capture stills/sheets, Groom.settle, and teardown match acr
     'labelled contact sheet PNG must match across both boot paths',
   )
 })
+
+async function exerciseWardrobeMotionPath(flag: '0' | '1') {
+  const {env, dir} = await makeIsolatedEnv(flag)
+  const session = `m4-parity-${flag}-${process.pid}`
+  const opened = await ok(['session.open', session, '--preset', 'asian', '--replace'], env, dir)
+  assert.equal(opened.status, 'ready')
+
+  // 1) clothing.add + render
+  await ok(['-s', session, 'clothing.add', 'hoodie', '--color', '#3d5a80'], env, dir)
+  await ok(['-s', session, 'clothing.add', 'boots'], env, dir)
+  const addPngPath = join(dir, 'after-add.png')
+  await ok(['-s', session, 'render', '--width', '256', '--height', '320', '--out', addPngPath], env, dir)
+
+  // 2) clothing.dye + render
+  await ok(['-s', session, 'clothing.dye', 'boots', '#222222'], env, dir)
+  const dyePngPath = join(dir, 'after-dye.png')
+  await ok(['-s', session, 'render', '--width', '256', '--height', '320', '--out', dyePngPath], env, dir)
+
+  // 3) clothing.fit + render
+  await ok(['-s', session, 'clothing.fit', 'hoodie', 'ease=25'], env, dir)
+  const fitPngPath = join(dir, 'after-fit.png')
+  await ok(['-s', session, 'render', '--width', '256', '--height', '320', '--out', fitPngPath], env, dir)
+
+  // 4) clothing.remove + render
+  await ok(['-s', session, 'clothing.remove', 'boots'], env, dir)
+  const removePngPath = join(dir, 'after-remove.png')
+  await ok(['-s', session, 'render', '--width', '256', '--height', '320', '--out', removePngPath], env, dir)
+
+  // 5) animation.play (with fitted hoodie still worn to exercise cloth playback baking) + render
+  const played = await ok(['-s', session, 'animation.play', 'Idle', '--time', '1.5'], env, dir)
+  assert.equal(played.clip, 'Idle')
+  assert.equal(played.playing, false)
+  const animPlayPngPath = join(dir, 'after-anim-play.png')
+  await ok(['-s', session, 'render', '--width', '256', '--height', '320', '--out', animPlayPngPath], env, dir)
+
+  // 6) animation.stop + render
+  await ok(['-s', session, 'animation.stop'], env, dir)
+  const animStopPngPath = join(dir, 'after-anim-stop.png')
+  await ok(['-s', session, 'render', '--width', '256', '--height', '320', '--out', animStopPngPath], env, dir)
+
+  // 7) clothing.look + clothing.list + render
+  await ok(['-s', session, 'clothing.look', 'heather'], env, dir)
+  const listAfterLook = await ok(['-s', session, 'clothing.list'], env, dir)
+  const lookPngPath = join(dir, 'after-look.png')
+  await ok(['-s', session, 'render', '--width', '256', '--height', '320', '--out', lookPngPath], env, dir)
+
+  const state = await ok(['-s', session, 'state.get'], env, dir)
+  await ok(['-s', session, 'session.close', '--forget'], env, dir)
+
+  let daemonLog = ''
+  try {
+    daemonLog = await readFile(join(env.EXH_HOME!, 'daemon.log'), 'utf8')
+  } catch {
+    // Log file may not exist if daemon logged nothing.
+  }
+
+  return {
+    state: normalizeState(state.value as Record<string, unknown>),
+    listAfterLook: listAfterLook as {
+      shown: boolean
+      items: Array<{type: string; visible: boolean; fit: string | null}>
+    },
+    daemonLog,
+    addPng: await readFile(addPngPath),
+    dyePng: await readFile(dyePngPath),
+    fitPng: await readFile(fitPngPath),
+    removePng: await readFile(removePngPath),
+    lookPng: await readFile(lookPngPath),
+    animPlayPng: await readFile(animPlayPngPath),
+    animStopPng: await readFile(animStopPngPath),
+  }
+}
+
+test('Wardrobe, Motion, foot lift, and zero-503 cloth settling match across default and EXH_ENGINE_HOST=1', async t => {
+  if (skip) return t.skip(skip)
+
+  // 1) In-page M4 service probe + pose-with-foot-lift render parity across both boot paths.
+  const engine = new EngineHost(() => {})
+  const prevFlag = process.env.EXH_ENGINE_HOST
+  try {
+    const runFootLiftPath = async (flag: '0' | '1') => {
+      if (flag === '1') process.env.EXH_ENGINE_HOST = '1'
+      else delete process.env.EXH_ENGINE_HOST
+      const sess = new Session(
+        `m4-footlift-${flag}`,
+        {name: `m4-footlift-${flag}`, preset: 'asian', createdAt: new Date().toISOString()},
+        engine,
+        new EventEmitter(),
+        () => {},
+      )
+      await sess.openPage('asian')
+      try {
+        const result = await sess.evaluate<{
+          hasM4Services: boolean
+          hoodieFitStatus: string | null
+          bakeRejectedUnavailable: boolean
+          clothFetchUrls: string[]
+          liftedActive: boolean
+          liftedSide: string | null
+          liftedPng: string
+          restoredActive: boolean
+          restoredPng: string
+        }>(async () => {
+          const origFetch = window.fetch
+          const origMatchMedia = window.matchMedia
+          const clothFetchUrls: string[] = []
+          window.fetch = (input, init) => {
+            const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+            if (url.includes('/api/clothing/bake') || url.includes('/api/clothing/nedo')) {
+              clothFetchUrls.push(url)
+            }
+            return origFetch(input, init)
+          }
+          window.matchMedia = ((query: string) => ({
+            matches: query.includes('prefers-reduced-motion'),
+            media: query,
+            onchange: null,
+            addListener() {},
+            removeListener() {},
+            addEventListener() {},
+            removeEventListener() {},
+            dispatchEvent: () => false,
+          })) as typeof window.matchMedia
+
+          try {
+            const w = window as unknown as {
+              exh: {
+                s: {wardrobe?: {items: Array<{id: string; type: string}>}}
+                footLift: {
+                  active: boolean
+                  side: string | null
+                  toggle: (side: 'left' | 'right') => void
+                  cancel: (redraw?: boolean) => void
+                }
+                setPose: (id: string) => void
+              }
+              exhHost?: {
+                wardrobe?: {
+                  addGarment: (garment: string, opts?: Record<string, unknown>) => unknown
+                  restStatusSync: (id: string) => string | undefined
+                  bakeDrape: (id?: string) => unknown
+                }
+                motion?: {
+                  setEyeMode: (mode: string) => unknown
+                  eyeModeSync: () => string
+                }
+                runEffect: <T>(eff: unknown) => Promise<T>
+              }
+              exhuman: {
+                idle: () => Promise<void>
+                edit: (write: (s: Record<string, unknown>) => void) => Promise<void>
+                render: (opts: Record<string, unknown>) => Promise<{base64: string}>
+              }
+            }
+
+            const hasM4Services = Boolean(w.exhHost?.wardrobe && w.exhHost?.motion)
+
+            await w.exhuman.idle()
+            w.exh.setPose('contrapposto')
+            await w.exhuman.idle()
+
+            // Trigger foot lift under prefers-reduced-motion:reduce so both paths step deterministically to phase=1.
+            w.exh.footLift.toggle('left')
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+            const liftedActive = w.exh.footLift.active
+            const liftedSide = w.exh.footLift.side
+            const lifted = await w.exhuman.render({view: 'front', crop: 'feet', width: 256, height: 256})
+
+            w.exh.footLift.cancel(true)
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+            const restoredActive = w.exh.footLift.active
+            const restored = await w.exhuman.render({view: 'front', crop: 'feet', width: 256, height: 256})
+
+            // Verify direct M4 Effect services (Wardrobe zero-503 status/bake + Motion eye mode) after parity renders.
+            let hoodieFitStatus: string | null = null
+            let bakeRejectedUnavailable = false
+            if (w.exhHost?.wardrobe && w.exhHost?.motion) {
+              const added = await w.exhHost.runEffect<{id: string}>(
+                w.exhHost.wardrobe.addGarment('hoodie', {color: '#3d5a80'}),
+              )
+              hoodieFitStatus = w.exhHost.wardrobe.restStatusSync(added.id) ?? null
+              try {
+                await w.exhHost.runEffect(w.exhHost.wardrobe.bakeDrape(added.id))
+              } catch (error) {
+                bakeRejectedUnavailable =
+                  String(error).includes('settlingUnavailable') || String(error).includes('unavailable')
+              }
+              await w.exhHost.runEffect(w.exhHost.motion.setEyeMode('idle'))
+              if (w.exhHost.motion.eyeModeSync() !== 'idle') throw Error('Motion eye mode failed to switch to idle')
+              await w.exhHost.runEffect(w.exhHost.motion.setEyeMode('off'))
+            }
+
+            return {
+              hasM4Services,
+              hoodieFitStatus,
+              bakeRejectedUnavailable,
+              clothFetchUrls,
+              liftedActive,
+              liftedSide,
+              liftedPng: lifted.base64,
+              restoredActive,
+              restoredPng: restored.base64,
+            }
+          } finally {
+            window.fetch = origFetch
+            window.matchMedia = origMatchMedia
+          }
+        })
+        return result
+      } finally {
+        await sess.close()
+      }
+    }
+
+    const defaultFoot = await runFootLiftPath('0')
+    const hostFoot = await runFootLiftPath('1')
+    assert.equal(defaultFoot.hasM4Services, false)
+    assert.equal(hostFoot.hasM4Services, true)
+    assert.equal(hostFoot.hoodieFitStatus, 'Settling unavailable')
+    assert.equal(hostFoot.bakeRejectedUnavailable, true)
+    assert.deepEqual(hostFoot.clothFetchUrls, [], 'EXH_ENGINE_HOST=1 must not send HTTP 503 cloth settling requests')
+    assert.equal(hostFoot.liftedActive, true)
+    assert.equal(hostFoot.liftedSide, 'left')
+    assert.equal(defaultFoot.liftedActive, true)
+    assert.equal(defaultFoot.liftedSide, 'left')
+    assert.equal(
+      Buffer.compare(Buffer.from(hostFoot.liftedPng, 'base64'), Buffer.from(defaultFoot.liftedPng, 'base64')),
+      0,
+      'foot-lift pose render must match identically across both boot paths',
+    )
+    assert.notEqual(
+      hostFoot.liftedPng,
+      hostFoot.restoredPng,
+      'foot-lift render must visibly differ from the restored unlifted pose',
+    )
+    assert.equal(hostFoot.restoredActive, false)
+    assert.equal(
+      Buffer.compare(Buffer.from(hostFoot.restoredPng, 'base64'), Buffer.from(defaultFoot.restoredPng, 'base64')),
+      0,
+      'restored pose render after foot-lift cancel must match identically across both boot paths',
+    )
+  } finally {
+    if (prevFlag === undefined) delete process.env.EXH_ENGINE_HOST
+    else process.env.EXH_ENGINE_HOST = prevFlag
+    await engine.stop()
+  }
+
+  // 2) Full CLI Wardrobe & Motion parity comparing default editor.html vs EXH_ENGINE_HOST=1.
+  const baseline = await exerciseWardrobeMotionPath('0')
+  const flagged = await exerciseWardrobeMotionPath('1')
+
+  assert.deepEqual(flagged.state, baseline.state)
+  assert.equal(
+    flagged.listAfterLook.items.find(i => i.type === 'knitCrew')?.fit,
+    'Settling unavailable',
+    'EXH_ENGINE_HOST=1 must report Settling unavailable immediately for fitted garments',
+  )
+  assert.ok(
+    !flagged.daemonLog.includes('http 503 /api/clothing/'),
+    `EXH_ENGINE_HOST=1 daemon log must contain zero 503 cloth settling requests:\n${flagged.daemonLog}`,
+  )
+  assert.equal(Buffer.compare(flagged.addPng, baseline.addPng), 0, 'after-add PNG must match across both paths')
+  assert.equal(Buffer.compare(flagged.dyePng, baseline.dyePng), 0, 'after-dye PNG must match across both paths')
+  assert.equal(Buffer.compare(flagged.fitPng, baseline.fitPng), 0, 'after-fit PNG must match across both paths')
+  assert.equal(
+    Buffer.compare(flagged.removePng, baseline.removePng),
+    0,
+    'after-remove PNG must match across both paths',
+  )
+  assert.equal(Buffer.compare(flagged.lookPng, baseline.lookPng), 0, 'after-look PNG must match across both paths')
+  assert.equal(
+    Buffer.compare(flagged.animPlayPng, baseline.animPlayPng),
+    0,
+    'after-anim-play PNG must match across both paths',
+  )
+  assert.equal(
+    Buffer.compare(flagged.animStopPng, baseline.animStopPng),
+    0,
+    'after-anim-stop PNG must match across both paths',
+  )
+  assert.notEqual(
+    Buffer.compare(flagged.animPlayPng, flagged.animStopPng),
+    0,
+    'animation.play frame must differ from animation.stop restored pose',
+  )
+})
