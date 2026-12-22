@@ -1,4 +1,14 @@
-import {GROOM_RANGES, GROOM_ZONE_KEYS, InvalidInput, LASH_DEFAULTS, LASH_SHAPES} from '@exhuman/contracts'
+import {
+  BEARD_RANGES,
+  BEARD_ZONES,
+  beardKey,
+  beardReport,
+  GROOM_RANGES,
+  GROOM_ZONE_KEYS,
+  InvalidInput,
+  LASH_DEFAULTS,
+  LASH_SHAPES,
+} from '@exhuman/contracts'
 import {linearToHex} from '~/components/inspector/color'
 import type {Handlers, PresetName} from './document'
 
@@ -23,7 +33,9 @@ export interface FakeHair {
   hairStyle: string
   hairColor: string
   groom: FakeGroom | null
-  brows: {color: string; density: number; length: number; softness: number}
+  brows: {color: string; density: number; length: number; softness: number; lift: number}
+  beard: Record<string, unknown>
+  stubble: number
   lashShape: string
   creatorLashes: Record<string, number | Array<number>>
 }
@@ -102,7 +114,9 @@ export const initialHair = (preset: PresetName): FakeHair => {
     hairStyle: style?.id ?? 'none',
     hairColor: style?.color ?? '#3b2a20',
     groom: style === undefined ? null : groomFor(style),
-    brows: {color: '#3a2620', density: 68, length: 0, softness: 0},
+    brows: {color: '#3a2620', density: 68, length: 0, softness: 0, lift: 0},
+    beard: {},
+    stubble: 0,
     lashShape: 'default',
     creatorLashes: {},
   }
@@ -174,7 +188,15 @@ export const hairHandlers = {
             sides: zoneValues(look.groom.zones.sides),
             back: zoneValues(look.groom.zones.back),
           },
-    brows: {...look.brows, ranges: {density: PERCENT, length: PERCENT, softness: PERCENT}},
+    brows: {...look.brows, ranges: {density: PERCENT, length: PERCENT, softness: PERCENT, lift: PERCENT}},
+    stubble: {
+      amount: look.stubble,
+      color: 'hair',
+      scalp: 0,
+      zones: {mustache: 100, chin: 100, jaw: 100, cheeks: 70, neck: 45},
+      range: PERCENT,
+    },
+    beard: beardReport(look.beard),
     lashes: {
       shape: look.lashShape,
       shapes: LASH_SHAPES,
@@ -267,6 +289,36 @@ export const hairHandlers = {
   'brows.set': ({state: {look}}, input) => {
     Object.assign(look.brows, input)
     return {brows: look.brows}
+  },
+  'beard.set': ({state: {look}}, {style, color, values, ...numbers}) => {
+    if (style === undefined && look.beard.beard === undefined) {
+      throw reject('beard.set', 'style', 'There is no beard yet. Give a style.', 'No beard')
+    }
+    if (style !== undefined) {
+      for (const key of [...BEARD_ZONES, ...Object.keys(BEARD_RANGES)])
+        if (key !== 'gray') delete look.beard[beardKey(key)]
+      if (style === 'none') delete look.beard.beard
+      else look.beard.beard = style
+    }
+    if (color === 'hair') delete look.beard.beardColor
+    else if (color !== undefined) look.beard.beardColor = color
+    for (const [key, value] of Object.entries({...numbers, ...values})) look.beard[beardKey(key)] = value
+    return {beard: beardReport(look.beard)}
+  },
+  'stubble.set': ({state: {look}}, input) => {
+    look.stubble = input.amount ?? look.stubble
+    return {
+      stubble: {
+        amount: look.stubble,
+        color: 'hair',
+        scalp: 0,
+        mustache: null,
+        chin: null,
+        jaw: null,
+        cheeks: null,
+        neck: null,
+      },
+    }
   },
   'lashes.set': ({state: {look}}, input) => {
     if (input.shape !== undefined) {

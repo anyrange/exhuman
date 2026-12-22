@@ -69,9 +69,21 @@ test('Studio offers only Neutral and preserves distinct shapes and markers for s
   assert.equal(kinds.size,8)
 })
 
-test('gizmo symmetry, local bounds and 36 semantic controls',()=>{
+test('ear depth moves both ears together and leaves the middle of the face alone',()=>{
+  const neutral=solve({preset:'neutral'})
+  for(const earDepth of [-50,50]){
+    const m=solve({preset:'neutral',values:{earDepth}})
+    for(const v of [8143,8020,22111,4384])for(const id of [v,head.mirrorVertex(v)]){
+      const forward=mm(m,neutral,id)[2]
+      assert.ok(forward*Math.sign(earDepth)>3&&Math.abs(forward)<6)
+    }
+    for(const v of [825,17088,16958,5339,6135])assert.deepEqual(mm(m,neutral,v),[0,0,0])
+  }
+})
+
+test('gizmo symmetry, local bounds and 37 semantic controls',()=>{
   assert.equal(head.gizmos.length,21)
-  assert.equal(head.controls.length,36)
+  assert.equal(head.controls.length,37)
   for(const g of head.gizmos){
     assert.ok(g.limits.min.every(x=>x<=0)&&g.limits.max.every(x=>x>=0))
     assert.equal(head.gizmos.find(item=>item.id===g.mirror)?.mirror,g.id)

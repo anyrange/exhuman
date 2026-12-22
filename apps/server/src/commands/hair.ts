@@ -1,5 +1,12 @@
 // hair.params: hairstyle, color, groom parameters, brows, stubble and lashes, read from the state.
-import {GROOM_RANGES, GROOM_ZONE_IDS, GROOM_ZONE_KEYS, LASH_DEFAULTS, LASH_SHAPES} from '@exhuman/contracts'
+import {
+  beardReport,
+  GROOM_RANGES,
+  GROOM_ZONE_IDS,
+  GROOM_ZONE_KEYS,
+  LASH_DEFAULTS,
+  LASH_SHAPES,
+} from '@exhuman/contracts'
 import * as Effect from 'effect/Effect'
 import {section} from '../journal.ts'
 import type {SessionHandlers} from './handler.ts'
@@ -59,17 +66,22 @@ export const hairHandlers: SessionHandlers = {
           density: look.browDensity ?? null,
           length: look.browLength ?? null,
           softness: look.browSoftness ?? null,
-          ranges: {density: [0, 100], length: [0, 100], softness: [0, 100]},
+          lift: look.browLift ?? 0,
+          ranges: {density: [0, 100], length: [0, 100], softness: [0, 100], lift: [0, 100]},
         },
         stubble: {
           amount: look.stubble ?? 0,
           color: look.stubbleColor ?? 'hair',
           scalp: look.scalpShade ?? 0,
-          zones: Object.fromEntries(
-            Object.entries(STUBBLE_ZONES).map(([zone, d]) => [zone, look[stubbleKey(zone)] ?? d]),
-          ),
+          zones: {
+            ...Object.fromEntries(
+              Object.entries(STUBBLE_ZONES).map(([zone, d]) => [zone, look[stubbleKey(zone)] ?? d]),
+            ),
+            soul: look.stubbleSoul ?? look.stubbleChin ?? STUBBLE_ZONES.chin,
+          },
           range: [0, 100],
         },
+        beard: beardReport(look),
         lashes: {
           shape: section(state, 'head').lashes ?? 'default',
           shapes: LASH_SHAPES,

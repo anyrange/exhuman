@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createStubble,stubbleMasks,scalpMask} from '../../src/portrait/stubble.ts'
+import {chinLevel,createStubble,stubbleMasks,scalpMask} from '../../src/portrait/stubble.ts'
 
 // Synthetic head-template vertices (metres): the jaw in front of the ear lobe, the forehead and the crown.
 const anchor=Float32Array.of(0.05,1.525,0.06, 0,1.63,0.105, 0,1.73,-0.02)
@@ -41,4 +41,13 @@ test('the key changes with every input and is empty when both are off',()=>{
   const keys=[{stubble:40},{stubble:41},{stubble:40,stubbleChin:20},{stubble:40,stubbleColor:'#202020'},{scalpShade:30},{scalpShade:30,hairColor:{r:.1,g:.1,b:.1}}]
     .map(o=>s.key({skin,hairColor,...o}))
   assert.equal(new Set(keys).size,keys.length)
+})
+
+test('the soul patch follows the chin until it gets its own level',()=>{
+  assert.equal(chinLevel(.8,undefined,1),.8)
+  assert.equal(chinLevel(.8,0,1),0)
+  assert.equal(chinLevel(0,.6,1),.6)
+  assert.equal(chinLevel(.8,.2,0),.8)
+  // Away from the lip the level changes nothing.
+  assert.deepEqual(tinted({stubble:60,stubbleSoul:0}),tinted({stubble:60}))
 })

@@ -1,5 +1,6 @@
 import {setGaze} from '../app/gaze.ts'
 import {anatomy} from '../head/anatomy.ts'
+import {smoothRegions} from '../head/smoothing.ts'
 import {expressionPresets} from '../head/catalog.ts'
 import {checkedPair, eyePresets} from '../portrait/creator-eyes.ts'
 import {hasEyeMaps, prepareEyeMaps} from '../portrait/eye-atlas.ts'
@@ -12,6 +13,12 @@ import {character, checkRange, findControl, matchControl, namedKeys, unknownCont
 import type {CommandHandlers} from './handler.ts'
 
 type AnatomySides = Partial<Record<'left' | 'right', Record<string, number>>>
+
+const smoothingOf = (layer: Record<string, unknown> | undefined) => ({
+  cheeks: Number(layer?.cheeks ?? 0),
+  chin: Number(layer?.chin ?? 0),
+  forehead: Number(layer?.forehead ?? 0),
+})
 
 export const faceHandlers = {
   'face.params': async (h, input) => {
@@ -32,6 +39,7 @@ export const faceHandlers = {
           max: c.max,
           value: s.values?.[c.id] ?? 0,
         }))
+      out.smoothing = smoothingOf(s.smoothing as Record<string, unknown> | undefined)
     }
     if (input.section === 'all' || input.section === 'anatomy') {
       out.anatomy = Object.fromEntries(
@@ -138,6 +146,23 @@ export const faceHandlers = {
       {panel: true},
     )
     return {expression: ctx.s.head.expression}
+  },
+
+  'face.smooth': async (h, input) => {
+    const {ctx} = h
+    character(h)
+    for (const k of Object.keys(input.values))
+      if (!smoothRegions.includes(k)) throw Error('Unknown area "' + k + '". Valid: ' + smoothRegions.join(', '))
+    if (input.amount == null && !Object.keys(input.values).length)
+      throw Error('Give --amount or an area, e.g. face.smooth --amount 40 or face.smooth forehead=70.')
+    await h.edit(s => {
+      const all = input.amount == null ? {} : Object.fromEntries(smoothRegions.map(k => [k, input.amount]))
+      const layer: Record<string, unknown> = {...s.head.smoothing, ...all, ...input.values}
+      for (const k of smoothRegions) if (!layer[k]) delete layer[k]
+      if (Object.keys(layer).length) s.head.smoothing = layer
+      else delete s.head.smoothing
+    })
+    return {smoothing: smoothingOf(ctx.s.head.smoothing as Record<string, unknown> | undefined)}
   },
 
   'look.params': async (h, input) => {

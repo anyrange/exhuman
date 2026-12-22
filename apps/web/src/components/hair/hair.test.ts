@@ -112,6 +112,24 @@ describe('hair mapping', () => {
     }).pipe(Effect.provide(layer())),
   )
 
+  it.effect('names a beard by its style, then by the value that changed', () =>
+    Effect.gen(function* () {
+      const shaved = yield* readHair
+      assert.strictEqual(shaved.beard?.style, 'none')
+      yield* invoke('beard.set', {style: 'full'}, web)
+      const full = yield* readHair
+      assert.deepStrictEqual(changeLabels(changedKeys(hairValues(shaved), hairValues(full))), ['beard style'])
+      yield* invoke('beard.set', {gray: 30, values: {cheeks: 40}}, web)
+      yield* invoke('stubble.set', {amount: 25}, web)
+      const grayed = yield* readHair
+      assert.deepStrictEqual(changeLabels(changedKeys(hairValues(full), hairValues(grayed))), [
+        'beard gray',
+        'beard cheeks',
+        'stubble',
+      ])
+    }).pipe(Effect.provide(layer())),
+  )
+
   it.effect('names brow and lash edits', () =>
     Effect.gen(function* () {
       const before = yield* readHair

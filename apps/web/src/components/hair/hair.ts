@@ -116,6 +116,8 @@ export const styleName = (params: HairParams) =>
 
 export const LASH_DYE = 'lashes.dye'
 
+const BEARD_NUMBERS = ['length', 'mustacheLength', 'density', 'curl', 'gray'] as const
+
 export const hairValues = (params: HairParams): Values => ({
   style: params.style.id,
   color: params.color,
@@ -131,6 +133,14 @@ export const hairValues = (params: HairParams): Values => ({
   'brows.density': params.brows.density,
   'brows.length': params.brows.length,
   'brows.softness': params.brows.softness,
+  'brows.lift': params.brows.lift ?? 0,
+  'beard.style': params.beard?.style ?? 'none',
+  'beard.color': params.beard?.color ?? null,
+  ...Object.fromEntries(BEARD_NUMBERS.map(key => [`beard.${key}`, params.beard?.[key] ?? null] as const)),
+  ...Object.fromEntries(
+    Object.entries(params.beard?.zones ?? {}).map(([zone, value]) => [`beard.${zone}`, value] as const),
+  ),
+  'stubble.amount': params.stubble?.amount ?? 0,
   'lashes.shape': params.lashes.shape,
   [LASH_DYE]: params.lashes.dye,
   ...Object.fromEntries(Object.entries(params.lashes.values).map(([key, value]) => [`lashes.${key}`, value] as const)),
@@ -141,10 +151,16 @@ const PLAIN: Readonly<Record<string, string>> = {
   color: 'hair color',
   rootColor: 'root color',
   renderMode: 'strand rendering',
+  'stubble.amount': 'stubble',
 }
 
 export const changeLabels = (keys: ReadonlyArray<string>): ReadonlyArray<string> => {
-  const told = keys.includes('style') ? keys.filter(key => !key.startsWith('groom.')) : keys
+  // A new style brings its own values; only the style is news.
+  const told = keys.filter(
+    key =>
+      !(keys.includes('style') && key.startsWith('groom.')) &&
+      !(keys.includes('beard.style') && key.startsWith('beard.') && key !== 'beard.style'),
+  )
   return told.map(key => {
     const plain = PLAIN[key]
     if (plain !== undefined) return plain
@@ -153,7 +169,7 @@ export const changeLabels = (keys: ReadonlyArray<string>): ReadonlyArray<string>
       const label = groomSpec(name).label.toLowerCase()
       return part === 'all' ? label : `${part} ${label}`
     }
-    return `${area === 'brows' ? 'brow' : 'lash'} ${humanize(part).toLowerCase()}`
+    return `${area === 'brows' ? 'brow' : area === 'beard' ? 'beard' : 'lash'} ${humanize(part).toLowerCase()}`
   })
 }
 

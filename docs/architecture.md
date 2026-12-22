@@ -48,7 +48,7 @@ web UI ───── WebSocket /v1/rpc ─────────┘         
 | --- | --- | --- |
 | Body | Presets, measurements with pins, fitted targets, regional detail, measurement report | Athletic muscle definition (library content) |
 | Face | Shape sliders, anatomy rows, expressions, gaze, eyes, skin tone and finish, makeup layers | |
-| Hair | Epic grooms and procedural cuts, colour and roots, groom settings, brows, lashes | Photo hair generation, strand brushes |
+| Hair | Epic grooms and procedural cuts, colour and roots, groom settings, beards, brows, lashes | Photo hair generation, strand brushes |
 | Clothing | Looks, garments and accessories, dye, fabrics, fit values | Cloth settling and baking |
 | Pose | Pose presets, joints, hand and foot poses, the installed clip (Idle) | Dance and Sitting clips |
 | Scene | Light moods and controls, backdrop, named views, crops and explicit cameras | |

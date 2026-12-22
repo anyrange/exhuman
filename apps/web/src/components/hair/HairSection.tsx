@@ -7,6 +7,7 @@ import {useTouched} from '~/components/inspector/touched'
 import {outsideBySectionAtom} from '~/state/events'
 import {BrowsPanel} from './BrowsPanel'
 import {ColorPanel} from './ColorPanel'
+import {FacialHairPanel} from './FacialHairPanel'
 import {GroomPanel} from './GroomPanel'
 import {changeLabels, hairValues, styleName, ZONES, type HairParams, type Zone} from './hair'
 import {LashesPanel} from './LashesPanel'
@@ -36,6 +37,7 @@ function HairContent({params, session}: {readonly params: HairParams; readonly s
       {params.color !== null ? <ColorPanel {...shared} color={params.color} /> : null}
       {params.groom.length > 0 ? <GroomPanel {...shared} zone={zone} onZone={setZone} /> : null}
       <BrowsPanel {...shared} />
+      <FacialHairPanel {...shared} />
       <LashesPanel {...shared} />
     </SectionControls>
   )
