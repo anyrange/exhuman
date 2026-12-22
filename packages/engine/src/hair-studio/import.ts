@@ -71,10 +71,12 @@ export async function readWig(
       }
       indices[f++] = v + id
     }
-    for (let j = 0; j < a.count; j++)
-      p.fromBufferAttribute(a, j)
-        .applyMatrix4(o.matrixWorld)
-        .toArray(positions, 3 * v++)
+    // A rigged wig is drawn where its joints put it. That pose can differ
+    // from the node transform in rotation and scale.
+    for (let j = 0; j < a.count; j++) {
+      ;(o as T.Mesh).getVertexPosition(j, p).applyMatrix4(o.matrixWorld)
+      p.toArray(positions, 3 * v++)
+    }
     ;(o as T.Mesh).geometry.dispose()
     for (const mat of [(o as T.Mesh).material].flat()) {
       for (const map of Object.values(mat)) if ((map as T.Texture | null)?.isTexture) (map as T.Texture).dispose()
