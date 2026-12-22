@@ -16,6 +16,8 @@ import {
   type EngineExportFormat,
   type EngineHello,
   type ExportedFile,
+  type ExportedGameLevel,
+  type GameExportRequest,
   type Preset,
   type ProjectFile,
   type RenderRequest,
@@ -36,6 +38,7 @@ import * as Schema from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Socket from 'effect/socket/Socket'
 import * as SocketServer from 'effect/socket/SocketServer'
+import type * as Stream from 'effect/Stream'
 
 export interface EngineRpcBackend {
   readonly hello: () => Effect.Effect<EngineHello, EngineError>
@@ -50,6 +53,7 @@ export interface EngineRpcBackend {
     format: EngineExportFormat,
     resolution?: typeof TextureResolution.Type,
   ) => Effect.Effect<ExportedFile, EngineError>
+  readonly exportGame: (request: GameExportRequest) => Stream.Stream<ExportedGameLevel, EngineError>
   readonly saveProject: () => Effect.Effect<ProjectFile, EngineError>
   readonly openProject: (bytes: Uint8Array) => Effect.Effect<void, EngineError>
 }
@@ -197,6 +201,7 @@ export const makeHandlersLayer = (backend: EngineRpcBackend) =>
     'Render.Still': request => backend.renderStill(request),
     'Render.Sheet': request => backend.renderSheet(request),
     'Export.File': ({format, resolution}) => backend.exportFile(format, resolution),
+    'Export.Game': request => backend.exportGame(request),
     'Project.Save': () => backend.saveProject(),
     'Project.Open': ({bytes}) => backend.openProject(bytes),
   })

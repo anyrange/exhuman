@@ -2,14 +2,14 @@ import type {EpicFrame} from '../types/frame.ts'
 import type {EditorState, RigSettings} from '../types/state.ts'
 import type {DocumentSlice, MotionSlice, RuntimeSlice, StageSlice} from '../types/context.ts'
 import type {HeadedEngine, MotionClip, RigFrame, RigUi} from '../types/rig.ts'
-import type {GlbOptions} from '../types/studio.ts'
+import type {GameGlbOptions, GameLevel, GlbOptions} from '../types/studio.ts'
 import {writeDNA} from '../epic/package-writer.ts'
 import {loadRoutine} from '../motion/routines.ts'
 import {getAsset, saveAsset, normalizeProject} from '../app/storage.ts'
 import {checkRig, neutralState, detachRig, modes, rigSignature} from './schema.ts'
-import {fittedShapes, decodeShapes} from './morphs.ts'
+import {fittedShapes, decodeShapes, transientShapes} from './morphs.ts'
 import {loadClip} from '../motion/clip.ts'
-import {glb, posedRig} from '../studio/rig-export.ts'
+import {gameGlbs, glb, posedRig} from '../studio/rig-export.ts'
 import {joinRig} from './combined.ts'
 import {withBakedHair} from '../hair-studio/bake.ts'
 
@@ -74,6 +74,35 @@ export async function removeRig(ctx: Pick<DocumentSlice, 'snapshot' | 'replace' 
   const doc = detachRig(ctx.snapshot())
   await ctx.replace(doc, {fit: false, keep: true, id: ctx.saveId})
   ctx.notify('Rig removed. Shape editing is available again.')
+}
+// Fit the face directly for a game export without creating DNA files,
+// locking the editor or replacing the user's existing animation rig.
+export async function exportGame(
+  ctx: RigUi &
+    Pick<DocumentSlice, 's' | 'snapshot' | 'resolution'> &
+    Pick<RuntimeSlice, 'runtime' | 'fitIdentity'> &
+    Pick<StageSlice, 'stage' | 'draw'>,
+  name: string,
+  {expressions = true, ...options}: GameGlbOptions & {expressions?: boolean},
+): Promise<GameLevel[]> {
+  if (ctx.s.engine !== 'epic') throw Error('Choose an editable character for game export.')
+  const state = neutralState(ctx.snapshot()),
+    step = progress(ctx)
+  try {
+    const m = ctx.fitIdentity(false, state)
+    const shapes = expressions
+      ? await transientShapes((ctx.runtime.root as HeadedEngine).head, state.head, (i, n) =>
+          step('Fitting expressions · ' + i + ' / ' + n),
+        )
+      : null
+    ctx.stage.update(m, {...state.look, shade: 'studio'}, false)
+    return await withBakedHair(ctx, () =>
+      gameGlbs(ctx.stage, name, ctx.resolution || 2048, {state, shapes, progress: step}, options),
+    )
+  } finally {
+    ctx.draw()
+    ctx.repaint()
+  }
 }
 export async function exportAnimation(
   ctx: RigUi &

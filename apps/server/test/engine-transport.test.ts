@@ -16,6 +16,7 @@ import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as ManagedRuntime from 'effect/ManagedRuntime'
+import * as Stream from 'effect/Stream'
 import type * as Socket from 'effect/socket/Socket'
 import {afterAll, beforeAll, describe, expect, it} from 'vite-plus/test'
 import {startEngineTransport, type EngineRpcBackend} from '../../../packages/engine/src/host/transport.ts'
@@ -135,6 +136,10 @@ function makeFakeBackend(overrides: Partial<EngineRpcBackend> = {}): EngineRpcBa
         bytes: binaryPayload,
         notices: ['synthetic notice'],
       }),
+    exportGame: ({lods}) =>
+      Stream.fromIterable(
+        lods.map(target => ({name: 'hero-game', triangles: 12, notices: [], target, error: 0, bytes: binaryPayload})),
+      ),
     saveProject: () => Effect.succeed({name: 'synthetic-character.exhuman', bytes: binaryPayload}),
     openProject: bytes =>
       Effect.sync(() => {

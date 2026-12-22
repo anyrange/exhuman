@@ -8,7 +8,17 @@ export const EPIC_NOTICE = [
   'Unreal® Engine, Copyright 1998 - 2026, Epic Games, Inc. All rights reserved.',
 ].join(' ')
 
-export const EXPORT_FORMATS = ['glb', 'obj', 'animation', 'csv', 'maps', 'faceMaps', 'assembly', 'project'] as const
+export const EXPORT_FORMATS = [
+  'glb',
+  'game',
+  'obj',
+  'animation',
+  'csv',
+  'maps',
+  'faceMaps',
+  'assembly',
+  'project',
+] as const
 export const ExportFormat = Schema.Literals(EXPORT_FORMATS)
 export type ExportFormat = typeof ExportFormat.Type
 
@@ -115,6 +125,33 @@ export const renderSheet = defineCommand({
   ],
 })
 
+/** Bone names of a game export: Mixamo (`mixamorigHips` or `mixamorig:Hips`), Godot Humanoid or UE5 Mannequin. */
+export const GAME_BONE_NAMES = ['mixamo', 'mixamo-colon', 'godot', 'ue5'] as const
+export const GameBoneNames = Schema.Literals(GAME_BONE_NAMES)
+export type GameBoneNames = typeof GameBoneNames.Type
+
+/** Each level is a share of the triangles (up to 1) or a triangle budget (whole numbers above 1). */
+export const GameLods = Schema.Array(Schema.Finite.check(Schema.isGreaterThan(0)))
+  .check(Schema.isBetweenLength(1, 6))
+  .check(
+    Schema.makeFilter((lods: ReadonlyArray<number>) => lods.every(lod => lod <= 1 || Number.isInteger(lod)), {
+      message: 'Use shares up to 1 (0.5 is half of the triangles) or whole triangle budgets (15000)',
+      toJsonSchema: () => ({}),
+    }),
+    Schema.makeFilter(
+      (lods: ReadonlyArray<number>) => {
+        // A first level of 1 is the full mesh, whichever way the others are given.
+        const rest = lods[0] === 1 ? lods.slice(1) : lods
+        return rest.every((lod, i) => (i === 0 ? lod !== 1 : lod < rest[i - 1]!) && lod <= 1 === rest[0]! <= 1)
+      },
+      {
+        message:
+          'List the levels from most to least detailed, all as shares or all as triangle budgets (a first level of 1 is full detail in both)',
+        toJsonSchema: () => ({}),
+      },
+    ),
+  )
+
 const Count = Schema.Int
 
 export const GlbSummary = Schema.Struct({
@@ -136,6 +173,54 @@ export const GlbSummary = Schema.Struct({
 }).annotate({description: 'Structure of GLB exports: meshes, skins, joint counts, materials, animations'})
 export type GlbSummary = typeof GlbSummary.Type
 
+export const GameLevelSummary = Schema.Struct({
+  level: Count,
+  path: Schema.String,
+  bytes: Count,
+  target: Schema.Finite.annotate({description: 'The `lod` value this level was made for'}),
+  deviation: Schema.Finite.annotate({
+    description:
+      'How far, in metres, the surface may be from the full mesh (hair: four times that). Under 0.002 is hard to see',
+  }),
+  triangles: Count,
+  vertices: Count,
+  bones: Count,
+  meshes: Count,
+  materials: Count,
+  textures: Count,
+  textureBytes: Count,
+})
+export type GameLevelSummary = typeof GameLevelSummary.Type
+
+export const GameProblem = Schema.Struct({
+  level: Count,
+  severity: Schema.Literals(['error', 'warning']),
+  code: Schema.String,
+  message: Schema.String,
+})
+export type GameProblem = typeof GameProblem.Type
+
+export const GameSummary = Schema.Struct({
+  bones: GameBoneNames,
+  units: Schema.Literal('metres'),
+  up: Schema.Literal('+Y'),
+  forward: Schema.Literal('+Z'),
+  height: Schema.Finite.annotate({description: 'Height of the mesh in metres, hair and shoes included'}),
+  expressions: Schema.Array(Schema.String).annotate({description: 'Blendshapes of the face (ARKit names)'}),
+  materials: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      alpha: Schema.String.annotate({description: 'OPAQUE, MASK or BLEND'}),
+      textures: Schema.Record(Schema.String, Schema.String).annotate({description: 'Slot to pixel size'}),
+    }),
+  ).annotate({description: 'Materials of the first level; every level uses the same ones'}),
+  extensions: Schema.Array(Schema.String).annotate({description: 'glTF extensions an importer may ignore'}),
+  lods: Schema.Array(GameLevelSummary),
+  valid: Schema.Boolean.annotate({description: 'The written files have no problem of severity error'}),
+  problems: Schema.Array(GameProblem),
+}).annotate({description: 'What a game export wrote, read back from the files and checked'})
+export type GameSummary = typeof GameSummary.Type
+
 export const exportCommand = defineCommand({
   name: 'export',
   group: 'output',
@@ -144,10 +229,13 @@ export const exportCommand = defineCommand({
   readOnly: true,
   mcp: true,
   summary:
-    'Export the character: glb (rigged), obj, animation glb, measurements csv, material maps, assembly zip or project.',
+    'Export the character: glb (rigged), game (engine-ready GLB with LODs), obj, animation glb, measurements csv, material maps, assembly zip or project.',
   description: [
     "Formats (same code as the editor's Export menu):",
     '  glb        rigged GLB in the current pose as bind pose, with clothing and baked hair (Y-up, metres)',
+    '  game       GLB for Godot, Unreal, Unity or Three.js: A-pose, 52 humanoid bones, face blendshapes, fitted outfit;',
+    '             --bones picks the bone names, --lod writes one file per level (hero_LOD0.glb, hero_LOD1.glb, ...).',
+    '             The files are read back and checked: see `game.valid` and `game.problems`',
     '  obj        surface model',
     '  animation  animation GLB (requires a rig built in Pose → Rig; otherwise reports unavailable)',
     '  csv        all body measurements, face distances and the survey report',
@@ -165,7 +253,30 @@ export const exportCommand = defineCommand({
     ),
     resolution: Schema.optionalKey(
       TextureResolution.annotate({
-        description: 'Texture size for glb/maps/assembly (default: editor setting, 2048)',
+        description: 'Texture size for glb/game/maps/assembly (default: editor setting, 2048)',
+      }),
+    ),
+    bones: Schema.optionalKey(
+      GameBoneNames.annotate({
+        description:
+          'game: bone names. mixamo (default) writes mixamorigHips, mixamo-colon mixamorig:Hips, godot Hips, ue5 pelvis',
+      }),
+    ),
+    twistBones: Schema.optionalKey(
+      Schema.Boolean.annotate({
+        description: 'game: keep a twist bone in each upper and lower limb (60 bones), for smoother wrists and hips',
+      }),
+    ),
+    lod: Schema.optionalKey(
+      GameLods.annotate({
+        description:
+          'game: detail levels, one file each, most detailed first. Shares of the triangles (1,0.5,0.25) or triangle budgets (60000,20000)',
+      }),
+    ),
+    expressions: Schema.optionalKey(
+      Schema.Boolean.annotate({
+        description:
+          'game: face blendshapes (default true). false makes smaller files whose face can be simplified too',
       }),
     ),
   }),
@@ -175,10 +286,19 @@ export const exportCommand = defineCommand({
     bytes: Schema.Int,
     notices: Schema.Array(Schema.String),
     glb: Schema.optionalKey(GlbSummary),
+    game: Schema.optionalKey(GameSummary),
   }),
   positional: ['format'],
   notices: [EPIC_NOTICE],
-  examples: [{cli: '--session hero export glb --out hero.glb'}, {cli: '--session hero export csv'}],
+  examples: [
+    {cli: '--session hero export glb --out hero.glb'},
+    {
+      cli: '--session hero export game --bones godot --lod 1,0.5,0.25 --resolution 1024 --out hero.glb',
+      input: {format: 'game', bones: 'godot', lod: [1, 0.5, 0.25], resolution: 1024, out: 'hero.glb'},
+      note: 'Writes hero_LOD0.glb, hero_LOD1.glb and hero_LOD2.glb',
+    },
+    {cli: '--session hero export csv'},
+  ],
 })
 
 export const outputCommands = [render, renderSheet, exportCommand] as const

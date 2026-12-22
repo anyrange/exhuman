@@ -10,7 +10,7 @@ import * as Groom from '../../src/host/Groom.ts'
 import * as Motion from '../../src/host/Motion.ts'
 import * as Stage from '../../src/host/Stage.ts'
 
-function makeHarness({build, mounted = true, bundle} = {}) {
+function makeHarness({build, buildGame, mounted = true, bundle} = {}) {
   const events = []
   const state = {name: 'Hero Alpha', engine: 'epic', look: {}}
   const identity = {runtime: {root: {}}, library: null, body: {}, activeFile: null}
@@ -44,6 +44,10 @@ function makeHarness({build, mounted = true, bundle} = {}) {
     build: async (host, format) => {
       events.push(['build', format, host.resolution])
       return build(host, format)
+    },
+    buildGame: async (host, options) => {
+      events.push(['buildGame', options, host.resolution])
+      return buildGame(host, options)
     },
     bundle: bundle ?? (async s => new TextEncoder().encode(JSON.stringify(s))),
   }
@@ -149,4 +153,30 @@ test('Exporter packs the project with the current view', async () => {
   )
   assert.equal(file.name, 'Hero Alpha')
   assert.deepEqual(JSON.parse(new TextDecoder().decode(file.bytes)).viewpoint, {crop: 'full'})
+})
+
+test('Exporter gives every level of a game export and passes the options on', async () => {
+  const {events, layer} = makeHarness({
+    buildGame: host => {
+      host.notify('Included Cape.')
+      const level = (target, byte) => ({target, error: 1 - target, data: new Uint8Array([byte])})
+      return {name: 'hero-game', triangles: 100, levels: [level(1, 7), level(0.5, 8)]}
+    },
+  })
+  const game = await run(
+    layer,
+    Effect.gen(function* () {
+      const exporter = yield* Exporter.Exporter
+      return yield* exporter.game({resolution: 1024, lods: [1, 0.5], bones: 'godot'})
+    }),
+  )
+  assert.deepEqual(events, ['idle', 'surface', 'settle', ['buildGame', {lods: [1, 0.5], bones: 'godot'}, 1024]])
+  assert.deepEqual(game.notices, ['Included Cape.'])
+  assert.deepEqual(
+    game.levels.map(({target, error, bytes}) => [target, error, ...bytes]),
+    [
+      [1, 0, 7],
+      [0.5, 0.5, 8],
+    ],
+  )
 })

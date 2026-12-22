@@ -28,6 +28,7 @@ import {
   EventsSubscribeRpc,
   ExhRpcs,
   ExportFileRpc,
+  ExportGameRpc,
   FeatureUnavailable,
   FilesReadRpc,
   InvalidInput,
@@ -162,6 +163,7 @@ const events = streaming(EventsSubscribeRpc, Rpc.exitSchema(EventsSubscribeRpc))
 const still = unary(RenderStillRpc, Rpc.exitSchema(RenderStillRpc))
 const sheet = unary(RenderSheetRpc, Rpc.exitSchema(RenderSheetRpc))
 const exportFile = unary(ExportFileRpc, Rpc.exitSchema(ExportFileRpc))
+const exportGame = streaming(ExportGameRpc, Rpc.exitSchema(ExportGameRpc))
 const projectSave = unary(ProjectSaveRpc, Rpc.exitSchema(ProjectSaveRpc))
 const projectOpen = unary(ProjectOpenRpc, Rpc.exitSchema(ProjectOpenRpc))
 const engineHello = unary(EngineHelloRpc, Rpc.exitSchema(EngineHelloRpc))
@@ -266,6 +268,20 @@ describe('RPC payloads with binary data', () => {
           {type: 'chunk', offset: 1024, bytes: bytes(512, 3)},
         ])
         checkFailure(wire, files, new NotFound({resource: 'foreignFile', id: '/etc/hosts'}))
+      }
+    }),
+  )
+
+  it.effect('Export.Game streams one message per level', () =>
+    Effect.gen(function* () {
+      for (const wire of yield* serializations) {
+        checkPayload(wire, exportGame, {bones: 'godot', expressions: true, lods: [1, 0.5], resolution: 1024})
+        const level = {name: 'hero-game', triangles: 1200, notices: ['synthetic notice']}
+        checkChunks(wire, exportGame, [
+          {...level, target: 1, error: 0, bytes: bytes(4096)},
+          {...level, target: 0.5, error: 0.0004, bytes: bytes(2048, 5)},
+        ])
+        checkFailure(wire, exportGame, new EngineFailure({reason: 'Missing joint', stage: 'export'}))
       }
     }),
   )

@@ -5,6 +5,7 @@ import {portableNailFilm} from '../extremities/finger-nail-film.ts'
 import * as T from 'three'
 import {applySkin4} from '../math/mesh.ts'
 import {exportGeometry, bakeOutfit} from './bake.ts'
+import {readyGarmentMaps} from '../clothing/shader.ts'
 import {withTearPixels} from '../clothing/tear-render.ts'
 import {epicExportNotice, lipDetailNotice} from '../app/export-notice.ts'
 import {
@@ -16,13 +17,14 @@ import {
   compactGarment,
   refineExportSurface,
 } from '../clothing/export.ts'
+import {templates} from '../clothing/definitions.ts'
 import type {EngineRoot, EpicEngine} from '../types/engine.ts'
 import type {EpicFrame} from '../types/frame.ts'
 import type {SparseSkin} from '../types/geometry.ts'
 import type {GarmentItem} from '../types/state.ts'
 import type {Stage} from '../types/stage.ts'
 import type {ExpressionShape, GarmentOwner, HeadedEngine, RigAssembly, RigFrame} from '../types/rig.ts'
-import type {ExportObject, GlbOptions, GlbRig, PosedFrame} from '../types/studio.ts'
+import type {ExportObject, GameGlbOptions, GameLevel, GlbOptions, GlbRig, PosedFrame} from '../types/studio.ts'
 
 // Transform each world-space bind into a local transform without assuming
 // storage order. The exported pose is the bind pose, preserving sculpt and
@@ -77,6 +79,7 @@ function prepare(
   assembly?: RigAssembly,
   shapes?: ExpressionShape[] | null,
   items: GarmentItem[] = [],
+  game = false,
 ) {
   const figure = stage.figure,
     b = figure.body,
@@ -118,7 +121,7 @@ function prepare(
   const head = bones[b.jointNames.indexOf('head')]
   const geometries = [g],
     baked: {dispose(): void}[] = [],
-    fabrics = garmentMaterials()
+    fabrics = garmentMaterials({weave: game})
   let bindSnapshot: ((geometry: T.BufferGeometry) => void) | undefined, cuticle: T.Material | undefined
   function addGarment(
     geometry: T.BufferGeometry,
@@ -137,9 +140,11 @@ function prepare(
   function accessory(obj: ExportObject): void {
     if (!obj.isMesh || obj === figure.mesh || obj.userData.eyePreview) return
     const garment = garmentOwner(obj, origin)
-    // Neutral garments are rebuilt separately on the fitted identity.
+    // Neutral garments are rebuilt separately on the fitted identity. A game export
+    // keeps the outfit, which `stage.update` has fitted to the exported A-pose.
     const joint = obj.userData.jewelryJoint
-    if (garment && assembly && !joint) return
+    const worn = garment && (obj.knitItem ?? items.find(item => item.id === garment.id))
+    if (garment && assembly && !joint && (!game || (worn && isFittedStocking(worn)))) return
     const geometry = obj.geometry.clone()
     geometry.applyMatrix4(new T.Matrix4().multiplyMatrices(local, obj.matrixWorld))
     geometries.push(geometry)
@@ -157,14 +162,14 @@ function prepare(
       if (rigged) {
         bindSnapshot ??= garmentBinder(g)
         bindSnapshot(geometry)
-        const item = obj.knitItem ?? items.find(item => item.id === garment.id)
-        if (item && isFittedStocking(item)) {
+        if (worn && isFittedStocking(worn)) {
           if (!obj.knitShell)
             throw Error('Missing committed surface for “' + name + '”. Reopen this garment before exporting.')
-          mat = fabrics.knit(mat, geometry, {resolution, name, shell: obj.knitShell, item})
+          mat = fabrics.knit(mat, geometry, {resolution, name, shell: obj.knitShell, item: worn})
         } else {
           garmentCoverage(geometry, mat)
           mat = fabrics.portable(mat, geometry)
+          if (game && [mat].flat().some(m => (m as T.MeshStandardMaterial).normalMap)) portableTangents(geometry)
         }
       }
       addGarment(geometry, mat, garment, name)
@@ -228,12 +233,36 @@ function prepare(
       })
     }
     out.updateMatrixWorld(true)
-    const garments = garmentReport(items, owners, assembly?.multi ? 'multi' : assembly ? 'neutral' : 'posed')
+    const garments = garmentReport(
+      items,
+      owners,
+      assembly?.multi ? 'multi' : game ? 'game' : assembly ? 'neutral' : 'posed',
+    )
     return {out, garments, dispose}
   } catch (error) {
     dispose()
     throw error
   }
+}
+async function encode(
+  out: T.Object3D,
+  state: GlbOptions['state'],
+  animations: T.AnimationClip[] = [],
+  game = false,
+): Promise<Uint8Array> {
+  const {GLTFExporter} = await import('three/addons/exporters/GLTFExporter.js')
+  const credits = state?.engine === 'epic' ? [...epicExportNotice, ...lipDetailNotice] : lipDetailNotice
+  const exporter = new GLTFExporter()
+  exporter.register(writer => ({
+    beforeParse() {
+      // @ts-expect-error GLTFWriter's types omit its `json` document
+      writer.json.asset.copyright = credits.join('\n').trim()
+    },
+  }))
+  if (game) exporter.register(writer => engineNames(out, writer as unknown as {json: ExportJson}))
+  return new Uint8Array(
+    (await exporter.parseAsync(out, {binary: true, onlyVisible: true, trs: true, animations})) as ArrayBuffer,
+  )
 }
 export async function glb(
   stage: Stage,
@@ -243,7 +272,6 @@ export async function glb(
   {state = rig?.state, onGarments}: GlbOptions = {},
 ): Promise<Uint8Array> {
   await stage.figure.surface.library.ready()
-  const {GLTFExporter} = await import('three/addons/exporters/GLTFExporter.js')
   let assembly: RigAssembly | undefined, stats: {changed: number} | undefined
   const b = stage.figure.body as HeadedEngine,
     m = stage.model as RigFrame
@@ -306,21 +334,130 @@ export async function glb(
     }
     if (garments.included.length || garments.omitted.length) out.userData.exhumanGarments = garments
     onGarments?.(garments)
-    const credits = state?.engine === 'epic' ? [...epicExportNotice, ...lipDetailNotice] : lipDetailNotice
-    const exporter = new GLTFExporter()
-    exporter.register(writer => ({
-      beforeParse() {
-        // @ts-expect-error GLTFWriter's types omit its `json` document
-        writer.json.asset.copyright = credits.join('\n').trim()
-      },
-    }))
-    const bytes = new Uint8Array(
-      (await exporter.parseAsync(out, {binary: true, onlyVisible: true, trs: true, animations})) as ArrayBuffer,
-    )
+    const bytes = await encode(out, state, animations)
     if (!rig) return bytes
     const {compactGlb} = await import('../rig/sparse.ts')
     return compactGlb(bytes)
   } finally {
+    dispose()
+  }
+}
+interface ExportJson {
+  nodes: {skin?: number}[]
+  skins?: {joints: number[]}[]
+}
+// Engines make assets out of meshes, materials and skins. Name the first two after what they are,
+// and share one skin, or an importer builds a skeletal mesh for every garment.
+function engineNames(out: T.Object3D, writer: {json: ExportJson}) {
+  const names = new Map<T.Material, string>(),
+    taken = new Set<string>()
+  out.traverse(object => {
+    const {isMesh, material, name} = object as T.Mesh
+    if (!isMesh) return
+    const list = [material].flat()
+    for (const m of list) {
+      if (names.has(m)) continue
+      const own = list.length > 1 && m.name && m.name !== name ? name + ' ' + m.name : name
+      let unique = own
+      for (let n = 2; taken.has(unique); n++) unique = own + ' ' + n
+      taken.add(unique)
+      names.set(m, unique)
+    }
+  })
+  return {
+    writeMesh(mesh: T.Mesh, definition: {name?: string}) {
+      definition.name = mesh.name
+    },
+    async writeMaterialAsync(material: T.Material, definition: {name?: string}) {
+      definition.name = names.get(material) ?? material.name
+    },
+    afterParse() {
+      const {nodes, skins = []} = writer.json
+      const same = skins.every(({joints}) => joints.join() === skins[0].joints.join())
+      if (skins.length < 2 || !same) return
+      for (const node of nodes) if (node.skin !== undefined) node.skin = 0
+      skins.length = 1
+    },
+  }
+}
+// Vertex data of the live cloth and brow shaders. Engines import it as unknown channels.
+const standardAttributes = new Set(['position', 'normal', 'tangent', 'uv', 'color', 'skinIndex', 'skinWeight'])
+function engineAttributes(out: T.Object3D): void {
+  out.traverse(object => {
+    const {geometry} = object as T.Mesh
+    if (geometry)
+      for (const name of Object.keys(geometry.attributes))
+        if (!standardAttributes.has(name)) geometry.deleteAttribute(name)
+  })
+}
+/**
+ * The body, then its clothes from the inside out. The wardrobe lists the outermost first. Jewelry and
+ * glasses are left out: skin that gives way under them would show a dent.
+ */
+function clothLayers(out: T.Object3D, items: GarmentItem[]): T.BufferGeometry[] {
+  const clothes = items.filter(({type}) => templates[type]?.surface !== 'jewelry')
+  const order = new Map(clothes.map(({id}, i) => [id, clothes.length - i]))
+  const layers: {rank: number; geometry: T.BufferGeometry}[] = []
+  for (const {name, userData, geometry} of out.children as T.Mesh[]) {
+    const rank = name === 'Fitted body' ? 0 : order.get(userData.exhumanGarment?.id)
+    if (geometry && rank !== undefined) layers.push({rank, geometry})
+  }
+  return layers.sort((a, b) => a.rank - b.rank).map(({geometry}) => geometry)
+}
+
+/**
+ * The fitted A-pose with its outfit on a humanoid skeleton, once per level of detail. Every level
+ * is simplified from the full mesh, so errors do not add up from one level to the next.
+ */
+export async function gameGlbs(
+  stage: Stage,
+  title: string,
+  resolution: number,
+  {state, shapes, progress}: Pick<GlbRig, 'state' | 'shapes' | 'progress'>,
+  {lods, onGarments, ...skeleton}: GameGlbOptions,
+): Promise<GameLevel[]> {
+  const [{joinRig}, {reduceGameRig, skinRigidParts}, {fitTextures}, {levelsOf}, {layerGaps}, {compactGlb}] =
+    await Promise.all([
+      import('../rig/combined.ts'),
+      import('../rig/game.ts'),
+      import('../rig/fit-textures.ts'),
+      import('../rig/optimize.ts'),
+      import('../rig/layers.ts'),
+      import('../rig/sparse.ts'),
+    ])
+  await stage.figure.surface.library.ready()
+  await readyGarmentMaps(stage.figure.group)
+  const b = stage.figure.body as HeadedEngine,
+    m = stage.model as RigFrame
+  const assembly = joinRig(posedRig(b, m), b, m, state.head)
+  await progress?.('Baking materials…')
+  const items = visibleGarments(state)
+  const {out, garments, dispose} = await withTearPixels(items, () =>
+    prepare(stage, title, resolution, true, assembly, shapes, items, true),
+  )
+  const textures = fitTextures(out, resolution)
+  try {
+    out.userData.exhuman = {version: 1, units: 'metres', bind: 'A', maxInfluences: 4, shapes: shapes?.length ?? 0}
+    reduceGameRig(out, assembly, skeleton)
+    skinRigidParts(out, assembly.skeleton)
+    if (garments.included.length || garments.omitted.length) out.userData.exhumanGarments = garments
+    onGarments?.(garments)
+    engineAttributes(out)
+    const {show, restore} = await levelsOf(out, {gaps: layerGaps(clothLayers(out, items))})
+    const levels: GameLevel[] = []
+    for (const [level, target] of lods.entries()) {
+      await progress?.('Writing LOD ' + level + '…')
+      const stats = show(target)
+      try {
+        out.userData.exhuman.lod = {level, ...stats}
+        levels.push({bytes: compactGlb(await encode(out, state, [], true)), ...stats})
+      } finally {
+        restore()
+      }
+    }
+    return levels
+  } finally {
+    textures.dispose()
     dispose()
   }
 }

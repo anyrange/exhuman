@@ -1,5 +1,6 @@
 // Studio shapes: the stage, the figure and its surface, lights, floor, quality pipeline, bakes and
 // exports.
+import type {GameBoneNames} from '@exhuman/contracts'
 import type {
   BufferAttribute,
   BufferGeometry,
@@ -365,6 +366,24 @@ export interface GlbRig {
   progress?: (message: string) => unknown
 }
 
+/** One level of a game export: a share of the triangles (up to 1) or a triangle budget (above 1). */
+export type LodTarget = number
+/** `gameGlbs` options. */
+export interface GameGlbOptions {
+  bones?: GameBoneNames
+  twistBones?: boolean
+  lods: readonly LodTarget[]
+  onGarments?: GlbOptions['onGarments']
+}
+/** One written level of a game export. */
+export interface GameLevel {
+  bytes: Uint8Array<ArrayBuffer>
+  target: LodTarget
+  trianglesBefore: number
+  trianglesAfter: number
+  /** How far the surface may be from the full mesh, in metres. */
+  error: number
+}
 /** `glb` options: the state whose garments are exported, and a callback for the garment report. */
 export interface GlbOptions {
   state?: EditorState

@@ -9,7 +9,7 @@ import {zipSync, strToU8} from 'fflate'
 import {capture} from './photo.ts'
 import {surveyReport} from '../survey/index.ts'
 import type {EpicFrame} from '../types/frame.ts'
-import type {ExportedAsset} from '../types/export.ts'
+import type {ExportedAsset, GameAsset, GameAssetOptions} from '../types/export.ts'
 import type {ExportHost, MeasureHost, StudioWithAsset, WardrobeReport, WardrobeReportItem} from '../types/app.ts'
 const quote = (v: unknown) => '"' + String(v ?? '').replaceAll('"', '""') + '"'
 function wardrobeNote({mode, included, omitted}: WardrobeReport): string {
@@ -76,14 +76,36 @@ const asset = (data: ExportedAsset['data'], name: string, type: string): Exporte
 export async function buildAsset(ctx: ExportHost, kind: string): Promise<ExportedAsset | false> {
   if (!isCharacterFile(kind) && !['glb', 'obj', 'assembly', 'animation', 'csv', 'maps', 'faceMaps'].includes(kind))
     throw Error('Unsupported export format.')
+  return holdStill(ctx, kind, () => exportStill(ctx, kind))
+}
+
+/** Build a game export: one GLB per level of detail. Returns false when the user declined the publisher's terms. */
+export async function buildGame(ctx: ExportHost, options: GameAssetOptions): Promise<GameAsset | false> {
+  return holdStill(ctx, 'game', async () => {
+    const {exportGame} = await import('../rig/local.ts')
+    const name = slug(ctx.s.name)
+    let worn: WardrobeReport | undefined
+    const levels = await exportGame(ctx, name, {...options, onGarments: report => (worn = report)})
+    if (worn && (worn.included.length || worn.omitted.length))
+      ctx.notify(wardrobeNote(worn) + ' Fitted to the A-pose. Live cloth and skin response stay in the editor.')
+    return {
+      name: name + '-game',
+      triangles: levels[0].trianglesBefore,
+      levels: levels.map(({target, error, bytes}) => ({target, error, data: bytes})),
+    }
+  })
+}
+
+/** Ask for the publisher's terms, then run an export with the eyes, motion and teeth at rest. */
+async function holdStill<A>(ctx: ExportHost, kind: string, build: () => Promise<A>): Promise<A | false> {
   if (ctx.s.engine === 'epic' && kind !== 'csv' && !(await confirmExport())) return false
   const studio = ctx.stage?.figure?.studio as StudioWithAsset | null | undefined
   if (
-    (kind === 'assembly' || (studio?.root.visible && ['glb', 'obj', 'animation'].includes(kind))) &&
+    (kind === 'assembly' || (studio?.root.visible && ['glb', 'game', 'obj', 'animation'].includes(kind))) &&
     !(await confirmHairExport(ctx.s.look.groom, studio?.asset, studio?.assetId))
   )
     return false
-  const run = () => (ctx.eyes ? ctx.eyes.still(() => exportStill(ctx, kind)) : exportStill(ctx, kind))
+  const run = () => (ctx.eyes ? ctx.eyes.still(build) : build())
   const inspecting = (ctx.model as EpicFrame | undefined)?.head?.inspectTeeth || ctx.drawnDentalPose
   try {
     if (inspecting) {

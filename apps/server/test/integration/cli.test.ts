@@ -178,6 +178,32 @@ test('edit, undo, snapshot, batch rollback, save/reopen, render and export', asy
   assert.ok(glb.skins > 0)
   assert.ok(glb.joints[0]! > 100)
 
+  // A game export: one checked file per level, with every bone, expression and texture in place.
+  const levels = await ok([
+    '-s',
+    A,
+    'export',
+    'game',
+    '--bones',
+    'godot',
+    '--lod',
+    '1,0.25',
+    '--resolution',
+    '512',
+    '--out',
+    glbPath,
+  ])
+  assert.deepEqual(levels.game.problems, [])
+  assert.equal(levels.game.expressions.length, 51)
+  assert.deepEqual(
+    levels.game.lods.map((lod: {path: string; bones: number}) => [lod.path, lod.bones]),
+    [
+      [join(dir, 'a_LOD0.glb'), 52],
+      [join(dir, 'a_LOD1.glb'), 52],
+    ],
+  )
+  assert.ok(levels.game.lods[1].triangles < levels.game.lods[0].triangles * 0.27)
+
   const csv = join(dir, 'm.csv')
   await ok(['-s', A, 'body.measure', '--format', 'csv', '--out', csv])
   assert.match(await readFile(csv, 'utf8'), /waist/i)

@@ -98,6 +98,7 @@ export const stateHandlers = {
       fabrics: Object.keys(fabrics).map(id => ({id})),
       exports: [
         {id: 'glb', name: 'Rigged model (GLB, posed bind)'},
+        {id: 'game', name: 'Game model (GLB with LODs, humanoid bones)'},
         {id: 'obj', name: 'Surface model (OBJ)'},
         {id: 'animation', name: 'Animation rig (GLB, needs Pose → Rig)'},
         {id: 'csv', name: 'Measurements (CSV)'},

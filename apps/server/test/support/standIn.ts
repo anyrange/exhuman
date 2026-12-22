@@ -1,8 +1,9 @@
 // A stand-in for Chrome and the engine page: a synthetic document, nothing from the character, behind the
 // same RPCs the real page answers. The daemon's code above it runs as it is.
-import {ENGINE_PROTOCOL, InvalidInput} from '@exhuman/contracts'
+import {ENGINE_PROTOCOL, InvalidInput, type ExportedGameLevel, type GameExportRequest} from '@exhuman/contracts'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import * as Stream from 'effect/Stream'
 import type {BrowserContext} from 'playwright-core'
 import * as EngineHost from '../../src/services/EngineHost.ts'
 import type * as EngineTransport from '../../src/services/EngineTransport.ts'
@@ -17,6 +18,7 @@ export interface StandIn {
   readonly page?: Readonly<Record<string, unknown>>
   /** Replaces the page's connection, to make it fail. */
   readonly connect?: Connected
+  readonly exportGame?: (request: GameExportRequest) => Stream.Stream<ExportedGameLevel>
   readonly onContextClosed?: () => void
   readonly onTicketCancelled?: () => void
   /** Runs before each engine command, and may fail it or hold it up. */
@@ -35,9 +37,12 @@ const setPath = (document: Document, {path, value}: {path: string; value: unknow
   return {...document, [section]: {...(document[section] as object), [key]: value}}
 }
 
-const clientFor = ({document = syntheticDocument, beforeCommand = () => Effect.void}: StandIn, preset: string) => {
+const clientFor = (
+  {document = syntheticDocument, beforeCommand = () => Effect.void, exportGame = () => Stream.empty}: StandIn,
+  preset: string,
+) => {
   let current = structuredClone(document(preset))
-  const handlers: Record<string, (payload: never) => Effect.Effect<unknown, unknown>> = {
+  const handlers: Record<string, (payload: never) => Effect.Effect<unknown, unknown> | Stream.Stream<unknown>> = {
     'Engine.Idle': () => Effect.void,
     'Document.Get': () => Effect.sync(() => ({state: structuredClone(current)})),
     'Document.Restore': ({state}: {state: Document}) =>
@@ -48,6 +53,7 @@ const clientFor = ({document = syntheticDocument, beforeCommand = () => Effect.v
       Effect.sync(() => {
         current = structuredClone(document(payload.preset))
       }),
+    'Export.Game': exportGame,
     'Project.Save': () => Effect.succeed({name: 'synthetic.exhuman', bytes: Buffer.from('synthetic project')}),
     // state.set is the only engine command these tests call.
     'Command.Run': ({command, input}: {command: string; input: {path: string; value: unknown}}) =>

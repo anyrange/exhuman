@@ -8,6 +8,7 @@ import {
 
 const FORMATS: Readonly<Record<ExportFormat, {readonly name: string; readonly file: string}>> = {
   glb: {name: 'Rigged model (GLB, posed bind)', file: '.glb'},
+  game: {name: 'Game model (GLB with LODs, humanoid bones)', file: '-game.glb'},
   obj: {name: 'Surface model (OBJ)', file: '.obj'},
   animation: {name: 'Animation rig (GLB, needs Pose → Rig)', file: '-animation.glb'},
   csv: {name: 'Measurements (CSV)', file: '.csv'},
