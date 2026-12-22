@@ -16,7 +16,6 @@ import * as Predicate from 'effect/Predicate'
 import * as Queue from 'effect/Queue'
 import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
-import {frameInput} from '../commands/output.ts'
 import * as DaemonHost from './DaemonHost.ts'
 import * as Events from './Events.ts'
 import {attempting, internal} from './errors.ts'
@@ -62,9 +61,7 @@ const make = Effect.gen(function* () {
     request: () => FrameRequest,
     {unsettled = Effect.void, reopen = true}: {unsettled?: Effect.Effect<void>; reopen?: boolean} = {},
   ) =>
-    attempting(manager, {command: 'frame', session}, () =>
-      manager.frame(session, ticket, () => frameInput.parse(request()), {reopen}),
-    ).pipe(
+    attempting(manager, {command: 'frame', session}, () => manager.frame(session, ticket, request, {reopen})).pipe(
       Effect.flatMap(image =>
         image === null
           ? Effect.succeed(null)

@@ -2,12 +2,14 @@
 import {EventEmitter} from 'node:events'
 import {mkdir, stat} from 'node:fs/promises'
 import {dirname, isAbsolute, join, resolve, sep} from 'node:path'
-import {renderFrame, type FrameInput} from '../commands/output.ts'
+import {findCommand, type AnyCommand, type FrameRequest} from '@exhuman/contracts'
+import type {RunEnv} from '../commands/handler.ts'
+import {handlerFor} from '../commands/index.ts'
+import {renderFrame} from '../commands/output.ts'
 import {ExhError, toErrorBody} from '../errors.ts'
+import {decodeInput} from '../input.ts'
 import {diffValues, prune} from '../journal.ts'
 import {paths} from '../paths.ts'
-import {commandMap} from '../registry.ts'
-import type {AnyCommand, RunEnv} from '../spec.ts'
 import {EngineHost} from './engine.ts'
 import {Session, validSessionName} from './session.ts'
 
@@ -215,7 +217,7 @@ export class Manager {
    * session must never be the reason it opens. Otherwise a parked session resumes, as for any
    * request, and one that closes while its frame waits is reported as not open.
    */
-  async frame(name: string, viewer: string, input: () => FrameInput, {reopen = true}: {reopen?: boolean} = {}) {
+  async frame(name: string, viewer: string, input: () => FrameRequest, {reopen = true}: {reopen?: boolean} = {}) {
     this.lastActivity = Date.now()
     const session = reopen ? await this.session(name) : this.sessions.get(name)
     if (session === undefined || (!reopen && session.status !== 'ready')) return null
@@ -301,7 +303,7 @@ export class Manager {
       coalesce: typeof request.coalesce === 'string' ? request.coalesce.slice(0, 128) : undefined,
     }
     const t0 = Date.now()
-    const def = commandMap.get(request.command)
+    const def = findCommand(request.command)
     try {
       if (!def)
         throw new ExhError(
@@ -309,11 +311,14 @@ export class Manager {
           `Unknown command "${request.command}".`,
           'List commands with `exh describe`.',
         )
-      const input = parseInput(def, request.input)
+      const input = decodeInput(def, request.input)
       if (def.scope === 'local') throw new ExhError('invalid_input', `${def.name} runs in the CLI, not the daemon.`)
       let result: unknown
-      if (def.scope === 'daemon') result = await def.run!(this.env(undefined, request), input)
-      else {
+      const handler = handlerFor(def.name)
+      if (def.scope === 'daemon') {
+        if (!handler) throw new Error(`${def.name} has no implementation`)
+        result = await handler(this.env(undefined, request), input)
+      } else {
         const session = await this.session(request.session)
         result = await session.enqueue(() => this.runInSession(def, input, session, request, false))
       }
@@ -356,15 +361,15 @@ export class Manager {
   /** Execute inside the session queue. `nested` calls (from `run`) skip journaling. */
   async runInSession(
     def: AnyCommand,
-    input: any,
+    input: unknown,
     session: Session,
     request: RunRequest,
     nested: boolean,
   ): Promise<unknown> {
     const env = this.env(session, request, def.name)
-    const invoke = async () => (def.run ? def.run(env, input) : session.runCommand(def.name, input))
-    const journaled = def.journal ?? !def.readOnly
-    if (nested || !journaled) {
+    const handler = handlerFor(def.name)
+    const invoke = async () => (handler ? handler(env, input) : session.runCommand(def.name, input))
+    if (nested || !def.journaled) {
       const result = await invoke()
       if (!def.readOnly && !nested) await session.readState()
       return result
@@ -396,29 +401,12 @@ export class Manager {
       },
       call: async (name, input) => {
         if (!session) throw needsSession()
-        const def = commandMap.get(name)
+        const def = findCommand(name)
         if (!def) throw new ExhError('unknown_command', `Unknown command "${name}".`)
-        if (def.scope !== 'session' || def.batchable === false)
-          throw new ExhError('invalid_input', `${name} cannot run inside a batch.`)
-        return this.runInSession(def, parseInput(def, input), session, request, true)
+        if (!def.batchable) throw new ExhError('invalid_input', `${name} cannot run inside a batch.`)
+        return this.runInSession(def, decodeInput(def, input), session, request, true)
       },
       services: this,
     }
   }
-}
-
-export function parseInput(def: AnyCommand, input: unknown) {
-  const parsed = def.input.safeParse(input ?? {})
-  if (!parsed.success) {
-    const issues = parsed.error.issues.map(i => ({path: i.path.join('.') || '(input)', message: i.message}))
-    const lines = issues.map(i => `${i.path}: ${i.message}`)
-    throw new ExhError(
-      'invalid_input',
-      `Invalid input for ${def.name}: ${lines.join('; ')}`,
-      `See \`exh describe ${def.name}\`.`,
-      {issues: lines},
-      {kind: 'input', command: def.name, issues},
-    )
-  }
-  return parsed.data
 }

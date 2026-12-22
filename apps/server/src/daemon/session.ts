@@ -19,7 +19,7 @@ import {ExhError} from '../errors.ts'
 import {Journal, type JournalEntry, type RecordMeta, type State, diffValues, sameState, stateHash} from '../journal.ts'
 import {paths} from '../paths.ts'
 import type {EngineRpcClient, EngineRpcConnectionHandle, PendingEngineConnectionHandle} from '../rpc/EngineTransport.ts'
-import {decodeJournal, encodeJournal, indexSchema, objectName, type ParkedIndex} from './parked-journal.ts'
+import {decodeJournal, encodeJournal, objectName, parseIndex, type ParkedIndex} from './parked-journal.ts'
 import type {EngineHost} from './engine.ts'
 
 export type SessionStatus = 'starting' | 'ready' | 'crashed' | 'closed' | 'parked'
@@ -67,7 +67,7 @@ async function readIndex(dir: string): Promise<ParkedIndex | SavedSession | null
   if (bytes === null) return null
   const data = JSON.parse(bytes)
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid parked session.')
-  if (data.version !== undefined) return indexSchema.parse(data)
+  if (data.version !== undefined) return parseIndex(data)
   if (
     !data.meta ||
     typeof data.meta !== 'object' ||

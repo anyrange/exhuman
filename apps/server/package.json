@@ -20,8 +20,7 @@
     "@modelcontextprotocol/sdk": "catalog:",
     "effect": "catalog:",
     "playwright-core": "catalog:",
-    "vite": "catalog:",
-    "zod": "catalog:"
+    "vite": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",

@@ -3,7 +3,8 @@
 // random bearer token stored in ~/.exhuman/daemon.json (mode 0600), or the web UI's cookie.
 import {createServer, type IncomingMessage, type Server, type ServerResponse} from 'node:http'
 import {ExhError, HTTP_STATUS, toErrorBody} from '../errors.ts'
-import {FRAME_MIME, frameInput} from '../commands/output.ts'
+import {FrameRequest, IMAGE_MIME} from '@exhuman/contracts'
+import {decodeWith} from '../input.ts'
 import {serveRpc} from '../rpc/server.ts'
 import {authorize, checkHostAndOrigin} from './auth.ts'
 import type {Manager} from './manager.ts'
@@ -155,22 +156,16 @@ export async function startServer(manager: Manager, token: string, port: number)
  */
 async function frame(req: IncomingMessage, res: ServerResponse, manager: Manager, name: string) {
   const request = await body(req, 64 * 1024)
-  const parsed = frameInput.safeParse(request)
-  if (!parsed.success) {
-    throw new ExhError(
-      'invalid_input',
-      `Invalid frame: ${parsed.error.issues.map(i => `${i.path.join('.') || '(input)'}: ${i.message}`).join('; ')}`,
-    )
-  }
+  const input = decodeWith(FrameRequest, request, 'Invalid frame')
   const viewer = typeof request.viewer === 'string' ? request.viewer.slice(0, 64) : 'default'
-  const image = await manager.frame(name, viewer, () => parsed.data)
+  const image = await manager.frame(name, viewer, () => input)
   if (!image) {
     res.writeHead(204, {'Cache-Control': 'no-store'})
     res.end()
     return
   }
   res.writeHead(200, {
-    'Content-Type': FRAME_MIME[image.format],
+    'Content-Type': IMAGE_MIME[image.format],
     'Content-Length': image.bytes.length,
     'Cache-Control': 'no-store',
     'X-Exh-Camera': JSON.stringify(image.camera),

@@ -6,7 +6,7 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, expect, it, vi} from 'vite-plus/test'
 import type {EngineHost} from '../src/daemon/engine.ts'
 import {Manager} from '../src/daemon/manager.ts'
-import {digest, indexSchema} from '../src/daemon/parked-journal.ts'
+import {digest, parseIndex} from '../src/daemon/parked-journal.ts'
 import {Session} from '../src/daemon/session.ts'
 import {canonical, Journal, type State} from '../src/journal.ts'
 
@@ -30,7 +30,7 @@ const meta = {name: 'test', preset: 'synthetic', createdAt: new Date(0).toISOStr
 const state = (n: number) => ({name: 'sample', n, array: [2, 1, 0]})
 const idOf = (s: State) => digest(canonical(s))
 const contents = (s: Session) => readFile(join(s.dir, 'session.json'), 'utf8')
-const index = async (s: Session) => indexSchema.parse(JSON.parse(await contents(s)))
+const index = async (s: Session) => parseIndex(JSON.parse(await contents(s)))
 async function live(
   initial: State,
   journal = new Journal(),

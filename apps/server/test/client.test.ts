@@ -1,5 +1,5 @@
-// Unit tests for the CLI client transport (client.ts), lazy command loader
-// (command-loader.ts), and CLI fast paths (bin/exh.mjs). Uses synthetic
+// Unit tests for the CLI client transport (client.ts), command lookup
+// (manifest.ts), and the CLI process (bin/exh.mjs). Uses synthetic
 // loopback HTTP servers in an isolated temp EXH_HOME — no assets, Chrome, or
 // real daemon required.
 import {execFile} from 'node:child_process'
@@ -12,9 +12,8 @@ import {fileURLToPath} from 'node:url'
 import {promisify} from 'node:util'
 import {afterEach, beforeEach, describe, expect, it} from 'vite-plus/test'
 import {connect, healthy, readDaemonFile, runRemote} from '../src/client.ts'
-import {COMMAND_PREFIX_GROUPS, loadCommand} from '../src/command-loader.ts'
 import {ExhError} from '../src/errors.ts'
-import {commandMap, commands} from '../src/registry.ts'
+import {commandNamed, resolveCommand} from '../src/manifest.ts'
 
 const execFileAsync = promisify(execFile)
 const bin = fileURLToPath(new URL('../bin/exh.mjs', import.meta.url))
@@ -340,39 +339,18 @@ describe('client transport and daemon discovery', () => {
   })
 })
 
-describe('lazy command loader and CLI fast paths', () => {
-  it('routes every registered command through its single-group fast path and supports spaced aliases', async () => {
-    for (const def of commands) {
-      const prefix = def.name.split('.', 1)[0]!
-      expect(prefix in COMMAND_PREFIX_GROUPS, `missing prefix "${prefix}" for command "${def.name}"`).toBe(true)
-      const resolved = await loadCommand(def.name)
-      expect(resolved).toEqual({def, consumedSecond: false})
-    }
-
-    expect(await loadCommand('daemon', 'status')).toEqual({
-      def: commandMap.get('daemon.status'),
-      consumedSecond: true,
-    })
-    expect(await loadCommand('session', 'list')).toEqual({
-      def: commandMap.get('session.list'),
-      consumedSecond: true,
-    })
-    expect(await loadCommand('body', 'set')).toEqual({
-      def: commandMap.get('body.set'),
-      consumedSecond: true,
-    })
+describe('command lookup and the CLI process', () => {
+  it('finds commands written with a dot or a space', () => {
+    expect(resolveCommand('daemon.status')).toEqual({command: commandNamed('daemon.status'), words: 1})
+    expect(resolveCommand('daemon', 'status')).toEqual({command: commandNamed('daemon.status'), words: 2})
+    expect(resolveCommand('body', 'set')).toEqual({command: commandNamed('body.set'), words: 2})
     // A single-word command (`render`) must not consume its positional argument as a subcommand.
-    expect(await loadCommand('render', 'front')).toEqual({
-      def: commandMap.get('render'),
-      consumedSecond: false,
-    })
-    expect(await loadCommand('no.such.command')).toBeUndefined()
-    expect(await loadCommand('constructor')).toBeUndefined()
-    expect(await loadCommand('toString')).toBeUndefined()
-    expect(await loadCommand('__proto__.status')).toBeUndefined()
+    expect(resolveCommand('render', 'front')).toEqual({command: commandNamed('render'), words: 1})
+    for (const name of ['no.such.command', 'constructor', 'toString', '__proto__.status'])
+      expect(resolveCommand(name)).toBeUndefined()
   })
 
-  it('serves --version, help, unknown commands, and the `exh run <file|->` fast path', async () => {
+  it('serves --version, help, unknown commands and `exh run <file>`', async () => {
     const env = {...process.env, EXH_HOME: home}
 
     const version = await execFileAsync(process.execPath, [bin, '--json', '--version'], {env})
@@ -387,7 +365,7 @@ describe('lazy command loader and CLI fast paths', () => {
     expect(unknown.code).toBe(2)
     expect(JSON.parse(unknown.stdout).error.code).toBe('unknown_command')
 
-    // Fast path for `exh run steps.json` against a synthetic loopback daemon
+    // `exh run steps.json` against a synthetic loopback daemon
     const token = 'batch-fastpath-token'
     let received: any
     const {port, url} = await startMockServer(async (req, res) => {

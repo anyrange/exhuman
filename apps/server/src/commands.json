@@ -1,0 +1,2342 @@
+[
+  {
+    "name": "guide",
+    "group": "meta",
+    "summary": "The agent guide: workflow, conventions and the command map.",
+    "scope": "local",
+    "readOnly": true,
+    "positional": [
+      "topic"
+    ],
+    "examples": [
+      {
+        "cli": "guide"
+      },
+      {
+        "cli": "guide render"
+      }
+    ],
+    "fields": [
+      {
+        "key": "topic",
+        "kind": "string",
+        "optional": true,
+        "description": "Show only the section whose heading contains this text"
+      }
+    ]
+  },
+  {
+    "name": "describe",
+    "group": "meta",
+    "summary": "Describe one command (arguments, JSON schemas, examples) or list all commands; --search filters by text.",
+    "scope": "local",
+    "readOnly": true,
+    "positional": [
+      "command"
+    ],
+    "examples": [
+      {
+        "cli": "describe"
+      },
+      {
+        "cli": "describe body.set"
+      },
+      {
+        "cli": "describe --search hair"
+      }
+    ],
+    "fields": [
+      {
+        "key": "command",
+        "kind": "string",
+        "optional": true,
+        "description": "Command name, e.g. body.set"
+      },
+      {
+        "key": "search",
+        "kind": "string",
+        "optional": true,
+        "description": "Case-insensitive text to match in names and summaries"
+      }
+    ]
+  },
+  {
+    "name": "setup",
+    "group": "meta",
+    "summary": "Download and convert the private character files on this computer (requires --accept-terms), or --check.",
+    "description": "Uses verified publisher downloads and local converters (packages/setup): ~440 MB from Epic's CDN and\nraw.githubusercontent.com, plus a private Python 3.12 environment for conversion. Files stay under ~/.exhuman/assets\n(EXH_HOME). Interrupted downloads resume from the verified cache. Progress is printed to stderr.\n--optional also installs the BodyParts3D skull atlas and the lip relief scan.",
+    "scope": "local",
+    "readOnly": false,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "setup --check"
+      },
+      {
+        "cli": "setup --accept-terms"
+      }
+    ],
+    "fields": [
+      {
+        "key": "check",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Only report what is installed; never downloads",
+        "defaultValue": false
+      },
+      {
+        "key": "acceptTerms",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Accept the publisher terms printed by `exh setup` and download",
+        "defaultValue": false
+      },
+      {
+        "key": "optional",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Also install the optional add-ons",
+        "defaultValue": false
+      }
+    ]
+  },
+  {
+    "name": "doctor",
+    "group": "meta",
+    "summary": "Check Node, assets, Chrome, GPU mode and the daemon; explains how to fix anything missing.",
+    "scope": "local",
+    "readOnly": true,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "doctor"
+      }
+    ],
+    "fields": []
+  },
+  {
+    "name": "daemon.status",
+    "group": "daemon",
+    "summary": "Daemon pid, uptime, URL, engine (page server and Chrome) state, GPU renderer and live sessions.",
+    "scope": "daemon",
+    "readOnly": true,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "daemon.status"
+      },
+      {
+        "cli": "daemon.status --setup true"
+      }
+    ],
+    "fields": [
+      {
+        "key": "gpu",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Probe the WebGL renderer (starts Chrome if needed)",
+        "defaultValue": true
+      },
+      {
+        "key": "setup",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Also report whether the character assets are installed (exh setup --check)",
+        "defaultValue": false
+      }
+    ]
+  },
+  {
+    "name": "daemon.stop",
+    "group": "daemon",
+    "summary": "Stop the daemon. Sessions are parked on disk and resume on next use.",
+    "scope": "daemon",
+    "readOnly": false,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "daemon.stop"
+      }
+    ],
+    "fields": []
+  },
+  {
+    "name": "ui",
+    "group": "daemon",
+    "summary": "Open the web UI for a session in your browser (starts the daemon; builds the UI on first use).",
+    "description": "The daemon serves the UI at its own address (http://127.0.0.1:5880/). The browser gets a one-time login code\nin the URL fragment (never sent to a server), exchanges it for a same-origin session cookie and drops it from\nthe address bar. The UI edits the same live session as the CLI and MCP: changes from either side show up in the\nother immediately. --no-open only prints the URL (the code works once, within 2 minutes).",
+    "scope": "local",
+    "readOnly": true,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "ui"
+      },
+      {
+        "cli": "--session hero ui"
+      },
+      {
+        "cli": "ui --no-open"
+      }
+    ],
+    "fields": [
+      {
+        "key": "open",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Open the default browser (--no-open to only print the URL)",
+        "defaultValue": true
+      },
+      {
+        "key": "build",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Build the UI first if it is missing or older than its sources",
+        "defaultValue": true
+      }
+    ]
+  },
+  {
+    "name": "daemon.logs",
+    "group": "daemon",
+    "summary": "Print the tail of the daemon log.",
+    "scope": "local",
+    "readOnly": true,
+    "positional": [
+      "lines"
+    ],
+    "examples": [
+      {
+        "cli": "daemon.logs 200"
+      }
+    ],
+    "fields": [
+      {
+        "key": "lines",
+        "kind": "number",
+        "optional": true,
+        "defaultValue": 80
+      }
+    ]
+  },
+  {
+    "name": "session.open",
+    "group": "session",
+    "summary": "Open a session: a new character from a preset, a .exhuman project file, or resume a parked one.",
+    "description": "Starts (or reuses) the warm daemon, loads the editor in a headless browser page and waits until the character is ready.\nWith only a name, an existing parked or crashed session resumes from its last journaled state.\nPresets: \"asian\" (Petite, the starter body with its outfit) and \"neutral\" (the unmodified MetaHuman solver body).\nUse --path to open a project saved with session.save (.exhuman) or by Humanoit (.humanoit/.ultrahuman/.forma).",
+    "scope": "daemon",
+    "readOnly": false,
+    "positional": [
+      "name"
+    ],
+    "examples": [
+      {
+        "cli": "session.open --name hero",
+        "input": {
+          "name": "hero"
+        }
+      },
+      {
+        "cli": "session.open --name hero --preset neutral --replace true"
+      },
+      {
+        "cli": "session.open --name hero2 --path ./hero.exhuman"
+      }
+    ],
+    "fields": [
+      {
+        "key": "name",
+        "kind": "string",
+        "optional": true,
+        "description": "Session name (default: --session / EXH_SESSION / \"default\")"
+      },
+      {
+        "key": "preset",
+        "kind": "enum",
+        "optional": true,
+        "description": "Starting body for a new session (default asian = Petite)",
+        "values": [
+          "asian",
+          "neutral"
+        ]
+      },
+      {
+        "key": "path",
+        "kind": "string",
+        "optional": true,
+        "description": "Open this project file instead of a preset"
+      },
+      {
+        "key": "replace",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Discard an existing session with this name",
+        "defaultValue": false
+      }
+    ]
+  },
+  {
+    "name": "session.list",
+    "group": "session",
+    "summary": "List live and parked sessions.",
+    "scope": "daemon",
+    "readOnly": true,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "session.list"
+      }
+    ],
+    "fields": []
+  },
+  {
+    "name": "session.info",
+    "group": "session",
+    "summary": "Status, revision, undo/redo depth, snapshots and the character name of the current session.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero session.info"
+      }
+    ],
+    "fields": []
+  },
+  {
+    "name": "session.close",
+    "group": "session",
+    "summary": "Close a session. Its journal stays parked on disk unless --forget true.",
+    "scope": "daemon",
+    "readOnly": false,
+    "positional": [
+      "name"
+    ],
+    "examples": [
+      {
+        "cli": "session.close hero"
+      },
+      {
+        "cli": "session.close hero --forget true"
+      }
+    ],
+    "fields": [
+      {
+        "key": "name",
+        "kind": "string",
+        "optional": true,
+        "description": "Session to close (default: the selected session)"
+      },
+      {
+        "key": "forget",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Also delete its journal, snapshots and parked state",
+        "defaultValue": false
+      }
+    ]
+  },
+  {
+    "name": "session.reset",
+    "group": "session",
+    "summary": "Replace the character with a fresh preset (undoable).",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero session.reset --preset neutral"
+      }
+    ],
+    "fields": [
+      {
+        "key": "preset",
+        "kind": "enum",
+        "optional": true,
+        "description": "Preset (default: the session preset)",
+        "values": [
+          "asian",
+          "neutral"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "session.save",
+    "group": "session",
+    "summary": "Write the character as a .exhuman project file (a ZIP that Humanoit can also open).",
+    "description": "The file contains project.json plus any attached assets, exactly as Humanoit's \"Editable project\" export. Creates the folder and replaces a file that is there. Reopen with `session.open --path`.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "path"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero session.save ./hero.exhuman"
+      }
+    ],
+    "fields": [
+      {
+        "key": "path",
+        "kind": "string",
+        "optional": false,
+        "description": "Destination .exhuman file"
+      }
+    ]
+  },
+  {
+    "name": "undo",
+    "group": "history",
+    "summary": "Undo the last N journaled commands (a batch counts as one).",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "steps"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero undo"
+      },
+      {
+        "cli": "--session hero undo 3"
+      }
+    ],
+    "fields": [
+      {
+        "key": "steps",
+        "kind": "number",
+        "optional": true,
+        "defaultValue": 1
+      }
+    ]
+  },
+  {
+    "name": "redo",
+    "group": "history",
+    "summary": "Redo the last N undone commands.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "steps"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero redo"
+      }
+    ],
+    "fields": [
+      {
+        "key": "steps",
+        "kind": "number",
+        "optional": true,
+        "defaultValue": 1
+      }
+    ]
+  },
+  {
+    "name": "history",
+    "group": "history",
+    "summary": "The journal: undoable and redoable steps with the state paths each one changed.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero history"
+      }
+    ],
+    "fields": [
+      {
+        "key": "limit",
+        "kind": "number",
+        "optional": true,
+        "defaultValue": 20
+      }
+    ]
+  },
+  {
+    "name": "snapshot.create",
+    "group": "snapshot",
+    "summary": "Store the exact current state under a name (kept with the session on disk).",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "name"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero snapshot.create before-hair"
+      }
+    ],
+    "fields": [
+      {
+        "key": "name",
+        "kind": "string",
+        "optional": false,
+        "description": "Snapshot name"
+      },
+      {
+        "key": "note",
+        "kind": "string",
+        "optional": true
+      }
+    ]
+  },
+  {
+    "name": "snapshot.list",
+    "group": "snapshot",
+    "summary": "List snapshots of the current session.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero snapshot.list"
+      }
+    ],
+    "fields": []
+  },
+  {
+    "name": "snapshot.restore",
+    "group": "snapshot",
+    "summary": "Restore a snapshot exactly (journaled, so it can be undone).",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "name"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero snapshot.restore before-hair"
+      }
+    ],
+    "fields": [
+      {
+        "key": "name",
+        "kind": "string",
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "snapshot.delete",
+    "group": "snapshot",
+    "summary": "Delete a snapshot.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "name"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero snapshot.delete before-hair"
+      }
+    ],
+    "fields": [
+      {
+        "key": "name",
+        "kind": "string",
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "snapshot.diff",
+    "group": "snapshot",
+    "summary": "Compare the current state with a snapshot (value-level diff).",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "name"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero snapshot.diff before-hair"
+      }
+    ],
+    "fields": [
+      {
+        "key": "name",
+        "kind": "string",
+        "optional": false
+      },
+      {
+        "key": "limit",
+        "kind": "number",
+        "optional": true,
+        "defaultValue": 60
+      }
+    ]
+  },
+  {
+    "name": "run",
+    "group": "batch",
+    "summary": "Run a list of commands in one session as one atomic journal step (all roll back if one fails).",
+    "description": "Input is {\"commands\":[{\"command\":\"body.set\",\"input\":{...}}, ...]}. From the CLI: `exh run file.json` or `exh run -` (stdin) with a JSON array of {command,input}. Session lifecycle, history and snapshot commands are not allowed inside a batch.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero run steps.json",
+        "input": {
+          "commands": [
+            {
+              "command": "hair.set",
+              "input": {
+                "style": "Hair_S_Casual"
+              }
+            },
+            {
+              "command": "hair.color",
+              "input": {
+                "color": "#7b4731"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "fields": [
+      {
+        "key": "commands",
+        "kind": "array",
+        "optional": false,
+        "item": "object"
+      }
+    ]
+  },
+  {
+    "name": "state.get",
+    "group": "state",
+    "summary": "Read the editor state (the project JSON), optionally one dotted path, pruned to a depth.",
+    "description": "The state is the same JSON a .exhuman project stores (ctx.s). Top-level keys include:\ntargets (pinned body measurements by control id), detail, pose, angles, head (face values, expression),\ndigits, look (skin, hair, eyes, lighting...), wardrobe (garments), camera, attachments.\nUse --path look.hairColor or --path wardrobe.items.0 and --depth to keep responses small.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "path"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero state.get",
+        "note": "top-level overview"
+      },
+      {
+        "cli": "--session hero state.get look.groom --depth 3"
+      },
+      {
+        "cli": "--session hero state.get wardrobe.items --depth 1"
+      }
+    ],
+    "fields": [
+      {
+        "key": "path",
+        "kind": "string",
+        "optional": true,
+        "description": "Dotted path, e.g. \"look.groom\" or \"wardrobe.items.0.regions.whole\""
+      },
+      {
+        "key": "depth",
+        "kind": "number",
+        "optional": true,
+        "description": "Collapse objects deeper than this",
+        "defaultValue": 2
+      },
+      {
+        "key": "keys",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Only list the keys at this path",
+        "defaultValue": false
+      }
+    ]
+  },
+  {
+    "name": "state.set",
+    "group": "state",
+    "summary": "Low-level: set one state path through the editor's edit pipeline (prefer the typed commands).",
+    "description": "Writes value at a dotted path inside ctx.edit(), so the scene re-solves and the step is journaled like any panel edit.\nUse this for controls that have no dedicated command (e.g. look.keyWarmth, head.detailScale).\nSet --measure true for body measurement targets (re-runs the body solver) and --remove true to delete the key.\nThe editor validates nothing here beyond what its own draw does; invalid values are rolled back if the redraw throws.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "path",
+      "value"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero state.set look.exposure 0.5"
+      },
+      {
+        "cli": "--session hero state.set look.backdrop '\"#202020\"'"
+      }
+    ],
+    "fields": [
+      {
+        "key": "path",
+        "kind": "string",
+        "optional": false,
+        "description": "Dotted path under the state, e.g. \"look.exposure\""
+      },
+      {
+        "key": "value",
+        "kind": "unknown",
+        "optional": true,
+        "description": "JSON value (CLI: parsed as JSON when possible)"
+      },
+      {
+        "key": "remove",
+        "kind": "boolean",
+        "optional": true,
+        "defaultValue": false
+      },
+      {
+        "key": "measure",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Re-solve body measurements (for targets/detail paths)",
+        "defaultValue": false
+      }
+    ]
+  },
+  {
+    "name": "catalog.list",
+    "group": "state",
+    "summary": "Everything you can pick: presets, hairstyles, garments, looks, poses, clips, expressions, eyes, skins, lights, views.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "kind"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero catalog.list"
+      },
+      {
+        "cli": "--session hero catalog.list garments"
+      }
+    ],
+    "fields": [
+      {
+        "key": "kind",
+        "kind": "enum",
+        "optional": true,
+        "description": "One catalog (default: all, names only)",
+        "values": [
+          "presets",
+          "hairstyles",
+          "garments",
+          "looks",
+          "poses",
+          "clips",
+          "expressions",
+          "eyes",
+          "skins",
+          "tones",
+          "finishes",
+          "lights",
+          "views",
+          "crops",
+          "lashes",
+          "handPresets",
+          "footPresets",
+          "fabrics",
+          "exports"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "body.params",
+    "group": "body",
+    "summary": "Every body control: key, label, group, unit, live range, current value, pinned or solved.",
+    "description": "Controls are the MetaHuman body solver contours: Global (Masculine/Feminine, Muscularity, Fat, Height),\nUpper/Lower Torso, Neck, Arms, Legs (circumferences and lengths in cm) and two read-only Diagnostics.\n\"pinned\" means the value is a solver target you (or the preset) set; other values are solved from the pins.\nmin/max are the live ranges the editor allows for this body (they move with height). Detail controls\n(breasts, glutes, muscle definition) are listed under detail.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "group"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero body.params"
+      },
+      {
+        "cli": "--session hero body.params Arms"
+      }
+    ],
+    "fields": [
+      {
+        "key": "group",
+        "kind": "string",
+        "optional": true,
+        "description": "Only this group (Global, Upper Torso, Lower Torso, Neck, Arms, Legs, Diagnostics)"
+      },
+      {
+        "key": "detail",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Include breast/glute/definition detail controls",
+        "defaultValue": true
+      }
+    ]
+  },
+  {
+    "name": "body.set",
+    "group": "body",
+    "summary": "Set body measurements (key=value, cm for lengths); each set value becomes a pinned solver target.",
+    "description": "Same path as dragging a Body → Params slider: the value becomes a solver target (pinned) and the body re-solves.\nPin other measurements first (body.pin or --pin) to keep them fixed while this one changes,\ne.g. `body.set waist=66 --pin height` keeps the height while slimming the waist.\nValues outside the live range are rejected unless --force true. Returns target vs fitted values.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero body.set height=172 waist=66",
+        "input": {
+          "values": {
+            "height": 172,
+            "waist": 66
+          }
+        }
+      },
+      {
+        "cli": "--session hero body.set chest=92 --pin height,waist"
+      },
+      {
+        "cli": "--session hero body.set fat=0.8 muscularity=1.2"
+      }
+    ],
+    "fields": [
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": false,
+        "description": "Control key → value, e.g. {\"height\":172,\"waist\":66}"
+      },
+      {
+        "key": "pin",
+        "kind": "array",
+        "optional": true,
+        "description": "Also pin these controls at their current values (same edit)",
+        "item": "string"
+      },
+      {
+        "key": "force",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Allow values outside the live range",
+        "defaultValue": false
+      }
+    ]
+  },
+  {
+    "name": "body.pin",
+    "group": "body",
+    "summary": "Pin controls at their current values (or unpin with --off), so other edits keep them fixed.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "keys"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero body.pin height,hip"
+      },
+      {
+        "cli": "--session hero body.pin waist --off"
+      }
+    ],
+    "fields": [
+      {
+        "key": "keys",
+        "kind": "array",
+        "optional": false,
+        "description": "Control keys (label slug like \"waist\", \"high-hip\", or numeric id)",
+        "item": "string"
+      },
+      {
+        "key": "off",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Unpin instead (the solver may move them again)",
+        "defaultValue": false
+      }
+    ]
+  },
+  {
+    "name": "body.unpin-all",
+    "group": "body",
+    "summary": "Clear every pinned measurement (the Body panel's \"Clear pins\").",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero body.unpin-all"
+      }
+    ],
+    "fields": []
+  },
+  {
+    "name": "body.detail",
+    "group": "body",
+    "summary": "Shape breasts or glutes (size, projection, lift, ...), their soft-tissue physics, or muscle definition.",
+    "description": "Keys come from body.params → detail. Values are percentages in each control's range. --side left|right|both (default both).",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "region"
+    ],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero body.detail breasts size=20 lift=10"
+      },
+      {
+        "cli": "--session hero body.detail glutes projection=15 --side both"
+      }
+    ],
+    "fields": [
+      {
+        "key": "region",
+        "kind": "enum",
+        "optional": false,
+        "values": [
+          "breasts",
+          "glutes",
+          "physics-breasts",
+          "physics-glutes",
+          "muscleDefinition"
+        ]
+      },
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": false,
+        "description": "Control key → value (for muscleDefinition use {\"value\": 0..100})"
+      },
+      {
+        "key": "side",
+        "kind": "enum",
+        "optional": true,
+        "defaultValue": "both",
+        "values": [
+          "both",
+          "left",
+          "right"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "body.measure",
+    "group": "body",
+    "summary": "The measurement report: every control (target/fitted/with sculpt), face distances and the anthropometric survey.",
+    "description": "JSON by default. --format csv returns (and with --out writes) the same CSV as the editor's Measurements export.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero body.measure"
+      },
+      {
+        "cli": "--session hero body.measure --format csv --out hero.csv"
+      }
+    ],
+    "fields": [
+      {
+        "key": "format",
+        "kind": "enum",
+        "optional": true,
+        "defaultValue": "json",
+        "values": [
+          "json",
+          "csv"
+        ]
+      },
+      {
+        "key": "out",
+        "kind": "string",
+        "optional": true,
+        "description": "Write the CSV here"
+      },
+      {
+        "key": "survey",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Include the survey rows (JSON)",
+        "defaultValue": true
+      }
+    ]
+  },
+  {
+    "name": "face.params",
+    "group": "face",
+    "summary": "Face controls with current values: shape sliders, anatomy rows, expression channels, presets.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "section"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero face.params shape --group Nose"
+      },
+      {
+        "cli": "--session hero face.params expression"
+      }
+    ],
+    "fields": [
+      {
+        "key": "section",
+        "kind": "enum",
+        "optional": true,
+        "defaultValue": "all",
+        "values": [
+          "shape",
+          "anatomy",
+          "expression",
+          "all"
+        ]
+      },
+      {
+        "key": "group",
+        "kind": "string",
+        "optional": true,
+        "description": "Filter by group, e.g. Nose, Mouth, Eyes, Brows"
+      }
+    ]
+  },
+  {
+    "name": "face.set",
+    "group": "face",
+    "summary": "Set face shape sliders (−100..100), e.g. noseLength=30 jawWidth=-20; or anatomy rows with --anatomy.",
+    "description": "Same as Face → Shape sliders (head.values). With --anatomy true the keys are anatomy rows (head.anatomy) applied to --side.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero face.set noseLength=25 jawWidth=-15 eyeSize=10"
+      },
+      {
+        "cli": "--session hero face.set cheekbones=30 --anatomy true"
+      }
+    ],
+    "fields": [
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": false
+      },
+      {
+        "key": "anatomy",
+        "kind": "boolean",
+        "optional": true,
+        "defaultValue": false
+      },
+      {
+        "key": "side",
+        "kind": "enum",
+        "optional": true,
+        "defaultValue": "both",
+        "values": [
+          "both",
+          "left",
+          "right"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "face.expression",
+    "group": "face",
+    "summary": "Apply an expression preset (smile, laugh, surprise, ...) and/or set expression channels (0..1) and gaze.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "preset"
+    ],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero face.expression smile"
+      },
+      {
+        "cli": "--session hero face.expression browRaise=0.5 --gaze 0.3,0"
+      }
+    ],
+    "fields": [
+      {
+        "key": "preset",
+        "kind": "string",
+        "optional": true,
+        "description": "neutral, smile, laugh, surprise, browFurrow, browQuery, concern, blink, teeth"
+      },
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": true,
+        "description": "Channel key → value, e.g. browRaise=0.4"
+      },
+      {
+        "key": "gaze",
+        "kind": "array",
+        "optional": true,
+        "description": "[x, y] eye direction, -1..1",
+        "item": "number"
+      }
+    ]
+  },
+  {
+    "name": "look.params",
+    "group": "face",
+    "summary": "Skin, eye, lip and makeup controls with ranges and current values (colors as #hex), plus the tone, finish and type choices.",
+    "description": "Everything skin.set, eyes.set, lips.set and makeup.set accept. Skin controls are grouped as in the editor's Skin panel; makeup colors are converted from the editor's linear values to #hex.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "section"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero look.params"
+      },
+      {
+        "cli": "--session hero look.params makeup"
+      }
+    ],
+    "fields": [
+      {
+        "key": "section",
+        "kind": "enum",
+        "optional": true,
+        "defaultValue": "all",
+        "values": [
+          "skin",
+          "eyes",
+          "lips",
+          "makeup",
+          "all"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "eyes.set",
+    "group": "face",
+    "summary": "Procedural eye look: eyeColor (#hex), iris/pupil size, ring, veins, wetness, ... per side.",
+    "description": "Keys: eyeColor, eyeInnerColor (#hex); eyeInnerMix, eyeIris, eyePupil, eyeRing, eyeRotation, eyeFibres, eyeFractal, eyeCrypts, eyeFurrows, eyeRelief, eyeSeed, eyeVeins, eyeVesselReach, eyeIrisDepth, eyeWetness (numbers). Switches the eyes to the procedural (studio) source.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero eyes.set eyeColor=#3b6a8a eyePupil=35"
+      }
+    ],
+    "fields": [
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": false
+      },
+      {
+        "key": "side",
+        "kind": "enum",
+        "optional": true,
+        "defaultValue": "both",
+        "values": [
+          "both",
+          "left",
+          "right"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "eyes.preset",
+    "group": "face",
+    "summary": "Apply one of the MetaHuman Creator eye presets (1-based index; catalog.list eyes names each colour).",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "index"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero eyes.preset 3"
+      }
+    ],
+    "fields": [
+      {
+        "key": "index",
+        "kind": "number",
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "skin.set",
+    "group": "face",
+    "summary": "Skin tone (#hex or tone index), finish preset, library map and the 66 skin shader controls.",
+    "description": "tone: #hex or 0–15 from catalog.list tones. finish: Natural, Soft matte, Dewy, Oily, After exercise, Freckled, Weathered. library: procedural (others need optional content). values: skin control key → number (see state.get look).",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero skin.set --tone #c68e6e --finish Dewy"
+      },
+      {
+        "cli": "--session hero skin.set skinFreckles=40 skinOil=35"
+      }
+    ],
+    "fields": [
+      {
+        "key": "tone",
+        "kind": "unknown",
+        "optional": true
+      },
+      {
+        "key": "finish",
+        "kind": "string",
+        "optional": true
+      },
+      {
+        "key": "library",
+        "kind": "string",
+        "optional": true
+      },
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": true
+      }
+    ]
+  },
+  {
+    "name": "lips.set",
+    "group": "face",
+    "summary": "Base lip look (not makeup): lipColor, lipLowerColor (#hex); lipTint, lipGloss, lipCorners, lipDefinition, ... (0..100).",
+    "description": "The Face → Lips panel's surface controls; makeup.set Lips paints a makeup layer on top of these.\nColors (#hex): lipColor, lipLowerColor. Ranges 0..100: lipLowerMix (how much the lower lip takes lipLowerColor),\nlipTint (saturation of the lip color), lipGloss, lipGradient, lipFeather (edge softness), lipScattering,\nlipDefinition (fold definition), lipCorners (corner fade), lipFine (relief), lipMapStrength (photo-fitted lips only),\nlipBounce, lipDepth (inner lip shading), lowerLipShade (shadow below the lip). Current values: look.params lips.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero lips.set lipTint=4 lipGloss=12",
+        "input": {
+          "values": {
+            "lipTint": 4,
+            "lipGloss": 12
+          }
+        }
+      },
+      {
+        "cli": "--session hero lips.set lipColor=#a0675f lipLowerColor=#a86f66 lipCorners=70"
+      }
+    ],
+    "fields": [
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "makeup.set",
+    "group": "face",
+    "summary": "Creator makeup: Foundation, Eyes, Blush, Lips layers (type, #hex colors, intensity/roughness/opacity 0..1).",
+    "description": "Types — Eyes: None, ThinLiner, SoftSmokey, FullThinLiner, CatEye, PandaSmudge, DramaticSmudge, DoubleMod, ClassicBar;\nBlush: None, Angled, Apple, LowSweep, HighCurve; Lips: None, Natural, Hollywood, Cupid.\nFields — Foundation: bApplyFoundation, PresetIndex (0–34 shade), Intensity, Roughness, Concealer;\nEyes: Type, PrimaryColor, SecondaryColor, Roughness, Opacity, Edge, SecondaryStrength, Metalness;\nBlush: Type, Color, Intensity, Roughness; Lips: Type, Color, Roughness, Opacity, Metalness. Colors as #hex.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "layer"
+    ],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero makeup.set Lips Type=Natural Color=#8a2b35 Opacity=0.6"
+      },
+      {
+        "cli": "--session hero makeup.set Eyes Type=CatEye"
+      }
+    ],
+    "fields": [
+      {
+        "key": "layer",
+        "kind": "enum",
+        "optional": false,
+        "values": [
+          "Foundation",
+          "Eyes",
+          "Blush",
+          "Lips"
+        ]
+      },
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "hair.params",
+    "group": "hair",
+    "summary": "Current hairstyle, color and every groom control with its range (also per zone), plus brows and lashes.",
+    "description": "Everything hair.groom, hair.color, brows.set and lashes.set accept, with current values. style is \"none\" when the character has no hair.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero hair.params"
+      }
+    ],
+    "fields": []
+  },
+  {
+    "name": "hair.set",
+    "group": "hair",
+    "summary": "Apply a hairstyle (Epic studio grooms like Hair_S_Casual / Hair_M_BobStraight, or procedural cuts), optionally with a color.",
+    "description": "Same as clicking a card in Hair → Hairstyle → Library: the cut is fitted to the head and replaces any headwear.\nStudio grooms (20,000 strands, from setup): Hair_M_BobStraight (\"Bob Straight\"), Hair_S_Casual (\"Short Casual\").\nProcedural cuts (no download, editable): silk, bob, waves, coils, tail, braid, cascade.\nUse \"none\" to remove hair. Color defaults to the style's own color.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "style"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero hair.set Hair_S_Casual --color #7b4731"
+      },
+      {
+        "cli": "--session hero hair.set waves"
+      },
+      {
+        "cli": "--session hero hair.set none"
+      }
+    ],
+    "fields": [
+      {
+        "key": "style",
+        "kind": "string",
+        "optional": false,
+        "description": "Cut id or name (catalog.list hairstyles), procedural cut, or \"none\""
+      },
+      {
+        "key": "color",
+        "kind": "string",
+        "optional": true
+      }
+    ]
+  },
+  {
+    "name": "hair.color",
+    "group": "hair",
+    "summary": "Tint the current hairstyle (#hex). Optional root color for dark roots (\"none\" removes it).",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "color"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero hair.color #975b3d"
+      }
+    ],
+    "fields": [
+      {
+        "key": "color",
+        "kind": "string",
+        "optional": false
+      },
+      {
+        "key": "rootColor",
+        "kind": "unknown",
+        "optional": true
+      }
+    ]
+  },
+  {
+    "name": "hair.groom",
+    "group": "hair",
+    "summary": "Groom parameters: length, volume, curl, part, density, width, clump, frizz, gloss, roots, tips, hold, stiffness, ...",
+    "description": "Ranges: length 35..160, volume -30..100, curl 0..100, part -100..100, density 1000..20000, width 30..210, coverage 0..150, clump 0..100, frizz 0..100, gloss 0..100, roots 0..100, tips 0..100, hold 0..98, stiffness 0..100, damping 1..100, wind -100..100, friction 0..150, taper 0..100. With --zone fringe|sides|back only length/curl/part/volume/hold apply to that zone. renderMode: strands|hybrid.\ntaper (0 = off) shortens the hair at the nape and above the ears toward a fade; the crown and the fringe keep their length.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero hair.groom length=120 curl=40 volume=20"
+      },
+      {
+        "cli": "--session hero hair.groom length=70 --zone fringe"
+      },
+      {
+        "cli": "--session hero hair.groom taper=70"
+      },
+      {
+        "cli": "--session hero hair.groom --zone fringe --clear length"
+      }
+    ],
+    "fields": [
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": true,
+        "defaultValue": {}
+      },
+      {
+        "key": "zone",
+        "kind": "enum",
+        "optional": true,
+        "defaultValue": "all",
+        "values": [
+          "all",
+          "fringe",
+          "sides",
+          "back"
+        ]
+      },
+      {
+        "key": "clear",
+        "kind": "array",
+        "optional": true,
+        "description": "Zone values to drop, so that the zone follows the whole head again",
+        "item": "enum"
+      },
+      {
+        "key": "renderMode",
+        "kind": "enum",
+        "optional": true,
+        "values": [
+          "strands",
+          "hybrid"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "brows.set",
+    "group": "hair",
+    "summary": "Eyebrows: color (#hex), density, length, softness (0..100).",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero brows.set --color #2a1d18 --density 80"
+      }
+    ],
+    "fields": [
+      {
+        "key": "color",
+        "kind": "string",
+        "optional": true
+      },
+      {
+        "key": "density",
+        "kind": "number",
+        "optional": true
+      },
+      {
+        "key": "length",
+        "kind": "number",
+        "optional": true
+      },
+      {
+        "key": "softness",
+        "kind": "number",
+        "optional": true
+      }
+    ]
+  },
+  {
+    "name": "stubble.set",
+    "group": "hair",
+    "summary": "Stubble and beard shadow: --amount 0..100, --color #hex or hair, zones mustache, chin, jaw, cheeks, neck (0..100), and --scalp shade under short hair.",
+    "description": "A procedural layer on the skin (no grooms or extra assets): amount is the overall density, from a\nfive-o-clock shadow (~25) through stubble (~50) to a dense short beard (~85). The colour follows the\nscalp hair unless set. Zone values scale each area; defaults mustache 100, chin 100, jaw 100, cheeks 70,\nneck 45. --amount 0 removes it.\n--scalp 0..100 (independent of amount) tints the scalp inside the hairline with the hair colour: the\nskin under a fade, a buzz cut or a sparse short groom (pair it with hair.groom taper).",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero stubble.set --amount 45",
+        "input": {
+          "amount": 45
+        }
+      },
+      {
+        "cli": "--session hero stubble.set --amount 60 --color #2a2019 cheeks=40 neck=20"
+      },
+      {
+        "cli": "--session hero stubble.set --scalp 60"
+      }
+    ],
+    "fields": [
+      {
+        "key": "amount",
+        "kind": "number",
+        "optional": true
+      },
+      {
+        "key": "scalp",
+        "kind": "number",
+        "optional": true,
+        "description": "Hair shade on the scalp under short hair"
+      },
+      {
+        "key": "color",
+        "kind": "unknown",
+        "optional": true,
+        "description": "#hex, or \"hair\" to follow the hair colour"
+      },
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": true,
+        "defaultValue": {}
+      }
+    ]
+  },
+  {
+    "name": "lashes.set",
+    "group": "hair",
+    "summary": "Eyelashes: shape (none, ShortSparse, ShortFine, ShortThin, LongSlightCurl, LongCurl, LongThickCurl, default) and groom values.",
+    "description": "values (0..1): UpperLength, LowerLength, FibreWidth, Curl, Fan, Clumping, Melanin, Redness, Roughness; color: dye #hex.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "shape"
+    ],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero lashes.set LongCurl Curl=0.7"
+      }
+    ],
+    "fields": [
+      {
+        "key": "shape",
+        "kind": "string",
+        "optional": true
+      },
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": true
+      },
+      {
+        "key": "color",
+        "kind": "string",
+        "optional": true
+      }
+    ]
+  },
+  {
+    "name": "clothing.list",
+    "group": "clothing",
+    "summary": "The worn garments (outermost first): id, name, type, visible, regions, colors, fit status.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero clothing.list"
+      },
+      {
+        "cli": "--session hero clothing.list --regions true"
+      }
+    ],
+    "fields": [
+      {
+        "key": "regions",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Include each region's fit/material values",
+        "defaultValue": false
+      }
+    ]
+  },
+  {
+    "name": "clothing.add",
+    "group": "clothing",
+    "summary": "Add a garment, shoe or accessory from the library (catalog.list garments); conflicting pieces are hidden.",
+    "description": "Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose in the browser. Settling loose cloth over lower layers needs the optional native cloth solver (not installed by exhuman); without it the authored tailored fit is used.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "garment"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero clothing.add hoodie --color #3d5a80"
+      },
+      {
+        "cli": "--session hero clothing.add boots"
+      }
+    ],
+    "fields": [
+      {
+        "key": "garment",
+        "kind": "string",
+        "optional": false,
+        "description": "Preset id, e.g. knitCrew, plaidMini, boots, hoodie, sweater, pleats, tights"
+      },
+      {
+        "key": "color",
+        "kind": "string",
+        "optional": true,
+        "description": "Dye the whole garment"
+      }
+    ]
+  },
+  {
+    "name": "clothing.look",
+    "group": "clothing",
+    "summary": "Wear a complete After Hours look (heather, plum, washed, bias, tour, midnight), replacing the clothing stack.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "look"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero clothing.look heather"
+      }
+    ],
+    "fields": [
+      {
+        "key": "look",
+        "kind": "string",
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "clothing.remove",
+    "group": "clothing",
+    "summary": "Remove a garment from the outfit (use \"all\" to remove everything).",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "garment"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero clothing.remove 3f2a..."
+      },
+      {
+        "cli": "--session hero clothing.remove all"
+      }
+    ],
+    "fields": [
+      {
+        "key": "garment",
+        "kind": "string",
+        "optional": false,
+        "description": "Garment id from clothing.list (or its preset id / name)"
+      }
+    ]
+  },
+  {
+    "name": "clothing.dye",
+    "group": "clothing",
+    "summary": "Dye a garment (#hex). --region whole (default) dyes every region; or a named region from clothing.list.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "garment",
+      "color"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero clothing.dye hoodie #3d5a80"
+      },
+      {
+        "cli": "--session hero clothing.dye sandTop #222222 --region sleeves"
+      }
+    ],
+    "fields": [
+      {
+        "key": "garment",
+        "kind": "string",
+        "optional": false,
+        "description": "Garment id from clothing.list (or its preset id / name)"
+      },
+      {
+        "key": "color",
+        "kind": "string",
+        "optional": false
+      },
+      {
+        "key": "region",
+        "kind": "string",
+        "optional": true,
+        "defaultValue": "whole"
+      }
+    ]
+  },
+  {
+    "name": "clothing.fit",
+    "group": "clothing",
+    "summary": "Garment fit/material/fabric values per region: ease, length, offset, stretch, height (tuck), tilt, scale, ...",
+    "description": "group fit keys: ease -50..100, length 25..250, offset 0..50, stretch 25..200, height 0..100, tilt -18..18, scale 20..220, turn -180..180, thickness .5..4, clearance 0..5. Only keys the region already has are written (see clothing.list --regions true). --fabric switches the fabric (catalog.list fabrics).",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "garment"
+    ],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero clothing.fit knitCrew height=100",
+        "note": "front tuck"
+      },
+      {
+        "cli": "--session hero clothing.fit plaidMini length=80"
+      }
+    ],
+    "fields": [
+      {
+        "key": "garment",
+        "kind": "string",
+        "optional": false,
+        "description": "Garment id from clothing.list (or its preset id / name)"
+      },
+      {
+        "key": "region",
+        "kind": "string",
+        "optional": true,
+        "defaultValue": "whole"
+      },
+      {
+        "key": "group",
+        "kind": "enum",
+        "optional": true,
+        "defaultValue": "fit",
+        "values": [
+          "fit",
+          "material",
+          "physical",
+          "contact"
+        ]
+      },
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": true,
+        "defaultValue": {}
+      },
+      {
+        "key": "fabric",
+        "kind": "string",
+        "optional": true
+      }
+    ]
+  },
+  {
+    "name": "clothing.visible",
+    "group": "clothing",
+    "summary": "Show or hide one garment, or all clothing (garment \"all\").",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "garment",
+      "visible"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero clothing.visible all false"
+      },
+      {
+        "cli": "--session hero clothing.visible sandTop true"
+      }
+    ],
+    "fields": [
+      {
+        "key": "garment",
+        "kind": "string",
+        "optional": false,
+        "description": "Garment id from clothing.list (or its preset id / name)"
+      },
+      {
+        "key": "visible",
+        "kind": "boolean",
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "pose.params",
+    "group": "pose",
+    "summary": "The pose with its strength, the adjusted joints, every hand and foot control, and the clip on show.",
+    "description": "Everything pose.set, pose.joint, hands.set, feet.set and animation.play accept, with current values. joints has the common joints and any other that was adjusted: rotation in degrees, translation in cm.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero pose.params"
+      }
+    ],
+    "fields": []
+  },
+  {
+    "name": "pose.set",
+    "group": "pose",
+    "summary": "Set the body pose (study, relaxed, a, t, contrapposto, stride, squat, reach, kawaii, ...), strength and correctives.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "pose"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero pose.set contrapposto"
+      },
+      {
+        "cli": "--session hero pose.set relaxed --amount 70"
+      }
+    ],
+    "fields": [
+      {
+        "key": "pose",
+        "kind": "string",
+        "optional": true,
+        "description": "Pose id from catalog.list poses"
+      },
+      {
+        "key": "amount",
+        "kind": "number",
+        "optional": true,
+        "description": "Pose strength %"
+      },
+      {
+        "key": "correctives",
+        "kind": "boolean",
+        "optional": true
+      }
+    ]
+  },
+  {
+    "name": "pose.joint",
+    "group": "pose",
+    "summary": "Rotate a joint (degrees, local XYZ) on top of the pose; optionally mirror to the other side.",
+    "description": "Joints: head, neck_01, spine_04 (chest), spine_02, pelvis, and clavicle/upperarm/lowerarm/hand/thigh/calf/foot/ball with _l/_r, plus any rig joint name. --translation (cm) moves a joint. --mirror copies the rotation to the other side, not the translation.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "joint"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero pose.joint head --rotation 0,15,0"
+      },
+      {
+        "cli": "--session hero pose.joint upperarm_l --rotation 0,0,-40 --mirror true"
+      }
+    ],
+    "fields": [
+      {
+        "key": "joint",
+        "kind": "string",
+        "optional": false
+      },
+      {
+        "key": "rotation",
+        "kind": "array",
+        "optional": true,
+        "description": "[x,y,z] degrees",
+        "item": "number"
+      },
+      {
+        "key": "translation",
+        "kind": "array",
+        "optional": true,
+        "description": "[x,y,z] cm",
+        "item": "number"
+      },
+      {
+        "key": "mirror",
+        "kind": "boolean",
+        "optional": true,
+        "defaultValue": false
+      }
+    ]
+  },
+  {
+    "name": "pose.clear",
+    "group": "pose",
+    "summary": "Remove all joint rotations/translations added on top of the pose.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero pose.clear"
+      }
+    ],
+    "fields": []
+  },
+  {
+    "name": "hands.set",
+    "group": "pose",
+    "summary": "Hand pose: preset (open, fist, pinch, point, hold, fan) and/or controls (grip, pinch, fingerSpread, indexMcp, thumbIp, wristFlex, ...).",
+    "description": "Gesture %: grip, pinch, palmCup, opposition 0..100, fingerSpread -35..100. Wrist °: wristFlex, wristDeviation, wristTurn. Thumb °: thumbBase, thumbSpread, thumbRoll, thumbMcp, thumbIp. Fingers (index/middle/ring/pinky) °: Base, Mcp, Pip, Dip, Spread, Roll (e.g. indexPip). --kind shape edits hand shape/nail controls instead.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "preset"
+    ],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero hands.set fist --side right"
+      },
+      {
+        "cli": "--session hero hands.set grip=40 fingerSpread=20"
+      }
+    ],
+    "fields": [
+      {
+        "key": "preset",
+        "kind": "string",
+        "optional": true
+      },
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": true
+      },
+      {
+        "key": "side",
+        "kind": "enum",
+        "optional": true,
+        "defaultValue": "both",
+        "values": [
+          "both",
+          "left",
+          "right"
+        ]
+      },
+      {
+        "key": "kind",
+        "kind": "enum",
+        "optional": true,
+        "defaultValue": "pose",
+        "values": [
+          "pose",
+          "shape"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "feet.set",
+    "group": "pose",
+    "summary": "Foot pose: preset (splayed, toesUp, curled, tiptoe, pointed, ballet) and/or controls (toeCurl, toeFan, ankleFlex, ballFlex, ...).",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "preset"
+    ],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero feet.set tiptoe"
+      }
+    ],
+    "fields": [
+      {
+        "key": "preset",
+        "kind": "string",
+        "optional": true
+      },
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": true
+      },
+      {
+        "key": "side",
+        "kind": "enum",
+        "optional": true,
+        "defaultValue": "both",
+        "values": [
+          "both",
+          "left",
+          "right"
+        ]
+      },
+      {
+        "key": "kind",
+        "kind": "enum",
+        "optional": true,
+        "defaultValue": "pose",
+        "values": [
+          "pose",
+          "shape"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "animation.play",
+    "group": "pose",
+    "summary": "Show an animation clip at a given time (paused by default) so renders capture that frame.",
+    "description": "Clips come from catalog.list clips (Idle is installed by setup). Playback is view state, not saved in the project; use animation.stop to return to the authored pose.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "clip"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero animation.play Idle --time 1.5"
+      }
+    ],
+    "fields": [
+      {
+        "key": "clip",
+        "kind": "string",
+        "optional": true,
+        "defaultValue": "Idle"
+      },
+      {
+        "key": "time",
+        "kind": "number",
+        "optional": true,
+        "description": "Seconds",
+        "defaultValue": 0
+      },
+      {
+        "key": "play",
+        "kind": "boolean",
+        "optional": true,
+        "defaultValue": false
+      }
+    ]
+  },
+  {
+    "name": "animation.stop",
+    "group": "pose",
+    "summary": "Stop clip playback and return to the authored pose.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero animation.stop"
+      }
+    ],
+    "fields": []
+  },
+  {
+    "name": "scene.params",
+    "group": "scene",
+    "summary": "Current studio light mood, every light control with its range, floor and backdrop.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero scene.params"
+      }
+    ],
+    "fields": []
+  },
+  {
+    "name": "scene.light",
+    "group": "scene",
+    "summary": "Studio lighting: mood (nocturne, daylight, sand, graphite, softbox) and key/fill/edge/ambient controls.",
+    "description": "Controls: lightAngle -180..180, keyElevation -30..80, exposure -2..2, keyPower 0..200, fillPower 0..200, edgePower 0..200, ambientPower 0..200, keyShadow 0..100, keyWarmth -100..100; floor true/false.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "mood"
+    ],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero scene.light daylight exposure=0.3"
+      },
+      {
+        "cli": "--session hero scene.light lightAngle=40 keyWarmth=20"
+      }
+    ],
+    "fields": [
+      {
+        "key": "mood",
+        "kind": "string",
+        "optional": true
+      },
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": true,
+        "defaultValue": {}
+      },
+      {
+        "key": "floor",
+        "kind": "boolean",
+        "optional": true
+      }
+    ]
+  },
+  {
+    "name": "scene.backdrop",
+    "group": "scene",
+    "summary": "Solid studio backdrop color (#hex) or \"none\" for the mood gradient.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "color"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero scene.backdrop #202020"
+      },
+      {
+        "cli": "--session hero scene.backdrop none"
+      }
+    ],
+    "fields": [
+      {
+        "key": "color",
+        "kind": "unknown",
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "render",
+    "group": "output",
+    "summary": "Render the character to a PNG (named view or explicit camera, any size). Look at it to check your edits.",
+    "description": "Uses the editor's own still-capture path (full-quality frame, no UI, gizmos or guides) at the exact pixel size.\nNamed views: front, back, left, right, three-quarter, threeQuarter, face, face-three-quarter, face-left, face-right, face-back, eyes, hands, feet, torso, top. \"face\" frames the head from the front.\nReturns the file path; over MCP the image itself is attached.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "view"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero render front",
+        "input": {
+          "view": "front"
+        }
+      },
+      {
+        "cli": "--session hero render face --width 768 --height 768 --out face.png"
+      },
+      {
+        "cli": "--session hero render --camera '{\"position\":[0,1.6,0.6],\"target\":[0,1.55,0]}'"
+      }
+    ],
+    "fields": [
+      {
+        "key": "view",
+        "kind": "string",
+        "optional": true,
+        "description": "Named view: front, back, left, right, three-quarter, threeQuarter, face, face-three-quarter, face-left, face-right, face-back, eyes, hands, feet, torso, top",
+        "defaultValue": "front"
+      },
+      {
+        "key": "crop",
+        "kind": "enum",
+        "optional": true,
+        "description": "Override the framing (full, head, eyes, torso, feet, ...)",
+        "values": [
+          "full",
+          "far",
+          "head",
+          "eyes",
+          "mouth",
+          "torso",
+          "hips",
+          "handPair",
+          "hands",
+          "legs",
+          "feet"
+        ]
+      },
+      {
+        "key": "angle",
+        "kind": "enum",
+        "optional": true,
+        "description": "Override the orbit angle of the named view",
+        "values": [
+          "front",
+          "back",
+          "left",
+          "right",
+          "threeQuarter",
+          "top",
+          "bottom"
+        ]
+      },
+      {
+        "key": "camera",
+        "kind": "object",
+        "optional": true,
+        "description": "Explicit camera; wins over view/crop"
+      },
+      {
+        "key": "width",
+        "kind": "number",
+        "optional": true,
+        "defaultValue": 768
+      },
+      {
+        "key": "height",
+        "kind": "number",
+        "optional": true,
+        "defaultValue": 1024
+      },
+      {
+        "key": "transparent",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Transparent background, floor hidden",
+        "defaultValue": false
+      },
+      {
+        "key": "background",
+        "kind": "string",
+        "optional": true,
+        "description": "Solid background color"
+      },
+      {
+        "key": "out",
+        "kind": "string",
+        "optional": true,
+        "description": "PNG path (default ~/.exhuman/renders/<session>/<time>-<view>.png)"
+      }
+    ]
+  },
+  {
+    "name": "render.sheet",
+    "group": "output",
+    "summary": "Render several views into one labelled contact sheet PNG — the cheapest way to see the whole character.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero render.sheet"
+      },
+      {
+        "cli": "--session hero render.sheet --views front,face,back --out sheet.png"
+      }
+    ],
+    "fields": [
+      {
+        "key": "views",
+        "kind": "array",
+        "optional": true,
+        "description": "Named views, in order",
+        "defaultValue": [
+          "front",
+          "three-quarter",
+          "left",
+          "back",
+          "face"
+        ],
+        "item": "string"
+      },
+      {
+        "key": "tileWidth",
+        "kind": "number",
+        "optional": true,
+        "defaultValue": 384
+      },
+      {
+        "key": "tileHeight",
+        "kind": "number",
+        "optional": true,
+        "defaultValue": 512
+      },
+      {
+        "key": "columns",
+        "kind": "number",
+        "optional": true,
+        "description": "Default: all views in one row up to 5"
+      },
+      {
+        "key": "transparent",
+        "kind": "boolean",
+        "optional": true,
+        "defaultValue": false
+      },
+      {
+        "key": "background",
+        "kind": "string",
+        "optional": true
+      },
+      {
+        "key": "out",
+        "kind": "string",
+        "optional": true,
+        "description": "Absolute path, or relative to the CLI working directory"
+      }
+    ]
+  },
+  {
+    "name": "export",
+    "group": "output",
+    "summary": "Export the character: glb (rigged), obj, animation glb, measurements csv, material maps, assembly zip or project.",
+    "description": "Formats (same code as the editor's Export menu):\n  glb        rigged GLB in the current pose as bind pose, with clothing and baked hair (Y-up, metres)\n  obj        surface model\n  animation  animation GLB (requires a rig built in Pose → Rig; otherwise reports unavailable)\n  csv        all body measurements, face distances and the survey report\n  maps       material texture ZIP; faceMaps: face texture ZIP\n  assembly   ZIP with GLB, project, measurements, preview and Creator records\n  project    .exhuman editable project (same as session.save)\nThe upstream confirmation dialogs are bypassed; their licence notices are returned in `notices`.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "format"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero export glb --out hero.glb"
+      },
+      {
+        "cli": "--session hero export csv"
+      }
+    ],
+    "fields": [
+      {
+        "key": "format",
+        "kind": "enum",
+        "optional": false,
+        "values": [
+          "glb",
+          "obj",
+          "animation",
+          "csv",
+          "maps",
+          "faceMaps",
+          "assembly",
+          "project"
+        ]
+      },
+      {
+        "key": "out",
+        "kind": "string",
+        "optional": true,
+        "description": "Destination (default ~/.exhuman/exports/<session>/<name>.<ext>)"
+      },
+      {
+        "key": "resolution",
+        "kind": "number",
+        "optional": true,
+        "description": "Texture size for glb/maps/assembly (default: editor setting, 2048)"
+      }
+    ]
+  }
+]

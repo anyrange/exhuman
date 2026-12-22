@@ -1,12 +1,9 @@
 // `exh`: the exhuman command line. JSON on stdout when piped (or --json),
 // readable text on a TTY. Errors are {error:{code,message,hint}} + exit code 1/2.
+import type {CliCommand} from '@exhuman/contracts'
 import {parseCommandArgs, splitGlobals, type Globals} from './argv.ts'
-import {loadCommand} from './command-loader.ts'
 import {ExhError, toErrorBody} from './errors.ts'
-import {fields} from './fields.ts'
-import type {AnyCommand, RunEnv} from './spec.ts'
-
-export {VERSION} from './version.ts'
+import {commands, resolveCommand} from './manifest.ts'
 import {VERSION} from './version.ts'
 
 function print(value: unknown, globals: Globals) {
@@ -37,8 +34,8 @@ export function human(value: unknown, indent = ''): string {
   return lines.join('\n')
 }
 
-function usage(commands: AnyCommand[]): string {
-  const groups = new Map<string, AnyCommand[]>()
+function usage(): string {
+  const groups = new Map<string, CliCommand[]>()
   for (const c of commands) {
     if (!groups.has(c.group)) groups.set(c.group, [])
     groups.get(c.group)!.push(c)
@@ -61,17 +58,16 @@ function usage(commands: AnyCommand[]): string {
   return out.join('\n')
 }
 
-export function commandHelp(def: AnyCommand): string {
+export function commandHelp(def: CliCommand): string {
   const out = [
-    `exh ${def.name}${def.positional?.length ? ' ' + def.positional.map(p => `[${p}]`).join(' ') : ''}${def.assignments ? ' [key=value ...]' : ''} [options]`,
+    `exh ${def.name}${def.positional.length ? ' ' + def.positional.map(p => `[${p}]`).join(' ') : ''}${def.assignments ? ' [key=value ...]' : ''} [options]`,
     '',
     def.summary,
   ]
   if (def.description) out.push('', def.description)
-  const info = fields(def.input)
-  if (info.length) {
+  if (def.fields.length) {
     out.push('', 'Options:')
-    for (const f of info) {
+    for (const f of def.fields) {
       const type = f.kind === 'enum' ? f.values!.join('|') : f.kind === 'array' ? `${f.item},...` : f.kind
       const flag = `--${f.key.replace(/[A-Z]/g, c => '-' + c.toLowerCase())} <${type}>`
       const extra = [
@@ -84,7 +80,7 @@ export function commandHelp(def: AnyCommand): string {
     }
   }
   if (def.assignments) out.push('', `Bare key=value arguments set entries of --${def.assignments}.`)
-  if (def.examples?.length) {
+  if (def.examples.length) {
     out.push('', 'Examples:')
     for (const e of def.examples) out.push(`  exh ${e.cli}${e.note ? `    # ${e.note}` : ''}`)
   }
@@ -105,30 +101,6 @@ async function confirmTerms(): Promise<boolean> {
   return answer.trim().toLowerCase() === 'yes'
 }
 
-export async function runLocal(def: AnyCommand, input: unknown, globals: Globals) {
-  const parsed = def.input.safeParse(input ?? {})
-  if (!parsed.success) {
-    throw new ExhError(
-      'invalid_input',
-      parsed.error.issues.map(i => `${i.path.join('.') || '(input)'}: ${i.message}`).join('; '),
-      `See \`exh ${def.name} --help\`.`,
-    )
-  }
-  const env = {
-    session: undefined,
-    sessionName: globals.session,
-    cwd: process.cwd(),
-    engine: async () => {
-      throw new ExhError('internal', 'no page')
-    },
-    call: async () => {
-      throw new ExhError('internal', 'no session')
-    },
-    services: null,
-  } as RunEnv
-  return def.run!(env, parsed.data as any)
-}
-
 export async function main(argv: string[]): Promise<number> {
   const {globals, rest} = splitGlobals(argv)
   if (globals.version) {
@@ -138,14 +110,13 @@ export async function main(argv: string[]): Promise<number> {
   const first = rest[0]
   if (!first || first === 'help') {
     if (first === 'help' && rest[1]) {
-      const target = await loadCommand(rest[1], rest[2])
+      const target = resolveCommand(rest[1], rest[2])
       if (target) {
-        process.stdout.write(commandHelp(target.def) + '\n')
+        process.stdout.write(commandHelp(target.command) + '\n')
         return 0
       }
     }
-    const {commands} = await import('./registry.ts')
-    process.stdout.write(usage(commands) + '\n')
+    process.stdout.write(usage() + '\n')
     return 0
   }
   if (first === 'mcp') {
@@ -154,27 +125,15 @@ export async function main(argv: string[]): Promise<number> {
     return -1 // keep running
   }
   try {
-    // Fast path for `exh run steps.json` / `exh run -`: avoids loading zod or command schemas.
-    if (!globals.help && first === 'run' && rest[1] && !rest[1].startsWith('--')) {
-      const source = rest[1]
-      const text =
-        source === '-' ? await readStdin() : await (await import('node:fs/promises')).readFile(source, 'utf8')
-      const data = JSON.parse(text)
-      const input = {commands: Array.isArray(data) ? data : data.commands}
-      const {runRemote} = await import('./client.ts')
-      const result = await runRemote('run', input, {session: globals.session})
-      print(result, globals)
-      return 0
-    }
-    const resolved = await loadCommand(first, rest[1])
+    const resolved = resolveCommand(first, rest[1])
     if (!resolved)
       throw new ExhError(
         'unknown_command',
         `Unknown command "${first}".`,
         'Run `exh help` or `exh describe --search <text>`.',
       )
-    const {def, consumedSecond} = resolved
-    const args = rest.slice(consumedSecond ? 2 : 1)
+    const {command: def, words} = resolved
+    const args = rest.slice(words)
     if (globals.help) {
       process.stdout.write(commandHelp(def) + '\n')
       return 0
@@ -199,7 +158,7 @@ export async function main(argv: string[]): Promise<number> {
       process.stderr.write((await (await import('./setup.ts')).termsText()).split('\n\nFirst lines')[0] + '\n\n')
     const result =
       def.scope === 'local'
-        ? await runLocal(def, input, globals)
+        ? await (await import('./commands/local.ts')).runLocal(def.name, input, {sessionName: globals.session})
         : await (await import('./client.ts')).runRemote(def.name, input, {session: globals.session})
     if (def.name === 'guide' && !globals.json) process.stdout.write((result as any).guide + '\n')
     else print(result, globals)
