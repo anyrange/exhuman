@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
-import type {NightBody, NightBuilder, NightCut, NightFrame, NightItem} from '../../types/B17.ts'
-import type {HipChainFit} from '../../types/B18.ts'
+import type {NightBody, NightBuilder, NightCut, NightFrame, NightItem} from '../../types/night-outerwear.ts'
+import type {HipChainFit} from '../../types/night-tops.ts'
 import {grid, smooth, bell} from '../sand-finish.ts'
 import {plaidContour} from './plaidMini-waist.ts'
 import {leather, nickel, wire, spaced, liftFront} from './hipChain-hardware.ts'

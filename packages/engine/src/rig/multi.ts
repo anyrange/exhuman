@@ -2,7 +2,7 @@ import type {Bone, BufferGeometry} from 'three'
 import type {EpicArchive} from '../types/engine.ts'
 import type {FrameCore} from '../types/frame.ts'
 import type {SparseSkin} from '../types/geometry.ts'
-import type {Influence, MultiWeightLayout, RigAssembly} from '../types/B03.ts'
+import type {Influence, MultiWeightLayout, RigAssembly} from '../types/rig.ts'
 import {BufferAttribute} from 'three'
 import {HEAD} from '../head/archive.ts'
 

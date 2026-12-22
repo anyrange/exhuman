@@ -14,7 +14,7 @@ import type {
   LocalLoads,
   LoadTools,
   ZoneSoftness,
-} from '../types/B04.ts'
+} from '../types/posing.ts'
 
 const cap = 0.008,
   omega = 2 * Math.PI * 7.5

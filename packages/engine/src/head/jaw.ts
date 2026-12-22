@@ -2,7 +2,7 @@
 // The archives contain facial joints and a dental mesh, not a measured skull.
 import {Matrix3, Vector3} from 'three'
 import {HEAD, LEFT, JOINTS} from './archive.ts'
-import type {AnatomyLayer, AnatomySide, ControlLabel, HeadArchive, JawField} from '../types/B06.ts'
+import type {AnatomyLayer, AnatomySide, ControlLabel, HeadArchive, JawField} from '../types/head.ts'
 
 export const structure: Record<string, ControlLabel[]> = {
   'Upper jaw': [

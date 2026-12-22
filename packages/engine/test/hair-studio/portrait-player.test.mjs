@@ -2,17 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {unzipSync,strFromU8} from 'fflate'
-import {Color,Group,PerspectiveCamera,Vector3} from 'three'
+import {Color} from 'three'
 import {settings,stride,N} from '../../src/hair-studio/curves.ts'
 import {buildLocks} from '../../src/hair-studio/locks/build.ts'
 import {gamePackage} from '../../src/hair-studio/locks/game.ts'
 import {packageHair} from '../../src/hair-studio/locks/package.ts'
-import {readPortrait} from '../../src/hair-studio/locks/portrait-player.js'
-import {loadPortrait} from '../../src/hair-studio/locks/portrait-viewer.js'
+import {readPortrait} from '../../shipped/portrait-player.js'
 import {portraitPrograms} from '../../src/hair-studio/locks/portrait-programs.ts'
 import {portraitArchive} from '../../src/hair-studio/locks/portrait-bake.ts'
 import {supportBytes} from '../../src/hair-studio/locks/support.ts'
-import {viewDirections} from '../../src/hair-studio/locks/view-bins.ts'
 
 const count=96,ids=Uint16Array.from({length:count},(_,i)=>i%2)
 const fibers={out:new Float32Array(count*stride),ids,cut:'custom',holds:Float32Array.of(.25,.25),
@@ -29,7 +27,7 @@ const motion=[new Float32Array(4*stations),
   Float32Array.from({length:4*stations},(_,i)=>i%4?0:.012*(Math.floor(i/4)%N)/(N-1))]
 const fan=motion.map((_,i)=>Uint8Array.from({length:stations},(_,s)=>s%N===N-1?i*96:0))
 const support=motion.map((_,i)=>new Uint8Array(supportBytes).fill(i+1))
-const player=readFileSync(new URL('../../src/hair-studio/locks/portrait-player.js',import.meta.url),'utf8')
+const player=readFileSync(new URL('../../shipped/portrait-player.js',import.meta.url),'utf8')
 const playerLicense=readFileSync(new URL('../../../../LICENSE',import.meta.url),'utf8')
 const options={target:'console',player,playerLicense,motion,fan,support,scalp:new Uint8Array(160*96),loop:true,fps:25,clipName:'Turn'}
 const files=unzipSync(await gamePackage(bake,fibers,look,'Bob',options))
@@ -69,111 +67,6 @@ test('console keeps the portable level plus usable native playback and the fitte
     assert.match(portraitPrograms[v],/sampler2DArray supportAtlas/)
     assert.doesNotMatch(portraitPrograms[v],/\b(supportA|supportB)\b/)
   }
-})
-
-test('actors share the resident clip and maps, with independent time, light, render lists and cleanup',async()=>{
-  const clips=await loadPortrait(bytes,manifest)
-  const x=clips.create(),y=clips.create(),socket=new Group()
-  socket.add(x.root,y.root)
-  const u=x.root.children[0].material.uniforms,w=y.root.children[0].material.uniforms
-  for(const name of ['coverageMap','poseData','poseIndex','supportAtlas','detailPath','skinRadius'])
-    assert.equal(u[name].value,w[name].value,name)
-  for(const name of ['represented','drawList','supportTiles','sun'])assert.notEqual(u[name].value,w[name].value)
-  const tex=u.supportAtlas.value
-  assert.deepEqual([tex.image.width,tex.image.height,tex.image.depth],[81,97,2])
-  assert.equal(tex.image.data[supportBytes],2)
-  let released=0
-  tex.addEventListener('dispose',()=>released++)
-  const version=tex.version
-  x.setTime(-.01)
-  assert.equal(u.poseKey.value,1.75)
-  assert.equal(u.supportMix.value,.75)
-  assert.deepEqual(u.supportTiles.value.toArray(),[0,1,0,0])
-  x.setTime(.09)
-  assert.equal(u.poseKey.value,.25)
-  assert.equal(w.poseKey.value,0)
-  assert.deepEqual(u.supportTiles.value.toArray(),[0,0,0,1])
-  assert.equal(tex.version,version)
-  x.setLight(new Vector3(0,3,0),.88)
-  assert.deepEqual(u.sun.value.toArray(),[0,1,0])
-  assert.equal(u.power.value,.88)
-  assert.equal(w.power.value,1)
-  assert.throws(()=>x.setTime(Infinity),/time/)
-  assert.throws(()=>x.setTime(Number.MAX_VALUE),/time/)
-  assert.throws(()=>x.setLight(new Vector3()),/light/)
-  x.dispose()
-  assert.equal(released,0)
-  assert.equal(socket.children.length,1)
-  y.setTime(.04)
-  y.dispose()
-  assert.equal(socket.children.length,0)
-  clips.dispose()
-  clips.dispose()
-  assert.equal(released,1)
-  assert.throws(()=>clips.create(),/disposed/)
-})
-
-test('static camera playback only changes time and views stay inside the baked section capacity',async()=>{
-  const clips=await loadPortrait(bytes,manifest),actor=clips.create()
-  const [core,,fine]=actor.root.children,u=core.material.uniforms
-  const camera=new PerspectiveCamera(),renderer={getCurrentViewport:v=>v.set(0,0,1280,720)}
-  const look=(x,y,z)=>{
-    camera.position.set(x,y,z)
-    camera.lookAt(0,0,0)
-    camera.updateMatrixWorld()
-    core.onBeforeRender(renderer,null,camera)
-    core.onAfterRender()
-    assert(fine.geometry.instanceCount<=m.drawCapacity)
-    assert.equal(core.geometry.drawRange.count,core.geometry.index.count)
-    return [core.geometry.index.version,u.drawList.value.version,u.represented.value.version]
-  }
-  const versions=look(0,0,1)
-  assert(fine.geometry.instanceCount>0)
-  assert.equal(u.viewportHeight.value,720)
-  actor.setTime(.023)
-  assert.deepEqual(look(0,0,1),versions)
-  const dirs=viewDirections()
-  for(let j=0;j<dirs.length;j+=3)look(dirs[j],dirs[j+1],dirs[j+2])
-  for(let j=0;j<147;j++)look(Math.cos(.2*j),Math.sin(.11*j),Math.sin(.2*j))
-  assert(u.drawList.value.version>versions[1])
-  actor.dispose()
-  clips.dispose()
-})
-
-function packet(opts){
-  const {files,info}=portraitArchive(bake,fibers,look,opts)
-  const frames=opts.motion.length+Number(opts.loop)
-  return [files['portrait.bin'],{...manifest,portrait:info,motion:{...manifest.motion,frames,
-    duration:(frames-1)/opts.fps,loop:opts.loop}}]
-}
-test('one-shot playback clamps at the last key and the sample works without a moving contact field',async()=>{
-  const clips=await loadPortrait(...packet({...options,loop:false,support:undefined,scalp:undefined,fan:undefined}))
-  const actor=clips.create(),u=actor.root.children[0].material.uniforms
-  actor.setTime(-.2)
-  assert.equal(u.poseKey.value,0)
-  actor.setTime(99)
-  assert.equal(u.poseKey.value,1)
-  assert.equal(u.checkSupport.value,false)
-  assert.equal(u.checkScalp.value,false)
-  assert.equal(u.supportAtlas.value.image.depth,1)
-  actor.dispose()
-  clips.dispose()
-})
-
-test('contact clips over 256 keys use consecutive sheet rows across layer boundaries and the loop seam',async()=>{
-  const keys=257
-  const clips=await loadPortrait(...packet({...options,motion:Array(keys).fill(motion[0]),
-    support:Array(keys).fill(support[1]),fan:undefined}))
-  const actor=clips.create(),u=actor.root.children[0].material.uniforms
-  assert.equal(u.supportAtlas.value.image.height,194)
-  assert.equal(u.supportAtlas.value.image.depth,129)
-  actor.setTime(1.5/25)
-  assert.deepEqual(u.supportTiles.value.toArray(),[97,0,0,1])
-  actor.setTime(256.5/25)
-  assert.deepEqual(u.supportTiles.value.toArray(),[0,128,0,0])
-  assert.equal(u.supportAtlas.value.image.data[256*supportBytes],2)
-  actor.dispose()
-  clips.dispose()
 })
 
 test('packet reader supports unaligned byte views and rejects mismatched or corrupt GPU data',()=>{

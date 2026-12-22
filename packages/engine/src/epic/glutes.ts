@@ -4,7 +4,7 @@ import {regionSettings} from './breasts.ts'
 import {makeCage, settleCages} from './soft-body.ts'
 import type {EpicArchive} from '../types/engine.ts'
 import type {TissuePhysics, TissueSettings} from '../types/state.ts'
-import type {Cage, CageBindingCache, GlutePatch, SculptedRest, TissueControlRow} from '../types/B01.ts'
+import type {Cage, CageBindingCache, GlutePatch, SculptedRest, TissueControlRow} from '../types/epic.ts'
 
 export const gluteControls = (
   [

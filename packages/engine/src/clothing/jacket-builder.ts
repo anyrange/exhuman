@@ -1,5 +1,5 @@
-import type {WardrobeBody} from '../types/B05.ts'
-import type {CutFrame, PanelBuilder, PanelGroup, PanelPoint} from '../types/B23.ts'
+import type {WardrobeBody} from '../types/conform.ts'
+import type {CutFrame, PanelBuilder, PanelGroup, PanelPoint} from '../types/garments.ts'
 import {waistHeight} from './pattern-fit.ts'
 
 // Author seams with independent vertices so sharp turns retain a crease.

@@ -5,7 +5,7 @@ import {clamp, normals, smooth} from '../math/mesh.ts'
 import {toes} from './controls.ts'
 import {restProfile} from './rest-profile.ts'
 import type {DigitRestProfile} from '../types/state.ts'
-import type {RelaxBody, RelaxModel, RelaxOut, RelaxRay, RelaxSource, RelaxVertex} from '../types/B10.ts'
+import type {RelaxBody, RelaxModel, RelaxOut, RelaxRay, RelaxSource, RelaxVertex} from '../types/feet.ts'
 
 const rad = Math.PI / 180
 const defaults = restProfile()

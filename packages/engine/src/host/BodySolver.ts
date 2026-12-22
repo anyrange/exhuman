@@ -12,8 +12,8 @@ import type {
   RangeBounds,
 } from '../types/engine.ts'
 import type {BodyFrame, EpicFrame} from '../types/frame.ts'
-import type {FaceShape} from '../types/B06.ts'
-import type {BlendPreview, CalculateExtra, RuntimeBlendPlan, RuntimeFitOptions} from '../types/H1.ts'
+import type {FaceShape} from '../types/head.ts'
+import type {BlendPreview, CalculateExtra, RuntimeBlendPlan, RuntimeFitOptions} from '../types/app.ts'
 import type {AttachmentRef, BlendLayer, CreatorRoot, EditorState} from '../types/state.ts'
 import * as AssetStore from './AssetStore.ts'
 import * as EngineRuntime from './EngineRuntime.ts'

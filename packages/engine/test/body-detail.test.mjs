@@ -2,10 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {packBodyDetail} from '../../setup/body-detail.mjs'
 import {acquireBodyDetail} from '../src/skin/body-detail.ts'
-import {applyFinish} from '../src/skin/parameters.ts'
-import {readSkinFile,skinValues} from '../src/skin/file.js'
-import {captureFace,useFace} from '../src/app/face-recipe.ts'
-import {project} from '../src/app/models.ts'
 import {stateFor} from '../src/app/runtime.ts'
 import {normalizeProject} from '../src/app/storage.ts'
 
@@ -45,18 +41,6 @@ test('comparison shares the body tile until the last material releases it',async
   assert.equal(disposed,1)
 })
 
-test('body definition survives face and finish changes, including an explicit zero',()=>{
-  const s=project('asian')
-  s.look.skinBodyDefinition=0
-  applyFinish(s.look,'Dewy')
-  useFace(s,captureFace(project('neutral')))
-  assert.equal(s.look.skinBodyDefinition,0)
-  const file={format:'humanoit-skin-1',skin:skinValues(s.look)}
-  assert.equal(readSkinFile(file).skinBodyDefinition,0)
-  delete file.skin.skinBodyDefinition
-  assert.equal(readSkinFile(file).skinBodyDefinition,100)
-})
-
 test('only the latest texture choice publishes, even after a late response or disposal',async t=>{
   const {bodyTextureSlot}=await import('../src/skin/body-detail.ts')
   const finish=new Map()
@@ -80,16 +64,4 @@ test('only the latest texture choice publishes, even after a late response or di
   finish.get(7)()
   await last
   assert.equal(uniform.value,live)
-})
-
-test('body textures are independent of faces and older skin files use the original set',()=>{
-  const s=project('asian')
-  s.look.skinBodyTexture=6
-  useFace(s,captureFace(project('neutral')))
-  applyFinish(s.look,'Natural')
-  assert.equal(s.look.skinBodyTexture,6)
-  const file={format:'humanoit-skin-1',skin:skinValues(s.look)}
-  assert.equal(readSkinFile(file).skinBodyTexture,6)
-  delete file.skin.skinBodyTexture
-  assert.equal(readSkinFile(file).skinBodyTexture,2)
 })

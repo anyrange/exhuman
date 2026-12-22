@@ -1,5 +1,5 @@
 import {stride, N, children} from './curves.ts'
-import type {ContactField, DrapeScratch, GroomSource, HairFibers, HairGroom, StyledGuides} from '../types/B13.ts'
+import type {ContactField, DrapeScratch, GroomSource, HairFibers, HairGroom, StyledGuides} from '../types/strands.ts'
 const {abs, min, max, sqrt, sin, cos} = Math
 const distance = (p: ArrayLike<number>, i: number): number =>
   sqrt((p[i] - p[i - 3]) ** 2 + (p[i + 1] - p[i - 2]) ** 2 + (p[i + 2] - p[i - 1]) ** 2)

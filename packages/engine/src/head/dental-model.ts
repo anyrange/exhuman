@@ -1,5 +1,5 @@
 import {JOINTS} from './archive.ts'
-import type {DentalModel} from '../types/B06.ts'
+import type {DentalModel} from '../types/head.ts'
 
 export const jointValues = JOINTS * 9
 const radians = Math.PI / 180

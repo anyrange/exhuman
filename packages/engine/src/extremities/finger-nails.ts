@@ -19,7 +19,7 @@ import type {
   NailLook,
   PlateSync,
   SideControls,
-} from '../types/B09.ts'
+} from '../types/hands.ts'
 
 const bindings = new WeakMap<T.Mesh, FingerNails>()
 const sides: ('left' | 'right')[] = ['left', 'right']

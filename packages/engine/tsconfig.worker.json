@@ -1,6 +1,6 @@
 {
   // Dedicated worker entry points (`new Worker(new URL('./x.ts', import.meta.url))`), checked
-  // with the WebWorker library instead of the DOM (ENGINE-PORT-PLAN §4.4). Modules they
+  // with the WebWorker library instead of the DOM. Modules they
   // import are checked here too, so code shared with the page must type under both.
   "extends": "./tsconfig.json",
   "compilerOptions": {

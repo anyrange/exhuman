@@ -1,5 +1,5 @@
 import type {NumericArray} from '../types/geometry.ts'
-import type {EyeMesh, EyeShape, FaceTable, RadialCast} from '../types/B03.ts'
+import type {EyeMesh, EyeShape, FaceTable, RadialCast} from '../types/rig.ts'
 // Facial accessory fit. The archive supplies sparse lid anchors,
 // per-vertex influence weights, mean-value mesh and tear duct pairs.
 // This browser implementation uses two Gauss–Newton steps per eye,

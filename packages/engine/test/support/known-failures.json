@@ -1,8 +1,4 @@
 {
-  "test/app/brow-motion.test.mjs": [
-    "sparse markers drive a reusable expression and reproduce held-out tissue motion",
-    "paired fronts remove rigid image changes, recover side and ignore color"
-  ],
   "test/body/engine.test.mjs": [
     "(file)"
   ],
@@ -12,22 +8,6 @@
   "test/clothing/tear-export.test.mjs": [
     "portable tears bake cutouts, dark yarn and raised edges only on the supported rest panel",
     "retained runs thin the portable knit and overlapping openings bake in either order"
-  ],
-  "test/hair-studio/workspace-library.test.mjs": [
-    "an empty local workspace stays hidden without a browser folder picker",
-    "discovery reads no bodies, and only an intersecting thumbnail is decoded and released",
-    "damaged preview keeps the fallback, then ordinary style applies without writing a library row",
-    "applying a custom archive persists exactly the solved asset, independent of its folder",
-    "an invalid archive leaves its siblings, project and assets untouched",
-    "a portable project restores the edited recipe and its wig without the original workspace",
-    "late discovery cannot revive another folder, abort disconnects observers and listeners",
-    "the object URL is revoked and no image replaces the tile when the panel closes during decode",
-    "a workspace archive may occupy only part of an underlying buffer",
-    "malformed metadata is skipped without hiding valid neighboring rows",
-    "a stale read cannot be applied after the workspace changes or the panel closes",
-    "permission loss clears old cards and a newly authorized folder can repopulate the panel",
-    "switching documents while an archive loads cannot replace the new document",
-    "a color value that only resembles a hex string after coercion is rejected"
   ],
   "test/head/skull-registration.test.mjs": [
     "registered atlas clears skin on neutral"

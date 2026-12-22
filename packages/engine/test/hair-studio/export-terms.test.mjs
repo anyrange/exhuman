@@ -13,14 +13,13 @@ function fixture(groom,asset){
 }
 
 function browser(t){
-  const prompts=[],files=[],storage=new Map()
+  const prompts=[],storage=new Map()
   const document={body:{append(){}},createElement(tag){
-    if(tag==='dialog')return {
+    assert.equal(tag,'dialog')
+    return {
       setAttribute(){},showModal(){prompts.push(this)},remove(){},
       finish(result){this.returnValue=result;this.onclose()}
     }
-    assert.equal(tag,'a')
-    return {click(){files.push({name:this.download,blob:this.href})},remove(){}}
   }}
   for(const [key,value] of Object.entries({document,sessionStorage:{
     getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)
@@ -29,9 +28,7 @@ function browser(t){
     Object.defineProperty(globalThis,key,{configurable:true,value})
     t.after(()=>old?Object.defineProperty(globalThis,key,old):delete globalThis[key])
   }
-  t.mock.method(URL,'createObjectURL',blob=>blob)
-  t.mock.method(globalThis,'setTimeout',()=>{})
-  return {prompts,files,storage}
+  return {prompts,storage}
 }
 
 const publisher=()=>fixture(settings('Hair_M_BobStraight'))
@@ -40,8 +37,8 @@ const portrait=()=>fixture({...custom(),strandOnly:true},{strandOnly:true,
   src:new Float32Array(guides*stride),fibers:new Float32Array(20000*stride),
   links:new Uint16Array(20000),follicleIds:new Uint32Array(20000)})
 
-test('declining either source notice stops every hair export before a bake or a download',async t=>{
-  const {prompts,files,storage}=browser(t)
+test('declining either source notice stops every hair export before a bake or a file',async t=>{
+  const {prompts,storage}=browser(t)
   for(const [ctx,link] of [[publisher(),/Unreal-Engine\.txt/],[portrait(),/SAFE-Hair\.txt/]]){
     const studio=ctx.stage.figure.studio
     studio.ensureLocks=()=>assert.fail('started fitting before consent')
@@ -51,34 +48,30 @@ test('declining either source notice stops every hair export before a bake or a 
       const dialog=prompts.pop()
       assert.match(dialog.innerHTML,link)
       dialog.finish(type==='abc'?'':'cancel')
-      await request
+      assert.equal(await request,undefined)
     }
   }
-  assert.equal(files.length,0)
   assert.equal(storage.size,0)
 })
 
 test('original styles and imported wigs export without terms and can be opened again',async t=>{
-  const {prompts,files}=browser(t)
+  const {prompts}=browser(t)
   const imported=fixture(custom(),{positions:new Float32Array(9),indices:Uint32Array.of(0,1,2),
     src:new Float32Array(stride),fibers:new Float32Array(stride),links:Uint16Array.of(0)})
   for(const ctx of [fixture(settings('waves')),imported]){
-    await bake(ctx,'style')
-    await bake(ctx,'motion')
+    const files=[await bake(ctx,'style'),await bake(ctx,'motion')]
     for(const [i,extension] of ['.hair','-motion.zip'].entries()){
-      const {name,blob}=files[i]
+      const {name,data:bytes}=files[i]
       assert(name.endsWith(extension))
-      const bytes=await blob.arrayBuffer()
       assert.deepEqual(readStyle(bytes).groom,ctx.s.look.groom)
       assert(!unzipSync(new Uint8Array(bytes))['TERMS.txt'])
     }
-    files.length=0
   }
   assert.equal(prompts.length,0)
 })
 
 test('notices are independent, specific to each source and remembered across a tab reload',async t=>{
-  const {prompts,files,storage}=browser(t)
+  const {prompts,storage}=browser(t)
   for(const [ctx,text] of [[publisher(),/Epic Games/],[portrait(),/noncommercial research/]]){
     const job=bake(ctx,'style')
     const controller=new AbortController()
@@ -91,9 +84,9 @@ test('notices are independent, specific to each source and remembered across a t
     const dialog=prompts.pop()
     assert.match(dialog.innerHTML,text)
     dialog.finish('agree')
-    await Promise.all([job,aborted,stale])
-    assert.equal(files.length,1)
-    const bytes=await files.pop().blob.arrayBuffer()
+    const [file,...dropped]=await Promise.all([job,aborted,stale])
+    assert.deepEqual(dropped,[undefined,undefined])
+    const bytes=file.data
     const style=readStyle(bytes)
     const archive=unzipSync(new Uint8Array(bytes))
     assert.match(strFromU8(archive['TERMS.txt']),text)

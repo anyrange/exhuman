@@ -2,7 +2,7 @@
 // face sculpt deliberately masks this region out. Inputs are per side.
 import {Matrix3, Vector3} from 'three'
 import {HEAD, JOINTS, LEFT, RIGHT, LIDS} from './archive.ts'
-import type {AnatomySettings, EyeSocket, HeadArchive, OcularPoint} from '../types/B06.ts'
+import type {AnatomySettings, EyeSocket, HeadArchive, OcularPoint} from '../types/head.ts'
 
 export const ocularControls: {id: string; label: string}[] = [
   ['globeOut', 'Globe spacing'],

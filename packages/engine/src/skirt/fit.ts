@@ -1,6 +1,6 @@
 import type {EpicArchive} from '../types/engine.ts'
 import type {NumericArray} from '../types/geometry.ts'
-import type {SkirtBasis, SkirtFit, SkirtFrame, SkirtGuide} from '../types/B02.ts'
+import type {SkirtBasis, SkirtFit, SkirtFrame, SkirtGuide} from '../types/survey.ts'
 import {Vector3} from 'three'
 
 export const TAU = Math.PI * 2

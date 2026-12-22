@@ -25,7 +25,7 @@ import {fileURLToPath} from 'node:url'
 import {parse} from 'acorn'
 
 const engine = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-// The kept engine sources are TypeScript from the port's phase 1a on (ENGINE-PORT-PLAN §4.1).
+// The engine sources are TypeScript.
 const tables = ['.ts', '.js'].map(ext => join(engine, 'src/epic/tables' + ext)).find(path => existsSync(path))
 const marker = /^\s*\/\/\s*@needs-assets\b/m
 const folders = ['Runtime', 'Tables', 'Addons']

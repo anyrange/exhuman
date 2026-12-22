@@ -1,9 +1,8 @@
 import {libraryItems} from '../../../setup/content-catalog.mjs'
-import {confirmExport} from '../app/download.ts'
-import {createExportNotice, epicExportNotice} from '../epic/export-terms.ts'
+import {confirmExport, createExportNotice, epicExportNotice} from '../epic/export-terms.ts'
 import {isEpicGroom} from './epic-grooms.ts'
 import type {Groom} from '../types/state.ts'
-import type {ContentCatalogItem, HairAsset, HairExportTerms} from '../types/B14.ts'
+import type {ContentCatalogItem, HairAsset, HairExportTerms} from '../types/hair.ts'
 
 const researchNotice = [
   'Portrait hair generated with SAFE-Hair. Internal noncommercial research only.',

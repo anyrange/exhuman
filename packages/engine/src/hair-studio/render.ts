@@ -17,7 +17,7 @@ import {fitHeadwear, headwearGLSL} from './headwear.ts'
 import {keyVector} from '../studio/rig-light.ts'
 import {N, stride, children, accentMask, defaultAccent} from './curves.ts'
 import type {CameraUserData} from '../types/three-ext.ts'
-import type {StrandPreviewUniforms} from '../types/B13.ts'
+import type {StrandPreviewUniforms} from '../types/strands.ts'
 import type {
   ContactField,
   HairBase,
@@ -31,7 +31,7 @@ import type {
   StrandViewport,
   StudioGroom,
   StyledGroom,
-} from '../types/B14.ts'
+} from '../types/hair.ts'
 
 function skipWide(out: ArrayLike<number>, k: number, j: number): boolean | number {
   return (

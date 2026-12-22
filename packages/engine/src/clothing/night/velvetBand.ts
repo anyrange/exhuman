@@ -1,6 +1,6 @@
 import type {MeshStandardMaterial} from 'three'
-import type {ChokerFit, NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
-import type {ShaderCompile} from '../../types/B18.ts'
+import type {ChokerFit, NightBody, NightBuilder, NightFrame, NightItem} from '../../types/night-outerwear.ts'
+import type {ShaderCompile} from '../../types/night-tops.ts'
 import {neckline, cord, sweep, tau} from './choker-fit.ts'
 
 export const clearance = 0.0004

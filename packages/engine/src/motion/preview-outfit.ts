@@ -1,4 +1,4 @@
-import type {MotionItemCut, PreviewItem} from '../types/B12.ts'
+import type {MotionItemCut, PreviewItem} from '../types/motion.ts'
 // Standing and streamed playback rebind stocking materials from the current
 // wardrobe. Keep other streamed garments conservative, including their drapes.
 // The veil bakes dye into vertex colours and the ribbon bakes opacity into shadows.

@@ -8,7 +8,7 @@ import {tapeSamples, readMeasures} from './tapes.ts'
 import {silhouette} from './silhouette.ts'
 import type {EpicArchive} from '../types/engine.ts'
 import type {NumericArray} from '../types/geometry.ts'
-import type {SculptAmounts, SculptedRest} from '../types/B01.ts'
+import type {SculptAmounts, SculptedRest} from '../types/epic.ts'
 export const localControls = [
   ['contour', 'Reference contour', 0, 100],
   ['shinDefinition', 'Shin definition', 0, 100],

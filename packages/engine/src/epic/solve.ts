@@ -13,7 +13,7 @@ import type {
   MeasuredRaw,
   Tape,
   TapePoint,
-} from '../types/B01.ts'
+} from '../types/epic.ts'
 
 function cholesky(a: Float64Array, b: Float64Array, n: number): Float64Array {
   for (let i = 0; i < n; i++) {

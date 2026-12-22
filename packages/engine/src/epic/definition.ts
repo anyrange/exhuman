@@ -4,7 +4,7 @@ import {normals, smooth} from '../math/mesh.ts'
 import {readBodyState} from '../state/binary.ts'
 import type {EpicArchive} from '../types/engine.ts'
 import type {BodyStateRecord} from '../types/state.ts'
-import type {SculptAmounts, SculptedFrame, SurfacePreviewFrame} from '../types/B01.ts'
+import type {SculptAmounts, SculptedFrame, SurfacePreviewFrame} from '../types/epic.ts'
 
 // This key belongs to Body Blend alone. Never register it as a character.
 export const athleticKey = 'body:athletic'

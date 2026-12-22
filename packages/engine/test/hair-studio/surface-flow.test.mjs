@@ -6,7 +6,6 @@ import {children,style,N,stride,settings} from '../../src/hair-studio/curves.ts'
 import {encodeAsset,decodeAsset,fitDefaults,finishSolve} from '../../src/hair-studio/import.ts'
 import {trimFibers} from '../../src/hair-studio/trim.ts'
 import {scalpOrigin,earColliders} from '../../src/hair-studio/scalp-field.ts'
-import {isolateHair} from '../../src/hair-studio/key.js'
 
 // Independent spherical fixtures. Rotate the raised edge, the fade and
 // the texture together without telling the solver where the front is.
@@ -68,19 +67,6 @@ test('defer ambiguous, unsupported and hanging geometry to the volume solver',()
   assert.equal(surfaceFibers(raised.geo,{...raised.map,coverage:undefined},radius,500),undefined)
   raised.geo.attributes.position.setY(0,1.35)
   assert.equal(surfaceFibers(raised.geo,raised.map,radius,500),undefined)
-})
-
-test('both key colours retain a graded transition separate from luminance',()=>{
-  for(const key of ['lime','magenta']){
-    const colors=Float32Array.from([[.1,.1,.1],[.1,.14,.1],[.1,1,.1]].flatMap(([r,g,b])=>key==='lime'?[r,g,b]:[g,r,g]))
-    const sample={points:new Float32Array(15),indices:Uint32Array.of(0,1,2,1,2,3,2,3,4),colors,
-      flowMap:{width:1,height:1,gray:Uint8Array.of(120),uv:new Uint16Array(18)}}
-    const {flowMap}=isolateHair(sample,key)
-    assert.equal(flowMap.coverage.length,2)
-    assert.equal(flowMap.coverage[0],255)
-    assert.ok(flowMap.coverage[1]>0&&flowMap.coverage[1]<255)
-    assert.equal(flowMap.gray[0],120)
-  }
 })
 
 test('taper survives the archive, preview subsampling and a scissors edit',()=>{

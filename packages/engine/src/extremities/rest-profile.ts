@@ -1,4 +1,4 @@
-import type {DigitValues} from '../types/B09.ts'
+import type {DigitValues} from '../types/hands.ts'
 import type {DigitRestProfile, Side} from '../types/state.ts'
 
 // Resting movement belongs to the character, separate from a keyed pose.

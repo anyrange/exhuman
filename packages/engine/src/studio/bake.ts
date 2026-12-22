@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {fabricGLSL} from './fabric.ts'
 import type {Figure, Stage} from '../types/stage.ts'
-import type {BakedTile} from '../types/B11.ts'
+import type {BakedTile} from '../types/studio.ts'
 
 // Pack the two UDIMs side by side. Rendering in UV space keeps the procedural
 // face, cloth cuts, pigment and tailoring seams attached after skinning.

@@ -1,4 +1,4 @@
-import {packBodyDetail} from '../engine/src/platform/body-detail.js'
+import {packBodyDetail} from '../engine/src/platform/body-detail.ts'
 export {packBodyDetail}
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'

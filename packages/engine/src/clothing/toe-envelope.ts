@@ -1,8 +1,8 @@
 // A knit spans the outer envelope of all five moving toes. Re-evaluate
 // support planes on the current skin. Sampling the same material rays in
 // a frame attached to the ball keeps the stitch order and UVs continuous.
-import type {WardrobeBody} from '../types/B05.ts'
-import type {ToeShell, ToeUpdate} from '../types/B23.ts'
+import type {WardrobeBody} from '../types/conform.ts'
+import type {ToeShell, ToeUpdate} from '../types/garments.ts'
 import {Vector3} from 'three'
 import {smooth} from '../math/mesh.ts'
 

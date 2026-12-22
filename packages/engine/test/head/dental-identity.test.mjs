@@ -1,10 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {data,head,rest} from '../support/measure.mjs'
-import {faceDocument,parseFace} from '../../src/precision/document.js'
-import {project} from '../../src/app/models.ts'
-import {normalizeProject} from '../../src/app/storage.ts'
-import {captureFace,useFace} from '../../src/app/face-recipe.ts'
 import {HEAD} from '../../src/head/archive.ts'
 import {poseFromFit} from '../../src/head/index.ts'
 import {setDentalPreset,dentalPresets,smileControls,crownControls} from '../../src/head/dental-identity.ts'
@@ -73,28 +69,5 @@ test('motion worker and viewport apply the same smile once, including during a b
     assert.deepEqual(raw,shown.raw)
     assert.deepEqual(result.subarray(0,shown.anchor.length),shown.anchor)
     assert.deepEqual(result.subarray(shown.anchor.length,shown.anchor.length+shown.teeth.length),shown.teeth)
-  }
-})
-test('face, project and face library preserve color, shape and smile separately from pose',()=>{
-  const s=project('asian')
-  s.head.teeth={irregularity:.48,seed:43,frontPair:.65,roundness:-.3}
-  s.head.smileStyle={gumExposure:.85,asymmetry:-.4}
-  s.look.creatorDental={Whiteness:.67,GumTone:-.24,GumColor:[.9,.8,.7,1]}
-  const doc=faceDocument(s.head,s.look)
-  const copy=parseFace(JSON.parse(JSON.stringify(doc)),head)
-  const restored=normalizeProject(JSON.parse(JSON.stringify(s)))
-  const other=project('neutral')
-  other.head.expression={blink:.7}
-  useFace(other,captureFace(restored))
-  for(const obj of [copy,restored,other]){
-    assert.deepEqual(obj.head.teeth,s.head.teeth)
-    assert.deepEqual(obj.head.smileStyle,s.head.smileStyle)
-    assert.deepEqual(obj.look.creatorDental,doc.look.creatorDental)
-  }
-  assert.deepEqual(other.head.expression,{blink:.7})
-  for(const [field,id,bad] of [[doc.head.teeth,'seed',1.5],[doc.head.smileStyle,'gumExposure',2],[doc.look.creatorDental,'Whiteness',-2],[doc.look.creatorDental,'GumTone',NaN]]){
-    const value=field[id];field[id]=bad
-    assert.throws(()=>parseFace(doc,head),/Invalid/)
-    field[id]=value
   }
 })

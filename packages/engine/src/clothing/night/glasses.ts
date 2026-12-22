@@ -1,7 +1,7 @@
 import {BackSide, DoubleSide, MeshPhysicalMaterial, Vector3} from 'three'
 import type {Material, MeshStandardMaterial} from 'three'
-import type {NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
-import type {GlassesFit, GlassesPreviewPart, ShaderCompile} from '../../types/B18.ts'
+import type {NightBody, NightBuilder, NightFrame, NightItem} from '../../types/night-outerwear.ts'
+import type {GlassesFit, GlassesPreviewPart, ShaderCompile} from '../../types/night-tops.ts'
 import {headFrame} from '../../head/projection.ts'
 
 // The fitted nose rests and earpieces need closer support than loose cloth.

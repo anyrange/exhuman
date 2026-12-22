@@ -1,5 +1,5 @@
 import type {Vector3} from 'three'
-import type {OrderFibers, PreviewOrder, SpanPlan, XYZ} from '../types/B13.ts'
+import type {OrderFibers, PreviewOrder, SpanPlan, XYZ} from '../types/strands.ts'
 import type {StrandOrderRequest, StrandOrderResponse} from '../types/workers.ts'
 
 // These views belong to the decoder's full outfit buffer. Transfer only

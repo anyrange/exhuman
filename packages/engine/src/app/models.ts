@@ -1,7 +1,7 @@
 import type {EditorState, Look} from '../types/state.ts'
 import type {EngineRoot, EpicEngine, MomentumEngine, MomentumSolveOptions} from '../types/engine.ts'
 import type {BodyFrame} from '../types/frame.ts'
-import type {CalculateExtra} from '../types/H1.ts'
+import type {CalculateExtra} from '../types/app.ts'
 import {faceSettings} from '../head/catalog.ts'
 export {faceSettings}
 import {activeDetail} from '../epic/breasts.ts'

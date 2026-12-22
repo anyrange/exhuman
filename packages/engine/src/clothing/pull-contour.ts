@@ -1,6 +1,6 @@
 import {Matrix4, Vector4, MathUtils} from 'three'
 import type {BufferGeometry, Material, Mesh, Object3D, WebGLRenderer} from 'three'
-import type {GarmentUniforms} from '../types/B20.ts'
+import type {GarmentUniforms} from '../types/damage.ts'
 import type {
   PullCamera,
   PullEdge,
@@ -11,7 +11,7 @@ import type {
   PullShell,
   PullState,
   PullVertex,
-} from '../types/B22.ts'
+} from '../types/patterns.ts'
 
 const capacity = 64,
   gridSize = 32,

@@ -18,7 +18,7 @@ import type {
   ProbeResult,
   ProbeTool,
   ZoneSoftness,
-} from '../types/B04.ts'
+} from '../types/posing.ts'
 
 const vec = () => new Vector3()
 const tau = 2 * Math.PI

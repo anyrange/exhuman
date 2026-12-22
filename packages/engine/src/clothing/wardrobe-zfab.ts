@@ -1,5 +1,5 @@
 // Read only the fabric's physical properties from the selected .zfab file.
-import type {CloField, CloFields, ZfabRecord, ZfabValues} from '../types/B23.ts'
+import type {CloField, CloFields, ZfabRecord, ZfabValues} from '../types/garments.ts'
 import type {GarmentItem, GarmentRegion} from '../types/state.ts'
 import {unzipSync} from 'fflate'
 

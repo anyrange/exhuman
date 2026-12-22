@@ -4,7 +4,7 @@ import * as Layer from 'effect/Layer'
 import * as Schema from 'effect/Schema'
 import * as Semaphore from 'effect/Semaphore'
 import type {ExportedAsset} from '../types/export.ts'
-import type {ExportHost} from '../types/H1.ts'
+import type {ExportHost} from '../types/app.ts'
 import type {EditorState} from '../types/state.ts'
 import * as Document from './Document.ts'
 import * as EngineSession from './EngineSession.ts'
@@ -37,8 +37,10 @@ export class ExportError extends Schema.TaggedError<ExportError>()('ExportError'
 
 export type ExportFailure = ExportError | Groom.GroomError | Stage.StageError
 
+export const defaultTextureSize = 2048
+
 export interface ExportOptions {
-  /** Texture atlas size in pixels; the default is the preference of the page. */
+  /** Texture atlas size in pixels; the default is `defaultTextureSize`. */
   readonly resolution?: number | undefined
 }
 
@@ -77,13 +79,9 @@ export async function assetBytes(data: ExportedAsset['data']): Promise<Uint8Arra
 }
 
 async function loadDefaultBackend(): Promise<ExporterBackend> {
-  const [exportMod, storageMod, preferencesMod] = await Promise.all([
-    import('../app/export.ts'),
-    import('../app/storage.ts'),
-    import('../app/preferences.ts'),
-  ])
+  const [exportMod, storageMod] = await Promise.all([import('../app/export.ts'), import('../app/storage.ts')])
   return {
-    defaultResolution: () => preferencesMod.preference('textureSize') as number,
+    defaultResolution: () => defaultTextureSize,
     build: (host, format) => exportMod.buildAsset(host, format),
     bundle: state => storageMod.bundle(state),
   }

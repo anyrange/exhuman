@@ -1,6 +1,6 @@
 import {DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping} from 'three'
 import type {Color} from 'three'
-import type {EnamelMaps} from '../types/B10.ts'
+import type {EnamelMaps} from '../types/feet.ts'
 
 // A seamless height field in the plate frame. One tile covers 24 mm on
 // every toe. The longer correlation along the growth axis is based on

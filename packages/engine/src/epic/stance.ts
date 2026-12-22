@@ -1,7 +1,7 @@
 import {translatePose} from '../posing/translate.ts'
 import type {EpicArchive} from '../types/engine.ts'
 import type {RestShape} from '../types/frame.ts'
-import type {EpicPoseOut, EpicPoser, PoserOptions} from '../types/B01.ts'
+import type {EpicPoseOut, EpicPoser, PoserOptions} from '../types/epic.ts'
 
 // Short changes in angular alignment are enough to bring the knees together.
 // Fit the adduction to the available inner-thigh space on each identity.

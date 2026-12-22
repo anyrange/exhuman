@@ -19,7 +19,7 @@ import type {
   ConformReport,
   DigitControlRef,
   NeutralFrame,
-} from '../types/B05.ts'
+} from '../types/conform.ts'
 
 export function neutralFrame(
   ctx: Pick<DocumentSlice, 'snapshot'> & Pick<RuntimeSlice, 'runtime' | 'activeFile'>,

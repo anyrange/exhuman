@@ -1,7 +1,7 @@
 import {jewelry} from './definitions.ts'
 import {back, mandrelRadius as R} from '../content/accessories.ts'
-import type {AccessoryDesign} from '../types/B23.ts'
-import type {JewelrySweep, StripPath, StripSink} from '../types/B24.ts'
+import type {AccessoryDesign} from '../types/garments.ts'
+import type {JewelrySweep, StripPath, StripSink} from '../types/wardrobe.ts'
 
 // The same unrolled strips drive mesh generation, previews and contact shadows.
 export function jewelryPattern({bands, paths}: Pick<AccessoryDesign, 'bands' | 'paths'>, strip: StripSink) {

@@ -9,7 +9,7 @@ import type {
   ShapeFitter,
 } from '../types/engine.ts'
 import type {NumericArray} from '../types/geometry.ts'
-import type {ContourTargets} from '../types/B01.ts'
+import type {ContourTargets} from '../types/epic.ts'
 
 export const bodyGroups = {
   Global: [28, 29, 27, 0],

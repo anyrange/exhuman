@@ -1,7 +1,7 @@
 import {N, stride} from '../curves.ts'
 import {blocksPerFiber, blockSize} from './view-bins.ts'
 import {projectSupport, projectSpan, spanProjection} from './support.ts'
-import type {LockContactProbe} from '../../types/B16.ts'
+import type {LockContactProbe} from '../../types/hair-lock-render.ts'
 
 const profile = {length: 0.02, margin: 0.8, limit: 0.014, slope: 0.55}
 

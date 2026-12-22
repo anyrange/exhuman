@@ -1,5 +1,5 @@
-import type {SandBuilder} from '../types/B23.ts'
-import type {CutBody, PanelCut, StretchCut, StretchFrame, TriangleTree} from '../types/B24.ts'
+import type {SandBuilder} from '../types/garments.ts'
+import type {CutBody, PanelCut, StretchCut, StretchFrame, TriangleTree} from '../types/wardrobe.ts'
 import type {GarmentItem} from '../types/state.ts'
 import {jacketBuilder} from './jacket-builder.ts'
 import {bodyColliders} from './cloth-contact.ts'

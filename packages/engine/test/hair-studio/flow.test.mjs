@@ -8,7 +8,6 @@ import {unpackFlowMap} from '../../src/hair-studio/flow-map.ts'
 import * as T from 'three'
 import {settle} from '../../src/hair-studio/settle.ts'
 import {contactField} from '../../src/hair-studio/contact.ts'
-import {sampleBust,isolateHair} from '../../src/hair-studio/key.js'
 
 const triangle={
   positions:Float32Array.of(0,0,0,1,0,0,0,1,0),indices:Uint32Array.of(0,1,2),
@@ -41,50 +40,6 @@ test('reject malformed flow payloads before constructing geometry',()=>{
   for(const n of [20,31,bytes.byteLength-1])assert.throws(()=>decodeAsset(bytes.slice(0,n)),/Invalid/)
   for(const invalid of [{width:1.5},{uv:new Uint16Array(5)},{gray:new Uint8Array(2)}])
     assert.throws(()=>encodeAsset({...triangle,flowMap:{...flowMap,...invalid}}),/flow map/)
-})
-test('texture sampling follows the material channel, transform and origin across subdivision',t=>{
-  const data=Uint8ClampedArray.of(255,0,0,255,0,255,0,255,0,0,255,255,255,255,255,255)
-  const prior=globalThis.document
-  t.after(()=>{if(prior)globalThis.document=prior;else delete globalThis.document})
-  globalThis.document={createElement:()=>({getContext:()=>({drawImage(){},getImageData:()=>({data})})})}
-  const map=new T.Texture({width:2,height:2})
-  map.channel=1
-  map.repeat.set(.5,.5)
-  map.offset.set(.25,.125)
-  map.flipY=false
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3))
-  geometry.setAttribute('uv1',new T.Float32BufferAttribute([0,0,1,0,0,1],2))
-  const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({map}))
-  for(const flip of [false,true]){
-    map.flipY=flip
-    const sample=sampleBust(mesh),{uv,gray}=sample.flowMap
-    assert.deepEqual([...gray],[54,182,18,255])
-    assert.equal(uv.length,sample.indices.length*2)
-    for(let i=0;i<sample.indices.length;i++){
-      const u=sample.positions[3*i]*.5+.25,v=sample.positions[3*i+1]*.5+.125
-      assert.ok(Math.abs(uv[2*i]/65535-u)<.00001)
-      assert.ok(Math.abs(uv[2*i+1]/65535-(flip?v:1-v))<.00001)
-    }
-  }
-  map.repeat.set(2,2)
-  assert.equal(sampleBust(mesh).flowMap,undefined)
-  map.repeat.set(.5,.5)
-  const group=new T.Group()
-  group.add(mesh,new T.Mesh(geometry,new T.MeshBasicMaterial({map:map.clone()})))
-  assert.equal(sampleBust(group).flowMap,undefined)
-})
-
-test('color key keeps separate UVs on opposite sides of a welded seam',()=>{
-  const samples={
-    indices:Uint32Array.of(0,1,2,3,1,2,0,2,4),points:new Float32Array(15),
-    colors:Float32Array.of(.1,.1,.1,0,1,0,.1,.1,.1),
-    flowMap:{...triangle.flowMap,uv:Uint16Array.from({length:18},(_,i)=>i)}
-  }
-  const hair=isolateHair(samples,'lime')
-  assert.deepEqual([...hair.indices],[0,1,2,0,2,3])
-  assert.deepEqual([...hair.flowMap.uv],[0,1,2,3,4,5,12,13,14,15,16,17])
-  assert.equal(hair.flowMap.gray,samples.flowMap.gray)
 })
 
 test('line field smooths jitter without changing roots, reversing strands or bridging perpendicular crossings',()=>{

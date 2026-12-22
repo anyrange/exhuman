@@ -10,7 +10,7 @@ import type {
   LockFrames,
   LockInput,
   ProjectedCardItem,
-} from '../../types/B15.ts'
+} from '../../types/hair-locks.ts'
 
 const {min, max, sqrt, abs} = Math
 const last = N - 1

@@ -1,7 +1,7 @@
 import {runtimeURL} from '../epic/package-reader.ts'
 import {Color} from 'three'
 import characters from './creator-character-data.json' with {type: 'json'}
-import type {CreatorCharacter, Makeup, MakeupLayers, MakeupLook, MakeupValue} from '../types/B08.ts'
+import type {CreatorCharacter, Makeup, MakeupLayers, MakeupLook, MakeupValue} from '../types/portrait.ts'
 
 // The enum order and omitted property values are defined by
 // Material records store differences from defaults.

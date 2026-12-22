@@ -11,7 +11,7 @@ import type {
   StreamPage,
   StreamRow,
   StreamTrackRow,
-} from '../types/B12.ts'
+} from '../types/motion.ts'
 
 const limit = 8 * 1024 ** 3
 function size(value: unknown): number {

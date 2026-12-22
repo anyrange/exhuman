@@ -2,7 +2,7 @@
 // fitted model determines segment lengths, foot clearance and pelvic height.
 import {Vector3, Quaternion, Matrix4, Euler} from 'three'
 import type {RestShape} from '../types/frame.ts'
-import type {PoseBody, PosedArrays, SeatedFeet} from '../types/B04.ts'
+import type {PoseBody, PosedArrays, SeatedFeet} from '../types/posing.ts'
 
 const rad = Math.PI / 180
 const axisY = new Vector3(0, 1, 0),

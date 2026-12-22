@@ -1,5 +1,5 @@
 import {captureFeet} from '../extremities/foot-presets.ts'
-import type {FootPresetSource} from '../types/B05.ts'
+import type {FootPresetSource} from '../types/conform.ts'
 
 // Portable foot settings only. The recipient keeps their body, skin library,
 // lighting, stance and accessories. Resting curls are previewed by Lift.

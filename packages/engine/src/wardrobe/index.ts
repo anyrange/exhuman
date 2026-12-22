@@ -15,7 +15,7 @@ import type {
   WardrobeFrame,
   WardrobeLook,
   WardrobePiece,
-} from '../types/B05.ts'
+} from '../types/conform.ts'
 
 export const wardrobeItems = {
   outer: [

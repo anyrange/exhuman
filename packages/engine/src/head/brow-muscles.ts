@@ -1,6 +1,6 @@
 import {folded} from '../precision/solve/step.ts'
 import {HEAD} from './archive.ts'
-import type {BrowGeometry, BrowMuscleSolve, HeadArchive, HeadSource} from '../types/B06.ts'
+import type {BrowGeometry, BrowMuscleSolve, HeadArchive, HeadSource} from '../types/head.ts'
 
 // Reduced quasi-static model. Fibres attach to landmarks on the fitted
 // neutral head. Their shortening is projected onto measured joint actions,

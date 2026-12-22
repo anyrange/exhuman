@@ -96,13 +96,6 @@ export function engineRpcEnabled(env: NodeJS.ProcessEnv = process.env): boolean 
   return env.EXH_ENGINE_RPC === '1' || env.EXH_ENGINE_RPC === 'true'
 }
 
-/** Headless engine entry page: editor.html by default, shell-free index.html behind EXH_ENGINE_HOST=1 or EXH_ENGINE_RPC=1. */
-export function enginePageEntry(env: NodeJS.ProcessEnv = process.env): 'editor.html' | 'index.html' {
-  return env.EXH_ENGINE_HOST === '1' || env.EXH_ENGINE_HOST === 'true' || engineRpcEnabled(env)
-    ? 'index.html'
-    : 'editor.html'
-}
-
 function jsonSafeState(state: State): Record<string, unknown> {
   return JSON.parse(JSON.stringify(state)) as Record<string, unknown>
 }
@@ -262,7 +255,7 @@ export class Session {
             ;(globalThis as {__EXH_ENGINE_RPC__?: unknown}).__EXH_ENGINE_RPC__ = cfg
           }, reg.bootstrap)
         }
-        await page.goto(`${info.url}${enginePageEntry()}?qa=1&preset=${encodeURIComponent(preset)}`)
+        await page.goto(`${info.url}index.html?qa=1&preset=${encodeURIComponent(preset)}`)
       } catch (error) {
         await pendingRpc?.cancel().catch(() => {})
         await this.closePage()
@@ -312,10 +305,6 @@ export class Session {
         await this.closePage()
         throw error
       }
-    } else {
-      await this.page.evaluate(
-        `import('/src/automation/headless.ts').then(m => { m.install(window.exh); return true })`,
-      )
     }
     this.status = 'ready'
     this.crashReason = ''

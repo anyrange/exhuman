@@ -1,6 +1,6 @@
 import {fullFitKey} from './drape.ts'
 import {garmentBackend, pulloverOptimizer} from './cloth-host.ts'
-import type {BakeSnapshot, FitRecord, RestQueueOptions, RestRecord} from '../types/B24.ts'
+import type {BakeSnapshot, FitRecord, RestQueueOptions, RestRecord} from '../types/wardrobe.ts'
 
 // Automatic fits are preview data. They never overwrite the authored
 // drape, pins or undo history, even when a local project caches them.

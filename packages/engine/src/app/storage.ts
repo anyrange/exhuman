@@ -39,8 +39,8 @@ import {presets, poses} from '../epic/index.ts'
 import {defaultRanges} from '../epic/ranges.ts'
 import {legacyDetail} from '../survey/legacy.ts'
 import {validateSections} from '../survey/sections.ts'
-import {mergeSections} from './section-editor.ts'
-import {clamp, slug} from './ui.ts'
+import {mergeSections} from './sections.ts'
+import {clamp, slug} from './text.ts'
 import {unzipSync, zipSync, strToU8, strFromU8} from 'fflate'
 import type {Unzipped, UnzipFileInfo} from 'fflate'
 import type {BodyTargets, EditorState, Wardrobe} from '../types/state.ts'
@@ -58,7 +58,7 @@ import type {
   SavedFace,
   SavedHairstyle,
   SavedProject,
-} from '../types/H1.ts'
+} from '../types/app.ts'
 
 const current = 'forma.current.v4'
 const json = (key: string): ProjectJson => {
@@ -484,7 +484,6 @@ export function rememberSavedProject(id: string | null | undefined): void {
     localStorage.setItem(selection, JSON.stringify(id || ''))
   } catch {}
 }
-export {pref, setPref} from './preferences.ts'
 function copyRecent(assets: IDBObjectStore, from: string, id: string) {
   const rows = assets.getAll(recentRange(from)) as IDBRequest<RecentHairstyleRow[]>
   rows.onsuccess = () => {

@@ -37,7 +37,7 @@ import {
   allPresets,
 } from './catalog.ts'
 import type {HeadFrame} from '../types/frame.ts'
-import type {Affine3x4} from '../types/B03.ts'
+import type {Affine3x4} from '../types/rig.ts'
 import type {EncodedFace, FaceDatabase, FaceStateRecord, HeadSettings} from '../types/state.ts'
 import type {
   AppliedHead,
@@ -61,7 +61,7 @@ import type {
   RegionInfo,
   RegionMark,
   WeldedRest,
-} from '../types/B06.ts'
+} from '../types/head.ts'
 
 export {controls, expressions, expressionPresets, lashes, teethControls, presets}
 const clamp = (x: number, a: number, b: number): number => Math.max(a, Math.min(b, x))

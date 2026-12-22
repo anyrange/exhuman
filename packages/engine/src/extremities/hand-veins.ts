@@ -1,5 +1,5 @@
 import {veinPath} from './foot-veins.ts'
-import type {VeinKnot, VeinRoute} from '../types/B09.ts'
+import type {VeinKnot, VeinRoute} from '../types/hands.ts'
 
 // The dorsal chart runs from the wrist (0) to the MCP row (75).
 // Across the hand, the index and little knuckles are at −30 and +30.

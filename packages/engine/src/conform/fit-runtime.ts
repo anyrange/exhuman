@@ -1,5 +1,5 @@
 import type {EpicEngine} from '../types/engine.ts'
-import type {FitModel} from '../types/B05.ts'
+import type {FitModel} from '../types/conform.ts'
 
 const V = 54412,
   B = 342

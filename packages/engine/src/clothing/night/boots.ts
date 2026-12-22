@@ -9,7 +9,7 @@ import type {
   NightBuilder,
   NightFrame,
   NightItem,
-} from '../../types/B17.ts'
+} from '../../types/night-outerwear.ts'
 import {jacketBuilder} from '../jacket-builder.ts'
 import {mix, smooth, bell} from '../sand-finish.ts'
 export {pose} from './highTops-pose.ts'

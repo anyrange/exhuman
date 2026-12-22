@@ -1,5 +1,5 @@
 import {Matrix4, Quaternion, Vector3} from 'three'
-import type {Alignment, AlignmentOptions, FaceConformSlot, FaceParts} from '../types/B05.ts'
+import type {Alignment, AlignmentOptions, FaceConformSlot, FaceParts} from '../types/conform.ts'
 
 // Jacobi diagonalization of a real symmetric 4x4 matrix. The eigenvector
 // with greatest eigenvalue is the best fit unit quaternion. This also

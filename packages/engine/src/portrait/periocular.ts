@@ -1,5 +1,5 @@
 import {sat, smooth} from './surface.ts'
-import type {Periocular, PortraitSource, TintLayer} from '../types/B08.ts'
+import type {Periocular, PortraitSource, TintLayer} from '../types/portrait.ts'
 
 // Estimate how much of the sky is hidden by nearby skin in the posed
 // socket. Two rings are enough to catch a compressed fold or lid roll.

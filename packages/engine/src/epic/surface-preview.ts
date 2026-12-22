@@ -1,7 +1,7 @@
 import {normals} from '../math/mesh.ts'
 import type {EpicArchive} from '../types/engine.ts'
 import type {PoseResult} from '../types/frame.ts'
-import type {SurfacePreviewFrame} from '../types/B01.ts'
+import type {SurfacePreviewFrame} from '../types/epic.ts'
 
 // A local sculpt moves points relative to an unchanged skeleton. Transform
 // just the moving vectors, without the joint translations or a second FK pass.

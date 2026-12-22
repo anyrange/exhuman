@@ -19,7 +19,7 @@ import type {
   ToeCapCache,
   ToeCapSample,
   ToeEnvelopeFn,
-} from '../types/B21.ts'
+} from '../types/knit.ts'
 
 const tau = 2 * Math.PI
 const point = (a: NumericArray, i: number) => new Vector3().fromArray(a, i * 3)

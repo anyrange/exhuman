@@ -1,7 +1,7 @@
 // Live integration test for the opt-in daemon <-> page Effect RPC transport (EXH_ENGINE_RPC=1).
 // Verifies real round trips on the shell-free host (index.html), including state requests,
 // binary payload transfers (.exhuman ZIP, PNG render, GLB/CSV export), typed error propagation,
-// disconnect cleanup, and parity with the default editor.html path. Skips cleanly without assets or Chrome.
+// disconnect cleanup, and parity with the default page.evaluate path. Skips cleanly without assets or Chrome.
 import assert from 'node:assert/strict'
 import {execFile, execFileSync} from 'node:child_process'
 import {EventEmitter} from 'node:events'
@@ -50,7 +50,7 @@ async function makeIsolatedEnv(rpcFlag: '0' | '1'): Promise<{env: NodeJS.Process
   const work = await mkdtemp(join(tmpdir(), `exh-rpc-work-${rpcFlag}-`))
   tempDirs.push(home, work)
   const env: NodeJS.ProcessEnv = {...process.env, EXH_HOME: home}
-  for (const name of ['EXH_PORT', 'EXH_VITE_PORT', 'EXH_SESSION', 'EXH_ENGINE_HOST', 'EXH_ENGINE_RPC']) {
+  for (const name of ['EXH_PORT', 'EXH_VITE_PORT', 'EXH_SESSION', 'EXH_ENGINE_RPC']) {
     delete env[name]
   }
   if (rpcFlag === '1') env.EXH_ENGINE_RPC = '1'
@@ -117,14 +117,12 @@ afterAll(async () => {
   }
 })
 
-test('EXH_ENGINE_RPC=1 runs real state, binary, error propagation and cleanup round trips on shell-free host', async t => {
+test('EXH_ENGINE_RPC=1 runs real state, binary, error propagation and cleanup round trips', async t => {
   if (skip) return t.skip(skip)
 
   const engine = new EngineHost(() => {})
   const prevRpc = process.env.EXH_ENGINE_RPC
-  const prevHost = process.env.EXH_ENGINE_HOST
   try {
-    delete process.env.EXH_ENGINE_HOST
     process.env.EXH_ENGINE_RPC = '1'
 
     const session = new Session(
@@ -144,7 +142,6 @@ test('EXH_ENGINE_RPC=1 runs real state, binary, error propagation and cleanup ro
     const probe = await session.evaluate<{
       path: string
       entry: string | null
-      shellFree: boolean
       shellChromeCount: number
       bootstrapRemoved: boolean
       transportConnected: boolean
@@ -153,13 +150,11 @@ test('EXH_ENGINE_RPC=1 runs real state, binary, error propagation and cleanup ro
     }>(() => {
       const win = window as unknown as {
         __EXH_ENGINE_RPC__?: unknown
-        exhHost?: {shellFree?: boolean}
         exhTransport?: Record<string, unknown>
       }
       return {
         path: location.pathname,
         entry: document.querySelector('#app')?.getAttribute('data-entry') ?? null,
-        shellFree: Boolean(win.exhHost?.shellFree),
         shellChromeCount: document.querySelectorAll('.pg-panel-chrome, .pg-scene-head').length,
         bootstrapRemoved: win.__EXH_ENGINE_RPC__ === undefined,
         transportConnected: win.exhTransport?.connected === true,
@@ -169,7 +164,6 @@ test('EXH_ENGINE_RPC=1 runs real state, binary, error propagation and cleanup ro
     })
     assert.ok(probe.path.endsWith('/index.html'), `expected shell-free index.html, got ${probe.path}`)
     assert.equal(probe.entry, 'headless')
-    assert.equal(probe.shellFree, true)
     assert.equal(probe.shellChromeCount, 0)
     assert.equal(probe.bootstrapRemoved, true)
     assert.equal(probe.transportConnected, true)
@@ -273,13 +267,11 @@ test('EXH_ENGINE_RPC=1 runs real state, binary, error propagation and cleanup ro
   } finally {
     if (prevRpc === undefined) delete process.env.EXH_ENGINE_RPC
     else process.env.EXH_ENGINE_RPC = prevRpc
-    if (prevHost === undefined) delete process.env.EXH_ENGINE_HOST
-    else process.env.EXH_ENGINE_HOST = prevHost
     await engine.stop()
   }
 })
 
-test('CLI/daemon workflow with EXH_ENGINE_RPC=1 matches default editor.html path', async t => {
+test('CLI/daemon workflow with EXH_ENGINE_RPC=1 matches page.evaluate', async t => {
   if (skip) return t.skip(skip)
 
   async function runWorkflow(rpcFlag: '0' | '1') {
@@ -338,10 +330,6 @@ test('CLI/daemon workflow with EXH_ENGINE_RPC=1 matches default editor.html path
 
   assert.deepEqual(overRpc.state, baseline.state)
   assert.deepEqual(overRpc.renderSize, baseline.renderSize)
-  assert.equal(
-    Buffer.compare(overRpc.png, baseline.png),
-    0,
-    'EXH_ENGINE_RPC=1 PNG pixels must match default editor.html',
-  )
+  assert.equal(Buffer.compare(overRpc.png, baseline.png), 0, 'EXH_ENGINE_RPC=1 PNG pixels must match page.evaluate')
   assert.deepEqual(overRpc.glb, baseline.glb)
 })

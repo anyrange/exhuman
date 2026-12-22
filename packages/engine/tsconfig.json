@@ -1,16 +1,8 @@
 {
-  // Phase 1 of the engine port (ENGINE-PORT-PLAN §4.4): the workspace base (strict,
-  // erasableSyntaxOnly, verbatimModuleSyntax, allowImportingTsExtensions, noImplicitOverride)
-  // with the two flags the plan defers stated here:
-  //   noUncheckedIndexedAccess   off in phase 1. Typed-array hot loops would need a `!` on
-  //                              nearly every index. Phase 1c may turn it on per directory for
-  //                              non-numeric modules (state, catalogs, normalizers), never for
-  //                              math/, posing/, head/tissue/ or clothing/ hot loops.
-  //   exactOptionalPropertyTypes off in phase 1. On from phase 2 for the new Effect code in
-  //                              src/host/** (its own tsconfig.host.json).
-  // Every ported file starts with `// @ts-nocheck` until its batch types it
-  // (`vp run port:status` counts them). Phase 1c removes the last one; the plan's end state
-  // is no @ts-nocheck and noImplicitAny everywhere (strict already includes it).
+  // The engine modules use the strict workspace base, with two flags off:
+  //   noUncheckedIndexedAccess    typed-array hot loops would need a `!` on nearly every index
+  //   exactOptionalPropertyTypes  the project state passes explicit `undefined`
+  // The Effect services in src/host/** have both on (tsconfig.host.json).
   //
   // verbatimModuleSyntax must stay on: Vite reads it from this file and then keeps imports
   // that only run for their side effects. Off, Vite would drop unused imports from .ts files.
@@ -26,8 +18,7 @@
     "exactOptionalPropertyTypes": false,
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": [],
-    // The ported files still import upstream JavaScript (UI and parked modules) until phase 2
-    // deletes it; TypeScript reads those for their exports but does not check them.
+    // packages/setup is JavaScript; its exports are read, not checked.
     "allowJs": true,
     "checkJs": false
   },
@@ -37,8 +28,6 @@
     // Worker entry points: tsconfig.worker.json.
     "src/**/*-worker.ts",
     "src/hair-studio/locks/worker.ts",
-    "test/types/**/*worker*.ts",
-    // Upstream UI kit (NixieFX), deleted in phase 2 with the editor shell.
-    "src/app/nixie/**"
+    "test/types/**/*worker*.ts"
   ]
 }

@@ -1,5 +1,5 @@
-import type {WardrobeBody} from '../types/B05.ts'
-import type {CutFrame, CutRegions, EdgePoint, GridRows, SandBuilder} from '../types/B23.ts'
+import type {WardrobeBody} from '../types/conform.ts'
+import type {CutFrame, CutRegions, EdgePoint, GridRows, SandBuilder} from '../types/garments.ts'
 import type {GarmentItem} from '../types/state.ts'
 import {Vector3} from 'three'
 import {bodyColliders} from './cloth-contact.ts'

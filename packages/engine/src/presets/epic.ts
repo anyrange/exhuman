@@ -55,7 +55,7 @@ import type {
   RegionRow,
   RegionSelection,
   ResidualFree,
-} from '../types/B01.ts'
+} from '../types/epic.ts'
 
 declare const window: unknown
 

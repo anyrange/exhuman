@@ -1,4 +1,4 @@
-import type {LibrarySession} from '../types/B24.ts'
+import type {LibrarySession} from '../types/wardrobe.ts'
 import type {GarmentItem} from '../types/state.ts'
 import {bodyColliders} from './cloth-contact.ts'
 import {nightDesigns} from './night.ts'

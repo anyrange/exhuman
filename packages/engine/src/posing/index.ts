@@ -7,8 +7,8 @@ import {createCorrectives} from './correctives.ts'
 import {prepareFootLock} from './legs.ts'
 import {createClearance} from './clearance.ts'
 import type {PoseResult, RestShape} from '../types/frame.ts'
-import type {PosedCorrections} from '../types/B03.ts'
-import type {PoseBody, PoseOptions} from '../types/B04.ts'
+import type {PosedCorrections} from '../types/rig.ts'
+import type {PoseBody, PoseOptions} from '../types/posing.ts'
 export {poseIds}
 
 export function createPoser(

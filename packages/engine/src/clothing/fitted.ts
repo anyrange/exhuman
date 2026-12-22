@@ -33,7 +33,7 @@ import {
 import type {IndexArray, NumericArray} from '../types/geometry.ts'
 import type {RefinementPatch} from '../types/frame.ts'
 import type {GarmentFit, GarmentItem, GarmentRegion} from '../types/state.ts'
-import type {DamageBakeOwner, DamageSide, TearSample} from '../types/B20.ts'
+import type {DamageBakeOwner, DamageSide, TearSample} from '../types/damage.ts'
 import type {
   CreateFittedOptions,
   DamageHandleInput,
@@ -53,7 +53,7 @@ import type {
   KnitDamageTest,
   PatternedDamageRun,
   PointLike,
-} from '../types/B21.ts'
+} from '../types/knit.ts'
 
 const vec = () => new Vector3()
 const asPoint = (dst: Vector3, p: PointLike) =>

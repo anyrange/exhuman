@@ -1,8 +1,8 @@
 import {suspendedSheet} from './suspended-sheet.ts'
 import {shawlSolve} from './shawl-solve.ts'
 import {layerTree} from './cloth-contact.ts'
-import type {SheetBody, SheetGrid} from '../types/B23.ts'
-import type {ClothSheetSpec, ShawlCut} from '../types/B24.ts'
+import type {SheetBody, SheetGrid} from '../types/garments.ts'
+import type {ClothSheetSpec, ShawlCut} from '../types/wardrobe.ts'
 import type {FabricPhysics} from '../types/state.ts'
 
 // A coarse particle net is sewn into each panel. Interpolate displacement

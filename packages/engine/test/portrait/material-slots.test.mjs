@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {materialView} from '../../src/studio/figure.ts'
 import {slotSurface} from '../../src/studio/slot-surface.ts'
-import {readInstance} from '../../src/studio/material-instance.js'
+import {readInstance} from '../../src/studio/material-instance.ts'
 import {restoreTab} from '../../src/app/reset.ts'
 import {catalog,levels,materialSlot,slotKeys,lashSlot,inheritSource,newSlotSet,resolveInstance,checkedMaterialSet,
   checkedInstance,readMaterialDocument,materialDocument} from '../../src/studio/material-slots.ts'

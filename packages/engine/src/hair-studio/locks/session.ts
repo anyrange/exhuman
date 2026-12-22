@@ -2,7 +2,7 @@ import {fiberKey} from '../trim.ts'
 import {prepareLocks} from './prepare.ts'
 import {hybridHair} from './render.ts'
 import type {Group} from 'three'
-import type {HairBase, StrandFibers, StyledGroom} from '../../types/B14.ts'
+import type {HairBase, StrandFibers, StyledGroom} from '../../types/hair.ts'
 import type {
   HybridHairView,
   LockInput,
@@ -10,7 +10,7 @@ import type {
   LockSessionStatus,
   LockSessionTask,
   PreparedLockBake,
-} from '../../types/B15.ts'
+} from '../../types/hair-locks.ts'
 
 // Derive every downstream representation from the final fitted and trimmed
 // paths. An archive's IDs refer to the original file, never the draw order.

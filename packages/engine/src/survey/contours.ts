@@ -1,4 +1,4 @@
-import type {ContourWeights, SurfacePatch} from '../types/B02.ts'
+import type {ContourWeights, SurfacePatch} from '../types/survey.ts'
 import {smooth} from '../math/mesh.ts'
 
 // In neutral model space, a given distance along the chest is not the same

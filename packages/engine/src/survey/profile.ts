@@ -1,6 +1,6 @@
 import type {EpicArchive} from '../types/engine.ts'
 import type {RestShape} from '../types/frame.ts'
-import type {ProfileOffset, ProfileOffsetRow} from '../types/B02.ts'
+import type {ProfileOffset, ProfileOffsetRow} from '../types/survey.ts'
 import {smooth} from '../math/mesh.ts'
 
 export const profileOffsets: Record<string, ProfileOffsetRow> = {

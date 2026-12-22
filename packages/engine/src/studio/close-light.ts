@@ -1,7 +1,7 @@
 import {MathUtils, SpotLight} from 'three'
 import {clearKeyFlag, keyFlagControls, updateKeyFlag} from './key-flag.ts'
 import type {Color, HemisphereLight, Light, Object3D} from 'three'
-import type {CloseSource, LightLook} from '../types/B11.ts'
+import type {CloseSource, LightLook} from '../types/studio.ts'
 
 // A finite lamp has a changing direction across the subject. Its brightness
 // slider measures incident light at the aim point, independent of distance.

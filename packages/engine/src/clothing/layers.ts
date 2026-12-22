@@ -5,11 +5,11 @@ import {createFitted} from './fitted.ts'
 import {createJewelry} from './jewelry.ts'
 import {createLoose} from './loose.ts'
 export {underLayer} from './definitions.ts'
-import type {LooseBody, LooseFrame} from '../types/B23.ts'
-import type {MeasureBody} from '../types/B09.ts'
-import type {JewelryFrame} from '../types/B24.ts'
+import type {LooseBody, LooseFrame} from '../types/garments.ts'
+import type {MeasureBody} from '../types/hands.ts'
+import type {JewelryFrame} from '../types/wardrobe.ts'
 import type {GarmentItem} from '../types/state.ts'
-import type {CoutureBody, CoutureRef, TailoredBody, TailoredModel, TailoredOptions} from '../types/B22.ts'
+import type {CoutureBody, CoutureRef, TailoredBody, TailoredModel, TailoredOptions} from '../types/patterns.ts'
 
 // Live editing and the Dynamic worker use the same layer constructors.
 export function createLayer(

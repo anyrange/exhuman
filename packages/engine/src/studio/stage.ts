@@ -23,7 +23,7 @@ import type {
   StudioFloor,
   SurfacePreview,
 } from '../types/stage.ts'
-import type {KeptFrame, OpticsState, StageLens} from '../types/B11.ts'
+import type {KeptFrame, OpticsState, StageLens} from '../types/studio.ts'
 
 // OrbitControls can move the target without emitting change until it has
 // travelled 1 mm. At eye distance that's several pixels in an on-demand view.

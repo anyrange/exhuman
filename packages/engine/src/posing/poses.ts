@@ -6,7 +6,7 @@ export const poseIds = ['a', 't', 'relaxed', 'stride', 'squat', 'contrapposto', 
 import {prepareLegs} from './legs.ts'
 import type {Vec3} from '../types/geometry.ts'
 import type {RestShape} from '../types/frame.ts'
-import type {CompiledTemplate, PoseBody, PoseOptions} from '../types/B04.ts'
+import type {CompiledTemplate, PoseBody, PoseOptions} from '../types/posing.ts'
 export function configure(
   data: Pick<PoseBody, 'jointNames' | 'anchor'>,
 ): (d: Float64Array, id: string, options: PoseOptions, rest: RestShape) => void {

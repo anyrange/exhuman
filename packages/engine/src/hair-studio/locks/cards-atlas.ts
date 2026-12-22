@@ -1,5 +1,5 @@
 import {N, stride} from '../curves.ts'
-import type {AtlasLayer, CardAtlas, CardBuildOptions, CardStrip, LockInput} from '../../types/B15.ts'
+import type {AtlasLayer, CardAtlas, CardBuildOptions, CardStrip, LockInput} from '../../types/hair-locks.ts'
 
 const {min, max, round, sqrt, floor, ceil} = Math
 const clamp = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x)

@@ -9,25 +9,20 @@ const UPSTREAM = [
   'scripts/package-audit.mjs',
   'bench/task/**',
 ]
-// The engine port (ENGINE-PORT-PLAN §4.1) formats the kept engine sources in one mechanical
-// step, `node scripts/port/phase-1a.mjs format`, which narrows this list to what stays upstream.
 const ENGINE_FMT_IGNORE = [
   'packages/engine/*.*',
   'packages/engine/public/**',
   'packages/engine/test/**',
-  'packages/engine/src/**/*.{js,mjs,jsx,tsx,css,json}',
-  // TypeScript that was TypeScript upstream already.
-  'packages/engine/src/app/nixie/vfx-editor/editor/components/colorClipboard.ts',
-  'packages/engine/src/app/nixie/vfx-editor/editor/editorAutofill.ts',
-  'packages/engine/src/app/nixie/vfx-editor/editor/projects/temporaryProject.ts',
-  'packages/engine/src/app/nixie/vfx-editor/lib/utils.ts',
+  'packages/engine/src/**/*.json',
+  'packages/engine/shipped/**',
+  // Third-party TypeScript (AnyHair, Apache-2.0).
   'packages/engine/src/hair-studio/alembicExport.ts',
   'packages/engine/src/hair-studio/types.ts',
 ]
-// Lint the new host from day one. Keep upstream code on the phase-1 baseline.
+// Lint the engine services; the upstream modules under them are not linted yet.
 const ENGINE_LINT_IGNORE = [
   'packages/engine/*.*',
-  'packages/engine/{public,test}/**',
+  'packages/engine/{public,shipped,test}/**',
   'packages/engine/src/*.*',
   ...[
     'app',
@@ -91,12 +86,8 @@ export default defineConfig({
       bench: live('vp run --filter @exhuman/bench bench'),
       'golden:capture': live('node scripts/golden/golden.ts capture'),
       'golden:check': live('node scripts/golden/golden.ts check'),
-      'check:equivalence': live('node scripts/equivalence/run.mjs'),
       'readme:builtin': live('node scripts/readme/builtin.ts'),
-      // Engine port (ENGINE-PORT-PLAN §4): untyped files per batch, and every relative
-      // specifier names a file (the equivalence checker compares them without extensions).
-      'port:status': live('node scripts/port/status.mjs'),
-      'check:specifiers': live('node scripts/port/check-specifiers.mjs'),
+      'check:specifiers': live('node scripts/specifiers/check.mjs'),
       'licenses:check': 'node scripts/licenses.mjs --check',
       'licenses:generate': live('node scripts/licenses.mjs'),
       'assets:audit': live('node scripts/package-audit.mjs'),

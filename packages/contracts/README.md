@@ -168,7 +168,7 @@ Every tool maps to a command through `toolName`, and runs through `Command.Invok
 
 ### `EngineRpcs`
 
-This group follows ENGINE-PORT-PLAN §3.3, adjusted to the real command set.
+This group covers the daemon ↔ engine page calls.
 
 | RPC | Payload → Success | Plan name |
 |---|---|---|

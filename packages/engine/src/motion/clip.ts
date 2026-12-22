@@ -2,7 +2,7 @@
 import {gunzipSync} from 'fflate'
 import {readRuntime} from '../epic/package-reader.ts'
 import epicTables from '../epic/tables.ts'
-import type {ClipChannelMeta, ClipMeta, PlayableClip} from '../types/B12.ts'
+import type {ClipChannelMeta, ClipMeta, PlayableClip} from '../types/motion.ts'
 const catalog = epicTables['motion/catalog.json']
 export const clips = catalog.clips
 export const labelOfClip = (id: string): string => id

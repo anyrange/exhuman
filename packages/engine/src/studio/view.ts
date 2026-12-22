@@ -3,7 +3,7 @@ import {clamp} from '../math/mesh.ts'
 import {footwear} from './floor.ts'
 import type {CropId, FocusAngle, Side, Stage, ViewId} from '../types/stage.ts'
 import type {Vec3, Viewpoint} from '../types/state.ts'
-import type {ViewpointInput} from '../types/B11.ts'
+import type {ViewpointInput} from '../types/studio.ts'
 
 const positions: Record<string, number[]> = {
   front: [0, 0],

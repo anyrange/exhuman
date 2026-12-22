@@ -9,7 +9,7 @@ import type {
   NightCut,
   NightFrame,
   NightItem,
-} from '../../types/B17.ts'
+} from '../../types/night-outerwear.ts'
 import {nickel} from './hipChain-hardware.ts'
 import {cargoPockets} from './cargo-pockets.ts'
 import {grid, bell, smooth, mix} from '../sand-finish.ts'

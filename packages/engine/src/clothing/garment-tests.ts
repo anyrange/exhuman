@@ -1,6 +1,6 @@
-import type {DamageHooks, DamageHost, DamageMark, DamageTarget, DamageTest} from '../types/B23.ts'
+import type {DamageHooks, DamageHost, DamageMark, DamageTarget, DamageTest} from '../types/garments.ts'
 import type {GarmentItem} from '../types/state.ts'
-import type {DamageBakeOwner} from '../types/B20.ts'
+import type {DamageBakeOwner} from '../types/damage.ts'
 import {checkWardrobeSize} from '../app/storage.ts'
 import {damageRegions} from './definitions.ts'
 import {committedMarks, createDamageTest, damageRecord} from './damage-test.ts'

@@ -1,8 +1,8 @@
 // Local cosine-weighted obscurance from oriented skin patches. A symmetric
 // alternative to tracing rays per vertex (Bunnell, GPU Gems 2, ch. 14).
 // Input positions in metres, unit normals, all indexed by welded skin ID.
-import type {DetailSides} from '../types/B09.ts'
-import type {ToeOcclusion} from '../types/B10.ts'
+import type {DetailSides} from '../types/hands.ts'
+import type {ToeOcclusion} from '../types/feet.ts'
 import type {EpicArchive} from '../types/engine.ts'
 
 const horizon = 0.0012

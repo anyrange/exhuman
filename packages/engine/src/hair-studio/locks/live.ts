@@ -1,9 +1,14 @@
 import {Matrix4, Quaternion, Vector3} from 'three'
 import {scalpOrigin} from '../scalp-field.ts'
 import {createLockSolver, lockDt} from './motion.ts'
-import type {ContactField} from '../../types/B14.ts'
-import type {LockRig} from '../../types/B15.ts'
-import type {LockContactSurface, LockMotionSettings, LockSolver, LockSolverOptions} from '../../types/B16.ts'
+import type {ContactField} from '../../types/hair.ts'
+import type {LockRig} from '../../types/hair-locks.ts'
+import type {
+  LockContactSurface,
+  LockMotionSettings,
+  LockSolver,
+  LockSolverOptions,
+} from '../../types/hair-lock-render.ts'
 
 const rate = 1 / lockDt
 const maxSteps = 4

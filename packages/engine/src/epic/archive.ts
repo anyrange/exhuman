@@ -1,7 +1,7 @@
 import {readRuntime} from './package-reader.ts'
 import {applySkin4, topology} from '../math/mesh.ts'
 import type {EpicArchive} from '../types/engine.ts'
-import type {LoadEpicOptions} from '../types/B01.ts'
+import type {LoadEpicOptions} from '../types/epic.ts'
 
 async function decompress(buf: Uint8Array<ArrayBuffer>): Promise<ArrayBuffer> {
   if (globalThis.DecompressionStream) {

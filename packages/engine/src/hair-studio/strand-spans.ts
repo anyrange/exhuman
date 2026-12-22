@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {N} from './curves.ts'
 import {scalpOrigin} from './scalp-field.ts'
-import type {HairFibers, SpanDivision, StrandOrder, WordTexture, XYZ} from '../types/B13.ts'
+import type {HairFibers, SpanDivision, StrandOrder, WordTexture, XYZ} from '../types/strands.ts'
 
 // Pack one absolute start knot, four bits of local phase and six bits of
 // stride. A wide shot can skip two knots, so the stride reaches 36 twelfths.

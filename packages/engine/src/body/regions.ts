@@ -1,7 +1,7 @@
 // These masks live in model space and follow all poses. Hem distances use
 // smooth scalar coordinates so that interpolated pixels meet at a clean edge.
 import type {NumericArray} from '../types/geometry.ts'
-import type {BodyLandmarks, MomentumArchive} from '../types/B02.ts'
+import type {BodyLandmarks, MomentumArchive} from '../types/survey.ts'
 export function smooth(a: number, b: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)

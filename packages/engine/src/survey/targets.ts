@@ -1,5 +1,5 @@
 // AIST 1997–98, young female cohort, page 2. Source columns by AIST ID.
-import type {SurveyItemRow, SurveyTargetOptions, SurveyValues} from '../types/B02.ts'
+import type {SurveyItemRow, SurveyTargetOptions, SurveyValues} from '../types/survey.ts'
 export const sources = {
   statistics: 'https://www.airc.aist.go.jp/dhrt/97-98_Statistics.pdf#page=2',
   definitions: 'https://www.airc.aist.go.jp/dhrt/97-98_ListOfMeasurement.pdf',

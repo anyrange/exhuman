@@ -6,7 +6,7 @@ import type {
   FacePatchTemplate,
   FaceRegion,
   FaceRegionState,
-} from '../types/B05.ts'
+} from '../types/conform.ts'
 
 // Bind the full precision fitting data to this editor's landmark rows.
 // The projection cache belongs to the head instance, never the shared data.

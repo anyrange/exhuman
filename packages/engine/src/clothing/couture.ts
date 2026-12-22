@@ -22,7 +22,7 @@ import type {
   CoutureRef,
   CoutureSheet,
   PoseCache,
-} from '../types/B22.ts'
+} from '../types/patterns.ts'
 
 const vector = (p: ArrayLike<number>, i: number) => new Vector3().fromArray(p, i * 3)
 function smooth(x: number): number {

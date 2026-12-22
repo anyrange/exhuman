@@ -3,11 +3,10 @@
 // WebWorker library (`tsconfig.worker.json`); type their handlers as
 //   self.onmessage = ({data}: MessageEvent<FitWorkerRequest>) => …
 // and the owner's as `worker.onmessage = ({data}: MessageEvent<FitWorkerResponse>) => …`.
-// Payloads built by another batch's module are bridges (see engine.ts).
+// Payloads another module builds are bridges (see engine.ts).
 import type {RawCoefficients} from './frame.ts'
-import type {EpicTables} from './engine.ts'
 import type {GeometryGroup, IndexArray} from './geometry.ts'
-import type {LockInput} from './B15.ts'
+import type {LockInput} from './hair-locks.ts'
 
 /** Every worker reports failure as a message; some add the stack. */
 export interface WorkerError {
@@ -28,21 +27,7 @@ export type FitWorkerRequest =
   | {id: number; joints: unknown[]}
   | {id: number; estimate: unknown[]}
 
-/** `init` answers `{id}`; `joints` answers a typed array; `request` and `estimate` an object of typed arrays. */
-export type FitWorkerResponse = {id: number; value?: unknown} | ({id: number} & WorkerError)
-
 // --- conform/face-worker.ts  ←→  conform/face.ts -------------------------------------------
-
-export interface FaceWorkerRequest {
-  /** The page's base URL (`globalThis.conformRoot` in the worker). */
-  base: string
-  parts: unknown
-}
-
-/** `conform/face-solve.ts` `solveFace`. */
-export type FaceSolveResult = Awaited<ReturnType<typeof import('../conform/face-solve.ts').solveFace>>
-
-export type FaceWorkerResponse = {value: FaceSolveResult} | WorkerError
 
 // --- epic/measurement-worker.ts  ←→  app/measurement-preview.ts -----------------------------
 
@@ -65,74 +50,7 @@ export type MeasurementWorkerResponse =
 
 // --- motion/preview-worker.ts  ←→  app/preview-bake.ts, motion/preview-jobs.ts ----------------
 
-/**
- * The first message to the dynamic preview worker: one bake (`app/preview-bake.ts`
- * `previewInput` + `previewOutfit`). Only the fields the worker reads by name are listed.
- */
-export interface PreviewBakeRequest {
-  template: string
-  take?: unknown
-  body: unknown
-  model: unknown
-  state: unknown
-  items: unknown[]
-  groom?: unknown
-  rebuild?: boolean
-  garmentBackend?: string
-  pulloverOptimizer?: string
-  bakeVersion?: string
-  bodyVersion?: string
-  direction?: number
-  fullTake?: boolean
-  startTime?: number
-}
-
-/** Later messages: a frame request, or a face refit (`motion/preview-cache.ts`). */
-export type PreviewFrameRequest =
-  | {index: number; buffer?: ArrayBuffer; direction?: number; hidden?: unknown[]}
-  | {face: {model: unknown; fit: unknown; state: unknown}}
-
-export type PreviewWorkerRequest = PreviewBakeRequest | PreviewFrameRequest
-
-/** `motion/preview-decode.ts` `previewDecoder` output: posted bare, with `buffer` transferred. */
-export type DecodedPreviewFrame = ReturnType<ReturnType<typeof import('../motion/preview-decode.ts').previewDecoder>>
-
-/** What the device label of a progress report says ran. */
-export type PreviewDevice = 'garment' | 'hair' | 'sweater' | 'both' | (string & {})
-
-export type PreviewWorkerResponse =
-  | {progress: number; device?: PreviewDevice; saving?: true; coverage?: unknown}
-  | {uncached: true}
-  | {waiting: true}
-  | {coverage: unknown}
-  | {
-      ready: true
-      restored?: boolean
-      bodyCached?: boolean
-      stats: unknown
-      count?: number
-      fps?: number
-      length?: number
-      layouts: unknown
-      hairKey: string | undefined
-      contactSlots?: Uint32Array
-      gameClip?: unknown
-      coverage?: unknown
-    }
-  | DecodedPreviewFrame
-  | WorkerError
-
 // --- motion/section-worker.ts  ←→  motion/preview-worker.ts, motion/sitting-stream.ts -------
-
-/**
- * The first message installs the parent's verified tables. Without `stream` it is one whole
- * section bake (`motion/preview-section.ts` `bake`); with `stream` it opens a seated stream, and
- * later messages ask for `{start, end}` intervals.
- */
-export type SectionWorkerRequest =
-  | ({tables: EpicTables; stream?: false} & Record<string, unknown>)
-  | {tables: EpicTables; stream: true; start: number; end: number; input: unknown}
-  | {start: number; end: number}
 
 /** Whole bakes report `{step: true}` per key; streams report `{progress}` in [0, 1]. */
 export type SectionWorkerResponse =
@@ -151,18 +69,7 @@ export interface PreviewPatchesRequest {
   uv: Float32Array | undefined
 }
 
-/** `clothing/preview-patches.ts` `buildPatches`. */
-export type PreviewPatches = Awaited<ReturnType<typeof import('../clothing/preview-patches.ts').buildPatches>>
-
-export type PreviewPatchesResponse = {patches: PreviewPatches} | {error: string}
-
 // --- clothing/stretch-worker.ts  ←→  clothing/tailored.ts ------------------------------------
-
-export interface StretchWorkerRequest {
-  body: {triangles: Uint32Array; jointNames: string[]}
-  ref: {positions: Float32Array; joints: Float32Array; stature: number; samples: {4: unknown}}
-  item: {type: string; regions: unknown}
-}
 
 /** `clothing/stretch-fit.ts` `refitStretch`; every value is a typed array, all transferred. */
 export interface StretchWorkerResponse {
@@ -183,27 +90,7 @@ export interface YarnWorkerResponse {
 
 // --- clothing/library-fit-worker.ts  ←→  clothing/library-cache.ts ---------------------------
 
-export interface LibraryFitRequest {
-  /** The fitting session, sent with the first job of each worker only (`null` after). */
-  session: unknown
-  item: unknown
-  /** Replaces the session frame's positions. */
-  positions: Float32Array | undefined
-  stretch: boolean
-}
-
-/** `clothing/library-fit.ts` `fitLibraryPiece`. */
-export type LibraryFitResponse = ReturnType<typeof import('../clothing/library-fit.ts').fitLibraryPiece>
-
 // --- hair-studio/strand-worker.ts  ←→  hair-studio/index.ts ----------------------------------
-
-export type StrandShakeRequest =
-  | {styled: {out: unknown; holds: unknown}; kick: unknown; contact: Float32Array; scalp: unknown}
-  | {contact: Float32Array}
-  | {until: number; settings: {stiffness: number; damping: number; wind: number}; pose: Float32Array | undefined}
-
-/** The strand deltas at `until`, posted bare and transferred. */
-export type StrandShakeResponse = Float32Array
 
 // --- hair-studio/strand-order-worker.ts  ←→  hair-studio/strand-lookahead.ts -----------------
 
@@ -229,13 +116,6 @@ export interface StrandOrderResponse {
 
 // --- hair-studio/strand-preview-worker.ts  ←→  hair-studio/strand-preview.ts -----------------
 
-export type StrandPreviewRequest =
-  | {source: unknown; scale: number}
-  | {turnBudget: number; scale: number}
-  | {zoom: true; scale: number}
-  | {direction: ArrayLike<number>; scale: number}
-  | {pass: 0 | 1 | 2 | 3}
-
 /** A visibility plan: transferred arrays (`hair-studio/strand-preview-worker.ts` `send`). */
 export interface StrandPreviewPlan {
   words: Uint32Array
@@ -257,11 +137,6 @@ export interface LockWorkerRequest {
   rebuild: boolean
 }
 
-export type LockWorkerResponse =
-  | {progress: number}
-  | {bake: {key: string; cached: boolean; bytes: number; storageError: string | undefined} & Record<string, unknown>}
-  | {error: string}
-
 // --- hair-studio/locks/package-worker.ts  ←→  hair-studio/locks/package.ts -------------------
 
 export interface LockPackageRequest {
@@ -274,18 +149,4 @@ export interface LockPackageRequest {
   target: string
 }
 
-export type LockPackageResponse =
-  | {message: string}
-  | {bytes: Uint8Array; clipName: string | undefined}
-  | {error: string}
-
 // --- hair-studio/locks/runtime-worker.ts  ←→  hair-studio/locks/runtime.ts -------------------
-
-export interface LockRuntimeRequest {
-  files: unknown
-  bake: Record<string, unknown>
-  scalp: {data: ArrayLike<number>; w: number; h: number} | null | undefined
-  fibers: Record<string, unknown>
-}
-
-export type LockRuntimeResponse = {bytes: Uint8Array} | {error: string}

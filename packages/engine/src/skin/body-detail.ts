@@ -1,7 +1,7 @@
 import {readBodyTile} from '../epic/package-reader.ts'
 import * as T from 'three'
 import type {IUniform} from 'three'
-import type {BodyDetail, BodyDetailEntry, BodyTextureSlot} from '../types/B07.ts'
+import type {BodyDetail, BodyDetailEntry, BodyTextureSlot} from '../types/skin.ts'
 
 // Share the private 2K body tile between the character and comparisons.
 // Keep the procedural material usable on installations without the skin pack.

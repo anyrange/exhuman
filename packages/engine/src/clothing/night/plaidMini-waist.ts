@@ -1,5 +1,5 @@
-import type {NightBody, NightFrame} from '../../types/B17.ts'
-import type {HipContour} from '../../types/B18.ts'
+import type {NightBody, NightFrame} from '../../types/night-outerwear.ts'
+import type {HipContour} from '../../types/night-tops.ts'
 
 // A smooth envelope for both the pressed skirt and its detachable chain.
 // Measure only the waistband and fullest hip, then let the cloth hang clear

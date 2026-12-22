@@ -143,9 +143,9 @@ export async function runSetup({
 }
 
 async function installOptional(progress: Progress, signal: AbortSignal) {
-  // MediaPipe landmark models (reference photos), BodyParts3D skull atlas, lip relief.
+  // BodyParts3D skull atlas, lip relief.
   const service = await import('../../../packages/setup/package-service.mjs')
-  for (const id of ['face', 'pose', 'anatomy', 'lips']) {
+  for (const id of ['anatomy', 'lips']) {
     progress(`[optional:${id}] installing`)
     try {
       await (service as any).installManaged(id, {

@@ -1,5 +1,5 @@
 // End-user downloads only. Local saves and checkpoints never pass through here.
-import type {ExportDocument, SessionStore} from '../types/B01.ts'
+import type {ExportDocument, SessionStore} from '../types/epic.ts'
 
 declare const document: ExportDocument
 declare const sessionStorage: SessionStore
@@ -17,6 +17,9 @@ export function createExportConsent(): () => boolean | Promise<boolean> {
       <p><a href="./licenses/index.html#exports" target="_blank" rel="noopener">Other asset terms and credits</a></p>`,
   )
 }
+
+/** The one consent every covered export asks for; it remembers the answer for the tab. */
+export const confirmExport = createExportConsent()
 
 // Each notice uses its own versioned key and fixed, application-owned text.
 export function createExportNotice(key: string, title: string, content: string): () => boolean | Promise<boolean> {

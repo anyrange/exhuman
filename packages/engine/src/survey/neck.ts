@@ -1,5 +1,5 @@
 import type {NumericArray} from '../types/geometry.ts'
-import type {NeckSectionRow} from '../types/B02.ts'
+import type {NeckSectionRow} from '../types/survey.ts'
 import {smooth} from '../math/mesh.ts'
 
 // Profile offsets are in mm. Optional fifth entry sets the minimum. Each row names

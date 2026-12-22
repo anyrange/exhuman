@@ -15,7 +15,7 @@ import {normals} from '../math/mesh.ts'
 import type {BodyTargets, EpicEngine, HeadRuntime, NativeBody, PoseId, ProgressCallback} from '../types/engine.ts'
 import type {RestShape} from '../types/frame.ts'
 import type {NumericArray} from '../types/geometry.ts'
-import type {EpicEvaluateOptions, LoadEpicOptions, SculptedRest} from '../types/B01.ts'
+import type {EpicEvaluateOptions, LoadEpicOptions, SculptedRest} from '../types/epic.ts'
 
 import {asianPreset} from '../survey/asian.ts'
 export const presets = Object.freeze({asian: asianPreset})

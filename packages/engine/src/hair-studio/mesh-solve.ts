@@ -1,4 +1,4 @@
-import type {MeshSolveInput, MeshSolveMessage, MeshSolveParams} from '../types/B14.ts'
+import type {MeshSolveInput, MeshSolveMessage, MeshSolveParams} from '../types/hair.ts'
 
 // The editor needs its opener connection to Companion. Only the threaded
 // solver needs an isolated window. Its one-job channel never leaves this site.

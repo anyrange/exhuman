@@ -1,7 +1,7 @@
 import {Euler, Matrix4, Quaternion, Vector3} from 'three'
 import {HEAD, JOINTS} from './archive.ts'
 import {faces, allExpressionPresets} from './catalog.ts'
-import type {AnatomySettings, BrowMuscleSolve, FaceRig, FaceShape, HeadArchive} from '../types/B06.ts'
+import type {AnatomySettings, BrowMuscleSolve, FaceRig, FaceShape, HeadArchive} from '../types/head.ts'
 
 const DEG = Math.PI / 180
 const saturate = (n: unknown): number => Math.max(0, Math.min(1, Number(n) || 0))

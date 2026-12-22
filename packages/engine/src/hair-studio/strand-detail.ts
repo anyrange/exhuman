@@ -5,7 +5,7 @@ import {guideWidth} from './guide-width.ts'
 import {densityGrid} from './locks/optics.ts'
 import {bakeStrandLight} from './strand-light.ts'
 import {fractions} from './strand-spans.ts'
-import type {DetailUniforms, FloatTexture, HairFibers, HairGroom} from '../types/B13.ts'
+import type {DetailUniforms, FloatTexture, HairFibers, HairGroom} from '../types/strands.ts'
 
 // Extra rows exist only in the draw call. The scissors, collision fields,
 // motion textures and saved assets all keep their original knot indices.

@@ -1,5 +1,5 @@
 import {libraryItems} from '../../../setup/content-catalog.mjs'
-import type {SkinControl, SkinControlRow, SkinGroup, SkinSample, SkinSettings} from '../types/B07.ts'
+import type {SkinControl, SkinControlRow, SkinGroup, SkinSample, SkinSettings} from '../types/skin.ts'
 import type {Look} from '../types/state.ts'
 // One schema for the live material, older projects and both inspector layouts.
 const groups: Record<string, SkinControlRow[]> = {

@@ -126,8 +126,6 @@ leg-widths.json
 *.WEBP
 *.dng
 *.DNG
-!/packages/engine/public/humanoit.png
-!/packages/engine/public/humanoit-favicon.png
 !/packages/engine/public/hair-bust/lime-back.png
 !/packages/engine/public/hair-bust/lime-front.png
 !/packages/engine/public/hair-bust/lime-wearerLeft.png

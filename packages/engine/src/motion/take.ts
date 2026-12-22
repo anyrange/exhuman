@@ -13,7 +13,7 @@ import type {
   PreviewInput,
   PreviewKey,
   TakeContext,
-} from '../types/B12.ts'
+} from '../types/motion.ts'
 
 // Capture the selected source channels, including custom sequence pairs and
 // externally bound rigs. No player functions or editor objects cross threads.

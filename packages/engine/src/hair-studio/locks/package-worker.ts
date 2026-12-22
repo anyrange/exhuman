@@ -1,7 +1,7 @@
 import {gamePackage} from './game.ts'
 import {gameShake} from './game-clip.ts'
 import type {LockPackageRequest} from '../../types/workers.ts'
-import type {ExportFibers, ExportHairLook, GameClipInput, GameHairFields, LockBake} from '../../types/B15.ts'
+import type {ExportFibers, ExportHairLook, GameClipInput, GameHairFields, LockBake} from '../../types/hair-locks.ts'
 
 async function pack({bake, fibers, look, name, clip, fields, target}: LockPackageRequest): Promise<void> {
   const progress = (message: string) => self.postMessage({message})
@@ -12,7 +12,7 @@ async function pack({bake, fibers, look, name, clip, fields, target}: LockPackag
     )
   progress('Building game meshes and textures')
   if (target === 'console') {
-    options.player = (await import('./portrait-player.js?raw')).default
+    options.player = (await import('../../../shipped/portrait-player.js?raw')).default
     options.playerLicense = (await import('../../../../../LICENSE?raw')).default
   }
   const bytes = await gamePackage(bake as LockBake, fibers as ExportFibers, look as ExportHairLook, name, {

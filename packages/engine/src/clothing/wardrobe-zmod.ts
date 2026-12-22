@@ -9,7 +9,7 @@ import type {
   SeamEdge,
   SewingPattern,
   ZmodStats,
-} from '../types/B23.ts'
+} from '../types/garments.ts'
 import type {GarmentItem} from '../types/state.ts'
 import {createGarment} from './wardrobe.ts'
 import {validatePattern} from './pattern.ts'

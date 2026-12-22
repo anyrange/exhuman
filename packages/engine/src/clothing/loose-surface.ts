@@ -1,4 +1,11 @@
-import type {ContactTree, LayerTree, LooseAttributes, LooseCloth, LooseSurface, PatternLayout} from '../types/B23.ts'
+import type {
+  ContactTree,
+  LayerTree,
+  LooseAttributes,
+  LooseCloth,
+  LooseSurface,
+  PatternLayout,
+} from '../types/garments.ts'
 import {layerTree} from './cloth-contact.ts'
 
 const surfaces = new WeakMap<LooseCloth, LooseSurface>()

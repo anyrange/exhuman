@@ -1,6 +1,6 @@
 import {solveFace} from './face-solve.ts'
-import type {RuntimeGlobal} from '../types/B01.ts'
-import type {FaceWorkerMessage} from '../types/B05.ts'
+import type {RuntimeGlobal} from '../types/epic.ts'
+import type {FaceWorkerMessage} from '../types/conform.ts'
 self.onmessage = async ({data}: MessageEvent<FaceWorkerMessage>) => {
   try {
     ;(globalThis as RuntimeGlobal).conformRoot = data.base

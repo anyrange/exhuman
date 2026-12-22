@@ -1,7 +1,7 @@
 // Pullover block in millimetres above the fitted waist. The sleeve opening on
 // the wearer's left extends over the upper arm in the fitting T pose. The
 // turned neckline follows that seam when the arm comes down.
-import type {WardrobeBody} from '../types/B05.ts'
+import type {WardrobeBody} from '../types/conform.ts'
 import type {
   CollarBinding,
   CutFrame,
@@ -10,7 +10,7 @@ import type {
   PanelBuilder,
   PanelMesh,
   PatternToWorld,
-} from '../types/B23.ts'
+} from '../types/garments.ts'
 import type {GarmentItem} from '../types/state.ts'
 import {CatmullRomCurve3, Quaternion, Vector3} from 'three'
 import {waistHeight} from './pattern-fit.ts'

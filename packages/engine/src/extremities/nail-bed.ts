@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
 import type {BufferAttribute} from 'three'
-import type {BedFace, BedHeight, BedHit, BedSupport, FoldAnchor, RimPoint} from '../types/B09.ts'
+import type {BedFace, BedHeight, BedHit, BedSupport, FoldAnchor, RimPoint} from '../types/hands.ts'
 
 // Store only triangles incident to the nail mask. A curled neighboring
 // digit must never become a supporting surface for this plate.

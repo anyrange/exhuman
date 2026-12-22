@@ -8,11 +8,11 @@ import {damageRun, tearValue} from './knit-damage.ts'
 import {indentation as travel} from '../dynamics/loads.ts'
 export {createPressurePreview} from '../dynamics/loads.ts'
 import type {Vector3} from 'three'
-import type {BandLoad, ElasticEdge, GarmentLoad, LoadPatch} from '../types/B04.ts'
-import type {BandInput, ContactLayer, ElasticPoint, TearRun, WaistPattern, WaistSample} from '../types/B24.ts'
+import type {BandLoad, ElasticEdge, GarmentLoad, LoadPatch} from '../types/posing.ts'
+import type {BandInput, ContactLayer, ElasticPoint, TearRun, WaistPattern, WaistSample} from '../types/wardrobe.ts'
 import type {DamageMark, GarmentContact, GarmentItem, Look, Wardrobe} from '../types/state.ts'
 import type {EpicFrame} from '../types/frame.ts'
-import type {WardrobeBody} from '../types/B05.ts'
+import type {WardrobeBody} from '../types/conform.ts'
 
 export const bandCoordinate = (x: number, y: number, z: number, tiltDegrees = 0) =>
   y + 0.042 * (Math.abs(x) - 0.106) + Math.tan((tiltDegrees * Math.PI) / 180) * z

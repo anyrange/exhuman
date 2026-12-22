@@ -1,5 +1,5 @@
 import {Quaternion, Vector3} from 'three'
-import type {NightBody, NightCut, NightFrame} from '../../types/B17.ts'
+import type {NightBody, NightCut, NightFrame} from '../../types/night-outerwear.ts'
 import {smooth} from '../sand-finish.ts'
 
 // Paired footwear is authored with the left shoe first, then its mirrored right.

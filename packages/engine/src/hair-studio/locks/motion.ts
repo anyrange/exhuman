@@ -1,7 +1,7 @@
 import {lockContacts} from './motion-contact.ts'
 import {lockFriction} from './friction.ts'
-import type {ContactField} from '../../types/B14.ts'
-import type {LockRig} from '../../types/B15.ts'
+import type {ContactField} from '../../types/hair.ts'
+import type {LockRig} from '../../types/hair-locks.ts'
 import type {
   LockContactSurface,
   LockMotionSettings,
@@ -12,7 +12,7 @@ import type {
   LockSolverOptions,
   LockSolverSnapshot,
   LockSolverState,
-} from '../../types/B16.ts'
+} from '../../types/hair-lock-render.ts'
 
 const {min, max, abs, sqrt, cos, sin} = Math
 const N = 24

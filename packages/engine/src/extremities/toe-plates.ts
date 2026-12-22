@@ -18,8 +18,8 @@ import type {
   ToePlateShape,
   ToePlateSync,
   ToeVisibility,
-} from '../types/B10.ts'
-import type {DetailValues, DigitControlValues, DigitValues, NailedBody, NailLook} from '../types/B09.ts'
+} from '../types/feet.ts'
+import type {DetailValues, DigitControlValues, DigitValues, NailedBody, NailLook} from '../types/hands.ts'
 
 const fitted = new WeakMap<NailedBody, ToeBedMap[]>(),
   attachments = new WeakMap<T.Object3D, ToePlates>()

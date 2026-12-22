@@ -1,7 +1,7 @@
 import {validExposure, validBindings} from './view-bins.ts'
 import {bakeStorage, loadLocks, saveLocks} from './cache.ts'
 import type {LockWorkerRequest} from '../../types/workers.ts'
-import type {LockBake} from '../../types/B15.ts'
+import type {LockBake} from '../../types/hair-locks.ts'
 
 async function prepare({input, key, rebuild}: LockWorkerRequest): Promise<void> {
   const progress = (value: number) => self.postMessage({progress: value})

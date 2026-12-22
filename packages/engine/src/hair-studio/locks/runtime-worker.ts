@@ -4,8 +4,8 @@ import {guideRootLengths, rootMaterial, rootPigmentGLSL} from '../root-pigment.t
 import {detailOrder} from './render-geometry.ts'
 import {hairGLSL} from './optics.ts'
 import {scalpOrigin} from '../scalp-field.ts'
-import type {LockExposure} from '../../types/B15.ts'
-import type {RuntimeArrayMeta, RuntimeExposureMeta, RuntimeZipInput} from '../../types/B16.ts'
+import type {LockExposure} from '../../types/hair-locks.ts'
+import type {RuntimeArrayMeta, RuntimeExposureMeta, RuntimeZipInput} from '../../types/hair-lock-render.ts'
 
 declare const WorkerGlobalScope: (abstract new () => object) | undefined
 

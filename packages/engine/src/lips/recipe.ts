@@ -4,7 +4,7 @@ import {accents} from '../portrait/accents.ts'
 import {appearanceControls} from '../portrait/complexion.ts'
 import {validateLipLook} from './map.ts'
 import type {EditorState} from '../types/state.ts'
-import type {CheckedLipPreset, LipFinishControl, LipRecipe, LipValues, PresetValueTable} from '../types/B05.ts'
+import type {CheckedLipPreset, LipFinishControl, LipRecipe, LipValues, PresetValueTable} from '../types/conform.ts'
 
 // Only the named lip controls travel between characters. The same id can
 // appear in two domains, e.g. upperLip means fullness or movement.

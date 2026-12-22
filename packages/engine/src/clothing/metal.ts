@@ -1,5 +1,5 @@
 import {MeshStandardMaterial} from 'three'
-import type {FabricShader, GarmentMaterialWithDefines, MetalFinish} from '../types/B20.ts'
+import type {FabricShader, GarmentMaterialWithDefines, MetalFinish} from '../types/damage.ts'
 
 // The studio uses direct lights without an environment map. Add reflected
 // softboxes just to the metal, retaining the stage's lighting and shadows.

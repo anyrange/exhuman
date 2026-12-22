@@ -1,16 +1,16 @@
 import {isCharacterFile, writeCharacterFile, writeRecords} from '../epic/package-writer.ts'
 import {epicExportNotice, lipDetailNotice} from './export-notice.ts'
-import {confirmExport} from './download.ts'
+import {confirmExport} from '../epic/export-terms.ts'
 import {confirmHairExport, includeHairNotice} from '../hair-studio/export-terms.ts'
 import {isRigged} from '../rig/schema.ts'
-import {download, slug} from './ui.ts'
+import {slug} from './text.ts'
 import {assemblyProjectFiles} from './storage.ts'
 import {zipSync, strToU8} from 'fflate'
 import {capture} from './photo.ts'
 import {surveyReport} from '../survey/index.ts'
 import type {EpicFrame} from '../types/frame.ts'
 import type {ExportedAsset} from '../types/export.ts'
-import type {ExportHost, MeasureHost, StudioWithAsset, WardrobeReport, WardrobeReportItem} from '../types/H1.ts'
+import type {ExportHost, MeasureHost, StudioWithAsset, WardrobeReport, WardrobeReportItem} from '../types/app.ts'
 const quote = (v: unknown) => '"' + String(v ?? '').replaceAll('"', '""') + '"'
 function wardrobeNote({mode, included, omitted}: WardrobeReport): string {
   const names = (items: WardrobeReportItem[]) =>
@@ -70,19 +70,7 @@ export function measurements(ctx: Pick<ExportHost, 'body' | 's' | 'model' | 'bou
       rows.push(['Survey · ' + r.status, r.label, r.unit, '', '', r.value ?? '', '', '', true])
   return rows.map(r => r.map(quote).join(',')).join('\r\n') + '\r\n'
 }
-const asset = (
-  data: ExportedAsset['data'],
-  name: string,
-  type: string,
-  options: Pick<ExportedAsset, 'covered'> = {},
-): ExportedAsset => ({data, name, type, ...options})
-
-/** The editor's download: build the file and hand it to the browser. */
-export async function exportAsset(ctx: ExportHost, kind: string) {
-  const file = await buildAsset(ctx, kind)
-  if (!file) return false
-  return download(file.data, file.name, file.type, file.covered === undefined ? {} : {covered: file.covered})
-}
+const asset = (data: ExportedAsset['data'], name: string, type: string): ExportedAsset => ({data, name, type})
 
 /** Build one export as a file. Returns false when the user declined the publisher's terms. */
 export async function buildAsset(ctx: ExportHost, kind: string): Promise<ExportedAsset | false> {
@@ -140,7 +128,7 @@ async function exportStill(ctx: ExportHost, kind: string): Promise<ExportedAsset
     if (!file.bytes) throw Error('The character file writer returned no data for ' + kind + '.')
     return asset(file.bytes, name + file.suffix, file.type ?? 'application/octet-stream')
   }
-  if (kind === 'csv') return asset(measurements(ctx), name + '.csv', 'text/csv', {covered: false})
+  if (kind === 'csv') return asset(measurements(ctx), name + '.csv', 'text/csv')
   if (kind === 'maps' || kind === 'faceMaps') {
     const {textureBundle} = await import('../studio/material-export.ts')
     const zip = await textureBundle(ctx.stage, ctx.resolution || 2048, {
@@ -152,8 +140,7 @@ async function exportStill(ctx: ExportHost, kind: string): Promise<ExportedAsset
   const {glb, obj} = await import('../studio/rig-export.ts')
   const {withBakedHair} = await import('../hair-studio/bake.ts')
   return withBakedHair(ctx, async () => {
-    if (kind === 'obj')
-      return asset(await obj(ctx.stage, name), name + '.obj', 'text/plain', {covered: s.engine === 'epic'})
+    if (kind === 'obj') return asset(await obj(ctx.stage, name), name + '.obj', 'text/plain')
     if (kind === 'assembly') {
       const state = ctx.snapshot(true)
       const files: Record<string, Uint8Array> = {
@@ -172,7 +159,7 @@ async function exportStill(ctx: ExportHost, kind: string): Promise<ExportedAsset
         const {exportAnimation} = await import('../rig/local.ts')
         files['animation.glb'] = await exportAnimation(ctx, name, animationReport)
         if (s.rig.options?.multi) {
-          const {default: adapter} = await import('../rig/influences.js?raw')
+          const {default: adapter} = await import('../../shipped/influences.js?raw')
           files['three/influences.js'] = strToU8(adapter)
         }
       }
@@ -219,6 +206,6 @@ async function exportStill(ctx: ExportHost, kind: string): Promise<ExportedAsset
     }
     const bytes = await glb(ctx.stage, name, ctx.resolution, null, posedOptions)
     if (clothing) ctx.notify(wardrobeNote(posed!) + ' Posed bind. Live cloth and skin response stay in the editor.')
-    return asset(bytes, name + '.glb', 'model/gltf-binary', {covered: s.engine === 'epic'})
+    return asset(bytes, name + '.glb', 'model/gltf-binary')
   })
 }

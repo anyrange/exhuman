@@ -4,7 +4,7 @@ import {readIdentity} from '../epic/identity-files.ts'
 import {hash} from '../dna/state.ts'
 import type {EpicEngine} from '../types/engine.ts'
 import type {EditorState} from '../types/state.ts'
-import type {AlignmentOptions, FaceConform, FaceParts, FaceSolve, FaceWorkerReply} from '../types/B05.ts'
+import type {AlignmentOptions, FaceConform, FaceParts, FaceSolve, FaceWorkerReply} from '../types/conform.ts'
 
 function solve(parts: FaceParts): Promise<FaceSolve> {
   if (typeof window === 'undefined' || typeof Worker !== 'function')

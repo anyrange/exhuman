@@ -3,7 +3,7 @@
 export const lipMapWidth = 512,
   lipMapHeight = 256
 import type {Look} from '../types/state.ts'
-import type {LipMapSource} from '../types/B05.ts'
+import type {LipMapSource} from '../types/conform.ts'
 
 const size = lipMapWidth * lipMapHeight * 4
 const encodedLength = 4 * Math.ceil(size / 3)

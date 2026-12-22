@@ -1,6 +1,6 @@
 import type {EpicEngine} from '../types/engine.ts'
 import type {EpicFrame} from '../types/frame.ts'
-import type {BodyExportOptions, DNAInput, DNARoot, DNAVariant, HeadOptions, ImportedBody} from '../types/B03.ts'
+import type {BodyExportOptions, DNAInput, DNARoot, DNAVariant, HeadOptions, ImportedBody} from '../types/rig.ts'
 // Offline body DNA assembly. All skin, pose and shape data are
 // generated locally from the matching body rig. No upload or native bridge.
 import {projectedState} from '../epic/projection.ts'

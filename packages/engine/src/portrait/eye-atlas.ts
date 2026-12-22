@@ -2,7 +2,7 @@
 // corneal reflections and the dynamic tear line in cornea.js.
 import {eyeAsset, irisNumber, materialConstants as mc, creatorEyesOn} from './creator-eyes.ts'
 import {gunzipSync} from 'fflate'
-import type {CreatorEyeMaterial, CreatorEyes, EyeBaker, EyeLookFields, EyeMapRecord} from '../types/B08.ts'
+import type {CreatorEyeMaterial, CreatorEyes, EyeBaker, EyeLookFields, EyeMapRecord} from '../types/portrait.ts'
 
 const sources = new Map<string, EyeMapRecord>(),
   n = 1024 * 1024

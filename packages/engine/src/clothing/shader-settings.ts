@@ -10,7 +10,7 @@ import type {
   ShaderId,
   ShaderNumberField,
   ShaderTextureField,
-} from '../types/B20.ts'
+} from '../types/damage.ts'
 
 const presets: Record<ShaderId, readonly [string, string, number, number]> = {
   hosiery: ['Sheer knit', '#241f2b', 0.78, 0.64],

@@ -1,5 +1,5 @@
 import type {Color} from 'three'
-import type {DetailValues} from '../types/B09.ts'
+import type {DetailValues} from '../types/hands.ts'
 
 // A common optical response for the living cuticle geometry and the
 // surrounding hand in the skin shader. Work in linear RGB in both cases.

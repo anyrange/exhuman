@@ -2,7 +2,7 @@
 // Measure submission separately and poll completed GPU queries without
 // blocking. On devices with no timer query, check for outstanding work.
 import type {WebGLRenderer} from 'three'
-import type {FrameStats, TimerQueryExtension} from '../types/B11.ts'
+import type {FrameStats, TimerQueryExtension} from '../types/studio.ts'
 
 export function pressureController() {
   let pressure = 0,

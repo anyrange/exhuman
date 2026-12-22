@@ -5,7 +5,7 @@ import * as T from 'three'
 import {smooth, bell, spot, random, sat} from './surface.ts'
 import {lipBounds} from './pigment.ts'
 import type {AppearanceSliders} from '../types/state.ts'
-import type {AppearanceControl, Complexion, ComplexionLook, ComplexionUniforms, FeatureBody} from '../types/B08.ts'
+import type {AppearanceControl, Complexion, ComplexionLook, ComplexionUniforms, FeatureBody} from '../types/portrait.ts'
 
 const groups: Record<string, [id: keyof AppearanceSliders, label: string, value: string | number][]> = {
   Skin: [

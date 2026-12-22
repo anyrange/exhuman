@@ -1,6 +1,6 @@
 import type {MomentumFrameBuffers, MomentumSolveOptions} from '../types/engine.ts'
 import type {Extent, NumericArray} from '../types/geometry.ts'
-import type {MomentumArchive, NumberList, ReadArchiveOptions, RigState} from '../types/B02.ts'
+import type {MomentumArchive, NumberList, ReadArchiveOptions, RigState} from '../types/survey.ts'
 import {translatePose} from '../posing/translate.ts'
 import {makeFairing} from './creases.ts'
 import {readArchive} from './archive.ts'

@@ -7,7 +7,7 @@ import {factorSkin} from '../../src/rig/transfer.ts'
 import {bestFour} from '../../src/rig/reduce.ts'
 import {chunks,writeGlb,compactGlb} from '../../src/rig/sparse.ts'
 import {poses,decodeShapes} from '../../src/rig/morphs.ts'
-import {enableFullSkin} from '../../src/rig/influences.js'
+import {enableFullSkin} from '../../shipped/influences.js'
 import * as T from 'three'
 const close=(x,y,eps=1e-8)=>assert.ok(Math.abs(x-y)<eps,x+' differs from '+y)
 async function character(){

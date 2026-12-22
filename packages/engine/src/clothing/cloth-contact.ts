@@ -1,7 +1,7 @@
 // Refittable triangle tree. Build in the posed frame, keep source indices and
 // draw order intact. Shared by body contact and lower layers.
 import type {Box3, Vector3} from 'three'
-import type {ColliderFrame, GripSkin, LayerSurface, SkinCollider, TreeSurface, TriangleTree} from '../types/B24.ts'
+import type {ColliderFrame, GripSkin, LayerSurface, SkinCollider, TreeSurface, TriangleTree} from '../types/wardrobe.ts'
 import type {EpicFrame} from '../types/frame.ts'
 
 const {min, max, sqrt} = Math

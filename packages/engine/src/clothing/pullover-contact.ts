@@ -1,4 +1,4 @@
-import type {ContactPanels, NamedGroup} from '../types/B22.ts'
+import type {ContactPanels, NamedGroup} from '../types/patterns.ts'
 // Transfer one coherent surface per layer. A button shank, loose tuft or
 // individual stitch is not a second waistband. Excluding trim also keeps the
 // moving lower layer small enough to accompany the body in a single bake.

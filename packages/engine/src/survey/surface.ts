@@ -1,4 +1,4 @@
-import type {SurfaceBody, SurfaceControlRow, SurfacePatch} from '../types/B02.ts'
+import type {SurfaceBody, SurfaceControlRow, SurfacePatch} from '../types/survey.ts'
 import {fairTorso} from './fair.ts'
 import {contourWeights, shapeContours} from './contours.ts'
 import {smooth, topology} from '../math/mesh.ts'

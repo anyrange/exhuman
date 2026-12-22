@@ -9,7 +9,7 @@ import type {
   RigFrame,
   RigProgress,
   TrackRow,
-} from '../types/B03.ts'
+} from '../types/rig.ts'
 import {facialTransfer} from './transfer.ts'
 import {
   AnimationClip,

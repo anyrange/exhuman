@@ -1,4 +1,4 @@
-import type {ImagePoint, ReferenceInput} from '../types/H1.ts'
+import type {ImagePoint, ReferenceInput} from '../types/app.ts'
 // Registration lives in model metres, with (0, 0) on the centre of the
 // floor. Changing the character's height must not stretch the reference.
 export const angles = ['Front', 'Side', 'Back']

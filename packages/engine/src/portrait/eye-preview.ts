@@ -3,9 +3,9 @@ import {facePlayer} from '../motion/face-player.ts'
 import {HEAD} from '../head/archive.ts'
 import {eyeChannels} from './eye-motion.ts'
 import type {BufferAttribute, BufferGeometry} from 'three'
-import type {HeadedEngine} from '../types/B03.ts'
+import type {HeadedEngine} from '../types/rig.ts'
 import type {Portrait} from '../types/stage.ts'
-import type {EyeSample, PortraitHead} from '../types/B08.ts'
+import type {EyeSample, PortraitHead} from '../types/portrait.ts'
 import type {EpicFrame} from '../types/frame.ts'
 
 // The editor may be displaying a posed body, a blend of several scanned

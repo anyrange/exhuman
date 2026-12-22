@@ -1,8 +1,7 @@
 import {moods} from '../studio/rig-light.ts'
 import {solidBackdrop} from '../studio/stage.ts'
-import {preference} from './preferences.ts'
 import {Vector2} from 'three'
-import type {CaptureOptions, PhotoHost} from '../types/H1.ts'
+import type {CaptureOptions, PhotoHost} from '../types/app.ts'
 
 // Render at the camera aspect, including when the reference grid is using
 // the full canvas. The live buffer must survive a failed still as well.
@@ -78,10 +77,7 @@ export function thumbnail(ctx: PhotoHost): string {
     if (ctx.dom?.references?.active) ctx.stage.render()
   }
 }
-export function capture(
-  ctx: PhotoHost,
-  {size = preference('captureSize'), transparent = preference('transparentPNG')}: CaptureOptions = {},
-): Promise<Blob> {
+export function capture(ctx: PhotoHost, {size = 0, transparent = false}: CaptureOptions = {}): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const {stage} = ctx,
       {renderer} = stage

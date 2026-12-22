@@ -20,7 +20,7 @@ import {defaults, featureMasks, complexionUniforms, dermisGLSL} from '../portrai
 import {acquireMicro} from '../skin/micro.ts'
 import type {EngineRoot} from '../types/engine.ts'
 import type {Look} from '../types/state.ts'
-import type {DefinedMaterial, QualitySet, SurfaceLateUniforms} from '../types/B11.ts'
+import type {DefinedMaterial, QualitySet, SurfaceLateUniforms} from '../types/studio.ts'
 import {acquireBodyDetail, bodyDetailGLSL, bodyTextureSlot} from '../skin/body-detail.ts'
 import {skinDefaults} from '../skin/parameters.ts'
 import {librarySlot} from '../skin/library.ts'

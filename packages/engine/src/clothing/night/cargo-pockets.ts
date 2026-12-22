@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import type {CargoPatch, CargoPocketsArgs} from '../../types/B17.ts'
+import type {CargoPatch, CargoPocketsArgs} from '../../types/night-outerwear.ts'
 import {mix, smooth, bell} from '../sand-finish.ts'
 import {wire} from './hipChain-hardware.ts'
 

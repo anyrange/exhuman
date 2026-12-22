@@ -1,4 +1,4 @@
-import type {CrownRow, DentalField, HeadArchive, SmileStyle, TeethSettings} from '../types/B06.ts'
+import type {CrownRow, DentalField, HeadArchive, SmileStyle, TeethSettings} from '../types/head.ts'
 // Neutral crown detail, smile response and surface color have separate lifetimes.
 // Missing adjustments preserve the authored face and animation.
 const field = (id: string, label: string, min = -1, max = 1, step = 0.01): DentalField => ({id, label, min, max, step})

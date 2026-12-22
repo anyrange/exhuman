@@ -10,7 +10,6 @@ import {createDmt,encodeMarkers,packRegions} from '../../src/head/dmt.ts'
 import {readFaceFitModel,faceFitMask} from '../../src/conform/face-fit-model.ts'
 import {bindFaceModel} from '../../src/conform/face-projection.ts'
 import {solveAlignment} from '../../src/conform/alignment.ts'
-import {anchors,prepare,register} from '../../src/precision/solve/surface.js'
 import {setFaceBlend} from '../../src/head/operations.ts'
 import {project,calculate} from '../../src/app/models.ts'
 import {rig} from '../support/shape.mjs'
@@ -35,21 +34,6 @@ test('alignment recovers a half turn, ignores masked outliers and preserves inpu
   close(fit.scale,.38)
   fit.matrix.forEach((x,i)=>close(x,matrix.elements[i]))
   assert.throws(()=>solveAlignment(a,b,{mask:[0,0,0,0,0]}),/Cannot align/)
-})
-
-test('seven precision marks recover a planar scan registration and reject a missed mark',async()=>{
-  const plane=prepare({positions:Float32Array.of(-1,-1,0, 1,-1,0, 1,1,0, -1,1,0),triangles:Uint32Array.of(0,1,2,0,2,3)})
-  const points={},p=new Float64Array(db.mask.length*3)
-  for(const [j,[id]] of anchors.entries()){
-    const x=(j-3)*80,y=j%2?90:-120
-    points[id]=[449.5+.9*x,449.5-.9*y]
-    p.set([.00012*x,1.602+.00012*y,.055],3*id)
-  }
-  const fit=await register(plane,p,points)
-  close(fit.rms,0)
-  close(fit.matrix[0],.12)
-  points[anchors[0][0]]=[-500,-500]
-  await assert.rejects(register(plane,p,points),/Off the surface/)
 })
 
 test('bounded and soft translations reflect absolute centres and retain outlying imported poses',()=>{

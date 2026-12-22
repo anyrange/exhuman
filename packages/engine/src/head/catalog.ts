@@ -9,7 +9,7 @@ import type {
   FaceShape,
   SemanticSlider,
   ToothMode,
-} from '../types/B06.ts'
+} from '../types/head.ts'
 // Licensed editor states are listed
 // separately in head.nativePresets by library.js.
 export const presets: Record<string, FacePresetRecipe> = Object.fromEntries(

@@ -2,7 +2,7 @@
 // both passes together so the same worn fibres show through every colour.
 import {CanvasTexture, SRGBColorSpace} from 'three'
 import type {MeshStandardMaterial} from 'three'
-import type {Canvas2DElementLike, CanvasDocumentLike, FinishOptions} from '../../types/B18.ts'
+import type {Canvas2DElementLike, CanvasDocumentLike, FinishOptions} from '../../types/night-tops.ts'
 
 declare const document: CanvasDocumentLike | undefined
 

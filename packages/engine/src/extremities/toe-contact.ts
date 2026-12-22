@@ -1,6 +1,6 @@
 import {layerTree} from '../clothing/cloth-contact.ts'
 import {smooth} from '../math/mesh.ts'
-import type {ContactPatch, ContactPoint, RayWall, RayWeight, ToeSurfaceContact, WebLimit, XYZ} from '../types/B10.ts'
+import type {ContactPatch, ContactPoint, RayWall, RayWeight, ToeSurfaceContact, WebLimit, XYZ} from '../types/feet.ts'
 
 // Quasi-static unilateral contact between adjacent digit surfaces. Bind the
 // welded vertex IDs once. No history or velocity is shared across poses.

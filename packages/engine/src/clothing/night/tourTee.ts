@@ -6,8 +6,8 @@ import {bodyColliders} from '../cloth-contact.ts'
 import {yokeEase} from './yoke.ts'
 import {shoulderHeight} from '../jacket-builder.ts'
 import {grid, mix, smooth, bell, crease, settle, tape} from '../sand-finish.ts'
-import type {GridPanel, NightBody, NightBuilder, NightCut, NightFrame, NightItem} from '../../types/B17.ts'
-import type {TourTeeRegions} from '../../types/B19.ts'
+import type {GridPanel, NightBody, NightBuilder, NightCut, NightFrame, NightItem} from '../../types/night-outerwear.ts'
+import type {TourTeeRegions} from '../../types/night-dresses.ts'
 
 const {PI, cos, sin, sqrt} = Math
 function jersey(name: string, fit: Record<string, number> = {}) {

@@ -30,7 +30,7 @@ import type {
   PreviewPrepareKeys,
   PreviewStats,
   SectionReply,
-} from '../types/B12.ts'
+} from '../types/motion.ts'
 
 const {default: bakeVersion, bodyVersion = bakeVersion} = versions
 

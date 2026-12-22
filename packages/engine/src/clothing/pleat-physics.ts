@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import type {PleatCoverageSource, PleatSource} from '../types/B22.ts'
+import type {PleatCoverageSource, PleatSource} from '../types/patterns.ts'
 
 // The two triangles on the sides of a vertical crease are (a,b,left)
 // and (a,b,right). Use the neutral cut, never a frame of moving cloth.

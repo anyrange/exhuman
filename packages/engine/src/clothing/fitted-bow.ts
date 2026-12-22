@@ -1,8 +1,8 @@
 import {BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Mesh, Vector3} from 'three'
 import {createGarmentMaterial, updateGarmentMaterial} from './shader.ts'
 import type {GarmentItem} from '../types/state.ts'
-import type {GarmentMaterialOptions} from '../types/B20.ts'
-import type {BowSample, FittedBow, FittedFrame, FittedShell} from '../types/B21.ts'
+import type {GarmentMaterialOptions} from '../types/damage.ts'
+import type {BowSample, FittedBow, FittedFrame, FittedShell} from '../types/knit.ts'
 
 type BowStripFn = (
   l: number,

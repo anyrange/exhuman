@@ -4,7 +4,7 @@ import {cornea} from './cornea.ts'
 import {Surface, PI, sin, min, max, lerp, smooth, sq, random, path} from './surface.ts'
 import {createBrows} from './brows.ts'
 import {lashTop, lashBottom} from './pigment.ts'
-import type {PortraitHead, PortraitOptions, PortraitSource} from '../types/B08.ts'
+import type {PortraitHead, PortraitOptions, PortraitSource} from '../types/portrait.ts'
 
 const eyeRadius = diameter / 2
 

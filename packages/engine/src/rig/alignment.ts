@@ -1,6 +1,6 @@
 import type {Bone, Skeleton} from 'three'
 import type {FrameCore} from '../types/frame.ts'
-import type {DisplacementCorrection, FaceBinding, FacialTransfer, RawControls, RigSpace} from '../types/B03.ts'
+import type {DisplacementCorrection, FaceBinding, FacialTransfer, RawControls, RigSpace} from '../types/rig.ts'
 // The welded surface and the local face template use different
 // reference frames. Match expression displacement at the weighted center of
 // each bone, without moving any bind joint or changing the DNA.

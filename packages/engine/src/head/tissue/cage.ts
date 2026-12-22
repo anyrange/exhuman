@@ -3,7 +3,7 @@ import {cable} from './path.ts'
 import {registerSkull} from './skull.ts'
 import {determinant} from './elastic.ts'
 import type {NumericArray} from '../../types/geometry.ts'
-import type {Fibre, SurfaceCast, TissueBinding, TissueCage, TissueSource} from '../../types/B07.ts'
+import type {Fibre, SurfaceCast, TissueBinding, TissueCage, TissueSource} from '../../types/skin.ts'
 
 // Material coordinates in the undeformed template in mm, with y=0 at 1.6 m.
 // Each column runs from the sliding deep fascia up through the active layer,

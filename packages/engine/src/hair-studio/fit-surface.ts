@@ -1,6 +1,6 @@
 import {origin, cell, size} from './contact.ts'
 import type {Matrix4} from 'three'
-import type {SurfaceFit, SurfaceLayer} from '../types/B14.ts'
+import type {SurfaceFit, SurfaceLayer} from '../types/hair.ts'
 
 // Fitted body buffers are mutable. Compare to the last accepted rest shape,
 // never to the preceding render. Tiny pressure adjustments and floating-point

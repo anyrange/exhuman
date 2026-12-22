@@ -1,6 +1,6 @@
 import {appearanceControls} from './complexion.ts'
 import {checkedPair, creatorEyesOn, eyePresetFile, readEyePreset} from './creator-eyes.ts'
-import type {EyeField, EyeLookFields, EyePresetFile} from '../types/B08.ts'
+import type {EyeField, EyeLookFields, EyePresetFile} from '../types/portrait.ts'
 
 const extra = [
   ['eyeInnerColor', 'Inner color', '#c5843e'],

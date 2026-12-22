@@ -6,7 +6,7 @@ import {damageHold} from './definitions.ts'
 import {connectedPatch, stitches} from './fitted-patch.ts'
 import type {NumericArray} from '../types/geometry.ts'
 import type {FabricPhysics, GarmentDamage} from '../types/state.ts'
-import type {FittedBody, FittedFrame, FittedHandle, FittedPick, FittedShell, StagedGrip} from '../types/B21.ts'
+import type {FittedBody, FittedFrame, FittedHandle, FittedPick, FittedShell, StagedGrip} from '../types/knit.ts'
 
 const sample = new Vector3()
 function interpolate(

@@ -4,20 +4,7 @@ import {strToU8,zipSync} from 'fflate'
 import {guides,N,stride,settings,validateGroom,preset,style,children} from '../../src/hair-studio/curves.ts'
 import {finishSolve,fitDefaults,validateGroomAsset} from '../../src/hair-studio/import.ts'
 import {readStyle} from '../../src/hair-studio/bake.ts'
-import {selectGuides} from '../../src/hair-studio/lock-groups.js'
 import {motionSettings} from '../../src/motion/preview-rest-settings.ts'
-
-test('an empty selection protects every guide and a fresh subtraction starts from all',()=>{
-  const first=selectGuides(undefined,[1,2,1],'Replace',4)
-  const next=selectGuides(first,[0,1],'Add',4)
-  assert.deepEqual(first,new Set([1,2]))
-  assert.deepEqual(next,new Set([0,1,2]))
-  assert.deepEqual(selectGuides(next,[2,1,0],'Remove',4),new Set())
-  assert.deepEqual(selectGuides(undefined,[1],'Remove',4),new Set([0,2,3]))
-  assert.deepEqual(selectGuides(undefined,[2],'Add',4),new Set([2]))
-  assert.deepEqual(selectGuides(new Set(),[0],'Remove',4),new Set())
-  assert.deepEqual(selectGuides(first,[3],'Replace',4),new Set([3]))
-})
 
 test('saved groups survive a style archive without changing a single fitted curve or motion input',()=>{
   const original=settings('waves')

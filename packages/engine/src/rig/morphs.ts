@@ -1,6 +1,6 @@
 import type {HeadRuntime} from '../types/engine.ts'
 import type {HeadSettings} from '../types/state.ts'
-import type {ExpressionPose, ExpressionShape, PreviewPose, RigProgress} from '../types/B03.ts'
+import type {ExpressionPose, ExpressionShape, PreviewPose, RigProgress} from '../types/rig.ts'
 import epicTables from '../epic/tables.ts'
 const poses: ExpressionPose[] = epicTables['rig/mapping.json']
 import {gzipSync, gunzipSync} from 'fflate'

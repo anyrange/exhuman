@@ -4,7 +4,7 @@ import {buildFrames} from './frames.ts'
 import {buildCards} from './cards.ts'
 import {bakeOptics} from './optics.ts'
 import {bindSections} from './section-bindings.ts'
-import type {LockBake, LockClusters, LockFrames, LockInput, LockRig} from '../../types/B15.ts'
+import type {LockBake, LockClusters, LockFrames, LockInput, LockRig} from '../../types/hair-locks.ts'
 
 // The editor keeps its brush guide IDs. The two levels here are dense motion
 // indices for just this fitted geometry. The same bake feeds preview and export.

@@ -1,4 +1,4 @@
-import type {PreviewChannels} from '../types/B12.ts'
+import type {PreviewChannels} from '../types/motion.ts'
 // Hybrid keys optionally carry one unsigned spread byte per xyzt station.
 // The whole track must agree on the layout, including all-zero poses.
 export function validFan(fan: unknown, width: number | undefined): fan is Uint8Array {

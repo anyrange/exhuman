@@ -1,5 +1,12 @@
 import {Vector3, Quaternion} from 'three'
-import type {CargoLegs, CargoWaistSurface, NightBody, NightBuilder, NightCut, NightFrame} from '../../types/B17.ts'
+import type {
+  CargoLegs,
+  CargoWaistSurface,
+  NightBody,
+  NightBuilder,
+  NightCut,
+  NightFrame,
+} from '../../types/night-outerwear.ts'
 import {bell, smooth} from '../sand-finish.ts'
 
 const {PI, sin, cos} = Math

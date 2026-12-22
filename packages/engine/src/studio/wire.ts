@@ -1,6 +1,6 @@
 import * as T from 'three'
-import type {WireBody, WireMesh} from '../types/B11.ts'
-import type {ContactLayout} from '../types/B11.ts'
+import type {WireBody, WireMesh} from '../types/studio.ts'
+import type {ContactLayout} from '../types/studio.ts'
 export function createWire(body: WireBody, mesh: WireMesh) {
   const {quads, baseIndex, indices} = body
   const edges: number[] = []

@@ -1,5 +1,5 @@
-import type {LockBake} from '../../types/B15.ts'
-import type {RuntimeZipFibers, RuntimeZipInput, RuntimeZipOptions} from '../../types/B16.ts'
+import type {LockBake} from '../../types/hair-locks.ts'
+import type {RuntimeZipFibers, RuntimeZipInput, RuntimeZipOptions} from '../../types/hair-lock-render.ts'
 
 // The live viewport still owns the atlas, motion rig and dense buffers.
 // Structured clone keeps the shared views of a backing buffer together.

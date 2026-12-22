@@ -7,8 +7,8 @@ import type {EpicArchive} from '../types/engine.ts'
 import type {EpicFrame} from '../types/frame.ts'
 import type {EditorState} from '../types/state-link.ts'
 import type {DigitSide, Digits} from '../types/state.ts'
-import type {AirToePose, DynamicsSource} from '../types/B04.ts'
-import type {RelaxModel} from '../types/B10.ts'
+import type {AirToePose, DynamicsSource} from '../types/posing.ts'
+import type {RelaxModel} from '../types/feet.ts'
 
 const sides: ('left' | 'right')[] = ['left', 'right']
 const keyed = (pose: ArrayLike<number> | undefined, id: number) => Math.abs(pose?.[id * 3 + 2] ?? 0) > 1e-6

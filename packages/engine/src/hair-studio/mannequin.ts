@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type {StrandUniforms, StrandView} from '../types/B14.ts'
+import type {StrandUniforms, StrandView} from '../types/hair.ts'
 
 // Shared with the mannequin cameras used by the generation service.
 export function mannequin(mat: T.Material): T.Group {

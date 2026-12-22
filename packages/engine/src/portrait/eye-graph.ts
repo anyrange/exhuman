@@ -1,5 +1,5 @@
 import epicTables from '../epic/tables.ts'
-import type {EyeGraphSource, EyeGraphTable, GraphField} from '../types/B08.ts'
+import type {EyeGraphSource, EyeGraphTable, GraphField} from '../types/portrait.ts'
 const graph = epicTables['portrait/eye-graphs.json'] as EyeGraphTable
 export {graph}
 const names: Record<string, string> = {

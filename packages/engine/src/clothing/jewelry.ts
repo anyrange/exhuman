@@ -6,7 +6,7 @@ import {digitSurface} from '../extremities/measure.ts'
 import {jewelryDesign} from './jewelry-design.ts'
 import {createMetal, updateMetal} from './metal.ts'
 import type {Intersection} from 'three'
-import type {AccessoryDesign} from '../types/B23.ts'
+import type {AccessoryDesign} from '../types/garments.ts'
 import type {
   BandShadow,
   JewelryFit,
@@ -16,8 +16,8 @@ import type {
   JewelryPiece,
   JewelrySweep,
   ToeAnchor,
-} from '../types/B24.ts'
-import type {MeasureBody} from '../types/B09.ts'
+} from '../types/wardrobe.ts'
+import type {MeasureBody} from '../types/hands.ts'
 
 const point = (p: ArrayLike<number>, i: number) => new Vector3().fromArray(p, i * 3)
 const ankles = new WeakMap<object, Record<number, number[]>>()

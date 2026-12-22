@@ -4,7 +4,7 @@ import {readRuntime} from '../epic/package-reader.ts'
 import {gunzipSync} from 'fflate'
 import type {SparseSkin} from '../types/geometry.ts'
 import type {PoseSkinTable} from '../types/engine.ts'
-import type {PoseSkinLoadOptions, PoseSkinSource} from '../types/B04.ts'
+import type {PoseSkinLoadOptions, PoseSkinSource} from '../types/posing.ts'
 
 export async function loadPoseSkin({
   bytes,

@@ -1,5 +1,5 @@
 import {cell, origin, size} from '../contact.ts'
-import type {SpanProfile} from '../../types/B15.ts'
+import type {SpanProfile} from '../../types/hair-locks.ts'
 
 export const [supportWidth, supportHeight] = size
 export const supportBytes = supportWidth * supportHeight * 4

@@ -1,7 +1,7 @@
 import {Vector3} from 'three'
 import {clamp} from '../math/mesh.ts'
 import type {Ray} from 'three'
-import type {HandleOptions, HandleValue, RegionInfo} from '../types/B06.ts'
+import type {HandleOptions, HandleValue, RegionInfo} from '../types/head.ts'
 
 // Retain the asynchronous editor entry point. All operations are local now.
 export async function enableHandleMath(): Promise<void> {}

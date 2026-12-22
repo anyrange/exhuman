@@ -5,8 +5,8 @@ import {packLockWidth} from '../guide-width.ts'
 import {localOffset} from './frames.ts'
 import {chordLength} from './support.ts'
 import {fiberSeed} from './view-bins.ts'
-import type {StrandFibers, StudioGroom} from '../../types/B14.ts'
-import type {BuiltCards, LockBake} from '../../types/B15.ts'
+import type {StrandFibers, StudioGroom} from '../../types/hair.ts'
+import type {BuiltCards, LockBake} from '../../types/hair-locks.ts'
 import type {
   CardDepthSorter,
   DetailGeometryResult,
@@ -14,7 +14,7 @@ import type {
   DetailOrderBake,
   DetailOrderFibers,
   LockContactProbe,
-} from '../../types/B16.ts'
+} from '../../types/hair-lock-render.ts'
 export {fiberSeed} from './view-bins.ts'
 
 // Deterministic for a settled groom. Sample the outer detail first,

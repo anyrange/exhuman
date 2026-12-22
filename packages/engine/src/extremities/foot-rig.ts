@@ -7,7 +7,7 @@ import {createNailMask} from './nails.ts'
 import {createToeSurfaceContact, webLimit} from './toe-contact.ts'
 import {createFootContact} from './foot-contact.ts'
 import type {Topology} from '../types/geometry.ts'
-import type {DigitValues} from '../types/B09.ts'
+import type {DigitValues} from '../types/hands.ts'
 import type {
   FoldBody,
   FoldOptions,
@@ -18,7 +18,7 @@ import type {
   RayWall,
   SoleSample,
   XYZ,
-} from '../types/B10.ts'
+} from '../types/feet.ts'
 
 const rad = Math.PI / 180
 const bell = (x: number) => Math.exp(-x * x)

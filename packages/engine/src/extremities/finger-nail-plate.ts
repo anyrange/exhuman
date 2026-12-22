@@ -1,6 +1,6 @@
 import {BufferGeometry, Float32BufferAttribute, Uint8BufferAttribute} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
-import type {DigitControlValues, FingerSurface} from '../types/B09.ts'
+import type {DigitControlValues, FingerSurface} from '../types/hands.ts'
 
 // Small C1 transition at skin contact. A hard clamp here creates a ridge
 // across the enamel and breaks the reflection of a continuous light source.

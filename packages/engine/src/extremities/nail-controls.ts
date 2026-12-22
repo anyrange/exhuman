@@ -1,4 +1,4 @@
-import type {NailControlKit} from '../types/B09.ts'
+import type {NailControlKit} from '../types/hands.ts'
 
 // Plate geometry is opt-in so older projects keep their original nail beds.
 export function addNailControls({shape, hands, fingers, feet, toes, labels, digitControls}: NailControlKit): void {

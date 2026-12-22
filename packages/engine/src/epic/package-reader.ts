@@ -3,7 +3,7 @@
 import files from '../../../setup/pack-files.json' with {type: 'json'}
 import {expectedHash} from '../../../setup/package-catalog.mjs'
 import type {NodeProbeGlobal} from '../types/engine.ts'
-import type {PackFileRecord, RuntimeGlobal, RuntimeReadOptions} from '../types/B01.ts'
+import type {PackFileRecord, RuntimeGlobal, RuntimeReadOptions} from '../types/epic.ts'
 
 declare const window: unknown
 

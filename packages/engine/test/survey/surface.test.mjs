@@ -103,7 +103,7 @@ function backProfile(body,{positions:p,joints:j}){
   return {depths:Array.from(profile.filter((_,i)=>i%10===0)),peak:profile.indexOf(Math.max(...profile))}
 }
 
-import {mergeSections} from '../../src/app/section-editor.ts'
+import {mergeSections} from '../../src/app/sections.ts'
 test('The back slopes away from the neck before reaching its maximum depth',()=>{
   // Art direction for the obscured profile, not a general anatomical rule.
   for(const pose of ['a','relaxed','t'])for(const targets of [{},{1:85}]){

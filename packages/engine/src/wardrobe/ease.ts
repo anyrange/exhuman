@@ -1,5 +1,5 @@
 import {min, max, mix} from './core.ts'
-import type {ContactLimit, FabricVertex, WardrobeBody, WardrobeFrame} from '../types/B05.ts'
+import type {ContactLimit, FabricVertex, WardrobeBody, WardrobeFrame} from '../types/conform.ts'
 
 // Bound the fabric allowance by other nearby body surfaces, particularly
 // inner legs, arms held against the torso and the folds inside an elbow.

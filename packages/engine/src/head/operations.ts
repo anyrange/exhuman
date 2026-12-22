@@ -1,4 +1,4 @@
-import type {BlendItem, BlendOp, FaceShape, FaceStep} from '../types/B06.ts'
+import type {BlendItem, BlendOp, FaceShape, FaceStep} from '../types/head.ts'
 // The transactor starts every gesture with the complete current
 // state. A blend is noncommutative with a transform or a PCA sculpt. Group
 // only adjacent operations that commute. Old documents keep their original

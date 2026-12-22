@@ -4,7 +4,7 @@ import {Quaternion, Vector3} from 'three'
 import {profile} from './retarget-data.ts'
 import {createFBIK} from './retarget-pbik.ts'
 import type {RestShape} from '../types/frame.ts'
-import type {AnimatedBody, Retarget, RetargetBone} from '../types/B12.ts'
+import type {AnimatedBody, Retarget, RetargetBone} from '../types/motion.ts'
 
 const q = () => new Quaternion(),
   v = () => new Vector3(),

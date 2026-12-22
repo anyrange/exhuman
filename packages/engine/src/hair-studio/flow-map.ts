@@ -1,4 +1,4 @@
-import type {FlowMap} from '../types/B13.ts'
+import type {FlowMap} from '../types/strands.ts'
 // Keep a grayscale copy of the color map for strand direction estimation.
 // The native solver uses at most 1024 pixels on the long edge in this mode.
 // UVs belong to triangle corners even where geometric vertices are welded.

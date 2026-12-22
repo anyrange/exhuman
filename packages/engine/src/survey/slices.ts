@@ -7,7 +7,7 @@ import type {
   SurveyGroups,
   SurveySection,
   SurveySectionField,
-} from '../types/B02.ts'
+} from '../types/survey.ts'
 export const add = (a: NumericArray, b: NumericArray): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 export const sub = (a: NumericArray, b: NumericArray): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 export const mul = (v: NumericArray, s: number): Vec3 => [v[0] * s, v[1] * s, v[2] * s]

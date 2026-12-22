@@ -9,8 +9,8 @@ import {fingers, toes} from '../extremities/controls.ts'
 import {isBandStack, blankAccessory, readAccessory} from '../content/accessories.ts'
 import {damageHold, damageRegions, templates, includedAccessories, jewelry} from './definitions.ts'
 import {normalizeDamageBake, wardrobeVersion} from './damage-record.ts'
-import type {FabricSwatch, GarmentOptions, RegionOptions} from '../types/B24.ts'
-import type {AccessoryDesign} from '../types/B23.ts'
+import type {FabricSwatch, GarmentOptions, RegionOptions} from '../types/wardrobe.ts'
+import type {AccessoryDesign} from '../types/garments.ts'
 import type {GarmentFit, GarmentItem, GarmentMaterial, GarmentRegion, ViewSide, Wardrobe} from '../types/state.ts'
 
 export {templates}

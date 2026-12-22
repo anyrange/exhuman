@@ -2,7 +2,7 @@ import {alignFlow} from './line-field.ts'
 import {N, stride, guides, sampleFibers, region, smoothLongLocks} from './curves.ts'
 import {smooth} from '../portrait/surface.ts'
 import {groupTracks} from './locks/cluster.ts'
-import type {GroomFit, GroupedFibers, RawGroom} from '../types/B13.ts'
+import type {GroomFit, GroupedFibers, RawGroom} from '../types/strands.ts'
 
 export function followMesh(groom: RawGroom, fit: Pick<GroomFit, 'longLocks'>): GroupedFibers {
   const {fibers, renderLockId} = sampleFibers(groom)

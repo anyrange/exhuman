@@ -3,7 +3,7 @@ import {normalizeProject, labelOf} from './storage.ts'
 import {stateFor} from './runtime.ts'
 import type {DocumentSlice, RuntimeSlice} from '../types/context.ts'
 import type {EditorState} from '../types/state.ts'
-import type {PresetUi, ProjectJson, SavedProject} from '../types/H1.ts'
+import type {PresetUi, ProjectJson, SavedProject} from '../types/app.ts'
 
 const copy = structuredClone
 const bodyFields: (keyof EditorState)[] = [

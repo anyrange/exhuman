@@ -1,7 +1,7 @@
 import {bodySurface} from '../head/body-surface.ts'
 import {isPullover} from './definitions.ts'
 import {requestBake} from './bake-request.ts'
-import type {SavedDrape} from '../types/B24.ts'
+import type {SavedDrape} from '../types/wardrobe.ts'
 import type {GarmentItem} from '../types/state.ts'
 
 // A bake is a displacement field over the authored cut. Keep it separate from

@@ -2,14 +2,14 @@ import {runtimeURL} from '../epic/package-reader.ts'
 import * as T from 'three'
 import {materialSlot} from '../studio/material-slots.ts'
 import {eyeGraph, graph, parameters, ramps} from './eye-graph.ts'
-import type {Affine3x4, EyeAccessoryFit, EyeAccessoryPart} from '../types/B03.ts'
+import type {Affine3x4, EyeAccessoryFit, EyeAccessoryPart} from '../types/rig.ts'
 import type {
   EyeAccessoryLayer,
   EyeAccessorySlot,
   EyeAccessoryStyle,
   EyeSurfaceLook,
   PortraitHead,
-} from '../types/B08.ts'
+} from '../types/portrait.ts'
 
 let data: EyeAccessoryFit | undefined,
   pending: Promise<void> | null | undefined,

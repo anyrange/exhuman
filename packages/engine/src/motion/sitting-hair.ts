@@ -1,5 +1,5 @@
 import {previewHair} from '../hair-studio/preview.ts'
-import type {HairCheckpoint, PreviewInput, PreviewKey, PreviewTrack} from '../types/B12.ts'
+import type {HairCheckpoint, PreviewInput, PreviewKey, PreviewTrack} from '../types/motion.ts'
 
 // Section workers can finish in any order. Only the small lock state crosses
 // a section boundary, after the final body and garment keys are available.

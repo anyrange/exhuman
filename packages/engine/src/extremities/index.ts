@@ -5,8 +5,8 @@ import {digitAngles} from './angles.ts'
 import {createDigitSculpt} from './sculpt.ts'
 import {createNailMask} from './nails.ts'
 import type {EpicArchive} from '../types/engine.ts'
-import type {EpicPoseOut} from '../types/B01.ts'
-import type {DigitValues, WristPose} from '../types/B09.ts'
+import type {EpicPoseOut} from '../types/epic.ts'
+import type {DigitValues, WristPose} from '../types/hands.ts'
 
 export function createExtremities(data: EpicArchive) {
   let nails: Float32Array | undefined

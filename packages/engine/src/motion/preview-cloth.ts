@@ -4,8 +4,8 @@ import {patternSurface, measurePattern} from '../clothing/loose.ts'
 import {bodyColliders} from '../clothing/cloth-contact.ts'
 import {displayMesh} from '../clothing/loose-surface.ts'
 import {garmentInput, solveGarments} from '../clothing/nedo.ts'
-import type {PreviewInput, PreviewKey, PreviewLayout, PreviewStats} from '../types/B12.ts'
-import type {Pattern} from '../types/B22.ts'
+import type {PreviewInput, PreviewKey, PreviewLayout, PreviewStats} from '../types/motion.ts'
+import type {Pattern} from '../types/patterns.ts'
 
 // The section workers supply moving attachments. Only after their overlaps
 // have been blended can we integrate one continuous garment trajectory.

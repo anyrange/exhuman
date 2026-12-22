@@ -12,7 +12,7 @@ import type {
   HandSample,
   NailedBody,
   WebProbe,
-} from '../types/B09.ts'
+} from '../types/hands.ts'
 
 // The two charts are built once from each installed rig. All distances
 // below are millimetres on its rest surface, independent of the camera.

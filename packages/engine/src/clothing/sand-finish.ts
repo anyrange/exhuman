@@ -9,7 +9,7 @@ import type {
   PanelBuilder,
   SandBuilder,
   SeamNode,
-} from '../types/B23.ts'
+} from '../types/garments.ts'
 import {Vector3} from 'three'
 
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t

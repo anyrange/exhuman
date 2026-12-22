@@ -3,7 +3,7 @@ import {N} from './curves.ts'
 import {fractions} from './strand-spans.ts'
 import {groups, firstFiber, spatialBend, movingBudget, swapOrigin, pixelsPerMetre} from './strand-budget.ts'
 import {scalpOrigin} from './scalp-field.ts'
-import type {HairFibers, OrderFibers, SpanPlan, WordTexture, XYZ} from '../types/B13.ts'
+import type {HairFibers, OrderFibers, SpanPlan, WordTexture, XYZ} from '../types/strands.ts'
 
 // The first visible frame must also fit, including after a brush stroke.
 // Until visibility is available keep every fiber, every other knot and

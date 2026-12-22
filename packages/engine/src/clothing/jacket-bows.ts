@@ -1,4 +1,4 @@
-import type {CutFit, CutRegions, PanelBuilder} from '../types/B23.ts'
+import type {CutFit, CutRegions, PanelBuilder} from '../types/garments.ts'
 import type {GarmentItem} from '../types/state.ts'
 import {Vector3} from 'three'
 

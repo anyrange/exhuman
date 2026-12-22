@@ -7,8 +7,8 @@ import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
 import * as SubscriptionRef from 'effect/SubscriptionRef'
 import {eyeMotion} from '../portrait/eye-motion.ts'
-import type {DynamicsHistory, DynamicsInput, DynamicsSource, DynamicsTools} from '../types/B04.ts'
-import type {EyeFrame} from '../types/B08.ts'
+import type {DynamicsHistory, DynamicsInput, DynamicsSource, DynamicsTools} from '../types/posing.ts'
+import type {EyeFrame} from '../types/portrait.ts'
 import type {
   CapturedTake,
   DecodedFrame,
@@ -18,11 +18,11 @@ import type {
   PreviewInput,
   PreviewMessage,
   PreviewStats,
-} from '../types/B12.ts'
+} from '../types/motion.ts'
 import type {EditOptions} from '../types/context.ts'
 import type {EngineRoot, EpicEngine} from '../types/engine.ts'
 import type {BodyFrame, EpicFrame, HeadFrame} from '../types/frame.ts'
-import type {LegSide, LiftSurface, PreviewPlayer, PreviewRequestOptions, StudioWithAsset} from '../types/H1.ts'
+import type {LegSide, LiftSurface, PreviewPlayer, PreviewRequestOptions, StudioWithAsset} from '../types/app.ts'
 import type {FocusAngle, Stage as RawStage} from '../types/stage.ts'
 import type {DynamicsProfile, EditorState} from '../types/state.ts'
 import * as Document from './Document.ts'

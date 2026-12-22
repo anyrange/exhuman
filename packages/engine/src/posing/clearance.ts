@@ -3,7 +3,7 @@
 // local compression and the collision plane come from the current fit.
 import {smooth, topology} from '../math/mesh.ts'
 import type {Topology} from '../types/geometry.ts'
-import type {Clearance, ClearanceFlex, ClearanceFold, ClearanceGap, ClearanceSample, PoseBody} from '../types/B04.ts'
+import type {Clearance, ClearanceFlex, ClearanceFold, ClearanceGap, ClearanceSample, PoseBody} from '../types/posing.ts'
 
 const band = (x: number, a: number, b: number, c: number, d: number): number => smooth(a, b, x) * smooth(d, c, x)
 export function createClearance(data: Pick<PoseBody, 'anchor' | 'triangles' | 'jointNames' | 'topology'>): Clearance {

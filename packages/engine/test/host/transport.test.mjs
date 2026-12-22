@@ -21,7 +21,7 @@ import * as RpcClient from 'effect/rpc/RpcClient'
 import * as RpcSerialization from 'effect/rpc/RpcSerialization'
 import * as Schedule from 'effect/Schedule'
 import * as Socket from 'effect/socket/Socket'
-import {scan} from '../../../../scripts/port/specifiers.mjs'
+import {scan} from '../../../../scripts/specifiers/scan.mjs'
 import {
   classifyEngineError,
   createWindowBackend,

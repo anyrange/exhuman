@@ -1,6 +1,6 @@
 import type {EpicArchive} from '../types/engine.ts'
 import type {EpicFrame} from '../types/frame.ts'
-import type {AssemblyTable, BehaviorMap, DNARig} from '../types/B03.ts'
+import type {AssemblyTable, BehaviorMap, DNARig} from '../types/rig.ts'
 import {Quaternion, Euler, Vector3, Matrix4} from 'three'
 import {balanceShoulders} from '../posing/shoulders.ts'
 import {gunzipSync} from 'fflate'

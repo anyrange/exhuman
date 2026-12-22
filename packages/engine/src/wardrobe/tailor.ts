@@ -38,7 +38,7 @@ import type {
   WardrobeBody,
   WardrobeFrame,
   WardrobeLook,
-} from '../types/B05.ts'
+} from '../types/conform.ts'
 
 const hems = [
   0, 0.0016, 0.003, 0.0045, 0.007, 0.011, 0.021, 0.026, 0.0276, 0.029, 0.031, 0.035, 0.044, 0.058, 0.076, 0.1, 2,

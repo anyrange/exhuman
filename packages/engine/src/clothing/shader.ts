@@ -24,7 +24,7 @@ import type {
   KnitShadowState,
   ShaderField,
   ShaderSourcePair,
-} from '../types/B20.ts'
+} from '../types/damage.ts'
 
 export * from './shader-settings.ts'
 

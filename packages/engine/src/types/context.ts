@@ -1,13 +1,9 @@
-// The editor context `ctx` (`app/editor.ts`, extended by `app/runtime.ts` `bindRuntime` and the
-// mixed host modules), split by the owners of ENGINE-PORT-PLAN §2.2. Engine modules that take
-// `ctx` type it with the narrowest intersection of slices they read, for example
+// The engine session `ctx` (built in `host/`, extended by `app/runtime.ts` `bindRuntime`), split by
+// owner. Engine modules that take `ctx` type it with the narrowest intersection of slices they
+// read, for example
 //   export function localRig(ctx: Pick<DocumentSlice, 's' | 'snapshot' | 'replace' | 'notify'> & RuntimeSlice)
-// Phase 2 replaces `ctx` with services; each slice maps onto one of them. UI-only members (`dom`,
-// `tab`, `sub`, panels, pickers…) are not declared: the engine reads of them are listed in the
-// port's report for phase 2, and a batch that must still read one declares it locally.
-//
-// Members built by the mixed host files phase 2 rewrites (clothing workspace, motion, dynamics,
-// foot lift, eye playback) are bridges to those files.
+import type {ClothFitSnapshot} from './hair.ts'
+import type {GameClipInput} from './hair-locks.ts'
 import type {EngineRoot, EngineRuntime, IdentityFile, PresetLibrary, RangeBounds, EpicSolveOptions} from './engine.ts'
 import type {BodyFrame} from './frame.ts'
 import type {CameraTools, CropId, Side, Stage} from './stage.ts'
@@ -152,13 +148,31 @@ export interface StageSlice {
   draw(fit?: boolean, follow?: boolean, ranges?: boolean, bodyEditing?: boolean, blendPreview?: unknown): void
 }
 
-// --- Wardrobe and motion: built by the mixed host files (bridges) -----------------------------
+// --- Wardrobe and motion: what the engine modules call on `host/Wardrobe.ts` and `host/Motion.ts` ------
 
-export type ClothingWorkspace = ReturnType<typeof import('../clothing/workspace.ts').clothingWorkspace>
-export type MotionPlayback = ReturnType<typeof import('../app/motion.ts').motionPlayback>
-export type DynamicsLab = ReturnType<typeof import('../app/dynamics.ts').dynamics>
-export type FootLift = ReturnType<typeof import('../app/foot-lift.ts').footLift>
-export type EyePlayback = ReturnType<typeof import('../app/eye-playback.ts').eyePlayback>
+export interface ClothingWorkspace {
+  /** The visible garments as the cloth fit reads them. */
+  previewSnapshot(frame?: BodyFrame): ClothFitSnapshot[]
+}
+
+export interface MotionPlayback {
+  readonly active: boolean
+  stop(redraw?: boolean, cancel?: boolean): void
+  /** Runs `fn` on the still pose and resumes playback after it. */
+  still<T>(fn: () => T | Promise<T>): Promise<T>
+  /** The finished dynamic take of the worn hairstyle, as a game hair clip. */
+  gameHairClip?(): Promise<GameClipInput | null>
+}
+
+export interface DynamicsLab {
+  /** Advances the soft tissue to `time`; `seek` restarts from rest. */
+  update(source: BodyFrame, time?: number, seek?: boolean): BodyFrame
+}
+
+export interface EyePlayback {
+  /** Runs `fn` with the eyes at rest. */
+  still<T>(fn: () => T | Promise<T>): Promise<T>
+}
 
 export interface WardrobeSlice {
   clothing: ClothingWorkspace
@@ -167,7 +181,6 @@ export interface WardrobeSlice {
 export interface MotionSlice {
   motion: MotionPlayback
   dynamics: DynamicsLab
-  footLift: FootLift
   eyes: EyePlayback
 }
 

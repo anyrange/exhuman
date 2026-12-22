@@ -1,5 +1,5 @@
 import {N, stride} from './curves.ts'
-import type {ContactField, HairContactSample, HairFibers} from '../types/B13.ts'
+import type {ContactField, HairContactSample, HairFibers} from '../types/strands.ts'
 
 // Only retain contacts. Each pair stores a point index and three signed
 // millimetre offsets from guide motion. No per-fiber history is simulated.

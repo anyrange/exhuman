@@ -1,4 +1,4 @@
-import type {WrapInertia, WrapPhysical, WrapSheet, WrapStepOptions} from '../types/B22.ts'
+import type {WrapInertia, WrapPhysical, WrapSheet, WrapStepOptions} from '../types/patterns.ts'
 // The wrapped layers are in frictional contact. Give nearby folds a shared
 // displacement field, just as in the gravity solve. Unlike a radial slide,
 // these degrees of freedom allow a loose edge to swing in all three axes.

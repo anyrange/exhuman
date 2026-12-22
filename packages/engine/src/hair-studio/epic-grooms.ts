@@ -8,7 +8,7 @@ import type {
   EpicGroomSettings,
   InstalledEpicGroom,
   RootBindHead,
-} from '../types/B14.ts'
+} from '../types/hair.ts'
 
 // Packaged hair is an optional part of the local character pack. Projects and
 // user library copies store only the cut key and edits, never the original strands.

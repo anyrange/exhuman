@@ -9,7 +9,7 @@ import type {
   Landmark,
   MarkerSet,
   RegionLimits,
-} from '../types/B06.ts'
+} from '../types/head.ts'
 const regionNames: Record<string, string> = {
   skullTop: 'Crown',
   skullSide: 'Temple',

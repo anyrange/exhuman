@@ -12,8 +12,8 @@ import {digitControls} from '../extremities/controls.ts'
 import {createRetargeter} from './retarget.ts'
 import type {EpicFrame} from '../types/frame.ts'
 import type {BodyDetail, Digits, EditorState, JointOffsets, Vec3} from '../types/state.ts'
-import type {AirToePose, PoseBody} from '../types/B04.ts'
-import type {AnimatedBody, AnimatedState, AnimateOptions, ClipBinder, PlayableClip, Retarget} from '../types/B12.ts'
+import type {AirToePose, PoseBody} from '../types/posing.ts'
+import type {AnimatedBody, AnimatedState, AnimateOptions, ClipBinder, PlayableClip, Retarget} from '../types/motion.ts'
 
 export function animateIdentity(
   body: AnimatedBody,

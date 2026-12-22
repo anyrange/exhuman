@@ -3,7 +3,7 @@
 // is no implicit re-registration or inferred weight on a lifted foot.
 import {smooth, clamp} from '../math/mesh.ts'
 import {toes} from './controls.ts'
-import type {FootLoad} from '../types/B10.ts'
+import type {FootLoad} from '../types/feet.ts'
 import type {EpicArchive} from '../types/engine.ts'
 
 export function createFootContact(data: Pick<EpicArchive, 'anchor' | 'jointIds' | 'jointNames' | 'offsets'>) {

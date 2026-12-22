@@ -1,9 +1,9 @@
 import {addPleats, hemCoverage} from './pleat-physics.ts'
 import {requestBake} from './bake-request.ts'
 import {garmentURL, rememberBackend, supportedBackend} from './cloth-host.ts'
-import type {GarmentInput, GarmentPacket, GarmentPart, SolveStats} from '../types/B24.ts'
-import type {PatternLayout} from '../types/B23.ts'
-import type {WardrobeBody} from '../types/B05.ts'
+import type {GarmentInput, GarmentPacket, GarmentPart, SolveStats} from '../types/wardrobe.ts'
+import type {PatternLayout} from '../types/garments.ts'
+import type {WardrobeBody} from '../types/conform.ts'
 
 export function encode(values: ArrayBufferView) {
   const bytes = new Uint8Array(values.buffer, values.byteOffset, values.byteLength)

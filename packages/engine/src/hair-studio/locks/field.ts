@@ -1,7 +1,7 @@
 import {cell, origin, size} from '../contact.ts'
 import {packSupport} from './support.ts'
 import type {IndexArray} from '../../types/geometry.ts'
-import type {LockFieldSnapshot, LockFieldSurface, LockFieldUpdater} from '../../types/B16.ts'
+import type {LockFieldSnapshot, LockFieldSurface, LockFieldUpdater} from '../../types/hair-lock-render.ts'
 
 const {abs, ceil, floor, max, min, round, sqrt, fround} = Math
 const [W, H, D] = size,

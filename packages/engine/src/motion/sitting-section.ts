@@ -14,7 +14,7 @@ import {fittedBandKeys, prepareContacts} from '../clothing/contact.ts'
 import {encodePreview} from './preview-encode.ts'
 import {previewHair} from '../hair-studio/preview.ts'
 import {N} from '../hair-studio/curves.ts'
-import type {FaceShape} from '../types/B06.ts'
+import type {FaceShape} from '../types/head.ts'
 import type {
   CapturedTake,
   EncodedFrame,
@@ -23,7 +23,7 @@ import type {
   PreviewKey,
   PreviewMeshEntry,
   SectionInput,
-} from '../types/B12.ts'
+} from '../types/motion.ts'
 
 export async function sittingSection(input: SectionInput) {
   const {body, model, state, items, fit, cuff, db, tracks, stride, groom, take} = input

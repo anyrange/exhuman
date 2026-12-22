@@ -1,6 +1,6 @@
 import {Color, MathUtils} from 'three'
 import {defaultAccent} from './curves.ts'
-import type {HairGroom} from '../types/B13.ts'
+import type {HairGroom} from '../types/strands.ts'
 
 export const rootDefaults = {rootColor: '#302522', rootLength: 0, rootFeather: 14}
 

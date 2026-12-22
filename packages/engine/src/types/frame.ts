@@ -132,9 +132,6 @@ export interface MomentumFrame extends FrameCore, FrameOverlays {
 /** `ctx.model`, `stage.model` and the frame every presenter receives. */
 export type BodyFrame = EpicFrame | MomentumFrame
 
-/** Narrow a frame to the epic engine (the frame itself carries no engine tag: test `'rest' in frame`, or the body's `engine`). */
-export type FrameOf<E extends 'epic' | 'momentum'> = E extends 'epic' ? EpicFrame : MomentumFrame
-
 /**
  * Fields added to a solved frame after the solve. All optional: a plain edit has none of them.
  */

@@ -1,4 +1,4 @@
-import type {AnatomySide, LipProfile, LipSection} from '../types/B06.ts'
+import type {AnatomySide, LipProfile, LipSection} from '../types/head.ts'
 // Cross sections in the welded template's rest frame. Positive y points
 // towards the nose and positive z projects towards the viewer. The new
 // fields share the anatomy layer's side weights and bind-space conversion.

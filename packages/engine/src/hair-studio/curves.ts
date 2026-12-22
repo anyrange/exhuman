@@ -14,7 +14,7 @@ import type {
   HairGroom,
   RawGroom,
   StyledGuides,
-} from '../types/B13.ts'
+} from '../types/strands.ts'
 
 export const N = 24,
   stride = N * 3,

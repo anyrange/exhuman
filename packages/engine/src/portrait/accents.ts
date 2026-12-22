@@ -3,7 +3,7 @@ import {smooth, bell, spot, sat} from './surface.ts'
 import {browTint} from './brows.ts'
 import {createStubble} from './stubble.ts'
 import type {StubbleOptions} from './stubble.ts'
-import type {Accents, BrowStyle, TintLayer} from '../types/B08.ts'
+import type {Accents, BrowStyle, TintLayer} from '../types/portrait.ts'
 
 // Evaluate cosmetic masks on the unposed template so they stay attached to
 // the skin through changes of identity, closed lids and facial expressions.

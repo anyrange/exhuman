@@ -9,7 +9,13 @@ import {viewDirections, viewWeights, validBindings, validExposure, fiberSeed} fr
 import {supportBytes} from './support.ts'
 import {portraitPrograms} from './portrait-programs.ts'
 import type {TypedArray} from '../../types/geometry.ts'
-import type {ExportFibers, ExportHairLook, LockBake, PortraitBakeMeta, PortraitBakeOptions} from '../../types/B15.ts'
+import type {
+  ExportFibers,
+  ExportHairLook,
+  LockBake,
+  PortraitBakeMeta,
+  PortraitBakeOptions,
+} from '../../types/hair-locks.ts'
 
 const magic = 0x31504855 // UHP1, little-endian
 const {max, min, abs, round} = Math

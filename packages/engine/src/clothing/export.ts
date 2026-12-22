@@ -4,7 +4,7 @@ import {garmentUniforms, shaderOptions} from './shader.ts'
 import {bakeKnit} from './knit-export.ts'
 import type {HitPointInfo} from 'three-mesh-bvh'
 import type {RefinementPatch} from '../types/frame.ts'
-import type {SkinPair, UvLayout} from '../types/B24.ts'
+import type {SkinPair, UvLayout} from '../types/wardrobe.ts'
 
 // A posed export samples the animated surface once. Its four influences let
 // DCC tools pose that snapshot. Dynamic cloth still needs its own simulation.

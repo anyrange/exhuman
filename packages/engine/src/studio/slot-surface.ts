@@ -1,6 +1,6 @@
 import {Vector4} from 'three'
 import {materialSlot, setSlot, slotUniforms} from './material-slots.ts'
-import type {SlotLook} from '../types/B11.ts'
+import type {SlotLook} from '../types/studio.ts'
 
 export function slotSurface() {
   const uniforms = {...slotUniforms('Face', 'Body'), slotGains: {value: new Vector4(1, 1, 1, 1)}}

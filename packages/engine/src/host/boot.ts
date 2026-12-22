@@ -1,44 +1,29 @@
 /**
- * Shell-free headless engine boot entry (`packages/engine/index.html`, gated by `EXH_ENGINE_HOST=1`).
+ * Boot entry of the engine page (`packages/engine/index.html`), which the daemon opens in headless
+ * Chrome. It composes the Effect services of this folder, mounts the character of the `preset` query
+ * parameter and publishes:
  *
- * M1 services owned here:
- * - EngineClock, IdGenerator, AssetStore, EngineRuntime
+ * - `window.exhuman`: the API that a command's `page` code calls,
+ * - `window.exhHost`: the services, for the RPC transport and the tests,
+ * - `window.exh`: the context object that the engine modules under `src/app` read, answered by the services.
  *
- * M2 services owned here:
- * - Document (state, Revision, SubscriptionRef changes, origin/hairHistoryId, rig lock, 90-step undo/redo)
- * - BodySolver (identity resolution/cache, regional blend planning, synchronous solve/ranges/measurements)
- * - EngineSession (Semaphore serialization, Latch ready/idle signals, edit/replace/restore/undo/redo/setup/draw)
- *
- * M3 services owned here:
- * - Stage (WebGL stage + cameraTools lifecycle, scoped teardown, explicit mount/surface readiness,
- *   camera framing/viewpoints, AssetStore-backed attachment restoration)
- * - Groom (hairstyle preparation, installed catalog lookup, synchronous deterministic settle without sleeps)
- * - Capture (deterministic still rendering and contact sheet composition with guaranteed floor/buffer rollback)
- *
- * M4 services owned here:
- * - Wardrobe (live garment layers, add/remove/dye/fit/visibility, After Hours looks, library preparation,
- *   imports, damage tests, committed publication, truthful cloth settling status without HTTP 503 requests)
- * - Motion (clip playback & worker-backed preview takes, soft-tissue dynamics, foot lift, and eye playback,
- *   driven by EngineClock with Latch readiness and scoped cleanup)
- *
- * Residual responsibilities intentionally deferred to M5:
- * - Exporter, ProjectCodec (`storage.readProject`/`bundle`, `headless.ts` download capture and `exportFile`),
- *   `stateFor`, `preferences`, removal of the legacy `ctx` facade and `editor.html` path.
+ * The page is ready when `<html data-ready="true">`.
  */
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as ManagedRuntime from 'effect/ManagedRuntime'
 import {setClock} from '../platform/clock.ts'
-import type {DynamicsHistory} from '../types/B04.ts'
-import type {ClothFitSnapshot} from '../types/B14.ts'
-import type {DamageTarget} from '../types/B23.ts'
-import type {ContactLayer} from '../types/B24.ts'
+import type {DynamicsHistory} from '../types/posing.ts'
+import type {ClothFitSnapshot} from '../types/hair.ts'
+import type {DamageTarget} from '../types/garments.ts'
+import type {ContactLayer} from '../types/wardrobe.ts'
 import type {Checkpoint, DocumentOrigin, EditOptions, EditPhase, ReplaceOptions} from '../types/context.ts'
 import type {EngineKey, EngineRoot, EngineRuntime as LoadedRuntime, IdentityFile, RangeBounds} from '../types/engine.ts'
 import type {BodyFrame, EpicFrame} from '../types/frame.ts'
-import type {LegSide, LiftSurface, RuntimeBlendPlan, RuntimeFitOptions, RuntimeHost} from '../types/H1.ts'
+import type {LegSide, LiftSurface, RuntimeBlendPlan, RuntimeFitOptions, RuntimeHost} from '../types/app.ts'
 import type {CameraTools, CropId, FocusAngle, Side, Stage as RawStage, ViewId} from '../types/stage.ts'
 import type {DynamicsProfile, EditorState, Viewpoint} from '../types/state.ts'
+import type * as Headless from '../automation/headless.ts'
 import * as AssetStore from './AssetStore.ts'
 import * as BodySolver from './BodySolver.ts'
 import * as Capture from './Capture.ts'
@@ -213,7 +198,16 @@ interface HeadlessContext extends Omit<RuntimeHost, 'eyes'> {
   setup: (state: EditorState, options?: SetupOptions) => Promise<void>
 }
 
+/** `window.exhuman`: what a command's `page` code receives as `h`. */
 interface HeadlessApi {
+  readonly version: 1
+  readonly ctx: HeadlessContext
+  readonly engine: EngineKey
+  /** What the last edit, task or project load told the user. */
+  readonly lastNotices: readonly string[]
+  readonly keyOf: typeof Headless.keyOf
+  readonly findControl: typeof Headless.findControl
+  readonly round: typeof Headless.round
   modules: Record<string, unknown>
   idle: (timeout?: number) => Promise<void>
   settled: (timeout?: number) => Promise<void>
@@ -244,7 +238,6 @@ interface HeadlessApi {
 
 export interface HeadlessHostHandle {
   readonly engine: EngineKey
-  readonly shellFree: true
   readonly clock: EngineClock.EngineClock['Service']
   readonly ids: IdGenerator.IdGenerator['Service']
   readonly assets: AssetStore.AssetStore['Service']
@@ -447,9 +440,8 @@ export async function startHeadlessPage(): Promise<void> {
 
     yield* Effect.tryPromise({
       try: async () => {
-        const [runtimeMod, preferencesMod, storageMod, qualityMod, headlessMod] = await Promise.all([
+        const [runtimeMod, storageMod, qualityMod, headlessMod] = await Promise.all([
           import('../app/runtime.ts'),
-          import('../app/preferences.ts'),
           import('../app/storage.ts'),
           import('../studio/quality.ts'),
           import('../automation/headless.ts'),
@@ -686,7 +678,7 @@ export async function startHeadlessPage(): Promise<void> {
             session.setBusySync(value)
           },
           poseMirror: true,
-          resolution: preferencesMod.preference('textureSize'),
+          resolution: Exporter.defaultTextureSize,
           saved: [],
           get rebounds(): boolean {
             return session.reboundsSync()
@@ -829,125 +821,129 @@ export async function startHeadlessPage(): Promise<void> {
         const focus = params.get('focus')
         if (focus) stage.camera.focus(focus as CropId, {animated: false})
 
-        const api = headlessMod.install(activeCtx) as HeadlessApi
-        // Let the stage ResizeObserver apply the full-viewport .canvas-host style
-        // injected by headless.install() before signalling ready, using EngineClock frames.
-        await managed.runPromise(stage.waitForLayout)
-        // Preserve post-hook deterministic surface clock order using Effect EngineClock.
-        setClock(clock.surfaceSeconds)
-
-        // Latch-based readiness without polling. A stuck bake or clip load fails with its reason, as on
-        // editor.html, so the caller never hangs.
-        api.idle = async (timeout = 180000) => {
-          const idle = await managed.runPromise(session.idle.pipe(Effect.timeoutOption(timeout)))
-          if (idle._tag === 'None') {
+        const runOrThrow = async <A, E>(effect: Effect.Effect<A, E>): Promise<A> => {
+          const exit = await managed.runPromiseExit(effect)
+          if (exit._tag === 'Success') return exit.value
+          throw unwrapFailure(exit.cause.reasons.find(r => r._tag === 'Fail')?.error ?? exit.cause)
+        }
+        // A stuck bake or clip load fails with its reason, so the caller never hangs.
+        const idle = async (timeout = 180000) => {
+          const done = await managed.runPromise(session.idle.pipe(Effect.timeoutOption(timeout)))
+          if (done._tag === 'None') {
             throw Error(
               `Editor stayed busy for ${Math.round(timeout / 1000)} s: ${session.busyReasonSync() ?? 'unknown'}`,
             )
           }
           await managed.runPromise(stage.surfaceReady)
         }
-        api.settled = async (timeout?: number) => {
-          await api.idle(timeout)
-          const exit = await managed.runPromiseExit(groom.settle())
-          if (exit._tag === 'Failure') {
-            const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
-            throw unwrapFailure(err ?? exit.cause)
-          }
+        const guard = headlessMod.guardErrors(activeCtx, idle)
+        const guarded = async <T>(fn: () => T | Promise<T>): Promise<T> => {
+          await idle()
+          return guard.run(fn)
         }
-        api.render = async (options?: Capture.StillOptions) => {
-          await api.idle()
-          const exit = await managed.runPromiseExit(capture.still(options))
-          if (exit._tag === 'Success') {
-            const {width, height, base64, camera} = exit.value
-            return {width, height, base64, camera}
-          }
-          const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
-          throw unwrapFailure(err ?? exit.cause)
-        }
-        api.sheet = async (tiles, options) => {
-          const exit = await managed.runPromiseExit(capture.sheet(tiles, options))
-          if (exit._tag === 'Success') {
-            const {width, height, base64} = exit.value
-            return {width, height, base64}
-          }
-          const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
-          throw unwrapFailure(err ?? exit.cause)
-        }
-        const runOrThrow = async <A, E>(effect: Effect.Effect<A, E>): Promise<A> => {
-          const exit = await managed.runPromiseExit(effect)
-          if (exit._tag === 'Success') return exit.value
-          throw unwrapFailure(exit.cause.reasons.find(r => r._tag === 'Fail')?.error ?? exit.cause)
-        }
-        // The bytes versions serve the RPC transport; the base64 ones answer page.evaluate, which only
-        // carries JSON.
-        api.exportBytes = async (format, options) => {
-          await api.idle()
+        const {toBase64, fromBase64} = headlessMod
+        const exportBytes = async (format: string, options?: Exporter.ExportOptions) => {
+          await idle()
           return runOrThrow(exporter.file(format, options))
         }
-        api.exportFile = async (format, options) => {
-          const {name, bytes, notices} = await api.exportBytes(format, options)
-          return {name, bytes: bytes.length, base64: api.toBase64(bytes), notices}
-        }
-        api.saveProjectBytes = async () => {
-          await api.idle()
+        const saveProjectBytes = async () => {
+          await idle()
           return runOrThrow(exporter.project)
         }
-        api.saveProject = async () => {
-          const {name, bytes} = await api.saveProjectBytes()
-          return {name, base64: api.toBase64(bytes)}
-        }
-        api.snapshot = () => session.snapshotSync(false)
-        api.edit = async (write, options = {}) => {
-          await api.idle()
-          await api.guard(async () => {
-            const exit = await managed.runPromiseExit(session.edit(write, {phase: 'commit', ...options}))
-            if (exit._tag === 'Success') return
-            const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
-            if (err instanceof Document.RigLocked) {
-              activeCtx.notify(err.message)
-              return
-            }
-            activeCtx.error(unwrapFailure(err ?? exit.cause))
-          })
-        }
-        api.replace = async (state, options = {}) => {
-          await api.idle()
-          return api.guard(() =>
-            runSessionReplace(state, {
-              fit: false,
-              keep: true,
-              ...(activeCtx.saveId !== undefined ? {id: activeCtx.saveId} : {}),
-              ...options,
+
+        // Eye glances and blinks draw their pattern from a seed when motion starts.
+        motion.seedEyes(headlessMod.seeded(0x65786875))
+        headlessMod.preparePage()
+        // Let the stage ResizeObserver apply the full-page .canvas-host style before signalling ready.
+        await managed.runPromise(stage.waitForLayout)
+        // Every surface update is a whole second after the previous one, so the same edits give the
+        // same pixels and foot pressure recovery is always settled.
+        setClock(clock.surfaceSeconds)
+
+        const api: HeadlessApi = {
+          version: 1,
+          ctx: activeCtx,
+          get engine() {
+            return activeCtx.s.engine === 'momentum' ? 'momentum' : 'epic'
+          },
+          get lastNotices() {
+            return guard.notices
+          },
+          keyOf: headlessMod.keyOf,
+          findControl: headlessMod.findControl,
+          round: headlessMod.round,
+          toBase64,
+          fromBase64,
+          modules: {
+            ...headlessMod.modules,
+            engineFor: loadEngine,
+            installedGrooms: () => managed.runPromise(groom.installed),
+            readProject: storageMod.readProject,
+          },
+          idle,
+          settled: async timeout => {
+            await idle(timeout)
+            await runOrThrow(groom.settle())
+          },
+          guard: fn => guard.run(fn),
+          snapshot: () => session.snapshotSync(false),
+          edit: (write, options = {}) =>
+            guarded(async () => {
+              const exit = await managed.runPromiseExit(session.edit(write, {phase: 'commit', ...options}))
+              if (exit._tag === 'Success') return
+              const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
+              if (err instanceof Document.RigLocked) {
+                activeCtx.notify(err.message)
+                return
+              }
+              activeCtx.error(unwrapFailure(err ?? exit.cause))
             }),
-          )
-        }
-        api.restore = async state => {
-          await api.idle()
-          await api.guard(() => runSessionRestore(state))
-        }
-        api.task = async (label, fn) => {
-          await api.idle()
-          return api.guard(() => runSessionTask(label, fn))
-        }
-        api.modules = {
-          ...api.modules,
-          engineFor: loadEngine,
-          installedGrooms: () => managed.runPromise(groom.installed),
-        }
-        api.openProject = async (base64: string) => {
-          await api.idle()
-          const library = (await loadEngine('epic')).library
-          const state = await storageMod.readProject(api.fromBase64(base64), library)
-          await api.guard(() => runSessionReplace(state, {newProject: true}))
-          return {name: activeCtx.s.name}
+          replace: (state, options = {}) =>
+            guarded(() =>
+              runSessionReplace(state, {
+                fit: false,
+                keep: true,
+                ...(activeCtx.saveId !== undefined ? {id: activeCtx.saveId} : {}),
+                ...options,
+              }),
+            ),
+          restore: state => guarded(() => runSessionRestore(state)),
+          task: (label, fn) => guarded(() => runSessionTask(label, fn)),
+          openProject: async base64 => {
+            await idle()
+            const library = (await loadEngine('epic')).library
+            const state = await storageMod.readProject(fromBase64(base64), library)
+            await guard.run(() => runSessionReplace(state, {newProject: true}))
+            return {name: activeCtx.s.name}
+          },
+          render: async options => {
+            await idle()
+            const {width, height, base64, camera} = await runOrThrow(capture.still(options))
+            return {width, height, base64, camera}
+          },
+          sheet: async (tiles, options) => {
+            const {width, height, base64} = await runOrThrow(capture.sheet(tiles, options))
+            return {width, height, base64}
+          },
+          // The bytes versions serve the RPC transport; the base64 ones answer page.evaluate, which only
+          // carries JSON.
+          exportBytes,
+          exportFile: async (format, options) => {
+            const {name, bytes, notices} = await exportBytes(format, options)
+            return {name, bytes: bytes.length, base64: toBase64(bytes), notices}
+          },
+          saveProjectBytes,
+          saveProject: async () => {
+            const {name, bytes} = await saveProjectBytes()
+            return {name, base64: toBase64(bytes)}
+          },
         }
 
         const win = window as HeadlessWindow
+        win.exhuman = api
         win.exh = activeCtx
         win.exhHost = {
           engine: engineKey,
-          shellFree: true,
           clock,
           ids,
           assets,

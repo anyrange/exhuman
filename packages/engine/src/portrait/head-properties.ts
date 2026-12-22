@@ -1,7 +1,7 @@
 import {runtimeURL} from '../epic/package-reader.ts'
 import characters from './creator-character-data.json' with {type: 'json'}
 import {nativeTeeth} from '../head/teeth.ts'
-import type {CreatorCharacter, DentalSettings, LashSettings} from '../types/B08.ts'
+import type {CreatorCharacter, DentalSettings, LashSettings} from '../types/portrait.ts'
 
 export const lashTypes = [
   'none',

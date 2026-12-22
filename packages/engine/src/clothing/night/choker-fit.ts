@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import type {ClothTree, NecklineFrame, NightBody, NightCordBuilder, NightFrame} from '../../types/B17.ts'
+import type {ClothTree, NecklineFrame, NightBody, NightCordBuilder, NightFrame} from '../../types/night-outerwear.ts'
 import {wire} from './hipChain-hardware.ts'
 import {bodyColliders} from '../cloth-contact.ts'
 

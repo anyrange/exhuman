@@ -12,8 +12,8 @@ import type {
   PreviewLayout,
   PreviewMeshLayout,
   SweaterRequest,
-} from '../types/B12.ts'
-import type {BakeMessage} from '../types/B24.ts'
+} from '../types/motion.ts'
+import type {BakeMessage} from '../types/wardrobe.ts'
 
 // Dynamic can be requested before an automatic fit completes. In that case
 // settle once, before creating the parallel sections. The input belongs to

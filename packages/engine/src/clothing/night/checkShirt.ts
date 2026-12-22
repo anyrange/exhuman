@@ -19,7 +19,7 @@ import type {
   NightItem,
   SleeveBend,
   SurfacePoint,
-} from '../../types/B17.ts'
+} from '../../types/night-outerwear.ts'
 import {grid, mix, smooth, bell, crease, settle, tape} from '../sand-finish.ts'
 import {bodyColliders} from '../cloth-contact.ts'
 import {shoulderHeight} from '../jacket-builder.ts'

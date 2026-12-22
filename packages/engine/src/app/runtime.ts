@@ -18,8 +18,8 @@ import {keepFrame} from '../studio/stage.ts'
 import type {EngineRoot, EngineRuntime, EpicEngine, IdentityFile, PresetLibrary} from '../types/engine.ts'
 import type {EpicFrame} from '../types/frame.ts'
 import type {AttachmentRef, BlendLayer, CreatorRoot, EditorState} from '../types/state.ts'
-import type {FaceShape} from '../types/B06.ts'
-import type {KeptFrame} from '../types/B11.ts'
+import type {FaceShape} from '../types/head.ts'
+import type {KeptFrame} from '../types/studio.ts'
 import type {
   BlendingHost,
   BlendPreview,
@@ -28,7 +28,7 @@ import type {
   RuntimeHost,
   StageWithImports,
   StudioWithAsset,
-} from '../types/H1.ts'
+} from '../types/app.ts'
 
 const clone = structuredClone
 const slots = ['outer', 'bottom', 'head'] as const

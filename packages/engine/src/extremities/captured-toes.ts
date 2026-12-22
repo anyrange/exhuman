@@ -1,5 +1,5 @@
 import {toes} from './controls.ts'
-import type {DigitControlValues} from '../types/B09.ts'
+import type {DigitControlValues} from '../types/hands.ts'
 
 export function digitPose(q: number[]): DigitControlValues {
   const c: DigitControlValues = {

@@ -1,4 +1,4 @@
-import type {AssemblyTable} from '../types/B03.ts'
+import type {AssemblyTable} from '../types/rig.ts'
 import {readRuntime} from '../epic/package-reader.ts'
 // Local, topology-only template. Load on demand so the body editor can
 // start without touching the DNA assembly tables.

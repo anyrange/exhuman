@@ -57,7 +57,7 @@ export const setup = defineCommand({
     "Uses verified publisher downloads and local converters (packages/setup): ~440 MB from Epic's CDN and",
     'raw.githubusercontent.com, plus a private Python 3.12 environment for conversion. Files stay under ~/.exhuman/assets',
     '(EXH_HOME). Interrupted downloads resume from the verified cache. Progress is printed to stderr.',
-    '--optional also installs MediaPipe landmark models, the BodyParts3D skull atlas and the lip relief scan.',
+    '--optional also installs the BodyParts3D skull atlas and the lip relief scan.',
   ].join('\n'),
   input: Schema.Struct({
     check: Schema.Boolean.annotate({

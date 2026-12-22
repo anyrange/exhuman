@@ -5,7 +5,7 @@ import {buildCards} from './cards.ts'
 import {portraitStrands} from './portrait-strands.ts'
 import {assembleGameGlb, lockPigment, png} from './game-glb.ts'
 import {gameRig} from './game-rig.ts'
-import type {StudioGroom} from '../../types/B14.ts'
+import type {StudioGroom} from '../../types/hair.ts'
 import type {
   BuiltCards,
   CardAtlas,
@@ -16,7 +16,7 @@ import type {
   LockPigmentSampler,
   NormalizedGameClip,
   PortraitStrandMesh,
-} from '../../types/B15.ts'
+} from '../../types/hair-locks.ts'
 
 const budget = 64000,
   size = 2048,

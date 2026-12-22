@@ -1,6 +1,6 @@
 // A test belongs to the editor session. It can outlive a layer rebuild, but it
 // never enters the wardrobe, history, worker inputs or exported materials.
-import type {DamageBake, DamageBakeOwner, DamageMark, DamageTest} from '../types/B20.ts'
+import type {DamageBake, DamageBakeOwner, DamageMark, DamageTest} from '../types/damage.ts'
 
 const intact: readonly DamageMark[] = Object.freeze([])
 export const committedMarks = (item?: DamageBakeOwner | null): readonly DamageMark[] =>

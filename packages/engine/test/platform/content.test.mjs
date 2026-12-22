@@ -137,20 +137,3 @@ test('invalid library manifests never trigger file requests',async t=>{
     assert.deepEqual(calls,[contentOrigin+pin(doc).sha256])
   }
 })
-
-test('first setup offers the official face and hairstyle as separate verified packages',async()=>{
-  const {facePackages,hairPackages,faceRecipe,verifiedFile}=await import('../../src/content/character-library.js')
-  const face=facePackages.find(item=>item.id==='sora-05')
-  const hair=hairPackages.find(item=>item.id==='shadow-blonde')
-  assert.ok(face.starter&&hair.starter)
-  assert.equal(face.title,'Sora 05')
-  assert.equal(hair.title,'Shadow Blonde · Layered Waves')
-  assert.match(hair.strandSha256,/^[0-9a-f]{64}$/)
-  assert.deepEqual(hair.keys.map(key=>key.split('.').pop()),['jpg','hair'])
-  for(const key of [...face.keys,...hair.keys])await assert.rejects(verifiedFile(key,new Uint8Array(1)),/verification/)
-  const data={format:'humanoit-face-1',id:face.id,version:face.version,head:{preset:'neutral'},look:{},lighting:{}}
-  const bytes=Buffer.from(JSON.stringify(data))
-  assert.deepEqual(faceRecipe(face,bytes).head,data.head)
-  assert.throws(()=>faceRecipe(hair,bytes),/does not match/)
-  assert.throws(()=>faceRecipe({...face,version:99},bytes),/does not match/)
-})

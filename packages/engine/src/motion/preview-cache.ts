@@ -9,7 +9,7 @@ import {damageRun} from '../clothing/knit-damage.ts'
 import {createPatch} from '../dynamics/refine.ts'
 import type {EpicArchive} from '../types/engine.ts'
 import type {EpicFrame} from '../types/frame.ts'
-import type {PatchBody} from '../types/B04.ts'
+import type {PatchBody} from '../types/posing.ts'
 import type {
   DecodedFrame,
   GarmentPreviewGroup,
@@ -21,8 +21,8 @@ import type {
   PreviewItem,
   PreviewLayout,
   PreviewMeshLayout,
-} from '../types/B12.ts'
-import type {GarmentMaterialWithDefines} from '../types/B20.ts'
+} from '../types/motion.ts'
+import type {GarmentMaterialWithDefines} from '../types/damage.ts'
 
 const byteChannels: ('contact' | 'supportA' | 'supportB' | 'fan' | 'layerShadow')[] = [
   'contact',

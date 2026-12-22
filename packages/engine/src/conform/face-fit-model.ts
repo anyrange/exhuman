@@ -1,6 +1,6 @@
 import {readRuntime} from '../epic/package-reader.ts'
 import {HEAD, JOINTS, LIDS} from '../head/archive.ts'
-import type {FaceFitModel, FaceFitPatch} from '../types/B05.ts'
+import type {FaceFitModel, FaceFitPatch} from '../types/conform.ts'
 
 const digest = 'b32ac801edd1bcdf9d166d6767b06f7ceab5ee095e2668a2200fef87e9e9979f'
 

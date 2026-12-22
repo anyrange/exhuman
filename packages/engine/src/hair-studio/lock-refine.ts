@@ -1,5 +1,5 @@
 import type {Groom} from '../types/state.ts'
-import type {GuideIdCollection, RefineEdit, RefinementRow} from '../types/B14.ts'
+import type {GuideIdCollection, RefineEdit, RefinementRow} from '../types/hair.ts'
 
 // One row per edited guide: guide ID, signed gather %, bend smoothing %,
 // maximum stagger in millimetres. A selection is never part of the recipe.

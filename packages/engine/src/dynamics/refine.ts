@@ -2,7 +2,7 @@
 // The fitted vertices remain a prefix so rig and control IDs stay stable.
 import {normals} from '../math/mesh.ts'
 import type {RefinementPatch} from '../types/frame.ts'
-import type {NormalsBody, PatchBody, PatchFrame, Subdivision, UvLayout} from '../types/B04.ts'
+import type {NormalsBody, PatchBody, PatchFrame, Subdivision, UvLayout} from '../types/posing.ts'
 
 const pairKey = (a: number, b: number) => (a < b ? a * 4294967296 + b : b * 4294967296 + a)
 

@@ -3,7 +3,7 @@
 // skinning palette. The raw solver operates in centimetres to match MHR units.
 import type {NumericArray, Vec3} from '../types/geometry.ts'
 import type {JointAngles} from '../types/state.ts'
-import type {MomentumArchive, MomentumRig, RigState} from '../types/B02.ts'
+import type {MomentumArchive, MomentumRig, RigState} from '../types/survey.ts'
 function states(): RigState {
   return {
     joints: new Float64Array(127 * 3),

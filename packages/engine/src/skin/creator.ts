@@ -1,6 +1,6 @@
 // Preserve legacy skin settings when reopening older projects.
 import presets from './creator-presets.json' with {type: 'json'}
-import type {CreatorSkin, CreatorSkinGroup, CreatorSkinInput, CreatorSkinValue} from '../types/B07.ts'
+import type {CreatorSkin, CreatorSkinGroup, CreatorSkinInput, CreatorSkinValue} from '../types/skin.ts'
 import type {Look} from '../types/state.ts'
 export const regionOrder = ['Cheeks', 'Chin', 'Ears', 'Forehead', 'Lips', 'UnderEye', 'Nose', 'Scalp']
 export const regionUI = ['Scalp', 'Forehead', 'Nose', 'UnderEye', 'Cheeks', 'Lips', 'Chin', 'Ears']

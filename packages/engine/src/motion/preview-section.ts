@@ -7,8 +7,15 @@ import {createDynamics} from '../dynamics/engine.ts'
 import {createLayer} from '../clothing/layers.ts'
 import {prepareContacts} from '../clothing/contact.ts'
 import {encodePreview} from './preview-encode.ts'
-import type {FaceShape} from '../types/B06.ts'
-import type {EncodedFrame, PostingScope, PreviewCage, PreviewKey, PreviewMeshEntry, SectionInput} from '../types/B12.ts'
+import type {FaceShape} from '../types/head.ts'
+import type {
+  EncodedFrame,
+  PostingScope,
+  PreviewCage,
+  PreviewKey,
+  PreviewMeshEntry,
+  SectionInput,
+} from '../types/motion.ts'
 
 declare const self: PostingScope
 

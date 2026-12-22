@@ -1,28 +1,7 @@
 import {EventEmitter} from 'node:events'
 import type {EngineHost} from '../src/daemon/engine.ts'
 import {describe, expect, it, vi} from 'vite-plus/test'
-import {enginePageEntry, engineRpcEnabled, Session} from '../src/daemon/session.ts'
-
-describe('enginePageEntry', () => {
-  it('defaults to editor.html when EXH_ENGINE_HOST and EXH_ENGINE_RPC are unset or falsy', () => {
-    expect(enginePageEntry({})).toBe('editor.html')
-    expect(enginePageEntry({EXH_ENGINE_HOST: ''})).toBe('editor.html')
-    expect(enginePageEntry({EXH_ENGINE_HOST: '0'})).toBe('editor.html')
-    expect(enginePageEntry({EXH_ENGINE_HOST: 'false'})).toBe('editor.html')
-    expect(enginePageEntry({EXH_ENGINE_RPC: '0'})).toBe('editor.html')
-    expect(enginePageEntry({EXH_ENGINE_RPC: 'false'})).toBe('editor.html')
-  })
-
-  it('selects shell-free index.html when EXH_ENGINE_HOST is enabled', () => {
-    expect(enginePageEntry({EXH_ENGINE_HOST: '1'})).toBe('index.html')
-    expect(enginePageEntry({EXH_ENGINE_HOST: 'true'})).toBe('index.html')
-  })
-
-  it('selects shell-free index.html when EXH_ENGINE_RPC is enabled', () => {
-    expect(enginePageEntry({EXH_ENGINE_RPC: '1'})).toBe('index.html')
-    expect(enginePageEntry({EXH_ENGINE_RPC: 'true'})).toBe('index.html')
-  })
-})
+import {engineRpcEnabled, Session} from '../src/daemon/session.ts'
 
 describe('engineRpcEnabled', () => {
   it('is disabled by default and opts in only for 1 or true', () => {

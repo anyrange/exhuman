@@ -1,7 +1,7 @@
 import {smooth} from '../math/mesh.ts'
 import type {EpicArchive} from '../types/engine.ts'
 import type {RestShape} from '../types/frame.ts'
-import type {SculptAmounts} from '../types/B01.ts'
+import type {SculptAmounts} from '../types/epic.ts'
 import type {NumericArray} from '../types/geometry.ts'
 
 // A circumference alone cannot describe the profile of an arm. In each

@@ -1,5 +1,5 @@
 import {hairline} from '../portrait/scalp.ts'
-import type {WigFit, WigMeshInput, WigScored} from '../types/B14.ts'
+import type {WigFit, WigMeshInput, WigScored} from '../types/hair.ts'
 
 const {min, max, round, abs, sqrt} = Math
 

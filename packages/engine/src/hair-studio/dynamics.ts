@@ -8,7 +8,7 @@ import type {
   ScalpField,
   StrandSolver,
   StyledGuides,
-} from '../types/B13.ts'
+} from '../types/strands.ts'
 export const dt = 1 / 120
 const {sqrt, max, min, sin, abs} = Math
 const noInertia = [0, 0, 0]

@@ -10,7 +10,7 @@ import type {
   SurfaceMapRow,
   SurfaceTile,
   TextureBundleOptions,
-} from '../types/B11.ts'
+} from '../types/studio.ts'
 
 const maps: SurfaceMapRow[] = [
   ['BaseColor', 0, null, 'sRGB'],

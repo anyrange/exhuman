@@ -1,5 +1,5 @@
 import type {DigitSide, Digits, EditorState, RigSettings} from '../types/state.ts'
-import type {AssetReader, DigitControl, RigDocument} from '../types/B03.ts'
+import type {AssetReader, DigitControl, RigDocument} from '../types/rig.ts'
 // The generated rig owns its DNA and optional expression archive. Source
 // files from the user are kept separately and survive removing the rig.
 import {clips} from '../motion/clip.ts'

@@ -16,7 +16,7 @@ import type {
   DynamicsTools,
   DynamicsZone,
   HandContact,
-} from '../types/B04.ts'
+} from '../types/posing.ts'
 
 export const defaults: DynamicsProfile = {
   weight: 100,

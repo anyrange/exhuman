@@ -2,8 +2,8 @@
 // Each station describes the centre (then collar), eye stay, side and insole.
 import {Vector3} from 'three'
 import type {MeshStandardMaterial} from 'three'
-import type {NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
-import type {HighTopBuilder, HighTopFit, HighTopPattern} from '../../types/B18.ts'
+import type {NightBody, NightBuilder, NightFrame, NightItem} from '../../types/night-outerwear.ts'
+import type {HighTopBuilder, HighTopFit, HighTopPattern} from '../../types/night-tops.ts'
 import {jacketBuilder} from '../jacket-builder.ts'
 import {grid, smooth, bell} from '../sand-finish.ts'
 export {pose} from './highTops-pose.ts'

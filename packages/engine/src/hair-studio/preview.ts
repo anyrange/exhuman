@@ -10,8 +10,8 @@ import {createLockSolver, lockDt, smoothLockSeam} from './locks/motion.ts'
 import {createLockField} from './locks/field.ts'
 import {packFan} from './locks/friction.ts'
 import type {HeadFrame} from '../types/frame.ts'
-import type {LockRig} from '../types/B15.ts'
-import type {LockSeamSample} from '../types/B16.ts'
+import type {LockRig} from '../types/hair-locks.ts'
+import type {LockSeamSample} from '../types/hair-lock-render.ts'
 import type {
   HairPreviewAdvance,
   HairPreviewSnapshot,
@@ -21,7 +21,7 @@ import type {
   PreviewHairSample,
   PreviewLayout,
   SurfaceLayer,
-} from '../types/B14.ts'
+} from '../types/hair.ts'
 
 // The fitted scalp and dressed torso fields cover the rest of the body.
 export {earColliders}

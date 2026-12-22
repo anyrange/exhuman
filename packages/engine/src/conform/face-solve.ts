@@ -1,7 +1,7 @@
 import {HEAD, JOINTS, TEETH, EYE, readHead} from '../head/archive.ts'
 import {readFaceFitModel} from './face-fit-model.ts'
 import {fitRegions} from './face-fit-regions.ts'
-import type {FaceSolve, FaceTarget} from '../types/B05.ts'
+import type {FaceSolve, FaceTarget} from '../types/conform.ts'
 
 export async function creatorFaceModel(db?: Awaited<ReturnType<typeof readHead>> | null) {
   return db ?? readHead()

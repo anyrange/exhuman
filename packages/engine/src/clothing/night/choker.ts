@@ -1,5 +1,5 @@
 import type {BufferGeometry, Material, Mesh} from 'three'
-import type {ChokerFit, NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
+import type {ChokerFit, NightBody, NightBuilder, NightFrame, NightItem} from '../../types/night-outerwear.ts'
 import {neckline, cord, cordSides, tau} from './choker-fit.ts'
 import {adaptiveCords} from './choker-preview.ts'
 

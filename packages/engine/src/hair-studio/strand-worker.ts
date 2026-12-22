@@ -1,7 +1,7 @@
 import {simulate, dt, shakeForce} from './dynamics.ts'
 import {fromScalp, earColliders} from './scalp-field.ts'
 import {fromContact} from './contact.ts'
-import type {ContactField, DynamicsSettings, StrandShakeMessage, StrandSolver} from '../types/B13.ts'
+import type {ContactField, DynamicsSettings, StrandShakeMessage, StrandSolver} from '../types/strands.ts'
 
 // One interactive shake. Keep the simulation state here and return only
 // the latest requested pose, using the same fixed steps as a local solve.

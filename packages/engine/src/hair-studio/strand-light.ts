@@ -1,4 +1,4 @@
-import type {DensityVolume} from '../types/B13.ts'
+import type {DensityVolume} from '../types/strands.ts'
 // The rest field is shared by the strand material and the skin/cloth shadow
 // receivers. Keep optical mass in R. G records accumulated sky depth before
 // the artist's strength adjustment. BA tilt the soft light at lock edges.

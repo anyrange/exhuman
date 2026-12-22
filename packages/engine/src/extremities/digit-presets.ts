@@ -10,7 +10,7 @@ import type {
   DigitIdentitySource,
   DigitIdentityState,
   DigitValues,
-} from '../types/B09.ts'
+} from '../types/hands.ts'
 import type {DigitRestProfile} from '../types/state.ts'
 
 const sides: ('left' | 'right')[] = ['left', 'right']

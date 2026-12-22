@@ -1,6 +1,6 @@
 import {companionBackend, companionEnabled} from '../platform/companion.ts'
 import {web} from '../platform/host.ts'
-import type {SolveStats, StorageGlobal} from '../types/B24.ts'
+import type {SolveStats, StorageGlobal} from '../types/wardrobe.ts'
 import type {GarmentItem} from '../types/state.ts'
 
 export const garmentURL = '/api/clothing/nedo/garment'

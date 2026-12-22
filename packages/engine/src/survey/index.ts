@@ -6,7 +6,7 @@ import type {
   SurveySection,
   SurveyTargetOptions,
   SurveyValues,
-} from '../types/B02.ts'
+} from '../types/survey.ts'
 import {survey, surveyTargets} from './targets.ts'
 import {sections, frame, point, sub, mid, mul, dot, unit, dist, extremum} from './slices.ts'
 import {measureFoot} from './foot.ts'

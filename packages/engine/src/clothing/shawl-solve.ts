@@ -1,7 +1,7 @@
 import {Matrix4} from 'three'
 import {wrapInertia} from './wrap-inertia.ts'
-import type {SheetBody, SheetControls} from '../types/B23.ts'
-import type {ClothSheetSpec, ShawlCut, ShawlLink, SpinePose, SupportFootprint} from '../types/B24.ts'
+import type {SheetBody, SheetControls} from '../types/garments.ts'
+import type {ClothSheetSpec, ShawlCut, ShawlLink, SpinePose, SupportFootprint} from '../types/wardrobe.ts'
 import type {FabricPhysics} from '../types/state.ts'
 
 // All turns resting against one another have a common sliding direction.

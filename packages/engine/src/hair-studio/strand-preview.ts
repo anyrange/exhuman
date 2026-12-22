@@ -17,7 +17,7 @@ import type {
   StrandSubdivisions,
   StyledGuides,
   XYZ,
-} from '../types/B13.ts'
+} from '../types/strands.ts'
 import type {StrandPreviewResponse} from '../types/workers.ts'
 
 // Detailed imported fibers can already represent a complete hairstyle.

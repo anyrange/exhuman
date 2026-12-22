@@ -110,7 +110,6 @@ export interface EnginePageWindow {
     }
   }
   readonly exhHost?: {
-    readonly shellFree?: boolean
     readonly session?: {
       readonly idle: Effect.Effect<void>
       readonly snapshot: (options?: {readonly includeView?: boolean}) => Effect.Effect<Record<string, unknown>, unknown>

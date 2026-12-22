@@ -20,7 +20,7 @@ import type {
   PreviewLayout,
   StreamLane,
   StreamPage,
-} from '../types/B12.ts'
+} from '../types/motion.ts'
 
 declare const self: PostingScope
 

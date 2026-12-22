@@ -1,7 +1,7 @@
 import {N} from '../curves.ts'
 import {viewDirections, resolution, blockSize as step, blocksPerFiber as blocks} from './view-bins.ts'
-import type {LockExposure, LockRig} from '../../types/B15.ts'
-import type {ExposureInput} from '../../types/B16.ts'
+import type {LockExposure, LockRig} from '../../types/hair-locks.ts'
+import type {ExposureInput} from '../../types/hair-lock-render.ts'
 
 // Each bit in the direction bake describes four consecutive segments,
 // starting at the root. The last block contains the last three segments.

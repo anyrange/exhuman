@@ -3,9 +3,8 @@
 // `getEngine`), its solve options, controls and ranges, the preset library and identity files,
 // and the runtime bundle `app/runtime.ts` `engineFor` returns (`ctx.runtime`).
 //
-// Bridge types (`ReturnType<typeof import(...)>`) follow a producer another batch owns and tighten
-// when that batch types it. A producer is never annotated with a bridge to itself (that is
-// circular): the owning batch declares the structural shape in `types/<batch>.ts` instead.
+// Bridge types (`ReturnType<typeof import(...)>`) follow the function that makes the value. That
+// function is never annotated with a bridge to itself (that is circular): declare the shape instead.
 import type {SparseSkin, Topology} from './geometry.ts'
 import type {EpicFrame, MomentumFrame, RawCoefficients, RestShape} from './frame.ts'
 import type {EditorState} from './state-link.ts'
@@ -311,9 +310,6 @@ export interface MomentumEngine extends MomentumBody {
 
 /** `ctx.runtime.root`: the engine of the open project. Narrow on `engine`. */
 export type EngineRoot = EpicEngine | MomentumEngine
-
-/** `ctx.body`: the root with an imported identity's `evaluate` swapped in (`app/runtime.ts` `adapt`). */
-export type BodyView = EngineRoot
 
 // ---------------------------------------------------------------------------------------------
 // Presets and identity files

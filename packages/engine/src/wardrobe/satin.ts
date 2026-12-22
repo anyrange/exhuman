@@ -19,8 +19,8 @@ import {
   textile,
 } from './core.ts'
 import type {Mesh} from 'three'
-import type {SkirtFrame} from '../types/B02.ts'
-import type {SatinRow, WardrobeBody, WardrobeFrame, WardrobeLook} from '../types/B05.ts'
+import type {SkirtFrame} from '../types/survey.ts'
+import type {SatinRow, WardrobeBody, WardrobeFrame, WardrobeLook} from '../types/conform.ts'
 
 const columns = 216,
   width = columns + 1

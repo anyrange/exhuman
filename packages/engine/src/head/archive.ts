@@ -1,5 +1,5 @@
 import {readRuntime} from '../epic/package-reader.ts'
-import type {HeadArchive, ReadHeadOptions} from '../types/B06.ts'
+import type {HeadArchive, ReadHeadOptions} from '../types/head.ts'
 export const HEAD = 24049,
   JOINTS = 870,
   TEETH = 4246,

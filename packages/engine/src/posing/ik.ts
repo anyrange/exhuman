@@ -3,7 +3,7 @@ import type {EulerTuple} from 'three'
 import type {Vec3} from '../types/geometry.ts'
 import type {EditorState} from '../types/state-link.ts'
 import type {JointAngles} from '../types/state.ts'
-import type {IkChannel, IkContext, IkLeg, IkLink, IkSolve, IkStateSolve, IkView} from '../types/B04.ts'
+import type {IkChannel, IkContext, IkLeg, IkLink, IkSolve, IkStateSolve, IkView} from '../types/posing.ts'
 
 const deg = 180 / Math.PI
 const identity = new Quaternion()

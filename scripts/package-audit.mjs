@@ -79,11 +79,6 @@ function inspect(name,bytes,asset){
     if(expected&&expected!==hash)unsafe.add('Changed public asset · '+name)
     if(resources.has(asset)||/\.(?:png|webp|jpg)$/i.test(asset))return hash
   }
-  if(/^(?:packages\/engine|apps\/web)\/dist\/assets\/vision_wasm_internal-[\w-]+\.wasm$/.test(name)){
-    if(hash!==sha(readFileSync('packages/engine/node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm')))
-      unsafe.add('Unrecognized vision runtime · '+name)
-    return hash
-  }
   if(/^(?:packages\/engine|apps\/web)\/dist\/assets\/[^/]+\.woff2?$/.test(name)&&/^wO(?:FF|F2)$/.test(bytes.toString('ascii',0,4)))return hash
   if(bytes.includes(0)||/\.(?:bin|wasm|exe|dylib|dll|png|webp|jpe?g|tiff?|psd|dng|mp4|mov|wav|mp3)$/i.test(name))
     unsafe.add('Unreviewed binary · '+name)
@@ -145,7 +140,7 @@ if(existsSync(imageDir))for(const path of walk(imageDir.slice(0,-1)))if(!sourceH
 for(const name of readmeImages.keys())if(!existsSync(imageDir+name))unsafe.add('Missing README image · '+imageDir+name)
 console.log('Working tree · '+source.length+' candidate files')
 
-const builtFile=/^(?:editor\.html|index\.html|favicon\.svg|theme\.js|assets\/[^/]+\.(?:js|css|woff2?|wasm))$/
+const builtFile=/^(?:index\.html|favicon\.svg|theme\.js|assets\/[^/]+\.(?:js|css|woff2?|wasm))$/
 const builds=process.argv.includes('--source-only')?[]:['packages/engine/dist','apps/web/dist']
 for(const root of builds){
   if(!existsSync(root)){

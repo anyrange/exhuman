@@ -2,7 +2,7 @@
 // Patient left, superior, anterior. Units are millimetres in the scleral midpoint frame.
 import {inflateSync} from 'fflate'
 import tables from '../../../epic/tables.ts'
-import type {SkullBones} from '../../../types/B07.ts'
+import type {SkullBones} from '../../../types/skin.ts'
 
 // Eyes are fitted sphere centres. Remaining landmarks were estimated from sections of
 // the source meshes and serve as registration hints, not clinical observations.

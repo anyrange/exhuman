@@ -8,7 +8,7 @@ import {supportControls} from './support.ts'
 import {structure} from './jaw.ts'
 import {ocularControls} from './ocular.ts'
 import {HEAD, JOINTS} from './archive.ts'
-import type {AnatomyControl, AnatomyLayer, AnatomyLobe, AnatomyRow, HeadArchive, LipProfile} from '../types/B06.ts'
+import type {AnatomyControl, AnatomyLayer, AnatomyLobe, AnatomyRow, HeadArchive, LipProfile} from '../types/head.ts'
 
 const shapes: Record<string, AnatomyRow[]> = {
   Brows: [['rimDepth', 'Orbital rim support', [35, 22, 108, 27, 19, 24, 0, 0, 3.4]]],

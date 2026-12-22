@@ -1,5 +1,5 @@
 import type {DocumentSlice, MotionSlice, StageSlice} from '../../types/context.ts'
-import type {PackageHairOptions, PackagedHairResult} from '../../types/B15.ts'
+import type {PackageHairOptions, PackagedHairResult} from '../../types/hair-locks.ts'
 
 // Keep the source arrays attached. Artists can orbit the head while the
 // packer reduces the meshes, binds joints and compresses the ZIP.
