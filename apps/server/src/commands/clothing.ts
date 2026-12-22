@@ -34,33 +34,6 @@ export function normalizeFitStatus(fit: string | null | undefined, visible: bool
   return fit
 }
 
-const listPage = async (h: any, input: any) => {
-  await h.idle()
-  const {ctx} = h
-  const items = (ctx.s.wardrobe?.items ?? []).map((item: any) => {
-    const row: any = {
-      id: item.id,
-      name: item.name ?? item.type,
-      type: item.type,
-      preset: item.preset ?? null,
-      visible: item.visible !== false,
-      color: item.regions?.whole?.material?.color ?? null,
-      fabric: item.regions?.whole?.fabric ?? null,
-      regions: Object.keys(item.regions ?? {}),
-      fit: ctx.clothing.restStatus?.(item.id) ?? null,
-    }
-    if (input.regions)
-      row.detail = Object.fromEntries(
-        Object.entries(item.regions ?? {}).map(([k, r]: any) => [
-          k,
-          {fabric: r.fabric, fit: r.fit, material: r.material},
-        ]),
-      )
-    return row
-  })
-  return {shown: ctx.s.look.clothing !== false, items}
-}
-
 const garmentRef = z.string().describe('Garment id from clothing.list (or its preset id / name)')
 
 export const clothingCommands = [
@@ -74,8 +47,9 @@ export const clothingCommands = [
     input: z.object({regions: z.boolean().default(false).describe("Include each region's fit/material values")}),
     output: z.object({shown: z.boolean(), items: z.array(z.any()), fitRanges: z.any().optional()}),
     examples: [{cli: '--session hero clothing.list'}, {cli: '--session hero clothing.list --regions true'}],
+    engine: true,
     async run(env, input) {
-      const out = (await env.page(listPage, input)) as {
+      const out = (await env.engine(input)) as {
         shown: boolean
         items: Array<{visible: boolean; fit: string | null; [key: string]: unknown}>
       }
@@ -103,45 +77,7 @@ export const clothingCommands = [
     output: z.object({id: z.string(), name: z.string(), type: z.string(), hidden: z.array(z.string())}),
     positional: ['garment'],
     examples: [{cli: '--session hero clothing.add hoodie --color #3d5a80'}, {cli: '--session hero clothing.add boots'}],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m} = h
-      const loose = (t: string) =>
-        String(t)
-          .toLowerCase()
-          .replace(/[^a-z0-9]/g, '')
-      const preset =
-        m.garmentPresets.find((p: any) => p.id === input.garment) ??
-        m.garmentPresets.find(
-          (p: any) => loose(p.id) === loose(input.garment) || loose(p.name) === loose(input.garment),
-        )
-      if (!preset)
-        throw Error(
-          'Unknown garment "' + input.garment + '". Valid: ' + m.garmentPresets.map((p: any) => p.id).join(', '),
-        )
-      const visibleBefore = new Set(
-        (ctx.s.wardrobe?.items ?? []).filter((i: any) => i.visible !== false).map((i: any) => i.id),
-      )
-      let added: any
-      await h.edit(
-        (s: any) => {
-          added = preset.accessory ? m.addAccessory(s, preset) : m.addGarmentPreset(s, preset.id)
-          if (input.color) m.editRegion(added, 'whole', 'material', 'color', input.color)
-        },
-        {panel: true},
-      )
-      const item = ctx.s.wardrobe.items.find((i: any) => i.id === added.id)
-      const hidden = ctx.s.wardrobe.items
-        .filter((i: any) => visibleBefore.has(i.id) && i.visible === false)
-        .map((i: any) => i.name ?? i.type)
-      return {
-        id: item.id,
-        name: item.name ?? item.type,
-        type: item.type,
-        color: item.regions?.whole?.material?.color ?? null,
-        hidden,
-      }
-    },
+    engine: true,
   }),
   command({
     name: 'clothing.look',
@@ -155,26 +91,7 @@ export const clothingCommands = [
     output: z.object({look: z.string(), items: z.array(z.string())}),
     positional: ['look'],
     examples: [{cli: '--session hero clothing.look heather'}],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m} = h
-      const look = m.nightLooks.find(
-        (l: any) => l.name.toLowerCase() === input.look.toLowerCase() || String(l.ref) === input.look,
-      )
-      if (!look)
-        throw Error(
-          'Unknown look "' + input.look + '". Valid: ' + m.nightLooks.map((l: any) => l.name.toLowerCase()).join(', '),
-        )
-      const data = m.makeLook(look, ctx.runtime.root)
-      await h.edit(
-        (s: any) => {
-          m.wearOutfit(s, data)
-          ctx.clothing.clearTests?.()
-        },
-        {panel: true},
-      )
-      return {look: look.name, items: ctx.s.wardrobe.items.map((i: any) => i.name ?? i.type)}
-    },
+    engine: true,
   }),
   command({
     name: 'clothing.remove',
@@ -187,41 +104,7 @@ export const clothingCommands = [
     output: z.object({removed: z.array(z.string()), remaining: z.number()}),
     positional: ['garment'],
     examples: [{cli: '--session hero clothing.remove 3f2a...'}, {cli: '--session hero clothing.remove all'}],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m} = h
-      const items = ctx.s.wardrobe?.items ?? []
-      const loose = (t: string) =>
-        String(t)
-          .toLowerCase()
-          .replace(/[^a-z0-9]/g, '')
-      const targets =
-        input.garment === 'all'
-          ? items
-          : items.filter(
-              (i: any) =>
-                i.id === input.garment ||
-                loose(i.preset ?? '') === loose(input.garment) ||
-                loose(i.name ?? '') === loose(input.garment) ||
-                loose(i.type) === loose(input.garment),
-            )
-      if (!targets.length)
-        throw Error(
-          'No garment "' +
-            input.garment +
-            '" in the outfit. Worn: ' +
-            items.map((i: any) => i.id + ' (' + (i.name ?? i.type) + ')').join(', '),
-        )
-      const ids = targets.map((i: any) => i.id),
-        names = targets.map((i: any) => i.name ?? i.type)
-      await h.edit(
-        (s: any) => {
-          for (const id of ids) m.removeGarment(s.wardrobe, id)
-        },
-        {panel: true},
-      )
-      return {removed: names, remaining: ctx.s.wardrobe?.items.length ?? 0}
-    },
+    engine: true,
   }),
   command({
     name: 'clothing.dye',
@@ -237,44 +120,7 @@ export const clothingCommands = [
       {cli: '--session hero clothing.dye hoodie #3d5a80'},
       {cli: '--session hero clothing.dye sandTop #222222 --region sleeves'},
     ],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m} = h
-      const loose = (t: string) =>
-        String(t)
-          .toLowerCase()
-          .replace(/[^a-z0-9]/g, '')
-      const items = ctx.s.wardrobe?.items ?? []
-      const find = (w: any) =>
-        w.items.find((i: any) => i.id === input.garment) ??
-        w.items.find(
-          (i: any) =>
-            loose(i.preset ?? '') === loose(input.garment) ||
-            loose(i.name ?? '') === loose(input.garment) ||
-            loose(i.type) === loose(input.garment),
-        )
-      const item = find(ctx.s.wardrobe ?? {items})
-      if (!item) throw Error('No garment "' + input.garment + '" in the outfit.')
-      if (!item.regions[input.region])
-        throw Error(
-          'Region "' +
-            input.region +
-            '" not on ' +
-            (item.name ?? item.type) +
-            '. Regions: ' +
-            Object.keys(item.regions).join(', '),
-        )
-      await h.edit(
-        (s: any) => {
-          m.editRegion(find(s.wardrobe), input.region, 'material', 'color', input.color)
-        },
-        {panel: true},
-      )
-      const after = find(ctx.s.wardrobe)
-      const color = after.regions[input.region].material.color
-      if (color.toLowerCase() !== input.color.toLowerCase()) throw Error('The editor rejected this dye.')
-      return {id: after.id, region: input.region, color}
-    },
+    engine: true,
   }),
   command({
     name: 'clothing.fit',
@@ -299,63 +145,7 @@ export const clothingCommands = [
       {cli: '--session hero clothing.fit knitCrew height=100', note: 'front tuck'},
       {cli: '--session hero clothing.fit plaidMini length=80'},
     ],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m} = h
-      const loose = (t: string) =>
-        String(t)
-          .toLowerCase()
-          .replace(/[^a-z0-9]/g, '')
-      const find = (w: any) =>
-        w?.items.find((i: any) => i.id === input.garment) ??
-        w?.items.find(
-          (i: any) =>
-            loose(i.preset ?? '') === loose(input.garment) ||
-            loose(i.name ?? '') === loose(input.garment) ||
-            loose(i.type) === loose(input.garment),
-        )
-      const item = find(ctx.s.wardrobe)
-      if (!item) throw Error('No garment "' + input.garment + '" in the outfit.')
-      const region = item.regions[input.region]
-      if (!region)
-        throw Error(
-          'Region "' +
-            input.region +
-            '" not on ' +
-            (item.name ?? item.type) +
-            '. Regions: ' +
-            Object.keys(item.regions).join(', '),
-        )
-      const group = region[input.group] ?? {}
-      for (const k of Object.keys(input.values))
-        if (!(k in group))
-          throw Error(
-            input.group +
-              '.' +
-              k +
-              ' does not exist on ' +
-              input.region +
-              '. Available: ' +
-              Object.keys(group).join(', '),
-          )
-      if (input.fabric && !m.fabrics[input.fabric])
-        throw Error('Unknown fabric. Valid: ' + Object.keys(m.fabrics).join(', '))
-      await h.edit(
-        (s: any) => {
-          const target = find(s.wardrobe)
-          if (input.fabric) m.setFabric(target, input.region, input.fabric)
-          for (const [k, v] of Object.entries(input.values)) m.editRegion(target, input.region, input.group, k, v)
-        },
-        {panel: true},
-      )
-      const after = find(ctx.s.wardrobe).regions[input.region]
-      return {
-        id: item.id,
-        region: input.region,
-        fabric: after.fabric,
-        values: Object.fromEntries(Object.keys(input.values).map(k => [k, after[input.group][k]])),
-      }
-    },
+    engine: true,
   }),
   command({
     name: 'clothing.visible',
@@ -370,51 +160,6 @@ export const clothingCommands = [
       {cli: '--session hero clothing.visible all false'},
       {cli: '--session hero clothing.visible sandTop true'},
     ],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx} = h
-      const loose = (t: string) =>
-        String(t)
-          .toLowerCase()
-          .replace(/[^a-z0-9]/g, '')
-      if (input.garment === 'all') {
-        await h.edit(
-          (s: any) => {
-            s.look.clothing = input.visible
-            if (input.visible) s.look.shade = 'studio'
-          },
-          {panel: true},
-        )
-      } else {
-        const find = (w: any) =>
-          w?.items.find((i: any) => i.id === input.garment) ??
-          w?.items.find(
-            (i: any) =>
-              loose(i.preset ?? '') === loose(input.garment) ||
-              loose(i.name ?? '') === loose(input.garment) ||
-              loose(i.type) === loose(input.garment),
-          )
-        if (!find(ctx.s.wardrobe)) throw Error('No garment "' + input.garment + '" in the outfit.')
-        await h.edit(
-          (s: any) => {
-            const t = find(s.wardrobe)
-            t.visible = input.visible
-            if (t.visible) {
-              s.look.clothing = true
-              s.look.shade = 'studio'
-            }
-          },
-          {panel: true},
-        )
-      }
-      return {
-        shown: ctx.s.look.clothing !== false,
-        items: (ctx.s.wardrobe?.items ?? []).map((i: any) => ({
-          id: i.id,
-          name: i.name ?? i.type,
-          visible: i.visible !== false,
-        })),
-      }
-    },
+    engine: true,
   }),
 ]

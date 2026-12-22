@@ -1,6 +1,7 @@
 // The command spec is the single source for CLI parsing, help, describe and MCP
 // tools. These tests need no assets, browser or daemon.
 import assert from 'node:assert/strict'
+import {findCommand} from '@exhuman/contracts'
 import {test} from 'vite-plus/test'
 import {parseCommandArgs, splitGlobals} from '../src/argv.ts'
 import {commandHelp} from '../src/cli.ts'
@@ -21,7 +22,8 @@ test('every command has a unique dotted name, a summary and an object input', ()
     assert.ok(c.summary.length > 10, `${c.name} summary`)
     assert.ok(['local', 'daemon', 'session'].includes(c.scope), c.name)
     assert.equal(jsonSchema(c.input).type, 'object', `${c.name} input schema`)
-    assert.ok(c.run || c.page, `${c.name} has no implementation`)
+    assert.ok(c.run || c.engine, `${c.name} has no implementation`)
+    assert.equal(!!c.engine, findCommand(c.name)?.runsIn === 'page', `${c.name} runs where the contract says`)
     for (const key of c.positional ?? [])
       assert.ok(
         fields(c.input).some(f => f.key === key),
@@ -161,17 +163,4 @@ test('guide sections are addressable', () => {
   assert.match(guideText(), /# exhuman agent guide/)
   assert.match(guideText('render'), /^## Render/)
   assert.match(guideText('zzz-nothing'), /No guide section/)
-})
-
-test('editor-side errors are classified', async () => {
-  const {classifyPageError, pageErrorMessage} = await import('../src/errors.ts')
-  assert.equal(classifyPageError('Waist must be within 60.87–138.7 cm for this body').code, 'invalid_input')
-  assert.equal(classifyPageError('Unknown hairstyle "x". Studio: a').code, 'invalid_input')
-  assert.equal(classifyPageError('lipColor takes a #hex color.').code, 'invalid_input')
-  assert.equal(
-    classifyPageError('Muscle definition needs the optional Athletic body source, which is not installed.').code,
-    'unavailable',
-  )
-  assert.equal(classifyPageError('WebGL context lost').code, 'engine_error')
-  assert.equal(pageErrorMessage(new Error('page.evaluate: Error: Unknown pose "x".\n    at foo')), 'Unknown pose "x".')
 })

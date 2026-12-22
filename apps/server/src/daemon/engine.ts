@@ -159,7 +159,7 @@ export class EngineHost {
     }
   }
 
-  /** Start (or reuse) the opt-in loopback EngineRpcs WebSocket server for EXH_ENGINE_RPC=1 sessions. */
+  /** Start (or reuse) the loopback WebSocket server that the engine pages connect to. */
   async ensureTransport(): Promise<EngineTransportHost> {
     const info = await this.start()
     this.transport ??= new EngineTransportHost({log: this.log})

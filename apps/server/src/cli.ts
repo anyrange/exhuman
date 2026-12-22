@@ -118,7 +118,7 @@ export async function runLocal(def: AnyCommand, input: unknown, globals: Globals
     session: undefined,
     sessionName: globals.session,
     cwd: process.cwd(),
-    page: async () => {
+    engine: async () => {
       throw new ExhError('internal', 'no page')
     },
     call: async () => {

@@ -166,60 +166,7 @@ export const hairCommands = [
       {cli: '--session hero hair.set waves'},
       {cli: '--session hero hair.set none'},
     ],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m} = h
-      if (input.style === 'none') {
-        await h.edit(
-          (s: any) => {
-            Object.assign(s.look, {hair: 'none', showHair: true})
-            delete s.look.groom
-            delete s.attachments.groom
-          },
-          {panel: true},
-        )
-        return {style: 'none', name: null, color: null}
-      }
-      const loose = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '')
-      const grooms = await m.installedGrooms()
-      const studio = grooms.find(
-        (g: any) =>
-          loose(g.cut) === loose(input.style) ||
-          loose(g.name) === loose(input.style) ||
-          loose(g.id) === loose(input.style),
-      )
-      const procedural = Object.entries(m.cuts).find(
-        ([id, name]: any) => loose(id) === loose(input.style) || loose(name) === loose(input.style),
-      )
-      if (!studio && !procedural) {
-        throw Error(
-          'Unknown hairstyle "' +
-            input.style +
-            '". Studio: ' +
-            grooms.map((g: any) => g.cut).join(', ') +
-            '; procedural: ' +
-            Object.keys(m.cuts).join(', ') +
-            '.',
-        )
-      }
-      const cut = studio ? studio.cut : procedural![0]
-      const name = studio ? studio.name : procedural![1]
-      const color = input.color ?? studio?.color ?? ctx.s.look.hairColor ?? '#583c35'
-      const groom = m.groomSettings(cut)
-      m.validateGroom(groom, false)
-      const next = ctx.snapshot()
-      Object.assign(next.look, {
-        hair: 'studio',
-        groom: {...structuredClone(groom), title: name, libraryId: studio ? studio.id : '', recentId: ''},
-        hairColor: color,
-        showHair: true,
-        head: 'none',
-        shade: 'studio',
-      })
-      delete next.attachments.groom
-      await h.replace(next)
-      return {style: cut, name, color: ctx.s.look.hairColor}
-    },
+    engine: true,
   }),
   command({
     name: 'hair.color',
@@ -232,19 +179,7 @@ export const hairCommands = [
     output: z.object({color: z.string()}),
     positional: ['color'],
     examples: [{cli: '--session hero hair.color #975b3d'}],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx} = h
-      if (!['crop', 'bun', 'studio'].includes(ctx.s.look.hair))
-        throw Error('Apply a hairstyle (hair.set) before changing its color.')
-      await h.edit((s: any) => {
-        s.look.hairColor = input.color
-        if (!input.rootColor || !s.look.groom) return
-        if (input.rootColor === 'none') delete s.look.groom.rootColor
-        else s.look.groom.rootColor = input.rootColor
-      })
-      return {color: ctx.s.look.hairColor}
-    },
+    engine: true,
   }),
   command({
     name: 'hair.groom',
@@ -277,61 +212,7 @@ taper (0 = off) shortens the hair at the nape and above the ears toward a fade; 
       {cli: '--session hero hair.groom taper=70'},
       {cli: '--session hero hair.groom --zone fringe --clear length'},
     ],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m} = h
-      if (!ctx.s.look.groom) throw Error('Apply a hairstyle (hair.set) first.')
-      const ranges: Record<string, [number, number]> = {
-        length: [35, 160],
-        volume: [-30, 100],
-        curl: [0, 100],
-        part: [-100, 100],
-        density: [1000, 20000],
-        width: [30, 210],
-        coverage: [0, 150],
-        clump: [0, 100],
-        frizz: [0, 100],
-        gloss: [0, 100],
-        roots: [0, 100],
-        tips: [0, 100],
-        hold: [0, 98],
-        stiffness: [0, 100],
-        damping: [1, 100],
-        wind: [-100, 100],
-        friction: [0, 150],
-        taper: [0, 100],
-      }
-      const zones: Record<string, string> = {fringe: '1', sides: '2', back: '3'}
-      for (const [k, v] of Object.entries(input.values) as [string, number][]) {
-        const r = ranges[k]
-        if (!r) throw Error('Unknown groom key "' + k + '". Valid: ' + Object.keys(ranges).join(', '))
-        if (v < r[0] || v > r[1]) throw Error(k + ' must be within ' + r[0] + '–' + r[1] + '.')
-        if (input.zone !== 'all' && !['length', 'curl', 'part', 'volume', 'hold'].includes(k))
-          throw Error(k + ' cannot be set per zone.')
-      }
-      if (input.clear?.length && input.zone === 'all') throw Error('clear needs a zone: fringe, sides or back.')
-      const studio = ctx.stage.figure.studio
-      await h.edit(
-        (s: any) => {
-          const g = s.look.groom
-          const own = g.zones?.[zones[input.zone]!]
-          if (own) for (const k of input.clear ?? []) delete own[k]
-          for (const [k, v] of Object.entries(input.values) as [string, number][]) {
-            const value = k === 'density' ? Math.round(v) : v
-            if (input.zone === 'all') g[k] = value
-            else (g.zones[zones[input.zone]!] ??= {})[k] = value
-          }
-          if (input.renderMode) g.renderMode = input.renderMode
-          m.validateGroom(g, !!s.attachments.groom)
-          studio?.refresh?.()
-        },
-        {scene: false},
-      )
-      if (input.renderMode) studio?.display?.(input.renderMode)
-      if (ctx.motion?.active) ctx.motion.refresh()
-      const g = ctx.s.look.groom
-      return {groom: Object.fromEntries([...Object.keys(ranges), 'cut', 'renderMode', 'zones'].map(k => [k, g[k]]))}
-    },
+    engine: true,
   }),
   command({
     name: 'brows.set',
@@ -347,19 +228,7 @@ taper (0 = off) shortens the hair at the nape and above the ears toward a fade; 
     }),
     output: z.object({brows: z.any()}),
     examples: [{cli: '--session hero brows.set --color #2a1d18 --density 80'}],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx} = h
-      await h.edit((s: any) => {
-        if (input.color) s.look.browColor = input.color
-        if (input.density != null) s.look.browDensity = input.density
-        if (input.length != null) s.look.browLength = input.length
-        if (input.softness != null) s.look.browSoftness = input.softness
-        s.look.shade = 'studio'
-      })
-      const l = ctx.s.look
-      return {brows: {color: l.browColor, density: l.browDensity, length: l.browLength, softness: l.browSoftness}}
-    },
+    engine: true,
   }),
   command({
     name: 'stubble.set',
@@ -392,31 +261,7 @@ taper (0 = off) shortens the hair at the nape and above the ears toward a fade; 
       {cli: '--session hero stubble.set --amount 60 --color #2a2019 cheeks=40 neck=20'},
       {cli: '--session hero stubble.set --scalp 60'},
     ],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx} = h
-      const zones = ['mustache', 'chin', 'jaw', 'cheeks', 'neck']
-      const key = (zone: string) => 'stubble' + zone[0]!.toUpperCase() + zone.slice(1)
-      for (const k of Object.keys(input.values))
-        if (!zones.includes(k)) throw Error('Unknown stubble zone "' + k + '". Valid: ' + zones.join(', '))
-      await h.edit((s: any) => {
-        if (input.amount != null) s.look.stubble = input.amount
-        if (input.scalp != null) s.look.scalpShade = input.scalp
-        if (input.color === 'hair') delete s.look.stubbleColor
-        else if (input.color) s.look.stubbleColor = input.color
-        for (const [k, v] of Object.entries(input.values)) s.look[key(k)] = v
-        s.look.shade = 'studio'
-      })
-      const l = ctx.s.look
-      return {
-        stubble: {
-          amount: l.stubble ?? 0,
-          color: l.stubbleColor ?? 'hair',
-          scalp: l.scalpShade ?? 0,
-          ...Object.fromEntries(zones.map(z => [z, l[key(z)] ?? null])),
-        },
-      }
-    },
+    engine: true,
   }),
   command({
     name: 'lashes.set',
@@ -436,48 +281,6 @@ taper (0 = off) shortens the hair at the nape and above the ears toward a fade; 
     positional: ['shape'],
     assignments: 'values',
     examples: [{cli: '--session hero lashes.set LongCurl Curl=0.7'}],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m} = h
-      const shapes = [
-        'none',
-        'ShortSparse',
-        'ShortFine',
-        'ShortThin',
-        'LongSlightCurl',
-        'LongCurl',
-        'LongThickCurl',
-        'default',
-      ]
-      if (input.shape && !shapes.includes(input.shape)) throw Error('Unknown lash shape. Valid: ' + shapes.join(', '))
-      const keys = [
-        'UpperLength',
-        'LowerLength',
-        'FibreWidth',
-        'Curl',
-        'Fan',
-        'Clumping',
-        'Melanin',
-        'Redness',
-        'Roughness',
-      ]
-      for (const k of Object.keys(input.values ?? {}))
-        if (!keys.includes(k)) throw Error('Unknown lash value "' + k + '". Valid: ' + keys.join(', '))
-      if (ctx.s.rig && input.shape) throw Error('Lash shape is locked on a rigged character.')
-      await h.edit(
-        (s: any) => {
-          if (input.shape) s.head.lashes = input.shape
-          if (input.values || input.color || input.shape === 'default') {
-            const current = s.look.creatorLashes ?? structuredClone(m.lashDefaults)
-            s.look.creatorLashes = {...current, ...input.values}
-            if (input.color) s.look.creatorLashes.DyeColor = m.linearColor(input.color)
-            if (input.shape === 'default') s.look.creatorLashes.bEnableGrooms = true
-          }
-          s.look.shade = 'studio'
-        },
-        {panel: true},
-      )
-      return {lashes: {shape: ctx.s.head.lashes, ...ctx.s.look.creatorLashes}}
-    },
+    engine: true,
   }),
 ]

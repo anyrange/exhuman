@@ -18,9 +18,8 @@ export interface RunEnv {
   cwd?: string | undefined
   /** Which kind of client sent the command (cli, mcp, web, api). */
   client?: string | undefined
-  /** Run a function inside the session's editor page. `fn` is serialized, so it
-   *  must be self-contained: it receives (h, input) where h is window.exhuman. */
-  page<T = unknown>(fn: (h: any, input: any) => T | Promise<T>, input?: unknown): Promise<T>
+  /** Run this command's engine handler (packages/engine/src/commands) in the session's page. */
+  engine(input: unknown): Promise<any>
   /** Call another command in the same session, inside the same journal step. */
   call(name: string, input: unknown): Promise<unknown>
   /** Daemon-side services (sessions, files). */
@@ -63,9 +62,9 @@ export interface CommandDef<
   examples?: Example[]
   /** Licence or usage notices to surface whenever this command produces output. */
   notices?: string[]
-  /** In-page implementation. Serialized into the browser, see RunEnv.page. */
-  page?: (h: any, input: z.infer<I>) => unknown
-  /** Daemon-side implementation (wins over `page` when present). */
+  /** The engine page implements this command: packages/engine/src/commands, by the same name. */
+  engine?: true
+  /** Daemon-side implementation. With `engine` it wraps the engine's part, see RunEnv.engine. */
   run?: (env: RunEnv, input: z.infer<I>) => Promise<z.infer<O>> | z.infer<O>
 }
 
@@ -73,7 +72,7 @@ export function command<const N extends string, I extends z.ZodType, O extends z
   def: CommandDef<I, O, N>,
 ): CommandDef<I, O, N> {
   if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)*$/.test(def.name)) throw new Error(`Invalid command name ${def.name}`)
-  if (def.scope === 'session' && !def.page && !def.run) throw new Error(`${def.name} has no implementation`)
+  if (def.scope === 'session' && !def.engine && !def.run) throw new Error(`${def.name} has no implementation`)
   return def
 }
 

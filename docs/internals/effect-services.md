@@ -13,7 +13,7 @@ not convert a module only because you edited a line in it. Versions are pinned i
 
 ```
 exh CLI ─┐
-web UI  ─┼─► POST /v1/run ─► command spec ─► session queue ─► engine page (`page`)
+web UI  ─┼─► POST /v1/run ─► command spec ─► session queue ─► engine page (`engine`)
 exh mcp ─┘                                                └─► daemon code (`run`)
 ```
 
@@ -25,8 +25,8 @@ the UI palette and MCP at once. Keep it that way:
   [`daemon/server.ts`](../../apps/server/src/daemon/server.ts) translate formats. If you are about
   to write a file, retry, or call a second command in one of them, the code belongs in a service
   and the spec's `run` should call it.
-- `page` functions are sent to Chrome as source text, so Effect is not available there. They
-  make one editor change. Queueing, journaling and timeouts stay on the daemon side.
+- Engine commands ([`packages/engine/src/commands`](../../packages/engine/src/commands)) make one
+  change to the character and are reached over the engine RPC. Queueing, journaling and timeouts stay on the daemon side.
 - Pure helpers (parsing a PNG header, formatting a size) are ordinary functions. Only things that
   hold a resource or touch the outside world become services.
 

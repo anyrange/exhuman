@@ -19,61 +19,7 @@ export const faceCommands = [
     output: z.object({shape: z.array(z.any()).optional(), anatomy: z.any().optional(), expression: z.any().optional()}),
     positional: ['section'],
     examples: [{cli: '--session hero face.params shape --group Nose'}, {cli: '--session hero face.params expression'}],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m} = h
-      const head = ctx.body.head,
-        s = ctx.s.head
-      const want = (g: string) => !input.group || g.toLowerCase() === input.group.toLowerCase()
-      const out: any = {}
-      if (input.section === 'all' || input.section === 'shape') {
-        out.shape = head.controls
-          .filter((c: any) => want(c.group))
-          .map((c: any) => ({
-            key: c.id,
-            label: c.label,
-            group: c.group,
-            min: c.min,
-            max: c.max,
-            value: s.values?.[c.id] ?? 0,
-          }))
-      }
-      if (input.section === 'all' || input.section === 'anatomy') {
-        out.anatomy = Object.fromEntries(
-          Object.entries(m.anatomy)
-            .filter(([g]) => want(g))
-            .map(([g, rows]: any) => [
-              g,
-              rows.map((r: any) => ({
-                key: r.id,
-                label: r.label,
-                min: -100,
-                max: 100,
-                left: s.anatomy?.left?.[r.id] ?? 0,
-                right: s.anatomy?.right?.[r.id] ?? 0,
-              })),
-            ]),
-        )
-      }
-      if (input.section === 'all' || input.section === 'expression') {
-        const expr = typeof s.expression === 'object' ? s.expression : {}
-        out.expression = {
-          presets: Object.keys(m.expressionPresets),
-          channels: head.expressions
-            .filter((c: any) => want(c.group))
-            .map((c: any) => ({
-              key: c.id,
-              label: c.label,
-              group: c.group,
-              min: c.min,
-              max: c.max,
-              value: expr[c.id] ?? 0,
-            })),
-          gaze: {x: expr.lookX ?? 0, y: expr.lookY ?? 0},
-        }
-      }
-      return out
-    },
+    engine: true,
   }),
   command({
     name: 'face.set',
@@ -95,34 +41,7 @@ export const faceCommands = [
       {cli: '--session hero face.set noseLength=25 jawWidth=-15 eyeSize=10'},
       {cli: '--session hero face.set cheekbones=30 --anatomy true'},
     ],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m, findControl} = h
-      if (input.anatomy) {
-        const rows = Object.values(m.anatomy).flat() as any[]
-        const entries = Object.entries(input.values).map(
-          ([k, v]) => [findControl(rows, k, 'anatomy row'), v] as [any, number],
-        )
-        const sides = input.side === 'both' ? ['left', 'right'] : [input.side]
-        await h.edit((s: any) => {
-          for (const side of sides) {
-            const map = ((s.head.anatomy ??= {})[side] ??= {})
-            for (const [r, v] of entries) {
-              if (v) map[r.id] = v
-              else delete map[r.id]
-            }
-          }
-        })
-        return {values: ctx.s.head.anatomy}
-      }
-      const entries = Object.entries(input.values).map(
-        ([k, v]) => [findControl(ctx.body.head.controls, k, 'face control'), v] as [any, number],
-      )
-      await h.edit((s: any) => {
-        for (const [c, v] of entries) s.head.values[c.id] = v
-      })
-      return {values: Object.fromEntries(entries.map(([c]) => [c.id, ctx.s.head.values[c.id]]))}
-    },
+    engine: true,
   }),
   command({
     name: 'face.expression',
@@ -149,39 +68,7 @@ export const faceCommands = [
       {cli: '--session hero face.expression smile'},
       {cli: '--session hero face.expression browRaise=0.5 --gaze 0.3,0'},
     ],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m, findControl} = h
-      let preset: any
-      if (input.preset) {
-        preset =
-          m.expressionPresets[input.preset] ??
-          Object.entries(m.expressionPresets).find(([k]) => k.toLowerCase() === input.preset.toLowerCase())?.[1]
-        if (!preset)
-          throw Error(
-            'Unknown expression preset "' + input.preset + '". Valid: ' + Object.keys(m.expressionPresets).join(', '),
-          )
-      }
-      const entries = Object.entries(input.values ?? {}).map(
-        ([k, v]) => [findControl(ctx.body.head.expressions, k, 'expression channel'), v] as [any, number],
-      )
-      for (const [c, v] of entries)
-        if (v < c.min || v > c.max) throw Error(c.label + ' must be within ' + c.min + '–' + c.max + '.')
-      if (!preset && !entries.length && !input.gaze) throw Error('Give a preset, channel values or --gaze.')
-      await h.edit(
-        (s: any) => {
-          if (preset) {
-            s.head.expression = {...preset.values}
-            s.head.rawExpression = {}
-          }
-          if (typeof s.head.expression !== 'object' || !s.head.expression) s.head.expression = {}
-          for (const [c, v] of entries) s.head.expression[c.id] = v
-          if (input.gaze) m.setGaze(s.head, input.gaze[0], input.gaze[1])
-        },
-        {panel: true},
-      )
-      return {expression: ctx.s.head.expression}
-    },
+    engine: true,
   }),
   command({
     name: 'look.params',
@@ -201,101 +88,7 @@ export const faceCommands = [
     }),
     positional: ['section'],
     examples: [{cli: '--session hero look.params'}, {cli: '--session hero look.params makeup'}],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m} = h
-      const look = ctx.s.look,
-        out: any = {}
-      const want = (k: string) => input.section === 'all' || input.section === k
-      if (want('skin')) {
-        out.skin = {
-          tone: look.skin,
-          tones: m.tones,
-          finishes: Object.keys(m.finishes),
-          library: look.skinLibrary ?? 'procedural',
-          libraries: m.skinLibrary,
-          groups: m.skinGroups.map((g: any) => ({
-            name: g.name,
-            controls: g.controls.map((c: any) => ({
-              key: c.id,
-              label: c.label,
-              min: c.min,
-              max: c.max,
-              step: c.step,
-              unit: c.unit,
-              default: c.default,
-              value: look[c.id] ?? c.default,
-            })),
-          })),
-        }
-        // Which finish the values spell out; applyFinish leaves the groups it does not own alone.
-        const current = {...look}
-        for (const c of m.skinControls) current[c.id] ??= c.default
-        out.skin.finish =
-          Object.keys(m.finishes).find(id => {
-            const applied = {...current}
-            m.applyFinish(applied, id)
-            return m.skinControls.every((c: any) => Math.abs(applied[c.id] - current[c.id]) < 1e-6)
-          }) ?? null
-      }
-      if (want('eyes')) {
-        const fields: any[] = Object.values(m.eyeFields)
-        const side = (name: string) => {
-          const eye = m.eyeLook(look, name)
-          return Object.fromEntries(fields.map(f => [f.id, eye[f.id] ?? f.default]))
-        }
-        const left = side('left')
-        const presetOf = (eye: string) => {
-          if (look.eyeSource !== 'creator' || !look.creatorEyes) return null
-          const now = JSON.stringify(m.checkedPair(look.creatorEyes)[eye])
-          const index = m.eyePresets.findIndex((entry: any) => JSON.stringify(m.checkedPair(entry)[eye]) === now)
-          return index < 0 ? null : index + 1
-        }
-        out.eyes = {
-          source: look.eyeSource ?? null,
-          presets: m.eyePresets.length,
-          preset: {left: presetOf('EyeLeft'), right: presetOf('EyeRight')},
-          sides: {left, right: side('right')},
-          fields: fields.map(f => ({
-            key: f.id,
-            label: f.label,
-            type: f.type === 'color' || typeof f.default === 'string' ? 'color' : 'range',
-            min: f.min ?? 0,
-            max: f.max ?? 100,
-            default: f.default,
-            value: left[f.id],
-          })),
-        }
-      }
-      if (want('lips')) {
-        out.lips = {
-          map: !!look.lipMap,
-          controls: m.lipControls.map((c: any) => ({
-            key: c.id,
-            label: c.label,
-            type: c.type,
-            ...(c.type === 'color' ? {} : {min: c.min, max: c.max}),
-            default: c.default,
-            value: look[c.id] ?? c.default,
-          })),
-        }
-      }
-      if (want('makeup')) {
-        const current = m.makeupFor(look)
-        const plain = (v: any) =>
-          Array.isArray(v) && v.length >= 3 && v.every((x: any) => typeof x === 'number') ? m.hexColor(v) : v
-        out.makeup = {
-          types: m.makeupTypes,
-          layers: Object.fromEntries(
-            Object.entries(current).map(([layer, values]: any) => [
-              layer,
-              Object.fromEntries(Object.entries(values).map(([k, v]) => [k, plain(v)])),
-            ]),
-          ),
-        }
-      }
-      return out
-    },
+    engine: true,
   }),
   command({
     name: 'eyes.set',
@@ -312,30 +105,7 @@ export const faceCommands = [
     output: z.object({eyes: z.any()}),
     assignments: 'values',
     examples: [{cli: '--session hero eyes.set eyeColor=#3b6a8a eyePupil=35'}],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m} = h
-      const fields = m.eyeFields
-      for (const [k, v] of Object.entries(input.values)) {
-        const f = fields[k]
-        if (!f) throw Error('Unknown eye field "' + k + '". Valid: ' + Object.keys(fields).join(', '))
-        if (typeof v === 'number' && Number.isFinite(f.min) && (v < f.min || v > f.max))
-          throw Error(k + ' must be within ' + f.min + '–' + f.max + '.')
-      }
-      await h.edit(
-        (s: any) => {
-          // Without Creator eyes the procedural source is the default; a project file drops the
-          // redundant 'studio' on read, so writing it would make a reopened project hash differently.
-          if (s.look.creatorEyes) s.look.eyeSource = 'studio'
-          else delete s.look.eyeSource
-          for (const [k, v] of Object.entries(input.values)) m.paintEye(s.look, input.side, k, v)
-          s.look.shade = 'studio'
-        },
-        {panel: true, scene: true},
-      )
-      const look = m.eyeLook(ctx.s.look, input.side === 'right' ? 'right' : 'left')
-      return {eyes: Object.fromEntries(Object.keys(input.values).map(k => [k, look[k]]))}
-    },
+    engine: true,
   }),
   command({
     name: 'eyes.preset',
@@ -347,22 +117,7 @@ export const faceCommands = [
     output: z.object({index: z.number(), name: z.string().nullable()}),
     positional: ['index'],
     examples: [{cli: '--session hero eyes.preset 3'}],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {modules: m} = h
-      const entry = m.eyePresets[input.index - 1]
-      if (!entry) throw Error('Eye preset index must be 1–' + m.eyePresets.length + '.')
-      const pair = m.checkedPair(entry)
-      if (!m.hasEyeMaps(pair)) await m.prepareEyeMaps(pair)
-      await h.edit(
-        (s: any) => {
-          m.applyMaterialPreset(s.look, {eyes: pair})
-          s.look.shade = 'studio'
-        },
-        {panel: true, scene: true},
-      )
-      return {index: input.index, name: entry.label ?? null}
-    },
+    engine: true,
   }),
   command({
     name: 'skin.set',
@@ -385,46 +140,7 @@ export const faceCommands = [
       {cli: '--session hero skin.set --tone #c68e6e --finish Dewy'},
       {cli: '--session hero skin.set skinFreckles=40 skinOil=35'},
     ],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m, findControl} = h
-      const tone = typeof input.tone === 'number' ? m.tones[input.tone] : input.tone
-      if (input.finish && !m.finishes[input.finish])
-        throw Error('Unknown finish "' + input.finish + '". Valid: ' + Object.keys(m.finishes).join(', '))
-      if (input.library && !m.skinLibrary[input.library])
-        throw Error('Unknown skin library "' + input.library + '". Valid: ' + Object.keys(m.skinLibrary).join(', '))
-      const entries = Object.entries(input.values ?? {}).map(
-        ([k, v]) => [findControl(m.skinControls, k, 'skin control'), v] as [any, number],
-      )
-      for (const [c, v] of entries)
-        if (v < c.min || v > c.max) throw Error(c.label + ' (' + c.id + ') must be within ' + c.min + '–' + c.max + '.')
-      if (ctx.s.look.shade !== 'studio')
-        await h.edit(
-          (s: any) => {
-            s.look.shade = 'studio'
-          },
-          {panel: true},
-        )
-      await h.edit(
-        (s: any) => {
-          if (tone) s.look.skin = tone
-          if (input.finish) m.applyFinish(s.look, input.finish)
-          if (input.library) s.look.skinLibrary = input.library
-          for (const [c, v] of entries) s.look[c.id] = v
-        },
-        // A full redraw: the surface alone does not know what the worn clothes cover, and would
-        // paint the plain top back on.
-        {scene: true},
-      )
-      const look = ctx.s.look
-      return {
-        skin: {
-          tone: look.skin,
-          library: look.skinLibrary ?? 'procedural',
-          ...Object.fromEntries(entries.map(([c]) => [c.id, look[c.id]])),
-        },
-      }
-    },
+    engine: true,
   }),
   command({
     name: 'lips.set',
@@ -447,23 +163,7 @@ export const faceCommands = [
       {cli: '--session hero lips.set lipTint=4 lipGloss=12', input: {values: {lipTint: 4, lipGloss: 12}}},
       {cli: '--session hero lips.set lipColor=#a0675f lipLowerColor=#a86f66 lipCorners=70'},
     ],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m} = h
-      const controls = new Map(m.lipControls.map((c: any) => [c.id, c]))
-      for (const [k, v] of Object.entries(input.values)) {
-        const c: any = controls.get(k)
-        if (!c) throw Error('Unknown lip control "' + k + '". Valid: ' + [...controls.keys()].join(', '))
-        if (c.type === 'color' && typeof v !== 'string') throw Error(k + ' takes a #hex color.')
-        if (c.type !== 'color' && (typeof v !== 'number' || v < c.min || v > c.max))
-          throw Error(k + ' must be within ' + c.min + '–' + c.max + '.')
-      }
-      await h.edit((s: any) => {
-        for (const [k, v] of Object.entries(input.values)) s.look[k] = v
-        s.look.shade = 'studio'
-      })
-      return {lips: Object.fromEntries(Object.keys(input.values).map(k => [k, ctx.s.look[k]]))}
-    },
+    engine: true,
   }),
   command({
     name: 'makeup.set',
@@ -490,31 +190,6 @@ export const faceCommands = [
       {cli: '--session hero makeup.set Lips Type=Natural Color=#8a2b35 Opacity=0.6'},
       {cli: '--session hero makeup.set Eyes Type=CatEye'},
     ],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m} = h
-      const current = m.makeupFor(ctx.s.look)
-      const layer = {...current[input.layer]}
-      for (const [k, v] of Object.entries(input.values)) {
-        if (!(k in layer))
-          throw Error('Unknown ' + input.layer + ' field "' + k + '". Valid: ' + Object.keys(layer).join(', '))
-        layer[k] = typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? m.linearColor(v) : v
-      }
-      if (input.layer === 'Foundation' && 'PresetIndex' in input.values) {
-        layer.Color = m.shiftFoundation(m.skinLinear(ctx.s.look), layer.PresetIndex)
-        layer.bApplyFoundation ??= true
-      }
-      const next = m.checkedMakeup({...current, [input.layer]: layer})
-      if (!m.masksReady(next)) await m.prepareMakeup(next)
-      await h.edit(
-        (s: any) => {
-          s.look.creatorMakeup = next
-          s.look.makeupBase = s.look.skin
-          s.look.shade = 'studio'
-        },
-        {panel: true, scene: true},
-      )
-      return {makeup: ctx.s.look.creatorMakeup[input.layer]}
-    },
+    engine: true,
   }),
 ]

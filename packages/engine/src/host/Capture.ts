@@ -76,7 +76,6 @@ export interface CapturedStill {
   readonly format: CaptureFormat
   readonly width: number
   readonly height: number
-  readonly base64: string
   readonly bytes: Uint8Array<ArrayBuffer>
   readonly camera: Viewpoint
   readonly settling: boolean
@@ -84,8 +83,8 @@ export interface CapturedStill {
 
 export interface SheetTile {
   readonly label: string
-  readonly base64?: string | undefined
-  readonly bytes?: Uint8Array | undefined
+  /** An encoded picture (PNG, JPEG or WebP). */
+  readonly bytes: Uint8Array
 }
 
 export interface SheetOptions {
@@ -100,7 +99,6 @@ export interface CapturedSheet {
   readonly format: 'png'
   readonly width: number
   readonly height: number
-  readonly base64: string
   readonly bytes: Uint8Array<ArrayBuffer>
 }
 
@@ -121,12 +119,12 @@ export interface CaptureCanvas2D {
   width: number
   height: number
   getContext: (type: '2d') => CaptureContext2D | null
-  toDataURL: (mime: string, quality?: number) => string
 }
 
 export interface CaptureBackend {
   readonly createCanvas: () => CaptureCanvas2D
-  readonly decodeImage: (dataUrl: string) => Promise<CanvasImageSource>
+  readonly decodeImage: (bytes: Uint8Array) => Promise<CanvasImageSource>
+  readonly encode: (canvas: CaptureCanvas2D, mime: string, quality?: number) => Promise<Uint8Array<ArrayBuffer>>
   readonly moodBackground: (moodId: string) => string | undefined
 }
 
@@ -140,21 +138,6 @@ export class Capture extends Context.Service<
     ) => Effect.Effect<CapturedSheet, CaptureError>
   }
 >()('exh/engine/Capture') {}
-
-export function encodeBase64(bytes: Uint8Array): string {
-  let out = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    out += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  }
-  return btoa(out)
-}
-
-export function decodeBase64(text: string): Uint8Array<ArrayBuffer> {
-  const raw = atob(text)
-  const bytes = new Uint8Array(new ArrayBuffer(raw.length))
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
-  return bytes
-}
 
 function solidBackdrop(look: {readonly backdrop?: unknown}): string | null {
   return typeof look.backdrop === 'string' && /^#[\da-f]{6}$/i.test(look.backdrop) ? look.backdrop : null
@@ -203,11 +186,22 @@ async function loadDefaultBackend(): Promise<CaptureBackend> {
   const rigLightMod = await import('../studio/rig-light.ts')
   return {
     createCanvas: () => document.createElement('canvas') as unknown as CaptureCanvas2D,
-    decodeImage: async dataUrl => {
-      const image = new Image()
-      image.src = dataUrl
-      await image.decode()
-      return image
+    decodeImage: async bytes => {
+      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)]))
+      try {
+        const image = new Image()
+        image.src = url
+        await image.decode()
+        return image
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+    },
+    encode: async (canvas, mime, quality) => {
+      const element = canvas as unknown as HTMLCanvasElement
+      const blob = await new Promise<Blob | null>(done => element.toBlob(done, mime, quality))
+      if (!blob) throw Error('The browser could not encode the picture.')
+      return new Uint8Array(await blob.arrayBuffer())
     },
     moodBackground: moodId => rigLightMod.moods[moodId as LightMoodId]?.bg,
   }
@@ -367,33 +361,26 @@ const make = (providedBackend?: CaptureBackend) =>
         })
       }
 
-      const encoded = yield* Effect.try({
-        try: () => {
-          const url = finalCanvas.toDataURL(mimeForFormat(format), quality)
-          const comma = url.indexOf(',')
-          if (comma < 0) throw Error('Malformed data URL')
-          const base64 = url.slice(comma + 1)
-          const bytes = decodeBase64(base64)
-          return {base64, bytes}
-        },
-        catch: cause => new CaptureError({reason: 'encodeFailed', cause}),
-      })
-
       const savedCamera = stage.camera.save() ?? {
         position: [0, 0, 0],
         target: [0, 0, 0],
         crop,
         side: stage.sideSync(),
       }
+      const stillSettling = groom.isSettlingSync()
+
+      const bytes = yield* Effect.tryPromise({
+        try: () => resolved.encode(finalCanvas, mimeForFormat(format), quality),
+        catch: cause => new CaptureError({reason: 'encodeFailed', cause}),
+      })
 
       return {
         format,
         width: finalCanvas.width,
         height: finalCanvas.height,
-        base64: encoded.base64,
-        bytes: encoded.bytes,
+        bytes,
         camera: savedCamera,
-        settling: groom.isSettlingSync(),
+        settling: stillSettling,
       } satisfies CapturedStill
     })
 
@@ -425,12 +412,8 @@ const make = (providedBackend?: CaptureBackend) =>
       g.fillRect(0, 0, out.width, out.height)
 
       for (const [index, tile] of tiles.entries()) {
-        const tileBase64 = tile.base64 ?? (tile.bytes ? encodeBase64(tile.bytes) : undefined)
-        if (!tileBase64) {
-          return yield* Effect.fail(new CaptureError({reason: 'invalidInput', cause: undefined}))
-        }
         const image = yield* Effect.tryPromise({
-          try: () => resolved.decodeImage('data:image/png;base64,' + tileBase64),
+          try: () => resolved.decodeImage(tile.bytes),
           catch: cause => new CaptureError({reason: 'decodeFailed', cause}),
         })
         const x = (index % columns) * tileWidth
@@ -444,14 +427,8 @@ const make = (providedBackend?: CaptureBackend) =>
         }
       }
 
-      const encoded = yield* Effect.try({
-        try: () => {
-          const url = out.toDataURL('image/png')
-          const comma = url.indexOf(',')
-          if (comma < 0) throw Error('Malformed data URL')
-          const base64 = url.slice(comma + 1)
-          return {base64, bytes: decodeBase64(base64)}
-        },
+      const bytes = yield* Effect.tryPromise({
+        try: () => resolved.encode(out, 'image/png'),
         catch: cause => new CaptureError({reason: 'encodeFailed', cause}),
       })
 
@@ -459,8 +436,7 @@ const make = (providedBackend?: CaptureBackend) =>
         format: 'png',
         width: out.width,
         height: out.height,
-        base64: encoded.base64,
-        bytes: encoded.bytes,
+        bytes,
       } satisfies CapturedSheet
     })
 

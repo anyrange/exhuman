@@ -27,8 +27,9 @@ web UI ───── WebSocket /v1/rpc ─────────┘         
   over the `/v1/rpc` WebSocket with a cookie.
 - **The engine page** ([`packages/engine/src/host/`](../packages/engine/src/host)) has no user
   interface. Effect services own the document, the solver, the stage, hair, wardrobe, motion,
-  rendering and exports. Commands call them through `window.exhuman` and wait on their ready
-  signals, never on sleeps. The page pins the clock and random seeds, so renders repeat exactly.
+  rendering and exports. The daemon calls the page over Effect RPC on a loopback
+  WebSocket with a one-time token; pictures and files travel as bytes. The commands that change the
+  character are in [`src/commands/`](../packages/engine/src/commands). The page pins the clock and random seeds, so renders repeat exactly.
 - **History** keeps each distinct state once per session. Undo, redo and snapshot restore give the
   full state back to the engine and verify it. Under `$EXH_HOME/sessions/<name>/`, `session.json`
   holds the current state reference, the undo and redo stacks, and named snapshots. Its references

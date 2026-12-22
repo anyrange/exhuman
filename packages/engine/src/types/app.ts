@@ -294,7 +294,7 @@ export type ExportHost = RigUi &
   Pick<StageSlice, 'stage' | 'draw' | 'isolatedHands'> &
   Pick<MotionSlice, 'motion' | 'eyes'> & {
     /** Target bounds by control id (`ctx.bounds`). */
-    bounds: Record<string, {min: number; max: number} | undefined>
+    bounds: Readonly<Record<number, {min: number; max: number} | undefined>>
     /** The dental pose the last draw showed (UI). */
     drawnDentalPose?: unknown
     /** Suspend the teeth inspection pose while exporting. */

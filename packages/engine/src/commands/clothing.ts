@@ -1,0 +1,196 @@
+import {addAccessory, addGarmentPreset, garmentPresets, makeLook} from '../clothing/atelier.ts'
+import {wearOutfit} from '../clothing/outfits.ts'
+import {editRegion, fabrics, removeGarment, setFabric} from '../clothing/wardrobe.ts'
+import {nightLooks} from '../content/night.ts'
+import type {GarmentItem, Wardrobe} from '../types/state.ts'
+import {loose, pick} from './controls.ts'
+import type {CommandHandlers} from './handler.ts'
+
+/** A garment preset as the commands list it. The starter garments have no accessory record. */
+export interface GarmentPreset {
+  id: string
+  type: string
+  name: string
+  slot?: string
+  accessory?: unknown
+}
+export const presets: readonly GarmentPreset[] = garmentPresets
+
+const nameOf = (item: GarmentItem): string => item.name ?? item.type
+
+const matches = (item: GarmentItem, ref: string): boolean =>
+  loose(item.preset ?? '') === loose(ref) || loose(item.name ?? '') === loose(ref) || loose(item.type) === loose(ref)
+
+/** The worn garment that `ref` names: an id first, then a preset, name or type. */
+function worn(wardrobe: Wardrobe | undefined, ref: string): GarmentItem {
+  const items = wardrobe?.items ?? []
+  const item = items.find(i => i.id === ref) ?? items.find(i => matches(i, ref))
+  if (!item) throw Error('No garment "' + ref + '" in the outfit.')
+  return item
+}
+
+function regionOf(item: GarmentItem, region: string) {
+  const found = item.regions[region]
+  if (!found)
+    throw Error('Region "' + region + '" not on ' + nameOf(item) + '. Regions: ' + Object.keys(item.regions).join(', '))
+  return found
+}
+
+export const clothingHandlers = {
+  'clothing.list': (h, input) => {
+    const {ctx} = h
+    const items = (ctx.s.wardrobe?.items ?? []).map(item => ({
+      id: item.id,
+      name: nameOf(item),
+      type: item.type,
+      preset: item.preset ?? null,
+      visible: item.visible !== false,
+      color: item.regions?.whole?.material?.color ?? null,
+      fabric: item.regions?.whole?.fabric ?? null,
+      regions: Object.keys(item.regions ?? {}),
+      fit: ctx.clothing.restStatus(item.id) ?? null,
+      ...(input.regions
+        ? {
+            detail: Object.fromEntries(
+              Object.entries(item.regions ?? {}).map(([k, {fabric, fit, material}]) => [k, {fabric, fit, material}]),
+            ),
+          }
+        : {}),
+    }))
+    return {shown: ctx.s.look.clothing !== false, items}
+  },
+
+  'clothing.add': async (h, input) => {
+    const {ctx} = h
+    const preset =
+      presets.find(p => p.id === input.garment) ??
+      presets.find(p => loose(p.id) === loose(input.garment) || loose(p.name) === loose(input.garment))
+    if (!preset) throw Error('Unknown garment "' + input.garment + '". Valid: ' + presets.map(p => p.id).join(', '))
+    const visibleBefore = new Set((ctx.s.wardrobe?.items ?? []).filter(i => i.visible !== false).map(i => i.id))
+    let added = ''
+    await h.edit(
+      s => {
+        const item = preset.accessory ? addAccessory(s, preset) : addGarmentPreset(s, preset.id)
+        if (input.color) editRegion(item, 'whole', 'material', 'color', input.color)
+        added = item.id
+      },
+      {panel: true},
+    )
+    const item = worn(ctx.s.wardrobe, added)
+    const hidden = (ctx.s.wardrobe?.items ?? []).filter(i => visibleBefore.has(i.id) && i.visible === false).map(nameOf)
+    return {
+      id: item.id,
+      name: nameOf(item),
+      type: item.type,
+      color: item.regions?.whole?.material?.color ?? null,
+      hidden,
+    }
+  },
+
+  'clothing.look': async (h, input) => {
+    const {ctx} = h
+    const look = nightLooks.find(l => l.name.toLowerCase() === input.look.toLowerCase() || String(l.ref) === input.look)
+    if (!look)
+      throw Error('Unknown look "' + input.look + '". Valid: ' + nightLooks.map(l => l.name.toLowerCase()).join(', '))
+    const data = makeLook(look, ctx.runtime.root)
+    await h.edit(
+      s => {
+        wearOutfit(s, data)
+        ctx.clothing.clearTests()
+      },
+      {panel: true},
+    )
+    return {look: look.name, items: (ctx.s.wardrobe?.items ?? []).map(nameOf)}
+  },
+
+  'clothing.remove': async (h, input) => {
+    const {ctx} = h
+    const items = ctx.s.wardrobe?.items ?? []
+    const targets =
+      input.garment === 'all' ? items : items.filter(i => i.id === input.garment || matches(i, input.garment))
+    if (!targets.length)
+      throw Error(
+        'No garment "' +
+          input.garment +
+          '" in the outfit. Worn: ' +
+          items.map(i => i.id + ' (' + nameOf(i) + ')').join(', '),
+      )
+    const ids = targets.map(i => i.id),
+      names = targets.map(nameOf)
+    await h.edit(
+      s => {
+        for (const id of ids) if (s.wardrobe) removeGarment(s.wardrobe, id)
+      },
+      {panel: true},
+    )
+    return {removed: names, remaining: ctx.s.wardrobe?.items.length ?? 0}
+  },
+
+  'clothing.dye': async (h, input) => {
+    const {ctx} = h
+    regionOf(worn(ctx.s.wardrobe, input.garment), input.region)
+    await h.edit(
+      s => {
+        editRegion(worn(s.wardrobe, input.garment), input.region, 'material', 'color', input.color)
+      },
+      {panel: true},
+    )
+    const after = worn(ctx.s.wardrobe, input.garment)
+    const color = regionOf(after, input.region).material.color
+    if (color?.toLowerCase() !== input.color.toLowerCase()) throw Error('The editor rejected this dye.')
+    return {id: after.id, region: input.region, color}
+  },
+
+  'clothing.fit': async (h, input) => {
+    const {ctx} = h
+    const item = worn(ctx.s.wardrobe, input.garment)
+    const group = regionOf(item, input.region)[input.group] ?? {}
+    for (const k of Object.keys(input.values))
+      if (!(k in group))
+        throw Error(
+          input.group +
+            '.' +
+            k +
+            ' does not exist on ' +
+            input.region +
+            '. Available: ' +
+            Object.keys(group).join(', '),
+        )
+    if (input.fabric && !Object.hasOwn(fabrics, input.fabric))
+      throw Error('Unknown fabric. Valid: ' + Object.keys(fabrics).join(', '))
+    await h.edit(
+      s => {
+        const target = worn(s.wardrobe, input.garment)
+        if (input.fabric) setFabric(target, input.region, input.fabric)
+        for (const [k, v] of Object.entries(input.values)) editRegion(target, input.region, input.group, k, v)
+      },
+      {panel: true},
+    )
+    const after = regionOf(worn(ctx.s.wardrobe, input.garment), input.region)
+    return {
+      id: item.id,
+      region: input.region,
+      fabric: after.fabric,
+      values: pick({...after[input.group]}, Object.keys(input.values)),
+    }
+  },
+
+  'clothing.visible': async (h, input) => {
+    const {ctx} = h
+    if (input.garment !== 'all') worn(ctx.s.wardrobe, input.garment)
+    await h.edit(
+      s => {
+        if (input.garment === 'all') s.look.clothing = input.visible
+        else worn(s.wardrobe, input.garment).visible = input.visible
+        if (!input.visible) return
+        s.look.clothing = true
+        s.look.shade = 'studio'
+      },
+      {panel: true},
+    )
+    return {
+      shown: ctx.s.look.clothing !== false,
+      items: (ctx.s.wardrobe?.items ?? []).map(i => ({id: i.id, name: nameOf(i), visible: i.visible !== false})),
+    }
+  },
+} satisfies CommandHandlers

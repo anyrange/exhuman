@@ -148,14 +148,16 @@ behaviour changes go in separate commits. The body says why.
 ## Commands and the engine page
 
 - **One spec per command.** Add or change commands in [`apps/server/src/commands/`](apps/server/src/commands):
-  a zod input/output schema, a summary, examples and either `page` (runs in the engine page with
-  `window.exhuman`) or `run` (runs in the daemon). CLI flags, help, `exh describe`, MCP tools and HTTP
+  a zod input/output schema, a summary, examples and `engine: true` (runs in the engine page)
+  or `run` (runs in the daemon). CLI flags, help, `exh describe`, MCP tools and HTTP
   validation follow automatically. Set `mcp: true` only for commands common enough to be direct MCP
-  tools; the rest stay reachable through `invoke`. Page functions are serialized with
-  `Function.prototype.toString`, so they must not reference anything outside their body.
-- **Use the page API.** Call `h.edit` and the modules on `window.exhuman.modules`, and wait on real
-  ready signals, never on sleeps: `h.idle()` when
-  the next edit may run, `h.settled()` when the picture must be final (renders, exports). Background
+  tools; the rest stay reachable through `invoke`. The contract of the command goes in
+  [`packages/contracts/src/commands/`](packages/contracts/src/commands).
+- **Engine commands** are the handlers in
+  [`packages/engine/src/commands/`](packages/engine/src/commands), under the same names. The daemon
+  calls them over the engine RPC (`Command.Run`) with input it has validated. They change the
+  character with `h.edit` and answer plain JSON. Wait on real ready signals, never on sleeps:
+  `h.idle()` when the next edit may run (the runner has already waited once), `h.settled()` when the picture must be final (renders, exports). Background
   work that only changes the picture gets a flag that `settled()` waits for, so edits stay fast.
   Report features that cannot run headlessly as `unavailable` errors.
 - **Deterministic renders.** The engine page pins the surface clock and the eye-motion

@@ -95,11 +95,6 @@ function makeFakeCanvasFactory(log, opts = {}) {
             },
           }
         },
-        toDataURL(mime, quality) {
-          log.push(['toDataURL', mime, quality, this.width, this.height])
-          if (opts.failEncode) throw Error('encode failed')
-          return `data:${mime};base64,${Capture.encodeBase64(new Uint8Array([1, 2, 3, 4]))}`
-        },
       }
       canvases.push(canvas)
       return canvas
@@ -227,10 +222,15 @@ function makeHarness({failStudioRender = false, settling = false, canvasOpts = {
   const canvasFactory = makeFakeCanvasFactory(log, canvasOpts)
   const captureBackend = {
     createCanvas: () => canvasFactory.createCanvas(),
-    decodeImage: async url => {
-      log.push(['decodeImage', url.slice(0, 32)])
+    decodeImage: async bytes => {
+      log.push(['decodeImage', bytes.length])
       if (canvasOpts.failDecode) throw Error('corrupt png')
-      return {src: url}
+      return {bytes}
+    },
+    encode: async (canvas, mime, quality) => {
+      log.push(['encode', mime, quality, canvas.width, canvas.height])
+      if (canvasOpts.failEncode) throw Error('encode failed')
+      return new Uint8Array([1, 2, 3, 4])
     },
     moodBackground: id => (id === 'nocturne' ? 'radial-gradient(at 50% 35%, #2a2826 0%, #111010 100%)' : undefined),
   }
@@ -587,9 +587,9 @@ test('Capture.sheet composes labelled contact sheets and validates inputs', asyn
 
       const sheet = yield* capture.sheet(
         [
-          {label: 'front', base64: Capture.encodeBase64(new Uint8Array([9, 8]))},
+          {label: 'front', bytes: new Uint8Array([9, 8])},
           {label: 'face', bytes: new Uint8Array([7, 6])},
-          {label: 'back', base64: Capture.encodeBase64(new Uint8Array([5, 4]))},
+          {label: 'back', bytes: new Uint8Array([5, 4])},
         ],
         {columns: 2, tileWidth: 200, tileHeight: 300},
       )

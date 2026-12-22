@@ -4,8 +4,10 @@ import {lstat, mkdir, readFile, rename, rm, writeFile, readdir} from 'node:fs/pr
 import {join} from 'node:path'
 import {EventEmitter} from 'node:events'
 import type {
+  EncodedImage,
   EngineExportFormat,
   EngineHello,
+  ExportedFile,
   Preset,
   RenderRequest,
   RenderedImage,
@@ -13,7 +15,7 @@ import type {
   TextureResolution,
 } from '@exhuman/contracts'
 import type * as Effect from 'effect/Effect'
-import {ExhError, classifyPageError, pageErrorMessage} from '../errors.ts'
+import {ExhError} from '../errors.ts'
 import {Journal, type JournalEntry, type RecordMeta, type State, diffValues, sameState, stateHash} from '../journal.ts'
 import {paths} from '../paths.ts'
 import type {EngineRpcClient, EngineRpcConnectionHandle, PendingEngineConnectionHandle} from '../rpc/EngineTransport.ts'
@@ -29,14 +31,6 @@ export interface SessionMeta {
   source?: string | undefined
   savedPath?: string | undefined
 }
-
-const READY_CHECK = `(() => {
-  const loading = document.querySelector('#loading h2')
-  if (loading && /could not open/i.test(loading.textContent)) return 'error:' + (document.querySelector('#loading span')?.textContent || loading.textContent)
-  if (document.querySelector('.pack-message')) return 'error:' + document.querySelector('.pack-message').textContent.trim().slice(0, 300)
-  if (window.exh && !window.exh.loading && document.documentElement.dataset.ready === 'true') return 'ready'
-  return ''
-})()`
 
 // A parked read must finish with the same generation it opened. An edit, an idle park
 // and a forget can overlap outside the editor queue. Other sessions have independent queues.
@@ -91,22 +85,12 @@ export function validSessionName(name: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name)
 }
 
-/** Opt-in typed daemon <-> page Effect RPC transport behind EXH_ENGINE_RPC=1. */
-export function engineRpcEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.EXH_ENGINE_RPC === '1' || env.EXH_ENGINE_RPC === 'true'
-}
-
 function jsonSafeState(state: State): Record<string, unknown> {
   return JSON.parse(JSON.stringify(state)) as Record<string, unknown>
 }
 
-/** Function source that can be evaluated as an expression in the page. */
-export function functionSource(fn: Function): string {
-  const src = fn.toString().trim()
-  if (/^(async\s+)?(function\b|\(|[A-Za-z_$][\w$]*\s*=>)/.test(src)) return src
-  // Method shorthand: `name(args) {` or `async name(args) {`
-  return src.replace(/^(async\s+)?/, m => `${m}function `)
-}
+/** How long a page may take to start its engine (a first start also bundles the engine). */
+const ENGINE_START_MS = 180_000
 
 /** How long close() waits for queued work before it closes the page anyway. */
 const CLOSE_WAIT_MS = 10_000
@@ -198,15 +182,10 @@ export class Session {
   async openPage(preset: string): Promise<void> {
     const t0 = Date.now()
     this.status = 'starting'
-    const useRpc = engineRpcEnabled()
     const info = await this.engine.start()
-    const transport = useRpc ? await this.engine.ensureTransport() : null
+    const transport = await this.engine.ensureTransport()
     const tPage = Date.now()
-    let pendingRpc: PendingEngineConnectionHandle | null = null
-    let rpcConn: EngineRpcConnectionHandle | null = null
     for (let attempt = 0; ; attempt++) {
-      pendingRpc = null
-      rpcConn = null
       await this.closePage()
       this.context = await this.engine.newContext()
       const page = await this.context.newPage()
@@ -216,9 +195,10 @@ export class Session {
       // after a dependency change; notice it at once instead of waiting for the timeout.
       const STALE = /dynamically imported module|Outdated Optimize Dep/i
       let onStale = () => {}
-      const staleSeen = new Promise<string>(resolve => {
-        onStale = () => resolve('error:stale optimized dependencies')
+      const staleSeen = new Promise<never>((_, reject) => {
+        onStale = () => reject(new Error('stale optimized dependencies'))
       })
+      staleSeen.catch(() => {})
       page.on('pageerror', (e: Error) => {
         errors.push(e.message)
         this.log(`[${this.name}] pageerror ${e.message}`)
@@ -241,71 +221,57 @@ export class Session {
         if (this.status === 'ready' && this.page === page) this.markCrashed('The editor page closed unexpectedly.')
       })
       page.setDefaultTimeout(180000)
+      let pending: PendingEngineConnectionHandle | null = null
+      let connection: EngineRpcConnectionHandle | null = null
+      let failure: unknown
       try {
-        if (transport) {
-          const reg = await transport.register(this.name, {
-            onDisconnect: reason => {
-              if (this.status === 'ready' && this.rpc === rpcConn) {
-                this.markCrashed(`The engine RPC channel closed unexpectedly: ${reason}`)
-              }
-            },
-          })
-          pendingRpc = reg
-          await page.addInitScript((cfg: unknown) => {
-            ;(globalThis as {__EXH_ENGINE_RPC__?: unknown}).__EXH_ENGINE_RPC__ = cfg
-          }, reg.bootstrap)
-        }
+        pending = await transport.register(this.name, {
+          onDisconnect: reason => {
+            if (this.status === 'ready' && this.rpc === connection) {
+              this.markCrashed(`The engine RPC channel closed unexpectedly: ${reason}`)
+            }
+          },
+        })
+        await page.addInitScript((cfg: unknown) => {
+          ;(globalThis as {__EXH_ENGINE_RPC__?: unknown}).__EXH_ENGINE_RPC__ = cfg
+        }, pending.bootstrap)
         await page.goto(`${info.url}index.html?qa=1&preset=${encodeURIComponent(preset)}`)
       } catch (error) {
-        await pendingRpc?.cancel().catch(() => {})
+        await pending?.cancel().catch(() => {})
         await this.closePage()
         throw error
       }
-      let result = ''
       try {
-        result = await Promise.race([
-          page
-            .waitForFunction(READY_CHECK, null, {timeout: 180000, polling: 50})
-            .then((handle: any) => handle.jsonValue()),
-          staleSeen,
-        ])
+        // The page connects once its engine has started, or failed to: then the handshake says why.
+        connection = await Promise.race([pending.awaitConnected(ENGINE_START_MS), staleSeen])
+        this.rpc = connection
+        this.engineHello = connection.hello
+        break
       } catch (error) {
-        result = 'error:' + (errors.at(-1) || (error as Error).message)
+        failure = error
       }
+      await pending.cancel().catch(() => {})
+      const reason = failure instanceof Error ? failure.message : String(failure)
       // A first start can race Vite's dependency optimizer ("Outdated Optimize Dep"); reload once it settles.
-      const stale = errors.some(e => STALE.test(e))
-      if (result === 'ready') break
-      await pendingRpc?.cancel().catch(() => {})
-      pendingRpc = null
-      if (stale && attempt < 2) {
+      if (attempt < 2 && (STALE.test(reason) || errors.some(e => STALE.test(e)))) {
         this.log(`[${this.name}] reloading after stale optimized deps`)
         continue
       }
       await this.closePage()
-      const message = result.replace(/^error:/, '')
-      if (/character files|Install|prepar/i.test(message)) {
+      if (failure instanceof ExhError && failure.code === 'setup_required') {
         throw new ExhError(
           'setup_required',
-          `The editor could not load the character: ${message}`,
-          'Run `exh setup --accept-terms`, then `exh setup --check`.',
+          `The editor could not load the character: ${reason}`,
+          failure.hint,
           undefined,
-          {kind: 'setup', reason: message},
+          {kind: 'setup', reason},
         )
       }
-      throw new ExhError('engine_error', `The editor failed to start: ${message}`)
+      // A page that never connected usually logged the reason.
+      const timedOut = !(failure instanceof ExhError && failure.hint)
+      throw new ExhError('engine_error', `The editor failed to start: ${(timedOut && errors.at(-1)) || reason}`)
     }
     const tHook = Date.now()
-    if (pendingRpc) {
-      try {
-        rpcConn = await pendingRpc.awaitConnected(30_000)
-        this.rpc = rpcConn
-        this.engineHello = rpcConn.hello
-      } catch (error) {
-        await pendingRpc.cancel().catch(() => {})
-        await this.closePage()
-        throw error
-      }
-    }
     this.status = 'ready'
     this.crashReason = ''
     this.lastState = await this.readState()
@@ -382,24 +348,6 @@ export class Session {
 
   // --- page calls -----------------------------------------------------------------
 
-  async evaluate<T>(fn: Function | string, input?: unknown): Promise<T> {
-    this.ensureLive()
-    const source = typeof fn === 'string' ? fn : functionSource(fn)
-    try {
-      return await this.page.evaluate(
-        async ([src, arg]: [string, unknown]) => {
-          // eslint-disable-next-line no-eval
-          const f = (0, eval)('(' + src + ')')
-          return await f((window as any).exhuman, arg)
-        },
-        [source, input],
-      )
-    } catch (error) {
-      if (this.status === 'crashed') this.ensureLive()
-      throw classifyPageError(pageErrorMessage(error))
-    }
-  }
-
   /** Invoke a typed EngineRpcs operation on this session's active RPC channel. */
   async callEngineRpc<A, E>(fn: (client: EngineRpcClient) => Effect.Effect<A, E>): Promise<A> {
     this.ensureLive()
@@ -415,28 +363,24 @@ export class Session {
     }
   }
 
+  /** Run an engine command (packages/engine/src/commands) in the page, with input the spec has parsed. */
+  async runCommand(command: string, input: unknown): Promise<unknown> {
+    const {output} = await this.callEngineRpc(client => client['Command.Run']({command, input}))
+    return output
+  }
+
   async waitIdle(): Promise<void> {
-    if (this.rpc) {
-      await this.callEngineRpc(client => client['Engine.Idle']())
-      return
-    }
-    await this.evaluate((h: any) => h.idle())
+    await this.callEngineRpc(client => client['Engine.Idle']())
   }
 
   async readState(): Promise<State> {
-    const state = this.rpc
-      ? ((await this.callEngineRpc(client => client['Document.Get']())).state as State)
-      : await this.evaluate<State>((h: any) => h.snapshot())
-    this.lastState = state
-    return state
+    const {state} = await this.callEngineRpc(client => client['Document.Get']())
+    this.lastState = state as State
+    return this.lastState
   }
 
   async restoreState(state: State): Promise<void> {
-    if (this.rpc) {
-      await this.callEngineRpc(client => client['Document.Restore']({state: jsonSafeState(state)}))
-    } else {
-      await this.evaluate((h: any, s: any) => h.restore(s), state)
-    }
+    await this.callEngineRpc(client => client['Document.Restore']({state: jsonSafeState(state)}))
     const now = await this.readState()
     if (!sameState(now, state)) {
       const diff = diffValues(state, now, 5, '', 8)
@@ -446,99 +390,29 @@ export class Session {
   }
 
   async resetPreset(preset: Preset): Promise<void> {
-    if (this.rpc) {
-      await this.callEngineRpc(client => client['Document.Reset']({preset}))
-      return
-    }
-    await this.evaluate(async (h: any, key: string) => {
-      const engine = await h.modules.engineFor('epic')
-      const state = h.modules.stateFor(key, 'epic', engine.library)
-      await h.replace(state, {fit: true, keep: false})
-    }, preset)
+    await this.callEngineRpc(client => client['Document.Reset']({preset}))
   }
 
-  async saveProject(): Promise<{name: string; bytes: Uint8Array}> {
-    if (this.rpc) {
-      return await this.callEngineRpc(client => client['Project.Save']())
-    }
-    const project = (await this.evaluate((h: any) => h.saveProject())) as {name: string; base64: string}
-    const name = (project.name || 'character').replace(/[^\w.-]+/g, '-').toLowerCase() + '.exhuman'
-    return {name, bytes: Buffer.from(project.base64, 'base64')}
+  saveProject(): Promise<{name: string; bytes: Uint8Array}> {
+    return this.callEngineRpc(client => client['Project.Save']())
   }
 
   async openProject(bytes: Uint8Array): Promise<void> {
-    if (this.rpc) {
-      await this.callEngineRpc(client => client['Project.Open']({bytes}))
-      return
-    }
-    await this.evaluate((h: any, b64: string) => h.openProject(b64), Buffer.from(bytes).toString('base64'))
+    await this.callEngineRpc(client => client['Project.Open']({bytes}))
   }
 
-  async renderStill(request: RenderRequest): Promise<RenderedImage> {
-    if (this.rpc) {
-      return await this.callEngineRpc(client => client['Render.Still'](request))
-    }
-    const result = (await this.evaluate(
-      async (h: any, o: any) => ({
-        ...(await h.render(o)),
-        settling: !!h.ctx.stage?.figure?.studio?.settling,
-      }),
-      request,
-    )) as {width: number; height: number; base64: string; camera: RenderedImage['camera']; settling: boolean}
-    return {
-      image: {
-        format: request.format,
-        width: result.width,
-        height: result.height,
-        bytes: Buffer.from(result.base64, 'base64'),
-      },
-      camera: result.camera,
-      settling: result.settling,
-    }
+  renderStill(request: RenderRequest): Promise<RenderedImage> {
+    return this.callEngineRpc(client => client['Render.Still'](request))
   }
 
-  async renderSheet(request: SheetRequest): Promise<{width: number; height: number; bytes: Uint8Array}> {
-    if (this.rpc) {
-      const image = await this.callEngineRpc(client => client['Render.Sheet'](request))
-      return {width: image.width, height: image.height, bytes: image.bytes}
-    }
-    const tiles = request.tiles.map(tile => ({
-      label: tile.label,
-      base64: Buffer.from(tile.image.bytes).toString('base64'),
-    }))
-    const sheet = (await this.evaluate((h: any, o: any) => h.sheet(o.tiles, o), {
-      tiles,
-      columns: request.columns,
-      tileWidth: request.tileWidth,
-      tileHeight: request.tileHeight,
-    })) as {width: number; height: number; base64: string}
-    return {width: sheet.width, height: sheet.height, bytes: Buffer.from(sheet.base64, 'base64')}
+  renderSheet(request: SheetRequest): Promise<EncodedImage> {
+    return this.callEngineRpc(client => client['Render.Sheet'](request))
   }
 
-  async exportFile(
-    format: EngineExportFormat,
-    resolution?: typeof TextureResolution.Type,
-  ): Promise<{name: string; bytes: Uint8Array; notices: string[]}> {
-    if (this.rpc) {
-      const file = await this.callEngineRpc(client =>
-        client['Export.File']({format, ...(resolution !== undefined ? {resolution} : {})}),
-      )
-      return {name: file.name, bytes: file.bytes, notices: [...file.notices]}
-    }
-    if (format === 'animation') {
-      const rigged = await this.evaluate((h: any) => !!h.ctx.s.rig)
-      if (!rigged)
-        throw new ExhError(
-          'unavailable',
-          "Animation export needs a character rig, which is built in the editor's Pose → Rig step.",
-          'Use export glb for a rigged model in the current pose.',
-        )
-    }
-    const file = (await this.evaluate(
-      (h: any, o: any) => h.exportFile(o.format === 'glb' ? 'glb' : o.format, {resolution: o.resolution}),
-      {format, resolution},
-    )) as {name: string; base64: string; notices?: string[]}
-    return {name: file.name, bytes: Buffer.from(file.base64, 'base64'), notices: file.notices ?? []}
+  exportFile(format: EngineExportFormat, resolution?: typeof TextureResolution.Type): Promise<ExportedFile> {
+    return this.callEngineRpc(client =>
+      client['Export.File']({format, ...(resolution !== undefined ? {resolution} : {})}),
+    )
   }
 
   async setViewport(width: number, height: number) {

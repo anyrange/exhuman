@@ -69,26 +69,7 @@ export const stateCommands = [
       {cli: '--session hero state.set look.exposure 0.5'},
       {cli: '--session hero state.set look.backdrop \'"#202020"\''},
     ],
-    page: async (h: any, input: any) => {
-      const parts = input.path.split('.')
-      if (['__proto__', 'constructor', 'prototype'].some(p => parts.includes(p))) throw Error('Invalid path.')
-      await h.edit(
-        (s: any) => {
-          let node = s
-          for (const key of parts.slice(0, -1)) {
-            if (node[key] == null || typeof node[key] !== 'object') node[key] = {}
-            node = node[key]
-          }
-          const last = parts.at(-1)
-          if (input.remove) delete node[last]
-          else node[last] = input.value
-        },
-        {measure: input.measure, panel: true},
-      )
-      let value = h.ctx.s
-      for (const key of parts) value = value?.[key]
-      return {path: input.path, value: value ?? null}
-    },
+    engine: true,
   }),
   command({
     name: 'catalog.list',
@@ -127,83 +108,6 @@ export const stateCommands = [
     output: z.record(z.string(), z.any()),
     positional: ['kind'],
     examples: [{cli: '--session hero catalog.list'}, {cli: '--session hero catalog.list garments'}],
-    page: async (h: any, input: any) => {
-      await h.idle()
-      const {ctx, modules: m} = h
-      const grooms = await m.installedGrooms()
-      // The rendered pictures the daemon serves (daemon/thumbs.ts), named as Humanoit's Clothing
-      // panel names them: a garment with a slot by its id, one without by its type, a look by its
-      // number. Accessories from installed packs have none; the engine draws those.
-      const picture = (name: string) => `/thumbs/garments/${encodeURIComponent(name)}.webp`
-      const all: Record<string, unknown[]> = {
-        presets: [
-          {id: 'asian', name: 'Petite (starter body + outfit)'},
-          {id: 'neutral', name: 'Neutral MetaHuman body'},
-        ],
-        hairstyles: grooms
-          .map((g: any) => ({id: g.cut, name: g.name, color: g.color, source: 'Epic studio groom'}))
-          .concat(Object.entries(m.cuts).map(([id, name]) => ({id, name, color: null, source: 'procedural'}))),
-        garments: m.garmentPresets.map((p: any) => ({
-          id: p.id,
-          name: p.name,
-          type: p.type,
-          slot: p.slot ?? null,
-          accessory: !!p.accessory,
-          // The plain tee is an exhuman preset without a rendered picture.
-          picture: p.type === 'accessory' || p.id === 'plainTee' ? null : picture(p.slot ? p.id : p.type),
-        })),
-        looks: m.nightLooks.map((l: any) => ({
-          id: l.name.toLowerCase(),
-          name: l.name,
-          garments: l.ids,
-          picture: picture(`look-${l.ref}`),
-        })),
-        poses: m
-          .poseChoices(ctx.body.poses)
-          .map(([id, label]: any) => ({id, name: typeof label === 'string' ? label : (label?.label ?? id)})),
-        clips: Object.entries(m.clips).map(([id, c]: any) => ({id, seconds: c.length ?? null})),
-        expressions: Object.entries(m.expressionPresets).map(([id, e]: any) => ({id, name: e.label ?? id})),
-        // Only the eyes catalog reads the colour chart (half a megabyte, once per page).
-        eyes:
-          input.kind === 'eyes'
-            ? await Promise.all(
-                m.eyePresets.map(async (e: any, i: number) => {
-                  const swatch = await m.eyeSwatch(e)
-                  return {id: i + 1, label: e.label ?? `Preset ${i + 1}`, ...swatch}
-                }),
-              )
-            : m.eyePresets.map((e: any, i: number) => ({id: i + 1, label: e.label ?? `Preset ${i + 1}`})),
-        skins: Object.entries(m.skinLibrary).map(([id, name]) => ({id, name})),
-        tones: m.tones.map((hex: string, i: number) => ({id: i, color: hex})),
-        finishes: Object.keys(m.finishes).map(id => ({id})),
-        lights: Object.entries(m.moods).map(([id, mood]: any) => ({
-          id,
-          name: mood.name ?? id,
-          gradient: mood.bg ?? null,
-        })),
-        views: Object.entries(m.views).map(([id, name]) => ({id, name})),
-        crops: Object.entries(m.crops).map(([id, name]) => ({id, name})),
-        lashes: m.lashes.map((l: any) => ({id: l.id, name: l.label ?? l.id})).concat([{id: 'none', name: 'None'}]),
-        handPresets: Object.entries(m.digitPresets)
-          .filter(([, p]: any) => p.area === 'Hands')
-          .map(([id]) => ({id})),
-        footPresets: Object.entries(m.digitPresets)
-          .filter(([, p]: any) => p.area === 'Feet')
-          .map(([id]) => ({id})),
-        fabrics: Object.keys(m.fabrics).map(id => ({id})),
-        exports: [
-          {id: 'glb', name: 'Rigged model (GLB, posed bind)'},
-          {id: 'obj', name: 'Surface model (OBJ)'},
-          {id: 'animation', name: 'Animation rig (GLB, needs Pose → Rig)'},
-          {id: 'csv', name: 'Measurements (CSV)'},
-          {id: 'maps', name: 'Material maps (ZIP)'},
-          {id: 'faceMaps', name: 'Face maps (ZIP)'},
-          {id: 'assembly', name: 'Local assembly (ZIP)'},
-          {id: 'project', name: 'Editable project (.exhuman)'},
-        ],
-      }
-      if (input.kind) return {[input.kind]: all[input.kind]}
-      return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, (v as any[]).map(x => x.id)]))
-    },
+    engine: true,
   }),
 ]
