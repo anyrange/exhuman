@@ -124,17 +124,20 @@ function layered(
       lift = lock.lift + 0.004 * loose
     // Roots run along the parting from the forehead to the back of the crown.
     const start = 1.02 - 1.5 * min(1, lock.angle / PI) ** 0.8 + 0.11 * across
+    const cross = max(0, 1.6 * rng() - 0.6) * (1 - lock.root)
     const points: Vector3[] = []
     const first = lock.root + 0.05 * rng() - 0.025
     for (let j = 0; j <= 72; j++) {
       const f = first + 0.036 * j
       const angle = lock.angle + across * lock.fan * lerp(1, lock.close, smooth(0.15, 0.95, f))
-      top.set(0, cos(start), sin(start))
+      // Some strands start past the parting and lie across it.
+      top.set(-side * 0.09 * cross, cos(start), sin(start))
       edge.set(side * sin(angle), 0, cos(angle))
       const over = min(1, f)
       d.copy(top).lerp(edge, over * (1.35 - 0.35 * over))
       d.normalize()
-      const h = lift * smooth(-0.07, 0.09, f - first)
+      // The hair rounds over the crown: full height only down the sides, or the parting cuts a deep notch.
+      const h = lift * smooth(-0.07, 0.09, f - first) * lerp(1, 0.52, max(0, d.y) ** 2)
       const p = new Vector3((0.085 + h) * d.x, (0.109 + 1.1 * h) * d.y, (0.101 + h) * d.z)
       // Below the widest point the hair hangs, closing in on the neck at the back.
       const fall = max(0, f - 1),
