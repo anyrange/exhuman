@@ -247,15 +247,15 @@ test('startEngineTransport serves EngineRpcs over binary WebSocket frames with e
         height: opts.tileHeight,
         base64: Buffer.from(pngBytes).toString('base64'),
       }),
-      exportFile: async format => ({
+      exportBytes: async format => ({
         name: `hero.${format}`,
-        base64: Buffer.from(glbBytes).toString('base64'),
+        bytes: glbBytes,
         notices: ['synthetic test notice'],
       }),
+      saveProjectBytes: async () => ({name: currentState.name, bytes: projectZip}),
       fromBase64: text => new Uint8Array(Buffer.from(text, 'base64')),
       toBase64: bytes => Buffer.from(bytes).toString('base64'),
       modules: {
-        bundle: async () => projectZip,
         readProject: async bytes => {
           openedBytes = bytes
           return {...currentState, name: 'Loaded From Zip'}

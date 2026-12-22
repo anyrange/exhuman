@@ -96,8 +96,8 @@ interface SheetBridgeResult {
 
 interface ExportBridgeResult {
   readonly name: string
-  readonly base64: string
-  readonly notices?: ReadonlyArray<string>
+  readonly bytes: Uint8Array<ArrayBuffer>
+  readonly notices: ReadonlyArray<string>
 }
 
 export interface EnginePageWindow {
@@ -128,11 +128,11 @@ export interface EnginePageWindow {
       tiles: ReadonlyArray<{readonly label: string; readonly base64: string}>,
       options: {readonly columns: number; readonly tileWidth: number; readonly tileHeight: number},
     ) => Promise<SheetBridgeResult>
-    readonly exportFile: (format: string, options?: {readonly resolution?: number}) => Promise<ExportBridgeResult>
+    readonly exportBytes: (format: string, options?: {readonly resolution?: number}) => Promise<ExportBridgeResult>
+    readonly saveProjectBytes: () => Promise<{readonly name: string; readonly bytes: Uint8Array<ArrayBuffer>}>
     readonly fromBase64: (text: string) => Uint8Array<ArrayBuffer>
     readonly toBase64: (bytes: Uint8Array) => string
     readonly modules: {
-      readonly bundle: (state: Record<string, unknown>) => Promise<Uint8Array>
       readonly readProject: (bytes: Uint8Array, library: unknown) => Promise<Record<string, unknown>>
       readonly engineFor: (key: string) => Promise<{readonly library: unknown}>
       readonly stateFor: (preset: string, engine: string, library: unknown) => Record<string, unknown>
@@ -468,26 +468,24 @@ export function createWindowBackend(win: EnginePageWindow): EngineRpcBackend {
         }
         const exported = yield* runBridge(
           'export',
-          () => api.exportFile(format, resolution !== undefined ? {resolution} : {}),
+          () => api.exportBytes(format, resolution !== undefined ? {resolution} : {}),
           'export',
         )
         return {
           name: exported.name,
-          bytes: api.fromBase64(exported.base64),
-          notices: exported.notices ? [...exported.notices] : [],
+          bytes: exported.bytes,
+          notices: [...exported.notices],
         }
       }),
 
     saveProject: () =>
       Effect.gen(function* () {
-        const {api, ctx} = yield* requireReady()
+        const {api} = yield* requireReady()
         return yield* runBridge(
           'project',
           async () => {
-            await api.idle()
-            const state = ctx.snapshot(true)
-            const bytes = await api.modules.bundle(state)
-            return {name: projectFileName(state.name), bytes}
+            const {name, bytes} = await api.saveProjectBytes()
+            return {name: projectFileName(name), bytes}
           },
           'session.save',
         )

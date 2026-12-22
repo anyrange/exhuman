@@ -193,7 +193,8 @@ describe.each(['json', 'binary'] as const)('the RPCs without an engine, as %s', 
     expect(status.setup?.ready).toBe(setup.ready)
     const progress = await ask(client => Stream.runHead(client['Setup.Watch']()))
     expect(progress).toMatchObject({_tag: 'Some', value: {phase: setup.ready ? 'done' : 'idle'}})
-  })
+    // The first setup status reads every installed package file, which passes 5 s on a loaded machine.
+  }, 30_000)
 
   it('runs a command and answers with typed errors', async () => {
     const list = await ask(client => client['Command.Invoke']({command: 'session.list', input: {}}))
