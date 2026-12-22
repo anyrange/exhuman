@@ -35,6 +35,8 @@ interface LegacyCommand {
   readonly assignments?: string
   readonly examples?: ReadonlyArray<LegacyExample>
   readonly notices?: ReadonlyArray<string>
+  /** The command runs in the engine page. */
+  readonly engine?: true
   readonly input: ZodLike
   readonly output: ZodLike
   readonly page?: unknown
@@ -63,8 +65,6 @@ const repoRoot = fileURLToPath(new URL('../../../', import.meta.url))
 const legacyRoot = `${repoRoot}apps/server/src`
 
 const load = async <A>(file: string): Promise<A> => (await import(pathToFileURL(`${legacyRoot}/${file}`).href)) as A
-
-const PAGE_VIA_DAEMON_WRAPPER = new Set(['hands.set', 'feet.set', 'animation.play', 'animation.stop'])
 
 const shellWords = (line: string): ReadonlyArray<string> => {
   const words: Array<string> = []
@@ -297,14 +297,7 @@ describe('legacy zod spec parity', () => {
       if (next === undefined) continue
       report.commands += 1
 
-      const runsIn =
-        old.scope === 'local'
-          ? 'cli'
-          : old.scope === 'daemon'
-            ? 'daemon'
-            : old.run !== undefined && !PAGE_VIA_DAEMON_WRAPPER.has(old.name)
-              ? 'daemon'
-              : 'page'
+      const runsIn = old.scope === 'local' ? 'cli' : old.scope === 'daemon' ? 'daemon' : old.engine ? 'page' : 'daemon'
       assert.deepStrictEqual(
         {
           group: next.group,
