@@ -12,6 +12,7 @@ import {inflateRawSync} from 'node:zlib'
 import {afterAll, beforeAll, test} from 'vite-plus/test'
 import {EngineHost} from '../../src/daemon/engine.ts'
 import {Session} from '../../src/daemon/session.ts'
+import {inPage} from '../support/page.ts'
 import {inspectGlb} from '../../src/glb.ts'
 
 const bin = fileURLToPath(new URL('../../bin/exh.mjs', import.meta.url))
@@ -204,13 +205,13 @@ test('the engine page boots, edits, undoes and restores', async t => {
       () => {},
     )
     await hostSession.openPage('neutral')
-    const hostProbe = await hostSession.evaluate<{
+    const hostProbe = await inPage<{
       path: string
       entry: string | null
       canvasWidth: number
       canvasHeight: number
       viewpoint: unknown
-    }>(() => {
+    }>(hostSession, () => {
       const host = document.querySelector('#view')
       return {
         path: location.pathname,
@@ -240,7 +241,7 @@ test('the engine page boots, edits, undoes and restores', async t => {
       )
       await sess.openPage('neutral')
       try {
-        return await sess.evaluate<{
+        return await inPage<{
           hasServices: boolean
           afterEdit: Record<string, unknown>
           afterUndo: Record<string, unknown>
@@ -250,7 +251,7 @@ test('the engine page boots, edits, undoes and restores', async t => {
           afterEffectUndo: Record<string, unknown> | null
           afterEffectRedo: Record<string, unknown> | null
           historyDepth: {undo: number; redo: number}
-        }>(async () => {
+        }>(sess, async () => {
           const w = window as unknown as {
             exh: {
               s: Record<string, unknown>
@@ -274,10 +275,7 @@ test('the engine page boots, edits, undoes and restores', async t => {
               edit: (write: (s: Record<string, unknown>) => void, opts?: Record<string, unknown>) => Promise<void>
               replace: (state: Record<string, unknown>, opts?: Record<string, unknown>) => Promise<unknown>
               restore: (state: Record<string, unknown>) => Promise<void>
-              modules: {
-                engineFor: (k: string) => Promise<{library: unknown}>
-                stateFor: (id: string, engine: string, lib: unknown) => Record<string, unknown>
-              }
+              reset: (preset: string) => Promise<void>
             }
           }
           const h = w.exhuman
@@ -300,9 +298,7 @@ test('the engine page boots, edits, undoes and restores', async t => {
           await w.exh.travel(1)
           const afterRedo = h.snapshot()
 
-          const eng = await h.modules.engineFor('epic')
-          const asian = h.modules.stateFor('asian', 'epic', eng.library)
-          await h.replace(asian, {fit: true, keep: false})
+          await h.reset('asian')
           const afterReplace = h.snapshot()
 
           await h.restore(base)
@@ -594,7 +590,7 @@ test('stage framing, stills, sheets, hair settling and teardown', async t => {
     )
     await sess.openPage('neutral')
     try {
-      const probe = await sess.evaluate<{
+      const probe = await inPage<{
         hasM3Services: boolean
         installedCount: number
         wavesSettle: {settled: boolean; lockBaked: boolean; mode: string}
@@ -604,7 +600,7 @@ test('stage framing, stills, sheets, hair settling and teardown', async t => {
         framedCrop: string
         mountedAfterDispose: boolean
         canvasCountAfterDispose: number
-      }>(async () => {
+      }>(sess, async () => {
         const w = window as unknown as {
           exh: {
             s: Record<string, unknown>
@@ -630,16 +626,11 @@ test('stage framing, stills, sheets, hair settling and teardown', async t => {
               sheet: (tiles: unknown[], opts: Record<string, unknown>) => unknown
             }
             runEffect: <T>(eff: unknown) => Promise<T>
+            runCommand: (command: string, input: unknown) => Promise<unknown>
             dispose: () => Promise<void>
           }
           exhuman: {
-            snapshot: () => Record<string, unknown>
             edit: (write: (s: Record<string, unknown>) => void) => Promise<void>
-            replace: (state: Record<string, unknown>) => Promise<unknown>
-            modules: {
-              installedGrooms: () => Promise<Array<{cut: string; name: string; id: string}>>
-              groomSettings: (cut: string) => Record<string, unknown>
-            }
           }
         }
         const host = w.exhHost
@@ -651,16 +642,7 @@ test('stage framing, stills, sheets, hair settling and teardown', async t => {
         const installed = await host.runEffect<Array<{cut: string; name: string; id: string}>>(host.groom.installed)
 
         // Procedural hybrid hair -> Groom.settle drives lock bake directly without sleeps.
-        const wavesNext = w.exhuman.snapshot()
-        Object.assign(wavesNext.look as Record<string, unknown>, {
-          hair: 'studio',
-          groom: {...structuredClone(w.exhuman.modules.groomSettings('waves')), title: 'Waves'},
-          hairColor: '#975b3d',
-          showHair: true,
-          head: 'none',
-          shade: 'studio',
-        })
-        await w.exhuman.replace(wavesNext)
+        await host.runCommand('hair.set', {style: 'waves', color: '#975b3d'})
         const wavesSettle = await host.runEffect<{settled: boolean; lockBaked: boolean; mode: string}>(
           host.groom.settle(),
         )
@@ -668,20 +650,7 @@ test('stage framing, stills, sheets, hair settling and teardown', async t => {
         // Epic strand groom + head rotation -> Groom.settle settles synchronously from t=0.
         const casual = installed.find(g => g.cut === 'Hair_S_Casual')
         if (!casual) throw Error('Hair_S_Casual missing from installed grooms')
-        const casualNext = w.exhuman.snapshot()
-        Object.assign(casualNext.look as Record<string, unknown>, {
-          hair: 'studio',
-          groom: {
-            ...structuredClone(w.exhuman.modules.groomSettings(casual.cut)),
-            title: casual.name,
-            libraryId: casual.id,
-          },
-          hairColor: '#7b4731',
-          showHair: true,
-          head: 'none',
-          shade: 'studio',
-        })
-        await w.exhuman.replace(casualNext)
+        await host.runCommand('hair.set', {style: casual.cut, color: '#7b4731'})
         await w.exhuman.edit(s => {
           s.pose = 'contrapposto'
         })
@@ -698,7 +667,7 @@ test('stage framing, stills, sheets, hair settling and teardown', async t => {
           format: string
           width: number
           height: number
-          base64: string
+          bytes: Uint8Array
           settling: boolean
         }>(host.capture.still({view: 'front', crop: 'head', width: 192, height: 192, transparent: true}))
         const floorVisibleAfter = w.exh.stage.floors.every(f => f.visible)
@@ -706,8 +675,8 @@ test('stage framing, stills, sheets, hair settling and teardown', async t => {
         const sheet = await host.runEffect<{format: string; width: number; height: number}>(
           host.capture.sheet(
             [
-              {label: 'head-1', base64: still.base64},
-              {label: 'head-2', base64: still.base64},
+              {label: 'head-1', bytes: still.bytes},
+              {label: 'head-2', bytes: still.bytes},
             ],
             {columns: 2, tileWidth: 128, tileHeight: 128},
           ),
@@ -858,7 +827,7 @@ test('wardrobe, motion and foot lift, without cloth settling requests', async t 
       )
       await sess.openPage('asian')
       try {
-        const result = await sess.evaluate<{
+        const result = await inPage<{
           hasM4Services: boolean
           hoodieFitStatus: string | null
           bakeRejectedUnavailable: boolean
@@ -868,7 +837,7 @@ test('wardrobe, motion and foot lift, without cloth settling requests', async t 
           liftedPng: string
           restoredActive: boolean
           restoredPng: string
-        }>(async () => {
+        }>(sess, async () => {
           const origFetch = window.fetch
           const origMatchMedia = window.matchMedia
           const clothFetchUrls: string[] = []
@@ -917,7 +886,7 @@ test('wardrobe, motion and foot lift, without cloth settling requests', async t 
               exhuman: {
                 idle: () => Promise<void>
                 edit: (write: (s: Record<string, unknown>) => void) => Promise<void>
-                render: (opts: Record<string, unknown>) => Promise<{base64: string}>
+                render: (opts: Record<string, unknown>) => Promise<{bytes: Uint8Array}>
               }
             }
 
@@ -965,9 +934,9 @@ test('wardrobe, motion and foot lift, without cloth settling requests', async t 
               clothFetchUrls,
               liftedActive,
               liftedSide,
-              liftedPng: lifted.base64,
+              liftedPng: String(lifted.bytes),
               restoredActive,
-              restoredPng: restored.base64,
+              restoredPng: String(restored.bytes),
             }
           } finally {
             window.fetch = origFetch

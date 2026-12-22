@@ -2,7 +2,7 @@
   // The engine modules use the strict workspace base, with two flags off:
   //   noUncheckedIndexedAccess    typed-array hot loops would need a `!` on nearly every index
   //   exactOptionalPropertyTypes  the project state passes explicit `undefined`
-  // The Effect services in src/host/** have both on (tsconfig.host.json).
+  // src/host/** and src/commands/** have both on (tsconfig.host.json).
   //
   // verbatimModuleSyntax must stay on: Vite reads it from this file and then keeps imports
   // that only run for their side effects. Off, Vite would drop unused imports from .ts files.

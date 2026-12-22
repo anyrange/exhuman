@@ -40,9 +40,14 @@ async function live(
   let page = initial
   const sessionMeta = name === meta.name ? meta : {...meta, name}
   const s = new Session(name, sessionMeta, {} as EngineHost, new EventEmitter(), () => {}, journal, objectIds)
-  vi.spyOn(s, 'evaluate').mockImplementation(async (_fn, input) => {
-    if (input !== undefined) page = input as State
-    return structuredClone(page)
+  vi.spyOn(s, 'readState').mockImplementation(async () => {
+    const copy = structuredClone(page)
+    Object.assign(s, {lastState: copy})
+    return copy
+  })
+  vi.spyOn(s, 'restoreState').mockImplementation(async next => {
+    page = next
+    await s.readState()
   })
   await s.readState()
   return s

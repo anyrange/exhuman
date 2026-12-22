@@ -1,30 +1,25 @@
 /**
  * Boot entry of the engine page (`packages/engine/index.html`), which the daemon opens in headless
  * Chrome. It composes the Effect services of this folder, mounts the character of the `preset` query
- * parameter and publishes:
+ * parameter and serves `EngineRpcs` to the daemon over a WebSocket. When the engine cannot start, it
+ * connects anyway, so that the daemon gets the reason.
  *
- * - `window.exhuman`: the API that a command's `page` code calls,
- * - `window.exhHost`: the services, for the RPC transport and the tests,
- * - `window.exh`: the context object that the engine modules under `src/app` read, answered by the services.
- *
- * The page is ready when `<html data-ready="true">`.
+ * For tests and debugging the page has `window.exhuman` (the API the RPC handlers call),
+ * `window.exhHost` (the services) and `window.exh` (the context object that the modules under
+ * `src/app` read, answered by the services). `<html data-ready="true">` marks a started engine.
  */
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as ManagedRuntime from 'effect/ManagedRuntime'
 import {setClock} from '../platform/clock.ts'
-import type {DynamicsHistory} from '../types/posing.ts'
-import type {ClothFitSnapshot} from '../types/hair.ts'
-import type {DamageTarget} from '../types/garments.ts'
-import type {ContactLayer} from '../types/wardrobe.ts'
 import type {Checkpoint, DocumentOrigin, EditOptions, EditPhase, ReplaceOptions} from '../types/context.ts'
 import type {EngineKey, EngineRoot, EngineRuntime as LoadedRuntime, IdentityFile, RangeBounds} from '../types/engine.ts'
-import type {BodyFrame, EpicFrame} from '../types/frame.ts'
-import type {LegSide, LiftSurface, RuntimeBlendPlan, RuntimeFitOptions, RuntimeHost} from '../types/app.ts'
-import type {CameraTools, CropId, FocusAngle, Side, Stage as RawStage, ViewId} from '../types/stage.ts'
-import type {DynamicsProfile, EditorState, Viewpoint} from '../types/state.ts'
-import type * as Headless from '../automation/headless.ts'
+import type {BodyFrame} from '../types/frame.ts'
+import type {RuntimeBlendPlan, RuntimeFitOptions} from '../types/app.ts'
+import type {CameraTools, CropId, Side, Stage as RawStage, ViewId} from '../types/stage.ts'
+import type {EditorState} from '../types/state.ts'
 import * as AssetStore from './AssetStore.ts'
+import {createBackend, createFailedBackend} from './backend.ts'
 import * as BodySolver from './BodySolver.ts'
 import * as Capture from './Capture.ts'
 import * as Document from './Document.ts'
@@ -35,7 +30,19 @@ import * as Exporter from './Exporter.ts'
 import * as Groom from './Groom.ts'
 import * as IdGenerator from './IdGenerator.ts'
 import * as Motion from './Motion.ts'
+import type {
+  EngineApi,
+  HeadlessClothingFacade,
+  HeadlessContext,
+  HeadlessDom,
+  HeadlessDynamicsFacade,
+  HeadlessEyeFacade,
+  HeadlessFootLiftFacade,
+  HeadlessMotionFacade,
+  SetupOptions,
+} from './page-api.ts'
 import * as Stage from './Stage.ts'
+import * as Transport from './transport.ts'
 import * as Wardrobe from './Wardrobe.ts'
 
 export function makeLayer(hostHooks: EngineSession.SessionHostHooks = EngineSession.defaultHostHooks) {
@@ -51,190 +58,6 @@ export function makeLayer(hostHooks: EngineSession.SessionHostHooks = EngineSess
 }
 
 export const layer = makeLayer()
-
-interface SetupOptions {
-  fit?: boolean | undefined
-  restore?: boolean | undefined
-  id?: string | undefined
-  origin?: DocumentOrigin | null | undefined
-  keep?: boolean | undefined
-  newProject?: boolean | undefined
-  fresh?: boolean | undefined
-}
-
-interface HeadlessDom {
-  readonly host: HTMLElement
-  readonly references: {readonly active: boolean}
-  readonly busy: {textContent: string}
-}
-
-interface HeadlessFiles {
-  readonly activate: (next: {
-    state: EditorState
-    origin?: DocumentOrigin | null | undefined
-    id?: string | undefined
-    fresh?: boolean | undefined
-  }) => Promise<boolean>
-}
-
-interface HeadlessEyeFacade {
-  readonly set: (value: string | null | undefined) => void
-  readonly still: <T>(fn: () => T | Promise<T>) => Promise<T>
-  readonly seed: (fn: () => number) => void
-  readonly mode: Motion.EyeMode
-}
-
-interface HeadlessClothingFacade {
-  readonly attach: () => void
-  readonly clear: () => void
-  readonly sync: () => void
-  readonly instances: () => Wardrobe.WardrobeRecord[]
-  readonly previewSurface: (surface: LiftSurface, pose?: BodyFrame) => void
-  readonly committed: <T>(fn: () => T, forceStill?: boolean) => T
-  readonly animateGrip: () => void
-  readonly hasDraft: (target?: DamageTarget) => boolean
-  readonly confirmReplace: (target?: DamageTarget) => boolean
-  readonly clearTests: (target?: DamageTarget) => () => void
-  readonly damageStatus: (id?: string) => unknown
-  readonly bakeDamage: () => void
-  readonly restoreIntact: () => void
-  readonly contactLayer: (id: string) => ContactLayer | undefined
-  readonly previewSnapshot: (frame?: BodyFrame) => ClothFitSnapshot[]
-  readonly baking: string | undefined
-  readonly restStatus: (id: string) => Wardrobe.RestFitStatus | undefined
-  readonly restError: (id: string) => string | undefined
-  readonly clearRest: (id: string) => void
-  readonly baked: (id: string) => boolean | undefined
-  readonly diagnostics: (id: string) => Record<string, unknown> | null
-  readonly elasticEdges: (id: string) => unknown
-  readonly tearFields: (id: string) => unknown[]
-  readonly contactAtHole: (id: string, tear: unknown, anchor: unknown) => number
-  readonly contact: (id: string, side: string, point: unknown) => number
-}
-
-interface HeadlessDynamicsFacade {
-  readonly update: (source: BodyFrame, time?: number, seek?: boolean, checkpoint?: DynamicsHistory | null) => BodyFrame
-  readonly enter: () => void
-  readonly hide: () => void
-  readonly clear: () => void
-  readonly active: () => boolean
-  readonly settings: () => DynamicsProfile
-  readonly tools: () => Record<string, unknown>
-  readonly committedTools: () => Record<string, unknown>
-  readonly hasGarments: () => boolean
-  readonly recovering: () => boolean
-  readonly enabled: boolean
-  readonly frame: BodyFrame | undefined
-}
-
-interface HeadlessMotionFacade {
-  readonly projectClip: (id: string | null | undefined) => void
-  readonly redraw: () => void
-  readonly play: () => void
-  readonly step: (delta: number) => void
-  readonly stop: (redraw?: boolean, cancel?: boolean) => void
-  readonly cancelPreview: () => void
-  readonly pause: () => void
-  readonly still: <T>(fn: () => T | Promise<T>) => Promise<T>
-  readonly start: (id?: string, dir?: number, seconds?: number | null) => Promise<void>
-  readonly refresh: (fit?: boolean) => void
-  readonly startRoutine: (at?: number) => void
-  readonly hasClip: (id: string) => boolean
-  readonly suspended: boolean
-  readonly provisional: boolean
-  readonly clothing: boolean
-  readonly dynamic: boolean
-  readonly baking: boolean
-  readonly template: string
-  readonly model: BodyFrame | undefined
-  readonly active: boolean
-  readonly playing: boolean
-  readonly time: number
-  readonly id: string
-  readonly loading: boolean
-}
-
-interface HeadlessFootLiftFacade {
-  readonly active: boolean
-  readonly side: LegSide | null
-  readonly toggle: (side: LegSide) => void
-  readonly cancel: (redraw?: boolean) => void
-  readonly update: (frame: EpicFrame, drag?: boolean) => void
-  readonly closeUp: (angle: FocusAngle, side: LegSide) => void
-  readonly refresh: () => void
-}
-
-interface HeadlessContext extends Omit<RuntimeHost, 'eyes'> {
-  dom: HeadlessDom
-  inspector: {select: () => void; refresh: () => void}
-  files: HeadlessFiles
-  tab: string
-  sub: string
-  tabs: Record<string, string>
-  crop: CropId
-  side: Side
-  eyeSelection: Side
-  readonly isolatedHands: boolean
-  comparing: boolean
-  compareKey: string | null
-  poseMirror: boolean
-  readonly bounds: RangeBounds[]
-  view: CameraTools
-  eyes: HeadlessEyeFacade
-  clothing: HeadlessClothingFacade
-  dynamics: HeadlessDynamicsFacade
-  motion: HeadlessMotionFacade
-  footLift: HeadlessFootLiftFacade
-  suspendDental?: boolean
-  drawnDentalPose?: string
-  watch: () => void
-  refresh: () => void
-  repaint: () => void
-  updateView: () => void
-  panel: () => void
-  drawer: () => void
-  focus: (id: CropId, animated?: boolean, eyeSide?: Side) => void
-  draw: (fit?: boolean, follow?: boolean, ranges?: boolean) => void
-  setup: (state: EditorState, options?: SetupOptions) => Promise<void>
-}
-
-/** `window.exhuman`: what a command's `page` code receives as `h`. */
-interface HeadlessApi {
-  readonly version: 1
-  readonly ctx: HeadlessContext
-  readonly engine: EngineKey
-  /** What the last edit, task or project load told the user. */
-  readonly lastNotices: readonly string[]
-  readonly keyOf: typeof Headless.keyOf
-  readonly findControl: typeof Headless.findControl
-  readonly round: typeof Headless.round
-  modules: Record<string, unknown>
-  idle: (timeout?: number) => Promise<void>
-  settled: (timeout?: number) => Promise<void>
-  guard: <T>(fn: () => T | Promise<T>) => Promise<T>
-  edit: (write: (state: EditorState) => void, options?: EditOptions) => Promise<void>
-  replace: (state: EditorState, options?: ReplaceOptions) => Promise<boolean | undefined>
-  restore: (state: EditorState) => Promise<void>
-  snapshot: () => EditorState
-  task: <T>(label: string, fn: () => Promise<T>) => Promise<T | undefined>
-  openProject: (base64: string) => Promise<{name: string}>
-  render: (
-    options?: Capture.StillOptions,
-  ) => Promise<{width: number; height: number; base64: string; camera: Viewpoint}>
-  sheet: (
-    tiles: ReadonlyArray<Capture.SheetTile>,
-    options: Capture.SheetOptions,
-  ) => Promise<{width: number; height: number; base64: string}>
-  fromBase64: (text: string) => Uint8Array<ArrayBuffer>
-  toBase64: (bytes: Uint8Array) => string
-  exportBytes: (format: string, options?: Exporter.ExportOptions) => Promise<Exporter.ExportedFile>
-  exportFile: (
-    format: string,
-    options?: Exporter.ExportOptions,
-  ) => Promise<{name: string; bytes: number; base64: string; notices: ReadonlyArray<string>}>
-  saveProjectBytes: () => Promise<Exporter.ProjectFile>
-  saveProject: () => Promise<{name: string; base64: string}>
-}
 
 export interface HeadlessHostHandle {
   readonly engine: EngineKey
@@ -253,12 +76,17 @@ export interface HeadlessHostHandle {
   readonly exporter: Exporter.Exporter['Service']
   readonly runEffect: <A, E>(effect: Effect.Effect<A, E, never>) => Promise<A>
   readonly dispose: () => Promise<void>
+  /** Runs a command of `src/commands`, as the daemon does. */
+  readonly runCommand: (command: string, input: unknown) => Promise<unknown>
+  /** Closes the channel to the daemon. */
+  disconnect?: () => Promise<void>
 }
 
 interface HeadlessWindow extends Window {
   exh?: HeadlessContext
   exhHost?: HeadlessHostHandle
-  exhuman?: HeadlessApi
+  exhuman?: EngineApi
+  __EXH_ENGINE_RPC__?: unknown
 }
 
 function unwrapFailure(error: unknown): Error {
@@ -280,31 +108,9 @@ function unwrapFailure(error: unknown): Error {
   return Error(String(error))
 }
 
-function showPackMessage(app: HTMLElement): void {
-  const panel = document.createElement('section')
-  panel.className = 'pack-message'
-  const heading = document.createElement('h1')
-  heading.textContent = 'Local character data required'
-  const detail = document.createElement('p')
-  detail.textContent = 'This editor needs a licensed character pack, stored separately from the code.'
-  const hint = document.createElement('p')
-  hint.textContent = 'Run exh setup in a terminal to review the terms and download the files.'
-  panel.append(heading, detail, hint)
-  app.replaceChildren(panel)
-}
-
-function showBootError(app: HTMLElement, message: string): void {
-  const box = document.createElement('div')
-  box.id = 'loading'
-  const heading = document.createElement('h2')
-  heading.textContent = 'The studio could not open'
-  const detail = document.createElement('span')
-  detail.textContent = message
-  box.append(heading, detail)
-  app.replaceChildren(box)
-}
-
 export async function startHeadlessPage(): Promise<void> {
+  const page = window as HeadlessWindow
+  const bootstrap = Transport.takeBootstrap(page)
   const app = document.querySelector<HTMLElement>('#app') ?? document.body
   const host = document.querySelector<HTMLElement>('#view') ?? document.createElement('div')
   if (!host.parentElement) {
@@ -438,13 +244,14 @@ export async function startHeadlessPage(): Promise<void> {
       })
     }
 
-    yield* Effect.tryPromise({
+    return yield* Effect.tryPromise({
       try: async () => {
-        const [runtimeMod, storageMod, qualityMod, headlessMod] = await Promise.all([
+        const [runtimeMod, storageMod, qualityMod, headlessMod, commandsMod] = await Promise.all([
           import('../app/runtime.ts'),
           import('../app/storage.ts'),
           import('../studio/quality.ts'),
           import('../automation/headless.ts'),
+          import('../commands/index.ts'),
         ])
 
         const preset = params.get('preset') ?? ''
@@ -841,16 +648,6 @@ export async function startHeadlessPage(): Promise<void> {
           await idle()
           return guard.run(fn)
         }
-        const {toBase64, fromBase64} = headlessMod
-        const exportBytes = async (format: string, options?: Exporter.ExportOptions) => {
-          await idle()
-          return runOrThrow(exporter.file(format, options))
-        }
-        const saveProjectBytes = async () => {
-          await idle()
-          return runOrThrow(exporter.project)
-        }
-
         // Eye glances and blinks draw their pattern from a seed when motion starts.
         motion.seedEyes(headlessMod.seeded(0x65786875))
         headlessMod.preparePage()
@@ -860,26 +657,23 @@ export async function startHeadlessPage(): Promise<void> {
         // same pixels and foot pressure recovery is always settled.
         setClock(clock.surfaceSeconds)
 
-        const api: HeadlessApi = {
+        const replace = (state: EditorState, options: ReplaceOptions = {}) =>
+          guarded(() =>
+            runSessionReplace(state, {
+              fit: false,
+              keep: true,
+              ...(activeCtx.saveId !== undefined ? {id: activeCtx.saveId} : {}),
+              ...options,
+            }),
+          )
+        const api: EngineApi = {
           version: 1,
           ctx: activeCtx,
-          get engine() {
-            return activeCtx.s.engine === 'momentum' ? 'momentum' : 'epic'
-          },
           get lastNotices() {
             return guard.notices
           },
-          keyOf: headlessMod.keyOf,
-          findControl: headlessMod.findControl,
-          round: headlessMod.round,
-          toBase64,
-          fromBase64,
-          modules: {
-            ...headlessMod.modules,
-            engineFor: loadEngine,
-            installedGrooms: () => managed.runPromise(groom.installed),
-            readProject: storageMod.readProject,
-          },
+          loadEngine,
+          installedGrooms: () => managed.runPromise(groom.installed),
           idle,
           settled: async timeout => {
             await idle(timeout)
@@ -898,51 +692,35 @@ export async function startHeadlessPage(): Promise<void> {
               }
               activeCtx.error(unwrapFailure(err ?? exit.cause))
             }),
-          replace: (state, options = {}) =>
-            guarded(() =>
-              runSessionReplace(state, {
-                fit: false,
-                keep: true,
-                ...(activeCtx.saveId !== undefined ? {id: activeCtx.saveId} : {}),
-                ...options,
-              }),
-            ),
+          replace,
           restore: state => guarded(() => runSessionRestore(state)),
-          task: (label, fn) => guarded(() => runSessionTask(label, fn)),
-          openProject: async base64 => {
-            await idle()
-            const library = (await loadEngine('epic')).library
-            const state = await storageMod.readProject(fromBase64(base64), library)
-            await guard.run(() => runSessionReplace(state, {newProject: true}))
-            return {name: activeCtx.s.name}
+          reset: async preset => {
+            const {library} = await loadEngine('epic')
+            await replace(runtimeMod.stateFor(preset, 'epic', library), {fit: true, keep: false})
+          },
+          openProject: async bytes => {
+            const {library} = await loadEngine('epic')
+            const state = await storageMod.readProject(bytes, library)
+            await guarded(() => runSessionReplace(state, {newProject: true}))
           },
           render: async options => {
             await idle()
-            const {width, height, base64, camera} = await runOrThrow(capture.still(options))
-            return {width, height, base64, camera}
+            return runOrThrow(capture.still(options))
           },
-          sheet: async (tiles, options) => {
-            const {width, height, base64} = await runOrThrow(capture.sheet(tiles, options))
-            return {width, height, base64}
-          },
-          // The bytes versions serve the RPC transport; the base64 ones answer page.evaluate, which only
-          // carries JSON.
-          exportBytes,
+          sheet: (tiles, options) => runOrThrow(capture.sheet(tiles, options)),
           exportFile: async (format, options) => {
-            const {name, bytes, notices} = await exportBytes(format, options)
-            return {name, bytes: bytes.length, base64: toBase64(bytes), notices}
+            await idle()
+            return runOrThrow(exporter.file(format, options))
           },
-          saveProjectBytes,
           saveProject: async () => {
-            const {name, bytes} = await saveProjectBytes()
-            return {name, base64: toBase64(bytes)}
+            await idle()
+            return runOrThrow(exporter.project)
           },
         }
 
-        const win = window as HeadlessWindow
-        win.exhuman = api
-        win.exh = activeCtx
-        win.exhHost = {
+        page.exhuman = api
+        page.exh = activeCtx
+        page.exhHost = {
           engine: engineKey,
           clock,
           ids,
@@ -958,27 +736,29 @@ export async function startHeadlessPage(): Promise<void> {
           capture,
           exporter,
           runEffect: effect => managed.runPromise(effect),
+          runCommand: (command, input) => commandsMod.runCommand(api, command, input),
           dispose: () => managed.dispose(),
         }
-        document.documentElement.dataset.ready = 'true'
+        return {api, runCommand: commandsMod.runCommand}
       },
       catch: cause => (cause instanceof Error ? cause : Error(String(cause))),
     })
   })
 
+  const connect = async (backend: Transport.EngineRpcBackend) => {
+    if (!bootstrap) return
+    const transport = await Transport.startEngineTransport({bootstrap, backend})
+    window.addEventListener('pagehide', () => void transport.close(), {once: true})
+    if (page.exhHost) page.exhHost.disconnect = () => transport.close()
+  }
+
   try {
-    await managed.runPromise(
-      program.pipe(
-        Effect.catchTag('AssetMissing', () =>
-          Effect.sync(() => {
-            showPackMessage(app)
-          }),
-        ),
-      ),
-    )
+    const {api, runCommand} = await managed.runPromise(program)
+    await connect(createBackend(api, runCommand))
+    document.documentElement.dataset.ready = 'true'
   } catch (error) {
     console.error(error)
-    showBootError(app, error instanceof Error ? error.message : String(error))
+    await connect(createFailedBackend(error))
   }
 }
 

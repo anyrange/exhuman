@@ -24,10 +24,11 @@ import * as Socket from 'effect/socket/Socket'
 import {scan} from '../../../../scripts/specifiers/scan.mjs'
 import {
   classifyEngineError,
-  createWindowBackend,
   jsonSafeState,
   startEngineTransport,
+  takeBootstrap,
 } from '../../src/host/transport.ts'
+import {createBackend, createFailedBackend} from '../../src/host/backend.ts'
 
 const engineRoot = join(dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -152,17 +153,26 @@ function makeDaemonClientLayer(daemonSocket) {
   )
 }
 
-test('index.html wires transport-entry independently without touching boot.ts or shell assets', () => {
-  const html = readFileSync(join(engineRoot, 'index.html'), 'utf8')
-  assert.match(html, /src="\.\/src\/host\/boot\.ts"/)
-  assert.match(html, /src="\.\/src\/host\/transport-entry\.ts"/)
+test('the transport stays independent of the engine', () => {
+  const {specifiers} = scan(join(engineRoot, 'src/host/transport.ts'))
+  const local = specifiers.map(s => s.value).filter(v => v.startsWith('.'))
+  assert.deepEqual(local, [])
+})
 
-  for (const rel of ['src/host/transport.ts', 'src/host/transport-entry.ts']) {
-    const {specifiers} = scan(join(engineRoot, rel))
-    const all = specifiers.map(s => s.value)
-    assert.ok(!all.some(v => v.includes('boot.ts')), `${rel} must stay independent of boot.ts`)
-    assert.ok(!all.some(v => v.includes('tables.ts')), `${rel} must not import epic/tables.ts`)
-    assert.ok(!all.some(v => v.includes('/app/')), `${rel} must not import legacy app/ shell modules`)
+test('takeBootstrap removes the credentials from the page and rejects malformed ones', () => {
+  const page = {__EXH_ENGINE_RPC__: {url: 'ws://127.0.0.1:59999/v1/engine-rpc', token: 'a'.repeat(64), protocol: ENGINE_PROTOCOL}}
+  assert.equal(takeBootstrap(page)?.token, 'a'.repeat(64))
+  assert.equal('__EXH_ENGINE_RPC__' in page, false)
+  assert.equal(takeBootstrap(page), null)
+  assert.equal(takeBootstrap({__EXH_ENGINE_RPC__: {url: 1}}), null)
+})
+
+test('a page whose engine did not start answers every call with the reason', async () => {
+  const backend = createFailedBackend(new Error('The character files are missing.'))
+  for (const call of [backend.hello(), backend.getDocument(), backend.runCommand('body.set', {})]) {
+    const error = await Effect.runPromise(Effect.flip(call))
+    assert.equal(error._tag, 'SetupRequired')
+    assert.match(error.message, /character files are missing/)
   }
 })
 
@@ -211,68 +221,59 @@ test('startEngineTransport serves EngineRpcs over binary WebSocket frames with e
   let openedBytes = null
   let resetPreset = null
 
-  const win = {
-    exh: {
-      s: {name: 'Hero Alpha', rig: null},
-      snapshot: includeView => ({...currentState, ...(includeView ? {viewpoint: {crop: 'full'}} : {})}),
-      stage: {figure: {studio: {settling: false}}},
-    },
-    exhHost: {
-      shellFree: true,
-      session: {
-        idle: Effect.void,
-        snapshot: () => Effect.succeed(currentState),
-      },
-      runEffect: effect => Effect.runPromise(effect),
-    },
-    exhuman: {
-      version: 1,
-      idle: async () => {},
-      snapshot: () => currentState,
-      restore: async next => {
-        if (next.broken === true) throw new Error('Unknown pose "broken"')
-        currentState = structuredClone(next)
-      },
-      replace: async next => {
-        currentState = structuredClone(next)
-      },
-      render: async req => ({
-        width: req.width,
-        height: req.height,
-        base64: Buffer.from(pngBytes).toString('base64'),
-        camera: {position: [0, 1.2, 4], target: [0, 1, 0], crop: req.crop, side: 'both'},
-      }),
-      sheet: async (_tiles, opts) => ({
-        width: opts.columns * opts.tileWidth,
-        height: opts.tileHeight,
-        base64: Buffer.from(pngBytes).toString('base64'),
-      }),
-      exportBytes: async format => ({
-        name: `hero.${format}`,
-        bytes: glbBytes,
-        notices: ['synthetic test notice'],
-      }),
-      saveProjectBytes: async () => ({name: currentState.name, bytes: projectZip}),
-      fromBase64: text => new Uint8Array(Buffer.from(text, 'base64')),
-      toBase64: bytes => Buffer.from(bytes).toString('base64'),
-      modules: {
-        readProject: async bytes => {
-          openedBytes = bytes
-          return {...currentState, name: 'Loaded From Zip'}
-        },
-        engineFor: async () => ({library: {stub: true}}),
-        stateFor: preset => {
-          resetPreset = preset
-          return {...currentState, preset}
+  const renderer = {UNMASKED_RENDERER_WEBGL: 1, UNMASKED_VENDOR_WEBGL: 2}
+  const api = {
+    version: 1,
+    ctx: {
+      s: {rig: null},
+      stage: {
+        renderer: {
+          getContext: () => ({
+            getExtension: () => renderer,
+            getParameter: id => (id === 1 ? 'Test Renderer' : 'Test Vendor'),
+          }),
         },
       },
     },
+    idle: async () => {},
+    snapshot: () => currentState,
+    restore: async next => {
+      if (next.broken === true) throw new Error('Unknown pose "broken"')
+      currentState = structuredClone(next)
+    },
+    reset: async preset => {
+      resetPreset = preset
+      currentState = {...currentState, preset}
+    },
+    render: async req => ({
+      format: 'png',
+      width: req.width,
+      height: req.height,
+      bytes: pngBytes,
+      camera: {position: [0, 1.2, 4], target: [0, 1, 0], crop: req.crop, side: 'both'},
+      settling: false,
+    }),
+    sheet: async (tiles, opts) => {
+      assert.deepEqual(tiles, [{label: 'front', bytes: pngBytes}])
+      return {format: 'png', width: opts.columns * opts.tileWidth, height: opts.tileHeight, bytes: pngBytes}
+    },
+    exportFile: async format => ({name: `hero.${format}`, bytes: glbBytes, notices: ['synthetic test notice']}),
+    saveProject: async () => ({name: currentState.name, bytes: projectZip}),
+    openProject: async bytes => {
+      openedBytes = bytes
+      currentState = {...currentState, name: 'Loaded From Zip'}
+    },
+  }
+  const runCommand = async (h, command, input) => {
+    assert.equal(h, api)
+    if (command === 'body.set') return {values: input.values, dropped: undefined}
+    throw Error('Unknown engine command "' + command + '".')
   }
 
   const token = 'f'.repeat(64)
   const transportPromise = startEngineTransport({
     bootstrap: {url: 'ws://127.0.0.1:59999/v1/engine-rpc', token, protocol: ENGINE_PROTOCOL},
-    backend: createWindowBackend(win),
+    backend: createBackend(api, runCommand),
     createWebSocket: (url, protocols) => {
       receivedUrl = url
       receivedProtocols = [...protocols]
@@ -357,9 +358,12 @@ test('startEngineTransport serves EngineRpcs over binary WebSocket frames with e
         })
         assert.deepEqual(sheet.bytes, pngBytes)
 
-        // Command.Run honestly reports unmigrated command as FeatureUnavailable.
-        const unmigrated = yield* Effect.flip(client['Command.Run']({command: 'body.set', input: {}}))
-        assert.equal(unmigrated._tag, 'FeatureUnavailable')
+        // Command.Run answers plain JSON and maps the command's own errors.
+        const ran = yield* client['Command.Run']({command: 'body.set', input: {values: {waist: 62}}})
+        assert.deepEqual(ran.output, {values: {waist: 62}})
+        const unknown = yield* Effect.flip(client['Command.Run']({command: 'pose.set', input: {}}))
+        assert.equal(unknown._tag, 'InvalidInput')
+        assert.equal(unknown.command, 'pose.set')
       }),
     ).pipe(Effect.provide(makeDaemonClientLayer(pair.daemonEnd))),
   )
@@ -381,7 +385,7 @@ test('startEngineTransport rejects cleanly when handshake fails', async () => {
     () =>
       startEngineTransport({
         bootstrap: {url: 'ws://127.0.0.1:59999/v1/engine-rpc', token: '0'.repeat(64), protocol: ENGINE_PROTOCOL},
-        backend: createWindowBackend({}),
+        backend: createFailedBackend(Error('not started')),
         createWebSocket: () => {
           pair.rejectHandshake(1006)
           return pair.pageEnd

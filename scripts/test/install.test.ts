@@ -5,7 +5,10 @@ import {chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {afterAll, test} from 'vite-plus/test'
+import {afterAll, test, vi} from 'vite-plus/test'
+
+// Each test starts a shell and several processes, slow on a busy machine.
+vi.setConfig({testTimeout: 60_000})
 
 const script = fileURLToPath(new URL('../../install.sh', import.meta.url))
 const temp = mkdtempSync(join(tmpdir(), 'exh-install-'))

@@ -361,8 +361,8 @@ export class Manager {
     request: RunRequest,
     nested: boolean,
   ): Promise<unknown> {
-    const env = this.env(session, request)
-    const invoke = async () => (def.run ? def.run(env, input) : session.evaluate(def.page!, input))
+    const env = this.env(session, request, def.name)
+    const invoke = async () => (def.run ? def.run(env, input) : session.runCommand(def.name, input))
     const journaled = def.journal ?? !def.readOnly
     if (nested || !journaled) {
       const result = await invoke()
@@ -384,15 +384,15 @@ export class Manager {
       : {result, ...summary}
   }
 
-  env(session: Session | undefined, request: RunRequest): RunEnv {
+  env(session: Session | undefined, request: RunRequest, command = request.command): RunEnv {
     return {
       session: session as any,
       sessionName: request.session,
       cwd: request.cwd,
       client: request.client,
-      page: (fn, input) => {
+      engine: async input => {
         if (!session) throw needsSession()
-        return session.evaluate(fn, input)
+        return session.runCommand(command, input)
       },
       call: async (name, input) => {
         if (!session) throw needsSession()

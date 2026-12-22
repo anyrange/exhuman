@@ -262,7 +262,7 @@ export const bodyMeasure = defineCommand({
   name: 'body.measure',
   group: 'body',
   scope: 'session',
-  runsIn: 'daemon',
+  runsIn: 'page',
   readOnly: true,
   mcp: true,
   summary:

@@ -1,6 +1,6 @@
 // What the daemon's own commands return, checked against the contract without a character. The
-// sessions here have a stand-in editor page: a synthetic document behind the same calls the real
-// page answers (snapshot, restore, edit, save). The daemon's code runs as it is: the journal,
+// sessions here have a stand-in engine page: a synthetic document behind the same RPCs the real
+// page answers (get, restore, reset, run, save). The daemon's code runs as it is: the journal,
 // history, snapshots, undo and redo, saving and the session list. Commands whose answer comes from
 // the real editor are left to the integration test (test/integration/rpc.test.ts), which needs the
 // assets.
@@ -13,6 +13,7 @@ import {SessionName, type InvokeResult} from '@exhuman/contracts'
 import * as Effect from 'effect/Effect'
 import {afterAll, beforeAll, describe, expect, it} from 'vite-plus/test'
 import {Manager} from '../src/daemon/manager.ts'
+import type {EngineRpcClient} from '../src/rpc/EngineTransport.ts'
 import {startServer} from '../src/daemon/server.ts'
 import {Session} from '../src/daemon/session.ts'
 import {withClient} from './support/rpcClient.ts'
@@ -32,32 +33,33 @@ const documentFor = (preset: string) => ({
   targets: {},
 })
 
-/** The part of the page hook (window.exhuman) the daemon's own commands call. */
+/** The engine calls the daemon's own commands make, answered from a synthetic document. */
 const standIn = (start: ReturnType<typeof documentFor>) => {
-  let current = structuredClone(start)
-  return {
-    idle: async () => {},
-    settled: async () => {},
-    snapshot: () => structuredClone(current),
-    restore: async (state: typeof current) => {
-      current = structuredClone(state)
-    },
-    replace: async (state: typeof current) => {
-      current = structuredClone(state)
-    },
-    edit: async (write: (state: typeof current) => void) => {
-      write(current)
-    },
-    saveProject: async () => ({name: current.name, base64: Buffer.from('synthetic project').toString('base64')}),
-    modules: {engineFor: async () => ({library: {}}), stateFor: (preset: string) => documentFor(preset)},
-    lastNotices: [],
-    get ctx() {
-      return {s: current}
-    },
+  let current: Record<string, unknown> = structuredClone(start)
+  const handlers: Record<string, (payload: never) => Effect.Effect<unknown>> = {
+    'Engine.Idle': () => Effect.void,
+    'Document.Get': () => Effect.sync(() => ({state: structuredClone(current)})),
+    'Document.Restore': ({state}: {state: typeof current}) =>
+      Effect.sync(() => {
+        current = structuredClone(state)
+      }),
+    'Document.Reset': ({preset}: {preset: string}) =>
+      Effect.sync(() => {
+        current = documentFor(preset)
+      }),
+    'Project.Save': () => Effect.succeed({name: 'synthetic.exhuman', bytes: Buffer.from('synthetic project')}),
+    // state.set is the only engine command these tests call.
+    'Command.Run': ({input}: {command: string; input: {path: string; value: unknown}}) =>
+      Effect.sync(() => {
+        const [section = '', key = ''] = input.path.split('.')
+        current = {...current, [section]: {...(current[section] as object), [key]: input.value}}
+        return {output: {path: input.path, value: input.value}}
+      }),
   }
+  return handlers as unknown as EngineRpcClient
 }
 
-const pages = new WeakMap<Session, ReturnType<typeof standIn>>()
+const pages = new WeakMap<Session, EngineRpcClient>()
 const original = Object.getOwnPropertyDescriptors(Session.prototype)
 
 beforeAll(async () => {
@@ -68,13 +70,10 @@ beforeAll(async () => {
     // ensureLive asks for a page; nothing here calls it.
     Object.assign(this, {page: {}, status: 'ready'})
   }
-  Session.prototype.evaluate = async function <T>(this: Session, fn: Function | string, input?: unknown) {
-    const page = pages.get(this)
-    if (page === undefined || this.status !== 'ready') throw new Error('The stand-in page is closed.')
-    // The page functions are self-contained, as on the real page, so their source runs here too.
-    // oxlint-disable-next-line no-eval -- the same evaluation the real page does with the same source
-    const run = (0, eval)(`(${typeof fn === 'string' ? fn : fn.toString()})`) as (h: unknown, arg: unknown) => T
-    return run(page, input)
+  Session.prototype.callEngineRpc = async function (this: Session, fn) {
+    const client = pages.get(this)
+    if (client === undefined || this.status !== 'ready') throw new Error('The stand-in page is closed.')
+    return Effect.runPromise(fn(client))
   }
   const manager = new Manager(line => logs.push(line))
   server = await startServer(manager, TOKEN, 0)
@@ -82,7 +81,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  Object.defineProperties(Session.prototype, {openPage: original.openPage, evaluate: original.evaluate})
+  Object.defineProperties(Session.prototype, {openPage: original.openPage, callEngineRpc: original.callEngineRpc})
   server.closeAllConnections()
   await new Promise(closed => server.close(closed))
   await rm(home, {recursive: true, force: true})

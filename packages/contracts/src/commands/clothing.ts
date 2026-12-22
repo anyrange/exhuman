@@ -57,7 +57,7 @@ export const clothingList = defineCommand({
   name: 'clothing.list',
   group: 'clothing',
   scope: 'session',
-  runsIn: 'daemon',
+  runsIn: 'page',
   readOnly: true,
   mcp: true,
   summary: 'The worn garments (outermost first): id, name, type, visible, regions, colors, fit status.',

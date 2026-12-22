@@ -8,5 +8,5 @@
     "types": []
   },
   "references": [{"path": "./tsconfig.api.json"}],
-  "include": ["src/host/**/*.ts", "src/types/ambient.d.ts"]
+  "include": ["src/host/**/*.ts", "src/commands/**/*.ts", "src/types/ambient.d.ts"]
 }
