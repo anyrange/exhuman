@@ -1,7 +1,22 @@
 import type {NailControlKit} from '../types/hands.ts'
 
+/**
+ * One nail's own polish in a single control: 0 has none, anything else is its sRGB number plus one.
+ * It takes the hand's coat (`fingerPlateTint`, `toePlateTint`), so it shows where that is above 0.
+ */
+export const nailPaint = (hex: string): number => parseInt(hex.slice(1), 16) + 1
+
 // Plate geometry is opt-in so older projects keep their original nail beds.
-export function addNailControls({shape, hands, fingers, feet, toes, labels, digitControls}: NailControlKit): void {
+export function addNailControls({
+  control,
+  shape,
+  hands,
+  fingers,
+  feet,
+  toes,
+  labels,
+  digitControls,
+}: NailControlKit): void {
   const start = digitControls.length
   shape(feet, 'Nails', 'toePlates', 'Raised nail plates', 0, 100, '%', 100)
   // A zero amount inherits the project's nail polish. Store sRGB bytes
@@ -29,6 +44,7 @@ export function addNailControls({shape, hands, fingers, feet, toes, labels, digi
     shape(feet, group, id + 'NailCorners', 'Corner rounding', -50, 70)
     shape(feet, group, id + 'NailTilt', 'Nail tilt', -12, 12, '°')
     shape(feet, group, id + 'NailPolish', 'Polish intensity', -100, 100)
+    control(feet, group, 'paint', id + 'NailPaint', 'Own polish color', 0, 0x1000000, 'sRGB', 1)
   }
   for (const c of digitControls.slice(start)) c.plate = true
 
@@ -53,6 +69,7 @@ export function addNailControls({shape, hands, fingers, feet, toes, labels, digi
     shape(hands, labels[i], id + 'NailEdge', 'Free edge adjustment', -4, 4, 'mm', 0.1)
     shape(hands, labels[i], id + 'NailTaper', 'Nail taper adjustment', -50, 50)
     shape(hands, labels[i], id + 'NailTilt', 'Side-to-side tilt', -12, 12, '°', 0.5)
+    control(hands, labels[i], 'paint', id + 'NailPaint', 'Own polish color', 0, 0x1000000, 'sRGB', 1)
   }
   for (const c of digitControls.slice(first)) c.fingerPlate = true
 }

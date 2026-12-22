@@ -27,7 +27,7 @@ test('every control has a unique key, valid range and usable group',()=>{
   for(const c of digitControls){
     assert.ok(c.min<=0&&c.max>0&&c.step>0&&Number.isFinite(c.step),c.id)
     assert.ok(['Hands','Feet'].includes(c.area)&&c.group&&c.label&&c.unit,c.id)
-    assert.ok(['pose','shape'].includes(c.kind))
+    assert.ok(['pose','shape','paint'].includes(c.kind))
   }
   for(const preset of Object.values(digitPresets)){
     for(const [key,value] of Object.entries(preset.values)){

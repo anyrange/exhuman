@@ -1,6 +1,7 @@
 import {writeJoint} from '../app/joint-edit.ts'
 import {epicPoseControls} from '../app/models.ts'
-import {digitControls, digitPresets} from '../extremities/controls.ts'
+import {digitControls, digitPresets, fingers, toes} from '../extremities/controls.ts'
+import {nailPaint} from '../extremities/nail-controls.ts'
 import {clips} from '../motion/clip.ts'
 import type {CommandInputDecoded} from '@exhuman/contracts'
 import type {EngineApi} from '../host/page-api.ts'
@@ -28,6 +29,31 @@ function digitValue({digits}: EditorState, side: 'left' | 'right', id: string): 
   return typeof own === 'number' ? own : typeof shared === 'number' ? shared : 0
 }
 
+/** A full coat that still shows the plate's own shading. */
+const coat = 92
+
+/** The nail controls of a polish: one color for the whole hand or foot, five for a nail each, or "none". */
+function polishValues(area: Area, polish: string): Record<string, number> {
+  const plate = area === 'Hands' ? 'fingerPlate' : 'toePlate',
+    ids = area === 'Hands' ? fingers : toes
+  const colors = polish === 'none' ? [] : polish.split(','),
+    [first, ...rest] = colors
+  const channel = (at: number) => (first && !rest.length ? parseInt(first.slice(at, at + 2), 16) : 0)
+  return {
+    ...(first ? {[plate + 's']: 100} : {}),
+    [plate + 'Tint']: first ? coat : 0,
+    [plate + 'Red']: channel(1),
+    [plate + 'Green']: channel(3),
+    [plate + 'Blue']: channel(5),
+    ...Object.fromEntries(
+      ids.map((id, i) => {
+        const own = rest.length ? colors[i] : undefined
+        return [id + 'NailPaint', own ? nailPaint(own) : 0]
+      }),
+    ),
+  }
+}
+
 async function setDigits(h: EngineApi, area: Area, input: CommandInputDecoded<'hands.set' | 'feet.set'>, kind: string) {
   const {ctx} = h
   const controls = digitControls.filter(c => c.area === area && c.kind === kind)
@@ -51,7 +77,12 @@ async function setDigits(h: EngineApi, area: Area, input: CommandInputDecoded<'h
     ([k, v]) => [findControl(controls, k, area.toLowerCase() + ' control'), v] as const,
   )
   for (const [c, v] of entries) checkRange(c.label + ' (' + c.id + ')', v, c, c.unit ? ' ' + c.unit : '')
-  if (!entries.length) throw Error('Give a --preset or key=value controls (see describe).')
+  if (input.polish)
+    for (const [id, v] of Object.entries(polishValues(area, input.polish))) {
+      const control = digitControls.find(c => c.id === id)
+      if (control) entries.push([control, v])
+    }
+  if (!entries.length) throw Error('Give a --preset, --polish or key=value controls (see describe).')
   const {side} = input
   await h.edit(
     s => {
@@ -70,8 +101,11 @@ async function setDigits(h: EngineApi, area: Area, input: CommandInputDecoded<'h
   )
   return {
     side,
+    ...(input.polish ? {polish: input.polish} : {}),
     values: Object.fromEntries(
-      entries.map(([{id}]) => [id, digitValue(ctx.s, side === 'right' ? 'right' : 'left', id)]),
+      entries
+        .filter(([c]) => c.kind !== 'paint')
+        .map(([{id}]) => [id, digitValue(ctx.s, side === 'right' ? 'right' : 'left', id)]),
     ),
   }
 }

@@ -27,7 +27,7 @@ import type {DetailSides, DetailValues, DigitRestProfile, Digits, Look} from './
 export type DigitArea = 'Hands' | 'Feet'
 
 /** Whether a control poses the digits or shapes them (`digitControls[].kind`). */
-export type DigitControlKind = 'pose' | 'shape'
+export type DigitControlKind = 'pose' | 'shape' | 'paint'
 
 /** What `controlsFor` collects: a control kind, or the raised toe or finger plates. */
 export type DigitControlSet = DigitControlKind | 'plates' | 'fingerPlates'
@@ -63,6 +63,17 @@ export type ShapeControl = (
 
 /** The helpers `controls.ts` passes to `addNailControls`. */
 export interface NailControlKit {
+  control: (
+    area: DigitArea,
+    group: string,
+    kind: DigitControlKind,
+    id: string,
+    label: string,
+    min: number,
+    max: number,
+    unit?: string,
+    step?: number,
+  ) => void
   shape: ShapeControl
   angle: (area: DigitArea, group: string, id: string, label: string, min: number, max: number) => void
   action: (area: DigitArea, group: string, id: string, label: string, min?: number, max?: number) => void

@@ -23,18 +23,26 @@ import type {
 
 const bindings = new WeakMap<T.Mesh, FingerNails>()
 const sides: ('left' | 'right')[] = ['left', 'right']
-const layer = /^fingerPlate(Tint|Red|Green|Blue|Gloss|Sheer|Cool)$/
+const layer = /^fingerPlate(Tint|Red|Green|Blue|Gloss|Sheer|Cool)$|NailPaint$/
 const creatorSkin = (look: NailLook) =>
   (look.skinSource === 'creator' && look.creatorSkin?.Skin) as CreatorNailSkin | false | undefined
 
 function paint({geo, channels, thick, enamel, map, film}: FingerPlateEntry, c: DigitControlValues, look: NailLook) {
   const creator = creatorSkin(look),
-    local = c.fingerPlateTint > 0
-  const polish = local
-    ? new T.Color().setRGB(c.fingerPlateRed / 255, c.fingerPlateGreen / 255, c.fingerPlateBlue / 255, T.SRGBColorSpace)
-    : creator
-      ? new T.Color().fromArray(creator.FingernailTintColor)
-      : new T.Color(look.nailColor ?? '#edc5b7')
+    local = c.fingerPlateTint > 0,
+    own = local && c[map.id + 'NailPaint']
+  const polish = own
+    ? new T.Color().setHex(own - 1, T.SRGBColorSpace)
+    : local
+      ? new T.Color().setRGB(
+          c.fingerPlateRed / 255,
+          c.fingerPlateGreen / 255,
+          c.fingerPlateBlue / 255,
+          T.SRGBColorSpace,
+        )
+      : creator
+        ? new T.Color().fromArray(creator.FingernailTintColor)
+        : new T.Color(look.nailColor ?? '#edc5b7')
   const tint = local
     ? c.fingerPlateTint * 0.01
     : creator

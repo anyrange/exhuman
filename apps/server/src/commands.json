@@ -2096,8 +2096,8 @@
   {
     "name": "hands.set",
     "group": "pose",
-    "summary": "Hand pose: preset (open, fist, pinch, point, hold, fan) and/or controls (grip, pinch, fingerSpread, indexMcp, thumbIp, wristFlex, ...).",
-    "description": "Gesture %: grip, pinch, palmCup, opposition 0..100, fingerSpread -35..100. Wrist °: wristFlex, wristDeviation, wristTurn. Thumb °: thumbBase, thumbSpread, thumbRoll, thumbMcp, thumbIp. Fingers (index/middle/ring/pinky) °: Base, Mcp, Pip, Dip, Spread, Roll (e.g. indexPip). --kind shape edits hand shape/nail controls instead.",
+    "summary": "Hand pose: preset (open, fist, pinch, point, hold, fan) and/or controls (grip, pinch, fingerSpread, indexMcp, thumbIp, wristFlex, ...), and nail color (polish).",
+    "description": "Gesture %: grip, pinch, palmCup, opposition 0..100, fingerSpread -35..100. Wrist °: wristFlex, wristDeviation, wristTurn. Thumb °: thumbBase, thumbSpread, thumbRoll, thumbMcp, thumbIp. Fingers (index/middle/ring/pinky) °: Base, Mcp, Pip, Dip, Spread, Roll (e.g. indexPip). --kind shape edits hand shape/nail controls instead, e.g. fingerPlateEdge 0..15 (nail length, mm), fingerPlateTint 0..100 (how opaque the polish is) and fingerPlateGloss -50..50.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -2110,6 +2110,14 @@
       },
       {
         "cli": "--session hero hands.set grip=40 fingerSpread=20"
+      },
+      {
+        "cli": "--session hero hands.set --polish '#b3123a'",
+        "note": "red nails"
+      },
+      {
+        "cli": "--session hero hands.set --side left --polish '#f28fb0,#ffd166,#7bdcb5,#8ecae6,#c8a2e8'",
+        "note": "one color per finger, thumb first"
       }
     ],
     "fields": [
@@ -2143,13 +2151,19 @@
           "pose",
           "shape"
         ]
+      },
+      {
+        "key": "polish",
+        "kind": "string",
+        "optional": true,
+        "description": "Nail polish: one #RRGGBB for every nail, or five separated by commas, from the thumb or big toe to the little one; \"none\" takes it off"
       }
     ]
   },
   {
     "name": "feet.set",
     "group": "pose",
-    "summary": "Foot pose: preset (splayed, toesUp, curled, tiptoe, pointed, ballet) and/or controls (toeCurl, toeFan, ankleFlex, ballFlex, ...).",
+    "summary": "Foot pose: preset (splayed, toesUp, curled, tiptoe, pointed, ballet) and/or controls (toeCurl, toeFan, ankleFlex, ballFlex, ...), and nail color (polish; bare feet only).",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -2159,6 +2173,9 @@
     "examples": [
       {
         "cli": "--session hero feet.set tiptoe"
+      },
+      {
+        "cli": "--session hero feet.set --polish '#b3123a'"
       }
     ],
     "fields": [
@@ -2192,6 +2209,12 @@
           "pose",
           "shape"
         ]
+      },
+      {
+        "key": "polish",
+        "kind": "string",
+        "optional": true,
+        "description": "Nail polish: one #RRGGBB for every nail, or five separated by commas, from the thumb or big toe to the little one; \"none\" takes it off"
       }
     ]
   },

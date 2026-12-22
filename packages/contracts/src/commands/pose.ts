@@ -185,10 +185,21 @@ const DigitsInput = Schema.Struct({
   values: Schema.optionalKey(Schema.Record(Schema.String, Schema.Finite)),
   side: Side.pipe(withDefault('both')),
   kind: Schema.Literals(['pose', 'shape']).pipe(withDefault('pose')),
+  polish: Schema.optionalKey(
+    Schema.String.check(
+      Schema.isPattern(/^(none|#[0-9a-fA-F]{6}(,#[0-9a-fA-F]{6}){4}|#[0-9a-fA-F]{6})$/u, {
+        message: 'Use one #RRGGBB color, five separated by commas (thumb or big toe first), or "none"',
+      }),
+    ).annotate({
+      description:
+        'Nail polish: one #RRGGBB for every nail, or five separated by commas, from the thumb or big toe to the little one; "none" takes it off',
+    }),
+  ),
 })
 
 const DigitsOutput = Schema.Struct({
   side: Schema.String,
+  polish: Schema.optionalKey(Schema.String),
   values: Schema.Record(Schema.String, Schema.Finite).annotate({
     description: 'The controls this call set, as they are now (left side for both)',
   }),
@@ -345,9 +356,9 @@ export const handsSet = defineCommand({
   readOnly: false,
   mcp: true,
   summary:
-    'Hand pose: preset (open, fist, pinch, point, hold, fan) and/or controls (grip, pinch, fingerSpread, indexMcp, thumbIp, wristFlex, ...).',
+    'Hand pose: preset (open, fist, pinch, point, hold, fan) and/or controls (grip, pinch, fingerSpread, indexMcp, thumbIp, wristFlex, ...), and nail color (polish).',
   description:
-    'Gesture %: grip, pinch, palmCup, opposition 0..100, fingerSpread -35..100. Wrist °: wristFlex, wristDeviation, wristTurn. Thumb °: thumbBase, thumbSpread, thumbRoll, thumbMcp, thumbIp. Fingers (index/middle/ring/pinky) °: Base, Mcp, Pip, Dip, Spread, Roll (e.g. indexPip). --kind shape edits hand shape/nail controls instead.',
+    'Gesture %: grip, pinch, palmCup, opposition 0..100, fingerSpread -35..100. Wrist °: wristFlex, wristDeviation, wristTurn. Thumb °: thumbBase, thumbSpread, thumbRoll, thumbMcp, thumbIp. Fingers (index/middle/ring/pinky) °: Base, Mcp, Pip, Dip, Spread, Roll (e.g. indexPip). --kind shape edits hand shape/nail controls instead, e.g. fingerPlateEdge 0..15 (nail length, mm), fingerPlateTint 0..100 (how opaque the polish is) and fingerPlateGloss -50..50.',
   input: DigitsInput,
   output: DigitsOutput,
   positional: ['preset'],
@@ -355,6 +366,11 @@ export const handsSet = defineCommand({
   examples: [
     {cli: '--session hero hands.set fist --side right'},
     {cli: '--session hero hands.set grip=40 fingerSpread=20'},
+    {cli: "--session hero hands.set --polish '#b3123a'", note: 'red nails'},
+    {
+      cli: "--session hero hands.set --side left --polish '#f28fb0,#ffd166,#7bdcb5,#8ecae6,#c8a2e8'",
+      note: 'one color per finger, thumb first',
+    },
   ],
 })
 
@@ -365,12 +381,12 @@ export const feetSet = defineCommand({
   runsIn: 'page',
   readOnly: false,
   summary:
-    'Foot pose: preset (splayed, toesUp, curled, tiptoe, pointed, ballet) and/or controls (toeCurl, toeFan, ankleFlex, ballFlex, ...).',
+    'Foot pose: preset (splayed, toesUp, curled, tiptoe, pointed, ballet) and/or controls (toeCurl, toeFan, ankleFlex, ballFlex, ...), and nail color (polish; bare feet only).',
   input: DigitsInput,
   output: DigitsOutput,
   positional: ['preset'],
   assignments: 'values',
-  examples: [{cli: '--session hero feet.set tiptoe'}],
+  examples: [{cli: '--session hero feet.set tiptoe'}, {cli: "--session hero feet.set --polish '#b3123a'"}],
 })
 
 export const animationPlay = defineCommand({
