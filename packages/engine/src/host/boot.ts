@@ -9,9 +9,13 @@
  * - BodySolver (identity resolution/cache, regional blend planning, synchronous solve/ranges/measurements)
  * - EngineSession (Semaphore serialization, Latch ready/idle signals, edit/replace/restore/undo/redo/setup/draw)
  *
- * Residual responsibilities intentionally deferred past M2:
- * - M3 (Stage, Capture, Groom): `createStage` / `cameraTools` lifecycle, `restoreAssets` (surface overrides,
- *   studio groom attach, imported GLB garments), `focus()`, and `headless.ts` `render`/`sheet`/`settled`.
+ * M3 services owned here:
+ * - Stage (WebGL stage + cameraTools lifecycle, scoped teardown, explicit mount/surface readiness,
+ *   camera framing/viewpoints, AssetStore-backed attachment restoration)
+ * - Groom (hairstyle preparation, installed catalog lookup, synchronous deterministic settle without sleeps)
+ * - Capture (deterministic still rendering and contact sheet composition with guaranteed floor/buffer rollback)
+ *
+ * Residual responsibilities intentionally deferred past M3:
  * - M4 (Wardrobe, Motion): `clothingWorkspace`, `dynamics`, `motionPlayback`, `footLift`, and
  *   `createHeadlessEyePlayback` (already on EngineClock).
  * - M5 (Exporter, ProjectCodec, cutover): `storage.readProject`/`bundle`, `headless.ts` download capture and
@@ -36,16 +40,19 @@ import type {
 } from '../types/context.ts'
 import type {EngineKey, EngineRoot, EngineRuntime as LoadedRuntime, IdentityFile, RangeBounds} from '../types/engine.ts'
 import type {BodyFrame, EpicFrame} from '../types/frame.ts'
-import type {RuntimeBlendPlan, RuntimeFitOptions, RuntimeHost, StageWithImports, StudioWithAsset} from '../types/H1.ts'
-import type {CameraTools, CropId, Side, Stage} from '../types/stage.ts'
-import type {AttachmentRef, EditorState} from '../types/state.ts'
+import type {RuntimeBlendPlan, RuntimeFitOptions, RuntimeHost} from '../types/H1.ts'
+import type {CameraTools, CropId, Side, Stage as RawStage, ViewId} from '../types/stage.ts'
+import type {EditorState, Viewpoint} from '../types/state.ts'
 import * as AssetStore from './AssetStore.ts'
 import * as BodySolver from './BodySolver.ts'
+import * as Capture from './Capture.ts'
 import * as Document from './Document.ts'
 import * as EngineClock from './EngineClock.ts'
 import * as EngineRuntime from './EngineRuntime.ts'
 import * as EngineSession from './EngineSession.ts'
+import * as Groom from './Groom.ts'
 import * as IdGenerator from './IdGenerator.ts'
+import * as Stage from './Stage.ts'
 
 export type EyeMode = 'off' | 'idle' | 'follow'
 
@@ -119,11 +126,17 @@ export function createHeadlessEyePlayback(
   }
 }
 
-export function makeLayer(subsystems: EngineSession.SessionSubsystems = EngineSession.noopSubsystems) {
+export function makeLayer(
+  subsystems: EngineSession.SessionSubsystems = EngineSession.noopSubsystems,
+  captureHooks: Capture.CaptureHooks = Capture.noopHooks,
+) {
   const base = Layer.mergeAll(EngineClock.layer, IdGenerator.layer, AssetStore.layer)
-  const withRuntime = EngineRuntime.layer.pipe(Layer.provideMerge(base))
-  const withCore = Layer.mergeAll(Document.layer, BodySolver.layer).pipe(Layer.provideMerge(withRuntime))
-  return EngineSession.layerWith(subsystems).pipe(Layer.provideMerge(withCore))
+  const withRuntimeAndStage = Layer.mergeAll(EngineRuntime.layer, Stage.layer).pipe(Layer.provideMerge(base))
+  const withCore = Layer.mergeAll(Document.layer, BodySolver.layer, Groom.layer).pipe(
+    Layer.provideMerge(withRuntimeAndStage),
+  )
+  const withSession = EngineSession.layerWith(subsystems).pipe(Layer.provideMerge(withCore))
+  return Capture.layerWith(captureHooks).pipe(Layer.provideMerge(withSession))
 }
 
 export const layer = makeLayer()
@@ -190,6 +203,7 @@ interface HeadlessContext extends Omit<RuntimeHost, 'eyes'> {
 interface HeadlessApi {
   modules: Record<string, unknown>
   idle: (timeout?: number) => Promise<void>
+  settled: (timeout?: number) => Promise<void>
   guard: <T>(fn: () => T | Promise<T>) => Promise<T>
   edit: (write: (state: EditorState) => void, options?: EditOptions) => Promise<void>
   replace: (state: EditorState, options?: ReplaceOptions) => Promise<boolean | undefined>
@@ -197,6 +211,13 @@ interface HeadlessApi {
   snapshot: () => EditorState
   task: <T>(label: string, fn: () => Promise<T>) => Promise<T | undefined>
   openProject: (base64: string) => Promise<{name: string}>
+  render: (
+    options?: Capture.StillOptions,
+  ) => Promise<{width: number; height: number; base64: string; camera: Viewpoint}>
+  sheet: (
+    tiles: ReadonlyArray<Capture.SheetTile>,
+    options: Capture.SheetOptions,
+  ) => Promise<{width: number; height: number; base64: string}>
   fromBase64: (text: string) => Uint8Array<ArrayBuffer>
 }
 
@@ -209,7 +230,10 @@ export interface HeadlessHostHandle {
   readonly runtime: EngineRuntime.EngineRuntime['Service']
   readonly document: Document.Document['Service']
   readonly bodySolver: BodySolver.BodySolver['Service']
+  readonly stage: Stage.Stage['Service']
+  readonly groom: Groom.Groom['Service']
   readonly session: EngineSession.EngineSession['Service']
+  readonly capture: Capture.Capture['Service']
   readonly runEffect: <A, E>(effect: Effect.Effect<A, E, never>) => Promise<A>
   readonly dispose: () => Promise<void>
 }
@@ -220,15 +244,14 @@ interface HeadlessWindow extends Window {
   exhuman?: HeadlessApi
 }
 
-const importSlots = ['outer', 'bottom', 'head'] as const
-const clone = structuredClone
-
-function matchingAttachment(a: AttachmentRef | null | undefined, b: AttachmentRef | null | undefined): boolean {
-  return a?.id === b?.id && a?.fit === b?.fit
-}
-
 function unwrapFailure(error: unknown): Error {
-  if (error instanceof Document.EditRejected || error instanceof EngineSession.SessionError) {
+  if (
+    error instanceof Document.EditRejected ||
+    error instanceof EngineSession.SessionError ||
+    error instanceof Stage.StageError ||
+    error instanceof Groom.GroomError ||
+    error instanceof Capture.CaptureError
+  ) {
     if (error.cause instanceof Error) return unwrapFailure(error.cause)
     if (typeof error.cause === 'string' && error.cause.length > 0) return Error(error.cause)
     return Error(error.message)
@@ -276,54 +299,15 @@ export async function startHeadlessPage(): Promise<void> {
     busy: {textContent: ''},
   }
 
-  // Mutable M3/M4 subsystem slots bound once stage/wardrobe/motion modules load after catalog verification.
+  // Mutable M4 compatibility slots bound once wardrobe/motion modules load after catalog verification.
   let ctx!: HeadlessContext
-  let currentStage: Stage | undefined
-  let currentView: CameraTools | undefined
-  let createStageWithViewFn:
-    | ((el: HTMLElement, root: EngineRoot) => Promise<{stage: Stage; view: CameraTools}>)
-    | undefined
-  let readAttachmentFn: ((id: string) => Promise<Uint8Array<ArrayBuffer>>) | undefined
-
-  const restoreAssets = async (): Promise<void> => {
-    if (!currentStage || !readAttachmentFn) return
-    const state = ctx.s
-    await currentStage.figure.surface.overrides.restore(
-      state.attachments,
-      readAttachmentFn,
-      currentStage.renderer.capabilities.maxTextureSize,
-    )
-    const hair = currentStage.figure.studio as StudioWithAsset | null | undefined
-    const item = state.attachments.groom
-    if (hair && hair.assetId !== item?.id) {
-      hair.attach(item?.id, item ? await readAttachmentFn(item.id) : null)
-    }
-    const wardrobe = currentStage.figure.wardrobe
-    if (!wardrobe) return
-    const active = ((currentStage as StageWithImports).imports ??= {})
-    for (const slot of importSlots) {
-      const file = state.attachments[slot]
-      if (matchingAttachment(active[slot], file)) continue
-      if (file) {
-        await wardrobe.importGLB(await readAttachmentFn(file.id), {
-          slot,
-          fit: (file.fit as 'anchor' | 'auto' | undefined) || 'auto',
-        })
-      } else {
-        wardrobe.removeImport(slot)
-      }
-      active[slot] = file ? clone(file) : null
-    }
-  }
+  let legacyIdleFn: ((timeout?: number) => Promise<void>) | undefined
 
   const subsystems: EngineSession.SessionSubsystems = {
-    hasStage: () => currentStage !== undefined,
-    isComparing: () => ctx.comparing,
+    stageHost: () => host,
     setBusyLabel: label => {
       dom.busy.textContent = label
     },
-    saveViewpoint: () =>
-      currentView ? currentView.save(ctx.crop, ctx.crop === 'eyes' ? ctx.eyeSelection || 'both' : ctx.side) : undefined,
     confirmReplace: wardrobe => ctx.clothing.confirmReplace(wardrobe),
     clearTests: wardrobe => ctx.clothing.clearTests(wardrobe),
     beforeSetup: prepared => {
@@ -340,48 +324,23 @@ export async function startHeadlessPage(): Promise<void> {
     onProjectClip: clip => {
       ctx.motion.projectClip(clip as Parameters<MotionPlayback['projectClip']>[0])
     },
-    configureStage: async (identity, prepared, changeEngine) => {
-      if (changeEngine) {
-        ctx.eyes.set('off')
-        currentView?.dispose()
-        currentStage?.dispose()
-        if (!createStageWithViewFn) throw Error('Stage constructors are not loaded.')
-        const created = await createStageWithViewFn(host, identity.runtime.root)
-        currentStage = created.stage
-        currentView = created.view
-      } else if (ctx.comparing && currentStage) {
-        currentStage.clearComparison()
-      }
-      ctx.comparing = false
-      currentView?.stop()
+    beforeStageMount: () => {
+      ctx.eyes.set('off')
+    },
+    onStageAttached: () => {
       ctx.clothing.attach()
-      currentStage?.setOptics(prepared.state.camera ?? {})
-      currentStage?.setProjection(Boolean(prepared.state.camera?.ortho))
-    },
-    restoreAssets,
-    applyViewpointBeforeDraw: viewpoint => {
-      ctx.crop = viewpoint.crop
-      if (ctx.crop === 'eyes') ctx.eyeSelection = viewpoint.side
-      else ctx.side = viewpoint.side
-    },
-    applyViewpointAfterDraw: (viewpoint, refit) => {
-      if (viewpoint) {
-        currentView?.restore(viewpoint)
-      } else if (refit) {
-        ctx.crop = 'full'
-      }
     },
     afterSetup: async resumeTime => {
       if (resumeTime != null) await Promise.resolve(ctx.motion.startRoutine(resumeTime))
     },
-    present: (frame, state, fit) => {
+    presentFrame: (frame, state, fit, presentStage) => {
       if (ctx.motion.dynamic && ctx.motion.active) {
         ctx.motion.refresh()
         return
       }
       const simulate = ctx.dynamics.active() || (state.look.clothing !== false && ctx.dynamics.hasGarments())
       const shown = simulate && !ctx.motion.active ? ctx.dynamics.update(frame, 0, true, undefined) : frame
-      currentStage?.update(shown, state.look, fit)
+      presentStage(shown, fit)
       if (ctx.footLift.active) ctx.footLift.update(shown, false)
       ctx.motion?.refresh()
     },
@@ -389,20 +348,22 @@ export async function startHeadlessPage(): Promise<void> {
       ctx.motion.stop(false)
       return ctx.isolatedHands
     },
-    reframeAfterPose: reframePair => {
-      if (reframePair || ['head', 'feet', 'hands'].includes(ctx.crop)) {
-        ctx.focus(ctx.crop)
-      } else if (
-        ctx.crop === 'full' &&
-        currentStage &&
-        currentStage.orbit.getDistance() >= 0.9 * currentStage.baseDistance
-      ) {
-        ctx.focus('full')
-      }
-    },
   }
 
-  const managed = ManagedRuntime.make(makeLayer(subsystems))
+  const captureHooks: Capture.CaptureHooks = {
+    waitLegacyIdle: async () => {
+      if (legacyIdleFn && (ctx.clothing?.baking || ctx.motion?.loading || ctx.pending)) {
+        await legacyIdleFn()
+      }
+    },
+    pauseMotion: () => {
+      ctx.motion?.pause?.()
+    },
+    holdEyesStill: fn => (ctx.eyes ? ctx.eyes.still(fn) : Promise.resolve(fn())),
+    isReferencesActive: () => dom.references.active,
+  }
+
+  const managed = ManagedRuntime.make(makeLayer(subsystems, captureHooks))
   window.addEventListener(
     'pagehide',
     () => {
@@ -421,7 +382,10 @@ export async function startHeadlessPage(): Promise<void> {
     const engineRuntime = yield* EngineRuntime.EngineRuntime
     const doc = yield* Document.Document
     const bodySolver = yield* BodySolver.BodySolver
+    const stage = yield* Stage.Stage
+    const groom = yield* Groom.Groom
     const session = yield* EngineSession.EngineSession
+    const capture = yield* Capture.Capture
 
     const initialData = yield* engineRuntime.load(engineKey)
 
@@ -429,8 +393,6 @@ export async function startHeadlessPage(): Promise<void> {
       const target: EngineKey = key === 'momentum' ? 'momentum' : 'epic'
       return managed.runPromise(engineRuntime.load(target))
     }
-
-    readAttachmentFn = (id: string) => managed.runPromise(assets.get(id))
 
     const runSessionEdit = (write: (state: EditorState) => void, phase: EditPhase, options: EditOptions): void => {
       const exit = managed.runSyncExit(session.editSync(write, phase, options))
@@ -511,8 +473,6 @@ export async function startHeadlessPage(): Promise<void> {
           dynamicsMod,
           motionMod,
           workspaceMod,
-          stageMod,
-          viewMod,
           qualityMod,
           headlessMod,
         ] = await Promise.all([
@@ -523,16 +483,9 @@ export async function startHeadlessPage(): Promise<void> {
           import('../app/dynamics.ts'),
           import('../app/motion.ts'),
           import('../clothing/workspace.ts'),
-          import('../studio/stage.ts'),
-          import('../studio/view.ts'),
           import('../studio/quality.ts'),
           import('../automation/headless.ts'),
         ])
-
-        createStageWithViewFn = async (el, root) => {
-          const createdStage = await stageMod.createStage(el, root, {panOnDrag: true})
-          return {stage: createdStage, view: viewMod.cameraTools(createdStage, el)}
-        }
 
         const preset = params.get('preset') ?? ''
         const initial = runtimeMod.stateFor(preset, engineKey, initialData.library)
@@ -546,8 +499,8 @@ export async function startHeadlessPage(): Promise<void> {
         }
         if (params.get('sculpt') === 'off') initial.custom = false
 
-        // Thin compatibility facade over M2 Effect services (Document, BodySolver, EngineSession)
-        // plus M3/M4 residual subsystems. No duplicate state is kept here.
+        // Thin compatibility facade over M1-M3 Effect services plus M4 residual subsystems.
+        // Zero duplicate state is kept here.
         ctx = {
           dom,
           inspector: {select() {}, refresh() {}},
@@ -657,28 +610,53 @@ export async function startHeadlessPage(): Promise<void> {
           tab: 'Body',
           sub: 'Params',
           tabs: {},
-          crop: 'full',
-          side: 'both',
-          eyeSelection: 'both',
-          get isolatedHands() {
-            return ctx.crop === 'handPair' && (currentStage?.cropDepth ?? 0) > 0
+          get crop(): CropId {
+            return stage.cropSync()
           },
-          comparing: false,
-          compareKey: null,
+          set crop(value: CropId) {
+            stage.setCropSync(value)
+          },
+          get side(): Side {
+            return stage.sideSync()
+          },
+          set side(value: Side) {
+            stage.setSideSync(value)
+          },
+          get eyeSelection(): Side {
+            return stage.eyeSelectionSync()
+          },
+          set eyeSelection(value: Side) {
+            stage.setEyeSelectionSync(value)
+          },
+          get isolatedHands() {
+            return stage.isolatedHandsSync()
+          },
+          get comparing(): boolean {
+            return stage.comparingSync()
+          },
+          set comparing(value: boolean) {
+            stage.setComparingSync(value)
+          },
+          get compareKey(): string | null {
+            return stage.compareKeySync()
+          },
+          set compareKey(value: string | null) {
+            stage.setCompareKeySync(value)
+          },
           get bounds() {
             return session.boundsSync()
           },
-          get stage(): Stage {
-            return currentStage!
+          get stage(): RawStage {
+            return stage.rawSync()!
           },
-          set stage(value: Stage) {
-            currentStage = value
+          set stage(value: RawStage) {
+            stage.setRawSync(value)
           },
           get view(): CameraTools {
-            return currentView!
+            return stage.viewSync()!
           },
           set view(value: CameraTools) {
-            currentView = value
+            stage.setViewSync(value)
           },
           // Bound below by M4 subsystem constructors.
           eyes: undefined as unknown as HeadlessEyePlayback,
@@ -697,7 +675,9 @@ export async function startHeadlessPage(): Promise<void> {
           rangeTable: () => session.rangeTableSync(),
           presetChoices: () => session.presetChoicesSync(),
           blendChoices: () => session.blendChoicesSync(),
-          restoreAssets,
+          restoreAssets: async () => {
+            await managed.runPromise(stage.attach(ctx.s))
+          },
           compareFrame: async () => {
             throw Error('Comparison is unavailable in headless mode.')
           },
@@ -744,34 +724,19 @@ export async function startHeadlessPage(): Promise<void> {
               else ctx.error(unwrapFailure(err ?? exit.cause))
             }
           },
-          focus(id: CropId, animated = true, eyeSide: Side = ctx.eyeSelection || 'both') {
-            ctx.crop = id
-            const side = id === 'eyes' ? eyeSide : ctx.side
-            if (id === 'full' && ctx.comparing && currentStage && currentView) {
-              currentView.stop()
-              currentStage.frame()
-            } else if (currentView) {
-              currentView.focus(
-                id,
-                ['head', 'eyes', 'mouth', 'full', 'far', 'handPair'].includes(id)
-                  ? 'front'
-                  : id === 'feet' || id === 'hands'
-                    ? 'threeQuarter'
-                    : null,
-                animated,
-                side,
-              )
-            }
+          focus(id: CropId, animated = true, eyeSide?: Side) {
+            stage.camera.focus(id, {animated, ...(eyeSide !== undefined ? {side: eyeSide} : {})})
           },
         }
 
         ctx.footLift = footLiftMod.footLift(ctx as unknown as Parameters<typeof footLiftMod.footLift>[0])
         ctx.eyes = createHeadlessEyePlayback(clock, sample => {
+          const rawStage = stage.rawSync()
           const headFrame = (ctx.model as EpicFrame | undefined)?.head
-          if (!currentStage || (ctx.loading && sample) || ctx.motion?.active || headFrame?.inspectTeeth) return
-          if (currentStage.figure.animateEyes(sample, ctx.s.head)) {
-            currentStage.renderer.shadowMap.needsUpdate = true
-            currentStage.render()
+          if (!rawStage || (ctx.loading && sample) || ctx.motion?.active || headFrame?.inspectTeeth) return
+          if (rawStage.figure.animateEyes(sample, ctx.s.head)) {
+            rawStage.renderer.shadowMap.needsUpdate = true
+            rawStage.render()
           }
         })
         ctx.clothing = workspaceMod.clothingWorkspace(ctx)
@@ -781,29 +746,51 @@ export async function startHeadlessPage(): Promise<void> {
         await managed.runPromise(session.initialize(initial, {origin: undefined, fresh: false}))
 
         const view = params.get('view')
-        if (view && currentView) currentView.orient(view as Parameters<CameraTools['orient']>[0], false)
+        if (view) stage.camera.orient(view as ViewId, false)
         const focus = params.get('focus')
-        if (focus) ctx.focus(focus as CropId, false)
+        if (focus) stage.camera.focus(focus as CropId, {animated: false})
 
         const api = headlessMod.install(ctx) as HeadlessApi
         // Let the stage ResizeObserver apply the full-viewport .canvas-host style
-        // injected by headless.install() before signalling ready.
-        await new Promise<void>(resolve =>
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => resolve())
-          }),
-        )
+        // injected by headless.install() before signalling ready, using EngineClock frames.
+        await managed.runPromise(stage.waitForLayout)
         // Preserve post-hook deterministic surface clock order using Effect EngineClock.
         setClock(clock.surfaceSeconds)
 
-        const legacyIdle = api.idle
+        legacyIdleFn = api.idle
         api.idle = async (timeout?: number) => {
           await managed.runPromise(session.idle)
           if (ctx.clothing?.baking || ctx.motion?.loading || ctx.pending) {
-            await legacyIdle(timeout)
+            await legacyIdleFn!(timeout)
             return
           }
-          await currentStage?.figure?.surface?.library?.ready?.()
+          await managed.runPromise(stage.surfaceReady)
+        }
+        api.settled = async (timeout?: number) => {
+          await api.idle(timeout)
+          const exit = await managed.runPromiseExit(groom.settle())
+          if (exit._tag === 'Failure') {
+            const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
+            throw unwrapFailure(err ?? exit.cause)
+          }
+        }
+        api.render = async (options?: Capture.StillOptions) => {
+          const exit = await managed.runPromiseExit(capture.still(options))
+          if (exit._tag === 'Success') {
+            const {width, height, base64, camera} = exit.value
+            return {width, height, base64, camera}
+          }
+          const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
+          throw unwrapFailure(err ?? exit.cause)
+        }
+        api.sheet = async (tiles, options) => {
+          const exit = await managed.runPromiseExit(capture.sheet(tiles, options))
+          if (exit._tag === 'Success') {
+            const {width, height, base64} = exit.value
+            return {width, height, base64}
+          }
+          const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
+          throw unwrapFailure(err ?? exit.cause)
         }
         api.snapshot = () => session.snapshotSync(false)
         api.edit = async (write, options = {}) => {
@@ -838,7 +825,11 @@ export async function startHeadlessPage(): Promise<void> {
           await api.idle()
           return api.guard(() => runSessionTask(label, fn))
         }
-        api.modules = {...api.modules, engineFor: loadEngine}
+        api.modules = {
+          ...api.modules,
+          engineFor: loadEngine,
+          installedGrooms: () => managed.runPromise(groom.installed),
+        }
         api.openProject = async (base64: string) => {
           await api.idle()
           const library = (await loadEngine('epic')).library
@@ -858,7 +849,10 @@ export async function startHeadlessPage(): Promise<void> {
           runtime: engineRuntime,
           document: doc,
           bodySolver,
+          stage,
+          groom,
           session,
+          capture,
           runEffect: effect => managed.runPromise(effect),
           dispose: () => managed.dispose(),
         }

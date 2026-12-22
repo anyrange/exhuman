@@ -9,9 +9,11 @@ import * as Stream from 'effect/Stream'
 import * as AssetStore from '../../src/host/AssetStore.ts'
 import * as BodySolver from '../../src/host/BodySolver.ts'
 import * as Document from '../../src/host/Document.ts'
+import * as EngineClock from '../../src/host/EngineClock.ts'
 import * as EngineRuntime from '../../src/host/EngineRuntime.ts'
 import * as EngineSession from '../../src/host/EngineSession.ts'
 import * as IdGenerator from '../../src/host/IdGenerator.ts'
+import * as Stage from '../../src/host/Stage.ts'
 
 function makeState(overrides = {}) {
   return {
@@ -49,9 +51,8 @@ function makeState(overrides = {}) {
 
 function makeHarness(subsystemOverrides = {}) {
   const events = []
-  let stageExists = false
   let failPresent = false
-  let failStageOnce = false
+  let failAttachOnce = false
 
   const root = {
     engine: 'epic',
@@ -70,6 +71,72 @@ function makeHarness(subsystemOverrides = {}) {
         restJoints: new Float32Array([0, 1, 0]),
         pose,
       }
+    },
+  }
+
+  const fakeHost = {}
+  const fakeRawStage = {
+    renderer: {capabilities: {maxTextureSize: 4096}},
+    orbit: {getDistance: () => 5},
+    baseDistance: 5,
+    cropDepth: 0,
+    cropGate: 0,
+    floor: {floor: {visible: true}},
+    floors: [{visible: true}],
+    figure: {
+      surface: {
+        overrides: {
+          async restore() {
+            events.push(['restoreAssets'])
+            if (failAttachOnce) {
+              failAttachOnce = false
+              throw Error('stage boom')
+            }
+          },
+        },
+        library: {ready: () => Promise.resolve()},
+      },
+      studio: null,
+      wardrobe: null,
+    },
+    update(frame, look, fit) {
+      if (failPresent) {
+        failPresent = false
+        throw Error('present boom')
+      }
+      events.push(['present', frame.pose, frame.values[0], fit])
+    },
+    render() {},
+    previewSurface() {},
+    setOptics() {},
+    setProjection() {},
+    clearComparison() {},
+    frame() {},
+    dispose() {},
+  }
+
+  const fakeView = {
+    focus(crop, angle, animated, side) {
+      events.push(['reframe', crop, angle, animated, side])
+    },
+    orient() {},
+    restore(vp) {
+      events.push(['vpAfter', vp.crop])
+    },
+    save(crop, side) {
+      return {position: [0, 1, 3], target: [0, 1, 0], crop, side}
+    },
+    stop() {},
+    dispose() {},
+  }
+
+  const stageBackend = {
+    async createStage(_host, r) {
+      events.push(['mountStage', r.engine])
+      return fakeRawStage
+    },
+    createView() {
+      return fakeView
     },
   }
 
@@ -117,50 +184,27 @@ function makeHarness(subsystemOverrides = {}) {
 
   const subsystems = {
     ...EngineSession.noopSubsystems,
-    hasStage: () => stageExists,
+    stageHost: () => fakeHost,
     setBusyLabel: label => events.push(['busy', label]),
-    saveViewpoint: () => ({position: [0, 1, 3], target: [0, 1, 0], crop: 'full', side: 'both'}),
     clearTests: () => {
       events.push(['clearTests'])
       return () => events.push(['restoreTests'])
-    },
-    configureStage: async (_identity, prepared, changeEngine) => {
-      events.push(['configureStage', prepared.state.preset, changeEngine])
-      if (failStageOnce) {
-        failStageOnce = false
-        throw Error('stage boom')
-      }
-      stageExists = true
-    },
-    restoreAssets: async () => {
-      events.push(['restoreAssets'])
-    },
-    applyViewpointBeforeDraw: vp => events.push(['vpBefore', vp.crop]),
-    applyViewpointAfterDraw: (vp, refit) => events.push(['vpAfter', vp?.crop ?? null, refit]),
-    present: (frame, state, fit) => {
-      if (failPresent) {
-        failPresent = false
-        throw Error('present boom')
-      }
-      events.push(['present', state.pose, frame.values[0], fit])
     },
     stopMotionForPose: () => {
       events.push(['stopMotion'])
       return false
     },
-    reframeAfterPose: pair => events.push(['reframe', pair]),
     checkRig: async () => {},
     ...subsystemOverrides,
   }
 
-  const baseLayer = Layer.mergeAll(
-    IdGenerator.testLayer,
-    stubAssets,
-    stubRuntime,
-    Document.layerWith(docBackend).pipe(Layer.provide(IdGenerator.testLayer)),
-    BodySolver.layerWith(solverBackend).pipe(Layer.provide(Layer.merge(stubAssets, stubRuntime))),
-  )
-  const sessionLayer = EngineSession.layerWith(subsystems).pipe(Layer.provideMerge(baseLayer))
+  const baseLayer = Layer.mergeAll(IdGenerator.testLayer, EngineClock.layer, stubAssets, stubRuntime)
+  const withStage = Stage.layerWith(stageBackend).pipe(Layer.provideMerge(baseLayer))
+  const withCore = Layer.mergeAll(
+    Document.layerWith(docBackend),
+    BodySolver.layerWith(solverBackend),
+  ).pipe(Layer.provideMerge(withStage))
+  const sessionLayer = EngineSession.layerWith(subsystems).pipe(Layer.provideMerge(withCore))
 
   return {
     layer: sessionLayer,
@@ -169,7 +213,7 @@ function makeHarness(subsystemOverrides = {}) {
       failPresent = v
     },
     setFailStageOnce: v => {
-      failStageOnce = v
+      failAttachOnce = v
     },
   }
 }
@@ -249,13 +293,14 @@ test('EngineSession uses Latch readiness signals and Semaphore serialization wit
   )
 })
 
-test('EngineSession owns edit, rollback, replace, restore, undo, redo, pose, and measurements', async () => {
+test('EngineSession owns edit, Stage mount/attach, rollback, replace, restore, undo, redo, pose, and measurements', async () => {
   const harness = makeHarness()
 
   await Effect.runPromise(
     Effect.gen(function* () {
       const session = yield* EngineSession.EngineSession
       const doc = yield* Document.Document
+      const stage = yield* Stage.Stage
 
       yield* session.initialize(
         makeState({
@@ -264,7 +309,9 @@ test('EngineSession owns edit, rollback, replace, restore, undo, redo, pose, and
           viewpoint: {position: [0, 1, 2], target: [0, 1, 0], crop: 'head', side: 'both'},
         }),
       )
-      assert.equal(harness.events.some(e => e[0] === 'vpBefore' && e[1] === 'head'), true)
+      assert.equal(stage.isMountedSync(), true)
+      assert.equal(stage.cropSync(), 'head')
+      assert.equal(harness.events.some(e => e[0] === 'mountStage' && e[1] === 'epic'), true)
       assert.equal(harness.events.some(e => e[0] === 'vpAfter' && e[1] === 'head'), true)
 
       // Edit solves, presents, updates measurements, and records undo history.
@@ -289,18 +336,18 @@ test('EngineSession owns edit, rollback, replace, restore, undo, redo, pose, and
       assert.equal((yield* session.currentState).pose, 'relaxed')
       assert.deepEqual(harness.events.at(-1), ['present', 'relaxed', 182, false])
 
-      // setPose clears poseOffsets, stops motion, updates pose, and reframes.
+      // setPose clears poseOffsets, stops motion, updates pose, and reframes via Stage.camera.
       yield* session.setPose('contrapposto')
       assert.equal((yield* session.currentState).pose, 'contrapposto')
       assert.equal(harness.events.some(e => e[0] === 'stopMotion'), true)
-      assert.equal(harness.events.some(e => e[0] === 'reframe'), true)
+      assert.equal(harness.events.some(e => e[0] === 'reframe' && e[1] === 'head'), true)
 
-      // Snapshot captures solved raw vector and viewpoint.
+      // Snapshot captures solved raw vector and Stage viewpoint.
       const beforeReplace = yield* session.snapshot({includeView: true})
       assert.deepEqual(beforeReplace.solved, [11, 22, 33])
-      assert.equal(beforeReplace.viewpoint?.crop, 'full')
+      assert.equal(beforeReplace.viewpoint?.crop, 'head')
 
-      // Replace fails & rolls back state, tests, and stage when configureStage throws.
+      // Replace fails & rolls back state, tests, and stage when Stage.attach throws.
       harness.setFailStageOnce(true)
       const replaceErr = yield* Effect.flip(session.replace(makeState({preset: 'asian', pose: 'a'})))
       assert.equal(replaceErr._tag, 'EditRejected')
