@@ -100,7 +100,7 @@ export class Daemon {
   home: string
   assets: string
   port: string | undefined
-  vitePort: string | undefined
+  enginePort: string | undefined
   extraEnv: Record<string, string>
   info: DaemonInfo | null = null
 
@@ -109,19 +109,19 @@ export class Daemon {
     {
       assets,
       port,
-      vitePort,
+      enginePort,
       env = {},
     }: {
       assets: string
       port?: string | undefined
-      vitePort?: string | undefined
+      enginePort?: string | undefined
       env?: Record<string, string>
     },
   ) {
     this.home = home
     this.assets = assets
     this.port = port
-    this.vitePort = vitePort
+    this.enginePort = enginePort
     this.extraEnv = env
   }
 
@@ -132,7 +132,7 @@ export class Daemon {
       EXH_ASSETS_DIR: this.assets,
       // 0 asks the OS for a free port; the daemon records both in daemon.json.
       EXH_PORT: this.port || '0',
-      EXH_VITE_PORT: this.vitePort || '0',
+      EXH_ENGINE_PORT: this.enginePort || '0',
       ...this.extraEnv,
       ...extra,
     }

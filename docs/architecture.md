@@ -1,7 +1,7 @@
 # How it works
 
 ```
-exh CLI ─┬─ HTTP 127.0.0.1:5880/v1/run ─┐            ┌─ Vite (backend mode, in-process) ── serves ~/.exhuman/assets
+exh CLI ─┬─ HTTP 127.0.0.1:5880/v1/run ─┐            ┌─ page server (loopback) ── the built engine page and ~/.exhuman/assets
 exh mcp ─┘  (bearer token)              ├─ daemon ───┤
 web UI ───── WebSocket /v1/rpc ─────────┘            └─ headless Chrome (ANGLE/Metal) ── one page per session,
              (cookie; ExhRpcs contract)                                                   running packages/engine
@@ -20,8 +20,9 @@ web UI ───── WebSocket /v1/rpc ─────────┘         
 - **One spec per command** ([`apps/server/src/commands/`](../apps/server/src/commands)): a zod
   input and output schema and an implementation. CLI flags and `--help`, `exh describe`, MCP tools
   and HTTP and RPC validation all come from it.
-- **The daemon** ([`apps/server/src/daemon/`](../apps/server/src/daemon)) runs the engine through
-  Vite's dev server in backend mode and one Chrome with a browser context per session. Commands on
+- **The daemon** ([`apps/server/src/daemon/`](../apps/server/src/daemon)) serves the built
+  engine page and the installed character files to one Chrome with a browser context per session. The
+  npm package ships that page; in a checkout the daemon builds it when the engine's sources changed. Commands on
   a session run one at a time. A crashed page reports `page_crashed` and reopens from its journal;
   the daemon stays up. The CLI and MCP talk HTTP with a bearer token. The web UI talks Effect RPC
   over the `/v1/rpc` WebSocket with a cookie.

@@ -1,10 +1,10 @@
-// Hosts the character editor for headless sessions: one Vite server in
-// developer backend mode (it serves the private character files through the
-// upstream packages/setup middlewares, with no Companion pairing) and one shared
-// Chrome process. Each session gets its own browser context and page.
-import {join} from 'node:path'
-import {applyAssetEnvironment, engineRoot, preferredPorts} from '../paths.ts'
+// Hosts the engine for headless sessions: one loopback server with the built engine page and the
+// installed character files, and one shared Chrome process. Each session gets its own browser context
+// and page.
+import {applyAssetEnvironment} from '../paths.ts'
 import {EngineTransportHost} from '../rpc/EngineTransport.ts'
+import {engineBundle} from './engine-bundle.ts'
+import {serveEngine, type EngineServer} from './engine-server.ts'
 
 export type GpuMode = 'metal' | 'gl' | 'swiftshader' | 'default'
 
@@ -12,7 +12,7 @@ export interface EngineInfo {
   url: string
   gpuMode: GpuMode
   renderer?: string
-  viteMs: number
+  serverMs: number
   browserMs: number
   chromeVersion?: string
 }
@@ -66,9 +66,9 @@ export function readRenderer() {
 
 export class EngineHost {
   info: EngineInfo | null = null
-  /** Called each time the engine (Vite and Chrome) finishes starting. */
+  /** Called each time the engine (page server and Chrome) finishes starting. */
   onReady: (info: EngineInfo) => void = () => {}
-  private vite: any = null
+  private server: EngineServer | null = null
   private browser: any = null
   private starting: Promise<EngineInfo> | null = null
   private transport: EngineTransportHost | null = null
@@ -89,32 +89,9 @@ export class EngineHost {
   private async boot(): Promise<EngineInfo> {
     applyAssetEnvironment()
     const t0 = Date.now()
-    const {createServer} = await import('vite')
-    const previous = process.cwd()
-    process.chdir(engineRoot)
-    try {
-      this.vite = await createServer({
-        // The editor's config without its vp wrapper (vite.config.js): the published CLI ships
-        // plain Vite only. Vite bundles it, so its TypeScript imports load from node_modules too.
-        configFile: join(engineRoot, 'vite.engine.js'),
-        root: engineRoot,
-        mode: 'backend',
-        logLevel: 'warn',
-        clearScreen: false,
-        server: {
-          host: '127.0.0.1',
-          port: preferredPorts().vite,
-          strictPort: false,
-          hmr: false,
-          watch: null,
-        },
-      })
-      await this.vite.listen()
-    } finally {
-      process.chdir(previous)
-    }
-    const url = this.vite.resolvedUrls.local[0] as string
-    const viteMs = Date.now() - t0
+    this.server = await serveEngine(await engineBundle(this.log), this.log)
+    const {url} = this.server
+    const serverMs = Date.now() - t0
     const t1 = Date.now()
     const launched = await launchChrome(this.log)
     this.browser = launched.browser
@@ -124,8 +101,8 @@ export class EngineHost {
       this.browser = null
       this.starting = null
     })
-    this.info = {url, gpuMode, viteMs, browserMs: Date.now() - t1, chromeVersion: this.browser.version()}
-    this.log(`engine ready: vite ${viteMs} ms, chrome ${this.info.browserMs} ms (${gpuMode}) at ${url}`)
+    this.info = {url, gpuMode, serverMs, browserMs: Date.now() - t1, chromeVersion: this.browser.version()}
+    this.log(`engine ready: page server ${serverMs} ms, chrome ${this.info.browserMs} ms (${gpuMode}) at ${url}`)
     this.onReady(this.info)
     return this.info
   }
@@ -172,9 +149,9 @@ export class EngineHost {
     await this.transport?.stop().catch(() => {})
     this.transport = null
     await this.browser?.close().catch(() => {})
-    await this.vite?.close().catch(() => {})
+    await this.server?.close().catch(() => {})
     this.browser = null
-    this.vite = null
+    this.server = null
     this.starting = null
   }
 }

@@ -31,7 +31,7 @@ the UI palette and MCP at once. Keep it that way:
   hold a resource or touch the outside world become services.
 
 The services the port is heading for are the ones the daemon already has under other names: the
-engine host (Chrome and Vite), the session manager, the journal, the asset setup and the web UI
+engine host (Chrome and the page server), the session manager, the journal, the asset setup and the web UI
 build. Add to one of those before inventing another.
 
 ## A service, start to finish
@@ -80,7 +80,7 @@ What the example shows, and what we hold each other to:
 | Dependencies | `yield*` them inside `make`. A parameter or a module-level variable would hide them from the layer's type, and then a test cannot replace them. Plain settings may be parameters. |
 | Spans | A public operation is an `Effect.fn('Service.operation')`, so a slow command can be read from its trace. Code that runs per frame or per server-sent event uses `Effect.fnUntraced`, with a comment. |
 | Running | Only the CLI's entry file, the HTTP adapter, MCP callbacks and React call `runPromise`. |
-| Sharing | Chrome and Vite exist once per daemon. Their layer is built once, in the daemon's main file. |
+| Sharing | Chrome and the page server exist once per daemon. Their layer is built once, in the daemon's main file. |
 
 ## Errors that agents read
 

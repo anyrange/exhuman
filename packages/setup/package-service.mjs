@@ -150,7 +150,3 @@ export async function installManaged(id,{root=modelRoot,download=downloadVerifie
   await install(id,root,download,progress,signal)
   return readMountedModel(id,undefined,root)
 }
-export const packageService={
-  name:'humanoit-packages',
-  configureServer(server){server.middlewares.use(packageHandler())}
-}

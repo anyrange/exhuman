@@ -37,18 +37,17 @@ const opening = (awaitConnected: () => Promise<never>, pageErrors: Array<Error> 
     async addInitScript() {},
     async goto() {},
   }
-  const opened = vi.fn(async () => ({newPage: async () => page, close: async () => {}}))
   const engine = {
     start: async () => ({url: 'http://127.0.0.1/'}),
     ensureTransport: async () => ({register: async () => ({bootstrap: {}, cancel: async () => {}, awaitConnected})}),
-    newContext: opened,
+    newContext: async () => ({newPage: async () => page, close: async () => {}}),
   } as unknown as EngineHost
   const meta = {name: 'test', preset: 'test', createdAt: new Date(0).toISOString()}
-  return {session: new Session(meta.name, meta, engine, new EventEmitter(), () => {}), opened}
+  return new Session(meta.name, meta, engine, new EventEmitter(), () => {})
 }
 
 it('says what setup is missing when the engine could not load the character', async () => {
-  const {session} = opening(async () => {
+  const session = opening(async () => {
     throw new ExhError('setup_required', 'The character files are missing.', 'Run `exh setup`.')
   })
   await expect(session.openPage('test')).rejects.toMatchObject({
@@ -59,19 +58,11 @@ it('says what setup is missing when the engine could not load the character', as
 })
 
 it('reports the page error when the page never connects', async () => {
-  const {session} = opening(async () => {
+  const session = opening(async () => {
     throw new ExhError('engine_error', 'Timed out.')
   }, [new Error('boot.ts broke')])
   await expect(session.openPage('test')).rejects.toMatchObject({
     code: 'engine_error',
     message: 'The editor failed to start: boot.ts broke',
   })
-})
-
-it('reloads twice when Vite re-optimizes its dependencies during the load', async () => {
-  const {session, opened} = opening(async () => {
-    throw new ExhError('engine_error', 'Failed to fetch dynamically imported module')
-  })
-  await expect(session.openPage('test')).rejects.toMatchObject({code: 'engine_error'})
-  expect(opened).toHaveBeenCalledTimes(3)
 })

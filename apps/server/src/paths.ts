@@ -6,7 +6,7 @@ import {join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 export const repoRoot = fileURLToPath(new URL('../../../', import.meta.url))
-/** The engine package: its Vite config, the editor page and the public data. */
+/** The engine package: the engine page and its public files. */
 export const engineRoot = join(repoRoot, 'packages', 'engine')
 
 const defaultHome = () => join(homedir(), '.exhuman')
@@ -21,18 +21,18 @@ export function assetsDir(home = exhHome()): string {
 }
 
 /**
- * Ports for the daemon API and the engine's Vite server. Only the default home
+ * Ports for the daemon API and the engine page's server. Only the default home
  * (~/.exhuman) uses the well-known 5880/5890; any other EXH_HOME (a worktree, a
  * test) asks the OS for free ports, so several checkouts run side by side.
- * EXH_PORT and EXH_VITE_PORT override either. The daemon records both in daemon.json.
+ * EXH_PORT and EXH_ENGINE_PORT override either. The daemon records both in daemon.json.
  */
-export function preferredPorts(home = exhHome()): {daemon: number; vite: number} {
+export function preferredPorts(home = exhHome()): {daemon: number; engine: number} {
   const fixed = home === resolve(defaultHome())
   const port = (name: string, fallback: number) => {
     const value = Number(process.env[name])
     return process.env[name] && Number.isInteger(value) && value >= 0 ? value : fallback
   }
-  return {daemon: port('EXH_PORT', fixed ? 5880 : 0), vite: port('EXH_VITE_PORT', fixed ? 5890 : 0)}
+  return {daemon: port('EXH_PORT', fixed ? 5880 : 0), engine: port('EXH_ENGINE_PORT', fixed ? 5890 : 0)}
 }
 
 export function paths(home = exhHome()) {

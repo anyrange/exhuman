@@ -43,6 +43,7 @@ jobs:
       - name: Smoke test the npm distribution
         run: |
           (cd packages/npm && vp pm pack --pack-destination "$RUNNER_TEMP")
+          vp run assets:audit --package
           npm install --global --prefix "$RUNNER_TEMP/installed" "$RUNNER_TEMP"/*.tgz
           export EXH_HOME="$RUNNER_TEMP/exh-home"
           cli="$RUNNER_TEMP/installed/bin/exh"

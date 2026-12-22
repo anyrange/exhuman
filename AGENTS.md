@@ -93,8 +93,8 @@ vp run dev:env            # writes .exh-home/env (ignored by Git)
 source .exh-home/env      # EXH_HOME=<checkout>/.exh-home, EXH_ASSETS_DIR=~/.exhuman/assets
 ```
 
-With a non-default `EXH_HOME` the daemon and its Vite server take free ports (recorded in
-`$EXH_HOME/daemon.json`); only `~/.exhuman` uses 5880 and 5890. `EXH_PORT` and `EXH_VITE_PORT`
+With a non-default `EXH_HOME` the daemon and its engine page server take free ports (recorded in
+`$EXH_HOME/daemon.json`); only `~/.exhuman` uses 5880 and 5890. `EXH_PORT` and `EXH_ENGINE_PORT`
 pin them. The daemon only reads `EXH_ASSETS_DIR`; `exh setup` installs into it, so with the
 environment above it would change the assets every checkout shares. Only stop daemons you started
 (`exh daemon.stop` with your `EXH_HOME`).

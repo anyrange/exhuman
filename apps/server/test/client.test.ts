@@ -254,7 +254,7 @@ describe('client transport and daemon discovery', () => {
       res.end(JSON.stringify({result: {compat: true}}))
     })
 
-    // Older minimal daemon.json (no home, no vitePort)
+    // Older minimal daemon.json (no home, no enginePort)
     await writeDaemonRecord(home, {
       pid: process.pid,
       port,

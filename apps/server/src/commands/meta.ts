@@ -186,7 +186,7 @@ export const metaCommands = [
     group: 'daemon',
     scope: 'daemon',
     readOnly: true,
-    summary: 'Daemon pid, uptime, URL, engine (Vite + Chrome) state, GPU renderer and live sessions.',
+    summary: 'Daemon pid, uptime, URL, engine (page server and Chrome) state, GPU renderer and live sessions.',
     input: z.object({
       gpu: z.boolean().default(true).describe('Probe the WebGL renderer (starts Chrome if needed)'),
       setup: z

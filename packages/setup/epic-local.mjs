@@ -31,7 +31,7 @@ async function fileFor(key,folder='Runtime'){
   return path
 }
 
-// Only exact local paths on the development server. No public directory mount,
+// Only exact local paths on the engine page's server. No public directory mount,
 // listing, absolute filename query, cross-origin access or on-disk build copy.
 export async function epicRequest(req,res,next){
   const path=req.url.split('?')[0]
@@ -77,8 +77,4 @@ export async function epicRequest(req,res,next){
     res.writeHead(404)
     return res.end('Private character data unavailable')
   }
-}
-export const epicLocal={
-  name:'humanoit-private-character-data',
-  configureServer(server){server.middlewares.use(epicRequest)}
 }

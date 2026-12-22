@@ -65,8 +65,8 @@ async function main() {
   await record()
   log(`daemon listening on ${info.url} (pid ${process.pid})`)
   manager.engine.onReady = engine => {
-    info.vitePort = Number(new URL(engine.url).port)
-    record().catch(error => log(`could not record the Vite port: ${(error as Error).message}`))
+    info.enginePort = Number(new URL(engine.url).port)
+    record().catch(error => log(`could not record the engine port: ${(error as Error).message}`))
   }
 
   let stopping = false

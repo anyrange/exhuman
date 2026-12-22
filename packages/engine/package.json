@@ -6,7 +6,6 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "vp dev --mode backend",
     "build": "vp build",
     "test": "node test/support/run.mjs",
     "test:public": "node test/support/run.mjs --assets=none",

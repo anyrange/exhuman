@@ -24,7 +24,6 @@ export function epicSettings(cut: string | undefined): EpicGroomSettings | undef
 }
 
 export async function installedGrooms(): Promise<InstalledEpicGroom[]> {
-  if (!import.meta.env?.DEV && import.meta.env?.MODE !== 'web') return []
   const installed = await groomIndex()
   return Object.keys(catalog)
     .filter(key => installed.includes(key))
