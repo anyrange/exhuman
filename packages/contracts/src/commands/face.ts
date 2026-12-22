@@ -381,7 +381,7 @@ export const makeupSet = defineCommand({
     'Types — Eyes: None, ThinLiner, SoftSmokey, FullThinLiner, CatEye, PandaSmudge, DramaticSmudge, DoubleMod, ClassicBar;',
     'Blush: None, Angled, Apple, LowSweep, HighCurve; Lips: None, Natural, Hollywood, Cupid.',
     'Fields — Foundation: bApplyFoundation, PresetIndex (0–34 shade), Intensity, Roughness, Concealer;',
-    'Eyes: Type, PrimaryColor, SecondaryColor, Roughness, Opacity, Edge, SecondaryStrength, Metalness;',
+    'Eyes: Type, PrimaryColor, SecondaryColor, Roughness, Opacity, Edge, SecondaryStrength, Metalness; LeftPrimaryColor and LeftSecondaryColor paint the left eye differently (none = as the right);',
     'Blush: Type, Color, Intensity, Roughness; Lips: Type, Color, Roughness, Opacity, Metalness. Colors as #hex.',
   ].join('\n'),
   input: Schema.Struct({
@@ -399,6 +399,7 @@ export const makeupSet = defineCommand({
   examples: [
     {cli: '--session hero makeup.set Lips Type=Natural Color=#8a2b35 Opacity=0.6'},
     {cli: '--session hero makeup.set Eyes Type=CatEye'},
+    {cli: '--session hero makeup.set Eyes Type=SoftSmokey PrimaryColor=#e8882a LeftPrimaryColor=#6f9fd8'},
   ],
 })
 

@@ -1,6 +1,7 @@
 import * as beanie from './night/beanie.ts'
 import * as boots from './night/boots.ts'
 import * as buckles from './night/buckles.ts'
+import * as capri from './night/capri.ts'
 import * as cargo from './night/cargo.ts'
 import * as checkShirt from './night/checkShirt.ts'
 import * as choker from './night/choker.ts'
@@ -8,6 +9,7 @@ import * as crossChain from './night/crossChain.ts'
 import * as cutoff from './night/cutoff.ts'
 import * as eyeletBelt from './night/eyeletBelt.ts'
 import * as glasses from './night/glasses.ts'
+import * as halterTop from './night/halterTop.ts'
 import * as highTops from './night/highTops.ts'
 import * as hipChain from './night/hipChain.ts'
 import * as hoodie from './night/hoodie.ts'
@@ -31,6 +33,7 @@ export const nightDesigns: NightDesigns = {
   beanie,
   boots,
   buckles,
+  capri,
   cargo,
   checkShirt,
   choker,
@@ -38,6 +41,7 @@ export const nightDesigns: NightDesigns = {
   cutoff,
   eyeletBelt,
   glasses,
+  halterTop,
   highTops,
   hipChain,
   hoodie,

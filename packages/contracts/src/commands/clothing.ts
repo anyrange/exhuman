@@ -96,10 +96,11 @@ export const clothingAdd = defineCommand({
   mcp: true,
   summary: 'Add a garment, shoe or accessory from the library (catalog.list garments); conflicting pieces are hidden.',
   description:
-    'Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose in the browser. Settling loose cloth over lower layers needs the optional native cloth solver (not installed by exhuman); without it the authored tailored fit is used. motoJacket and trousers are tailored to the body and never need it.',
+    'Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose in the browser. Settling loose cloth over lower layers needs the optional native cloth solver (not installed by exhuman); without it the authored tailored fit is used. motoJacket, trousers, halterTop and capri are cut to the body and never need it.',
   input: Schema.Struct({
     garment: Schema.String.annotate({
-      description: 'Preset id, e.g. knitCrew, plaidMini, trousers, motoJacket, boots, hoodie, sweater, pleats, tights',
+      description:
+        'Preset id, e.g. knitCrew, plaidMini, trousers, capri, halterTop, motoJacket, boots, hoodie, sweater, pleats, tights',
     }),
     color: Schema.optionalKey(HexColor.annotate({description: 'Dye the whole garment'})),
   }),

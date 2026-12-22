@@ -1,5 +1,7 @@
 import {GROOM_RANGES, GROOM_ZONE_IDS, GROOM_ZONE_KEYS, LASH_DEFAULTS, LASH_SHAPES} from '@exhuman/contracts'
-import {cuts, settings as groomSettings, validateGroom} from '../hair-studio/curves.ts'
+import {cuts, guides, settings as groomSettings, validateGroom} from '../hair-studio/curves.ts'
+import {random} from '../portrait/surface.ts'
+import type {GroomEdit} from '../types/state.ts'
 import {lashDefaults} from '../portrait/head-properties.ts'
 import {linearColor} from './catalog.ts'
 import {checkRange, loose, pick} from './controls.ts'
@@ -10,6 +12,21 @@ type ZoneKey = (typeof GROOM_ZONE_KEYS)[number]
 const groomKeys = Object.keys(GROOM_RANGES)
 const isGroomKey = (key: string): key is GroomKey => Object.hasOwn(GROOM_RANGES, key)
 const isZoneKey = (key: string): key is ZoneKey => GROOM_ZONE_KEYS.some(k => k === key)
+
+/** Dye a share of the locks in the accent color, in place of the streaks an earlier call left. */
+function streaked(edits: GroomEdit[], share: number): GroomEdit[] {
+  const kept = edits.filter(edit => edit.streaks === undefined)
+  if (!share) return kept
+  const rng = random(4177),
+    hits: [number, number][] = []
+  // Guides of one side alternate, so a lock is every second guide of a short run.
+  for (let first = 0; first < guides; first += 4)
+    for (const side of [0, 1]) {
+      const dyed = rng() * 100 < share
+      for (let i = first + side; i < first + 4; i += 2) if (dyed) hits.push([i, 0.65 + 0.35 * rng()])
+    }
+  return [...kept, {op: 'Tint', streaks: share, t: 0, delta: [0, 0, 0], hits}]
+}
 
 export const hairHandlers = {
   'hair.set': async (h, input) => {
@@ -71,9 +88,21 @@ export const hairHandlers = {
       throw Error('Apply a hairstyle (hair.set) before changing its color.')
     await h.edit(s => {
       s.look.hairColor = input.color
-      if (!input.rootColor || !s.look.groom) return
-      if (input.rootColor === 'none') delete s.look.groom.rootColor
-      else s.look.groom.rootColor = input.rootColor
+      const g = s.look.groom
+      if (!g) return
+      if (input.accent) g.accent = input.accent
+      if (input.streaks !== undefined) g.edits = streaked(g.edits, input.streaks)
+      if (input.rootColor === 'none') {
+        for (const key of ['rootColor', 'rootLength', 'rootFeather', 'strandDetail']) delete g[key]
+        return
+      }
+      if (input.rootColor) g.rootColor = input.rootColor
+      if (input.rootLength !== undefined) g.rootLength = input.rootLength
+      if (input.rootFeather !== undefined) g.rootFeather = input.rootFeather
+      if (!g.rootColor) return
+      // Roots only show with a length, and only the fine strands can change colour along their way.
+      g.rootLength ??= 20
+      g.strandDetail = true
     })
     return {color: ctx.s.look.hairColor}
   },

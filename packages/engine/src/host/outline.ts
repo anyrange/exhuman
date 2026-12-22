@@ -23,6 +23,10 @@ export interface OutlineBand {
   /** Filled width in percent of the figure's height. */
   readonly reference: number
   readonly render: number
+  /** Shared share of both outlines at this height, 0..1. */
+  readonly overlap: number
+  /** The width of each piece, left to right, where either outline has more than one. */
+  readonly parts?: {readonly reference: number[]; readonly render: number[]}
 }
 
 const MARGIN = 0.02
@@ -139,6 +143,12 @@ export function axisOf({mask, width, top, bottom}: Outline): number {
   return count ? sum / count : width / 2
 }
 
+/** Counts one more filled point: into the last piece when the point before it was filled too. */
+function extend(run: number[], goesOn: boolean) {
+  if (goesOn) run[run.length - 1]!++
+  else run.push(1)
+}
+
 /** Both outlines at the same height and axis: how far they overlap, and their widths from head to foot. */
 export function compareOutlines(
   reference: Outline,
@@ -157,25 +167,41 @@ export function compareOutlines(
   }
   const inReference = sampler(reference),
     inRender = sampler(render)
-  const widths = Array.from({length: rows}, () => [0, 0] as [number, number])
+  const lines = Array.from({length: rows}, () => ({runs: [[], []] as [number[], number[]], both: 0, either: 0}))
   let both = 0,
     either = 0
-  for (let row = 0; row < rows; row++)
+  for (const [row, line] of lines.entries()) {
+    let [wasA, wasB] = [false, false]
     for (let x = -rows; x < rows; x++) {
       const a = inReference(x + 0.5, row),
         b = inRender(x + 0.5, row)
-      if (a) widths[row]![0]++
-      if (b) widths[row]![1]++
-      if (a && b) both++
-      if (a || b) either++
+      if (a) extend(line.runs[0], wasA)
+      if (b) extend(line.runs[1], wasB)
+      if (a && b) line.both++
+      if (a || b) line.either++
+      wasA = a
+      wasB = b
     }
+    both += line.both
+    either += line.either
+  }
+  const share = (part: number, whole: number) => (whole ? Math.round((1000 * part) / whole) / 1000 : 0)
+  const total = (run: number[]) => run.reduce((sum, width) => sum + width, 0)
   const percent = (value: number) => Math.round((1000 * value) / rows) / 10
   return {
-    overlap: either ? Math.round((1000 * both) / either) / 1000 : 0,
+    overlap: share(both, either),
     bands: Array.from({length: bands}, (_, i) => {
       const at = (i + 0.5) / bands,
-        [a, b] = widths[Math.floor(at * rows)]!
-      return {at: Math.round(at * 1000) / 1000, reference: percent(a), render: percent(b)}
+        {runs, ...line} = lines[Math.floor(at * rows)]!
+      // Hair ends and laces are a few points wide and would only add noise.
+      const [a, b] = runs.map(run => run.filter(width => width > 0.01 * rows).map(percent)) as [number[], number[]]
+      return {
+        at: Math.round(at * 1000) / 1000,
+        reference: percent(total(runs[0])),
+        render: percent(total(runs[1])),
+        overlap: share(line.both, line.either),
+        ...(a.length > 1 || b.length > 1 ? {parts: {reference: a, render: b}} : {}),
+      }
     }),
   }
 }

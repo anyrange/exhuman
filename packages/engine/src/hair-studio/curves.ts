@@ -1,6 +1,7 @@
 import {alignFlow} from './line-field.ts'
 import * as T from 'three'
 import {cascade} from './cascade.ts'
+import {shag} from './shag.ts'
 import {random, smooth} from '../portrait/surface.ts'
 import {hairline} from '../portrait/scalp.ts'
 import {epicGroom, epicSettings, isEpicGroom} from './epic-grooms.ts'
@@ -24,6 +25,7 @@ export const surfaceCount = (count: number): number => Math.floor(count * 0.65)
 export const cuts = {
   silk: 'Silk',
   bob: 'Bob',
+  shag: 'Flicked shag',
   waves: 'Waves',
   coils: 'Curls',
   tail: 'Ponytail',
@@ -44,11 +46,11 @@ export function settings(cut = 'waves'): HairGroom {
     volume: 0,
     part: 0,
     curl: 0,
-    clump: 35,
+    clump: cut === 'shag' ? 68 : 35,
     frizz: cut === 'cascade' ? 7 : 14,
-    gloss: cut === 'cascade' ? 36 : 45,
+    gloss: cut === 'cascade' ? 36 : cut === 'shag' ? 24 : 45,
     roots: 32,
-    tips: 15,
+    tips: cut === 'shag' ? 45 : 15,
     stiffness: 53,
     damping: 16,
     friction: 100,
@@ -299,6 +301,7 @@ function gatherOverCrown(
 export function preset(cut: string): GroomSource {
   if (isEpicGroom(cut)) return epicGroom(cut)
   if (cut === 'cascade') return cascade(guides, N)
+  if (cut === 'shag') return shag(guides, N)
   const src = new Float32Array(guides * stride),
     rng = random(20261213)
   for (let i = 0; i < guides; i++) {

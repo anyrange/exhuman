@@ -294,9 +294,14 @@ export const poseJoint = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: 'Rotate a joint (degrees, local XYZ) on top of the pose; optionally mirror to the other side.',
-  description:
+  summary: 'Set the rotation of a joint (degrees, local XYZ) on top of the pose; optionally mirror to the other side.',
+  description: [
     'Joints: head, neck_01, spine_04 (chest), spine_02, pelvis, and clavicle/upperarm/lowerarm/hand/thigh/calf/foot/ball with _l/_r, plus any rig joint name. --translation (cm) moves a joint. --mirror copies the rotation to the other side, not the translation.',
+    'It replaces what this joint had before (pose.params lists it); it does not add to it.',
+    'Axes: x twists the bone around its own length.',
+    'y+ brings the arm, forearm, thigh and shin in toward the middle, lowers the clavicle, and leans spine, neck and head to the character\u2019s left.',
+    'z+ moves the arm, forearm, spine and head back, and the thigh and shin forward: elbows and knees bend with z-.',
+  ].join('\n'),
   input: Schema.Struct({
     joint: Schema.String,
     rotation: Schema.optionalKey(Schema.Tuple([Degrees, Degrees, Degrees]).annotate({description: '[x,y,z] degrees'})),

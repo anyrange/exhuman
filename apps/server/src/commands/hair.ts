@@ -32,6 +32,10 @@ export const hairHandlers: SessionHandlers = {
           : {id: look.hair && look.hair !== 'none' ? look.hair : 'none', name: null},
         color: look.hair && look.hair !== 'none' ? (look.hairColor ?? null) : null,
         rootColor: g?.rootColor ?? null,
+        rootLength: g?.rootColor ? (g.rootLength ?? 0) : null,
+        rootFeather: g?.rootColor ? (g.rootFeather ?? 14) : null,
+        accent: g?.accent ?? null,
+        streaks: g?.edits?.find((edit: {streaks?: number}) => edit.streaks)?.streaks ?? 0,
         renderMode: g?.renderMode ?? null,
         groom: g
           ? Object.entries(GROOM_RANGES).map(([key, [min, max]]) => ({

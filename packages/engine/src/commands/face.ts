@@ -5,7 +5,7 @@ import {checkedPair, eyePresets} from '../portrait/creator-eyes.ts'
 import {hasEyeMaps, prepareEyeMaps} from '../portrait/eye-atlas.ts'
 import {eyeFields, eyeLook, paintEye} from '../portrait/eye-settings.ts'
 import {masksReady, prepareMakeup} from '../portrait/makeup-material.ts'
-import {checkedMakeup, makeupFor, makeupTypes, shiftFoundation, skinLinear} from '../portrait/makeup.ts'
+import {checkedMakeup, leftEyeColors, makeupFor, makeupTypes, shiftFoundation, skinLinear} from '../portrait/makeup.ts'
 import {applyFinish, finishes, skinControls, skinGroups, skinLibrary, tones} from '../skin/parameters.ts'
 import {hexColor, linearColor, lipControls} from './catalog.ts'
 import {character, checkRange, findControl, matchControl, namedKeys, unknownControl} from './controls.ts'
@@ -333,9 +333,17 @@ export const faceHandlers = {
     const {ctx} = h
     const current = makeupFor(ctx.s.look)
     const layer: Record<string, unknown> = {...current[input.layer]}
+    const left = input.layer === 'Eyes' ? leftEyeColors : []
     for (const [k, v] of Object.entries(input.values)) {
-      if (!(k in layer))
-        throw Error('Unknown ' + input.layer + ' field "' + k + '". Valid: ' + Object.keys(layer).join(', '))
+      const own = left.some(key => key === k)
+      if (!own && !(k in layer))
+        throw Error(
+          unknownControl(namedKeys([...new Set([...Object.keys(layer), ...left])]), k, input.layer + ' field'),
+        )
+      if (own && v === 'none') {
+        delete layer[k]
+        continue
+      }
       layer[k] = typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? linearColor(v) : v
     }
     if (input.layer === 'Foundation' && 'PresetIndex' in input.values) {

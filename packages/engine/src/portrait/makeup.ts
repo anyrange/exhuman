@@ -42,6 +42,8 @@ export const makeupDefaults: MakeupLayers = {
   Blush: {Type: 'None', Color: [0.224, 0.011, 0.02, 1], Intensity: 0.4, Roughness: 0.6},
   Lips: {Type: 'None', Color: [0.22, 0.01, 0.008, 1], Roughness: 0.25, Opacity: 0.7, Metalness: 1},
 }
+/** Eye colors for the character's left eye only. Absent means both eyes are painted alike. */
+export const leftEyeColors = ['LeftPrimaryColor', 'LeftSecondaryColor'] as const
 export const makeupGroups = Object.keys(makeupDefaults) as (keyof MakeupLayers)[]
 export const makeupAsset = (id: string): string => runtimeURL('epic/makeup/' + id)
 export function maskName(group: string, layer: Record<string, MakeupValue> | null | undefined): string | null {
@@ -67,14 +69,15 @@ export function checkedMakeup(input: Record<string, unknown> = {}): MakeupLayers
     }
     valid(group && typeof group === 'object' && !Array.isArray(group), 'layer')
     const normalized: Record<string, MakeupValue> = (out[name] = {})
+    const color = (value: unknown, key: string) => {
+      valid(Array.isArray(value) && value.length === 4 && value.every(x => Number.isFinite(x) && x >= 0 && x <= 1), key)
+      normalized[key] = (value as number[]).slice()
+    }
+    if (name === 'Eyes') for (const key of leftEyeColors) if (group[key] !== undefined) color(group[key], key)
     for (const [key, reset] of Object.entries(fields)) {
       const value = Object.hasOwn(group, key) ? group[key] : reset
       if (Array.isArray(reset)) {
-        valid(
-          Array.isArray(value) && value.length === 4 && value.every(x => Number.isFinite(x) && x >= 0 && x <= 1),
-          key,
-        )
-        normalized[key] = (value as number[]).slice()
+        color(value, key)
         continue
       }
       if (key === 'Type') valid((makeupTypes as Record<string, string[]>)[name].includes(value as string), key)

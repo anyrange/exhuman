@@ -11,6 +11,10 @@ interface FakeGroom {
   libraryId: string
   renderMode: 'strands' | 'hybrid'
   rootColor: string | null
+  rootLength: number
+  rootFeather: number
+  accent: string | null
+  streaks: number
   values: Record<GroomKey, number>
   zones: Record<Zone, Partial<Record<ZoneKey, number>>>
 }
@@ -72,6 +76,7 @@ const STYLES: ReadonlyArray<Style> = [
   },
   {id: 'silk', name: 'Silk', color: null, source: 'procedural', groom: {gloss: 70}},
   {id: 'bob', name: 'Bob', color: null, source: 'procedural'},
+  {id: 'shag', name: 'Flicked shag', color: null, source: 'procedural', groom: {clump: 68}},
   {id: 'waves', name: 'Waves', color: null, source: 'procedural', groom: {curl: 35}},
   {id: 'coils', name: 'Coils', color: null, source: 'procedural', groom: {curl: 82}},
   {id: 'tail', name: 'Ponytail', color: null, source: 'procedural', groom: {hold: 45}},
@@ -83,6 +88,10 @@ const groomFor = (style: Style): FakeGroom => ({
   libraryId: style.source === STUDIO ? `studio:${style.id}` : '',
   renderMode: 'hybrid',
   rootColor: null,
+  rootLength: 20,
+  rootFeather: 14,
+  accent: null,
+  streaks: 0,
   values: {...BASE, ...style.groom},
   zones: {fringe: {}, sides: {}, back: {}},
 })
@@ -145,6 +154,10 @@ export const hairHandlers = {
         : {id: look.hairStyle, name: look.groom.title, libraryId: look.groom.libraryId || null},
     color: look.groom === null ? null : look.hairColor,
     rootColor: look.groom?.rootColor ?? null,
+    rootLength: look.groom?.rootColor ? look.groom.rootLength : null,
+    rootFeather: look.groom?.rootColor ? look.groom.rootFeather : null,
+    accent: look.groom?.accent ?? null,
+    streaks: look.groom?.streaks ?? 0,
     renderMode: look.groom?.renderMode ?? null,
     groom:
       look.groom === null
@@ -205,6 +218,10 @@ export const hairHandlers = {
     }
     look.hairColor = input.color
     if (input.rootColor !== undefined) look.groom.rootColor = input.rootColor === 'none' ? null : input.rootColor
+    if (input.rootLength !== undefined) look.groom.rootLength = input.rootLength
+    if (input.rootFeather !== undefined) look.groom.rootFeather = input.rootFeather
+    if (input.accent !== undefined) look.groom.accent = input.accent
+    if (input.streaks !== undefined) look.groom.streaks = input.streaks
     return {color: look.hairColor}
   },
   'hair.groom': ({state: {look}}, input) => {

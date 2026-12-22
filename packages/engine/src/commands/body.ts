@@ -120,7 +120,13 @@ export const bodyHandlers = {
         pinned: pinned(ctx.s, String(c.id)),
       }
     }
-    return {values, height: round(valueOf(fitted, 0))}
+    const missed = entries.flatMap(([c, value]) => {
+      const got = valueOf(fitted, c.id)
+      return Math.abs(got - value) > (c.metric ? 0.5 : 0.15)
+        ? [`${keyOf(c.label)} is ${round(got)}, not ${round(value)}`]
+        : []
+    })
+    return {values, height: round(valueOf(fitted, 0)), ...(missed.length ? {missed} : {})}
   },
 
   'body.pin': async (h, input) => {
