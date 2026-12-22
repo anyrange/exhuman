@@ -1,11 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
+import {drawn,garmentPicture} from '../../src/commands/pictures.ts'
 import {nightLooks,nightPresets} from '../../src/content/night.ts'
 
-test('the public allowlist includes a distinct product shot and profile for each After Hours card',async()=>{
+test('the public allowlist includes a distinct product shot and profile for each photographed After Hours card',async()=>{
   const list=new Set((await readFile('../../scripts/audit/public-assets.txt','utf8')).trim().split(/\r?\n/))
-  const subjects=[...nightPresets.map(p=>p.id),...nightLooks.map(look=>'look-'+look.ref)]
+  const photographed=nightPresets.filter(p=>!drawn.has(p.id))
+  for(const preset of nightPresets){
+    const shot=garmentPicture(preset)
+    assert.equal(shot===null,drawn.has(preset.id),preset.id)
+    if(!shot)assert.ok(!list.has('thumbs/garments/'+preset.id+'.webp'),preset.id)
+  }
+  const subjects=[...photographed.map(p=>p.id),...nightLooks.map(look=>'look-'+look.ref)]
   for(const id of subjects){
     let front
     for(const suffix of ['','-side']){
