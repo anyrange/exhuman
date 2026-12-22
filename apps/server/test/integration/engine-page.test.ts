@@ -3,6 +3,7 @@
 // installed character assets or Chrome.
 import assert from 'node:assert/strict'
 import {execFile, execFileSync} from 'node:child_process'
+import {readFileSync} from 'node:fs'
 import {mkdtemp, readFile, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -18,13 +19,21 @@ let skip: string | false = false
 const tempDirs: string[] = []
 const daemonEnvs: NodeJS.ProcessEnv[] = []
 
+/** No single command takes this long, so one that does is stuck: say which, with the daemon's last lines. */
+const STUCK_MS = 120_000
+
 function exh(
   args: string[],
   env: NodeJS.ProcessEnv,
   cwd: string,
 ): Promise<{code: number; json: Record<string, unknown>}> {
   return new Promise(resolve => {
-    execFile(process.execPath, [bin, '--json', ...args], {maxBuffer: 64 << 20, cwd, env}, (error, stdout) => {
+    const options = {maxBuffer: 64 << 20, cwd, env, timeout: STUCK_MS}
+    execFile(process.execPath, [bin, '--json', ...args], options, (error, stdout) => {
+      if (error?.killed) {
+        const log = readFileSync(join(env.EXH_HOME ?? '', 'daemon.log'), 'utf8')
+        return resolve({code: 1, json: {stuckAfterMs: STUCK_MS, daemonLog: log.split('\n').slice(-40)}})
+      }
       let json: Record<string, unknown>
       try {
         json = JSON.parse(stdout) as Record<string, unknown>
