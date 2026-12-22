@@ -106,13 +106,17 @@ test('Exporter reports declined terms, bad input, failures and a missing stage a
 
 test('Exporter runs one export at a time and frees the lock after a failure', async () => {
   const gate = Promise.withResolvers()
+  const started = Promise.withResolvers()
   let running = 0
   let most = 0
   const {layer} = makeHarness({
     build: async (_host, format) => {
       most = Math.max(most, ++running)
       try {
-        if (format === 'obj') await gate.promise
+        if (format === 'obj') {
+          started.resolve()
+          await gate.promise
+        }
         return {name: format, type: 'x', data: format}
       } finally {
         running--
@@ -125,6 +129,7 @@ test('Exporter runs one export at a time and frees the lock after a failure', as
       const exporter = yield* Exporter.Exporter
       const failing = yield* Effect.forkChild(Effect.flip(exporter.file('obj')))
       const waiting = yield* Effect.forkChild(exporter.file('csv'))
+      yield* Effect.promise(() => started.promise)
       yield* Effect.sleep(5)
       gate.reject(Error('stop'))
       assert.equal((yield* Fiber.join(failing)).reason, 'buildFailed')
