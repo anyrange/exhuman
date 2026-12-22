@@ -248,20 +248,26 @@ export class Session {
         if (this.status === 'ready' && this.page === page) this.markCrashed('The editor page closed unexpectedly.')
       })
       page.setDefaultTimeout(180000)
-      if (transport) {
-        const reg = await transport.register(this.name, {
-          onDisconnect: reason => {
-            if (this.status === 'ready' && this.rpc === rpcConn) {
-              this.markCrashed(`The engine RPC channel closed unexpectedly: ${reason}`)
-            }
-          },
-        })
-        pendingRpc = reg
-        await page.addInitScript((cfg: unknown) => {
-          ;(globalThis as {__EXH_ENGINE_RPC__?: unknown}).__EXH_ENGINE_RPC__ = cfg
-        }, reg.bootstrap)
+      try {
+        if (transport) {
+          const reg = await transport.register(this.name, {
+            onDisconnect: reason => {
+              if (this.status === 'ready' && this.rpc === rpcConn) {
+                this.markCrashed(`The engine RPC channel closed unexpectedly: ${reason}`)
+              }
+            },
+          })
+          pendingRpc = reg
+          await page.addInitScript((cfg: unknown) => {
+            ;(globalThis as {__EXH_ENGINE_RPC__?: unknown}).__EXH_ENGINE_RPC__ = cfg
+          }, reg.bootstrap)
+        }
+        await page.goto(`${info.url}${enginePageEntry()}?qa=1&preset=${encodeURIComponent(preset)}`)
+      } catch (error) {
+        await pendingRpc?.cancel().catch(() => {})
+        await this.closePage()
+        throw error
       }
-      await page.goto(`${info.url}${enginePageEntry()}?qa=1&preset=${encodeURIComponent(preset)}`)
       let result = ''
       try {
         result = await Promise.race([
