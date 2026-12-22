@@ -90,6 +90,9 @@ changed with small before/after values. Each one is one undo step.
 
 - \`export glb\` (rigged, posed bind), \`export obj\`, \`export animation\` (needs a rig),
   \`export csv\` (measurements), \`export maps\`, \`export assembly\`, \`export project\`.
+- \`export game --bones godot|ue5|mixamo --lod 1,0.5,0.25\` writes engine-ready GLBs (A-pose, 52
+  humanoid bones, ARKit blendshapes), one per level. Read \`game.valid\`, \`game.problems\` and
+  each level's \`triangles\` and \`deviation\` (metres). Budgets work too: \`--lod 1,100000,40000\`.
 - Character exports carry the Epic/Unreal Engine licence notice; it is returned in
   \`notices\`. Pass it on to the person: exported MetaHuman-derived files may only be
   used under those terms.

@@ -6,6 +6,7 @@
 - [Your first character](first-character.md): six steps from a neutral body to an exported GLB
 - [Built in](built-in.md): every starting character, hairstyle, garment, pose and light mood
 - [Save and export](export.md): every export format, and the terms exports stay under
+- [Game engines](game-engines.md): `export game`, its levels of detail, bone names and materials
 - [CLI](cli.md): output, errors, sessions and step files
 - [MCP](mcp.md): the MCP server and its tools
 - [Web UI](web-ui.md): `exh ui` and what it shows

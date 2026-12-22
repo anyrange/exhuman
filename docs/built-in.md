@@ -19,7 +19,7 @@ web UI; the ids in code are what the CLI and MCP take.
 | Eyes and lashes | 12 eye presets (`1` to `12`, or any colour); 8 lash styles: Natural `default`, Long Curl `LongCurl`, Long Slight Curl `LongSlightCurl`, Long Thick Curl `LongThickCurl`, Short Fine `ShortFine`, Short Sparse `ShortSparse`, Short Thin `ShortThin`, `none` |
 | Light moods | 5: `nocturne`, `daylight`, Sienna `sand`, Carbon `graphite`, `softbox` |
 | Camera | 7 angles (`--angle`): `front` `threeQuarter` `left` `right` `back` `top` `bottom`; 11 crops (`--crop`): `full` `far` `head` `eyes` `mouth` `torso` `hips` `handPair` `hands` `legs` `feet` |
-| Exports | 8: `glb` `obj` `animation` `csv` `maps` `faceMaps` `assembly` `project` |
+| Exports | 9: `glb` `game` `obj` `animation` `csv` `maps` `faceMaps` `assembly` `project` |
 
 <details>
 <summary>All 37 garments, grouped as in the web UI's Clothing library</summary>
