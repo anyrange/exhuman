@@ -273,6 +273,7 @@ export class Motion extends Context.Service<
     readonly pause: Effect.Effect<void>
     readonly stop: (options?: MotionStopOptions) => Effect.Effect<void>
     readonly idle: Effect.Effect<void>
+    readonly isIdleSync: () => boolean
     readonly state: Effect.Effect<MotionState>
     readonly stateChanges: Stream.Stream<MotionState>
     readonly setEyeMode: (mode: EyeMode) => Effect.Effect<void>
@@ -1877,6 +1878,7 @@ const make = (providedBackend?: MotionBackend) =>
       pause,
       stop,
       idle: idleLatch.await.pipe(Effect.withSpan('Motion.idle')),
+      isIdleSync: () => idleLatch.isOpen(),
       state: SubscriptionRef.get(stateRef),
       stateChanges: SubscriptionRef.changes(stateRef),
       setEyeMode,

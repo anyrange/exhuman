@@ -824,12 +824,19 @@ export async function startHeadlessPage(): Promise<void> {
         // Preserve post-hook deterministic surface clock order using Effect EngineClock.
         setClock(clock.surfaceSeconds)
 
-        // Explicit Latch-based readiness: zero sleeps and zero polling loops.
-        api.idle = async () => {
-          await managed.runPromise(session.idle.pipe(Effect.andThen(stage.surfaceReady)))
+        // Latch-based readiness without polling. A stuck bake or clip load fails with its reason, as on
+        // editor.html, so the caller never hangs.
+        api.idle = async (timeout = 180000) => {
+          const idle = await managed.runPromise(session.idle.pipe(Effect.timeoutOption(timeout)))
+          if (idle._tag === 'None') {
+            throw Error(
+              `Editor stayed busy for ${Math.round(timeout / 1000)} s: ${session.busyReasonSync() ?? 'unknown'}`,
+            )
+          }
+          await managed.runPromise(stage.surfaceReady)
         }
-        api.settled = async () => {
-          await api.idle()
+        api.settled = async (timeout?: number) => {
+          await api.idle(timeout)
           const exit = await managed.runPromiseExit(groom.settle())
           if (exit._tag === 'Failure') {
             const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
@@ -837,6 +844,7 @@ export async function startHeadlessPage(): Promise<void> {
           }
         }
         api.render = async (options?: Capture.StillOptions) => {
+          await api.idle()
           const exit = await managed.runPromiseExit(capture.still(options))
           if (exit._tag === 'Success') {
             const {width, height, base64, camera} = exit.value

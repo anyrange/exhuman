@@ -374,6 +374,7 @@ export class Wardrobe extends Context.Service<
     readonly clear: Effect.Effect<void>
     readonly sync: (state: EditorState, frame: BodyFrame) => Effect.Effect<void, WardrobeError>
     readonly idle: Effect.Effect<void>
+    readonly isIdleSync: () => boolean
     readonly status: Effect.Effect<WardrobeStatus>
     readonly statusChanges: Stream.Stream<WardrobeStatus>
     readonly list: (options?: {readonly regions?: boolean | undefined}) => Effect.Effect<WardrobeListing>
@@ -1808,6 +1809,7 @@ const make = (providedBackend?: WardrobeBackend) =>
       clear,
       sync,
       idle: idleLatch.await.pipe(Effect.withSpan('Wardrobe.idle')),
+      isIdleSync: () => idleLatch.isOpen(),
       status: SubscriptionRef.get(statusRef),
       statusChanges: SubscriptionRef.changes(statusRef),
       list,

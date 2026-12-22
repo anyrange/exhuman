@@ -51,7 +51,7 @@ function makeState(overrides = {}) {
   }
 }
 
-function makeHarness(hookOverrides = {}) {
+function makeHarness(hookOverrides = {}, motionOverrides = {}) {
   const events = []
   let failPresent = false
   let failAttachOnce = false
@@ -294,6 +294,7 @@ function makeHarness(hookOverrides = {}) {
     createToeRelax: () => f => f,
     restProfile: () => ({}),
     previewBakeSupported: false,
+    ...motionOverrides,
   }
 
   const hostHooks = {
@@ -487,6 +488,48 @@ test('EngineSession owns edit, Stage/Wardrobe/Motion wiring, rollback, replace, 
       assert.equal((yield* session.currentState).preset, 'neutral')
       assert.equal((yield* session.currentState).pose, 'contrapposto')
       assert.deepEqual(yield* doc.historyDepth, depthBeforeRestore)
+    }).pipe(Effect.provide(harness.layer)),
+  )
+})
+
+test('EngineSession.idle resumes only when session, wardrobe and motion are idle at the same moment', async () => {
+  const clipGate = Promise.withResolvers()
+  const harness = makeHarness({}, {
+    loadClip: async id => {
+      await clipGate.promise
+      return {id, length: 4.0, fps: 30, body: true, face: true, sampler: () => () => ({raw: new Float32Array(263)})}
+    },
+  })
+
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const session = yield* EngineSession.EngineSession
+      const motion = yield* Motion.Motion
+      yield* session.initialize(makeState())
+      assert.equal(session.busyReasonSync(), undefined)
+
+      const playing = yield* Effect.forkChild(motion.play('Idle', {play: false}))
+      while (motion.isIdleSync()) yield* Effect.yieldNow
+      assert.equal(session.busyReasonSync(), 'Animation clip loading.')
+      const timedOut = yield* session.idle.pipe(Effect.timeoutOption(20))
+      assert.equal(Option.isNone(timedOut), true)
+
+      let resumed = false
+      const waiter = yield* Effect.forkChild(session.idle.pipe(Effect.tap(() => Effect.sync(() => (resumed = true)))))
+      yield* Effect.yieldNow
+
+      // Session work starts while the waiter is already past the session check and waiting for the clip.
+      session.setBusySync(true)
+      clipGate.resolve()
+      yield* Fiber.join(playing)
+      yield* Effect.sleep(5)
+      assert.equal(motion.isIdleSync(), true)
+      assert.equal(session.busyReasonSync(), 'Editor task running.')
+      assert.equal(resumed, false)
+
+      session.setBusySync(false)
+      yield* Fiber.join(waiter)
+      assert.equal(resumed, true)
     }).pipe(Effect.provide(harness.layer)),
   )
 })

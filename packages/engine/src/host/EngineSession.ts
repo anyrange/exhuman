@@ -101,6 +101,8 @@ export class EngineSession extends Context.Service<
     readonly initialize: (state: EditorState, options?: SessionSetupOptions) => Effect.Effect<void, SessionFailure>
     readonly ready: Effect.Effect<void>
     readonly idle: Effect.Effect<void>
+    /** What `idle` is waiting for, in the words the page reports when the wait times out. */
+    readonly busyReasonSync: () => string | undefined
     readonly status: Effect.Effect<SessionStatus>
     readonly statusChanges: Stream.Stream<SessionStatus>
     readonly currentState: Effect.Effect<EditorState, Document.EditRejected>
@@ -650,10 +652,21 @@ const make = (hostHooks: SessionHostHooks = defaultHostHooks) =>
 
     const idle: Effect.Effect<void> = Effect.gen(function* () {
       yield* readyLatch.await
-      yield* idleLatch.await
-      yield* wardrobe.idle
-      yield* motion.idle
+      // One subsystem can start work while another is awaited, so return only when all are open at once.
+      do {
+        yield* idleLatch.await
+        yield* wardrobe.idle
+        yield* motion.idle
+      } while (!idleLatch.isOpen() || !wardrobe.isIdleSync() || !motion.isIdleSync())
     }).pipe(Effect.withSpan('EngineSession.idle'))
+
+    const busyReasonSync = (): string | undefined => {
+      if (!readyFlag) return 'Editor is still starting.'
+      if (!idleLatch.isOpen()) return 'Editor task running.'
+      if (!wardrobe.isIdleSync()) return 'Clothing bake running.'
+      if (!motion.isIdleSync()) return 'Animation clip loading.'
+      return undefined
+    }
 
     const status: Effect.Effect<SessionStatus> = SubscriptionRef.get(statusRef)
 
@@ -674,6 +687,7 @@ const make = (hostHooks: SessionHostHooks = defaultHostHooks) =>
       initialize,
       ready,
       idle,
+      busyReasonSync,
       status,
       statusChanges: SubscriptionRef.changes(statusRef),
       currentState: doc.current,
