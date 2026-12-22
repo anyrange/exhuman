@@ -6,7 +6,7 @@ import type {Touched} from '~/components/inspector/touched'
 import {ValueRow} from '~/components/inspector/ValueRow'
 import {HAIR_SWATCHES, type HairParams} from './hair'
 
-const KEYS = ['density', 'length', 'softness'] as const
+const KEYS = ['density', 'length', 'softness', 'lift'] as const
 
 export function BrowsPanel({params, touched}: {readonly params: HairParams; readonly touched: Touched}) {
   const send = useSend('brows')
@@ -30,9 +30,9 @@ export function BrowsPanel({params, touched}: {readonly params: HairParams; read
           label={humanize(key)}
           name={`Brow ${key}`}
           unit="%"
-          value={brows[key]}
-          min={brows.ranges[key][0]}
-          max={brows.ranges[key][1]}
+          value={brows[key] ?? 0}
+          min={brows.ranges[key]?.[0] ?? 0}
+          max={brows.ranges[key]?.[1] ?? 100}
           step={1}
           touched={touched.at(`brows.${key}`)}
           send={(next, coalesce) => send(call('brows.set', {[key]: next}), coalesce)}

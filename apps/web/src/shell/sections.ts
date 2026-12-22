@@ -37,7 +37,7 @@ export const SECTIONS: ReadonlyArray<SectionDef> = [
     label: 'Hair',
     icon: Brush,
     params: 'hair.params',
-    commands: ['hair.set', 'hair.color', 'hair.groom', 'brows.set', 'lashes.set'],
+    commands: ['hair.set', 'hair.color', 'hair.groom', 'brows.set', 'beard.set', 'stubble.set', 'lashes.set'],
   },
   {
     id: 'clothing',
