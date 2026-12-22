@@ -9,11 +9,13 @@ The architecture is in [docs/architecture.md](docs/architecture.md), the daemon 
 
 | Path | What it is | Rules |
 | --- | --- | --- |
-| [`apps/server`](apps/server) | `exh` CLI, daemon, MCP server, command specs | TypeScript, run by Node type stripping |
+| [`apps/server`](apps/server) | `exh` CLI, daemon (Effect services), MCP server | TypeScript, run by Node type stripping |
 | [`apps/web`](apps/web) | Web UI served by the daemon at `/` (`exh ui`) | React, Effect atoms; see [web UI](docs/internals/web-ui.md) and its [README](apps/web/README.md) |
 | [`packages/engine`](packages/engine) | The character engine, from Humanoit, run headless in the daemon's page | TypeScript; see [Engine and upstream code](#engine-and-upstream-code) |
 | [`packages/setup`](packages/setup) | Package catalog, verified downloads, asset middlewares, from Humanoit | Upstream code: surgical hooks only |
-| [`packages/contracts`](packages/contracts) | Schemas shared by the daemon, the engine host and the web UI | Effect |
+| [`packages/contracts`](packages/contracts) | Command contracts, errors, events and RPCs shared by the CLI, daemon, engine and web UI | Effect |
+| [`packages/npm`](packages/npm) | The published npm package, assembled by [`scripts/pack.mjs`](scripts/pack.mjs) | See [releasing](docs/internals/releasing.md) |
+| [`.changeset`](.changeset) | Release notes waiting for the next version | Add one with `vp run changeset` for user-facing changes |
 | [`bench`](bench) | Benchmarks and [results](bench/RESULTS.md) | |
 | [`scripts`](scripts) | Golden harness, source checks, licence and asset audits, npm packaging, `dev-env` | |
 | [`skills/exhuman`](skills/exhuman) | The agent skill shipped to users | |
@@ -77,6 +79,7 @@ commands, everything else is a task in [`vite.config.ts`](vite.config.ts), run w
 | `vp run licenses:check` / `licenses:generate` | Check or regenerate the shipped dependency notices |
 | `vp run assets:audit` | Asset audit of the source and both builds (engine, web UI); `--source-only` skips the builds |
 | `vp run assets:snapshot` | Audit, then write a copy of the source without Git history to `output/source-*` for review |
+| `vp run commands:generate` | Write the CLI's `commands.json` from the contracts |
 | `vp run readme:builtin` | Rewrite `docs/built-in.md` and the README's Built in table from `exh catalog.list` (needs the assets and a daemon; `--check` compares) |
 | `vp run dev:env` | Write this checkout's `EXH_HOME` and assets folder to `.exh-home/env` |
 | `vp run exh <command>` | Run the CLI from the checkout |
@@ -147,12 +150,14 @@ behaviour changes go in separate commits. The body says why.
 
 ## Commands and the engine page
 
-- **One spec per command.** Add or change commands in [`apps/server/src/commands/`](apps/server/src/commands):
-  a zod input/output schema, a summary, examples and `engine: true` (runs in the engine page)
-  or `run` (runs in the daemon). CLI flags, help, `exh describe`, MCP tools and HTTP
-  validation follow automatically. Set `mcp: true` only for commands common enough to be direct MCP
-  tools; the rest stay reachable through `invoke`. The contract of the command goes in
-  [`packages/contracts/src/commands/`](packages/contracts/src/commands).
+- **One contract per command.** Declare it in
+  [`packages/contracts/src/commands/`](packages/contracts/src/commands): Effect Schemas for input and
+  output, a summary, examples and where it runs. Then run `vp run commands:generate`, which writes
+  the CLI's [`commands.json`](apps/server/src/commands.json). CLI flags, help, `exh describe`, MCP tools and
+  HTTP validation follow automatically. Set `mcp: true` only for commands common enough to be direct
+  MCP tools; the rest stay reachable through `invoke`.
+- **Daemon commands** (files, history, sessions) are Effect handlers in
+  [`apps/server/src/commands/`](apps/server/src/commands). One with the name of an engine command wraps it.
 - **Engine commands** are the handlers in
   [`packages/engine/src/commands/`](packages/engine/src/commands), under the same names. The daemon
   calls them over the engine RPC (`Command.Run`) with input it has validated. They change the
@@ -174,8 +179,8 @@ behaviour changes go in separate commits. The body says why.
 - Prefer narrowing over `as` and `!`. A non-null assertion needs a reason a reader can check
   nearby; a lint or type suppression needs a comment saying why.
 - Small modules with named exports, data-first functions and plain objects. Validate at the edges
-  (zod in command specs, Effect Schema in contracts) and trust types inside.
-- New server services follow [Effect services](docs/internals/effect-services.md); web UI code
+  (Effect Schema, in the contracts) and trust types inside.
+- The daemon's services follow [Effect services](docs/internals/effect-services.md); web UI code
   follows [web UI](docs/internals/web-ui.md).
 
 ## Tests

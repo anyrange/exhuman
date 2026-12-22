@@ -20,16 +20,16 @@ import { ExhRpcs, EngineRpcs, findCommand, decodeCommandInput, mcpTools } from "
 |---|---|
 | `src/primitives.ts` | `SessionName`, `SnapshotName`, `Revision`, `StateHash`, `ClientLabel`, `CoalesceKey` and `ViewerId` (all branded), plus `HexColor`, `FilePath`, `Vec3`, `Camera`, `Viewpoint`, named views and crops, `EncodedImage` (raw bytes), `EditorState`, `ChangeSummary`, `DiffEntry` and the `withDefault` helper. |
 | `src/command.ts` | `defineCommand`, `CommandSpec`/`Command`/`AnyCommand`, scope, executor (`runsIn`), group, examples. |
-| `src/commands/*.ts` | The 67 command contracts, grouped as in `apps/server/src/commands/`, and the registry (`commands`, `allCommands`, `findCommand`, and the types `CommandInput<N>` and `CommandOutput<N>`). |
+| `src/commands/*.ts` | The 67 command contracts and the registry (`commands`, `allCommands`, `findCommand`, and the types `CommandInput<N>` and `CommandOutput<N>`). |
 | `src/derive.ts` | Everything derived from a command: JSON Schema, CLI fields, `describe`, `/v1/commands` descriptors, MCP tools, input validation, and the person-only (licence terms) guard. |
-| `src/errors.ts` | Tagged errors, `ErrorCode`, `HTTP_STATUS`, `exitCodeFor`, `toErrorBody` (the legacy `{code, message, hint, details}` body), and the unions `CommandError` and `ExhError`. |
+| `src/errors.ts` | Tagged errors, `ErrorCode`, `HTTP_STATUS`, `exitCodeFor`, `toErrorBody` (the `{code, message, hint, details}` body), and the unions `CommandError` and `ExhError`. |
 | `src/events.ts` | `DaemonEvent`: the activity feed and document changes. |
 | `src/viewport.ts` | `FrameRequest` and `Frame` for interactive viewports. |
 | `src/files.ts` | `Files.Read` stream parts (header, then byte chunks). |
 | `src/session.ts`, `src/daemon.ts`, `src/setup.ts` | `SessionInfo`, `DaemonStatus`, `Health`, `SetupStatus` and `SetupProgress`. |
 | `src/rpc.ts` | `ExhRpcs` and `invokeRequest`. |
 | `src/engine.ts` | `EngineRpcs`. |
-| `test/` | Round trips for every binary-carrying payload and every error, contract invariants, and the temporary legacy parity test. |
+| `test/` | Round trips for every binary-carrying payload and every error and contract invariants. |
 
 ## How each side derives from it
 
@@ -43,31 +43,16 @@ import { ExhRpcs, EngineRpcs, findCommand, decodeCommandInput, mcpTools } from "
 **MCP.**
 - `mcpTools()` returns the tool list: the 31 commands marked `mcp: true`, then `describe` and `invoke`. Names come from `toolName`.
 - `mcpToolCommand(name)` maps a tool back to its command.
-- Before running any command for an agent, call `personOnlyViolation(command, input)`. It returns `TermsRequired` when input sets a field only the person may set (today, `setup --accept-terms`). The MCP server in `apps/server` still works from the zod spec and refuses `setup --accept-terms` itself, in `mcp.ts`.
+- Before running any command for an agent, call `personOnlyViolation(command, input)`. It returns `TermsRequired` when input sets a field only the person may set (today, `setup --accept-terms`).
 - For `render` and `render.sheet` (`returnsImage`), pass `includeImage: true`. The image arrives in `InvokeResult.attachments` as raw bytes; MCP base64-encodes it into image content.
 
-**Daemon (server).** Implement the group with `ExhRpcs.toLayer(...)` or `ExhRpcs.of({...})`, and serve it with `RpcServer.layer` over a WebSocket or HTTP protocol. Use `RpcSerialization.layerSchemaBinary()` (raw bytes, 16 MiB frames) or `layerJson`. The daemon does this in [`apps/server/src/rpc`](../../apps/server/src/rpc) at `/v1/rpc`: JSON by default, schema binary with `?serialization=binary` (see [API.md](../../apps/server/API.md#get-v1rpc-websocket)). Until the command bodies are ported, its `Command.Invoke` does this:
+**Daemon (server).** Implement the group with `ExhRpcs.toLayer(...)` or `ExhRpcs.of({...})`, and serve it with `RpcServer.layer` over a WebSocket or HTTP protocol. Use `RpcSerialization.layerSchemaBinary()` (raw bytes, 16 MiB frames) or `layerJson`. The daemon does this in [`apps/server/src/rpc`](../../apps/server/src/rpc) at `/v1/rpc`: JSON by default, schema binary with `?serialization=binary` (see [API.md](../../apps/server/API.md#get-v1rpc-websocket)). Its `Command.Invoke`:
 
-1. Refuse input that sets a person-only field, with `personOnlyViolation` (`TermsRequired`), before anything runs.
-2. Hand the request to the daemon's command runner (`Manager.run`), the one the HTTP API uses. It refuses commands that run in the CLI (`scope: "local"`, `setup` among them), validates the input with the command's zod spec (so `InvalidInput` carries zod's messages), queues the command on its session, journals edits and announces them.
-3. Split the journal's change summary off the result, then decode the output with `command.output` and encode it back, so keys the contract does not declare are not sent.
-4. When the output or the change summary does not fit the contract, log it and set `outputMismatch: true`: an output that does not fit is sent as the plain JSON the daemon made, a summary that does not fit is left out. The command ran and may have changed the character; failing would make a client run it again.
-5. Return `{output, change, outputMismatch?, attachments, ms}`.
-
-`decodeCommandInput` is not called yet: the zod spec validates until the commands are ported. A ported `Command.Invoke` should:
-
-1. Look up the command with `findCommand`; fail with `UnknownCommand` if there is none.
-2. Refuse `runsIn: "cli"` commands, using `runsInDaemon`.
-3. Apply `personOnlyViolation`.
-4. Decode the input with `decodeCommandInput`. It fails with `InvalidInput` carrying per-field issues, in the legacy message format.
-5. Run the command:
-   - `runsIn: "page"` commands go to the engine with `EngineRpcs` `Command.Run`;
-   - `runsIn: "daemon"` commands run in the daemon's own handler map, keyed by command name;
-   - commands with `journaled: true` go through the journal.
-6. Encode the output through `command.output`.
-7. Return `{output, change, attachments, ms}`.
-
-Key the handler map by command name and check it against `allCommands` at startup, so a missing handler fails at startup rather than at runtime.
+1. Refuses input that sets a person-only field, with `personOnlyViolation` (`TermsRequired`), before anything runs.
+2. Hands the request to the daemon's `CommandRunner`, the one the HTTP API uses. It refuses commands with `runsIn: "cli"`, decodes the input with `decodeCommandInput`, queues the command on its session, sends `runsIn: "page"` commands to the engine with `EngineRpcs` `Command.Run`, journals edits and announces them.
+3. Splits the journal's change summary off the result, then decodes the output with `command.output` and encodes it back, so keys the contract does not declare are not sent.
+4. When the output or the change summary does not fit the contract, logs it and sets `outputMismatch: true`: an output that does not fit is sent as the plain JSON the daemon made, a summary that does not fit is left out. The command ran and may have changed the character; failing would make a client run it again.
+5. Returns `{output, change, outputMismatch?, attachments, ms}`.
 
 **Web client.**
 - Create the client with `RpcClient.make(ExhRpcs)`, over the same protocol and serialization as the server.
@@ -86,7 +71,7 @@ Key the handler map by command name and check it against `allCommands` at startu
 There are 67 commands: 36 `page`, 25 `daemon` and 6 `cli`. Each `defineCommand` carries:
 - `name`, `group`, `summary` and `description`;
 - `scope` (local/daemon/session) and `runsIn` (cli/daemon/page);
-- `readOnly`, `journaled` (derived as in the legacy spec: session scope and `journal ?? !readOnly`), `batchable` (defaults to session scope) and `mcp`;
+- `readOnly`, `journaled` (by default every session command that is not `readOnly`), `batchable` (defaults to session scope) and `mcp`;
 - `positional`, `assignments` and `personOnly`;
 - `examples` and `notices`;
 - `input` and `output`.
@@ -190,7 +175,7 @@ The plan's `Render.Preview` stream is not here. The daemon owns latest-wins sche
 
 ## Errors
 
-Every code the daemon returns (`apps/server/src/errors.ts`) has a tagged class with structured fields. `message` is derived from the fields, `code` gives the legacy code, and `toErrorBody` produces the legacy JSON body.
+Every code the daemon returns has a tagged class with structured fields. `message` is derived from the fields, `code` gives the code in the JSON body, and `toErrorBody` makes that body.
 
 | Class | Code | Fields |
 |---|---|---|
@@ -225,28 +210,21 @@ No RPC and no MCP tool can accept the publisher terms.
 ## Design decisions
 
 1. **One generic `Command.Invoke`.** An RPC per command would define each command twice, or generate 67 RPCs whose static types would have to be rebuilt from a tuple. Typing comes from the registry instead (`invokeRequest`, `CommandInput<N>`, `CommandOutput<N>`), and the daemon decodes input per command.
-2. **The change summary is separate from the output.** The legacy daemon merged `{changed, revision, diff, coalesced}` into every journaled result without declaring it. It is now `InvokeResult.change: ChangeSummary`, and command outputs declare only what the command returns.
+2. **The change summary is separate from the output.** It is `InvokeResult.change: ChangeSummary`, and command outputs declare only what the command returns. `/v1/run` merges the two into one object.
 3. **Images are top-level binary attachments.** `imageBase64` is gone from outputs; a render's bytes travel once, as `Uint8Array`, and only when `includeImage` is set. This addresses the benchmark's first finding.
-4. **Outputs keep every legacy field.**
-   - Fields the implementation demonstrably returns are added as optional; the parity test lists 50 of them.
-   - Seven untyped legacy fields are refined: history rows, diff entries, `clothing.visible` items, `hands.set`/`feet.set` values, `scene.params` controls.
-   - Engine-produced values stay `Unknown`.
-   - Top-level openness matches the legacy schemas: `OpenStruct` where they used passthrough.
+4. **Outputs may be open.** Values the engine produces stay `Unknown`, and an output that passes on what the engine says is an `OpenStruct`.
 5. **`optionalKey`, not `optional`.** JSON cannot carry `undefined`, so explicit `undefined` is rejected. Defaults use `withDecodingDefaultKey` and are annotated so they appear in JSON Schema and help.
-6. **Numbers are `Finite` or `Int`.** NaN and Infinity are rejected, as zod rejected them, and `Schema.Number`'s JSON Schema alternatives `"NaN"`/`"Infinity"` are avoided.
+6. **Numbers are `Finite` or `Int`.** NaN and Infinity are rejected and `Schema.Number`'s JSON Schema alternatives `"NaN"`/`"Infinity"` are avoided.
 7. **Patterns carry the `u` flag.** Effect exports a regex `pattern` to JSON Schema only for `u` regexes; the patterns themselves are unchanged.
 8. **Ids are branded in inputs.** `SessionName`, `SnapshotName`, `Revision`, `StateHash`, `ClientLabel`, `CoalesceKey` and `ViewerId` are branded. Events and outputs use plain strings where the daemon echoes unvalidated text.
 9. **Events keep the `type` discriminator, not `_tag`.** Payloads stay identical to today's SSE `data`, so a bridge or the old web UI can forward them unchanged.
 10. **Viewport.** Effect RPC has no client-to-server streams, so a viewer opens `Viewport.Open` and sends camera or size changes with `Viewport.Update`, keyed by `(session, viewer)`. The server keeps only the newest request and emits only the newest frame. State changes trigger a re-render. `Viewport.Frame` is the one-shot equivalent of today's route.
 11. **Files.** `Files.Read` streams ≤ 1 MiB chunks, which stays well inside the schema-binary 16 MiB frame limit. The browser `download` flag is dropped, because the client gets the name from the header.
-12. **The JSON Schema output is equivalent to zod's, not byte-identical.**
-    - Effect emits `additionalProperties: true` where zod omitted it; both accept and strip unknown keys.
-    - `[x,y,z]` tuples use `prefixItems` where zod used `minItems`/`maxItems: 3`.
+12. **The JSON Schema output.** Unknown keys are accepted and stripped.
     - Empty inputs emit `{type: "object", properties: {}}`, because MCP requires an object schema; Effect's own output for `Struct({})` is `{not: {type: "null"}}`.
     - `state.set --value` uses `Schema.Json`, which keeps its description; `Schema.Unknown` drops annotations from JSON Schema.
-13. **`hands.set` and `feet.set` are `runsIn: "page"`.** The legacy `run` wrapper only injected a serialized helper into a page call.
-14. **`EditorState` stays an opaque `Record<string, unknown>`** until the engine port types the document.
-15. **Effect style follows t3code.** That means namespace subpath imports, `XxxRpc` constants, tagged errors with structured fields, inferred types, no comments. Versions come from the workspace catalog.
+13. **`EditorState` stays an opaque `Record<string, unknown>`** until the engine port types the document.
+14. **Effect style follows t3code.** That means namespace subpath imports, `XxxRpc` constants, tagged errors with structured fields, inferred types, no comments. Versions come from the workspace catalog.
 
 ## Open questions
 
@@ -265,16 +243,6 @@ pnpm typecheck                    # tsc, t3code strict settings
 pnpm test                         # vp test run
 ```
 
-- **`test/legacyParity.test.ts` is temporary.** It checks the new contracts against the zod spec they replace:
-  - command names and order;
-  - all metadata;
-  - CLI fields: optionality, defaults, enums and descriptions;
-  - input constraints;
-  - `describe` output;
-  - output shapes;
-  - every example: its JSON input, and its CLI line parsed by the legacy argv parser, decoding to the same value.
-
-  It reads the zod spec from `apps/server/src`. Delete it and the `zod` devDependency together with that spec.
 - **`test/rpcRoundTrip.test.ts`** sends every binary-carrying payload, success, stream chunk and failure through the exact codecs Effect RPC uses: `codecFor` on payloads, `NonEmptyArray` of chunks, and `Rpc.exitSchema`. It does so under both the JSON and the schema-binary serializations. All fixtures are synthetic bytes.
-- **`test/errors.test.ts`** round-trips every error class and variant, checks that every legacy code is covered, and checks the body, HTTP status and exit code mapping.
+- **`test/errors.test.ts`** round-trips every error class and variant, checks that every code is covered, and checks the body, HTTP status and exit code mapping.
 - **`test/contracts.test.ts`** checks the invariants: examples decode, descriptors and MCP tools derive, input validation reports issues, invoke payloads are typed, no path can accept licence terms, and the event list is complete.

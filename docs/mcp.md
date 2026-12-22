@@ -1,6 +1,6 @@
 # MCP
 
-`exh mcp [--session NAME]` is a stdio MCP server. Its tools come from the same command specs as the
+`exh mcp [--session NAME]` is a stdio MCP server. Its tools come from the same command contracts as the
 CLI: direct tools for the common commands (`session_open`, `body_set`, `hair_set`, `clothing_add`,
 `pose_set`, `render`, `render_sheet`, `export`, `undo`, `snapshot_restore`, …) plus `describe` and
 `invoke` for the rest. `render` and `render_sheet` return the PNG inline with its path. The server's

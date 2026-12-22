@@ -9,18 +9,19 @@ web UI ───── WebSocket /v1/rpc ─────────┘         
 
 | Path | What it is |
 | --- | --- |
-| [`apps/server`](../apps/server) | `exh` CLI, daemon, MCP server and the command specs ([API](../apps/server/API.md)) |
+| [`apps/server`](../apps/server) | `exh` CLI, daemon, MCP server ([API](../apps/server/API.md)) |
 | [`apps/web`](../apps/web) | The web UI (React, Effect atoms), served by the daemon at `/` |
 | [`packages/engine`](../packages/engine) | The character engine, run headless in the daemon's page |
 | [`packages/setup`](../packages/setup) | Package catalog, verified downloads and the asset middlewares |
-| [`packages/contracts`](../packages/contracts) | Shared schemas and the `ExhRpcs` contract (Effect) |
+| [`packages/contracts`](../packages/contracts) | Command contracts, errors, events and the `ExhRpcs` contract (Effect Schema) |
 | [`bench`](../bench) | Benchmarks ([results](../bench/RESULTS.md)) |
 | [`scripts`](../scripts) | Golden checks, source checks, licence and asset audits, the built-in lists generator |
 
-- **One spec per command** ([`apps/server/src/commands/`](../apps/server/src/commands)): a zod
-  input and output schema and an implementation. CLI flags and `--help`, `exh describe`, MCP tools
-  and HTTP and RPC validation all come from it.
-- **The daemon** ([`apps/server/src/daemon/`](../apps/server/src/daemon)) serves the built
+- **One contract per command** ([`packages/contracts/src/commands/`](../packages/contracts/src/commands)): its
+  input and output as Effect Schemas, a summary and examples. CLI flags and `--help`, `exh describe`,
+  MCP tools and HTTP and RPC validation all come from it. Its implementation is in the engine
+  page, in the daemon ([`apps/server/src/commands/`](../apps/server/src/commands)), or in both.
+- **The daemon** ([services](internals/effect-services.md)) serves the built
   engine page and the installed character files to one Chrome with a browser context per session. The
   npm package ships that page; in a checkout the daemon builds it when the engine's sources changed. Commands on
   a session run one at a time. A crashed page reports `page_crashed` and reopens from its journal;
