@@ -120,6 +120,18 @@ export function insidePanel(panel: Pick<PatternPanel, 'points'>, p: PlanePoint):
   }
   return inPanel
 }
+// Millimetres from a point to the closest edge of the outline.
+function outlineDistance(panel: Pick<PatternPanel, 'points'>, p: PlanePoint): number {
+  const path = outline(panel)
+  return Math.min(
+    ...path.map((a, i) => {
+      const b = path[(i + 1) % path.length],
+        dx = b.x - a.x,
+        dy = b.y - a.y
+      return distance(p, lerp(a, b, clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1)))
+    }),
+  )
+}
 const cross = (a: PlanePoint, b: PlanePoint, c: PlanePoint) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 function crosses(a: PlanePoint, b: PlanePoint, c: PlanePoint, d: PlanePoint): boolean {
   if (
@@ -384,7 +396,15 @@ export function cutPanel(pattern: Pattern, panelId: string, a: EdgeCut, b: EdgeC
         span.edge = (span.edge + all.length - j) % all.length
       }
     }
-  for (const pin of draft.pins) if (pin.panel === panelId && !insidePanel(panel, pin)) pin.panel = other.id
+  // insidePanel() excludes pins on some edges and corners. Keep those with
+  // the piece whose outline they touch.
+  for (const pin of draft.pins)
+    if (
+      pin.panel === panelId &&
+      !insidePanel(panel, pin) &&
+      outlineDistance(other, pin) < outlineDistance(panel, pin) + 1e-6
+    )
+      pin.panel = other.id
   validatePattern(draft)
   Object.assign(pattern, draft)
   return other.id
