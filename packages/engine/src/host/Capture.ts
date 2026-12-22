@@ -199,9 +199,9 @@ async function loadDefaultBackend(): Promise<CaptureBackend> {
     },
     encode: async (canvas, mime, quality) => {
       const element = canvas as unknown as HTMLCanvasElement
-      const blob = await new Promise<Blob | null>(done => element.toBlob(done, mime, quality))
-      if (!blob) throw Error('The browser could not encode the picture.')
-      return new Uint8Array(await blob.arrayBuffer())
+      // Not `toBlob`: it rounds the colours of half-transparent pixels, such as hair, differently.
+      const response = await fetch(element.toDataURL(mime, quality))
+      return new Uint8Array(await response.arrayBuffer())
     },
     moodBackground: moodId => rigLightMod.moods[moodId as LightMoodId]?.bg,
   }
