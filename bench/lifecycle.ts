@@ -37,7 +37,7 @@ export async function lifecycleSection(ctx: Ctx) {
   const cold: number[] = [],
     phases = {
       rest: [] as number[],
-      vite: [] as number[],
+      server: [] as number[],
       chrome: [] as number[],
       page: [] as number[],
       hook: [] as number[],
@@ -54,24 +54,24 @@ export async function lifecycleSection(ctx: Ctx) {
     const p = r.json.openPhases ?? {}
     phases.open.push(r.json.openMs)
     phases.rest.push(total - r.json.openMs)
-    phases.vite.push(engine.viteMs)
+    phases.server.push(engine.serverMs)
     phases.chrome.push(engine.browserMs)
     phases.page.push(p.pageMs ?? NaN)
     phases.hook.push(p.hookMs ?? NaN)
     log(
-      `  cold open ${Math.round(total)} ms (vite ${engine.viteMs}, chrome ${engine.browserMs}, page ${p.pageMs}, hook ${p.hookMs})`,
+      `  cold open ${Math.round(total)} ms (page server ${engine.serverMs}, chrome ${engine.browserMs}, page ${p.pageMs}, hook ${p.hookMs})`,
     )
   }
   out.rows.push({
     id: 'cold.open',
     label: 'cold `exh session.open` (no daemon) → ready session',
     includes:
-      'everything an agent waits for on a cold machine-warm disk: CLI start, daemon spawn, Vite dev server, Chrome launch, editor page load to its ready signal, hook install, first state read',
+      'everything an agent waits for on a cold machine-warm disk: CLI start, daemon spawn, engine page server, Chrome launch, editor page load to its ready signal, hook install, first state read',
     client: stats(cold),
   })
   const breakdown: [string, string, number[]][] = [
     ['CLI start + daemon spawn + HTTP', 'cold total − session.open server time', phases.rest],
-    ['Vite dev server (in-process, backend mode)', 'engine.viteMs', phases.vite],
+    ['Engine page server', 'engine.serverMs', phases.server],
     ['Chrome launch (headless, Metal)', 'engine.browserMs', phases.chrome],
     ['Editor page load → ready signal', 'openPhases.pageMs (goto, modules, character files, first solve)', phases.page],
     ['Hook install + first state read', 'openPhases.hookMs', phases.hook],

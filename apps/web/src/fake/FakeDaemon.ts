@@ -360,7 +360,7 @@ const make = (options: FakeOptions) =>
           url: 'fake://engine',
           gpuMode: 'metal',
           renderer: 'Synthetic frames (fake backend)',
-          viteMs: 0,
+          serverMs: 0,
           browserMs: 0,
         },
         gpu: {renderer: 'Synthetic renderer', vendor: 'exhuman fake', gpuMode: 'metal'},

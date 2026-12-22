@@ -148,7 +148,7 @@ async function startDaemon() {
   // passed explicitly because an older tree would take the shared 5880/5890 instead.
   for (const name of ['EXH_SESSION', 'EXH_PACKAGES_ROOT', 'EXH_EPIC_ROOT', 'EXH_IMPORT_ROOT']) delete env[name]
   env.EXH_PORT = String(await freePort())
-  env.EXH_VITE_PORT = String(await freePort())
+  env.EXH_ENGINE_PORT = String(await freePort())
   const log = join(home, 'daemon.log')
   const read = () => JSON.parse(readFileSync(join(home, 'daemon.json'), 'utf8')) as DaemonFile
   let info: DaemonFile | undefined

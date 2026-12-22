@@ -22,7 +22,8 @@ const found = execFileSync('git', ['ls-remote', '--tags', 'origin', `refs/tags/$
 
 if (found.trim() === '') {
   execFileSync('vp', ['run', 'build'], {stdio: 'inherit'})
-  execFileSync('vp', ['run', 'assets:audit'], {stdio: 'inherit'})
+  execFileSync('node', ['scripts/pack.mjs'], {stdio: 'inherit'})
+  execFileSync('vp', ['run', 'assets:audit', '--package'], {stdio: 'inherit'})
   process.exitCode = spawnSync('vp', ['exec', 'changeset', 'publish'], {stdio: 'inherit'}).status ?? 1
 } else {
   console.log(`${tag} is published.`)

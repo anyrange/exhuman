@@ -18,8 +18,8 @@ export interface DaemonInfo {
   api: number
   startedAt: string
   home?: string
-  /** The engine's Vite port, once the engine has started. */
-  vitePort?: number
+  /** The engine page server's port, once the engine has started. */
+  enginePort?: number
 }
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])

@@ -78,7 +78,7 @@ EULA**. Setup prints those terms and downloads nothing until a person accepts th
 | `EXH_HOME` | `~/.exhuman` | State root: sessions, renders, exports, the daemon's port and token |
 | `EXH_ASSETS_DIR` | `$EXH_HOME/assets` | The character files |
 | `EXH_SESSION` | `default` | The session a command uses without `--session` |
-| `EXH_PORT`, `EXH_VITE_PORT` | 5880 and 5890 for the default home, free ports otherwise | The daemon's and its Vite server's ports |
+| `EXH_PORT`, `EXH_ENGINE_PORT` | 5880 and 5890 for the default home, free ports otherwise | The daemon's port and the engine page's |
 | `EXH_GPU` | `metal` on macOS | `metal`, `gl`, `swiftshader` or `default` |
 | `EXH_CHROME_CHANNEL`, `EXH_CHROME_PATH`, `EXH_CHROME_ARGS` | | Which Chrome runs the engine, and extra flags |
 | `EXH_SESSION_IDLE`, `EXH_DAEMON_IDLE` | 1800 and 1200 seconds | Idle time before a session parks and before the daemon stops |

@@ -11,7 +11,8 @@ export const EngineInfo = Schema.Struct({
   url: Schema.String,
   gpuMode: GpuMode,
   renderer: Schema.optionalKey(Schema.String),
-  viteMs: Schema.Finite,
+  /** Starting the engine page's server; in a checkout this includes a rebuild of changed sources. */
+  serverMs: Schema.Finite,
   browserMs: Schema.Finite,
   chromeVersion: Schema.optionalKey(Schema.String),
 })

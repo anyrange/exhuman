@@ -89,7 +89,7 @@ function jsonSafeState(state: State): Record<string, unknown> {
   return JSON.parse(JSON.stringify(state)) as Record<string, unknown>
 }
 
-/** How long a page may take to start its engine (a first start also bundles the engine). */
+/** How long a page may take to start its engine (it loads the character and solves it). */
 const ENGINE_START_MS = 180_000
 
 /** How long close() waits for queued work before it closes the page anyway. */
@@ -103,7 +103,7 @@ export class Session {
   events: EventEmitter
   lastUsed = Date.now()
   openedMs = 0
-  /** Where the last page open spent its time: engine start (Vite + Chrome, 0 when warm), page load to the editor's ready signal, hook install + first state read. */
+  /** Where the last page open spent its time: engine start (page server + Chrome, 0 when warm), page load to the editor's ready signal, hook install + first state read. */
   openPhases = {engineMs: 0, pageMs: 0, hookMs: 0}
   crashReason = ''
   engineHello: EngineHello | null = null
@@ -185,78 +185,55 @@ export class Session {
     const info = await this.engine.start()
     const transport = await this.engine.ensureTransport()
     const tPage = Date.now()
-    for (let attempt = 0; ; attempt++) {
-      await this.closePage()
-      this.context = await this.engine.newContext()
-      const page = await this.context.newPage()
-      this.page = page
-      const errors: string[] = []
-      // Vite's dependency optimizer can invalidate modules during the first load
-      // after a dependency change; notice it at once instead of waiting for the timeout.
-      const STALE = /dynamically imported module|Outdated Optimize Dep/i
-      let onStale = () => {}
-      const staleSeen = new Promise<never>((_, reject) => {
-        onStale = () => reject(new Error('stale optimized dependencies'))
-      })
-      staleSeen.catch(() => {})
-      page.on('pageerror', (e: Error) => {
-        errors.push(e.message)
-        this.log(`[${this.name}] pageerror ${e.message}`)
-        if (STALE.test(e.message)) onStale()
-      })
-      page.on('console', (m: any) => {
-        if (m.type() === 'error' && !m.text().startsWith('Failed to load resource'))
-          this.log(`[${this.name}] console ${m.text().slice(0, 300)}`)
-      })
-      page.on('response', (r: any) => {
-        if (r.status() < 400) return
+    await this.closePage()
+    this.context = await this.engine.newContext()
+    const page = await this.context.newPage()
+    this.page = page
+    const errors: string[] = []
+    page.on('pageerror', (e: Error) => {
+      errors.push(e.message)
+      this.log(`[${this.name}] pageerror ${e.message}`)
+    })
+    page.on('console', (m: any) => {
+      if (m.type() === 'error' && !m.text().startsWith('Failed to load resource'))
+        this.log(`[${this.name}] console ${m.text().slice(0, 300)}`)
+    })
+    page.on('response', (r: any) => {
+      if (r.status() >= 400)
         this.log(`[${this.name}] http ${r.status()} ${r.url().replace(info.url, '/').slice(0, 200)}`)
-        if (r.status() === 504) {
-          errors.push('Outdated Optimize Dep')
-          onStale()
-        }
+    })
+    page.on('crash', () => this.markCrashed('The editor page crashed (renderer process died).'))
+    page.on('close', () => {
+      if (this.status === 'ready' && this.page === page) this.markCrashed('The editor page closed unexpectedly.')
+    })
+    page.setDefaultTimeout(180000)
+    let pending: PendingEngineConnectionHandle | null = null
+    let connection: EngineRpcConnectionHandle | null = null
+    try {
+      pending = await transport.register(this.name, {
+        onDisconnect: reason => {
+          if (this.status === 'ready' && this.rpc === connection) {
+            this.markCrashed(`The engine RPC channel closed unexpectedly: ${reason}`)
+          }
+        },
       })
-      page.on('crash', () => this.markCrashed('The editor page crashed (renderer process died).'))
-      page.on('close', () => {
-        if (this.status === 'ready' && this.page === page) this.markCrashed('The editor page closed unexpectedly.')
-      })
-      page.setDefaultTimeout(180000)
-      let pending: PendingEngineConnectionHandle | null = null
-      let connection: EngineRpcConnectionHandle | null = null
-      let failure: unknown
-      try {
-        pending = await transport.register(this.name, {
-          onDisconnect: reason => {
-            if (this.status === 'ready' && this.rpc === connection) {
-              this.markCrashed(`The engine RPC channel closed unexpectedly: ${reason}`)
-            }
-          },
-        })
-        await page.addInitScript((cfg: unknown) => {
-          ;(globalThis as {__EXH_ENGINE_RPC__?: unknown}).__EXH_ENGINE_RPC__ = cfg
-        }, pending.bootstrap)
-        await page.goto(`${info.url}index.html?qa=1&preset=${encodeURIComponent(preset)}`)
-      } catch (error) {
-        await pending?.cancel().catch(() => {})
-        await this.closePage()
-        throw error
-      }
-      try {
-        // The page connects once its engine has started, or failed to: then the handshake says why.
-        connection = await Promise.race([pending.awaitConnected(ENGINE_START_MS), staleSeen])
-        this.rpc = connection
-        this.engineHello = connection.hello
-        break
-      } catch (error) {
-        failure = error
-      }
+      await page.addInitScript((cfg: unknown) => {
+        ;(globalThis as {__EXH_ENGINE_RPC__?: unknown}).__EXH_ENGINE_RPC__ = cfg
+      }, pending.bootstrap)
+      await page.goto(`${info.url}index.html?qa=1&preset=${encodeURIComponent(preset)}`)
+    } catch (error) {
+      await pending?.cancel().catch(() => {})
+      await this.closePage()
+      throw error
+    }
+    try {
+      // The page connects once its engine has started, or failed to: then the handshake says why.
+      connection = await pending.awaitConnected(ENGINE_START_MS)
+      this.rpc = connection
+      this.engineHello = connection.hello
+    } catch (failure) {
       await pending.cancel().catch(() => {})
       const reason = failure instanceof Error ? failure.message : String(failure)
-      // A first start can race Vite's dependency optimizer ("Outdated Optimize Dep"); reload once it settles.
-      if (attempt < 2 && (STALE.test(reason) || errors.some(e => STALE.test(e)))) {
-        this.log(`[${this.name}] reloading after stale optimized deps`)
-        continue
-      }
       await this.closePage()
       if (failure instanceof ExhError && failure.code === 'setup_required') {
         throw new ExhError(

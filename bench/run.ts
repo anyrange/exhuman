@@ -1,7 +1,7 @@
 // exhuman benchmark suite. `vp run bench [options]`
 //
 //   --quick              smaller N (for checking the suite; results are not for publication)
-//   --only a,b           run only these sections: lifecycle, commands, output, transport, scale, gpu, compare
+//   --only a,b           run only these sections: lifecycle, commands, output, transport, scale, gpu, task
 //   --skip a,b           skip sections
 //   --out DIR            run artifacts (renders, GLBs, logs, results.json); default $TMPDIR/exhuman-bench
 //   --merge FILE         start from an earlier results.json and replace only the sections run now
@@ -24,7 +24,7 @@ import {outputSection} from './output.ts'
 import {transportSection} from './transport.ts'
 import {scaleSection} from './scale.ts'
 import {gpuSection} from './gpu.ts'
-import {compareSection} from './compare.ts'
+import {taskSection} from './agent-task.ts'
 
 const SECTIONS: [string, string, (ctx: Ctx) => Promise<SectionResult>][] = [
   ['lifecycle', 'A. Lifecycle', lifecycleSection],
@@ -32,10 +32,10 @@ const SECTIONS: [string, string, (ctx: Ctx) => Promise<SectionResult>][] = [
   ['output', 'C. Output: renders, frames, exports', outputSection],
   ['transport', 'D. Transport overhead (same cheap command)', transportSection],
   ['scale', 'E. Concurrency and scale', scaleSection],
-  ['compare', 'G. Headline: one agent task, exhuman vs the upstream approach', compareSection],
+  ['task', 'G. One agent task', taskSection],
   ['gpu', 'F. GPU (Metal) vs software (SwiftShader)', gpuSection],
 ]
-const ORDER = ['lifecycle', 'commands', 'output', 'transport', 'scale', 'gpu', 'compare']
+const ORDER = ['lifecycle', 'commands', 'output', 'transport', 'scale', 'gpu', 'task']
 
 function option(args: string[], name: string): string | undefined {
   const i = args.indexOf(name)
@@ -79,7 +79,7 @@ async function main() {
   const d = new Daemon(join(outDir, 'home'), {
     assets,
     port: process.env.EXH_BENCH_PORT,
-    vitePort: process.env.EXH_BENCH_VITE_PORT,
+    enginePort: process.env.EXH_BENCH_ENGINE_PORT,
   })
   const N = quick ? {cheap: 8, expensive: 3, warmup: 2} : {cheap: 25, expensive: 6, warmup: 3}
   const ctx: Ctx = {d, quick, art: outDir, assets, N, log}

@@ -49,7 +49,7 @@ async function makeIsolatedEnv(): Promise<{env: NodeJS.ProcessEnv; dir: string}>
   const work = await mkdtemp(join(tmpdir(), 'exh-page-work-'))
   tempDirs.push(home, work)
   const env: NodeJS.ProcessEnv = {...process.env, EXH_HOME: home}
-  for (const name of ['EXH_PORT', 'EXH_VITE_PORT', 'EXH_SESSION']) delete env[name]
+  for (const name of ['EXH_PORT', 'EXH_ENGINE_PORT', 'EXH_SESSION']) delete env[name]
   daemonEnvs.push(env)
   return {env, dir: work}
 }

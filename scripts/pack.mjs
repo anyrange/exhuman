@@ -1,4 +1,4 @@
-// Stage only reviewed source files and the built web UI. Never copy a working tree wholesale.
+// Stage only reviewed source files and the built engine page and web UI. Never copy a working tree wholesale.
 import {execFileSync} from 'node:child_process'
 import {cpSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
@@ -13,15 +13,10 @@ const sources = [
   'apps/server/bin/exh.mjs',
   'apps/server/src',
   'packages/contracts/src',
-  'packages/engine/src',
   'packages/engine/public',
-  'packages/engine/index.html',
-  'packages/engine/shipped',
-  'packages/engine/vite.engine.js',
   'packages/engine/package.json',
   'packages/setup',
   'packages/npm/package.json',
-  'pnpm-lock.yaml',
   'skills/exhuman',
 ]
 
@@ -59,7 +54,10 @@ for (const file of files) {
     writeFileSync(target, toJs(source))
   } else cpSync(file, target)
 }
-for (const file of nodeModules)
-  writeFileSync(join(dist, file.replace(/\.ts$/, '.js')), toJs(stripTypeScriptTypes(readFileSync(file, 'utf8'))))
-cpSync('apps/web/dist', join(dist, 'apps/web/dist'), {recursive: true})
+for (const file of nodeModules) {
+  const target = join(dist, file.replace(/\.ts$/, '.js'))
+  mkdirSync(dirname(target), {recursive: true})
+  writeFileSync(target, toJs(stripTypeScriptTypes(readFileSync(file, 'utf8'))))
+}
+for (const build of ['packages/engine/dist', 'apps/web/dist']) cpSync(build, join(dist, build), {recursive: true})
 for (const file of ['LICENSE', 'NOTICE', 'LICENSES.md']) cpSync(file, join(pkg, file))

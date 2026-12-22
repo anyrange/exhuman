@@ -140,6 +140,9 @@ if(existsSync(imageDir))for(const path of walk(imageDir.slice(0,-1)))if(!sourceH
 for(const name of readmeImages.keys())if(!existsSync(imageDir+name))unsafe.add('Missing README image · '+imageDir+name)
 console.log('Working tree · '+source.length+' candidate files')
 
+// `--package` checks the staged npm package (scripts/pack.mjs writes it) file by file instead of the
+// builds in place: a copy of a source or build file is audited under the path it came from.
+const packed='packages/npm/dist'
 const builtFile=/^(?:index\.html|favicon\.svg|theme\.js|assets\/[^/]+\.(?:js|css|woff2?|wasm))$/
 const builds=process.argv.includes('--source-only')?[]:['packages/engine/dist','apps/web/dist']
 for(const root of builds){
@@ -157,6 +160,22 @@ for(const root of builds){
     inspect(path,regular(path),asset)
   }
   console.log(root+' · '+list.length+' files')
+}
+if(process.argv.includes('--package')){
+  if(!existsSync(packed))unsafe.add('Missing package · '+packed+' (run node scripts/pack.mjs)')
+  else{
+    const list=walk(packed)
+    for(const path of list){
+      const origin=path.slice(packed.length+1),built=builds.find(root=>origin.startsWith(root+'/'))
+      const asset=origin.startsWith(publicDir)?origin.slice(publicDir.length):built&&origin.slice(built.length+1)
+      if(forbidden(origin))unsafe.add(path)
+      // Sources are listed in Git, as the TypeScript they were stripped from; builds are checked by name.
+      const known=built?publicFiles.has(asset)||builtFile.test(asset):sourceHashes.has(origin)||sourceHashes.has(origin.replace(/\.js$/,'.ts'))
+      if(!known)unsafe.add('Unlisted package file · '+path)
+      inspect(origin,regular(path),asset)
+    }
+    console.log(packed+' · '+list.length+' files')
+  }
 }
 // Direct tree references (for example, editor checkpoints) have no commit
 // and so are invisible to git log. Keep those warnings separate from what

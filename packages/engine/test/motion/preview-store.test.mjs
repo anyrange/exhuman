@@ -23,41 +23,32 @@ test('saved loop fingerprints ignore property order and react to changes in fit,
   }
 })
 
-test('changing the ribbon generator invalidates cached motion with identical outfit settings',async t=>{
-  const {previewVersion}=await import('../../../setup/preview-version.mjs')
-  const {mkdtemp,copyFile,mkdir,rm,readFile,writeFile}=await import('node:fs/promises')
-  const {resolve,dirname,relative,join}=await import('node:path')
+test('a changed source or lockfile invalidates cached motion with identical outfit settings',async t=>{
+  const {sourceHash,inputs}=await import('../../source-hash.mjs')
+  const {mkdtemp,mkdir,rm,writeFile}=await import('node:fs/promises')
+  const {dirname,join}=await import('node:path')
   const {tmpdir}=await import('node:os')
-  // Change a copy, never the file served to the running editor.
-  const root=await mkdtemp(join(tmpdir(),'forma-preview-'))
+  const root=await mkdtemp(join(tmpdir(),'exh-source-hash-'))
   t.after(()=>rm(root,{recursive:true,force:true}))
-  const watched=[]
-  const before=await previewVersion(process.cwd(),path=>watched.push(path))
-  // Missing optional pack files break Vite import analysis if watched.
-  const {access}=await import('node:fs/promises')
-  await Promise.all(watched.map(file=>access(file)))
-  const bow='src/clothing/fitted-bow.ts'
-  assert.ok(watched.includes(resolve(bow)))
-  assert.ok(watched.includes(resolve('src/motion/retarget-data.ts')))
-  // The engine imports the setup package beside it: copy both, keeping their layout.
-  const packages=resolve('..'),engine=join(root,relative(packages,process.cwd()))
-  for(const file of watched){
-    // Private assets stay in place for both builds. Copy only local sources.
-    const local=relative(packages,file)
-    if(local.startsWith('..'))continue
-    const target=join(root,local)
-    await mkdir(dirname(target),{recursive:true})
-    await copyFile(file,target)
+  const write=async(path,text)=>{
+    await mkdir(dirname(join(root,path)),{recursive:true})
+    await writeFile(join(root,path),text)
   }
+  // Folders hold one source; the other inputs are files themselves.
+  for(const path of inputs)await write(/\.\w+$/.test(path)?path:path+'/a.ts','one')
+  const before=sourceHash(root)
+  assert.equal(before,sourceHash(root))
+  await write('packages/setup/node_modules/dependency.js','not a source')
+  assert.equal(before,sourceHash(root))
   const input={body:{engine:'epic'},model:{head:{}},state:{},items:[{type:'ribbon'}],bakeVersion:before}
   const key=await previewKey(input,{})
   assert.equal(key,await previewKey({...input,rebuild:true},{}),'manual rebuild must replace the same entry')
-  const version=()=>previewVersion(engine,()=>{})
-  assert.equal(before,await version())
-  const path=join(engine,bow)
-  const source=await readFile(path,'utf8')
-  await writeFile(path,source.replace('const x = long ? ', 'const x = long ? 1 + '))
-  input.bakeVersion=await version()
-  assert.notEqual(before,input.bakeVersion)
-  assert.notEqual(key,await previewKey(input,{}))
+  for(const path of ['packages/engine/src/a.ts','pnpm-lock.yaml']){
+    await write(path,'two')
+    const bakeVersion=sourceHash(root)
+    assert.notEqual(before,bakeVersion)
+    assert.notEqual(key,await previewKey({...input,bakeVersion},{}))
+    await write(path,'one')
+  }
+  assert.equal(before,sourceHash(root))
 })

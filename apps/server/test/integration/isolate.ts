@@ -17,7 +17,7 @@ const assets = resolve(assetsDir())
 if (existsSync(assets)) process.env.EXH_ASSETS_DIR = assets
 const home = mkdtempSync(join(tmpdir(), 'exh-itest-home-'))
 process.env.EXH_HOME = home
-for (const name of ['EXH_PORT', 'EXH_VITE_PORT', 'EXH_SESSION']) delete process.env[name]
+for (const name of ['EXH_PORT', 'EXH_ENGINE_PORT', 'EXH_SESSION']) delete process.env[name]
 
 afterAll(async () => {
   const pid = daemonPid(home)
