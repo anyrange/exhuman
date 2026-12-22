@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import * as Stream from 'effect/Stream'
 import * as AssetStore from '../../src/host/AssetStore.ts'
 import * as BodySolver from '../../src/host/BodySolver.ts'
 import * as Capture from '../../src/host/Capture.ts'
@@ -11,8 +12,9 @@ import * as EngineRuntime from '../../src/host/EngineRuntime.ts'
 import * as EngineSession from '../../src/host/EngineSession.ts'
 import * as Groom from '../../src/host/Groom.ts'
 import * as IdGenerator from '../../src/host/IdGenerator.ts'
+import * as Motion from '../../src/host/Motion.ts'
 import * as Stage from '../../src/host/Stage.ts'
-import * as Stream from 'effect/Stream'
+import * as Wardrobe from '../../src/host/Wardrobe.ts'
 
 function makeState(overrides = {}) {
   return {
@@ -96,7 +98,6 @@ function makeFakeCanvasFactory(log, opts = {}) {
         toDataURL(mime, quality) {
           log.push(['toDataURL', mime, quality, this.width, this.height])
           if (opts.failEncode) throw Error('encode failed')
-          // Minimal valid base64 payload representing deterministic bytes.
           return `data:${mime};base64,${Capture.encodeBase64(new Uint8Array([1, 2, 3, 4]))}`
         },
       }
@@ -106,13 +107,7 @@ function makeFakeCanvasFactory(log, opts = {}) {
   }
 }
 
-function makeHarness({
-  failStudioRender = false,
-  settling = false,
-  canvasOpts = {},
-  hooksOverrides = {},
-  stateOverrides = {},
-} = {}) {
+function makeHarness({failStudioRender = false, settling = false, canvasOpts = {}, stateOverrides = {}} = {}) {
   const log = []
   const floorA = {visible: true}
   const floorB = {visible: false}
@@ -134,6 +129,7 @@ function makeHarness({
   const rawStage = {
     renderer: {
       domElement,
+      shadowMap: {needsUpdate: false},
       capabilities: {maxTextureSize: 4096},
       getSize(target) {
         target.x = 768
@@ -150,15 +146,21 @@ function makeHarness({
         pixelRatio = r
       },
     },
+    onUpdate: new Set(),
     cropGate: 0,
     cropDepth: 0,
     floor: {floor: floorA},
     floors: [floorA, floorB],
     look: {groom: {cut: 'waves', wind: 0}},
     figure: {
+      group: {add() {}, children: []},
       surface: {
         overrides: {async restore() {}},
         library: {ready: () => Promise.resolve()},
+      },
+      animateEyes(sample) {
+        log.push(['animateEyes', sample === null ? null : 'sample'])
+        return true
       },
       studio: {
         root: {visible: true},
@@ -233,24 +235,6 @@ function makeHarness({
     moodBackground: id => (id === 'nocturne' ? 'radial-gradient(at 50% 35%, #2a2826 0%, #111010 100%)' : undefined),
   }
 
-  const hooks = {
-    async waitLegacyIdle() {
-      log.push(['waitLegacyIdle'])
-    },
-    pauseMotion() {
-      log.push(['pauseMotion'])
-    },
-    async holdEyesStill(fn) {
-      log.push(['eyes.still:enter'])
-      try {
-        return await fn()
-      } finally {
-        log.push(['eyes.still:exit'])
-      }
-    },
-    ...hooksOverrides,
-  }
-
   const root = {
     engine: 'epic',
     controls: [],
@@ -308,6 +292,104 @@ function makeHarness({
     shakeForce: () => 0,
     createStrandSolver: () => ({delta: new Float32Array(12), p: new Float32Array(9), step() {}}),
   }
+  const wardrobeBackend = {
+    clothVersions: {'/api/clothing/bake': 'unavailable', '/api/clothing/nedo/garment': 'unavailable'},
+    canAutoFit: () => false,
+    templates: {},
+    garmentPresets: [],
+    nightLooks: [],
+    fabrics: {},
+    damageRegions: () => [],
+    surfaceFamily: () => 'tailored',
+    isPullover: () => false,
+    hasClothing: () => false,
+    fittedBandKeys: () => null,
+    underLayer: look => look,
+    createLayer: () => {
+      throw Error('unused')
+    },
+    createLayerLight: () => () => {},
+    garmentPreview: () => () => {},
+    addGarment: () => {
+      throw Error('unused')
+    },
+    createWardrobe: () => ({items: [], selected: null}),
+    editRegion() {},
+    removeGarment() {},
+    setFabric() {},
+    selectedGarment: () => undefined,
+    normalizeWardrobe: () => null,
+    packWardrobe: w => w,
+    addAccessory: () => {
+      throw Error('unused')
+    },
+    addGarmentPreset: () => {
+      throw Error('unused')
+    },
+    makeLook: () => ({items: [], selected: null}),
+    wearOutfit() {},
+    createHairFit: () => ({remember() {}, read: () => [], snapshots: () => [], clear() {}}),
+    createDamageTests: () => ({
+      session: () => null,
+      hasDraft: () => false,
+      confirmReplace: () => true,
+      clearTests: () => () => {},
+      damageStatus: () => ({}),
+      bakeDamage() {},
+      restoreIntact() {},
+    }),
+    createLibraryCache: () => ({prepare: async () => {}, read: () => undefined, clear() {}}),
+    createGarmentPrograms: () => ({warm: async () => true, warmStockings: async () => true, dispose() {}}),
+    committedBody: (_r, _s, m) => m,
+    contactFrameForPrepare: (_r, _s, m) => m,
+    solveDrape: async () => ({positions: new Float32Array(), stats: {}}),
+    settlePattern: async () => ({positions: new Float32Array(), stats: {}}),
+    packDrape: () => ({key: 'k', rotations: [], offsets: ''}),
+  }
+  const motionBackend = {
+    clips: {Idle: {label: 'Idle', length: 4.0, fps: 30, body: true, face: true}},
+    labelOfClip: id => id,
+    loadClip: async id => ({id, length: 4.0, fps: 30, body: true, face: true, sampler: () => () => ({raw: new Float32Array(263)})}),
+    animateIdentity: (_b, model) => ({model, pose: () => model}),
+    openBake: () => ({sample: () => ({})}),
+    createDynamics: () => ({
+      step: s => s,
+      garments: s => s,
+      reset() {},
+      clearGarments() {},
+      recovering: () => false,
+      retained: () => false,
+      restore() {},
+    }),
+    profile: () => ({
+      weight: 100,
+      lateral: 0,
+      forward: 0,
+      gravity: 100,
+      softness: 100,
+      joints: 100,
+      spread: 100,
+      elasticity: 100,
+      inertia: 65,
+      damping: 70,
+      friction: 70,
+      feet: 100,
+      legs: 100,
+      torso: 100,
+      arms: 100,
+      hands: 100,
+      self: true,
+      cuffs: true,
+    }),
+    hasContacts: () => false,
+    contactSignature: () => ({}),
+    legacyCuff: () => null,
+    prepareContacts: () => ({garments: [], patches: []}),
+    createLegLift: () => f => f,
+    createToeRelax: () => f => f,
+    restProfile: () => ({}),
+    previewBakeSupported: false,
+  }
 
   const base = Layer.mergeAll(IdGenerator.testLayer, EngineClock.layer, assets, runtime)
   const withStage = Stage.layerWith({createStage: async () => rawStage, createView: () => view}).pipe(
@@ -318,11 +400,10 @@ function makeHarness({
     BodySolver.layerWith(solverBackend),
     Groom.layerWith(groomBackend),
   ).pipe(Layer.provideMerge(withStage))
-  const withSession = EngineSession.layerWith({
-    ...EngineSession.noopSubsystems,
-    checkRig: async () => {},
-  }).pipe(Layer.provideMerge(withCore))
-  const fullLayer = Capture.layerWith(hooks, captureBackend).pipe(Layer.provideMerge(withSession))
+  const withWardrobe = Wardrobe.layerWith(wardrobeBackend).pipe(Layer.provideMerge(withCore))
+  const withMotion = Motion.layerWith(motionBackend).pipe(Layer.provideMerge(withWardrobe))
+  const withSession = EngineSession.layerWith({checkRig: async () => {}}).pipe(Layer.provideMerge(withMotion))
+  const fullLayer = Capture.layerWith(captureBackend).pipe(Layer.provideMerge(withSession))
 
   return {
     layer: fullLayer,
@@ -336,12 +417,21 @@ function makeHarness({
   }
 }
 
-test('Capture.still waits for readiness/settle, frames deterministically, paints backdrop, and restores buffer & floors', async t => {
+test('Capture.still waits for readiness/settle, pauses Motion, holds eyes still, paints backdrop, and restores buffer & floors', async t => {
+  const scheduledFrames = []
   globalThis.requestAnimationFrame = fn => {
-    queueMicrotask(() => fn(16))
-    return 1
+    const id = scheduledFrames.push(fn)
+    queueMicrotask(() => {
+      if (scheduledFrames[id - 1]) {
+        scheduledFrames[id - 1] = null
+        fn(16)
+      }
+    })
+    return id
   }
-  globalThis.cancelAnimationFrame = () => {}
+  globalThis.cancelAnimationFrame = id => {
+    scheduledFrames[id - 1] = null
+  }
   t.after(() => {
     delete globalThis.requestAnimationFrame
     delete globalThis.cancelAnimationFrame
@@ -353,10 +443,15 @@ test('Capture.still waits for readiness/settle, frames deterministically, paints
     Effect.gen(function* () {
       const stage = yield* Stage.Stage
       const session = yield* EngineSession.EngineSession
+      const motion = yield* Motion.Motion
       const capture = yield* Capture.Capture
 
       yield* stage.mount({}, {engine: 'epic'})
       yield* session.initialize(h.initialState)
+
+      // Start clip playback and verify Capture.still pauses Motion automatically.
+      yield* motion.play('Idle', {at: 0.5, play: true})
+      assert.equal(motion.isPlayingSync(), true)
 
       // 1) Default settle:true settles active hair synchronously before capturing with mood gradient backdrop.
       const res = yield* capture.still({view: 'threeQuarter', crop: 'head', width: 512, height: 512})
@@ -366,6 +461,7 @@ test('Capture.still waits for readiness/settle, frames deterministically, paints
       assert.equal(res.settling, false)
       assert.deepEqual(Array.from(res.bytes), [1, 2, 3, 4])
       assert.equal(h.getSettleSteps(), 432) // 3.6s * 120Hz
+      assert.equal(motion.isPlayingSync(), false)
       // Buffer restored to original 768x1024@2x after capture.
       assert.deepEqual(h.getBufferState(), {bufWidth: 768, bufHeight: 1024, pixelRatio: 2})
       // Floors preserved (floorA true, floorB false).
@@ -373,12 +469,13 @@ test('Capture.still waits for readiness/settle, frames deterministically, paints
       assert.equal(h.floorB.visible, false)
       // Mood radial gradient was painted on the canvas.
       assert.ok(h.canvases[0].ops.some(op => op[0] === 'radialGradient'))
-      assert.ok(h.log.some(e => e[0] === 'pauseMotion'))
-      assert.ok(h.log.some(e => e[0] === 'eyes.still:enter'))
-      assert.ok(h.log.some(e => e[0] === 'eyes.still:exit'))
 
-      // 2) Transparent capture hides floors during studioOnly render and restores them afterwards.
+      // Stop clip and enable idle eyes so Capture.still exercises Motion.holdEyesStill.
+      yield* motion.stop()
+      yield* motion.setEyeMode('idle')
       h.log.length = 0
+
+      // 2) Transparent capture hides floors during studioOnly render, holds eyes still, and restores them afterwards.
       const transparent = yield* capture.still({
         camera: {position: [0, 1.5, 2], target: [0, 1.4, 0]},
         width: 256,
@@ -390,8 +487,10 @@ test('Capture.still waits for readiness/settle, frames deterministically, paints
       assert.equal(transparent.format, 'webp')
       const studioRenderCall = h.log.find(e => e[0] === 'stage.render' && e[1]?.studioOnly === true)
       assert.deepEqual(studioRenderCall, ['stage.render', {studioOnly: true}, false, false])
+      assert.equal(h.log.some(e => e[0] === 'animateEyes' && e[1] === null), true)
       assert.equal(h.floorA.visible, true)
       assert.equal(h.floorB.visible, false)
+      assert.equal(motion.eyeModeSync(), 'idle')
 
       // 3) Solid background composites over transparent WebGL while keeping floors visible for shadows.
       h.log.length = 0
@@ -435,11 +534,20 @@ test('Capture.still with settle:false skips hair settle and reports settling:tru
 })
 
 test('Capture.still restores floors, drawing buffer, and eye playback on render failure rollback', async t => {
+  const scheduled = []
   globalThis.requestAnimationFrame = fn => {
-    queueMicrotask(() => fn(16))
-    return 1
+    const id = scheduled.push(fn)
+    queueMicrotask(() => {
+      if (scheduled[id - 1]) {
+        scheduled[id - 1] = null
+        fn(16)
+      }
+    })
+    return id
   }
-  globalThis.cancelAnimationFrame = () => {}
+  globalThis.cancelAnimationFrame = id => {
+    scheduled[id - 1] = null
+  }
   t.after(() => {
     delete globalThis.requestAnimationFrame
     delete globalThis.cancelAnimationFrame
@@ -451,9 +559,11 @@ test('Capture.still restores floors, drawing buffer, and eye playback on render 
     Effect.gen(function* () {
       const stage = yield* Stage.Stage
       const session = yield* EngineSession.EngineSession
+      const motion = yield* Motion.Motion
       const capture = yield* Capture.Capture
       yield* stage.mount({}, {engine: 'epic'})
       yield* session.initialize(h.initialState)
+      yield* motion.setEyeMode('idle')
 
       const err = yield* Effect.flip(capture.still({transparent: true, width: 2048, height: 2048}))
       assert.equal(err._tag, 'CaptureError')
@@ -463,7 +573,7 @@ test('Capture.still restores floors, drawing buffer, and eye playback on render 
       assert.equal(h.floorA.visible, true)
       assert.equal(h.floorB.visible, false)
       assert.deepEqual(h.getBufferState(), {bufWidth: 768, bufHeight: 1024, pixelRatio: 2})
-      assert.ok(h.log.some(e => e[0] === 'eyes.still:exit'))
+      assert.equal(motion.eyeModeSync(), 'idle')
     }).pipe(Effect.provide(h.layer)),
   )
 })

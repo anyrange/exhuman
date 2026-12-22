@@ -15,34 +15,30 @@
  * - Groom (hairstyle preparation, installed catalog lookup, synchronous deterministic settle without sleeps)
  * - Capture (deterministic still rendering and contact sheet composition with guaranteed floor/buffer rollback)
  *
- * Residual responsibilities intentionally deferred past M3:
- * - M4 (Wardrobe, Motion): `clothingWorkspace`, `dynamics`, `motionPlayback`, `footLift`, and
- *   `createHeadlessEyePlayback` (already on EngineClock).
- * - M5 (Exporter, ProjectCodec, cutover): `storage.readProject`/`bundle`, `headless.ts` download capture and
- *   `exportFile`, removal of the legacy `ctx` facade and `editor.html` path.
+ * M4 services owned here:
+ * - Wardrobe (live garment layers, add/remove/dye/fit/visibility, After Hours looks, library preparation,
+ *   imports, damage tests, committed publication, truthful cloth settling status without HTTP 503 requests)
+ * - Motion (clip playback & worker-backed preview takes, soft-tissue dynamics, foot lift, and eye playback,
+ *   driven by EngineClock with Latch readiness and scoped cleanup)
+ *
+ * Residual responsibilities intentionally deferred to M5:
+ * - Exporter, ProjectCodec (`storage.readProject`/`bundle`, `headless.ts` download capture and `exportFile`),
+ *   `stateFor`, `preferences`, removal of the legacy `ctx` facade and `editor.html` path.
  */
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as ManagedRuntime from 'effect/ManagedRuntime'
 import {setClock} from '../platform/clock.ts'
-import {eyeMotion} from '../portrait/eye-motion.ts'
-import type {EyeFrame} from '../types/B08.ts'
-import type {
-  Checkpoint,
-  ClothingWorkspace,
-  DocumentOrigin,
-  DynamicsLab,
-  EditOptions,
-  EditPhase,
-  FootLift,
-  MotionPlayback,
-  ReplaceOptions,
-} from '../types/context.ts'
+import type {DynamicsHistory} from '../types/B04.ts'
+import type {ClothFitSnapshot} from '../types/B14.ts'
+import type {DamageTarget} from '../types/B23.ts'
+import type {ContactLayer} from '../types/B24.ts'
+import type {Checkpoint, DocumentOrigin, EditOptions, EditPhase, ReplaceOptions} from '../types/context.ts'
 import type {EngineKey, EngineRoot, EngineRuntime as LoadedRuntime, IdentityFile, RangeBounds} from '../types/engine.ts'
 import type {BodyFrame, EpicFrame} from '../types/frame.ts'
-import type {RuntimeBlendPlan, RuntimeFitOptions, RuntimeHost} from '../types/H1.ts'
-import type {CameraTools, CropId, Side, Stage as RawStage, ViewId} from '../types/stage.ts'
-import type {EditorState, Viewpoint} from '../types/state.ts'
+import type {LegSide, LiftSurface, RuntimeBlendPlan, RuntimeFitOptions, RuntimeHost} from '../types/H1.ts'
+import type {CameraTools, CropId, FocusAngle, Side, Stage as RawStage, ViewId} from '../types/stage.ts'
+import type {DynamicsProfile, EditorState, Viewpoint} from '../types/state.ts'
 import * as AssetStore from './AssetStore.ts'
 import * as BodySolver from './BodySolver.ts'
 import * as Capture from './Capture.ts'
@@ -52,91 +48,20 @@ import * as EngineRuntime from './EngineRuntime.ts'
 import * as EngineSession from './EngineSession.ts'
 import * as Groom from './Groom.ts'
 import * as IdGenerator from './IdGenerator.ts'
+import * as Motion from './Motion.ts'
 import * as Stage from './Stage.ts'
+import * as Wardrobe from './Wardrobe.ts'
 
-export type EyeMode = 'off' | 'idle' | 'follow'
-
-export interface HeadlessEyePlayback {
-  readonly set: (value: string | null | undefined) => void
-  readonly still: <T>(fn: () => T | Promise<T>) => Promise<T>
-  readonly seed: (fn: () => number) => void
-  readonly mode: EyeMode
-}
-
-export function createHeadlessEyePlayback(
-  clock: EngineClock.EngineClock['Service'],
-  draw: (sample: EyeFrame | null) => void,
-): HeadlessEyePlayback {
-  let mode: EyeMode = 'off'
-  let step: ((dt: number) => EyeFrame) | undefined
-  let raf = 0
-  let last = 0
-  let paused = 0
-  let random = Math.random
-
-  function tick(now: number): void {
-    raf = 0
-    if (paused || mode === 'off' || (typeof document !== 'undefined' && document.hidden)) return
-    const dt = last ? Math.min(0.066, (now - last) / 1000) : 0
-    last = now
-    if (step) draw(step(dt))
-    raf = clock.requestFrame(tick)
-  }
-
-  function reset(): void {
-    if (raf) clock.cancelFrame(raf)
-    raf = 0
-    last = 0
-    if (mode !== 'off' && !paused && !(typeof document !== 'undefined' && document.hidden)) {
-      raf = clock.requestFrame(tick)
-    } else {
-      draw(null)
-    }
-  }
-
-  function set(value: string | null | undefined): void {
-    if (value !== 'idle' && value !== 'follow' && value !== 'off') return
-    if (value === mode) return
-    if (mode === 'off') step = eyeMotion(Math.floor(random() * 0xffffffff))
-    mode = value
-    reset()
-  }
-
-  async function still<T>(fn: () => T | Promise<T>): Promise<T> {
-    if (mode === 'off') return fn()
-    paused++
-    reset()
-    try {
-      return await fn()
-    } finally {
-      paused--
-      reset()
-    }
-  }
-
-  return {
-    set,
-    still,
-    seed(fn) {
-      random = fn
-    },
-    get mode() {
-      return mode
-    },
-  }
-}
-
-export function makeLayer(
-  subsystems: EngineSession.SessionSubsystems = EngineSession.noopSubsystems,
-  captureHooks: Capture.CaptureHooks = Capture.noopHooks,
-) {
+export function makeLayer(hostHooks: EngineSession.SessionHostHooks = EngineSession.defaultHostHooks) {
   const base = Layer.mergeAll(EngineClock.layer, IdGenerator.layer, AssetStore.layer)
   const withRuntimeAndStage = Layer.mergeAll(EngineRuntime.layer, Stage.layer).pipe(Layer.provideMerge(base))
   const withCore = Layer.mergeAll(Document.layer, BodySolver.layer, Groom.layer).pipe(
     Layer.provideMerge(withRuntimeAndStage),
   )
-  const withSession = EngineSession.layerWith(subsystems).pipe(Layer.provideMerge(withCore))
-  return Capture.layerWith(captureHooks).pipe(Layer.provideMerge(withSession))
+  const withWardrobe = Wardrobe.layer.pipe(Layer.provideMerge(withCore))
+  const withMotion = Motion.layer.pipe(Layer.provideMerge(withWardrobe))
+  const withSession = EngineSession.layerWith(hostHooks).pipe(Layer.provideMerge(withMotion))
+  return Capture.layer.pipe(Layer.provideMerge(withSession))
 }
 
 export const layer = makeLayer()
@@ -166,6 +91,93 @@ interface HeadlessFiles {
   }) => Promise<boolean>
 }
 
+interface HeadlessEyeFacade {
+  readonly set: (value: string | null | undefined) => void
+  readonly still: <T>(fn: () => T | Promise<T>) => Promise<T>
+  readonly seed: (fn: () => number) => void
+  readonly mode: Motion.EyeMode
+}
+
+interface HeadlessClothingFacade {
+  readonly attach: () => void
+  readonly clear: () => void
+  readonly sync: () => void
+  readonly instances: () => Wardrobe.WardrobeRecord[]
+  readonly previewSurface: (surface: LiftSurface, pose?: BodyFrame) => void
+  readonly committed: <T>(fn: () => T, forceStill?: boolean) => T
+  readonly animateGrip: () => void
+  readonly hasDraft: (target?: DamageTarget) => boolean
+  readonly confirmReplace: (target?: DamageTarget) => boolean
+  readonly clearTests: (target?: DamageTarget) => () => void
+  readonly damageStatus: (id?: string) => unknown
+  readonly bakeDamage: () => void
+  readonly restoreIntact: () => void
+  readonly contactLayer: (id: string) => ContactLayer | undefined
+  readonly previewSnapshot: (frame?: BodyFrame) => ClothFitSnapshot[]
+  readonly baking: string | undefined
+  readonly restStatus: (id: string) => Wardrobe.RestFitStatus | undefined
+  readonly restError: (id: string) => string | undefined
+  readonly clearRest: (id: string) => void
+  readonly baked: (id: string) => boolean | undefined
+  readonly diagnostics: (id: string) => Record<string, unknown> | null
+  readonly elasticEdges: (id: string) => unknown
+  readonly tearFields: (id: string) => unknown[]
+  readonly contactAtHole: (id: string, tear: unknown, anchor: unknown) => number
+  readonly contact: (id: string, side: string, point: unknown) => number
+}
+
+interface HeadlessDynamicsFacade {
+  readonly update: (source: BodyFrame, time?: number, seek?: boolean, checkpoint?: DynamicsHistory | null) => BodyFrame
+  readonly enter: () => void
+  readonly hide: () => void
+  readonly clear: () => void
+  readonly active: () => boolean
+  readonly settings: () => DynamicsProfile
+  readonly tools: () => Record<string, unknown>
+  readonly committedTools: () => Record<string, unknown>
+  readonly hasGarments: () => boolean
+  readonly recovering: () => boolean
+  readonly enabled: boolean
+  readonly frame: BodyFrame | undefined
+}
+
+interface HeadlessMotionFacade {
+  readonly projectClip: (id: string | null | undefined) => void
+  readonly redraw: () => void
+  readonly play: () => void
+  readonly step: (delta: number) => void
+  readonly stop: (redraw?: boolean, cancel?: boolean) => void
+  readonly cancelPreview: () => void
+  readonly pause: () => void
+  readonly still: <T>(fn: () => T | Promise<T>) => Promise<T>
+  readonly start: (id?: string, dir?: number, seconds?: number | null) => Promise<void>
+  readonly refresh: (fit?: boolean) => void
+  readonly startRoutine: (at?: number) => void
+  readonly hasClip: (id: string) => boolean
+  readonly suspended: boolean
+  readonly provisional: boolean
+  readonly clothing: boolean
+  readonly dynamic: boolean
+  readonly baking: boolean
+  readonly template: string
+  readonly model: BodyFrame | undefined
+  readonly active: boolean
+  readonly playing: boolean
+  readonly time: number
+  readonly id: string
+  readonly loading: boolean
+}
+
+interface HeadlessFootLiftFacade {
+  readonly active: boolean
+  readonly side: LegSide | null
+  readonly toggle: (side: LegSide) => void
+  readonly cancel: (redraw?: boolean) => void
+  readonly update: (frame: EpicFrame, drag?: boolean) => void
+  readonly closeUp: (angle: FocusAngle, side: LegSide) => void
+  readonly refresh: () => void
+}
+
 interface HeadlessContext extends Omit<RuntimeHost, 'eyes'> {
   dom: HeadlessDom
   inspector: {select: () => void; refresh: () => void}
@@ -182,11 +194,11 @@ interface HeadlessContext extends Omit<RuntimeHost, 'eyes'> {
   poseMirror: boolean
   readonly bounds: RangeBounds[]
   view: CameraTools
-  eyes: HeadlessEyePlayback
-  clothing: ClothingWorkspace
-  dynamics: DynamicsLab
-  motion: MotionPlayback
-  footLift: FootLift
+  eyes: HeadlessEyeFacade
+  clothing: HeadlessClothingFacade
+  dynamics: HeadlessDynamicsFacade
+  motion: HeadlessMotionFacade
+  footLift: HeadlessFootLiftFacade
   suspendDental?: boolean
   drawnDentalPose?: string
   watch: () => void
@@ -232,6 +244,8 @@ export interface HeadlessHostHandle {
   readonly bodySolver: BodySolver.BodySolver['Service']
   readonly stage: Stage.Stage['Service']
   readonly groom: Groom.Groom['Service']
+  readonly wardrobe: Wardrobe.Wardrobe['Service']
+  readonly motion: Motion.Motion['Service']
   readonly session: EngineSession.EngineSession['Service']
   readonly capture: Capture.Capture['Service']
   readonly runEffect: <A, E>(effect: Effect.Effect<A, E, never>) => Promise<A>
@@ -250,6 +264,8 @@ function unwrapFailure(error: unknown): Error {
     error instanceof EngineSession.SessionError ||
     error instanceof Stage.StageError ||
     error instanceof Groom.GroomError ||
+    error instanceof Wardrobe.WardrobeError ||
+    error instanceof Motion.MotionError ||
     error instanceof Capture.CaptureError
   ) {
     if (error.cause instanceof Error) return unwrapFailure(error.cause)
@@ -299,71 +315,23 @@ export async function startHeadlessPage(): Promise<void> {
     busy: {textContent: ''},
   }
 
-  // Mutable M4 compatibility slots bound once wardrobe/motion modules load after catalog verification.
-  let ctx!: HeadlessContext
-  let legacyIdleFn: ((timeout?: number) => Promise<void>) | undefined
+  let ctx: HeadlessContext | undefined
 
-  const subsystems: EngineSession.SessionSubsystems = {
+  const hostHooks: EngineSession.SessionHostHooks = {
     stageHost: () => host,
     setBusyLabel: label => {
       dom.busy.textContent = label
     },
-    confirmReplace: wardrobe => ctx.clothing.confirmReplace(wardrobe),
-    clearTests: wardrobe => ctx.clothing.clearTests(wardrobe),
-    beforeSetup: prepared => {
-      ctx.footLift.cancel(false)
-      const continuing =
-        ctx.motion.dynamic && !ctx.motion.clothing && prepared.restore && prepared.state.engine === 'epic'
-      const resumeTime =
-        ctx.motion.dynamic && !ctx.motion.clothing && !continuing && !prepared.newProject ? ctx.motion.time : null
-      if (!continuing) ctx.motion.stop(false)
-      ctx.clothing.clear()
-      ctx.dynamics.clear()
-      return {resumeTime}
+    notify: (label, error) => {
+      ctx?.notify(label, error)
     },
-    onProjectClip: clip => {
-      ctx.motion.projectClip(clip as Parameters<MotionPlayback['projectClip']>[0])
-    },
-    beforeStageMount: () => {
-      ctx.eyes.set('off')
-    },
-    onStageAttached: () => {
-      ctx.clothing.attach()
-    },
-    afterSetup: async resumeTime => {
-      if (resumeTime != null) await Promise.resolve(ctx.motion.startRoutine(resumeTime))
-    },
-    presentFrame: (frame, state, fit, presentStage) => {
-      if (ctx.motion.dynamic && ctx.motion.active) {
-        ctx.motion.refresh()
-        return
-      }
-      const simulate = ctx.dynamics.active() || (state.look.clothing !== false && ctx.dynamics.hasGarments())
-      const shown = simulate && !ctx.motion.active ? ctx.dynamics.update(frame, 0, true, undefined) : frame
-      presentStage(shown, fit)
-      if (ctx.footLift.active) ctx.footLift.update(shown, false)
-      ctx.motion?.refresh()
-    },
-    stopMotionForPose: () => {
-      ctx.motion.stop(false)
-      return ctx.isolatedHands
+    onError: error => {
+      if (ctx) ctx.error(error)
+      else console.error(error)
     },
   }
 
-  const captureHooks: Capture.CaptureHooks = {
-    waitLegacyIdle: async () => {
-      if (legacyIdleFn && (ctx.clothing?.baking || ctx.motion?.loading || ctx.pending)) {
-        await legacyIdleFn()
-      }
-    },
-    pauseMotion: () => {
-      ctx.motion?.pause?.()
-    },
-    holdEyesStill: fn => (ctx.eyes ? ctx.eyes.still(fn) : Promise.resolve(fn())),
-    isReferencesActive: () => dom.references.active,
-  }
-
-  const managed = ManagedRuntime.make(makeLayer(subsystems, captureHooks))
+  const managed = ManagedRuntime.make(makeLayer(hostHooks))
   window.addEventListener(
     'pagehide',
     () => {
@@ -384,6 +352,8 @@ export async function startHeadlessPage(): Promise<void> {
     const bodySolver = yield* BodySolver.BodySolver
     const stage = yield* Stage.Stage
     const groom = yield* Groom.Groom
+    const wardrobe = yield* Wardrobe.Wardrobe
+    const motion = yield* Motion.Motion
     const session = yield* EngineSession.EngineSession
     const capture = yield* Capture.Capture
 
@@ -399,10 +369,10 @@ export async function startHeadlessPage(): Promise<void> {
       if (exit._tag === 'Success') return
       const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
       if (err instanceof Document.RigLocked) {
-        ctx.notify(err.message)
+        ctx?.notify(err.message)
         return
       }
-      ctx.error(unwrapFailure(err ?? exit.cause))
+      ctx?.error(unwrapFailure(err ?? exit.cause))
     }
 
     const runSessionReplace = async (state: EditorState, options: ReplaceOptions = {}): Promise<boolean> => {
@@ -449,7 +419,7 @@ export async function startHeadlessPage(): Promise<void> {
       )
       if (exit._tag === 'Success') return exit.value
       const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
-      ctx.error(unwrapFailure(err ?? exit.cause))
+      ctx?.error(unwrapFailure(err ?? exit.cause))
       return undefined
     }
 
@@ -459,30 +429,16 @@ export async function startHeadlessPage(): Promise<void> {
       return managed.runPromiseExit(dir < 0 ? session.undo : session.redo).then(exit => {
         if (exit._tag === 'Success') return
         const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
-        ctx.error(unwrapFailure(err ?? exit.cause))
+        ctx?.error(unwrapFailure(err ?? exit.cause))
       })
     }
 
     yield* Effect.tryPromise({
       try: async () => {
-        const [
-          runtimeMod,
-          preferencesMod,
-          storageMod,
-          footLiftMod,
-          dynamicsMod,
-          motionMod,
-          workspaceMod,
-          qualityMod,
-          headlessMod,
-        ] = await Promise.all([
+        const [runtimeMod, preferencesMod, storageMod, qualityMod, headlessMod] = await Promise.all([
           import('../app/runtime.ts'),
           import('../app/preferences.ts'),
           import('../app/storage.ts'),
-          import('../app/foot-lift.ts'),
-          import('../app/dynamics.ts'),
-          import('../app/motion.ts'),
-          import('../clothing/workspace.ts'),
           import('../studio/quality.ts'),
           import('../automation/headless.ts'),
         ])
@@ -499,9 +455,134 @@ export async function startHeadlessPage(): Promise<void> {
         }
         if (params.get('sculpt') === 'off') initial.custom = false
 
-        // Thin compatibility facade over M1-M3 Effect services plus M4 residual subsystems.
-        // Zero duplicate state is kept here.
-        ctx = {
+        const eyesFacade: HeadlessEyeFacade = {
+          set: value => motion.setEyeModeSync(value),
+          still: fn => motion.holdEyesStillPromise(fn),
+          seed: fn => motion.seedEyes(fn),
+          get mode() {
+            return motion.eyeModeSync()
+          },
+        }
+
+        const clothingFacade: HeadlessClothingFacade = {
+          attach: () => wardrobe.attachSync(),
+          clear: () => wardrobe.clearSync(),
+          sync: () => wardrobe.syncUi(),
+          instances: () => wardrobe.instancesSync(),
+          previewSurface: (surface, frame) => wardrobe.previewSurface(surface, frame),
+          committed: (fn, forceStill) => wardrobe.committed(fn, forceStill),
+          animateGrip: () => wardrobe.animateGrip(),
+          hasDraft: target => wardrobe.hasDraft(target),
+          confirmReplace: target => wardrobe.confirmReplace(target),
+          clearTests: target => wardrobe.clearTests(target),
+          damageStatus: id => wardrobe.damageStatusSync(id),
+          bakeDamage: () => wardrobe.bakeDamageSync(),
+          restoreIntact: () => wardrobe.restoreIntactSync(),
+          contactLayer: id => wardrobe.contactLayerSync(id),
+          previewSnapshot: frame => wardrobe.previewSnapshotSync(frame),
+          get baking() {
+            return wardrobe.isBakingSync()
+          },
+          restStatus: id => wardrobe.restStatusSync(id),
+          restError: id => wardrobe.restErrorSync(id),
+          clearRest: id => wardrobe.clearRestSync(id),
+          baked: id => wardrobe.bakedSync(id),
+          diagnostics: id => wardrobe.diagnosticsSync(id),
+          elasticEdges: id => wardrobe.elasticEdgesSync(id),
+          tearFields: id => wardrobe.tearFieldsSync(id),
+          contactAtHole: (id, tear, anchor) => wardrobe.contactAtHoleSync(id, tear, anchor),
+          contact: (id, side, point) => wardrobe.contactSync(id, side, point),
+        }
+
+        const dynamicsFacade: HeadlessDynamicsFacade = {
+          update: (source, time, seek, checkpoint) => motion.updateDynamicsSync(source, time, seek, checkpoint),
+          enter: () => {},
+          hide: () => {},
+          clear: () => motion.clearDynamicsSync(),
+          active: () => motion.dynamicsActiveSync(),
+          settings: () => motion.dynamicsSettingsSync(),
+          tools: () => motion.dynamicsToolsSync(),
+          committedTools: () => motion.committedDynamicsToolsSync(),
+          hasGarments: () => motion.hasGarmentsSync(),
+          recovering: () => motion.dynamicsRecoveringSync(),
+          get enabled() {
+            return motion.dynamicsEnabledSync()
+          },
+          get frame() {
+            return motion.dynamicsFrameSync()
+          },
+        }
+
+        const motionFacade: HeadlessMotionFacade = {
+          projectClip: id => motion.projectClipSync(id),
+          redraw: () => motion.redrawSync(),
+          play: () => {
+            if (motion.isPlayingSync()) motion.pauseSync()
+            else void motion.startSync(motion.idSync(), 1, null)
+          },
+          step: delta => motion.stepSync(delta),
+          stop: (redraw, cancel) => motion.stopSync(redraw, cancel),
+          cancelPreview: () => motion.stopSync(true, true),
+          pause: () => motion.pauseSync(),
+          still: fn => motion.stillPromise(fn),
+          start: (id, dir, seconds) => motion.startSync(id, dir, seconds),
+          refresh: fit => motion.refreshSync(fit),
+          startRoutine: at => motion.startRoutineSync(at),
+          hasClip: id => motion.hasClipSync(id),
+          get suspended() {
+            return motion.isSuspendedSync()
+          },
+          get provisional() {
+            return false
+          },
+          get clothing() {
+            return motion.isClothingSync()
+          },
+          get dynamic() {
+            return motion.isDynamicSync()
+          },
+          get baking() {
+            return motion.isBakingSync()
+          },
+          get template() {
+            return motion.templateSync()
+          },
+          get model() {
+            return motion.modelSync()
+          },
+          get active() {
+            return motion.isActiveSync()
+          },
+          get playing() {
+            return motion.isPlayingSync()
+          },
+          get time() {
+            return motion.timeSync()
+          },
+          get id() {
+            return motion.idSync()
+          },
+          get loading() {
+            return motion.isLoadingSync()
+          },
+        }
+
+        const footLiftFacade: HeadlessFootLiftFacade = {
+          get active() {
+            return motion.footLiftActiveSync()
+          },
+          get side() {
+            return motion.footLiftSideSync()
+          },
+          toggle: side => motion.toggleFootLiftSync(side),
+          cancel: redraw => motion.cancelFootLiftSync(redraw),
+          update: (frame, drag) => motion.updateFootLiftSync(frame, drag),
+          closeUp: (angle, side) => motion.footLiftCloseUpSync(angle, side),
+          refresh: () => motion.refreshFootLiftSync(),
+        }
+
+        // Thin compatibility facade over M1-M4 Effect services; zero duplicate state is kept here.
+        const activeCtx: HeadlessContext = {
           dom,
           inspector: {select() {}, refresh() {}},
           files: {
@@ -658,12 +739,11 @@ export async function startHeadlessPage(): Promise<void> {
           set view(value: CameraTools) {
             stage.setViewSync(value)
           },
-          // Bound below by M4 subsystem constructors.
-          eyes: undefined as unknown as HeadlessEyePlayback,
-          clothing: undefined as unknown as ClothingWorkspace,
-          dynamics: undefined as unknown as DynamicsLab,
-          motion: undefined as unknown as MotionPlayback,
-          footLift: undefined as unknown as FootLift,
+          eyes: eyesFacade,
+          clothing: clothingFacade,
+          dynamics: dynamicsFacade,
+          motion: motionFacade,
+          footLift: footLiftFacade,
           openIdentity: async (state: EditorState) => {
             await managed.runPromise(session.openIdentity(state))
           },
@@ -676,7 +756,7 @@ export async function startHeadlessPage(): Promise<void> {
           presetChoices: () => session.presetChoicesSync(),
           blendChoices: () => session.blendChoicesSync(),
           restoreAssets: async () => {
-            await managed.runPromise(stage.attach(ctx.s))
+            await managed.runPromise(stage.attach(activeCtx.s))
           },
           compareFrame: async () => {
             throw Error('Comparison is unavailable in headless mode.')
@@ -711,7 +791,7 @@ export async function startHeadlessPage(): Promise<void> {
           },
           abortEdit: (error: unknown) => {
             managed.runSync(session.abortEdit())
-            ctx.error(error)
+            activeCtx.error(error)
           },
           setup: runSessionSetup,
           replace: runSessionReplace,
@@ -720,28 +800,15 @@ export async function startHeadlessPage(): Promise<void> {
             const exit = managed.runSyncExit(session.setPose(id))
             if (exit._tag === 'Failure') {
               const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
-              if (err instanceof Document.RigLocked) ctx.notify(err.message)
-              else ctx.error(unwrapFailure(err ?? exit.cause))
+              if (err instanceof Document.RigLocked) activeCtx.notify(err.message)
+              else activeCtx.error(unwrapFailure(err ?? exit.cause))
             }
           },
           focus(id: CropId, animated = true, eyeSide?: Side) {
             stage.camera.focus(id, {animated, ...(eyeSide !== undefined ? {side: eyeSide} : {})})
           },
         }
-
-        ctx.footLift = footLiftMod.footLift(ctx as unknown as Parameters<typeof footLiftMod.footLift>[0])
-        ctx.eyes = createHeadlessEyePlayback(clock, sample => {
-          const rawStage = stage.rawSync()
-          const headFrame = (ctx.model as EpicFrame | undefined)?.head
-          if (!rawStage || (ctx.loading && sample) || ctx.motion?.active || headFrame?.inspectTeeth) return
-          if (rawStage.figure.animateEyes(sample, ctx.s.head)) {
-            rawStage.renderer.shadowMap.needsUpdate = true
-            rawStage.render()
-          }
-        })
-        ctx.clothing = workspaceMod.clothingWorkspace(ctx)
-        ctx.dynamics = dynamicsMod.dynamics(ctx)
-        ctx.motion = motionMod.motionPlayback(ctx)
+        ctx = activeCtx
 
         await managed.runPromise(session.initialize(initial, {origin: undefined, fresh: false}))
 
@@ -750,19 +817,21 @@ export async function startHeadlessPage(): Promise<void> {
         const focus = params.get('focus')
         if (focus) stage.camera.focus(focus as CropId, {animated: false})
 
-        const api = headlessMod.install(ctx) as HeadlessApi
+        const api = headlessMod.install(activeCtx) as HeadlessApi
         // Let the stage ResizeObserver apply the full-viewport .canvas-host style
         // injected by headless.install() before signalling ready, using EngineClock frames.
         await managed.runPromise(stage.waitForLayout)
         // Preserve post-hook deterministic surface clock order using Effect EngineClock.
         setClock(clock.surfaceSeconds)
 
-        legacyIdleFn = api.idle
-        api.idle = async (timeout?: number) => {
-          await managed.runPromise(session.idle)
-          if (ctx.clothing?.baking || ctx.motion?.loading || ctx.pending) {
-            await legacyIdleFn!(timeout)
-            return
+        // Latch-based readiness without polling. A stuck bake or clip load fails with its reason, as on
+        // editor.html, so the caller never hangs.
+        api.idle = async (timeout = 180000) => {
+          const idle = await managed.runPromise(session.idle.pipe(Effect.timeoutOption(timeout)))
+          if (idle._tag === 'None') {
+            throw Error(
+              `Editor stayed busy for ${Math.round(timeout / 1000)} s: ${session.busyReasonSync() ?? 'unknown'}`,
+            )
           }
           await managed.runPromise(stage.surfaceReady)
         }
@@ -775,6 +844,7 @@ export async function startHeadlessPage(): Promise<void> {
           }
         }
         api.render = async (options?: Capture.StillOptions) => {
+          await api.idle()
           const exit = await managed.runPromiseExit(capture.still(options))
           if (exit._tag === 'Success') {
             const {width, height, base64, camera} = exit.value
@@ -800,10 +870,10 @@ export async function startHeadlessPage(): Promise<void> {
             if (exit._tag === 'Success') return
             const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
             if (err instanceof Document.RigLocked) {
-              ctx.notify(err.message)
+              activeCtx.notify(err.message)
               return
             }
-            ctx.error(unwrapFailure(err ?? exit.cause))
+            activeCtx.error(unwrapFailure(err ?? exit.cause))
           })
         }
         api.replace = async (state, options = {}) => {
@@ -812,7 +882,7 @@ export async function startHeadlessPage(): Promise<void> {
             runSessionReplace(state, {
               fit: false,
               keep: true,
-              ...(ctx.saveId !== undefined ? {id: ctx.saveId} : {}),
+              ...(activeCtx.saveId !== undefined ? {id: activeCtx.saveId} : {}),
               ...options,
             }),
           )
@@ -835,11 +905,11 @@ export async function startHeadlessPage(): Promise<void> {
           const library = (await loadEngine('epic')).library
           const state = await storageMod.readProject(api.fromBase64(base64), library)
           await api.guard(() => runSessionReplace(state, {newProject: true}))
-          return {name: ctx.s.name}
+          return {name: activeCtx.s.name}
         }
 
         const win = window as HeadlessWindow
-        win.exh = ctx
+        win.exh = activeCtx
         win.exhHost = {
           engine: engineKey,
           shellFree: true,
@@ -851,6 +921,8 @@ export async function startHeadlessPage(): Promise<void> {
           bodySolver,
           stage,
           groom,
+          wardrobe,
+          motion,
           session,
           capture,
           runEffect: effect => managed.runPromise(effect),

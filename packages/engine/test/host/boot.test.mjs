@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readdirSync, readFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import test from 'node:test'
 import {fileURLToPath} from 'node:url'
-import * as Effect from 'effect/Effect'
 import {scan} from '../../../../scripts/port/specifiers.mjs'
-import * as EngineClock from '../../src/host/EngineClock.ts'
-import {createHeadlessEyePlayback} from '../../src/host/boot.ts'
 
 const engineRoot = join(dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -14,12 +11,20 @@ test('index.html boots the shell-free host entry without editor shell assets', (
   const html = readFileSync(join(engineRoot, 'index.html'), 'utf8')
   assert.match(html, /data-entry="headless"/)
   assert.match(html, /src="\.\/src\/host\/boot\.ts"/)
-  for (const forbidden of ['start.js', 'editor.ts', 'shell.js', 'editor.css', 'loading.css', 'widgets.css', 'licenses.css']) {
+  for (const forbidden of [
+    'start.js',
+    'editor.ts',
+    'shell.js',
+    'editor.css',
+    'loading.css',
+    'widgets.css',
+    'licenses.css',
+  ]) {
     assert.ok(!html.includes(forbidden), `index.html must not reference ${forbidden}`)
   }
 })
 
-test('boot.ts wires M3 host services without editor shell or static epic/tables imports', () => {
+test('boot.ts wires M4 host services without editor shell, legacy clothing/motion/dynamics, or static epic/tables imports', () => {
   const bootPath = join(engineRoot, 'src/host/boot.ts')
   const {specifiers} = scan(bootPath)
   const staticImports = specifiers.filter(s => s.kind === 'static').map(s => s.value)
@@ -30,6 +35,8 @@ test('boot.ts wires M3 host services without editor shell or static epic/tables 
     './BodySolver.ts',
     './Stage.ts',
     './Groom.ts',
+    './Wardrobe.ts',
+    './Motion.ts',
     './EngineSession.ts',
     './Capture.ts',
   ]) {
@@ -47,9 +54,15 @@ test('boot.ts wires M3 host services without editor shell or static epic/tables 
     'app/parts.js',
     'app/inspector.js',
     'app/eye-playback.ts',
+    'app/foot-lift.ts',
+    'app/motion.ts',
+    'app/dynamics.ts',
+    'app/preview-bake.ts',
     'app/measurement-preview.ts',
     'app/photo.ts',
     'app/reset.ts',
+    'clothing/workspace.ts',
+    'clothing/library-prepare.ts',
     'studio/stage.ts',
     'studio/view.ts',
     'hair-studio/epic-grooms.ts',
@@ -64,67 +77,22 @@ test('boot.ts wires M3 host services without editor shell or static epic/tables 
   assert.ok(!source.includes('bindRuntime('), 'boot.ts must delegate solver/runtime operations to BodySolver, not bindRuntime')
   assert.ok(!source.includes('createStage('), 'boot.ts must delegate stage creation to Stage service')
   assert.ok(!source.includes('cameraTools('), 'boot.ts must delegate camera tools creation to Stage service')
+  assert.ok(!source.includes('clothingWorkspace('), 'boot.ts must delegate wardrobe to Wardrobe service')
+  assert.ok(!source.includes('motionPlayback('), 'boot.ts must delegate motion to Motion service')
+  assert.ok(!source.includes('footLift('), 'boot.ts must delegate foot lift to Motion service')
+  assert.ok(!source.includes('CaptureHooks'), 'boot.ts must not depend on CaptureHooks seam')
 })
 
-test('createHeadlessEyePlayback uses EngineClock, supports nested still suspension and cancels on disposal', async t => {
-  const frames = []
-  const canceled = []
-  globalThis.requestAnimationFrame = fn => frames.push(fn)
-  globalThis.cancelAnimationFrame = id => canceled.push(id)
-  t.after(() => {
-    delete globalThis.requestAnimationFrame
-    delete globalThis.cancelAnimationFrame
-  })
-
-  const samples = []
-  await Effect.runPromise(
-    Effect.gen(function* () {
-      const clock = yield* EngineClock.EngineClock
-      const eyes = createHeadlessEyePlayback(clock, sample => samples.push(sample))
-      eyes.seed(() => 0.25)
-      assert.equal(eyes.mode, 'off')
-
-      // Off mode still() executes directly without scheduling frames.
-      const direct = yield* Effect.promise(() => eyes.still(() => 'ok'))
-      assert.equal(direct, 'ok')
-      assert.equal(frames.length, 0)
-
-      // Enabling idle mode schedules through EngineClock.
-      eyes.set('idle')
-      assert.equal(eyes.mode, 'idle')
-      assert.equal(frames.length, 1)
-      frames[0](16)
-      assert.equal(samples.length, 1)
-      assert.equal(typeof samples[0].x, 'number')
-      assert.equal(frames.length, 2)
-
-      // Nested still() suspends playback (draw(null)) and resumes only when outermost exits.
-      yield* Effect.promise(() =>
-        eyes.still(async () => {
-          assert.equal(samples.at(-1), null)
-          await eyes.still(async () => {
-            assert.equal(samples.at(-1), null)
-          })
-          // Inner still exited, outer still holds suspension.
-          assert.equal(frames.length, 2)
-        }),
-      )
-      assert.equal(frames.length, 3)
-
-      // Throwing inside still() still restores playback.
-      yield* Effect.promise(() =>
-        assert.rejects(
-          () =>
-            eyes.still(async () => {
-              throw Error('still boom')
-            }),
-          /still boom/,
-        ),
-      )
-      assert.equal(frames.length, 4)
-    }).pipe(Effect.provide(EngineClock.layer)),
-  )
-
-  // Disposal of EngineClock cancels the last active frame handle (4).
-  assert.ok(canceled.includes(4), `expected handle 4 to be canceled on disposal, got ${JSON.stringify(canceled)}`)
+test('no file under src/host/ imports clothing/workspace.ts, app/motion.ts, app/dynamics.ts, or app/foot-lift.ts', () => {
+  const hostDir = join(engineRoot, 'src/host')
+  const hostFiles = readdirSync(hostDir).filter(name => name.endsWith('.ts'))
+  const forbidden = ['clothing/workspace.ts', 'app/motion.ts', 'app/dynamics.ts', 'app/foot-lift.ts']
+  for (const file of hostFiles) {
+    const {specifiers} = scan(join(hostDir, file))
+    for (const spec of specifiers) {
+      for (const bad of forbidden) {
+        assert.ok(!spec.value.includes(bad), `src/host/${file} must not import ${bad} (found ${spec.value})`)
+      }
+    }
+  }
 })

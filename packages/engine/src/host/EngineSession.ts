@@ -12,12 +12,14 @@ import type {DocumentOrigin, EditOptions, EditPhase} from '../types/context.ts'
 import type {EngineKey, EngineRuntime as LoadedRuntime, RangeBounds} from '../types/engine.ts'
 import type {BodyFrame, EpicFrame} from '../types/frame.ts'
 import type {RuntimeBlendPlan, RuntimeFitOptions} from '../types/H1.ts'
-import type {EditorState, Wardrobe} from '../types/state.ts'
+import type {EditorState} from '../types/state.ts'
 import * as AssetStore from './AssetStore.ts'
 import * as BodySolver from './BodySolver.ts'
 import * as Document from './Document.ts'
 import * as EngineRuntime from './EngineRuntime.ts'
+import * as Motion from './Motion.ts'
 import * as Stage from './Stage.ts'
+import * as Wardrobe from './Wardrobe.ts'
 
 export type SessionErrorReason = 'uninitialized' | 'rigInvalid' | 'setupFailed' | 'taskFailed'
 
@@ -45,6 +47,8 @@ export type SessionFailure =
   | Document.RigLocked
   | BodySolver.IdentityError
   | Stage.StageError
+  | Wardrobe.WardrobeError
+  | Motion.MotionError
   | AssetStore.AssetMissing
   | AssetStore.AttachmentError
   | EngineRuntime.EngineLoadError
@@ -81,44 +85,15 @@ export interface SessionDrawOptions {
   readonly ranges?: boolean | undefined
 }
 
-/**
- * Seam for M4 (Wardrobe, Motion, Dynamics, FootLift) subsystems that still live
- * outside Effect services during M3.
- */
-export interface SessionSubsystems {
+export interface SessionHostHooks {
   readonly stageHost?: (() => HTMLElement | undefined) | undefined
-  readonly setBusyLabel: (label: string) => void
-  readonly confirmReplace: (wardrobe: Wardrobe | undefined) => boolean
-  readonly clearTests: (wardrobe: Wardrobe | undefined) => () => void
-  readonly beforeSetup: (prepared: Document.PreparedTransition) => {readonly resumeTime: number | null}
-  readonly onProjectClip: (clip: unknown) => void
-  readonly beforeStageMount: () => void
-  readonly onStageAttached: () => void
-  readonly afterSetup: (resumeTime: number | null) => Promise<void>
-  readonly presentFrame: (
-    frame: BodyFrame,
-    state: EditorState,
-    fit: boolean,
-    presentStage: (shown: BodyFrame, fitStage: boolean) => void,
-  ) => void
-  readonly stopMotionForPose: () => boolean
+  readonly setBusyLabel?: ((label: string) => void) | undefined
+  readonly notify?: ((label: string, error?: boolean) => void) | undefined
+  readonly onError?: ((error: unknown) => void) | undefined
   readonly checkRig?: (state: EditorState, readAsset: (id: string) => Promise<Uint8Array<ArrayBuffer>>) => Promise<void>
 }
 
-export const noopSubsystems: SessionSubsystems = {
-  setBusyLabel: () => {},
-  confirmReplace: () => true,
-  clearTests: () => () => {},
-  beforeSetup: () => ({resumeTime: null}),
-  onProjectClip: () => {},
-  beforeStageMount: () => {},
-  onStageAttached: () => {},
-  afterSetup: async () => {},
-  presentFrame: (frame, _state, fit, presentStage) => {
-    presentStage(frame, fit)
-  },
-  stopMotionForPose: () => false,
-}
+export const defaultHostHooks: SessionHostHooks = {}
 
 export class EngineSession extends Context.Service<
   EngineSession,
@@ -126,6 +101,8 @@ export class EngineSession extends Context.Service<
     readonly initialize: (state: EditorState, options?: SessionSetupOptions) => Effect.Effect<void, SessionFailure>
     readonly ready: Effect.Effect<void>
     readonly idle: Effect.Effect<void>
+    /** What `idle` is waiting for, in the words the page reports when the wait times out. */
+    readonly busyReasonSync: () => string | undefined
     readonly status: Effect.Effect<SessionStatus>
     readonly statusChanges: Stream.Stream<SessionStatus>
     readonly currentState: Effect.Effect<EditorState, Document.EditRejected>
@@ -161,7 +138,7 @@ export class EngineSession extends Context.Service<
     readonly prepareBlend: (state?: EditorState) => Effect.Effect<void, SessionFailure>
     readonly bounds: Effect.Effect<RangeBounds[], SessionFailure>
     readonly measurements: Effect.Effect<string, SessionFailure>
-    // Synchronous accessors for the thin M2-M4 compatibility bridge in host/boot.ts.
+    // Synchronous accessors for the thin compatibility bridge in host/boot.ts.
     readonly identitySync: () => BodySolver.SolvedIdentity | null
     readonly modelSync: () => BodyFrame | undefined
     readonly setModelSync: (frame: BodyFrame | undefined) => void
@@ -191,12 +168,14 @@ async function defaultCheckRig(
   }
 }
 
-const make = (subsystems: SessionSubsystems = noopSubsystems) =>
+const make = (hostHooks: SessionHostHooks = defaultHostHooks) =>
   Effect.gen(function* () {
     const doc = yield* Document.Document
     const solver = yield* BodySolver.BodySolver
     const assets = yield* AssetStore.AssetStore
     const stage = yield* Stage.Stage
+    const wardrobe = yield* Wardrobe.Wardrobe
+    const motion = yield* Motion.Motion
 
     const semaphore = yield* Semaphore.make(1)
     const readyLatch = yield* Latch.make(false)
@@ -217,7 +196,7 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
 
     const syncStatus = Effect.suspend(() => {
       const busy = busyDepth > 0 || externalBusy
-      subsystems.setBusyLabel(busy ? busyLabel : '')
+      hostHooks.setBusyLabel?.(busy ? busyLabel : '')
       return SubscriptionRef.set(statusRef, {
         ready: readyFlag,
         busy,
@@ -278,8 +257,10 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
       if (!activeState) throw Error('EngineSession has not been initialized.')
       const frame = fitIdentitySync(follow, activeState, {inspectTeeth: false})
       model = frame
+      wardrobe.setModelSync(frame)
+      motion.setModelSync(frame)
       if (ranges) cachedBounds = rangeTableSync()
-      subsystems.presentFrame(frame, activeState, fit, (shown, fitStage) => {
+      motion.presentSync(frame, activeState, fit, (shown, fitStage) => {
         stage.present(shown, activeState.look, {fit: fitStage})
       })
       return frame
@@ -289,6 +270,8 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
       const opened = yield* solver.open(state, identity?.blendPlan)
       identity = opened
       doc.setStateSync(state)
+      wardrobe.bindBodySync(opened.runtime.root)
+      motion.bindBodySync(opened.runtime.root)
       return opened
     })
 
@@ -296,24 +279,26 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
       prepared: Document.PreparedTransition,
     ) {
       const {state, viewpoint, fit, restore, keep, newProject} = prepared
-      const {resumeTime} = subsystems.beforeSetup(prepared)
+      const {resumeTime} = motion.beforeSetupSync(prepared)
+      wardrobe.clearSync()
       const changeEngine = !identity || identity.engine !== state.engine || !stage.isMountedSync()
 
-      const rigCheck = subsystems.checkRig ?? defaultCheckRig
+      const rigCheck = hostHooks.checkRig ?? defaultCheckRig
       yield* Effect.tryPromise({
         try: () => rigCheck(state, id => Effect.runPromise(assets.get(id))),
         catch: cause => new SessionError({reason: 'rigInvalid', cause}),
       })
 
       const opened = yield* openIdentityInternal(state)
+      yield* motion.prepare
 
       if (!restore && (!keep || newProject)) {
-        subsystems.onProjectClip(state.startClip)
+        motion.projectClipSync(state.startClip as string | null | undefined)
       }
 
       if (changeEngine) {
-        subsystems.beforeStageMount()
-        const host = subsystems.stageHost?.()
+        motion.setEyeModeSync('off')
+        const host = hostHooks.stageHost?.()
         if (host) {
           yield* stage.mount(host, opened.runtime.root)
         }
@@ -321,7 +306,7 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
         stage.clearComparison()
       }
       stage.camera.stop()
-      subsystems.onStageAttached()
+      yield* wardrobe.attach(opened.runtime.root)
       stage.setOptics(state.camera)
       stage.setProjection(Boolean(state.camera?.ortho))
       yield* stage.attach(state)
@@ -334,10 +319,7 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
       stage.camera.applyViewpointAfterDraw(viewpoint, fit || changeEngine)
 
       if (resumeTime != null) {
-        yield* Effect.tryPromise({
-          try: () => subsystems.afterSetup(resumeTime),
-          catch: cause => new SessionError({reason: 'setupFailed', cause}),
-        })
+        yield* motion.afterSetup(resumeTime)
       }
     })
 
@@ -400,8 +382,6 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
       return yield* semaphore.withPermit(runEditBody(write, phase, rest))
     })
 
-    // Synchronous path for ctx.edit(): skips when an exclusive session task is active,
-    // preserving editor.ts/boot.ts semantics without blocking the JS thread.
     const editSync = (
       write: (state: EditorState) => void,
       phase: EditPhase = 'commit',
@@ -411,6 +391,27 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
         if (busyDepth > 0 || externalBusy) return Effect.succeed(undefined)
         return runEditBody(write, phase, options)
       })
+
+    wardrobe.bindSession({
+      applyEdit: (write, options) =>
+        semaphore.withPermit(runEditBody(write, 'commit', options ?? {})).pipe(Effect.asVoid),
+      applyEditSync: (write, phase = 'commit', options = {}) => {
+        void Effect.runSyncExit(editSync(write, phase, options))
+      },
+      isDynamicsRecovering: () => motion.dynamicsRecoveringSync(),
+      updateDynamics: frame => motion.updateDynamicsSync(frame),
+      ...(hostHooks.notify ? {notify: hostHooks.notify} : {}),
+      ...(hostHooks.onError ? {onError: hostHooks.onError} : {}),
+    })
+
+    motion.bindSession({
+      isBusy: () => busyDepth > 0 || externalBusy,
+      applyEditSync: (write, phase = 'commit', options = {}) => {
+        void Effect.runSyncExit(editSync(write, phase, options))
+      },
+      ...(hostHooks.notify ? {notify: hostHooks.notify} : {}),
+      ...(hostHooks.onError ? {onError: hostHooks.onError} : {}),
+    })
 
     const abortEdit = Effect.fn('EngineSession.abortEdit')(function* () {
       const restored = yield* doc.abortEdit(() => {
@@ -436,10 +437,10 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
             id: options.id,
             origin: options.origin,
             snapshotSolvedRaw: currentRaw,
-            confirm: nextState => Effect.sync(() => subsystems.confirmReplace(nextState.wardrobe)),
+            confirm: nextState => Effect.sync(() => wardrobe.confirmReplace(nextState.wardrobe)),
             apply: prepared =>
               Effect.gen(function* () {
-                const restoreTests = subsystems.clearTests(prepared.state.wardrobe)
+                const restoreTests = wardrobe.clearTests(prepared.state.wardrobe)
                 const outcome = yield* Effect.exit(applyPreparedSetup(prepared))
                 if (outcome._tag === 'Failure') {
                   restoreTests()
@@ -530,10 +531,10 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
             (dir < 0 ? doc.undo : doc.redo)({
               comparing: stage.comparingSync(),
               snapshotSolvedRaw: currentRaw,
-              confirm: nextState => Effect.sync(() => subsystems.confirmReplace(nextState.wardrobe)),
+              confirm: nextState => Effect.sync(() => wardrobe.confirmReplace(nextState.wardrobe)),
               apply: prepared =>
                 Effect.gen(function* () {
-                  const restoreTests = subsystems.clearTests(prepared.state.wardrobe)
+                  const restoreTests = wardrobe.clearTests(prepared.state.wardrobe)
                   const outcome = yield* Effect.exit(applyPreparedSetup(prepared))
                   if (outcome._tag === 'Failure') {
                     restoreTests()
@@ -565,7 +566,8 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
 
     const setPose = Effect.fn('EngineSession.setPose')(function* (id: string) {
       const current = yield* doc.current
-      const isolatedHands = subsystems.stopMotionForPose()
+      motion.stopSync(false)
+      const isolatedHands = stage.isolatedHandsSync()
       const reframePair =
         isolatedHands && (id !== current.pose || Boolean(current.poseOffsets) || current.poseGround != null)
       yield* edit(
@@ -650,8 +652,21 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
 
     const idle: Effect.Effect<void> = Effect.gen(function* () {
       yield* readyLatch.await
-      yield* idleLatch.await
+      // One subsystem can start work while another is awaited, so return only when all are open at once.
+      do {
+        yield* idleLatch.await
+        yield* wardrobe.idle
+        yield* motion.idle
+      } while (!idleLatch.isOpen() || !wardrobe.isIdleSync() || !motion.isIdleSync())
     }).pipe(Effect.withSpan('EngineSession.idle'))
+
+    const busyReasonSync = (): string | undefined => {
+      if (!readyFlag) return 'Editor is still starting.'
+      if (!idleLatch.isOpen()) return 'Editor task running.'
+      if (!wardrobe.isIdleSync()) return 'Clothing bake running.'
+      if (!motion.isIdleSync()) return 'Animation clip loading.'
+      return undefined
+    }
 
     const status: Effect.Effect<SessionStatus> = SubscriptionRef.get(statusRef)
 
@@ -672,6 +687,7 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
       initialize,
       ready,
       idle,
+      busyReasonSync,
       status,
       statusChanges: SubscriptionRef.changes(statusRef),
       currentState: doc.current,
@@ -696,6 +712,8 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
       modelSync: () => model,
       setModelSync: frame => {
         model = frame
+        wardrobe.setModelSync(frame)
+        motion.setModelSync(frame)
       },
       isBusySync: () => busyDepth > 0 || externalBusy,
       setBusySync: busy => {
@@ -723,4 +741,4 @@ const make = (subsystems: SessionSubsystems = noopSubsystems) =>
 
 export const layer = Layer.effect(EngineSession, make())
 
-export const layerWith = (subsystems: SessionSubsystems) => Layer.effect(EngineSession, make(subsystems))
+export const layerWith = (hostHooks: SessionHostHooks) => Layer.effect(EngineSession, make(hostHooks))

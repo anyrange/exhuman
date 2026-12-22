@@ -13,7 +13,9 @@ import * as EngineClock from '../../src/host/EngineClock.ts'
 import * as EngineRuntime from '../../src/host/EngineRuntime.ts'
 import * as EngineSession from '../../src/host/EngineSession.ts'
 import * as IdGenerator from '../../src/host/IdGenerator.ts'
+import * as Motion from '../../src/host/Motion.ts'
 import * as Stage from '../../src/host/Stage.ts'
+import * as Wardrobe from '../../src/host/Wardrobe.ts'
 
 function makeState(overrides = {}) {
   return {
@@ -49,7 +51,7 @@ function makeState(overrides = {}) {
   }
 }
 
-function makeHarness(subsystemOverrides = {}) {
+function makeHarness(hookOverrides = {}, motionOverrides = {}) {
   const events = []
   let failPresent = false
   let failAttachOnce = false
@@ -76,7 +78,8 @@ function makeHarness(subsystemOverrides = {}) {
 
   const fakeHost = {}
   const fakeRawStage = {
-    renderer: {capabilities: {maxTextureSize: 4096}},
+    renderer: {capabilities: {maxTextureSize: 4096}, shadowMap: {needsUpdate: false}},
+    onUpdate: new Set(),
     orbit: {getDistance: () => 5},
     baseDistance: 5,
     cropDepth: 0,
@@ -84,6 +87,7 @@ function makeHarness(subsystemOverrides = {}) {
     floor: {floor: {visible: true}},
     floors: [{visible: true}],
     figure: {
+      group: {add() {}, children: []},
       surface: {
         overrides: {
           async restore() {
@@ -98,6 +102,7 @@ function makeHarness(subsystemOverrides = {}) {
       },
       studio: null,
       wardrobe: null,
+      animateEyes: () => false,
     },
     update(frame, look, fit) {
       if (failPresent) {
@@ -182,29 +187,131 @@ function makeHarness(subsystemOverrides = {}) {
     },
   }
 
-  const subsystems = {
-    ...EngineSession.noopSubsystems,
+  const wardrobeBackend = {
+    clothVersions: {'/api/clothing/bake': 'unavailable', '/api/clothing/nedo/garment': 'unavailable'},
+    canAutoFit: () => false,
+    templates: {},
+    garmentPresets: [],
+    nightLooks: [],
+    fabrics: {},
+    damageRegions: () => [],
+    surfaceFamily: () => 'tailored',
+    isPullover: () => false,
+    hasClothing: () => false,
+    fittedBandKeys: () => null,
+    underLayer: look => look,
+    createLayer: () => {
+      throw Error('unused')
+    },
+    createLayerLight: () => () => {},
+    garmentPreview: () => () => {},
+    addGarment: () => {
+      throw Error('unused')
+    },
+    createWardrobe: () => ({items: [], selected: null}),
+    editRegion() {},
+    removeGarment() {},
+    setFabric() {},
+    selectedGarment: () => undefined,
+    normalizeWardrobe: () => null,
+    packWardrobe: w => w,
+    addAccessory: () => {
+      throw Error('unused')
+    },
+    addGarmentPreset: () => {
+      throw Error('unused')
+    },
+    makeLook: () => ({items: [], selected: null}),
+    wearOutfit() {},
+    createHairFit: () => ({remember() {}, read: () => [], snapshots: () => [], clear() {}}),
+    createDamageTests: () => ({
+      session: () => null,
+      hasDraft: () => false,
+      confirmReplace: () => true,
+      clearTests: () => {
+        events.push(['clearTests'])
+        return () => events.push(['restoreTests'])
+      },
+      damageStatus: () => ({}),
+      bakeDamage() {},
+      restoreIntact() {},
+    }),
+    createLibraryCache: () => ({prepare: async () => {}, read: () => undefined, clear() {}}),
+    createGarmentPrograms: () => ({warm: async () => true, warmStockings: async () => true, dispose() {}}),
+    committedBody: (_r, _s, m) => m,
+    contactFrameForPrepare: (_r, _s, m) => m,
+    solveDrape: async () => ({positions: new Float32Array(), stats: {}}),
+    settlePattern: async () => ({positions: new Float32Array(), stats: {}}),
+    packDrape: () => ({key: 'k', rotations: [], offsets: ''}),
+  }
+
+  const motionBackend = {
+    clips: {Idle: {label: 'Idle', length: 4.0, fps: 30, body: true, face: true}},
+    labelOfClip: id => id,
+    loadClip: async id => ({id, length: 4.0, fps: 30, body: true, face: true, sampler: () => () => ({raw: new Float32Array(263)})}),
+    animateIdentity: (_b, model) => ({
+      model,
+      pose: () => model,
+      dispose() {
+        events.push(['stopMotion'])
+      },
+    }),
+    openBake: () => ({sample: () => ({})}),
+    createDynamics: () => ({
+      step: s => s,
+      garments: s => s,
+      reset() {},
+      clearGarments() {},
+      recovering: () => false,
+      retained: () => false,
+      restore() {},
+    }),
+    profile: () => ({
+      weight: 100,
+      lateral: 0,
+      forward: 0,
+      gravity: 100,
+      softness: 100,
+      joints: 100,
+      spread: 100,
+      elasticity: 100,
+      inertia: 65,
+      damping: 70,
+      friction: 70,
+      feet: 100,
+      legs: 100,
+      torso: 100,
+      arms: 100,
+      hands: 100,
+      self: true,
+      cuffs: true,
+    }),
+    hasContacts: () => false,
+    contactSignature: () => ({}),
+    legacyCuff: () => null,
+    prepareContacts: () => ({garments: [], patches: []}),
+    createLegLift: () => f => f,
+    createToeRelax: () => f => f,
+    restProfile: () => ({}),
+    previewBakeSupported: false,
+    ...motionOverrides,
+  }
+
+  const hostHooks = {
     stageHost: () => fakeHost,
     setBusyLabel: label => events.push(['busy', label]),
-    clearTests: () => {
-      events.push(['clearTests'])
-      return () => events.push(['restoreTests'])
-    },
-    stopMotionForPose: () => {
-      events.push(['stopMotion'])
-      return false
-    },
     checkRig: async () => {},
-    ...subsystemOverrides,
+    ...hookOverrides,
   }
 
   const baseLayer = Layer.mergeAll(IdGenerator.testLayer, EngineClock.layer, stubAssets, stubRuntime)
   const withStage = Stage.layerWith(stageBackend).pipe(Layer.provideMerge(baseLayer))
-  const withCore = Layer.mergeAll(
-    Document.layerWith(docBackend),
-    BodySolver.layerWith(solverBackend),
-  ).pipe(Layer.provideMerge(withStage))
-  const sessionLayer = EngineSession.layerWith(subsystems).pipe(Layer.provideMerge(withCore))
+  const withCore = Layer.mergeAll(Document.layerWith(docBackend), BodySolver.layerWith(solverBackend)).pipe(
+    Layer.provideMerge(withStage),
+  )
+  const withWardrobe = Wardrobe.layerWith(wardrobeBackend).pipe(Layer.provideMerge(withCore))
+  const withMotion = Motion.layerWith(motionBackend).pipe(Layer.provideMerge(withWardrobe))
+  const sessionLayer = EngineSession.layerWith(hostHooks).pipe(Layer.provideMerge(withMotion))
 
   return {
     layer: sessionLayer,
@@ -293,7 +400,7 @@ test('EngineSession uses Latch readiness signals and Semaphore serialization wit
   )
 })
 
-test('EngineSession owns edit, Stage mount/attach, rollback, replace, restore, undo, redo, pose, and measurements', async () => {
+test('EngineSession owns edit, Stage/Wardrobe/Motion wiring, rollback, replace, restore, undo, redo, pose, and measurements', async () => {
   const harness = makeHarness()
 
   await Effect.runPromise(
@@ -301,6 +408,7 @@ test('EngineSession owns edit, Stage mount/attach, rollback, replace, restore, u
       const session = yield* EngineSession.EngineSession
       const doc = yield* Document.Document
       const stage = yield* Stage.Stage
+      const motion = yield* Motion.Motion
 
       yield* session.initialize(
         makeState({
@@ -336,8 +444,11 @@ test('EngineSession owns edit, Stage mount/attach, rollback, replace, restore, u
       assert.equal((yield* session.currentState).pose, 'relaxed')
       assert.deepEqual(harness.events.at(-1), ['present', 'relaxed', 182, false])
 
-      // setPose clears poseOffsets, stops motion, updates pose, and reframes via Stage.camera.
+      // Start playback, then setPose stops Motion, clears poseOffsets, updates pose, and reframes via Stage.camera.
+      yield* motion.play('Idle', {at: 1.0, play: false})
+      assert.equal(motion.isActiveSync(), true)
       yield* session.setPose('contrapposto')
+      assert.equal(motion.isActiveSync(), false)
       assert.equal((yield* session.currentState).pose, 'contrapposto')
       assert.equal(harness.events.some(e => e[0] === 'stopMotion'), true)
       assert.equal(harness.events.some(e => e[0] === 'reframe' && e[1] === 'head'), true)
@@ -347,7 +458,7 @@ test('EngineSession owns edit, Stage mount/attach, rollback, replace, restore, u
       assert.deepEqual(beforeReplace.solved, [11, 22, 33])
       assert.equal(beforeReplace.viewpoint?.crop, 'head')
 
-      // Replace fails & rolls back state, tests, and stage when Stage.attach throws.
+      // Replace fails & rolls back state, Wardrobe tests, and stage when Stage.attach throws.
       harness.setFailStageOnce(true)
       const replaceErr = yield* Effect.flip(session.replace(makeState({preset: 'asian', pose: 'a'})))
       assert.equal(replaceErr._tag, 'EditRejected')
@@ -377,6 +488,48 @@ test('EngineSession owns edit, Stage mount/attach, rollback, replace, restore, u
       assert.equal((yield* session.currentState).preset, 'neutral')
       assert.equal((yield* session.currentState).pose, 'contrapposto')
       assert.deepEqual(yield* doc.historyDepth, depthBeforeRestore)
+    }).pipe(Effect.provide(harness.layer)),
+  )
+})
+
+test('EngineSession.idle resumes only when session, wardrobe and motion are idle at the same moment', async () => {
+  const clipGate = Promise.withResolvers()
+  const harness = makeHarness({}, {
+    loadClip: async id => {
+      await clipGate.promise
+      return {id, length: 4.0, fps: 30, body: true, face: true, sampler: () => () => ({raw: new Float32Array(263)})}
+    },
+  })
+
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const session = yield* EngineSession.EngineSession
+      const motion = yield* Motion.Motion
+      yield* session.initialize(makeState())
+      assert.equal(session.busyReasonSync(), undefined)
+
+      const playing = yield* Effect.forkChild(motion.play('Idle', {play: false}))
+      while (motion.isIdleSync()) yield* Effect.yieldNow
+      assert.equal(session.busyReasonSync(), 'Animation clip loading.')
+      const timedOut = yield* session.idle.pipe(Effect.timeoutOption(20))
+      assert.equal(Option.isNone(timedOut), true)
+
+      let resumed = false
+      const waiter = yield* Effect.forkChild(session.idle.pipe(Effect.tap(() => Effect.sync(() => (resumed = true)))))
+      yield* Effect.yieldNow
+
+      // Session work starts while the waiter is already past the session check and waiting for the clip.
+      session.setBusySync(true)
+      clipGate.resolve()
+      yield* Fiber.join(playing)
+      yield* Effect.sleep(5)
+      assert.equal(motion.isIdleSync(), true)
+      assert.equal(session.busyReasonSync(), 'Editor task running.')
+      assert.equal(resumed, false)
+
+      session.setBusySync(false)
+      yield* Fiber.join(waiter)
+      assert.equal(resumed, true)
     }).pipe(Effect.provide(harness.layer)),
   )
 })
