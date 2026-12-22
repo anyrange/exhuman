@@ -65,6 +65,15 @@ exh --session hero clothing.add beanie --color '#6d2f3a'
 exh --session hero render three-quarter --width 720 --height 960 --out outfit.png
 ```
 
+`clothing.fit` changes the cut. The classic trousers are drafted from the body's own measurements, so
+they fit any figure; ease and leg opening are in millimetres around one leg:
+
+```sh
+exh --session hero clothing.add trousers
+exh --session hero clothing.fit trousers thighEase=145 kneeEase=140 hem=485 pleat=18
+exh --session hero clothing.fit trousers --fabric denim
+```
+
 Web UI: **Clothing**. Outfits replace everything worn. The Library adds single pieces. Each row
 under Wearing opens to dye, fit, hide or remove it.
 

@@ -3,6 +3,7 @@
 const piece = (type: string, name: string, slot: string, id = type) => ({id, type, name, slot})
 export const nightPresets = [
   piece('motoJacket', 'Onyx moto jacket', 'coat'),
+  piece('trousers', 'Classic trousers', 'bottom'),
   piece('knitCrew', 'Slouch knit', 'top'),
   piece('plaidMini', 'Heather plaid skirt', 'bottom'),
   piece('plaidMini', 'Ink plaid skirt', 'bottom', 'plaidInk'),

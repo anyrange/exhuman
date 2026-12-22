@@ -1,6 +1,7 @@
 // Serializable design state includes explicit bakes. Live test pins and damage belong
 // to the preview. A missing wardrobe keeps the original Style project intact.
 import {nightDesigns} from './night.ts'
+import {trouserRanges} from './night/trouser-block.ts'
 import {normalizeDrape} from './drape.ts'
 import {createPattern, normalizePattern} from './pattern.ts'
 import {normalizeMaterial, shaderDefaults} from './shader-settings.ts'
@@ -116,6 +117,10 @@ function numeric(
   if (!Number.isFinite(raw)) return fallback
   if (group === 'fit' && key === 'scale' && templates[type!]?.surface === 'jewelry')
     return Math.min(150, Math.max(40, raw as number))
+  if (group === 'fit' && type === 'trousers' && Object.hasOwn(trouserRanges, key)) {
+    const [low, high] = trouserRanges[key as keyof typeof trouserRanges]
+    return Math.min(high, Math.max(low, raw as number))
+  }
   const [min, max] = (ranges as Record<string, Record<string, number[]>>)[group][key]
   const limit =
     group === 'fit' && key === 'height'

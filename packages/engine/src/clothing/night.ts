@@ -23,6 +23,7 @@ import * as plaidMini from './night/plaidMini.ts'
 import * as slipDress from './night/slipDress.ts'
 import * as strider from './night/strider.ts'
 import * as tourTee from './night/tourTee.ts'
+import * as trousers from './night/trousers.ts'
 import * as velvetBand from './night/velvetBand.ts'
 import type {NightDesigns} from '../types/night.ts'
 
@@ -52,5 +53,6 @@ export const nightDesigns: NightDesigns = {
   slipDress,
   strider,
   tourTee,
+  trousers,
   velvetBand,
 }

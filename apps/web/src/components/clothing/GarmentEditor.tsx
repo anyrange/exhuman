@@ -1,4 +1,4 @@
-import type {WornGarment} from '@exhuman/contracts'
+import {TYPE_FIT_RANGES, type WornGarment} from '@exhuman/contracts'
 import {call, useSend} from '~/components/inspector/calls'
 import {ColorRow} from '~/components/inspector/ColorRow'
 import {Hint} from '~/components/inspector/Feedback'
@@ -75,7 +75,10 @@ function RegionControls(props: RegionProps) {
   const {item, region, touched, ranges} = props
   const site = `${item.id}/${region}`
   const send = useSend(site)
-  const {sliders, switches} = fitControls(item.detail?.[region]?.fit ?? {}, ranges)
+  const {sliders, switches} = fitControls(item.detail?.[region]?.fit ?? {}, {
+    ...ranges,
+    ...TYPE_FIT_RANGES[item.type],
+  })
   return (
     <>
       <ColorRow
