@@ -1,5 +1,5 @@
 import type {DocumentSlice, MotionSlice, StageSlice} from '../../types/context.ts'
-import type {PackageHairOptions, PackagedHairResult} from '../../types/hair-locks.ts'
+import type {LockBake, PackageHairOptions, PackagedHairResult} from '../../types/hair-locks.ts'
 
 // Keep the source arrays attached. Artists can orbit the head while the
 // packer reduces the meshes, binds joints and compresses the ZIP.
@@ -46,7 +46,9 @@ export async function packageHair(
         else if (data.bytes?.length) resolve(data as PackagedHairResult)
         else reject(Error('Empty game hair package'))
       }
-      worker.postMessage({bake, fibers, look, name, clip, fields, target})
+      // Mobile hair has no portrait strands, which are all that reads these two.
+      const {bindings: _bindings, exposure: _exposure, ...lean} = bake as LockBake
+      worker.postMessage({bake: target === 'mobile' ? lean : bake, fibers, look, name, clip, fields, target})
     })
   } finally {
     worker.terminate()

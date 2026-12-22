@@ -2,7 +2,7 @@ import {N} from './curves.ts'
 import {fractions} from './strand-spans.ts'
 import {viewAxes, visibility} from './strand-visibility.ts'
 import {groups, firstFiber, spatialBend, spanBudget, pixelsPerMetre} from './strand-budget.ts'
-import type {PortraitView, ProjectedStrands, SpanPlan, StrandPreviewInput} from '../types/strands.ts'
+import type {PortraitView, ProjectedStrands, SpanPlan, StrandPreviewInput, StrandRest} from '../types/strands.ts'
 
 const {min, max, sqrt, abs, round} = Math
 const clamp = (t: number) => max(0, min(1, t))
@@ -25,6 +25,23 @@ export function projectStrands(
   const count = choices.length / N,
     total = spans + count,
     scale = pixelsPerMetre
+  const [ux, uy, uz, vx, vy, vz, wx, wy, wz] = axes
+  const memo = delta ? null : input.rest
+  if (memo?.px) {
+    const {px, py, pz, width, arc, pigment, phase, starts} = memo as StrandRest
+    const x = new Float32Array(total),
+      y = x.slice(),
+      z = x.slice()
+    let extent = 0
+    for (let i = 0; i < total; i++) {
+      x[i] = (ux * px[i] + uy * py[i] + uz * pz[i]) * scale
+      y[i] = (vx * px[i] + vy * py[i] + vz * pz[i]) * scale
+      z[i] = (wx * px[i] + wy * py[i] + wz * pz[i]) * scale
+      extent = max(extent, abs(x[i]), abs(y[i]))
+    }
+    return {x, y, z, width, arc, pigment, phase, starts, extent, axes}
+  }
+  const rest = memo ? {px: new Float64Array(total), py: new Float64Array(total), pz: new Float64Array(total)} : null
   const x = new Float32Array(total),
     y = x.slice(),
     z = x.slice(),
@@ -33,7 +50,6 @@ export function projectStrands(
     pigment = x.slice()
   const phase = new Uint16Array(total),
     starts = new Uint32Array(count + 1)
-  const [ux, uy, uz, vx, vy, vz, wx, wy, wz] = axes
   let index = 0,
     extent = 0
   for (let i = 0; i < count; i++) {
@@ -114,6 +130,11 @@ export function projectStrands(
         }
         py -= 1.51
         pz -= 0.01
+        if (rest) {
+          rest.px[index] = px
+          rest.py[index] = py
+          rest.pz[index] = pz
+        }
         x[index] = (ux * px + uy * py + uz * pz) * scale
         y[index] = (vx * px + vy * py + vz * pz) * scale
         z[index] = (wx * px + wy * py + wz * pz) * scale
@@ -129,6 +150,7 @@ export function projectStrands(
   }
   if (index !== total) throw Error('Invalid strand subdivision count')
   starts[count] = index
+  if (memo && rest) Object.assign(memo, rest, {width, arc, pigment, phase, starts})
   return {x, y, z, width, arc, pigment, phase, starts, extent, axes}
 }
 
@@ -285,10 +307,10 @@ export function reduceStrands(
   const sorted = new Float32Array(costs.length)
   let count = 0
   for (let i = 0; i < costs.length; i++) if (costs[i] > 0) sorted[count++] = costs[i]
-  const prices = sorted.subarray(0, count).sort()
-  const cut = quota ? (prices[max(0, count - quota)] ?? 0) : Infinity
+  const prices = sorted.subarray(0, count)
+  const cut = quota ? (count ? select(prices, max(0, count - quota)) : 0) : Infinity
   let ties = quota
-  for (let i = count - 1; i >= 0 && prices[i] > cut; i--) ties--
+  for (let i = 0; i < count; i++) if (prices[i] > cut) ties--
   const words = new Uint32Array(budget * 2),
     centers = new Float32Array(budget * 3)
   let size = 0,
@@ -324,6 +346,35 @@ export function reduceStrands(
       left = j
     }
   }
+}
+
+function select(a: Float32Array | Float64Array | number[], k: number): number {
+  let lo = 0,
+    hi = a.length - 1
+  while (lo < hi) {
+    const x = a[lo],
+      y = a[(lo + hi) >> 1],
+      z = a[hi]
+    const pivot = x < y ? (y < z ? y : x < z ? z : x) : x < z ? x : y < z ? z : y
+    let lt = lo,
+      gt = hi,
+      i = lo
+    while (i <= gt) {
+      const v = a[i]
+      if (v < pivot) {
+        a[i] = a[lt]
+        a[lt++] = v
+        i++
+      } else if (v > pivot) {
+        a[i] = a[gt]
+        a[gt--] = v
+      } else i++
+    }
+    if (k < lt) hi = lt - 1
+    else if (k > gt) lo = gt + 1
+    else return pivot
+  }
+  return a[k]
 }
 
 export function portraitSpans(input: StrandPreviewInput, direction: Iterable<number>, scale = 1): PortraitView {
