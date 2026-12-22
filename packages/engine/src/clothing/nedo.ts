@@ -148,27 +148,18 @@ export async function solveGarments(
   signal: AbortSignal | undefined,
   progress: (value: number) => void = () => {},
   rebuild = false,
-  interactive = true,
 ) {
-  const {data, stats} = await requestBake(
-    garmentURL,
-    input,
-    signal,
-    progress,
-    rebuild,
-    msg => {
-      const data = decodeMotion(msg.result!)
-      const backend = msg.stats?.backend
-      if (
-        !supportedBackend(backend) ||
-        data.length !== (input.count * 3 * input.fabric.length) / 4 ||
-        !data.every(Number.isFinite)
-      )
-        throw Error('Invalid NeDO motion result.')
-      return {data, stats: msg.stats as SolveStats}
-    },
-    interactive,
-  )
+  const {data, stats} = await requestBake(garmentURL, input, signal, progress, rebuild, msg => {
+    const data = decodeMotion(msg.result!)
+    const backend = msg.stats?.backend
+    if (
+      !supportedBackend(backend) ||
+      data.length !== (input.count * 3 * input.fabric.length) / 4 ||
+      !data.every(Number.isFinite)
+    )
+      throw Error('Invalid NeDO motion result.')
+    return {data, stats: msg.stats as SolveStats}
+  })
   rememberBackend(stats.backend)
   const stride = (3 * input.fabric.length) / 4
   function read(part: number, key: number, out: Float32Array | number[]) {
@@ -189,9 +180,8 @@ export async function settlePattern(
   base: ArrayLike<number>,
   progress: ((value: number) => void) | undefined,
   rebuild = false,
-  interactive = true,
 ) {
-  const {read, stats} = await solveGarments(packet, signal, progress, rebuild, interactive)
+  const {read, stats} = await solveGarments(packet, signal, progress, rebuild)
   const positions = new Array(base.length)
   read(0, 0, positions)
   let total = 0

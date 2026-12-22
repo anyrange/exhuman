@@ -469,7 +469,7 @@ export function createGarmentMaterial(
   // Three includes define order in the program key. Reserve the slot
   // before any optional maps so fabric swaps can reuse the same program.
   material.defines!.CLOTH_HOSIERY_SURFACE = 0
-  material.customProgramCacheKey = () => 'ultrahuman-fabric-v1'
+  material.customProgramCacheKey = () => 'exh-fabric-v1'
   material.onBeforeCompile = shader => {
     receiveSoftbox(shader)
     installFabric(shader, state.uniforms, allFields, shaderOptions)

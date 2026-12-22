@@ -20,7 +20,7 @@ button:hover{background:#443b34}
 const id=location.hash.slice(1)
 if(!/^[0-9a-f-]{36}$/.test(id))throw Error('Open this window from Hair Studio.')
 history.replaceState(null,'',location.pathname)
-const channel=new BroadcastChannel('humanoit.mesh.'+id)
+const channel=new BroadcastChannel('exhuman.mesh.'+id)
 const status=document.querySelector('p'),bar=document.querySelector('progress')
 let worker,timer=setTimeout(closeJob,12000)
 function closeJob(){

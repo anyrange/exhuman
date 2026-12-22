@@ -125,7 +125,7 @@ export function cornea(
         .replace('#include <normal_fragment_maps>', diffuseNormal)
         .replace('#include <opaque_fragment>', reflection)
   }
-  material.customProgramCacheKey = () => 'forma-eye-2'
+  material.customProgramCacheKey = () => 'exh-eye-2'
   material.addEventListener('dispose', () => pigment.normal?.dispose())
   let last: ArrayLike<number> | undefined, orient: ReturnType<typeof orientation> | undefined
   function update(

@@ -96,7 +96,7 @@ export async function readRuntime(
 export async function readAthletic(): Promise<Uint8Array<ArrayBuffer>> {
   if (typeof window === 'undefined' && (globalThis as NodeProbeGlobal).process?.versions?.node)
     return installed('BodySources/Athletic.body')
-  const response = await fetch(base + 'api/humanoit/athletic-body', local)
+  const response = await fetch(base + 'api/exh/athletic-body', local)
   if (!response.ok) throw Error('Athletic body data unavailable')
   return new Uint8Array(await response.arrayBuffer())
 }
@@ -105,13 +105,13 @@ export async function readAthletic(): Promise<Uint8Array<ArrayBuffer>> {
 // The original compressed source never needs to enter the material loader.
 export async function readBodyTile(index: number): Promise<Uint8Array<ArrayBuffer>> {
   if (!Number.isInteger(index) || index < 0 || index > 8) throw Error('Invalid body texture index')
-  const response = await fetch(base + 'api/humanoit/body-detail/' + index, local)
+  const response = await fetch(base + 'api/exh/body-detail/' + index, local)
   if (!response.ok) throw Error('Body detail maps unavailable')
   return new Uint8Array(await response.arrayBuffer())
 }
 
 export async function groomIndex(): Promise<unknown[]> {
-  const response = await fetch(base + 'api/humanoit/grooms', local)
+  const response = await fetch(base + 'api/exh/grooms', local)
   if (response.status === 404 || response.headers.get('content-type')?.startsWith('text/html')) return []
   if (!response.ok) throw Error('Could not read the local hairstyle library.')
   const cuts = await response.json()

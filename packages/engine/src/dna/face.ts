@@ -42,7 +42,7 @@ import {polygonNormals, transfer} from './geometry.ts'
 import {displayName, settings, hash} from './state.ts'
 import {fitEyes} from './face-eyes.ts'
 
-const key = 'forma.face.v1',
+const key = 'exhuman.face.v1',
   bones = 870
 const active: (FaceSnapshotField | null)[] = ['head', 'teeth', null, 'eyeLeft', 'eyeRight', null, 'eyelashes']
 const snapshotFields: FaceSnapshotField[] = ['head', 'teeth', 'eyeLeft', 'eyeRight', 'eyelashes', 'joints']
@@ -50,7 +50,10 @@ const snapshotFields: FaceSnapshotField[] = ['head', 'teeth', 'eyeLeft', 'eyeRig
 // Keep validated native layers until a change actually alters the fit.
 const originals = new WeakMap<HeadRuntime, Map<string, FaceOriginal>>(),
   aliases = new WeakMap<HeadRuntime, Map<string, string>>()
-const sourceKey = 'forma.face.neutral.v1'
+const sourceKey = 'exhuman.face.neutral.v1'
+// The same fields in files saved by Humanoit.
+const legacyKey = 'forma.face.v1'
+const legacySourceKey = 'forma.face.neutral.v1'
 const counts = [24049, 4246, 770, 770, 2144, bones]
 const sourceSize = counts.reduce((n, k) => n + 12 + 12 * k, 0)
 function originalLayers(rig: HeadRuntime, id: string | undefined, fit: FaceSnapshot): FaceLayers | null {
@@ -127,7 +130,7 @@ async function resolveState(
   const id = aliases.get(rig)?.get(expected) ?? expected
   if (rig.hasIdentity?.(id)) return {...head, preset: id}
   if (!rig.registerNeutral || !/^dna:[0-9a-f]{64}$/.test(expected)) return null
-  const encoded = desc.meta.get(sourceKey)
+  const encoded = desc.meta.get(sourceKey) ?? desc.meta.get(legacySourceKey)
   let bytes: Uint8Array<ArrayBuffer>
   if (encoded !== undefined) {
     if (encoded.length !== Math.ceil(sourceSize / 3) * 4) return null
@@ -331,7 +334,7 @@ async function restore(
   snapshot: FaceSnapshot,
   t: FaceTable,
 ): Promise<FaceHead | null> {
-  const text = desc.meta.get(key)
+  const text = desc.meta.get(key) ?? desc.meta.get(legacyKey)
   if (!text || text.length > 65536) return null
   try {
     const {head, hashes} = JSON.parse(text)

@@ -23,7 +23,7 @@ export type CalculateExtra = EpicSolveOptions & {coupledFace?: unknown; continue
 // project copied field by field under dynamic keys (`applyParts`)
 export type ProjectJson = any
 
-/** A saved project row of the browser library (`forma.library` `projects`). */
+/** A saved project row of the browser library (`exhuman.library` `projects`). */
 export interface SavedProject {
   id: string
   /** `Date.now()` of the save. */

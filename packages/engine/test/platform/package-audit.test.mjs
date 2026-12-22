@@ -13,7 +13,7 @@ const script=fileURLToPath(new URL('../../../../scripts/package-audit.mjs',impor
 const hash=(bytes,algorithm='sha256')=>createHash(algorithm).update(bytes).digest('hex')
 
 function fixture(t){
-  const root=mkdtempSync(join(tmpdir(),'humanoit-audit-'))
+  const root=mkdtempSync(join(tmpdir(),'exhuman-audit-'))
   t.after(()=>rmSync(root,{force:true,recursive:true}))
   // A test launched by a Git hook must never inherit its project index,
   // hooks directory or other repository selection settings.

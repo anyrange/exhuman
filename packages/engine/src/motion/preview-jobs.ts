@@ -16,7 +16,6 @@ export function previewJobs(
     idle.delete(job)
     if (job.worker) {
       if (!job.ready) running--
-      job.controller!.abort()
       job.worker.terminate()
       job.worker = null
     } else {
@@ -41,10 +40,7 @@ export function previewJobs(
     pump()
   }
   function start(job: PreviewJob): void {
-    // A worker can outlive its tab in the editor. Only a foreground,
-    // user-initiated request may open a Companion dialog.
-    job.controller = new AbortController()
-    const worker = (job.worker = spawn({signal: job.controller.signal, interactive: () => !!job.client?.interactive}))
+    const worker = (job.worker = spawn())
     running++
     worker.onerror = e => {
       if (job.worker) fail(job, Error(e.message || 'Dynamic worker failed'))
@@ -78,12 +74,7 @@ export function previewJobs(
       }
     }
   }
-  function acquire(
-    key: string,
-    create: () => {input: unknown; face: unknown},
-    rebuild = false,
-    {interactive = true}: {interactive?: boolean} = {},
-  ): PreviewClient {
+  function acquire(key: string, create: () => {input: unknown; face: unknown}, rebuild = false): PreviewClient {
     let job: PreviewJob | null | undefined = jobs.get(key)
     if (job && (rebuild || (job.ready && !canReuse(job.ready)))) {
       // A playing loop can stay on screen until its replacement succeeds.
@@ -99,7 +90,6 @@ export function previewJobs(
     }
     idle.delete(job)
     const client: PreviewClient = (job.client = {
-      interactive,
       get ready() {
         return !!job.ready
       },

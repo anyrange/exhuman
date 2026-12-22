@@ -401,7 +401,7 @@ export interface CreatorEyeData {
   constants: Record<string, number | number[]>
 }
 
-/** An eye preset file (`humanoit.eyes/1`), or the procedural form (`humanoit.procedural-eyes/1`). */
+/** An eye preset file (`exhuman.eyes/1`), or the procedural form (`exhuman.procedural-eyes/1`). */
 export interface EyePresetFile {
   format: string
   name: string

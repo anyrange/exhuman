@@ -21,7 +21,7 @@ function size(value: unknown): number {
 }
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open('forma.seated-preview', 1)
+    const req = indexedDB.open('exhuman.seated-preview', 1)
     req.onupgradeneeded = () => {
       req.result.createObjectStore('pages')
       req.result.createObjectStore('sizes')

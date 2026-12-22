@@ -160,7 +160,7 @@ export async function faceKey({model, state}: Pick<PreviewInput, 'model' | 'stat
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('forma.dynamic', 1)
+    const request = indexedDB.open('exhuman.dynamic', 1)
     request.onupgradeneeded = () => {
       request.result.createObjectStore('bakes')
       request.result.createObjectStore('frames')

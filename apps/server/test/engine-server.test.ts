@@ -58,6 +58,6 @@ it('refuses other hosts, writes and paths outside the page', async () => {
 })
 
 it('has no route that installs a package', async () => {
-  const {status} = await send('/api/humanoit/packages/character', {method: 'POST'})
+  const {status} = await send('/api/exh/packages/character', {method: 'POST'})
   expect(status).toBe(405)
 })

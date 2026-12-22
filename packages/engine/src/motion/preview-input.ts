@@ -1,6 +1,5 @@
 import {motionToeInputs} from '../dynamics/air-toes.ts'
 import {surfaceFamily, isPullover} from '../clothing/definitions.ts'
-import {packVersion} from '../platform/host.ts'
 import {samePose} from '../clothing/rest-fit.ts'
 import type {EpicEngine} from '../types/engine.ts'
 import type {EpicFrame, HeadFrame} from '../types/frame.ts'
@@ -86,7 +85,6 @@ export function previewInput(
   }
   const {correctives, detail, custom, dynamics} = s
   const state: PreviewState = {correctives, detail, custom, dynamics, head: s.head}
-  if (packVersion) state.packVersion = packVersion
   if (template === 'Take') {
     model.skinMatrices = m.skinMatrices
     model.normals = m.normals

@@ -65,7 +65,7 @@ const net = /* glsl */ `{
 export function finish(material: MeshStandardMaterial, region: string): void {
   if (region !== 'sleeves') return jerseyFinish(material, region)
   const base = material.onBeforeCompile
-  material.customProgramCacheKey = () => 'humanoit-bias-net-2'
+  material.customProgramCacheKey = () => 'exh-bias-net-2'
   material.onBeforeCompile = (shader, renderer) => {
     base.call(material, shader, renderer)
     const start = 'float clothResolved(vec2 coord){'

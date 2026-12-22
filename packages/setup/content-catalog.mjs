@@ -4,7 +4,7 @@ import files from './pack-files.json' with {type:'json'}
 import accessories from './accessory-catalog.json' with {type:'json'}
 
 export const libraryProtocol=1
-export const libraryRoute='/api/humanoit/packages/library'
+export const libraryRoute='/api/exh/packages/library'
 export const libraryStatusRoute=libraryRoute+'/status'
 export const contentOrigin='https://humanoit.dev/library/'
 export const contentItems=[{

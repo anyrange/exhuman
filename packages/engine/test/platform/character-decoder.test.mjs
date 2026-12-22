@@ -30,7 +30,7 @@ test('decoder archives are pinned to the same release as the character inputs',(
 // Exercise installation with a synthetic member. No real decoder is read,
 // executed, fetched or added to the fixtures.
 async function fixture(t){
-  const root=await mkdtemp(join(tmpdir(),'humanoit-decoder-'))
+  const root=await mkdtemp(join(tmpdir(),'exhuman-decoder-'))
   t.after(()=>rm(root,{recursive:true,force:true}))
   for(const [key,value] of Object.entries({EXH_PACKAGES_ROOT:root,EXH_GROOM_OODLE:''})){
     const old=process.env[key]

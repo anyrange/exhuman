@@ -364,8 +364,8 @@
   {
     "name": "session.save",
     "group": "session",
-    "summary": "Write the character as a .exhuman project file (a ZIP that Humanoit can also open).",
-    "description": "The file contains project.json plus any attached assets, exactly as Humanoit's \"Editable project\" export. Creates the folder and replaces a file that is there. Reopen with `session.open --path`.",
+    "summary": "Write the character as a .exhuman project file (a ZIP).",
+    "description": "The file contains project.json plus any attached assets. Creates the folder and replaces a file that is there. Reopen with `session.open --path`.",
     "scope": "session",
     "readOnly": true,
     "positional": [

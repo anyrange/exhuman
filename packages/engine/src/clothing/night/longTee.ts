@@ -64,7 +64,7 @@ const stitch = /* glsl */ `
 export function finish(material: MeshStandardMaterial, region: string): void {
   const base = material.onBeforeCompile,
     edge = region === 'finish'
-  material.customProgramCacheKey = () => 'humanoit-fitted-jersey-' + (edge ? 'edge' : 'body')
+  material.customProgramCacheKey = () => 'exh-fitted-jersey-' + (edge ? 'edge' : 'body')
   material.onBeforeCompile = (shader, renderer) => {
     base.call(material, shader, renderer)
     const start = 'float clothResolved(vec2 coord){'

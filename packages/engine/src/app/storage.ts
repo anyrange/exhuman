@@ -1,7 +1,6 @@
 import {checkNeckFit} from '../survey/neck.ts'
 import {tx} from './project-library.ts'
 import {athleticKey} from '../epic/definition.ts'
-export {listProjects} from './project-library.ts'
 import {voiceSlot, checkVoice} from '../motion/voice.ts'
 import {restProfile} from '../extremities/rest-profile.ts'
 import {checkedFootDetail} from '../extremities/foot-detail.ts'
@@ -60,14 +59,6 @@ import type {
   SavedProject,
 } from '../types/app.ts'
 
-const current = 'forma.current.v4'
-const json = (key: string): ProjectJson => {
-  try {
-    return JSON.parse(localStorage.getItem(key)!)
-  } catch {
-    return null
-  }
-}
 const forbidden = new Set(['prototype', '__proto__', 'constructor'])
 function plain(x: unknown): boolean {
   return x != null && typeof x === 'object' && !Array.isArray(x)
@@ -470,20 +461,6 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
   if (s.look.hair === 'studio' || s.look.groom) validateGroom(s.look.groom, !!s.attachments.groom)
   return s
 }
-export function legacyDraft() {
-  return json(current) || json('forma.preview.3') || json('forma.preview.2') || json('forma.live')
-}
-// Only remember the library selection. Edits stay in the open tab until Save.
-const selection = 'forma.savedProjectId'
-export function lastSavedProject(records: SavedProject[]): SavedProject | undefined {
-  const id = json(selection) ?? legacyDraft()?.resetPoint?.id
-  return records.find(row => row.id === id)
-}
-export function rememberSavedProject(id: string | null | undefined): void {
-  try {
-    localStorage.setItem(selection, JSON.stringify(id || ''))
-  } catch {}
-}
 function copyRecent(assets: IDBObjectStore, from: string, id: string) {
   const rows = assets.getAll(recentRange(from)) as IDBRequest<RecentHairstyleRow[]>
   rows.onsuccess = () => {
@@ -494,9 +471,6 @@ function copyRecent(assets: IDBObjectStore, from: string, id: string) {
     for (const row of outfits.result) assets.add(row, outfitPrefix(id) + row.id)
   }
   return rows
-}
-export function forkProjectHistory(from: string, id: string) {
-  return tx('assets', 'readwrite', assets => copyRecent(assets, from, id))
 }
 
 // Measure the actual serialized wardrobe, including shared images only once.

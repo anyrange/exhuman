@@ -147,7 +147,6 @@ function makeHarness({
   const createdLayers = new Map()
   const wardrobeBackend = {
     clothVersions,
-    canAutoFit: () => true,
     templates: {
       sandTop: {stretchFit: true},
       hoodie: {fitted: true},

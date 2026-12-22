@@ -212,14 +212,7 @@ export function librarySlot(notify: (message: string) => void, load: SampleLoade
     if (failed)
       throw Error(selected!.item.title + ' is unavailable. Download it in Packages or choose Procedural before baking.')
   }
-  function retry(event: Event) {
-    if (!failed || (event as CustomEvent<string>).detail !== selected?.item.id) return
-    failed = false
-    start(selected.item)
-  }
-  globalThis.addEventListener?.('humanoit-library-installed', retry)
   function dispose() {
-    globalThis.removeEventListener?.('humanoit-library-installed', retry)
     disposed = true
     clear()
   }

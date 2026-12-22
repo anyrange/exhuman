@@ -7,7 +7,7 @@ import * as SchemaIssue from 'effect/SchemaIssue'
 import {fingers, toes} from '../extremities/controls.ts'
 import type {BandLayout} from '../types/conform.ts'
 
-export const accessoryFormat = 'humanoit-accessories-1'
+export const accessoryFormat = 'exhuman-accessories-1'
 export const maxAccessoryBytes = 128 * 1024
 export const mandrelRadius = 84
 export const isBandStack = (design: BandLayout): boolean => design.bands.length > 1 && !design.paths.length
@@ -93,7 +93,8 @@ function buildable({bands, paths}: typeof fields.Type): true | string {
 const design = fields.check(Schema.makeFilter(buildable))
 const snapshot = Schema.Struct({packageId, version, design})
 const collection = Schema.Struct({
-  format: Schema.Literal(accessoryFormat),
+  // Packages written for Humanoit are the same format.
+  format: Schema.Literals([accessoryFormat, 'humanoit-accessories-1']),
   id: packageId,
   version,
   title: label,

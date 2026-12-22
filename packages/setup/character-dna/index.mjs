@@ -14,7 +14,7 @@ const script=fileURLToPath(new URL('./convert.py',import.meta.url))
 
 async function sandbox(mode,signal,run){
   signal?.throwIfAborted()
-  const cwd=await mkdtemp(join(tmpdir(),'humanoit-'+mode+'-'))
+  const cwd=await mkdtemp(join(tmpdir(),'exhuman-'+mode+'-'))
   try{
     if(mode==='handles')await stageDecoder(cwd)
     return await run(cwd)

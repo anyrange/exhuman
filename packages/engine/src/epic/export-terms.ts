@@ -4,7 +4,7 @@ import type {ExportDocument, SessionStore} from '../types/epic.ts'
 declare const document: ExportDocument
 declare const sessionStorage: SessionStore
 
-const agreementKey = 'humanoit.export.character.2026-12-10'
+const agreementKey = 'exhuman.export.character.2026-12-10'
 export function createExportConsent(): () => boolean | Promise<boolean> {
   return createExportNotice(
     agreementKey,

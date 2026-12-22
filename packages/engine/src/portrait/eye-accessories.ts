@@ -116,7 +116,7 @@ function shellLayer(): EyeAccessoryStyle<T.MeshPhysicalMaterial> {
     shader.vertexShader = shellVS
     shader.fragmentShader = shellFS
   }
-  mat.customProgramCacheKey = () => 'ultrahuman-eye-shell-1'
+  mat.customProgramCacheKey = () => 'exh-eye-shell-1'
   function update(item: EyeAccessorySlot): void {
     const p = parameters('EyeShell', item.source, item.graph),
       {radius, hardness} = ramps(p as Record<string, number>)
@@ -174,7 +174,7 @@ function tearLayer(): EyeAccessoryStyle<T.MeshPhysicalMaterial> {
       #include <opaque_fragment>`,
       )
   }
-  mat.customProgramCacheKey = () => 'ultrahuman-tear-film-1'
+  mat.customProgramCacheKey = () => 'exh-tear-film-1'
   function update(item: EyeAccessorySlot): void {
     const p = parameters('LacrimalFluid', item.source, item.graph) as Record<string, number>
     u.tearOffset.value = T.MathUtils.clamp(p.DepthOffset * 0.01, -0.01, 0.01)

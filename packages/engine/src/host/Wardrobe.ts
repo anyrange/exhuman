@@ -293,7 +293,6 @@ export interface WardrobeHairFit {
 
 export interface WardrobeBackend {
   readonly clothVersions: Readonly<Record<string, string>> | undefined
-  readonly canAutoFit: (item: Pick<GarmentItem, 'pattern'>) => boolean
   readonly templates: Readonly<Record<string, {readonly stretchFit?: boolean | undefined} | undefined>>
   readonly garmentPresets: ReadonlyArray<WardrobePresetEntry>
   readonly nightLooks: ReadonlyArray<WardrobeLookEntry>
@@ -352,7 +351,6 @@ export interface WardrobeBackend {
     signal: AbortSignal,
     progress?: (value: number) => void,
     rebuild?: boolean,
-    interactive?: boolean,
   ) => Promise<{positions: ArrayLike<number>; stats: Record<string, unknown>}>
   readonly settlePattern: (
     input: unknown,
@@ -360,7 +358,6 @@ export interface WardrobeBackend {
     base: unknown,
     progress?: (value: number) => void,
     rebuild?: boolean,
-    interactive?: boolean,
   ) => Promise<{positions: ArrayLike<number>; stats: Record<string, unknown>}>
   readonly packDrape: (snapshot: unknown, positions: ArrayLike<number>) => FitRecord
   readonly readZmod?: (bytes: ArrayBuffer, onStats?: (stats: {omittedJoins: number}) => void) => GarmentItem
@@ -449,12 +446,10 @@ function peak(values: ArrayLike<number> | undefined): number {
 export function isAutoSettlingAvailable(
   item: Pick<GarmentItem, 'pattern'>,
   clothVersions: Readonly<Record<string, string>> | undefined,
-  canAutoFitFallback: (item: Pick<GarmentItem, 'pattern'>) => boolean,
 ): boolean {
   const route = item.pattern ? '/api/clothing/nedo/garment' : '/api/clothing/bake'
   const version = clothVersions?.[route]
-  if (version === undefined || version === 'unavailable') return false
-  return canAutoFitFallback(item)
+  return version !== undefined && version !== 'unavailable'
 }
 
 function findWornItem(items: ReadonlyArray<GarmentItem>, ref: string): GarmentItem | undefined {
@@ -497,7 +492,6 @@ async function loadClothVersions(): Promise<Readonly<Record<string, string>>> {
 async function loadDefaultBackend(): Promise<WardrobeBackend> {
   const [
     clothVersions,
-    clothHostMod,
     definitionsMod,
     visibilityMod,
     contactMod,
@@ -517,7 +511,6 @@ async function loadDefaultBackend(): Promise<WardrobeBackend> {
     nedoMod,
   ] = await Promise.all([
     loadClothVersions(),
-    import('../clothing/cloth-host.ts'),
     import('../clothing/definitions.ts'),
     import('../clothing/visibility.ts'),
     import('../clothing/contact.ts'),
@@ -539,7 +532,6 @@ async function loadDefaultBackend(): Promise<WardrobeBackend> {
 
   return {
     clothVersions,
-    canAutoFit: item => clothHostMod.canAutoFit(item),
     templates: definitionsMod.templates as Readonly<Record<string, {readonly stretchFit?: boolean | undefined}>>,
     garmentPresets: atelierMod.garmentPresets as ReadonlyArray<WardrobePresetEntry>,
     nightLooks: nightMod.nightLooks as ReadonlyArray<WardrobeLookEntry>,
@@ -629,22 +621,20 @@ async function loadDefaultBackend(): Promise<WardrobeBackend> {
         .createDynamics(root as EpicEngine, epic)
         .garments(epic, state.dynamics, contactMod.prepareContacts({items}, undefined, epic)) as BodyFrame
     },
-    solveDrape: (input, signal, progress, rebuild, interactive) =>
+    solveDrape: (input, signal, progress, rebuild) =>
       drapeMod.solveDrape(
         input as Parameters<typeof drapeMod.solveDrape>[0],
         signal,
         progress,
         rebuild,
-        interactive,
       ) as unknown as Promise<{positions: ArrayLike<number>; stats: Record<string, unknown>}>,
-    settlePattern: (input, signal, base, progress, rebuild, interactive) =>
+    settlePattern: (input, signal, base, progress, rebuild) =>
       nedoMod.settlePattern(
         input as Parameters<typeof nedoMod.settlePattern>[0],
         signal,
         base as Parameters<typeof nedoMod.settlePattern>[2],
         progress,
         rebuild,
-        interactive,
       ) as unknown as Promise<{positions: ArrayLike<number>; stats: Record<string, unknown>}>,
     packDrape: (snapshot, positions) =>
       drapeMod.packDrape(
@@ -1192,9 +1182,7 @@ const make = (providedBackend?: WardrobeBackend) =>
       if (rest.preview && !rest.needed) return 'Settled'
       if (!isShown() || record.item.visible === false) return undefined
       const resolved = backend
-      const available = resolved
-        ? isAutoSettlingAvailable(record.item, resolved.clothVersions, resolved.canAutoFit)
-        : false
+      const available = resolved ? isAutoSettlingAvailable(record.item, resolved.clothVersions) : false
       if (rest.needed && !available) return 'Settling unavailable'
       if (rest.failure) return 'Settling unavailable'
       const playback = readPlayback()
@@ -1626,7 +1614,7 @@ const make = (providedBackend?: WardrobeBackend) =>
           new WardrobeError({reason: 'unknownGarment', ...(id ? {garment: id} : {}), cause: undefined}),
         )
       }
-      if (!isAutoSettlingAvailable(item, resolved.clothVersions, resolved.canAutoFit)) {
+      if (!isAutoSettlingAvailable(item, resolved.clothVersions)) {
         return yield* Effect.fail(
           new WardrobeError({reason: 'settlingUnavailable', garment: item.id, cause: undefined}),
         )
@@ -1660,8 +1648,8 @@ const make = (providedBackend?: WardrobeBackend) =>
         const solved = yield* Effect.tryPromise({
           try: () =>
             item.pattern
-              ? resolved.settlePattern(snapshot.input, controller.signal, snapshot.base, undefined, true, true)
-              : resolved.solveDrape(snapshot.input, controller.signal, undefined, true, true),
+              ? resolved.settlePattern(snapshot.input, controller.signal, snapshot.base, undefined, true)
+              : resolved.solveDrape(snapshot.input, controller.signal, undefined, true),
           catch: cause => new WardrobeError({reason: 'bakeFailed', garment: item.id, cause}),
         })
         if (activeBake !== job || !snapshot.valid()) {

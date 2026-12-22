@@ -16,7 +16,7 @@ import type {NumericArray} from '../types/geometry.ts'
 import type {PortraitFrame, PortraitHead, PortraitOptions, PortraitSource} from '../types/portrait.ts'
 
 /**
- * Portrait accessories fitted to Humanoit's welded neutral template.
+ * Portrait accessories fitted to the welded neutral template.
  * Add group to the figure, then call update(posed, options) before drawing.
  * A true return means the linear RGB multiplier tint changed in place.
  * Hair choices are bun, crop and none. The frame range runs from -1 to +1.

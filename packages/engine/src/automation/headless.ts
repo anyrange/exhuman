@@ -3,7 +3,7 @@
 
 // The user accepts the publisher terms with `exh setup --accept-terms`; exhuman
 // returns the notice with every covered export instead of opening a dialog.
-const exportConsentKey = 'humanoit.export.character.2026-12-10'
+const exportConsentKey = 'exhuman.export.character.2026-12-10'
 
 /** Small seeded generator (mulberry32) for the preview effects that draw random numbers. */
 export function seeded(seed: number): () => number {

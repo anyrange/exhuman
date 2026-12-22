@@ -183,7 +183,7 @@ export function buildRuntimeZip({files, bake, fibers, scalp}: RuntimeZipInput): 
     flow: add('atlas.' + i + '.flow', flow, 'u8', size, size, 4),
   }))
   const manifest = {
-    schema: 'forma.hair.locks',
+    schema: 'exhuman.hair.locks',
     version: 1,
     byteOrder: 'little',
     layout: 'row-major, last dimension contiguous',

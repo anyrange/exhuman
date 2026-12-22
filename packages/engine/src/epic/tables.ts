@@ -5,7 +5,7 @@ declare const DedicatedWorkerGlobalScope: (abstract new () => object) | undefine
 
 // Workers and the editor share the same data contract. Never import a local
 // asset directly into a browser bundle.
-const url = '/api/humanoit/epic-tables'
+const url = '/api/exh/epic-tables'
 async function readTables() {
   if ((globalThis as NodeProbeGlobal).process?.versions?.node) {
     const loader = '../../../setup/epic-data.mjs'

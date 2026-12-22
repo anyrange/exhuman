@@ -108,7 +108,7 @@ test('a sculpt made on an imported neutral is portable to a fresh, offline edito
   const state={...head,preset:base.head.preset}
   const saved=await exportFaceDNA(b,{name:'Personalized',head:state})
   const metadata=descriptor(layer(saved,'desc'),8).meta
-  assert.ok(metadata.get('forma.face.neutral.v1').length<550000)
+  assert.ok(metadata.get('exhuman.face.neutral.v1').length<550000)
   const originalState=await importFaceDNA(b,saved)
   assert.deepEqual(originalState.head,state)
   const fresh=await rig()

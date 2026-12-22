@@ -14,7 +14,7 @@ import runtime from '../../../setup/epic-runtime.json' with {type:'json'}
 import tables from '../../../setup/epic-tables.json' with {type:'json'}
 
 async function temp(t){
-  const root=await mkdtemp(join(tmpdir(),'humanoit-packs-'))
+  const root=await mkdtemp(join(tmpdir(),'exhuman-packs-'))
   t.after(()=>rm(root,{force:true,recursive:true}))
   return root
 }
@@ -54,11 +54,11 @@ test('the installer rejects changed origins, bodies and revisions and streams a 
   t.after(()=>{server.close();server.closeAllConnections()})
   const origin='http://127.0.0.1:'+server.address().port
   const post=(headers,body)=>fetch(origin+modelRoute('face'),{method:'POST',headers:{origin,...headers},body})
-  const consent={'X-Humanoit':models.face.revision}
+  const consent={'X-Exh-Revision':models.face.revision}
   assert.equal((await fetch(origin+modelRoute('face')+'?url=custom')).status,404)
   assert.equal((await post({...consent,origin:'https://example.org'})).status,403)
   assert.equal((await post({})).status,400)
-  assert.equal((await post({'X-Humanoit':models.pose.revision})).status,400)
+  assert.equal((await post({'X-Exh-Revision':models.pose.revision})).status,400)
   assert.equal((await post(consent,'custom')).status,400)
   assert.equal(transfers,0)
   for(let attempt=1;attempt<=2;attempt++){
@@ -141,7 +141,7 @@ test('a simulated publisher transfer streams progress, verifies the bytes and re
   const origin='http://127.0.0.1:'+server.address().port
   const url=origin+modelRoute('face')
   for(let i=0;i<2;i++){
-    const reply=await fetch(url,{method:'POST',headers:{origin,'X-Humanoit':models.face.revision}})
+    const reply=await fetch(url,{method:'POST',headers:{origin,'X-Exh-Revision':models.face.revision}})
     const events=(await reply.text()).trim().split('\n').map(line=>JSON.parse(line))
     if(!i)assert.equal(events[1].bytes,1234)
     assert.deepEqual(events.at(-1),{bytes:models.face.bytes,verified:true})

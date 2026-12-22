@@ -117,7 +117,7 @@ export function finish(material: MeshStandardMaterial): void {
         )
         .replace('vec2 yarnUV=clothUV*', tartan + '\nvec2 yarnUV=clothUV*')
   }
-  material.customProgramCacheKey = () => 'humanoit-mini-tartan-v3'
+  material.customProgramCacheKey = () => 'exh-mini-tartan-v3'
 }
 
 const {sin, cos, PI} = Math

@@ -111,23 +111,14 @@ export function solveDrape(
   signal: AbortSignal | undefined,
   progress: ((value: number) => void) | undefined,
   rebuild = false,
-  interactive = true,
 ) {
-  return requestBake(
-    '/api/clothing/bake',
-    input,
-    signal,
-    progress,
-    rebuild,
-    msg => {
-      if (
-        !Array.isArray(msg.positions) ||
-        msg.positions.length !== input.positions.length ||
-        !msg.positions.every(Number.isFinite)
-      )
-        throw Error('Invalid garment fit.')
-      return msg
-    },
-    interactive,
-  )
+  return requestBake('/api/clothing/bake', input, signal, progress, rebuild, msg => {
+    if (
+      !Array.isArray(msg.positions) ||
+      msg.positions.length !== input.positions.length ||
+      !msg.positions.every(Number.isFinite)
+    )
+      throw Error('Invalid garment fit.')
+    return msg
+  })
 }

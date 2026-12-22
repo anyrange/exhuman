@@ -273,7 +273,7 @@ export async function bake(
     version: 1,
     color: look.hairColor,
     groom: s,
-    space: 'Humanoit portrait-local meters, Y up',
+    space: 'Portrait-local meters, Y up',
     samples: N,
   }
   const files: Record<string, Uint8Array> = {}

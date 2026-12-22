@@ -65,7 +65,7 @@ export function checkedSides(sides: Record<string, Record<string, unknown>>): Re
   )
 }
 
-const proceduralFormat = 'humanoit.procedural-eyes/1'
+const proceduralFormat = 'exhuman.procedural-eyes/1'
 export function materialPreset(look: EyeLookFields, name: string): EyePresetFile {
   const creator = creatorEyesOn(look)
   const keys = creator ? opticalKeys : Object.keys(eyeFields)
@@ -78,7 +78,7 @@ export function materialPreset(look: EyeLookFields, name: string): EyePresetFile
 }
 export function readMaterialPreset(input: unknown): EyePresetFile {
   const item = typeof input === 'string' ? JSON.parse(input) : input
-  const studio = [proceduralFormat, 'ultrahuman.procedural-eyes/1'].includes(item?.format)
+  const studio = [proceduralFormat, 'humanoit.procedural-eyes/1', 'ultrahuman.procedural-eyes/1'].includes(item?.format)
   if (typeof item?.name !== 'string') throw Error('Choose an eye settings JSON file.')
   const base = studio ? {format: proceduralFormat, name: item.name.slice(0, 72)} : readEyePreset(item)
   if (!studio && !item.left && !item.right) return base

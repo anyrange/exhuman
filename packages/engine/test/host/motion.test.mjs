@@ -150,7 +150,6 @@ function makeHarness({loadClipImpl, previewBakeSupported = false, prefersReduced
 
   const wardrobeBackend = {
     clothVersions: {'/api/clothing/bake': 'unavailable', '/api/clothing/nedo/garment': 'unavailable'},
-    canAutoFit: () => false,
     templates: {},
     garmentPresets: [],
     nightLooks: [],
@@ -299,7 +298,6 @@ function makeHarness({loadClipImpl, previewBakeSupported = false, prefersReduced
         create()
         let messageHandler
         const client = {
-          interactive: true,
           ready: false,
           queued: false,
           face: '',

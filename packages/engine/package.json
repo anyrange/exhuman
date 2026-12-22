@@ -2,7 +2,7 @@
   "name": "@exhuman/engine",
   "version": "0.1.0",
   "private": true,
-  "description": "The character engine: upstream Humanoit editor code that runs headless in the exh daemon's page",
+  "description": "The character engine, run headless in the exh daemon's page",
   "license": "MIT",
   "type": "module",
   "scripts": {

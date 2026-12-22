@@ -12,7 +12,7 @@ import recipe from './recipe.json' with {type:'json'}
 const script=fileURLToPath(new URL('convert.py',import.meta.url))
 async function withDecoder(signal,work){
   signal?.throwIfAborted()
-  const cwd=await mkdtemp(join(tmpdir(),'humanoit-surfaces-'))
+  const cwd=await mkdtemp(join(tmpdir(),'exhuman-surfaces-'))
   try{
     await stageDecoder(cwd)
     signal?.throwIfAborted()

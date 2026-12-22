@@ -113,7 +113,7 @@ test('AssetStore default browser catalog check rejects unavailable or incomplete
   globalThis.window = globalThis
   globalThis.fetch = async url => {
     requests++
-    assert.equal(url, '/api/humanoit/packages/character')
+    assert.equal(url, '/api/exh/packages/character')
     return {
       ok: status >= 200 && status < 300,
       status,

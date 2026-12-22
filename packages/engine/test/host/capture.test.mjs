@@ -294,7 +294,6 @@ function makeHarness({failStudioRender = false, settling = false, canvasOpts = {
   }
   const wardrobeBackend = {
     clothVersions: {'/api/clothing/bake': 'unavailable', '/api/clothing/nedo/garment': 'unavailable'},
-    canAutoFit: () => false,
     templates: {},
     garmentPresets: [],
     nightLooks: [],

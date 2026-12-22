@@ -227,7 +227,6 @@ export interface PreviewState {
   custom: boolean
   dynamics: DynamicsProfile | undefined
   head: EditorState['head']
-  packVersion?: string
   digits?: EditorState['digits']
   controls?: object
   sittingBodyOnly?: boolean
@@ -466,7 +465,6 @@ export interface PreviewInfo {
 
 /** The page side of a preview job (`preview-jobs.ts` `acquire`). */
 export interface PreviewClient {
-  interactive: boolean
   readonly ready: boolean
   readonly queued: boolean
   face: unknown
@@ -718,7 +716,6 @@ export interface PreviewJob {
   /** The bake request until the worker starts. */
   input: unknown
   worker?: Worker | null
-  controller?: AbortController
   ready?: PreviewMessage
   progress?: PreviewMessage
   client?: PreviewClient | null
@@ -732,7 +729,7 @@ export interface PreviewJobsOptions {
 }
 
 /** Starts a preview worker (`app/preview-bake.ts`). */
-export type PreviewSpawn = (options: {signal: AbortSignal; interactive: () => boolean}) => Worker
+export type PreviewSpawn = () => Worker
 
 /**
  * The worker scope as a module shared by the page and the workers posts to it (the DOM library
@@ -775,7 +772,7 @@ export interface BaseDocument {
 // ---------------------------------------------------------------------------------------------
 // Preview store (`preview-store.ts`)
 
-/** A header row of the loop cache (`forma.dynamic` `bakes`). */
+/** A header row of the loop cache (`exhuman.dynamic` `bakes`). */
 export interface PreviewRow {
   key: string
   count: number

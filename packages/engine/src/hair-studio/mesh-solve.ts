@@ -14,7 +14,7 @@ export function meshSolve(
   const id = crypto.randomUUID()
   const port: Worker | BroadcastChannel = direct
     ? new Worker(base + 'solver-worker.js', {type: 'module'})
-    : new BroadcastChannel('humanoit.mesh.' + id)
+    : new BroadcastChannel('exhuman.mesh.' + id)
   let timer: ReturnType<typeof setTimeout> | undefined, cancel: () => void
   return new Promise((resolve, reject) => {
     const fail = (message: string) => reject(Error(message))

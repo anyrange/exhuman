@@ -74,7 +74,7 @@ export async function textureBundle(
   const canvas = document.createElement('canvas')
   const files: Record<string, Uint8Array> = {}
   const descriptor: SurfaceDescriptor = {
-    format: 'Humanoit surface',
+    format: 'exhuman surface',
     version: 1,
     normal: 'OpenGL +Y',
     uv: 'bottom-left',

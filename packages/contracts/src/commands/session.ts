@@ -134,9 +134,9 @@ export const sessionSave = defineCommand({
   runsIn: 'daemon',
   readOnly: true,
   mcp: true,
-  summary: 'Write the character as a .exhuman project file (a ZIP that Humanoit can also open).',
+  summary: 'Write the character as a .exhuman project file (a ZIP).',
   description:
-    'The file contains project.json plus any attached assets, exactly as Humanoit\'s "Editable project" export. Creates the folder and replaces a file that is there. Reopen with `session.open --path`.',
+    'The file contains project.json plus any attached assets. Creates the folder and replaces a file that is there. Reopen with `session.open --path`.',
   input: Schema.Struct({path: FilePath.annotate({description: 'Destination .exhuman file'})}),
   output: Schema.Struct({
     path: Schema.String,
