@@ -103,7 +103,7 @@ export const daemonStatus = defineCommand({
   scope: 'daemon',
   runsIn: 'daemon',
   readOnly: true,
-  summary: 'Daemon pid, uptime, URL, engine (Vite + Chrome) state, GPU renderer and live sessions.',
+  summary: 'Daemon pid, uptime, URL, engine (page server and Chrome) state, GPU renderer and live sessions.',
   input: Schema.Struct({
     gpu: Schema.Boolean.annotate({
       description: 'Probe the WebGL renderer (starts Chrome if needed)',
