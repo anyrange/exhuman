@@ -9,6 +9,7 @@ import * as Stream from 'effect/Stream'
 import * as SubscriptionRef from 'effect/SubscriptionRef'
 import type {Checkpoint, DocumentOrigin, EditOptions, EditPhase} from '../types/context.ts'
 import type {EditorState, Viewpoint} from '../types/state.ts'
+import {freeze, sameValue} from '../app/snapshots.ts'
 import * as IdGenerator from './IdGenerator.ts'
 
 const MAX_HISTORY = 90
@@ -312,8 +313,19 @@ const make = (providedBackend?: DocumentBackend) =>
       return makeSnapshot(currentState, options)
     }
 
+    /** A read-only snapshot for the history, sharing what did not change since the last one. */
+    let frozen: EditorState | undefined
+    const freezeState = (solvedRaw?: ArrayLike<number> | null): EditorState => {
+      if (!currentState) throw Error('Document has not been initialized.')
+      const live = {...currentState}
+      if (live.engine === 'epic' && solvedRaw && Object.keys(live.targets).length) live.solved = Array.from(solvedRaw)
+      const next = freeze(live, frozen)
+      frozen = next
+      return next
+    }
+
     const makeCheckpoint = (options?: DocumentSnapshotOptions): Checkpoint => ({
-      s: snapshotSync(options),
+      s: freezeState(options?.solvedRaw),
       origin: currentOrigin,
     })
 
@@ -362,9 +374,9 @@ const make = (providedBackend?: DocumentBackend) =>
       const saved = pending
       pending = null
       if (!saved) return Option.none<Checkpoint>()
-      currentState = saved.s
+      currentState = clone(saved.s)
       currentOrigin = saved.origin
-      onRollback?.(saved)
+      onRollback?.({...saved, s: currentState})
       yield* publish('edit', rev, currentState, currentOrigin)
       return Option.some(saved)
     })
@@ -386,10 +398,10 @@ const make = (providedBackend?: DocumentBackend) =>
       try {
         write(state)
       } catch (cause) {
-        currentState = before.s
+        currentState = clone(before.s)
         currentOrigin = before.origin
         pending = null
-        options.onRollback?.(before)
+        options.onRollback?.({...before, s: currentState})
         return yield* Effect.fail(new EditRejected({reason: 'writeFailed', cause}))
       }
 
@@ -397,7 +409,7 @@ const make = (providedBackend?: DocumentBackend) =>
         resolvedBackend.isRigged(before.s) &&
         resolvedBackend.identityKey(state) !== resolvedBackend.identityKey(before.s)
       ) {
-        currentState = before.s
+        currentState = clone(before.s)
         currentOrigin = before.origin
         pending = null
         return yield* Effect.fail(new RigLocked({operation: 'edit', lockMessage: resolvedBackend.lockMessage}))
@@ -413,10 +425,10 @@ const make = (providedBackend?: DocumentBackend) =>
       try {
         rawFromApply = options.afterWrite?.(state, {before, end, options})
       } catch (cause) {
-        currentState = before.s
+        currentState = clone(before.s)
         currentOrigin = before.origin
         pending = null
-        options.onRollback?.(before)
+        options.onRollback?.({...before, s: currentState})
         return yield* Effect.fail(new EditRejected({reason: 'applyFailed', cause}))
       }
 
@@ -433,8 +445,8 @@ const make = (providedBackend?: DocumentBackend) =>
 
       let changed = false
       if (end) {
-        const afterSnapshot = makeSnapshot(state, {solvedRaw: rawFromApply ?? options.snapshotSolvedRaw?.()})
-        changed = JSON.stringify(before.s) !== JSON.stringify(afterSnapshot)
+        const after = freezeState(rawFromApply ?? options.snapshotSolvedRaw?.())
+        changed = !sameValue(before.s, after)
         if (changed) {
           pushUndo(before)
           const nextRev = bumpRevision()
@@ -499,13 +511,13 @@ const make = (providedBackend?: DocumentBackend) =>
       if (options.apply) {
         const applyResult = yield* Effect.exit(options.apply(prepared))
         if (applyResult._tag === 'Failure') {
-          currentState = prev.s
+          currentState = clone(prev.s)
           currentOrigin = prev.origin
           pending = null
           undoStack = prevUndo
           redoStack = prevRedo
           if (options.rollback) {
-            yield* options.rollback(prev).pipe(Effect.ignore)
+            yield* options.rollback({...prev, s: currentState}).pipe(Effect.ignore)
           }
           return yield* Effect.fail(new EditRejected({reason: 'replaceFailed', cause: Cause.squash(applyResult.cause)}))
         }
@@ -545,11 +557,11 @@ const make = (providedBackend?: DocumentBackend) =>
       if (options.apply) {
         const applyResult = yield* Effect.exit(options.apply(prepared))
         if (applyResult._tag === 'Failure') {
-          currentState = prev.s
+          currentState = clone(prev.s)
           currentOrigin = prev.origin
           pending = null
           if (options.rollback) {
-            yield* options.rollback(prev).pipe(Effect.ignore)
+            yield* options.rollback({...prev, s: currentState}).pipe(Effect.ignore)
           }
           return yield* Effect.fail(new EditRejected({reason: 'restoreFailed', cause: Cause.squash(applyResult.cause)}))
         }
@@ -591,11 +603,11 @@ const make = (providedBackend?: DocumentBackend) =>
         if (options.apply) {
           const applyResult = yield* Effect.exit(options.apply(prepared))
           if (applyResult._tag === 'Failure') {
-            currentState = last.s
+            currentState = clone(last.s)
             currentOrigin = last.origin
             pending = null
             if (options.rollback) {
-              yield* options.rollback(last).pipe(Effect.ignore)
+              yield* options.rollback({...last, s: currentState}).pipe(Effect.ignore)
             }
             return yield* Effect.fail(
               new EditRejected({reason: 'travelFailed', cause: Cause.squash(applyResult.cause)}),
