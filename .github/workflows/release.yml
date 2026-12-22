@@ -69,10 +69,14 @@ jobs:
       id-token: write # npm trusted publishing and provenance
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Installed packages must not find a token on disk: changesets/action signs in to Git itself.
+          persist-credentials: false
       - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
         with:
           node-version-file: .node-version
-          cache: true
+          # No cache: what gets published never comes from a cache another run could write.
+          cache: false
           run-install: |
             args:
               - --frozen-lockfile
@@ -80,7 +84,7 @@ jobs:
       # With changesets on main: opens or updates the "version packages" pull request.
       # Without (that pull request was merged): publishes the versions npm does not have yet,
       # tags them and creates their GitHub releases.
-      - uses: changesets/action@v1
+      - uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
         with:
           version: vp run version
           publish: vp run release
