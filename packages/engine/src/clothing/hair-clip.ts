@@ -120,6 +120,21 @@ function clipGeometry(): BufferGeometry {
   return (shape = geometry).clone()
 }
 
+/** The underside of the button, where it rests on the upper arm of the clip. */
+const underside = 2.2 * mm
+/** A large button sits on a clip of the usual size: undoes the scale for the metal alone. */
+export function sizeClip(geometry: BufferGeometry, scale: number): void {
+  const {position} = geometry.attributes,
+    from = clipGeometry().attributes.position,
+    {start, count} = geometry.groups[clipParts.indexOf('clip')],
+    share = 1 / Math.max(1, scale)
+  for (let i = start; i < start + count; i++)
+    position.setXYZ(i, from.getX(i) * share, from.getY(i) * share, underside + (from.getZ(i) - underside) * share)
+  position.needsUpdate = true
+  geometry.computeBoundingSphere()
+  geometry.computeBoundingBox()
+}
+
 // ---------------------------------------------------------------------------------------------
 // The seat, in the portrait's frame
 
@@ -277,7 +292,8 @@ export function seatClip(fit: ClipFit, side: string, support: HeadSupport): Matr
   const plane = Math.max(...at.slice(1).map(p => p.dot(normal)), at[0].dot(normal))
   const lift = at[0].dot(normal) + Math.min(0.004 * scale, plane - at[0].dot(normal))
   const place = out.clone().multiplyScalar(lift / out.dot(normal))
-  place.addScaledVector(normal, fit.offset * mm).add(center)
+  // The metal keeps its size and its depth in the hair; only the button grows away from it.
+  place.addScaledVector(normal, fit.offset * mm - underside * Math.max(0, scale - 1)).add(center)
   const y = up.addScaledVector(normal, -up.dot(normal)).normalize()
   // The clip opens toward the face and points back; equal settings mirror on the other side.
   const x = new Vector3().crossVectors(y, normal)
@@ -347,7 +363,9 @@ export function createHairClip() {
     ]
     if (!seated || key.some((value, i) => value !== seated![i])) {
       const scalp = {...head.body, matrix: head.matrix.clone().invert()}
-      seat.copy(seatClip(item.regions.whole.fit as ClipFit, item.side!, {...head, scalp}))
+      const fit = item.regions.whole.fit as ClipFit
+      sizeClip(mesh.geometry, fit.scale / 100)
+      seat.copy(seatClip(fit, item.side!, {...head, scalp}))
       seated = key
     }
     mesh.matrix.multiplyMatrices(head.matrix, seat)

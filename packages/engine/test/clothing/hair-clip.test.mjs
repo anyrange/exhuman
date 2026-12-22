@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Matrix4, Quaternion, SphereGeometry, Vector3} from 'three'
 import {addGarmentPreset, presetRegions} from '../../src/clothing/atelier.ts'
-import {createHairClip, seatClip} from '../../src/clothing/hair-clip.ts'
+import {createHairClip, seatClip, sizeClip} from '../../src/clothing/hair-clip.ts'
 import {editRegion, normalizeWardrobe, packWardrobe} from '../../src/clothing/wardrobe.ts'
 
 const center = new Vector3(0, 1.61, 0.01)
@@ -55,6 +55,22 @@ test('side mirrors a clip; position, size, roll and offset move it', () => {
   for (const height of [0, 50, 98, 100])
     for (const side of ['left', 'right'])
       assert.ok(at({height, around: 0}, side).determinant() > 0.9 && at({height, around: 180}, side).determinant() > 0.9)
+})
+
+test('a larger button keeps the usual clip under it', () => {
+  const geometry = createHairClip().group.children[0].geometry
+  const {start, count} = geometry.groups[2]
+  const width = (from, to) => {
+    const xs = Array.from({length: to - from}, (_, i) => geometry.attributes.position.getX(from + i))
+    return Math.max(...xs) - Math.min(...xs)
+  }
+  const bar = width(start, start + count),
+    button = width(0, start)
+  sizeClip(geometry, 2)
+  assert.ok(Math.abs(2 * width(start, start + count) - bar) < 1e-6)
+  assert.equal(width(0, start), button)
+  sizeClip(geometry, 0.5)
+  assert.ok(Math.abs(width(start, start + count) - bar) < 1e-6, 'a small button has a small clip')
 })
 
 test('the seat follows the head rigidly and is measured again only for new hair or a new fit', () => {
