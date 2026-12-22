@@ -878,6 +878,7 @@ export async function startHeadlessPage(): Promise<void> {
             ...headlessMod.modules,
             engineFor: loadEngine,
             installedGrooms: () => managed.runPromise(groom.installed),
+            readProject: storageMod.readProject,
           },
           idle,
           settled: async timeout => {
