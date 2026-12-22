@@ -21,7 +21,7 @@ beforeEach(async () => {
   home = await mkdtemp(join(tmpdir(), 'exh-runner-'))
   vi.stubEnv('EXH_HOME', home)
   beforeCommand = () => Effect.void
-  daemon = await startServices(StandIn.layer({beforeCommand: command => beforeCommand(command)}))
+  daemon = await startServices(StandIn.layer({beforeCommand: (command, options) => beforeCommand(command, options)}))
   await run({command: 'session.open', input: {name: 'hero'}})
 })
 afterEach(async () => {
@@ -40,6 +40,15 @@ it('journals an edit and says what changed', async () => {
   expect(await run({...set(0.4), client: 'cli'})).toMatchObject({value: 0.4, changed: ['look.exposure'], revision: 1})
   expect(await run({command: 'undo'})).toMatchObject({undone: [{revision: 1, command: 'state.set'}]})
   expect(await exposure()).toMatchObject({value: 0})
+})
+
+it('tells the page which edits are steps of a drag, but not the steps of a batch', async () => {
+  const live: Array<boolean> = []
+  beforeCommand = (_command, options) => Effect.sync(() => void live.push(options.live ?? false))
+  await run(set(0.1))
+  await run({...set(0.2), coalesce: 'drag-1'})
+  await run({command: 'run', input: {commands: [set(0.3)]}, coalesce: 'drag-1'})
+  expect(live).toEqual([false, true, false])
 })
 
 it('says which step of a batch failed, and rolls all of it back', async () => {

@@ -56,13 +56,14 @@ export class Sessions extends Context.Service<
      * One preview frame, or null when a newer request with the same `viewer` replaced it in the queue.
      * `request` is read when the frame's turn comes, so a viewer that moves its camera while an edit
      * runs gets the camera it wants by then. With `reopen: false` a session that is not open gives
-     * null too: a viewport that watches a session must never be the reason it opens.
+     * null too: a viewport that watches a session must never be the reason it opens. `live` frames do
+     * not wait for the clothes and hair of a drag to be fitted; they answer `settling` instead.
      */
     readonly frame: (
       name: string,
       viewer: string,
       request: () => FrameRequest,
-      options?: {readonly reopen?: boolean},
+      options?: {readonly reopen?: boolean; readonly live?: () => boolean},
     ) => Effect.Effect<DrawnFrame | null, SessionError>
   }
 >()('exh/Sessions') {}
@@ -244,13 +245,13 @@ const make = Effect.gen(function* () {
     name: string,
     viewer: string,
     request: () => FrameRequest,
-    {reopen = true}: {readonly reopen?: boolean} = {},
+    {reopen = true, live = () => false}: {readonly reopen?: boolean; readonly live?: () => boolean} = {},
   ) {
     activity.touch()
     const session = reopen ? yield* get(name) : sessions.get(name)
     if (session === undefined || (!reopen && session.status() !== 'ready')) return null
     const t0 = Date.now()
-    const draw = Effect.suspend(() => renderFrame(session, request())).pipe(
+    const draw = Effect.suspend(() => renderFrame(session, request(), live())).pipe(
       Effect.map((image): DrawnFrame => ({...image, revision: session.journal.revision, ms: Date.now() - t0})),
     )
     // Not cut short when the viewer leaves: the page would be left in the middle of a frame.

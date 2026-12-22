@@ -16,14 +16,14 @@ import type {
 let input: StrandPreviewInput,
   poses: Float32Array[] | undefined,
   view: PortraitView | null | undefined,
-  orbitWeights: Float32Array | undefined
+  orbitWeights: Float32Array | undefined,
+  grid: StrandPreviewSource['grid']
 
 function orbit(scale: number, budget = spanBudget(scale, true)): SpanPlan | null {
   // Keep one weight per sample. The other seven channels can be recovered
   // from the guide textures when a zoom actually crosses the tolerance.
   const samples = projectStrands(input, viewAxes([0, 0, 1]))
-  orbitWeights ??= angularVisibility(samples, input.grid!, input.skin)
-  input.grid = null
+  orbitWeights ??= angularVisibility(samples, grid!, input.skin)
   return reduceStrands(samples, orbitWeights, budget, {spatial: true, threshold: 0.06, bias: 0.8})
 }
 
@@ -31,6 +31,10 @@ function orbit(scale: number, budget = spanBudget(scale, true)): SpanPlan | null
 // using the rest fit, never the current playhead's head or garment motion.
 function prepare(source: StrandPreviewSource, scale: number): SpanPlan | null {
   input = source
+  grid = source.grid
+  input.grid = null
+  input.rest = {}
+  poses = view = orbitWeights = undefined
   const {positions: p, inverse: e} = input.body
   for (let i = 0; i < p.length; i += 3) {
     const x = p[i],
@@ -59,15 +63,30 @@ function swing(): Float32Array[] {
   return list
 }
 
+let generation: number | undefined
 function send(kind: StrandPreviewKind, plan: SpanPlan | null | undefined, scale?: number): void {
-  self.postMessage({kind, plan, scale}, plan ? [plan.words.buffer, plan.centers.buffer, plan.ranges.buffer] : [])
+  self.postMessage(
+    {kind, plan, scale, generation},
+    plan ? [plan.words.buffer, plan.centers.buffer, plan.ranges.buffer] : [],
+  )
 }
 
 // Yield to the owner between visibility passes. A newer camera can replace
 // the pending job without queuing a full bake for every pointer event.
 self.onmessage = ({data}: MessageEvent<StrandPreviewMessage>) => {
-  if (data.source) {
-    send('orbit', prepare(data.source, data.scale!), data.scale)
+  generation = data.generation
+  if (data.source || data.update) {
+    // An update keeps the groom's own tables from the fit before it.
+    const kept = input && {
+      path: input.path,
+      info: input.info,
+      shape: input.shape,
+      choices: input.choices,
+      spans: input.spans,
+      grid,
+    }
+    const next = data.source ?? ({...kept, ...data.update} as StrandPreviewSource)
+    send('orbit', prepare(next, data.scale!), data.scale)
     return
   }
   if (data.turnBudget) {

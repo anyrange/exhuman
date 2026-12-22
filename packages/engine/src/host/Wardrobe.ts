@@ -154,7 +154,8 @@ export interface GarmentLayerInstance extends ContactLayer {
   stopInteraction?: () => void
   pinIndices?: () => ArrayLike<number>
   bakeInput?: () => BakeSnapshot & {input: unknown; base?: unknown}
-  previewSurface?: (surface: LiftSurface) => void
+  /** Null forgets the preview, so that the next update fits exactly. */
+  previewSurface?: (surface: LiftSurface | null) => void
   useTest?: (test: unknown) => void
   contactCurrent?: (item: GarmentItem) => boolean
   diagnostics?: () => Record<string, unknown>
@@ -415,6 +416,10 @@ export class Wardrobe extends Context.Service<
     readonly contactLayerSync: (id: string) => ContactLayer | undefined
     readonly previewSnapshotSync: (frame?: BodyFrame) => ClothFitSnapshot[]
     readonly previewSurface: (surface: LiftSurface, pose?: BodyFrame) => void
+    /** Whether the clothes can be carried along with the body for now: no test, bake, pin or preview is using them. */
+    readonly canPreviewSync: () => boolean
+    /** Forget the carried surfaces. The next `Stage.present` fits every garment exactly. */
+    readonly endPreviewSync: () => void
     readonly animateGrip: () => void
     readonly committed: <T>(fn: () => T, forceStill?: boolean) => T
     readonly instancesSync: () => WardrobeRecord[]
@@ -1692,6 +1697,23 @@ const make = (providedBackend?: WardrobeBackend) =>
       }
     }
 
+    const canPreviewSync = (): boolean =>
+      !publication &&
+      !activeBake &&
+      !previewGroup &&
+      !damageTests?.hasDraft() &&
+      !sessionHooks?.isDynamicsRecovering?.() &&
+      instancesSync().every(
+        ({item, instance}) =>
+          // A sewn pattern is cut on skin that its last cut pressed in, so its fit follows from every step.
+          // `active` does not matter: some garments stay so after a fit, until playback advances their time.
+          !(item.pattern && item.visible !== false) && !instance.pulling && !instance.pinIndices?.().length,
+      )
+
+    const endPreviewSync = (): void => {
+      for (const {instance} of instancesSync()) instance.previewSurface?.(null)
+    }
+
     const committed = <T>(fn: () => T, forceStill = false): T => {
       if (publication) return fn()
       const testing =
@@ -1845,6 +1867,8 @@ const make = (providedBackend?: WardrobeBackend) =>
       contactLayerSync,
       previewSnapshotSync,
       previewSurface,
+      canPreviewSync,
+      endPreviewSync,
       animateGrip,
       committed,
       instancesSync,

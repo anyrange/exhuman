@@ -350,6 +350,15 @@ export interface StrandPreviewSource extends StrandSubdivisions {
 export interface StrandPreviewInput extends StrandPreviewSource {
   skin?: ScalpField
   surface?: ContactField
+  /** Filled by the first projection at rest; later views only rotate it. */
+  rest?: Partial<StrandRest>
+}
+
+/** `projectStrands`: what no camera changes about the strands at rest. */
+export interface StrandRest extends Pick<ProjectedStrands, 'width' | 'arc' | 'pigment' | 'phase' | 'starts'> {
+  px: Float64Array
+  py: Float64Array
+  pz: Float64Array
 }
 
 /** `portraitSpans`: a still view's samples, visibility and plan. */
@@ -366,6 +375,10 @@ export interface PortraitView {
  */
 export interface StrandPreviewMessage {
   source?: StrandPreviewSource
+  /** A new fit of the same groom: everything of `source` that the fit changes. */
+  update?: Omit<StrandPreviewSource, 'path' | 'info' | 'shape' | 'choices' | 'spans' | 'grid'>
+  /** The fit this message belongs to; the worker repeats it, so late answers can be dropped. */
+  generation?: number
   scale?: number
   turnBudget?: number
   zoom?: boolean

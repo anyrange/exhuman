@@ -162,6 +162,9 @@ Run one command. Body:
   since, and nothing else changed in between) replaces that step's end state
   instead of adding a step. The result then includes `coalesced: true`; a drag
   that ends where it started removes the step. Use a fresh key per gesture.
+  Steps of `body.set` and `body.detail` sent this way leave fitting clothes and hair to the end of the
+  gesture. Every other command, render and export waits for that fit, so only an open viewport shows
+  the steps in between.
 - `session` defaults to `"default"`. `cwd` resolves relative `out`/`path` inputs
   (default: the daemon's working directory); prefer absolute paths from a web client.
 - Response: `{"result": …}` — the command's output. The `X-Exh-Ms` header carries the time spent in the daemon (validation, queue, page work, journal), so clients can tell transport overhead from work. Mutating session commands add

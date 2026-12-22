@@ -7,6 +7,7 @@ import {
   LinearMipmapLinearFilter,
   RepeatWrapping,
   SRGBColorSpace,
+  Texture,
   Vector3,
 } from 'three'
 import type {MeshStandardMaterial} from 'three'
@@ -119,9 +120,14 @@ function tartan(): DataTexture {
   return t
 }
 let plaid: DataTexture | null | undefined,
+  placeholder: Texture | undefined,
   users = 0
-export function finish(material: MeshStandardMaterial): void {
-  material.map = plaid ??= tartan()
+export function finish(
+  material: MeshStandardMaterial,
+  _region: string,
+  {precompile}: {precompile?: boolean} = {},
+): void {
+  material.map = precompile ? (placeholder ??= new Texture()) : (plaid ??= tartan())
   const compile = material.onBeforeCompile as ShaderCompile,
     baseKey = material.customProgramCacheKey()
   material.customProgramCacheKey = () => baseKey + '-bias-twill'
@@ -161,6 +167,7 @@ export function finish(material: MeshStandardMaterial): void {
       `,
       )
   }
+  if (precompile) return
   users++
   function release() {
     material.removeEventListener('dispose', release)

@@ -236,6 +236,7 @@ test('startEngineTransport serves EngineRpcs over binary WebSocket frames with e
       },
     },
     idle: async () => {},
+    finishLive: async () => {},
     snapshot: () => currentState,
     restore: async next => {
       if (next.broken === true) throw new Error('Unknown pose "broken"')
@@ -394,4 +395,36 @@ test('startEngineTransport rejects cleanly when handshake fails', async () => {
       }),
     /handshake failed|closed before opening/i,
   )
+})
+
+test('only drag steps, their frames and reads leave the clothes of a drag unfitted', async () => {
+  const calls = []
+  const api = {
+    idle: async () => calls.push('idle'),
+    finishLive: async () => calls.push('finishLive'),
+    snapshot: () => ({}),
+    edit: async (_write, options) => calls.push(['edit', options]),
+    exportFile: async () => (calls.push('export'), {name: 'a.glb', bytes: new Uint8Array(1), notices: []}),
+    saveProject: async () => (calls.push('save'), {name: 'a', bytes: new Uint8Array(1)}),
+    restore: async () => calls.push('restore'),
+    ctx: {s: {}},
+  }
+  const backend = createBackend(api, async (h, command) => {
+    if (command.endsWith('.set')) await h.edit(() => {}, {measure: true})
+  })
+  const after = async effect => {
+    calls.length = 0
+    await Effect.runPromise(effect)
+    return structuredClone(calls)
+  }
+  assert.deepEqual(await after(backend.runCommand('body.set', {}, true)), [['edit', {measure: true, live: true}]])
+  assert.deepEqual(await after(backend.runCommand('body.params', {})), [])
+  assert.deepEqual(await after(backend.getDocument()), ['idle'])
+  // The same command outside a drag, and a drag of anything but the body, find a finished scene.
+  assert.deepEqual(await after(backend.runCommand('body.set', {})), ['finishLive', ['edit', {measure: true}]])
+  assert.deepEqual(await after(backend.runCommand('look.set', {}, true)), ['finishLive', ['edit', {measure: true}]])
+  assert.deepEqual(await after(backend.exportFile('glb')), ['finishLive', 'export'])
+  assert.deepEqual(await after(backend.saveProject()), ['finishLive', 'save'])
+  assert.deepEqual(await after(backend.restoreDocument({})), ['finishLive', 'restore'])
+  assert.deepEqual(await after(backend.idle()), ['finishLive', 'idle'])
 })

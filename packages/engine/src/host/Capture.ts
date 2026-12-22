@@ -12,6 +12,9 @@ import * as Motion from './Motion.ts'
 import * as Stage from './Stage.ts'
 import * as Wardrobe from './Wardrobe.ts'
 
+/** The longest edge of a drag step. The GPU takes most of its time, and the frame after the drag is full size. */
+const LIVE_EDGE = 800
+
 export type CaptureFormat = 'png' | 'jpeg' | 'webp'
 
 export type CaptureErrorReason =
@@ -70,6 +73,8 @@ export interface StillOptions {
   readonly format?: CaptureFormat | undefined
   readonly quality?: number | undefined
   readonly settle?: boolean | undefined
+  /** Draw what live edits left (see `EngineSession.finishLive`) instead of fitting it first. */
+  readonly live?: boolean | undefined
 }
 
 export interface CapturedStill {
@@ -252,6 +257,8 @@ const make = (providedBackend?: CaptureBackend) =>
       }
 
       // Explicit readiness via Effect Latches and surface/groom promises (zero sleeps or polling).
+      if (!options.live) yield* session.finishLive
+      const live = session.isLiveSync()
       yield* session.idle
       yield* wardrobe.idle
       yield* motion.idle
@@ -283,12 +290,12 @@ const make = (providedBackend?: CaptureBackend) =>
       }
 
       // Let the camera / viewport resize settle for one EngineClock animation frame.
-      yield* stage.waitForFrame
+      if (!live) yield* stage.waitForFrame
 
       const floors = stage.floorsSync()
       const shown = floors.map(floor => floor.visible)
       const clear = transparent || Boolean(background)
-      const res = Math.max(width, height)
+      const res = live ? Math.min(LIVE_EDGE, Math.max(width, height)) : Math.max(width, height)
 
       const capturedCanvas = yield* motion.holdEyesStill(
         Effect.try({
@@ -336,7 +343,8 @@ const make = (providedBackend?: CaptureBackend) =>
               floors.forEach((floor, index) => {
                 floor.visible = shown[index] ?? true
               })
-              rawStage.render()
+              // Only a drag step skips this: another frame follows it.
+              if (!live) rawStage.render()
             }
           },
           catch: cause => (cause instanceof CaptureError ? cause : new CaptureError({reason: 'renderFailed', cause})),
@@ -367,7 +375,7 @@ const make = (providedBackend?: CaptureBackend) =>
         crop,
         side: stage.sideSync(),
       }
-      const stillSettling = groom.isSettlingSync()
+      const stillSettling = live || groom.isSettlingSync()
 
       const bytes = yield* Effect.tryPromise({
         try: () => resolved.encode(finalCanvas, mimeForFormat(format), quality),

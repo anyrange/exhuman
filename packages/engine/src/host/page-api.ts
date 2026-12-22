@@ -172,6 +172,8 @@ export interface EngineApi {
   /** Resolves when the next edit may run. */
   idle(timeout?: number): Promise<void>
   /** Resolves when the picture is final. */
+  /** Fit the clothes and hair that live edits (`EditOptions.live`) left out. */
+  finishLive(): Promise<void>
   settled(timeout?: number): Promise<void>
   /** Runs one operation and fails with the first error the engine reports. */
   guard<T>(fn: () => T | Promise<T>): Promise<T>

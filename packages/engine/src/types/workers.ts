@@ -127,6 +127,7 @@ export interface StrandPreviewResponse {
   kind: 'orbit' | 'turn' | 'zoom' | 'portrait' | 'moving' | 'continue'
   plan: StrandPreviewPlan | null
   scale: number | undefined
+  generation: number | undefined
 }
 
 // --- hair-studio/locks/worker.ts  ←→  hair-studio/locks/prepare.ts ---------------------------

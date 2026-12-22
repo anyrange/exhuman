@@ -53,17 +53,35 @@ export function stateHash(state: unknown): string {
   return createHash('sha256').update(canonical(state)).digest('hex').slice(0, 16)
 }
 
-export function sameState(a: unknown, b: unknown): boolean {
-  return canonical(a) === canonical(b)
-}
-
 function isObject(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v)
 }
 
+const written = (value: unknown) => value !== undefined && typeof value !== 'function' && typeof value !== 'symbol'
+
+/**
+ * Whether two states have the same canonical JSON, without writing it. Every edit compares the whole
+ * character several times, and a drag makes many edits a second.
+ */
+export function sameState(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return false
+    for (let i = 0; i < a.length; i++) {
+      if (!sameState(written(a[i]) ? a[i] : null, written(b[i]) ? b[i] : null)) return false
+    }
+    return true
+  }
+  if (!isObject(a) || !isObject(b)) return JSON.stringify(a) === JSON.stringify(b)
+  if (typeof a.toJSON === 'function' || typeof b.toJSON === 'function') return canonical(a) === canonical(b)
+  for (const key in a) if (written(a[key]) !== written(b[key]) || !sameState(a[key], b[key])) return false
+  for (const key in b) if (written(b[key]) && !written(a[key])) return false
+  return true
+}
+
 /** Paths that differ between two states, reported down to `depth` levels. */
 export function diffPaths(a: unknown, b: unknown, depth = 3, prefix = ''): string[] {
-  if (canonical(a) === canonical(b)) return []
+  if (sameState(a, b)) return []
   if (depth <= 0 || !isObject(a) || !isObject(b)) return [prefix || '$']
   const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()
   const out: string[] = []
@@ -94,7 +112,7 @@ export function diffValues(
       : `<${Array.isArray(v) ? 'array' : typeof v} ${text.length} chars>`
   }
   const walk = (x: unknown, y: unknown, d: number, path: string) => {
-    if (out.length >= limit || canonical(x) === canonical(y)) return
+    if (out.length >= limit || sameState(x, y)) return
     if (d <= 0 || !isObject(x) || !isObject(y)) {
       out.push({path: path || '$', from: small(x) ?? null, to: small(y) ?? null})
       return

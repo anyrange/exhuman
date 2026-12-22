@@ -26,6 +26,7 @@ interface Encoding {
   readonly format?: ImageFormat
   readonly quality?: number
   readonly settle?: boolean
+  readonly live?: boolean
 }
 
 const renderOne = Effect.fnUntraced(function* (
@@ -56,10 +57,11 @@ const renderOne = Effect.fnUntraced(function* (
 
 /**
  * A preview frame: a render without a file. Frames are not journaled, written to disk or announced,
- * and do not wait for the hair to come to rest.
+ * and do not wait for the hair to come to rest. A `live` one shows a drag as it stands, with the clothes
+ * and hair that its edits left unfitted.
  */
-export const renderFrame = (session: LiveSession, {format, quality, ...input}: FrameRequest) =>
-  renderOne(session, {...input, transparent: false}, {format, quality, settle: false})
+export const renderFrame = (session: LiveSession, {format, quality, ...input}: FrameRequest, live = false) =>
+  renderOne(session, {...input, transparent: false}, {format, quality, settle: false, live})
 
 const GAME_OPTIONS = ['bones', 'twistBones', 'lod', 'expressions'] as const
 

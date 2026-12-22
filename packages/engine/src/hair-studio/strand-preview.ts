@@ -84,6 +84,8 @@ export function strandPreview(
     views: PreviewJob[] = [],
     latest = [0, 0, 1]
   let worker: Worker | null | undefined,
+    thread: Worker | null | undefined,
+    generation = 0,
     orbit = initialSpans(fibers),
     job: PreviewJob | null | undefined,
     busy = false,
@@ -115,17 +117,22 @@ export function strandPreview(
   function stop() {
     clearTimeout(timer)
     clearTimeout(refresh)
-    if (worker) {
-      worker.onmessage = worker.onerror = worker.onmessageerror = null
-      worker.terminate()
-    }
+    generation++
     quick = null
     requested = false
     worker = job = null
     busy = false
   }
-  function fail(e: {preventDefault?(): void; message?: string}): void {
+  function release(): void {
     stop()
+    if (thread) {
+      thread.onmessage = thread.onerror = thread.onmessageerror = null
+      thread.terminate()
+    }
+    thread = null
+  }
+  function fail(e: {preventDefault?(): void; message?: string}): void {
+    release()
     e.preventDefault?.()
     failed = true
     console.warn('Using full hair detail.', e.message)
@@ -134,7 +141,7 @@ export function strandPreview(
   function post(data: StrandPreviewMessage): void {
     busy = true
     try {
-      worker!.postMessage(data)
+      worker!.postMessage({...data, generation})
     } catch (e) {
       fail(e as Error)
     }
@@ -143,11 +150,27 @@ export function strandPreview(
     try {
       // Structured clone only. Neither the live guide solver nor any
       // texture currently bound for drawing may lose ownership of a buffer.
-      worker = new Worker(new URL('./strand-preview-worker.ts', import.meta.url), {
+      const input = source(u, subdivisions, styled, scalp, contact, viewport.body(), settings!)
+      if (thread) {
+        worker = thread
+        const {
+          path: _path,
+          info: _info,
+          shape: _shape,
+          choices: _choices,
+          spans: _spans,
+          grid: _grid,
+          ...update
+        } = input
+        post({scale, update})
+        return
+      }
+      worker = thread = new Worker(new URL('./strand-preview-worker.ts', import.meta.url), {
         type: 'module',
         name: 'Strand preview',
       })
       worker.onmessage = ({data}: MessageEvent<StrandPreviewResponse>) => {
+        if (data.generation !== generation || !worker) return
         busy = false
         const {kind, plan} = data
         if (kind === 'turn') {
@@ -172,7 +195,7 @@ export function strandPreview(
         schedule()
       }
       worker.onerror = worker.onmessageerror = fail
-      post({scale, source: source(u, subdivisions, styled, scalp, contact, viewport.body(), settings!)})
+      post({scale, source: input})
     } catch (e) {
       fail(e as Error)
     }
@@ -294,7 +317,7 @@ export function strandPreview(
       return failed
     },
     dispose() {
-      stop()
+      release()
       if (frame) cancelAnimationFrame(frame)
       order.dispose()
     },

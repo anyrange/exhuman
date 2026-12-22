@@ -35,8 +35,8 @@ import {createGarmentMaterial, updateGarmentMaterial} from './shader.ts'
 // object or position-array identity is not a reliable signal for BVH refits.
 // Share one snapshot and collider across all garments on the same body.
 const poses = new WeakMap<LooseBody, CollisionPose>()
-function collisionPose(body: LooseBody, frame: LooseFrame) {
-  if (body.dynamicPreview) return {colliders: [], version: 0}
+function collisionPose(body: LooseBody, frame: LooseFrame): Pick<CollisionPose, 'version'> & Partial<CollisionPose> {
+  if (body.dynamicPreview) return {version: 0}
   const {positions, triangles = body.triangles} = (frame.refinement ?? frame) as {
     positions: Float32Array
     triangles?: ArrayLike<number>
@@ -52,7 +52,6 @@ function collisionPose(body: LooseBody, frame: LooseFrame) {
     pose.positions.set(positions)
     pose.version++
   }
-  pose.colliders = bodyColliders(body, {refinement: pose})
   return pose
 }
 
@@ -328,7 +327,7 @@ export function createLoose(
         // attachments. Subdivide and shade once, after the NeDO bake.
         draw.mesh.geometry.attributes.position.array.set(cloth.positions)
       } else {
-        const tree = pose.colliders![0]?.tree
+        const tree = bodyColliders(body, {refinement: pose} as Parameters<typeof bodyColliders>[1])[0]?.tree
         if (pattern.lap && tree) clearLap(cloth.positions, tree as Parameters<typeof clearLap>[1], cloth.pinned)
         measurePattern(cloth, pattern.lap?.neutral ?? pattern.positions, tree)
         draw.sync(tree, layers)

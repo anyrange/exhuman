@@ -1,6 +1,6 @@
 // One continuous piece of embroidered tulle. Draw the ground and then work
 // up from the open connecting bars to the much heavier clusters of buds.
-import {CanvasTexture, RepeatWrapping} from 'three'
+import {CanvasTexture, RepeatWrapping, Texture} from 'three'
 import type {MeshStandardMaterial} from 'three'
 import type {DefinedMaterial} from '../../types/studio.ts'
 import type {CanvasDocumentLike} from '../../types/night-tops.ts'
@@ -9,6 +9,7 @@ declare const document: CanvasDocumentLike | undefined
 
 const repeat = 7
 let rose: CanvasTexture<unknown> | null | undefined,
+  placeholder: Texture | undefined,
   users = 0
 function floralNet(): CanvasTexture<unknown> {
   const canvas = document!.createElement('canvas')
@@ -205,21 +206,28 @@ const embroidery = /* glsl */ `
   }
 `
 
-export function finish(material: MeshStandardMaterial & DefinedMaterial, region: string): void {
+export function finish(
+  material: MeshStandardMaterial & DefinedMaterial,
+  region: string,
+  {precompile}: {precompile?: boolean} = {},
+): void {
   if (!['sleeves', 'cuffs', 'panels'].includes(region) || typeof document === 'undefined') return
-  rose ??= floralNet()
-  users++
-  material.map = rose
+  if (precompile) material.map = placeholder ??= new Texture()
+  else {
+    rose ??= floralNet()
+    users++
+    material.map = rose
+    material.addEventListener('dispose', () => {
+      if (!--users) {
+        rose!.dispose()
+        rose = null
+      }
+    })
+  }
   if (region === 'panels') material.defines.LACE_BODICE = 1
   if (region === 'cuffs') material.defines.LACE_CUFF = 1
   if (region === 'sleeves') material.defines.LACE_ARM = 1
   material.alphaTest = 0.44
-  material.addEventListener('dispose', () => {
-    if (!--users) {
-      rose!.dispose()
-      rose = null
-    }
-  })
   // Shadow passes see the cutouts via map alpha. The textile pass samples
   // with continuous coverage, retaining grain, repeat and density controls.
   const base = material.onBeforeCompile,

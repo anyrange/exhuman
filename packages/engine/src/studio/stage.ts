@@ -388,7 +388,13 @@ export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDra
     wire.update(appearance!.shade === 'wire')
     render()
   }
-  function update(m: BodyFrame, look: PresentedLook = studioLook as PresentedLook, fit = false, contactOnly = false) {
+  function update(
+    m: BodyFrame,
+    look: PresentedLook = studioLook as PresentedLook,
+    fit = false,
+    contactOnly = false,
+    draw = true,
+  ) {
     // Update wearable geometry in the same frame as body edits and motion playback.
     for (const updateLayer of onUpdate) look = updateLayer(m, look) ?? look
     state = m
@@ -436,7 +442,7 @@ export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDra
     renderer.shadowMap.needsUpdate = true
     ready = true
     if (fit) frame()
-    else render()
+    else if (draw) render()
   }
   if (figure.studio)
     figure.studio.render = (shadows = true) => {

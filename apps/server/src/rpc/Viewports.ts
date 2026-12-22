@@ -43,9 +43,13 @@ interface Viewer {
   request: FrameRequest
   /** Set when the picture changed in a way that neither the request nor the revision shows. */
   stale: boolean
+  /** Counts the edits seen, so a wait can tell whether more came. */
+  edits: number
+  /** Set when the drag has rested: the next frame shows clothes and hair as they fit. */
+  rested: boolean
 }
 
-/** How long to wait before drawing hair again that had not come to rest. */
+/** How long after the last edit to draw again what had not come to rest: hair, or a drag's clothes. */
 const SETTLE_POLL = '500 millis'
 
 // Not decodeWire: its JSON step would turn the bytes into an object.
@@ -64,9 +68,13 @@ const make = Effect.gen(function* () {
     session: SessionName,
     ticket: string,
     request: () => FrameRequest,
-    {unsettled = Effect.void, reopen = true}: {unsettled?: Effect.Effect<void>; reopen?: boolean} = {},
+    {
+      unsettled = Effect.void,
+      reopen = true,
+      live = () => false,
+    }: {unsettled?: Effect.Effect<void>; reopen?: boolean; live?: () => boolean} = {},
   ) =>
-    sessions.frame(session, ticket, request, {reopen}).pipe(
+    sessions.frame(session, ticket, request, {reopen, live}).pipe(
       Effect.flatMap(drawn =>
         drawn === null
           ? Effect.succeed(null)
@@ -92,7 +100,13 @@ const make = Effect.gen(function* () {
         if (sessions.peek(session) === undefined) yield* answer(sessions.info(session))
         const key = keyOf(session, viewerId)
         // One pending wake-up is enough: whoever takes it renders the newest request.
-        const viewer: Viewer = {wake: yield* Queue.sliding<void, Cause.Done>(1), request: first, stale: true}
+        const viewer: Viewer = {
+          wake: yield* Queue.sliding<void, Cause.Done>(1),
+          request: first,
+          stale: true,
+          edits: 0,
+          rested: true,
+        }
         let shown: {readonly request: FrameRequest; readonly revision: number} | undefined
         const live = () => sessions.peek(session)
 
@@ -109,6 +123,10 @@ const make = Effect.gen(function* () {
             if (event.readOnly !== false || live()?.journal.revision !== shown?.revision) return
             viewer.stale = true
           } else if (event.type !== 'state.changed') return
+          else {
+            viewer.edits += 1
+            viewer.rested = false
+          }
           Queue.offerUnsafe(viewer.wake, undefined)
         }
         yield* hub.listen(onEvent)
@@ -123,17 +141,31 @@ const make = Effect.gen(function* () {
         )
         yield* Queue.offer(viewer.wake, undefined)
 
-        // Frames do not wait for the hair, so that edits stay fast. Draw it again until it rests.
+        // Frames wait neither for the hair nor for a drag's clothes, so that edits stay fast. Draw again
+        // once no edit came for a while, until everything rests.
         const scope = yield* Effect.scope
         let waiting = false
         const again = Effect.suspend(() => {
           if (waiting) return Effect.void
           waiting = true
-          return Effect.sync(() => {
-            waiting = false
-            viewer.stale = true
-            Queue.offerUnsafe(viewer.wake, undefined)
-          }).pipe(Effect.delay(SETTLE_POLL), Effect.forkIn(scope), Effect.asVoid)
+          const quiet: Effect.Effect<void> = Effect.suspend(() => {
+            const seen = viewer.edits
+            return Effect.sleep(SETTLE_POLL).pipe(
+              Effect.andThen(Effect.suspend(() => (viewer.edits === seen ? Effect.void : quiet))),
+            )
+          })
+          return quiet.pipe(
+            Effect.andThen(
+              Effect.sync(() => {
+                waiting = false
+                viewer.stale = true
+                viewer.rested = true
+                Queue.offerUnsafe(viewer.wake, undefined)
+              }),
+            ),
+            Effect.forkIn(scope),
+            Effect.asVoid,
+          )
         })
 
         // Runs once per frame, so it has no span of its own.
@@ -149,7 +181,11 @@ const make = Effect.gen(function* () {
             used = viewer.request
             return used
           }
-          return render(session, `open ${viewerId}`, take, {unsettled: again, reopen: false}).pipe(
+          return render(session, `open ${viewerId}`, take, {
+            unsettled: again,
+            reopen: false,
+            live: () => !viewer.rested,
+          }).pipe(
             Effect.tap(result =>
               Effect.sync(() => {
                 if (result !== null) shown = {request: used, revision: result.revision}

@@ -155,7 +155,7 @@ export interface Stage {
   frame(): void
   render(options?: RenderOptions): void
   /** Presents a solved frame; `fit` reframes the camera, `contactOnly` keeps pose, camera and styling. */
-  update(frame: BodyFrame, look?: PresentedLook, fit?: boolean, contactOnly?: boolean): void
+  update(frame: BodyFrame, look?: PresentedLook, fit?: boolean, contactOnly?: boolean, draw?: boolean): void
   previewSurface(frame: SurfacePreview): void
   onRender: Set<() => void>
   onUpdate: Set<StageLayer>

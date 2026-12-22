@@ -56,6 +56,7 @@ function equal(a: ArrayLike<unknown> | null | undefined, b: ArrayLike<unknown> |
   return true
 }
 function sameMesh(a: PreviewMeshLayout, b: PreviewMeshLayout): boolean {
+  if (a.renderOrder !== b.renderOrder || a.castShadow !== b.castShadow || !equal(a.dyed, b.dyed)) return false
   if (
     a.id !== b.id ||
     !equal(a.tearIds, b.tearIds) ||
@@ -87,12 +88,13 @@ function sameMesh(a: PreviewMeshLayout, b: PreviewMeshLayout): boolean {
   }
   // A refit can have the same triangle count but bind to different rest
   // points. Neither the seam nor an opening may slide across a section.
+  // UVs and vertex colours belong to the layout, including non-knit meshes.
+  // Strain changes with each sample and must not split an otherwise stable layout.
   return (
     equal(x.ankleRest?.array, y.ankleRest?.array) &&
-    (!a.waleIndices ||
-      (equal(x.uv?.array, y.uv?.array) &&
-        equal(x.tearSupport?.array, y.tearSupport?.array) &&
-        equal(x.damage?.array, y.damage?.array)))
+    equal(x.uv?.array, y.uv?.array) &&
+    equal(x.color?.array, y.color?.array) &&
+    (!a.waleIndices || (equal(x.tearSupport?.array, y.tearSupport?.array) && equal(x.damage?.array, y.damage?.array)))
   )
 }
 export function samePreviewLayout(a: PreviewLayout, b: PreviewLayout): boolean {

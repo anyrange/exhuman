@@ -71,11 +71,14 @@ const sizes = {Hands: ['hands'], Feet: ['length', 'feet', 'instep', 'ankles']}
 // attachments should change when resetting an inspector.
 export function restoreTab(s: EditorState, base: EditorState, tab: string, sub: string | undefined, head: HeadCatalog) {
   if (tab === 'Body') {
+    // An automatic target can have the same numeric value as an artist pin.
+    // Restore its provenance too, including the absence of estimates in older saves.
     restoreKeys(s, base, [
       'preset',
       'scale',
       'detail',
       'targets',
+      'fitTargets',
       'custom',
       'clean',
       'ranges',

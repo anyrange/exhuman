@@ -163,9 +163,15 @@ export function createTailored(
     worker?.terminate()
     worker = null
   }
-  function previewSurface({delta, scale}: PreviewSurfaceInput): void {
+  function previewSurface(surface: PreviewSurfaceInput | null): void {
     if (!contacts) return
     cancelFit()
+    if (!surface) {
+      // The next update refits here and now, instead of handing the last preview to the stretch worker.
+      previewPositions = null
+      return
+    }
+    const {delta, scale} = surface
     const t = body.triangles,
       attr = mesh.geometry.attributes.position
     const out = (previewPositions ??= new Float32Array(positions.length))

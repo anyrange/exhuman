@@ -11,7 +11,7 @@ import * as SubscriptionRef from 'effect/SubscriptionRef'
 import type {DocumentOrigin, EditOptions, EditPhase} from '../types/context.ts'
 import type {EngineKey, EngineRuntime as LoadedRuntime, RangeBounds} from '../types/engine.ts'
 import type {BodyFrame, EpicFrame} from '../types/frame.ts'
-import type {RuntimeBlendPlan, RuntimeFitOptions} from '../types/app.ts'
+import type {LiftSurface, RuntimeBlendPlan, RuntimeFitOptions} from '../types/app.ts'
 import type {EditorState} from '../types/state.ts'
 import * as AssetStore from './AssetStore.ts'
 import * as BodySolver from './BodySolver.ts'
@@ -152,6 +152,10 @@ export class EngineSession extends Context.Service<
     readonly boundsSync: () => RangeBounds[]
     readonly fitIdentitySync: (follow?: boolean, state?: EditorState, options?: RuntimeFitOptions) => BodyFrame
     readonly drawSync: (fit?: boolean, follow?: boolean, ranges?: boolean) => BodyFrame
+    /** Whether the last edits were steps of a drag whose clothes and hair still have to be fitted. */
+    readonly isLiveSync: () => boolean
+    /** Fit what live edits left out. The scene is then the one the same edits make without `live`. */
+    readonly finishLive: Effect.Effect<void>
     readonly snapshotSync: (includeView?: boolean) => EditorState
     readonly presetChoicesSync: () => [key: string, label: string][]
     readonly blendChoicesSync: () => [key: string, label: string][]
@@ -187,6 +191,8 @@ const make = (hostHooks: SessionHostHooks = defaultHostHooks) =>
     let model: BodyFrame | undefined
     let cachedBounds: RangeBounds[] | null = null
     let rebounds = false
+    /** The body the clothes were last fitted to, while live edits only carry them along. */
+    let carried: LiftSurface | null = null
     let readyFlag = false
     let busyDepth = 0
     let externalBusy = false
@@ -260,11 +266,53 @@ const make = (hostHooks: SessionHostHooks = defaultHostHooks) =>
       wardrobe.setModelSync(frame)
       motion.setModelSync(frame)
       if (ranges) cachedBounds = rangeTableSync()
+      presentSync(frame, activeState, fit)
+      return frame
+    }
+
+    const presentSync = (frame: BodyFrame, activeState: EditorState, fit: boolean): void => {
+      if (carried) wardrobe.endPreviewSync()
+      carried = null
       motion.presentSync(frame, activeState, fit, (shown, fitStage) => {
         stage.present(shown, activeState.look, {fit: fitStage})
       })
+    }
+
+    const canDrawLive = (): boolean =>
+      identity?.engine === 'epic' && stage.isMountedSync() && motion.isStillSync() && wardrobe.canPreviewSync()
+
+    /**
+     * Show a step of a drag. The body is solved exactly, since the next step continues from it. Fitting
+     * the clothes and the hair takes several times as long and only shows in the last step, so until
+     * `finishLive` the clothes move with the skin under them and the hair with the head.
+     */
+    const drawLiveSync = (follow: boolean, ranges: boolean): BodyFrame => {
+      const activeState = doc.stateSync()
+      if (!activeState || !model) throw Error('EngineSession has not been initialized.')
+      // The solver writes the next body into the arrays of the last one.
+      const surface = (carried ??= {
+        base: Float32Array.from(model.positions),
+        delta: new Float32Array(model.positions.length),
+        scale: 1,
+      })
+      const frame = fitIdentitySync(follow, activeState, {inspectTeeth: false})
+      model = frame
+      wardrobe.setModelSync(frame)
+      motion.setModelSync(frame)
+      if (ranges) cachedBounds = rangeTableSync()
+      const {base, delta} = surface
+      for (let i = 0; i < base.length; i++) delta[i] = (frame.positions[i] ?? 0) - (base[i] ?? 0)
+      if (activeState.look.clothing !== false) wardrobe.previewSurface(surface, frame)
+      stage.present(frame, {...activeState.look, bodyEditing: true}, {draw: false})
       return frame
     }
+
+    const finishLive = semaphore.withPermit(
+      Effect.sync(() => {
+        const activeState = doc.stateSync()
+        if (carried && activeState && model) presentSync(model, activeState, false)
+      }),
+    )
 
     const openIdentityInternal = Effect.fn('EngineSession.openIdentityInternal')(function* (state: EditorState) {
       const opened = yield* solver.open(state, identity?.blendPlan)
@@ -281,6 +329,7 @@ const make = (hostHooks: SessionHostHooks = defaultHostHooks) =>
       const {state, viewpoint, fit, restore, keep, newProject} = prepared
       const {resumeTime} = motion.beforeSetupSync(prepared)
       wardrobe.clearSync()
+      carried = null
       const changeEngine = !identity || identity.engine !== state.engine || !stage.isMountedSync()
 
       const rigCheck = hostHooks.checkRig ?? defaultCheckRig
@@ -351,10 +400,12 @@ const make = (hostHooks: SessionHostHooks = defaultHostHooks) =>
         phase,
         snapshotSolvedRaw: currentRaw,
         afterWrite: (_state, meta) => {
-          const {measure, resetFit, scene = true, range, fit} = meta.options
+          const {measure, resetFit, scene = true, range, fit, live} = meta.options
           const adjust = meta.end && Boolean(range || measure || rebounds)
           if (scene) {
-            const frame = drawSync(Boolean(fit), Boolean(measure && !resetFit), adjust)
+            const follow = Boolean(measure && !resetFit)
+            const frame =
+              live && !fit && canDrawLive() ? drawLiveSync(follow, adjust) : drawSync(Boolean(fit), follow, adjust)
             if (meta.end) rebounds = false
             return (frame as EpicFrame | undefined)?.raw
           }
@@ -733,6 +784,8 @@ const make = (hostHooks: SessionHostHooks = defaultHostHooks) =>
       boundsSync,
       fitIdentitySync,
       drawSync,
+      isLiveSync: () => carried !== null,
+      finishLive,
       snapshotSync,
       presetChoicesSync,
       blendChoicesSync,
