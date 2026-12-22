@@ -286,6 +286,8 @@ export class Motion extends Context.Service<
     readonly bindSession: (hooks: MotionSessionHooks) => void
     readonly beforeSetupSync: (prepared: Document.PreparedTransition) => {readonly resumeTime: number | null}
     readonly afterSetup: (resumeTime: number | null) => Effect.Effect<void>
+    /** Whether `presentSync` would only show the frame it is given: no clip, foot lift, dynamics or baking. */
+    readonly isStillSync: () => boolean
     readonly presentSync: (
       frame: BodyFrame,
       state: EditorState,
@@ -1708,6 +1710,8 @@ const make = (providedBackend?: MotionBackend) =>
       return {resumeTime}
     }
 
+    const isStillSync = (): boolean => !enabled && !dynamic && !footLiftLeg && !dynamicsActiveSync()
+
     const presentSync = (
       frame: BodyFrame,
       state: EditorState,
@@ -1890,6 +1894,7 @@ const make = (providedBackend?: MotionBackend) =>
       },
       beforeSetupSync,
       afterSetup,
+      isStillSync,
       presentSync,
       startSync,
       pauseSync,

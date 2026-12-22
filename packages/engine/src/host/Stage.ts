@@ -62,6 +62,8 @@ export interface StageMountOptions {
 export interface StagePresentOptions {
   readonly fit?: boolean | undefined
   readonly contactOnly?: boolean | undefined
+  /** `false` updates the scene without drawing it, for a caller that draws it next. */
+  readonly draw?: boolean | undefined
 }
 
 export interface StageFocusOptions {
@@ -348,7 +350,7 @@ const make = (providedBackend?: StageBackend) =>
       const portraitGroup = studio?.root?.visible ? stage.figure.portrait?.group : undefined
       const prevQuat = portraitGroup ? portraitGroup.quaternion.clone() : undefined
       const prevSim = studio?.simulation
-      stage.update(frame, look, Boolean(options?.fit), Boolean(options?.contactOnly))
+      stage.update(frame, look, Boolean(options?.fit), Boolean(options?.contactOnly), options?.draw ?? true)
       if (studio) {
         const nextSim = studio.simulation
         if (!nextSim) {

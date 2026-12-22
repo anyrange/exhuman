@@ -22,7 +22,10 @@ export interface StandIn {
   readonly onContextClosed?: () => void
   readonly onTicketCancelled?: () => void
   /** Runs before each engine command, and may fail it or hold it up. */
-  readonly beforeCommand?: (command: string) => Effect.Effect<void, InvalidInput>
+  readonly beforeCommand?: (
+    command: string,
+    options: {readonly live?: boolean | undefined},
+  ) => Effect.Effect<void, InvalidInput>
 }
 
 export const syntheticDocument = (preset: string): Document => ({
@@ -56,8 +59,8 @@ const clientFor = (
     'Export.Game': exportGame,
     'Project.Save': () => Effect.succeed({name: 'synthetic.exhuman', bytes: Buffer.from('synthetic project')}),
     // state.set is the only engine command these tests call.
-    'Command.Run': ({command, input}: {command: string; input: {path: string; value: unknown}}) =>
-      Effect.map(beforeCommand(command), () => {
+    'Command.Run': ({command, input, live}: {command: string; input: {path: string; value: unknown}; live?: boolean}) =>
+      Effect.map(beforeCommand(command, {live}), () => {
         current = setPath(current, input)
         return {output: {path: input.path, value: input.value}}
       }),

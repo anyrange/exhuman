@@ -46,7 +46,12 @@ export interface EngineRpcBackend {
   readonly getDocument: () => Effect.Effect<{readonly state: EditorState}, EngineError>
   readonly restoreDocument: (state: EditorState) => Effect.Effect<void, EngineError>
   readonly resetDocument: (preset: Preset) => Effect.Effect<void, EngineError>
-  readonly runCommand: (command: string, input: unknown) => Effect.Effect<{readonly output: unknown}, EngineError>
+  /** `live`: a step of a drag, whose clothes and hair may wait for `finishLive`. */
+  readonly runCommand: (
+    command: string,
+    input: unknown,
+    live?: boolean,
+  ) => Effect.Effect<{readonly output: unknown}, EngineError>
   readonly renderStill: (request: RenderRequest) => Effect.Effect<RenderedImage, EngineError>
   readonly renderSheet: (request: SheetRequest) => Effect.Effect<EncodedImage, EngineError>
   readonly exportFile: (
@@ -197,7 +202,7 @@ export const makeHandlersLayer = (backend: EngineRpcBackend) =>
     'Document.Get': () => backend.getDocument(),
     'Document.Restore': ({state}) => backend.restoreDocument(state),
     'Document.Reset': ({preset}) => backend.resetDocument(preset),
-    'Command.Run': ({command, input}) => backend.runCommand(command, input),
+    'Command.Run': ({command, input, live}) => backend.runCommand(command, input, live),
     'Render.Still': request => backend.renderStill(request),
     'Render.Sheet': request => backend.renderSheet(request),
     'Export.File': ({format, resolution}) => backend.exportFile(format, resolution),

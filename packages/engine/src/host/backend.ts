@@ -2,6 +2,7 @@
 import {
   ENGINE_PROTOCOL,
   FeatureUnavailable,
+  findCommand,
   type Crop,
   type EngineFailure,
   type Side,
@@ -73,12 +74,25 @@ function readRenderer(ctx: EngineApi['ctx']): {readonly renderer: string; readon
   }
 }
 
+/** The commands behind the body sliders: a drag of one runs them many times a second. */
+const LIVE_COMMANDS: ReadonlySet<string> = new Set(['body.set', 'body.detail'])
+
 type RunCommand = (api: EngineApi, command: string, input: unknown) => Promise<unknown>
 
 /** The RPC handlers of a page whose engine started. */
 export function createBackend(api: EngineApi, runCommand: RunCommand): EngineRpcBackend {
   const attempt = <A>(stage: EngineFailure['stage'], fn: () => Promise<A>, command?: string) =>
     Effect.tryPromise({try: fn, catch: error => classifyEngineError(error, stage, command)})
+
+  // A step of a drag leaves the clothes and hair to be fitted later. Everything but the next step, a frame
+  // of the drag and reads of the document comes after that fit, so it finds what an ordinary edit leaves.
+  const finished = async <A>(fn: () => Promise<A>): Promise<A> => {
+    await api.finishLive()
+    return fn()
+  }
+  const liveApi: EngineApi = Object.create(api, {
+    edit: {value: ((write, options) => api.edit(write, {...options, live: true})) satisfies EngineApi['edit']},
+  })
 
   return {
     hello: () =>
@@ -87,20 +101,24 @@ export function createBackend(api: EngineApi, runCommand: RunCommand): EngineRpc
         ...readRenderer(api.ctx),
         version: String(api.version),
       })),
-    idle: () => attempt('command', () => api.idle()),
+    idle: () => attempt('command', () => finished(() => api.idle())),
     getDocument: () =>
       attempt('command', async () => {
         await api.idle()
         return {state: jsonSafeState(api.snapshot())}
       }),
     // The daemon only sends back what `getDocument` returned.
-    restoreDocument: state => attempt('restore', () => api.restore(jsonSafeState(state) as unknown as DocumentState)),
-    resetDocument: preset => attempt('command', () => api.reset(preset), 'session.reset'),
-    runCommand: (command, input) =>
+    restoreDocument: state =>
+      attempt('restore', () => finished(() => api.restore(jsonSafeState(state) as unknown as DocumentState))),
+    resetDocument: preset => attempt('command', () => finished(() => api.reset(preset)), 'session.reset'),
+    runCommand: (command, input, live = false) =>
       attempt(
         'command',
         async () => {
-          const output = await runCommand(api, command, input)
+          // Read-only commands answer from the document and the solved body, which are never behind.
+          const step = live && LIVE_COMMANDS.has(command)
+          if (!step && !findCommand(command)?.readOnly) await api.finishLive()
+          const output = await runCommand(step ? liveApi : api, command, input)
           return {output: output === undefined ? null : (JSON.parse(JSON.stringify(output)) as unknown)}
         },
         command,
@@ -117,11 +135,12 @@ export function createBackend(api: EngineApi, runCommand: RunCommand): EngineRpc
     renderSheet: request =>
       attempt(
         'render',
-        async () => {
-          const tiles = request.tiles.map(tile => ({label: tile.label, bytes: tile.image.bytes}))
-          const {format, width, height, bytes} = await api.sheet(tiles, request)
-          return {format, width, height, bytes}
-        },
+        () =>
+          finished(async () => {
+            const tiles = request.tiles.map(tile => ({label: tile.label, bytes: tile.image.bytes}))
+            const {format, width, height, bytes} = await api.sheet(tiles, request)
+            return {format, width, height, bytes}
+          }),
         'render.sheet',
       ),
     exportFile: (format, resolution) =>
@@ -135,10 +154,11 @@ export function createBackend(api: EngineApi, runCommand: RunCommand): EngineRpc
           )
         : attempt(
             'export',
-            async () => {
-              const {name, bytes, notices} = await api.exportFile(format, {resolution})
-              return {name, bytes, notices}
-            },
+            () =>
+              finished(async () => {
+                const {name, bytes, notices} = await api.exportFile(format, {resolution})
+                return {name, bytes, notices}
+              }),
             'export',
           ),
     exportGame: request =>
@@ -151,13 +171,14 @@ export function createBackend(api: EngineApi, runCommand: RunCommand): EngineRpc
     saveProject: () =>
       attempt(
         'project',
-        async () => {
-          const {name, bytes} = await api.saveProject()
-          return {name: projectFileName(name), bytes}
-        },
+        () =>
+          finished(async () => {
+            const {name, bytes} = await api.saveProject()
+            return {name: projectFileName(name), bytes}
+          }),
         'session.save',
       ),
-    openProject: bytes => attempt('project', () => api.openProject(bytes), 'session.open'),
+    openProject: bytes => attempt('project', () => finished(() => api.openProject(bytes)), 'session.open'),
   }
 }
 

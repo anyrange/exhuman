@@ -63,8 +63,11 @@ results live in the state, so `state.set` can still write them.
 - **Cloth does not settle.** Garments follow the body and the pose through their fit values, but
   the cloth simulation that drapes and bakes them is unavailable headlessly. Loose pieces can look
   stiff in strong poses.
-- **Body edits take 0.3–0.4 s.** Each body change re-solves the body against every pinned target,
-  so dragging a body slider in the web UI updates in steps.
+- **Dragging a body slider shows a preview.** Every step solves the body exactly, but the clothes and
+  hair only move along with it, in a smaller picture. Half a second after the last step, or as soon as
+  anything else needs the character, they are fitted exactly. The result is the same as without a drag.
+  Garments sewn from a pattern (the knife-pleated skirt) are fitted at every step, which takes about a
+  second.
 - **One animation clip.** Only Idle (45 s) is installed. Animation export needs a rig built in the
   interactive editor.
 

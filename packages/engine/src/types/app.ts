@@ -263,12 +263,13 @@ export type StudioWithAsset = NonNullable<Stage['figure']['studio']> & {assetId?
 /** The stage with the imported garment files by slot (`ctx.restoreAssets`). */
 export type StageWithImports = Stage & {imports?: Record<string, AttachmentRef | null>}
 
-/** The display-only garment surface of a lifted foot (`app/foot-lift.ts`): rest positions and the lift delta. */
+/** A display-only garment surface: the body the clothes were fitted to, and how far it has moved since. */
 export interface LiftSurface {
   base: Float32Array
   delta: Float32Array
   scale: number
-  pose: Record<string, unknown>
+  /** Set when only a limb moves, as in a foot lift: garments away from it stay as they are. */
+  pose?: Record<string, unknown>
 }
 
 /** The `ctx` stills read (`app/photo.ts`): the stage, the look and the references panel (UI). */

@@ -104,11 +104,12 @@ function makeHarness(hookOverrides = {}, motionOverrides = {}) {
       wardrobe: null,
       animateEyes: () => false,
     },
-    update(frame, look, fit) {
+    update(frame, look, fit, _contactOnly, draw) {
       if (failPresent) {
         failPresent = false
         throw Error('present boom')
       }
+      if (look.bodyEditing) return events.push(['carry', frame.values[0], draw])
       events.push(['present', frame.pose, frame.values[0], fit])
     },
     render() {},
@@ -531,4 +532,49 @@ test('EngineSession.idle resumes only when session, wardrobe and motion are idle
       assert.equal(resumed, true)
     }).pipe(Effect.provide(harness.layer)),
   )
+})
+
+test('live edits solve every step and leave the clothes and hair to finishLive', async () => {
+  const steps = [171, 174, 178]
+  const drag = live => {
+    const harness = makeHarness()
+    return Effect.gen(function* () {
+      const session = yield* EngineSession.EngineSession
+      yield* session.initialize(makeState())
+      harness.events.length = 0
+      for (const height of steps)
+        yield* session.edit(s => void (s.targets[0] = height), {measure: true, ...(live ? {live} : {})})
+      const during = harness.events.filter(e => e[0] === 'present' || e[0] === 'carry')
+      const deferred = session.isLiveSync()
+      const state = yield* session.snapshot()
+      harness.events.length = 0
+      yield* session.finishLive
+      yield* session.finishLive
+      const finish = harness.events.filter(e => e[0] === 'present' || e[0] === 'carry')
+      return {during, deferred, state, finish, after: session.isLiveSync()}
+    }).pipe(Effect.provide(harness.layer), Effect.scoped, Effect.runPromise)
+  }
+  const [live, plain] = await Promise.all([drag(true), drag(false)])
+  assert.deepEqual(live.state, plain.state)
+  assert.deepEqual(
+    live.during,
+    steps.map(height => ['carry', height, false]),
+  )
+  assert.equal(live.deferred, true)
+  assert.deepEqual(live.finish, [plain.during.at(-1)], 'one exact draw, the same as the last one without live')
+  assert.equal(live.after, false)
+  assert.equal(plain.deferred, false)
+  assert.deepEqual(plain.finish, [])
+})
+
+test('an ordinary edit after live ones leaves nothing to finish', async () => {
+  const harness = makeHarness()
+  await Effect.gen(function* () {
+    const session = yield* EngineSession.EngineSession
+    yield* session.initialize(makeState())
+    yield* session.edit(s => void (s.targets[0] = 175), {measure: true, live: true})
+    assert.equal(session.isLiveSync(), true)
+    yield* session.edit(s => void (s.name = 'Test 02'))
+    assert.equal(session.isLiveSync(), false)
+  }).pipe(Effect.provide(harness.layer), Effect.scoped, Effect.runPromise)
 })

@@ -258,8 +258,10 @@ export const make = (
     })
 
   /** Run an engine command (packages/engine/src/commands) in the page, with input its contract decoded. */
-  const runCommand = (command: string, input: unknown) =>
-    call(client => client['Command.Run']({command, input})).pipe(Effect.map(({output}) => output))
+  const runCommand = (command: string, input: unknown, {live = false}: {live?: boolean} = {}) =>
+    call(client => client['Command.Run']({command, input, ...(live ? {live} : {})})).pipe(
+      Effect.map(({output}) => output),
+    )
 
   const readState: Effect.Effect<State, CommandError> = call(client => client['Document.Get']()).pipe(
     Effect.map(document => {

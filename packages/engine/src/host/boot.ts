@@ -675,8 +675,14 @@ export async function startHeadlessPage(): Promise<void> {
           loadEngine,
           installedGrooms: () => managed.runPromise(groom.installed),
           idle,
+          finishLive: async () => {
+            if (!session.isLiveSync()) return
+            await idle()
+            await managed.runPromise(session.finishLive)
+          },
           settled: async timeout => {
             await idle(timeout)
+            await managed.runPromise(session.finishLive)
             await runOrThrow(groom.settle())
           },
           guard: fn => guard.run(fn),

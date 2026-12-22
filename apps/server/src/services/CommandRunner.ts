@@ -74,7 +74,9 @@ const make = Effect.gen(function* () {
     job: Job,
     nested: boolean,
   ): Effect.Effect<unknown, SessionError, Services> => {
-    const engine = (value: unknown) => session.runCommand(command.name, value)
+    // Edits that merge into one undo step are steps of a drag: the page may fit clothes and hair at its end.
+    const live = job.coalesce !== undefined && !nested
+    const engine = (value: unknown) => session.runCommand(command.name, value, {live})
     const call = Effect.fnUntraced(function* (name: string, value: unknown) {
       const step = findCommand(name)
       if (step === undefined) return yield* new UnknownCommand({command: name, kind: 'command'})

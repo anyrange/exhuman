@@ -54,12 +54,15 @@ export const RenderRequest = Schema.Struct({
   format: ImageFormat,
   quality: Schema.optionalKey(Schema.Finite.check(Schema.isBetween({minimum: 0.3, maximum: 1}))),
   settle: Schema.optionalKey(Schema.Boolean),
+  /** Draw a drag as it stands: clothes and hair that live edits left are not fitted first. */
+  live: Schema.optionalKey(Schema.Boolean),
 })
 export type RenderRequest = typeof RenderRequest.Type
 
 export const RenderedImage = Schema.Struct({
   image: EncodedImage,
   camera: Viewpoint,
+  /** The next frame may differ: hair is still moving, or live edits left something to fit. */
   settling: Schema.optionalKey(Schema.Boolean),
 })
 export type RenderedImage = typeof RenderedImage.Type
@@ -140,6 +143,8 @@ export const CommandRunRpc = Rpc.make('Command.Run', {
     input: Schema.Unknown.annotate({
       description: "The command's decoded input, as the daemon validated it",
     }),
+    /** A step of a drag. Its clothes and hair may stay unfitted until anything but a live call follows. */
+    live: Schema.optionalKey(Schema.Boolean),
   },
   success: Schema.Struct({output: Schema.Unknown}),
   error: EngineError,

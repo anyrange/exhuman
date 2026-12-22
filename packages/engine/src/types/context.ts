@@ -34,6 +34,8 @@ export interface EditOptions {
   measure?: boolean
   measurementId?: number
   resetFit?: boolean
+  /** A step of a drag: solve the body exactly, but leave clothes and hair for `EngineSession.finishLive`. */
+  live?: boolean
   /** `false` skips the solve and redraw. */
   scene?: boolean
   range?: boolean
