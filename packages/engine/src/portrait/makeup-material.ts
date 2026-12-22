@@ -64,6 +64,11 @@ function texture(id: string): T.DataTexture {
   t.needsUpdate = true
   return t
 }
+/** Whether the shader needs `PAINT_LEFT_EYE`. Code for a rare look may not change how the common skin compiles. */
+export const paintsLeftEye = (look: MakeupLook): boolean => {
+  const eyes = look.shade === 'studio' ? look.creatorMakeup?.Eyes : undefined
+  return !!eyes && eyes.Type !== 'None' && !!(eyes.LeftPrimaryColor ?? eyes.LeftSecondaryColor)
+}
 export function makeupMaterial(): {
   uniforms: MakeupUniforms
   dispose(): void
@@ -141,7 +146,10 @@ uniform bool makeupOn;
 uniform vec2 paintShape;
 uniform sampler2D paintFoundationMask,paintEyesMask,paintBlushMask,paintLipsMask;
 uniform vec4 paintFlags,paintOpacity,paintFinish;
-uniform vec3 paintExtra,paintBase,paintConceal,paintCheek,paintPrimary,paintSecondary,paintLeftPrimary,paintLeftSecondary,paintLip;
+uniform vec3 paintExtra,paintBase,paintConceal,paintCheek,paintPrimary,paintSecondary,paintLip;
+#ifdef PAINT_LEFT_EYE
+uniform vec3 paintLeftPrimary,paintLeftSecondary;
+#endif
 struct MakeupSample {float metal;float coverage;float specular;float fuzz;};
 MakeupSample applyMakeup(inout vec3 base,inout float rough,float cavity){
   MakeupSample s=MakeupSample(0.,0.,.5,1.);
@@ -159,9 +167,14 @@ MakeupSample applyMakeup(inout vec3 base,inout float rough,float cavity){
   base=mix(base,paintBase,foundation.x);
   base=mix(base,paintConceal,foundation.y);
   base=mix(base,paintCheek,cheek);
+  #ifdef PAINT_LEFT_EYE
   bool leftEye=st.x>.5;
   base=mix(base,leftEye?paintLeftPrimary:paintPrimary,eyes.x);
   base=mix(base,leftEye?paintLeftSecondary:paintSecondary,eyes.y);
+  #else
+  base=mix(base,paintPrimary,eyes.x);
+  base=mix(base,paintSecondary,eyes.y);
+  #endif
   base=mix(base,paintLip,lip);
   float r=mix(rough,paintFinish.x,foundation.x);
   r=mix(r,.6,foundation.y);

@@ -6,7 +6,7 @@ import {ankleGain, updateDorsal} from '../extremities/dorsal-contours.ts'
 import {nailTransmission} from '../extremities/nail-contact.ts'
 import {footSkinGLSL, updateFootFinish} from '../extremities/foot-skin.ts'
 import {handSkinGLSL} from '../extremities/hand-skin.ts'
-import {makeupMaterial, makeupGLSL} from '../portrait/makeup-material.ts'
+import {makeupMaterial, makeupGLSL, paintsLeftEye} from '../portrait/makeup-material.ts'
 import {baseColor, baseLayerGLSL, studioTint} from './base-layer.ts'
 import {slotSurface, slotSurfaceGLSL} from './slot-surface.ts'
 import {keyDiskReceiver} from './key-disk.ts'
@@ -545,6 +545,12 @@ export async function createSurface(body: EngineRoot, {studio = false}: {studio?
     slots.update(look)
     overrides.update(look)
     makeup.update(look)
+    const {defines} = material as T.MeshStandardMaterial & DefinedMaterial
+    if (paintsLeftEye(look) !== !!defines.PAINT_LEFT_EYE) {
+      if (paintsLeftEye(look)) defines.PAINT_LEFT_EYE = 1
+      else delete defines.PAINT_LEFT_EYE
+      material.needsUpdate = true
+    }
     lips.update(look.lipMap)
     complexion.update(look)
     const skinValues = skin.update(look)

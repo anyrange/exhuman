@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {paintsLeftEye} from '../portrait/makeup-material.ts'
 import {fabricGLSL} from './fabric.ts'
 import type {Figure, Stage} from '../types/stage.ts'
 import type {BakedTile} from '../types/studio.ts'
@@ -99,6 +100,7 @@ export function bakeOutfit(
   }
   const mat = new T.ShaderMaterial({
     uniforms,
+    defines: paintsLeftEye(stage.look!) ? {PAINT_LEFT_EYE: 1} : {},
     depthTest: false,
     depthWrite: false,
     side: T.DoubleSide,
