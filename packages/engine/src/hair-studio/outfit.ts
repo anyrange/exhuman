@@ -11,7 +11,7 @@ import type {
   OutfitRecord,
   SavedOutfit,
   SurfaceLayer,
-} from '../types/B14.ts'
+} from '../types/hair.ts'
 
 // Hiding clothing in the viewport does not unequip it. In particular,
 // Dynamic replaces the visible garment groups with an interpolated frame.

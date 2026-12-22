@@ -1,5 +1,5 @@
 import {damageHold, damageRegions} from './definitions.ts'
-import type {DamageBake, DamageBakeInput, DamageMark, DamageMarkInput, WardrobeVersionItem} from '../types/B20.ts'
+import type {DamageBake, DamageBakeInput, DamageMark, DamageMarkInput, WardrobeVersionItem} from '../types/damage.ts'
 
 export const MAX_DAMAGE_MARKS = 128
 

@@ -14,7 +14,7 @@ import type {
   MeasureBody,
   MeasureFrame,
   SweepRange,
-} from '../types/B09.ts'
+} from '../types/hands.ts'
 const point = (p: ArrayLike<number>, i: number) => new Vector3().fromArray(p, 3 * i)
 const definitions = new Map(digitControls.map(c => [c.id, c]))
 const cache = new WeakMap<Float32Array, Record<string, ExtremityPart>>(),

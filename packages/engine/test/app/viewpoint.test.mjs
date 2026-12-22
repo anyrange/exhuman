@@ -1,10 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,Float32BufferAttribute,PerspectiveCamera,Vector3} from 'three'
+import {Box3,PerspectiveCamera,Vector3} from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {cameraTools,readViewpoint} from '../../src/studio/view.ts'
 import {fitGate,patchOptics,readOptics} from '../../src/studio/optics.ts'
-import {inspectCheek} from '../../src/skin/focus.js'
 import {project} from '../../src/app/models.ts'
 import {bundle,readProject} from '../../src/app/storage.ts'
 
@@ -142,17 +141,4 @@ test('refocusing a changed pose finds both new wrists even when editing one side
   const saved=view.save('handPair','right')
   assert.equal(saved.depth,undefined)
   assert.equal(saved.up,undefined)
-})
-
-test('skin macro aims at the cheek without carrying over a rolled depth crop',t=>{
-  const {view,camera,orbit,stage}=setup(t)
-  const point=new Float32BufferAttribute([.03,1.55,.1],3)
-  stage.figure.body.anchor=point.array
-  stage.figure.geometry.attributes={position:point,normal:new Float32BufferAttribute([0,0,1],3)}
-  view.restore(closeup)
-  inspectCheek(stage,view)
-  assert.deepEqual(camera.up.toArray(),[0,1,0])
-  assert.equal(stage.cropDepth,0)
-  assert.ok(orbit.target.distanceTo(new Vector3().fromArray(point.array))<1e-10)
-  assert.ok(Math.abs(orbit.getDistance()-Math.max(.17,.14/camera.aspect))<1e-10)
 })

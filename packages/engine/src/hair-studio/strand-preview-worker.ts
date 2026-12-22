@@ -11,7 +11,7 @@ import type {
   StrandPreviewKind,
   StrandPreviewMessage,
   StrandPreviewSource,
-} from '../types/B13.ts'
+} from '../types/strands.ts'
 
 let input: StrandPreviewInput,
   poses: Float32Array[] | undefined,

@@ -4,7 +4,7 @@ import {Quaternion, Euler} from 'three'
 import {balanceShoulders} from './shoulders.ts'
 import {gunzipSync} from 'fflate'
 import {drivers, twists, count, packed} from './solver-data.ts'
-import type {PosedCorrections, SolverDriver} from '../types/B03.ts'
+import type {PosedCorrections, SolverDriver} from '../types/rig.ts'
 import type {
   ColumnGroups,
   Correctives,
@@ -13,7 +13,7 @@ import type {
   PoseRig,
   RotationColumn,
   TwistRule,
-} from '../types/B04.ts'
+} from '../types/posing.ts'
 
 const blob = gunzipSync(Uint8Array.from(atob(packed), c => c.charCodeAt(0)))
 const rows = new Uint16Array(blob.buffer, blob.byteOffset, count)

@@ -1,4 +1,4 @@
-import type {VoiceItem} from '../types/B12.ts'
+import type {VoiceItem} from '../types/motion.ts'
 // One content-addressed attachment contains the UHV1 solve and the original
 // audio bytes. Channel names keep the clip independent of the current face.
 export const voiceRate = 16000,

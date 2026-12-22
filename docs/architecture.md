@@ -15,7 +15,7 @@ web UI ───── WebSocket /v1/rpc ─────────┘         
 | [`packages/setup`](../packages/setup) | Package catalog, verified downloads and the asset middlewares |
 | [`packages/contracts`](../packages/contracts) | Shared schemas and the `ExhRpcs` contract (Effect) |
 | [`bench`](../bench) | Benchmarks ([results](../bench/RESULTS.md)) |
-| [`scripts`](../scripts) | Golden checks, equivalence checker, licence and asset audits, the built-in lists generator |
+| [`scripts`](../scripts) | Golden checks, source checks, licence and asset audits, the built-in lists generator |
 
 - **One spec per command** ([`apps/server/src/commands/`](../apps/server/src/commands)): a zod
   input and output schema and an implementation. CLI flags and `--help`, `exh describe`, MCP tools
@@ -25,12 +25,12 @@ web UI ───── WebSocket /v1/rpc ─────────┘         
   a session run one at a time. A crashed page reports `page_crashed` and reopens from its journal;
   the daemon stays up. The CLI and MCP talk HTTP with a bearer token. The web UI talks Effect RPC
   over the `/v1/rpc` WebSocket with a cookie.
-- **The engine hook** ([`packages/engine/src/automation/headless.ts`](../packages/engine/src/automation/headless.ts))
-  exposes `window.exhuman`. Commands call the functions the editor's panels call and wait on the
-  editor's own ready signals, never on clicks or sleeps. Under `?qa` it pins the clock and random
-  seeds, so renders repeat exactly.
+- **The engine page** ([`packages/engine/src/host/`](../packages/engine/src/host)) has no user
+  interface. Effect services own the document, the solver, the stage, hair, wardrobe, motion,
+  rendering and exports. Commands call them through `window.exhuman` and wait on their ready
+  signals, never on sleeps. The page pins the clock and random seeds, so renders repeat exactly.
 - **History** keeps each distinct state once per session. Undo, redo and snapshot restore give the
-  full state back to the editor and verify it. Under `$EXH_HOME/sessions/<name>/`, `session.json`
+  full state back to the engine and verify it. Under `$EXH_HOME/sessions/<name>/`, `session.json`
   holds the current state reference, the undo and redo stacks, and named snapshots. Its references
   are SHA-256 filenames in `objects/`, which also holds command details and inputs. Back up the
   whole session directory while the session is parked.

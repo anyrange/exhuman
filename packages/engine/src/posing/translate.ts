@@ -1,6 +1,6 @@
 import {Quaternion, Vector3} from 'three'
 import type {JointTranslations} from '../types/state.ts'
-import type {PoseRig, TranslatablePose} from '../types/B04.ts'
+import type {PoseRig, TranslatablePose} from '../types/posing.ts'
 
 // Hand-placed offsets are metres in the parent's rotating frame. Apply after
 // automatic grounding and foot locks so those solvers can't undo a move.

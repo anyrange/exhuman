@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type {ContactLayout, ContactSource, SplicedAttribute} from '../types/B11.ts'
+import type {ContactLayout, ContactSource, SplicedAttribute} from '../types/studio.ts'
 
 // Grow GPU buffers in blocks. Moving a tool changes the active triangle
 // list, but usually needs no WebGL buffer reallocation.

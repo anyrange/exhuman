@@ -8,7 +8,7 @@ import type {
   CreatorEyeValue,
   EyeSourceFields,
   EyePresetFile,
-} from '../types/B08.ts'
+} from '../types/portrait.ts'
 const data = epicTables['portrait/creator-eye-data.json'] as CreatorEyeData
 import characters from './creator-character-data.json' with {type: 'json'}
 export const eyeGroups = Object.freeze(['Iris', 'Pupil', 'Cornea', 'Sclera'])

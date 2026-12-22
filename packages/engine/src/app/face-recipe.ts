@@ -5,7 +5,7 @@ import {appearanceControls} from '../portrait/complexion.ts'
 import {accents} from '../portrait/accents.ts'
 import {skinControls} from '../skin/parameters.ts'
 import type {EditorState, HeadSettings} from '../types/state.ts'
-import type {FaceCard, FaceRecipe, FaceRow} from '../types/H1.ts'
+import type {FaceCard, FaceRecipe, FaceRow} from '../types/app.ts'
 
 // Explicit ownership prevents a face from changing hair, fabric, a reference
 // camera or a body attachment when another editor feature gains a setting.

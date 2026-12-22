@@ -10,8 +10,6 @@ import {eyeMotion} from '../src/portrait/eye-motion.ts'
 import {normals,expand} from '../src/math/mesh.ts'
 import {irisEditor} from '../src/portrait/iris.ts'
 import {cornea} from '../src/portrait/cornea.ts'
-import {defaults} from '../src/portrait/complexion.ts'
-import {applyFace,faceDocument,parseFace} from '../src/precision/document.js'
 import {readEpic} from '../src/epic/archive.ts'
 import {loadHead} from '../src/head/index.ts'
 
@@ -72,19 +70,6 @@ test('the eyelid samples close on blink and the refracting frame rotates with ga
   }
 })
 
-test('legacy face files retain their iris settings and new controls survive transfer',()=>{
-  const old=faceDocument({preset:'lena'},{eyeColor:'#4d281b',eyeIris:69,eyePupil:24})
-  const edits={eyeVeins:9,eyeVesselReach:32,eyeRing:78,eyeWetness:81,eyeIrisDepth:19}
-  for(const k in edits)delete old.look[k]
-  const legacy=parseFace(old,head)
-  for(const k in edits)assert.equal(legacy.look[k],defaults[k])
-  const doc=faceDocument(legacy.head,{...legacy.look,...edits})
-  const project={look:{hair:'none'}}
-  applyFace(project,parseFace(JSON.parse(JSON.stringify(doc)),head))
-  assert.equal(project.look.hair,'none')
-  for(const [k,v] of Object.entries({...edits,eyeColor:'#4d281b',eyeIris:69,eyePupil:24}))assert.equal(project.look[k],v)
-})
-
 test('globe and gaze pivot translate as a unit on either side',()=>{
   for(const [side,eye,other,sign] of [['left','eyeLeft','eyeRight',1],['right','eyeRight','eyeLeft',-1]]){
     const anatomy={[side]:{globeOut:100,globeUp:100,globeDepth:100}}
@@ -100,17 +85,6 @@ test('globe and gaze pivot translate as a unit on either side',()=>{
     const pivot=3*(sign===1?328:331)
     for(let i=0;i<3;i++)assert.ok(Math.abs((a.joints[pivot+i]-b.joints[pivot+i])-(a[eye][i]-b[eye][i]))<.00003)
   }
-})
-
-test('full blink removes additional aperture including depth without erasing socket shape',()=>{
-  const settings={preset:'lena',anatomy:{left:{globeUp:36,lidFold:50},right:{globeDepth:42}}}
-  const rest={positions:data.anchor}
-  const blink=head.apply(rest,{...settings,expression:{blink:1}}).head.anchor
-  for(const side of ['left','right'])Object.assign(settings.anatomy[side],{lidUpper:100,lidLower:-100})
-  const closed=head.apply(rest,{...settings,expression:{blink:1}}).head.anchor
-  assert.ok(closed.every((v,i)=>Math.abs(v-blink[i])<.000002))
-  const roundTrip=parseFace(JSON.parse(JSON.stringify(faceDocument(settings))),head)
-  assert.deepEqual(roundTrip.head.anatomy,settings.anatomy)
 })
 
 test('raising the fold preserves the upper lash line',()=>{
@@ -248,51 +222,4 @@ test('procedural detail is repeatable, affects the iris only and wraps at a full
     editor.update({eyeSeed:93})
     assert.deepEqual(data,seeded)
   }finally{editor.map.dispose()}
-})
-
-test('painting both sides preserves unrelated differences through eye preset and face transfer',async()=>{
-  const {eyeLook,paintEye,materialPreset,readMaterialPreset,applyMaterialPreset}=await import('../src/portrait/eye-settings.ts')
-  const {defaultEyes,eyePresetFile}=await import('../src/portrait/creator-eyes.ts')
-  const look={eyeColor:'#612913'}
-  paintEye(look,'right','eyeColor','#344559')
-  paintEye(look,'right','eyePupil',80)
-  paintEye(look,'left','eyeSeed',41)
-  paintEye(look,'left','eyeWetness',31)
-  paintEye(look,'both','eyePupil',32)
-  const preset=materialPreset(look,'Mixed')
-  const result={}
-  applyMaterialPreset(result,readMaterialPreset(JSON.stringify(preset)))
-  assert.equal(eyeLook(result,'right').eyeColor,'#344559')
-  assert.equal(eyeLook(result,'left').eyeColor,'#612913')
-  assert.equal(eyeLook(result,'right').eyePupil,32)
-  assert.equal(eyeLook(result,'left').eyeSeed,41)
-  assert.throws(()=>readMaterialPreset({...preset,left:{...preset.left,eyeSeed:-1}}))
-  const state={look:{}}
-  const transfer=()=>applyFace(state,parseFace(JSON.parse(JSON.stringify(faceDocument({preset:'lena'},result))),head))
-  transfer()
-  assert.deepEqual(materialPreset(state.look,'Mixed'),preset)
-  applyMaterialPreset(result,readMaterialPreset(eyePresetFile(defaultEyes,'Legacy')))
-  transfer()
-  assert.deepEqual(state.look.creatorEyes,defaultEyes)
-  assert.equal(eyeLook(state.look,'left').eyeWetness,31)
-})
-
-test('iris height preserves aperture, gaze, opposite eye and the fitted identity on transfer',()=>{
-  for(const [side,eye,other,amount] of [['left','eyeLeft','eyeRight',80],['right','eyeRight','eyeLeft',-80]]){
-    const anatomy={[side]:{irisHeight:amount}}
-    const settings={preset:'lena',anatomy}
-    assert.deepEqual(parseFace(JSON.parse(JSON.stringify(faceDocument(settings))),head).head.anatomy,anatomy)
-    for(const expression of [{},{lookX:.5,lookY:-.4},{blink:1}]){
-      const a=fit(expression)
-      const b=head.apply({positions:data.anchor},{...settings,expression}).head
-      assert.deepEqual(a[other],b[other])
-      assert.ok(b[eye].every((x,i)=>Math.abs(1000*(x-a[eye][i])-(i%3===1?amount*.0125:0))<.002))
-      if(!Object.keys(expression).length){
-        for(const i of [4050,7636,3988,3971]){
-          const id=side==='left'?i:head.mirrorVertex(i)
-          assert(Math.abs(b.anchor[3*id+1]-a.anchor[3*id+1])<.000002)
-        }
-      }
-    }
-  }
 })

@@ -1,5 +1,5 @@
 import type {NumericArray} from '../../types/geometry.ts'
-import type {CorrectionPair, EnergyFunction, EquilibriumResult} from '../../types/B07.ts'
+import type {CorrectionPair, EnergyFunction, EquilibriumResult} from '../../types/skin.ts'
 // All positions in millimetres. Resistance is relative, not calibrated in Pa.
 // Six times the signed volume, with columns b-a, c-a, d-a.
 export function determinant(p: NumericArray, a: number, b: number, c: number, d: number): number {

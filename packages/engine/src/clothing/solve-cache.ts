@@ -1,5 +1,5 @@
 import {garmentKey, garmentURL, pulloverKey} from './cloth-host.ts'
-import type {BakeMessage, SolveIndexRow, SolveRow, SolveStats} from '../types/B24.ts'
+import type {BakeMessage, SolveIndexRow, SolveRow, SolveStats} from '../types/wardrobe.ts'
 
 // Per-origin derived data, independent of the project and the much larger
 // assembled loop. A solver sees only its wire packet, never a project ID,

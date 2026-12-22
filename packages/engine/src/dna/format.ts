@@ -1,4 +1,4 @@
-import type {DNADescriptor, DNADirectory, DNAInput, DNALayer} from '../types/B03.ts'
+import type {DNADescriptor, DNADirectory, DNAInput, DNALayer} from '../types/rig.ts'
 // DNA generation 2, version 5. All lengths, offsets, indices and floats
 // in a DNA file are big endian. Never trust an imported vector's length.
 const encode = new TextEncoder()

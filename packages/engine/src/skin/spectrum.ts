@@ -1,4 +1,4 @@
-import type {RGB, SkinSettings} from '../types/B07.ts'
+import type {RGB, SkinSettings} from '../types/skin.ts'
 // Scott Prahl, OMLC (Gratzer/Kollias). Molar extinction, 400–700 nm by 10 nm.
 // https://omlc.org/spectra/hemoglobin/summary.html
 const oxy = [

@@ -4,7 +4,7 @@ import {deflateSync, inflateSync} from 'fflate'
 import {createPatch, finishPatch} from './refine.ts'
 import {normals} from '../math/mesh.ts'
 import type {EpicFrame, RefinementPatch} from '../types/frame.ts'
-import type {FrameBlock, OpenedBake, PatchBody} from '../types/B04.ts'
+import type {FrameBlock, OpenedBake, PatchBody} from '../types/posing.ts'
 
 const header = 32,
   magic = 0x31444855,

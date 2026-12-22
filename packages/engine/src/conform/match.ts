@@ -2,7 +2,7 @@
 // Accept either diagonal and either winding of every quad. Require exactly
 // one copy of each polygon. This rejects a wrong order and new hole fills
 // even when the artist's DCC preserved the total vertex and triangle counts.
-import type {ConformMesh, MatchOptions, TemplateIndex, TemplateLayout, TemplateMatch} from '../types/B05.ts'
+import type {ConformMesh, MatchOptions, TemplateIndex, TemplateLayout, TemplateMatch} from '../types/conform.ts'
 
 const checked = new WeakMap<TemplateLayout, TemplateIndex>(),
   threshold = 1.2e-5,

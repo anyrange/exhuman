@@ -1,5 +1,5 @@
 // Humanoit v1. An aligned, compressed set of typed arrays. See scripts/body/pack.py.
-import type {MomentumArchive, ReadArchiveOptions} from '../types/B02.ts'
+import type {MomentumArchive, ReadArchiveOptions} from '../types/survey.ts'
 const classes = {u8: Uint8Array, i16: Int16Array, u16: Uint16Array, u32: Uint32Array, f32: Float32Array}
 
 function unpack(buffer: ArrayBuffer): MomentumArchive {

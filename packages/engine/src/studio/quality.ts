@@ -7,7 +7,7 @@ import type {
   QualitySection,
   QualitySet,
   QualitySource,
-} from '../types/B11.ts'
+} from '../types/studio.ts'
 const source = epicTables['studio/quality-presets.json'] as QualitySource
 export const profileNames = Object.keys(source.presets)
 export const qualitySource = source

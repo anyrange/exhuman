@@ -18,7 +18,7 @@ import type {
   LoadTools,
   PressurePreview,
   ZoneSoftness,
-} from '../types/B04.ts'
+} from '../types/posing.ts'
 
 // The load is dimensionless. The cap already includes the contact width
 // constraint. Scaling softness therefore cannot exceed the requested travel.

@@ -1,6 +1,6 @@
 import {DataTexture, LinearMipmapLinearFilter, LinearFilter, RepeatWrapping} from 'three'
 import type {IUniform} from 'three'
-import type {GarmentMaterialWithDefines} from '../types/B20.ts'
+import type {GarmentMaterialWithDefines} from '../types/damage.ts'
 
 // One seamless repeat of three knit and three purl columns, eight courses.
 // Rasterize the upper envelope of round strands once. Unlike a screen-space

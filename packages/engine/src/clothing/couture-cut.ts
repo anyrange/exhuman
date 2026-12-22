@@ -15,7 +15,7 @@ import type {
   CoutureRef,
   CoutureSheet,
   ShawlDrape,
-} from '../types/B22.ts'
+} from '../types/patterns.ts'
 
 const {PI, sin, cos, abs, max, min} = Math
 const tau = 2 * PI

@@ -1,6 +1,6 @@
 import {Matrix3, Vector3} from 'three'
 import {HEAD, JOINTS} from './archive.ts'
-import type {AnatomyLayer, AnatomySide, CheekVertex, ControlLabel, HeadArchive} from '../types/B06.ts'
+import type {AnatomyLayer, AnatomySide, CheekVertex, ControlLabel, HeadArchive} from '../types/head.ts'
 
 // Resting midface. Coordinates in mm on the neutral head. u follows the
 // curved cheek from beside the nose to the anterior border of the ear.

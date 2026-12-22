@@ -1,5 +1,5 @@
 import type {NumericArray} from '../types/geometry.ts'
-import type {MomentumArchive} from '../types/B02.ts'
+import type {MomentumArchive} from '../types/survey.ts'
 import {smooth} from './regions.ts'
 
 // The high-resolution MHR scan has compressible creases on its canonical

@@ -4,8 +4,8 @@ import {faceLayout} from '../dna/face.ts'
 import {Reader} from '../dna/format.ts'
 import {zipSync, strToU8} from 'fflate'
 import type {Zippable} from 'fflate'
-import type {FaceLayout, FaceSnapshotField} from '../types/B03.ts'
-import type {ConformSlot, FaceConformSlot, TemplateLayout} from '../types/B05.ts'
+import type {FaceLayout, FaceSnapshotField} from '../types/rig.ts'
+import type {ConformSlot, FaceConformSlot, TemplateLayout} from '../types/conform.ts'
 
 export const slots: Record<ConformSlot, string> = {
   combined: 'Full character',

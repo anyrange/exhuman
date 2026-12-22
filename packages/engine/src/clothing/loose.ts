@@ -8,7 +8,7 @@ import type {
   LooseFrame,
   LooseOptions,
   PatternLayout,
-} from '../types/B23.ts'
+} from '../types/garments.ts'
 import type {GarmentItem} from '../types/state.ts'
 import {clearLap} from './seated-pleats.ts'
 import {restFit} from './rest-fit.ts'

@@ -6,7 +6,7 @@ import {skullAtlas, skullLandmarks as marks} from './atlas/index.ts'
 import {Triangle, Vector3} from 'three'
 import {HEAD, LEFT, RIGHT, LIDS} from '../archive.ts'
 import type {NumericArray} from '../../types/geometry.ts'
-import type {Globe, RegisteredSkull, SkullBones, SkullFit, SurfaceCast} from '../../types/B07.ts'
+import type {Globe, RegisteredSkull, SkullBones, SkullFit, SurfaceCast} from '../../types/skin.ts'
 
 let sourceAtlas: SkullBones | undefined
 const glabella = 5.5,

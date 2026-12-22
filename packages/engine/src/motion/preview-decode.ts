@@ -9,7 +9,7 @@ import {validFan} from './preview-fan.ts'
 import {knitLength, samePreviewLayout} from './preview-layout.ts'
 import type {EpicArchive} from '../types/engine.ts'
 import type {RefinementPatch} from '../types/frame.ts'
-import type {PatchBody} from '../types/B04.ts'
+import type {PatchBody} from '../types/posing.ts'
 import type {
   CapturedTake,
   DecodedFrame,
@@ -20,7 +20,7 @@ import type {
   PreviewLayout,
   PreviewSection,
   PreviewTrack,
-} from '../types/B12.ts'
+} from '../types/motion.ts'
 
 function mix(out: Float32Array, a: Float32Array, b: Float32Array, t: number): void {
   if (!t) {

@@ -1,6 +1,6 @@
 import {MathUtils, Vector3, Vector4} from 'three'
 import type {Material, WebGLProgramParametersWithUniforms} from 'three'
-import type {EnamelProgram, LitPlate, NailLook} from '../types/B09.ts'
+import type {EnamelProgram, LitPlate, NailLook} from '../types/hands.ts'
 import type {Vec3} from '../types/geometry.ts'
 
 // One close strip has parallax. Two curved plates facing the same direction

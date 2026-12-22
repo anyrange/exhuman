@@ -13,7 +13,7 @@ import type {
   SculptedRest,
   SoftBodyMotion,
   TissueNode,
-} from '../types/B01.ts'
+} from '../types/epic.ts'
 
 const vec = (): Vector3 => new Vector3()
 const N = 8,

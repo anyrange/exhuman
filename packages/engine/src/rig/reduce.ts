@@ -1,5 +1,5 @@
 import type {HeadSettings} from '../types/state.ts'
-import type {HeadPart, HeadedEngine, PreviewPose, ReduceOptions, RigAssembly, RigFrame, RigSpace} from '../types/B03.ts'
+import type {HeadPart, HeadedEngine, PreviewPose, ReduceOptions, RigAssembly, RigFrame, RigSpace} from '../types/rig.ts'
 // A portable WebGL skinned mesh has four influences. Fitting on the
 // animated surface keeps a small lip joint if it makes a large difference.
 // The primary DNA files retain the complete original weight tables.

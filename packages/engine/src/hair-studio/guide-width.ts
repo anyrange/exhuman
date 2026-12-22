@@ -1,5 +1,5 @@
 import {guides} from './curves.ts'
-import type {HairGroom} from '../types/B13.ts'
+import type {HairGroom} from '../types/strands.ts'
 
 // Local thickness is a percentage of the material width. Keep the source
 // taper, wisp classification and collision radii independent of this finish.

@@ -2,8 +2,8 @@
 // up from the open connecting bars to the much heavier clusters of buds.
 import {CanvasTexture, RepeatWrapping} from 'three'
 import type {MeshStandardMaterial} from 'three'
-import type {DefinedMaterial} from '../../types/B11.ts'
-import type {CanvasDocumentLike} from '../../types/B18.ts'
+import type {DefinedMaterial} from '../../types/studio.ts'
+import type {CanvasDocumentLike} from '../../types/night-tops.ts'
 
 declare const document: CanvasDocumentLike | undefined
 

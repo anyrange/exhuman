@@ -15,7 +15,7 @@ import type {
   PreviewRow,
   StoredHairKey,
   StoredLockKey,
-} from '../types/B12.ts'
+} from '../types/motion.ts'
 // Derived data only. Keep this database separate from the project library
 // so browser quota errors and cache upgrades cannot damage a saved project.
 const revision = 6 // Per-key knit strain belongs to the dressed body, independent of the hair track.

@@ -1,6 +1,12 @@
 import {Vector3} from 'three'
 import {N, stride} from '../curves.ts'
-import type {BuildFramesInput, BuiltLockFrames, FrameBasis, LockKind, TransportFrameRest} from '../../types/B16.ts'
+import type {
+  BuildFramesInput,
+  BuiltLockFrames,
+  FrameBasis,
+  LockKind,
+  TransportFrameRest,
+} from '../../types/hair-lock-render.ts'
 
 const {min, max, sqrt, sin, cos, atan2, PI} = Math
 const end = N - 1

@@ -1,4 +1,3 @@
-import {loadEpicPresets} from '../../src/presets/epic.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -10,10 +9,7 @@ import {loadDental,dentalChannels} from '../../src/head/dental.ts'
 import {loadEpic} from '../../src/epic/index.ts'
 import {readHead} from '../../src/head/archive.ts'
 import {lashColor} from '../../src/portrait/lash-color.ts'
-import {project} from '../../src/app/models.ts'
-import {normalizeProject} from '../../src/app/storage.ts'
 import {namedFeatures,dentalSettings,lashSettings} from '../../src/portrait/head-properties.ts'
-import {faceDocument,parseFace,applyFace} from '../../src/precision/document.js'
 import features from '../../src/portrait/creator-character-data.json' with {type:'json'}
 import epicTables from '../../src/epic/tables.ts'
 const manifest=epicTables['portrait/head-textures.json']
@@ -83,22 +79,6 @@ test('inspection caches the two fitted poses while jaw motion interpolates every
   assert.throws(()=>channels(inputs.subarray(0,-1),0),/coefficients/)
   inputs.fill(0)
   assert.deepEqual(channels(inputs,0),solve(inputs).slice(0,size))
-})
-test('Explicit dental and lash settings round trip with the face and project',async()=>{
-  const library=await loadEpicPresets(b)
-  const state=project('asian')
-  state.head.teeth={variation:.9,variant:5}
-  state.head.lashes='ShortThin'
-  state.look.creatorDental=dentalSettings({PlaqueAmount:.2})
-  state.look.creatorLashes=lashSettings({Curl:.4})
-  const restored=normalizeProject(JSON.parse(JSON.stringify(state)),library)
-  assert.equal(restored.head.teeth.variant,5)
-  assert.equal(restored.head.lashes,state.head.lashes)
-  const face=parseFace(faceDocument(restored.head,restored.look),h)
-  const other={look:{}}
-  applyFace(other,face)
-  assert.deepEqual(other.look.creatorDental,state.look.creatorDental)
-  assert.deepEqual(other.look.creatorLashes,state.look.creatorLashes)
 })
 test('Texture assets, hair absorption, native UV seams and full precision morphs',async()=>{
   const db=await readHead({bytes:model})

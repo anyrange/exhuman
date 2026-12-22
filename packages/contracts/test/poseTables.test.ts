@@ -59,7 +59,7 @@ describe('digit tables', () => {
 describe('joint table', () => {
   it("names the editor's posable joints", () => {
     const source = readFileSync(modelsFile, 'utf8')
-    // The engine source is formatted (phase 1a of the port): allow any spacing.
+    // The engine source is formatted : allow any spacing.
     const block = source.slice(source.search(/epicPoseControls\s*=\s*\[/), source.indexOf('momentumPose'))
     const pairs = [...block.matchAll(/\['([a-z_0-9]+)',\s*'([A-Z][a-z]+)'\]/g)]
     const expected = pairs.flatMap(([, id = '', label = '']) =>

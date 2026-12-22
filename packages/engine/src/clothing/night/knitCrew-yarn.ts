@@ -1,7 +1,7 @@
 import {DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping} from 'three'
 import type {MeshStandardMaterial} from 'three'
-import type {DefinedMaterial} from '../../types/B11.ts'
-import type {FinishOptions, ShaderCompile} from '../../types/B18.ts'
+import type {DefinedMaterial} from '../../types/studio.ts'
+import type {FinishOptions, ShaderCompile} from '../../types/night-tops.ts'
 
 // A single pronounced knit V between purl channels. Rasterize short round
 // sections of spun yarn into a small, tileable height field. The two legs

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {Surface, PI, TAU, sin, cos, max, abs, pow, smooth, random, lerp, bell} from './surface.ts'
 import {hairline} from './scalp.ts'
-import type {GrowAt, HairChart, ScalpSample} from '../types/B08.ts'
+import type {GrowAt, HairChart, ScalpSample} from '../types/portrait.ts'
 
 function grow(field: HairChart, crop: boolean, a: number): GrowAt {
   const b = hairline(a, crop)

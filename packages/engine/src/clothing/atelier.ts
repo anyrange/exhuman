@@ -5,7 +5,7 @@ import {addGarment, createGarment, createWardrobe, editRegion, moveGarment, setF
 import {applySheerKnit} from './stocking-material.ts'
 import {dyeNightTights} from './night-hosiery.ts'
 import {applyKnifePleats} from './pleated-skirt.ts'
-import type {AccessoryPack, OutfitState} from '../types/B24.ts'
+import type {AccessoryPack, OutfitState} from '../types/wardrobe.ts'
 import type {GarmentItem} from '../types/state.ts'
 
 // Fit each preset to its wearer with fresh garment IDs and drape.

@@ -4,7 +4,7 @@ import {sampleStockingFolds} from './shader-folds.ts'
 import {sampleTear, mergedCut} from './tear-pattern.ts'
 import {knitAtlas, rasterKnit} from './knit-atlas.ts'
 import type {GarmentItem} from '../types/state.ts'
-import type {FoldSlopeOut, GarmentMaterialWithDefines, TearSample} from '../types/B20.ts'
+import type {FoldSlopeOut, GarmentMaterialWithDefines, TearSample} from '../types/damage.ts'
 import type {
   BakeKnitOptions,
   ExportTexture,
@@ -13,7 +13,7 @@ import type {
   KnitAtlasResult,
   KnitExportRegion,
   PatternedDamageRun,
-} from '../types/B21.ts'
+} from '../types/knit.ts'
 
 declare const Image: unknown
 

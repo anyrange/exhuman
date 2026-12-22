@@ -1,4 +1,4 @@
-import type {LockRig} from '../../types/B15.ts'
+import type {LockRig} from '../../types/hair-locks.ts'
 
 // Random-access lock displacements, one independently transferable Int16
 // packet per key. Never quantize simulation state or feed it back to physics.

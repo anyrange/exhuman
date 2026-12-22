@@ -2,10 +2,8 @@
 // values. Checked by `tsc -p packages/engine/tsconfig.json` (`vp run typecheck`), never run: the
 // engine test runner only loads `*.test.mjs`.
 //
-// The sources are still `@ts-nocheck`, so TypeScript infers their exports loosely: untyped
-// parameters are `any`, and a value derived from one is `any` too. A check against `any` proves
-// nothing, so every check below first asserts `NotAny` on the source side. Shapes whose source
-// side is `any` today are not checked here (see src/types/README.md, "Checked by reading").
+// A check against `any` proves nothing, so every check below first asserts `NotAny` on the source
+// side.
 import type * as Mesh from '../../src/math/mesh.ts'
 import type * as Posing from '../../src/posing/index.ts'
 import type * as PoseSkin from '../../src/posing/skin.ts'
@@ -45,7 +43,7 @@ import type {StrandPreviewPlan, StrandPreviewResponse, StretchWorkerResponse} fr
 import type {CameraUserData, ObjectUserData, Uniforms} from '../../src/types/three-ext.ts'
 import type {EditorState} from '../../src/types/state-link.ts'
 import type {PerspectiveCamera, Scene, WebGLRenderer} from 'three'
-import type * as RawPlayer from '../../src/hair-studio/locks/portrait-player.js?raw'
+import type * as RawPlayer from '../../shipped/portrait-player.js?raw'
 import type * as Versions from 'virtual:dynamic-version'
 
 // --- assertion helpers --------------------------------------------------------------------------
@@ -100,7 +98,7 @@ export type FrameChecks = [
   Expect<Extends<EpicFrame, PoseResult>>,
 ]
 
-// --- refinement patch: dynamics/refine.ts createPatch (typed by B04) builds the patch literal
+// --- refinement patch: dynamics/refine.ts createPatch builds the patch literal
 // against RefinementPatch; the patch a solve hands to `finishPatch` is that shape.
 type Patch = ReturnType<ReturnType<typeof Refine.createPatch>>
 export type PatchChecks = [Expect<Fits<Patch, RefinementPatch>>]

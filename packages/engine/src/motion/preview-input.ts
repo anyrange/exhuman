@@ -6,7 +6,7 @@ import type {EpicEngine} from '../types/engine.ts'
 import type {EpicFrame, HeadFrame} from '../types/frame.ts'
 import type {EditorState} from '../types/state.ts'
 import type {EditorContext} from '../types/context.ts'
-import type {BaseDocument, PreviewBodyInput, PreviewFit, PreviewModelInput, PreviewState} from '../types/B12.ts'
+import type {BaseDocument, PreviewBodyInput, PreviewFit, PreviewModelInput, PreviewState} from '../types/motion.ts'
 
 declare const document: BaseDocument
 

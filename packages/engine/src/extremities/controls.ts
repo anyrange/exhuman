@@ -6,7 +6,7 @@ import type {
   DigitControlSpec,
   DigitControlValues,
   DigitValues,
-} from '../types/B09.ts'
+} from '../types/hands.ts'
 import type {DigitSide} from '../types/state.ts'
 // Left and right DNA joints have mirrored local frames. The same signed
 // local rotation therefore creates a visually mirrored gesture.

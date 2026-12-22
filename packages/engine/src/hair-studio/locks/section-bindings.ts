@@ -2,8 +2,8 @@ import {N, stride} from '../curves.ts'
 import {localOffset} from './frames.ts'
 import {sectionRisks} from './contact-bends.ts'
 import {blockSize, blocksPerFiber, fiberSeed} from './view-bins.ts'
-import type {LockBindings, LockRig} from '../../types/B15.ts'
-import type {FrameBasis, LockContactProbe, LockSectionLayout} from '../../types/B16.ts'
+import type {LockBindings, LockRig} from '../../types/hair-locks.ts'
+import type {FrameBasis, LockContactProbe, LockSectionLayout} from '../../types/hair-lock-render.ts'
 
 // Estimate the world-space error of replacing two spans by their chord.
 // Use perpendicular distance since trimming can redistribute knot spacing.

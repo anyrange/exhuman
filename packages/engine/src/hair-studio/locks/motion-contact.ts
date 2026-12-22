@@ -1,5 +1,10 @@
-import type {LockFrames} from '../../types/B15.ts'
-import type {LockContactsHandle, LockContactSurface, LockMotionStats, LockScalpCollider} from '../../types/B16.ts'
+import type {LockFrames} from '../../types/hair-locks.ts'
+import type {
+  LockContactsHandle,
+  LockContactSurface,
+  LockMotionStats,
+  LockScalpCollider,
+} from '../../types/hair-lock-render.ts'
 
 // Work on the moving lock envelope, before individual hairs are expanded.
 // Use center, rail and chord probes in the same skull space as the rest fit.

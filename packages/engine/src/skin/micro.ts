@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type {MicroHandle} from '../types/B07.ts'
+import type {MicroHandle} from '../types/skin.ts'
 
 // Share a single texture between a figure and its comparison. Drop the last
 // GPU handle and backing array when the final material is disposed.

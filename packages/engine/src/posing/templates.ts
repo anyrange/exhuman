@@ -1,6 +1,6 @@
 import reference from './asian.pose.json' with {type: 'json'}
 import kawaii from './kawaii.pose.json' with {type: 'json'}
-import type {PoseTemplate} from '../types/B04.ts'
+import type {PoseTemplate} from '../types/posing.ts'
 
 // All entries use the rig's local XYZ axes in degrees. Mirrored limb
 // frames accept the same local angles on both sides. User offsets are

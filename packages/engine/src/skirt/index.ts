@@ -1,5 +1,5 @@
 import type {EpicArchive} from '../types/engine.ts'
-import type {SkirtFrame, SkirtRow, SkirtStyle} from '../types/B02.ts'
+import type {SkirtFrame, SkirtRow, SkirtStyle} from '../types/survey.ts'
 import * as T from 'three'
 import {normals} from '../math/mesh.ts'
 import {TAU, basis, makeFit, smooth} from './fit.ts'

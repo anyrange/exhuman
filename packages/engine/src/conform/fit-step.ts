@@ -8,7 +8,7 @@ import type {
   FitPoseDerivative,
   FitSkeleton,
   FitStepOptions,
-} from '../types/B05.ts'
+} from '../types/conform.ts'
 
 const N = 581
 

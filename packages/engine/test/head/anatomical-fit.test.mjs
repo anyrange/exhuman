@@ -1,11 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {head as rig,data,rest} from '../support/measure.mjs'
+import {head as rig,rest} from '../support/measure.mjs'
 import {anatomy} from '../../src/head/anatomy.ts'
-import {faceDocument,parseFace} from '../../src/precision/document.js'
-import {fitRF,groups} from '../../src/precision/balance/rf.js'
-import {browStyle,browEnvelope} from '../../src/portrait/brows.ts'
-import {displaced,sliders} from '../../src/precision/solve/parameters.js'
 
 const both=values=>({anatomy:{left:values,right:{...values}}})
 const pose=h=>rig.apply(rest,h).head
@@ -39,45 +35,6 @@ test('soft tissue changes skin without moving teeth, joints or eyeballs',()=>{
     assert.ok(peak(q.head,base.head)>2,id)
     for(const key of ['teeth','joints','eyeLeft','eyeRight'])assert.deepEqual(q[key],base[key])
   }
-})
-test('the same brow band drives grooming and RF with independent sides',()=>{
-  const style=left=>browEnvelope(browStyle({},.2,{left}),[.08,.54,.93])
-  const a=style({}),b=style({hairInnerWidth:80,hairMidWidth:-40,hairOuterWidth:50})
-  assert.deepEqual(a.slice(0,18),b.slice(0,18))
-  const width=(p,i)=>p[i+1]-p[i+4]
-  assert.ok(width(b,18)>width(a,18)&&width(b,24)<width(a,24)&&width(b,30)>width(a,30))
-  const head={preset:'neutral',...both({hairStart:-23,buccalPad:10}),expression:{browOuter:.5}}
-  const result=fitRF({rig,data,head,enabled:new Set(['thickness'])})
-  // Thickness alone has three degrees of freedom per side for seven spans.
-  assert.ok(result.at(100).rms<result.initial&&result.at(100).rms<.75)
-  const thin={...head,...both({hairInnerWidth:-70,hairMidWidth:-70,hairOuterWidth:-70})}
-  const restore=fitRF({rig,data,head:thin,enabled:new Set(['thickness'])})
-  assert.ok(restore.at(100).rms<restore.initial)
-  assert.ok(restore.changes.every(c=>Math.abs(c.delta)<=25))
-  assert.ok(result.changes.every(c=>/^hair.*Width$/.test(c.key)))
-  assert.deepEqual(pose(result.at(100).head).anchor,pose(head).anchor)
-  assert.ok(!sliders(head,true).some(c=>c.key.startsWith('hair')))
-})
-test('RF is a reversible slider-only fit, including visible brow shape',()=>{
-  const head=faceDocument({preset:'neutral',expression:{smile:.3},...both({hairApex:12,openingGlide:40})}).head
-  head.precision.points={3896:[0,0,0,22]}
-  const copy=structuredClone(head)
-  const fit=fitRF({rig,data,head,enabled:new Set(Object.keys(groups))})
-  const a=fit.at(0),b=fit.at(50),c=fit.at(100)
-  assert.deepEqual(head,copy)
-  assert.deepEqual(a.head,head)
-  assert.ok(c.rms<b.rms&&b.rms<a.rms)
-  assert.ok(c.browRms<fit.browInitial)
-  assert.ok(fit.changes.filter(c=>c.key.startsWith('hair')).every(c=>Math.abs(c.delta)<=25))
-  assert.ok(fit.history.slice(1).every((x,i)=>x<fit.history[i]))
-  assert.deepEqual(c.head.precision,head.precision)
-  assert.deepEqual(c.head.expression,head.expression)
-  const neutral=h=>pose({...h,expression:{}})
-  assert.ok(!displaced(neutral(head).anchor,neutral(c.head).anchor,3896))
-  assert.deepEqual(neutral(head).teeth,neutral(c.head).teeth)
-  const saved=parseFace(JSON.parse(JSON.stringify(faceDocument(c.head))),rig)
-  assert.deepEqual(saved.head,c.head)
-  assert.deepEqual(pose(saved.head).anchor,pose(c.head).anchor)
 })
 
 test('brows track native actions at the ridge and preserve eyelid margins',()=>{

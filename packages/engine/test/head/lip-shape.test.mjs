@@ -1,16 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {data,head,rest} from '../support/measure.mjs'
-import {lipProfiles} from '../../src/head/lip-shape.ts'
-import {regionalPresets} from '../../src/precision/region-presets.js'
-import {sliders} from '../../src/precision/solve/parameters.js'
 import {folded} from '../../src/precision/solve/step.ts'
-import {faceDocument,parseFace} from '../../src/precision/document.js'
 
 const both=(left,right={...left})=>({left,right})
 const pose=(anatomy,expression={},preset='neutral')=>head.apply(rest,{anatomy,expression,preset}).head
 const delta=(from,to,id,axis=2)=>1000*(to.anchor[id*3+axis]-from.anchor[id*3+axis])
-const all=v=>Object.fromEntries(lipProfiles.map(([id])=>[id,v]))
 
 test('lip sections project different parts of the surface independently',()=>{
   const base=pose(),field=id=>pose(both({[id]:100}))
@@ -32,32 +27,6 @@ test('lip sections project different parts of the surface independently',()=>{
     const moved=pose({left:{[id]:100}})
     assert.ok(delta(base,moved,vertex)>1,id)
     assert.ok(Math.abs(delta(base,moved,head.mirrorVertex(vertex)))<.05,id)
-  }
-})
-
-test('lip controls survive face documents, leave the zero pose, eyes, teeth and nose alone',()=>{
-  const base=pose()
-  assert.deepEqual(pose(both(all(0))).anchor,base.anchor)
-  const h={preset:'neutral',anatomy:both(all(-100),all(100))}
-  const doc=faceDocument(h),saved=parseFace(JSON.parse(JSON.stringify(doc)),head)
-  assert.deepEqual(saved.head.anatomy,h.anatomy)
-  const keys=sliders({}).filter(c=>c.region==='Lips').map(c=>c.key)
-  for(const [id] of lipProfiles)assert.ok(keys.includes(id))
-  const next=pose(h.anatomy)
-  for(const key of ['eyeLeft','eyeRight','teeth'])assert.deepEqual(next[key],base[key])
-  for(const vertex of [17148,17088,2977,3896])for(const axis of [0,1,2])assert.equal(delta(base,next,vertex,axis),0)
-})
-
-test('lip presets and stacked full travel keep triangle orientation during expression',()=>{
-  const cases=Object.values(regionalPresets.Lips).map(v=>both(v))
-  cases.push(both(all(-100)),both(all(100)),both(all(100),all(-100)))
-  for(const preset of ['neutral','lena','kai'])for(const expression of [{},'smile',{jawOpen:.65},{purse:.7}]){
-    const base=pose(undefined,expression,preset)
-    for(const anatomy of cases){
-      const next=pose(anatomy,expression,preset)
-      assert.equal(folded(data.triangles,base.anchor,next.anchor),false,JSON.stringify({preset,expression,anatomy}))
-      assert.deepEqual(base.teeth,next.teeth)
-    }
   }
 })
 

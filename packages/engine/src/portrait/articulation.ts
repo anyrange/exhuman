@@ -13,7 +13,7 @@ import type {
   LashRef,
   PortraitHead,
   PortraitLayout,
-} from '../types/B08.ts'
+} from '../types/portrait.ts'
 
 function refresh(geo: T.BufferGeometry): void {
   geo.attributes.position.needsUpdate = true

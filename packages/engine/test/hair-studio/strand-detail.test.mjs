@@ -1,11 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {settings,guides,N,stride,validateGroom} from '../../src/hair-studio/curves.ts'
+import {settings,N,stride} from '../../src/hair-studio/curves.ts'
 import {strands} from '../../src/hair-studio/render.ts'
 import {fractions} from '../../src/hair-studio/strand-spans.ts'
-import {paintRoots} from '../../src/hair-studio/brush.js'
-import {motionSettings} from '../../src/motion/preview-rest-settings.ts'
 import {bakeStrandLight} from '../../src/hair-studio/strand-light.ts'
 
 function fixture({authored=false,trim=false}={}){
@@ -25,26 +23,6 @@ function fixture({authored=false,trim=false}={}){
   const {mesh,motion}=view
   return {view,mesh,look,motion,u:mesh.material.uniforms}
 }
-
-test('root lengths are relative per guide and finish edits do not invalidate physics',()=>{
-  const legacy=settings('waves')
-  const groom={...legacy,strandDetail:true,rootLength:28,rootColor:'#ab4311',rootFeather:2,strandDepth:70,strandChroma:91,tipFullness:92,rootFade:12}
-  paintRoots(groom,[[1,1],[4,.5]],24)
-  const first=groom.rootOffsets
-  assert.equal(first[1],24)
-  assert.equal(first[4],12)
-  paintRoots(groom,[[4,.75]],-8)
-  assert.equal(groom.rootOffsets[4],-3)
-  assert.equal(first[4],12)
-  validateGroom(groom,false)
-  assert.deepEqual(motionSettings(groom),motionSettings(legacy))
-  for(const values of [{rootLength:121},{rootLength:-1},{rootFeather:0},{rootFeather:81},{rootFade:-1},{rootFade:25},{rootFade:NaN},
-    {rootColor:'#12f'},{strandDetail:1},{strandDepth:NaN},{strandChroma:NaN},{strandChroma:-1},{strandChroma:101},{rootOffsets:{}},{rootOffsets:[2]},
-    {tipFullness:101},{tipFullness:-1},{tipFullness:NaN},{rootOffsets:new Array(guides)},{rootOffsets:Array(guides).fill(-121)}])
-    assert.throws(()=>validateGroom({...groom,...values},false))
-  paintRoots(groom,[[4,1],[1,1]],0)
-  assert.equal(groom.rootOffsets,undefined)
-})
 
 test('detailed draws share knots and preserve trim times and authored widths',()=>{
   for(const opts of [{},{trim:true},{authored:true},{trim:true,authored:true}]){
@@ -126,46 +104,6 @@ test('light and color edits leave rest data, motion, order and the lighting bake
     view.update(look)
     assert.equal(mesh.material.lights,true)
   }finally{view.dispose()}
-})
-
-test('painting, switching modes and resuming reuse the fitted fibers and live motion',()=>{
-  for(const authored of [true,false]){
-    const {view,mesh,u,motion,look}=fixture({authored})
-    try{
-      const {groom}=look,first=mesh.geometry,positions=view.fibers.out.slice()
-      const rootMap=u.rootLengths.value
-      const versions=[u.fiberInfo.value.version,u.fiberPath.value.version,rootMap.version]
-      motion.image.data[4]=.037
-      motion.needsUpdate=true
-      paintRoots(groom,[[0,1]],-50)
-      paintRoots(groom,[[1,1]],117)
-      view.update(look)
-      assert.deepEqual([...rootMap.image.data.slice(0,3)],[0,Math.fround(.12),Math.fround(.018)])
-      view.update(look)
-      assert.equal(rootMap.version,versions[2]+1)
-      assert.equal(u.fiberInfo.value.version,versions[0])
-      assert.equal(u.fiberPath.value.version,versions[1])
-      assert.equal(mesh.geometry,first)
-      let disposed=0
-      for(const uniform of [u.fiberInfo,u.fiberPath,u.extinction,u.orderedSpans,u.rootLengths])
-        uniform.value.addEventListener('dispose',()=>disposed++)
-      view.update({...look,groom:{...groom,strandDetail:false}})
-      assert.equal(disposed,5)
-      assert.equal(u.rootLengths.value,null)
-      assert.equal(!!mesh.geometry.isInstancedBufferGeometry,authored)
-      view.suspend()
-      groom.edits.push({op:'Tint',t:.1,delta:[0,0,0],hits:[[1,.875]]})
-      view.update({...look,shade:'clay'})
-      assert.equal(u.rootLengths.value,null)
-      view.resume()
-      assert.equal(u.rootLengths.value.image.data[0],0)
-      assert.equal(u.fiberInfo.value.image.data[6],.875)
-      assert.ok(u.tint.value.equals(u.rootDye.value)&&u.tint.value.equals(u.accent.value))
-      assert.deepEqual(positions,view.fibers.out)
-      assert.equal(view.motion,motion)
-      assert.equal(motion.image.data[4],Math.fround(.037))
-    }finally{view.dispose()}
-  }
 })
 
 test('the near and wide orders never cross a strand boundary and restore after a thumbnail',()=>{

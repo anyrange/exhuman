@@ -2,7 +2,7 @@ import {BufferAttribute, Vector3} from 'three'
 import type {BufferGeometry} from 'three'
 import {portableTangents} from '../rig/surface.ts'
 import type {TypedArray} from '../types/geometry.ts'
-import type {FittedShell, KnitAtlasChart, KnitAtlasFace, KnitAtlasResult} from '../types/B21.ts'
+import type {FittedShell, KnitAtlasChart, KnitAtlasFace, KnitAtlasResult} from '../types/knit.ts'
 
 // Grain coordinates deliberately overlap. Grow contiguous patches on the
 // unposed shell, separating sides and material slots before any projection.

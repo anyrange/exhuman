@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
-import type {DigitField, DigitLine, FingerSection} from '../types/B09.ts'
+import type {DigitField, DigitLine, FingerSection} from '../types/hands.ts'
 import type {Topology} from '../types/geometry.ts'
 
 // The first web spans skin weighted to both digits. In the resting hand

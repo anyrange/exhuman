@@ -1,7 +1,7 @@
 import {normals} from '../math/mesh.ts'
 import {browWarp} from './brows.ts'
 import type {BufferAttribute, Group, Mesh, Object3D} from 'three'
-import type {Binder, BoundObject, BrowStyle, Deform, PortraitSource, ProjectedTriangle} from '../types/B08.ts'
+import type {Binder, BoundObject, BrowStyle, Deform, PortraitSource, ProjectedTriangle} from '../types/portrait.ts'
 import type {HeadFrame} from '../types/frame.ts'
 // Bind brows orthographically to the forehead and hair radially to the
 // skull. The bindings refer back to the actual skin triangles, so they work

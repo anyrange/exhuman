@@ -3,7 +3,7 @@
 // Single precision is significant at the branch between a vertex and an edge.
 import type {EpicArchive} from '../types/engine.ts'
 import type {NumericArray} from '../types/geometry.ts'
-import type {HalfEdges, Tape, TapePoint} from '../types/B01.ts'
+import type {HalfEdges, Tape, TapePoint} from '../types/epic.ts'
 
 const f = Math.fround
 const sub = (a: NumericArray, b: NumericArray): number[] => [f(a[0] - b[0]), f(a[1] - b[1]), f(a[2] - b[2])]

@@ -7,7 +7,7 @@ import type {
   LockFrames,
   LockInput,
   LockOptics,
-} from '../../types/B15.ts'
+} from '../../types/hair-locks.ts'
 export {neutralSheen} from './optics-sheen.ts'
 
 // Bake light reach in the fitted lock's own frame. A voxel stores projected

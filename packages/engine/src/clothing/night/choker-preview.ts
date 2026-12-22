@@ -1,6 +1,6 @@
 import {BufferAttribute, Vector3, Vector4} from 'three'
 import type {BufferGeometry, Material, Mesh, PerspectiveCamera} from 'three'
-import type {CordDetailPass, WireframeMaterial} from '../../types/B17.ts'
+import type {CordDetailPass, WireframeMaterial} from '../../types/night-outerwear.ts'
 import type {CameraUserData} from '../../types/three-ext.ts'
 import {previewIndexBuffer} from '../preview-index.ts'
 

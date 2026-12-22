@@ -2,7 +2,7 @@ import {Box3, BufferAttribute, DynamicDrawUsage, Vector3} from 'three'
 import {normals as vertexNormals} from '../math/mesh.ts'
 import {nightPresets} from '../content/night.ts'
 import type {Material} from 'three'
-import type {LayerMesh, LayoutMesh, LightLayer} from '../types/B24.ts'
+import type {LayerMesh, LayoutMesh, LightLayer} from '../types/wardrobe.ts'
 import type {GarmentItem} from '../types/state.ts'
 
 // Order by construction, not by draw order. The skirt shades the upper leg,

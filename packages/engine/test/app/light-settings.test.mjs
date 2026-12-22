@@ -1,12 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Scene} from 'three'
 import {project} from '../../src/app/models.ts'
 import {bundle,readProject,checkedFace} from '../../src/app/storage.ts'
 import {captureFace,useFace} from '../../src/app/face-recipe.ts'
 import {keyDiameterLimit} from '../../src/studio/close-light.ts'
-import {portraitLighting} from '../../src/precision/viewport.js'
-import {makeLight,moods} from '../../src/studio/rig-light.ts'
 
 const settings={
   keyColor:'#fFaA22',fillColor:'#663344',ambientColor:'#ab01F2',backdrop:'#030204',
@@ -80,16 +77,4 @@ test('strip reflections travel as optional studio lighting with fractional direc
   assert.equal(opened.look.polishStrip,true)
   opened.look.polishStrip='yes'
   assert.ok(!Object.hasOwn((await readProject(await bundle(opened))).look,'polishStrip'))
-})
-
-test('Face Studio keeps its own shadow intensity across mood changes',()=>{
-  const rig=makeLight(new Scene())
-  for(const light of Object.keys(moods)){
-    portraitLighting(rig,{light,keyShadow:90})
-    assert.equal(rig.key.shadow.intensity,.14)
-    if(light==='daylight')assert.equal(rig.key.intensity,2.04)
-  }
-  rig.setMood()
-  assert.equal(rig.key.shadow.intensity,.76)
-  rig.dispose()
 })

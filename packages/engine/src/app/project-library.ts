@@ -1,4 +1,4 @@
-import type {SavedProject} from '../types/H1.ts'
+import type {SavedProject} from '../types/app.ts'
 // The launcher reads browser saves before loading the character engine.
 let dbPromise: Promise<IDBDatabase> | undefined
 function database() {

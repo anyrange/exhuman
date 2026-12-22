@@ -1,4 +1,4 @@
-import type {LinkedProgram, ProgramEntry, ProgramMaterial, ProgramStage, TransmissiveNode} from '../types/B23.ts'
+import type {LinkedProgram, ProgramEntry, ProgramMaterial, ProgramStage, TransmissiveNode} from '../types/garments.ts'
 import type {GarmentItem, GarmentMaterial} from '../types/state.ts'
 import type {YarnWorkerResponse} from '../types/workers.ts'
 import {BackSide, BufferGeometry, DoubleSide, Mesh, WebGLRenderTarget} from 'three'

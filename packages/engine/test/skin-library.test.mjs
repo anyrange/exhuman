@@ -1,11 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {packSample,librarySlot} from '../src/skin/library.ts'
-import {applyFinish,skinDefaults,skinLibrary,skinSamples} from '../src/skin/parameters.ts'
-import {skinValues,readSkinFile} from '../src/skin/file.js'
+import {skinDefaults,skinLibrary,skinSamples} from '../src/skin/parameters.ts'
 import {inventory,addonPaths} from '../../setup/package-catalog.mjs'
-import {project} from '../src/app/models.ts'
-import {bundle,readProject} from '../src/app/storage.ts'
 
 test('the three local maps are optional and are not character dependencies',()=>{
   const paths=['color','gray','normal'].map(name=>addonPaths.get('skin/porcelain/'+name+'.png'))
@@ -68,22 +65,6 @@ test('a delayed sample respects the latest selection and releases on disposal',a
   await closed.ready()
   assert.equal(freed,2)
   assert.equal(closed.uniforms.skinSampleMap.value,null)
-})
-
-test('library choice and detail survive finishes, skin files and projects without attachments',async()=>{
-  const state=project('asian')
-  Object.assign(state.look,{skinLibrary:'porcelain',skinTileTint:42})
-  applyFinish(state.look,'Dewy')
-  const reopened=await readProject(await bundle(state))
-  assert.equal(reopened.look.skinLibrary,'porcelain')
-  assert.equal(reopened.look.skinTileTint,42)
-  assert.deepEqual(reopened.attachments,{})
-  const file={format:'humanoit-skin-1',skin:skinValues(reopened.look)}
-  assert.deepEqual(readSkinFile(file),file.skin)
-  file.skin.skinLibrary='../unknown'
-  assert.throws(()=>readSkinFile(file),/library/)
-  for(const k of Object.keys(file.skin))if(/^skin(Tile|Library)/.test(k))delete file.skin[k]
-  assert.equal(readSkinFile(file).skinLibrary,'procedural')
 })
 
 test('a late texture load cannot replace a newer library selection',async t=>{

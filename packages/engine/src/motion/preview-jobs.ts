@@ -1,4 +1,4 @@
-import type {PreviewClient, PreviewJob, PreviewJobsOptions, PreviewSpawn} from '../types/B12.ts'
+import type {PreviewClient, PreviewJob, PreviewJobsOptions, PreviewSpawn} from '../types/motion.ts'
 // One editor, one foreground playback request. A job owns its worker from
 // the first cache lookup through decoding. Leaving a view releases only its
 // connection. No DOM, scene objects or editor callbacks live on a parked job.

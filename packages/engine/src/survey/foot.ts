@@ -1,5 +1,5 @@
 import type {NumericArray, Vec3} from '../types/geometry.ts'
-import type {JointPoint, SurveyGroup, SurveyMesh} from '../types/B02.ts'
+import type {JointPoint, SurveyGroup, SurveyMesh} from '../types/survey.ts'
 import {frame, add, sub, mul, unit, dot, point} from './slices.ts'
 const horizontal = (v: NumericArray): Vec3 => [v[0], 0, v[2]]
 const deg = 180 / Math.PI

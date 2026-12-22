@@ -10,7 +10,7 @@ import type {
   SlotCatalogEntry,
   SlotLook,
   SlotUniforms,
-} from '../types/B11.ts'
+} from '../types/studio.ts'
 const catalog = epicTables['studio/slot-index.json'] as Record<string, SlotCatalogEntry>
 import {eyeGraph, graphParameters, graphFields} from '../portrait/eye-graph.ts'
 import {lashColor} from '../portrait/lash-color.ts'

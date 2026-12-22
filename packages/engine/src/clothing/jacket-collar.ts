@@ -1,8 +1,8 @@
 // Tailored collar stand, shoulder facing and crossed lapels. Each colour
 // change is a cut in the mesh, so the braid follows the same deformed edge
 // as the wool underneath it even at grazing angles.
-import type {WardrobeBody} from '../types/B05.ts'
-import type {CutFrame, CutRegions, PanelBuilder} from '../types/B23.ts'
+import type {WardrobeBody} from '../types/conform.ts'
+import type {CutFrame, CutRegions, PanelBuilder} from '../types/garments.ts'
 import type {GarmentItem} from '../types/state.ts'
 import {CatmullRomCurve3, Vector3} from 'three'
 

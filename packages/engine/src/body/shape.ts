@@ -1,5 +1,5 @@
 import type {NumericArray} from '../types/geometry.ts'
-import type {BodyAmounts} from '../types/B02.ts'
+import type {BodyAmounts} from '../types/survey.ts'
 import {smooth} from './regions.ts'
 
 const bell = (x: number, c: number, r: number): number => smooth(r, 0, Math.abs(x - c))

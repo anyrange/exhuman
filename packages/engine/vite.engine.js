@@ -5,7 +5,6 @@ import {packageService} from '../setup/package-service.mjs'
 import {epicLocal} from '../setup/epic-local.mjs'
 import {clothUnavailable} from '../setup/cloth-unavailable.mjs'
 import {previewVersionPlugin} from '../setup/preview-version.mjs'
-import {fileURLToPath} from 'node:url'
 // Several studios launch Vite against the same package. A second optimizer
 // must never replace a running editor's lazy export and worker chunks.
 const portIndex=process.argv.indexOf('--port')
@@ -17,14 +16,10 @@ export function engineConfig({mode}){
   const web=mode==='web'
   const plugins=[epicLocal,packageService,clothUnavailable]
   return {
-    // Resolve the original NixieFX ColorPicker imports within this project.
-    resolve:{alias:{'@/editor':fileURLToPath(new URL('./src/app/nixie/vfx-editor/editor',import.meta.url)),
-      '@/lib':fileURLToPath(new URL('./src/app/nixie/vfx-editor/lib',import.meta.url))}},
-    esbuild:{jsx:'automatic'},
     cacheDir:'node_modules/.vite-humanoit-'+cacheKey,
     base:web?'/':'./',worker:{format:'es',plugins:()=>[previewVersionPlugin(web)]},
     plugins:()=>[previewVersionPlugin(web),...plugins],
-    optimizeDeps:{include:['react','react-dom','react-dom/client','react/jsx-runtime','lucide-react','clsx','tailwind-merge','three','three/addons/loaders/GLTFLoader.js','three/addons/loaders/OBJLoader.js','three/addons/loaders/DRACOLoader.js','three/addons/libs/meshopt_decoder.module.js','three/addons/controls/OrbitControls.js','three/addons/exporters/GLTFExporter.js','three/addons/exporters/OBJExporter.js','fflate','lucide','meshoptimizer/meshopt_simplifier.module.js','three-mesh-bvh']},
+    optimizeDeps:{include:['three','three/addons/loaders/GLTFLoader.js','three/addons/loaders/OBJLoader.js','three/addons/loaders/DRACOLoader.js','three/addons/libs/meshopt_decoder.module.js','three/addons/controls/OrbitControls.js','three/addons/exporters/GLTFExporter.js','three/addons/exporters/OBJExporter.js','fflate','meshoptimizer/meshopt_simplifier.module.js','three-mesh-bvh']},
     server:{hmr:false,host:'127.0.0.1',port:devPort,strictPort:true,
       watch:{ignored:['**/output/**','**/tmp/hair-research/**']},
       // Local model assets, portraits, research output and this checkout's EXH_HOME
@@ -32,7 +27,7 @@ export function engineConfig({mode}){
       fs:{deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/tmp/hair-research/**','**/.exh-home/**']}},
     preview:{host:'127.0.0.1',port:5848,strictPort:true},
     build:{outDir:web?'output/web':'dist',copyPublicDir:false,target:'es2022',chunkSizeWarningLimit:800,
-      rollupOptions:{input:{editor:'editor.html',index:'index.html'}}}
+      rollupOptions:{input:'index.html'}}
   }
 }
 // The plain Vite config the daemon loads.

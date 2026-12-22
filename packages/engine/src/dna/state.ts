@@ -1,7 +1,7 @@
 import type {EpicEngine} from '../types/engine.ts'
 import type {EpicFrame} from '../types/frame.ts'
 import type {EditorState} from '../types/state.ts'
-import type {DNADescriptor, DNALayer, RestoredEditor} from '../types/B03.ts'
+import type {DNADescriptor, DNALayer, RestoredEditor} from '../types/rig.ts'
 // The optional metadata only restores editor controls. Native geometry,
 // joints, UVs, normal vectors, skinning and behavior always come first.
 const field = 'forma.body.v1'

@@ -2,7 +2,6 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {motionSettings} from '../../src/motion/preview-rest-settings.ts'
 import {previewBodyKey,previewHairKey,previewKey,splitPreview} from '../../src/motion/preview-store.ts'
-import {previewBake} from '../../src/app/preview-bake.ts'
 import {previewDecoder} from '../../src/motion/preview-decode.ts'
 import {packLockMotion,unpackLockMotion} from '../../src/hair-studio/locks/codec.ts'
 import {supportBytes} from '../../src/hair-studio/locks/support.ts'
@@ -91,54 +90,4 @@ test('lock tracks store compact poses and matching support fields, including loo
   first.supportA.fill(0)
   assert.equal(keys[0].support[0],1)
   assert.throws(()=>splitPreview([{...keys[0],support:null}],'locks',packets),/support/)
-})
-
-test('a canceled lock preparation cannot acquire a worker even when the same style returns',async t=>{
-  const workers=[],errors=[],jobs=[]
-  const studio={prepareMotion(){
-    if(this.locks)return null
-    const job=Promise.withResolvers()
-    jobs.push(job)
-    return job.promise
-  },bakeInput(m,settings){return {settings}}}
-  const {model,body}=example()
-  Object.assign(body,{parents:[],regions:{},head:{previewState(){},motionTables(){}}})
-  model.rest={}
-  const ctx={model,runtime:{root:body},clothing:{previewSnapshot:()=>[]},stage:{figure:{studio}},
-    s:{look:{hair:'studio',showHair:false,groom:{cut:'bob',width:40}},attachments:{}},
-    dom:{host:{parentElement:{append(){}}}}}
-  const baker=previewBake(ctx,()=>{},e=>errors.push(e))
-  globalThis.document={baseURI:'http://localhost/',createElement:()=>({append(){},setAttribute(){},remove(){}})}
-  globalThis.Worker=class{
-    constructor(){workers.push(this)}
-    postMessage(input){this.input=structuredClone(input)}
-    terminate(){this.terminated=true}
-  }
-  t.after(()=>{baker.stop(true);delete globalThis.document;delete globalThis.Worker})
-  const request=(rebuild=false)=>baker.request('standard',{immediate:true,rebuild})
-  request()
-  baker.stop(true)
-  request(true)
-  jobs[0].resolve()
-  await Promise.resolve()
-  assert.equal(workers.length,0)
-  ctx.s.look.groom.width=70
-  studio.locks={key:'prepared-fit'}
-  jobs[1].resolve()
-  await Promise.resolve()
-  assert.equal(workers.length,1)
-  assert.equal(workers[0].input.groom.settings.width,70)
-  assert.equal(workers[0].input.rebuild,true)
-  ctx.s.look.showHair=true
-  ctx.s.look.groom.width=90
-  request()
-  assert.equal(jobs.length,2)
-  baker.stop(true)
-  assert(workers[0].terminated)
-  studio.locks=null
-  request()
-  jobs[2].reject(Error('bad rig'))
-  await Promise.resolve()
-  assert.deepEqual(errors.map(e=>e.message),['bad rig'])
-  assert(!baker.pending)
 })

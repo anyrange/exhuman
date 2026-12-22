@@ -1,6 +1,6 @@
 // A single parameter may rotate multiple twist joints or translate several
 // vertebrae. Derive the mapping from the original sparse rig transformation.
-import type {MomentumArchive, RigControl} from '../types/B02.ts'
+import type {MomentumArchive, RigControl} from '../types/survey.ts'
 const axes = ['tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'log2Scale']
 const ranges: [end: number, group: string][] = [
   [6, 'Root'],

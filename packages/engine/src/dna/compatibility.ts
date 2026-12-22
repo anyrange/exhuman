@@ -1,5 +1,5 @@
 import type {SparseSkin} from '../types/geometry.ts'
-import type {AssemblyTable, DNALayer} from '../types/B03.ts'
+import type {AssemblyTable, DNALayer} from '../types/rig.ts'
 // The 18 older compatibility rigs share the same neutral vertex
 // order and bone hierarchy but can have other LOD membership and RBF rules.
 // Identify *all* non-descriptor layers before relaxing the normal checks.

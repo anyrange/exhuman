@@ -1,6 +1,6 @@
 import {createPattern} from './pattern.ts'
 import type {GarmentItem} from '../types/state.ts'
-import type {Pattern} from '../types/B22.ts'
+import type {Pattern} from '../types/patterns.ts'
 
 export function setPleats(item: GarmentItem, enabled = true): GarmentItem {
   if (item?.type !== 'skirt' || item.pattern?.kind !== 'skirt') throw Error('Select a skirt pattern.')

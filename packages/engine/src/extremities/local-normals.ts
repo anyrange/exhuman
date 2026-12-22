@@ -1,5 +1,5 @@
 import {expand, normals} from '../math/mesh.ts'
-import type {LocalShade} from '../types/B09.ts'
+import type {LocalShade} from '../types/hands.ts'
 
 // A lifted point changes every corner of every incident triangle. For an
 // exact normal at those corners, sum *all* their faces in the original order.

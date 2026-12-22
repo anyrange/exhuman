@@ -6,7 +6,7 @@ import {fingerProportions, fingerSections, thumbWeb} from './finger-shape.ts'
 import {toeSections} from './toe-sections.ts'
 import {controlsFor, digitControls, fingers, toes} from './controls.ts'
 import type {Topology} from '../types/geometry.ts'
-import type {DigitBody, DigitControlValues, DigitLine, DigitValues} from '../types/B09.ts'
+import type {DigitBody, DigitControlValues, DigitLine, DigitValues} from '../types/hands.ts'
 import type {
   DigitDomain,
   DigitWarp,
@@ -16,7 +16,7 @@ import type {
   FoldBody,
   SculptRest,
   XYZ,
-} from '../types/B10.ts'
+} from '../types/feet.ts'
 
 const bell = (v: number, c: number, r: number) => Math.exp(-((v - c) ** 2) / (r * r))
 const band = (v: number, a: number, b: number, c: number, d: number) => smooth(a, b, v) * smooth(d, c, v)

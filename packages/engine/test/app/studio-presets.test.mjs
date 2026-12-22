@@ -1,30 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {presets as momentum} from '../../src/body/parameters.ts'
 import {stateFor} from '../../src/app/runtime.ts'
-import {defaultKeys} from '../../src/app/dual-blend.js'
-import {designControls} from '../../src/epic/design.ts'
-import {poses,presets} from '../../src/epic/index.ts'
-import {order,poseChoices,presetsFor,project} from '../../src/app/models.ts'
-import {catalog} from '../../src/app/project-catalog.js'
-import {labelOf,normalizeProject} from '../../src/app/storage.ts'
-
-test('Studio offers only Petite and starts new MetaHuman projects with it',async()=>{
-  const cards=await catalog('templates')
-  assert.deepEqual(cards.map(row=>row.name),['Petite'])
-  assert.equal(project().name,'Petite 01')
-  assert.equal(labelOf('asian'),'Petite')
-  assert.deepEqual(order,['asian'])
-  assert.deepEqual(Object.keys(presets),order)
-  assert.deepEqual(Object.keys(designControls),order)
-  assert.deepEqual(Object.keys(momentum),[])
-  assert.deepEqual(presetsFor('momentum'),[])
-  assert.deepEqual(defaultKeys({presetChoices:()=>order.map(id=>[id,labelOf(id)])}),['asian'])
-  assert.equal(stateFor(undefined,'epic').pose,'asianFitted')
-  assert.deepEqual(presetsFor('epic'),['asian'])
-  assert.equal(project().preset,'asian')
-  assert.equal(project(undefined,'momentum').preset,'neutral')
-})
+import {poses} from '../../src/epic/index.ts'
+import {poseChoices,project} from '../../src/app/models.ts'
+import {normalizeProject} from '../../src/app/storage.ts'
 
 test('Petite starts with 0.70 teeth whiteness and preserves saved edits',()=>{
   const state=stateFor('asian','epic')

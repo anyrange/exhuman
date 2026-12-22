@@ -1,4 +1,4 @@
-import type {IndexArrayConstructor, PatchLevel, PreviewPatch} from '../types/B24.ts'
+import type {IndexArrayConstructor, PatchLevel, PreviewPatch} from '../types/wardrobe.ts'
 import type {PreviewPatchesRequest} from '../types/workers.ts'
 import {MeshoptSimplifier} from 'meshoptimizer/meshopt_simplifier.module.js'
 

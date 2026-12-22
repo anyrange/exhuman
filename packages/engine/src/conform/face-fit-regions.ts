@@ -1,6 +1,6 @@
 import {Matrix4, Quaternion, Vector3} from 'three'
 import {JOINTS} from '../head/archive.ts'
-import type {FaceFitModel, FaceFitPatch, FaceRegionBlock} from '../types/B05.ts'
+import type {FaceFitModel, FaceFitPatch, FaceRegionBlock} from '../types/conform.ts'
 
 // In centimetres, minimize the squared observation residual plus a penalty
 // on PCA coefficients and on separation between regions at shared points.

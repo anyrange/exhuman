@@ -1,4 +1,4 @@
-import type {EpicEvaluateOptions, ResidualFree, SculptedRest} from '../types/B01.ts'
+import type {EpicEvaluateOptions, ResidualFree, SculptedRest} from '../types/epic.ts'
 import type {BodyTargets, EpicEngine, PoseId} from '../types/engine.ts'
 import type {EpicFrame, RestShape} from '../types/frame.ts'
 import type {NumericArray, SparseSkin} from '../types/geometry.ts'
@@ -13,7 +13,7 @@ import type {
   IdentityOptions,
   IdentityRig,
   RetainedNative,
-} from '../types/B03.ts'
+} from '../types/rig.ts'
 import {restoreHeadFrame} from '../head/projection.ts'
 import {poseTorso, shapeTorso} from '../epic/torso.ts'
 import {activeDetail} from '../epic/breasts.ts'

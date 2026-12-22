@@ -14,7 +14,7 @@ import {
 import {committedMarks, createDamageTest} from './damage-test.ts'
 import {supportsTool} from './definitions.ts'
 import type {GarmentItem} from '../types/state.ts'
-import type {DamageBakeOwner, DamageMark} from '../types/B20.ts'
+import type {DamageBakeOwner, DamageMark} from '../types/damage.ts'
 import type {
   DamageHandleInput,
   DamageRun,
@@ -22,7 +22,7 @@ import type {
   FittedShell,
   KnitDamageTest,
   KnitSurface,
-} from '../types/B21.ts'
+} from '../types/knit.ts'
 
 const grow = stockingDetail ? growPattern : growDamage
 

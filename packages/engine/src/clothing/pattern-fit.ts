@@ -16,7 +16,7 @@ import type {
   Section,
   SectionPoint,
   SectionSample,
-} from '../types/B22.ts'
+} from '../types/patterns.ts'
 
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
 const mix = (a: number, b: number, t: number) => a + (b - a) * t

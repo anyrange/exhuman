@@ -1,6 +1,6 @@
 import {topology} from '../math/mesh.ts'
 import type {NumericArray, Topology} from '../types/geometry.ts'
-import type {FittedShell, StitchPatch} from '../types/B21.ts'
+import type {FittedShell, StitchPatch} from '../types/knit.ts'
 
 // The two render vertices at a UV seam share one physical stitch. Walk
 // the intact mesh so a repair can still find the inside of an opening.

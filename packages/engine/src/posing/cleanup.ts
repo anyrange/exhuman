@@ -3,7 +3,7 @@
 // follow the local fit together, preserving the original crease topology.
 import {normals, smooth} from '../math/mesh.ts'
 import type {RestShape} from '../types/frame.ts'
-import type {CleanupOptions, PoseBody} from '../types/B04.ts'
+import type {CleanupOptions, PoseBody} from '../types/posing.ts'
 
 export function createBindCleanup(
   data: Pick<PoseBody, 'anchor' | 'triangles'>,

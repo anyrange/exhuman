@@ -1,6 +1,6 @@
 import {DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping} from 'three'
 import type {IUniform} from 'three'
-import type {GarmentMaterialWithDefines} from '../types/B20.ts'
+import type {GarmentMaterialWithDefines} from '../types/damage.ts'
 
 // Seamless 2/2 twill. Each pick shifts the crossing by one end. Store slopes,
 // yarn brightness and mottled dye separately so filtering preserves the

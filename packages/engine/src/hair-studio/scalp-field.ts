@@ -1,5 +1,5 @@
 import {smooth} from '../math/mesh.ts'
-import type {Collider, NumericWritable, ScalpField} from '../types/B13.ts'
+import type {Collider, NumericWritable, ScalpField} from '../types/strands.ts'
 
 export const earColliders: Collider[] = [
   [-0.079, 1.588, 0.002, 0.016, 0.035, 0.022],

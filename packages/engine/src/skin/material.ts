@@ -7,7 +7,7 @@ import {diffusionMap} from './diffusion.ts'
 import {spectralGain} from './spectrum.ts'
 import {readSkin} from './parameters.ts'
 import {fetchRuntime} from '../epic/package-reader.ts'
-import type {ComplexionSlice, SkinMaterial, SkinSettings, SkinUniforms, SkinVectorUniform} from '../types/B07.ts'
+import type {ComplexionSlice, SkinMaterial, SkinSettings, SkinUniforms, SkinVectorUniform} from '../types/skin.ts'
 import type {Look} from '../types/state.ts'
 
 export async function opticsAttribute(engine: string, n: number): Promise<T.BufferAttribute> {

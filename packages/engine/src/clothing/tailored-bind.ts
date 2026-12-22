@@ -8,7 +8,7 @@ import type {
   LatticeCell,
   LatticeFollow,
   SurfaceDelta,
-} from '../types/B22.ts'
+} from '../types/patterns.ts'
 
 // A sparse lattice keeps overlapping trim, stitching, buttons and underlying
 // fabric together. Each occupied corner follows the underlying skin triangle

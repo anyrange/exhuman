@@ -2,7 +2,7 @@ import {ShaderChunk} from 'three'
 import {keyDiameterLimit} from './close-light.ts'
 import {keyFlagReceiver} from './key-flag.ts'
 import type {Light, SpotLight, WebGLProgramParametersWithUniforms} from 'three'
-import type {DefinedMaterial, FlaggedLight} from '../types/B11.ts'
+import type {DefinedMaterial, FlaggedLight} from '../types/studio.ts'
 
 // A circular source with diameter D offsets each shadow ray by up to
 // D/2 * (1/blockerDepth - 1/receiverDepth) at the unit projection plane.

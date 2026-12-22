@@ -13,7 +13,7 @@ import type {
   GameHairManifest,
   GamePackageOptions,
   LockBake,
-} from '../../types/B15.ts'
+} from '../../types/hair-locks.ts'
 export {staticMesh} from './game-glb.ts'
 
 const levels = [

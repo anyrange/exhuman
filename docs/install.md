@@ -66,8 +66,8 @@ EULA**. Setup prints those terms and downloads nothing until a person accepts th
 (`--accept-terms`, or typing `yes`). No MCP tool or HTTP route can accept them.
 
 - `exh setup --check` reports what is installed.
-- `exh setup --optional` adds the optional add-ons: MediaPipe landmarks, the BodyParts3D skull and
-  a lip relief scan.
+- `exh setup --optional` adds the optional add-ons: the BodyParts3D skull and a lip relief
+  scan.
 - `exh doctor` checks Node.js, the character files, Chrome, the GPU mode and the daemon, and says how
   to fix what is missing.
 

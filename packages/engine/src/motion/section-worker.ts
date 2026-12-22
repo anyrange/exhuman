@@ -1,5 +1,5 @@
 import {inheritTables} from '../epic/worker-tables.ts'
-import type {SectionInput, SectionMessage, StreamSection} from '../types/B12.ts'
+import type {SectionInput, SectionMessage, StreamSection} from '../types/motion.ts'
 
 // Chrome can omit the service worker client ID for nested workers. Use
 // the parent's verified tables instead of requesting private files again.

@@ -9,7 +9,7 @@ import * as SubscriptionRef from 'effect/SubscriptionRef'
 import type {WebGLRenderer} from 'three'
 import type {EngineKey, EngineRoot} from '../types/engine.ts'
 import type {BodyFrame} from '../types/frame.ts'
-import type {StageWithImports, StudioWithAsset} from '../types/H1.ts'
+import type {StageWithImports, StudioWithAsset} from '../types/app.ts'
 import type {
   CameraTools,
   CropId,

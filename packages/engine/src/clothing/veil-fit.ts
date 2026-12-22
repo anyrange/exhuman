@@ -1,5 +1,5 @@
-import type {WardrobeBody} from '../types/B05.ts'
-import type {CutFrame} from '../types/B23.ts'
+import type {WardrobeBody} from '../types/conform.ts'
+import type {CutFrame} from '../types/garments.ts'
 
 // Front envelope of the fitted face in the cutter's millimetre frame.
 // Rasterise only the upper cheeks, bridge and nose. The two surfaces

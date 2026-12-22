@@ -12,7 +12,7 @@ import type {
   RigAssembly,
   RigFrame,
   RigSpace,
-} from '../types/B03.ts'
+} from '../types/rig.ts'
 // Attach the local facial hierarchy to a neutral body. Only the 27 shared
 // body names are reused. A facial joint always remains independently posed.
 import {fitDisplacements} from './alignment.ts'

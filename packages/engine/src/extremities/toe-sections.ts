@@ -1,8 +1,8 @@
 import {Vector3} from 'three'
 import {clamp, smooth} from '../math/mesh.ts'
 import type {Topology} from '../types/geometry.ts'
-import type {DigitField} from '../types/B09.ts'
-import type {ToeSlice} from '../types/B10.ts'
+import type {DigitField} from '../types/hands.ts'
+import type {ToeSlice} from '../types/feet.ts'
 
 // Material coordinates on the fitted, unposed mesh. Adjust cross-sections
 // around their own centers while leaving the joint pivots in place.

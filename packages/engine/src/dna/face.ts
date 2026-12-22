@@ -21,7 +21,7 @@ import type {
   FaceTable,
   HeadOptions,
   ImportedFace,
-} from '../types/B03.ts'
+} from '../types/rig.ts'
 import {readRuntime} from '../epic/package-reader.ts'
 // Local face DNA 2.5. Export neutral identity plus the complete
 // native control rig. No pose, expression or body alignment is baked in.
@@ -385,7 +385,7 @@ export async function importFaceDNA(
   b: DNARoot,
   file: DNAInput,
   {headOptions, inspect = false}: FaceImportOptions = {},
-  // any: epic/identity-files.ts (B01) returns this in one union with the body importers, and
+  // any: epic/identity-files.ts returns this in one union with the body importers, and
   // presets/epic.ts reads body fields from it without narrowing on `kind`
 ): Promise<any> {
   return faceTask(async (): Promise<ImportedFace> => {

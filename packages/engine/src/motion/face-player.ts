@@ -2,8 +2,8 @@ import {HEAD, LEFT, RIGHT, LIDS} from '../head/archive.ts'
 import {headFrame} from '../head/projection.ts'
 import {previewAttachments} from '../head/weld.ts'
 import type {EpicFrame} from '../types/frame.ts'
-import type {WeldedRest} from '../types/B06.ts'
-import type {FacePlay, FacePlayerBody, HeadPart} from '../types/B12.ts'
+import type {WeldedRest} from '../types/head.ts'
+import type {FacePlay, FacePlayerBody, HeadPart} from '../types/motion.ts'
 
 // Clip playback and eye motion use the same fitted skin and attachment
 // transforms. A standalone Face Studio fit already lives in its rest frame.

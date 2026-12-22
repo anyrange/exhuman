@@ -11,11 +11,11 @@ The architecture is in [docs/architecture.md](docs/architecture.md), the daemon 
 | --- | --- | --- |
 | [`apps/server`](apps/server) | `exh` CLI, daemon, MCP server, command specs | TypeScript, run by Node type stripping |
 | [`apps/web`](apps/web) | Web UI served by the daemon at `/` (`exh ui`) | React, Effect atoms; see [web UI](docs/internals/web-ui.md) and its [README](apps/web/README.md) |
-| [`packages/engine`](packages/engine) | The character engine from Humanoit, run headless in the daemon's page | Upstream code: surgical hooks only |
+| [`packages/engine`](packages/engine) | The character engine, from Humanoit, run headless in the daemon's page | TypeScript; see [Engine and upstream code](#engine-and-upstream-code) |
 | [`packages/setup`](packages/setup) | Package catalog, verified downloads, asset middlewares, from Humanoit | Upstream code: surgical hooks only |
 | [`packages/contracts`](packages/contracts) | Schemas shared by the daemon, the engine host and the web UI | Effect |
 | [`bench`](bench) | Benchmarks and [results](bench/RESULTS.md) | |
-| [`scripts`](scripts) | Golden harness, equivalence checker, licence and asset audits, `dev-env` | |
+| [`scripts`](scripts) | Golden harness, source checks, licence and asset audits, npm packaging, `dev-env` | |
 | [`skills/exhuman`](skills/exhuman) | The agent skill shipped to users | |
 | [`install.sh`](install.sh) | The one-line installer: clone or update, install dependencies, link `exh` | POSIX `sh`, no `sudo`; never runs `exh setup` or accepts terms; `shellcheck` clean |
 | [`docs`](docs) | User docs ([index](docs/README.md)) and the pictures in `docs/images/` | `docs/built-in.md` and the README's Built in table are generated |
@@ -66,15 +66,14 @@ commands, everything else is a task in [`vite.config.ts`](vite.config.ts), run w
 | `vp check` / `vp check --fix` | Oxfmt formatting, Oxlint (type-aware) over the exhuman code |
 | `vp run typecheck` | `tsc` in every package |
 | `vp run test` | All unit tests; engine tests use the assets when installed |
-| `vp run test:scripts` | Tests of the golden comparison, the GPU lock, the equivalence checker, the installer's checks, and the links and pictures of the README and `docs/` |
+| `vp run test:scripts` | Tests of the golden comparison, the GPU lock, the source checks, the installer's checks, and the links and pictures of the README and `docs/` |
 | `vp run test:public` | Everything that runs without assets (what CI runs) |
 | `vp run test:exh` | CLI, daemon, MCP and web UI end to end; skips without assets or Chrome |
 | `vp run test:ui` | Only the web UI browser smoke test |
 | `vp run build` | Build the engine and the web UI |
 | `vp run bench` | Benchmarks (`--quick` for a short run) |
 | `vp run golden:capture` / `golden:check` | Capture or compare goldens (renders, GLBs, state) |
-| `vp run check:equivalence --commit <ref>` | Prove a move or reformat changed no code (`--mode port` for typing batches) |
-| `vp run port:status` / `check:specifiers` | Engine port: `@ts-nocheck` files per batch (`--check` fails if the count rises); every relative specifier names a file |
+| `vp run check:specifiers` | Every relative specifier names a file; the engine sources are TypeScript without `@ts-nocheck` |
 | `vp run licenses:check` / `licenses:generate` | Check or regenerate the shipped dependency notices |
 | `vp run assets:audit` | Asset audit of the source and both builds (engine, web UI); `--source-only` skips the builds |
 | `vp run assets:snapshot` | Audit, then write a copy of the source without Git history to `output/source-*` for review |
@@ -83,7 +82,7 @@ commands, everything else is a task in [`vite.config.ts`](vite.config.ts), run w
 | `vp run exh <command>` | Run the CLI from the checkout |
 
 Package-level scripts (`vp run --filter <package> <script>`) cover the rest, for example
-`vp run --filter @exhuman/engine dev` for the browser editor.
+`vp run --filter @exhuman/engine test <files>` for some of the engine tests.
 
 ## Isolate your checkout
 
@@ -118,39 +117,31 @@ Run these before every commit, in order:
 3. **`vp run assets:audit --source-only`** (plus `vp run licenses:check` when dependencies or
    notices change). For packaging changes, build and run `vp run assets:audit` to check the outputs.
 
-Changes to the engine, the page hook or rendering also need **`vp run golden:check`** against your
+Changes to the engine or rendering also need **`vp run golden:check`** against your
 goldens, and `vp run test:exh` for daemon, MCP or web UI changes. On the GPU that captured them,
 goldens must match exactly; `--against <gpu-key>` compares with another GPU's within a tolerance.
 Capture from a clean tree (`golden:capture` refuses a dirty one), and state in the commit message
 when goldens had to be re-captured and why.
-
-Commits that only move, reformat or add types need **`vp run check:equivalence --commit <ref>`**.
-Without `--commit` it compares your working tree with `--base`, `EXH_EQUIV_BASE` or the merge base
-with `origin/main`, which only passes while the whole branch is mechanical. It is not a gate for
-commits that change behaviour. See [its README](scripts/equivalence/README.md). Engine typing
-batches use **`vp run check:equivalence --mode port`** (against the phase-1a tree) and
-**`vp run port:status --check`**; see [the port README](scripts/port/README.md).
 
 ## Commits
 
 [Conventional commits](https://www.conventionalcommits.org): `feat`, `fix`, `refactor`, `test`,
 `docs`, `build`, `ci`, `style`, `perf`, `chore`, with a scope where it helps
 (`fix(setup): ...`, `feat(server): ...`). One logical change per commit; moves, reformatting and
-behaviour changes go in separate commits so `check:equivalence` can verify the mechanical ones. The
-body says why.
+behaviour changes go in separate commits. The body says why.
 
 ## Engine and upstream code
 
-- `packages/engine` and `packages/setup` are Humanoit's code. Prefer small hooks (like
-  [`src/automation/headless.ts`](packages/engine/src/automation/headless.ts) or
-  [`src/platform/clock.ts`](packages/engine/src/platform/clock.ts)) over edits. Never reformat the
-  upstream style by hand: `packages/setup` and the engine's JavaScript, tests and public files are
-  excluded from `vp fmt`, and the whole engine from `vp lint`.
-- The engine port ([plan](scripts/port/README.md)): the 592 kept engine sources are TypeScript,
-  formatted, and start with `// @ts-nocheck -- phase-1 untyped; remove when typed (batch Bxx)`. A
-  typing batch removes that line from its own files and adds types only: never an expression,
-  statement, binding, default, import or export. `vp run check:equivalence --mode port` is the
-  judge; a real bug gets a `// TODO(port): ...` note, not a fix.
+- `packages/engine` started as Humanoit's editor. The page (`index.html`) boots
+  [`src/host/boot.ts`](packages/engine/src/host/boot.ts): Effect services own the document, the
+  solver, the stage, hair, wardrobe, motion, rendering and exports. New engine state and lifecycle
+  go into those services.
+- The other folders of `src` are the character code the services call. Keep edits there small and
+  targeted: every change must keep the goldens. Shared shapes are in
+  [`src/types`](packages/engine/src/types/README.md).
+- [`shipped/`](packages/engine/shipped) holds JavaScript that exports copy into users' files byte
+  for byte. Do not format or type it.
+- `packages/setup` is upstream JavaScript with its own dense style; `vp fmt` and `vp lint` skip it.
 - Engine tests stay on `node:test` (see below); run them with `vp run --filter @exhuman/engine test`.
   They run from `packages/engine`, and many paths in them are relative to it.
 
@@ -162,12 +153,12 @@ body says why.
   validation follow automatically. Set `mcp: true` only for commands common enough to be direct MCP
   tools; the rest stay reachable through `invoke`. Page functions are serialized with
   `Function.prototype.toString`, so they must not reference anything outside their body.
-- **Drive the editor, not the UI.** Call the functions the panels call (`ctx.edit`, the modules on
-  `window.exhuman.modules`) and wait on real ready signals, never on sleeps or clicks: `h.idle()` when
+- **Use the page API.** Call `h.edit` and the modules on `window.exhuman.modules`, and wait on real
+  ready signals, never on sleeps: `h.idle()` when
   the next edit may run, `h.settled()` when the picture must be final (renders, exports). Background
   work that only changes the picture gets a flag that `settled()` waits for, so edits stay fast.
   Report features that cannot run headlessly as `unavailable` errors.
-- **Deterministic renders.** Under `?qa` the page hook pins the surface clock and the eye-motion
+- **Deterministic renders.** The engine page pins the surface clock and the eye-motion
   seed, waits for hair to settle and holds the eyes at rest while rendering. Keep new time- or
   random-dependent effects behind the same hooks.
 

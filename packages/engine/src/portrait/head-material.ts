@@ -13,7 +13,7 @@ import type {
   LashPigment,
   PortraitHead,
   UpdatePositions,
-} from '../types/B08.ts'
+} from '../types/portrait.ts'
 const files = epicTables['portrait/head-textures.json'] as HeadTextureTable
 
 // The same decoded pixel data may be used by two different viewports.

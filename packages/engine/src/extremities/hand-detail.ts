@@ -14,7 +14,7 @@ import type {
   HandFold,
   LocalShade,
   NailedBody,
-} from '../types/B09.ts'
+} from '../types/hands.ts'
 import type {BufferGeometry} from 'three'
 import type {Side} from '../types/state.ts'
 

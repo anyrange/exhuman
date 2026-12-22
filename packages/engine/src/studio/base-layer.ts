@@ -1,26 +1,9 @@
 import {smooth} from '../math/mesh.ts'
-import {pref} from '../app/preferences.ts'
-import type {KnitBody, StudioTint} from '../types/B11.ts'
+import type {KnitBody, StudioTint} from '../types/studio.ts'
 
-// Preview and export have separate browser preferences. Neither edits an outfit.
-const validColor = (value: unknown): value is string => typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value)
-export const defaultTint: StudioTint = {color: '#ffffff', opacity: 50}
-function readTint(value: {color?: unknown; opacity: number} | null | undefined): StudioTint {
-  return validColor(value?.color) && Number.isInteger(value.opacity) && value.opacity >= 0 && value.opacity <= 100
-    ? {color: value.color, opacity: value.opacity}
-    : defaultTint
-}
-// @ts-expect-error app/preferences.ts (P2) is untyped: pref's `initial` is optional
-export let studioTint = readTint(pref('studioOnePiece'))
-
-// @ts-expect-error app/preferences.ts (P2) is untyped: pref's `initial` is optional
-const stored = pref('baseLayerColor')
-export let baseColor = validColor(stored) ? stored : null
-// The dialog can preview both fabrics without committing browser preferences.
-export function previewLayers(tint: {color?: unknown; opacity: number} | null | undefined, hex: unknown): void {
-  studioTint = readTint(tint)
-  baseColor = validColor(hex) ? hex : null
-}
+/** The studio one-piece under the wardrobe: its tint, and the base layer's colour (`null` = the skin colour). */
+export const studioTint: StudioTint = {color: '#ffffff', opacity: 50}
+export const baseColor: string | null = null
 
 // Knit bridges small hollows. Diffuse only the shading normals in the
 // front panel, leaving the posed mesh and measurements exactly intact.

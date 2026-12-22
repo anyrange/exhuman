@@ -11,7 +11,7 @@ import type {
   PadField,
   SupportField,
   SupportPad,
-} from '../types/B06.ts'
+} from '../types/head.ts'
 export const supportControls: {Skeleton: ControlLabel[]; Tissue: ControlLabel[]} = {
   Skeleton: [
     ['maxillaAdvance', 'Upper jaw forward'],

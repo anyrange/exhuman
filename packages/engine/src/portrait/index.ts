@@ -13,7 +13,7 @@ import {articulation} from './articulation.ts'
 import {attachments} from './attachment.ts'
 import {browStyle} from './brows.ts'
 import type {NumericArray} from '../types/geometry.ts'
-import type {PortraitFrame, PortraitHead, PortraitOptions, PortraitSource} from '../types/B08.ts'
+import type {PortraitFrame, PortraitHead, PortraitOptions, PortraitSource} from '../types/portrait.ts'
 
 /**
  * Portrait accessories fitted to Humanoit's welded neutral template.

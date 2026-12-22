@@ -2,7 +2,7 @@ import type {BodyTargets, EpicEngine, EpicSolveOptions, PoseId} from '../types/e
 import type {EpicFrame, RestShape} from '../types/frame.ts'
 import type {NumericArray} from '../types/geometry.ts'
 import type {HeadSettings} from '../types/state.ts'
-import type {HeadPresetIndex, ProjectionEntry} from '../types/B01.ts'
+import type {HeadPresetIndex, ProjectionEntry} from '../types/epic.ts'
 
 function ungroundedHeight(body: EpicEngine, raw: NumericArray): number {
   const i = body.contours[0].vertex![0]

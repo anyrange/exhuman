@@ -1,9 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cuts,preset,settings,style,children,stride,N,validateGroom} from '../../src/hair-studio/curves.ts'
+import {cuts,preset,settings,style,children,stride,validateGroom} from '../../src/hair-studio/curves.ts'
 import {simulate,dt,shakeForce} from '../../src/hair-studio/dynamics.ts'
-import {decodeAsset,encodeAsset} from '../../src/hair-studio/import.ts'
-import {example} from '../../src/hair-studio/example.js'
 
 test('every cut has stable guide IDs, finite fibers and pinned roots during movement',()=>{
   for(const cut of Object.keys(cuts)){
@@ -39,12 +37,5 @@ test('bad archive counts, missing wigs and malformed brush strokes are rejected'
   assert.throws(()=>validateGroom({...g,density:50000000},false))
   assert.throws(()=>validateGroom({...g,cut:'custom'},false))
   assert.throws(()=>validateGroom({...g,edits:[{op:'Comb'}]},false))
-})
-
-test('compact wig asset round-trips and invalid triangle references fail',()=>{
-  const wig=example()
-  assert.deepEqual(decodeAsset(encodeAsset(wig)),wig)
-  wig.indices[0]=999999
-  assert.throws(()=>decodeAsset(encodeAsset(wig)))
 })
 

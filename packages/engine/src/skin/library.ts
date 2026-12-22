@@ -13,7 +13,7 @@ import type {
   SharedSample,
   SkinSample,
   SkinSettings,
-} from '../types/B07.ts'
+} from '../types/skin.ts'
 
 // Overlap opposite edges in both directions. Layer 0 holds sRGB + roughness,
 // layer 1 holds the authored normal XY and a second slope from gray.

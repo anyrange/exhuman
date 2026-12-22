@@ -1,4 +1,4 @@
-import type {NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
+import type {NightBody, NightBuilder, NightFrame, NightItem} from '../../types/night-outerwear.ts'
 import {silver, necklace, charm} from './pendant-chain.ts'
 export {finish, clearance} from './pendant-chain.ts'
 

@@ -8,10 +8,8 @@ Except for the three Soft Porcelain maps, the grant excludes models, data, artwo
 
 | Component and scope | License or notice |
 | --- | --- |
-| NixieFX controls in `packages/engine/src/app/nixie/` | [NixieFX MIT license](packages/engine/public/licenses/NixieFX.txt) |
 | AnyHair solver in `packages/engine/public/hair-solver/`, plus `alembicExport.ts` and `types.ts` in `packages/engine/src/hair-studio/` | [Apache 2.0](packages/engine/public/hair-solver/LICENSE) and [DSH Studio notice](packages/engine/public/hair-solver/NOTICE.txt) |
-| MediaPipe Tasks Vision and browser WebAssembly dependencies | [MediaPipe](packages/engine/public/licenses/MediaPipe.txt) and [native dependencies](packages/engine/public/licenses/Native-Web.txt) |
-| Scattering in `packages/engine/src/precision/` | [Separable SSS](packages/engine/public/licenses/SeparableSSS.txt) |
+| Browser WebAssembly dependencies of the AnyHair solver | [Native dependencies](packages/engine/public/licenses/Native-Web.txt) |
 | Bundled packages and fonts | [Dependency licenses](packages/engine/public/licenses/Dependencies.txt) |
 
 exhuman does not ship Companion. The MIT and zlib notices for the pako compressor, which `packages/setup` uses, are in the [dependency licenses](packages/engine/public/licenses/Dependencies.txt).

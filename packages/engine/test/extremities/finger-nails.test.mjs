@@ -5,9 +5,7 @@ import {beds} from '../../src/extremities/nails.ts'
 import {digitControls,fingers,controlsFor} from '../../src/extremities/controls.ts'
 import {fingerBeds} from '../../src/extremities/finger-nail-fit.ts'
 import {fingerPlate} from '../../src/extremities/finger-nail-plate.ts'
-import {createFingerNails,syncFingerNails,disposeFingerNails,fingerNailGroup} from '../../src/extremities/finger-nails.ts'
-import {fingerNailOverlaps} from '../../src/extremities/finger-nail-overlap.js'
-import {checkFingerNails} from '../../src/app/finger-nail-check.js'
+import {createFingerNails,syncFingerNails,disposeFingerNails} from '../../src/extremities/finger-nails.ts'
 
 // Synthetic dorsal strips, including a little unpainted tissue at each side.
 // No character archive, pose or reference picture is needed by these tests.
@@ -53,55 +51,6 @@ const enabled={fingerPlates:100,fingerPlateEdge:5,fingerPlateTaper:40}
 const color=p=>p.geometry.attributes.color.array
 const xyz=p=>p.geometry.attributes.position.array
 const differs=(a,b)=>a.some((x,i)=>x!==b[i])
-
-test('the overlap check skips the supporting finger but detects other digits and the palm',t=>{
-  const {mesh,sync}=fixture(['index'])
-  const [plate,other]=sync(enabled)
-  t.after(()=>disposeFingerNails(mesh))
-  other.visible=false
-  const group=fingerNailGroup(mesh)
-  const body={jointNames:['index_03_l','index_02_l','index_01_l','index_metacarpal_l','index_03_r','middle_03_l'],
-    triangles:[0,1,2],jointIds:[0,0,0],offsets:[0,1,2]}
-  const points=new T.Float32BufferAttribute([-.002,.006,-.01,.002,.006,.01,0,.008,.01],3)
-  points.applyMatrix4(plate.matrix)
-  const check=()=>fingerNailOverlaps(body,points.array,group)
-  for(const joint of [0,1,2]){
-    body.jointIds.fill(joint)
-    assert.deepEqual(check(),[])
-  }
-  for(const joint of [3,4,5]){
-    body.jointIds.fill(joint)
-    assert.deepEqual(check(),['index_03_l'])
-  }
-  points.array.fill(.5)
-  assert.deepEqual(check(),[])
-  plate.visible=false
-  assert.equal(check(),null)
-})
-
-test('a pose check reports both moving nails once and clears on the next figure update',t=>{
-  const {mesh,sync,body,rest}=fixture(['index'])
-  const geometry=new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(rest.slice(),3))
-  t.after(()=>{disposeFingerNails(mesh);geometry.dispose()})
-  const stage={figure:{body,mesh,geometry},onUpdate:new Set()}
-  const output={textContent:'',classList:{toggle(){},remove(){}}}
-  const check=()=>{checkFingerNails(stage,output);return output.textContent}
-  assert.match(check(),/Enable raised fingernails/)
-  const [left,right]=sync(enabled)
-  const indices=left.geometry.index.array.slice()
-  const original=right.matrix.clone()
-  assert.match(check(),/No nail overlaps/)
-  right.matrix.copy(left.matrix).multiply(new T.Matrix4().makeRotationY(.2))
-  assert.match(check(),/Left index.*Right index/)
-  assert.equal(stage.onUpdate.size,1)
-  assert.deepEqual(left.geometry.index.array,indices)
-  assert.deepEqual(geometry.attributes.position.array,rest)
-  right.matrix.copy(original)
-  for(const update of stage.onUpdate)assert.equal(update(),undefined)
-  assert.equal(output.textContent,'')
-  assert.equal(stage.onUpdate.size,0)
-  assert.match(check(),/No nail overlaps/)
-})
 
 test('fingernails stay opt-in, respect an explicit zero and restore only their own mask',()=>{
   const {mesh,sync,features,body}=fixture()

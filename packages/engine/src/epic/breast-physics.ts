@@ -3,7 +3,7 @@ import {clamp} from '../math/mesh.ts'
 import {makeCage, settleCages, cageMotion} from './soft-body.ts'
 import type {EpicArchive} from '../types/engine.ts'
 import type {TissuePhysics, TissueSettings} from '../types/state.ts'
-import type {BreastPatch, Cage, CageBindingCache, SculptedRest} from '../types/B01.ts'
+import type {BreastPatch, Cage, CageBindingCache, SculptedRest} from '../types/epic.ts'
 
 function cage(
   surface: Float32Array,

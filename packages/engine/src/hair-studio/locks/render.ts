@@ -12,9 +12,15 @@ import {supportWidth, supportHeight, supportBytes} from './support.ts'
 import {detailSections} from './render-sections.ts'
 import {cardGeometry, detailGeometry, dyeBindings, depthOrder} from './render-geometry.ts'
 import {cardVertex, cardFragment, detailVertex, detailFragment, shadowVertex, shadowFragment} from './render-shaders.ts'
-import type {ContactField, HairLook, ScalpField, StrandFibers} from '../../types/B14.ts'
-import type {CardAtlas, LockBake, LockFrames} from '../../types/B15.ts'
-import type {DetailLayer, FrameBasis, HybridHairHandle, HybridHairStats, HybridHairUniforms} from '../../types/B16.ts'
+import type {ContactField, HairLook, ScalpField, StrandFibers} from '../../types/hair.ts'
+import type {CardAtlas, LockBake, LockFrames} from '../../types/hair-locks.ts'
+import type {
+  DetailLayer,
+  FrameBasis,
+  HybridHairHandle,
+  HybridHairStats,
+  HybridHairUniforms,
+} from '../../types/hair-lock-render.ts'
 
 function dataMap(
   data: T.TypedArray,

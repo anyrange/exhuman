@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {N, stride} from './curves.ts'
 import {densityGrid} from './locks/optics.ts'
-import type {ReceiverMaterial, ShadowReceiver, ShadowSurface, StrandView} from '../types/B13.ts'
+import type {ReceiverMaterial, ShadowReceiver, ShadowSurface, StrandView} from '../types/strands.ts'
 
 // Sample in guide order. A clump with twice as many followers should cast
 // twice the optical depth even if the source file shuffles its strand IDs.

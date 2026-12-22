@@ -2,7 +2,7 @@
 // Validate embedded project copies through the same boundary as new installs.
 import {z} from 'zod'
 import {fingers, toes} from '../extremities/controls.ts'
-import type {BandLayout} from '../types/B05.ts'
+import type {BandLayout} from '../types/conform.ts'
 
 export const accessoryFormat = 'humanoit-accessories-1'
 export const maxAccessoryBytes = 128 * 1024

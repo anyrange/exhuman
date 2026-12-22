@@ -15,7 +15,7 @@ import type {
   PlanePoint,
   SeamSpan,
   SpanMark,
-} from '../types/B22.ts'
+} from '../types/patterns.ts'
 
 const cross = (a: PlanePoint, b: PlanePoint, p: PlanePoint) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
 const dot = (a: PlanePoint, b: PlanePoint, p: PlanePoint) => (a.x - p.x) * (b.x - p.x) + (a.y - p.y) * (b.y - p.y)

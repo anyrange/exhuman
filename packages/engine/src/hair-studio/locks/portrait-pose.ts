@@ -2,7 +2,7 @@ import {Matrix4, Quaternion} from 'three'
 import {N} from '../curves.ts'
 import {transportFrames} from './frames.ts'
 import {followCurlAxes, maxFan} from './friction.ts'
-import type {LockFrames, PackedPortraitPose, PortraitPoseOptions} from '../../types/B15.ts'
+import type {LockFrames, PackedPortraitPose, PortraitPoseOptions} from '../../types/hair-locks.ts'
 
 const {abs, ceil, fround, max, min, round} = Math
 const limit = 4096,

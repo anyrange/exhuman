@@ -7,7 +7,7 @@ import type {
   SculptModel,
   SculptPatch,
   SculptSettings,
-} from '../types/B06.ts'
+} from '../types/head.ts'
 
 // Solve (A^T W A + lambda I) x = A^T W d. Factor once per set of
 // landmarks, then reuse it throughout a drag. A contains only the selected

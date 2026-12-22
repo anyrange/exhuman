@@ -3,8 +3,8 @@ import {earColliders, scalpOrigin} from './scalp-field.ts'
 import {random, lerp, smooth} from '../portrait/surface.ts'
 import {N, stride, surfaceCount} from './curves.ts'
 import type {BufferGeometry} from 'three'
-import type {FlowMap, SurfaceChart} from '../types/B13.ts'
-import type {ScalpRadius} from '../types/B08.ts'
+import type {FlowMap, SurfaceChart} from '../types/strands.ts'
+import type {ScalpRadius} from '../types/portrait.ts'
 const {hypot, atan2, cos, sin, max, min, abs, sqrt, floor, PI} = Math
 // An azimuthal chart around the crown avoids a seam through the top.
 // One cell is roughly two millimetres on the scalp.

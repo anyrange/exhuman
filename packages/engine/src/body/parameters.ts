@@ -1,4 +1,4 @@
-import type {BodyAmounts} from '../types/B02.ts'
+import type {BodyAmounts} from '../types/survey.ts'
 import {angles} from './pose-data.ts'
 
 const rows = {

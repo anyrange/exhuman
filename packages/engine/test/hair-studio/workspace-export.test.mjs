@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {strFromU8,unzipSync} from 'fflate'
-import {bake,readStyle} from '../../src/hair-studio/bake.ts'
+import {bake as bakeHair,readStyle} from '../../src/hair-studio/bake.ts'
 import {guides,settings,stride} from '../../src/hair-studio/curves.ts'
 import {fitDefaults,decodeAsset} from '../../src/hair-studio/import.ts'
 import {strands} from '../../src/hair-studio/render.ts'
@@ -19,7 +19,7 @@ function fixture(t,cut='custom'){
   const view=strands({},{out},groom,null,fibers,{data:new Uint8Array(1)})
   view.suspend()
   t.after(()=>view.dispose())
-  const state={prompts:[],downloads:[],renders:0,jpeg:'data:image/jpeg;base64,/9j/2Q=='}
+  const state={prompts:[],files:[],renders:0,jpeg:'data:image/jpeg;base64,/9j/2Q=='}
   let target
   const renderer={
     getRenderTarget:()=>target,setRenderTarget:value=>{target=value},
@@ -44,31 +44,32 @@ function fixture(t,cut='custom'){
     if(tag==='canvas')return {getContext:()=>({
       createImageData:(w,h)=>({data:new Uint8Array(w*h*4)}),putImageData(){}
     }),toDataURL(type){assert.equal(type,'image/jpeg');return state.jpeg}}
-    assert.equal(tag,'a')
-    return {click(){state.downloads.push({name:this.download,blob:this.href})},remove(){}}
+    assert.fail('created a '+tag)
   }}
   t.after(()=>{if(old)globalThis.document=old;else delete globalThis.document})
-  t.mock.method(URL,'createObjectURL',blob=>blob)
-  t.mock.method(globalThis,'setTimeout',()=>{})
+  state.bake=async(...args)=>{
+    const file=await bakeHair(...args)
+    if(file)state.files.push(file)
+  }
   return state
 }
-const unpack=async item=>unzipSync(new Uint8Array(await item.blob.arrayBuffer()))
+const unpack=item=>unzipSync(item.data)
 
 test('a workspace copy pairs the unchanged editable archive with a discoverable mannequin preview',async t=>{
-  const state=fixture(t),{ctx,downloads}=state
+  const state=fixture(t),{ctx,files,bake}=state
   const before=structuredClone(ctx.s)
   await bake(ctx,'style')
   assert.equal(state.renders,0)
-  assert.equal(downloads[0].name,'Private-character-custom.hair')
+  assert.equal(files[0].name,'Private-character-custom.hair')
   await bake(ctx,'workspace')
   assert.equal(state.renders,1)
-  assert.equal(downloads.length,2)
-  assert.equal(downloads[1].name,'Crown · Éva.zip')
-  assert.equal(downloads[1].blob.type,'application/zip')
-  const pair=await unpack(downloads[1]),file='Crown · Éva.hair',jpg=hairstylePreview(file)
+  assert.equal(files.length,2)
+  assert.equal(files[1].name,'Crown · Éva.zip')
+  assert.equal(files[1].type,'application/zip')
+  const pair=unpack(files[1]),file='Crown · Éva.hair',jpg=hairstylePreview(file)
   assert.deepEqual(Object.keys(pair).sort(),[file,jpg])
   assert.deepEqual(pair[jpg],Uint8Array.of(255,216,255,217))
-  assert.deepEqual(unzipSync(pair[file]),await unpack(downloads[0]))
+  assert.deepEqual(unzipSync(pair[file]),unpack(files[0]))
   const style=readStyle(pair[file])
   assert.deepEqual(style.groom,before.look.groom)
   assert.deepEqual(decodeAsset(style.asset),ctx.stage.figure.studio.asset)
@@ -81,11 +82,11 @@ test('a workspace copy pairs the unchanged editable archive with a discoverable 
 })
 
 test('unsafe and missing titles still produce a flat matching pair without the character name',async t=>{
-  const {ctx,downloads}=fixture(t)
+  const {ctx,files,bake}=fixture(t)
   for(const title of ['../a\\b:c','CON','.hidden','a\nb','雪'.repeat(100),undefined]){
     ctx.s.look.groom.title=title
     await bake(ctx,'workspace')
-    const item=downloads.pop(),pair=await unpack(item)
+    const item=files.pop(),pair=unpack(item)
     const file=item.name.replace(/\.zip$/,'.hair')
     assert.ok(validHairstyle(file),file)
     assert.doesNotMatch(file,/Private/)
@@ -94,23 +95,23 @@ test('unsafe and missing titles still produce a flat matching pair without the c
 })
 
 test('source consent precedes the portrait and the editable style retains its notice',async t=>{
-  const state=fixture(t,'Hair_M_BobStraight'),{ctx,prompts,downloads}=state
+  const state=fixture(t,'Hair_M_BobStraight'),{ctx,prompts,files,bake}=state
   const declined=bake(ctx,'workspace')
   prompts.pop().finish('cancel')
   await declined
   assert.equal(state.renders,0)
-  assert.equal(downloads.length,0)
+  assert.equal(files.length,0)
   const accepted=bake(ctx,'workspace')
   prompts.pop().finish('agree')
   await accepted
-  const pair=await unpack(downloads[0])
+  const pair=unpack(files[0])
   const style=unzipSync(pair['Crown · Éva.hair'])
   assert.match(strFromU8(style['TERMS.txt']),/Epic Games/)
   assert.deepEqual(Object.keys(style).sort(),['TERMS.txt','style.json'])
 })
 
 test('a strand-only workspace copy keeps the research notice and source guides',async t=>{
-  const {ctx,prompts,downloads}=fixture(t)
+  const {ctx,prompts,files,bake}=fixture(t)
   ctx.s.look.groom.strandOnly=true
   ctx.stage.figure.studio.asset={strandOnly:true,src:new Float32Array(guides*stride),
     fibers:new Float32Array(20000*stride),links:new Uint16Array(20000),follicleIds:new Uint32Array(20000)}
@@ -119,13 +120,13 @@ test('a strand-only workspace copy keeps the research notice and source guides',
   assert.match(dialog.innerHTML,/SAFE-Hair/)
   dialog.finish('agree')
   await copy
-  const file=(await unpack(downloads[0]))['Crown · Éva.hair']
+  const file=unpack(files[0])['Crown · Éva.hair']
   assert.match(strFromU8(unzipSync(file)['TERMS.txt']),/noncommercial research/)
   assert.equal(decodeAsset(readStyle(file).asset).src.length,guides*stride)
 })
 
-test('aborts, unsupported preview encoding and oversized recipes never download a partial pair',async t=>{
-  const state=fixture(t),{ctx}=state
+test('aborts, unsupported preview encoding and oversized recipes never produce a partial pair',async t=>{
+  const state=fixture(t),{ctx,bake}=state
   const controller=new AbortController()
   const request=bake(ctx,'workspace',{signal:controller.signal})
   controller.abort()
@@ -138,5 +139,5 @@ test('aborts, unsupported preview encoding and oversized recipes never download 
   ctx.s.look.groom.title='a'.repeat(2e6)
   await assert.rejects(bake(ctx,'workspace'),/archive too large/)
   assert.ok(ctx.stage.figure.studio.view.suspended)
-  assert.equal(state.downloads.length,0)
+  assert.equal(state.files.length,0)
 })

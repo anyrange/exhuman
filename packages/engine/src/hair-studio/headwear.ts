@@ -1,5 +1,5 @@
 import type {Vector4} from 'three'
-import type {HeadwearFit} from '../types/B14.ts'
+import type {HeadwearFit} from '../types/hair.ts'
 
 // The knit cuff in clothing/night/beanie.js, expressed in the fitted
 // portrait's local frame. The head joint frame tilts another 3.25 degrees.

@@ -1,6 +1,6 @@
 // Share one array sampler between chest and garment maps.
 import * as T from 'three'
-import type {CustomLayerSet, CustomLayerSlot, CustomLayerUniforms, CustomLayers, LayerImage} from '../types/B07.ts'
+import type {CustomLayerSet, CustomLayerSlot, CustomLayerUniforms, CustomLayers, LayerImage} from '../types/skin.ts'
 export const chestKeys = ['BaseColor', 'Normal', 'Cavity']
 export const fabricKeys = ['BaseColor', 'Normal', 'Mask']
 export const layerSlots = [

@@ -1,6 +1,6 @@
 import {templateSolver} from './fit-template.ts'
-import type {RuntimeGlobal} from '../types/B01.ts'
-import type {FitWorkerMessage} from '../types/B05.ts'
+import type {RuntimeGlobal} from '../types/epic.ts'
+import type {FitWorkerMessage} from '../types/conform.ts'
 
 let ready: ReturnType<typeof templateSolver> | undefined
 self.onmessage = async ({data}: MessageEvent<FitWorkerMessage>) => {

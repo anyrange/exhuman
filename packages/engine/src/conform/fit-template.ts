@@ -2,8 +2,8 @@ import {assembly} from '../dna/archive.ts'
 import {optimizer} from './fit-step.ts'
 import {applySkin, residuals, solverCounts} from './fit-skeleton.ts'
 import {seedPose, estimateEnds} from './fit-volume.ts'
-import type {AssemblyTable} from '../types/B03.ts'
-import type {FitConstraint, FitFrame, FitModel, TemplateFitRequest, TemplateFitSolve} from '../types/B05.ts'
+import type {AssemblyTable} from '../types/rig.ts'
+import type {FitConstraint, FitFrame, FitModel, TemplateFitRequest, TemplateFitSolve} from '../types/conform.ts'
 
 // Interpolate a strip of unobserved head vertices while keeping every
 // supplied body vertex fixed, including duplicate seam references.

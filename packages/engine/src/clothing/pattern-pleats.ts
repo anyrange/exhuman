@@ -16,7 +16,7 @@ import type {
   PatternPanel,
   PlanePoint,
   SeamSpan,
-} from '../types/B22.ts'
+} from '../types/patterns.ts'
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 const smooth = (t: number) => {

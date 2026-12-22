@@ -1,5 +1,5 @@
 import {N} from '../curves.ts'
-import type {LockBindings, LockExposure} from '../../types/B15.ts'
+import type {LockBindings, LockExposure} from '../../types/hair-locks.ts'
 
 // Subdivide each face of an octahedron, sharing all edges and corners.
 // The integer coordinates are also the stable order of the Runtime bitsets.

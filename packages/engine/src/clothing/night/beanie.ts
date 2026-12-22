@@ -1,5 +1,5 @@
 import {Matrix4, Vector3} from 'three'
-import type {BeanieRegions, NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
+import type {BeanieRegions, NightBody, NightBuilder, NightFrame, NightItem} from '../../types/night-outerwear.ts'
 import {HEAD} from '../../head/archive.ts'
 import {headFrame} from '../../head/projection.ts'
 import {smooth, bell} from '../sand-finish.ts'

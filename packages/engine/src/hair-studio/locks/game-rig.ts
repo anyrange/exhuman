@@ -8,7 +8,7 @@ import type {
   GameRigBone,
   LockBake,
   NormalizedGameClip,
-} from '../../types/B15.ts'
+} from '../../types/hair-locks.ts'
 
 const origin = new Vector3(...(scalpOrigin as [number, number, number]))
 const identity = new Quaternion()

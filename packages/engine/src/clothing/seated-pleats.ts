@@ -2,7 +2,7 @@
 // circumference they turn a short pattern into a knee-length one. Instead,
 // measure each warp in the neutral cut and lay it over the lap by arc length.
 import {Vector3, CatmullRomCurve3} from 'three'
-import type {ColliderTree, LapBody, PatternMesh, PatternFrame, PleatLap, SeatPleatsOptions} from '../types/B22.ts'
+import type {ColliderTree, LapBody, PatternMesh, PatternFrame, PleatLap, SeatPleatsOptions} from '../types/patterns.ts'
 
 const clamp = (t: number) => Math.max(0, Math.min(1, t))
 const smooth = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t))

@@ -49,10 +49,6 @@ export function notices(){
   for(const [dir,{name,version,license}] of installed()){
     if(name.startsWith('@exhuman/'))continue // our own workspace packages: LICENSE covers them
     sections.push('\n'+name+' '+version+'  ·  '+(typeof license==='object'?license?.type:license)+'\n')
-    if(name==='@mediapipe/tasks-vision'){
-      sections.push('Google MediaPipe Tasks Vision. See MediaPipe.txt alongside this file for the Apache 2.0 license.')
-      continue
-    }
     const files=readdirSync(dir).filter(file=>/^(license|copying|notice)(\..+)?$/i.test(file)).sort()
     if(!files.length)throw Error('Missing notice for '+name)
     for(const file of files)sections.push(readFileSync(join(dir,file),'utf8').trim())

@@ -13,7 +13,7 @@ import type {
   NativeEvaluateOptions,
   NativeRangeOptions,
   NativeSource,
-} from '../types/B01.ts'
+} from '../types/epic.ts'
 
 // The editor and drag worker each own an independent fitting session.
 // Reuse the editor's shape basis when available. Head data is optional.

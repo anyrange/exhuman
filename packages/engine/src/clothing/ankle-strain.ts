@@ -1,4 +1,4 @@
-import type {AnkleShell} from '../types/B23.ts'
+import type {AnkleShell} from '../types/garments.ts'
 import {Vector3} from 'three'
 import {clamp} from '../math/mesh.ts'
 

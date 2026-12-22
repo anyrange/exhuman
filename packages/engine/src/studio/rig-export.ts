@@ -21,8 +21,8 @@ import type {EpicFrame} from '../types/frame.ts'
 import type {SparseSkin} from '../types/geometry.ts'
 import type {GarmentItem} from '../types/state.ts'
 import type {Stage} from '../types/stage.ts'
-import type {ExpressionShape, GarmentOwner, HeadedEngine, RigAssembly, RigFrame} from '../types/B03.ts'
-import type {ExportObject, GlbOptions, GlbRig, PosedFrame} from '../types/B11.ts'
+import type {ExpressionShape, GarmentOwner, HeadedEngine, RigAssembly, RigFrame} from '../types/rig.ts'
+import type {ExportObject, GlbOptions, GlbRig, PosedFrame} from '../types/studio.ts'
 
 // Transform each world-space bind into a local transform without assuming
 // storage order. The exported pose is the bind pose, preserving sculpt and

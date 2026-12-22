@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {templates} from '../clothing/definitions.ts'
 import type {MotionPreviewOverlay} from '../types/frame.ts'
-import type {FloorOptions, FootwearItem} from '../types/B11.ts'
+import type {FloorOptions, FootwearItem} from '../types/studio.ts'
 
 // Live layers are children of the figure. Decoded playback replaces them
 // with one group of meshes carrying their original garment IDs.

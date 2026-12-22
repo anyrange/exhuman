@@ -19,9 +19,9 @@ import type {
   NightCut,
   NightFrame,
   NightItem,
-} from '../../types/B17.ts'
-import type {ShaderCompile} from '../../types/B18.ts'
-import type {DressFit, PlaidDressQuarter, SeatedNightFrame} from '../../types/B19.ts'
+} from '../../types/night-outerwear.ts'
+import type {ShaderCompile} from '../../types/night-tops.ts'
+import type {DressFit, PlaidDressQuarter, SeatedNightFrame} from '../../types/night-dresses.ts'
 import {waistHeight} from '../pattern-fit.ts'
 import {bodyColliders} from '../cloth-contact.ts'
 import {bell, crease, grid, mix, settle, smooth, tape} from '../sand-finish.ts'

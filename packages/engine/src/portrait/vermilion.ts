@@ -4,7 +4,7 @@ import * as T from 'three'
 import {lipMapHeight, lipMapWidth, unpackLipMap} from '../lips/map.ts'
 import {lipBounds} from './pigment.ts'
 import {bell, smooth} from './surface.ts'
-import type {FeatureBody} from '../types/B08.ts'
+import type {FeatureBody} from '../types/portrait.ts'
 
 export function lipField(body: Pick<FeatureBody, 'anchor' | 'engine'>): T.BufferAttribute {
   const a = body.anchor,

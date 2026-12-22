@@ -1,4 +1,4 @@
-import type {LashPigment} from '../types/B08.ts'
+import type {LashPigment} from '../types/portrait.ts'
 // Keep the material in linear RGB. The editor's UV picker is a UI texture.
 const saturate = (x: number): number => Math.max(0, Math.min(1, x))
 const b = 0.3

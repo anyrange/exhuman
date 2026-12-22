@@ -5,7 +5,7 @@ import {makeFitter} from './solve.ts'
 import type {EpicArchive} from '../types/engine.ts'
 import type {RestShape} from '../types/frame.ts'
 import type {NumericArray} from '../types/geometry.ts'
-import type {ContourTargets, FitOptions, ShapeInput} from '../types/B01.ts'
+import type {ContourTargets, FitOptions, ShapeInput} from '../types/epic.ts'
 
 // Evaluate the sparse identity basis in its native centimetres. Joint-only
 // components have already been propagated through the full skin during packing.

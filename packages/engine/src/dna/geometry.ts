@@ -1,7 +1,7 @@
 import type {EpicArchive} from '../types/engine.ts'
 import type {EpicFrame} from '../types/frame.ts'
 import type {NumericArray, SparseSkin} from '../types/geometry.ts'
-import type {AssemblyTable, DNAMesh, DNAVariant, PackedTable} from '../types/B03.ts'
+import type {AssemblyTable, DNAMesh, DNAVariant, PackedTable} from '../types/rig.ts'
 import {Reader, Writer, equalBytes, requireDNA} from './format.ts'
 
 // A lower-LOD point has a barycentric anchor and a displacement in the

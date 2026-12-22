@@ -3,7 +3,7 @@ import {bakeEye, eyeTile} from './eye-atlas.ts'
 import {Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace} from 'three'
 import {defaults} from './complexion.ts'
 import {lerp, smooth, sat, random, TAU, bell} from './surface.ts'
-import type {CreatorEyeMaterial, IrisField, IrisLook} from '../types/B08.ts'
+import type {CreatorEyeMaterial, IrisField, IrisLook} from '../types/portrait.ts'
 
 export const diameter = 26.18
 export const irisCentre = (side: number): [x: number, y: number] => [-0.37 * side, -1.18]

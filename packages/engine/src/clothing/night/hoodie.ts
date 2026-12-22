@@ -1,6 +1,14 @@
 import {CatmullRomCurve3, Vector3} from 'three'
-import type {GridCell, GridPanel, NightBody, NightBuilder, NightCut, NightFrame, NightItem} from '../../types/B17.ts'
-import type {HoodieRegions} from '../../types/B18.ts'
+import type {
+  GridCell,
+  GridPanel,
+  NightBody,
+  NightBuilder,
+  NightCut,
+  NightFrame,
+  NightItem,
+} from '../../types/night-outerwear.ts'
+import type {HoodieRegions} from '../../types/night-tops.ts'
 import {bodyColliders} from '../cloth-contact.ts'
 import {shoulderHeight} from '../jacket-builder.ts'
 import {bell, crease, grid, mix, settle, smooth, tape} from '../sand-finish.ts'

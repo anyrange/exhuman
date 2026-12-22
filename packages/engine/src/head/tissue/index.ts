@@ -11,7 +11,7 @@ import type {
   TissueInspection,
   TissueSolve,
   TissueSource,
-} from '../../types/B07.ts'
+} from '../../types/skin.ts'
 
 const amount = (expr: TissueExpression, id: string) => Math.min(1, Math.max(0, Number(expr?.[id]) || 0))
 

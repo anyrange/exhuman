@@ -2,7 +2,7 @@ import {settleBreasts} from './breast-physics.ts'
 import {clamp, smooth} from '../math/mesh.ts'
 import type {EpicArchive} from '../types/engine.ts'
 import type {BodyDetail, EditorState, TissuePhysics, TissueSettings} from '../types/state.ts'
-import type {BreastPatch, CageBindingCache, SculptedRest, TissueControl, TissueControlRow} from '../types/B01.ts'
+import type {BreastPatch, CageBindingCache, SculptedRest, TissueControl, TissueControlRow} from '../types/epic.ts'
 
 export const breastControls = (
   [

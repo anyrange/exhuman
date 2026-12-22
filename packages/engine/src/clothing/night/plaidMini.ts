@@ -1,7 +1,7 @@
 import type {MeshStandardMaterial} from 'three'
-import type {NightBody, NightBuilder, NightFrame, NightItem} from '../../types/B17.ts'
-import type {ShaderCompile} from '../../types/B18.ts'
-import type {PlaidMiniRegions} from '../../types/B19.ts'
+import type {NightBody, NightBuilder, NightFrame, NightItem} from '../../types/night-outerwear.ts'
+import type {ShaderCompile} from '../../types/night-tops.ts'
+import type {PlaidMiniRegions} from '../../types/night-dresses.ts'
 import {plaidContour} from './plaidMini-waist.ts'
 
 const cloth = (name: string, fit: Record<string, number> = {}) => ({

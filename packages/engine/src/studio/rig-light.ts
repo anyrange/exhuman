@@ -2,7 +2,7 @@ import * as T from 'three'
 import {closeLight, lightSetting, tintKey, tintLamp, tintAmbient} from './close-light.ts'
 import {softboxRadius} from './softbox.ts'
 import type {LightMood, LightMoodId, LightSetting} from '../types/stage.ts'
-import type {LightLook} from '../types/B11.ts'
+import type {LightLook} from '../types/studio.ts'
 const keyOffset = new T.Vector3(-2.45, 3.2, 3.25)
 const rimOffset = new T.Vector3(2.2, 1.4, -3.3)
 const elevation = (v: T.Vector3) => T.MathUtils.radToDeg(Math.atan2(v.y, Math.hypot(v.x, v.z)))

@@ -11,7 +11,7 @@ import type {
   SculptMarker,
   SculptModel,
   SculptSettings,
-} from '../types/B06.ts'
+} from '../types/head.ts'
 
 // Each region stores a scale, a millimetre translation, an xyzw rotation,
 // and its shape coefficients. Edits change only the coefficient blocks.

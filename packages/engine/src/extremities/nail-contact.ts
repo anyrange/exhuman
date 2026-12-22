@@ -1,7 +1,7 @@
 import {Vector2, Vector3} from 'three'
 import {smooth} from '../math/mesh.ts'
 import type {BufferAttribute, InterleavedBufferAttribute, Material, WebGLProgramParametersWithUniforms} from 'three'
-import type {NailContactOptions} from '../types/B09.ts'
+import type {NailContactOptions} from '../types/hands.ts'
 
 // The welded visibility attribute belongs to a single figure, even when
 // its draw mesh is expanded at UV seams. Share one response per foot

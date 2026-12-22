@@ -3,7 +3,14 @@ import {writeDNA} from '../epic/package-writer.ts'
 import {readIdentity} from '../epic/identity-files.ts'
 import {project, faceSettings} from '../app/models.ts'
 import type {EpicEngine} from '../types/engine.ts'
-import type {BodyConform, ConformMesh, ConformOptions, ConformPart, NeutralFrame, TemplateFit} from '../types/B05.ts'
+import type {
+  BodyConform,
+  ConformMesh,
+  ConformOptions,
+  ConformPart,
+  NeutralFrame,
+  TemplateFit,
+} from '../types/conform.ts'
 
 export function rigFromFile(
   b: Pick<EpicEngine, 'jointNames'>,

@@ -21,7 +21,7 @@ import {
   tint,
 } from './core.ts'
 import type {Mesh} from 'three'
-import type {WardrobeBody, WardrobeFrame, WardrobeLook, WrapFrame} from '../types/B05.ts'
+import type {WardrobeBody, WardrobeFrame, WardrobeLook, WrapFrame} from '../types/conform.ts'
 
 const around = 128,
   width = around + 1,

@@ -3,8 +3,8 @@ import {createPatch} from '../dynamics/refine.ts'
 import {smooth} from '../math/mesh.ts'
 import {bedHeight} from './nail-bed.ts'
 import type {BufferGeometry, Mesh, Object3D} from 'three'
-import type {UvLayout} from '../types/B04.ts'
-import type {SeatBody, SeatPatch, SeatProfile, SeatVertex, RimSegment} from '../types/B09.ts'
+import type {UvLayout} from '../types/posing.ts'
+import type {SeatBody, SeatPatch, SeatProfile, SeatVertex, RimSegment} from '../types/hands.ts'
 
 const profiles = new WeakMap<BufferGeometry, SeatProfile>()
 const zero = new Vector3(),

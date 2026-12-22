@@ -5,9 +5,9 @@ import {buildShell, shellSettings} from './fitted-shell.ts'
 import {growPattern, releaseDamageChart} from './knit-damage.ts'
 import {stockingDetail} from './stocking-pack.ts'
 import type {GarmentItem} from '../types/state.ts'
-import type {HosieryBody} from '../types/B19.ts'
-import type {DamageSide} from '../types/B20.ts'
-import type {FittedBody, FittedShell} from '../types/B21.ts'
+import type {HosieryBody} from '../types/night-dresses.ts'
+import type {DamageSide} from '../types/damage.ts'
+import type {FittedBody, FittedShell} from '../types/knit.ts'
 
 // Keep the yarn directions in the existing stocking chart, in metres.
 // Three tiles with nine diamonds each close exactly over the .36 m seam.

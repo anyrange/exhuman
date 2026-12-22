@@ -3,7 +3,7 @@
 // system together cancels the opposing forces at rest even on coarse cages.
 // Macklin & Müller, MIG 2021, equations 8, 12–15 and Algorithm 1.
 import {Vector3} from 'three'
-import type {TissueElement, TissueNode} from '../types/B01.ts'
+import type {TissueElement, TissueNode} from '../types/epic.ts'
 const vec = (): Vector3 => new Vector3()
 const vectors = (n: number): Vector3[] => Array.from({length: n}, vec)
 

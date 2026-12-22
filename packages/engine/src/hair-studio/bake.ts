@@ -4,7 +4,7 @@ import {stride, N, validateGroom, accentMask} from './curves.ts'
 import {pigmentSampler} from './root-pigment.ts'
 import {guideWidth} from './guide-width.ts'
 import {bakeMotion} from './dynamics.ts'
-import {download, slug} from '../app/ui.ts'
+import {slug} from '../app/text.ts'
 import {hairstyleBytes, hairstylePreview, validHairstyle} from '../platform/hairstyles.ts'
 import {size, origin, cell} from './contact.ts'
 import {decodeAsset, encodeAsset, validateGroomAsset} from './import.ts'
@@ -12,9 +12,10 @@ import {lockInput} from './locks/session.ts'
 import {confirmHairExport, includeHairNotice} from './export-terms.ts'
 import {hairThumbnail} from './mannequin.ts'
 import type {DocumentSlice, StageSlice} from '../types/context.ts'
+import type {ExportedAsset} from '../types/export.ts'
 import type {Look} from '../types/state.ts'
 import type {GroomBuffers} from './types.ts'
-import type {ExportHairLook, LockBake} from '../types/B15.ts'
+import type {ExportHairLook, LockBake} from '../types/hair-locks.ts'
 import type {
   DisposableHairMesh,
   HairBakeOptions,
@@ -24,7 +25,7 @@ import type {
   ReadHairStyle,
   StudioGroom,
   StyledGroom,
-} from '../types/B14.ts'
+} from '../types/hair.ts'
 
 const recipeLimit = 2e6,
   archiveLimit = 130e6
@@ -228,7 +229,7 @@ export async function bake(
   ctx: Pick<DocumentSlice, 's' | 'notify'> & Pick<StageSlice, 'stage'>,
   type: HairBakeType,
   {onProgress, signal, target = 'mobile', animation = 'auto'}: HairBakeOptions = {},
-): Promise<unknown> {
+): Promise<ExportedAsset | undefined> {
   const studio = ctx.stage.figure.studio!,
     look = ctx.s.look,
     s = look.groom as StudioGroom
@@ -238,21 +239,20 @@ export async function bake(
   if (signal?.aborted || !(await confirmHairExport(s, asset, studio.assetId)) || !current()) return
   const name = type === 'workspace' ? workspaceName(s) : slug(ctx.s.name) + '-' + cut
   // Every format below shares the same source check, including editable styles.
-  const save = (bytes: Uint8Array | ArrayBuffer | Blob, suffix: string, mime?: string) =>
-    current() && download(bytes, name + suffix, mime, {covered: false})
+  const save = (data: ExportedAsset['data'], suffix: string, mime = 'application/octet-stream') =>
+    current() ? {data, name: name + suffix, type: mime} : undefined
   if (type === 'game') {
     const {packageHair} = await import('./locks/package.ts')
     const result = await packageHair(ctx, name, onProgress, signal, {target, animation})
-    if (!(await save(result.bytes, (target === 'mobile' ? '-game' : '-game-' + target) + '.zip', 'application/zip')))
-      return
-    ctx.notify('Game hair exported · ' + target + ' · ' + result.clipName)
-    return
+    const file = save(result.bytes, (target === 'mobile' ? '-game' : '-game-' + target) + '.zip', 'application/zip')
+    if (file) ctx.notify('Game hair exported · ' + target + ' · ' + result.clipName)
+    return file
   }
   if (type === 'glb') {
     const {GLTFExporter} = await import('three/addons/exporters/GLTFExporter.js')
     const mesh = await fittedCards(studio, look)
     try {
-      await save(
+      return save(
         (await new GLTFExporter().parseAsync(mesh, {binary: true})) as ArrayBuffer,
         '.glb',
         'model/gltf-binary',
@@ -260,7 +260,6 @@ export async function bake(
     } finally {
       mesh.dispose()
     }
-    return
   }
   if (type === 'abc') {
     const {exportGroomAlembic} = await import('./alembicExport.ts')

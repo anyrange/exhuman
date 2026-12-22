@@ -465,57 +465,18 @@ importers:
       '@exhuman/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@fontsource-variable/geist':
-        specifier: 5.3.1
-        version: 5.3.1
-      '@fontsource-variable/manrope':
-        specifier: 5.3.2
-        version: 5.3.2
-      '@fontsource/ibm-plex-mono':
-        specifier: 'catalog:'
-        version: 5.3.2
-      '@fontsource/ibm-plex-sans':
-        specifier: 'catalog:'
-        version: 5.3.0
-      '@fontsource/jetbrains-mono':
-        specifier: 5.3.0
-        version: 5.3.0
-      '@fontsource/michroma':
-        specifier: 5.3.0
-        version: 5.3.0
-      '@mediapipe/tasks-vision':
-        specifier: 0.10.35
-        version: 0.10.35
       acorn:
         specifier: 'catalog:'
         version: 8.19.2
-      clsx:
-        specifier: 'catalog:'
-        version: 2.1.1
       effect:
         specifier: 'catalog:'
         version: 4.2.0
       fflate:
         specifier: 'catalog:'
         version: 0.8.4
-      lucide:
-        specifier: 0.554.0
-        version: 0.554.0
-      lucide-react:
-        specifier: 'catalog:'
-        version: 1.85.0(@types/react@19.3.4)(react@19.2.7)
       meshoptimizer:
         specifier: 'catalog:'
         version: 0.25.0
-      react:
-        specifier: 'catalog:'
-        version: 19.2.7
-      react-dom:
-        specifier: 'catalog:'
-        version: 19.2.7(react@19.2.7)
-      tailwind-merge:
-        specifier: 3.6.0
-        version: 3.6.0
       three:
         specifier: 0.181.2
         version: 0.181.2

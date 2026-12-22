@@ -7,7 +7,7 @@
 <title>exhuman Engine Host</title>
 <style>
 html,body,#app{margin:0;width:100%;height:100%;overflow:hidden;background:#1c1a18;color:#e8e2da;font-family:system-ui,sans-serif}
-/* Match the legacy editor stage's pre-hook logical viewport so initial framing matches editor.html before headless.install expands .canvas-host to 100vw x 100vh. */
+/* The stage frames the character at this size first; preparePage() then expands .canvas-host to the page. Goldens depend on it. */
 #view{width:clamp(1px,calc(100vw - min(468px,41vw) - min(324px,29vw) - 25.2px),100vw);height:clamp(1px,calc(100vh - 136px),100vh);overflow:hidden}
 .pack-message,#loading{padding:24px;max-width:560px}
 </style>

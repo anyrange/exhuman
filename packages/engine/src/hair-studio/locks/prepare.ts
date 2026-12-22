@@ -1,4 +1,4 @@
-import type {LockInput, PrepareJob, PreparedLockBake, PrepareLocksOptions} from '../../types/B15.ts'
+import type {LockInput, PrepareJob, PreparedLockBake, PrepareLocksOptions} from '../../types/hair-locks.ts'
 
 const revision = 5
 const pending = new Map<string, PrepareJob>()

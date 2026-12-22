@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {TAU, PI, min, max, abs, lerp, sin, cos, sqrt, sat, bell, smooth} from './surface.ts'
-import type {HairChart, PortraitSource, ScalpRadius, ScalpSample} from '../types/B08.ts'
+import type {HairChart, PortraitSource, ScalpRadius, ScalpSample} from '../types/portrait.ts'
 
 const half = PI * 0.5
 const O = new T.Vector3(0, 10, 10)

@@ -3,8 +3,8 @@ import {packFan} from './friction.ts'
 import {shakeForce} from '../dynamics.ts'
 import {fromContact} from '../contact.ts'
 import {fromScalp} from '../scalp-field.ts'
-import type {StudioGroom} from '../../types/B14.ts'
-import type {GameClipInput, GameHairFields, LockRig} from '../../types/B15.ts'
+import type {StudioGroom} from '../../types/hair.ts'
+import type {GameClipInput, GameHairFields, LockRig} from '../../types/hair-locks.ts'
 
 // The sample uses the very same impulse, scalp and dressed field as Shake.
 // Bake in portrait space. Applying the head transform again would double it.

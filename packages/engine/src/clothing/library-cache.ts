@@ -10,9 +10,9 @@ import type {
   LibrarySlot,
   PoseSnapshot,
   RefSnapshot,
-} from '../types/B24.ts'
-import type {WardrobeBody} from '../types/B05.ts'
-import type {TapePoint} from '../types/B01.ts'
+} from '../types/wardrobe.ts'
+import type {WardrobeBody} from '../types/conform.ts'
+import type {TapePoint} from '../types/epic.ts'
 import type {GarmentItem} from '../types/state.ts'
 
 const createWorker = () => new Worker(new URL('./library-fit-worker.ts', import.meta.url), {type: 'module'})

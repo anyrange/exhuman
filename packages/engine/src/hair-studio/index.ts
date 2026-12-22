@@ -19,7 +19,7 @@ import {decodeAsset, fittedGeometry, validateGroomAsset} from './import.ts'
 import {bindEpicRoots} from './epic-grooms.ts'
 import type {HeadFrame} from '../types/frame.ts'
 import type {ObjectUserData} from '../types/three-ext.ts'
-import type {ScalpRadius} from '../types/B08.ts'
+import type {ScalpRadius} from '../types/portrait.ts'
 import type {
   ContactField,
   EpicGroomData,
@@ -41,7 +41,7 @@ import type {
   StyledGroom,
   SurfaceFit,
   SurfaceLayer,
-} from '../types/B14.ts'
+} from '../types/hair.ts'
 
 // Compare the actual fitted output before retiring a reusable bake. A new
 // garment field can differ entirely below the tips, even on the same body.

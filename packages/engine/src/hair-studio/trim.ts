@@ -1,6 +1,6 @@
 import {N, stride} from './curves.ts'
 import {refinementRows, staggerEnd} from './lock-refine.ts'
-import type {GroomSource, HairFibers, HairGroom, ScissorsEdit} from '../types/B13.ts'
+import type {GroomSource, HairFibers, HairGroom, ScissorsEdit} from '../types/strands.ts'
 
 // Imported grooms subsample the original fibers. Cascade groups children by
 // guide, so its stable key is (child ordinal, guide), not the draw order.

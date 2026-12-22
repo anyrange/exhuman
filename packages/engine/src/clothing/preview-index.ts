@@ -1,5 +1,5 @@
 import type {BufferGeometry} from 'three'
-import type {IndexArrayConstructor} from '../types/B24.ts'
+import type {IndexArrayConstructor} from '../types/wardrobe.ts'
 import {BufferAttribute, DynamicDrawUsage} from 'three'
 
 // Shadows and color alternate within a frame. Give each list its own

@@ -5,8 +5,8 @@ import {topology, smooth, normals} from '../math/mesh.ts'
 import {fingers, toes, controlsFor} from './controls.ts'
 import {createFootRig} from './foot-rig.ts'
 import {createToeContact} from './pads.ts'
-import type {DigitValues} from '../types/B09.ts'
-import type {FoldBody, FoldOptions, FoldPatch, FootPoseOut} from '../types/B10.ts'
+import type {DigitValues} from '../types/hands.ts'
+import type {FoldBody, FoldOptions, FoldPatch, FootPoseOut} from '../types/feet.ts'
 
 const band = (x: number, a: number, b: number) => smooth(b, a, Math.abs(x))
 // The crease needs room to shorten in the flexion plane, but averaging

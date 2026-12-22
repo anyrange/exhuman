@@ -4,7 +4,7 @@
 import {MeshoptSimplifier as simplify} from 'meshoptimizer/meshopt_simplifier.module.js'
 import {N} from '../curves.ts'
 import {MathUtils, Triangle, Vector3} from 'three'
-import type {BuiltCards, CoreSurfaceSource, ExportFibers, GameHairCore, LockFrames} from '../../types/B15.ts'
+import type {BuiltCards, CoreSurfaceSource, ExportFibers, GameHairCore, LockFrames} from '../../types/hair-locks.ts'
 
 function volume({out, inner}: Pick<ExportFibers, 'out' | 'inner'>) {
   const lo = [Infinity, Infinity, Infinity],

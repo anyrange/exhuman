@@ -11,7 +11,7 @@ import type {
   NightFrame,
   NightGridBuilder,
   NightItem,
-} from '../../types/B17.ts'
+} from '../../types/night-outerwear.ts'
 import {bodyColliders} from '../cloth-contact.ts'
 import {grid, settle, crease, bell, mix, smooth, snap} from '../sand-finish.ts'
 

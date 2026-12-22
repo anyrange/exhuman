@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {browY, browWidth} from './pigment.ts'
 import {sat, lerp, bell, smooth, random} from './surface.ts'
-import type {Binder, BrowAnatomy, BrowOptions, BrowSide, BrowStyle} from '../types/B08.ts'
+import type {Binder, BrowAnatomy, BrowOptions, BrowSide, BrowStyle} from '../types/portrait.ts'
 
 // Work in the neutral skin's millimetre frame. A guide and its neighbours
 // share a general direction but each hair has its own root, tip and colour.

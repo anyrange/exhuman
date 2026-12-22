@@ -2,7 +2,7 @@ import {N} from './curves.ts'
 import {fractions} from './strand-spans.ts'
 import {viewAxes, visibility} from './strand-visibility.ts'
 import {groups, firstFiber, spatialBend, spanBudget, pixelsPerMetre} from './strand-budget.ts'
-import type {PortraitView, ProjectedStrands, SpanPlan, StrandPreviewInput} from '../types/B13.ts'
+import type {PortraitView, ProjectedStrands, SpanPlan, StrandPreviewInput} from '../types/strands.ts'
 
 const {min, max, sqrt, abs, round} = Math
 const clamp = (t: number) => max(0, min(1, t))

@@ -1,6 +1,6 @@
 import asian from '../survey/asian.identity.json' with {type: 'json'}
 import type {BodyTargets, NativeBody} from '../types/engine.ts'
-import type {MeasuredRaw} from '../types/B01.ts'
+import type {MeasuredRaw} from '../types/epic.ts'
 
 // A studio design may carry named symmetric channels in addition
 // to tape inputs. Both operations finish before the next measurement edit.

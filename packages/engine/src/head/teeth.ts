@@ -1,6 +1,6 @@
 // Values are deformation weights, independent of the temporary inspection pose.
 import {toothModes} from './catalog.ts'
-import type {TeethSettings} from '../types/B06.ts'
+import type {TeethSettings} from '../types/head.ts'
 const nativeKeys: Record<string, string> = {
   length: 'ToothLength',
   spacing: 'ToothSpacing',

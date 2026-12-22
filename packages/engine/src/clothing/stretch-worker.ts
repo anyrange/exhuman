@@ -1,4 +1,4 @@
-import type {StretchMessage} from '../types/B24.ts'
+import type {StretchMessage} from '../types/wardrobe.ts'
 import {refitStretch} from './stretch-fit.ts'
 
 self.onmessage = ({data: {body, ref, item}}: MessageEvent<StretchMessage>) => {

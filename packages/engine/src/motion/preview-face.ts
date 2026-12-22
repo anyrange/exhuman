@@ -5,8 +5,8 @@ import {portraitVertex} from '../head/body-surface.ts'
 import {poseFromFit} from '../head/index.ts'
 import {facePlayer} from './face-player.ts'
 import type {EpicFrame} from '../types/frame.ts'
-import type {FaceShape} from '../types/B06.ts'
-import type {FaceReference, PreviewChannels, PreviewInput} from '../types/B12.ts'
+import type {FaceShape} from '../types/head.ts'
+import type {FaceReference, PreviewChannels, PreviewInput} from '../types/motion.ts'
 
 // A loop needs just one reference to recover its unposed facial surface
 // at each recorded expression. Leave the original solver offsets intact.

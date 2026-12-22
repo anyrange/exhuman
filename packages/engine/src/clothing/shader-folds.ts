@@ -1,7 +1,7 @@
 // The optional normal atlas uses Sakura Rabbit's Stocking Tears artwork.
 // Each band wraps around a local axis. Its two rows belong to the negative
 // and positive sides, respectively. All distances here are rest millimetres.
-import type {FoldSlopeOut, StockingFoldSettings} from '../types/B20.ts'
+import type {FoldSlopeOut, StockingFoldSettings} from '../types/damage.ts'
 
 const bands = [
   {x: 2, other: 8, from: 47, to: 177, slack: 0.036}, // ankle

@@ -1,6 +1,6 @@
 import {Quaternion, Euler} from 'three'
-import type {FaceIdentity, FaceShape, HeadArchive, IdentityPatch, ImportedEntry, LibraryEntry} from '../types/B06.ts'
-import type {FaceSnapshot} from '../types/B03.ts'
+import type {FaceIdentity, FaceShape, HeadArchive, IdentityPatch, ImportedEntry, LibraryEntry} from '../types/head.ts'
+import type {FaceSnapshot} from '../types/rig.ts'
 
 export function nativeIdentity(db: Pick<HeadArchive, 'identities'>, id: string | undefined): FaceIdentity | undefined {
   return db.identities.get(id!) || db.identities.get('ue:' + id)

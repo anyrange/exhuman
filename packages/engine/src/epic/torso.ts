@@ -18,7 +18,7 @@ import type {
   SculptedFrame,
   SculptedRest,
   SurfacePreviewFrame,
-} from '../types/B01.ts'
+} from '../types/epic.ts'
 
 // One measurement gesture changes the body underneath a fixed sculpt and
 // pose. Keep the settled displacements relative to the first sample. Never

@@ -6,7 +6,7 @@ import {surfaceFibers} from './surface-flow.ts'
 import {followMesh, rootHold, groupFibers} from './flow.ts'
 import {compressSolve, N, stride, guides, hasLockIds} from './curves.ts'
 import {meshSolve} from './mesh-solve.ts'
-import type {RawGroom} from '../types/B13.ts'
+import type {RawGroom} from '../types/strands.ts'
 import type {
   FlowMapData,
   HairAsset,
@@ -20,7 +20,7 @@ import type {
   WigAsset,
   WigFit,
   WigFitSettings,
-} from '../types/B14.ts'
+} from '../types/hair.ts'
 
 export async function readWig(
   file: File,

@@ -1,6 +1,6 @@
 // Package writers produce bytes in memory. The caller controls the local save,
 // download gate and filename. None of these paths writes to the installed pack.
-import type {BodyExportOptions} from '../types/B03.ts'
+import type {BodyExportOptions} from '../types/rig.ts'
 import type {CreatorFilesHost} from '../state/index.ts'
 import type {DocumentSlice, RuntimeSlice} from '../types/context.ts'
 import type {EpicEngine} from '../types/engine.ts'

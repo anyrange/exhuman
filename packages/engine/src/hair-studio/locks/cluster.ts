@@ -1,6 +1,6 @@
 import {N, stride} from '../curves.ts'
 import {simulate, dt} from '../dynamics.ts'
-import type {ClusterLocksResult, ClusterNode, ClusterTrackInput} from '../../types/B16.ts'
+import type {ClusterLocksResult, ClusterNode, ClusterTrackInput} from '../../types/hair-lock-render.ts'
 
 // Geometry is in metres. Include the bends between root, middle and tip so
 // opposing phases of a ringlet do not collapse onto the same straight axis.

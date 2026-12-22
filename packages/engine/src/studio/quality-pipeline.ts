@@ -3,7 +3,7 @@ import {frameBudget} from './frame-budget.ts'
 import * as T from 'three'
 import {vertexShader, glareShader, compositeShader, resolveShader} from './quality-glsl.ts'
 import {currentQuality, renderDimensions} from './quality.ts'
-import type {Orbit, PipelineStats, QualityLook, StageCamera} from '../types/B11.ts'
+import type {Orbit, PipelineStats, QualityLook, StageCamera} from '../types/studio.ts'
 
 const sceneSamples = [
   [0, 0],

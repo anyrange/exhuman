@@ -7,7 +7,7 @@ import {materialFiles} from '../studio/material-slots.ts'
 import {textureSlots} from '../studio/overrides.ts'
 import {digitControls} from '../extremities/index.ts'
 import type {EditorState} from '../types/state.ts'
-import type {HeadCatalog, ProjectJson} from '../types/H1.ts'
+import type {HeadCatalog, ProjectJson} from '../types/app.ts'
 
 // Undo entries share this object within a project. Saving advances the reset
 // point even for entries made before Save. Opening another project starts a new one.

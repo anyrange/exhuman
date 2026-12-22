@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {buildLayers, createLayers, layerGLSL, layerSlots} from '../skin/texture-layers.ts'
-import type {AssetReader} from '../types/B03.ts'
-import type {LightLook, OverrideUniforms, ReliefMaps, TextureAttachments} from '../types/B11.ts'
+import type {AssetReader} from '../types/rig.ts'
+import type {LightLook, OverrideUniforms, ReliefMaps, TextureAttachments} from '../types/studio.ts'
 
 export const channels = ['BaseColor', 'Normal', 'Roughness', 'Cavity', 'Occlusion']
 export const tiles = ['Face', 'Body']

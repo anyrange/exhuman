@@ -1,5 +1,5 @@
 import {Quaternion, Vector3} from 'three'
-import type {EndEstimate, FitAxis, FitModel, FitSkeleton, VolumeFit, VolumeSample} from '../types/B05.ts'
+import type {EndEstimate, FitAxis, FitModel, FitSkeleton, VolumeFit, VolumeSample} from '../types/conform.ts'
 
 // Fit a rigid map to weighted paired surface samples. The dominant
 // eigenvector of Horn's symmetric 4x4 matrix is a unit quaternion.

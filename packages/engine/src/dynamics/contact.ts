@@ -7,7 +7,7 @@ import type {
   HandContact,
   SegmentFrame,
   SegmentHit,
-} from '../types/B04.ts'
+} from '../types/posing.ts'
 
 export const clamp = (x: number, lo = 0, hi = 1): number => Math.max(lo, Math.min(hi, x))
 export const at = (p: ArrayLike<number>, i: number): Vector3 => new Vector3().fromArray(p, i * 3)

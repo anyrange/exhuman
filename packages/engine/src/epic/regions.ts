@@ -6,7 +6,7 @@ import type {
   BodyResiduals,
   RegionMasks,
   RegionSelection,
-} from '../types/B01.ts'
+} from '../types/epic.ts'
 
 const f = Math.fround
 const lerp = (value: number, target: number, alpha: number): number => f(value + f(f(alpha) * f(f(target) - value)))

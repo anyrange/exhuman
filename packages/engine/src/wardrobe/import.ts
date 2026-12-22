@@ -15,7 +15,7 @@ import type {
   WardrobeBody,
   WardrobeFrame,
   WardrobeLook,
-} from '../types/B05.ts'
+} from '../types/conform.ts'
 
 // GLB byte imports are self-contained. In particular an embedded asset cannot
 // trigger a second file request through an image or a buffer URI.

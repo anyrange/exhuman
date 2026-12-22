@@ -5,7 +5,7 @@ import type {EulerTuple} from 'three'
 import {createCorrectives} from '../posing/correctives.ts'
 import {drivers, twists} from '../posing/solver-data.ts'
 import {updateHelpers} from '../epic/bind.ts'
-import type {FitAxis, FitModel, FitSkeleton} from '../types/B05.ts'
+import type {FitAxis, FitModel, FitSkeleton} from '../types/conform.ts'
 
 const B = 342
 export const solverCounts = [drivers.length, Object.keys(twists).length]

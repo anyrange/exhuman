@@ -1,5 +1,5 @@
 import type {Camera, Material, Mesh, MeshPhysicalMaterial, Object3D} from 'three'
-import type {GlassesPass, GlassesRenderer} from '../../types/B18.ts'
+import type {GlassesPass, GlassesRenderer} from '../../types/night-tops.ts'
 import {previewPart, regions} from './glasses.ts'
 
 // Even a slightly transmissive rim makes Three redraw the opaque scene

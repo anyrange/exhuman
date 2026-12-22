@@ -1,5 +1,5 @@
 import {random, sat, smooth, lerp} from './surface.ts'
-import type {EyeFrame, EyePointer, EyeSample} from '../types/B08.ts'
+import type {EyeFrame, EyePointer, EyeSample} from '../types/portrait.ts'
 
 // A shared clock for the pair. Targets are offsets in the native signed
 // look channels. A separate blink stream keeps decisions about where to

@@ -6,7 +6,7 @@ import type {
   PreviewLayout,
   PreviewMeshEntry,
   PreviewMeshLayout,
-} from '../types/B12.ts'
+} from '../types/motion.ts'
 
 function describe({id, mesh}: PreviewMeshEntry): PreviewMeshLayout {
   const {geometry: g, renderOrder, castShadow} = mesh

@@ -1,7 +1,7 @@
 // A panel hanging from one sewn edge. Integrate in world space. The
 // moving support only supplies positions along the seam and a tangent at
 // the seam. Everything past it is held up by the other threads or contact.
-import type {ContactTree, SheetBody, SheetControls, SheetGrid, SheetSpan, SupportSpine} from '../types/B23.ts'
+import type {ContactTree, SheetBody, SheetControls, SheetGrid, SheetSpan, SupportSpine} from '../types/garments.ts'
 import type {FabricPhysics} from '../types/state.ts'
 import {clothBending} from './cloth-bending.ts'
 import {foldContact} from './fold-contact.ts'

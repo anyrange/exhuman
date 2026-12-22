@@ -10,7 +10,7 @@ import {
   hasMakeup,
   shiftFoundation,
 } from './makeup.ts'
-import type {Makeup, MakeupLook, MakeupMask, MakeupUniforms} from '../types/B08.ts'
+import type {Makeup, MakeupLook, MakeupMask, MakeupUniforms} from '../types/portrait.ts'
 
 const pending = new Map<string, Promise<void>>(),
   loaded = new Map<string, MakeupMask>()

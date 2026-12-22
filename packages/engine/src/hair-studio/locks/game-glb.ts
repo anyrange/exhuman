@@ -17,7 +17,7 @@ import {writeGlb} from '../../rig/sparse.ts'
 import {N, accentMask} from '../curves.ts'
 import {guideRootLengths, lockRootLengths, pigmentSampler} from '../root-pigment.ts'
 import {scalpOrigin} from '../scalp-field.ts'
-import type {StudioGroom} from '../../types/B14.ts'
+import type {StudioGroom} from '../../types/hair.ts'
 import type {
   AtlasLayer,
   BuiltCards,
@@ -31,7 +31,7 @@ import type {
   LockBake,
   LockPigmentSampler,
   StaticHairMesh,
-} from '../../types/B15.ts'
+} from '../../types/hair-locks.ts'
 
 // The atlas is linear data. Preserve all channels, even in zero-alpha
 // pixels. A canvas round trip would premultiply away their edge colors.

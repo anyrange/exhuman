@@ -2,7 +2,7 @@ import {Euler} from 'three'
 import {principalQuaternion, addRotation} from '../conform/alignment.ts'
 import {blendPatch, projectRegions} from '../conform/face-projection.ts'
 import type {Quaternion} from 'three'
-import type {BoundFacePatch, FaceBlendSource, FaceRegion, FaceRegionState} from '../types/B05.ts'
+import type {BoundFacePatch, FaceBlendSource, FaceRegion, FaceRegionState} from '../types/conform.ts'
 import type {
   FaceRegions,
   FaceShape,
@@ -11,7 +11,7 @@ import type {
   PatchState,
   RegionInfo,
   RegionMark,
-} from '../types/B06.ts'
+} from '../types/head.ts'
 
 const rad = 180 / Math.PI
 const modes = ['proportions', 'features', 'both']

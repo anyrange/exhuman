@@ -16,7 +16,7 @@ import type {
   TemplateFitOptions,
   TemplateFitSolve,
   TemplateFitter,
-} from '../types/B05.ts'
+} from '../types/conform.ts'
 
 const V = 54412,
   B = 342

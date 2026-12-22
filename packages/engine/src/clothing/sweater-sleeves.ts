@@ -1,5 +1,5 @@
-import type {WardrobeBody} from '../types/B05.ts'
-import type {CutFrame, CutRegions, PanelBuilder} from '../types/B23.ts'
+import type {WardrobeBody} from '../types/conform.ts'
+import type {CutFrame, CutRegions, PanelBuilder} from '../types/garments.ts'
 import type {GarmentItem} from '../types/state.ts'
 import {clamp, smooth} from '../math/mesh.ts'
 

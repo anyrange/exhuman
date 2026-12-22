@@ -7,7 +7,7 @@ import {allPresets, semantics} from './catalog.ts'
 import {applyTransforms, hasRegions} from './regions.ts'
 import {applyStrokes} from './strokes.ts'
 import {createSculpt} from './sculpt.ts'
-import type {FaceBlendSource, FaceDetailPatch, FaceRegionState} from '../types/B05.ts'
+import type {FaceBlendSource, FaceDetailPatch, FaceRegionState} from '../types/conform.ts'
 import type {
   BlendItem,
   FaceIdentity,
@@ -20,7 +20,7 @@ import type {
   PatchState,
   RegionTransform,
   StoredPatch,
-} from '../types/B06.ts'
+} from '../types/head.ts'
 
 const clamp = (x: number, a: number, b: number): number => Math.max(a, Math.min(b, x))
 const RAD = Math.PI / 180

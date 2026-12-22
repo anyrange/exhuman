@@ -22,12 +22,12 @@ import type {EngineRoot} from '../types/engine.ts'
 import type {EpicFrame} from '../types/frame.ts'
 import type {Look} from '../types/state.ts'
 import type {SurfacePreview} from '../types/stage.ts'
-import type {HeadedEngine} from '../types/B03.ts'
-import type {SkirtFrame} from '../types/B02.ts'
-import type {EyeSample, PortraitFrame, PortraitHead} from '../types/B08.ts'
-import type {HandDetailOptions, PlateSync, SeatPatch} from '../types/B09.ts'
-import type {FootDetailOptions, ToePlateSync, ToeRefineBody} from '../types/B10.ts'
-import type {DefinedMaterial, FigureLook, OverrideUniforms, SplitAttribute} from '../types/B11.ts'
+import type {HeadedEngine} from '../types/rig.ts'
+import type {SkirtFrame} from '../types/survey.ts'
+import type {EyeSample, PortraitFrame, PortraitHead} from '../types/portrait.ts'
+import type {HandDetailOptions, PlateSync, SeatPatch} from '../types/hands.ts'
+import type {FootDetailOptions, ToePlateSync, ToeRefineBody} from '../types/feet.ts'
+import type {DefinedMaterial, FigureLook, OverrideUniforms, SplitAttribute} from '../types/studio.ts'
 
 // The source switch gates the whole material pass, independently of
 // slot assignment. Keep clothes, pose, camera and authored values unchanged.

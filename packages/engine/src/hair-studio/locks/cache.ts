@@ -1,4 +1,4 @@
-import type {LockBake, LockCacheGeometryRow, LockCacheUsageRow} from '../../types/B15.ts'
+import type {LockBake, LockCacheGeometryRow, LockCacheUsageRow} from '../../types/hair-locks.ts'
 
 // Disposable geometry only. Never open the project, hairstyle or motion databases.
 const capacity = 128 * 1024 * 1024

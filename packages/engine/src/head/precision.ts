@@ -3,7 +3,7 @@
 // honour both edited targets and zero-displacement pins in the final mesh.
 import {Matrix3, Vector3} from 'three'
 import {JOINTS, HEAD} from './archive.ts'
-import type {EyeSocket, HeadArchive, PrecisionLayer, PrecisionPoint} from '../types/B06.ts'
+import type {EyeSocket, HeadArchive, PrecisionLayer, PrecisionPoint} from '../types/head.ts'
 
 const clamp = (x: unknown, a: number, b: number): number => Math.min(b, Math.max(a, Number(x) || 0))
 export const maxPoints = 256

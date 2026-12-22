@@ -1,6 +1,6 @@
 import {tearMasksLow, stockingDetail} from './stocking-pack.ts'
 import {smooth} from '../math/mesh.ts'
-import type {DamagePattern, PatternedTearFields, TearRunFrame, TearSample, TearSampleMark} from '../types/B20.ts'
+import type {DamagePattern, PatternedTearFields, TearRunFrame, TearSample, TearSampleMark} from '../types/damage.ts'
 
 // The hit lands in a clear part of the opening, even for the designs
 // which leave a bridge of yarn across the centre. UVs use bottom-left origin.

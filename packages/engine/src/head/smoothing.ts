@@ -9,7 +9,7 @@ import type {
   SmoothRow,
   SmoothZone,
   StrokeHead,
-} from '../types/B06.ts'
+} from '../types/head.ts'
 
 export const smoothRegions = ['cheeks', 'chin', 'forehead']
 const origin = 3 * JOINTS

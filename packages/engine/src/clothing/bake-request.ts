@@ -2,7 +2,7 @@ import {localFetch} from '../platform/companion.ts'
 import {garmentURL, rememberOptimizer} from './cloth-host.ts'
 import {usesPulloverGrid} from './definitions.ts'
 import {cachedSolve} from './solve-cache.ts'
-import type {BakeMessage} from '../types/B24.ts'
+import type {BakeMessage} from '../types/wardrobe.ts'
 
 // Both NeDO services emit progress lines followed by one result. Keep
 // ordinary JSON support for clients and services without progress.

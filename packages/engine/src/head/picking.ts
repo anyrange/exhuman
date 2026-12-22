@@ -3,7 +3,7 @@ import {MeshBVH} from 'three-mesh-bvh'
 import {follower} from '../portrait/surface.ts'
 import {normals} from '../math/mesh.ts'
 import {HEAD, LEFT, RIGHT, LIDS, readHead} from './archive.ts'
-import type {HeadArchive, HeadHit, HeadPicker, PickModel} from '../types/B06.ts'
+import type {HeadArchive, HeadHit, HeadPicker, PickModel} from '../types/head.ts'
 
 const parts: [part: 'teeth' | 'eyeLeft' | 'eyeRight', start: number, end: number][] = [
   ['teeth', HEAD, LEFT],

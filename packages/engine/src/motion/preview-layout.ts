@@ -1,4 +1,4 @@
-import type {PreviewKey, PreviewLayout, PreviewMeshLayout} from '../types/B12.ts'
+import type {PreviewKey, PreviewLayout, PreviewMeshLayout} from '../types/motion.ts'
 // In mesh order, one dense mean absolute strain and then only the signed
 // values on the rest ankle support. A bare or non-knit layout costs no keys.
 export function knitLength(layout: Pick<PreviewLayout, 'meshes'>): number {

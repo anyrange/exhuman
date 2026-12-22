@@ -3,7 +3,7 @@ import {clamp, smooth} from '../math/mesh.ts'
 import {MAX_DAMAGE_MARKS} from './damage-record.ts'
 import {connectedPatch} from './fitted-patch.ts'
 import {preparePattern, sampleTear} from './tear-pattern.ts'
-import type {DamageKind, DamageMark, DamageSide, TearSample} from '../types/B20.ts'
+import type {DamageKind, DamageMark, DamageSide, TearSample} from '../types/damage.ts'
 import type {
   DamageChartCache,
   DamageHandleInput,
@@ -13,7 +13,7 @@ import type {
   PatternedDamageMark,
   PatternedDamageRun,
   ProjectedDamage,
-} from '../types/B21.ts'
+} from '../types/knit.ts'
 
 const charts = new WeakMap<FittedShell, DamageChartCache>()
 export function releaseDamageChart(shell: FittedShell | null | undefined): void {

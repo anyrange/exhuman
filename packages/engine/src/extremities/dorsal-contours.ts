@@ -1,6 +1,6 @@
 import {lateralGain, lateralDisplacement} from './lateral-relief.ts'
 import type {Vector4} from 'three'
-import type {DetailValues} from '../types/B09.ts'
+import type {DetailValues} from '../types/hands.ts'
 import type {Vec2, Vec3} from '../types/geometry.ts'
 
 // Cross-sections in the same welded material chart as foot-detail.

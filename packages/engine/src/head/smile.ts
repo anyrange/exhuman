@@ -1,5 +1,5 @@
 import {HEAD} from './archive.ts'
-import type {HeadArchive} from '../types/B06.ts'
+import type {HeadArchive} from '../types/head.ts'
 
 // Corrective in the welded template's millimetre frame. Cache the weights
 // on rest skin so the fold travels with each cheek as the rig moves.

@@ -22,15 +22,8 @@ export type TypedArray =
 export type Vec3Buffer = Float32Array
 /** Packed XYZW quaternions, one per joint (`rotations`, `restRotations`, `jointRotation`). */
 export type QuatBuffer = Float32Array
-/** Packed UV pairs. */
-export type UVBuffer = Float32Array
-/** Per-vertex scalar weights in [0, 1] (region masks, contact weights). */
-export type WeightBuffer = Float32Array
 /** Triangle vertex indices, three per face. Body and head tables are `Uint32Array`; three.js index attributes may also be 16-bit. */
 export type IndexArray = Uint32Array | Uint16Array
-/** Welded triangle list of the body (`epic/archive.ts` `triangles`, `body/index.ts` welded indices). */
-export type TriangleList = Uint32Array
-
 /** A point or direction as saved in JSON (viewpoints, keypoints, garment anchors). */
 export type Vec3 = [x: number, y: number, z: number]
 export type Vec2 = [x: number, y: number]
@@ -70,16 +63,4 @@ export interface GeometryGroup {
   start: number
   count: number
   materialIndex?: number
-}
-
-/**
- * The attributes the garment preview patcher receives (`clothing/preview-geometry.ts` posts it to
- * `preview-patches-worker`). Arrays are typed-array views of three.js attributes.
- */
-export interface MeshAttributes {
-  positions: Float32Array
-  normals: Float32Array
-  indices: IndexArray
-  groups: GeometryGroup[]
-  uv: Float32Array | undefined
 }

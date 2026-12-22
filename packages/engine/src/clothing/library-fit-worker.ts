@@ -1,4 +1,4 @@
-import type {LibraryFitMessage, LibrarySession} from '../types/B24.ts'
+import type {LibraryFitMessage, LibrarySession} from '../types/wardrobe.ts'
 import {fitLibraryPiece} from './library-fit.ts'
 
 let fitting: LibrarySession

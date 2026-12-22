@@ -1,5 +1,10 @@
-import type {LockFrames} from '../../types/B15.ts'
-import type {LockContactsHandle, LockContactSurface, LockFrictionHandle, LockMotionStats} from '../../types/B16.ts'
+import type {LockFrames} from '../../types/hair-locks.ts'
+import type {
+  LockContactsHandle,
+  LockContactSurface,
+  LockFrictionHandle,
+  LockMotionStats,
+} from '../../types/hair-lock-render.ts'
 
 // Head-local position friction on the lock envelope. The sample under a
 // lock may move sideways even when the distance field is unchanged. The

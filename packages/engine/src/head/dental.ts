@@ -2,7 +2,7 @@ import {readRuntime} from '../epic/package-reader.ts'
 import epicTables from '../epic/tables.ts'
 import {createDentalModel, jointValues} from './dental-model.ts'
 import {gunzipSync} from 'fflate'
-import type {DentalModel, DentalModelInfo, HeadArchive, PatchState} from '../types/B06.ts'
+import type {DentalModel, DentalModelInfo, HeadArchive, PatchState} from '../types/head.ts'
 const info = epicTables['head/dental-model.json'] as DentalModelInfo,
   dimensions = 1198
 let init: Promise<DentalModel> | null, runtime: DentalModel | undefined

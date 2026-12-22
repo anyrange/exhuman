@@ -1,5 +1,5 @@
 import type {Vector2, Vector4} from 'three'
-import type {DetailSides} from '../types/B09.ts'
+import type {DetailSides} from '../types/hands.ts'
 import {toes as digitIds} from './controls.ts'
 import {ankleNormalGLSL, fineContourGLSL} from './dorsal-contours.ts'
 import {lateralGLSL} from './lateral-relief.ts'

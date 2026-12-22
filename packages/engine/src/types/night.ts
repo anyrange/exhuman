@@ -1,12 +1,11 @@
 // The night design modules (`clothing/night.ts` `nightDesigns`) as the wardrobe, the cuts, the
-// shader, the tailored runtime and the previews read them. Phase 1c merged the slices B12, B20,
-// B22 and B24 declared for it into this one shape.
-// Types only. Nothing here names a DOM-only type or imports types/context.ts or types/stage.ts.
+// shader, the tailored runtime and the previews read them. Nothing here names a DOM-only type or
+// imports `context.ts` or `stage.ts`, because worker programs reach this file.
 import type {BufferGeometry, Material, Mesh, MeshStandardMaterial} from 'three'
-import type {NightBody, NightBuilder, NightCut, NightFrame, NightItem} from './B17.ts'
-import type {GarmentMaterialOptions} from './B20.ts'
-import type {BindFrame, BindReference, TailoredCut, TailoredModel} from './B22.ts'
-import type {StretchFrame} from './B24.ts'
+import type {NightBody, NightBuilder, NightCut, NightFrame, NightItem} from './night-outerwear.ts'
+import type {GarmentMaterialOptions} from './damage.ts'
+import type {BindFrame, BindReference, TailoredCut, TailoredModel} from './patterns.ts'
+import type {StretchFrame} from './wardrobe.ts'
 import type {FabricPhysics, GarmentFit} from './state.ts'
 
 /** A default region of a night design (`regions` in each design module). */

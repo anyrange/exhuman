@@ -1,6 +1,6 @@
 import {Color, DataTexture, LinearFilter, MathUtils, ShaderChunk, Vector2, Vector4} from 'three'
 import type {WebGLProgramParametersWithUniforms} from 'three'
-import type {DefinedMaterial, FlaggedLight, KeyFlag, KeyFlagControl, KeyFlagMap, LightLook} from '../types/B11.ts'
+import type {DefinedMaterial, FlaggedLight, KeyFlag, KeyFlagControl, KeyFlagMap, LightLook} from '../types/studio.ts'
 
 // A finite studio flag projects from one edge of the beam. Dimensions are
 // fractions of the beam diameter, so it travels with the spotlight.

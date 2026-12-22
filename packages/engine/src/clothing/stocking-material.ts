@@ -1,6 +1,6 @@
 import {normalizeMaterial, shaderDefaults} from './shader-settings.ts'
 import type {GarmentRegion} from '../types/state.ts'
-import type {StockingItem} from '../types/B20.ts'
+import type {StockingItem} from '../types/damage.ts'
 
 // Keep the same thread and dye through the ankle, with a denser heel and a
 // sheer toe cap. Fit, contact, strength, existing tears and side stay intact.

@@ -1,5 +1,5 @@
 import {HEAD, JOINTS, LIDS} from './archive.ts'
-import type {HeadArchive, HeadCoupling, HeadSource} from '../types/B06.ts'
+import type {HeadArchive, HeadCoupling, HeadSource} from '../types/head.ts'
 
 // Bind each branch to its nearest shared ancestor. Names are authoritative
 // because a body and its portrait store the same joints in different orders.

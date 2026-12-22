@@ -24,8 +24,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The equivalence checker reads the originals of the engine port from history.
-          fetch-depth: 0
       # Node from .node-version, pnpm from packageManager, then a frozen install.
       - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
         with:
@@ -37,13 +35,7 @@ jobs:
       - run: vp run licenses:check
       - run: vp check
       - run: vp run typecheck
-      # Engine port (ENGINE-PORT-PLAN §4): no file gains @ts-nocheck, every relative specifier
-      # names a file, the phase-1a commits are mechanical, and engine sources changed since the
-      # phase-1a tree differ from it in types only.
-      - run: vp run port:status --check
       - run: vp run check:specifiers
-      - run: vp run check:equivalence --mode phase-1a
-      - run: vp run check:equivalence --mode port --if-changed
       - run: vp run assets:audit --source-only
       - run: vp run test:public
       - run: vp run build

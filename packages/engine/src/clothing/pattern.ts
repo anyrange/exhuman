@@ -13,7 +13,7 @@ import type {
   PatternSeam,
   PlanePoint,
   SeamSpan,
-} from '../types/B22.ts'
+} from '../types/patterns.ts'
 
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
 const num = (n: unknown, def = 0, a = -50000, b = 50000): number =>

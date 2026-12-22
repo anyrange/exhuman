@@ -4,7 +4,6 @@ import {complexionUniforms} from '../src/portrait/complexion.ts'
 import {bodyPatchMap} from '../src/skin/body-variation.ts'
 import {mapSize,packFaceMap} from '../src/skin/face-map.ts'
 import {skinMaterial} from '../src/skin/material.ts'
-import {readSkinFile,skinValues} from '../src/skin/file.js'
 import {applyFinish} from '../src/skin/parameters.ts'
 
 test('the three pigment channels are independent and wrap without bleeding into adjacent slices',()=>{
@@ -52,16 +51,4 @@ test('patches are opt-in and stay independent of the pores, face map and skin fi
     b.update({skin:look.skin})
     assert.deepEqual(values(),[0,0,125,0])
   }finally{b.dispose();a.dispose()}
-})
-
-test('old skin files remain neutral and current ones retain the pattern',()=>{
-  const format='humanoit-skin-1'
-  const skin=skinValues({skin:'#906647',skinPatchTone:42,skinPatchFlush:23,skinPatchSize:9,skinPatchSeed:56})
-  assert.deepEqual(readSkinFile({format,skin}),skin)
-  assert.throws(()=>readSkinFile({format,skin:{...skin,skinPatchFlush:null}}))
-  for(const k of Object.keys(skin))if(k.startsWith('skinPatch'))delete skin[k]
-  const restored=readSkinFile({format,skin})
-  assert.equal(restored.skinPatchTone,0)
-  assert.equal(restored.skinPatchFlush,0)
-  assert.equal(restored.skinPatchSize,8)
 })

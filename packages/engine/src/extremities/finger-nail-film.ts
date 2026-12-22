@@ -2,7 +2,7 @@ import {BufferAttribute, Color, Vector3, Vector4} from 'three'
 import {cuticleShader} from './finger-cuticle.ts'
 import {clamp, smooth} from '../math/mesh.ts'
 import type {BufferGeometry, Material, MeshPhysicalMaterial, WebGLProgramParametersWithUniforms} from 'three'
-import type {FilmUniforms, NailFrame, NailedBody} from '../types/B09.ts'
+import type {FilmUniforms, NailFrame, NailedBody} from '../types/hands.ts'
 
 const films = new WeakMap<Material, FilmUniforms>()
 

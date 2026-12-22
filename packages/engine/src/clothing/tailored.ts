@@ -34,7 +34,7 @@ import type {
   TailoredMesh,
   TailoredModel,
   TailoredOptions,
-} from '../types/B22.ts'
+} from '../types/patterns.ts'
 
 const cuts: Record<string, unknown> = {
   ...stretchCuts,

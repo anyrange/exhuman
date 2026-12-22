@@ -1,12 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {rig,read} from '../support/shape.mjs'
+import {rig} from '../support/shape.mjs'
 import {loadEpicPresets} from '../../src/presets/epic.ts'
 import {bodyGroups,defaultRanges} from '../../src/epic/ranges.ts'
 import {project,calculate} from '../../src/app/models.ts'
 import {normalizeProject} from '../../src/app/storage.ts'
 import {stateFor} from '../../src/app/runtime.ts'
-import {blendPoint} from '../../src/app/blend.js'
 import {legacyDetail} from '../../src/survey/legacy.ts'
 const b=await rig()
 const native=await b.enableReference()
@@ -73,16 +72,6 @@ test('regional blending remains available without stock body snapshots',()=>{
   assert.deepEqual(library.entries,[])
   assert.ok(library.regions.length>0)
   assert.throws(()=>library.load('ue:Missing'),/retired/)
-})
-test('the native three-source weight tool agrees with the UI radial directions and dead zone',()=>{
-  for(const [p,w] of [[[0,0],[0,0,0]],[[0,-1],[1,0,0]],[[0,-2],[1,0,0]],[[-Math.sqrt(.75),.5],[0,1,0]],[[Math.sqrt(.75),.5],[0,0,1]],[[0,.5],[0,.25,.25]],[[0,.006],[0,0,0]]]){
-    native.blendWeights(...p).forEach((v,i)=>close(v,w[i]))
-  }
-  for(let i=0;i<90;i++){
-    const p=[.87*Math.sin(i),.87*Math.cos(i)]
-    const w=native.blendWeights(...p),restored=blendPoint(w)
-    close(p[0],restored[0]);close(p[1],restored[1])
-  }
 })
 test('restoring an earlier preview updates untouched stations without losing adjustments',()=>{
   const saved={preset:'asian',sections:{rows:[[462,10,-2],[350,-17,-5]]}}

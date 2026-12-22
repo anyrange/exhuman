@@ -2,7 +2,7 @@ import type {EpicArchive} from '../types/engine.ts'
 import type {RestShape} from '../types/frame.ts'
 import type {Vec3} from '../types/geometry.ts'
 import type {BodyDetail} from '../types/state.ts'
-import type {SurfaceBody} from '../types/B02.ts'
+import type {SurfaceBody} from '../types/survey.ts'
 import {profileField} from './profile.ts'
 import {shapeNeck} from './neck.ts'
 // Apply optional measurement offsets to the skeleton and skin before posing.

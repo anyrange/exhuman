@@ -1,5 +1,5 @@
 import {resolveAsset} from '../../../setup/epic-paths.mjs'
-import {previewBody} from '../../src/precision/preview-body.js'
+import {previewBody} from './preview-body.mjs'
 import {readFileSync as read} from 'node:fs'
 import {readEpic} from '../../src/epic/archive.ts'
 import {loadHead} from '../../src/head/index.ts'

@@ -2,7 +2,7 @@ import {Matrix3, Matrix4, Quaternion, Vector3} from 'three'
 import {beds} from './nails.ts'
 import {bedTriangles, bedHeight} from './nail-bed.ts'
 import {fingers} from './controls.ts'
-import type {BedHeight, BedSupport, FingerBed, FingerSurface, NailedBody, NailFrame} from '../types/B09.ts'
+import type {BedHeight, BedSupport, FingerBed, FingerSurface, NailedBody, NailFrame} from '../types/hands.ts'
 
 const registrations = new WeakMap<NailedBody, FingerBed[]>()
 const newFrame = (): NailFrame => ({

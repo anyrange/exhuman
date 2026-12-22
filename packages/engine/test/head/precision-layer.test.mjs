@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {HEAD,JOINTS} from '../../src/head/archive.ts'
 import {precisionLayer,maxPoints} from '../../src/head/precision.ts'
-import {newPoints} from '../../src/precision/features.js'
 
 function fixture(){
   const mask=new Float32Array(HEAD),anchor=new Float32Array(HEAD*3)
@@ -17,20 +16,6 @@ function fixture(){
   const head={precisionOffset:apply.offset,mirrorVertex:i=>i^15}
   return {apply,delta,head}
 }
-
-test('adding mirrored handles inherits the asymmetric sculpt, including at partial strength',()=>{
-  const {apply,delta,head}=fixture()
-  const layer={version:1,strength:.6,points:{0:[1,0,2,14],15:[-2,1,-1,12]}}
-  const before=apply(delta,layer)
-  const added=newPoints(head,layer,1,true)
-  assert.ok(added[1][2]>0&&added[14][2]<0)
-  Object.assign(layer.points,added)
-  const after=apply(delta,layer)
-  assert.ok(after.every((v,i)=>Math.abs(v-before[i])<1e-10))
-  assert.deepEqual(newPoints(head,layer,1,true),{})
-  layer.points[1]=[0,0,0,22]
-  assert.ok(Math.abs(apply(delta,layer)[(JOINTS+1)*3+2])<1e-10)
-})
 
 test('dense precision edits honor the last handle, value changes, radius changes and removals',()=>{
   const {apply,delta}=fixture()

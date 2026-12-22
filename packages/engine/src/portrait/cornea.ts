@@ -7,7 +7,7 @@ import {diameter, irisCentre, irisEditor} from './iris.ts'
 import {lashTop, lashBottom} from './pigment.ts'
 import {lerp, sat} from './surface.ts'
 import type {NumericArray} from '../types/geometry.ts'
-import type {CorneaUniforms, IrisLook, PortraitHead, PortraitSource} from '../types/B08.ts'
+import type {CorneaUniforms, IrisLook, PortraitHead, PortraitSource} from '../types/portrait.ts'
 
 // Opposite-side partners of the welded lash lines, in nasal to temporal
 // order. Look direction rotates the globe independently of these samples.

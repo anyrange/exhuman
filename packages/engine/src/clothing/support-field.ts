@@ -2,7 +2,7 @@
 // Closest-triangle projection alone can put it *inside* layered hems or
 // between pleats. Form a one-sided contact surface in the support frame.
 // The constraint is unilateral: the sheet is free to separate anywhere.
-import type {SupportLayer, SupportSpine} from '../types/B23.ts'
+import type {SupportLayer, SupportSpine} from '../types/garments.ts'
 import {Matrix4, Vector3} from 'three'
 const {min, max, floor, sqrt} = Math
 

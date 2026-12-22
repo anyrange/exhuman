@@ -2,12 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {packLipMap,unpackLipMap} from '../../src/lips/map.ts'
 import {project} from '../../src/app/models.ts'
-import {bundle,readProject,normalizeProject,checkedFace} from '../../src/app/storage.ts'
+import {bundle,readProject,checkedFace} from '../../src/app/storage.ts'
 import {restoreTab} from '../../src/app/reset.ts'
 import {captureFace,useFace} from '../../src/app/face-recipe.ts'
 import {packFaceMap,mapSize} from '../../src/skin/face-map.ts'
-import {skinValues,readSkinFile} from '../../src/skin/file.js'
-import {applyFace,faceDocument,parseFace} from '../../src/precision/document.js'
 import {newSlotSet} from '../../src/studio/material-slots.ts'
 import {materialView} from '../../src/studio/figure.ts'
 
@@ -18,7 +16,6 @@ const fields={lipMap,lipLowerMix:24,lipMapStrength:0,lipLowerColor:'#a42159',lip
 const check=look=>{
   for(const [k,v] of Object.entries(fields))assert.ok(look[k]===v,k)
 }
-const rig={hasIdentity:id=>id==='neutral',neutral:()=>{}}
 
 test('lip material keeps exact RGBA samples and provenance across both sources',()=>{
   for(const source of ['photo','generated']){
@@ -29,22 +26,6 @@ test('lip material keeps exact RGBA samples and provenance across both sources',
   assert.throws(()=>packLipMap(data,'other'))
   assert.throws(()=>packLipMap(data.subarray(1),'photo'))
   assert.throws(()=>packLipMap(Array.from(data),'photo'))
-})
-
-test('only the validated lip chart bypasses the normal project string limit',()=>{
-  const s=project('neutral')
-  for(const bad of [false,{},lipMap.slice(0,-1),lipMap+'A',lipMap.replace('generated','untrusted'),
-    lipMap.slice(0,-2)+'B=',lipMap.slice(0,-3)+'!A=',faceMap]){
-    assert.throws(()=>normalizeProject({...s,look:{lipMap:bad}}),/lip map/)
-    assert.throws(()=>parseFace(faceDocument(s.head,{lipMap:bad}),rig),/lip map/)
-  }
-  for(const look of [{lipMapStrength:101},{lipLowerMix:-1},{lipLowerColor:'pink'},{lipLowerMix:'1'}]){
-    assert.throws(()=>normalizeProject({...s,look}),/lip/)
-    assert.throws(()=>parseFace(faceDocument(s.head,look),rig),/lip/)
-  }
-  for(const patch of [{detail:{lipMap}},{look:{extra:lipMap}},{look:{lower:{lipMap}}}]){
-    assert.throws(()=>normalizeProject({...s,...patch}),/Unexpected data/)
-  }
 })
 
 test('project, face library and Face reset preserve independent lip and skin material',async()=>{
@@ -71,18 +52,6 @@ test('project, face library and Face reset preserve independent lip and skin mat
   check(copy.look)
 })
 
-test('precision face round trip and legacy face replacement clear stale lip maps',()=>{
-  const s=project('neutral')
-  const file=faceDocument(s.head,fields)
-  assert.ok(JSON.stringify(file,null,2).length<1.2e6)
-  applyFace(s,parseFace(JSON.parse(JSON.stringify(file)),rig))
-  check(s.look)
-  applyFace(s,parseFace({version:1,head:{preset:'neutral'},name:'Old',look:{}},rig))
-  assert.equal(s.look.lipMap,undefined)
-  assert.equal(s.look.lipMapStrength,100)
-  assert.equal(s.look.lipLowerMix,0)
-})
-
 test('large project budget adds room only for a valid lip chart',async()=>{
   const s=project('neutral')
   s.look.lipMap=lipMap
@@ -100,19 +69,4 @@ test('large project budget adds room only for a valid lip chart',async()=>{
   s.detail.rows=Array(1450).fill('x'.repeat(1024))
   await assert.rejects(bundle(s),/budget/)
   await assert.rejects(readProject(new TextEncoder().encode(JSON.stringify(s))),/budget/)
-})
-
-test('portable skin retains mapped lip finish, excludes unrelated fields and still accepts legacy files',()=>{
-  const s=project('neutral'),format='forma-skin-1'
-  const legacy=readSkinFile({format,skin:skinValues(s.look)})
-  assert.ok(!Object.hasOwn(legacy,'lipMap'))
-  Object.assign(s.look,fields,{faceMap,originalPhoto:'private'})
-  const json=JSON.stringify({format,skin:skinValues(s.look)},null,2)
-  assert.ok(json.length<1.4e6&&!json.includes('originalPhoto'))
-  const file=JSON.parse(json),look=readSkinFile(file)
-  check(look)
-  assert.ok(look.faceMap===faceMap)
-  for(const patch of [{lipMap:'bad'},{lipFine:-10},{lipColor:'x'},{lipLowerMix:200}]){
-    assert.throws(()=>readSkinFile({format,skin:{...file.skin,...patch}}),/lip/)
-  }
 })

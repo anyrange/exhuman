@@ -1,5 +1,5 @@
 import {N} from '../curves.ts'
-import type {LockFrames} from '../../types/B15.ts'
+import type {LockFrames} from '../../types/hair-locks.ts'
 
 // RG encode the signed normal/binormal components of a filtered unit tangent.
 // Blue records angular coherence, alpha records local ambient visibility.

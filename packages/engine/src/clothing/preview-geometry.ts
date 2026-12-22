@@ -12,7 +12,7 @@ import type {
   TypedArray,
   WebGLRenderer,
 } from 'three'
-import type {PreviewCamera, PreviewPatch, PreviewPatchesReply, PreviewRecord} from '../types/B24.ts'
+import type {PreviewCamera, PreviewPatch, PreviewPatchesReply, PreviewRecord} from '../types/wardrobe.ts'
 
 export function choosePatch(patch: Pick<PreviewPatch, 'levels' | 'level'>, pixelsPerMetre: number, limit: number) {
   const {levels, level = -1} = patch

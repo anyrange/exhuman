@@ -2,7 +2,7 @@ export {sampleMeasurements as tapeSamples} from './sampling.ts'
 import type {EpicArchive} from '../types/engine.ts'
 import type {TapeSamples} from '../types/frame.ts'
 import type {NumericArray} from '../types/geometry.ts'
-import type {Tape} from '../types/B01.ts'
+import type {Tape} from '../types/epic.ts'
 export function samplePoints(tape: Tape, p: NumericArray, scale = 1): Float32Array {
   const values = new Float32Array(3 * tape.length)
   let shift = 0

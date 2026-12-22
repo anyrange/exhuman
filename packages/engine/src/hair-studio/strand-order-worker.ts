@@ -1,5 +1,5 @@
 import {previewOrder} from './strand-preview-order.ts'
-import type {PreviewOrder, StrandOrderMessage} from '../types/B13.ts'
+import type {PreviewOrder, StrandOrderMessage} from '../types/strands.ts'
 
 let order: PreviewOrder, slots: Uint32Array | null | undefined
 self.onmessage = ({data}: MessageEvent<StrandOrderMessage>) => {

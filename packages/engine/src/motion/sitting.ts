@@ -5,8 +5,8 @@ import {createFolds} from '../extremities/folds.ts'
 import {createFootContact} from '../extremities/foot-contact.ts'
 import type {PoseResult, RestShape, EpicFrame} from '../types/frame.ts'
 import type {DigitSide} from '../types/state.ts'
-import type {PoseOptions} from '../types/B04.ts'
-import type {AnimatedBody, AnimatedState, ClipPose, PlayableClip, Retarget, SeatedFeetKeys} from '../types/B12.ts'
+import type {PoseOptions} from '../types/posing.ts'
+import type {AnimatedBody, AnimatedState, ClipPose, PlayableClip, Retarget, SeatedFeetKeys} from '../types/motion.ts'
 
 const frames = 4655,
   fps = 30,

@@ -1,6 +1,6 @@
 // The toolbar uses a horizontal Super 35 filmback and centimetres.
 // A Three perspective camera stores vertical FOV and metre-based distances.
-import type {NativeLens, OpticsState} from '../types/B11.ts'
+import type {NativeLens, OpticsState} from '../types/studio.ts'
 const degrees = 180 / Math.PI
 const finite = (n: unknown, lo: number, hi: number, fallback: number) =>
   Number.isFinite(n) ? Math.max(lo, Math.min(hi, n as number)) : fallback

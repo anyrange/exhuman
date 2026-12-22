@@ -2,14 +2,14 @@ import * as T from 'three'
 import {N} from '../curves.ts'
 import {bindSections} from './section-bindings.ts'
 import {viewWeights, validExposure, blockSize, blocksPerFiber, fiberSeed} from './view-bins.ts'
-import type {StrandFibers} from '../../types/B14.ts'
-import type {LockBake} from '../../types/B15.ts'
+import type {StrandFibers} from '../../types/hair.ts'
+import type {LockBake} from '../../types/hair-locks.ts'
 import type {
   DetailSectionsResult,
   LockContactProbe,
   LockSectionLayout,
   SectionSelectionHandle,
-} from '../../types/B16.ts'
+} from '../../types/hair-lock-render.ts'
 export {sectionLayout, packedTangent} from './section-bindings.ts'
 
 function floatTexture(width: number, height: number, rgba = false, data?: Float32Array): T.DataTexture {

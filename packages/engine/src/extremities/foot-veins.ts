@@ -1,5 +1,5 @@
-import type {VeinKnot} from '../types/B09.ts'
-import type {FootVeinPath} from '../types/B10.ts'
+import type {VeinKnot} from '../types/hands.ts'
+import type {FootVeinPath} from '../types/feet.ts'
 // Reference coordinates (mm) unroll the instep toward the front of the ankle.
 // The arch is a collector between marginal veins. Tributaries approach between
 // metatarsals. The proximal network reconnects instead of recursively forking.

@@ -7,9 +7,6 @@ import {pigmentSampler,rootLength} from '../../src/hair-studio/root-pigment.ts'
 import {buildLocks} from '../../src/hair-studio/locks/build.ts'
 import {hybridHair} from '../../src/hair-studio/locks/render.ts'
 import {staticMesh} from '../../src/hair-studio/locks/game.ts'
-import {portraitArchive} from '../../src/hair-studio/locks/portrait-bake.ts'
-import {readPortrait} from '../../src/hair-studio/locks/portrait-player.js'
-import {loadPortrait} from '../../src/hair-studio/locks/portrait-viewer.js'
 import {runtimeZip} from '../../src/hair-studio/locks/runtime.ts'
 
 const count=48,ids=Uint16Array.from({length:count},(_,i)=>i%2)
@@ -109,54 +106,6 @@ test('a mixed lock averages clamped lengths while fine fibers track in-place bru
   assert.equal(fine(0),1)
   assert.equal(card.getX(index),1)
   view.dispose()
-})
-
-function packet(s){
-  const {files,info}=portraitArchive(bake,fibers,{...look,groom:s},
-    {player:'test',motion,fps:25,loop:true,clipName:'Turn'})
-  const manifest={portrait:info,motion:{name:'Turn',fps:25,loop:true,frames:3,duration:.08},source:{fibers:count,locks}}
-  return {bytes:files['portrait.bin'],manifest}
-}
-
-test('portrait packets store regrowth once, validate it and omit unused distance data',async()=>{
-  const {bytes,manifest}=packet(groom)
-  const {a,m}=readPortrait(bytes,manifest)
-  assert.deepEqual(a.arcLengths,bake.rig.frames.arcLengths)
-  const clips=await loadPortrait(bytes,manifest),x=clips.create(),y=clips.create()
-  const u=x.root.children[0].material.uniforms
-  assert.deepEqual(u.rootSpan.value.toArray(),[.02,.014])
-  assert.deepEqual(u.rootDye.value,new Color(groom.rootColor))
-  assert.equal(u.arcMap.value,y.root.children[0].material.uniforms.arcMap.value)
-  x.dispose();y.dispose();clips.dispose()
-  const invalid=bytes.slice(),view=new DataView(invalid.buffer)
-  const start=(8+view.getUint32(4,true)+3)&~3
-  view.setFloat32(start+m.layout.arcLengths.offset+4,-1,true)
-  assert.throws(()=>readPortrait(invalid,manifest),/root distances/)
-  for(const strandDetail of [true,false]){
-    const pkg=packet({...groom,strandDetail,rootLength:0})
-    const {m,a}=readPortrait(pkg.bytes,pkg.manifest)
-    assert.equal(a.arcLengths,undefined)
-    assert.deepEqual(m.rootSpan,strandDetail?[0,.014]:undefined)
-  }
-})
-
-test('portrait root paint carries exact guide bindings and rejects corrupt packed values',async()=>{
-  const {bytes,manifest}=packet({...groom,rootLength:0,rootOffsets:offsets(120,0)})
-  const {a,m}=readPortrait(bytes,manifest)
-  assert.equal(m.packedDye,true)
-  assert.equal(m.rootSpan[0],0)
-  assert.deepEqual(a.arcLengths,bake.rig.frames.arcLengths)
-  assert.equal(a.info[2],-16777216)
-  assert.equal(a.info[6],-4096)
-  const clips=await loadPortrait(bytes,manifest),actor=clips.create()
-  assert.equal(actor.root.children[0].geometry.attributes.dyeWeight.normalized,false)
-  actor.dispose();clips.dispose()
-  const view=new DataView(bytes.buffer),start=(8+view.getUint32(4,true)+3)&~3
-  view.setFloat32(start+m.layout.info.offset+8,-1.5,true)
-  assert.throws(()=>readPortrait(bytes,manifest),/fiber dye/)
-  view.setFloat32(start+m.layout.dye.offset,0,true)
-  assert.throws(()=>readPortrait(bytes,manifest),/card dye/)
-  assert.ok(Buffer.from(packet(groom).bytes).equals(packet({...groom,rootOffsets:offsets(0,0)}).bytes))
 })
 
 async function runtime(s){

@@ -3,7 +3,7 @@
 import {Matrix4, Quaternion, Vector3} from 'three'
 import {clamp, normals, smooth} from '../math/mesh.ts'
 import type {SparseSkin} from '../types/geometry.ts'
-import type {LiftBody, LiftLeg, LiftModel, LiftSource, LiftTransform} from '../types/B10.ts'
+import type {LiftBody, LiftLeg, LiftModel, LiftSource, LiftTransform} from '../types/feet.ts'
 
 const up = new Vector3(0, 1, 0)
 const rise = 0.058,

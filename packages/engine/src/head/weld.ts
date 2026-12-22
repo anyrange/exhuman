@@ -4,8 +4,8 @@ import {Matrix4, Vector3} from 'three'
 import {headFrame} from './projection.ts'
 import {HEAD, JOINTS, LEFT, RIGHT, LIDS} from './archive.ts'
 import type {HeadFrame} from '../types/frame.ts'
-import type {Affine3x4, HeadPart} from '../types/B03.ts'
-import type {HeadArchive, HeadCoupling, HeadRest, HeadWeld, WeldGeometry, WeldedRest} from '../types/B06.ts'
+import type {Affine3x4, HeadPart} from '../types/rig.ts'
+import type {HeadArchive, HeadCoupling, HeadRest, HeadWeld, WeldGeometry, WeldedRest} from '../types/head.ts'
 
 const pivot = (points: ArrayLike<number>): Vector3 =>
   new Vector3().fromArray(points, 3 * 9958).lerp(new Vector3().fromArray(points, 3 * 15954), 0.5)

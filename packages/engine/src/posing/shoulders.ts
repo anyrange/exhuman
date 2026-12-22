@@ -1,5 +1,5 @@
 import {drivers} from './solver-data.ts'
-import type {PoseRig, ShoulderPair} from '../types/B04.ts'
+import type {PoseRig, ShoulderPair} from '../types/posing.ts'
 
 // Match the *responses* to equivalent driver targets. The two arms keep
 // independent activations, so raising only one arm still works. Never mirror

@@ -8,7 +8,7 @@ import type {
   SkinAttributes,
   WardrobeBody,
   WardrobeLook,
-} from '../types/B05.ts'
+} from '../types/conform.ts'
 
 export const {sin, cos, min, max, abs, sqrt, exp, atan2, PI} = Math
 export const tau = PI * 2

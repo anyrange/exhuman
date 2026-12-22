@@ -1,8 +1,8 @@
 // A drop-shoulder jumper. Draft in millimetres above the fitted waist. The
 // welt can be hitched up at the front without changing the armhole or neck.
 import {Quaternion, Vector3} from 'three'
-import type {NightBody, NightBuilder, NightCut, NightFrame, NightItem} from '../../types/B17.ts'
-import type {JointPoint, KnitCrewSleeveFit, KnitCrewWholeFit, KnitSample} from '../../types/B18.ts'
+import type {NightBody, NightBuilder, NightCut, NightFrame, NightItem} from '../../types/night-outerwear.ts'
+import type {JointPoint, KnitCrewSleeveFit, KnitCrewWholeFit, KnitSample} from '../../types/night-tops.ts'
 import type {Vec3} from '../../types/geometry.ts'
 import {mix, smooth, bell, crease} from '../sand-finish.ts'
 import {yokeEase} from './yoke.ts'

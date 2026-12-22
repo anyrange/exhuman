@@ -4,8 +4,8 @@ import {smooth} from '../math/mesh.ts'
 import {createNailSeats} from './nail-seat.ts'
 import {toes} from './controls.ts'
 import type {Mesh, Object3D} from 'three'
-import type {SeatBody, SeatPatch} from '../types/B09.ts'
-import type {ToeCollider, ToeLook, ToeRefineBody, ToeRefineFrame} from '../types/B10.ts'
+import type {SeatBody, SeatPatch} from '../types/hands.ts'
+import type {ToeCollider, ToeLook, ToeRefineBody, ToeRefineFrame} from '../types/feet.ts'
 
 // Rounding is limited to 0.35 mm. Two pads can approach by twice that.
 // Nail plates are rigid, but their fold changes with the pose. Refit the

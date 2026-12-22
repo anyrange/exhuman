@@ -1,4 +1,4 @@
-import type {SurfaceBody, TangentRow} from '../types/B02.ts'
+import type {SurfaceBody, TangentRow} from '../types/survey.ts'
 import {smooth, normals} from '../math/mesh.ts'
 
 // Fit a tangent plane by weighting nearby vertices in the undeformed mesh.

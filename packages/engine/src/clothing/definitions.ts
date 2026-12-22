@@ -1,4 +1,4 @@
-import type {AccessoryDesign, CoverFlags, CoverLook, GarmentTemplate} from '../types/B23.ts'
+import type {AccessoryDesign, CoverFlags, CoverLook, GarmentTemplate} from '../types/garments.ts'
 import type {GarmentItem} from '../types/state.ts'
 import {nightPresets} from '../content/night.ts'
 import silver from '../content/silver-jewelry.json' with {type: 'json'}

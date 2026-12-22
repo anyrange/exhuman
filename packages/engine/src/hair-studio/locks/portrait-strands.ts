@@ -7,7 +7,7 @@ import type {
   PortraitStrandMesh,
   PortraitStrandOptions,
   StrandCandidate,
-} from '../../types/B15.ts'
+} from '../../types/hair-locks.ts'
 
 const end = N - 1
 const {abs, max, min, sqrt} = Math

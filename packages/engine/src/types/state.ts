@@ -14,8 +14,7 @@
 // Older project versions and the second solver ('momentum') are why several members are unions
 // or optional. Nested catalogs that other modules validate (Creator skin, eyes, makeup and
 // material parameter sets, garment patterns, groom edits) are typed only as deep as this
-// document needs; their own batches own the detail. Types only: nothing here survives type
-// stripping (scripts/equivalence checks that).
+// document needs; the files of those modules own the detail.
 
 import type {Quaternion} from 'three'
 import type {EpicEngine} from './engine.ts'
@@ -30,9 +29,6 @@ export type AssetId = string
 /** A random UUID (`crypto.randomUUID()`). */
 export type Uuid = string
 export type Vec3 = [number, number, number]
-/** Linear RGBA, 0..1 per channel (Creator parameter sets). */
-export type Rgba = [number, number, number, number]
-
 /** The body solver. Every current document is 'epic'; 'momentum' is the older Meta Momentum body. */
 export type EngineId = 'epic' | 'momentum'
 export type Side = 'left' | 'right'
@@ -1101,9 +1097,8 @@ export interface EncodedFace extends Omit<FaceStateRecord, 'normals' | 'lods'> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Engine slices the state codec reads. Minimal, declared here because the F-B files need them
-// before the engine types exist; types/engine.ts and types/frame.ts own the full shapes and
-// phase 1c replaces these with them.
+// Engine slices the state codec reads: only the members it needs. `engine.ts` and `frame.ts` own
+// the full shapes.
 
 /** The face database of the head (`root.head` internals): patch regions and their mean. */
 export interface FaceDatabase {

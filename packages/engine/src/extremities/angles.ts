@@ -1,7 +1,7 @@
 import {templateFor} from '../posing/templates.ts'
 import {smooth, clamp} from '../math/mesh.ts'
 import {controlsFor, fingers, toes} from './controls.ts'
-import type {DigitValues} from '../types/B09.ts'
+import type {DigitValues} from '../types/hands.ts'
 import type {JointAngles} from '../types/state.ts'
 
 // When an inward splay reaches its neighbour, let the adjacent free rays

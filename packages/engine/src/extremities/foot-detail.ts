@@ -4,7 +4,7 @@ import {toes, toeLabels} from './controls.ts'
 import {dorsalContours} from './dorsal-contours.ts'
 import {createToeOcclusion} from './toe-occlusion.ts'
 import {normals} from '../math/mesh.ts'
-import type {DetailDefaults, DetailField, DetailRow, DetailSides, DetailValues} from '../types/B09.ts'
+import type {DetailDefaults, DetailField, DetailRow, DetailSides, DetailValues} from '../types/hands.ts'
 import type {
   FootBed,
   FootDetailOptions,
@@ -15,7 +15,7 @@ import type {
   FootTendon,
   ToeOcclusion,
   ToeTone,
-} from '../types/B10.ts'
+} from '../types/feet.ts'
 import type {EpicArchive} from '../types/engine.ts'
 
 const toeTone = toes.flatMap((id, i): DetailRow[] => [

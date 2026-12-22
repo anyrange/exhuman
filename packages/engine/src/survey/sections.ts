@@ -1,7 +1,7 @@
 import type {EpicArchive} from '../types/engine.ts'
 import type {RestShape} from '../types/frame.ts'
 import type {BodyDetail} from '../types/state.ts'
-import type {SectionTable, SurfaceBody} from '../types/B02.ts'
+import type {SectionTable, SurfaceBody} from '../types/survey.ts'
 import {refineSurface} from './surface.ts'
 import {smooth, extent, normals} from '../math/mesh.ts'
 import {tapeSamples, readMeasures} from '../epic/tapes.ts'

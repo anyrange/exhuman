@@ -12,9 +12,9 @@ import type {
   NightCut,
   NightFrame,
   NightItem,
-} from '../../types/B17.ts'
-import type {CanvasDocumentLike} from '../../types/B18.ts'
-import type {DressFit, SettledNode} from '../../types/B19.ts'
+} from '../../types/night-outerwear.ts'
+import type {CanvasDocumentLike} from '../../types/night-tops.ts'
+import type {DressFit, SettledNode} from '../../types/night-dresses.ts'
 
 declare const document: CanvasDocumentLike | undefined
 

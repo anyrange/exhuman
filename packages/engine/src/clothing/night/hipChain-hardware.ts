@@ -1,7 +1,7 @@
 import {Vector3} from 'three'
 import type {MeshStandardMaterial} from 'three'
-import type {NightBody, NightCordBuilder, NightCut, NightFrame} from '../../types/B17.ts'
-import type {ShaderCompile, SpacedCurve, WireShade} from '../../types/B18.ts'
+import type {NightBody, NightCordBuilder, NightCut, NightFrame} from '../../types/night-outerwear.ts'
+import type {ShaderCompile, SpacedCurve, WireShade} from '../../types/night-tops.ts'
 import {bell, mix, smooth} from '../sand-finish.ts'
 import {installMetal} from '../metal.ts'
 

@@ -1,5 +1,5 @@
 import {HEAD, JOINTS} from './archive.ts'
-import type {FaceShape, HeadArchive} from '../types/B06.ts'
+import type {FaceShape, HeadArchive} from '../types/head.ts'
 
 const clamp = (n: number, a: number, b: number): number => Math.max(a, Math.min(b, n))
 

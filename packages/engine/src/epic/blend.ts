@@ -4,7 +4,7 @@ import type {BodyTargets, EpicArchive, NativeBody, ShapeFitter} from '../types/e
 import type {RawCoefficients, RestShape} from '../types/frame.ts'
 import type {NumericArray} from '../types/geometry.ts'
 import type {BodyBlend} from '../types/state.ts'
-import type {MixerContinuation, MixerOptions, NativeRaw} from '../types/B01.ts'
+import type {MixerContinuation, MixerOptions, NativeRaw} from '../types/epic.ts'
 
 // The global basis is shared by all parts. To blend selected regions, combine
 // local raw coefficients first, then project them back into GUI coordinates.

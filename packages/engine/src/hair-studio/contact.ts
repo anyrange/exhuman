@@ -1,7 +1,7 @@
 // A signed narrow band in portrait space. Rasterize the outermost front
 // and back of the dressed torso, including open knits and collar seams.
 // The same bytes drive the CPU constraints and the follower shader.
-import type {ContactField, ContactSurface, InverseMatrix, NumericWritable} from '../types/B13.ts'
+import type {ContactField, ContactSurface, InverseMatrix, NumericWritable} from '../types/strands.ts'
 import type {Mesh, Object3D} from 'three'
 import type {IndexArray} from '../types/geometry.ts'
 const {min, max, floor, ceil, abs, sqrt} = Math

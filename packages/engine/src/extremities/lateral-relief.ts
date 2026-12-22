@@ -1,4 +1,4 @@
-import type {DetailValues} from '../types/B09.ts'
+import type {DetailValues} from '../types/hands.ts'
 import type {Vec3} from '../types/geometry.ts'
 
 // The outside of the foot rolls from the shin to the fifth metatarsal.

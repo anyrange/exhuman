@@ -8,8 +8,8 @@ import type {
   NightCut,
   NightFrame,
   NightItem,
-} from '../../types/B17.ts'
-import type {LaceTieRegions} from '../../types/B18.ts'
+} from '../../types/night-outerwear.ts'
+import type {LaceTieRegions} from '../../types/night-tops.ts'
 import {grid, mix, smooth, bell, crease, settle, tape} from '../sand-finish.ts'
 import {shoulderHeight} from '../jacket-builder.ts'
 import {waistHeight} from '../pattern-fit.ts'

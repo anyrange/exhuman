@@ -15,7 +15,7 @@ import {MAX_DAMAGE_MARKS} from './damage-record.ts'
 import {setTearPixels} from './tear-pattern.ts'
 import {tearMasksLow, stockingDetail} from './stocking-pack.ts'
 import type {CameraUserData} from '../types/three-ext.ts'
-import type {DamageBake, TearRenderRun, TearRenderState} from '../types/B20.ts'
+import type {DamageBake, TearRenderRun, TearRenderState} from '../types/damage.ts'
 
 declare const document: unknown
 
