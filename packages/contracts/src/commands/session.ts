@@ -6,7 +6,10 @@ import {Preset, SessionInfo} from '../session.ts'
 const HistoryRow = Schema.Struct({
   revision: Revision,
   command: Schema.String,
-  client: Schema.NullOr(Schema.String),
+  client: Schema.NullOr(Schema.String).annotate({description: 'Who made it; `agent.NAME` for a named agent'}),
+  reverts: Schema.optionalKey(Revision).annotate({
+    description: 'The step that a named agent took back or brought back',
+  }),
   input: Schema.Unknown,
   changed: Schema.Array(Schema.String),
   at: Schema.String,
@@ -158,6 +161,8 @@ export const undo = defineCommand({
   mcp: true,
   batchable: false,
   summary: 'Undo the last N journaled commands (a batch counts as one).',
+  description:
+    'With an agent name (`--as NAME` or EXH_AGENT) it takes back only the steps of that agent and keeps what others changed since, as a new journal step.',
   input: StepsInput,
   output: Schema.Struct({
     undone: Schema.Array(UndoneStep),
@@ -165,7 +170,7 @@ export const undo = defineCommand({
     stateHash: StateHash,
   }),
   positional: ['steps'],
-  examples: [{cli: '--session hero undo'}, {cli: '--session hero undo 3'}],
+  examples: [{cli: '--session hero undo'}, {cli: '--session hero undo 3'}, {cli: '--session hero --as face undo'}],
 })
 
 export const redo = defineCommand({
@@ -178,6 +183,7 @@ export const redo = defineCommand({
   mcp: true,
   batchable: false,
   summary: 'Redo the last N undone commands.',
+  description: 'With an agent name (`--as NAME` or EXH_AGENT) it brings back only what that agent undid.',
   input: StepsInput,
   output: Schema.Struct({
     redone: Schema.Array(UndoneStep),

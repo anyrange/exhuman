@@ -5,6 +5,8 @@ import {ExhError} from './errors.ts'
 
 export interface Globals {
   session?: string | undefined
+  /** The agent's name, from --as or EXH_AGENT. */
+  agent?: string | undefined
   json: boolean
   help: boolean
   version: boolean
@@ -85,6 +87,7 @@ export function splitGlobals(argv: string[]): {globals: Globals; rest: string[]}
     version: false,
     compact: false,
     session: process.env.EXH_SESSION || undefined,
+    agent: process.env.EXH_AGENT || undefined,
   }
   const rest: string[] = []
   let commandSeen = false
@@ -96,6 +99,14 @@ export function splitGlobals(argv: string[]): {globals: Globals; rest: string[]}
     }
     if (arg.startsWith('--session=')) {
       globals.session = arg.slice(10)
+      continue
+    }
+    if (arg === '--as') {
+      globals.agent = argv[++i]
+      continue
+    }
+    if (arg.startsWith('--as=')) {
+      globals.agent = arg.slice(5)
       continue
     }
     if (arg === '--json') {

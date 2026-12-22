@@ -8,6 +8,7 @@ import type {Look, Viewpoint} from '../types/state.ts'
 import * as Document from './Document.ts'
 import * as EngineSession from './EngineSession.ts'
 import * as Groom from './Groom.ts'
+import {axisOf, compareOutlines, outlineOf, plainBackdrop, type OutlineBand, type Pixels} from './outline.ts'
 import * as Motion from './Motion.ts'
 import * as Stage from './Stage.ts'
 import * as Wardrobe from './Wardrobe.ts'
@@ -107,12 +108,24 @@ export interface CapturedSheet {
   readonly bytes: Uint8Array<ArrayBuffer>
 }
 
+export interface CompareOptions {
+  /** The part of the reference to use, as fractions of its size: left, top, width, height. */
+  readonly area?: readonly [number, number, number, number] | undefined
+  readonly height: number
+}
+
+export interface CapturedComparison extends CapturedSheet {
+  /** Null when the reference has no plain backdrop to tell the figure from. */
+  readonly outline: {readonly overlap: number; readonly bands: ReadonlyArray<OutlineBand>} | null
+}
+
 export interface CaptureContext2D {
   fillStyle: string | CanvasGradient
   font: string
   textBaseline: CanvasTextBaseline
   fillRect: (x: number, y: number, w: number, h: number) => void
   drawImage: (...args: unknown[]) => void
+  getImageData: (x: number, y: number, w: number, h: number) => Pixels
   fillText: (text: string, x: number, y: number) => void
   save: () => void
   restore: () => void
@@ -141,6 +154,11 @@ export class Capture extends Context.Service<
       tiles: ReadonlyArray<SheetTile>,
       options: SheetOptions,
     ) => Effect.Effect<CapturedSheet, CaptureError>
+    readonly compare: (
+      reference: Uint8Array,
+      render: Uint8Array,
+      options: CompareOptions,
+    ) => Effect.Effect<CapturedComparison, CaptureError>
   }
 >()('exh/engine/Capture') {}
 
@@ -448,7 +466,101 @@ const make = (providedBackend?: CaptureBackend) =>
       } satisfies CapturedSheet
     })
 
-    return Capture.of({still, sheet})
+    /** The reference, the render and both outlines side by side, with the two figures at the same size. */
+    const compare = Effect.fn('Capture.compare')(function* (
+      reference: Uint8Array,
+      render: Uint8Array,
+      {area = [0, 0, 1, 1], height}: CompareOptions,
+    ) {
+      const resolved = yield* ensureBackend()
+      const decode = (bytes: Uint8Array) =>
+        Effect.tryPromise({
+          try: () => resolved.decodeImage(bytes) as Promise<CanvasImageSource & {width: number; height: number}>,
+          catch: cause => new CaptureError({reason: 'decodeFailed', cause}),
+        })
+      const canvas = (width: number, tall: number) => {
+        const out = resolved.createCanvas()
+        out.width = Math.max(1, Math.round(width))
+        out.height = Math.max(1, Math.round(tall))
+        const g = out.getContext('2d')
+        return g
+          ? Effect.succeed({out, g})
+          : Effect.fail(new CaptureError({reason: 'contextUnavailable', cause: undefined}))
+      }
+      const source = yield* decode(reference)
+      const [x, y, w, h] = [
+        area[0] * source.width,
+        area[1] * source.height,
+        area[2] * source.width,
+        area[3] * source.height,
+      ]
+      if (!(w >= 8 && h >= 8 && x >= 0 && y >= 0 && x + w <= source.width + 1 && y + h <= source.height + 1))
+        return yield* Effect.fail(new CaptureError({reason: 'invalidInput', cause: undefined}))
+      const width = Math.round((height * w) / h)
+      const left = yield* canvas(width, height)
+      left.g.drawImage(source, x, y, w, h, 0, 0, width, height)
+      const still = yield* decode(render)
+      const right = yield* canvas((height * still.width) / still.height, height)
+      right.g.drawImage(still, 0, 0, right.out.width, height)
+
+      const shown = left.g.getImageData(0, 0, width, height)
+      const backdrop = plainBackdrop(shown)
+      const wanted = backdrop && outlineOf(shown, 'backdrop')
+      const drawn = wanted && outlineOf(right.g.getImageData(0, 0, right.out.width, height), 'alpha')
+      const match = wanted && drawn ? {wanted, drawn, ...compareOutlines(wanted, drawn)} : null
+
+      const sheet = yield* canvas(width * (match ? 3 : 2), height)
+      sheet.g.fillStyle = backdrop ? `rgb(${backdrop.map(Math.round).join(',')})` : '#8f979b'
+      sheet.g.fillRect(0, 0, sheet.out.width, height)
+      sheet.g.drawImage(left.out, 0, 0)
+      if (!match) {
+        const scale = Math.min(1, width / right.out.width)
+        sheet.g.drawImage(
+          right.out,
+          width + (width - right.out.width * scale) / 2,
+          0,
+          right.out.width * scale,
+          height * scale,
+        )
+      } else {
+        const scale = (match.wanted.bottom - match.wanted.top) / (match.drawn.bottom - match.drawn.top)
+        const at = axisOf(match.wanted) - axisOf(match.drawn) * scale,
+          top = match.wanted.top - match.drawn.top * scale
+        const panel = yield* canvas(width, height)
+        panel.g.drawImage(right.out, at, top, right.out.width * scale, height * scale)
+        sheet.g.drawImage(panel.out, width, 0)
+        // Red is only in the reference, blue only in the render, dark in both.
+        const fitted = outlineOf(panel.g.getImageData(0, 0, width, height), 'alpha')
+        for (let row = 0; row < height; row++) {
+          let start = 0,
+            last = -1
+          for (let column = 0; column <= width; column++) {
+            const i = row * width + column
+            const kind = column === width ? -1 : match.wanted.mask[i]! + 2 * (fitted?.mask[i] ?? 0)
+            if (kind === last) continue
+            if (last > 0) {
+              sheet.g.fillStyle = last === 1 ? '#d2453a' : last === 2 ? '#2f6fd0' : '#33383b'
+              sheet.g.fillRect(2 * width + start, row, column - start, 1)
+            }
+            start = column
+            last = kind
+          }
+        }
+      }
+      const bytes = yield* Effect.tryPromise({
+        try: () => resolved.encode(sheet.out, 'image/png'),
+        catch: cause => new CaptureError({reason: 'encodeFailed', cause}),
+      })
+      return {
+        format: 'png',
+        width: sheet.out.width,
+        height,
+        bytes,
+        outline: match && {overlap: match.overlap, bands: match.bands},
+      } satisfies CapturedComparison
+    })
+
+    return Capture.of({still, sheet, compare})
   })
 
 export const layer = Layer.effect(Capture, make())

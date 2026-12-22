@@ -8,7 +8,7 @@ import {masksReady, prepareMakeup} from '../portrait/makeup-material.ts'
 import {checkedMakeup, makeupFor, makeupTypes, shiftFoundation, skinLinear} from '../portrait/makeup.ts'
 import {applyFinish, finishes, skinControls, skinGroups, skinLibrary, tones} from '../skin/parameters.ts'
 import {hexColor, linearColor, lipControls} from './catalog.ts'
-import {character, checkRange, findControl} from './controls.ts'
+import {character, checkRange, findControl, matchControl, namedKeys, unknownControl} from './controls.ts'
 import type {CommandHandlers} from './handler.ts'
 
 type AnatomySides = Partial<Record<'left' | 'right', Record<string, number>>>
@@ -72,31 +72,38 @@ export const faceHandlers = {
 
   'face.set': async (h, input) => {
     const {ctx} = h
-    if (input.anatomy) {
-      const rows = Object.values(anatomy).flat()
-      const entries = Object.entries(input.values).map(([k, v]) => [findControl(rows, k, 'anatomy row'), v] as const)
-      const sides = input.side === 'both' ? (['left', 'right'] as const) : [input.side]
-      await h.edit(s => {
-        const anatomy = (s.head.anatomy ??= {}) as AnatomySides
-        for (const side of sides) {
-          const map = (anatomy[side] ??= {})
-          for (const [r, v] of entries) {
-            if (v) map[r.id] = v
-            else delete map[r.id]
-          }
-        }
-      })
-      return {values: ctx.s.head.anatomy}
-    }
     const {head} = character(h)
-    const entries = Object.entries(input.values).map(
-      ([k, v]) => [findControl(head.controls, k, 'face control'), v] as const,
-    )
+    const rows = Object.values(anatomy).flat()
+    // The two tables share no key, so each key finds its own unless the caller asked for anatomy rows only.
+    const shape: (readonly [(typeof head.controls)[number], number])[] = [],
+      parts: (readonly [(typeof rows)[number], number])[] = []
+    for (const [key, value] of Object.entries(input.values)) {
+      const control = input.anatomy ? undefined : matchControl(head.controls, key)
+      const row = control ? undefined : matchControl(rows, key)
+      if (control) shape.push([control, value])
+      else if (row) parts.push([row, value])
+      else throw Error(unknownControl(input.anatomy ? rows : [...head.controls, ...rows], key, 'face control'))
+    }
+    const sides = input.side === 'both' ? (['left', 'right'] as const) : [input.side]
     await h.edit(s => {
       const values = (s.head.values ??= {})
-      for (const [c, v] of entries) values[c.id] = v
+      for (const [c, v] of shape) values[c.id] = v
+      if (!parts.length) return
+      const anatomy = (s.head.anatomy ??= {}) as AnatomySides
+      for (const side of sides) {
+        const map = (anatomy[side] ??= {})
+        for (const [r, v] of parts) {
+          if (v) map[r.id] = v
+          else delete map[r.id]
+        }
+      }
     })
-    return {values: Object.fromEntries(entries.map(([c]) => [c.id, ctx.s.head.values?.[c.id]]))}
+    return {
+      values: {
+        ...Object.fromEntries(shape.map(([c]) => [c.id, ctx.s.head.values?.[c.id]])),
+        ...(parts.length || input.anatomy ? ctx.s.head.anatomy : {}),
+      },
+    }
   },
 
   'face.expression': async (h, input) => {
@@ -233,7 +240,7 @@ export const faceHandlers = {
     const {ctx} = h
     for (const [k, v] of Object.entries(input.values)) {
       const f = eyeFields[k]
-      if (!f) throw Error('Unknown eye field "' + k + '". Valid: ' + Object.keys(eyeFields).join(', '))
+      if (!f) throw Error(unknownControl(namedKeys(Object.keys(eyeFields)), k, 'eye field'))
       if (typeof v === 'number' && Number.isFinite(f.min)) checkRange(k, v, f)
     }
     await h.edit(
@@ -311,7 +318,7 @@ export const faceHandlers = {
     const controls = new Map(lipControls.map(c => [c.id as string, c]))
     for (const [k, v] of Object.entries(input.values)) {
       const c = controls.get(k)
-      if (!c) throw Error('Unknown lip control "' + k + '". Valid: ' + [...controls.keys()].join(', '))
+      if (!c) throw Error(unknownControl(namedKeys([...controls.keys()]), k, 'lip control'))
       if (c.type === 'color' && typeof v !== 'string') throw Error(k + ' takes a #hex color.')
       if (c.type !== 'color') checkRange(k, typeof v === 'number' ? v : NaN, c)
     }

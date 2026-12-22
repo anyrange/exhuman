@@ -121,6 +121,7 @@ const READS = [
   on('scene.params', {}),
   on('render', {view: 'face', width: 128, height: 128, out: 'face.png'}),
   on('render.sheet', {tileWidth: 96, tileHeight: 128, out: 'sheet.png'}),
+  on('render.compare', {reference: 'face.png', view: 'face', height: 256, out: 'compare.png'}),
   on('export', {format: 'csv', out: 'body.csv'}),
 ]
 
@@ -162,7 +163,8 @@ const EDITS = [
 const inDir = (input: unknown) => {
   if (!Predicate.isObject(input)) return input
   const field = 'out' in input ? 'out' : 'path' in input && String(input.path).endsWith('.exhuman') ? 'path' : undefined
-  return field === undefined ? input : {...input, [field]: join(dir, String(Reflect.get(input, field)))}
+  const placed = field === undefined ? input : {...input, [field]: join(dir, String(Reflect.get(input, field)))}
+  return 'reference' in placed ? {...placed, reference: join(dir, String(placed.reference))} : placed
 }
 
 const compareReads = async () => {

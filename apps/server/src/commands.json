@@ -389,6 +389,7 @@
     "name": "undo",
     "group": "history",
     "summary": "Undo the last N journaled commands (a batch counts as one).",
+    "description": "With an agent name (`--as NAME` or EXH_AGENT) it takes back only the steps of that agent and keeps what others changed since, as a new journal step.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -400,6 +401,9 @@
       },
       {
         "cli": "--session hero undo 3"
+      },
+      {
+        "cli": "--session hero --as face undo"
       }
     ],
     "fields": [
@@ -415,6 +419,7 @@
     "name": "redo",
     "group": "history",
     "summary": "Redo the last N undone commands.",
+    "description": "With an agent name (`--as NAME` or EXH_AGENT) it brings back only what that agent undid.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -784,7 +789,7 @@
     "name": "body.set",
     "group": "body",
     "summary": "Set body measurements (key=value, cm for lengths); each set value becomes a pinned solver target.",
-    "description": "Same path as dragging a Body → Params slider: the value becomes a solver target (pinned) and the body re-solves.\nPin other measurements first (body.pin or --pin) to keep them fixed while this one changes,\ne.g. `body.set waist=66 --pin height` keeps the height while slimming the waist.\nValues outside the live range are rejected unless --force true. Returns target vs fitted values.",
+    "description": "Same path as dragging a Body → Params slider: the value becomes a solver target (pinned) and the body re-solves.\nPin other measurements first (body.pin or --pin) to keep them fixed while this one changes,\ne.g. `body.set waist=66 --pin height` keeps the height while slimming the waist.\nValues outside the live range are rejected unless --force true. Returns target vs fitted values.\nmasculine-feminine runs from -2 (masculine) to 2 (feminine); set it before the measurements it shapes.",
     "scope": "session",
     "readOnly": false,
     "positional": [],
@@ -1011,8 +1016,8 @@
   {
     "name": "face.set",
     "group": "face",
-    "summary": "Set face shape sliders (−100..100), e.g. noseLength=30 jawWidth=-20; or anatomy rows with --anatomy.",
-    "description": "Same as Face → Shape sliders (head.values). With --anatomy true the keys are anatomy rows (head.anatomy) applied to --side.",
+    "summary": "Set face shape sliders and anatomy rows (−100..100), e.g. noseLength=30 jawWidth=-20 nostrilSpan=-15.",
+    "description": "Takes the keys of face.params: Face → Shape sliders (head.values) and anatomy rows (head.anatomy), which --side can limit to one side. With --anatomy true every key must be an anatomy row.",
     "scope": "session",
     "readOnly": false,
     "positional": [],
@@ -1022,7 +1027,7 @@
         "cli": "--session hero face.set noseLength=25 jawWidth=-15 eyeSize=10"
       },
       {
-        "cli": "--session hero face.set cheekbones=30 --anatomy true"
+        "cli": "--session hero face.set nostrilSpan=-20 --side left"
       }
     ],
     "fields": [
@@ -2282,6 +2287,100 @@
         "key": "background",
         "kind": "string",
         "optional": true
+      },
+      {
+        "key": "out",
+        "kind": "string",
+        "optional": true,
+        "description": "Absolute path, or relative to the CLI working directory"
+      }
+    ]
+  },
+  {
+    "name": "render.compare",
+    "group": "output",
+    "summary": "Hold the character against a reference picture: side by side at the same size, with measured outlines.",
+    "description": "Writes one PNG: the reference, the render and both outlines (red: only the reference, blue: only the render).\nWhen the reference has a plain backdrop, bands lists the width of both figures from head to foot in % of the figure's height,\nand overlap says how much of the outlines agree. Fix the band that differs most, then compare again.\n--area picks one figure of a turnaround, or the face, as fractions of the picture: left,top,width,height.\nOutlines only compare when both show the same part of the body in a similar pose. Judge faces by eye.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "reference",
+      "view"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero render.compare concept.png front"
+      },
+      {
+        "cli": "--session hero render.compare turnaround.png left --area 0.4,0,0.2,1"
+      }
+    ],
+    "fields": [
+      {
+        "key": "reference",
+        "kind": "string",
+        "optional": false,
+        "description": "PNG, JPEG or WebP to compare with"
+      },
+      {
+        "key": "view",
+        "kind": "string",
+        "optional": true,
+        "description": "Named view: front, back, left, right, three-quarter, threeQuarter, face, face-three-quarter, face-left, face-right, face-back, eyes, hands, feet, torso, top",
+        "defaultValue": "front"
+      },
+      {
+        "key": "crop",
+        "kind": "enum",
+        "optional": true,
+        "description": "Override the framing (full, head, eyes, torso, feet, ...)",
+        "values": [
+          "full",
+          "far",
+          "head",
+          "eyes",
+          "mouth",
+          "torso",
+          "hips",
+          "handPair",
+          "hands",
+          "legs",
+          "feet"
+        ]
+      },
+      {
+        "key": "angle",
+        "kind": "enum",
+        "optional": true,
+        "description": "Override the orbit angle of the named view",
+        "values": [
+          "front",
+          "back",
+          "left",
+          "right",
+          "threeQuarter",
+          "top",
+          "bottom"
+        ]
+      },
+      {
+        "key": "camera",
+        "kind": "object",
+        "optional": true,
+        "description": "Explicit camera; wins over view/crop"
+      },
+      {
+        "key": "area",
+        "kind": "array",
+        "optional": true,
+        "description": "Part of the reference as fractions of its size: left,top,width,height",
+        "item": "number"
+      },
+      {
+        "key": "height",
+        "kind": "number",
+        "optional": true,
+        "defaultValue": 900
       },
       {
         "key": "out",

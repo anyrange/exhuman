@@ -140,6 +140,8 @@ export interface RunOptions {
   includeImage?: boolean | undefined
   /** Shown in the session history and activity feed: cli, mcp, ... */
   client?: string | undefined
+  /** A named agent: shown instead of `client`, and `undo` takes back only its steps. */
+  agent?: string | undefined
 }
 
 function lostConnection(error: Error) {
@@ -150,9 +152,21 @@ function lostConnection(error: Error) {
   )
 }
 
+/** What the journal calls the caller. */
+function clientLabel({agent, client = 'cli'}: RunOptions): string {
+  if (agent === undefined) return client
+  if (/^[\w.-]{1,24}$/.test(agent)) return `agent.${agent}`
+  throw new ExhError(
+    'invalid_input',
+    `"${agent}" is not an agent name.`,
+    'Use 1 to 24 letters, digits, "_", "." or "-".',
+  )
+}
+
 type RunReply = {result?: unknown; error?: ErrorBody}
 
 export async function runRemote(command: string, input: unknown, options: RunOptions = {}): Promise<unknown> {
+  const client = clientLabel(options)
   const info = await connect()
   const target = info ? loopbackUrl(info.url, '/v1/run') : null
   if (!info || !target) {
@@ -168,7 +182,7 @@ export async function runRemote(command: string, input: unknown, options: RunOpt
     session: options.session,
     cwd: options.cwd ?? process.cwd(),
     includeImage: options.includeImage,
-    client: options.client ?? 'cli',
+    client,
   })
   // Dispatch once after connect() verified the daemon PID over HTTP: never replay after an
   // uncertain dispatch or lost reply, because an edit may already have run in the daemon.

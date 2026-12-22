@@ -10,6 +10,7 @@ import {
   type ImageFormat,
   type RenderInput,
 } from '@exhuman/contracts'
+import {readFile} from 'node:fs/promises'
 import {join, parse} from 'node:path'
 import * as Effect from 'effect/Effect'
 import {checkGameGlb} from '../game-glb.ts'
@@ -216,6 +217,51 @@ export const outputHandlers: SessionHandlers = {
         bytes: sheet.bytes.length,
         notice: EPIC_NOTICE,
         imageBase64: Buffer.from(sheet.bytes).toString('base64'),
+      }
+    }),
+  'render.compare': ({session, cwd}, {reference, area, height, out, ...input}) =>
+    Effect.gen(function* () {
+      const files = yield* Files.Files
+      const source = Files.absolute(reference, cwd)
+      const bytes = yield* Effect.tryPromise({
+        try: () => readFile(source),
+        catch: () =>
+          new InvalidInput({
+            reason: `Cannot read the reference picture ${source}.`,
+            hint: 'Pass the path of a PNG, JPEG or WebP file.',
+          }),
+      })
+      const {image} = yield* renderOne(session, {
+        ...input,
+        width: Math.round(height * 0.75),
+        height,
+        transparent: true,
+      })
+      const compared = yield* session.renderCompare({
+        reference: new Uint8Array(bytes),
+        render: image,
+        height,
+        ...(area !== undefined ? {area} : {}),
+      })
+      const path = files.targetPath({
+        kind: 'renders',
+        session: session.name,
+        out,
+        cwd,
+        fallback: `${stamp()}-compare-${input.view}.png`,
+      })
+      yield* files.write(path, compared.image.bytes)
+      session.emit('render', {path, view: 'compare'})
+      return {
+        path,
+        width: compared.image.width,
+        height: compared.image.height,
+        view: input.view,
+        overlap: compared.outline?.overlap ?? null,
+        bands: compared.outline?.bands ?? [],
+        bytes: compared.image.bytes.length,
+        notice: EPIC_NOTICE,
+        imageBase64: Buffer.from(compared.image.bytes).toString('base64'),
       }
     }),
   export: ({session, cwd}, input) =>

@@ -143,6 +143,21 @@ export function createBackend(api: EngineApi, runCommand: RunCommand): EngineRpc
           }),
         'render.sheet',
       ),
+    renderCompare: ({reference, area, render, height}) =>
+      attempt(
+        'render',
+        async () => {
+          const {
+            format,
+            width,
+            height: tall,
+            bytes,
+            outline,
+          } = await api.compare(reference, render.bytes, {area, height})
+          return {image: {format, width, height: tall, bytes}, outline}
+        },
+        'render.compare',
+      ),
     exportFile: (format, resolution) =>
       format === 'animation' && !api.ctx.s.rig
         ? Effect.fail(
@@ -193,6 +208,7 @@ export function createFailedBackend(cause: unknown): EngineRpcBackend {
     resetDocument: failed,
     runCommand: failed,
     renderStill: failed,
+    renderCompare: failed,
     renderSheet: failed,
     exportFile: failed,
     exportGame: () => Stream.fromEffect(failed()),

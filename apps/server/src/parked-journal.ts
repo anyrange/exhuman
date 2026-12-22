@@ -16,6 +16,7 @@ const Details = Schema.Struct({
   at: Schema.String,
   client: Schema.optionalKey(Schema.String),
   coalesce: Schema.optionalKey(Schema.String),
+  reverts: Schema.optionalKey(Schema.Finite),
 })
 const IndexSchema = Schema.Struct({
   version: Schema.Literal(2),

@@ -3,6 +3,8 @@
 import {
   EngineCrashed,
   EngineFailure,
+  InvalidInput,
+  isAgentLabel,
   SessionNotFound,
   SetupRequired,
   type CommandError,
@@ -11,6 +13,7 @@ import {
   type Preset,
   type RenderRequest,
   type SessionStatus,
+  type CompareRequest,
   type SheetRequest,
   type TextureResolution,
 } from '@exhuman/contracts'
@@ -23,7 +26,16 @@ import * as Scope from 'effect/Scope'
 import * as Semaphore from 'effect/Semaphore'
 import * as Stream from 'effect/Stream'
 import type {Page} from 'playwright-core'
-import {diffValues, Journal, sameState, stateHash, type JournalEntry, type RecordMeta, type State} from '../journal.ts'
+import {
+  diffValues,
+  Journal,
+  sameState,
+  stateHash,
+  without,
+  type JournalEntry,
+  type RecordMeta,
+  type State,
+} from '../journal.ts'
 import type * as DaemonLog from './DaemonLog.ts'
 import type * as EngineHost from './EngineHost.ts'
 import * as EngineTransport from './EngineTransport.ts'
@@ -349,6 +361,26 @@ export const make = (
   ) {
     const undo = direction === 'undo'
     const done: Array<JournalEntry> = []
+    if (client !== undefined && isAgentLabel(client)) {
+      while (done.length < steps) {
+        const entry = journal.ownStep(direction, client)
+        if (!entry) break
+        const current = yield* readState
+        const next = without(current, entry)
+        if (next === null) {
+          const later = journal.laterStepOn(entry)
+          // The steps before this one are done and journaled: they stay.
+          if (done.length > 0) break
+          return yield* new InvalidInput({
+            reason: `Cannot ${direction} step ${entry.revision} (${entry.command}) of "${client}"${later ? `: step ${later.revision} (${later.command}) of "${later.client ?? 'api'}" changed the same values since` : ': the same values changed since'}.`,
+            hint: 'Set the values you want instead, or run `undo` without an agent name to walk back every step.',
+          })
+        }
+        yield* mutate(direction, {}, restoreState(next), {client, reverts: entry.revision})
+        done.push(entry)
+      }
+      return done
+    }
     while (done.length < steps) {
       const entry = undo ? journal.takeUndo() : journal.takeRedo()
       if (!entry) break
@@ -433,6 +465,7 @@ export const make = (
     openProject: (bytes: Uint8Array) => call(client => client['Project.Open']({bytes})),
     renderStill: (request: RenderRequest) => call(client => client['Render.Still'](request)),
     renderSheet: (request: SheetRequest) => call(client => client['Render.Sheet'](request)),
+    renderCompare: (request: CompareRequest) => call(client => client['Render.Compare'](request)),
     exportFile: (format: EngineExportFormat, resolution?: typeof TextureResolution.Type) =>
       call(client => client['Export.File']({format, ...(resolution !== undefined ? {resolution} : {})})),
     exportGame: (request: GameExportRequest) => call(client => Stream.runCollect(client['Export.Game'](request))),
