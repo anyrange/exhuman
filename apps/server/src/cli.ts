@@ -44,9 +44,9 @@ function usage(): string {
   const out = [
     `exh ${VERSION} — headless MetaHuman-style character editing for agents (exhuman, a fork of Humanoit)`,
     '',
-    'Usage: exh [--session NAME] [--json] <command> [args] [--option value] [key=value ...]',
+    'Usage: exh [--session NAME] [--as AGENT] [--json] <command> [args] [--option value] [key=value ...]',
     '       exh <command> --help      exh describe <command>      exh guide',
-    '       exh mcp [--session NAME]  (stdio MCP server)',
+    '       exh mcp [--session NAME] [--as AGENT]  (stdio MCP server)',
     '',
   ]
   for (const [group, list] of groups) {
@@ -55,6 +55,9 @@ function usage(): string {
     out.push('')
   }
   out.push('Session: --session NAME or EXH_SESSION. State root: ~/.exhuman (EXH_HOME).')
+  out.push(
+    'Agents: --as NAME or EXH_AGENT names your steps, so several agents can edit one session: undo and redo stay on your own.',
+  )
   return out.join('\n')
 }
 
@@ -101,6 +104,14 @@ async function confirmTerms(): Promise<boolean> {
   return answer.trim().toLowerCase() === 'yes'
 }
 
+/** Loads the contracts only after a mistake: they would double the CLI's start-up time. */
+async function closestCommands(first: string, second?: string): Promise<string[]> {
+  const {closestNames} = await import('@exhuman/contracts')
+  const names = commands.map(command => command.name)
+  const spaced = second !== undefined && !/[=/-]/.test(second) ? closestNames(`${first}.${second}`, names) : []
+  return spaced.length ? spaced : closestNames(first, names)
+}
+
 export async function main(argv: string[]): Promise<number> {
   const {globals, rest} = splitGlobals(argv)
   if (globals.version) {
@@ -121,17 +132,21 @@ export async function main(argv: string[]): Promise<number> {
   }
   if (first === 'mcp') {
     const {serveMcp} = await import('./mcp.ts')
-    await serveMcp({session: globals.session})
+    await serveMcp({session: globals.session, agent: globals.agent})
     return -1 // keep running
   }
   try {
     const resolved = resolveCommand(first, rest[1])
-    if (!resolved)
+    if (!resolved) {
+      const near = await closestCommands(first, rest[1])
       throw new ExhError(
         'unknown_command',
         `Unknown command "${first}".`,
-        'Run `exh help` or `exh describe --search <text>`.',
+        near.length
+          ? `Did you mean ${near.map(name => `\`${name}\``).join(', ')}? \`exh help\` lists every command.`
+          : 'Run `exh help` or `exh describe --search <text>`.',
       )
+    }
     const {command: def, words} = resolved
     const args = rest.slice(words)
     if (globals.help) {
@@ -159,7 +174,9 @@ export async function main(argv: string[]): Promise<number> {
     const result =
       def.scope === 'local'
         ? await (await import('./commands/local.ts')).runLocal(def.name, input, {sessionName: globals.session})
-        : await (await import('./client.ts')).runRemote(def.name, input, {session: globals.session})
+        : await (
+            await import('./client.ts')
+          ).runRemote(def.name, input, {session: globals.session, agent: globals.agent})
     if (def.name === 'guide' && !globals.json) process.stdout.write((result as any).guide + '\n')
     else print(result, globals)
     return 0

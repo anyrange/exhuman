@@ -64,9 +64,9 @@ export const faceSet = defineCommand({
   runsIn: 'page',
   readOnly: false,
   mcp: true,
-  summary: 'Set face shape sliders (−100..100), e.g. noseLength=30 jawWidth=-20; or anatomy rows with --anatomy.',
+  summary: 'Set face shape sliders and anatomy rows (−100..100), e.g. noseLength=30 jawWidth=-20 nostrilSpan=-15.',
   description:
-    'Same as Face → Shape sliders (head.values). With --anatomy true the keys are anatomy rows (head.anatomy) applied to --side.',
+    'Takes the keys of face.params: Face → Shape sliders (head.values) and anatomy rows (head.anatomy), which --side can limit to one side. With --anatomy true every key must be an anatomy row.',
   input: Schema.Struct({
     values: Schema.Record(Schema.String, Bounded(-100, 100)),
     anatomy: Schema.Boolean.pipe(withDefault(false)),
@@ -74,13 +74,13 @@ export const faceSet = defineCommand({
   }),
   output: Schema.Struct({
     values: Schema.Record(Schema.String, Schema.Union([Schema.Finite, ChannelValues])).annotate({
-      description: 'Shape keys → value. With anatomy true: every non-zero anatomy row, as {left, right}.',
+      description: 'Shape keys → value. When an anatomy row was set, also every non-zero row, as {left, right}.',
     }),
   }),
   assignments: 'values',
   examples: [
     {cli: '--session hero face.set noseLength=25 jawWidth=-15 eyeSize=10'},
-    {cli: '--session hero face.set cheekbones=30 --anatomy true'},
+    {cli: '--session hero face.set nostrilSpan=-20 --side left'},
   ],
 })
 

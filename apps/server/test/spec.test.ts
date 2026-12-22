@@ -104,6 +104,8 @@ test('CLI parsing: assignments, flags, kebab-case, booleans, lists and errors', 
   )
   const {globals, rest} = splitGlobals(['--session', 'hero', '--json', 'state.get', 'look'])
   assert.equal(globals.session, 'hero')
+  assert.equal(splitGlobals(['undo', '--as', 'face']).globals.agent, 'face')
+  assert.equal(splitGlobals(['--as=face', 'undo']).globals.agent, 'face')
   assert.equal(globals.json, true)
   assert.deepEqual(rest, ['state.get', 'look'])
 })
@@ -155,6 +157,7 @@ test('MCP tools are derived from the spec with session routing', async () => {
     'pose.set',
     'render',
     'render.sheet',
+    'render.compare',
     'export',
     'undo',
     'snapshot.restore',

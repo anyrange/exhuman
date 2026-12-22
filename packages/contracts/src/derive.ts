@@ -258,14 +258,23 @@ const SESSION_PROPERTY = {
   description: 'Session name (default: the server --session, EXH_SESSION or "default")',
 }
 
-const IMAGE_COMMANDS: ReadonlySet<string> = new Set(['render', 'render.sheet'])
+const AGENT_PROPERTY = {
+  type: 'string',
+  description: 'Your name, when several agents edit one session: undo and redo then stay on your own steps',
+}
+
+const IMAGE_COMMANDS: ReadonlySet<string> = new Set(['render', 'render.sheet', 'render.compare'])
 
 export const returnsImage = (command: AnyCommand) => IMAGE_COMMANDS.has(command.name)
 
-const withSession = (schema: JsonSchema): JsonSchema => ({
+const callSchema = (command: AnyCommand, schema: JsonSchema): JsonSchema => ({
   ...schema,
   type: 'object',
-  properties: {...asSchema(schema.properties), session: SESSION_PROPERTY},
+  properties: {
+    ...asSchema(schema.properties),
+    session: SESSION_PROPERTY,
+    ...(command.scope === 'session' && !command.readOnly ? {agent: AGENT_PROPERTY} : {}),
+  },
 })
 
 const toolDescription = (command: AnyCommand) => {
@@ -287,7 +296,7 @@ export const mcpTools = (): ReadonlyArray<McpTool> => [
         name: toolName(command.name),
         title: command.name,
         description: toolDescription(command),
-        inputSchema: command.scope === 'local' ? schema : withSession(schema),
+        inputSchema: command.scope === 'local' ? schema : callSchema(command, schema),
         annotations: {
           readOnlyHint: command.readOnly,
           destructiveHint: false,
@@ -328,6 +337,7 @@ export const mcpTools = (): ReadonlyArray<McpTool> => [
           additionalProperties: true,
         },
         session: SESSION_PROPERTY,
+        agent: AGENT_PROPERTY,
       },
       required: ['command'],
     },

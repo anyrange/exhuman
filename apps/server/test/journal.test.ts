@@ -1,7 +1,18 @@
 // Journal, snapshot and diff behaviour without a browser.
 import assert from 'node:assert/strict'
 import {test} from 'vite-plus/test'
-import {Journal, canonical, diffPaths, diffValues, prune, readPath, sameState, stateHash} from '../src/journal.ts'
+import {
+  Journal,
+  canonical,
+  diffPaths,
+  diffValues,
+  prune,
+  readPath,
+  sameState,
+  stateHash,
+  without,
+  type State,
+} from '../src/journal.ts'
 
 const base = () => ({
   name: 'Petite',
@@ -203,4 +214,40 @@ test('coalescing never merges across an undo or a foreign step', () => {
     s4 = {v: 4}
   journal.record('x', {}, s3, s4, {coalesce: 'g'})
   assert.equal(journal.undo.length, 2)
+})
+
+test('an agent takes back its own step and keeps what another changed since', () => {
+  const journal = new Journal()
+  const states: State[] = [{face: {nose: 0}, body: {waist: 60, targets: [1, 2]}}]
+  const step = (client: string, change: (state: any) => void, reverts?: number) => {
+    const before = states.at(-1)!
+    const after = structuredClone(before)
+    change(after)
+    states.push(after)
+    return journal.record(reverts === undefined ? 'edit' : 'undo', {}, before, after, {client, reverts})!
+  }
+  const nose = step('agent.face', s => (s.face.nose = 5))
+  const waist = step('agent.body', s => (s.body.targets[1] = 7))
+  assert.equal(journal.ownStep('undo', 'agent.face'), nose)
+  assert.equal(journal.ownStep('undo', 'agent.body'), waist)
+  assert.equal(journal.ownStep('undo', 'agent.hair'), null)
+  const back = without(states.at(-1)!, nose)
+  assert.deepEqual(back, {face: {nose: 0}, body: {waist: 60, targets: [1, 7]}})
+
+  // The step that takes it back can be taken back in turn, and leaves nothing more to undo.
+  const undone = step('agent.face', s => (s.face.nose = 0), nose.revision)
+  assert.equal(journal.ownStep('undo', 'agent.face'), null)
+  assert.equal(journal.ownStep('redo', 'agent.face'), undone)
+  assert.deepEqual(without(states.at(-1)!, undone), {face: {nose: 5}, body: {waist: 60, targets: [1, 7]}})
+})
+
+test('a step is not taken back when a later one changed the same value', () => {
+  const journal = new Journal()
+  const a: State = {body: {waist: 60, hip: 90}}
+  const b: State = {body: {waist: 64, hip: 90}}
+  const c: State = {body: {waist: 66, hip: 90}}
+  const first = journal.record('body.set', {}, a, b, {client: 'agent.one'})!
+  const later = journal.record('body.set', {}, b, c, {client: 'agent.two'})!
+  assert.equal(without(c, first), null)
+  assert.equal(journal.laterStepOn(first), later)
 })

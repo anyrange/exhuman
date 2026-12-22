@@ -4,6 +4,7 @@ import * as RpcGroup from 'effect/rpc/RpcGroup'
 import {GameBoneNames, GameLods, TextureResolution} from './commands/output.ts'
 import {GpuMode} from './daemon.ts'
 import {EngineBusy, EngineFailure, FeatureUnavailable, InvalidInput, SetupRequired} from './errors.ts'
+import {OutlineMatch} from './outline.ts'
 import {
   Camera,
   CommandName,
@@ -76,6 +77,19 @@ export const SheetRequest = Schema.Struct({
   tileHeight: Schema.Int.check(Schema.isBetween({minimum: 64, maximum: 2048})),
 })
 export type SheetRequest = typeof SheetRequest.Type
+
+export const CompareRequest = Schema.Struct({
+  reference: Schema.Uint8Array,
+  /** The part of the reference to use, as fractions of its size: left, top, width, height. */
+  area: Schema.optionalKey(Schema.Tuple([Schema.Finite, Schema.Finite, Schema.Finite, Schema.Finite])),
+  /** A transparent render of the character. */
+  render: EncodedImage,
+  height: Schema.Int.check(Schema.isBetween({minimum: 64, maximum: 2048})),
+})
+export type CompareRequest = typeof CompareRequest.Type
+
+export const ComparedImage = Schema.Struct({image: EncodedImage, outline: Schema.NullOr(OutlineMatch)})
+export type ComparedImage = typeof ComparedImage.Type
 
 export const ENGINE_EXPORT_FORMATS = ['glb', 'obj', 'animation', 'csv', 'maps', 'faceMaps', 'assembly'] as const
 export const EngineExportFormat = Schema.Literals(ENGINE_EXPORT_FORMATS)
@@ -162,6 +176,12 @@ export const RenderSheetRpc = Rpc.make('Render.Sheet', {
   error: EngineError,
 })
 
+export const RenderCompareRpc = Rpc.make('Render.Compare', {
+  payload: CompareRequest,
+  success: ComparedImage,
+  error: EngineError,
+})
+
 export const ExportFileRpc = Rpc.make('Export.File', {
   payload: {
     format: EngineExportFormat,
@@ -197,6 +217,7 @@ export const EngineRpcs = RpcGroup.make(
   CommandRunRpc,
   RenderStillRpc,
   RenderSheetRpc,
+  RenderCompareRpc,
   ExportFileRpc,
   ExportGameRpc,
   ProjectSaveRpc,

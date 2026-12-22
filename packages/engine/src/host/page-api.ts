@@ -184,6 +184,11 @@ export interface EngineApi {
   snapshot(): EditorState
   render(options?: Capture.StillOptions): Promise<Capture.CapturedStill>
   sheet(tiles: ReadonlyArray<Capture.SheetTile>, options: Capture.SheetOptions): Promise<Capture.CapturedSheet>
+  compare(
+    reference: Uint8Array,
+    render: Uint8Array,
+    options: Capture.CompareOptions,
+  ): Promise<Capture.CapturedComparison>
   exportFile(format: string, options?: Exporter.ExportOptions): Promise<Exporter.ExportedFile>
   exportGame(options: Exporter.GameOptions): Promise<Exporter.ExportedGame>
   saveProject(): Promise<Exporter.ProjectFile>

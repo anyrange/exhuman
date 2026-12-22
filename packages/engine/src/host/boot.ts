@@ -714,6 +714,7 @@ export async function startHeadlessPage(): Promise<void> {
             return runOrThrow(capture.still(options))
           },
           sheet: (tiles, options) => runOrThrow(capture.sheet(tiles, options)),
+          compare: (reference, render, options) => runOrThrow(capture.compare(reference, render, options)),
           exportFile: async (format, options) => {
             await idle()
             return runOrThrow(exporter.file(format, options))

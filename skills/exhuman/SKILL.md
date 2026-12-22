@@ -31,6 +31,10 @@ tools (`exh mcp`) when they are connected, otherwise the CLI. Both share session
 - Look: `render.sheet` (front, three-quarter, left, back, face) or `render --view face`.
   Open the PNG and judge it; numbers alone do not show whether the character looks right.
 - Wrong turn: `undo`, or `snapshot.restore <name>` (exact).
+- Matching a picture: `render.compare reference.png front` (also `left`, `back`, `face`). Read `bands`
+  for which height is too wide or narrow, change that measurement, compare again.
+- Splitting one character with other agents: same `--session`, own `--as NAME` (MCP: `agent`). `undo`
+  then takes back only your steps. Do not use `session.reset` or `snapshot.restore` while others work.
 - Several dependent edits: `exh run steps.json` (atomic; rolls back on any failure).
 - Deliver: `session.save --path out.exhuman`, `export glb --out out.glb`.
 - For a game engine: `export game --bones godot|ue5|mixamo --lod 1,0.5,0.25 --out hero.glb`. Check

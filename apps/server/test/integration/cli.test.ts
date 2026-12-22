@@ -210,6 +210,29 @@ test('edit, undo, snapshot, batch rollback, save/reopen, render and export', asy
   await writeFile(join(dir, 'done'), '')
 })
 
+test('two agents edit one character at once, and undo only their own steps', async t => {
+  if (skip) return t.skip(skip)
+  await ok(['session.open', A, '--preset', 'neutral', '--replace'])
+  const as = (agent: string, ...args: string[]) => ok(['-s', A, '--as', agent, ...args])
+  const face = async () => {
+    for (const width of [5, 10, 15]) await as('face', 'face.set', `noseWidth=${width}`)
+    await as('face', 'undo')
+  }
+  const body = async () => {
+    for (const height of [166, 167, 168]) await as('body', 'body.set', `height=${height}`)
+  }
+  await Promise.all([face(), body()])
+  assert.equal((await ok(['-s', A, 'state.get', 'head.values.noseWidth'])).value, 10)
+  assert.equal((await ok(['-s', A, 'state.get', 'targets.0'])).value, 168)
+  await as('face', 'redo')
+  assert.equal((await ok(['-s', A, 'state.get', 'head.values.noseWidth'])).value, 15)
+
+  await as('other', 'face.set', 'noseWidth=20')
+  const refused = await exh(['-s', A, '--as', 'face', 'undo'])
+  assert.equal(refused.json.error.code, 'invalid_input')
+  assert.match(refused.json.error.message, /agent\.other/)
+})
+
 test('errors are structured', async t => {
   if (skip) return t.skip(skip)
   const bad = await exh(['-s', A, 'hair.color', 'brown'])

@@ -19,11 +19,14 @@ export interface JournalEntry {
   client?: string | undefined
   /** Consecutive steps with the same key merge into one undo step (one slider drag). */
   coalesce?: string | undefined
+  /** The revision of the step this one takes back (see `Journal.planTravel`). */
+  reverts?: number | undefined
 }
 
 export interface RecordMeta {
   client?: string | undefined
   coalesce?: string | undefined
+  reverts?: number | undefined
 }
 
 export interface Snapshot {
@@ -125,6 +128,43 @@ export function diffValues(
   return out
 }
 
+type Path = readonly (string | number)[]
+
+/** Every value that differs. Lists are compared item by item only when their length is the same. */
+function leafChanges(a: unknown, b: unknown, path: Path = []): {path: Path; from: unknown; to: unknown}[] {
+  if (canonical(a) === canonical(b)) return []
+  if (isObject(a) && isObject(b))
+    return [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap(key =>
+      leafChanges(a[key], b[key], [...path, key]),
+    )
+  if (Array.isArray(a) && Array.isArray(b) && a.length === b.length)
+    return a.flatMap((item, i) => leafChanges(item, b[i], [...path, i]))
+  return [{path, from: a, to: b}]
+}
+
+/** Whether one of two paths holds the other. */
+const overlaps =
+  (a: Path) =>
+  (b: Path): boolean =>
+    a.slice(0, b.length).every((key, i) => key === b[i])
+
+/**
+ * `state` with the change of one step taken back and everything else kept, or null when a value the
+ * step set is no longer what it set.
+ */
+export function without(state: State, entry: Pick<JournalEntry, 'before' | 'after'>): State | null {
+  const next = structuredClone(state)
+  for (const {path, from, to} of leafChanges(entry.before, entry.after)) {
+    const key = path.at(-1)
+    let parent: any = next
+    for (const part of path.slice(0, -1)) parent = parent?.[part]
+    if (key === undefined || parent === null || typeof parent !== 'object' || !sameState(parent[key], to)) return null
+    if (from === undefined) delete parent[key]
+    else parent[key] = structuredClone(from)
+  }
+  return next
+}
+
 export class Journal {
   undo: JournalEntry[] = []
   redo: JournalEntry[] = []
@@ -166,6 +206,7 @@ export class Journal {
     const entry: JournalEntry = {revision: this.revision, command, input, before, after, changed, at}
     if (meta.client) entry.client = meta.client
     if (meta.coalesce) entry.coalesce = meta.coalesce
+    if (meta.reverts !== undefined) entry.reverts = meta.reverts
     this.undo.push(entry)
     if (this.undo.length > this.limit) this.undo.shift()
     this.redo.length = 0
@@ -189,6 +230,36 @@ export class Journal {
       this.revision += 1
     }
     return entry
+  }
+
+  /**
+   * The step that `client` alone would take back (or bring back) next. Several agents can edit one
+   * character, so this leaves the shared stacks alone: the caller restores `without(state, step)` and
+   * records it as a step that `reverts` this one.
+   */
+  ownStep(direction: 'undo' | 'redo', client: string): JournalEntry | null {
+    const reverted = new Set<number>()
+    for (const entry of this.undo.toReversed()) {
+      // A step that was itself taken back no longer takes anything back.
+      const live = !reverted.has(entry.revision)
+      if (live && entry.reverts !== undefined) reverted.add(entry.reverts)
+      if (!live || entry.client !== client) continue
+      if (entry.command === 'redo') continue
+      if (entry.command === 'undo') {
+        if (direction === 'redo') return entry
+      } else return direction === 'undo' ? entry : null
+    }
+    return null
+  }
+
+  /** The latest step after `entry` that also changed something `entry` changed. */
+  laterStepOn(entry: JournalEntry): JournalEntry | null {
+    const mine = leafChanges(entry.before, entry.after).map(change => change.path)
+    const later = this.undo.slice(this.undo.indexOf(entry) + 1)
+    return (
+      later.findLast(other => leafChanges(other.before, other.after).some(({path}) => mine.some(overlaps(path)))) ??
+      null
+    )
   }
 
   /** Put an entry back where it came from when restoring it failed. */
@@ -231,6 +302,7 @@ export class Journal {
       revision: e.revision,
       command: e.command,
       client: e.client ?? null,
+      ...(e.reverts !== undefined ? {reverts: e.reverts} : {}),
       input: prune(e.input, 2, 8),
       changed: e.changed.slice(0, 12),
       at: e.at,

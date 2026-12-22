@@ -1,5 +1,6 @@
 import * as Schema from 'effect/Schema'
 import {defineCommand} from '../command.ts'
+import {OutlineBand} from '../outline.ts'
 import {Camera, Crop, FilePath, HexColor, NAMED_VIEW_NAMES, ViewAngle, Viewpoint, withDefault} from '../primitives.ts'
 
 export const EPIC_NOTICE = [
@@ -29,6 +30,8 @@ export const TextureResolution = Schema.Int.check(
     toJsonSchema: () => ({}),
   }),
 )
+
+const Fraction = Schema.Finite.check(Schema.isBetween({minimum: 0, maximum: 1}))
 
 export const renderViewFields = {
   view: Schema.String.annotate({description: `Named view: ${NAMED_VIEW_NAMES.join(', ')}`}).pipe(withDefault('front')),
@@ -122,6 +125,52 @@ export const renderSheet = defineCommand({
   examples: [
     {cli: '--session hero render.sheet'},
     {cli: '--session hero render.sheet --views front,face,back --out sheet.png'},
+  ],
+})
+
+export const renderCompare = defineCommand({
+  name: 'render.compare',
+  group: 'output',
+  scope: 'session',
+  runsIn: 'daemon',
+  readOnly: true,
+  mcp: true,
+  summary: 'Hold the character against a reference picture: side by side at the same size, with measured outlines.',
+  description: [
+    'Writes one PNG: the reference, the render and both outlines (red: only the reference, blue: only the render).',
+    "When the reference has a plain backdrop, bands lists the width of both figures from head to foot in % of the figure's height,",
+    'and overlap says how much of the outlines agree. Fix the band that differs most, then compare again.',
+    '--area picks one figure of a turnaround, or the face, as fractions of the picture: left,top,width,height.',
+    'Outlines only compare when both show the same part of the body in a similar pose. Judge faces by eye.',
+  ].join('\n'),
+  input: Schema.Struct({
+    reference: FilePath.annotate({description: 'PNG, JPEG or WebP to compare with'}),
+    ...renderViewFields,
+    area: Schema.optionalKey(
+      Schema.Tuple([Fraction, Fraction, Fraction, Fraction]).annotate({
+        description: 'Part of the reference as fractions of its size: left,top,width,height',
+      }),
+    ),
+    height: Schema.Int.check(Schema.isBetween({minimum: 256, maximum: 2048})).pipe(withDefault(900)),
+    out: Schema.optionalKey(FilePath),
+  }),
+  output: Schema.Struct({
+    path: Schema.String,
+    width: Schema.Int,
+    height: Schema.Int,
+    view: Schema.String,
+    overlap: Schema.NullOr(Schema.Finite).annotate({
+      description: 'Shared area of both outlines, 0..1. Null when the reference has no plain backdrop',
+    }),
+    bands: Schema.Array(OutlineBand),
+    notice: Schema.String,
+    bytes: Schema.optionalKey(Schema.Int),
+  }),
+  positional: ['reference', 'view'],
+  notices: [EPIC_NOTICE],
+  examples: [
+    {cli: '--session hero render.compare concept.png front'},
+    {cli: '--session hero render.compare turnaround.png left --area 0.4,0,0.2,1'},
   ],
 })
 
@@ -301,4 +350,4 @@ export const exportCommand = defineCommand({
   ],
 })
 
-export const outputCommands = [render, renderSheet, exportCommand] as const
+export const outputCommands = [render, renderSheet, renderCompare, exportCommand] as const

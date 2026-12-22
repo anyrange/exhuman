@@ -187,7 +187,7 @@ Common calls:
 | close | `session.close` `{name, forget?}` |
 | current values | `body.params`, `face.params`, `clothing.list`, `state.get {path, depth}` |
 | ids for pickers | `catalog.list {kind}` |
-| history | `history`, `undo {steps}`, `redo {steps}` |
+| history | `history`, `undo {steps}`, `redo {steps}`; from a client named `agent.NAME` only that agent's steps |
 | snapshots | `snapshot.create {name}`, `snapshot.list`, `snapshot.restore {name}`, `snapshot.diff {name}` |
 | control ranges | `body.params`, `face.params`, `hair.params`, `look.params`, `pose.params`, `scene.params` |
 | preview | `POST /v1/sessions/:name/frame` (below), or `render {view \| camera, width, height, transparent, background}` |

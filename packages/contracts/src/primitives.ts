@@ -26,6 +26,11 @@ export type StateHash = typeof StateHash.Type
 export const ClientLabel = Schema.String.check(Schema.isPattern(CLIENT_LABEL_PATTERN)).pipe(Schema.brand('ClientLabel'))
 export type ClientLabel = typeof ClientLabel.Type
 
+const AGENT = 'agent.'
+/** The label of a named agent (`exh --as NAME`). Its `undo` and `redo` touch only its own steps. */
+export const agentLabel = (name: string) => `${AGENT}${name}`
+export const isAgentLabel = (label: string) => label.startsWith(AGENT)
+
 export const CoalesceKey = Schema.String.check(Schema.isBetweenLength(1, 64)).pipe(Schema.brand('CoalesceKey'))
 export type CoalesceKey = typeof CoalesceKey.Type
 

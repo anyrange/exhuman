@@ -11,6 +11,8 @@ import {
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js'
 import {
+  allCommands,
+  closestNames,
   findCommand,
   mcpToolCommand,
   mcpTools,
@@ -26,11 +28,17 @@ import {VERSION} from './version.ts'
 
 type Content = {type: 'text'; text: string} | {type: 'image'; data: string; mimeType: string}
 
+/** Which character a call is about, and which agent makes it. */
+interface Caller {
+  session?: string | undefined
+  agent?: string | undefined
+}
+
 /** Run one command for MCP and shape the result as tool content. */
 export async function callCommand(
   def: AnyCommand,
   input: Record<string, unknown>,
-  session: string | undefined,
+  {session, agent}: Caller,
 ): Promise<{content: Content[]; isError?: boolean}> {
   try {
     const refused = personOnlyViolation(def, input)
@@ -39,7 +47,7 @@ export async function callCommand(
     const result =
       def.scope === 'local'
         ? await runLocal(def.name, input, {sessionName: session})
-        : await runRemote(def.name, input, {session, cwd: process.cwd(), includeImage: image, client: 'mcp'})
+        : await runRemote(def.name, input, {session, cwd: process.cwd(), includeImage: image, client: 'mcp', agent})
     const content: Content[] = []
     let data = result as Record<string, unknown>
     if (image && data && typeof data.imageBase64 === 'string') {
@@ -57,10 +65,23 @@ export async function callCommand(
 
 const describe = findCommand('describe')!
 
-export async function handleTool(name: string, args: Record<string, unknown>, defaultSession?: string) {
-  const {session: requested, ...rest} = args
-  const session = (typeof requested === 'string' && requested) || defaultSession
-  if (name === 'describe') return callCommand(describe, rest, session)
+const suggestion = (name: string) => {
+  const near = closestNames(
+    name,
+    allCommands.map(command => command.name),
+  )
+  return near.length
+    ? `Did you mean ${near.map(other => `\`${other}\``).join(', ')}? Call it with \`invoke\`.`
+    : undefined
+}
+
+export async function handleTool(name: string, args: Record<string, unknown>, defaults: Caller = {}) {
+  const {session, agent, ...rest} = args
+  const caller = {
+    session: (typeof session === 'string' && session) || defaults.session,
+    agent: (typeof agent === 'string' && agent) || defaults.agent,
+  }
+  if (name === 'describe') return callCommand(describe, rest, caller)
   if (name === 'invoke') {
     const def = findCommand(String(rest.command))
     if (!def) {
@@ -74,7 +95,7 @@ export async function handleTool(name: string, args: Record<string, unknown>, de
                 new ExhError(
                   'unknown_command',
                   `Unknown command "${rest.command}".`,
-                  'Call `describe` to list commands.',
+                  suggestion(String(rest.command)) ?? 'Call `describe` to list commands.',
                 ),
               ),
             }),
@@ -82,7 +103,7 @@ export async function handleTool(name: string, args: Record<string, unknown>, de
         ],
       }
     }
-    return callCommand(def, (rest.input as Record<string, unknown>) ?? {}, session)
+    return callCommand(def, (rest.input as Record<string, unknown>) ?? {}, caller)
   }
   const def = mcpToolCommand(name)
   if (!def) {
@@ -93,18 +114,21 @@ export async function handleTool(name: string, args: Record<string, unknown>, de
           type: 'text' as const,
           text: JSON.stringify({
             error: toErrorBody(
-              new ExhError('unknown_command', `Unknown tool "${name}".`, 'List tools, or use `invoke`.'),
+              new ExhError(
+                'unknown_command',
+                `Unknown tool "${name}".`,
+                suggestion(name) ?? 'List tools, or use `invoke`.',
+              ),
             ),
           }),
         },
       ],
     }
   }
-  return callCommand(def, rest, session)
+  return callCommand(def, rest, caller)
 }
 
-export async function serveMcp({session}: {session?: string | undefined}) {
-  const defaultSession = session || process.env.EXH_SESSION || undefined
+export async function serveMcp(defaults: Caller) {
   const server = new Server(
     {name: 'exhuman', version: VERSION},
     {capabilities: {tools: {}, resources: {}}, instructions: guideText()},
@@ -114,7 +138,7 @@ export async function serveMcp({session}: {session?: string | undefined}) {
     return (await handleTool(
       request.params.name,
       (request.params.arguments ?? {}) as Record<string, unknown>,
-      defaultSession,
+      defaults,
     )) as any
   })
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({

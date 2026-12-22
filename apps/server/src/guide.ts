@@ -70,6 +70,9 @@ changed with small before/after values. Each one is one undo step.
 
 - \`undo [--steps n]\`, \`redo\`, \`history\`. Undo restores the exact previous state and
   verifies it.
+- Several agents on one session: each adds \`--as NAME\` (EXH_AGENT, or the MCP \`agent\`
+  argument). \`undo\` and \`redo\` then stay on your own steps and keep what others
+  changed. \`session.reset\` and \`snapshot.restore\` still change everything.
 - \`snapshot.create NAME\` before exploring, \`snapshot.restore NAME\` to go back
   (exact; restore is itself undoable), \`snapshot.diff NAME\`, \`snapshot.list\`.
 - \`exh run file.json\` (or \`-\` for stdin) runs a JSON array of {command, input}
@@ -84,6 +87,9 @@ changed with small before/after values. Each one is one undo step.
   (metres). \`--width/--height\` in pixels (default 768x1024), \`--transparent\`,
   \`--background '#ffffff'\`, \`--out path.png\` (default ~/.exhuman/renders/<session>/).
 - \`render.sheet --views front,three-quarter,face\` for a contact sheet.
+- \`render.compare reference.png front\` holds the character against a picture: both side by
+  side, their outlines laid over each other, and \`bands\` with both widths from head to foot.
+  Fix the band that differs most, then compare again.
 - Over MCP, render tools return the image inline plus its path.
 
 ## Export and save
