@@ -462,6 +462,9 @@ importers:
 
   packages/engine:
     dependencies:
+      '@exhuman/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@fontsource-variable/geist':
         specifier: 5.3.1
         version: 5.3.1

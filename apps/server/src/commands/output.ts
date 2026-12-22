@@ -90,7 +90,7 @@ export async function renderFrame(env: any, input: FrameInput) {
 async function renderOne(
   env: any,
   input: z.infer<typeof renderInput>,
-  encode: {format?: string; quality?: number; settle?: boolean} = {},
+  encode: {format?: 'png' | 'jpeg' | 'webp'; quality?: number; settle?: boolean} = {},
 ) {
   const named = NAMED[input.view]
   if (!named && !input.camera)
@@ -102,23 +102,26 @@ async function renderOne(
   const view = input.angle ?? named?.view ?? 'front'
   const crop = input.crop ?? named?.crop ?? 'full'
   await env.session.setViewport(input.width, input.height)
-  return env.page(
-    async (h: any, o: any) => ({
-      ...(await h.render(o)),
-      // Only an unsettled frame can say true: the hair is still changing, so a later frame differs.
-      settling: !!h.ctx.stage?.figure?.studio?.settling,
-    }),
-    {
-      view,
-      crop,
-      camera: input.camera,
-      width: input.width,
-      height: input.height,
-      transparent: input.transparent,
-      background: input.background,
-      ...encode,
-    },
-  ) as Promise<{width: number; height: number; base64: string; camera: unknown; settling: boolean}>
+  const format = encode.format ?? 'png'
+  const rendered = await env.session.renderStill({
+    view,
+    crop,
+    ...(input.camera !== undefined ? {camera: input.camera} : {}),
+    width: input.width,
+    height: input.height,
+    transparent: input.transparent,
+    ...(input.background !== undefined ? {background: input.background} : {}),
+    format,
+    ...(encode.quality !== undefined ? {quality: encode.quality} : {}),
+    ...(encode.settle !== undefined ? {settle: encode.settle} : {}),
+  })
+  return {
+    width: rendered.image.width,
+    height: rendered.image.height,
+    bytes: rendered.image.bytes as Uint8Array,
+    camera: rendered.camera as unknown,
+    settling: Boolean(rendered.settling),
+  }
 }
 
 export const outputCommands = [
@@ -152,7 +155,7 @@ export const outputCommands = [
     ],
     async run(env, input) {
       const image = await renderOne(env, input)
-      const bytes = Buffer.from(image.base64, 'base64')
+      const bytes = Buffer.from(image.bytes)
       const path = await env.services.outputPath(
         'renders',
         env.session.name,
@@ -170,7 +173,7 @@ export const outputCommands = [
         bytes: bytes.length,
         camera: image.camera,
         notice: EPIC_NOTICE,
-        imageBase64: image.base64,
+        imageBase64: bytes.toString('base64'),
       }
     },
   }),
@@ -217,16 +220,19 @@ export const outputCommands = [
           transparent: input.transparent,
           background: input.background,
         } as any)
-        tiles.push({label: view, base64: image.base64})
+        tiles.push({
+          label: view,
+          image: {format: 'png' as const, width: image.width, height: image.height, bytes: image.bytes},
+        })
       }
       const columns = input.columns ?? Math.min(5, tiles.length)
-      const sheet = (await env.page((h: any, o: any) => h.sheet(o.tiles, o), {
+      const sheet = await env.session.renderSheet({
         tiles,
         columns,
         tileWidth: input.tileWidth,
         tileHeight: input.tileHeight,
-      })) as {width: number; height: number; base64: string}
-      const bytes = Buffer.from(sheet.base64, 'base64')
+      })
+      const bytes = Buffer.from(sheet.bytes)
       const path = await env.services.outputPath(
         'renders',
         env.session.name,
@@ -243,7 +249,7 @@ export const outputCommands = [
         views: input.views,
         bytes: bytes.length,
         notice: EPIC_NOTICE,
-        imageBase64: sheet.base64,
+        imageBase64: bytes.toString('base64'),
       }
     },
   }),
@@ -288,31 +294,18 @@ export const outputCommands = [
     examples: [{cli: '--session hero export glb --out hero.glb'}, {cli: '--session hero export csv'}],
     async run(env, input) {
       let name: string,
-        base64: string,
+        bytes: Buffer,
         notices: string[] = []
       if (input.format === 'project') {
-        const project = (await env.page((h: any) => h.saveProject())) as {name: string; base64: string}
-        name = (project.name || 'character').replace(/[^\w.-]+/g, '-').toLowerCase() + '.exhuman'
-        base64 = project.base64
+        const project = await env.session.saveProject()
+        name = project.name
+        bytes = Buffer.from(project.bytes)
       } else {
-        if (input.format === 'animation') {
-          const rigged = await env.page((h: any) => !!h.ctx.s.rig)
-          if (!rigged)
-            throw new ExhError(
-              'unavailable',
-              "Animation export needs a character rig, which is built in the editor's Pose → Rig step.",
-              'Use export glb for a rigged model in the current pose.',
-            )
-        }
-        const file = (await env.page(
-          (h: any, o: any) => h.exportFile(o.format === 'glb' ? 'glb' : o.format, {resolution: o.resolution}),
-          input,
-        )) as {name: string; base64: string; notices: string[]}
+        const file = await env.session.exportFile(input.format, input.resolution)
         name = file.name
-        base64 = file.base64
+        bytes = Buffer.from(file.bytes)
         notices = file.notices ?? []
       }
-      const bytes = Buffer.from(base64, 'base64')
       const path = await env.services.outputPath('exports', env.session.name, input.out, env.cwd, name)
       await writeFile(path, bytes)
       env.session.emit('export', {path, format: input.format})

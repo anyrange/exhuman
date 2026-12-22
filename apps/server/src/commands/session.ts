@@ -89,7 +89,7 @@ export const sessionCommands = [
           })
         })
         await session.enqueue(async () => {
-          await session.evaluate((h: any, b64: string) => h.openProject(b64), bytes.toString('base64'))
+          await session.openProject(bytes)
           const state = await session.readState()
           // The project names its own starting body; the page was booted from the default one.
           if (typeof state.preset === 'string') session.meta.preset = state.preset
@@ -167,11 +167,7 @@ export const sessionCommands = [
     examples: [{cli: '--session hero session.reset --preset neutral'}],
     async run(env, input) {
       const preset = input.preset ?? env.session.meta.preset ?? 'asian'
-      await env.page(async (h: any, key: string) => {
-        const engine = await h.modules.engineFor('epic')
-        const state = h.modules.stateFor(key, 'epic', engine.library)
-        await h.replace(state, {fit: true, keep: false})
-      }, preset)
+      await env.session.resetPreset(preset)
       return {preset}
     },
   }),
@@ -190,8 +186,7 @@ export const sessionCommands = [
     examples: [{cli: '--session hero session.save ./hero.exhuman'}],
     async run(env, input) {
       const path = abs(input.path, env.cwd)
-      const {base64} = (await env.page((h: any) => h.saveProject())) as {base64: string}
-      const bytes = Buffer.from(base64, 'base64')
+      const {bytes} = await env.session.saveProject()
       const replaced = await access(path).then(
         () => true,
         () => false,

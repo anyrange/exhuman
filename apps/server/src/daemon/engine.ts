@@ -4,6 +4,7 @@
 // Chrome process. Each session gets its own browser context and page.
 import {join} from 'node:path'
 import {applyAssetEnvironment, engineRoot, preferredPorts} from '../paths.ts'
+import {EngineTransportHost} from '../rpc/EngineTransport.ts'
 
 export type GpuMode = 'metal' | 'gl' | 'swiftshader' | 'default'
 
@@ -70,6 +71,7 @@ export class EngineHost {
   private vite: any = null
   private browser: any = null
   private starting: Promise<EngineInfo> | null = null
+  private transport: EngineTransportHost | null = null
   private log: (line: string) => void
 
   constructor(log: (line: string) => void) {
@@ -157,7 +159,18 @@ export class EngineHost {
     }
   }
 
+  /** Start (or reuse) the opt-in loopback EngineRpcs WebSocket server for EXH_ENGINE_RPC=1 sessions. */
+  async ensureTransport(): Promise<EngineTransportHost> {
+    const info = await this.start()
+    this.transport ??= new EngineTransportHost({log: this.log})
+    await this.transport.start()
+    this.transport.allowOrigin(new URL(info.url).origin)
+    return this.transport
+  }
+
   async stop(): Promise<void> {
+    await this.transport?.stop().catch(() => {})
+    this.transport = null
     await this.browser?.close().catch(() => {})
     await this.vite?.close().catch(() => {})
     this.browser = null

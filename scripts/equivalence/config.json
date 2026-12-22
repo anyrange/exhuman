@@ -61,6 +61,8 @@
         "packages/engine/src/host/IdGenerator.ts": "dbb189d5e65e055abf75a728117c4ab9e9df0b08",
         "packages/engine/src/host/Stage.ts": "dcdc3c7e07e1b092f7017c42f18e860c6373a94e",
         "packages/engine/src/host/boot.ts": "180f1130c67535bb63ca5fc43a453a66707263e0",
+        "packages/engine/src/host/transport-entry.ts": "91ec3b93c5a09f845734031b6bb2fc1e730303c1",
+        "packages/engine/src/host/transport.ts": "b04326c5b38b2a3384f1ffecf0794fb48c15025b",
         "packages/engine/src/portrait/accents.ts": "5641f7d8e2daeb00b0862fbea41ae8bae03557ab",
         "packages/engine/src/portrait/eye-atlas.ts": "23c8283fd2b0fbf11893f4edc0e908be5c67d274",
         "packages/engine/src/portrait/follicles.ts": "1eb65fa264817e74baf8651fbbfd11001a26860f",
