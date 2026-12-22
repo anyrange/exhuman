@@ -5,6 +5,7 @@ import {
   RepeatWrapping,
   SRGBColorSpace,
   Quaternion,
+  Texture,
   Vector3,
 } from 'three'
 import type {MeshStandardMaterial} from 'three'
@@ -53,6 +54,7 @@ export const regions = {
 // stay attached to pattern space including on the bias-cut breast pocket.
 let cloth: DataTexture | null,
   nap: DataTexture | null,
+  placeholder: Texture | undefined,
   users = 0
 const repeat = 71
 function tile(n: number, data: Uint8Array, period: number): DataTexture {
@@ -137,10 +139,17 @@ function plaid() {
   nap = tile(n, new Uint8Array(grain.buffer), repeat * 2)
 }
 
-export function finish(material: MeshStandardMaterial, region: string): void {
+export function finish(
+  material: MeshStandardMaterial,
+  region: string,
+  {precompile}: {precompile?: boolean} = {},
+): void {
   if (region === 'seams' || region === 'snaps') return
-  if (!cloth) plaid()
-  material.map = cloth
+  if (precompile) material.map = placeholder ??= new Texture()
+  else {
+    if (!cloth) plaid()
+    material.map = cloth
+  }
   const standard = material.onBeforeCompile
   const key = material.customProgramCacheKey()
   material.customProgramCacheKey = () => key + '-brushed-flannel'
@@ -179,6 +188,7 @@ export function finish(material: MeshStandardMaterial, region: string): void {
         #include <opaque_fragment>`,
         )
   }
+  if (precompile) return
   users++
   const release = () => {
     material.removeEventListener('dispose', release)

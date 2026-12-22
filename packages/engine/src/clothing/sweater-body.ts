@@ -245,9 +245,28 @@ export function bindSweaterCollar(
 // spans hollows horizontally and hangs farther below a contact than above
 // it. Use the envelope before adding the cable relief, so the emergency
 // collision projection doesn't flatten the ribs against the skin.
+let front:
+  | {x: number; z: number; waist: number; mm: number; positions: unknown; copy: ArrayLike<number>; surface: KnitFront}
+  | undefined
 function knitFront(frame: Pick<CutFrame, 'positions'>, neck: Vector3, waist: number, mm: number): KnitFront {
-  const p = frame.positions,
-    points: number[][] = []
+  const p = frame.positions
+  if (
+    front &&
+    front.x === neck.x &&
+    front.z === neck.z &&
+    front.waist === waist &&
+    front.mm === mm &&
+    front.positions === p &&
+    front.copy.length === p.length &&
+    p.every((v, i) => v === front!.copy[i])
+  )
+    return front.surface
+  const surface = knitEnvelope(p, neck, waist, mm)
+  front = {x: neck.x, z: neck.z, waist, mm, positions: p, copy: p.slice(), surface}
+  return surface
+}
+function knitEnvelope(p: CutFrame['positions'], neck: Vector3, waist: number, mm: number): KnitFront {
+  const points: number[][] = []
   for (let i = 0; i < p.length; i += 3) {
     const x = (p[i] - neck.x) / mm,
       y = (p[i + 1] - waist) / mm,
@@ -261,16 +280,20 @@ function knitFront(frame: Pick<CutFrame, 'positions'>, neck: Vector3, waist: num
     const row = new Float32Array(33)
     const y = j * 10 - 50
     const gather = smooth((y - 50) / 60)
+    const width = spans.map(s => 45 + (90 + 280 * gather) * s)
+    let floor = 0
     for (const [px, py, pz] of points) {
       const dy = y - py
       const depth = pz - (dy * dy) / (dy < 0 ? 70 + 65 * gather : 52)
-      if (depth < 45) continue
+      if (depth < 45 || depth <= floor) continue
       for (let k = 0; k < row.length; k++) {
+        if (depth <= row[k]) continue
         const x = k * 10 - 160,
           dx = x - px
-        const span = 45 + (90 + 280 * gather) * spans[k]
-        row[k] = Math.max(row[k], depth - (dx * dx) / span)
+        row[k] = Math.max(row[k], depth - (dx * dx) / width[k])
       }
+      floor = row[0]
+      for (let k = 1; k < row.length; k++) if (row[k] < floor) floor = row[k]
     }
     return row
   })
@@ -295,6 +318,8 @@ function torsoRings(frame: Pick<CutFrame, 'positions'>, neck: Vector3, waist: nu
   const p = frame.positions
   const axes = Array.from({length: 48}, (_, i) => [sin((tau * i) / 48), cos((tau * i) / 48)])
   const rows = Array.from({length: 28}, () => new Float32Array(axes.length).fill(-Infinity))
+  const below = axes.map(([, nz]) => 32 + 83 * Math.max(0, nz) ** 4),
+    above = axes.map(([, nz]) => 32 + 16 * Math.max(0, nz) ** 4)
   for (let i = 0; i < p.length; i += 3) {
     const x = (p[i] - neck.x) / mm,
       y = (p[i + 1] - waist) / mm,
@@ -305,11 +330,12 @@ function torsoRings(frame: Pick<CutFrame, 'positions'>, neck: Vector3, waist: nu
     for (let k = 0; k < axes.length; k++) {
       const [nx, nz] = axes[k],
         dot = x * nx + z * nz
-      const drape = Math.max(0, nz) ** 4
       for (let j = low; j <= high; j++) {
+        const row = rows[j]
+        if (!(dot > row[k])) continue
         const dy = j * 10 - 50 - y
-        const h = dot - (dy * dy) / (32 + (dy < 0 ? 83 : 16) * drape)
-        if (h > rows[j][k]) rows[j][k] = h
+        const h = dot - (dy * dy) / (dy < 0 ? below[k] : above[k])
+        if (h > row[k]) row[k] = h
       }
     }
   }

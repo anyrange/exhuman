@@ -23,6 +23,8 @@ const smooth = (x: number) => {
 const cell = (i: number, j: number) => j * sectors + (i & (sectors - 1))
 const field = () => new Float32Array(size)
 const angle = (x: number, z: number) => atan2(x, z) * (sectors / (2 * PI)) + sectors / 2
+const fall = new Float64Array(7),
+  wrap = new Int32Array(7)
 
 // Tension-only links. Short projected distances represent gathered fabric.
 // The maximum unstrained lengths come from the flat rectangle, independent
@@ -178,13 +180,20 @@ export function shawlSolve(cut: ShawlCut, s: ClothSheetSpec) {
         const r = sqrt(x * x + z * z)
         if (r < 0.01) continue
         const a = angle(x, z),
-          v = level(y, r)
-        if (r > reach[cell(Math.round(a), 0)]) continue
+          v = level(y, r),
+          ra = Math.round(a)
+        if (r > reach[cell(ra, 0)]) continue
+        for (let k = 0; k < 7; k++) {
+          const i = ra - 3 + k
+          fall[k] = 0.004 * (a - i) ** 2
+          wrap[k] = i & (sectors - 1)
+        }
         for (let j = max(0, Math.round(v) - 3); j <= min(rows - 1, Math.round(v) + 3); j++) {
-          const dr = r + extra - 0.0035 * (v - j) ** 2
-          for (let i = Math.round(a) - 3; i <= Math.round(a) + 3; i++) {
-            const q = cell(i, j)
-            map[q] = max(map[q], dr - 0.004 * (a - i) ** 2)
+          const dr = r + extra - 0.0035 * (v - j) ** 2,
+            o = j * sectors
+          for (let k = 0; k < 7; k++) {
+            const q = o + wrap[k]
+            map[q] = max(map[q], dr - fall[k])
           }
         }
       }

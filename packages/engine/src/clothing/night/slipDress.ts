@@ -1,4 +1,4 @@
-import {Vector3, CatmullRomCurve3, CanvasTexture, RepeatWrapping} from 'three'
+import {Vector3, CatmullRomCurve3, CanvasTexture, RepeatWrapping, Texture} from 'three'
 import {grid, mix, smooth, bell, settle, tape} from '../sand-finish.ts'
 import {bodyColliders} from '../cloth-contact.ts'
 import {waistHeight} from '../pattern-fit.ts'
@@ -457,7 +457,10 @@ const topStitch = /* glsl */ `
 `
 // Two embroidered scallop rows over a fine diamond net. Draw only the
 // yarn coverage so the dye, transparency and lighting remain editable.
-function laceFinish(material: MeshStandardMaterial): void {
+let lace: CanvasTexture<unknown> | null | undefined,
+  placeholder: Texture | undefined,
+  users = 0
+function laceMap(): CanvasTexture<unknown> {
   const canvas = document!.createElement('canvas')
   canvas.width = 384
   canvas.height = 288
@@ -500,9 +503,23 @@ function laceFinish(material: MeshStandardMaterial): void {
   map.wrapS = map.wrapT = RepeatWrapping
   map.repeat.set(1 / 0.041, 1 / 0.018)
   map.anisotropy = 4
-  material.map = map
+  return map
+}
+function laceFinish(material: MeshStandardMaterial, precompile: boolean | undefined): void {
+  if (precompile) material.map = placeholder ??= new Texture()
+  else {
+    material.map = lace ??= laceMap()
+    users++
+    const release = () => {
+      material.removeEventListener('dispose', release)
+      if (!--users) {
+        lace!.dispose()
+        lace = null
+      }
+    }
+    material.addEventListener('dispose', release)
+  }
   material.alphaTest = 0.48
-  material.addEventListener('dispose', () => map.dispose())
   const compile = material.onBeforeCompile
   material.customProgramCacheKey = () => 'slip-lace-v10'
   material.onBeforeCompile = (shader, renderer) => {
@@ -535,8 +552,12 @@ function laceFinish(material: MeshStandardMaterial): void {
   }
 }
 
-export function finish(material: MeshStandardMaterial, region: string): void {
-  if (region === 'lace' && typeof document !== 'undefined') return laceFinish(material)
+export function finish(
+  material: MeshStandardMaterial,
+  region: string,
+  {precompile}: {precompile?: boolean} = {},
+): void {
+  if (region === 'lace' && typeof document !== 'undefined') return laceFinish(material, precompile)
   if (regions[region as keyof typeof regions]?.fabric !== 'jersey') return
   const compile = material.onBeforeCompile
   const cloth = crepeSurface + (region === 'trim' ? topStitch : '')
