@@ -226,3 +226,57 @@ export type CutoffPanel = GridPanel & {
   front: boolean
   sign: number
 }
+
+// ---------------------------------------------------------------------------------------------
+// Moto jacket (`motoJacket.ts`, `moto-trim.ts`)
+
+/** Fit regions of `motoJacket.ts`. */
+export type MotoRegions = FitRegions<{
+  whole: {length: number; ease: number}
+  sleeves: {length: number; ease: number}
+}>
+
+/** A fitted panel read at `u`, `v`, raised `h` mm off its surface (`moto-trim.ts`). */
+export type MotoSurface = (u: number, v: number, h?: number) => SurfacePoint
+
+// ---------------------------------------------------------------------------------------------
+// Classic trousers (`trouser-block.ts`, `trousers.ts`)
+
+/** The settings of the classic trousers, mm (`length` in percent of the inseam, `press` in percent). */
+export type TrouserFit = {
+  length: number
+  waistHeight: number
+  thighEase: number
+  kneeEase: number
+  hem: number
+  break: number
+  pleat: number
+  press: number
+  shoe: number
+}
+
+/** The convex outline of a horizontal slice of the body, mm. */
+export interface BodySection {
+  girth: number
+  x: number
+  z: number
+  /** Distance from a centre to the outline towards a direction. */
+  reach(cx: number, cz: number, dx: number, dz: number): number
+}
+
+/** What the trousers read off the wearer: joint and fork heights, girths and slices, mm. */
+export interface TrouserMeasures {
+  scale: number
+  hip: number
+  knee: number
+  ankle: number
+  fork: number
+  thigh: number
+  calf: number
+  section(y: number, leg: boolean): BodySection
+  /** The centre of the left leg at a height, along the bones. */
+  axis(y: number, axis: 'x' | 'z'): number
+}
+
+/** Radius at a depth below the waist and an angle from the front. */
+export type TrouserProfile = (depth: number, angle: number) => number

@@ -13,7 +13,20 @@ export const FIT_RANGES = {
   turn: [-180, 180],
   thickness: [0.5, 4],
   clearance: [0, 5],
+  waistHeight: [-35, 60],
+  thighEase: [40, 210],
+  kneeEase: [30, 210],
+  hem: [300, 650],
+  break: [0, 25],
+  pleat: [0, 32],
+  press: [0, 100],
+  shoe: [0, 35],
 } as const satisfies Record<string, readonly [number, number]>
+
+/** Garment types that take less than the general range of a key. */
+export const TYPE_FIT_RANGES: Readonly<
+  Record<string, Readonly<Partial<Record<keyof typeof FIT_RANGES, readonly [number, number]>>>>
+> = {trousers: {length: [84, 106]}}
 
 const GarmentRef = Schema.String.annotate({
   description: 'Garment id from clothing.list (or its preset id / name)',
@@ -83,10 +96,10 @@ export const clothingAdd = defineCommand({
   mcp: true,
   summary: 'Add a garment, shoe or accessory from the library (catalog.list garments); conflicting pieces are hidden.',
   description:
-    'Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose in the browser. Settling loose cloth over lower layers needs the optional native cloth solver (not installed by exhuman); without it the authored tailored fit is used.',
+    'Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose in the browser. Settling loose cloth over lower layers needs the optional native cloth solver (not installed by exhuman); without it the authored tailored fit is used. motoJacket and trousers are tailored to the body and never need it.',
   input: Schema.Struct({
     garment: Schema.String.annotate({
-      description: 'Preset id, e.g. knitCrew, plaidMini, boots, hoodie, sweater, pleats, tights',
+      description: 'Preset id, e.g. knitCrew, plaidMini, trousers, motoJacket, boots, hoodie, sweater, pleats, tights',
     }),
     color: Schema.optionalKey(HexColor.annotate({description: 'Dye the whole garment'})),
   }),
@@ -160,7 +173,7 @@ export const clothingFit = defineCommand({
   summary:
     'Garment fit/material/fabric values per region: ease, length, offset, stretch, height (tuck), tilt, scale, ...',
   description:
-    'group fit keys: ease -50..100, length 25..250, offset 0..50, stretch 25..200, height 0..100, tilt -18..18, scale 20..220, turn -180..180, thickness .5..4, clearance 0..5. Only keys the region already has are written (see clothing.list --regions true). --fabric switches the fabric (catalog.list fabrics).',
+    'group fit keys: ease -50..100, length 25..250, offset 0..50, stretch 25..200, height 0..100, tilt -18..18, scale 20..220, turn -180..180, thickness .5..4, clearance 0..5. trousers are drafted from the body, in mm around one leg: thighEase 40..210, kneeEase 30..210, hem 300..650 (opening), waistHeight -35..60, break 0..25, pleat 0..32, shoe 0..35 (room for the shoe; 24 clears boots, less keeps a narrow leg), press 0..100 (crease, %), length 84..106 (% of the inseam). Only keys the region already has are written (see clothing.list --regions true). --fabric switches the fabric (catalog.list fabrics).',
   input: Schema.Struct({
     garment: GarmentRef,
     region: Schema.String.pipe(withDefault('whole')),
@@ -179,6 +192,11 @@ export const clothingFit = defineCommand({
   examples: [
     {cli: '--session hero clothing.fit knitCrew height=100', note: 'front tuck'},
     {cli: '--session hero clothing.fit plaidMini length=80'},
+    {
+      cli: '--session hero clothing.fit trousers thighEase=55 kneeEase=45 hem=370 shoe=8',
+      note: 'slim cut, for low shoes',
+    },
+    {cli: '--session hero clothing.fit trousers thighEase=145 kneeEase=140 hem=485 pleat=18', note: 'relaxed, pleated'},
   ],
 })
 

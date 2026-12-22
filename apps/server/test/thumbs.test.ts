@@ -104,6 +104,7 @@ describe('catalog.list pictures', () => {
     {id: 'silverRing', type: 'silverRing'},
     {id: 'packRing', type: 'accessory'},
     {id: 'plainTee', type: 'tee'},
+    {id: 'trousers', type: 'trousers', slot: 'bottom'},
   ]
 
   it('names garments by id with a slot, by type without, and none for pack accessories', () => {
@@ -113,6 +114,7 @@ describe('catalog.list pictures', () => {
     expect(byId.get('silverRing')).toBe('/thumbs/garments/silverRing.webp')
     expect(byId.get('packRing')).toBeNull()
     expect(byId.get('plainTee')).toBeNull()
+    expect(byId.get('trousers')).toBeNull()
   })
 
   it('has a picture in the folder for every garment and look it names', async () => {

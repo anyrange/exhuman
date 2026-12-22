@@ -10,7 +10,7 @@ import {cutKey, drapeKey, fitKey, fullFitKey, readDrape} from './drape.ts'
 import {bind} from './tailored-bind.ts'
 import {createPoser} from '../posing/index.ts'
 import {bodyColliders} from './cloth-contact.ts'
-import {stretchCuts, cutPanels, project} from './stretch-fit.ts'
+import {stretchCuts, cutPanels, heldAsCut, project} from './stretch-fit.ts'
 import {normals} from '../math/mesh.ts'
 import {jacketBody} from './jacket-body.ts'
 import {jacketSleeves} from './jacket-sleeves.ts'
@@ -444,7 +444,7 @@ export function createTailored(
         nightDesigns[item.type]?.pose?.(cut, ref, frame, body, base, item)
       }
       const tree = bodyColliders(support, {positions: p})[0].tree
-      project(tree, base, contacts, nightDesigns[item.type]?.clearance)
+      project(tree, base, contacts, nightDesigns[item.type]?.clearance, same || heldAsCut(ref, frame))
       if (applied) {
         original!.set(base)
         if (rotations.every((v, i) => Math.abs(v - applied!.rotations[i]) < 1e-6)) {

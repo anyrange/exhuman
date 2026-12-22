@@ -16,12 +16,14 @@ import * as laceTie from './night/laceTie.ts'
 import * as lockChain from './night/lockChain.ts'
 import * as longTee from './night/longTee.ts'
 import * as meshTop from './night/meshTop.ts'
+import * as motoJacket from './night/motoJacket.ts'
 import * as pendant from './night/pendant.ts'
 import * as plaidDress from './night/plaidDress.ts'
 import * as plaidMini from './night/plaidMini.ts'
 import * as slipDress from './night/slipDress.ts'
 import * as strider from './night/strider.ts'
 import * as tourTee from './night/tourTee.ts'
+import * as trousers from './night/trousers.ts'
 import * as velvetBand from './night/velvetBand.ts'
 import type {NightDesigns} from '../types/night.ts'
 
@@ -44,11 +46,13 @@ export const nightDesigns: NightDesigns = {
   lockChain,
   longTee,
   meshTop,
+  motoJacket,
   pendant,
   plaidDress,
   plaidMini,
   slipDress,
   strider,
   tourTee,
+  trousers,
   velvetBand,
 }
