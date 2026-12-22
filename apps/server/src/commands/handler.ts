@@ -1,24 +1,48 @@
 // What a command implemented in the daemon is given, and the shape of the handler tables beside this file.
 import type {CommandInputDecoded, KnownCommandName} from '@exhuman/contracts'
+import type * as Effect from 'effect/Effect'
+import type * as Activity from '../services/Activity.ts'
+import type * as EngineHost from '../services/EngineHost.ts'
+import type * as Files from '../services/Files.ts'
+import type {LiveSession, SessionError} from '../services/LiveSession.ts'
+import type * as Sessions from '../services/Sessions.ts'
+import type * as Setup from '../services/Setup.ts'
+import type * as Shutdown from '../services/Shutdown.ts'
 
-export interface RunEnv {
-  /** The live Session (daemon/session.ts); undefined for daemon-scope commands. */
-  session: any
-  /** The session name the caller selected (--session / EXH_SESSION), if any. */
-  sessionName?: string | undefined
+export interface Caller {
+  /** The session the caller selected (--session / EXH_SESSION), if any. */
+  readonly sessionName?: string | undefined
   /** The caller's working directory, for resolving relative output paths. */
-  cwd?: string | undefined
+  readonly cwd?: string | undefined
   /** Which kind of client sent the command (cli, mcp, web, api). */
-  client?: string | undefined
-  /** Run this command's engine handler (packages/engine/src/commands) in the session's page. */
-  engine(input: unknown): Promise<any>
-  /** Call another command in the same session, inside the same journal step. */
-  call(name: string, input: unknown): Promise<unknown>
-  /** Daemon-side services (sessions, files). */
-  services: any
+  readonly client: string
 }
 
-/** Command name → its implementation, with the input its contract decodes to. */
-export type Handlers = {
-  [N in KnownCommandName]?: (env: RunEnv, input: CommandInputDecoded<N>) => Promise<unknown>
+/** The services a handler may use. */
+export type Services =
+  | Activity.Activity
+  | EngineHost.EngineHost
+  | Files.Files
+  | Sessions.Sessions
+  | Setup.Setup
+  | Shutdown.Shutdown
+
+export type Handled = Effect.Effect<unknown, SessionError, Services>
+
+export interface SessionCaller extends Caller {
+  readonly session: LiveSession
+  /** Run this command's engine handler (packages/engine/src/commands) in the session's page. */
+  readonly engine: (input: unknown) => Effect.Effect<any, SessionError>
+  /** Call another command in the same session, inside the same journal step. */
+  readonly call: (name: string, input: unknown) => Handled
+}
+
+/** Command name → implementation, with the input its contract decodes to: commands without a session. */
+export type DaemonHandlers = {
+  readonly [N in KnownCommandName]?: (caller: Caller, input: CommandInputDecoded<N>) => Handled
+}
+
+/** The same for commands that work on one session. */
+export type SessionHandlers = {
+  readonly [N in KnownCommandName]?: (caller: SessionCaller, input: CommandInputDecoded<N>) => Handled
 }

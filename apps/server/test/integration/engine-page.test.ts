@@ -3,15 +3,13 @@
 // installed character assets or Chrome.
 import assert from 'node:assert/strict'
 import {execFile, execFileSync} from 'node:child_process'
-import {EventEmitter} from 'node:events'
 import {mkdtemp, readFile, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {inflateRawSync} from 'node:zlib'
 import {afterAll, beforeAll, test} from 'vite-plus/test'
-import {EngineHost} from '../../src/daemon/engine.ts'
-import {Session} from '../../src/daemon/session.ts'
+import {startServices} from '../support/daemon.ts'
 import {inPage} from '../support/page.ts'
 import {inspectGlb} from '../../src/glb.ts'
 
@@ -171,7 +169,7 @@ beforeAll(async () => {
     return
   }
   try {
-    const {launchChrome} = await import('../../src/daemon/engine.ts')
+    const {launchChrome} = await import('../../src/daemon/chrome.ts')
     const {browser} = await launchChrome()
     await browser.close()
   } catch (error) {
@@ -195,16 +193,12 @@ afterAll(async () => {
 test('the engine page boots, edits, undoes and restores', async t => {
   if (skip) return t.skip(skip)
 
-  const engine = new EngineHost(() => {})
+  const engine = await startServices()
   try {
-    const hostSession = new Session(
-      'boot-headless',
-      {name: 'boot-headless', preset: 'neutral', createdAt: new Date().toISOString()},
-      engine,
-      new EventEmitter(),
-      () => {},
-    )
-    await hostSession.openPage('neutral')
+    const hostSession = engine.session({
+      meta: {name: 'boot-headless', preset: 'neutral', createdAt: new Date().toISOString()},
+    })
+    await engine.run(hostSession.openPage('neutral'))
     const hostProbe = await inPage<{
       path: string
       entry: string | null
@@ -222,7 +216,7 @@ test('the engine page boots, edits, undoes and restores', async t => {
           .viewpoint,
       }
     })
-    await hostSession.close()
+    await engine.run(hostSession.close)
 
     assert.ok(hostProbe.path.endsWith('/index.html'), `expected index.html, got ${hostProbe.path}`)
     assert.equal(hostProbe.entry, 'headless')
@@ -232,14 +226,8 @@ test('the engine page boots, edits, undoes and restores', async t => {
 
     // Edit, undo and redo in the page (ctx.travel and EngineSession), replace and restore.
     const runInPageLifecycle = async () => {
-      const sess = new Session(
-        'inpage',
-        {name: 'inpage', preset: 'neutral', createdAt: new Date().toISOString()},
-        engine,
-        new EventEmitter(),
-        () => {},
-      )
-      await sess.openPage('neutral')
+      const sess = engine.session({meta: {name: 'inpage', preset: 'neutral', createdAt: new Date().toISOString()}})
+      await engine.run(sess.openPage('neutral'))
       try {
         return await inPage<{
           hasServices: boolean
@@ -334,7 +322,7 @@ test('the engine page boots, edits, undoes and restores', async t => {
           }
         })
       } finally {
-        await sess.close()
+        await engine.run(sess.close)
       }
     }
 
@@ -579,16 +567,12 @@ test('stage framing, stills, sheets, hair settling and teardown', async t => {
   // 1) The services in the page:
   //    Stage framing, Groom.settle (lock bake + deterministic strand settle), Capture.still/sheet,
   //    and scoped teardown via exhHost.dispose().
-  const engine = new EngineHost(() => {})
+  const engine = await startServices()
   try {
-    const sess = new Session(
-      'm3-services-probe',
-      {name: 'm3-services-probe', preset: 'neutral', createdAt: new Date().toISOString()},
-      engine,
-      new EventEmitter(),
-      () => {},
-    )
-    await sess.openPage('neutral')
+    const sess = engine.session({
+      meta: {name: 'm3-services-probe', preset: 'neutral', createdAt: new Date().toISOString()},
+    })
+    await engine.run(sess.openPage('neutral'))
     try {
       const probe = await inPage<{
         hasM3Services: boolean
@@ -726,7 +710,7 @@ test('stage framing, stills, sheets, hair settling and teardown', async t => {
       assert.equal(probe.mountedAfterDispose, false)
       assert.equal(probe.canvasCountAfterDispose, 0)
     } finally {
-      await sess.close()
+      await engine.run(sess.close)
     }
   } finally {
     await engine.stop()
@@ -815,17 +799,11 @@ test('wardrobe, motion and foot lift, without cloth settling requests', async t 
   if (skip) return t.skip(skip)
 
   // 1) The services in the page, and a foot lift.
-  const engine = new EngineHost(() => {})
+  const engine = await startServices()
   try {
     const runFootLiftPath = async () => {
-      const sess = new Session(
-        'm4-footlift',
-        {name: 'm4-footlift', preset: 'asian', createdAt: new Date().toISOString()},
-        engine,
-        new EventEmitter(),
-        () => {},
-      )
-      await sess.openPage('asian')
+      const sess = engine.session({meta: {name: 'm4-footlift', preset: 'asian', createdAt: new Date().toISOString()}})
+      await engine.run(sess.openPage('asian'))
       try {
         const result = await inPage<{
           hasM4Services: boolean
@@ -945,7 +923,7 @@ test('wardrobe, motion and foot lift, without cloth settling requests', async t 
         })
         return result
       } finally {
-        await sess.close()
+        await engine.run(sess.close)
       }
     }
 

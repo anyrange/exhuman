@@ -2,8 +2,8 @@
 // and snapshots. This lets a writer find garbage without opening any previously stored object.
 import {createHash} from 'node:crypto'
 import * as Schema from 'effect/Schema'
-import {Journal, canonical, type JournalEntry, type State} from '../journal.ts'
-import type {SessionMeta} from './session.ts'
+import {Journal, canonical, type JournalEntry, type State} from './journal.ts'
+import type {SessionMeta} from './services/SessionStore.ts'
 
 export const objectName = /^[0-9a-f]{64}$/
 const Ref = Schema.String.check(Schema.isPattern(objectName))

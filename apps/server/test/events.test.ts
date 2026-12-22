@@ -1,5 +1,4 @@
-// Events.Subscribe and the stream limits, on a daemon event emitter without a daemon.
-import {EventEmitter} from 'node:events'
+// Events.Subscribe and the stream limits, on the event hub without a daemon.
 import type {DaemonEvent} from '@exhuman/contracts'
 import * as Deferred from 'effect/Deferred'
 import * as Effect from 'effect/Effect'
@@ -8,39 +7,48 @@ import * as Layer from 'effect/Layer'
 import type * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
 import {describe, expect, it} from 'vite-plus/test'
-import type {Manager} from '../src/daemon/manager.ts'
-import * as DaemonHost from '../src/rpc/DaemonHost.ts'
 import * as Events from '../src/rpc/Events.ts'
+import * as Activity from '../src/services/Activity.ts'
+import * as DaemonLog from '../src/services/DaemonLog.ts'
+import * as EventHub from '../src/services/EventHub.ts'
 
 const daemon = () => {
-  const events = new EventEmitter()
-  const logs: Array<string> = []
-  // Events reads only these four members of the Manager.
-  const manager = {events, viewers: 0, lastActivity: 0, log: (line: string) => logs.push(line)}
-  const run = <A, E>(use: (events: Events.Events['Service']) => Effect.Effect<A, E, Scope.Scope>) =>
+  const run = <A, E>(
+    use: (events: Events.Events['Service'], hub: EventHub.EventHub['Service']) => Effect.Effect<A, E, Scope.Scope>,
+  ) =>
     Effect.runPromise(
-      Effect.scoped(Events.Events.use(use)).pipe(
-        Effect.provide(Events.layer.pipe(Layer.provide(DaemonHost.layer(manager as unknown as Manager)))),
+      Effect.gen(function* () {
+        const hub = yield* EventHub.EventHub
+        const value = yield* Effect.scoped(use(yield* Events.Events, hub))
+        return {value, left: hub.listenerCount()}
+      }).pipe(
+        Effect.provide(
+          Events.layer.pipe(
+            Layer.provide(Activity.layer),
+            Layer.provideMerge(EventHub.layer),
+            Layer.provide(DaemonLog.layer(() => {})),
+          ),
+        ),
       ),
     )
-  const emit = (revision: number) =>
-    events.emit('event', {
-      type: 'state.changed',
-      session: 'hero',
-      revision,
-      at: new Date(revision * 1000).toISOString(),
-      command: 'state.set',
-      client: 'test',
-      changed: ['look'],
-    })
-  return {events, manager, run, emit}
+  return {run}
 }
+
+const change = (revision: number) => ({
+  type: 'state.changed',
+  session: 'hero',
+  revision,
+  at: new Date(revision * 1000).toISOString(),
+  command: 'state.set',
+  client: 'test',
+  changed: ['look'],
+})
 
 describe('Events.Subscribe', () => {
   it('drops the oldest events of a reader that falls behind, and says so', async () => {
-    const {run, emit} = daemon()
+    const {run} = daemon()
     const total = Events.EVENT_BUFFER + 76
-    const seen = await run(events =>
+    const {value: seen} = await run((events, hub) =>
       Effect.gen(function* () {
         const greeted = yield* Deferred.make<void>()
         const resume = yield* Deferred.make<void>()
@@ -56,7 +64,7 @@ describe('Events.Subscribe', () => {
           Effect.forkChild,
         )
         yield* Deferred.await(greeted)
-        for (let revision = 1; revision <= total; revision++) emit(revision)
+        for (let revision = 1; revision <= total; revision++) hub.publish(change(revision))
         yield* Deferred.succeed(resume, undefined)
         return yield* Fiber.join(reader)
       }),
@@ -69,9 +77,9 @@ describe('Events.Subscribe', () => {
     )
   })
 
-  it('keeps one listener on the daemon however many streams are open', async () => {
-    const {run, events} = daemon()
-    const counts = await run(service =>
+  it('stops listening when the streams end', async () => {
+    const {run} = daemon()
+    const {value: counts, left} = await run((service, hub) =>
       Effect.gen(function* () {
         const greeted = yield* Effect.forEach(Array.from({length: 12}), (_, index) =>
           Effect.gen(function* () {
@@ -84,16 +92,16 @@ describe('Events.Subscribe', () => {
           }),
         )
         yield* Effect.forEach(greeted, Deferred.await)
-        return events.listenerCount('event')
+        return hub.listenerCount()
       }),
     )
-    expect(counts).toBe(1)
-    expect(events.listenerCount('event')).toBe(0)
+    expect(counts).toBe(12)
+    expect(left).toBe(0)
   })
 
   it('refuses more streams on one connection than the limit, and counts each connection apart', async () => {
     const {run} = daemon()
-    const answers = await run(service =>
+    const {value: answers} = await run(service =>
       Effect.gen(function* () {
         const limit = Events.STREAMS_PER_CONNECTION
         const opened = yield* Effect.forEach(Array.from({length: limit}), () =>

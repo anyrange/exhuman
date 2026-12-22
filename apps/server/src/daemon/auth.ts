@@ -3,7 +3,7 @@
 // cookie. See API.md#security.
 import {timingSafeEqual} from 'node:crypto'
 import type {IncomingMessage} from 'node:http'
-import {ExhError} from '../errors.ts'
+import {Unauthorized} from '@exhuman/contracts'
 import {cookieAuthorized} from './ui.ts'
 
 export function allowedOrigins(): string[] {
@@ -14,26 +14,24 @@ export function allowedOrigins(): string[] {
 }
 
 /** DNS-rebinding guard: only loopback Host headers, and browsers only from allowed origins. */
-export function checkHostAndOrigin(req: IncomingMessage): ExhError | null {
+export function checkHostAndOrigin(req: IncomingMessage): Unauthorized | null {
   const host = req.headers.host ?? ''
-  if (!/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host))
-    return new ExhError('unauthorized', 'Loopback host required.')
+  if (!/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host)) return new Unauthorized({reason: 'host'})
   const origin = req.headers.origin
   if (origin && origin !== `http://${host}` && !allowedOrigins().includes(origin))
-    return new ExhError(
-      'unauthorized',
-      `Origin ${origin} is not allowed.`,
-      'Use the built-in UI (`exh ui`), or set EXH_ALLOWED_ORIGINS for another web client.',
-    )
+    return new Unauthorized({
+      reason: 'origin',
+      origin,
+      hint: 'Use the built-in UI (`exh ui`), or set EXH_ALLOWED_ORIGINS for another web client.',
+    })
   return null
 }
 
 const missingToken = () =>
-  new ExhError(
-    'unauthorized',
-    'Missing or wrong daemon token.',
-    'Read the token from ~/.exhuman/daemon.json, or open the web UI with `exh ui`.',
-  )
+  new Unauthorized({
+    reason: 'token',
+    hint: 'Read the token from ~/.exhuman/daemon.json, or open the web UI with `exh ui`.',
+  })
 
 const sameToken = (token: string, given: string) => {
   const want = Buffer.from(token)
@@ -44,7 +42,7 @@ const sameToken = (token: string, given: string) => {
 const bearer = (req: IncomingMessage) => req.headers.authorization?.replace(/^Bearer\s+/i, '')
 
 /** How an HTTP request proved itself, or the error to answer with. Never ?token=: URLs end up in logs. */
-export async function authorize(req: IncomingMessage, token: string): Promise<'token' | 'cookie' | ExhError> {
+export async function authorize(req: IncomingMessage, token: string): Promise<'token' | 'cookie' | Unauthorized> {
   if (sameToken(token, bearer(req) ?? '')) return 'token'
   if (await cookieAuthorized(req, req.socket.localPort ?? 0)) return 'cookie'
   return missingToken()
@@ -55,7 +53,7 @@ export async function authorize(req: IncomingMessage, token: string): Promise<'t
  * a cookie needs an Origin that is the daemon's own. Browsers always send one on an upgrade, and the
  * same-origin policy does not cover WebSockets, so this is what stops another local page.
  */
-export async function authorizeUpgrade(req: IncomingMessage, token: string): Promise<ExhError | null> {
+export async function authorizeUpgrade(req: IncomingMessage, token: string): Promise<Unauthorized | null> {
   const refused = checkHostAndOrigin(req)
   if (refused) return refused
   if (sameToken(token, bearer(req) ?? '')) return null

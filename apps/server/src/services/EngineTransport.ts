@@ -12,19 +12,23 @@ import {
   ENGINE_RPC_MAX_FRAME_BYTES,
   ENGINE_RPC_PATH,
   ENGINE_RPC_SUBPROTOCOL,
+  EngineCrashed,
+  EngineError,
+  EngineFailure,
   EngineRpcs,
-  type EngineError,
+  NotFound,
+  SessionBusy,
+  Unauthorized,
+  type CommandError,
   type EngineHello,
   type EngineTransportBootstrap,
 } from '@exhuman/contracts'
-import * as Cause from 'effect/Cause'
 import * as Context from 'effect/Context'
 import * as Deferred from 'effect/Deferred'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as Layer from 'effect/Layer'
-import * as ManagedRuntime from 'effect/ManagedRuntime'
 import * as RpcClient from 'effect/rpc/RpcClient'
 import {RpcClientError} from 'effect/rpc/RpcClientError'
 import * as RpcSerialization from 'effect/rpc/RpcSerialization'
@@ -32,7 +36,7 @@ import * as Schedule from 'effect/Schedule'
 import * as Schema from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Socket from 'effect/socket/Socket'
-import {ExhError, HTTP_STATUS} from '../errors.ts'
+import {refuseUpgrade} from '../daemon/refuse.ts'
 
 export type EngineRpcClient = RpcClient.FromGroup<typeof EngineRpcs, RpcClientError>
 
@@ -126,23 +130,6 @@ interface PendingTicket {
 
 const LOOPBACK_HOST = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/
 
-function refuseUpgrade(socket: Duplex, error: ExhError): void {
-  const status = HTTP_STATUS[error.code]
-  const body = JSON.stringify({error: error.toJSON()})
-  socket.end(
-    [
-      `HTTP/1.1 ${status} ${error.code}`,
-      'Content-Type: application/json',
-      `Content-Length: ${Buffer.byteLength(body)}`,
-      'Cache-Control: no-store',
-      'Connection: close',
-      '',
-      body,
-    ].join('\r\n'),
-    () => socket.destroy(),
-  )
-}
-
 function parseProtocols(header: string | string[] | undefined): ReadonlyArray<string> {
   const raw = Array.isArray(header) ? header.join(',') : (header ?? '')
   return raw
@@ -165,63 +152,32 @@ function constantTimeEquals(a: Buffer, b: Buffer): boolean {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-function isEngineError(error: unknown): error is EngineError {
-  if (typeof error !== 'object' || error === null || !('_tag' in error)) return false
-  const tag = (error as {_tag: unknown})._tag
-  return (
-    tag === 'InvalidInput' ||
-    tag === 'FeatureUnavailable' ||
-    tag === 'SetupRequired' ||
-    tag === 'EngineFailure' ||
-    tag === 'EngineBusy'
-  )
-}
+type TransportFailure = EngineTransportConnectTimeout | EngineTransportDisconnected | RpcClientError
 
-/** Map a typed EngineRpcs or transport failure onto the daemon's ExhError API codes. */
-export function mapEngineRpcError(sessionName: string, error: unknown): ExhError {
-  if (error instanceof ExhError) return error
-  if (isEngineError(error)) {
-    const hint = 'hint' in error ? error.hint : undefined
-    switch (error._tag) {
-      case 'InvalidInput':
-        return new ExhError('invalid_input', error.message, hint)
-      case 'FeatureUnavailable':
-        return new ExhError('unavailable', error.message, hint)
-      case 'SetupRequired':
-        return new ExhError('setup_required', error.message, hint, undefined, {
-          kind: 'setup',
-          reason: error.reason ?? error.message,
-        })
-      case 'EngineBusy':
-        return new ExhError('session_busy', error.message, hint)
-      case 'EngineFailure':
-        return new ExhError('engine_error', error.message, hint)
-    }
-  }
-  if (error instanceof EngineTransportConnectTimeout) {
-    return new ExhError('engine_error', error.message)
-  }
-  if (error instanceof EngineTransportDisconnected) {
-    return new ExhError(
-      'page_crashed',
-      `Session "${sessionName}" lost its editor page: ${error.reason}`,
-      `Run \`exh session.open ${sessionName}\` to reopen it from its last journaled state.`,
-      undefined,
-      {kind: 'crash', session: sessionName, reason: error.reason},
-    )
-  }
-  if (error instanceof RpcClientError) {
-    const reason = error.message || 'Engine RPC socket closed.'
-    return new ExhError(
-      'page_crashed',
-      `Session "${sessionName}" lost its editor page: ${reason}`,
-      `Run \`exh session.open ${sessionName}\` to reopen it from its last journaled state.`,
-      undefined,
-      {kind: 'crash', session: sessionName, reason},
-    )
-  }
-  const message = error instanceof Error ? error.message : String(error)
-  return new ExhError('engine_error', message)
+const isTransportFailure = (error: unknown): error is TransportFailure =>
+  error instanceof EngineTransportConnectTimeout ||
+  error instanceof EngineTransportDisconnected ||
+  error instanceof RpcClientError
+
+/** Whether the engine itself answered with this error, rather than never getting to answer. */
+export const isEngineError = Schema.is(EngineError)
+
+const REASON_LIMIT = 1900
+
+/** What a failed call to the page of `session` means to whoever sent the command. */
+export const engineCallError = (session: string, error: unknown): CommandError => {
+  if (isEngineError(error))
+    return error._tag === 'EngineBusy' ? new SessionBusy({session, queued: 0, hint: error.message}) : error
+  if (isTransportFailure(error) && error._tag !== 'EngineTransportConnectTimeout')
+    return new EngineCrashed({
+      session,
+      reason:
+        ('reason' in error && typeof error.reason === 'string' ? error.reason : error.message) ||
+        'The connection closed.',
+      hint: `Run \`exh session.open ${session}\` to reopen it from its last journaled state.`,
+    })
+  const reason = error instanceof Error ? error.message : String(error)
+  return new EngineFailure({stage: 'command', reason: reason.slice(0, REASON_LIMIT)})
 }
 
 const make = (config: EngineTransportConfig = {}) =>
@@ -256,34 +212,34 @@ const make = (config: EngineTransportConfig = {}) =>
       return matched
     }
 
-    const validateUpgrade = (req: IncomingMessage): PendingTicket | ExhError => {
+    const validateUpgrade = (req: IncomingMessage): PendingTicket | Unauthorized | NotFound => {
       const host = req.headers.host ?? ''
       if (!LOOPBACK_HOST.test(host)) {
-        return new ExhError('unauthorized', 'Loopback host required.')
+        return new Unauthorized({reason: 'host'})
       }
       const parsed = new URL(req.url ?? '/', 'http://127.0.0.1')
       if (parsed.pathname !== ENGINE_RPC_PATH) {
-        return new ExhError('not_found', `No route UPGRADE ${parsed.pathname}.`)
+        return new NotFound({resource: 'route', id: `UPGRADE ${parsed.pathname}`})
       }
       if (parsed.searchParams.has('token')) {
-        return new ExhError('unauthorized', 'Never pass credentials in the WebSocket URL.')
+        return new Unauthorized({reason: 'token', hint: 'Never pass credentials in the WebSocket URL.'})
       }
       const origin = req.headers.origin
       if (origin !== undefined) {
         if (!allowedOrigins.has(origin)) {
-          return new ExhError('unauthorized', `Origin ${origin} is not allowed.`)
+          return new Unauthorized({reason: 'origin', origin})
         }
       } else if (requireOrigin) {
-        return new ExhError('unauthorized', 'Origin header required for engine RPC connections.')
+        return new Unauthorized({reason: 'origin', hint: 'Engine RPC connections need an Origin header.'})
       }
       const protocols = parseProtocols(req.headers['sec-websocket-protocol'])
       const token = extractAuthToken(protocols)
       if (token === null) {
-        return new ExhError('unauthorized', 'Missing or invalid engine RPC subprotocol credentials.')
+        return new Unauthorized({reason: 'token', hint: 'The ticket goes into the WebSocket subprotocol.'})
       }
       const ticket = consumeTicket(token)
       if (ticket === null || ticket.cancelled) {
-        return new ExhError('unauthorized', 'Invalid or already-used engine RPC ticket.')
+        return new Unauthorized({reason: 'token', hint: 'Each engine RPC ticket works once.'})
       }
       return ticket
     }
@@ -299,7 +255,7 @@ const make = (config: EngineTransportConfig = {}) =>
             server.on('upgrade', (req, socket: Duplex, head: Buffer) => {
               socket.on('error', () => {})
               const validated = validateUpgrade(req)
-              if (validated instanceof ExhError) {
+              if (validated instanceof Unauthorized || validated instanceof NotFound) {
                 refuseUpgrade(socket, validated)
                 return
               }
@@ -503,107 +459,3 @@ const make = (config: EngineTransportConfig = {}) =>
   })
 
 export const layer = (config?: EngineTransportConfig) => Layer.effect(EngineTransport, make(config))
-
-export interface EngineRpcConnectionHandle {
-  readonly session: string
-  readonly hello: EngineHello
-  readonly isClosed: () => boolean
-  readonly call: <A, E>(fn: (client: EngineRpcClient) => Effect.Effect<A, E>) => Promise<A>
-  readonly close: () => Promise<void>
-}
-
-export interface PendingEngineConnectionHandle {
-  readonly session: string
-  readonly bootstrap: EngineTransportBootstrap
-  readonly awaitConnected: (timeoutMs?: number) => Promise<EngineRpcConnectionHandle>
-  readonly cancel: () => Promise<void>
-}
-
-/**
- * Promise-boundary wrapper owned by EngineHost so the Promise-based daemon classes
- * can drive the Effect EngineTransport service without calling runPromise in business logic.
- */
-export class EngineTransportHost {
-  private runtime: ManagedRuntime.ManagedRuntime<EngineTransport, EngineTransportStartError> | null = null
-  private service: EngineTransport['Service'] | null = null
-  private readonly config: EngineTransportConfig
-
-  constructor(config: EngineTransportConfig = {}) {
-    this.config = config
-  }
-
-  async start(): Promise<{readonly port: number; readonly url: string}> {
-    if (this.service) return {port: this.service.port, url: this.service.url}
-    const runtime = ManagedRuntime.make(layer(this.config))
-    try {
-      const service = await runtime.runPromise(
-        Effect.gen(function* () {
-          return yield* EngineTransport
-        }),
-      )
-      this.runtime = runtime
-      this.service = service
-      return {port: service.port, url: service.url}
-    } catch (error) {
-      await runtime.dispose().catch(() => {})
-      throw error
-    }
-  }
-
-  allowOrigin(origin: string): void {
-    this.service?.allowOrigin(origin)
-  }
-
-  async register(session: string, options?: RegisterOptions): Promise<PendingEngineConnectionHandle> {
-    await this.start()
-    const runtime = this.runtime!
-    const service = this.service!
-    const pending = await runtime.runPromise(service.register(session, options))
-    return {
-      session: pending.session,
-      bootstrap: pending.bootstrap,
-      cancel: () => runtime.runPromise(pending.cancel),
-      awaitConnected: async (timeoutMs = 30_000) => {
-        const exit = await runtime.runPromiseExit(pending.awaitConnected(timeoutMs))
-        if (Exit.isFailure(exit)) {
-          throw mapEngineRpcError(session, Cause.squash(exit.cause))
-        }
-        const conn = exit.value
-        return {
-          session: conn.session,
-          hello: conn.hello,
-          isClosed: conn.isClosed,
-          call: async <A, E>(fn: (client: EngineRpcClient) => Effect.Effect<A, E>): Promise<A> => {
-            const callExit = await runtime.runPromiseExit(fn(conn.client))
-            if (Exit.isFailure(callExit)) {
-              if (Cause.hasInterruptsOnly(callExit.cause)) {
-                throw mapEngineRpcError(
-                  session,
-                  new EngineTransportDisconnected({session, reason: 'Engine RPC call interrupted by disconnect.'}),
-                )
-              }
-              throw mapEngineRpcError(session, Cause.squash(callExit.cause))
-            }
-            return callExit.value
-          },
-          close: () => runtime.runPromise(conn.close),
-        }
-      },
-    }
-  }
-
-  async counts(): Promise<{readonly active: number; readonly pending: number}> {
-    if (!this.runtime || !this.service) return {active: 0, pending: 0}
-    const [active, pending] = await this.runtime.runPromise(
-      Effect.all([this.service.activeCount, this.service.pendingCount]),
-    )
-    return {active, pending}
-  }
-
-  async stop(): Promise<void> {
-    const runtime = this.runtime
-    this.runtime = null
-    this.service = null
-    if (runtime) await runtime.dispose().catch(() => {})
-  }
-}

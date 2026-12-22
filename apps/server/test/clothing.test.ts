@@ -1,17 +1,18 @@
 // Regression tests for clothing command normalization (no assets, Chrome or daemon needed).
 import assert from 'node:assert/strict'
+import * as Effect from 'effect/Effect'
 import {describe, it} from 'vite-plus/test'
 import {clothingHandlers, normalizeFitStatus} from '../src/commands/clothing.ts'
-import type {RunEnv} from '../src/commands/handler.ts'
+import type {SessionCaller} from '../src/commands/handler.ts'
 
 const runList = (
   pageResult: {shown: boolean; items: Array<Record<string, unknown>>},
   input: {regions: boolean} = {regions: false},
 ) => {
-  const env = {
-    engine: async () => pageResult,
-  } as unknown as RunEnv
-  return clothingHandlers['clothing.list']!(env, input) as Promise<{
+  // The handler only asks the engine.
+  const caller = {engine: () => Effect.succeed(pageResult)} as unknown as SessionCaller
+  const listed = clothingHandlers['clothing.list']!(caller, input) as Effect.Effect<unknown>
+  return Effect.runPromise(listed) as Promise<{
     shown: boolean
     items: Array<{id: string; fit: string | null; visible: boolean}>
     fitRanges?: Record<string, [number, number]>

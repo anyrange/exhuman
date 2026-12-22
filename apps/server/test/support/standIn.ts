@@ -1,0 +1,110 @@
+// A stand-in for Chrome and the engine page: a synthetic document, nothing from the character, behind the
+// same RPCs the real page answers. The daemon's code above it runs as it is.
+import {ENGINE_PROTOCOL, InvalidInput} from '@exhuman/contracts'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import type {BrowserContext} from 'playwright-core'
+import * as EngineHost from '../../src/services/EngineHost.ts'
+import type * as EngineTransport from '../../src/services/EngineTransport.ts'
+
+type Document = Record<string, unknown>
+type Connected = ReturnType<EngineTransport.PendingEngineConnection['awaitConnected']>
+
+export interface StandIn {
+  /** The document a page starts with, and the one a reset gives. */
+  readonly document?: (preset: string) => Document
+  /** Replaces parts of the browser page. */
+  readonly page?: Readonly<Record<string, unknown>>
+  /** Replaces the page's connection, to make it fail. */
+  readonly connect?: Connected
+  readonly onContextClosed?: () => void
+  readonly onTicketCancelled?: () => void
+  /** Runs before each engine command, and may fail it or hold it up. */
+  readonly beforeCommand?: (command: string) => Effect.Effect<void, InvalidInput>
+}
+
+export const syntheticDocument = (preset: string): Document => ({
+  name: 'Synthetic',
+  preset,
+  look: {exposure: 0, backdrop: '#202020'},
+  targets: {},
+})
+
+const setPath = (document: Document, {path, value}: {path: string; value: unknown}): Document => {
+  const [section = '', key = ''] = path.split('.')
+  return {...document, [section]: {...(document[section] as object), [key]: value}}
+}
+
+const clientFor = ({document = syntheticDocument, beforeCommand = () => Effect.void}: StandIn, preset: string) => {
+  let current = structuredClone(document(preset))
+  const handlers: Record<string, (payload: never) => Effect.Effect<unknown, unknown>> = {
+    'Engine.Idle': () => Effect.void,
+    'Document.Get': () => Effect.sync(() => ({state: structuredClone(current)})),
+    'Document.Restore': ({state}: {state: Document}) =>
+      Effect.sync(() => {
+        current = structuredClone(state)
+      }),
+    'Document.Reset': (payload: {preset: string}) =>
+      Effect.sync(() => {
+        current = structuredClone(document(payload.preset))
+      }),
+    'Project.Save': () => Effect.succeed({name: 'synthetic.exhuman', bytes: Buffer.from('synthetic project')}),
+    // state.set is the only engine command these tests call.
+    'Command.Run': ({command, input}: {command: string; input: {path: string; value: unknown}}) =>
+      Effect.map(beforeCommand(command), () => {
+        current = setPath(current, input)
+        return {output: {path: input.path, value: input.value}}
+      }),
+  }
+  return handlers as unknown as EngineTransport.EngineRpcClient
+}
+
+/** An EngineHost whose pages are synthetic. */
+export const layer = (options: StandIn = {}) => {
+  let preset = ''
+  const page = {
+    on() {},
+    setDefaultTimeout() {},
+    async addInitScript() {},
+    async goto(url: string) {
+      preset = new URL(url).searchParams.get('preset') ?? ''
+    },
+    ...options.page,
+  }
+  const context = {newPage: async () => page, close: async () => options.onContextClosed?.()}
+  const connect = (session: string): Connected =>
+    options.connect ??
+    Effect.sync(() => ({
+      session,
+      hello: {protocol: ENGINE_PROTOCOL, renderer: 'none', vendor: 'none', version: '1'},
+      client: clientFor(options, preset),
+      isClosed: () => false,
+      close: Effect.void,
+    }))
+  const transport: EngineTransport.EngineTransport['Service'] = {
+    port: 1,
+    url: 'ws://127.0.0.1:1/',
+    allowOrigin: () => {},
+    register: session =>
+      Effect.succeed({
+        session,
+        bootstrap: {url: 'ws://127.0.0.1:1/', token: 'none', protocol: ENGINE_PROTOCOL},
+        awaitConnected: () => connect(session),
+        cancel: Effect.sync(() => options.onTicketCancelled?.()),
+      }),
+    activeCount: Effect.succeed(0),
+    pendingCount: Effect.succeed(0),
+  }
+  const info = {url: 'http://127.0.0.1:1/', gpuMode: 'default' as const, serverMs: 0, browserMs: 0, chromeVersion: '0'}
+  return Layer.succeed(
+    EngineHost.EngineHost,
+    EngineHost.EngineHost.of({
+      info: () => null,
+      start: Effect.succeed(info),
+      transport: Effect.succeed(transport),
+      // LiveSession only opens a page in it and closes it.
+      newContext: Effect.succeed(context as unknown as BrowserContext),
+      gpu: Effect.succeed({renderer: 'none', vendor: 'none', gpuMode: 'default' as const}),
+    }),
+  )
+}

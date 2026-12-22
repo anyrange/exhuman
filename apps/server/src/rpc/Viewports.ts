@@ -16,10 +16,12 @@ import * as Predicate from 'effect/Predicate'
 import * as Queue from 'effect/Queue'
 import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
-import * as DaemonHost from './DaemonHost.ts'
+import * as Activity from '../services/Activity.ts'
+import * as EventHub from '../services/EventHub.ts'
+import * as Sessions from '../services/Sessions.ts'
+import {jsonValue} from '../wire.ts'
 import * as Events from './Events.ts'
-import {attempting, internal} from './errors.ts'
-import {jsonValue} from './wire.ts'
+import {answering} from './internal.ts'
 
 export class Viewports extends Context.Service<
   Viewports,
@@ -50,7 +52,10 @@ const SETTLE_POLL = '500 millis'
 const decodeFrame = Schema.decodeUnknownEffect(Frame)
 
 const make = Effect.gen(function* () {
-  const manager = yield* DaemonHost.DaemonHost
+  const activity = yield* Activity.Activity
+  const answer = yield* answering('Viewport.Frame')
+  const hub = yield* EventHub.EventHub
+  const sessions = yield* Sessions.Sessions
   const events = yield* Events.Events
   const viewers = new Map<string, Viewer>()
   const keyOf = (session: SessionName, viewer: ViewerId) => `${session}\n${viewer}`
@@ -61,20 +66,18 @@ const make = Effect.gen(function* () {
     request: () => FrameRequest,
     {unsettled = Effect.void, reopen = true}: {unsettled?: Effect.Effect<void>; reopen?: boolean} = {},
   ) =>
-    attempting(manager, {command: 'frame', session}, () => manager.frame(session, ticket, request, {reopen})).pipe(
-      Effect.flatMap(image =>
-        image === null
+    sessions.frame(session, ticket, request, {reopen}).pipe(
+      Effect.flatMap(drawn =>
+        drawn === null
           ? Effect.succeed(null)
           : decodeFrame({
-              image: {format: image.format, width: image.width, height: image.height, bytes: image.bytes},
-              camera: jsonValue(image.camera),
-              revision: image.revision,
-              renderMs: image.ms,
-            }).pipe(
-              Effect.mapError(internal(manager, 'Viewport.Frame')),
-              Effect.tap(() => (image.settling ? unsettled : Effect.void)),
-            ),
+              image: drawn.image,
+              camera: jsonValue(drawn.camera),
+              revision: drawn.revision,
+              renderMs: drawn.ms,
+            }).pipe(Effect.tap(() => (drawn.settling ? unsettled : Effect.void))),
       ),
+      answer,
     )
 
   const frame = Effect.fn('Viewports.frame')(({session, viewer, request}: ViewportRequest) =>
@@ -86,13 +89,12 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         yield* events.claim(connection, 'Viewport.Open')
         // A session that does not exist at all is an error; a parked one is drawn once it opens.
-        if (!manager.sessions.has(session))
-          yield* attempting(manager, {command: 'Viewport.Open', session}, () => manager.info(session))
+        if (sessions.peek(session) === undefined) yield* answer(sessions.info(session))
         const key = keyOf(session, viewerId)
         // One pending wake-up is enough: whoever takes it renders the newest request.
         const viewer: Viewer = {wake: yield* Queue.sliding<void, Cause.Done>(1), request: first, stale: true}
         let shown: {readonly request: FrameRequest; readonly revision: number} | undefined
-        const live = () => manager.sessions.get(session)
+        const live = () => sessions.peek(session)
 
         const onEvent = (event: DaemonEvent) => {
           if (event.session !== session) return
@@ -109,16 +111,12 @@ const make = Effect.gen(function* () {
           } else if (event.type !== 'state.changed') return
           Queue.offerUnsafe(viewer.wake, undefined)
         }
-        yield* events.watch(onEvent)
+        yield* hub.listen(onEvent)
+        yield* activity.watching
         yield* Effect.acquireRelease(
-          Effect.sync(() => {
-            viewers.set(key, viewer)
-            manager.viewers += 1
-          }),
+          Effect.sync(() => viewers.set(key, viewer)),
           () =>
             Effect.sync(() => {
-              manager.viewers -= 1
-              manager.lastActivity = Date.now()
               // A reload can open the same viewer again before the old stream ends.
               if (viewers.get(key) === viewer) viewers.delete(key)
             }),
@@ -142,7 +140,7 @@ const make = Effect.gen(function* () {
         const next = Effect.suspend(() => {
           const current = live()
           // A parked or starting session is drawn once it is open (session.opened wakes the viewer).
-          if (current?.status !== 'ready') return Effect.succeed(null)
+          if (current?.status() !== 'ready') return Effect.succeed(null)
           if (!viewer.stale && shown?.request === viewer.request && shown.revision === current.journal.revision)
             return Effect.succeed(null)
           let used = viewer.request

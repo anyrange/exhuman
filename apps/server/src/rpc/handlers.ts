@@ -4,9 +4,9 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Commands from './Commands.ts'
 import * as Events from './Events.ts'
-import * as Files from './Files.ts'
+import * as Files from '../services/Files.ts'
 import * as Sessions from './Sessions.ts'
-import * as Setup from './Setup.ts'
+import * as Setup from '../services/Setup.ts'
 import * as Status from './Status.ts'
 import * as Viewports from './Viewports.ts'
 
@@ -37,9 +37,8 @@ const handlers = ExhRpcs.toLayer(
   }),
 )
 
-/** The handlers with every service they use. Only the DaemonHost is left to provide. */
+/** The handlers with the RPC services they use. The daemon's own services are left to provide. */
 export const layer = handlers.pipe(
-  Layer.provide([Commands.layer, Files.layer, Sessions.layer, Status.layer, Viewports.layer]),
+  Layer.provide([Commands.layer, Sessions.layer, Status.layer, Viewports.layer]),
   Layer.provide(Events.layer),
-  Layer.provide(Setup.layer),
 )

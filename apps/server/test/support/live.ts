@@ -6,7 +6,7 @@ export async function missingRequirement(): Promise<string | false> {
   try {
     const {checkSetup} = await import('../../src/setup.ts')
     if (!(await checkSetup()).ready) return 'character assets are not installed (exh setup)'
-    const {launchChrome} = await import('../../src/daemon/engine.ts')
+    const {launchChrome} = await import('../../src/daemon/chrome.ts')
     await (await launchChrome()).browser.close()
     return false
   } catch (error) {

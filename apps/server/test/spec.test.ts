@@ -17,10 +17,12 @@ import * as Exit from 'effect/Exit'
 import {test} from 'vite-plus/test'
 import {parseCommandArgs, splitGlobals} from '../src/argv.ts'
 import {commandHelp} from '../src/cli.ts'
-import {handlerFor} from '../src/commands/index.ts'
+import {daemonHandler, sessionHandler} from '../src/commands/index.ts'
 import {guideText} from '../src/guide.ts'
 import {commandNamed, commands} from '../src/manifest.ts'
 import {handleTool} from '../src/mcp.ts'
+
+const handlerFor = (name: string) => daemonHandler(name) ?? sessionHandler(name)
 
 const accepts = (name: string, input: unknown) =>
   Exit.isSuccess(Effect.runSyncExit(decodeCommandInput(findCommand(name)!, input)))

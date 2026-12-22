@@ -1,6 +1,7 @@
 // clothing.list: the page's garment list, with truthful fit states and the ranges of the fit keys.
 import {FIT_RANGES} from '@exhuman/contracts'
-import type {Handlers} from './handler.ts'
+import * as Effect from 'effect/Effect'
+import type {SessionHandlers} from './handler.ts'
 
 const SETTLING_UNAVAILABLE = 'Settling unavailable'
 
@@ -20,16 +21,20 @@ export function normalizeFitStatus(fit: string | null | undefined, visible: bool
   return fit
 }
 
-export const clothingHandlers: Handlers = {
-  async 'clothing.list'(env, input) {
-    const out = (await env.engine(input)) as {
-      shown: boolean
-      items: Array<{visible: boolean; fit: string | null; [key: string]: unknown}>
-    }
-    const items = out.items.map(item => ({
-      ...item,
-      fit: normalizeFitStatus(item.fit, out.shown && item.visible),
-    }))
-    return input.regions ? {shown: out.shown, items, fitRanges: FIT_RANGES} : {shown: out.shown, items}
-  },
+interface PageList {
+  readonly shown: boolean
+  readonly items: ReadonlyArray<{
+    readonly visible: boolean
+    readonly fit: string | null
+    readonly [key: string]: unknown
+  }>
+}
+
+export const clothingHandlers: SessionHandlers = {
+  'clothing.list': ({engine}, input) =>
+    Effect.map(engine(input), ({shown, items}: PageList) => ({
+      shown,
+      items: items.map(item => ({...item, fit: normalizeFitStatus(item.fit, shown && item.visible)})),
+      ...(input.regions ? {fitRanges: FIT_RANGES} : {}),
+    })),
 }

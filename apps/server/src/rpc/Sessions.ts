@@ -3,9 +3,9 @@ import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import {stateHash} from '../journal.ts'
-import * as DaemonHost from './DaemonHost.ts'
-import {attempting, internal} from './errors.ts'
-import {decodeWire} from './wire.ts'
+import * as Open from '../services/Sessions.ts'
+import {decodeWire} from '../wire.ts'
+import {answering} from './internal.ts'
 
 export class Sessions extends Context.Service<
   Sessions,
@@ -21,25 +21,29 @@ const decodeInfo = decodeWire(SessionInfo)
 const decodeState = decodeWire(SessionState)
 
 const make = Effect.gen(function* () {
-  const manager = yield* DaemonHost.DaemonHost
+  const sessions = yield* Open.Sessions
+  const answerState = yield* answering('Session.GetState')
 
   const get = Effect.fn('Sessions.get')(function* (session: SessionName) {
-    const info = yield* attempting(manager, {command: 'session.info', session}, () => manager.info(session)).pipe(
-      Effect.catch(error => (error._tag === 'SessionNotFound' ? Effect.fail(error) : Effect.die(error))),
-    )
+    const info = yield* sessions
+      .info(session)
+      .pipe(Effect.catch(error => (error._tag === 'SessionNotFound' ? Effect.fail(error) : Effect.die(error))))
     return yield* decodeInfo(info).pipe(Effect.orDie)
   })
 
-  const state = Effect.fn('Sessions.state')(function* (session: SessionName) {
-    const current = yield* attempting(manager, {command: 'state.get', session}, async () => {
-      const live = await manager.session(session)
-      return live.enqueue(async () => {
-        const value = await live.readState()
-        return {state: value, revision: live.journal.revision, stateHash: stateHash(value)}
-      })
-    })
-    return yield* decodeState(current).pipe(Effect.mapError(internal(manager, 'Session.GetState')))
-  })
+  const state = Effect.fn('Sessions.state')((session: SessionName) =>
+    Effect.gen(function* () {
+      const live = yield* sessions.get(session)
+      const value = yield* live.enqueue(
+        Effect.map(live.readState, current => ({
+          state: current,
+          revision: live.journal.revision,
+          stateHash: stateHash(current),
+        })),
+      )
+      return yield* decodeState(value)
+    }).pipe(answerState),
+  )
 
   return Sessions.of({get, state})
 })

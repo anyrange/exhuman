@@ -1,45 +1,57 @@
-// daemon.status and daemon.stop: commands of the daemon itself, without a session.
-import type {Manager} from '../daemon/manager.ts'
+// daemon.status and daemon.stop: commands of the daemon itself.
+import * as Effect from 'effect/Effect'
 import {paths} from '../paths.ts'
+import * as Activity from '../services/Activity.ts'
+import * as EngineHost from '../services/EngineHost.ts'
+import * as Sessions from '../services/Sessions.ts'
+import * as Setup from '../services/Setup.ts'
+import * as Shutdown from '../services/Shutdown.ts'
+import {settings} from '../settings.ts'
 import {VERSION} from '../version.ts'
-import type {Handlers} from './handler.ts'
+import type {DaemonHandlers} from './handler.ts'
 
 /** What `daemon.status` reports; the RPC server serves the same facts. */
-export async function daemonStatus(m: Manager, input: {gpu: boolean; setup: boolean}) {
-  const gpu = input.gpu ? await m.engine.probeGpu().catch((e: Error) => ({error: e.message})) : undefined
-  let setup: unknown
-  if (input.setup) {
-    const {checkSetup} = await import('../setup.ts')
-    setup = await checkSetup()
-      .then(s => ({
-        ready: s.ready,
-        root: s.root,
-        missing: s.groups.filter(g => !g.ready).map(g => g.title || g.id),
-        tools: s.tools,
-      }))
-      .catch((e: Error) => ({ready: false, error: e.message}))
-  }
+export const daemonStatus = Effect.fn('daemonStatus')(function* (input: {gpu: boolean; setup: boolean}) {
+  const activity = yield* Activity.Activity
+  const engine = yield* EngineHost.EngineHost
+  const sessions = yield* Sessions.Sessions
+  const setup = yield* Setup.Setup
+  const gpu = input.gpu
+    ? yield* engine.gpu.pipe(Effect.catch(error => Effect.succeed({error: error.message})))
+    : undefined
+  const files = input.setup ? yield* setup.status : undefined
+  const {idleShutdownSeconds, sessionIdleSeconds} = settings()
   return {
-    ...(setup ? {setup} : {}),
-    viewers: m.viewers,
+    ...(files
+      ? {
+          setup: {
+            ready: files.ready,
+            root: files.root,
+            missing: files.groups.filter(group => !group.ready).map(group => group.title),
+            tools: files.tools,
+          },
+        }
+      : {}),
+    viewers: activity.viewers(),
     version: VERSION,
     pid: process.pid,
-    uptimeSeconds: Math.round((Date.now() - m.startedAt) / 1000),
+    uptimeSeconds: Math.round(activity.uptimeMs() / 1000),
     home: paths().home,
-    engine: m.engine.info,
+    engine: engine.info(),
     gpu,
-    sessions: (await m.list()).map((s: any) => ({name: s.name, status: s.status, revision: s.revision})),
-    idleShutdownSeconds: m.idleShutdownSeconds,
-    sessionIdleSeconds: m.sessionIdleSeconds,
+    sessions: (yield* sessions.list).map(({name, status, revision}) => ({name, status, revision})),
+    idleShutdownSeconds,
+    sessionIdleSeconds,
   }
-}
+})
 
-export const daemonHandlers: Handlers = {
-  async 'daemon.status'(env, input) {
-    return daemonStatus(env.services, input)
-  },
-  async 'daemon.stop'(env) {
-    setTimeout(() => env.services.shutdown('daemon.stop'), 50)
-    return {stopping: true}
-  },
+export const daemonHandlers: DaemonHandlers = {
+  'daemon.status': (_caller, input) => daemonStatus(input),
+  'daemon.stop': () =>
+    Effect.gen(function* () {
+      const shutdown = yield* Shutdown.Shutdown
+      // After the answer has left.
+      yield* shutdown.request('daemon.stop').pipe(Effect.delay('50 millis'), Effect.forkDetach)
+      return {stopping: true}
+    }),
 }

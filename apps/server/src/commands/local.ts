@@ -1,14 +1,17 @@
 // Commands that run in the CLI process (and in `exh mcp`), without the daemon.
 import {readFile} from 'node:fs/promises'
 import {
+  decodeCommandInput,
   describeCommand,
   findCommand,
   searchCommands,
+  toErrorBody,
   type CommandInputDecoded,
   type KnownCommandName,
 } from '@exhuman/contracts'
+import * as Effect from 'effect/Effect'
+import * as Result from 'effect/Result'
 import {ExhError} from '../errors.ts'
-import {decodeInput} from '../input.ts'
 import {paths} from '../paths.ts'
 
 interface LocalEnv {
@@ -79,5 +82,10 @@ export async function runLocal(name: string, input: unknown, env: LocalEnv = {})
     | undefined
   if (command === undefined || handler === undefined)
     throw new ExhError('unknown_command', `Unknown command "${name}".`, 'List commands with `exh describe`.')
-  return handler(env, decodeInput(command, input))
+  const decoded = Effect.runSync(Effect.result(decodeCommandInput(command, input)))
+  if (Result.isFailure(decoded)) {
+    const {code, message, hint, details} = toErrorBody(decoded.failure)
+    throw new ExhError(code, message, hint, details)
+  }
+  return handler(env, decoded.success)
 }

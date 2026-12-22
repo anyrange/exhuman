@@ -19,9 +19,10 @@ import * as Exit from 'effect/Exit'
 import * as Layer from 'effect/Layer'
 import * as Predicate from 'effect/Predicate'
 import * as Schema from 'effect/Schema'
-import * as DaemonHost from './DaemonHost.ts'
-import {attempting} from './errors.ts'
-import {decodeWire, jsonValue} from './wire.ts'
+import {takeImage, withoutImages} from '../images.ts'
+import * as CommandRunner from '../services/CommandRunner.ts'
+import * as DaemonLog from '../services/DaemonLog.ts'
+import {decodeWire, jsonValue} from '../wire.ts'
 
 export class Commands extends Context.Service<
   Commands,
@@ -39,23 +40,9 @@ const splitChange = (result: Record<string, unknown>) => {
   return {output, change: {changed, revision, diff, coalesced}}
 }
 
-/** Take a render's PNG out of a result. Inside a batch nobody asked for the bytes, so they only go. */
-const takeImage = (result: Record<string, unknown>) => {
-  const {imageBase64, ...output} = result
-  return {output, image: Predicate.isString(imageBase64) ? Buffer.from(imageBase64, 'base64') : undefined}
-}
-
-const withoutImages = (results: unknown) =>
-  Array.isArray(results)
-    ? results.map((step: unknown) =>
-        Predicate.hasProperty(step, 'result') && Predicate.isObject(step.result)
-          ? {...step, result: takeImage({...step.result}).output}
-          : step,
-      )
-    : results
-
 const make = Effect.gen(function* () {
-  const manager = yield* DaemonHost.DaemonHost
+  const log = yield* DaemonLog.DaemonLog
+  const runner = yield* CommandRunner.CommandRunner
 
   const list = Effect.fn('Commands.list')((search: string | undefined) =>
     Effect.sync(() => ({api: API_VERSION, commands: searchCommands(search).map(commandDescriptor)}) as const),
@@ -63,34 +50,25 @@ const make = Effect.gen(function* () {
 
   /** Log, loudly, that a result does not fit the contract. */
   const mismatch = (command: string, part: string, cause: unknown) =>
-    manager.log(
+    log.line(
       `rpc ${command}: the ${part} does not match the contract, so it is sent as the daemon made it. Fix the contract or the command. ${String(cause)}`,
     )
 
   const invoke = Effect.fn('Commands.invoke')(function* (request: InvokeRequest) {
     const started = performance.now()
     const command = findCommand(request.command)
-    // The manager refuses `setup` and the other local commands, so no client can accept the terms.
+    // The runner refuses `setup` and the other local commands, so no client can accept the terms.
     // This guard says no again, by the contract's own list, in case that ever changes.
     const refused = command === undefined ? undefined : personOnlyViolation(command, request.input)
     if (refused !== undefined) return yield* refused
-    // The manager validates, queues, journals and announces, as it does over HTTP.
-    const raw = yield* attempting(manager, request, () =>
-      manager.run({
-        command: request.command,
-        input: request.input,
-        client: request.client ?? 'api',
-        ...(request.session !== undefined ? {session: request.session} : {}),
-        ...(request.cwd !== undefined ? {cwd: request.cwd} : {}),
-        ...(request.coalesce !== undefined ? {coalesce: request.coalesce} : {}),
-      }),
-    )
+    const raw = yield* runner.run(request)
     const ms = performance.now() - started
     if (command === undefined) return yield* new InternalError({operation: request.command})
 
-    const {output: plain, image} = takeImage(Predicate.isObject(raw) ? {...raw} : {result: raw})
+    const result = Predicate.isObject(raw) ? {...raw} : {result: raw}
+    const {image} = takeImage(result)
+    const plain = {...(withoutImages(command.name, result) as Record<string, unknown>)}
     const {output, change} = command.journaled ? splitChange(plain) : {output: plain, change: undefined}
-    if (command.name === 'run') output.results = withoutImages(output.results)
 
     // Through the contract and back: what it does not declare is not sent. A value it describes
     // wrongly must not turn a command that ran, and may have changed the character, into a failure

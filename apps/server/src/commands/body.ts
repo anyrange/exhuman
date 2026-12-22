@@ -1,17 +1,15 @@
 // body.measure writes the CSV to a file when asked; the page computes it.
-import {writeFile} from 'node:fs/promises'
-import {isAbsolute, resolve} from 'node:path'
-import type {Handlers} from './handler.ts'
+import * as Effect from 'effect/Effect'
+import * as Files from '../services/Files.ts'
+import type {SessionHandlers} from './handler.ts'
 
-export const bodyHandlers: Handlers = {
-  async 'body.measure'(env, input) {
-    const data = await env.engine(input)
-    if (input.format === 'csv' && input.out) {
-      const path = isAbsolute(input.out) ? input.out : resolve(env.cwd || process.cwd(), input.out)
-      await writeFile(path, data.csv)
-      env.services.files.add(path)
-      return {path, rows: data.csv.trim().split('\n').length - 1}
-    }
-    return data
-  },
+export const bodyHandlers: SessionHandlers = {
+  'body.measure': ({engine, cwd}, input) =>
+    Effect.gen(function* () {
+      const report = yield* engine(input)
+      if (input.format !== 'csv' || input.out === undefined) return report
+      const path = Files.absolute(input.out, cwd)
+      yield* (yield* Files.Files).write(path, report.csv)
+      return {path, rows: report.csv.trim().split('\n').length - 1}
+    }),
 }

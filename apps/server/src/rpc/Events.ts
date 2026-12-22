@@ -1,14 +1,12 @@
-import {DaemonEvent, TooManyStreams, type DaemonEventType, type SessionName} from '@exhuman/contracts'
+import {TooManyStreams, type DaemonEvent, type DaemonEventType, type SessionName} from '@exhuman/contracts'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
-import * as Exit from 'effect/Exit'
 import * as Layer from 'effect/Layer'
 import * as Queue from 'effect/Queue'
-import * as Schema from 'effect/Schema'
 import type * as Scope from 'effect/Scope'
 import * as Stream from 'effect/Stream'
-import * as DaemonHost from './DaemonHost.ts'
-import {jsonValue} from './wire.ts'
+import * as Activity from '../services/Activity.ts'
+import * as EventHub from '../services/EventHub.ts'
 
 export interface EventFilter {
   readonly session?: SessionName | undefined
@@ -28,42 +26,14 @@ export class Events extends Context.Service<
      * that falls behind loses its oldest events and gets `events.dropped` in their place.
      */
     readonly subscribe: (filter: EventFilter, connection: number) => Stream.Stream<DaemonEvent, TooManyStreams>
-    /** Call `listener` with every daemon event, decoded, while the scope lasts. */
-    readonly watch: (listener: (event: DaemonEvent) => void) => Effect.Effect<void, never, Scope.Scope>
     /** Count one more stream of `rpc` on `connection` while the scope lasts, or refuse it. */
     readonly claim: (connection: number, rpc: string) => Effect.Effect<void, TooManyStreams, Scope.Scope>
   }
 >()('exh/rpc/Events') {}
 
-const decodeEvent = Schema.decodeUnknownExit(DaemonEvent)
-
 const make = Effect.gen(function* () {
-  const manager = yield* DaemonHost.DaemonHost
-
-  const read = (event: unknown) => {
-    const exit = decodeEvent(jsonValue(event))
-    if (Exit.isSuccess(exit)) return exit.value
-    manager.log(`rpc event does not match the contract: ${JSON.stringify(event).slice(0, 300)} ${String(exit.cause)}`)
-    return undefined
-  }
-
-  // One listener on the daemon for every subscriber, so each event is decoded once and the
-  // emitter's listener count does not grow with the number of open streams.
-  const listeners = new Set<(event: DaemonEvent) => void>()
-  const forward = (raw: unknown) => {
-    const event = read(raw)
-    if (event !== undefined) for (const listener of listeners) listener(event)
-  }
-  yield* Effect.acquireRelease(
-    Effect.sync(() => manager.events.on('event', forward)),
-    () => Effect.sync(() => manager.events.off('event', forward)),
-  )
-
-  const watch = (listener: (event: DaemonEvent) => void) =>
-    Effect.acquireRelease(
-      Effect.sync(() => listeners.add(listener)),
-      () => Effect.sync(() => listeners.delete(listener)),
-    ).pipe(Effect.asVoid)
+  const activity = yield* Activity.Activity
+  const hub = yield* EventHub.EventHub
 
   const open = new Map<number, number>()
   const claim = (connection: number, rpc: string) =>
@@ -103,28 +73,18 @@ const make = Effect.gen(function* () {
           }
           Queue.offerUnsafe(queue, event)
         }
-        yield* watch(event => {
+        yield* hub.listen(event => {
           if (session !== undefined && event.session !== session) return
           if (types !== undefined && !types.includes(event.type)) return
           deliver(event)
         })
-        // An open feed is a viewer: the daemon does not idle out while someone watches.
-        yield* Effect.acquireRelease(
-          Effect.sync(() => {
-            manager.viewers += 1
-            manager.lastActivity = Date.now()
-          }),
-          () =>
-            Effect.sync(() => {
-              manager.viewers -= 1
-              manager.lastActivity = Date.now()
-            }),
-        )
+        // The daemon does not idle out while someone watches.
+        yield* activity.watching
         Queue.offerUnsafe(queue, {type: 'hello', session: session ?? null, at: new Date().toISOString()})
       }),
     )
 
-  return Events.of({subscribe, watch, claim})
+  return Events.of({subscribe, claim})
 })
 
 export const layer = Layer.effect(Events, make)

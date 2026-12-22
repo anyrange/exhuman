@@ -5,7 +5,7 @@ import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import * as Stream from 'effect/Stream'
 import {checkSetup} from '../setup.ts'
-import {decodeWire} from './wire.ts'
+import {decodeWire} from '../wire.ts'
 
 /**
  * Reports on the character assets. It cannot install them: that needs the publisher's terms, which
@@ -21,7 +21,7 @@ export class Setup extends Context.Service<
      */
     readonly watch: Stream.Stream<SetupProgress>
   }
->()('exh/rpc/Setup') {}
+>()('exh/Setup') {}
 
 const decodeStatus = decodeWire(SetupStatus)
 
