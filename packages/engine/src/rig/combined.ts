@@ -243,18 +243,18 @@ export function joinRig(
       const rot = new T.Matrix3().setFromMatrix4(space.root)
       const ref = new T.Vector3()
       const attrs: T.BufferAttribute[] = []
+      // Most expressions leave most parts still: they share one array of zeros.
+      let zero: Float32Array | undefined
       for (const {name: key, delta} of shapes) {
         const frame = fixed ? null : expressionFrame(delta)
-        const a = new Float32Array(n * 3)
+        let a: Float32Array | undefined
         for (let i = 0; i < n; i++) {
           const id = ids[i]
           if (id < 0) continue
           const j = id * 3
           if (fixed) {
-            if (delta[j] || delta[j + 1] || delta[j + 2])
-              p.fromArray(delta, j)
-                .applyMatrix3(rot)
-                .toArray(a, 3 * i)
+            if (!delta[j] && !delta[j + 1] && !delta[j + 2]) continue
+            p.fromArray(delta, j).applyMatrix3(rot)
           } else {
             if (id < LIDS) {
               if (id < LEFT) ref.fromArray(m.head.teeth, j - 3 * HEAD)
@@ -262,10 +262,11 @@ export function joinRig(
               else ref.fromArray(m.head.eyeRight, j - 3 * RIGHT)
             } else ref.fromArray(m.head.lashes, j - 3 * LIDS)
             p.fromArray(delta, j).add(ref).applyMatrix4(frame!).sub(ref.applyMatrix4(space.model))
-            if (p.lengthSq() > 1e-14) p.toArray(a, 3 * i)
+            if (p.lengthSq() <= 1e-14) continue
           }
+          p.toArray((a ??= new Float32Array(n * 3)), 3 * i)
         }
-        const attr = new T.BufferAttribute(a, 3)
+        const attr = new T.BufferAttribute(a ?? (zero ??= new Float32Array(n * 3)), 3)
         attr.name = key
         attrs.push(attr)
       }
@@ -322,24 +323,109 @@ function layouts(name: string, g: T.BufferGeometry, m: RigFrame, b: EpicArchive)
       for (let i = 0; i < ref.length; i += 3) v.fromArray(ref, i).applyMatrix4(group.matrix).toArray(coords, i)
     }
     const ids = new Int32Array(count),
-      pos = g.attributes.position.array
+      pos = g.attributes.position.array,
+      nearest = nearestPoint(coords)
     // Bind a whole ribbon at one common root. Both edges follow the same
     // source point and retain the strand's taper while the face moves.
     for (let i = 0; i < count; i += step) {
       const x = 0.5 * (pos[i * 3] + pos[i * 3 + 3]),
         y = 0.5 * (pos[i * 3 + 1] + pos[i * 3 + 4]),
         z = 0.5 * (pos[i * 3 + 2] + pos[i * 3 + 5])
-      let best = Infinity,
-        k = 0
-      for (let j = 0; j < coords.length; j += 3) {
-        const d = (coords[j] - x) ** 2 + (coords[j + 1] - y) ** 2 + (coords[j + 2] - z) ** 2
-        if (d < best) {
-          best = d
-          k = j / 3
-        }
-      }
+      const k = nearest(x, y, z)
       ids.fill((brow ? 0 : LIDS) + k, i, i + step)
     }
     return ids
+  }
+}
+
+type NearestPoint = (x: number, y: number, z: number) => number
+function scan(coords: Float32Array, x: number, y: number, z: number): number {
+  let best = Infinity,
+    k = 0
+  for (let j = 0; j < coords.length; j += 3) {
+    const d = (coords[j] - x) ** 2 + (coords[j + 1] - y) ** 2 + (coords[j + 2] - z) ** 2
+    if (d < best) {
+      best = d
+      k = j / 3
+    }
+  }
+  return k
+}
+/** The first of the points closest to a position, as `scan` finds it. */
+function nearestPoint(coords: Float32Array): NearestPoint {
+  const count = coords.length / 3,
+    lo = [Infinity, Infinity, Infinity],
+    hi = [-Infinity, -Infinity, -Infinity]
+  for (let j = 0; j < coords.length; j++) {
+    const v = coords[j],
+      a = j % 3
+    if (!Number.isFinite(v)) return (x, y, z) => scan(coords, x, y, z)
+    if (v < lo[a]) lo[a] = v
+    if (v > hi[a]) hi[a] = v
+  }
+  if (count < 64) return (x, y, z) => scan(coords, x, y, z)
+  const extent = hi.map((v, a) => v - lo[a]),
+    largest = Math.max(...extent)
+  let size = Math.max(largest / 256, Math.cbrt(extent.reduce((s, e) => s * Math.max(e, largest / 256), 1) / count)) || 1
+  let dims = extent.map(e => Math.min(256, Math.max(1, Math.ceil(e / size))))
+  while (dims[0] * dims[1] * dims[2] > 2 * count + 8) {
+    size *= 1.25
+    dims = extent.map(e => Math.min(256, Math.max(1, Math.ceil(e / size))))
+  }
+  const [nx, ny] = dims,
+    cells = dims[0] * dims[1] * dims[2]
+  const cell = (v: number, a: number) => Math.min(dims[a] - 1, Math.max(0, Math.floor((v - lo[a]) / size)))
+  const start = new Int32Array(cells + 1),
+    order = new Int32Array(count),
+    home = new Int32Array(count)
+  for (let i = 0; i < count; i++) {
+    const j = 3 * i
+    home[i] = cell(coords[j], 0) + nx * (cell(coords[j + 1], 1) + ny * cell(coords[j + 2], 2))
+    start[home[i] + 1]++
+  }
+  for (let c = 0; c < cells; c++) start[c + 1] += start[c]
+  const fill = start.slice(0, cells)
+  for (let i = 0; i < count; i++) order[fill[home[i]]++] = i
+  return (x, y, z) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return scan(coords, x, y, z)
+    const q = [x, y, z],
+      c = [cell(x, 0), cell(y, 1), cell(z, 2)]
+    let best = Infinity,
+      k = 0
+    function visit(gx: number, gy: number, gz: number) {
+      const id = gx + nx * (gy + ny * gz)
+      for (let t = start[id]; t < start[id + 1]; t++) {
+        const i = order[t],
+          j = 3 * i
+        const d = (coords[j] - x) ** 2 + (coords[j + 1] - y) ** 2 + (coords[j + 2] - z) ** 2
+        if (d < best || (d === best && i < k)) {
+          best = d
+          k = i
+        }
+      }
+    }
+    for (let r = 0; ; r++) {
+      const x0 = Math.max(0, c[0] - r),
+        x1 = Math.min(dims[0] - 1, c[0] + r)
+      const y0 = Math.max(0, c[1] - r),
+        y1 = Math.min(dims[1] - 1, c[1] + r)
+      const z0 = Math.max(0, c[2] - r),
+        z1 = Math.min(dims[2] - 1, c[2] + r)
+      for (let gz = z0; gz <= z1; gz++)
+        for (let gy = y0; gy <= y1; gy++) {
+          const shell = Math.abs(gz - c[2]) === r || Math.abs(gy - c[1]) === r
+          if (shell) for (let gx = x0; gx <= x1; gx++) visit(gx, gy, gz)
+          else {
+            if (c[0] - r >= 0) visit(c[0] - r, gy, gz)
+            if (r && c[0] + r < dims[0]) visit(c[0] + r, gy, gz)
+          }
+        }
+      let bound = Infinity
+      for (let a = 0; a < 3; a++) {
+        if (c[a] - r > 0) bound = Math.min(bound, q[a] - (lo[a] + (c[a] - r) * size))
+        if (c[a] + r < dims[a] - 1) bound = Math.min(bound, lo[a] + (c[a] + r + 1) * size - q[a])
+      }
+      if (bound === Infinity || (bound > 0 && bound * bound > best * (1 + 1e-9))) return k
+    }
   }
 }

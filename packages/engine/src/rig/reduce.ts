@@ -8,10 +8,51 @@ import {HEAD, LEFT, RIGHT, LIDS, LASH} from '../head/archive.ts'
 import {poseRaw, poses} from './morphs.ts'
 
 const limit = 24
+// Most samples do not move with most joints. Drop the columns that are zero in
+// every row, so the dot products only visit the others, in the same order.
+export function compactRows(
+  rows: Float64Array,
+  n: number,
+  length: number,
+  used: Uint8Array,
+  index: Int32Array,
+  packed: Float64Array,
+): number {
+  used.fill(0, 0, length)
+  for (let a = 0; a < n; a++) for (let k = 0, o = a * length; k < length; k++) if (rows[o + k] !== 0) used[k] = 1
+  let m = 0
+  for (let k = 0; k < length; k++) if (used[k]) index[m++] = k
+  for (let a = 0; a < n; a++) for (let t = 0, o = a * length, q = a * m; t < m; t++) packed[q + t] = rows[o + index[t]]
+  return m
+}
+
+interface FaceScratch {
+  size: number
+  P: Float64Array
+  F: Float64Array
+  C: Float64Array
+  H: Float64Array
+  S: Float64Array
+  E: Float64Array
+}
+let scratch: FaceScratch | undefined
 // Minimise w'Gw subject to sum(w)=1, w>=0 and support size <=4.
 // Eliminate the first weight, then use Schur complements of each leading
 // minor. Testing the lower-dimensional faces handles boundary minimisers.
 export function bestFour(G: Float64Array, n: number, w = new Float64Array(limit)): Float64Array {
+  if (!scratch || scratch.size < n) {
+    const size = Math.max(limit, n)
+    scratch = {
+      size,
+      P: new Float64Array(size),
+      F: new Float64Array(size),
+      C: new Float64Array(size),
+      H: new Float64Array(size),
+      S: new Float64Array(size),
+      E: new Float64Array(size * size),
+    }
+  }
+  const {P, F, C, H, S, E} = scratch
   let best = Infinity,
     x = 0,
     y = 0,
@@ -31,10 +72,19 @@ export function bestFour(G: Float64Array, n: number, w = new Float64Array(limit)
       I = i
       J = K = L = -1
     }
+    for (let l = i + 1; l < n; l++) {
+      P[l] = r - G[a + l]
+      F[l] = G[l * n + l] - r + 2 * P[l]
+    }
+    for (let k = i + 1; k < n; k++) {
+      const c = k * n,
+        v = P[k]
+      for (let l = k + 1; l < n; l++) E[c + l] = G[c + l] - r + v + P[l]
+    }
     for (let j = i + 1; j < n; j++) {
       const b = j * n,
-        u = r - G[a + j],
-        A = G[b + j] - r + 2 * u
+        u = P[j],
+        A = F[j]
       if (!(A > 1e-15)) continue
       const f = u / A,
         e = r - u * f
@@ -47,13 +97,19 @@ export function bestFour(G: Float64Array, n: number, w = new Float64Array(limit)
         J = j
         K = L = -1
       }
+      for (let l = j + 1; l < n; l++) {
+        const q = G[b + l] - r + u + P[l],
+          h = q / A
+        C[l] = q
+        H[l] = h
+        S[l] = F[l] - q * h
+      }
       for (let k = j + 1; k < n; k++) {
         const c = k * n,
-          v = r - G[a + k],
-          B = G[b + k] - r + u + v,
-          D = G[c + k] - r + 2 * v
-        const d = B / A,
-          Q = D - B * d
+          v = P[k],
+          B = C[k],
+          d = H[k],
+          Q = F[k] - B * d
         if (!(Q > 1e-15)) continue
         const s = v - B * f,
           h = s / Q,
@@ -71,21 +127,17 @@ export function bestFour(G: Float64Array, n: number, w = new Float64Array(limit)
           L = -1
         }
         for (let l = k + 1; l < n; l++) {
-          const m = l * n,
-            p = r - G[a + l],
-            C = G[b + l] - r + u + p,
-            E = G[c + l] - r + v + p,
-            F = G[m + l] - r + 2 * p
-          const H = C / A,
-            U = E - H * B,
+          const Ekl = E[c + l],
+            Hl = H[l],
+            U = Ekl - Hl * B,
             V = U / Q,
-            W = F - C * H - U * V
+            W = S[l] - U * V
           if (!(W > 1e-15)) continue
-          const R = p - C * g - E * h,
+          const R = P[l] - C[l] * g - Ekl * h,
             T = R / W
           if (T <= 0 || T >= 1) continue
           const Z = h - V * T,
-            Y = g + (d * V - H) * T,
+            Y = g + (d * V - Hl) * T,
             X = 1 - T - Z - Y
           if (X <= 0 || Y <= 0 || Z <= 0) continue
           const err = beta - R * T
@@ -188,6 +240,9 @@ export async function reduceWeights(
     w = new Float64Array(limit)
   const rows = new Float64Array(dim * limit),
     pred = new Float64Array(dim)
+  const packed = new Float64Array(dim * limit),
+    used = new Uint8Array(dim),
+    index = new Int32Array(dim)
   let changed = 0,
     omitted = 0
   for (let idx = 0; idx < pos.length / 3; idx++) {
@@ -215,10 +270,11 @@ export async function reduceWeights(
     if (max < 0.02 && (!metric || idx >= HEAD)) continue
     for (let k = 0; k < dim; k++) pred[k] += fit * (ref[at + k] - pred[k])
     for (let a = 0; a < n; a++) for (let k = 0; k < dim; k++) rows[a * dim + k] -= pred[k]
+    const moving = compactRows(rows, n, dim, used, index, packed)
     for (let a = 0; a < n; a++) {
       for (let c = 0; c <= a; c++) {
         let dot = 0
-        for (let k = 0, x = a * dim, y = c * dim; k < dim; k++) dot += rows[x + k] * rows[y + k]
+        for (let k = 0, x = a * moving, y = c * moving; k < moving; k++) dot += packed[x + k] * packed[y + k]
         // Regularise towards the unmodified DNA weights. Give the body
         // portion of neck seams a high penalty to preserve body motion.
         const pa = !metric && all[a][0] < rig.count ? 250 : lambda,
