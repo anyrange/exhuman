@@ -20,11 +20,11 @@ export function poseRaw(rawControls: string[], channels: Record<string, number>,
   }
   return raw
 }
-export async function fittedShapes(
+async function fitBuffer(
   head: HeadRuntime,
   settings: Partial<HeadSettings>,
   progress?: RigProgress,
-): Promise<Uint8Array> {
+): Promise<ArrayBuffer> {
   const pose = head.previewPose(settings) as PreviewPose
   const neutral = pose(new Float32Array(263))
   const buffer = new ArrayBuffer(bytes)
@@ -47,7 +47,27 @@ export async function fittedShapes(
     if (!Number.isFinite(peak) || peak > 0.4 || peak < 0.000001) throw Error('Unstable pose ' + entry.name)
     if (progress && i % 4 === 0) await progress(i + 1, poses.length)
   }
-  return gzipSync(new Uint8Array(buffer), {level: 1, mtime: 0})
+  return buffer
+}
+export async function fittedShapes(
+  head: HeadRuntime,
+  settings: Partial<HeadSettings>,
+  progress?: RigProgress,
+): Promise<Uint8Array> {
+  return gzipSync(new Uint8Array(await fitBuffer(head, settings, progress)), {level: 1, mtime: 0})
+}
+const shapeViews = (buffer: ArrayBufferLike, offset = 0): ExpressionShape[] =>
+  poses.map(({name}, i) => ({
+    name,
+    delta: new Float32Array(buffer as ArrayBuffer, offset + header + i * 4 * shapeStride, shapeStride),
+  }))
+/** The fitted expressions for one export, without the archive a saved rig keeps. */
+export async function transientShapes(
+  head: HeadRuntime,
+  settings: Partial<HeadSettings>,
+  progress?: RigProgress,
+): Promise<ExpressionShape[]> {
+  return shapeViews(await fitBuffer(head, settings, progress))
 }
 export function decodeShapes(data: Uint8Array | ArrayBuffer): ExpressionShape[] {
   const packed = new Uint8Array(
@@ -70,10 +90,7 @@ export function decodeShapes(data: Uint8Array | ArrayBuffer): ExpressionShape[] 
     v.getUint32(12, true) !== shapeStride
   )
     bad()
-  const arr = poses.map(({name}, i) => ({
-    name,
-    delta: new Float32Array(bin.buffer, bin.byteOffset + header + i * 4 * shapeStride, shapeStride),
-  }))
+  const arr = shapeViews(bin.buffer, bin.byteOffset)
   for (const x of arr) if (!x.delta.every(v => Math.abs(v) < 0.4)) bad()
   return arr
 }

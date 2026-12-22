@@ -120,7 +120,7 @@ with the Short Casual groom and the Carbon light, between `snapshot.create` and 
 | Skin tones and finishes | 16 and 7 | `Natural`, `Soft matte`, `Dewy`, … |
 | Eye presets and lash styles | 12 and 8 | Natural `default`, Long Curl `LongCurl`, Long Slight Curl `LongSlightCurl`, … |
 | Light moods | 5 | `nocturne`, `daylight`, Sienna `sand`, Carbon `graphite`, `softbox` |
-| Export formats | 8 | `glb` `obj` `animation` `csv` `maps` `faceMaps` `assembly` `project` |
+| Export formats | 9 | `glb` `game` `obj` `animation` `csv` `maps` `faceMaps` `assembly` `project` |
 <!-- builtin-summary:end -->
 
 All names and CLI ids: [docs/built-in.md](docs/built-in.md).
@@ -130,12 +130,13 @@ All names and CLI ids: [docs/built-in.md](docs/built-in.md).
 ```sh
 exh --session hero session.save hero.exhuman   # editable project; reopen with session.open --path
 exh --session hero export glb --out hero.glb   # rigged GLB in the current pose
+exh --session hero export game --bones godot --lod 1,0.5 --out hero.glb   # Godot, Unreal, Unity
 exh --session hero export csv --out hero.csv   # every body measurement
 exh --session hero render.sheet --out sheet.png
 ```
 
 Renders and exports that contain the character stay under the **Unreal Engine EULA**. All formats:
-[docs/export.md](docs/export.md).
+[docs/export.md](docs/export.md). For Godot, Unreal and Unity: [docs/game-engines.md](docs/game-engines.md).
 
 ## Use it
 

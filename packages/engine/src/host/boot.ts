@@ -712,6 +712,10 @@ export async function startHeadlessPage(): Promise<void> {
             await idle()
             return runOrThrow(exporter.file(format, options))
           },
+          exportGame: async options => {
+            await idle()
+            return runOrThrow(exporter.game(options))
+          },
           saveProject: async () => {
             await idle()
             return runOrThrow(exporter.project)

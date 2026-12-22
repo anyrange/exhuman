@@ -7,6 +7,7 @@ import {
   SetupRequired,
   type CommandError,
   type EngineExportFormat,
+  type GameExportRequest,
   type Preset,
   type RenderRequest,
   type SessionStatus,
@@ -20,6 +21,7 @@ import * as Option from 'effect/Option'
 import * as Schema from 'effect/Schema'
 import * as Scope from 'effect/Scope'
 import * as Semaphore from 'effect/Semaphore'
+import * as Stream from 'effect/Stream'
 import type {Page} from 'playwright-core'
 import {diffValues, Journal, sameState, stateHash, type JournalEntry, type RecordMeta, type State} from '../journal.ts'
 import type * as DaemonLog from './DaemonLog.ts'
@@ -431,6 +433,7 @@ export const make = (
     renderSheet: (request: SheetRequest) => call(client => client['Render.Sheet'](request)),
     exportFile: (format: EngineExportFormat, resolution?: typeof TextureResolution.Type) =>
       call(client => client['Export.File']({format, ...(resolution !== undefined ? {resolution} : {})})),
+    exportGame: (request: GameExportRequest) => call(client => Stream.runCollect(client['Export.Game'](request))),
     setViewport,
     persist,
     mutate,

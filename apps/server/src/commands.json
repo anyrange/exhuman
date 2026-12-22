@@ -2294,8 +2294,8 @@
   {
     "name": "export",
     "group": "output",
-    "summary": "Export the character: glb (rigged), obj, animation glb, measurements csv, material maps, assembly zip or project.",
-    "description": "Formats (same code as the editor's Export menu):\n  glb        rigged GLB in the current pose as bind pose, with clothing and baked hair (Y-up, metres)\n  obj        surface model\n  animation  animation GLB (requires a rig built in Pose → Rig; otherwise reports unavailable)\n  csv        all body measurements, face distances and the survey report\n  maps       material texture ZIP; faceMaps: face texture ZIP\n  assembly   ZIP with GLB, project, measurements, preview and Creator records\n  project    .exhuman editable project (same as session.save)\nThe upstream confirmation dialogs are bypassed; their licence notices are returned in `notices`.",
+    "summary": "Export the character: glb (rigged), game (engine-ready GLB with LODs), obj, animation glb, measurements csv, material maps, assembly zip or project.",
+    "description": "Formats (same code as the editor's Export menu):\n  glb        rigged GLB in the current pose as bind pose, with clothing and baked hair (Y-up, metres)\n  game       GLB for Godot, Unreal, Unity or Three.js: A-pose, 52 humanoid bones, face blendshapes, fitted outfit;\n             --bones picks the bone names, --lod writes one file per level (hero_LOD0.glb, hero_LOD1.glb, ...).\n             The files are read back and checked: see `game.valid` and `game.problems`\n  obj        surface model\n  animation  animation GLB (requires a rig built in Pose → Rig; otherwise reports unavailable)\n  csv        all body measurements, face distances and the survey report\n  maps       material texture ZIP; faceMaps: face texture ZIP\n  assembly   ZIP with GLB, project, measurements, preview and Creator records\n  project    .exhuman editable project (same as session.save)\nThe upstream confirmation dialogs are bypassed; their licence notices are returned in `notices`.",
     "scope": "session",
     "readOnly": true,
     "positional": [
@@ -2304,6 +2304,21 @@
     "examples": [
       {
         "cli": "--session hero export glb --out hero.glb"
+      },
+      {
+        "cli": "--session hero export game --bones godot --lod 1,0.5,0.25 --resolution 1024 --out hero.glb",
+        "input": {
+          "format": "game",
+          "bones": "godot",
+          "lod": [
+            1,
+            0.5,
+            0.25
+          ],
+          "resolution": 1024,
+          "out": "hero.glb"
+        },
+        "note": "Writes hero_LOD0.glb, hero_LOD1.glb and hero_LOD2.glb"
       },
       {
         "cli": "--session hero export csv"
@@ -2316,6 +2331,7 @@
         "optional": false,
         "values": [
           "glb",
+          "game",
           "obj",
           "animation",
           "csv",
@@ -2335,7 +2351,38 @@
         "key": "resolution",
         "kind": "number",
         "optional": true,
-        "description": "Texture size for glb/maps/assembly (default: editor setting, 2048)"
+        "description": "Texture size for glb/game/maps/assembly (default: editor setting, 2048)"
+      },
+      {
+        "key": "bones",
+        "kind": "enum",
+        "optional": true,
+        "description": "game: bone names. mixamo (default) writes mixamorigHips, mixamo-colon mixamorig:Hips, godot Hips, ue5 pelvis",
+        "values": [
+          "mixamo",
+          "mixamo-colon",
+          "godot",
+          "ue5"
+        ]
+      },
+      {
+        "key": "twistBones",
+        "kind": "boolean",
+        "optional": true,
+        "description": "game: keep a twist bone in each upper and lower limb (60 bones), for smoother wrists and hips"
+      },
+      {
+        "key": "lod",
+        "kind": "array",
+        "optional": true,
+        "description": "game: detail levels, one file each, most detailed first. Shares of the triangles (1,0.5,0.25) or triangle budgets (60000,20000)",
+        "item": "number"
+      },
+      {
+        "key": "expressions",
+        "kind": "boolean",
+        "optional": true,
+        "description": "game: face blendshapes (default true). false makes smaller files whose face can be simplified too"
       }
     ]
   }

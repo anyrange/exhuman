@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | `exh session.save hero.exhuman` | Editable project (`.exhuman`, a ZIP) | Reopen with `session.open --path hero.exhuman`; same as `export project` |
 | `exh export glb` | Rigged GLB in the current pose | Clothing and baked hair; Y-up, metres; `--resolution` sets texture size (default 2048) |
+| `exh export game` | GLB for game engines, one file per level of detail | A-pose, humanoid bones, blendshapes, checked after writing: see [game engines](game-engines.md) |
 | `exh export obj` | Surface model (OBJ) | |
 | `exh export animation` | Animation GLB | Needs a rig built in the editor's Pose → Rig step; answers `unavailable` headlessly |
 | `exh export csv` | Measurements CSV | Every body measurement, face distances and the survey report |

@@ -33,6 +33,8 @@ tools (`exh mcp`) when they are connected, otherwise the CLI. Both share session
 - Wrong turn: `undo`, or `snapshot.restore <name>` (exact).
 - Several dependent edits: `exh run steps.json` (atomic; rolls back on any failure).
 - Deliver: `session.save --path out.exhuman`, `export glb --out out.glb`.
+- For a game engine: `export game --bones godot|ue5|mixamo --lod 1,0.5,0.25 --out hero.glb`. Check
+  `game.valid` and `game.problems` in the result, and `deviation` per level.
 
 ## Speed (measured, see bench/RESULTS.md)
 

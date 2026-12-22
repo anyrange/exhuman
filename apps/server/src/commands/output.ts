@@ -1,14 +1,18 @@
 // Renders and exports: files on disk, plus the bytes for MCP image content.
 import {
+  EngineFailure,
   EPIC_NOTICE,
   InvalidInput,
   NAMED_VIEW_NAMES,
   NAMED_VIEWS,
+  type CommandInputDecoded,
   type FrameRequest,
   type ImageFormat,
   type RenderInput,
 } from '@exhuman/contracts'
+import {join, parse} from 'node:path'
 import * as Effect from 'effect/Effect'
+import {checkGameGlb} from '../game-glb.ts'
 import {inspectGlb} from '../glb.ts'
 import * as Files from '../services/Files.ts'
 import type {LiveSession} from '../services/LiveSession.ts'
@@ -56,6 +60,106 @@ const renderOne = Effect.fnUntraced(function* (
  */
 export const renderFrame = (session: LiveSession, {format, quality, ...input}: FrameRequest) =>
   renderOne(session, {...input, transparent: false}, {format, quality, settle: false})
+
+const GAME_OPTIONS = ['bones', 'twistBones', 'lod', 'expressions'] as const
+
+const DEFAULT_TEXTURE_SIZE = 2048
+
+/** `hero.glb` as `hero_LOD1.glb`, the suffix engines pair levels by. */
+const levelPath = (path: string, level: number) => {
+  const {dir, name, ext} = parse(path)
+  return join(dir, `${name}_LOD${level}${ext || '.glb'}`)
+}
+
+/** From this deviation on, chains and glasses visibly break up near the camera. */
+const COARSE_METRES = 0.005
+
+/** What to know about a level the file itself cannot show: too many triangles, or too few to look good. */
+const levelWarnings = (
+  {level, target, triangles, deviation}: {level: number; target: number; triangles: number; deviation: number},
+  full: number,
+) => {
+  const wanted = Math.round(target > 1 ? target : target * full)
+  const warn = (code: string, message: string) => ({level, severity: 'warning' as const, code, message})
+  return [
+    ...(triangles > wanted * 1.05
+      ? [
+          warn(
+            'lod_target',
+            `LOD ${level} has ${triangles} triangles instead of ${wanted}: fewer would break its shape. Wear less, or choose simpler hair and clothes.`,
+          ),
+        ]
+      : []),
+    ...(deviation >= COARSE_METRES
+      ? [
+          warn(
+            'lod_coarse',
+            `LOD ${level} moves the surface by up to ${Math.round(deviation * 1000)} mm. Use it at a distance: small parts such as chains and glasses break up near the camera.`,
+          ),
+        ]
+      : []),
+  ]
+}
+
+const exportGame = Effect.fnUntraced(function* (
+  session: LiveSession,
+  cwd: string | undefined,
+  input: CommandInputDecoded<'export'>,
+) {
+  const files = yield* Files.Files
+  const {bones = 'mixamo', twistBones = false, expressions = true, lod = [1]} = input
+  const resolution = input.resolution ?? DEFAULT_TEXTURE_SIZE
+  const levels = yield* session.exportGame({resolution, bones, twistBones, expressions, lods: lod})
+  const file = levels[0]
+  if (!file)
+    return yield* new EngineFailure({
+      reason: 'The engine wrote no level of the game export.',
+      stage: 'export',
+      command: 'export',
+    })
+  const target = files.targetPath({
+    kind: 'exports',
+    session: session.name,
+    out: input.out,
+    cwd,
+    fallback: `${file.name}.glb`,
+  })
+  const written = yield* Effect.forEach(levels, ({bytes, target: wanted, error}, level) =>
+    Effect.gen(function* () {
+      const path = levels.length > 1 ? levelPath(target, level) : target
+      yield* files.write(path, bytes)
+      session.emit('export', {path, format: input.format})
+      const report = checkGameGlb(bytes, {bones, twistBones, expressions, resolution})
+      return {report, summary: {level, path, bytes: bytes.length, target: wanted, deviation: error, ...report.counts}}
+    }),
+  )
+  const first = written[0]!
+  const problems = written.flatMap(({report, summary}) => [
+    ...report.problems.map(problem => ({level: summary.level, ...problem})),
+    ...levelWarnings(summary, file.triangles),
+  ])
+  const {meshNames, ...glb} = inspectGlb(file.bytes)
+  return {
+    path: first.summary.path,
+    format: input.format,
+    bytes: first.summary.bytes,
+    notices: [EPIC_NOTICE, ...file.notices],
+    glb: {...glb, meshNames: meshNames.slice(0, 40)},
+    game: {
+      bones,
+      units: 'metres' as const,
+      up: '+Y' as const,
+      forward: '+Z' as const,
+      height: first.report.height,
+      expressions: first.report.expressions,
+      materials: first.report.materials,
+      extensions: first.report.extensions,
+      lods: written.map(({summary}) => summary),
+      valid: problems.every(problem => problem.severity !== 'error'),
+      problems,
+    },
+  }
+})
 
 export const outputHandlers: SessionHandlers = {
   render: ({session, cwd}, input) =>
@@ -114,6 +218,13 @@ export const outputHandlers: SessionHandlers = {
     }),
   export: ({session, cwd}, input) =>
     Effect.gen(function* () {
+      if (input.format === 'game') return yield* exportGame(session, cwd, input)
+      const extra = GAME_OPTIONS.filter(key => input[key] !== undefined)
+      if (extra.length)
+        return yield* new InvalidInput({
+          reason: `${extra.map(key => `"${key}"`).join(', ')} only applies to a game export, not to ${input.format}.`,
+          hint: 'Use export game, or leave the option out.',
+        })
       const files = yield* Files.Files
       const file =
         input.format === 'project'

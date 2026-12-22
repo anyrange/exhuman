@@ -183,6 +183,7 @@ export interface EngineApi {
   render(options?: Capture.StillOptions): Promise<Capture.CapturedStill>
   sheet(tiles: ReadonlyArray<Capture.SheetTile>, options: Capture.SheetOptions): Promise<Capture.CapturedSheet>
   exportFile(format: string, options?: Exporter.ExportOptions): Promise<Exporter.ExportedFile>
+  exportGame(options: Exporter.GameOptions): Promise<Exporter.ExportedGame>
   saveProject(): Promise<Exporter.ProjectFile>
   openProject(bytes: Uint8Array): Promise<void>
 }

@@ -3,7 +3,7 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Schema from 'effect/Schema'
 import * as Semaphore from 'effect/Semaphore'
-import type {ExportedAsset} from '../types/export.ts'
+import type {ExportedAsset, GameAsset, GameAssetOptions} from '../types/export.ts'
 import type {ExportHost} from '../types/app.ts'
 import type {EditorState} from '../types/state.ts'
 import * as Document from './Document.ts'
@@ -52,6 +52,19 @@ export interface ExportedFile {
   readonly notices: ReadonlyArray<string>
 }
 
+export interface GameOptions extends ExportOptions, GameAssetOptions {}
+
+export interface ExportedGame {
+  readonly name: string
+  readonly triangles: number
+  readonly levels: ReadonlyArray<{
+    readonly target: number
+    readonly error: number
+    readonly bytes: Uint8Array<ArrayBuffer>
+  }>
+  readonly notices: ReadonlyArray<string>
+}
+
 export interface ProjectFile {
   readonly name: string
   readonly bytes: Uint8Array<ArrayBuffer>
@@ -60,6 +73,7 @@ export interface ProjectFile {
 export interface ExporterBackend {
   readonly defaultResolution: () => number
   readonly build: (host: ExportHost, format: string) => Promise<ExportedAsset | false>
+  readonly buildGame: (host: ExportHost, options: GameAssetOptions) => Promise<GameAsset | false>
   readonly bundle: (state: EditorState) => Promise<Uint8Array>
 }
 
@@ -67,6 +81,7 @@ export class Exporter extends Context.Service<
   Exporter,
   {
     readonly file: (format: string, options?: ExportOptions) => Effect.Effect<ExportedFile, ExportFailure>
+    readonly game: (options: GameOptions) => Effect.Effect<ExportedGame, ExportFailure>
     readonly project: Effect.Effect<ProjectFile, ExportError>
   }
 >()('exh/engine/Exporter') {}
@@ -83,6 +98,7 @@ async function loadDefaultBackend(): Promise<ExporterBackend> {
   return {
     defaultResolution: () => defaultTextureSize,
     build: (host, format) => exportMod.buildAsset(host, format),
+    buildGame: (host, options) => exportMod.buildGame(host, options),
     bundle: state => storageMod.bundle(state),
   }
 }
@@ -159,32 +175,54 @@ const make = (providedBackend?: ExporterBackend) =>
       return host as unknown as ExportHost
     }
 
-    const file = Effect.fn('Exporter.file')(function* (format: string, options: ExportOptions = {}) {
-      const {resolution} = options
-      if (resolution !== undefined && (!Number.isInteger(resolution) || resolution < 1)) {
-        return yield* Effect.fail(new ExportError({reason: 'invalidInput', format, cause: undefined}))
-      }
-      const resolved = yield* ensureBackend('buildFailed')
-      return yield* exporting.withPermits(1)(
-        Effect.gen(function* () {
-          yield* session.idle
-          yield* stage.surfaceReady
-          yield* groom.settle()
-          const notices: string[] = []
-          const host = exportHost(resolution ?? resolved.defaultResolution(), notices)
-          if (!host) return yield* Effect.fail(new ExportError({reason: 'notMounted', format, cause: undefined}))
-          const built = yield* Effect.tryPromise({
-            try: async () => {
-              const asset = await resolved.build(host, format)
-              return asset && {name: asset.name, type: asset.type, bytes: await assetBytes(asset.data)}
-            },
-            catch: cause => new ExportError({reason: 'buildFailed', format, cause}),
-          })
-          if (!built) return yield* Effect.fail(new ExportError({reason: 'declined', format, cause: undefined}))
-          return {...built, notices} satisfies ExportedFile
-        }),
-      )
-    })
+    /** Run one build on a character at rest, with the notices it gives. */
+    const exportWith = <A>(
+      format: string,
+      resolution: number | undefined,
+      build: (backend: ExporterBackend, host: ExportHost) => Promise<A | false>,
+    ) =>
+      Effect.gen(function* () {
+        if (resolution !== undefined && (!Number.isInteger(resolution) || resolution < 1)) {
+          return yield* Effect.fail(new ExportError({reason: 'invalidInput', format, cause: undefined}))
+        }
+        const resolved = yield* ensureBackend('buildFailed')
+        return yield* exporting.withPermits(1)(
+          Effect.gen(function* () {
+            yield* session.idle
+            yield* stage.surfaceReady
+            yield* groom.settle()
+            const notices: string[] = []
+            const host = exportHost(resolution ?? resolved.defaultResolution(), notices)
+            if (!host) return yield* Effect.fail(new ExportError({reason: 'notMounted', format, cause: undefined}))
+            const built = yield* Effect.tryPromise({
+              try: () => build(resolved, host),
+              catch: cause => new ExportError({reason: 'buildFailed', format, cause}),
+            })
+            if (!built) return yield* Effect.fail(new ExportError({reason: 'declined', format, cause: undefined}))
+            return {...built, notices}
+          }),
+        )
+      })
+
+    const file = Effect.fn('Exporter.file')((format: string, {resolution}: ExportOptions = {}) =>
+      exportWith(format, resolution, async (resolved, host) => {
+        const asset = await resolved.build(host, format)
+        return asset && {name: asset.name, type: asset.type, bytes: await assetBytes(asset.data)}
+      }),
+    )
+
+    const game = Effect.fn('Exporter.game')(({resolution, ...options}: GameOptions) =>
+      exportWith('game', resolution, async (resolved, host) => {
+        const built = await resolved.buildGame(host, options)
+        if (!built) return false
+        const levels = built.levels.map(async ({target, error, data}) => ({
+          target,
+          error,
+          bytes: await assetBytes(data),
+        }))
+        return {name: built.name, triangles: built.triangles, levels: await Promise.all(levels)}
+      }),
+    )
 
     const project: Effect.Effect<ProjectFile, ExportError> = Effect.gen(function* () {
       const resolved = yield* ensureBackend('projectFailed')
@@ -198,7 +236,7 @@ const make = (providedBackend?: ExporterBackend) =>
       })
     }).pipe(Effect.withSpan('Exporter.project'))
 
-    return Exporter.of({file, project})
+    return Exporter.of({file, game, project})
   })
 
 export const layer = Layer.effect(Exporter, make())

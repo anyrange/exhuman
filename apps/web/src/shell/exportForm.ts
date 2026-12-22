@@ -1,7 +1,7 @@
 import type {CommandInput, ExportFormat, GlbSummary} from '@exhuman/contracts'
 import type {ClientError} from '~/rpc/errors'
 
-const TEXTURED: ReadonlySet<ExportFormat> = new Set(['glb', 'maps', 'faceMaps', 'assembly'])
+const TEXTURED: ReadonlySet<ExportFormat> = new Set(['glb', 'game', 'maps', 'faceMaps', 'assembly'])
 
 export const isTextured = (format: ExportFormat) => TEXTURED.has(format)
 

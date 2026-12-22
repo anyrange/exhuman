@@ -2,7 +2,9 @@ import * as T from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
 import {garmentUniforms, shaderOptions} from './shader.ts'
 import {bakeKnit} from './knit-export.ts'
+import {weaveMaps} from './weave-export.ts'
 import type {HitPointInfo} from 'three-mesh-bvh'
+import type {GarmentMaterialWithDefines} from '../types/damage.ts'
 import type {RefinementPatch} from '../types/frame.ts'
 import type {SkinPair, UvLayout} from '../types/wardrobe.ts'
 
@@ -301,10 +303,12 @@ export function garmentCoverage(g: T.BufferGeometry, material: T.Material | T.Ma
   g.setAttribute('color', new T.BufferAttribute(rgba, 4, true))
 }
 
-export function garmentMaterials() {
+/** `weave` also writes the live shader's fabric (yarn color and relief, map strengths) into textures. */
+export function garmentMaterials({weave = false}: {weave?: boolean} = {}) {
   const cache = new Map<T.Material, T.Material>(),
     maps = new Set<T.Texture>(),
     fitted = new Set<T.Material>()
+  const tiles: Parameters<typeof weaveMaps>[3] = new Map()
   function knit(
     src: T.Material | T.Material[],
     g: T.BufferGeometry,
@@ -352,6 +356,18 @@ export function garmentMaterials() {
       )
     else if (color) m.map = tiled(color.clone())
     if (u.g_normalMapSet.value) m.normalMap = tiled(u.g_normalMap.value!.clone())
+    if (weave) {
+      if (m.normalMap) m.normalScale.setScalar(u.g_normalStrength.value as number)
+      else if (u.g_weaveNormalMapSet.value) {
+        m.normalMap = tiled((u.g_weaveNormalMap.value as T.Texture).clone(), u.g_weaveTiling.value as number)
+        m.normalScale.setScalar(u.g_weaveNormalStrength.value as number)
+      }
+      if (geometry?.attributes.uv && (!m.map || !m.normalMap)) {
+        const fabric = weaveMaps(kind(u) as string, u, (src as GarmentMaterialWithDefines).defines, tiles, maps)
+        if (!m.map && u.g_weaveContrast.value) m.map = fabric.color()
+        if (!m.normalMap && u.g_weaveNormalStrength.value) m.normalMap = fabric.normal()
+      }
+    }
     if (u.g_roughnessMapSet.value)
       m.roughnessMap = m.metalnessMap = tiled(
         packMaps(null, u.g_roughnessMap.value as Parameters<typeof packMaps>[1], true),

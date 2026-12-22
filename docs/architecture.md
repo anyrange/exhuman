@@ -52,7 +52,7 @@ web UI ───── WebSocket /v1/rpc ─────────┘         
 | Clothing | Looks, garments and accessories, dye, fabrics, fit values | Cloth settling and baking |
 | Pose | Pose presets, joints, hand and foot poses, the installed clip (Idle) | Dance and Sitting clips |
 | Scene | Light moods and controls, backdrop, named views, crops and explicit cameras | |
-| Output | PNG renders and contact sheets, GLB, OBJ, CSV, texture maps, assembly ZIP, projects | Animation GLB (needs the interactive rig step) |
+| Output | PNG renders and contact sheets, GLB, game GLB with levels of detail, OBJ, CSV, texture maps, assembly ZIP, projects | Animation GLB (needs the interactive rig step) |
 | Sessions | Named sessions, undo and redo, snapshots and diffs, atomic step files, web UI | |
 
 Hand-drawn tools (sculpt markers, texture painting, 2D pattern editing) are interactive. Their

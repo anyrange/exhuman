@@ -235,7 +235,7 @@ event first, then one event per change.
 | `snapshot.created`, `snapshot.restored`, `snapshot.deleted` | `name` |
 | `playback.changed` | `clip` (`{id, time, playing}`, or `null` after `animation.stop`); not an edit, so `revision` stays |
 | `render` | `path`, `view` |
-| `export` | `path`, `format` |
+| `export` | `path`, `format`; one per file |
 
 The `command` events make an activity feed: they show reads and failures too, which
 `state.changed` does not. A preview can draw a new frame when `state.changed` arrives

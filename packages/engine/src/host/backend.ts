@@ -9,6 +9,7 @@ import {
   type Viewpoint,
 } from '@exhuman/contracts'
 import * as Effect from 'effect/Effect'
+import * as Stream from 'effect/Stream'
 import type {EditorState as DocumentState} from '../types/state.ts'
 import type {CapturedStill} from './Capture.ts'
 import type {EngineApi} from './page-api.ts'
@@ -140,6 +141,13 @@ export function createBackend(api: EngineApi, runCommand: RunCommand): EngineRpc
             },
             'export',
           ),
+    exportGame: request =>
+      attempt('export', () => api.exportGame(request), 'export').pipe(
+        Effect.map(({levels, ...game}) => Stream.fromIterable(levels.map(level => ({...game, ...level})))),
+        Stream.unwrap,
+        // One level per frame, however small.
+        Stream.rechunk(1),
+      ),
     saveProject: () =>
       attempt(
         'project',
@@ -166,6 +174,7 @@ export function createFailedBackend(cause: unknown): EngineRpcBackend {
     renderStill: failed,
     renderSheet: failed,
     exportFile: failed,
+    exportGame: () => Stream.fromEffect(failed()),
     saveProject: failed,
     openProject: failed,
   }

@@ -1,7 +1,7 @@
 import * as Schema from 'effect/Schema'
 import * as Rpc from 'effect/rpc/Rpc'
 import * as RpcGroup from 'effect/rpc/RpcGroup'
-import {TextureResolution} from './commands/output.ts'
+import {GameBoneNames, GameLods, TextureResolution} from './commands/output.ts'
 import {GpuMode} from './daemon.ts'
 import {EngineBusy, EngineFailure, FeatureUnavailable, InvalidInput, SetupRequired} from './errors.ts'
 import {
@@ -85,6 +85,26 @@ export const ExportedFile = Schema.Struct({
 })
 export type ExportedFile = typeof ExportedFile.Type
 
+export const GameExportRequest = Schema.Struct({
+  resolution: Schema.optionalKey(TextureResolution),
+  bones: Schema.optionalKey(GameBoneNames),
+  twistBones: Schema.optionalKey(Schema.Boolean),
+  expressions: Schema.optionalKey(Schema.Boolean),
+  lods: GameLods,
+})
+export type GameExportRequest = typeof GameExportRequest.Type
+
+/** One level of detail of a game export. Levels are streamed: together they can exceed the frame limit. */
+export const ExportedGameLevel = Schema.Struct({
+  name: Schema.String,
+  triangles: Schema.Int.annotate({description: 'Triangles of the character before any level is simplified'}),
+  notices: Schema.Array(Schema.String),
+  target: Schema.Finite,
+  error: Schema.Finite.annotate({description: 'How far the surface may be from the full mesh, in metres'}),
+  bytes: Schema.Uint8Array,
+})
+export type ExportedGameLevel = typeof ExportedGameLevel.Type
+
 export const ProjectFile = Schema.Struct({
   name: Schema.String,
   bytes: Schema.Uint8Array,
@@ -146,6 +166,13 @@ export const ExportFileRpc = Rpc.make('Export.File', {
   error: EngineError,
 })
 
+export const ExportGameRpc = Rpc.make('Export.Game', {
+  payload: GameExportRequest,
+  success: ExportedGameLevel,
+  error: EngineError,
+  stream: true,
+})
+
 export const ProjectSaveRpc = Rpc.make('Project.Save', {
   success: ProjectFile,
   error: EngineError,
@@ -166,6 +193,7 @@ export const EngineRpcs = RpcGroup.make(
   RenderStillRpc,
   RenderSheetRpc,
   ExportFileRpc,
+  ExportGameRpc,
   ProjectSaveRpc,
   ProjectOpenRpc,
 )
