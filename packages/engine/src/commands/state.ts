@@ -12,6 +12,7 @@ import {eyeSwatch} from './catalog.ts'
 import {presets} from './clothing.ts'
 import {clipLengths} from './pose.ts'
 import {character, fieldsOf} from './controls.ts'
+import {garmentNotes} from './garment-notes.ts'
 import {garmentPicture, lookPicture} from './pictures.ts'
 import type {CommandHandlers} from './handler.ts'
 
@@ -57,6 +58,7 @@ export const stateHandlers = {
         type: p.type,
         slot: p.slot ?? null,
         accessory: !!p.accessory,
+        ...(garmentNotes[p.id] ? {about: garmentNotes[p.id]} : {}),
         picture: garmentPicture(p),
       })),
       looks: nightLooks.map(l => ({

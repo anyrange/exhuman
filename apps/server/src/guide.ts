@@ -20,7 +20,7 @@ the workflow.
 
 ## Sessions
 
-- Every command acts on one session: \`--session NAME\` (or EXH_SESSION), default "default".
+- Every command acts on one session: \`--session NAME\` (or EXH_SESSION). Open it first.
 - The daemon starts itself on the first command and stops after 20 idle minutes.
   Idle sessions are parked on disk after 30 minutes and resume on next use with the
   exact same state, journal and snapshots.
@@ -35,6 +35,7 @@ the workflow.
 - \`catalog.list <kind>\` gives valid ids: presets, hairstyles, garments, looks, poses,
   clips, expressions, eyes, skins, tones, finishes, lights, views, crops, lashes,
   handPresets, footPresets, fabrics, exports.
+  \`garments\` rows say what each piece looks like (\`about\`): names alone mislead.
 - \`body.params\` (keys, ranges, units, pins), \`face.params\`, \`hair.params\`,
   \`look.params\` (skin, eyes, makeup), \`scene.params\`, \`clothing.list\`,
   \`state.get <path>\` (dotted path into the raw editor state; --depth limits output).
@@ -62,7 +63,7 @@ changed with small before/after values. Each one is one undo step.
 - Clothing: \`clothing.add hoodie --color '#3d5a80'\`, \`clothing.look plum\`,
   \`clothing.dye\`, \`clothing.fit\`, \`clothing.visible\`, \`clothing.remove\`.
   Adding a garment can hide garments it replaces; the result says which.
-- Pose: \`pose.set contrapposto\`, \`pose.joint\`, \`hands.set fist\`, \`feet.set tiptoe\`,
+- Pose: \`pose.set contrapposto\`, \`pose.joint upperarm_l --rotation 0,10,-40 --mirror\`, \`hands.set fist\`, \`feet.set tiptoe\`,
   \`animation.play\`. Scene: \`scene.light nocturne\`, \`scene.backdrop '#202020'\`.
 - Raw: \`state.set <path> <json>\` writes any editor state field (validated by the
   editor). Prefer the typed commands; use this for the long tail.

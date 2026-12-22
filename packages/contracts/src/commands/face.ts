@@ -54,7 +54,9 @@ export const faceParams = defineCommand({
   mcp: true,
   summary: 'Face controls with current values: shape sliders, anatomy rows, expression channels, presets.',
   input: Schema.Struct({
-    section: Schema.Literals(['shape', 'anatomy', 'expression', 'all']).pipe(withDefault('all')),
+    section: Schema.Literals(['shape', 'anatomy', 'expression', 'all'])
+      .annotate({description: 'shape has the sliders most faces need; all is several times longer'})
+      .pipe(withDefault('all')),
     group: Schema.optionalKey(Schema.String.annotate({description: 'Filter by group, e.g. Nose, Mouth, Eyes, Brows'})),
   }),
   output: FaceParams,
@@ -298,7 +300,9 @@ export const lookParams = defineCommand({
   description:
     "Everything skin.set, eyes.set, lips.set and makeup.set accept. Skin controls are grouped as in the editor's Skin panel; makeup colors are converted from the editor's linear values to #hex.",
   input: Schema.Struct({
-    section: Schema.Literals(['skin', 'eyes', 'lips', 'makeup', 'all']).pipe(withDefault('all')),
+    section: Schema.Literals(['skin', 'eyes', 'lips', 'makeup', 'all'])
+      .annotate({description: 'One section keeps the answer short'})
+      .pipe(withDefault('all')),
   }),
   output: LookParams,
   positional: ['section'],
@@ -347,9 +351,13 @@ export const skinSet = defineCommand({
   mcp: true,
   summary: 'Skin tone (#hex or tone index), finish preset, library map and the 66 skin shader controls.',
   description:
-    'tone: #hex or 0–15 from catalog.list tones. finish: Natural, Soft matte, Dewy, Oily, After exercise, Freckled, Weathered. library: procedural (others need optional content). values: skin control key → number (see state.get look).',
+    'tone: #hex or 0–15 from catalog.list tones. finish: Natural, Soft matte, Dewy, Oily, After exercise, Freckled, Weathered. library: procedural (others need optional content). values: skin control key → number (look.params skin lists them).',
   input: Schema.Struct({
-    tone: Schema.optionalKey(Schema.Union([HexColor, Schema.Int.check(Schema.isBetween({minimum: 0, maximum: 15}))])),
+    tone: Schema.optionalKey(
+      Schema.Union([HexColor, Schema.Int.check(Schema.isBetween({minimum: 0, maximum: 15}))]).annotate({
+        description: '#hex, or 0 (light) to 15 (dark) from catalog.list tones',
+      }),
+    ),
     finish: Schema.optionalKey(Schema.String),
     library: Schema.optionalKey(Schema.String),
     values: Schema.optionalKey(Schema.Record(Schema.String, Schema.Finite)),

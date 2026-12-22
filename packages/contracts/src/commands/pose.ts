@@ -320,7 +320,8 @@ export const poseJoint = defineCommand({
   positional: ['joint'],
   examples: [
     {cli: '--session hero pose.joint head --rotation 0,15,0'},
-    {cli: '--session hero pose.joint upperarm_l --rotation 0,0,-40 --mirror true'},
+    {cli: '--session hero pose.joint upperarm_l --rotation 0,10,-40 --mirror true', note: 'guard: arms forward'},
+    {cli: '--session hero pose.joint lowerarm_l --rotation 0,-5,-115 --mirror true', note: 'guard: fists up'},
   ],
 })
 

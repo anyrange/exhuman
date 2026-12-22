@@ -997,6 +997,7 @@
         "key": "section",
         "kind": "enum",
         "optional": true,
+        "description": "shape has the sliders most faces need; all is several times longer",
         "defaultValue": "all",
         "values": [
           "shape",
@@ -1150,6 +1151,7 @@
         "key": "section",
         "kind": "enum",
         "optional": true,
+        "description": "One section keeps the answer short",
         "defaultValue": "all",
         "values": [
           "skin",
@@ -1220,7 +1222,7 @@
     "name": "skin.set",
     "group": "face",
     "summary": "Skin tone (#hex or tone index), finish preset, library map and the 66 skin shader controls.",
-    "description": "tone: #hex or 0–15 from catalog.list tones. finish: Natural, Soft matte, Dewy, Oily, After exercise, Freckled, Weathered. library: procedural (others need optional content). values: skin control key → number (see state.get look).",
+    "description": "tone: #hex or 0–15 from catalog.list tones. finish: Natural, Soft matte, Dewy, Oily, After exercise, Freckled, Weathered. library: procedural (others need optional content). values: skin control key → number (look.params skin lists them).",
     "scope": "session",
     "readOnly": false,
     "positional": [],
@@ -1237,7 +1239,8 @@
       {
         "key": "tone",
         "kind": "unknown",
-        "optional": true
+        "optional": true,
+        "description": "#hex, or 0 (light) to 15 (dark) from catalog.list tones"
       },
       {
         "key": "finish",
@@ -2018,7 +2021,12 @@
         "cli": "--session hero pose.joint head --rotation 0,15,0"
       },
       {
-        "cli": "--session hero pose.joint upperarm_l --rotation 0,0,-40 --mirror true"
+        "cli": "--session hero pose.joint upperarm_l --rotation 0,10,-40 --mirror true",
+        "note": "guard: arms forward"
+      },
+      {
+        "cli": "--session hero pose.joint lowerarm_l --rotation 0,-5,-115 --mirror true",
+        "note": "guard: fists up"
       }
     ],
     "fields": [

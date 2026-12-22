@@ -24,7 +24,9 @@ tools (`exh mcp`) when they are connected, otherwise the CLI. Both share session
 
 - Inspect: `body.params`, `face.params`, `hair.params`, `look.params` (skin, eyes, lips, makeup),
   `scene.params`, `clothing.list`, `state.get <path>`.
+  Ask for one part where you can: `face.params shape`, `look.params skin`, `body.params --group Arms`.
 - Before exploring alternatives: `snapshot.create <name>`.
+- Pick clothes by the `about` text in `catalog.list garments`, not by name: `sweater` is a crop top.
 - Edit with typed commands: `body.set waist=64 --pin height`, `hair.set Hair_S_Casual --color '#7b4731'`,
   `clothing.add hoodie --color '#3d5a80'`, `clothing.dye`, `pose.set contrapposto`, `face.expression smile`.
   Each returns `{changed, diff, revision}` and is one undo step.

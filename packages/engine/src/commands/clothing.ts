@@ -3,7 +3,8 @@ import {wearOutfit} from '../clothing/outfits.ts'
 import {editRegion, fabrics, removeGarment, setFabric} from '../clothing/wardrobe.ts'
 import {nightLooks} from '../content/night.ts'
 import type {GarmentItem, Wardrobe} from '../types/state.ts'
-import {loose, pick} from './controls.ts'
+import {garmentNotes} from './garment-notes.ts'
+import {loose, pick, unknownChoice} from './controls.ts'
 import type {CommandHandlers} from './handler.ts'
 
 /** A garment preset as the commands list it. The starter garments have no accessory record. */
@@ -65,7 +66,14 @@ export const clothingHandlers = {
     const preset =
       presets.find(p => p.id === input.garment) ??
       presets.find(p => loose(p.id) === loose(input.garment) || loose(p.name) === loose(input.garment))
-    if (!preset) throw Error('Unknown garment "' + input.garment + '". Valid: ' + presets.map(p => p.id).join(', '))
+    if (!preset)
+      throw Error(
+        unknownChoice(
+          'garment',
+          input.garment,
+          presets.map(p => ({id: p.id, name: p.name, about: garmentNotes[p.id]})),
+        ),
+      )
     const visibleBefore = new Set((ctx.s.wardrobe?.items ?? []).filter(i => i.visible !== false).map(i => i.id))
     let added = ''
     await h.edit(

@@ -99,6 +99,10 @@ export function diffPaths(a: unknown, b: unknown, depth = 3, prefix = ''): strin
   return out
 }
 
+/** A list of named things, such as the garments of an outfit. */
+const named = (value: unknown): value is {name: string}[] =>
+  Array.isArray(value) && value.length > 0 && value.every(item => isObject(item) && typeof item.name === 'string')
+
 /** A compact, value-level description of a change for command summaries. */
 export function diffValues(
   a: unknown,
@@ -116,6 +120,13 @@ export function diffValues(
   }
   const walk = (x: unknown, y: unknown, d: number, path: string) => {
     if (out.length >= limit || sameState(x, y)) return
+    if (named(x) && named(y)) {
+      const [from, to] = [x, y].map(list => list.map(item => item.name))
+      if (!sameState(from, to)) out.push({path, from, to})
+      // The same pieces: say what changed on them.
+      else for (const [i, item] of x.entries()) walk(item, y[i], 5, `${path}.${i}`)
+      return
+    }
     if (d <= 0 || !isObject(x) || !isObject(y)) {
       out.push({path: path || '$', from: small(x) ?? null, to: small(y) ?? null})
       return

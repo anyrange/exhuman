@@ -100,6 +100,19 @@ function isEngineError(error: unknown): error is EngineError {
   )
 }
 
+/** Where the valid values of a command are listed. */
+const LISTS: Readonly<Record<string, string>> = {
+  'clothing.add': '`exh catalog.list garments` says what each one looks like.',
+  'pose.set': 'For any other pose start from the nearest one and turn joints: `exh describe pose.joint`.',
+  'pose.joint': '`exh pose.params` lists the joints.',
+  'face.set': '`exh face.params shape` and `exh face.params anatomy` list the keys.',
+  'face.expression': 'Mix channels for any other expression: `exh face.params expression`.',
+  'body.set': '`exh body.params` lists the keys and their ranges.',
+  'skin.set': '`exh look.params skin` lists the keys and their ranges.',
+}
+const inputHint = (command: string | undefined): string =>
+  (command !== undefined && LISTS[command]) || `Keys and ranges: \`exh describe ${command ?? '<command>'}\`.`
+
 function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message
   if (typeof error === 'object' && error !== null && 'message' in error) {
@@ -162,7 +175,7 @@ export function classifyEngineError(error: unknown, stage: EngineFailure['stage'
     return new InvalidInput({
       reason: message,
       ...(command !== undefined ? {command} : {}),
-      hint: 'Valid keys and ranges: `exh describe <command>`, `exh catalog.list <kind>`, `exh body.params`.',
+      hint: inputHint(command),
     })
   }
   if (/Editor stayed busy|still starting|task running/i.test(message)) {

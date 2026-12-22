@@ -9,6 +9,10 @@ export const EPIC_NOTICE = [
   'Unreal® Engine, Copyright 1998 - 2026, Epic Games, Inc. All rights reserved.',
 ].join(' ')
 
+/** What each render answers with. `exh describe render` and every export carry the full notice. */
+export const EPIC_NOTICE_SHORT =
+  'Contains Epic Games content (Unreal Engine EULA). Before sharing, read the full notice: exh describe render.'
+
 export const EXPORT_FORMATS = [
   'glb',
   'game',

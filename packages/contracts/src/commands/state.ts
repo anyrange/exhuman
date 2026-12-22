@@ -51,6 +51,7 @@ export const CATALOG_ROWS = {
     type: Schema.String,
     slot: Schema.NullOr(Schema.String),
     accessory: Schema.Boolean,
+    about: Schema.optionalKey(Schema.String.annotate({description: 'What it looks like: length, cut, sleeves'})),
     picture: Picture,
   }),
   looks: Schema.Struct({

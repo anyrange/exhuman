@@ -86,6 +86,18 @@ test('diffs report changed paths and small values', () => {
   assert.match(String(diffValues({}, big)[0]!.to), /<array \d+ chars>/)
 })
 
+test('a diff of an outfit names the garments', () => {
+  const outfit = (...items: object[]) => ({wardrobe: {items}})
+  const boots = {name: 'Boots', regions: {whole: {material: {color: '#000000'}}}}
+  assert.deepEqual(diffValues(outfit(boots), outfit({name: 'Hoodie'}, boots)), [
+    {path: 'wardrobe.items', from: ['Boots'], to: ['Hoodie', 'Boots']},
+  ])
+  const dyed = {name: 'Boots', regions: {whole: {material: {color: '#ffffff'}}}}
+  assert.deepEqual(diffValues(outfit(boots), outfit(dyed)), [
+    {path: 'wardrobe.items.0.regions.whole.material.color', from: '#000000', to: '#ffffff'},
+  ])
+})
+
 test('record, undo and redo walk exact states', () => {
   const journal = new Journal()
   const s0 = base()
