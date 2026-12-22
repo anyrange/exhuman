@@ -46,6 +46,7 @@ import * as Document from './Document.ts'
 import * as EngineClock from './EngineClock.ts'
 import * as EngineRuntime from './EngineRuntime.ts'
 import * as EngineSession from './EngineSession.ts'
+import * as Exporter from './Exporter.ts'
 import * as Groom from './Groom.ts'
 import * as IdGenerator from './IdGenerator.ts'
 import * as Motion from './Motion.ts'
@@ -61,7 +62,7 @@ export function makeLayer(hostHooks: EngineSession.SessionHostHooks = EngineSess
   const withWardrobe = Wardrobe.layer.pipe(Layer.provideMerge(withCore))
   const withMotion = Motion.layer.pipe(Layer.provideMerge(withWardrobe))
   const withSession = EngineSession.layerWith(hostHooks).pipe(Layer.provideMerge(withMotion))
-  return Capture.layer.pipe(Layer.provideMerge(withSession))
+  return Layer.mergeAll(Capture.layer, Exporter.layer).pipe(Layer.provideMerge(withSession))
 }
 
 export const layer = makeLayer()
@@ -231,6 +232,14 @@ interface HeadlessApi {
     options: Capture.SheetOptions,
   ) => Promise<{width: number; height: number; base64: string}>
   fromBase64: (text: string) => Uint8Array<ArrayBuffer>
+  toBase64: (bytes: Uint8Array) => string
+  exportBytes: (format: string, options?: Exporter.ExportOptions) => Promise<Exporter.ExportedFile>
+  exportFile: (
+    format: string,
+    options?: Exporter.ExportOptions,
+  ) => Promise<{name: string; bytes: number; base64: string; notices: ReadonlyArray<string>}>
+  saveProjectBytes: () => Promise<Exporter.ProjectFile>
+  saveProject: () => Promise<{name: string; base64: string}>
 }
 
 export interface HeadlessHostHandle {
@@ -248,6 +257,7 @@ export interface HeadlessHostHandle {
   readonly motion: Motion.Motion['Service']
   readonly session: EngineSession.EngineSession['Service']
   readonly capture: Capture.Capture['Service']
+  readonly exporter: Exporter.Exporter['Service']
   readonly runEffect: <A, E>(effect: Effect.Effect<A, E, never>) => Promise<A>
   readonly dispose: () => Promise<void>
 }
@@ -266,7 +276,8 @@ function unwrapFailure(error: unknown): Error {
     error instanceof Groom.GroomError ||
     error instanceof Wardrobe.WardrobeError ||
     error instanceof Motion.MotionError ||
-    error instanceof Capture.CaptureError
+    error instanceof Capture.CaptureError ||
+    error instanceof Exporter.ExportError
   ) {
     if (error.cause instanceof Error) return unwrapFailure(error.cause)
     if (typeof error.cause === 'string' && error.cause.length > 0) return Error(error.cause)
@@ -356,6 +367,7 @@ export async function startHeadlessPage(): Promise<void> {
     const motion = yield* Motion.Motion
     const session = yield* EngineSession.EngineSession
     const capture = yield* Capture.Capture
+    const exporter = yield* Exporter.Exporter
 
     const initialData = yield* engineRuntime.load(engineKey)
 
@@ -862,6 +874,29 @@ export async function startHeadlessPage(): Promise<void> {
           const err = exit.cause.reasons.find(r => r._tag === 'Fail')?.error
           throw unwrapFailure(err ?? exit.cause)
         }
+        const runOrThrow = async <A, E>(effect: Effect.Effect<A, E>): Promise<A> => {
+          const exit = await managed.runPromiseExit(effect)
+          if (exit._tag === 'Success') return exit.value
+          throw unwrapFailure(exit.cause.reasons.find(r => r._tag === 'Fail')?.error ?? exit.cause)
+        }
+        // The bytes versions serve the RPC transport; the base64 ones answer page.evaluate, which only
+        // carries JSON.
+        api.exportBytes = async (format, options) => {
+          await api.idle()
+          return runOrThrow(exporter.file(format, options))
+        }
+        api.exportFile = async (format, options) => {
+          const {name, bytes, notices} = await api.exportBytes(format, options)
+          return {name, bytes: bytes.length, base64: api.toBase64(bytes), notices}
+        }
+        api.saveProjectBytes = async () => {
+          await api.idle()
+          return runOrThrow(exporter.project)
+        }
+        api.saveProject = async () => {
+          const {name, bytes} = await api.saveProjectBytes()
+          return {name, base64: api.toBase64(bytes)}
+        }
         api.snapshot = () => session.snapshotSync(false)
         api.edit = async (write, options = {}) => {
           await api.idle()
@@ -925,6 +960,7 @@ export async function startHeadlessPage(): Promise<void> {
           motion,
           session,
           capture,
+          exporter,
           runEffect: effect => managed.runPromise(effect),
           dispose: () => managed.dispose(),
         }
