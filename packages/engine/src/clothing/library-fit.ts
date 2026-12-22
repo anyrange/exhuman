@@ -2,7 +2,7 @@ import type {LibrarySession} from '../types/wardrobe.ts'
 import type {GarmentItem} from '../types/state.ts'
 import {bodyColliders} from './cloth-contact.ts'
 import {nightDesigns} from './night.ts'
-import {cutPanels, project} from './stretch-fit.ts'
+import {cutPanels, heldAsCut, project} from './stretch-fit.ts'
 import {bind} from './tailored-bind.ts'
 
 // Only the construction settings belong in the worker. Dye, textures,
@@ -35,6 +35,6 @@ export function fitLibraryPiece(
     design.pose?.(cut, ref, frame, body, base, item)
   }
   const tree = bodyColliders(same ? body : support, frame)[0].tree
-  project(tree, base, contacts, design.clearance)
+  project(tree, base, contacts, design.clearance, same || heldAsCut(ref, frame))
   return {cut, base, contacts}
 }
