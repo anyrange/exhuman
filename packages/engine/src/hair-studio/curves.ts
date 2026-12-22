@@ -1,7 +1,7 @@
 import {alignFlow} from './line-field.ts'
 import * as T from 'three'
 import {cascade} from './cascade.ts'
-import {shag} from './shag.ts'
+import {lob, pixie, shag} from './layered.ts'
 import {random, smooth} from '../portrait/surface.ts'
 import {hairline} from '../portrait/scalp.ts'
 import {epicGroom, epicSettings, isEpicGroom} from './epic-grooms.ts'
@@ -26,6 +26,8 @@ export const cuts = {
   silk: 'Silk',
   bob: 'Bob',
   shag: 'Flicked shag',
+  pixie: 'Pixie',
+  lob: 'Long bob',
   waves: 'Waves',
   coils: 'Curls',
   tail: 'Ponytail',
@@ -35,6 +37,13 @@ export const cuts = {
 export const knownCut = (cut: string): boolean => Object.hasOwn(cuts, cut) || isEpicGroom(cut) || cut === 'custom'
 export const regions = ['All', 'Fringe', 'Sides', 'Back']
 const {sin, cos, PI, abs, max, min} = Math
+// Loose locks over the face: sorted single strands. Lock cards blend into a veil there, and a strong
+// highlight on thin dark strands reads as grey.
+const layered: Record<string, Partial<HairGroom>> = {
+  shag: {renderMode: 'strands', strandDetail: true, clump: 68, gloss: 9, tips: 25},
+  pixie: {renderMode: 'strands', strandDetail: true, clump: 60, gloss: 12, tips: 18, part: 55},
+  lob: {renderMode: 'strands', strandDetail: true, clump: 45, gloss: 20, tips: 18, part: 30},
+}
 export function settings(cut = 'waves'): HairGroom {
   return {
     cut,
@@ -46,11 +55,11 @@ export function settings(cut = 'waves'): HairGroom {
     volume: 0,
     part: 0,
     curl: 0,
-    clump: cut === 'shag' ? 68 : 35,
+    clump: 35,
     frizz: cut === 'cascade' ? 7 : 14,
-    gloss: cut === 'cascade' ? 36 : cut === 'shag' ? 24 : 45,
+    gloss: cut === 'cascade' ? 36 : 45,
     roots: 32,
-    tips: cut === 'shag' ? 45 : 15,
+    tips: 15,
     stiffness: 53,
     damping: 16,
     friction: 100,
@@ -58,6 +67,7 @@ export function settings(cut = 'waves'): HairGroom {
     hold: cut === 'cascade' ? 41 : cut === 'braid' ? 60 : cut === 'tail' ? 55 : 20,
     edits: [],
     zones: {},
+    ...layered[cut],
     ...(epicSettings(cut) as Partial<HairGroom> | undefined),
   }
 }
@@ -252,6 +262,44 @@ export function taperCut(taper: number | undefined, x: number, y: number, z: num
   return 0.85 * min(1, taper / 100) * low * (1 - front)
 }
 
+// exhuman: procedural cuts that hang free from a parting. Their curl, volume and part act on the shape of
+// the whole head of hair, so that neighbouring guides keep moving together.
+const parted = new Set(['silk', 'bob', 'shag', 'pixie', 'lob', 'waves', 'coils'])
+const golden = 0.61803399
+/**
+ * Phase of a guide's curl. Random phases cross into a frizzy mesh, so the guides of a cut in separate locks
+ * share one per lock, and in a smooth cut it drifts slowly around the head and gives long waves.
+ */
+export function curlPhase(cut: string, guide: number, jitter: number): number {
+  const place = guide >> 1
+  if (!Object.hasOwn(layered, cut) || cut === 'lob') return 0.06 * place + 0.5 * (jitter - 0.5)
+  const lock = 2 * (place >> 2) + (guide % 2)
+  return 2 * PI * ((lock * golden) % 1) + 0.7 * (jitter - 0.5)
+}
+/**
+ * Move the parting by turning the hair around the front-to-back axis of the head: fully at the crown,
+ * not at all from the ears down. The roots go along, so no strand crosses another and no skin opens up.
+ */
+export function shiftPart(out: Float32Array, k: number, part: number): void {
+  const x = out[k] / 0.09,
+    y = (out[k + 1] - 1.61) / 0.121
+  const turn = part * 0.0044 * smooth(0, 0.85, y / max(1e-6, Math.hypot(x, y)))
+  out[k] = 0.09 * (x * cos(turn) + y * sin(turn))
+  out[k + 1] = 1.61 + 0.121 * (y * cos(turn) - x * sin(turn))
+}
+/** Lift a point away from the head, or tighten it. The hair over the forehead stays close to it. */
+function lift(out: Float32Array, k: number, amount: number): void {
+  const x = out[k] / 0.0081,
+    y = max(0, out[k + 1] - 1.61) / 0.0146,
+    z = (out[k + 2] - 0.01) / 0.0119
+  const r = amount / max(1e-6, Math.hypot(x, y, z))
+  const brow = smooth(0.05, 0.095, out[k + 2]) * (1 - smooth(1.67, 1.71, out[k + 1]))
+  const by = amount > 0 ? r * (1 - 0.8 * brow) : r
+  out[k] += x * by
+  out[k + 1] += y * by
+  out[k + 2] += z * by
+}
+
 // A longitude sweep sends the left and right of the hairline around opposite
 // sides of the head. The two center locks must instead pass over the crown.
 // Follow great circles on the scalp ellipsoid with a small lateral correction
@@ -302,6 +350,8 @@ export function preset(cut: string): GroomSource {
   if (isEpicGroom(cut)) return epicGroom(cut)
   if (cut === 'cascade') return cascade(guides, N)
   if (cut === 'shag') return shag(guides, N)
+  if (cut === 'pixie') return pixie(guides, N)
+  if (cut === 'lob') return lob(guides, N)
   const src = new Float32Array(guides * stride),
     rng = random(20261213)
   for (let i = 0; i < guides; i++) {
@@ -827,7 +877,9 @@ export function style(base: GroomSource, s: HairGroom, roots: ArrayLike<number>)
     zones[i] = zone
     const opts = zoneOptions(s, src[p + 15], src[p + 17])
     const root = headRadius(roots[3 * i], roots[3 * i + 1], roots[3 * i + 2])
-    const phase = rng() * 6.28
+    const free = parted.has(base.cut!),
+      jitter = rng(),
+      phase = free ? curlPhase(base.cut!, i, jitter) : jitter * 6.28
     holds[i] = opts.hold / 100
     const cutback = taperCut(s.taper, roots[3 * i], roots[3 * i + 1], roots[3 * i + 2])
     let length = (opts.length / 100) * (1 - cutback)
@@ -865,12 +917,19 @@ export function style(base: GroomSource, s: HairGroom, roots: ArrayLike<number>)
         out[k + d] = point + (roots[3 * i + d] - src[p + d]) * (base.closeCrop ? 1 : 1 - smooth(0, 0.29, t))
       }
       const r = opts.curl * 0.00022 * smooth(0, 0.44, t) * (1 - cutback)
-      let b = opts.volume * 0.00039 * smooth(0, 0.2, t)
+      let b = opts.volume * 0.00039 * smooth(0, free && opts.volume > 0 ? 0.1 : 0.2, t)
       if (b > 0) b *= 1 - cutback
       if (b < 0) b = -min(-b, inwardRoom(root, out[k], out[k + 1], out[k + 2]))
-      out[k] += b * side + sin(phase + u * 16) * r + opts.part * 0.00045 * sin(PI * t) ** 2 * (1 - u)
-      out[k + 1] += b * 0.8 * sin(PI * t)
-      out[k + 2] += cos(phase + u * 16) * r + b * Math.sign(out[k + 2]) * 0.48
+      if (free) {
+        if (b) lift(out, k, b)
+        out[k] += sin(phase + u * 16) * r
+        out[k + 2] += cos(phase + u * 16) * r
+        if (opts.part) shiftPart(out, k, opts.part)
+      } else {
+        out[k] += b * side + sin(phase + u * 16) * r + opts.part * 0.00045 * sin(PI * t) ** 2 * (1 - u)
+        out[k + 1] += b * 0.8 * sin(PI * t)
+        out[k + 2] += cos(phase + u * 16) * r + b * Math.sign(out[k + 2]) * 0.48
+      }
       for (const [e, f] of edits.get(i) || []) {
         if (e.op === 'Shape') {
           if (j >= f[0]) for (let d = 0; d < 3; d++) out[k + d] += f[1 + (j - f[0]) * 3 + d] * 0.00001

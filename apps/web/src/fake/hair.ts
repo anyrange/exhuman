@@ -89,6 +89,8 @@ const STYLES: ReadonlyArray<Style> = [
   {id: 'silk', name: 'Silk', color: null, source: 'procedural', groom: {gloss: 70}},
   {id: 'bob', name: 'Bob', color: null, source: 'procedural'},
   {id: 'shag', name: 'Flicked shag', color: null, source: 'procedural', groom: {clump: 68}},
+  {id: 'pixie', name: 'Pixie', color: null, source: 'procedural', groom: {clump: 60, part: 55}},
+  {id: 'lob', name: 'Long bob', color: null, source: 'procedural', groom: {clump: 45, part: 30}},
   {id: 'waves', name: 'Waves', color: null, source: 'procedural', groom: {curl: 35}},
   {id: 'coils', name: 'Coils', color: null, source: 'procedural', groom: {curl: 82}},
   {id: 'tail', name: 'Ponytail', color: null, source: 'procedural', groom: {hold: 45}},
