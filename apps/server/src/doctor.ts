@@ -61,7 +61,7 @@ export async function runDoctor() {
     })
   }
 
-  const {defaultGpuMode} = await import('./daemon/engine.ts')
+  const {defaultGpuMode} = await import('./daemon/chrome.ts')
   const daemon = await readDaemonFile()
   const running = !!daemon && (await healthy(daemon))
   checks.push({
@@ -91,7 +91,7 @@ export async function runDoctor() {
     }
   } else {
     try {
-      const {launchChrome, readRenderer} = await import('./daemon/engine.ts')
+      const {launchChrome, readRenderer} = await import('./daemon/chrome.ts')
       const {browser, gpuMode} = await launchChrome()
       try {
         const page = await browser.newPage()

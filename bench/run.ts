@@ -66,7 +66,7 @@ async function main() {
     return
   }
   try {
-    const {launchChrome} = await import('../apps/server/src/daemon/engine.ts')
+    const {launchChrome} = await import('../apps/server/src/daemon/chrome.ts')
     const {browser} = await launchChrome()
     await browser.close()
   } catch (error) {

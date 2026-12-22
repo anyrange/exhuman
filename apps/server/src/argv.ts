@@ -1,8 +1,7 @@
 // Turns `exh <command> [positional...] [--flag value] [key=value]` into a command
-// input object, using only the command's zod schema (spec.ts `fields`).
+// input object, using only the command's fields in the manifest.
+import type {CliCommand, FieldInfo} from '@exhuman/contracts'
 import {ExhError} from './errors.ts'
-import {fields, type FieldInfo} from './fields.ts'
-import type {AnyCommand} from './spec.ts'
 
 export interface Globals {
   session?: string | undefined
@@ -121,11 +120,11 @@ export function splitGlobals(argv: string[]): {globals: Globals; rest: string[]}
   return {globals, rest}
 }
 
-export function parseCommandArgs(def: AnyCommand, args: string[]): Record<string, unknown> {
-  const info = fields(def.input)
+export function parseCommandArgs(def: CliCommand, args: string[]): Record<string, unknown> {
+  const info = def.fields
   const byKey = new Map(info.map(f => [f.key, f]))
   const input: Record<string, unknown> = {}
-  const positional = [...(def.positional ?? [])]
+  const positional = [...def.positional]
   const assign = def.assignments ? byKey.get(def.assignments) : undefined
   const set = (field: FieldInfo, value: unknown) => {
     if (field.kind === 'array' && Array.isArray(input[field.key]) && Array.isArray(value))

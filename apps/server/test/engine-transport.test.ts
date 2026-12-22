@@ -12,32 +12,47 @@ import {
   InvalidInput,
   SetupRequired,
 } from '@exhuman/contracts'
+import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
+import * as ManagedRuntime from 'effect/ManagedRuntime'
 import type * as Socket from 'effect/socket/Socket'
 import {afterAll, beforeAll, describe, expect, it} from 'vite-plus/test'
 import {startEngineTransport, type EngineRpcBackend} from '../../../packages/engine/src/host/transport.ts'
-import {ExhError} from '../src/errors.ts'
-import {EngineTransportHost} from '../src/rpc/EngineTransport.ts'
+import * as EngineTransport from '../src/services/EngineTransport.ts'
 
 const ALLOWED_ORIGIN = 'http://127.0.0.1:5848'
 const logs: string[] = []
-let transport: EngineTransportHost
-let port = 0
-
-beforeAll(async () => {
-  transport = new EngineTransportHost({
+const runtime = ManagedRuntime.make(
+  EngineTransport.layer({
     log: line => logs.push(line),
     allowedOrigins: [ALLOWED_ORIGIN],
     pingInterval: '30 seconds',
     pingTimeout: '60 seconds',
-  })
-  const info = await transport.start()
-  port = info.port
+  }),
+)
+let transport: EngineTransport.EngineTransport['Service']
+let port = 0
+
+beforeAll(async () => {
+  transport = await runtime.runPromise(EngineTransport.EngineTransport)
+  port = transport.port
 })
 
-afterAll(async () => {
-  await transport.stop()
-})
+afterAll(() => runtime.dispose())
+
+const run = Effect.runPromise
+const counts = () => run(Effect.all({active: transport.activeCount, pending: transport.pendingCount}))
+/** The command error a failed call on session `test` becomes. */
+const refusal = <A, E>(call: Effect.Effect<A, E>) =>
+  run(
+    Effect.exit(call).pipe(
+      Effect.map(exit => {
+        if (Exit.isSuccess(exit)) throw new Error('expected the call to fail')
+        return EngineTransport.engineCallError('test', Cause.squash(exit.cause))
+      }),
+    ),
+  )
 
 function probeUpgrade(
   path: string,
@@ -136,7 +151,7 @@ const nodeWebSocketFactory =
 
 describe('EngineTransport local connection authentication', () => {
   it('refuses missing credentials, wrong tickets, query-string tokens, foreign origins, non-loopback hosts, and other paths', async () => {
-    const pending = await transport.register('auth-check')
+    const pending = await run(transport.register('auth-check'))
     try {
       const validProtocols = [ENGINE_RPC_SUBPROTOCOL, `${ENGINE_RPC_AUTH_PREFIX}${pending.bootstrap.token}`]
 
@@ -207,20 +222,20 @@ describe('EngineTransport local connection authentication', () => {
       // No ticket secret is ever written to logs.
       expect(logs.join('\n')).not.toContain(pending.bootstrap.token)
     } finally {
-      await pending.cancel()
+      await run(pending.cancel)
     }
   })
 })
 
 describe('EngineTransport real SchemaBinary RPC round trips, errors, and lifecycle cleanup', () => {
   it('completes real state, binary payload (2 MiB), render, and export round trips over loopback WebSocket', async () => {
-    const pending = await transport.register('round-trip')
+    const pending = await run(transport.register('round-trip'))
     const pageHandle = await startEngineTransport({
       bootstrap: pending.bootstrap,
       backend: makeFakeBackend(),
       createWebSocket: nodeWebSocketFactory(),
     })
-    const conn = await pending.awaitConnected(5000)
+    const conn = await run(pending.awaitConnected(5000))
     try {
       expect(conn.hello).toEqual({
         protocol: ENGINE_PROTOCOL,
@@ -228,38 +243,38 @@ describe('EngineTransport real SchemaBinary RPC round trips, errors, and lifecyc
         vendor: 'Test Vendor',
         version: '1',
       })
-      expect(await transport.counts()).toEqual({active: 1, pending: 0})
+      expect(await counts()).toEqual({active: 1, pending: 0})
 
-      await conn.call(c => c['Engine.Idle']())
+      await run(conn.client['Engine.Idle']())
 
-      const initial = await conn.call(c => c['Document.Get']())
+      const initial = await run(conn.client['Document.Get']())
       expect(initial.state.name).toBe('Synthetic Character')
 
-      await conn.call(c => c['Document.Restore']({state: {...initial.state, name: 'Updated Name'}}))
-      expect((await conn.call(c => c['Document.Get']())).state.name).toBe('Updated Name')
+      await run(conn.client['Document.Restore']({state: {...initial.state, name: 'Updated Name'}}))
+      expect((await run(conn.client['Document.Get']())).state.name).toBe('Updated Name')
 
-      await conn.call(c => c['Document.Reset']({preset: 'asian'}))
-      expect((await conn.call(c => c['Document.Get']())).state.preset).toBe('asian')
+      await run(conn.client['Document.Reset']({preset: 'asian'}))
+      expect((await run(conn.client['Document.Get']())).state.preset).toBe('asian')
 
       // Large native binary transfer in both directions (2 MiB).
-      const saved = await conn.call(c => c['Project.Save']())
+      const saved = await run(conn.client['Project.Save']())
       expect(saved.name).toBe('synthetic-character.exhuman')
       expect(saved.bytes.byteLength).toBe(2 * 1024 * 1024)
       expect(saved.bytes[0]).toBe(11)
       expect(saved.bytes[1000]).toBe((1000 * 37 + 11) & 255)
 
-      await conn.call(c => c['Project.Open']({bytes: saved.bytes}))
-      const afterOpen = await conn.call(c => c['Document.Get']())
+      await run(conn.client['Project.Open']({bytes: saved.bytes}))
+      const afterOpen = await run(conn.client['Document.Get']())
       expect(afterOpen.state.loadedBytes).toBe(2 * 1024 * 1024)
       expect(afterOpen.state.firstByte).toBe(11)
 
-      const exported = await conn.call(c => c['Export.File']({format: 'glb', resolution: 512}))
+      const exported = await run(conn.client['Export.File']({format: 'glb', resolution: 512}))
       expect(exported.name).toBe('hero.glb')
       expect(exported.bytes.byteLength).toBe(2 * 1024 * 1024)
       expect(exported.notices).toEqual(['synthetic notice'])
 
-      const still = await conn.call(c =>
-        c['Render.Still']({
+      const still = await run(
+        conn.client['Render.Still']({
           view: 'front',
           crop: 'full',
           width: 256,
@@ -272,8 +287,8 @@ describe('EngineTransport real SchemaBinary RPC round trips, errors, and lifecyc
       expect(still.image.bytes.subarray(0, 4)).toEqual(Uint8Array.from([0x89, 0x50, 0x4e, 0x47]))
       expect(still.settling).toBe(false)
 
-      const sheet = await conn.call(c =>
-        c['Render.Sheet']({
+      const sheet = await run(
+        conn.client['Render.Sheet']({
           tiles: [{label: 'front', image: still.image}],
           columns: 1,
           tileWidth: 256,
@@ -282,15 +297,15 @@ describe('EngineTransport real SchemaBinary RPC round trips, errors, and lifecyc
       )
       expect(sheet.bytes.subarray(0, 4)).toEqual(Uint8Array.from([0x89, 0x50, 0x4e, 0x47]))
     } finally {
-      await conn.close()
+      await run(conn.close)
       await pageHandle.closed
       await pageHandle.close()
     }
-    expect(await transport.counts()).toEqual({active: 0, pending: 0})
+    expect(await counts()).toEqual({active: 0, pending: 0})
   })
 
-  it('propagates every typed EngineError variant onto matching ExhError codes', async () => {
-    const pending = await transport.register('error-propagation')
+  it('passes every typed EngineError on as a command error', async () => {
+    const pending = await run(transport.register('error-propagation'))
     const pageHandle = await startEngineTransport({
       bootstrap: pending.bootstrap,
       backend: makeFakeBackend({
@@ -302,34 +317,33 @@ describe('EngineTransport real SchemaBinary RPC round trips, errors, and lifecyc
       }),
       createWebSocket: nodeWebSocketFactory(),
     })
-    const conn = await pending.awaitConnected(5000)
+    const conn = await run(pending.awaitConnected(5000))
     try {
-      const expectCode = async (fn: () => Promise<unknown>, code: ExhError['code'], pattern: RegExp) => {
-        try {
-          await fn()
-          throw new Error(`expected ExhError(${code})`)
-        } catch (error) {
-          expect(error).toBeInstanceOf(ExhError)
-          expect((error as ExhError).code).toBe(code)
-          expect((error as ExhError).message).toMatch(pattern)
-        }
-      }
-
-      await expectCode(() => conn.call(c => c['Document.Restore']({state: {}})), 'invalid_input', /Bad state payload/)
-      await expectCode(
-        () => conn.call(c => c['Command.Run']({command: 'body.set', input: {}})),
-        'unavailable',
-        /Not migrated/,
-      )
-      await expectCode(
-        () => conn.call(c => c['Project.Open']({bytes: new Uint8Array([1, 2, 3])})),
-        'setup_required',
-        /Assets missing/,
-      )
-      await expectCode(() => conn.call(c => c['Document.Reset']({preset: 'neutral'})), 'session_busy', /busy with bake/)
-      await expectCode(() => conn.call(c => c['Export.File']({format: 'glb'})), 'engine_error', /GLB encoder failed/)
+      const {client} = conn
+      expect(await refusal(client['Document.Restore']({state: {}}))).toMatchObject({
+        _tag: 'InvalidInput',
+        message: 'Bad state payload',
+        hint: 'Check schema',
+      })
+      expect(await refusal(client['Command.Run']({command: 'body.set', input: {}}))).toMatchObject({
+        _tag: 'FeatureUnavailable',
+        message: 'Not migrated',
+      })
+      expect(await refusal(client['Project.Open']({bytes: new Uint8Array([1, 2, 3])}))).toMatchObject({
+        _tag: 'SetupRequired',
+        reason: 'Assets missing',
+      })
+      expect(await refusal(client['Document.Reset']({preset: 'neutral'}))).toMatchObject({
+        _tag: 'SessionBusy',
+        session: 'test',
+        hint: 'The engine is busy with bake.',
+      })
+      expect(await refusal(client['Export.File']({format: 'glb'}))).toMatchObject({
+        _tag: 'EngineFailure',
+        message: 'GLB encoder failed',
+      })
     } finally {
-      await conn.close()
+      await run(conn.close)
       await pageHandle.closed
       await pageHandle.close()
     }
@@ -337,10 +351,10 @@ describe('EngineTransport real SchemaBinary RPC round trips, errors, and lifecyc
 
   it('cleans up cancelled tickets, timeouts, and unexpected page disconnects', async () => {
     // 1. Cancel removes pending ticket immediately and prevents late connection.
-    const cancelled = await transport.register('cancel-me')
-    expect((await transport.counts()).pending).toBe(1)
-    await cancelled.cancel()
-    expect((await transport.counts()).pending).toBe(0)
+    const cancelled = await run(transport.register('cancel-me'))
+    expect((await counts()).pending).toBe(1)
+    await run(cancelled.cancel)
+    expect((await counts()).pending).toBe(0)
     const lateAttempt = await probeUpgrade(ENGINE_RPC_PATH, {
       headers: {origin: ALLOWED_ORIGIN},
       protocols: [ENGINE_RPC_SUBPROTOCOL, `${ENGINE_RPC_AUTH_PREFIX}${cancelled.bootstrap.token}`],
@@ -348,15 +362,17 @@ describe('EngineTransport real SchemaBinary RPC round trips, errors, and lifecyc
     expect(lateAttempt.status).toBe(401)
 
     // 2. Timeout fails with engine_error and removes pending ticket.
-    const timedOut = await transport.register('timeout-me')
-    await expect(timedOut.awaitConnected(80)).rejects.toMatchObject({code: 'engine_error'})
-    expect((await transport.counts()).pending).toBe(0)
+    const timedOut = await run(transport.register('timeout-me'))
+    expect(await refusal(timedOut.awaitConnected(80))).toMatchObject({code: 'engine_error'})
+    expect((await counts()).pending).toBe(0)
 
     // 3. Unexpected peer disconnect fires onDisconnect and fails in-flight RPCs as page_crashed.
     const disconnects: string[] = []
-    const livePending = await transport.register('crash-me', {
-      onDisconnect: reason => disconnects.push(reason),
-    })
+    const livePending = await run(
+      transport.register('crash-me', {
+        onDisconnect: reason => disconnects.push(reason),
+      }),
+    )
     const pageHandle = await startEngineTransport({
       bootstrap: livePending.bootstrap,
       backend: makeFakeBackend({
@@ -364,13 +380,13 @@ describe('EngineTransport real SchemaBinary RPC round trips, errors, and lifecyc
       }),
       createWebSocket: nodeWebSocketFactory(),
     })
-    const conn = await livePending.awaitConnected(5000)
-    const inflight = conn.call(c => c['Engine.Idle']())
+    const conn = await run(livePending.awaitConnected(5000))
+    const inflight = refusal(conn.client['Engine.Idle']())
     await pageHandle.close()
 
-    await expect(inflight).rejects.toMatchObject({code: 'page_crashed'})
+    expect(await inflight).toMatchObject({code: 'page_crashed'})
     await expect.poll(() => disconnects.length).toBe(1)
-    await expect.poll(async () => (await transport.counts()).active).toBe(0)
-    await conn.close()
+    await expect.poll(async () => (await counts()).active).toBe(0)
+    await run(conn.close)
   })
 })

@@ -1,35 +1,29 @@
 // /v1/rpc without a character: who may connect, what is refused, and the RPCs that need no engine.
 // The daemon here is the real one minus Chrome, which only starts when a session opens.
 import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises'
-import type {Server} from 'node:http'
-import type {AddressInfo} from 'node:net'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {allCommands} from '@exhuman/contracts'
-import {SessionName, ViewerId} from '@exhuman/contracts'
+import {allCommands, SessionName, ViewerId} from '@exhuman/contracts'
+import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
 import * as Fiber from 'effect/Fiber'
 import * as Stream from 'effect/Stream'
 import {afterAll, beforeAll, describe, expect, it} from 'vite-plus/test'
-import {Manager} from '../src/daemon/manager.ts'
-import {startServer} from '../src/daemon/server.ts'
 import {issueCode} from '../src/daemon/ui.ts'
+import * as Activity from '../src/services/Activity.ts'
+import {startDaemon, TOKEN, type Daemon} from './support/daemon.ts'
 import {handshake, withClient, type Client} from './support/rpcClient.ts'
 
-const TOKEN = 'a-token-only-the-tests-know'
-const logs: string[] = []
 let home = ''
-let server: Server
-let manager: Manager
+let daemon: Daemon
 let port = 0
 let cookie = ''
 
 beforeAll(async () => {
   home = await mkdtemp(join(tmpdir(), 'exh-rpc-'))
   process.env.EXH_HOME = home
-  manager = new Manager(line => logs.push(line))
-  server = await startServer(manager, TOKEN, 0)
-  port = (server.address() as AddressInfo).port
+  daemon = await startDaemon()
+  port = daemon.port
   const login = await fetch(`http://127.0.0.1:${port}/v1/ui/login`, {
     method: 'POST',
     body: JSON.stringify({code: issueCode().code}),
@@ -38,8 +32,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  server.closeAllConnections()
-  await new Promise(closed => server.close(closed))
+  await daemon.stop()
   await rm(home, {recursive: true, force: true})
 })
 
@@ -85,7 +78,7 @@ describe('who may open the socket', () => {
   })
 
   it('writes no credential to the log', () => {
-    expect(logs.join('\n')).not.toContain(TOKEN)
+    expect(daemon.logs.join('\n')).not.toContain(TOKEN)
   })
 })
 
@@ -226,20 +219,21 @@ describe.each(['json', 'binary'] as const)('the RPCs without an engine, as %s', 
   })
 
   it('streams events, and counts the subscriber as a viewer while it listens', async () => {
-    const before = manager.viewers
+    const {viewers} = Context.get(daemon.context, Activity.Activity)
+    const before = viewers()
     const seen = await ask(client =>
       Effect.gen(function* () {
         const fiber = yield* Effect.forkChild(
           client['Events.Subscribe']({types: ['hello', 'command']}).pipe(Stream.take(2), Stream.runCollect),
         )
-        while (manager.viewers === before) yield* Effect.sleep('5 millis')
+        while (viewers() === before) yield* Effect.sleep('5 millis')
         yield* client['Command.Invoke']({command: 'session.list', input: {}})
         return yield* Fiber.join(fiber)
       }),
     )
     expect(seen.map(event => event.type)).toEqual(['hello', 'command'])
     expect(seen[1]).toMatchObject({command: 'session.list', client: 'api', ok: true, readOnly: true})
-    await expect.poll(() => manager.viewers).toBe(before)
+    await expect.poll(viewers).toBe(before)
   })
 
   it('reads produced files in chunks, and no others', async () => {

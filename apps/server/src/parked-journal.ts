@@ -1,50 +1,53 @@
 // The parked format. All references are directly visible in the index, including those in redo
 // and snapshots. This lets a writer find garbage without opening any previously stored object.
 import {createHash} from 'node:crypto'
-import {z} from 'zod'
-import {Journal, canonical, type JournalEntry, type State} from '../journal.ts'
-import type {SessionMeta} from './session.ts'
+import * as Schema from 'effect/Schema'
+import {Journal, canonical, type JournalEntry, type State} from './journal.ts'
+import type {SessionMeta} from './services/SessionStore.ts'
 
 export const objectName = /^[0-9a-f]{64}$/
-const ref = z.string().regex(objectName)
-const entryRefs = z.object({before: ref, after: ref, details: ref})
-const details = z.object({
-  revision: z.number(),
-  command: z.string(),
-  input: z.unknown().optional(),
-  changed: z.array(z.string()),
-  at: z.string(),
-  client: z.string().optional(),
-  coalesce: z.string().optional(),
+const Ref = Schema.String.check(Schema.isPattern(objectName))
+const EntryRefs = Schema.Struct({before: Ref, after: Ref, details: Ref})
+const Details = Schema.Struct({
+  revision: Schema.Finite,
+  command: Schema.String,
+  input: Schema.optionalKey(Schema.Unknown),
+  changed: Schema.mutable(Schema.Array(Schema.String)),
+  at: Schema.String,
+  client: Schema.optionalKey(Schema.String),
+  coalesce: Schema.optionalKey(Schema.String),
 })
-export const indexSchema = z.object({
-  version: z.literal(2),
-  meta: z.object({
-    name: z.string(),
-    preset: z.string(),
-    createdAt: z.string(),
-    source: z.string().optional(),
-    savedPath: z.string().optional(),
+const IndexSchema = Schema.Struct({
+  version: Schema.Literal(2),
+  meta: Schema.Struct({
+    name: Schema.String,
+    preset: Schema.String,
+    createdAt: Schema.String,
+    source: Schema.optional(Schema.String),
+    savedPath: Schema.optional(Schema.String),
   }),
-  state: ref.nullable(),
-  characterName: z.string().nullable(),
-  journal: z.object({
-    revision: z.number(),
-    undo: z.array(entryRefs),
-    redo: z.array(entryRefs),
-    snapshots: z.array(
-      z.object({
-        name: z.string(),
-        revision: z.number(),
-        at: z.string(),
-        hash: z.string(),
-        state: ref,
-        note: z.string().optional(),
+  state: Schema.NullOr(Ref),
+  characterName: Schema.NullOr(Schema.String),
+  journal: Schema.Struct({
+    revision: Schema.Finite,
+    undo: Schema.Array(EntryRefs),
+    redo: Schema.Array(EntryRefs),
+    snapshots: Schema.Array(
+      Schema.Struct({
+        name: Schema.String,
+        revision: Schema.Finite,
+        at: Schema.String,
+        hash: Schema.String,
+        state: Ref,
+        note: Schema.optional(Schema.String),
       }),
     ),
   }),
 })
-export type ParkedIndex = z.infer<typeof indexSchema>
+/** Throws when `data` is not an index this version can read. */
+export const parseIndex = Schema.decodeUnknownSync(IndexSchema)
+const parseDetails = Schema.decodeUnknownSync(Details)
+export type ParkedIndex = typeof IndexSchema.Type
 
 export function digest(text: string) {
   return createHash('sha256').update(text).digest('hex')
@@ -112,7 +115,7 @@ export async function decodeJournal(
   const steps = async (refs: ParkedIndex['journal']['undo']) => {
     const entries: JournalEntry[] = []
     for (const step of refs) {
-      const row = details.parse(await object(step.details))
+      const row = parseDetails(await object(step.details))
       const entry: JournalEntry = {
         ...row,
         input: row.input,

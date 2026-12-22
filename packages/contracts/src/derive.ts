@@ -113,6 +113,33 @@ export const fieldsOf = (schema: Schema.Top): ReadonlyArray<FieldInfo> => {
 
 export const fields = (command: AnyCommand): ReadonlyArray<FieldInfo> => fieldsOf(command.input)
 
+/** What the CLI needs to parse and document a command, as plain JSON (apps/server/src/commands.json). */
+export interface CliCommand {
+  readonly name: string
+  readonly group: CommandGroup
+  readonly summary: string
+  readonly description?: string
+  readonly scope: CommandScope
+  readonly readOnly: boolean
+  readonly positional: ReadonlyArray<string>
+  readonly assignments?: string
+  readonly examples: ReadonlyArray<CommandExample>
+  readonly fields: ReadonlyArray<FieldInfo>
+}
+
+export const cliCommand = (command: AnyCommand): CliCommand => ({
+  name: command.name,
+  group: command.group,
+  summary: command.summary,
+  ...(command.description !== undefined ? {description: command.description} : {}),
+  scope: command.scope,
+  readOnly: command.readOnly,
+  positional: command.positional,
+  ...(command.assignments !== undefined ? {assignments: command.assignments} : {}),
+  examples: command.examples,
+  fields: fields(command),
+})
+
 export const cliExample = (example: CommandExample) => ({
   cli: `exh ${example.cli}`,
   ...(example.input !== undefined ? {input: example.input} : {}),

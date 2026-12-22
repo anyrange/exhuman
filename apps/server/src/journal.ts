@@ -239,6 +239,12 @@ export class Journal {
   }
 }
 
+/** A top-level section of the state, such as `look`; empty when the document has none. */
+export const section = (state: State, key: string): Record<string, any> => {
+  const value = state[key]
+  return isObject(value) ? value : {}
+}
+
 /** Read a dotted path ("look.hairColor", "wardrobe.items.0.name") from a JSON value. */
 export function readPath(value: unknown, path: string | undefined): unknown {
   if (!path || path === '$' || path === '.') return value

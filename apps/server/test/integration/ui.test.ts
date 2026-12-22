@@ -32,7 +32,7 @@ function exh(args: Array<string>): Promise<any> {
 beforeAll(async () => {
   skip = await missingRequirement()
   if (skip) return
-  const {launchChrome} = await import('../../src/daemon/engine.ts')
+  const {launchChrome} = await import('../../src/daemon/chrome.ts')
   browser = (await launchChrome()).browser
 }, 180_000)
 

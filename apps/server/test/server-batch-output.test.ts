@@ -1,34 +1,42 @@
-// Verifies that /v1/run strips unrequested inline PNG bytes (imageBase64) from
-// both top-level renders and render steps nested inside `run` batches, while
-// preserving explicit `includeImage: true` requests. Uses a synthetic Manager.
-import type {Server} from 'node:http'
-import type {AddressInfo} from 'node:net'
+// A render's PNG (imageBase64) leaves /v1/run only when the caller asks with `includeImage: true`, both
+// for renders and for the render steps of a `run` batch. The command runner here is synthetic.
+import * as Context from 'effect/Context'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as ManagedRuntime from 'effect/ManagedRuntime'
 import {afterAll, beforeAll, describe, expect, it} from 'vite-plus/test'
-import type {Manager} from '../src/daemon/manager.ts'
-import {startServer, stripUnrequestedImages} from '../src/daemon/server.ts'
+import {serve} from '../src/daemon/server.ts'
+import {withoutImages} from '../src/images.ts'
+import * as CommandRunner from '../src/services/CommandRunner.ts'
+import {startServices, TOKEN, type Services} from './support/daemon.ts'
 
-const TOKEN = 'batch-output-test-token'
 const FAKE_PNG_B64 = Buffer.from('synthetic-png-bytes').toString('base64')
 
-let server: Server
+let services: Services
+let stop = async () => {}
 let port = 0
 let nextResult: unknown = {}
 
 beforeAll(async () => {
-  const manager = {
-    lastActivity: Date.now(),
-    log: () => {},
-    run: async () => structuredClone(nextResult),
-    events: {on: () => {}, off: () => {}},
-    sessions: new Map(),
-  } as unknown as Manager
-  server = await startServer(manager, TOKEN, 0)
-  port = (server.address() as AddressInfo).port
+  services = await startServices()
+  const runner = Layer.succeed(
+    CommandRunner.CommandRunner,
+    CommandRunner.CommandRunner.of({run: () => Effect.sync(() => structuredClone(nextResult))}),
+  )
+  class Port extends Context.Service<Port, number>()('test/ServedPort') {}
+  const server = ManagedRuntime.make(
+    Layer.effect(Port, serve({token: TOKEN, port: 0})).pipe(
+      Layer.provide(runner),
+      Layer.provide(Layer.succeedContext(services.context)),
+    ),
+  )
+  port = Context.get(await server.context(), Port)
+  stop = () => server.dispose()
 })
 
 afterAll(async () => {
-  server.closeAllConnections()
-  await new Promise<void>(resolve => server.close(() => resolve()))
+  await stop()
+  await services.stop()
 })
 
 async function postRun(body: Record<string, unknown>) {
@@ -40,28 +48,11 @@ async function postRun(body: Record<string, unknown>) {
   return {status: res.status, json: (await res.json()) as {result?: any; error?: any}}
 }
 
-describe('stripUnrequestedImages', () => {
-  it('strips imageBase64 from top-level render results unless includeImage is true', () => {
+describe('withoutImages', () => {
+  it('takes the PNG out of a render', () => {
     const sample = {path: '/tmp/a.png', width: 768, height: 1024, bytes: 1234, imageBase64: FAKE_PNG_B64}
-    expect(stripUnrequestedImages('render', structuredClone(sample), undefined)).toEqual({
-      path: '/tmp/a.png',
-      width: 768,
-      height: 1024,
-      bytes: 1234,
-    })
-    expect(stripUnrequestedImages('render', structuredClone(sample), false)).toEqual({
-      path: '/tmp/a.png',
-      width: 768,
-      height: 1024,
-      bytes: 1234,
-    })
-    expect(stripUnrequestedImages('render', structuredClone(sample), 'true')).toEqual({
-      path: '/tmp/a.png',
-      width: 768,
-      height: 1024,
-      bytes: 1234,
-    })
-    expect(stripUnrequestedImages('render', structuredClone(sample), true)).toEqual(sample)
+    expect(withoutImages('render', sample)).toEqual({path: '/tmp/a.png', width: 768, height: 1024, bytes: 1234})
+    expect(sample.imageBase64).toBe(FAKE_PNG_B64)
   })
 
   it('strips imageBase64 from nested batch render and render.sheet steps and handles non-object results safely', () => {
@@ -89,15 +80,11 @@ describe('stripUnrequestedImages', () => {
       ],
     }
 
-    const stripped = stripUnrequestedImages('run', structuredClone(batch), false) as typeof batch
+    const stripped = withoutImages('run', batch) as typeof batch
     expect('imageBase64' in (stripped.results[1] as any).result).toBe(false)
     expect('imageBase64' in (stripped.results[2] as any).result).toBe(false)
     expect((stripped.results[1] as any).result.path).toBe('/tmp/front.png')
     expect((stripped.results[2] as any).result.path).toBe('/tmp/sheet.png')
-
-    const preserved = stripUnrequestedImages('run', structuredClone(batch), true) as typeof batch
-    expect((preserved.results[1] as any).result.imageBase64).toBe(FAKE_PNG_B64)
-    expect((preserved.results[2] as any).result.imageBase64).toBe(FAKE_PNG_B64)
   })
 })
 

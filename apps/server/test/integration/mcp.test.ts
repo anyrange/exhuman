@@ -36,7 +36,7 @@ beforeAll(async () => {
       skip = 'character assets are not installed (exh setup)'
       return
     }
-    const {launchChrome} = await import('../../src/daemon/engine.ts')
+    const {launchChrome} = await import('../../src/daemon/chrome.ts')
     const {browser} = await launchChrome()
     await browser.close()
   } catch (error) {

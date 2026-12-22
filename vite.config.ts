@@ -63,6 +63,7 @@ const GENERATED = [
   '**/routeTree.gen.ts',
   'pnpm-lock.yaml',
   'bench/results.json',
+  'apps/server/src/commands.json',
 ]
 
 // Tasks read the user's assets, EXH_HOME, Chrome and the GPU, none of which Vite Task
@@ -87,6 +88,7 @@ export default defineConfig({
       'golden:capture': live('node scripts/golden/golden.ts capture'),
       'golden:check': live('node scripts/golden/golden.ts check'),
       'readme:builtin': live('node scripts/readme/builtin.ts'),
+      'commands:generate': live('node scripts/commands.ts'),
       'check:specifiers': live('node scripts/specifiers/check.mjs'),
       'licenses:check': 'node scripts/licenses.mjs --check',
       'licenses:generate': live('node scripts/licenses.mjs'),

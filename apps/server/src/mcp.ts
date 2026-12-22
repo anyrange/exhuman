@@ -1,5 +1,5 @@
-// `exh mcp`: a stdio MCP server whose tools are generated from the command spec.
-// Common commands are direct tools (flagged `mcp: true` in their spec); the long
+// `exh mcp`: a stdio MCP server whose tools are generated from the contracts.
+// Common commands are direct tools (flagged `mcp: true`); the long
 // tail is reachable through `describe` + `invoke`. Tool calls go to the same
 // daemon as the CLI, so CLI and MCP share sessions.
 import {Server} from '@modelcontextprotocol/sdk/server/index.js'
@@ -10,98 +10,19 @@ import {
   ListToolsRequestSchema,
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js'
-import {VERSION, runLocal} from './cli.ts'
+import {
+  findCommand,
+  mcpToolCommand,
+  mcpTools,
+  personOnlyViolation,
+  returnsImage,
+  type AnyCommand,
+} from '@exhuman/contracts'
 import {runRemote} from './client.ts'
+import {runLocal} from './commands/local.ts'
 import {ExhError, toErrorBody} from './errors.ts'
 import {guideText} from './guide.ts'
-import {commandMap, commands} from './registry.ts'
-import {jsonSchema, type AnyCommand} from './spec.ts'
-
-export const toolName = (command: string) => command.replace(/[.-]/g, '_')
-
-const SESSION_PROPERTY = {
-  type: 'string',
-  description: 'Session name (default: the server --session, EXH_SESSION or "default")',
-}
-
-export interface McpTool {
-  name: string
-  title?: string
-  description: string
-  inputSchema: Record<string, unknown>
-  annotations: Record<string, unknown>
-}
-
-function withSession(schema: Record<string, unknown>): Record<string, unknown> {
-  const properties = {...(schema.properties as Record<string, unknown> | undefined), session: SESSION_PROPERTY}
-  return {...schema, type: 'object', properties}
-}
-
-function describeForTool(def: AnyCommand): string {
-  const parts = [def.summary]
-  if (def.description) parts.push(def.description)
-  if (!def.readOnly && def.scope === 'session') parts.push('Journaled: undoable, returns {changed, diff, revision}.')
-  if (def.name === 'render' || def.name === 'render.sheet') parts.push('Returns the PNG inline and its path.')
-  return parts.join('\n\n')
-}
-
-/** The MCP tool catalogue, derived from the command spec. */
-export function mcpTools(): McpTool[] {
-  const tools: McpTool[] = []
-  for (const def of commands) {
-    if (!def.mcp) continue
-    const schema = jsonSchema(def.input, 'input')
-    tools.push({
-      name: toolName(def.name),
-      title: def.name,
-      description: describeForTool(def),
-      inputSchema: def.scope === 'local' ? schema : withSession(schema),
-      annotations: {
-        readOnlyHint: def.readOnly,
-        destructiveHint: false,
-        idempotentHint: def.readOnly,
-        openWorldHint: false,
-      },
-    })
-  }
-  tools.push({
-    name: 'describe',
-    title: 'describe',
-    description:
-      'List every exhuman command (name, summary) or, with `command`, its arguments, JSON schemas and examples. Use `search` to filter. Commands without a direct tool are called with `invoke`.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        command: {type: 'string', description: 'Command name, e.g. hair.groom'},
-        search: {type: 'string', description: 'Case-insensitive text to match in names and summaries'},
-      },
-    },
-    annotations: {readOnlyHint: true, openWorldHint: false},
-  })
-  tools.push({
-    name: 'invoke',
-    title: 'invoke',
-    description:
-      'Run any exhuman command by name (see `describe`), e.g. {"command":"hair.groom","input":{"values":{"length":0.8}}}. Same results and errors as the CLI.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        command: {type: 'string', description: 'Command name from `describe`'},
-        input: {
-          type: 'object',
-          description: 'Command input (JSON object matching its inputSchema)',
-          additionalProperties: true,
-        },
-        session: SESSION_PROPERTY,
-      },
-      required: ['command'],
-    },
-    annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: false},
-  })
-  return tools
-}
-
-const toolMap = () => new Map(commands.filter(c => c.mcp).map(c => [toolName(c.name), c]))
+import {VERSION} from './version.ts'
 
 type Content = {type: 'text'; text: string} | {type: 'image'; data: string; mimeType: string}
 
@@ -112,17 +33,12 @@ export async function callCommand(
   session: string | undefined,
 ): Promise<{content: Content[]; isError?: boolean}> {
   try {
-    if (def.name === 'setup' && input.acceptTerms) {
-      throw new ExhError(
-        'terms_required',
-        'Only the person using this computer can accept the publisher terms.',
-        'Ask them to run `exh setup` in a terminal, read the terms and run `exh setup --accept-terms`. `setup` with {"check":true} reports status.',
-      )
-    }
-    const image = def.name === 'render' || def.name === 'render.sheet'
+    const refused = personOnlyViolation(def, input)
+    if (refused) throw new ExhError(refused.code, refused.message, refused.hint)
+    const image = returnsImage(def)
     const result =
       def.scope === 'local'
-        ? await runLocal(def, input, {session, json: true, compact: false, help: false, version: false})
+        ? await runLocal(def.name, input, {sessionName: session})
         : await runRemote(def.name, input, {session, cwd: process.cwd(), includeImage: image, client: 'mcp'})
     const content: Content[] = []
     let data = result as Record<string, unknown>
@@ -139,12 +55,14 @@ export async function callCommand(
   }
 }
 
+const describe = findCommand('describe')!
+
 export async function handleTool(name: string, args: Record<string, unknown>, defaultSession?: string) {
   const {session: requested, ...rest} = args
   const session = (typeof requested === 'string' && requested) || defaultSession
-  if (name === 'describe') return callCommand(commandMap.get('describe')!, rest, session)
+  if (name === 'describe') return callCommand(describe, rest, session)
   if (name === 'invoke') {
-    const def = commandMap.get(String(rest.command))
+    const def = findCommand(String(rest.command))
     if (!def) {
       return {
         isError: true,
@@ -166,7 +84,7 @@ export async function handleTool(name: string, args: Record<string, unknown>, de
     }
     return callCommand(def, (rest.input as Record<string, unknown>) ?? {}, session)
   }
-  const def = toolMap().get(name)
+  const def = mcpToolCommand(name)
   if (!def) {
     return {
       isError: true,
@@ -191,7 +109,7 @@ export async function serveMcp({session}: {session?: string | undefined}) {
     {name: 'exhuman', version: VERSION},
     {capabilities: {tools: {}, resources: {}}, instructions: guideText()},
   )
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({tools: mcpTools()}))
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({tools: [...mcpTools()]}))
   server.setRequestHandler(CallToolRequestSchema, async request => {
     return (await handleTool(
       request.params.name,

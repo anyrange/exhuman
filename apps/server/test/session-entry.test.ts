@@ -1,56 +1,43 @@
-import {EventEmitter} from 'node:events'
-import type {EngineHost} from '../src/daemon/engine.ts'
-import {expect, it, vi} from 'vite-plus/test'
-import {Session} from '../src/daemon/session.ts'
-import {ExhError} from '../src/errors.ts'
+// Opening a session's page when something goes wrong on the way.
+import {SetupRequired} from '@exhuman/contracts'
+import * as Effect from 'effect/Effect'
+import {afterEach, expect, it, vi} from 'vite-plus/test'
+import {EngineTransportConnectTimeout} from '../src/services/EngineTransport.ts'
+import {startServices, type Services} from './support/daemon.ts'
+import * as StandIn from './support/standIn.ts'
+
+const meta = {name: 'test', preset: 'test', createdAt: new Date(0).toISOString()}
+let daemon: Services
+
+const openingFails = async (options: StandIn.StandIn) => {
+  daemon = await startServices(StandIn.layer(options))
+  return daemon.run(Effect.flip(daemon.session({meta}).openPage(meta.preset)))
+}
+afterEach(() => daemon.stop())
 
 it.each(['addInitScript', 'goto'])('revokes the pending RPC ticket when %s fails', async method => {
-  const failure = new Error('page startup failed')
-  const cancel = vi.fn(async () => {})
-  const close = vi.fn(async () => {})
+  const onTicketCancelled = vi.fn()
+  const onContextClosed = vi.fn()
   const page = {
-    on() {},
-    setDefaultTimeout() {},
-    async addInitScript() {},
     [method]: async () => {
-      throw failure
+      throw new Error('page startup failed')
     },
   }
-  const engine = {
-    start: async () => ({url: 'http://127.0.0.1/'}),
-    ensureTransport: async () => ({register: async () => ({bootstrap: {}, cancel})}),
-    newContext: async () => ({newPage: async () => page, close}),
-  } as unknown as EngineHost
-  const meta = {name: 'test', preset: 'test', createdAt: new Date(0).toISOString()}
-  const session = new Session(meta.name, meta, engine, new EventEmitter(), () => {})
-  await expect(session.openPage(meta.preset)).rejects.toBe(failure)
-  expect(cancel).toHaveBeenCalledOnce()
-  expect(close).toHaveBeenCalledOnce()
+  const error = await openingFails({page, onTicketCancelled, onContextClosed})
+  expect(error).toMatchObject({
+    _tag: 'EngineFailure',
+    stage: 'start',
+    message: 'The editor failed to start: page startup failed',
+  })
+  expect(onTicketCancelled).toHaveBeenCalledOnce()
+  expect(onContextClosed).toHaveBeenCalledOnce()
 })
 
-const opening = (awaitConnected: () => Promise<never>, pageErrors: Array<Error> = []) => {
-  const page = {
-    on(event: string, listener: (error: Error) => void) {
-      if (event === 'pageerror') for (const error of pageErrors) listener(error)
-    },
-    setDefaultTimeout() {},
-    async addInitScript() {},
-    async goto() {},
-  }
-  const engine = {
-    start: async () => ({url: 'http://127.0.0.1/'}),
-    ensureTransport: async () => ({register: async () => ({bootstrap: {}, cancel: async () => {}, awaitConnected})}),
-    newContext: async () => ({newPage: async () => page, close: async () => {}}),
-  } as unknown as EngineHost
-  const meta = {name: 'test', preset: 'test', createdAt: new Date(0).toISOString()}
-  return new Session(meta.name, meta, engine, new EventEmitter(), () => {})
-}
-
 it('says what setup is missing when the engine could not load the character', async () => {
-  const session = opening(async () => {
-    throw new ExhError('setup_required', 'The character files are missing.', 'Run `exh setup`.')
-  })
-  await expect(session.openPage('test')).rejects.toMatchObject({
+  const connect = Effect.fail(
+    new SetupRequired({missing: [], reason: 'The character files are missing.', hint: 'Run `exh setup`.'}),
+  )
+  expect(await openingFails({connect})).toMatchObject({
     code: 'setup_required',
     message: 'The editor could not load the character: The character files are missing.',
     hint: 'Run `exh setup`.',
@@ -58,10 +45,13 @@ it('says what setup is missing when the engine could not load the character', as
 })
 
 it('reports the page error when the page never connects', async () => {
-  const session = opening(async () => {
-    throw new ExhError('engine_error', 'Timed out.')
-  }, [new Error('boot.ts broke')])
-  await expect(session.openPage('test')).rejects.toMatchObject({
+  const connect = Effect.fail(new EngineTransportConnectTimeout({session: 'test', timeoutMs: 1}))
+  const page = {
+    on(event: string, listener: (error: Error) => void) {
+      if (event === 'pageerror') listener(new Error('boot.ts broke'))
+    },
+  }
+  expect(await openingFails({connect, page})).toMatchObject({
     code: 'engine_error',
     message: 'The editor failed to start: boot.ts broke',
   })

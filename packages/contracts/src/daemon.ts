@@ -16,6 +16,7 @@ export const EngineInfo = Schema.Struct({
   browserMs: Schema.Finite,
   chromeVersion: Schema.optionalKey(Schema.String),
 })
+export type EngineInfo = typeof EngineInfo.Type
 
 /** What the browser renders with, or only `error` when it could not be asked. */
 export const GpuProbe = Schema.Struct({

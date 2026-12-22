@@ -1,32 +1,27 @@
 // The garment and outfit pictures (daemon/thumbs.ts), and the names catalog.list gives them. The
 // pictures are tracked in Git, so this needs neither the assets nor Chrome.
-import type {Server} from 'node:http'
-import type {AddressInfo} from 'node:net'
 import {mkdtemp, readdir, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterAll, beforeAll, describe, expect, it} from 'vite-plus/test'
 import {garmentPicture, lookPicture} from '../../../packages/engine/src/commands/pictures.ts'
 import {nightLooks, nightPresets} from '../../../packages/engine/src/content/night.ts'
-import {Manager} from '../src/daemon/manager.ts'
-import {startServer} from '../src/daemon/server.ts'
 import {garmentThumbs, serveThumb, thumbName} from '../src/daemon/thumbs.ts'
+import {startDaemon, type Daemon} from './support/daemon.ts'
 
-const TOKEN = 'a-token-only-the-tests-know'
 let home = ''
-let server: Server
+let daemon: Daemon
 let port = 0
 
 beforeAll(async () => {
   home = await mkdtemp(join(tmpdir(), 'exh-thumbs-'))
   process.env.EXH_HOME = home
-  server = await startServer(new Manager(() => {}), TOKEN, 0)
-  port = (server.address() as AddressInfo).port
+  daemon = await startDaemon()
+  port = daemon.port
 })
 
 afterAll(async () => {
-  server.closeAllConnections()
-  await new Promise(closed => server.close(closed))
+  await daemon.stop()
   await rm(home, {recursive: true, force: true})
 })
 
