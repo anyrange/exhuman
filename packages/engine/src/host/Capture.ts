@@ -8,7 +8,9 @@ import type {Look, Viewpoint} from '../types/state.ts'
 import * as Document from './Document.ts'
 import * as EngineSession from './EngineSession.ts'
 import * as Groom from './Groom.ts'
+import * as Motion from './Motion.ts'
 import * as Stage from './Stage.ts'
+import * as Wardrobe from './Wardrobe.ts'
 
 export type CaptureFormat = 'png' | 'jpeg' | 'webp'
 
@@ -100,20 +102,6 @@ export interface CapturedSheet {
   readonly height: number
   readonly base64: string
   readonly bytes: Uint8Array<ArrayBuffer>
-}
-
-export interface CaptureHooks {
-  readonly waitLegacyIdle: () => Promise<void>
-  readonly pauseMotion: () => void
-  readonly holdEyesStill: <T>(fn: () => T | Promise<T>) => Promise<T>
-  readonly isReferencesActive?: (() => boolean) | undefined
-}
-
-export const noopHooks: CaptureHooks = {
-  waitLegacyIdle: async () => {},
-  pauseMotion: () => {},
-  holdEyesStill: async fn => fn(),
-  isReferencesActive: () => false,
 }
 
 export interface CaptureContext2D {
@@ -225,11 +213,13 @@ async function loadDefaultBackend(): Promise<CaptureBackend> {
   }
 }
 
-const make = (hooks: CaptureHooks = noopHooks, providedBackend?: CaptureBackend) =>
+const make = (providedBackend?: CaptureBackend) =>
   Effect.gen(function* () {
     const stage = yield* Stage.Stage
     const groom = yield* Groom.Groom
     const doc = yield* Document.Document
+    const wardrobe = yield* Wardrobe.Wardrobe
+    const motion = yield* Motion.Motion
     const session = yield* EngineSession.EngineSession
 
     let backend: CaptureBackend | undefined = providedBackend
@@ -267,12 +257,10 @@ const make = (hooks: CaptureHooks = noopHooks, providedBackend?: CaptureBackend)
         return yield* Effect.fail(new CaptureError({reason: 'invalidInput', cause: undefined}))
       }
 
-      // Explicit readiness: session idle Latch, residual M4 flags, surface textures, and deterministic hair settle.
+      // Explicit readiness via Effect Latches and surface/groom promises (zero sleeps or polling).
       yield* session.idle
-      yield* Effect.tryPromise({
-        try: () => hooks.waitLegacyIdle(),
-        catch: cause => new CaptureError({reason: 'renderFailed', cause}),
-      })
+      yield* wardrobe.idle
+      yield* motion.idle
       yield* stage.surfaceReady
       if (shouldSettle) {
         yield* groom.settle()
@@ -286,7 +274,7 @@ const make = (hooks: CaptureHooks = noopHooks, providedBackend?: CaptureBackend)
       const resolved = yield* ensureBackend()
 
       stage.camera.stop()
-      hooks.pauseMotion()
+      motion.pauseSync()
       if (options.camera) {
         stage.camera.restore({
           position: options.camera.position,
@@ -308,15 +296,14 @@ const make = (hooks: CaptureHooks = noopHooks, providedBackend?: CaptureBackend)
       const clear = transparent || Boolean(background)
       const res = Math.max(width, height)
 
-      const capturedCanvas = yield* Effect.tryPromise({
-        try: async () => {
-          try {
-            if (transparent) {
-              for (const floor of floors) floor.visible = false
-            }
-            const shoot = (): CaptureCanvas2D => {
-              const {renderer, cropGate} = rawStage
-              const refsActive = Boolean(hooks.isReferencesActive?.())
+      const capturedCanvas = yield* motion.holdEyesStill(
+        Effect.try({
+          try: () => {
+            try {
+              if (transparent) {
+                for (const floor of floors) floor.visible = false
+              }
+              const {renderer} = rawStage
               const drawCurrent = (): CaptureCanvas2D => {
                 rawStage.render({studioOnly: true})
                 const image = renderer.domElement
@@ -334,13 +321,13 @@ const make = (hooks: CaptureHooks = noopHooks, providedBackend?: CaptureBackend)
                 return out
               }
 
-              if (!res && !(cropGate && refsActive)) {
+              if (!res) {
                 return drawCurrent()
               }
 
               const before = renderer.getSize(new Vector2())
               const ratio = renderer.getPixelRatio()
-              const aspect = cropGate || before.x / before.y
+              const aspect = rawStage.cropGate || before.x / before.y
               const w = res || renderer.domElement.width
               const h = res || renderer.domElement.height
               const targetWidth = Math.max(1, Math.round(Math.min(w, h * aspect)))
@@ -351,18 +338,16 @@ const make = (hooks: CaptureHooks = noopHooks, providedBackend?: CaptureBackend)
               } finally {
                 renderer.setDrawingBufferSize(before.x, before.y, ratio)
               }
+            } finally {
+              floors.forEach((floor, index) => {
+                floor.visible = shown[index] ?? true
+              })
+              rawStage.render()
             }
-
-            return await hooks.holdEyesStill(shoot)
-          } finally {
-            floors.forEach((floor, index) => {
-              floor.visible = shown[index] ?? true
-            })
-            rawStage.render()
-          }
-        },
-        catch: cause => (cause instanceof CaptureError ? cause : new CaptureError({reason: 'renderFailed', cause})),
-      })
+          },
+          catch: cause => (cause instanceof CaptureError ? cause : new CaptureError({reason: 'renderFailed', cause})),
+        }),
+      )
 
       let finalCanvas = capturedCanvas
       if (background) {
@@ -484,4 +469,4 @@ const make = (hooks: CaptureHooks = noopHooks, providedBackend?: CaptureBackend)
 
 export const layer = Layer.effect(Capture, make())
 
-export const layerWith = (hooks: CaptureHooks, backend?: CaptureBackend) => Layer.effect(Capture, make(hooks, backend))
+export const layerWith = (backend: CaptureBackend) => Layer.effect(Capture, make(backend))

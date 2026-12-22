@@ -207,6 +207,7 @@ function makeHarness({loadClipImpl, previewBakeSupported = false, prefersReduced
 
   let workerDisposed = 0
   let activeWorkerClient = null
+  const workerAcquired = Deferred.makeUnsafe()
 
   const motionBackend = {
     clips: {
@@ -296,11 +297,19 @@ function makeHarness({loadClipImpl, previewBakeSupported = false, prefersReduced
     createPreviewBaker: () => ({
       acquire(_key, create) {
         create()
+        let messageHandler
         const client = {
           interactive: true,
           ready: false,
           queued: false,
           face: '',
+          get onmessage() {
+            return messageHandler
+          },
+          set onmessage(fn) {
+            messageHandler = fn
+            Deferred.doneUnsafe(workerAcquired, Effect.succeed(client))
+          },
           postMessage(msg) {
             events.push(['worker.postMessage', msg])
           },
@@ -357,6 +366,7 @@ function makeHarness({loadClipImpl, previewBakeSupported = false, prefersReduced
     },
     getWorkerDisposed: () => workerDisposed,
     getActiveWorkerClient: () => activeWorkerClient,
+    awaitWorkerClient: () => Deferred.await(workerAcquired),
   }
 }
 
@@ -518,10 +528,8 @@ test('Motion worker-backed take playback closes idleLatch until ready and cleans
 
       // Start playback with waitReady:true -> fiber suspends on idleLatch while worker bakes.
       const playFiber = yield* Effect.forkChild(motion.play('Idle', {at: 1.5, play: false}))
-      // Wait for async loadClip microtask to acquire the preview worker.
-      yield* Effect.promise(() => new Promise(resolve => setTimeout(resolve, 10)))
+      const client = yield* h.awaitWorkerClient()
       assert.equal(motion.isLoadingSync(), true)
-      const client = h.getActiveWorkerClient()
       assert.ok(client, 'preview worker client should be acquired')
 
       // Simulate worker ready + decoded frame arriving at index 45 (1.5s * 30fps).

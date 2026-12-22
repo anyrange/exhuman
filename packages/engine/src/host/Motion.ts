@@ -267,6 +267,7 @@ export interface MotionBackend {
 export class Motion extends Context.Service<
   Motion,
   {
+    readonly prepare: Effect.Effect<void, MotionError>
     readonly play: (clip: string, options?: MotionPlayOptions) => Effect.Effect<MotionState, MotionError>
     readonly seek: (seconds: number) => Effect.Effect<MotionState, MotionError>
     readonly pause: Effect.Effect<void>
@@ -1864,7 +1865,13 @@ const make = (providedBackend?: MotionBackend) =>
         if (resumeTime != null) startRoutineSync(resumeTime)
       }).pipe(Effect.withSpan('Motion.afterSetup'))
 
+    const prepare: Effect.Effect<void, MotionError> = ensureBackend().pipe(
+      Effect.asVoid,
+      Effect.withSpan('Motion.prepare'),
+    )
+
     return Motion.of({
+      prepare,
       play,
       seek,
       pause,
