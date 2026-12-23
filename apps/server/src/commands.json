@@ -2890,7 +2890,7 @@
         "key": "view",
         "kind": "string",
         "optional": true,
-        "description": "Named view: front, back, left, right, three-quarter, threeQuarter, face, face-three-quarter, face-left, face-right, face-back, eyes, hands, feet, torso, top",
+        "description": "Named view: front, back, left, right, three-quarter, threeQuarter, face, face-three-quarter, face-left, face-right, face-back, eyes, hands, feet, torso, hips, legs, top",
         "defaultValue": "front"
       },
       {
@@ -3052,7 +3052,7 @@
     "name": "render",
     "group": "output",
     "summary": "Render the character to a PNG (named view or explicit camera, any size). Look at it to check your edits.",
-    "description": "Uses the editor's own still-capture path (full-quality frame, no UI, gizmos or guides) at the exact pixel size.\nNamed views: front, back, left, right, three-quarter, threeQuarter, face, face-three-quarter, face-left, face-right, face-back, eyes, hands, feet, torso, top. \"face\" frames the head from the front.\nReturns the file path; over MCP the image itself is attached.",
+    "description": "Uses the editor's own still-capture path (full-quality frame, no UI, gizmos or guides) at the exact pixel size.\nNamed views: front, back, left, right, three-quarter, threeQuarter, face, face-three-quarter, face-left, face-right, face-back, eyes, hands, feet, torso, hips, legs, top. \"face\" frames the head from the front.\nReturns the file path; over MCP the image itself is attached.",
     "scope": "session",
     "readOnly": true,
     "positional": [
@@ -3077,7 +3077,7 @@
         "key": "view",
         "kind": "string",
         "optional": true,
-        "description": "Named view: front, back, left, right, three-quarter, threeQuarter, face, face-three-quarter, face-left, face-right, face-back, eyes, hands, feet, torso, top",
+        "description": "Named view: front, back, left, right, three-quarter, threeQuarter, face, face-three-quarter, face-left, face-right, face-back, eyes, hands, feet, torso, hips, legs, top",
         "defaultValue": "front"
       },
       {
@@ -3280,7 +3280,7 @@
         "key": "view",
         "kind": "string",
         "optional": true,
-        "description": "Named view: front, back, left, right, three-quarter, threeQuarter, face, face-three-quarter, face-left, face-right, face-back, eyes, hands, feet, torso, top",
+        "description": "Named view: front, back, left, right, three-quarter, threeQuarter, face, face-three-quarter, face-left, face-right, face-back, eyes, hands, feet, torso, hips, legs, top",
         "defaultValue": "front"
       },
       {
@@ -3541,7 +3541,7 @@
         "key": "view",
         "kind": "string",
         "optional": true,
-        "description": "Named view: front, back, left, right, three-quarter, threeQuarter, face, face-three-quarter, face-left, face-right, face-back, eyes, hands, feet, torso, top",
+        "description": "Named view: front, back, left, right, three-quarter, threeQuarter, face, face-three-quarter, face-left, face-right, face-back, eyes, hands, feet, torso, hips, legs, top",
         "defaultValue": "front"
       },
       {

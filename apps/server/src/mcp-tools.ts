@@ -105,7 +105,7 @@ export function compactTools(run: AnyCommand): ReadonlyArray<McpTool> {
     },
     {
       name: 'exh_guide',
-      description: `Ids, ranges and examples. topic: one of ${topicNames().join(', ')}; a command (body.set); or plain words (leather jacket). Without it, the quick start.`,
+      description: `Ids, ranges and examples. topic: one or several of ${topicNames().join(', ')} ("body,face,hair,clothing,pose,scene" in one call); a command (body.set); or plain words (leather jacket). Without it, the quick start.`,
       inputSchema: {
         type: 'object',
         properties: {topic: {type: 'string'}, full: {type: 'boolean', description: 'JSON schemas of the command'}},
@@ -124,7 +124,7 @@ export function compactTools(run: AnyCommand): ReadonlyArray<McpTool> {
 export const INSTRUCTIONS = [
   'exhuman makes rigged 3D human characters.',
   'Work in a loop: exh_run, look at the picture, change what is wrong, run again. Pictures show what numbers do not.',
-  'exh_guide has the real ids and ranges: do not guess them. exh_call runs any other command.',
+  'exh_guide has the real ids and ranges: do not guess them, and ask for all the topics you need in one call. exh_call runs any other command.',
   'Lengths are cm, colors #RRGGBB, most sliders -100..100. A session is one character: pass `session`.',
   'An error with `fix` holds the corrected call. Only a person can accept the terms of `exh setup`.',
 ].join('\n')

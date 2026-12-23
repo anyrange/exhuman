@@ -272,6 +272,7 @@ export const clothingFit = defineCommand({
     values: RegionValues,
     side: Schema.optionalKey(Schema.String),
     fabric: Schema.optionalKey(Schema.String),
+    notes: Schema.optionalKey(Schema.Array(Schema.String)),
   }),
   positional: ['garment'],
   assignments: 'values',
@@ -321,6 +322,7 @@ export const clothingSettle = defineCommand({
       }),
     ),
     cleared: Schema.optionalKey(Schema.Array(Schema.String)),
+    notes: Schema.optionalKey(Schema.Array(Schema.String)),
   }),
   positional: ['garment'],
   examples: [

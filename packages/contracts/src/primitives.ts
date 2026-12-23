@@ -103,6 +103,8 @@ export const NAMED_VIEWS = {
   hands: {view: 'front', crop: 'handPair'},
   feet: {view: 'threeQuarter', crop: 'feet'},
   torso: {view: 'front', crop: 'torso'},
+  hips: {view: 'front', crop: 'hips'},
+  legs: {view: 'front', crop: 'legs'},
   top: {view: 'top', crop: 'full'},
 } as const satisfies Record<string, {readonly view: ViewAngle; readonly crop: Crop}>
 export type NamedView = keyof typeof NAMED_VIEWS
