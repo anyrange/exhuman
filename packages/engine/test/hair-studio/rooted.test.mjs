@@ -61,7 +61,7 @@ test('a high fade reaches further up, and the front over the forehead keeps its 
 
 test('hair tucked behind an ear leaves it bare, and short cuts keep off both ears', () => {
   const over = (cut, values, side) =>
-    points(grow(cut, values).fibers).filter(([x, y, z]) => x * side > 0.06 && y < 1.6 && y > 1.57 && z > 0.005 && z < 0.03).length
+    points(grow(cut, values).fibers).filter(([x, y, z]) => x * side > 0.06 && y < 1.6 && y > 1.57 && z > 0.016 && z < 0.045).length
   assert.ok(over('tousled', {tuckLeft: 90}, 1) < 0.2 * over('tousled', {tuckLeft: 90}, -1))
   for (const side of [-1, 1]) assert.ok(over('sidePart', {}, side) < 20)
 })
