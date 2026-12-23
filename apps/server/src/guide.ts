@@ -254,6 +254,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       '  hair.groom({part: 55, bangs: 60})   // part + is her left; bangs, fade, tuckLeft, tuckRight, gray 0..100',
       '  fade: skin at the ears and nape. waveSize: mm of one wave, curl its height. fade and tuck: the natural cuts.',
       '  fadeHeight 75: a high fade. lineUp 80: a clean, square hairline. flyaway 30: loose hairs. tuckLeft 90: her left ear shows.',
+      '  A side part hangs in the face: tuck 30 on that side, volume 0, fringe volume 50.',
       '  a zone takes length, curl, part, volume, hold',
       '',
       `beard.set({style: 'full', length: 20})   // ${ids('beards')}, none`,

@@ -73,7 +73,8 @@ const TASKS: Readonly<Record<RecreateStageId, {readonly part: string; readonly t
     part: 'the hair: cut, length, parting, volume, texture and colour, with brows, lashes and beard',
     topics: 'hair',
     how: `- Choose the cut by how the hair falls and how long it is, not by its name. Try two or three that come near, one run each with a face view, and keep the nearest.
-- Then groom it: length and volume by zone, parting, bangs, curl, hairline. Then the colour at root and tip.
+- Then groom it: length and volume by zone, parting, bangs, curl, hairline. Settings act together, so do not creep along one of them: render a grid of six quite different combinations of volume, fringe volume, part, tuckLeft and tuckRight, look at them side by side, and go on from the nearest. A value at the end of its range is a sign that another one is wrong.
+- How the hair leaves the face counts most: how much forehead, temple and ear shows on each side, and that no lock hangs in front of the face in profile. A sweep that lies on the forehead like a cap wants fringe volume and a tuck of 25 to 45 on its side. Then the colour at root and tip.
 - Brows carry much of a likeness: thickness, arch, density and colour. Then lashes and beard or stubble.
 - Look from the front, the left and the back.`,
   },
