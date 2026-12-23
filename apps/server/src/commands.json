@@ -2968,7 +2968,7 @@
   {
     "name": "scene.light",
     "group": "scene",
-    "summary": "Studio lighting: mood (nocturne, daylight, sand, graphite, softbox) and key/fill/edge/ambient controls.",
+    "summary": "Studio lighting: mood (nocturne, daylight, sand, graphite, softbox, even) and key/fill/edge/ambient controls.",
     "description": "Controls: lightAngle -180..180, keyElevation -30..80, exposure -2..2, keyPower 0..200, fillPower 0..200, edgePower 0..200, ambientPower 0..200, keyShadow 0..100, keyWarmth -100..100; floor true/false.",
     "scope": "session",
     "readOnly": false,

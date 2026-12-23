@@ -2,6 +2,7 @@
 // input object, using only the command's fields in the manifest.
 import type {CliCommand, FieldInfo} from '@exhuman/contracts'
 import {kebab} from './call.ts'
+import {controlTable} from './catalog.ts'
 import {ExhError} from './errors.ts'
 
 export interface Globals {
@@ -211,14 +212,16 @@ export function parseCommandArgs(def: CliCommand, args: string[]): Record<string
     const eq = arg.indexOf('=')
     if (eq > 0 && /^[\w.\-:]+$/.test(arg.slice(0, eq))) {
       const key = arg.slice(0, eq)
-      if (assign) {
+      const option = byKey.get(camel(key))
+      // `mood=softbox` means --mood, unless the settings of the command have that name too.
+      if (assign && (!option || option === assign || controlTable(def.name).some(control => control.key === key))) {
         const record = (input[assign.key] ??= {}) as Record<string, unknown>
         record[key] = looseValue(arg.slice(eq + 1))
         continue
       }
       // `streaks=40` where the command has --streaks. A text with "=" in it is still a text.
-      if (byKey.has(camel(key))) {
-        read(byKey.get(camel(key))!, arg.slice(eq + 1))
+      if (option) {
+        read(option, arg.slice(eq + 1))
         continue
       }
     }

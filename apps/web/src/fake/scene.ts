@@ -43,6 +43,7 @@ const MOOD_BACKGROUND: Record<string, {top: string; bottom: string; ink: string}
   sand: {top: '#cbbba3', bottom: '#8c7c66', ink: '#3c3226'},
   graphite: {top: '#3a3a3a', bottom: '#1c1c1c', ink: '#c3c3c3'},
   softbox: {top: '#e8e8e8', bottom: '#c4c4c4', ink: '#3d3d3d'},
+  even: {top: '#d2d3d4', bottom: '#bfc0c2', ink: '#3d3d3d'},
 }
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180

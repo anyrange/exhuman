@@ -85,6 +85,21 @@ export const moods: Record<LightMoodId, LightMood> = {
     rotation: 11,
     elevation: 31,
   },
+  // The flat light of a reference sheet: from the front and all around, with weak shadows.
+  even: {
+    name: 'Even',
+    bg: 'radial-gradient(ellipse at 49% 49%,#d2d3d4,#cbccce 60%,#bfc0c2 100%)',
+    hemi: [0xfffeff, 0xfff4ed, 1.318],
+    key: [0xfff5ef, 2.085],
+    fill: [0xeef5ff, 0.368],
+    edge: [0xfff8f2, 0.241],
+    back: [0xf2f6ff, 0.152],
+    deep: 0.15,
+    turn: 28,
+    rotation: 11,
+    elevation: 40,
+    shadow: 0.4,
+  },
 }
 // Optional world-space lights. Positions are in centimetres in the panel,
 // intensity is in candela before exposure. Zero removes the light from
@@ -165,11 +180,11 @@ export function makeLight(scene: T.Scene) {
     // Change occluded key light independently of the fill and ambient terms.
     key.shadow.intensity = Number.isFinite(settings.keyShadow)
       ? T.MathUtils.clamp(settings.keyShadow!, 0, 100) * 0.01
-      : 0.76
+      : (m.shadow ?? 0.76)
     hemi.color.set(m.hemi[0])
     hemi.groundColor.set(m.hemi[1])
     hemi.intensity = m.hemi[2] * exposure * ambient
-    key.shadow.radius = name === 'softbox' ? softboxRadius(key.shadow) : 1
+    key.shadow.radius = name === 'softbox' || name === 'even' ? softboxRadius(key.shadow) : 1
     tintAmbient(hemi, settings)
     for (const [i, [l, v]] of (
       [

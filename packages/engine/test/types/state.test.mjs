@@ -97,7 +97,7 @@ export function stateProblems(s) {
     for (const k of [...keys.appearanceSliderKeys.all, ...keys.skinSliderKeys.all])
       expect(problems, 'state.look.' + k, colorSliders.includes(k) ? hex(look[k]) : finite(look[k]))
     for (const k of ['skin', 'top', 'shorts', 'trim', 'hairColor', 'scarfColor']) expect(problems, 'state.look.' + k, hex(look[k]))
-    expect(problems, 'state.look.light', ['nocturne', 'sand', 'daylight', 'graphite', 'softbox'].includes(look.light))
+    expect(problems, 'state.look.light', ['nocturne', 'sand', 'daylight', 'graphite', 'softbox', 'even'].includes(look.light))
     expect(problems, 'state.look.shade', ['clay', 'wire', 'rig', 'studio'].includes(look.shade))
     expect(problems, 'state.look.hair', ['none', 'crop', 'bun', 'studio'].includes(look.hair))
     for (const k of ['clothing', 'showHair', 'skirt']) expect(problems, 'state.look.' + k, typeof look[k] === 'boolean')

@@ -343,7 +343,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       '  floor         true or false, the shadow on the ground',
       "scene.backdrop({color: '#202020'})   // 'none' for the gradient of the mood",
       '',
-      'daylight and softbox show the shape best; nocturne, the default, is dark.',
+      'even is the flat light of a reference sheet; daylight and softbox show the shape; nocturne, the default, is dark.',
     ],
   },
   render: {
@@ -377,6 +377,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
         '  reference, blue only on the character.',
         '  remains: what is still off, worst first, each with the call that helps. wears: the clothes and their colors.',
         '  leftAlone: what cloth or hair hides. Set those by eye.',
+        'Reference sheets are lit evenly: `exh scene.light even`, before you match colors.',
         'Then dress it: `exh character.get --out hero.js`, add hair, beard and outfit to that script, `exh run hero.js`.',
         'Match again with --only face,colors. Leave body out when the clothes are looser than in the picture.',
         '',

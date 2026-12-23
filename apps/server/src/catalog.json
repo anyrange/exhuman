@@ -160,7 +160,8 @@
       ["daylight","Daylight"],
       ["sand","Sienna"],
       ["graphite","Carbon"],
-      ["softbox","Softbox"]
+      ["softbox","Softbox"],
+      ["even","Even"]
     ],
     "lashes": [
       ["default","Natural"],

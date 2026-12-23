@@ -17,7 +17,7 @@ web UI; the ids in code are what the CLI and MCP take.
 | Expressions | 16: `neutral`, `smile`, `laugh`, `surprise`, Furrow `browFurrow`, Question `browQuery`, `concern`, `angry`, `sad`, `afraid`, `disgust`, Soft smile `softSmile`, `wink`, `pout`, `blink`, Show teeth `teeth` |
 | Skin | 16 tones (`0` light to `15` deep, or any `#hex`); 7 finishes: Natural, Soft matte, Dewy, Oily, After exercise, Freckled, Weathered; 3 maps: `procedural`, Soft Porcelain `porcelain`, Soft Porcelain · Gray bumps `porcelain-gray` |
 | Eyes and lashes | 12 eye presets (`1` to `12`, or any colour); 8 lash styles: Natural `default`, Long Curl `LongCurl`, Long Slight Curl `LongSlightCurl`, Long Thick Curl `LongThickCurl`, Short Fine `ShortFine`, Short Sparse `ShortSparse`, Short Thin `ShortThin`, `none` |
-| Light moods | 5: `nocturne`, `daylight`, Sienna `sand`, Carbon `graphite`, `softbox` |
+| Light moods | 6: `nocturne`, `daylight`, Sienna `sand`, Carbon `graphite`, `softbox`, `even` |
 | Camera | 7 angles (`--angle`): `front` `threeQuarter` `left` `right` `back` `top` `bottom`; 11 crops (`--crop`): `full` `far` `head` `eyes` `mouth` `torso` `hips` `handPair` `hands` `legs` `feet` |
 | Exports | 9: `glb` `game` `obj` `animation` `csv` `maps` `faceMaps` `assembly` `project` |
 

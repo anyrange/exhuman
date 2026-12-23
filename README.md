@@ -119,7 +119,7 @@ with the Short Casual groom and the Carbon light, between `snapshot.create` and 
 | Expressions | 16 | `neutral`, `smile`, `laugh`, `surprise`, … |
 | Skin tones and finishes | 16 and 7 | `Natural`, `Soft matte`, `Dewy`, … |
 | Eye presets and lash styles | 12 and 8 | Natural `default`, Long Curl `LongCurl`, Long Slight Curl `LongSlightCurl`, … |
-| Light moods | 5 | `nocturne`, `daylight`, Sienna `sand`, Carbon `graphite`, `softbox` |
+| Light moods | 6 | `nocturne`, `daylight`, Sienna `sand`, Carbon `graphite`, `softbox`, `even` |
 | Export formats | 9 | `glb` `game` `obj` `animation` `csv` `maps` `faceMaps` `assembly` `project` |
 <!-- builtin-summary:end -->
 

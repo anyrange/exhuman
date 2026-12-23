@@ -369,7 +369,7 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
   if (typeof s.name !== 'string') s.name = base.name
   s.name = s.name.trim().slice(0, 80) || base.name
   if (!Object.hasOwn(engine === 'momentum' ? momentumPoses : poses, s.pose)) s.pose = base.pose
-  if (!['nocturne', 'sand', 'daylight', 'graphite', 'softbox'].includes(s.look.light)) s.look.light = 'nocturne'
+  if (!['nocturne', 'sand', 'daylight', 'graphite', 'softbox', 'even'].includes(s.look.light)) s.look.light = 'nocturne'
   if (!['clay', 'wire', 'rig', 'studio'].includes(s.look.shade)) s.look.shade = 'studio'
   if (source.clothing !== undefined) s.look.clothing = source.clothing !== false
   if (source.engine == null && !source.ranges && Object.hasOwn(presets, key)) {
