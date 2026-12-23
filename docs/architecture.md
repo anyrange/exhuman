@@ -76,15 +76,15 @@ results live in the state, so `state.set` can still write them.
 
 ## Performance
 
-Preliminary numbers from `vp run bench` on an Apple M4 (Metal). [bench/RESULTS.md](../bench/RESULTS.md)
+Numbers from `vp run bench` on an Apple M4 (Metal), 2026-12-23. [bench/RESULTS.md](../bench/RESULTS.md)
 has every table, what each number includes and how to run it again.
 
 | Operation | p50 |
 | --- | ---: |
-| Cold `exh session.open` (no daemon → ready session) | 3.6 s |
-| `session.open` with the daemon warm / resume a parked session | 2.7 s / 3.1 s |
-| Reads (`state.get`, `body.params`, `body.measure`) | 1–6 ms |
-| `body.set` / `face.set` / `hair.set` / `clothing.add` | 290–400 ms |
-| `render` 768×1024 / 2048×2048 PNG | 59 / 161 ms |
-| `export glb` (2048 textures) / `--resolution 1024` | 2.3 / 1.3 s |
-| Same cheap command over HTTP / MCP / a fresh CLI process | 2.5 / 6.6 / 174 ms |
+| Cold `exh session.open` (no daemon → ready session) | 2.7 s |
+| `session.open` with the daemon warm / resume a parked session | 2.0 s / 2.6 s |
+| Reads (`state.get`, `body.params`, `body.measure`) | 1–4 ms |
+| `body.set` / `face.set` / `hair.set` / `clothing.add` | 270–340 ms |
+| `render` 768×1024 / 2048×2048 PNG | 56 / 186 ms |
+| `export glb` (2048 textures) / `--resolution 1024` | 1.8 / 1.0 s |
+| Same cheap command over HTTP / MCP / a fresh CLI process | 0.9 / 1.4 / 50 ms |
