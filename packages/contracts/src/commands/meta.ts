@@ -11,17 +11,44 @@ export const guide = defineCommand({
   runsIn: 'cli',
   readOnly: true,
   mcp: false,
-  summary: 'The agent guide: workflow, conventions and the command map.',
+  summary: 'How to use exhuman: a one-screen start, or one topic with its real ids and ranges.',
+  description:
+    'Without a topic it prints the quick start. A command name prints what `describe` does, and any other words are searched.',
   input: Schema.Struct({
     topic: Schema.optionalKey(
-      Schema.String.annotate({
-        description: 'Show only the section whose heading contains this text',
-      }),
+      Schema.String.annotate({description: 'A topic of --list, a command name, or words to search for'}),
     ),
+    list: Schema.Boolean.annotate({description: 'List the topics'}).pipe(withDefault(false)),
   }),
   output: Schema.Struct({guide: Schema.String}),
   positional: ['topic'],
-  examples: [{cli: 'guide'}, {cli: 'guide render'}],
+  examples: [{cli: 'guide'}, {cli: 'guide --list'}, {cli: 'guide clothing'}],
+})
+
+export const search = defineCommand({
+  name: 'search',
+  group: 'meta',
+  scope: 'local',
+  runsIn: 'cli',
+  readOnly: true,
+  mcp: false,
+  summary: 'Find commands, options, controls and catalog entries from plain words; each hit is a call to make.',
+  description: 'At most ten hits, best first. Works without a daemon and without the character files.',
+  input: Schema.Struct({
+    words: Schema.String.check(Schema.isMinLength(1)).annotate({description: 'What you want, in plain words'}),
+  }),
+  output: Schema.Struct({
+    hits: Schema.Array(
+      Schema.Struct({
+        call: Schema.String.annotate({description: 'The CLI call'}),
+        command: Schema.String,
+        input: Schema.Record(Schema.String, Schema.Unknown),
+        about: Schema.String,
+      }),
+    ),
+  }),
+  positional: ['words'],
+  examples: [{cli: 'search "leather jacket"'}, {cli: 'search "wider hips"'}],
 })
 
 export const describe = defineCommand({
@@ -31,18 +58,18 @@ export const describe = defineCommand({
   runsIn: 'cli',
   readOnly: true,
   mcp: false,
-  summary: 'Describe one command (arguments, JSON schemas, examples) or list all commands; --search filters by text.',
+  summary: 'One command: its options with ranges and two examples. Without a name, one line per command.',
+  description: 'Prints text. --full prints the JSON schemas of the input and the output; so does --json.',
   input: Schema.Struct({
     command: Schema.optionalKey(Schema.String.annotate({description: 'Command name, e.g. body.set'})),
     search: Schema.optionalKey(
-      Schema.String.annotate({
-        description: 'Case-insensitive text to match in names and summaries',
-      }),
+      Schema.String.annotate({description: 'List only commands whose name or text contains this'}),
     ),
+    full: Schema.Boolean.annotate({description: 'JSON with the input and output schemas'}).pipe(withDefault(false)),
   }),
   output: Schema.Struct({commands: Schema.Array(Schema.Unknown)}),
   positional: ['command'],
-  examples: [{cli: 'describe'}, {cli: 'describe body.set'}, {cli: 'describe --search hair'}],
+  examples: [{cli: 'describe body.set'}, {cli: 'describe body.set --full'}, {cli: 'describe'}],
 })
 
 export const setup = defineCommand({
@@ -173,4 +200,4 @@ export const daemonLogs = defineCommand({
   examples: [{cli: 'daemon.logs 200'}],
 })
 
-export const metaCommands = [guide, describe, setup, doctor, daemonStatus, daemonStop, ui, daemonLogs] as const
+export const metaCommands = [guide, search, describe, setup, doctor, daemonStatus, daemonStop, ui, daemonLogs] as const

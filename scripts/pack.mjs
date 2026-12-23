@@ -43,9 +43,13 @@ for (const file of files) {
     const source = readFileSync(file, 'utf8')
     const js = file.endsWith('.ts') ? stripTypeScriptTypes(source) : source
     mkdirSync(dirname(target), {recursive: true})
-    writeFileSync(target.replace(/\.ts$/, '.js'), toJs(js).replaceAll("'@exhuman/contracts'", "'#contracts'"), {
-      mode: file.endsWith('.mjs') ? 0o755 : 0o644,
-    })
+    writeFileSync(
+      target.replace(/\.ts$/, '.js'),
+      toJs(js).replace(/'@exhuman\/contracts(\/suggest)?'/g, "'#contracts$1'"),
+      {
+        mode: file.endsWith('.mjs') ? 0o755 : 0o644,
+      },
+    )
   } else if (file.startsWith('packages/setup/') && file.endsWith('.mjs')) {
     const source = readFileSync(file, 'utf8')
     for (const [, path] of source.matchAll(/['"]((?:\.\.\/)+engine\/src\/[^'"]+\.ts)['"]/g))

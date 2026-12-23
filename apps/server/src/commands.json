@@ -2,7 +2,8 @@
   {
     "name": "guide",
     "group": "meta",
-    "summary": "The agent guide: workflow, conventions and the command map.",
+    "summary": "How to use exhuman: a one-screen start, or one topic with its real ids and ranges.",
+    "description": "Without a topic it prints the quick start. A command name prints what `describe` does, and any other words are searched.",
     "scope": "local",
     "readOnly": true,
     "positional": [
@@ -13,7 +14,10 @@
         "cli": "guide"
       },
       {
-        "cli": "guide render"
+        "cli": "guide --list"
+      },
+      {
+        "cli": "guide clothing"
       }
     ],
     "fields": [
@@ -21,14 +25,49 @@
         "key": "topic",
         "kind": "string",
         "optional": true,
-        "description": "Show only the section whose heading contains this text"
+        "description": "A topic of --list, a command name, or words to search for"
+      },
+      {
+        "key": "list",
+        "kind": "boolean",
+        "optional": true,
+        "description": "List the topics",
+        "defaultValue": false
+      }
+    ]
+  },
+  {
+    "name": "search",
+    "group": "meta",
+    "summary": "Find commands, options, controls and catalog entries from plain words; each hit is a call to make.",
+    "description": "At most ten hits, best first. Works without a daemon and without the character files.",
+    "scope": "local",
+    "readOnly": true,
+    "positional": [
+      "words"
+    ],
+    "examples": [
+      {
+        "cli": "search \"leather jacket\""
+      },
+      {
+        "cli": "search \"wider hips\""
+      }
+    ],
+    "fields": [
+      {
+        "key": "words",
+        "kind": "string",
+        "optional": false,
+        "description": "What you want, in plain words"
       }
     ]
   },
   {
     "name": "describe",
     "group": "meta",
-    "summary": "Describe one command (arguments, JSON schemas, examples) or list all commands; --search filters by text.",
+    "summary": "One command: its options with ranges and two examples. Without a name, one line per command.",
+    "description": "Prints text. --full prints the JSON schemas of the input and the output; so does --json.",
     "scope": "local",
     "readOnly": true,
     "positional": [
@@ -36,13 +75,13 @@
     ],
     "examples": [
       {
-        "cli": "describe"
-      },
-      {
         "cli": "describe body.set"
       },
       {
-        "cli": "describe --search hair"
+        "cli": "describe body.set --full"
+      },
+      {
+        "cli": "describe"
       }
     ],
     "fields": [
@@ -56,7 +95,14 @@
         "key": "search",
         "kind": "string",
         "optional": true,
-        "description": "Case-insensitive text to match in names and summaries"
+        "description": "List only commands whose name or text contains this"
+      },
+      {
+        "key": "full",
+        "kind": "boolean",
+        "optional": true,
+        "description": "JSON with the input and output schemas",
+        "defaultValue": false
       }
     ]
   },
@@ -215,7 +261,9 @@
         "key": "lines",
         "kind": "number",
         "optional": true,
-        "defaultValue": 80
+        "defaultValue": 80,
+        "min": 1,
+        "max": 5000
       }
     ]
   },
@@ -411,7 +459,9 @@
         "key": "steps",
         "kind": "number",
         "optional": true,
-        "defaultValue": 1
+        "defaultValue": 1,
+        "min": 1,
+        "max": 200
       }
     ]
   },
@@ -435,7 +485,9 @@
         "key": "steps",
         "kind": "number",
         "optional": true,
-        "defaultValue": 1
+        "defaultValue": 1,
+        "min": 1,
+        "max": 200
       }
     ]
   },
@@ -456,7 +508,9 @@
         "key": "limit",
         "kind": "number",
         "optional": true,
-        "defaultValue": 20
+        "defaultValue": 20,
+        "min": 1,
+        "max": 200
       }
     ]
   },
@@ -570,7 +624,9 @@
         "key": "limit",
         "kind": "number",
         "optional": true,
-        "defaultValue": 60
+        "defaultValue": 60,
+        "min": 1,
+        "max": 500
       }
     ]
   },
@@ -816,7 +872,9 @@
         "kind": "number",
         "optional": true,
         "description": "Collapse objects deeper than this",
-        "defaultValue": 2
+        "defaultValue": 2,
+        "min": 0,
+        "max": 12
       },
       {
         "key": "keys",
@@ -1205,7 +1263,9 @@
       {
         "key": "values",
         "kind": "record",
-        "optional": false
+        "optional": false,
+        "min": -100,
+        "max": 100
       },
       {
         "key": "anatomy",
@@ -1255,14 +1315,18 @@
         "key": "values",
         "kind": "record",
         "optional": true,
-        "description": "Channel key → value, e.g. browRaise=0.4"
+        "description": "Channel key → value, e.g. browRaise=0.4",
+        "min": -1,
+        "max": 1
       },
       {
         "key": "gaze",
         "kind": "array",
         "optional": true,
         "description": "[x, y] eye direction, -1..1",
-        "item": "number"
+        "item": "number",
+        "min": -1,
+        "max": 1
       }
     ]
   },
@@ -1288,13 +1352,17 @@
         "key": "amount",
         "kind": "number",
         "optional": true,
-        "description": "All three areas"
+        "description": "All three areas",
+        "min": 0,
+        "max": 100
       },
       {
         "key": "values",
         "kind": "record",
         "optional": true,
-        "defaultValue": {}
+        "defaultValue": {},
+        "min": 0,
+        "max": 100
       }
     ]
   },
@@ -1384,7 +1452,8 @@
       {
         "key": "index",
         "kind": "number",
-        "optional": false
+        "optional": false,
+        "min": 1
       }
     ]
   },
@@ -1410,7 +1479,10 @@
         "key": "tone",
         "kind": "unknown",
         "optional": true,
-        "description": "#hex, or 0 (light) to 15 (dark) from catalog.list tones"
+        "description": "#hex, or 0 (light) to 15 (dark) from catalog.list tones",
+        "min": 0,
+        "max": 15,
+        "color": true
       },
       {
         "key": "finish",
@@ -1547,7 +1619,8 @@
       {
         "key": "color",
         "kind": "string",
-        "optional": true
+        "optional": true,
+        "color": true
       }
     ]
   },
@@ -1576,34 +1649,43 @@
       {
         "key": "color",
         "kind": "string",
-        "optional": false
+        "optional": false,
+        "color": true
       },
       {
         "key": "rootColor",
         "kind": "unknown",
-        "optional": true
+        "optional": true,
+        "color": true
       },
       {
         "key": "rootLength",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 120
       },
       {
         "key": "rootFeather",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 1,
+        "max": 80
       },
       {
         "key": "accent",
         "kind": "string",
         "optional": true,
-        "description": "Color of the streaks"
+        "description": "Color of the streaks",
+        "color": true
       },
       {
         "key": "streaks",
         "kind": "number",
         "optional": true,
-        "description": "Share of the locks in the accent color"
+        "description": "Share of the locks in the accent color",
+        "min": 0,
+        "max": 100
       }
     ]
   },
@@ -1684,27 +1766,36 @@
       {
         "key": "color",
         "kind": "string",
-        "optional": true
+        "optional": true,
+        "color": true
       },
       {
         "key": "density",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 100
       },
       {
         "key": "length",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 100
       },
       {
         "key": "softness",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 100
       },
       {
         "key": "lift",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 100
       }
     ]
   },
@@ -1735,25 +1826,32 @@
       {
         "key": "amount",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 100
       },
       {
         "key": "scalp",
         "kind": "number",
         "optional": true,
-        "description": "Hair shade on the scalp under short hair"
+        "description": "Hair shade on the scalp under short hair",
+        "min": 0,
+        "max": 100
       },
       {
         "key": "color",
         "kind": "unknown",
         "optional": true,
-        "description": "#hex, or \"hair\" to follow the hair colour"
+        "description": "#hex, or \"hair\" to follow the hair colour",
+        "color": true
       },
       {
         "key": "values",
         "kind": "record",
         "optional": true,
-        "defaultValue": {}
+        "defaultValue": {},
+        "min": 0,
+        "max": 100
       }
     ]
   },
@@ -1810,41 +1908,54 @@
         "key": "length",
         "kind": "number",
         "optional": true,
-        "description": "Millimetres at the chin"
+        "description": "Millimetres at the chin",
+        "min": 1,
+        "max": 80
       },
       {
         "key": "mustacheLength",
         "kind": "number",
         "optional": true,
-        "description": "Millimetres; until set it follows --length"
+        "description": "Millimetres; until set it follows --length",
+        "min": 1,
+        "max": 25
       },
       {
         "key": "density",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 100
       },
       {
         "key": "color",
         "kind": "unknown",
         "optional": true,
-        "description": "#hex, or \"hair\" to follow the hair colour"
+        "description": "#hex, or \"hair\" to follow the hair colour",
+        "color": true
       },
       {
         "key": "curl",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 100
       },
       {
         "key": "gray",
         "kind": "number",
         "optional": true,
-        "description": "Share of gray hairs"
+        "description": "Share of gray hairs",
+        "min": 0,
+        "max": 100
       },
       {
         "key": "values",
         "kind": "record",
         "optional": true,
-        "defaultValue": {}
+        "defaultValue": {},
+        "min": 0,
+        "max": 100
       }
     ]
   },
@@ -1873,12 +1984,15 @@
       {
         "key": "values",
         "kind": "record",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 1
       },
       {
         "key": "color",
         "kind": "string",
-        "optional": true
+        "optional": true,
+        "color": true
       }
     ]
   },
@@ -1972,7 +2086,8 @@
         "key": "color",
         "kind": "string",
         "optional": true,
-        "description": "Dye the whole garment"
+        "description": "Dye the whole garment",
+        "color": true
       }
     ]
   },
@@ -2052,7 +2167,8 @@
       {
         "key": "color",
         "kind": "string",
-        "optional": false
+        "optional": false,
+        "color": true
       },
       {
         "key": "region",
@@ -2220,7 +2336,9 @@
         "key": "amount",
         "kind": "number",
         "optional": true,
-        "description": "Pose strength %"
+        "description": "Pose strength %",
+        "min": 0,
+        "max": 100
       },
       {
         "key": "correctives",
@@ -2263,7 +2381,9 @@
         "kind": "array",
         "optional": true,
         "description": "[x,y,z] degrees",
-        "item": "number"
+        "item": "number",
+        "min": -180,
+        "max": 180
       },
       {
         "key": "translation",
@@ -2446,7 +2566,8 @@
         "kind": "number",
         "optional": true,
         "description": "Seconds",
-        "defaultValue": 0
+        "defaultValue": 0,
+        "min": 0
       },
       {
         "key": "play",
@@ -2543,7 +2664,8 @@
       {
         "key": "color",
         "kind": "unknown",
-        "optional": false
+        "optional": false,
+        "color": true
       }
     ]
   },
@@ -2623,13 +2745,17 @@
         "key": "width",
         "kind": "number",
         "optional": true,
-        "defaultValue": 768
+        "defaultValue": 768,
+        "min": 64,
+        "max": 4096
       },
       {
         "key": "height",
         "kind": "number",
         "optional": true,
-        "defaultValue": 1024
+        "defaultValue": 1024,
+        "min": 64,
+        "max": 4096
       },
       {
         "key": "transparent",
@@ -2642,7 +2768,8 @@
         "key": "background",
         "kind": "string",
         "optional": true,
-        "description": "Solid background color"
+        "description": "Solid background color",
+        "color": true
       },
       {
         "key": "out",
@@ -2686,19 +2813,25 @@
         "key": "tileWidth",
         "kind": "number",
         "optional": true,
-        "defaultValue": 384
+        "defaultValue": 384,
+        "min": 64,
+        "max": 2048
       },
       {
         "key": "tileHeight",
         "kind": "number",
         "optional": true,
-        "defaultValue": 512
+        "defaultValue": 512,
+        "min": 64,
+        "max": 2048
       },
       {
         "key": "columns",
         "kind": "number",
         "optional": true,
-        "description": "Default: all views in one row up to 5"
+        "description": "Default: all views in one row up to 5",
+        "min": 1,
+        "max": 8
       },
       {
         "key": "transparent",
@@ -2709,7 +2842,8 @@
       {
         "key": "background",
         "kind": "string",
-        "optional": true
+        "optional": true,
+        "color": true
       },
       {
         "key": "out",
@@ -2797,13 +2931,17 @@
         "kind": "array",
         "optional": true,
         "description": "Part of the reference as fractions of its size: left,top,width,height",
-        "item": "number"
+        "item": "number",
+        "min": 0,
+        "max": 1
       },
       {
         "key": "height",
         "kind": "number",
         "optional": true,
-        "defaultValue": 900
+        "defaultValue": 900,
+        "min": 256,
+        "max": 2048
       },
       {
         "key": "out",

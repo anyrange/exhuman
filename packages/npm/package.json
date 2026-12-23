@@ -19,7 +19,8 @@
   ],
   "type": "module",
   "imports": {
-    "#contracts": "./dist/packages/contracts/src/index.js"
+    "#contracts": "./dist/packages/contracts/src/index.js",
+    "#contracts/suggest": "./dist/packages/contracts/src/suggest.js"
   },
   "publishConfig": {
     "access": "public",

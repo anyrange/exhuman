@@ -9,6 +9,10 @@
     ".": {
       "types": "./src/index.ts",
       "import": "./src/index.ts"
+    },
+    "./suggest": {
+      "types": "./src/suggest.ts",
+      "import": "./src/suggest.ts"
     }
   },
   "scripts": {
