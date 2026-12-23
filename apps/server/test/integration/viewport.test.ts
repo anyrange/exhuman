@@ -70,7 +70,8 @@ describe('a viewport', () => {
             Stream.runForEach(() => Effect.asVoid(Deferred.succeed(first, undefined))),
             Effect.forkScoped,
           )
-          yield* Deferred.await(first).pipe(Effect.timeout('60 seconds'))
+          // Only the start of the test: the first picture of a new session can take minutes on a busy machine.
+          yield* Deferred.await(first).pipe(Effect.timeout('180 seconds'))
           const {result: stream, seen} = yield* watching(
             client,
             session,
