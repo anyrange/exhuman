@@ -1,8 +1,13 @@
-// The error the CLI and the MCP server throw and print, as {error:{code,message,hint?}}. The daemon
+// The error the CLI and the MCP server throw and print, as {error:{code,message,hint?,fix?}}. The daemon
 // works with the typed errors of @exhuman/contracts, which the CLI loads only when it needs them.
-import type {ErrorBody, ErrorCode} from '@exhuman/contracts'
+import type {ErrorBody as DaemonErrorBody, ErrorCode} from '@exhuman/contracts'
 
-export type {ErrorBody, ErrorCode}
+export type {ErrorCode}
+
+export interface ErrorBody extends DaemonErrorBody {
+  /** The corrected call, only when there is no doubt about it (mistakes.ts). */
+  readonly fix?: string | undefined
+}
 
 export class ExhError extends Error {
   readonly code: ErrorCode

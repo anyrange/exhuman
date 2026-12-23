@@ -1,16 +1,21 @@
-// `exh`: the exhuman command line. JSON on stdout when piped (or --json),
-// readable text on a TTY. Errors are {error:{code,message,hint}} + exit code 1/2.
+// `exh`: the exhuman command line. JSON on stdout when piped (short, brief.ts) or with --json (in full),
+// readable text on a TTY. Errors are {error:{code,message,hint,fix}} + exit code 1/2.
 import type {CliCommand} from '@exhuman/contracts'
 import {parseCommandArgs, splitGlobals, type Globals} from './argv.ts'
-import {ExhError, toErrorBody} from './errors.ts'
+import {briefText} from './brief.ts'
+import {ExhError, type ErrorBody} from './errors.ts'
+import {commandLines, describeText} from './help.ts'
 import {readableJson} from './json.ts'
 import {commands, resolveCommand} from './manifest.ts'
 import {VERSION} from './version.ts'
 
 function print(value: unknown, globals: Globals) {
-  const json = globals.json || !process.stdout.isTTY
-  if (json) {
+  if (globals.json || globals.compact) {
     process.stdout.write((globals.compact ? JSON.stringify(value) : readableJson(value)) + '\n')
+    return
+  }
+  if (!process.stdout.isTTY) {
+    process.stdout.write(briefText(value) + '\n')
     return
   }
   process.stdout.write(human(value) + '\n')
@@ -35,72 +40,30 @@ export function human(value: unknown, indent = ''): string {
   return lines.join('\n')
 }
 
+/** One screen: how a line is written and the commands by group. `exh describe` has a line on each. */
 function usage(): string {
-  const groups = new Map<string, CliCommand[]>()
-  for (const c of commands) {
-    if (!groups.has(c.group)) groups.set(c.group, [])
-    groups.get(c.group)!.push(c)
-  }
-  const width = Math.max(...commands.map(c => c.name.length)) + 2
-  const out = [
-    `exh ${VERSION} — headless MetaHuman-style character editing for agents (exhuman, a fork of Humanoit)`,
+  const groups = new Map<string, string[]>()
+  for (const {group, name} of commands) groups.set(group, [...(groups.get(group) ?? []), name])
+  return [
+    `exh ${VERSION}: 3D human characters from the command line`,
     '',
-    'Usage: exh [--session NAME] [--as AGENT] [--json] <command> [args] [--option value] [key=value ...]',
-    '       exh <command> --help      exh describe <command>      exh guide',
-    '       exh mcp [--session NAME] [--as AGENT]  (stdio MCP server)',
+    'exh [--session NAME] [--as AGENT] [--json] <command> [args] [--option value] [key=value ...]',
     '',
-  ]
-  for (const [group, list] of groups) {
-    out.push(`${group}:`)
-    for (const c of list) out.push(`  ${c.name.padEnd(width)}${c.summary}`)
-    out.push('')
-  }
-  out.push('Session: --session NAME or EXH_SESSION. State root: ~/.exhuman (EXH_HOME).')
-  out.push(
-    'Agents: --as NAME or EXH_AGENT names your steps, so several agents can edit one session: undo and redo stay on your own.',
-  )
-  return out.join('\n')
+    'exh guide                quick start; exh guide <topic> for one part of a character',
+    'exh search <words>       the call for plain words, e.g. leather jacket',
+    'exh describe [command]   one line per command, or the options and ranges of one',
+    'exh <command> --help     everything about one command',
+    'exh mcp [--tools full]   MCP server on stdio',
+    '',
+    ...[...groups].map(([group, names]) => `${group.padEnd(10)} ${names.join(', ')}`),
+    '',
+    '--session or EXH_SESSION picks the character, --as or EXH_AGENT names your steps when several agents edit it.',
+    'In a pipe the answer is JSON. --json is the full form, which scripts should ask for.',
+  ].join('\n')
 }
 
-export function commandHelp(def: CliCommand): string {
-  const out = [
-    `exh ${def.name}${def.positional.length ? ' ' + def.positional.map(p => `[${p}]`).join(' ') : ''}${def.assignments ? ' [key=value ...]' : ''} [options]`,
-    '',
-    def.summary,
-  ]
-  if (def.description) out.push('', def.description)
-  if (def.fields.length) {
-    out.push('', 'Options:')
-    for (const f of def.fields) {
-      const type =
-        f.kind === 'enum'
-          ? f.values!.join('|')
-          : f.kind === 'array'
-            ? `${f.item},...`
-            : f.kind === 'unknown'
-              ? 'value'
-              : f.kind
-      const flag = `--${f.key.replace(/[A-Z]/g, c => '-' + c.toLowerCase())} <${type}>`
-      const extra = [
-        f.optional ? '' : 'required',
-        f.defaultValue !== undefined ? `default ${JSON.stringify(f.defaultValue)}` : '',
-      ]
-        .filter(Boolean)
-        .join(', ')
-      out.push(`  ${flag.padEnd(34)} ${f.description ?? ''}${extra ? ` (${extra})` : ''}`)
-    }
-  }
-  if (def.assignments) out.push('', `Bare key=value arguments set entries of --${def.assignments}.`)
-  if (def.examples.length) {
-    out.push('', 'Examples:')
-    for (const e of def.examples) out.push(`  exh ${e.cli}${e.note ? `    # ${e.note}` : ''}`)
-  }
-  out.push(
-    '',
-    `${def.readOnly ? 'Read-only.' : def.scope === 'session' ? `Journaled (undo/redo), returns ${def.name === 'run' || def.name === 'character' ? '{changes, revision}' : '{changed, diff, revision}'}.` : ''} JSON schemas: exh describe ${def.name}`,
-  )
-  return out.join('\n')
-}
+/** `exh <command> --help` */
+export const commandHelp = (def: CliCommand) => describeText(def, true)
 
 async function confirmTerms(): Promise<boolean> {
   const [{createInterface}, {termsText}] = await Promise.all([import('node:readline/promises'), import('./setup.ts')])
@@ -112,12 +75,26 @@ async function confirmTerms(): Promise<boolean> {
   return answer.trim().toLowerCase() === 'yes'
 }
 
-/** Loads the contracts only after a mistake: they would double the CLI's start-up time. */
-async function closestCommands(first: string, second?: string): Promise<string[]> {
-  const {closestNames} = await import('@exhuman/contracts')
-  const names = commands.map(command => command.name)
-  const spaced = second !== undefined && !/[=/-]/.test(second) ? closestNames(`${first}.${second}`, names) : []
-  return spaced.length ? spaced : closestNames(first, names)
+/** What the line named itself. The environment names the rest again when a corrected call runs. */
+const whoOf = ({session, agent}: Globals) => ({
+  session: session === process.env.EXH_SESSION ? undefined : session,
+  agent: agent === process.env.EXH_AGENT ? undefined : agent,
+})
+
+/** The commands whose answer is text. The words after them need no quotes. */
+const TEXT_COMMANDS = new Set(['guide', 'search', 'describe'])
+
+async function readable(name: string, input: Record<string, unknown>): Promise<string> {
+  if (name === 'search') return (await import('./search.ts')).searchText(String(input.words ?? ''))
+  if (name === 'guide') return (await import('./guide.ts')).guideText(input.list ? 'list' : (input.topic as string))
+  if (input.command === undefined)
+    return input.search === undefined ? commandLines() : (await import('./search.ts')).searchText(String(input.search))
+  const [first = '', second] = String(input.command).split(' ')
+  const target = resolveCommand(first, second)
+  if (target) return describeText(target.command)
+  const {unknownCommand} = await import('./mistakes.ts')
+  const {code, message} = unknownCommand(String(input.command), [], {surface: 'cli'})
+  throw new ExhError(code, message, 'exh search <plain words>')
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -140,28 +117,33 @@ export async function main(argv: string[]): Promise<number> {
   }
   if (first === 'mcp') {
     const {serveMcp} = await import('./mcp.ts')
-    await serveMcp({session: globals.session, agent: globals.agent})
+    const tools = rest.includes('--tools') ? rest[rest.indexOf('--tools') + 1] : undefined
+    const full = tools === 'full' || rest.includes('--tools=full')
+    await serveMcp({session: globals.session, agent: globals.agent}, {full})
     return -1 // keep running
   }
+  let def: CliCommand | undefined
+  let input: Record<string, unknown> = {}
   try {
     const resolved = resolveCommand(first, rest[1])
     if (!resolved) {
-      const near = await closestCommands(first, rest[1])
-      throw new ExhError(
-        'unknown_command',
-        `Unknown command "${first}".`,
-        near.length
-          ? `Did you mean ${near.map(name => `\`${name}\``).join(', ')}? \`exh help\` lists every command.`
-          : 'Run `exh help` or `exh describe --search <text>`.',
-      )
+      const {unknownCommand} = await import('./mistakes.ts')
+      return fail(unknownCommand(first, rest.slice(1), {surface: 'cli', who: whoOf(globals)}), globals)
     }
-    const {command: def, words} = resolved
-    const args = rest.slice(words)
+    def = resolved.command
+    let args = rest.slice(resolved.words)
     if (globals.help) {
       process.stdout.write(commandHelp(def) + '\n')
       return 0
     }
-    let input = parseCommandArgs(def, args)
+    if (TEXT_COMMANDS.has(def.name)) {
+      const flags = args.filter(arg => arg.startsWith('--') && arg !== '--')
+      const words = args.filter(arg => !arg.startsWith('--'))
+      // `--search <text>` is an option with a value; plain words are one value.
+      if (words.length > 1 && flags.every(flag => ['--list', '--full'].includes(flag)))
+        args = [words.join(' '), ...flags]
+    }
+    input = parseCommandArgs(def, args)
     if (def.name === 'run') input = await runInput(input)
     if (def.name === 'setup' && !input.check && !input.acceptTerms) {
       if (await confirmTerms()) input.acceptTerms = true
@@ -174,21 +156,22 @@ export async function main(argv: string[]): Promise<number> {
     }
     if (def.name === 'setup' && input.acceptTerms)
       process.stderr.write((await (await import('./setup.ts')).termsText()).split('\n\nFirst lines')[0] + '\n\n')
+    if (TEXT_COMMANDS.has(def.name) && !globals.json && !input.full) {
+      process.stdout.write((await readable(def.name, input)) + '\n')
+      return 0
+    }
     const result =
       def.scope === 'local'
         ? await (await import('./commands/local.ts')).runLocal(def.name, input, {sessionName: globals.session})
         : await (
             await import('./client.ts')
           ).runRemote(def.name, input, {session: globals.session, agent: globals.agent})
-    if (def.name === 'guide' && !globals.json) process.stdout.write((result as any).guide + '\n')
-    else print(result, globals)
+    print(result, globals)
     return 0
   } catch (error) {
-    const body = toErrorBody(error)
-    if (globals.json || !process.stdout.isTTY)
-      process.stdout.write((globals.compact ? JSON.stringify({error: body}) : readableJson({error: body})) + '\n')
-    else process.stderr.write(`error [${body.code}]: ${body.message}${body.hint ? `\nhint: ${body.hint}` : ''}\n`)
-    return body.code === 'invalid_input' || body.code === 'unknown_command' ? 2 : 1
+    const {explain} = await import('./mistakes.ts')
+    const call = {surface: 'cli', def, input, who: whoOf(globals), session: globals.session} as const
+    return fail(explain(error, call, globals.json), globals)
   }
 }
 
@@ -204,6 +187,16 @@ async function runInput({file, ...input}: Record<string, unknown>): Promise<Reco
     return {script: text, ...input}
   }
   return {commands: Array.isArray(steps) ? steps : (steps as {commands?: unknown} | null)?.commands, ...input}
+}
+
+/** One line in a pipe, a few on a terminal. */
+function fail(body: ErrorBody, globals: Globals): number {
+  if (globals.json || !process.stdout.isTTY) process.stdout.write(JSON.stringify({error: body}) + '\n')
+  else {
+    const notes = [body.hint && `hint: ${body.hint}`, body.fix && `fix: ${body.fix}`].filter(Boolean)
+    process.stderr.write([`error [${body.code}]: ${body.message}`, ...notes].join('\n') + '\n')
+  }
+  return body.code === 'invalid_input' || body.code === 'unknown_command' ? 2 : 1
 }
 
 async function readStdin(): Promise<string> {

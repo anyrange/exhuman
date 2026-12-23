@@ -1,7 +1,7 @@
-// `exh mcp`: a stdio MCP server whose tools are generated from the contracts.
-// Common commands are direct tools (flagged `mcp: true`); the long
-// tail is reachable through `describe` + `invoke`. Tool calls go to the same
-// daemon as the CLI, so CLI and MCP share sessions.
+// `exh mcp`: a stdio MCP server. It lists four tools that reach every command (mcp-tools.ts), or with
+// `--tools full` one for each common command. The names of either list work in both. Tool calls go to
+// the same daemon as the CLI, so CLI and MCP share sessions.
+import {readFile} from 'node:fs/promises'
 import {Server} from '@modelcontextprotocol/sdk/server/index.js'
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js'
 import {
@@ -12,25 +12,30 @@ import {
 } from '@modelcontextprotocol/sdk/types.js'
 import {
   allCommands,
-  closestNames,
-  fields,
   findCommand,
   mcpToolCommand,
-  mcpTools,
   personOnlyViolation,
   returnsImage,
   toolName,
-  unknownKeys,
   type AnyCommand,
 } from '@exhuman/contracts'
+import {briefText} from './brief.ts'
 import {runRemote} from './client.ts'
 import {runLocal} from './commands/local.ts'
-import {ExhError, toErrorBody} from './errors.ts'
+import {ExhError, type ErrorBody} from './errors.ts'
 import {guideText} from './guide.ts'
 import {readableJson} from './json.ts'
+import {commandNamed} from './manifest.ts'
+import {INSTRUCTIONS, listTools} from './mcp-tools.ts'
+import {explain, unknownCommand} from './mistakes.ts'
 import {VERSION} from './version.ts'
 
 type Content = {type: 'text'; text: string} | {type: 'image'; data: string; mimeType: string}
+type Input = Record<string, unknown>
+export interface ToolReply {
+  content: Content[]
+  isError?: boolean
+}
 
 /** Which character a call is about, and which agent makes it. */
 interface Caller {
@@ -38,117 +43,149 @@ interface Caller {
   agent?: string | undefined
 }
 
+const isRecord = (value: unknown): value is Input =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+const text = (words: string): ToolReply => ({content: [{type: 'text', text: words}]})
+const failure = (error: ErrorBody): ToolReply => ({
+  isError: true,
+  content: [{type: 'text', text: JSON.stringify({error})}],
+})
+
+/** A person accepts the publisher terms. Refused for the command itself and for any step of a run. */
+function refuseTerms(def: AnyCommand, input: Input) {
+  const steps = Array.isArray(input.commands) ? input.commands.filter(isRecord) : []
+  const calls: ReadonlyArray<readonly [AnyCommand | undefined, unknown]> = [
+    [def, input],
+    ...steps.map(step => [commandFor(String(step.command)), step.input] as const),
+  ]
+  for (const [command, given] of calls) {
+    const refused = command && personOnlyViolation(command, given)
+    if (refused) throw new ExhError(refused.code, refused.message, refused.hint)
+  }
+}
+
+/** At most this many pictures in one answer: a run of steps can render a dozen. */
+const PICTURES = 4
+
+/** The answer without PNGs, and the PNGs it carried, wherever in it they were. */
+function takeImages(value: unknown, images: string[]): unknown {
+  if (Array.isArray(value)) return value.map(item => takeImages(item, images))
+  if (!isRecord(value)) return value
+  const {imageBase64, ...rest} = value
+  if (typeof imageBase64 === 'string') images.push(imageBase64)
+  return Object.fromEntries(Object.entries(rest).map(([key, item]) => [key, takeImages(item, images)]))
+}
+
+/** The PNGs an answer names, for a run that reports files. */
+const picturePaths = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.flatMap(picturePaths)
+    : isRecord(value)
+      ? Object.entries(value).flatMap(([key, item]) =>
+          key === 'path' && typeof item === 'string' && item.endsWith('.png') ? [item] : picturePaths(item),
+        )
+      : []
+
 /** Run one command for MCP and shape the result as tool content. */
 export async function callCommand(
   def: AnyCommand,
-  input: Record<string, unknown>,
-  {session, agent}: Caller,
-): Promise<{content: Content[]; isError?: boolean}> {
+  input: Input,
+  caller: Caller,
+  named: Caller = {},
+): Promise<ToolReply> {
+  const {session, agent} = caller
   try {
-    const refused = personOnlyViolation(def, input)
-    if (refused) throw new ExhError(refused.code, refused.message, refused.hint)
-    const unknown = unknownKeys(def, input)
-    if (unknown.length) {
-      const names = fields(def).map(field => field.key)
-      throw new ExhError(
-        'invalid_input',
-        `Unknown argument ${unknown.map(key => `"${key}"`).join(', ')} for ${def.name}.`,
-        names.length ? `Arguments: ${names.join(', ')}.` : 'It takes no arguments.',
-      )
-    }
-    const image = returnsImage(def)
+    refuseTerms(def, input)
+    const pictures = returnsImage(def) || def.name === 'run'
     const result =
       def.scope === 'local'
         ? await runLocal(def.name, input, {sessionName: session})
-        : await runRemote(def.name, input, {session, cwd: process.cwd(), includeImage: image, client: 'mcp', agent})
-    const content: Content[] = []
-    let data = result as Record<string, unknown>
-    if (image && data && typeof data.imageBase64 === 'string') {
-      const {imageBase64, ...rest} = data
-      data = rest
-      content.push({type: 'image', data: imageBase64 as string, mimeType: 'image/png'})
-    }
-    if (def.name === 'guide') content.unshift({type: 'text', text: (data as any).guide})
-    else content.unshift({type: 'text', text: readableJson(data)})
-    return {content}
-  } catch (error) {
-    return {isError: true, content: [{type: 'text', text: readableJson({error: toErrorBody(error)})}]}
-  }
-}
-
-const describe = findCommand('describe')!
-
-const suggestion = (name: string) => {
-  const near = closestNames(
-    name,
-    allCommands.map(command => command.name),
-  )
-  return near.length
-    ? `Did you mean ${near.map(other => `\`${other}\``).join(', ')}? Call it with \`invoke\`.`
-    : undefined
-}
-
-export async function handleTool(name: string, args: Record<string, unknown>, defaults: Caller = {}) {
-  const {session, agent, ...rest} = args
-  const caller = {
-    session: (typeof session === 'string' && session) || defaults.session,
-    agent: (typeof agent === 'string' && agent) || defaults.agent,
-  }
-  if (name === 'describe') return callCommand(describe, rest, caller)
-  if (name === 'invoke') {
-    // The tools are named body_set, the commands body.set. Either name means the command.
-    const wanted = String(rest.command)
-    const def = findCommand(wanted) ?? allCommands.find(command => toolName(command.name) === toolName(wanted))
-    if (!def) {
-      return {
-        isError: true,
-        content: [
-          {
-            type: 'text' as const,
-            text: JSON.stringify({
-              error: toErrorBody(
-                new ExhError(
-                  'unknown_command',
-                  `Unknown command "${rest.command}".`,
-                  suggestion(String(rest.command)) ?? 'Call `describe` to list commands.',
-                ),
-              ),
-            }),
-          },
-        ],
+        : await runRemote(def.name, input, {session, cwd: process.cwd(), includeImage: pictures, client: 'mcp', agent})
+    const images: string[] = []
+    const data = takeImages(result, images)
+    if (pictures && !images.length)
+      for (const path of picturePaths(data).slice(0, PICTURES)) {
+        const file = await readFile(path, 'base64').catch(() => undefined)
+        if (file !== undefined) images.push(file)
       }
-    }
-    return callCommand(def, (rest.input as Record<string, unknown>) ?? {}, caller)
-  }
-  const def = mcpToolCommand(name)
-  if (!def) {
     return {
-      isError: true,
       content: [
-        {
-          type: 'text' as const,
-          text: JSON.stringify({
-            error: toErrorBody(
-              new ExhError(
-                'unknown_command',
-                `Unknown tool "${name}".`,
-                suggestion(name) ?? 'List tools, or use `invoke`.',
-              ),
-            ),
-          }),
-        },
+        {type: 'text', text: briefText(data)},
+        ...images.slice(0, PICTURES).map(image => ({type: 'image' as const, data: image, mimeType: 'image/png'})),
       ],
     }
+  } catch (error) {
+    return failure(explain(error, {surface: 'mcp', def: commandNamed(def.name), input, who: named, session}))
   }
-  return callCommand(def, rest, caller)
 }
 
-export async function serveMcp(defaults: Caller) {
+/** The tools are named body_set, the commands body.set. Either name means the command. */
+const commandFor = (name: string) =>
+  findCommand(name) ?? allCommands.find(command => toolName(command.name) === toolName(name))
+
+/** Text for the guide and for search; JSON schemas with `full`. */
+async function guideReply(topic: unknown, full: unknown): Promise<ToolReply> {
+  const wanted = typeof topic === 'string' ? topic : undefined
+  const command = full === true && wanted ? commandFor(wanted) : undefined
+  if (command) return text(readableJson(await runLocal('describe', {command: command.name})))
+  return text(guideText(wanted, 'mcp'))
+}
+
+export async function handleTool(name: string, args: Input, defaults: Caller = {}): Promise<ToolReply> {
+  const {session, agent, ...rest} = args
+  // What the call says itself goes into a corrected call; the server's own defaults apply to that again.
+  const named: Caller = {
+    ...(typeof session === 'string' && session ? {session} : {}),
+    ...(typeof agent === 'string' && agent ? {agent} : {}),
+  }
+  const caller: Caller = {...defaults, ...named}
+  switch (name) {
+    case 'exh_guide':
+      return guideReply(rest.topic, rest.full)
+    case 'exh_status': {
+      const {status} = await import('./status.ts')
+      return status(caller.session).then(
+        answer => text(readableJson(answer)),
+        error => failure(explain(error, {surface: 'mcp'})),
+      )
+    }
+    case 'exh_run':
+      return callCommand(findCommand('run')!, rest, caller, named)
+    case 'exh_call':
+    case 'invoke': {
+      const wanted = typeof rest.command === 'string' ? rest.command : ''
+      const input = isRecord(rest.input) ? rest.input : {}
+      const def = commandFor(wanted)
+      return def ? run(def, input, caller, named) : failure(unknownCommand(wanted, input, {surface: 'mcp', who: named}))
+    }
+    case 'describe':
+      return callCommand(findCommand('describe')!, rest, caller, named)
+    default: {
+      const def = mcpToolCommand(name)
+      return def
+        ? callCommand(def, rest, caller, named)
+        : failure(unknownCommand(name, rest, {surface: 'mcp', who: named}))
+    }
+  }
+}
+
+/** The commands that are texts for people read better as texts. */
+function run(def: AnyCommand, input: Input, caller: Caller, named: Caller): Promise<ToolReply> {
+  if (def.name === 'guide') return guideReply(input.list === true ? 'list' : input.topic, false)
+  if (def.name === 'search') return guideReply(input.words, false)
+  if (def.name === 'describe' && input.search === undefined) return guideReply(input.command ?? 'commands', input.full)
+  return callCommand(def, input, caller, named)
+}
+
+export async function serveMcp(defaults: Caller, {full = false} = {}) {
   const server = new Server(
     {name: 'exhuman', version: VERSION},
-    {capabilities: {tools: {}, resources: {}}, instructions: guideText()},
+    {capabilities: {tools: {}, resources: {}}, instructions: INSTRUCTIONS},
   )
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({tools: [...mcpTools()]}))
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+    tools: [...listTools(findCommand('run')!, full)],
+  }))
   server.setRequestHandler(CallToolRequestSchema, async request => {
     return (await handleTool(
       request.params.name,
