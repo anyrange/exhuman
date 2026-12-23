@@ -31,7 +31,7 @@ git push origin main
 
 ## Package contents
 
-Node does not strip TypeScript types inside `node_modules`, and the implementation spans private workspace packages. During `prepack`, [`scripts/pack.mjs`](../../scripts/pack.mjs) copies only tracked source files, strips types from the server and contracts modules, bundles the prebuilt web UI (`apps/web/dist`), and copies `LICENSE`, `NOTICE` and `LICENSES.md` into `packages/npm/`. No character assets ever enter the tarball.
+Node does not strip TypeScript types inside `node_modules`, and the implementation spans private workspace packages. During `prepack`, [`scripts/pack.mjs`](../../scripts/pack.mjs) copies only tracked source files, strips types from the server, contracts and setup modules, bundles the prebuilt web UI (`apps/web/dist`), and copies `LICENSE`, `NOTICE` and `LICENSES.md` into `packages/npm/`. No character assets ever enter the tarball.
 
 Inspect the published tarball locally:
 
