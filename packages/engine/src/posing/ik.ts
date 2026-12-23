@@ -408,7 +408,7 @@ function solveFor(
   const i = ctx.body.jointNames.indexOf(id),
     p = ctx.body.parents[i]
   if (p < 0 || p === i) return
-  if (!view?.fixed && (vertebra.test(id) || id === 'head' || id === 'c_head')) {
+  if (!view?.fixed && (vertebra.test(id) || id === 'head')) {
     const bend = torso(ctx, i)
     if (bend) return bend
   }

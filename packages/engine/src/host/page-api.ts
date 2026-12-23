@@ -165,7 +165,7 @@ export interface EngineApi {
   readonly ctx: HeadlessContext
   /** What the last edit, task or project load told the user. */
   readonly lastNotices: readonly string[]
-  loadEngine(key: string): Promise<EngineRuntime>
+  loadEngine(): Promise<EngineRuntime>
   installedGrooms(): Promise<ReadonlyArray<InstalledEpicGroom>>
   /** Resolves when the next edit may run. */
   idle(timeout?: number): Promise<void>
