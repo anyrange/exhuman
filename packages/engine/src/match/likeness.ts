@@ -1,6 +1,7 @@
 // The part of a person's face that the sliders cannot reach: looks at the character from where each picture
 // was taken, sculpts it towards the pictures and looks again. A round that makes the real renders worse is
 // never kept.
+import {InvalidInput} from '@exhuman/contracts'
 import {character, round} from '../commands/controls.ts'
 import {packLikeness, likenessSize, unpackLikeness} from '../head/likeness.ts'
 import type {EngineApi} from '../host/page-api.ts'
@@ -124,6 +125,8 @@ interface Judged {
   readonly off: ReadonlyArray<Off>
   /** The outline from the side, when a picture shows it. */
   readonly profile: Off | null
+  /** Points, edges and outline as one distance in mm. */
+  readonly mean: number
 }
 
 export interface Sculpted {
@@ -133,6 +136,9 @@ export interface Sculpted {
   readonly data: string | null
   readonly seen: ReadonlyArray<Seen>
   readonly laid: ReadonlyArray<Laid | null>
+  /** The side view as it was found, and where the cameras are told from. */
+  readonly profile: Profile | null
+  readonly center: HeadNow['center']
 }
 
 /**
@@ -193,7 +199,14 @@ export async function sculptLikeness(
     )
     const parts = outline ? Object.values(outline) : []
     const fromSide = parts.reduce((sum, d) => sum + d, 0) / Math.max(1, parts.length)
-    return {cost: cost + edges + 0.5 * fromSide, points: cost, off, profile: outline}
+    const whole = cost + edges + 0.5 * fromSide
+    return {
+      cost: whole,
+      points: cost,
+      off,
+      profile: outline,
+      mean: whole / (1 + (laid[0] ? 1 : 0) + (parts.length ? 0.5 : 0)),
+    }
   }
 
   const {patches} = character(h).head.regions()
@@ -259,7 +272,7 @@ export async function sculptLikeness(
         best = {after, data, seen: next, laid: nextLaid, profile: aside, state: h.ctx.snapshot()}
     }
   await h.restore(best.state)
-  return {before, ...best}
+  return {before, center, ...best}
 }
 
 /** The regions of the head that make a feature. */
@@ -442,6 +455,71 @@ export interface LikenessNote {
   readonly off: Record<string, Record<string, [number, number]>>
 }
 
+/** Shows the face without what hides it or draws lines on it that are not its shape. */
+function barely(s: EditorState) {
+  s.look.hair = 'none'
+  s.look.light = 'even'
+  s.look.skinFreckles = 0
+  s.look.skinVariation = Math.min(30, Number(s.look.skinVariation ?? 30))
+  delete s.look.photoSkin
+  for (const item of s.wardrobe?.items ?? [])
+    if (item.type === 'glasses' || item.type === 'beanie') item.visible = false
+}
+
+const viewName = ({turn}: Face) => (Math.abs(turn) >= FRONT ? 'three-quarter' : 'front')
+
+/** One picture of the face, and how far the character is off in it. */
+export interface SeenFace {
+  readonly name: string
+  readonly person: Person
+  /** As `view` takes it. */
+  readonly camera: ReadonlyArray<number>
+  readonly off: Off
+}
+
+/** How far the character's face is from the people in the pictures, or null when they show no face to compare. */
+export async function seeLikeness(h: EngineApi, everybody: ReadonlyArray<Person>) {
+  const people = everybody.filter((p): p is FacePerson => p.face !== null)
+  const main =
+    portraitOf(people) ??
+    people
+      .filter(p => Math.abs(p.face.turn) < 56 && faceLength(p.face) >= 50)
+      .sort((a, b) => faceLength(b.face) - faceLength(a.face))[0]
+  if (!main) return null
+  const portraits = portraitsFrom(people, main),
+    aside = asideFrom(everybody),
+    start = h.ctx.snapshot()
+  let found: Sculpted | null
+  try {
+    await h.edit(barely, {scene: true})
+    found = await sculptLikeness(h, portraits, aside, {rounds: 0})
+  } finally {
+    await h.restore(start)
+  }
+  if (!found)
+    throw new InvalidInput({
+      reason: "The character's own face cannot be seen, so it cannot be compared.",
+      hint: 'Look at it: exh render face. An unusual pose or something before the face hides it.',
+    })
+  const {before, seen, profile, center} = found
+  const faces: SeenFace[] = [],
+    names = new Set<string>()
+  const add = (from: string, side: string, face: Omit<SeenFace, 'name'>) => {
+    let name = `${from} ${side}`
+    for (let n = 2; names.has(name); n++) name = `${from} ${side} ${n}`
+    names.add(name)
+    faces.push({name, ...face})
+  }
+  for (const [i, {portrait, camera}] of seen.entries()) {
+    const person = people.find(p => p.face === portrait.face)!
+    add(portrait.name, viewName(portrait.face), {person, camera, off: before.off[i]!})
+  }
+  const side = profile && aside.find(({person}) => person === profile.person)
+  if (side && before.profile)
+    add(profile.name, 'side', {person: side.person, camera: profile.camera, off: before.profile})
+  return {faces, mean: before.mean, center}
+}
+
 /** Sculpts the face after the people in the pictures. Null, and nothing changed, when that does not help. */
 export async function takeLikeness(
   h: EngineApi,
@@ -453,17 +531,7 @@ export async function takeLikeness(
   if (!main) return null
   const portraits = portraitsFrom(people, main),
     start = h.ctx.snapshot()
-  // Seen without what hides the face or draws lines on it that are not its shape.
-  await h.edit(
-    s => {
-      s.look.hair = 'none'
-      s.look.light = 'even'
-      s.look.skinFreckles = 0
-      s.look.skinVariation = Math.min(30, Number(s.look.skinVariation ?? 30))
-      delete s.look.photoSkin
-    },
-    {scene: true},
-  )
+  await h.edit(barely, {scene: true})
   const aside = asideFrom(everybody)
   const found = await sculptLikeness(h, portraits, aside, {rounds: rounds + 2})
   // A size that was set stays.
@@ -626,14 +694,14 @@ const WIDEST = [
 /** Smaller faces have no edges worth following, in pixels between brows and chin. */
 const SHARP = 160
 
-type Similarity = readonly [a: number, b: number, x: number, y: number]
-const through = ([a, b, x, y]: Similarity, [u, v]: readonly [number, number]): [number, number] => [
+export type Similarity = readonly [a: number, b: number, x: number, y: number]
+export const through = ([a, b, x, y]: Similarity, [u, v]: readonly [number, number]): [number, number] => [
   a * u - b * v + x,
   b * u + a * v + y,
 ]
 
 /** The size, turn and place that lay the first points over the second. */
-function similarity(
+export function similarity(
   from: ReadonlyArray<readonly [number, number]>,
   to: ReadonlyArray<readonly [number, number]>,
 ): Similarity {

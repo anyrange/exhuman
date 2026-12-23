@@ -181,6 +181,38 @@ test('sculpts a face after a portrait, keeps it through a script and a project, 
   assert.equal(await hashOf('sculpted'), untouched)
 }, 240_000)
 
+test('compares a face with pictures, tells a worse one from a better one, and changes nothing', async t => {
+  if (skip) return t.skip(skip)
+  const face = join(dir, 'model.png'),
+    out = join(dir, 'faces.png')
+  await ok('session.open', 'model')
+  await ok('-s', 'model', 'face.set', 'noseWidth=60', 'mouthWidth=50')
+  await ok('-s', 'model', 'hair.set', 'lob')
+  await ok('-s', 'model', 'clothing.add', 'glasses')
+  await ok('-s', 'model', 'render', 'face', '--width', '1200', '--height', '1200', '--out', face)
+  const before = await hashOf('model')
+  const compare = async () =>
+    (await ok('-s', 'model', 'face.compare', face, '--height', '256', '--out', out)) as {
+      mean: number
+      off: Record<string, Record<string, number>>
+    }
+  const same = await compare()
+  assert.equal(await hashOf('model'), before)
+  assert.deepEqual(Object.keys(same.off), ['model.png front'])
+  assert.deepEqual(await compare(), same)
+  const png = await readFile(out)
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [512, 256])
+
+  await ok('-s', 'model', 'face.set', 'jawWidth=90', 'mouthWidth=-60', 'eyeSpace=80')
+  const other = await compare()
+  assert.ok(other.mean > same.mean + 0.3, `${same.mean} mm, then ${other.mean} mm`)
+
+  const back = join(dir, 'behind.png')
+  await ok('-s', 'model', 'render', 'back', '--width', '600', '--height', '800', '--out', back)
+  const {code} = await exh('-s', 'model', 'face.compare', back)
+  assert.equal(code, 1)
+}, 240_000)
+
 test('fits the head to a mesh, and refuses one without a face', async t => {
   if (skip) return t.skip(skip)
   const scan = join(dir, 'scan.glb')

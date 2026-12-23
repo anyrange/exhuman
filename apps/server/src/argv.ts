@@ -80,8 +80,8 @@ function coerce(field: FieldInfo, raw: string): unknown {
         if (!Array.isArray(value)) throw bad('a JSON array or comma-separated list')
         return value
       }
-      return raw
-        .split(',')
+      // The commas in `sheet.png@0,0,0.25,1` belong to the picture.
+      return (raw.match(/(?:@[\d.]+(?:,[\d.]+){3}|[^,])+/g) ?? [])
         .map(s => s.trim())
         .filter(Boolean)
         .map(s =>
@@ -225,7 +225,9 @@ export function parseCommandArgs(def: CliCommand, args: string[]): Record<string
         continue
       }
     }
-    const key = positional.shift()
+    // A list at the end takes all the words that are left.
+    const [key] = positional
+    if (positional.length > 1 || (key && byKey.get(key)!.kind !== 'array')) positional.shift()
     if (key) read(byKey.get(key)!, arg)
     else problems.push({kind: 'extra', key: arg, text: `"${arg}" has no place in this command`})
   }

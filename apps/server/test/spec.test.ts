@@ -88,6 +88,14 @@ test('CLI parsing: assignments, flags, kebab-case, booleans, lists and errors', 
     camera: {position: [0, 1.6, 1], target: [0, 1.6, 0]},
   })
   assert.ok(accepts('render', input))
+  const compare = commandNamed('face.compare')!
+  assert.deepEqual(parseCommandArgs(compare, ['face.png', 'sheet.png@0,0,0.25,1', '--height', '512']), {
+    pictures: ['face.png', 'sheet.png@0,0,0.25,1'],
+    height: 512,
+  })
+  assert.deepEqual(parseCommandArgs(compare, ['--pictures', 'face.png,sheet.png@0,0,0.25,1,back.png']), {
+    pictures: ['face.png', 'sheet.png@0,0,0.25,1', 'back.png'],
+  })
   assert.equal(parseCommandArgs(render, ['--no-transparent']).transparent, false)
   assert.throws(
     () => parseCommandArgs(render, ['--widht', '5']),

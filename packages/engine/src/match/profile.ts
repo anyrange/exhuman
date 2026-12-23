@@ -18,6 +18,7 @@ export interface Rim {
 
 export interface Profile {
   readonly name: string
+  readonly person: Person
   readonly rim: ReadonlyArray<Rim>
   /** As `view` takes it. */
   readonly camera: number[]
@@ -222,7 +223,7 @@ export function profileOf(
     if (met.length < Math.max(20, 0.5 * rim.length)) continue
     const far = (1000 / camera[3]!) * (met.reduce((sum, m) => sum + Math.abs(m.off), 0) / met.length)
     if (far < 2.6 && (!found || met.length / (1 + far) > found.rim.length / (1 + found.far)))
-      found = {name: person.from, rim, camera, far}
+      found = {name: person.from, person, rim, camera, far}
   }
   return found
 }

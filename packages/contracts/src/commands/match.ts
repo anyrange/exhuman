@@ -121,6 +121,48 @@ export const faceLikeness = defineCommand({
   ],
 })
 
+export const faceCompare = defineCommand({
+  name: 'face.compare',
+  group: 'face',
+  scope: 'session',
+  runsIn: 'page',
+  readOnly: true,
+  summary:
+    "Hold the character's face against pictures of a person: side by side from the same camera, with mm per feature.",
+  description: [
+    'Finds where each picture was taken from and draws the character from there as it is now, with its hair, clothes and',
+    'light, beside the picture at the same size. off lists how far each feature is from its place in mm, for each picture,',
+    'measured with hair, hats and glasses hidden; side is the outline of a profile in a turnaround sheet. mean is one number',
+    'for all of it: compare it before and after an edit with the same pictures, and undo the edit when it rises.',
+    'It measures shape, not colour: look at the picture for skin, brows, eyes and hair. Nothing is changed.',
+  ].join('\n'),
+  input: Schema.Struct({
+    pictures: Schema.Array(FilePath).check(Schema.isMinLength(1), Schema.isMaxLength(4)).annotate({
+      description: 'Portrait, more portraits, turnaround sheet; add @left,top,width,height to use a part of one',
+    }),
+    height: Schema.Int.check(Schema.isBetween({minimum: 256, maximum: 1200}))
+      .annotate({description: 'Pixels of the first pair; the sheet is twice as wide'})
+      .pipe(withDefault(720)),
+    out: Schema.optionalKey(FilePath.annotate({description: 'Where to write the picture'})),
+  }),
+  output: Schema.Struct({
+    path: Schema.String.annotate({description: 'Pairs of reference and character, the main portrait first'}),
+    off: Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Finite)).annotate({
+      description: 'mm per feature for each picture, named after the file and the side it shows',
+    }),
+    mean: Schema.Finite.annotate({
+      description: 'mm over all features, weighted as face.likeness judges its own rounds. Lower is closer',
+    }),
+    notice: Schema.String,
+  }),
+  positional: ['pictures'],
+  notices: [EPIC_NOTICE],
+  examples: [
+    {cli: '--session hero face.compare face.png'},
+    {cli: '--session hero face.compare face.png turnaround.png --out compare.png'},
+  ],
+})
+
 export const match = defineCommand({
   name: 'match',
   group: 'output',
@@ -203,4 +245,4 @@ export const match = defineCommand({
   ],
 })
 
-export const matchCommands = [match, faceLikeness, skinPhoto] as const
+export const matchCommands = [match, faceCompare, faceLikeness, skinPhoto] as const

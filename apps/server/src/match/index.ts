@@ -84,6 +84,35 @@ const readPicture = Effect.fn('match.readPicture')(function* (spec: PictureSpec,
   }
 })
 
+const readAll = (texts: ReadonlyArray<string>, view: string | undefined, cwd: string | undefined) =>
+  Effect.forEach(texts, text => {
+    const parsed = parsePicture(text)
+    return 'bad' in parsed ? Effect.fail(badPart(parsed.bad)) : readPicture({...parsed, view}, cwd)
+  })
+
+/** Writes the picture that the page drew, and tells who watches. */
+const keepSheet = Effect.fn('match.keepSheet')(function* (
+  command: 'match' | 'face.compare',
+  imageBase64: unknown,
+  session: Parameters<NonNullable<SessionHandlers['match']>>[0]['session'],
+  out: string | undefined,
+  cwd: string | undefined,
+) {
+  if (typeof imageBase64 !== 'string')
+    return yield* new EngineFailure({reason: `${command} drew no comparison.`, stage: 'render', command})
+  const files = yield* Files.Files
+  const path = files.targetPath({
+    kind: 'renders',
+    session: session.name,
+    out,
+    cwd,
+    fallback: `${stamp()}-${command.replace('.', '-')}.png`,
+  })
+  yield* files.write(path, Buffer.from(imageBase64, 'base64'))
+  session.emit('render', {path, view: command === 'match' ? 'match' : 'compare'})
+  return {path, imageBase64}
+})
+
 /** The page renders whole figures in this shape. */
 const VIEWPORT = [750, 1000] as const
 
@@ -102,12 +131,11 @@ const fromPhoto =
           })
         return yield* engine(how)
       }
-      const pictures = yield* Effect.forEach([...(picture === undefined ? [] : [picture]), ...also], text => {
-        const parsed = parsePicture(text)
-        return 'bad' in parsed
-          ? Effect.fail(badPart(parsed.bad))
-          : readPicture(command === 'skin.photo' ? {...parsed, view: 'face'} : parsed, cwd)
-      })
+      const pictures = yield* readAll(
+        [...(picture === undefined ? [] : [picture]), ...also],
+        command === 'skin.photo' ? 'face' : undefined,
+        cwd,
+      )
       yield* session.setViewport(...VIEWPORT)
       return yield* engine({pictures, ...how})
     })
@@ -115,6 +143,17 @@ const fromPhoto =
 export const matchHandlers: SessionHandlers = {
   'face.likeness': fromPhoto('face.likeness', 'shape'),
   'skin.photo': fromPhoto('skin.photo', 'skin'),
+  'face.compare': ({session, cwd, engine}, {pictures: given, height, out}) =>
+    Effect.gen(function* () {
+      const pictures = yield* readAll(given, undefined, cwd)
+      yield* session.setViewport(...VIEWPORT)
+      const {imageBase64, ...found} = yield* engine({pictures, height})
+      return {
+        ...(yield* keepSheet('face.compare', imageBase64, session, out, cwd)),
+        ...found,
+        notice: EPIC_NOTICE_SHORT,
+      }
+    }),
   match: ({session, cwd, engine}, input) =>
     Effect.gen(function* () {
       const started = Date.now()
@@ -129,24 +168,12 @@ export const matchHandlers: SessionHandlers = {
       yield* session.setViewport(...VIEWPORT)
       const {rounds, only, height} = input
       const {imageBase64, ...found} = yield* engine({pictures, rounds, only, height})
-      if (typeof imageBase64 !== 'string')
-        return yield* new EngineFailure({reason: 'The match drew no comparison.', stage: 'render', command: 'match'})
-      const files = yield* Files.Files
-      const path = files.targetPath({
-        kind: 'renders',
-        session: session.name,
-        out: input.out,
-        cwd,
-        fallback: `${stamp()}-match.png`,
-      })
-      yield* files.write(path, Buffer.from(imageBase64, 'base64'))
-      session.emit('render', {path, view: 'match'})
+      const sheet = yield* keepSheet('match', imageBase64, session, input.out, cwd)
       return {
-        path,
+        ...sheet,
         ...found,
         seconds: Math.round((Date.now() - started) / 100) / 10,
         notice: EPIC_NOTICE_SHORT,
-        imageBase64,
       }
     }),
 }

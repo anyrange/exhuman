@@ -63,6 +63,11 @@ shared, and `bands` gives the width of each at 20 heights, so an agent can see w
 off. The picture needs a plain background. `--area left,top,width,height` (fractions) picks one figure
 out of a turnaround sheet.
 
+`exh face.compare face.png turnaround.png` does it for a face: it finds the camera of each picture, draws the
+character from there as it is, and answers with `off`, the mm that each feature is off per picture, and
+`mean`, one number for all of it. Compare before and after an edit with the same pictures: an edit that raises
+`mean` made the face less like the person. Colours are not measured. Nothing is changed.
+
 The commands, their arguments and their output come from one spec per command in
 [`apps/server/src/commands/`](../apps/server/src/commands). The daemon's HTTP API is in
 [`apps/server/API.md`](../apps/server/API.md). Environment variables: [Install](install.md#where-things-live).
