@@ -25,6 +25,7 @@ import {acquireBodyDetail, bodyDetailGLSL, bodyTextureSlot} from '../skin/body-d
 import {skinDefaults} from '../skin/parameters.ts'
 import {librarySlot} from '../skin/library.ts'
 import {hasDetail} from '../skin/detail.ts'
+import {hasPhoto} from '../skin/photo-map.ts'
 import {skinGLSL, skinMaterial, opticsAttribute} from '../skin/material.ts'
 import {diffusionGLSL, skinSetupGLSL, skinOutputGLSL, shadowScatterGLSL} from '../skin/diffusion.ts'
 export {appearanceControls} from '../portrait/complexion.ts'
@@ -560,6 +561,11 @@ export async function createSurface(body: EpicEngine, {studio = false}: {studio?
     if (hasDetail(look) !== !!defines.SKIN_DETAIL) {
       if (hasDetail(look)) defines.SKIN_DETAIL = 1
       else delete defines.SKIN_DETAIL
+      material.needsUpdate = true
+    }
+    if (hasPhoto(look) !== !!defines.SKIN_PHOTO) {
+      if (hasPhoto(look)) defines.SKIN_PHOTO = 1
+      else delete defines.SKIN_PHOTO
       material.needsUpdate = true
     }
     lips.update(look.lipMap)

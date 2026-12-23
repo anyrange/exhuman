@@ -4,6 +4,7 @@ import {InvalidInput, type MatchPart} from '@exhuman/contracts'
 import {character, keyOf, round} from '../commands/controls.ts'
 import {faceHandlers} from '../commands/face.ts'
 import {hairHandlers} from '../commands/hair.ts'
+import {packPhoto} from '../skin/photo-map.ts'
 import type {CommandHandlers} from '../commands/handler.ts'
 import {anatomy} from '../head/anatomy.ts'
 import {rangeOf, within} from '../head/ranges.ts'
@@ -26,10 +27,10 @@ import {
 import {colorGap, corrected, faceColors, hairColor, hexOf, rgbOf, skinAndHair, type FaceColors} from './colors.ts'
 import {alignPoints, fitFace, pointErrors, type Camera, type Sight} from './face.ts'
 import {CHIN, FEATURE_NAMES, type Face} from './face-points.ts'
-import {findFace} from './landmarks.ts'
 import {browWidth} from './brows.ts'
 import {boxOf, resample, type Mask} from './mask.ts'
 import type {Pixels, Rgb} from './picture.ts'
+import {closeUp, showsSkin, skinOf} from './portrait.ts'
 import {silhouette, project, type Orbit, type Placement} from './project.ts'
 import {
   coverOf,
@@ -54,7 +55,6 @@ import {
   partsOf,
   shoot,
   solved,
-  withTrueJaw,
   type LimbTurn,
   type Shot,
 } from './stage.ts'
@@ -180,7 +180,6 @@ const VIEW_WEIGHT: Readonly<Record<ViewName, number>> = {
 }
 
 const SHOT = [750, 1000] as const
-const CLOSE = [600, 800] as const
 
 /** Colours closer than this may be one garment in different light. */
 const SAME = 20
@@ -258,18 +257,6 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
   // Where the portrait was taken from. The character's own portrait is taken from there too, or a low camera
   // would pass for a long nose.
   let camera: Camera = {azimuth: 0, elevation: 0, distance: 1.3}
-  const closeUp = async ({azimuth, elevation, distance}: Camera = camera) => {
-    const {model} = character(h)
-    const chin = model.positions[3 * 16958 + 1]!,
-      top = model.positions[3 * 16642 + 1]!
-    const far = Math.max(0.8, Math.min(2.6, distance)),
-      size = Math.max(1, Math.min(1.8, far / 1.3))
-    const orbit = {azimuth, elevation, target: [0, (chin + top) / 2 - 0.02, 0.05] as const, distance: far}
-    const shot = await shoot(h, orbit, Math.round(CLOSE[0] * size), Math.round(CLOSE[1] * size))
-    const found = await findFace(shot.canvas, {left: 0, top: 0, right: shot.canvas.width, bottom: shot.canvas.height})
-    const face = found && withTrueJaw(shot, found, model.positions, character(h).body.triangles)
-    return {shot, face}
-  }
   const ownColors = ({shot, face}: {shot: Shot; face: Face | null}): (FaceColors & {hair: Rgb | null}) | null => {
     const found = face && faceColors(shot.pixels, face)
     return found
@@ -278,7 +265,7 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
   }
 
   // What each figure shows. The pictures of a sheet share the person, so one front view gives its colours to all.
-  const first = await closeUp()
+  const first = await closeUp(h, camera)
   if (!first.face)
     throw new InvalidInput({
       reason: "The character's own face is hidden, so match cannot compare it.",
@@ -385,7 +372,7 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
       const worn = dress(shot, laid, placement, own)
       results.push({outlook, name, shot, placement, worn, overlap: overlapOf(laid.mask, worn.mask)})
     }
-    const near = await closeUp()
+    const near = await closeUp(h, camera)
     const face = main && near.face ? pointErrors(main.face, alignPoints(main.face.points, near.face.points)) : null
     own = ownColors(near) ?? own
     return {views: results, face, near, colors: own}
@@ -441,7 +428,7 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
     for (const {face, from} of faces.slice(0, 4)) {
       const turned = Math.abs(face.turn) >= 20
       const azimuth = turned ? Math.sign(face.turn) * 38 : 0
-      const seen = turned ? await closeUp({...camera, azimuth, elevation: 0}) : at.near
+      const seen = turned ? await closeUp(h, {...camera, azimuth, elevation: 0}) : at.near
       if (!seen.face) continue
       const lying = attach(seen.shot, seen.face, model.positions, triangles)
       if (!turned) points ??= lying
@@ -724,8 +711,26 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
 
   // Colours last: thicker brows move the finder's points a little, and the lips are read between those.
   if (main && wants('face')) await fitBrows(main)
+  const skinFrom = wants('skin') ? faces.filter(showsSkin) : []
+  const ownSkin = skinFrom.length ? await takeSkin() : null
   if (colorGoal && wants('colors')) {
     await fitColors(colorGoal)
+  }
+
+  /** The person's freckles, moles and blush, from every picture that is close enough to show them. */
+  async function takeSkin() {
+    const planes = await skinOf(h, skinFrom)
+    if (!planes) return null
+    const from = [...new Map(skinFrom.flatMap(({source}) => (source ? [[source.sha256, source]] : []))).values()]
+    const map = packPhoto(planes)
+    await h.edit(
+      s => {
+        s.look.photoSkin = {version: 1, map, strength: s.look.photoSkin?.strength || 100, from}
+      },
+      {scene: true},
+    )
+    now = await measure(now.views)
+    return {from: skinFrom.map(p => p.from), strength: ctx.s.look.photoSkin!.strength}
   }
 
   /** Thicker or thinner brows, until they are as wide as in the picture. A thickness that was set stays. */
@@ -843,6 +848,7 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
           ),
         }
       : {}),
+    ...(ownSkin ? {skin: ownSkin} : {}),
     set: changesBetween(h, start, end),
     leftAlone: trustNotes(
       hidden,
@@ -1052,6 +1058,67 @@ function changesBetween(h: EngineApi, before: EditorState, after: EditorState) {
   return {...(measures && {body: measures}), ...(pose && {pose}), ...(face && {face}), ...(look && {look})}
 }
 
+interface SkinPhotoRequest {
+  readonly pictures?: ReadonlyArray<PictureInput>
+  readonly strength?: number
+  readonly remove?: boolean
+}
+
+/** Only the complexion of the person in some portraits; or how strong it shows, or none. */
+async function skinPhoto(h: EngineApi, {pictures, strength, remove}: SkinPhotoRequest) {
+  const {ctx} = h
+  const old = ctx.s.look.photoSkin
+  const answer = () => {
+    const own = ctx.s.look.photoSkin
+    return {photo: own ? {from: own.from.map(f => f.picture), strength: own.strength} : null}
+  }
+  if (remove) {
+    if (old)
+      await h.edit(
+        s => {
+          delete s.look.photoSkin
+        },
+        {scene: true},
+      )
+    return answer()
+  }
+  if (!pictures?.length) {
+    if (!old)
+      throw new InvalidInput({
+        reason: 'This character has no skin from a picture yet.',
+        hint: 'Give a portrait: exh skin.photo face.png',
+      })
+    await h.edit(
+      s => {
+        s.look.photoSkin = {...old, strength: strength ?? old.strength}
+      },
+      {scene: true},
+    )
+    return answer()
+  }
+  const {people} = await readPictures(pictures)
+  const near = people.filter(showsSkin)
+  const planes = near.length ? await skinOf(h, near) : null
+  if (!planes)
+    throw new InvalidInput({
+      reason: near.length
+        ? 'Too little bare skin shows in the picture.'
+        : 'No picture shows a face that is large enough and turned to the camera.',
+      hint: 'Use a sharp portrait in even light, from the front or three quarters, at least 400 pixels wide.',
+    })
+  const from = [...new Map(near.flatMap(({source}) => (source ? [[source.sha256, source]] : []))).values()]
+  const map = packPhoto(planes)
+  await h.edit(
+    s => {
+      s.look.shade = 'studio'
+      s.look.photoSkin = {version: 1, map, strength: strength ?? old?.strength ?? 100, from}
+    },
+    {scene: true},
+  )
+  return answer()
+}
+
 export const matchHandlers = {
+  'skin.photo': (h: EngineApi, input: unknown) => skinPhoto(h, input as SkinPhotoRequest),
   match: (h: EngineApi, input: unknown) => match(h, input as MatchRequest),
 } satisfies CommandHandlers

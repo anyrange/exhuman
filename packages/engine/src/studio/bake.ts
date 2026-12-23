@@ -103,6 +103,7 @@ export function bakeOutfit(
     defines: {
       ...(paintsLeftEye(stage.look!) ? {PAINT_LEFT_EYE: 1} : {}),
       ...('SKIN_DETAIL' in ((surface.material as {defines?: object}).defines ?? {}) ? {SKIN_DETAIL: 1} : {}),
+      ...('SKIN_PHOTO' in ((surface.material as {defines?: object}).defines ?? {}) ? {SKIN_PHOTO: 1} : {}),
     },
     depthTest: false,
     depthWrite: false,

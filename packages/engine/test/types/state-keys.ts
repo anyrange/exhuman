@@ -376,6 +376,7 @@ const lookOwnOptional = [
   'creatorDental',
   'creatorLashes',
   'faceMap',
+  'photoSkin',
   'lipMap',
   'footDetail',
   'handDetail',

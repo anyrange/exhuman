@@ -605,6 +605,17 @@ export interface QualitySet {
   studio?: boolean
 }
 
+/** A complexion read from pictures: `match/skin.ts` makes it, `skin/photo-map.ts` packs and draws it. */
+export interface PhotoSkin {
+  version: 1
+  /** Packed map, base64. */
+  map: string
+  /** 0..100. */
+  strength: number
+  /** The pictures it was read from, so that the same call does not read them again. */
+  from: {picture: string; sha256: string}[]
+}
+
 /**
  * The look (`s.look`): studio/fabric.ts `studioLook` + app/models.ts lookFor(), plus optional
  * Creator material sets, groom, details and light overrides. It stays an open bag: code also
@@ -655,6 +666,8 @@ export interface Look extends AppearanceSliders, SkinSliders, LightSettings {
   creatorLashes?: LashSettings
   /** Packed face pigment chart (skin/face-map.ts). */
   faceMap?: string | null
+  /** The person's own complexion, read from pictures (skin/photo-map.ts). */
+  photoSkin?: PhotoSkin
   /** Packed lip chart, base64 (lips/map.ts). */
   lipMap?: string | null
   footDetail?: DetailSides

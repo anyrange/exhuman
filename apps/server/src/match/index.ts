@@ -1,6 +1,7 @@
 // match: reads the reference pictures and writes the comparison; the engine page does the fitting.
 import {EngineFailure, EPIC_NOTICE_SHORT, InvalidInput, type CommandInputDecoded} from '@exhuman/contracts'
 import * as Effect from 'effect/Effect'
+import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {basename} from 'node:path'
 import type {SessionHandlers} from '../commands/handler.ts'
@@ -55,43 +56,68 @@ export function picturesOf(input: CommandInputDecoded<'match'>): PictureSpec[] |
 
 const stamp = () => new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-')
 
+const badPart = (part: string) =>
+  new InvalidInput({
+    reason: `"@${part}" is not a part of a picture.`,
+    hint: 'Give left,top,width,height as fractions of the picture, e.g. sheet.png@0,0,0.25,1.',
+  })
+
+export const sha256Of = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+
+/** The picture as the engine page takes it, with where it came from. */
+const readPicture = Effect.fn('match.readPicture')(function* (spec: PictureSpec, cwd: string | undefined) {
+  const path = Files.absolute(spec.path, cwd)
+  const bytes = yield* Effect.tryPromise({
+    try: () => readFile(path),
+    catch: () =>
+      new InvalidInput({
+        reason: `Cannot read the picture ${path}.`,
+        hint: 'Pass the path of a PNG, JPEG or WebP file.',
+      }),
+  })
+  return {
+    name: basename(path),
+    base64: bytes.toString('base64'),
+    source: {picture: spec.area ? `${path}@${spec.area.join()}` : path, sha256: sha256Of(bytes)},
+    ...(spec.view !== undefined ? {view: spec.view} : {}),
+    ...(spec.area !== undefined ? {area: spec.area} : {}),
+  }
+})
+
 /** The page renders whole figures in this shape. */
 const VIEWPORT = [750, 1000] as const
 
 export const matchHandlers: SessionHandlers = {
+  'skin.photo': ({session, cwd, engine}, {picture, also = [], strength}) =>
+    Effect.gen(function* () {
+      const how = strength === undefined ? {} : {strength}
+      if (picture === 'none') return yield* engine({remove: true})
+      if (picture === undefined && !also.length) {
+        if (strength === undefined)
+          return yield* new InvalidInput({
+            reason: 'There is no picture to take the skin from.',
+            hint: 'exh skin.photo face.png, or exh skin.photo none to remove it.',
+          })
+        return yield* engine(how)
+      }
+      const pictures = yield* Effect.forEach([...(picture === undefined ? [] : [picture]), ...also], text => {
+        const parsed = parsePicture(text)
+        return 'bad' in parsed ? Effect.fail(badPart(parsed.bad)) : readPicture({...parsed, view: 'face'}, cwd)
+      })
+      yield* session.setViewport(...VIEWPORT)
+      return yield* engine({pictures, ...how})
+    }),
   match: ({session, cwd, engine}, input) =>
     Effect.gen(function* () {
       const started = Date.now()
       const specs = picturesOf(input)
-      if ('bad' in specs)
-        return yield* new InvalidInput({
-          reason: `"@${specs.bad}" is not a part of a picture.`,
-          hint: 'Give left,top,width,height as fractions of the picture, e.g. sheet.png@0,0,0.25,1.',
-        })
+      if ('bad' in specs) return yield* badPart(specs.bad)
       if (!specs.length)
         return yield* new InvalidInput({
           reason: 'There is no picture to match.',
           hint: 'exh match turnaround.png face.png, or name the view: exh match --front a.png --side b.png.',
         })
-      const pictures = yield* Effect.forEach(specs, spec =>
-        Effect.gen(function* () {
-          const source = Files.absolute(spec.path, cwd)
-          const bytes = yield* Effect.tryPromise({
-            try: () => readFile(source),
-            catch: () =>
-              new InvalidInput({
-                reason: `Cannot read the picture ${source}.`,
-                hint: 'Pass the path of a PNG, JPEG or WebP file.',
-              }),
-          })
-          return {
-            name: basename(source),
-            base64: bytes.toString('base64'),
-            ...(spec.view !== undefined ? {view: spec.view} : {}),
-            ...(spec.area !== undefined ? {area: spec.area} : {}),
-          }
-        }),
-      )
+      const pictures = yield* Effect.forEach(specs, spec => readPicture(spec, cwd))
       yield* session.setViewport(...VIEWPORT)
       const {rounds, only, height} = input
       const {imageBase64, ...found} = yield* engine({pictures, rounds, only, height})

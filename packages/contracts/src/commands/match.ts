@@ -8,7 +8,7 @@ export const MATCH_VIEWS = ['front', 'three-quarter', 'side', 'left', 'right', '
 export const MatchView = Schema.Literals(MATCH_VIEWS)
 export type MatchView = typeof MatchView.Type
 
-export const MATCH_PARTS = ['body', 'pose', 'face', 'colors'] as const
+export const MATCH_PARTS = ['body', 'pose', 'face', 'skin', 'colors'] as const
 export const MatchPart = Schema.Literals(MATCH_PARTS)
 export type MatchPart = typeof MatchPart.Type
 
@@ -23,6 +23,52 @@ const ColorChange = Schema.Struct({
   off: Change.annotate({description: 'Perceived difference before and after: 2 is just visible, 10 another colour'}),
 })
 
+const PhotoSkinNote = Schema.Struct({
+  from: Schema.Array(Schema.String).annotate({description: 'The pictures'}),
+  strength: Schema.Finite.annotate({description: '0..100'}),
+})
+
+export const skinPhoto = defineCommand({
+  name: 'skin.photo',
+  group: 'face',
+  scope: 'session',
+  runsIn: 'page',
+  readOnly: false,
+  summary:
+    "Give the face the person's own skin from a portrait: freckles, moles, blush, beard shadow. match does it too.",
+  description: [
+    'Lays the picture on the face, takes the light of the room out, and leaves out hair, brows, eyes, lips and backdrop.',
+    'What is left goes over the skin color: skin.set still sets the tone, and marks from skin.set lie on top.',
+    'It is part of the project and of exported GLBs. Fit the face first (match), so that everything lands in its place.',
+    'Takes a sharp portrait in even light, from the front or up to three quarters; add more with --also.',
+  ].join('\n'),
+  input: Schema.Struct({
+    picture: Schema.optionalKey(
+      FilePath.annotate({
+        description:
+          'Portrait, or none to remove it; add @left,top,width,height to use a part. Left out: only --strength',
+      }),
+    ),
+    also: Schema.optionalKey(
+      Schema.Array(FilePath)
+        .check(Schema.isMaxLength(3))
+        .annotate({description: 'More portraits of the same person, such as three quarters from each side'}),
+    ),
+    strength: Schema.optionalKey(
+      Schema.Finite.check(Schema.isBetween({minimum: 0, maximum: 100})).annotate({
+        description: 'How much of it shows, 100 unless set',
+      }),
+    ),
+  }),
+  output: Schema.Struct({photo: Schema.NullOr(PhotoSkinNote)}),
+  positional: ['picture'],
+  examples: [
+    {cli: '--session hero skin.photo face.png'},
+    {cli: '--session hero skin.photo face.png --also left.png,right.png --strength 80'},
+    {cli: '--session hero skin.photo none'},
+  ],
+})
+
 export const match = defineCommand({
   name: 'match',
   group: 'output',
@@ -31,10 +77,11 @@ export const match = defineCommand({
   readOnly: false,
   mcp: true,
   summary:
-    'Fit the character to reference pictures by itself: body, pose, face and colours. Takes a turnaround sheet and a portrait.',
+    'Fit the character to reference pictures by itself: body, pose, face, skin and colours. Takes a turnaround sheet and a portrait.',
   description: [
     'Finds the people in each picture and which side they show, then changes measurements, arms and legs, face sliders and',
     'colours until outline, face points and colours agree. One undo step; it never leaves the character worse than before.',
+    'A portrait also gives the skin: freckles, moles, blush and beard shadow, as skin.photo does.',
     'Dress and style the hair first where you can: outlines are compared with what the character wears. Measurements that',
     'cloth or long hair hides stay as they are and are listed in leftAlone. Colours are fitted in the light of the scene.',
     'Pictures need a plain or simple background. --height sets the height in cm; a picture alone only shows proportions.',
@@ -72,6 +119,9 @@ export const match = defineCommand({
       }),
     ),
     colors: Schema.optionalKey(Schema.Record(Schema.String, ColorChange)),
+    skin: Schema.optionalKey(
+      PhotoSkinNote.annotate({description: 'Portraits the freckles, moles and blush came from'}),
+    ),
     set: Schema.Struct({
       body: Schema.optionalKey(Schema.Record(Schema.String, Change)),
       pose: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.Finite))),
@@ -99,4 +149,4 @@ export const match = defineCommand({
   ],
 })
 
-export const matchCommands = [match] as const
+export const matchCommands = [match, skinPhoto] as const

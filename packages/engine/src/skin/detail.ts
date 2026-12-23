@@ -46,6 +46,7 @@ export const maxMarks = 16
 export const detailOff = {
   ...Object.fromEntries(detailControls.map(c => [c.id, 0])),
   skinMarks: undefined,
+  photoSkin: undefined,
   age: undefined,
 }
 
@@ -380,6 +381,10 @@ float skinDetail(vec3 p,float zone,float face,vec4 fine,vec3 bare,inout vec3 col
     float l=dot(color,vec3(.2126,.7152,.0722));
     color=mix(color,vec3(l)*vec3(1.10,.985,.86),.10*skinAge.z*zone);
   }
+  // The picture already shows the freckles, folds and pores of this skin. Only added marks lie over it.
+  #ifdef SKIN_PHOTO
+  color=mix(color,photoColor,photoHeld);
+  #endif
   for(int i=0;i<${maxMarks};i++){
     vec4 m=skinMarks[i];
     if(m.w<=0.||p.z<.02)continue;
@@ -401,6 +406,9 @@ void detailLids(vec3 p,float zone,vec3 bare,inout vec3 color){
   float ears=smoothstep(60.,68.,x)*(1.-smoothstep(45.,56.,z))*smoothstep(-60.,-45.,y);
   vec3 weights=vec3(.2126,.7152,.0722);
   vec3 calm=bare*dot(color,weights)/max(.001,dot(bare,weights));
+  #ifdef SKIN_PHOTO
+  zone*=1.-photoHeld;
+  #endif
   color=mix(color,calm*vec3(.95,1.,1.07),max(.9*max(lids,ears),.45*smoothstep(-75.,-50.,y))*skinTrue.y*zone);
   color*=1.-.16*lids*skinTrue.y*zone;
 }

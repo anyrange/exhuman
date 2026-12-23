@@ -234,6 +234,7 @@ export const faceHandlers = {
         library: look.skinLibrary ?? 'procedural',
         libraries: skinLibrary,
         marks: marksOf(look),
+        ...(look.photoSkin ? {photo: {from: look.photoSkin.from, strength: look.photoSkin.strength}} : {}),
         groups: [...skinGroups, ...detailGroups].map(g => ({
           name: g.name,
           controls: g.controls.map(c => ({

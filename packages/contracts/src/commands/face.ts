@@ -237,6 +237,12 @@ export const SkinParams = Schema.Struct({
     }),
   ),
   marks: Schema.optionalKey(Schema.Array(SkinMark)),
+  photo: Schema.optionalKey(
+    Schema.Struct({
+      from: Schema.Array(Schema.Struct({picture: Schema.String, sha256: Schema.String})),
+      strength: Schema.Finite,
+    }).annotate({description: 'The pictures skin.photo read the complexion from'}),
+  ),
   library: Schema.String,
   libraries: Schema.Record(Schema.String, Schema.String),
   groups: Schema.Array(Schema.Struct({name: Schema.String, controls: Schema.Array(SkinControl)})),
