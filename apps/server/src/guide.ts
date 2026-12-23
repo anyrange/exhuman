@@ -59,8 +59,10 @@ const garmentLines = () => {
   ]
 }
 
-const RUN_FLAGS = ['views', 'out', 'save', 'glb', 'qa'].filter(flag => takes('run', flag))
-const scripts = takes('run', 'script')
+/** `run` has the option before this build has the command. */
+const runsQa = takes('run', 'qa') && has('qa')
+const RUN_FLAGS = ['views', 'out', 'save', 'glb', 'qa'].filter(flag => (flag === 'qa' ? runsQa : takes('run', flag)))
+const scripts = has('character') && takes('run', 'script')
 
 const start = () => [
   '# exhuman: 3D human characters from the command line',
@@ -71,16 +73,19 @@ const start = () => [
         '',
         '```js',
         '// character.js',
-        "body.set({'masculine-feminine': 1.5, height: 172, waist: 68, hip: 98})",
-        'face.set({noseWidth: -20, jawWidth: -15, eyeSize: 10})',
-        'skin.set({tone: 6})',
-        "hair.set({style: 'lob', color: '#3b2417'})",
-        "clothing.look({look: 'washed'})",
-        "pose.set({pose: 'contrapposto'})",
+        'character({',
+        "  preset: 'neutral',",
+        '  body: {masculineFeminine: 1.5, height: 172, waist: 68, hip: 98},',
+        '  face: {noseWidth: -20, jawWidth: -15, eyeSize: 10},',
+        '  skin: {tone: 6},',
+        "  hair: {style: 'lob', color: '#3b2417'},",
+        "  outfit: [{garment: 'hoodie', color: '#7c8f86'}, 'cargo', 'canvasLow'],",
+        "  pose: 'contrapposto',",
+        '})',
         '```',
         '```sh',
         ...when(!takes('run', 'preset'), 'exh --session hero session.open --preset neutral'),
-        `exh --session hero run character.js${takes('run', 'preset') ? ' --preset neutral' : ''}${takes('run', 'views') ? ' --views front,three-quarter,face' : ''}${takes('run', 'qa') ? ' --qa' : ''}`,
+        `exh --session hero run character.js${takes('run', 'views') ? ' --views front,three-quarter,face' : ''}${runsQa ? ' --qa' : ''}`,
         ...when(
           takes('run', 'save') && takes('run', 'glb'),
           'exh --session hero run character.js --save hero.exhuman --glb hero.glb   # when it looks right',
@@ -103,6 +108,7 @@ const start = () => [
         'exh --session hero export glb --out hero.glb',
         '```',
       ]),
+  ...when(scripts, 'Only what differs is edited. Left out: stays. null: back to the default. outfit: the whole list.'),
   'A run is one undo step, and a mistake changes nothing.',
   'Open the PNG and judge it: numbers do not show whether a character looks right.',
   '',
@@ -353,7 +359,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       ...when(
         has('qa'),
         'exh qa answers {ok, findings: [{code, severity, message, got, fix}]}. Do what `fix` says, then run it again.',
-        ...when(takes('run', 'qa'), 'exh run character.js --qa runs it after the script.'),
+        ...when(runsQa, 'exh run character.js --qa runs it after the script.'),
         '',
       ),
       'Check yourself:',

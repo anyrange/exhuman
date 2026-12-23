@@ -729,7 +729,9 @@
         "key": "size",
         "kind": "number",
         "optional": true,
-        "description": "Height of each view in the sheet, in pixels (default 768)"
+        "description": "Height of each view in the sheet, in pixels (default 768)",
+        "min": 128,
+        "max": 2048
       },
       {
         "key": "out",

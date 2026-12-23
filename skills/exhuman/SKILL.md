@@ -9,20 +9,23 @@ description: Create, edit, render and export realistic 3D human characters (body
 
 ## The loop
 
-Write the character as a script. Every command is a function that takes its options.
+Write the character as a script and run it.
 
 ```js
 // character.js
-body.set({'masculine-feminine': 1.5, height: 172, waist: 68, hip: 98})
-face.set({noseWidth: -20, jawWidth: -15, eyeSize: 10})
-skin.set({tone: 6})
-hair.set({style: 'lob', color: '#3b2417'})
-clothing.look({look: 'washed'})
-pose.set({pose: 'contrapposto'})
+character({
+  preset: 'neutral',
+  body: {masculineFeminine: 1.5, height: 172, waist: 68, hip: 98},
+  face: {noseWidth: -20, jawWidth: -15, eyeSize: 10},
+  skin: {tone: 6},
+  hair: {style: 'lob', color: '#3b2417'},
+  outfit: [{garment: 'hoodie', color: '#7c8f86'}, 'cargo', 'canvasLow'],
+  pose: 'contrapposto',
+})
 ```
 
 ```sh
-exh --session hero run character.js --preset neutral --views front,three-quarter,face --qa
+exh --session hero run character.js --views front,three-quarter,face
 ```
 
 Open the PNG it names and compare it with what was asked. Change the script and run it again. Do this until
@@ -31,6 +34,10 @@ the picture is right: numbers do not show whether a character looks right. Then 
 ```sh
 exh --session hero run character.js --save hero.exhuman --glb hero.glb
 ```
+
+Only what differs is edited. What you leave out stays, `null` is the default again, and `outfit` is the whole list.
+Every command is a function too: `face.smooth({amount: 40})` after `character`. `exh character.get --out hero.js`
+prints the present character as a script.
 
 A run is one undo step, and a mistake in it changes nothing. For one small change, call a command alone:
 `exh --session hero hair.color '#6b4327'`.

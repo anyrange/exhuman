@@ -24,11 +24,14 @@ const words = (line: string) =>
 
 /** `hair.set({style: 'lob'})` */
 function functionCalls(text: string) {
-  return [...text.matchAll(/\b([a-z]+(?:\.[a-z-]+)?)\((\{[^\n]*?\})\)/g)].map(([source, name, argument]) => ({
-    source: source!,
-    name: name!,
-    input: runInThisContext(`(${argument})`) as Record<string, unknown>,
-  }))
+  // `character` is a declaration, not a command call: its form is checked by character.test.ts.
+  return [...text.matchAll(/\b(?!character\()([a-z]+(?:\.[a-z-]+)?)\((\{[^\n]*?\})\)/g)].map(
+    ([source, name, argument]) => ({
+      source: source!,
+      name: name!,
+      input: runInThisContext(`(${argument})`) as Record<string, unknown>,
+    }),
+  )
 }
 
 /** `exh hair.set lob --color '#3b2417'` at the start of a line or in backticks. */
@@ -51,7 +54,6 @@ test('every call in the guide is one its command takes', async t => {
   for (const topic of ['start', ...topicNames()]) {
     const text = guideText(topic)
     for (const {source, name, input} of functionCalls(text)) {
-      if (name === 'character') continue
       const def = commandNamed(name)
       assert.ok(def, `${topic}: ${source}`)
       const nested = def.assignments && !(def.assignments in input) ? splitValues(def.name, input) : input
