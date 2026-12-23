@@ -1,4 +1,6 @@
+import {Vector3} from 'three'
 import {setGaze} from '../app/gaze.ts'
+import {eyeFrame, gazeAt} from '../posing/gaze-target.ts'
 import {anatomy} from '../head/anatomy.ts'
 import {smoothRegions} from '../head/smoothing.ts'
 import {expressionPresets} from '../head/catalog.ts'
@@ -9,7 +11,9 @@ import {masksReady, prepareMakeup} from '../portrait/makeup-material.ts'
 import {checkedMakeup, leftEyeColors, makeupFor, makeupTypes, shiftFoundation, skinLinear} from '../portrait/makeup.ts'
 import {applyFinish, finishes, skinControls, skinGroups, skinLibrary, tones} from '../skin/parameters.ts'
 import {hexColor, linearColor, lipControls} from './catalog.ts'
-import {character, checkRange, findControl, matchControl, namedKeys, unknownControl} from './controls.ts'
+import {character, checkRange, findControl, matchControl, namedKeys, round, unknownControl} from './controls.ts'
+import type {EngineApi} from '../host/page-api.ts'
+import type {EpicFrame} from '../types/frame.ts'
 import type {CommandHandlers} from './handler.ts'
 
 type AnatomySides = Partial<Record<'left' | 'right', Record<string, number>>>
@@ -19,6 +23,22 @@ const smoothingOf = (layer: Record<string, unknown> | undefined) => ({
   chin: Number(layer?.chin ?? 0),
   forehead: Number(layer?.forehead ?? 0),
 })
+
+/** The distance of the camera of the front views. */
+const viewer = 4
+
+function aimAt({ctx}: EngineApi, target: 'camera' | readonly [number, number, number]) {
+  const eyes = eyeFrame(ctx.fitIdentity(false, ctx.s) as EpicFrame)
+  if (!eyes) throw Error('This character has no eyes to turn.')
+  // The front views look at the character from straight ahead, at the height of what they show.
+  const point =
+    target === 'camera'
+      ? new Vector3(0, new Vector3().setFromMatrixPosition(eyes).y, viewer)
+      : new Vector3(...target).sub(ctx.stage.figure.group.position)
+  const gaze = gazeAt(eyes, point)
+  if (!gaze) throw Error('That point is behind the face. Turn the head or the body toward it first.')
+  return {x: round(gaze.x, 3), y: round(gaze.y, 3), limited: gaze.limited}
+}
 
 export const faceHandlers = {
   'face.params': async (h, input) => {
@@ -131,7 +151,10 @@ export const faceHandlers = {
       ([k, v]) => [findControl(head.expressions, k, 'expression channel'), v] as const,
     )
     for (const [c, v] of entries) checkRange(c.label, v, c)
-    if (!preset && !entries.length && !input.gaze) throw Error('Give a preset, channel values or --gaze.')
+    if (!preset && !entries.length && !input.gaze && !input.lookAt)
+      throw Error('Give a preset, channel values, --gaze or --look-at.')
+    if (input.gaze && input.lookAt) throw Error('Give --gaze or --look-at, not both.')
+    const aim = input.lookAt && aimAt(h, input.lookAt)
     await h.edit(
       s => {
         if (preset) {
@@ -142,10 +165,11 @@ export const faceHandlers = {
         const expression = s.head.expression
         for (const [c, v] of entries) expression[c.id] = v
         if (input.gaze) setGaze(s.head, input.gaze[0], input.gaze[1])
+        if (aim) setGaze(s.head, aim.x, aim.y)
       },
       {panel: true},
     )
-    return {expression: ctx.s.head.expression}
+    return {expression: ctx.s.head.expression, ...(aim && aim.limited ? {limited: true} : {})}
   },
 
   'face.smooth': async (h, input) => {

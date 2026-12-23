@@ -1,6 +1,6 @@
 import * as Schema from 'effect/Schema'
 import {defineCommand} from '../command.ts'
-import {HexColor, Side, withDefault} from '../primitives.ts'
+import {HexColor, Side, Vec3, withDefault} from '../primitives.ts'
 
 const Bounded = (minimum: number, maximum: number) => Schema.Finite.check(Schema.isBetween({minimum, maximum}))
 
@@ -98,11 +98,12 @@ export const faceExpression = defineCommand({
   runsIn: 'page',
   readOnly: false,
   mcp: true,
-  summary: 'Apply an expression preset (smile, laugh, surprise, ...) and/or set expression channels (0..1) and gaze.',
+  summary: 'Apply an expression preset (smile, angry, sad, ...) and/or set expression channels (0..1) and gaze.',
   input: Schema.Struct({
     preset: Schema.optionalKey(
       Schema.String.annotate({
-        description: 'neutral, smile, laugh, surprise, browFurrow, browQuery, concern, blink, teeth',
+        description:
+          'neutral, smile, softSmile, laugh, wink, surprise, angry, sad, afraid, disgust, pout, concern, browFurrow, browQuery, blink, teeth',
       }),
     ),
     values: Schema.optionalKey(
@@ -112,18 +113,31 @@ export const faceExpression = defineCommand({
     ),
     gaze: Schema.optionalKey(
       Schema.Tuple([Bounded(-1, 1), Bounded(-1, 1)]).annotate({
-        description: '[x, y] eye direction, -1..1',
+        description: '[x, y] eye direction, -1..1: x to the right of the character, y up',
+      }),
+    ),
+    lookAt: Schema.optionalKey(
+      Schema.Union([Schema.Literal('camera'), Vec3]).annotate({
+        description:
+          'Turn the eyes to "camera" (the one of the front views) or to a point [x,y,z] in metres, for the pose as it is now. Pose first, then aim',
       }),
     ),
   }),
   output: Schema.Struct({
     expression: ChannelValues.annotate({description: 'Every channel that has been set'}),
+    limited: Schema.optionalKey(
+      Schema.Literal(true).annotate({
+        description: 'The eyes cannot turn that far: turn the head toward the target too',
+      }),
+    ),
   }),
   positional: ['preset'],
   assignments: 'values',
   examples: [
     {cli: '--session hero face.expression smile'},
     {cli: '--session hero face.expression browRaise=0.5 --gaze 0.3,0'},
+    {cli: '--session hero face.expression softSmile --look-at camera', note: 'eyes on the viewer with the head turned'},
+    {cli: "--session hero face.expression --look-at '[0.6,1.2,1]'"},
   ],
 })
 
