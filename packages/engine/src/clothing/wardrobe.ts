@@ -558,6 +558,10 @@ export function editRegion(item: GarmentItem, key: string, group: string, proper
   // A dyed clip keeps its metal and its thread, which have regions of their own.
   if (item.type === 'buttonClip' && key === 'whole' && property === 'color')
     targets = [item.regions.whole, item.regions.button]
+  // Contrast thread, buttons, rivets and soles keep their color. Their own region dyes them.
+  const kept = nightDesigns[item.type]?.keeps
+  if (kept && key === 'whole' && property === 'color')
+    targets = Object.entries(item.regions).flatMap(([name, target]) => (kept.includes(name) ? [] : [target]))
   if (group === 'damage') {
     const keys = damageRegions(item)
     if (!keys.includes(key)) return item.regions[key]

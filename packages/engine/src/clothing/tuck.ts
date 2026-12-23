@@ -16,6 +16,8 @@ const covers: Record<string, readonly string[]> = {
   scoopTank: ['whole'],
   buttonShirt: ['whole', 'sleeves'],
   openShirt: ['whole', 'sleeves'],
+  boots: ['upper'],
+  ankleBoots: ['upper'],
 }
 const shirts = new Set([
   'knitCrew',
@@ -46,6 +48,22 @@ export function hides(outer: string, inner: string): boolean {
 /** Whether a shirt is tucked into what is worn below it. */
 export const tucksInto = (outer: Pick<GarmentItem, 'type'>, inner: Pick<GarmentItem, 'type' | 'regions'>): boolean =>
   shellBottoms.has(outer.type) && inner.type === 'buttonShirt' && inner.regions.whole?.fit.tucked !== false
+
+const legs = new Set(['jeans', 'chinos']),
+  shafts = new Set(['boots', 'ankleBoots']),
+  shoes = new Set([...shafts, 'canvasLow', 'highTops', 'lowSneakers', 'laceShoes', 'loafers'])
+/** A leg narrow enough to go into a boot. */
+const narrow = ({regions}: Pick<GarmentItem, 'regions'>): boolean =>
+  Number(regions.whole?.fit.hem) <= 300 && Number(regions.whole?.fit.kneeEase) <= 40
+
+/** Where trousers and shoes meet: narrow legs go into a boot, all others fall over the shoe. */
+export function meetsShoe(
+  outer: Pick<GarmentItem, 'type' | 'regions'>,
+  inner: Pick<GarmentItem, 'type' | 'regions'>,
+): boolean {
+  if (shafts.has(outer.type)) return legs.has(inner.type) && narrow(inner)
+  return legs.has(outer.type) && shoes.has(inner.type) && !(shafts.has(inner.type) && narrow(outer))
+}
 
 /** The groups of vertices at one place, for `tuckUnder`. */
 export function coincident(p: ArrayLike<number>): number[][] {

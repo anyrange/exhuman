@@ -25,8 +25,8 @@ export const legRanges: Readonly<Record<keyof LegFit, readonly [number, number, 
   waistHeight: [-60, 80, 0],
   hipEase: [0, 80, 14],
   thighEase: [10, 260, 70],
-  kneeEase: [10, 260, 78],
-  hem: [220, 650, 400],
+  kneeEase: [10, 260, 58],
+  hem: [220, 650, 380],
   break: [0, 25, 6],
   turnUp: [0, 60, 0],
 }
@@ -52,6 +52,8 @@ export interface LegBlock {
   fork: number
   knee: number
   hem: number
+  /** The end of a leg, `t` turns around it as in `leg`. */
+  edge(t: number): number
   /** The bit of the faces of the back, and of the left half. */
   back: number
   left: number
@@ -66,7 +68,7 @@ export interface LegBlock {
   /** Straight from the front or the back, `x` mm from the middle. */
   flat(back: boolean, x: number, y: number): ClothPoint | null
   /** A leg's fabric: length around it and height, metres. */
-  chart(node: ShellNode): [number, number]
+  chart(back: boolean): (node: ShellNode) => [number, number]
 }
 
 /** Which leg or half of the hips a point of cloth belongs to: touching thighs can lie across the middle. */
@@ -125,7 +127,6 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
     y > m.knee
       ? mix(m.calf * 1.04 + fit.kneeEase, thigh + fit.thighEase, max(0, min(1.2, (y - m.knee) / (rise - m.knee))))
       : mix(fit.hem, m.calf * 1.04 + fit.kneeEase, max(0, (y - hem) / (m.knee - hem)))
-  const opening = (y: number) => [-90, -60, -30, 0, 30, 60, 90].reduce((sum, d) => sum + drafted(y + d), 0) / 7
   const sections = new Map<string, ReturnType<typeof m.section>>()
   const slice = (y: number, leg: boolean) => {
     const k = Math.round(y / 6),
@@ -134,11 +135,43 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
     if (!found) sections.set(key, (found = m.section(k * 6, leg)))
     return found
   }
+  // A close leg follows the thigh, the knee and the calf. A loose one hangs past them.
+  const close = (y: number) => {
+    if (y > rise - 20 * s || y < m.ankle + 60 * s) return Infinity
+    const ease = mix(fit.kneeEase, fit.thighEase, smooth((y - m.knee) / (rise - m.knee)))
+    return slice(y, true).girth + ease + 0.05 * ease ** 2
+  }
+  const table = Array.from({length: Math.ceil((rise + 120 * s - hem) / 10) + 2}, (_, k) => {
+    const y = hem - 100 * s + 10 * k
+    return [-90, -60, -30, 0, 30, 60, 90].reduce((sum, d) => sum + min(drafted(y + d), close(y + d)), 0) / 7
+  })
+  const opening = (y: number) => {
+    const v = max(0, min(table.length - 1.001, (y - hem + 100 * s) / 10)),
+      k = Math.floor(v)
+    return mix(table[k], table[k + 1], v - k)
+  }
   const centre = (y: number) => {
     const down = smooth((rise - y) / (rise - m.knee)),
       {rx, rz} = legSection(opening(y), mix(0.95, 0.93, down)),
       c = axis(max(y, m.ankle))
     return {rx, rz, x: max(rx + 2.5, c.x), z: c.z + mix(2, -5, down) * s + 10 * smooth((hem + 170 - y) / 170)}
+  }
+  // Feet turn out: a shoe points from the ankle to the ball of the foot.
+  const joint = (name: string) =>
+    new Vector3().fromArray(frame.joints, 3 * body.jointNames.indexOf(name)).multiplyScalar(1000)
+  const ankle = joint('foot_l'),
+    toward = joint('ball_l').sub(ankle).setY(0).normalize()
+  /** From the middle of a leg to the outside of the tongue and laces of a low shoe, `y` above the floor. */
+  const tongue = (y: number, x: number, z: number, dx: number, dz: number) => {
+    const ahead = dx * toward.x + dz * toward.z,
+      aside = abs(dx * toward.z - dz * toward.x)
+    if (ahead < 0.05) return 0
+    const reach = (98 - 0.4 * max(0, y / s - 95)) * s - ((x - ankle.x) * toward.x + (z - ankle.z) * toward.z)
+    return (
+      ((ahead / reach) ** 4 + (aside / (54 * s)) ** 4) ** -0.25 *
+      smooth((ahead - 0.05) / 0.3) *
+      smooth((175 * s - y) / (70 * s))
+    )
   }
   /** The foot where the heel stands out most. */
   const backOf = m.section(m.ankle - 46 * s, true)
@@ -147,14 +180,15 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
     const {rx, rz, x, z} = centre(y),
       r = 1 / hypot(dx / rx, dz / rz)
     // Near the floor the leg clears the ankle, and leaves the shoe below it alone.
-    const face = max(0, dz),
-      shoe = (76 * s + 0.45 * min(0, 105 * s - y)) * face * smooth((130 * s - y) / (40 * s))
+    const shoe = tongue(y, x, z, dx, dz)
     // Behind it falls outside the back of the shoe, which stands off the heel.
     const behind = smooth((-dz - 0.1) / 0.5) * smooth((150 * s - y) / (50 * s)),
-      heel = behind > 0 ? (backOf.reach(x, z, dx, dz) + 13 * s) * behind : 0
+      heel = behind > 0 ? (backOf.reach(x, z, dx, dz) + 14 * s) * behind : 0
     const need = max(shoe, heel, 3.5 + slice(max(y, m.ankle + 30 * s), true).reach(x, z, dx, dz))
     return r + 0.5 * (need - r + sqrt((need - r) ** 2 + 30)) - 1
   }
+  // The hem rises over the instep and drops at the heel.
+  const rising = (dz: number) => (dz > 0 ? 20 : -6) * smooth(abs(dz) / 44)
   for (const node of sheet.nodes) {
     const {skin, p, out} = node,
       side = across(node) < 0 ? -1 : 1,
@@ -166,7 +200,11 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
       own = slice(y, false).reach(0, cz, sin(a), cos(a)) || r
     const w = smooth((rise + 26 * s - y) / (125 * s))
     // Between the thighs the skin faces down: only the outside of the hips takes the drafted shape.
-    const outer = smooth((r / own - 0.7) / 0.24)
+    // Cloth spans the crease of the groin and the fold under the seat, which face the front or the back.
+    const outer = max(
+      smooth((r / own - 0.7) / 0.24),
+      smooth((abs(out.z) - 0.12) / 0.3) * smooth((r / own - 0.3) / 0.22),
+    )
     const push = max(0, waist(top + 12 - y, a) - r) * outer
     const hx = abs(x) + sin(a) * push + (1 - outer) * abs(out.x) * 3,
       hz = z + cos(a) * push + (1 - outer) * out.z * 4
@@ -183,16 +221,40 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
       lx = max(1.6, c.x + (dx / d) * l)
       lz = c.z + (dz / d) * l
     }
+    let hang = mix(hz, lz, w)
+    // The front falls from the hips past the fork without a step, and so does the seat behind.
+    const ahead = w > 0 ? (z > axis(y).z ? 1 : -1) : z > cz ? 1 : -1,
+      start = rise + (ahead > 0 ? 78 : 40) * s,
+      depth = start - to,
+      facing = smooth((ahead * out.z + (ahead > 0 ? 0.42 : 0.5)) / 0.42)
+    if (depth > 0 && facing) {
+      const b = angle(mix(hx, lx, w), hang),
+        line = waist(top + 12 - start, b) * abs(cos(b)) - (ahead > 0 ? 0.08 : 0.3) * depth,
+        own = (hang - cz) * ahead,
+        past = 0.5 * (own + line + hypot(own - line, 6)) - 1,
+        share = facing * smooth(depth / (30 * s)) * (1 - smooth((depth - (ahead > 0 ? 100 : 50) * s) / (230 * s)))
+      hang = cz + ahead * mix(own, max(own, past), share)
+    }
     // The fork hangs a little below the body.
-    const drop = (5 + fit.thighEase * 0.09) * bell((y - rise) / 38) * bell(x / 45)
-    // The hem rises over the instep and drops at the heel.
-    const lift = (z > axis(y).z ? 13 : -6) * smooth(abs(z - axis(y).z) / 40) * smooth((hem + 90 - to) / 90)
-    p.set(side * mix(hx, lx, w), to - drop + lift, mix(hz, lz, w)).multiplyScalar(0.001)
+    const drop = 9 * bell((y - rise) / 38) * bell(x / 45)
+    const lift = rising(z - axis(y).z) * smooth((hem + 90 - to) / 90)
+    // Both legs start at the seam of the fork, however far apart the thighs are.
+    const inner =
+      smooth((-side * out.x - 0.05) / 0.5) *
+      smooth((to - rise + 170 * s) / (150 * s)) *
+      smooth((rise + 30 * s - to) / 24)
+    p.set(side * mix(mix(hx, lx, w), 1.8, inner), to - drop + lift, hang).multiplyScalar(0.001)
     if (abs(across(node)) < 1e-6) p.x = 0
   }
   sheet.normals()
   sheet.relax(10, {hold: 0.35, gap: ({skin}) => (skin.y * 1000 > top - 40 ? 0.0016 : 0.0028)})
 
+  // Pulled over the groin and between the legs, the cloth keeps no crease of the body.
+  sheet.relax(10, {
+    hold: 0.25,
+    gap: () => 0.0034,
+    only: ({skin}) => abs(skin.y * 1000 - rise - 12 * s) < 72 * s && abs(skin.x * 1000) < 105 * s,
+  })
   const from = new Vector3(),
     along = new Vector3()
   const block: LegBlock = {
@@ -202,6 +264,7 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
     fork: rise,
     knee: m.knee,
     hem,
+    edge: t => hem + rising(40 * sin(2 * PI * t)),
     back,
     left,
     waistline,
@@ -229,7 +292,7 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
         node => across(node) * side >= 0,
       )
     },
-    chart(node) {
+    chart: behind => node => {
       const {p} = node
       const y = p.y * 1000,
         w = smooth((rise + 26 * s - y) / (125 * s)),
@@ -237,7 +300,8 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
         side = across(node) < 0 ? -1 : 1
       const around = atan2(abs(p.x) * 1000, p.z * 1000 - cz) * 150 * s
       const inLeg = atan2(p.z * 1000 - c.z, -(side * p.x * 1000 - c.x))
-      const turn = (inLeg < -PI / 2 ? inLeg + 2 * PI : inLeg) * (opening(y) / (2 * PI))
+      // The panels meet at the inseam and the outseam, so neither wraps in its middle.
+      const turn = (inLeg < (behind ? 0.5 : -PI / 2) ? inLeg + 2 * PI : inLeg) * (opening(y) / (2 * PI))
       return [side * mix(around, turn, w) * 0.001, p.y]
     },
   }
@@ -247,46 +311,59 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
 /** Soft pulls of a trouser leg: from the fork over the thigh, under the seat, at the knee and above the shoe. */
 export function legFolds(block: LegBlock, fit: LegFit, strength = 1): (node: ShellNode) => number {
   const {fork, knee, hem, s} = block
-  const loose = smooth((fit.thighEase - 10) / 120)
+  const loose = smooth((fit.thighEase - 10) / 90)
   return node => {
     const {p} = node
     const y = p.y * 1000,
       sign = across(node) < 0 ? -1 : 1,
-      x = abs(p.x * 1000),
+      x = abs(p.x * 1000) / s,
       front = smooth((p.z * 1000 + 10) / 40),
       behind = 1 - front
     const down = (fork - y) / s,
       above = (y - hem) / s,
+      // No two legs crease alike.
+      own = sign > 0 ? 0 : 1,
       wobble = 5 * sin(x * 0.05 + sign) + sign * 4
-    // Whiskers fan out from the fork towards the hip.
-    const fan = (y - fork) / s - 0.55 * x
+    /** One pull that starts at a point and fades along its way. */
+    const pull = (from: number, slope: number, at: number, wide: number, broad: number, line: number) =>
+      bell((x - at) / wide) * crease((line - from - slope * (x - at)) / broad)
+    // From the fork up to the hip, and over the front of the thigh.
     const lap =
       front *
-      bell((x - 62) / 50) *
-      (1.1 * crease((fan + 4 + wobble) / 9) + 0.9 * crease((fan + 32 + wobble) / 10) + 0.6 * crease((fan - 26) / 9))
+      (1.1 * pull(8 + 6 * own, -0.12, 74, 40, 15, down) +
+        1.5 * pull(46 - 8 * own, 0.3, 74, 46, 17, down) +
+        0.7 * pull(-34, -0.2, 96, 40, 15, down) +
+        1.1 * pull(104 + 14 * own, 0.46, 84, 48, 19, down))
     const under =
       behind *
-      bell((x - 85 * s) / 48) *
-      (1.5 * crease((down - 12 + 0.12 * x) / 10) + 1.1 * crease((down - 40 - 0.1 * x + wobble) / 12))
+      (1.9 * pull(14, 0.12, 80, 52, 16, down) +
+        1.7 * pull(52 + 6 * own, -0.2, 78, 54, 18, down) +
+        1.3 * pull(98, 0.3, 90, 48, 20, down))
     const k = (y - knee) / s
+    // Behind the knee the cloth folds, in front it only slackens.
     const bend =
       behind *
-        (1.3 * crease((k - 8 + 0.16 * (x - 85) + wobble) / 9) +
-          1.1 * crease((k - 34 - 0.1 * (x - 85)) / 10) +
-          0.9 * crease((k + 26 + wobble) / 10)) +
-      front * 0.7 * (crease((k + 12 + 0.2 * (x - 85) * sign) / 12) + crease((k - 40 + wobble) / 14))
+        (2.1 * pull(8 + 6 * own, 0.3, 92, 50, 15, k) +
+          1.9 * pull(48, -0.26, 86, 52, 17, k) +
+          1.7 * pull(-34 - 8 * own, -0.3, 88, 52, 16, k) +
+          1.2 * pull(-80, 0.24, 90, 50, 19, k)) +
+      front *
+        (1.6 * pull(-16 + 10 * own, 0.42, 96, 46, 17, k) +
+          1.4 * pull(38, -0.4, 76, 46, 18, k) +
+          1.3 * pull(-68 - 10 * own, -0.34, 98, 48, 19, k))
     const stack =
-      (fit.break / 6 + 0.35 * max(0, fit.length - 100)) *
-      (0.8 * crease((above - 30 + 0.14 * (x - 85) * sign + wobble) / 9) +
-        0.95 * crease((above - 62 - 0.12 * (x - 85) * sign) / 11) +
-        0.6 * crease((above - 98 + wobble) / 13)) *
+      (fit.break / 6 + 0.4 * max(0, fit.length - 100)) *
+      (1.6 * crease((above - 34 + 0.24 * (x - 85) * sign + wobble) / 14) +
+        1.8 * crease((above - 70 - 0.2 * (x - 85) * sign) / 17) * (0.5 + 0.5 * bell((x - 100) / 50)) +
+        1.3 * crease((above - 112 + 0.3 * (x - 85) * sign + wobble) / 19) * bell((x - 75) / 46)) *
       smooth((above - 14) / 16)
+    // Long soft waves down the leg.
     const drape =
       smooth(down / 160) *
       smooth((above - 30) / 90) *
       loose *
-      (1.5 * sin(0.034 * y * 0.4 + x * 0.05 + sign) + 0.8 * sin(0.011 * y - 0.09 * x))
-    return strength * (lap + under + bend + stack + drape)
+      (1.8 * sin(0.013 * y + x * 0.07 + 2 * sign) + 1.4 * sin(0.009 * y - 0.1 * x + own))
+    return strength * ((0.45 + 0.55 * loose) * (lap + under + bend) + stack + drape)
   }
 }
 

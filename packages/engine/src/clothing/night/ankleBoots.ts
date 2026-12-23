@@ -12,6 +12,7 @@ export const regions = {
     material: {roughness: 0.35, metalness: 0.7, weaveContrast: 0, weaveNormalStrength: 0},
   },
 }
+export const keeps = ['zip']
 const top = 152
 const style: ShoeStyle = {
   rim: a => top - 9 * bell((a - 1.57) / 0.5) + 3 * bell((a - PI) / 0.5),
