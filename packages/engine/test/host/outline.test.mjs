@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {axisOf, compareOutlines, outlineOf, plainBackdrop} from '../../src/host/outline.ts'
+import {axisOf, compareOutlines, picturedOutline, renderedOutline} from '../../src/host/outline.ts'
 
 // A figure of stacked boxes [left, right, top, bottom] on a backdrop that darkens downwards.
 function picture(width, height, boxes, {alpha = false, back = y => 200 - y / 4} = {}) {
@@ -19,23 +19,22 @@ const head = [90, 110, 20, 60],
 
 test('the figure is what differs from a shaded plain backdrop, without stray pieces', () => {
   const pixels = picture(200, 200, [head, body, [20, 30, 100, 110]])
-  assert.ok(plainBackdrop(pixels))
-  const outline = outlineOf(pixels, 'backdrop')
+  const {outline} = picturedOutline(pixels)
   assert.deepEqual([outline.left, outline.right, outline.top, outline.bottom], [70, 130, 20, 180])
   assert.equal(axisOf(outline), 100)
 })
 
 test('a busy backdrop has no outline to compare', () => {
-  assert.equal(plainBackdrop(picture(200, 200, [body], {back: (y, x) => ((x + y) % 7) * 36})), null)
-  assert.equal(outlineOf(picture(200, 200, []), 'backdrop'), null)
+  assert.match(picturedOutline(picture(200, 200, [body], {back: (y, x) => ((x + y) % 7) * 36})).refused, /background/)
+  assert.match(picturedOutline(picture(200, 200, [])).refused, /stands out/)
 })
 
 test('outlines compare at one height and axis, whatever the size and place of the pictures', () => {
-  const reference = outlineOf(picture(200, 200, [head, body]), 'backdrop')
+  const reference = picturedOutline(picture(200, 200, [head, body])).outline
   const double = box => box.map((v, i) => 2 * v + (i < 2 ? 40 : 10))
-  const same = compareOutlines(reference, outlineOf(picture(500, 420, [double(head), double(body)], {alpha: true}), 'alpha'))
+  const same = compareOutlines(reference, renderedOutline(picture(500, 420, [double(head), double(body)], {alpha: true})))
   assert.equal(same.overlap, 1)
-  const wide = compareOutlines(reference, outlineOf(picture(200, 200, [head, [60, 140, 60, 180]], {alpha: true}), 'alpha'), 4)
+  const wide = compareOutlines(reference, renderedOutline(picture(200, 200, [head, [60, 140, 60, 180]], {alpha: true})), 4)
   assert.deepEqual(
     wide.bands.map(({at, reference, render}) => [at, reference, render]),
     [
@@ -52,7 +51,7 @@ test('outlines compare at one height and axis, whatever the size and place of th
 
 test('a band names the pieces of an outline, so arms are told from the torso', () => {
   const arms = (gap, wide) => [head, [80, 120, 60, 180], [80 - gap, 120 + gap, 60, 70], ...[80 - gap, 120 + gap - wide].map(x => [x, x + wide, 60, 140])]
-  const [a, b] = [arms(20, 8), arms(28, 8)].map(boxes => outlineOf(picture(200, 200, boxes), 'backdrop'))
+  const [a, b] = [arms(20, 8), arms(28, 8)].map(boxes => picturedOutline(picture(200, 200, boxes)).outline)
   const {bands} = compareOutlines(a, b, 4)
   assert.deepEqual(bands[2].parts, {reference: [5, 25, 5], render: [5, 25, 5]})
   assert.equal(bands[2].reference, bands[2].render)

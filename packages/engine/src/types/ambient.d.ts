@@ -4,8 +4,6 @@
 //   `virtual:dynamic-version` motion/preview-worker.ts, hair-studio/locks/prepare.ts
 //                             (packages/engine/vite.engine.js)
 //   `?url`                    match/landmarks.ts
-//   `virtual:dynamic-version` motion/preview-worker.ts, hair-studio/locks/prepare.ts,
-//                             clothing/solve-cache.ts (packages/engine/vite.engine.js)
 //   `import.meta.env`         BASE_URL, MODE, DEV
 // JSON imports need nothing here: `resolveJsonModule` types them from their contents.
 //

@@ -369,6 +369,11 @@ export const outputHandlers: SessionHandlers = {
         view: input.view,
         overlap: compared.outline?.overlap ?? null,
         bands: compared.outline?.bands ?? [],
+        ...(compared.refused === undefined
+          ? {}
+          : {
+              note: `No outlines: ${compared.refused}. Put the person on a plain background, or point at them with --area.`,
+            }),
         bytes: compared.image.bytes.length,
         notice: EPIC_NOTICE_SHORT,
         imageBase64: Buffer.from(compared.image.bytes).toString('base64'),
