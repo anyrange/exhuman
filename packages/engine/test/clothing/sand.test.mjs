@@ -110,7 +110,7 @@ test('Sand panels keep finite relief, a close rear fit and the same topology whe
   const pieces=s.wardrobe.items.map(item=>{
     const piece=createLayer(body,item,frame,0,()=>frame)
     piece.update(frame,item,0)
-    assert.ok(!piece.bakeInput)
+    assert.ok(!piece.settleInput)
     const mesh=piece.group.children[0],g=mesh.geometry
     for(const a of Object.values(g.attributes))assert.ok(a.array.every(Number.isFinite))
     const regions=mesh.material.map(m=>m.name)

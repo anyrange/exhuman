@@ -34,15 +34,15 @@ test('facial edits preserve garment jobs and reuse physics with the new animated
     const item=createGarment(type),piece=createLayer(root,item,model,0)
     piece.update(model,item,0)
     t.after(()=>piece.dispose())
-    return {piece,item,job:piece.bakeInput()}
+    return {piece,item,key:piece.settleInput().key}
   })
   let next
   for(const key of ['upperLip','lowerLip','noseWidth','eyeSize']){
     s.head.values[key]=65
     next=calculate(root,s)
-    for(const {piece,item,job} of garments){
+    for(const {piece,item,key:settled} of garments){
       piece.update(next,item,0)
-      assert.ok(job.valid(),item.type+' invalidated by '+key)
+      assert.equal(piece.settleInput().key,settled,item.type+' invalidated by '+key)
     }
   }
   const updated=input(next)

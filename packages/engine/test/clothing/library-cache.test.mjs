@@ -55,7 +55,7 @@ function compareLayers({body,model,cache},item,frame=model){
       assert.ok(a.attributes.position.array.some((v,i)=>v!==live.positions[i]))
       assert.deepEqual(a.attributes.position.array,b.attributes.position.array)
     }else{
-      assert.equal(prepared.bakeInput().key,live.bakeInput().key)
+      assert.equal(prepared.settleInput().key,live.settleInput().key)
     }
   }finally{live.dispose();prepared.dispose()}
 }

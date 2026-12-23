@@ -172,7 +172,7 @@ export function classifyEngineError(error: unknown, stage: EngineFailure['stage'
     })
   }
   if (
-    /^(Unknown |No garment|Region "|Give |Eye preset index|Invalid path|Apply a hairstyle)|must be within|takes a #hex color|cannot be set per zone|does not exist on|read-only diagnostic/.test(
+    /^(Unknown |No garment|Region "|Give |Eye preset index|Invalid path|Apply a hairstyle)|must be within|takes a #hex color|cannot be set per zone|does not exist on|is worn tight|with clothing\.(visible|add) first|cannot settle while|^Nothing worn|read-only diagnostic/.test(
       message,
     )
   ) {

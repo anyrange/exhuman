@@ -154,3 +154,23 @@ test('a synchronous worker startup failure leaves the slot available for retry',
   assert.equal(acquire().queued,false)
   assert.equal(attempts,2)
 })
+
+test('a failed preview worker is dropped and the next request starts its own',async()=>{
+  const workers=[]
+  const jobs=previewJobs(()=>{
+    const worker={postMessage(){},terminate(){worker.ended=true}}
+    workers.push(worker)
+    return worker
+  })
+  const open=()=>jobs.acquire('loop',()=>({input:{}}),false)
+  open().release()
+  const again=open()
+  assert.equal(workers.length,1,'a released bake is picked up again')
+  const failure=new Promise(resolve=>{again.onerror=resolve})
+  workers[0].onmessage({data:{error:'Dismissed',name:'AbortError'}})
+  assert.equal((await failure).name,'AbortError')
+  assert.ok(workers[0].ended)
+  open().release(true)
+  assert.equal(workers.length,2)
+  assert.ok(workers[1].ended)
+})

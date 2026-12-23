@@ -18,7 +18,7 @@ exhuman does not ship Companion. The MIT and zlib notices for the pako compresso
 
 ## Local inputs
 
-exhuman does not ship Humanoit's photo hair generation (SAFE-Hair), speech or cloth baking. Their rows stay below for reference, with the terms that apply if you install them for the upstream editor.
+exhuman does not ship Humanoit's photo hair generation (SAFE-Hair) or speech. Their rows stay below for reference, with the terms that apply if you install them for the upstream editor.
 
 | Package or input | License or notice |
 | --- | --- |
@@ -36,7 +36,6 @@ exhuman does not ship Humanoit's photo hair generation (SAFE-Hair), speech or cl
 | Local Stocking detail package in `Addons/stockings` and associated behavior | Adapted from Sakura Rabbit’s updated Stocking Tears project. Sources include `Wazi_Normal_Tension.psd`, `Fabric_Linen_Normal.png`, the `Resources/dong` stocking masks, the pull and contour scripts and the tear and fabric shaders. Third-party material. Distribution pending review. |
 | Local After Hours textile detail v1 in `Addons/textiles` | Private material maps generated with Google Nano Banana from user-provided fabric samples. [Gemini API terms](https://ai.google.dev/gemini-api/terms) and the source owners’ rights apply. The references, generated images and derivatives have no redistribution clearance and are excluded from the source, web build and Companion installer. |
 | MetaHuman Speech models and face mapping | Check the agreement supplied with the local speech package, including [publisher terms](packages/engine/public/licenses/Unreal-Engine.txt) for covered technology. |
-| Cloth baking | The separately installed [NeDO Blender integration](https://github.com/Ni-zav/nedo-blender/blob/50feb2ca5fa6e9c20010ca0a78c32f7b3c757720/THIRD_PARTY_NOTICES.md) uses GPL-3.0-or-later and documents Apache-2.0 upstream components. [NeDO-Metal](https://github.com/eDeveloperOZ/NeDO-Metal/blob/6322482fb651c9f0c5016c982587b8d3acc442a2/LICENSE) uses Apache 2.0. |
 
 ## Ideas and documentation
 

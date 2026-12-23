@@ -11,7 +11,6 @@ import {checkedHandDetail} from '../extremities/hand-detail.ts'
 import {checkDentalIdentity} from '../head/dental-identity.ts'
 import {checkSmoothing} from '../head/smoothing.ts'
 import {outfitName} from '../clothing/outfits.ts'
-import {samePose} from '../clothing/rest-fit.ts'
 import {captureFace} from './face-recipe.ts'
 import {normalizeWardrobe, packWardrobe} from '../clothing/wardrobe.ts'
 import {checkFaceSteps} from '../head/operations.ts'
@@ -48,8 +47,6 @@ import type {Unzipped, UnzipFileInfo} from 'fflate'
 import type {BodyTargets, EditorState, Wardrobe} from '../types/state.ts'
 import type {PresetLibrary} from '../types/engine.ts'
 import type {
-  ClothPreviewDrape,
-  ClothPreviewFit,
   FaceEvaluation,
   LookFieldCheck,
   NativeEntry,
@@ -499,7 +496,6 @@ export async function saveProject(
   thumb: string,
   id: string = crypto.randomUUID(),
   copyHistory = false,
-  cloth: ClothPreviewFit[] = [],
 ): Promise<string> {
   // Use the same wardrobe version locally as in the portable project.
   if (state.wardrobe) state = {...state, wardrobe: checkWardrobeSize(state.wardrobe).data}
@@ -512,35 +508,11 @@ export async function saveProject(
         copyRecent(t.objectStore('assets'), state.hairHistoryId!, id)
         state = {...state, hairHistoryId: id}
       }
-      return projects.put({id, updated: Date.now(), thumb, state, cloth}, id)
+      return projects.put({id, updated: Date.now(), thumb, state}, id)
     },
     copyHistory ? ['assets'] : [],
   )
   return id
-}
-// A completed preview can fill in the cache beside the saved settings.
-// Check the revision inside the write transaction so a later save (even
-// from another tab) or a deletion always wins. Preserve the save time.
-export async function cacheClothPreview(
-  project: SavedProject | null | undefined,
-  id: string,
-  drape: ClothPreviewDrape,
-): Promise<void> {
-  const fit = project?.cloth?.find(entry => entry.id === id)
-  if (!fit || fit.key !== drape.key || !samePose(fit.pose, drape.rotations)) return
-  await tx('projects', 'readwrite', projects => {
-    const read = projects.get(project!.id) as IDBRequest<SavedProject | undefined>
-    read.onsuccess = () => {
-      const row = read.result
-      if (row?.updated !== project!.updated) return
-      const entry = row.cloth?.find(entry => entry.id === id)
-      if (!entry || entry.key !== drape.key || !samePose(entry.pose, drape.rotations)) return
-      entry.preview = drape
-      projects.put(row, row.id)
-    }
-    return read
-  })
-  fit.preview = drape
 }
 export const removeProject = (id: string) => tx('projects', 'readwrite', t => t.delete(id))
 // String keys with a prefix cannot collide with content-addressed assets.

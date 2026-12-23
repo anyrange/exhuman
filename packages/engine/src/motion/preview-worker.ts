@@ -1,24 +1,13 @@
 import {readRuntime} from '../epic/package-reader.ts'
 import tables from '../epic/tables.ts'
 import {streamSitting} from './sitting-stream.ts'
-import {garmentKey, rememberBackend, pulloverKey, rememberOptimizer, solvedOptimizer} from '../clothing/cloth-host.ts'
 import * as versions from 'virtual:dynamic-version'
-import {prepareSweater, previewSweater} from './preview-sweater.ts'
-import {isPullover, usesPulloverGrid} from '../clothing/definitions.ts'
 import {faceReference, refitPreviewFace} from './preview-face.ts'
-import {
-  loadPreview,
-  savePreview,
-  loadPatternBase,
-  patternBaseKey,
-  previewBodyKey,
-  previewHairKey,
-  faceKey,
-} from './preview-store.ts'
+import {loadPreview, savePreview, previewBodyKey, previewHairKey, faceKey} from './preview-store.ts'
 import {fitHairLoop, fitLoopJoin} from '../hair-studio/preview.ts'
 import {compactContacts} from '../hair-studio/follower-contact.ts'
 import {packLockMotion, unpackLockMotion} from '../hair-studio/locks/codec.ts'
-import {previewCloth} from './preview-cloth.ts'
+import {hangPatterns} from './preview-cloth.ts'
 import {clips} from './clip.ts'
 import {routines, routineLength} from './routines.ts'
 import {joinSections, previewDecoder} from './preview-decode.ts'
@@ -28,7 +17,6 @@ import type {
   PreviewInput,
   PreviewLoop,
   PreviewPrepareKeys,
-  PreviewStats,
   SectionReply,
 } from '../types/motion.ts'
 
@@ -36,8 +24,6 @@ const {default: bakeVersion, bodyVersion = bakeVersion} = versions
 
 async function bake(input: PreviewInput) {
   if (input.take || input.template === 'Sitting') return streamSitting({...input, bakeVersion, bodyVersion})
-  rememberBackend(input.garmentBackend)
-  rememberOptimizer(input.pulloverOptimizer)
   // Tabs opened before the toolbar sent a cache policy can still start
   // a new worker. Only reuse frames when the caller explicitly allows it.
   input.rebuild ??= true
@@ -46,13 +32,13 @@ async function bake(input: PreviewInput) {
   const stride = 3,
     count = routineLength * fps,
     keys = count / stride
-  let rawKey: string | undefined, identity: string | undefined, patternKey: string | undefined
+  let rawKey: string | undefined, identity: string | undefined
   try {
     input.bakeVersion = bakeVersion
     input.bodyVersion = bodyVersion
     const routine = [routines[template], fps, stride, keys]
     const bodyKey = await previewBodyKey(input, routine)
-    ;[identity, patternKey] = await Promise.all([faceKey(input), patternBaseKey(input, routine)])
+    identity = await faceKey(input)
     // Never read or publish under a partial identity if hashing failed.
     rawKey = bodyKey
   } catch (error) {
@@ -60,21 +46,14 @@ async function bake(input: PreviewInput) {
   }
   // A new haircut can be requested while its predecessor is still baking.
   // Serialize publication for the same body so the next worker can reuse
-  // the first worker's garment solve. Terminating a worker releases its lock.
-  const run = () => prepare(input, {rawKey, identity, patternKey, fps, count, stride, keys})
-  if (rawKey && navigator.locks?.request)
-    return navigator.locks.request('exhuman.dynamic.' + (patternKey ?? rawKey), run)
+  // the first worker's body. Terminating a worker releases its lock.
+  const run = () => prepare(input, {rawKey, identity, fps, count, stride, keys})
+  if (rawKey && navigator.locks?.request) return navigator.locks.request('exhuman.dynamic.' + rawKey, run)
   return run()
 }
 
-async function prepare(
-  input: PreviewInput,
-  {rawKey, identity, patternKey, fps, count, stride, keys}: PreviewPrepareKeys,
-) {
+async function prepare(input: PreviewInput, {rawKey, identity, fps, count, stride, keys}: PreviewPrepareKeys) {
   const {body, groom} = input
-  // Pattern attachments include the independent pullover trajectory,
-  // but can be reused when only the pattern solver changes.
-  const pullover = input.items.some(item => usesPulloverGrid(item.type))
   let loop: PreviewLoop | undefined, key: string | undefined, trackKey: string | undefined
   async function identify(next: string | undefined) {
     if (!next) {
@@ -90,7 +69,7 @@ async function prepare(
       console.warn('Dynamic hair fingerprint failed', error)
     }
   }
-  await identify(pulloverKey(patternKey ? garmentKey(rawKey) : rawKey, pullover))
+  await identify(rawKey)
   if (key && !input.rebuild) {
     try {
       loop = await loadPreview(key, keys, trackKey)
@@ -99,35 +78,7 @@ async function prepare(
     }
   }
   const bodyCached = !!loop
-  if (!loop && patternKey && !input.rebuild) {
-    try {
-      loop = await loadPatternBase(pulloverKey(patternKey, pullover), keys, input.items)
-    } catch (error) {
-      console.warn('Could not restore pattern attachments', error)
-    }
-    if (loop) {
-      const {samples, layouts, stats} = loop
-      const pattern = await previewCloth(input, samples, layouts, fraction => {
-        self.postMessage({progress: Math.floor((groom ? 78 : 99) * fraction), device: 'garment'})
-      })
-      const knit = stats?.knit?.map(s => ({...s, cached: true, seconds: 0}))
-      loop.stats = {...pattern, knit, sectionsCached: true, garmentCached: !!pattern!.cached}
-      // The new generation must own a consistent facial reference even
-      // when a simultaneous portrait edit changed the previous variant.
-      if (loop.face.key !== identity) {
-        samples.forEach(refitPreviewFace(input, loop.face))
-        loop.face = {key: identity, ...faceReference(input.model, body)}
-      }
-    }
-  }
   if (!loop) loop = await bakeBody(input, fps, stride, keys, identity)
-  // Pairing happens only after cache misses. Keep the pre-solve hash:
-  // preparing a sweater in the worker can mutate its derived drape.
-  const actual = solvedOptimizer(loop.stats) ?? null
-  if (!bodyCached && (patternKey || pullover)) {
-    await identify(pulloverKey(patternKey ? garmentKey(rawKey, loop.stats!.backend) : rawKey, pullover, actual))
-  }
-  loop.patternKey = pulloverKey(patternKey, pullover, actual)
   const {samples, layouts, face, restored = false} = loop
   let published = restored && loop.generation
   const prior = new WeakMap<object, FaceReference>()
@@ -236,23 +187,7 @@ async function bakeBody(
   const tracks: Record<string, ArrayBuffer> = {}
   tracks.Idle = (await readRuntime('motion/Idle.fmo', {root: base})).buffer
   const workers: Worker[] = []
-  const clothEnd = input.groom ? 78 : 99
-  const sweaters = input.items.filter(item => isPullover(item.type))
-  // The pullover trajectory has its own warm-up. Applying both that and the
-  // automatic static drape would add gravity twice. Preserve authored fits.
-  for (const item of sweaters) {
-    if (usesPulloverGrid(item.type) && Object.hasOwn(item, 'authoredDrape')) item.drape = item.authoredDrape
-  }
-  const settle = sweaters.filter(item => !usesPulloverGrid(item.type))
-  const hasPatterns = input.items.some(item => item.pattern)
-  const motionStart = settle.length ? 8 : 0
-  const motionShare = hasPatterns || sweaters.length ? 25 : clothEnd
-  const report = (start: number, end: number, i: number) => (fraction: number) =>
-    self.postMessage({
-      device: 'sweater',
-      progress: start + Math.floor(((end - start) * (i + fraction)) / settle.length),
-    })
-  for (const [i, item] of settle.entries()) await prepareSweater(input, item, report(0, motionStart, i))
+  const share = input.groom ? 78 : 99
   let done = 0
   function section(i: number) {
     return new Promise<SectionReply>((resolve, reject) => {
@@ -269,9 +204,7 @@ async function bakeBody(
           return
         }
         if (data.step) {
-          const progress =
-            motionStart + Math.floor(((motionShare - motionStart) * ++done) / (keys + parts * (warm + overlap)))
-          self.postMessage({progress})
+          self.postMessage({progress: Math.floor((share * ++done) / (keys + parts * (warm + overlap)))})
           return
         }
         worker.terminate()
@@ -293,66 +226,8 @@ async function bakeBody(
   try {
     const sections = await Promise.all(Array.from({length: parts}, (_, i) => section(i)))
     const {samples, layouts} = joinSections(sections, overlap)
-    // Both solvers read the stitched skin. The pattern scene owns only its
-    // own slots, never the sweater slots. Wait for both before hair contact.
-    let cpu = 0,
-      garment = 0
-    const progress = () => {
-      const fraction = hasPatterns && sweaters.length ? (cpu + garment) / 2 : hasPatterns ? garment : cpu
-      const device =
-        hasPatterns && garment < 1 && sweaters.length && cpu < 1
-          ? 'both'
-          : sweaters.length && cpu < 1
-            ? 'sweater'
-            : 'garment'
-      if ((!hasPatterns || garment === 1) && (!sweaters.length || cpu === 1)) return
-      self.postMessage({progress: motionShare + Math.floor((clothEnd - motionShare) * fraction), device})
-    }
-    const started = performance.now()
-    async function knitLoop() {
-      const results: PreviewStats[] = []
-      for (const [i, item] of sweaters.entries()) {
-        results.push(
-          await previewSweater(input, item, samples, layouts, value => {
-            cpu = (i + value) / sweaters.length
-            progress()
-          }),
-        )
-        cpu = (i + 1) / sweaters.length
-        progress()
-      }
-      return results
-    }
-    const [pattern, knit] = await Promise.all([
-      previewCloth(input, samples, layouts, value => {
-        garment = value
-        progress()
-      }).then(stats => {
-        garment = 1
-        if (hasPatterns) progress()
-        return stats
-      }),
-      knitLoop(),
-    ])
-    let stats: PreviewStats | undefined = pattern
-    if (knit.length) {
-      const cached = (!pattern || !!pattern.cached) && knit.every(s => s.cached)
-      stats = {
-        ...pattern,
-        knit,
-        cached,
-        garmentCached: !!pattern?.cached,
-        garmentSeconds: pattern?.seconds,
-        device:
-          pattern && pattern.backend !== 'cpu'
-            ? pattern.device + ' + CPU'
-            : knit.some(s => s.optimizer === 'metal')
-              ? 'Metal + CPU'
-              : 'CPU',
-        seconds: cached ? 0 : +((performance.now() - started) / 1000).toFixed(2),
-      }
-    }
-    return {samples, layouts, stats, face: {key: identity, ...faceReference(input.model, body)}}
+    hangPatterns(input, samples, layouts)
+    return {samples, layouts, stats: undefined, face: {key: identity, ...faceReference(input.model, body)}}
   } finally {
     for (const worker of workers) worker.terminate()
   }

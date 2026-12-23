@@ -49,7 +49,7 @@ web UI ───── WebSocket /v1/rpc ─────────┘         
 | Body | Presets, measurements with pins, fitted targets, regional detail, measurement report | Athletic muscle definition (library content) |
 | Face | Shape sliders, anatomy rows, expressions, gaze, eyes, skin tone and finish, makeup layers | |
 | Hair | Epic grooms and procedural cuts, colour and roots, groom settings, beards, brows, lashes | Photo hair generation, strand brushes |
-| Clothing | Looks, garments and accessories, dye, fabrics, fit values | Cloth settling and baking |
+| Clothing | Looks, garments and accessories, dye, fabrics, fit values, settling of loose clothes | |
 | Pose | Pose presets, joints, hand and foot poses, the clips Idle, wave, lookAround and walk, [clips made from poses](animation.md) | Dance and Sitting clips |
 | Scene | Light moods and controls, backdrop, named views, crops and explicit cameras | |
 | Output | PNG renders and contact sheets, GLB, game GLB with levels of detail, OBJ, CSV, texture maps, animated GLB, assembly ZIP, projects | |
@@ -60,9 +60,12 @@ results live in the state, so `state.set` can still write them.
 
 ## Known limits
 
-- **Cloth does not settle.** Garments follow the body and the pose through their fit values, but
-  the cloth simulation that drapes and bakes them is unavailable headlessly. Loose pieces can look
-  stiff in strong poses.
+- **Clothes settle only when asked.** Garments follow the body and the pose through their fit values.
+  `clothing.settle` lets the loose ones fall: a solver in a worker of the page
+  ([`settle.ts`](../packages/engine/src/clothing/settle.ts)) drapes them over the body and the clothes
+  beneath, and the folds are saved with the garment. After a change of the body, pose or fabric the
+  folds follow, and `clothing.list` calls them `Outdated` until the next settling. Tight clothes
+  have nothing to settle.
 - **Dragging a body slider shows a preview.** Every step solves the body exactly, but the clothes and
   hair only move along with it, in a smaller picture. Half a second after the last step, or as soon as
   anything else needs the character, they are fitted exactly. The result is the same as without a drag.

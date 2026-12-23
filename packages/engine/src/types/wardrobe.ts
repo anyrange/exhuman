@@ -31,15 +31,7 @@ import type {
 import type {IndexArray} from './geometry.ts'
 import type {BindFrame, BindReference} from './patterns.ts'
 import type {TapePoint} from './epic.ts'
-import type {
-  FabricPhysics,
-  FitRecord,
-  GarmentContact,
-  GarmentDamage,
-  GarmentFit,
-  GarmentItem,
-  SavedDrape,
-} from './state.ts'
+import type {FabricPhysics, GarmentContact, GarmentDamage, GarmentFit, GarmentItem, SavedDrape} from './state.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Contact trees (`cloth-contact.ts`)
@@ -176,80 +168,6 @@ export interface StretchMessage {
   body: CutBody
   ref: StretchFrame
   item: Pick<GarmentItem, 'type' | 'regions'>
-}
-
-// ---------------------------------------------------------------------------------------------
-// Cloth services, bakes and the solve cache (`cloth-host.ts`, `bake-request.ts`, `solve-cache.ts`)
-
-/** `globalThis` with the page's `localStorage`, which workers lack. */
-export interface StorageGlobal {
-  localStorage?: {getItem(key: string): string | null; setItem(key: string, value: string): void}
-}
-
-/** The run statistics a cloth service reports with a solve; the cache adds `cached` and `originalSeconds`. */
-export interface SolveStats {
-  backend?: string | null
-  optimizer?: string | null
-  seconds?: number
-  originalSeconds?: number
-  cached?: boolean
-  /** Per knit panel: the optimizer that ran it. */
-  knit?: {optimizer?: string | null}[]
-  meanMovementMm?: number
-  [field: string]: unknown
-}
-
-/** One line of a cloth service: progress, an error, or the result (encoded motion or positions). */
-export interface BakeMessage {
-  progress?: number | null
-  error?: string
-  result?: string
-  positions?: number[]
-  stats?: SolveStats
-}
-
-/** A cached result row: the JSON of a solve and its digest. */
-export interface SolveRow {
-  data: string
-  hash: string
-}
-
-/** An index row of the solve cache, for eviction. */
-export interface SolveIndexRow {
-  key: string
-  bytes: number
-  saved: number
-}
-
-// ---------------------------------------------------------------------------------------------
-// The NeDO garment solver (`nedo.ts`)
-
-/** One garment of a NeDO packet: its pattern, its particle poses per frame, its fabric and extra pins. */
-export interface GarmentPart {
-  pattern: PatternLayout
-  poses: ArrayLike<number>[]
-  item: Pick<GarmentItem, 'regions'>
-  extra?: number[]
-}
-
-/** The wire packet of the NeDO garment solver: welded particles, fabric, pins and the body trajectory (base64). */
-export interface GarmentInput {
-  count: number
-  indices: number[]
-  pins: number[]
-  bodyIndices: number[]
-  fabric: number[]
-  body: string
-  positions: string
-  targets: string
-  folds?: unknown[]
-  tacks?: unknown[]
-}
-
-/** A NeDO packet and, per garment, the welded particle of each pattern vertex. */
-export interface GarmentPacket {
-  input: GarmentInput
-  maps: Int32Array[]
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -505,45 +423,6 @@ export interface SupportFootprint {
   depth: Float32Array
   points?: Float32Array
   extra?: number
-}
-
-// ---------------------------------------------------------------------------------------------
-// Automatic rest fits (`rest-fit.ts`)
-
-/** A drape record a rest fit chooses: a saved drape or a derived preview, with the backend that solved it. */
-export type {FitRecord}
-
-/** The rest-fit state of a layer the queue reads and drives. */
-export interface RestState {
-  readonly needed: boolean
-  apply(record: FitRecord): void
-  skip(error?: unknown): void
-}
-
-/** A bake snapshot of a layer: stale once `valid()` is false. */
-export interface BakeSnapshot {
-  valid(): boolean
-}
-
-/** A worn layer the rest queue fits. */
-export interface RestRecord {
-  item: GarmentItem
-  instance: {
-    rest?: RestState | null
-    pinIndices(): ArrayLike<number>
-    bakeInput(): BakeSnapshot
-  }
-}
-
-/** The hooks of the rest-fit queue (`restQueue`). */
-export interface RestQueueOptions {
-  instances(): RestRecord[]
-  allowed(): boolean
-  busy(): boolean
-  solve(item: GarmentItem, snapshot: BakeSnapshot, signal: AbortSignal): Promise<FitRecord>
-  redraw(item: GarmentItem, result: FitRecord): void
-  failed(error: unknown, item: GarmentItem): void
-  status?: () => void
 }
 
 // ---------------------------------------------------------------------------------------------

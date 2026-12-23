@@ -2,7 +2,7 @@
 // vite.config.js wraps this file for the vp tools; the daemon loads it as is, on plain Vite.
 import {sourceHash} from './source-hash.mjs'
 
-/** `virtual:dynamic-version`: what the page's caches of solved cloth, hair and motion are versioned by. */
+/** `virtual:dynamic-version`: what the page's caches of hair and motion are versioned by. */
 function versionPlugin() {
   const id = 'virtual:dynamic-version'
   return {
@@ -11,12 +11,9 @@ function versionPlugin() {
     load(source) {
       if (source !== '\0' + id) return
       const version = JSON.stringify(sourceHash())
-      // exhuman ships without the native cloth solver, so its routes have no solver to version.
-      const cloth = {'/api/clothing/nedo/garment': 'unavailable', '/api/clothing/bake': 'unavailable'}
       return `export default ${version}
 export const bodyVersion = ${version}
-export const lockVersion = ${version}
-export const clothVersions = ${JSON.stringify(cloth)}`
+export const lockVersion = ${version}`
     },
   }
 }

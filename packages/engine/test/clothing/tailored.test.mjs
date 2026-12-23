@@ -21,7 +21,7 @@ test('a saved sweater with the former waist chain loads as knit only',()=>{
   const piece=createTailored(body,item)
   try{
     piece.update(model,item,0)
-    assert.deepEqual(new Set(piece.bakeInput().input.groups.map(g=>g.name)),
+    assert.deepEqual(new Set(piece.settleInput().request.groups.map(g=>g.name)),
       new Set(['bodice','neckline','waistband','sleeves','cuffs']))
   }finally{piece.dispose()}
 })

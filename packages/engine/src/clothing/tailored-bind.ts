@@ -113,7 +113,7 @@ export function bind(
     for (let i = 0; i < out.length; i++) out[i] = p[i] + scale * out[i]
   }
   // Rotate the saved displacement with the same lattice as the cut. This
-  // preserves the baked folds as the wearer moves without re-running NeDO.
+  // preserves the baked folds as the wearer moves without settling again.
   follow.drape = (
     frame: BindFrame,
     out: Float32Array,

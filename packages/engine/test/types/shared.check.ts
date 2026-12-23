@@ -174,7 +174,6 @@ type BaseUrl = NonNullable<ImportMeta['env']>['BASE_URL']
 export type AmbientChecks = [
   Expect<Equal<(typeof RawPlayer)['default'], string>>,
   Expect<Equal<(typeof Versions)['default'], string>>,
-  Expect<Equal<(typeof Versions)['clothVersions'], Readonly<Record<string, string>> | undefined>>,
   Expect<Equal<BaseUrl, string>>,
   // `import.meta.env` is optional: the engine also runs under Node.
   Expect<Extends<undefined, ImportMeta['env']>>,

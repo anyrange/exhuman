@@ -67,7 +67,7 @@ const cap = 38,
   half = 80
 // Sample both sides of the turned rib at short intervals. A single
 // long inside edge can cut through a moving pleat even when its two
-// endpoints clear the skirt. Keep the 13-row NeDO panel correspondence.
+// endpoints clear the skirt. Keep the 13-row panel correspondence.
 const fold = [
   [0.6, -5],
   [0.415, -5],

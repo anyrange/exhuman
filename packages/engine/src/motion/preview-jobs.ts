@@ -2,10 +2,7 @@ import type {PreviewClient, PreviewJob, PreviewJobsOptions, PreviewSpawn} from '
 // One editor, one foreground playback request. A job owns its worker from
 // the first cache lookup through decoding. Leaving a view releases only its
 // connection. No DOM, scene objects or editor callbacks live on a parked job.
-export function previewJobs(
-  spawn: PreviewSpawn,
-  {parallel = 2, warm = 2, queued = 3, canReuse = () => true}: PreviewJobsOptions = {},
-) {
+export function previewJobs(spawn: PreviewSpawn, {parallel = 2, warm = 2, queued = 3}: PreviewJobsOptions = {}) {
   const jobs = new Map<string, PreviewJob>(),
     waiting: PreviewJob[] = [],
     idle = new Set<PreviewJob>()
@@ -76,7 +73,7 @@ export function previewJobs(
   }
   function acquire(key: string, create: () => {input: unknown; face: unknown}, rebuild = false): PreviewClient {
     let job: PreviewJob | null | undefined = jobs.get(key)
-    if (job && (rebuild || (job.ready && !canReuse(job.ready)))) {
+    if (job && rebuild) {
       // A playing loop can stay on screen until its replacement succeeds.
       if (!job.client) forget(job)
       job = null

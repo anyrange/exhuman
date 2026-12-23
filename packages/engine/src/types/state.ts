@@ -799,7 +799,6 @@ export interface SavedDrape {
   offsets: string
 }
 /** A drape record a rest fit chooses: a saved drape or a derived preview, with the backend that solved it. */
-export type FitRecord = SavedDrape & {backend?: string | null; optimizer?: string | null}
 
 /** A validated jewelry accessory snapshot stored on a wardrobe item (`content/accessories.ts` `readAccessory`). */
 export type AccessoryRecord = ReturnType<typeof import('../content/accessories.ts').readAccessory>
@@ -829,7 +828,7 @@ export interface GarmentItem {
   damageProfile?: 'classic' | 'staged'
   damageBake?: DamageBake
   /** An explicit cloth bake (clothing/drape.ts normalizeDrape). */
-  drape?: FitRecord
+  drape?: SavedDrape
   /** Loose garments: the sewing pattern (clothing/pattern.ts). */
   pattern?: {kind: string; panels: Array<{id: string; name?: string; [key: string]: unknown}>; [key: string]: unknown}
 }

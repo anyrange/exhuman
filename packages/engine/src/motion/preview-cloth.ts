@@ -3,18 +3,20 @@ import {isPullover} from '../clothing/definitions.ts'
 import {patternSurface, measurePattern} from '../clothing/loose.ts'
 import {bodyColliders} from '../clothing/cloth-contact.ts'
 import {displayMesh} from '../clothing/loose-surface.ts'
-import {garmentInput, solveGarments} from '../clothing/nedo.ts'
-import type {PreviewInput, PreviewKey, PreviewLayout, PreviewStats} from '../types/motion.ts'
+import {project} from '../clothing/stretch-fit.ts'
+import type {PreviewInput, PreviewKey, PreviewLayout} from '../types/motion.ts'
+import type {LooseCloth} from '../types/garments.ts'
 import type {Pattern} from '../types/patterns.ts'
 
-// The section workers supply moving attachments. Only after their overlaps
-// have been blended can we integrate one continuous garment trajectory.
-export async function previewCloth(
-  {body, items, model, rebuild}: Pick<PreviewInput, 'body' | 'items' | 'model' | 'rebuild'>,
+/**
+ * Draws the sewn patterns of a loop. The section workers move only their particles with the body; once
+ * the sections are joined, this keeps those off the skin and refines them into the display mesh.
+ */
+export function hangPatterns(
+  {body, items, model}: Pick<PreviewInput, 'body' | 'items' | 'model'>,
   samples: PreviewKey[],
   layouts: PreviewLayout[],
-  progress: (fraction: number) => void,
-): Promise<PreviewStats | undefined> {
+): void {
   const parts = []
   let layer = 0
   for (const item of items.slice().reverse()) {
@@ -24,31 +26,19 @@ export async function previewCloth(
       const display = displayMesh(cloth, pattern)
       const slots = layouts.map(l => l.meshes.findIndex(m => m.id === item.id))
       if (slots.some((i, k) => i < 0 || layouts[k].meshes[i].count * 3 !== display.attrs.position.length))
-        throw Error('The pattern changed while preparing NeDO.')
-      // The solved display overwrites the same slot. Save only the raw
-      // particles, so changing fabric never feeds a settled pose back in.
-      const poses = samples.map(s => {
-        const slot = slots[s.id!]
-        s.attachments ??= []
-        const raw = (s.attachments[slot] ??= s.positions[6 + slot].slice(0, cloth.positions.length))
-        if (raw.length !== cloth.positions.length) throw Error('Mismatched cloth attachments.')
-        return raw
-      })
-      parts.push({pattern, cloth, display, item, slots, poses})
+        throw Error('The pattern changed while its motion was prepared.')
+      parts.push({pattern, cloth, display, slots})
     }
     if (item.pattern || item.type === 'jacket' || isPullover(item.type)) layer++
   }
   if (!parts.length) return
-  const frames = samples.map(s => s.positions[0].subarray(0, body.anchor.length))
-  const packet = garmentInput(body, frames, parts)
-  const {read, stats} = await solveGarments(packet, undefined, progress, rebuild)
-  for (let k = 0; k < samples.length; k++) {
-    const s = samples[k],
-      layers = []
-    const tree = bodyColliders(body, {positions: frames[k]})[0].tree
-    for (const [i, {cloth, display, slots, pattern}] of parts.entries()) {
+  for (const s of samples) {
+    const layers: LooseCloth[] = []
+    const tree = bodyColliders(body, {positions: s.positions[0].subarray(0, body.anchor.length)})[0].tree
+    for (const {cloth, display, slots, pattern} of parts) {
       const slot = slots[s.id!]
-      read(i, k, cloth.positions)
+      cloth.positions.set(s.positions[6 + slot].subarray(0, cloth.positions.length))
+      project(tree, cloth.positions, null, cloth.thickness)
       measurePattern(cloth, pattern.positions)
       display.sync(tree, layers)
       layers.push(cloth)
@@ -56,5 +46,4 @@ export async function previewCloth(
       s.strain[slot]!.set(display.attrs.strain)
     }
   }
-  return stats
 }

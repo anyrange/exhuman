@@ -162,7 +162,7 @@ export function pleatedMesh(pattern: Pattern, {body, frame, item, layer = 0}: Pa
         // to fold back towards the body without crossing it at the seat.
         const d = depth * open
         // Start at the pattern grain and hemline. A sideways sweep or lift
-        // here would become part of NeDO's rest shape even after settling.
+        // here would become part of the cloth's rest shape even after settling.
         const radius = waistEase + (flare + spread) * smooth(t * 1.7) + d * height[col]
         const x = pos.x + radius * Math.sin(angle) + mid * 0.001
         const z = pos.z + sign * radius * Math.cos(angle)

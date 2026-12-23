@@ -53,8 +53,8 @@ export async function bake({
     samples: PreviewKey[] = [],
     transfer: ArrayBuffer[] = []
 
-  // Waistband anchors supply pressure during the body solve. Free vertices
-  // will be replaced by NeDO after all sections are joined.
+  // Waistband anchors supply pressure during the body solve. `hangPatterns`
+  // draws the free cloth after all sections are joined.
   const garments = items.slice().reverse()
   // Run in order including the preceding settle and overlap samples.
   const first = start - warm - overlap

@@ -10,6 +10,7 @@ import type {
   PatternLayout,
 } from '../types/garments.ts'
 import type {GarmentItem} from '../types/state.ts'
+import {project} from './stretch-fit.ts'
 import {clearLap} from './seated-pleats.ts'
 import {restFit} from './rest-fit.ts'
 import {
@@ -20,13 +21,16 @@ import {
   LineBasicMaterial,
   LineSegments,
   Mesh,
+  Quaternion,
   Vector3,
 } from 'three'
 import {displayMesh} from './loose-surface.ts'
 import {normals} from '../math/mesh.ts'
 import {bodyColliders} from './cloth-contact.ts'
 import {cutKey, drapeKey, fitKey, readDrape} from './drape.ts'
-import {garmentInput} from './nedo.ts'
+import {addPleats} from './pleat-physics.ts'
+import {weld} from './pattern-weld.ts'
+import type {SettleSource} from './settle-garment.ts'
 import {createWaistContact} from './contact.ts'
 import {meshPattern, normalizePattern, updateAnchors} from './pattern.ts'
 import {createGarmentMaterial, updateGarmentMaterial} from './shader.ts'
@@ -55,7 +59,7 @@ function collisionPose(body: LooseBody, frame: LooseFrame): Pick<CollisionPose, 
   return pose
 }
 
-// The editor holds a surface and constraints. All pattern physics runs in NeDO.
+// The editor holds a surface and constraints. `settle.ts` solves how it hangs.
 export function patternSurface(layout: PatternLayout, item: GarmentItem): LooseCloth {
   const n = layout.positions.length / 3
   const pinned = new Uint8Array(n)
@@ -299,10 +303,8 @@ export function createLoose(
       // anchors, but do not extend its lifetime on each feedback step.
       if (!dt) wake()
     }
-    const settings = body.dynamicPreview ? null : drapeKey(cutId, item, design, bands)
-    const record = body.dynamicPreview
-      ? null
-      : still.choose(item.drape, settings!, frame.rotations, anchors.length, rest)
+    const settings = drapeKey(cutId, item, design, bands)
+    const record = still.choose(item.drape, settings, frame.rotations, anchors.length, rest)
     if (record !== applied) {
       applied = record
       delta = record ? readDrape(record) : null
@@ -318,16 +320,19 @@ export function createLoose(
     if (posed || dirty || dt > 0) {
       cloth.thickness = item.regions.whole.physical.thickness * 0.001
       cloth.positions.set(anchors)
-      if (delta) for (let i = 0; i < anchors.length; i++) cloth.positions[i] += delta[i]
+      if (delta) hang(cloth.positions, delta)
       for (const [i, target] of pins) cloth.positions.set(target, 3 * i)
       if (held) cloth.positions.set(held.xyz, 3 * held.index)
       waist.update(pattern, cloth, frame)
       if (body.dynamicPreview) {
-        // Section workers only supply physical particle positions for the
-        // attachments. Subdivide and shade once, after the NeDO bake.
+        // Section workers only supply particle positions. `hangPatterns`
+        // subdivides and shades them once.
         draw.mesh.geometry.attributes.position.array.set(cloth.positions)
       } else {
         const tree = bodyColliders(body, {refinement: pose} as Parameters<typeof bodyColliders>[1])[0]?.tree
+        // Folds settled on another body or in another pose follow, and may then need to clear the skin again.
+        if (tree && still.state === 'outdated')
+          project(tree as Parameters<typeof project>[0], cloth.positions, null, cloth.thickness)
         if (pattern.lap && tree) clearLap(cloth.positions, tree as Parameters<typeof clearLap>[1], cloth.pinned)
         measurePattern(cloth, pattern.lap?.neutral ?? pattern.positions, tree)
         draw.sync(tree, layers)
@@ -337,28 +342,56 @@ export function createLoose(
     }
   }
 
-  const still = restFit({pattern: true})
-  function bakeInput() {
-    const key = drapeKey(cutId, item, design, bands),
-      record = item.drape,
-      base = anchors.slice()
-    const rotations = frame.rotations.slice(),
-      extra = [...pins.keys()]
-    const positions = base.slice()
-    for (const [i, target] of pins) positions.set(target, 3 * i)
+  const still = restFit()
+  const turn = new Quaternion(),
+    fold = new Vector3(),
+    hips = 4 * body.jointNames.indexOf('pelvis')
+  /** Adds the settled folds, turned with the hips since they were settled. */
+  function hang(out: Float32Array, folds: ArrayLike<number>) {
+    const from = applied!.rotations
+    turn.fromArray(from, hips).invert().premultiply(new Quaternion().fromArray(frame.rotations, hips))
+    const turned = still.state === 'outdated'
+    for (let i = 0; i < out.length; i += 3) {
+      fold.fromArray(folds, i)
+      if (turned) fold.applyQuaternion(turn)
+      out[i] += fold.x
+      out[i + 1] += fold.y
+      out[i + 2] += fold.z
+    }
+  }
+  /** What settling needs of this garment, in the pose on screen. The lengths are those of the pattern. */
+  function settleInput(): SettleSource {
+    const {map} = weld(pattern),
+      start = anchors.slice(),
+      ties: [number, number, number][] = []
+    for (const [i, target] of pins) start.set(target, 3 * i)
+    if (pattern.pleats) {
+      const creases: number[][] = [],
+        tacks: number[][] = []
+      const same = Int32Array.from(map, (_, i) => i)
+      addPleats(pattern as Parameters<typeof addPleats>[0], same, creases, tacks)
+      for (const [left, right, , , , press] of creases) ties.push([left, right, 5 + 300 * press])
+      for (const [a, b] of tacks) ties.push([a, b, 500])
+    }
     return {
-      key,
-      base,
-      rotations,
-      valid: () =>
-        !disposed &&
-        key === drapeKey(cutId, item, design, bands) &&
-        record === item.drape &&
-        !held &&
-        extra.length === pins.size &&
-        extra.every(i => pins.has(i)) &&
-        rotations.every((v, i) => Math.abs(v - frame.rotations[i]) < 1e-5),
-      input: garmentInput(body, [frame.positions], [{pattern, item, poses: [positions], extra}]),
+      key: drapeKey(cutId, item, design, bands),
+      base: anchors.slice(),
+      rotations: frame.rotations.slice(),
+      request: {
+        type: item.type,
+        positions: start,
+        cut: Float32Array.from(pattern.lap?.neutral ?? pattern.positions),
+        indices: Uint32Array.from(pattern.indices),
+        groups: pattern.groups.map(({id, start, count}) => ({name: id, start, count})),
+        body: {positions: frame.positions.slice(), indices: Uint32Array.from(body.triangles)},
+        layers: [],
+        physical: Object.fromEntries(Object.entries(item.regions).map(([name, r]) => [name, r.physical])),
+        pins: Uint32Array.from([...pattern.pins, ...pins.keys()]),
+        sewn: map,
+        ties,
+        shape: pattern.pleats ? 1 : undefined,
+        spacing: 0,
+      },
     }
   }
 
@@ -447,7 +480,10 @@ export function createLoose(
     pick,
     pull,
     pin,
-    bakeInput,
+    settleInput,
+    get worn() {
+      return {positions: cloth.positions, indices: cloth.indices}
+    },
     rest: still,
     get baked() {
       return !!applied && applied === item.drape && applied.key === physical

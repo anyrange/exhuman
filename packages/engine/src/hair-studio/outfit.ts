@@ -4,14 +4,7 @@ import {createLayer} from '../clothing/layers.ts'
 import {fittedBandKeys} from '../clothing/contact.ts'
 import {garmentSurfaces} from './contact.ts'
 import type {GarmentItem} from '../types/state.ts'
-import type {
-  ClothFitSnapshot,
-  OutfitContext,
-  OutfitFrame,
-  OutfitRecord,
-  SavedOutfit,
-  SurfaceLayer,
-} from '../types/hair.ts'
+import type {OutfitContext, OutfitFrame, OutfitRecord, SavedOutfit, SurfaceLayer} from '../types/hair.ts'
 
 // Hiding clothing in the viewport does not unequip it. In particular,
 // Dynamic replaces the visible garment groups with an interpolated frame.
@@ -41,12 +34,6 @@ export function fittedOutfit(
         Object.values(i.regions).map(r => [r.fit, r.physical, r.contact]),
       ]),
     ])
-  }
-  function fitted(id: string): unknown {
-    return (
-      records.get(id)?.instance.rest?.snapshot()?.preview ??
-      ctx.saved.find(r => r.id === ctx.saveId)?.cloth?.find(r => r.id === id)?.preview
-    )
   }
   function remember(frame: OutfitFrame): void {
     if (frame.preview) return
@@ -83,51 +70,25 @@ export function fittedOutfit(
     if (saved?.rest === frame.rest && saved?.key === id) return saved.layers
     const layers: SurfaceLayer[] = [],
       cloth: unknown[] = [],
-      instances: OutfitRecord['instance'][] = [],
-      fits: ClothFitSnapshot[] = []
+      instances: OutfitRecord['instance'][] = []
     const bands = fittedBandKeys(ctx.s.wardrobe)
     try {
       for (const item of items.reverse()) {
         const g = make(ctx.runtime.root, item, frame, cloth.length, () => frame)
         instances.push(g)
-        const fit = fitted(item.id)
-        if (fit) g.rest?.apply(fit)
         g.update(frame, item, 0, '', cloth, null, item.type === 'skirt' || item.type === 'dress' ? bands : null)
-        if (g.rest) fits.push({id: item.id, ...g.rest.snapshot()})
         if (g.cloth) cloth.push(g.cloth)
         layers.push(...garmentSurfaces(g.group))
       }
-      saved = {key: id, rest: frame.rest, layers, fits}
+      saved = {key: id, rest: frame.rest, layers}
       return layers
     } finally {
       for (const instance of instances) instance.dispose()
     }
   }
-  // A saved project can start with its garments hidden. In that case no
-  // live instance owns the saved drape. Have the real layer check topology
-  // and pose, then return the validated snapshot to both Dynamic and Save.
-  function snapshots(frame?: OutfitFrame): ClothFitSnapshot[] {
-    const result = new Map<string, ClothFitSnapshot>()
-    for (const [id, {instance}] of records) {
-      if (instance.rest) {
-        const fit: ClothFitSnapshot = {id, ...instance.rest.snapshot()}
-        // Live Dynamic playback reuses the editor's fitted garments. Their
-        // current rotations belong to the playhead. Validate saved drapes
-        // against the author's pose for the entire job, including handoff.
-        if (ctx.motion?.dynamic && frame?.rotations) fit.pose = frame.rotations.slice()
-        result.set(id, fit)
-      }
-    }
-    if (frame && ctx.s.look?.clothing === false && worn().some(item => fitted(item.id))) {
-      read(frame)
-      for (const fit of saved?.fits ?? []) result.set(fit.id, fit)
-    }
-    return [...result.values()]
-  }
   return {
     remember,
     read,
-    snapshots,
     clear() {
       saved = null
     },

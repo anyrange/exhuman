@@ -230,21 +230,12 @@ export const regionFabric = (item: WornGarment, region: string): string | null =
 
 export const regionLabel = (region: string) => (region === 'whole' ? 'All parts' : humanize(region))
 
-const SETTLING_UNAVAILABLE = 'Settling unavailable'
-
-export const fitStatus = (item: Pick<WornGarment, 'visible' | 'fit'>, shown: boolean): string | undefined => {
-  const {fit} = item
-  if (fit === null || fit === '') return undefined
-  const active = shown && item.visible
-  if (fit === 'Fit unavailable' || fit === 'Companion' || fit === SETTLING_UNAVAILABLE) {
-    return active ? SETTLING_UNAVAILABLE : undefined
-  }
-  if (!active && (fit === 'Waiting' || fit === 'Settling…')) return undefined
-  return fit
-}
+/** How the garment hangs. The engine says nothing for the authored fit and for a hidden garment. */
+export const fitStatus = (item: Pick<WornGarment, 'visible' | 'fit'>, shown: boolean): string | undefined =>
+  shown && item.visible ? (item.fit ?? undefined) : undefined
 
 export const fitNote = (status: string | undefined): string | undefined =>
-  status === SETTLING_UNAVAILABLE ? 'Cloth settling is unavailable here; using the authored fit.' : undefined
+  status === 'Outdated' ? 'The body, pose or fabric changed since it settled. Settle it again.' : undefined
 
 export const clothingValues = (wardrobe: Wardrobe): Values => ({
   shown: wardrobe.shown,

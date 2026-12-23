@@ -8,9 +8,11 @@ import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
 import * as SubscriptionRef from 'effect/SubscriptionRef'
 import type {Group, Mesh, Vector3} from 'three'
-import type {ClothFitSnapshot, OutfitContext, OutfitFrame, OutfitRecord, SurfaceLayer} from '../types/hair.ts'
+import type {OutfitContext, OutfitFrame, OutfitRecord, SurfaceLayer} from '../types/hair.ts'
 import type {DamageHooks, DamageHost, DamageTarget, ProgramStage} from '../types/garments.ts'
-import type {BakeSnapshot, ContactLayer, FitRecord, LayerMesh, LibraryModel, PoseSnapshot} from '../types/wardrobe.ts'
+import type {ContactLayer, LayerMesh, LibraryModel, PoseSnapshot, SavedDrape} from '../types/wardrobe.ts'
+import type {SettleRequest, SettleSource} from '../clothing/settle-garment.ts'
+import type {SettleResult, SettleStats, SettleSurface} from '../clothing/settle.ts'
 import type {EditOptions} from '../types/context.ts'
 import type {EngineRoot, EpicEngine} from '../types/engine.ts'
 import type {BodyFrame, EpicFrame, MotionPreviewOverlay} from '../types/frame.ts'
@@ -35,8 +37,8 @@ export type WardrobeErrorReason =
   | 'unknownFabric'
   | 'invalidInput'
   | 'importFailed'
-  | 'settlingUnavailable'
-  | 'bakeFailed'
+  | 'cannotSettle'
+  | 'settleFailed'
   | 'prepareFailed'
 
 export class WardrobeError extends Schema.TaggedError<WardrobeError>()('WardrobeError', {
@@ -47,8 +49,8 @@ export class WardrobeError extends Schema.TaggedError<WardrobeError>()('Wardrobe
     'unknownFabric',
     'invalidInput',
     'importFailed',
-    'settlingUnavailable',
-    'bakeFailed',
+    'cannotSettle',
+    'settleFailed',
     'prepareFailed',
   ]),
   garment: Schema.optional(Schema.String),
@@ -68,10 +70,12 @@ export class WardrobeError extends Schema.TaggedError<WardrobeError>()('Wardrobe
         return 'Invalid wardrobe operation input.'
       case 'importFailed':
         return 'Failed to import garment file.'
-      case 'settlingUnavailable':
-        return 'Automatic cloth settling is unavailable; using the authored fit.'
-      case 'bakeFailed':
-        return this.garment ? `Failed to bake cloth drape for "${this.garment}".` : 'Failed to bake cloth drape.'
+      case 'cannotSettle':
+        return `${this.garment ?? 'This garment'} ${this.cause ?? 'has no loose cloth to settle.'}`
+      case 'settleFailed': {
+        const why = this.cause instanceof Error ? ' ' + this.cause.message : ''
+        return `${this.garment ?? 'The cloth'} did not settle.${why}`
+      }
       case 'prepareFailed':
         return 'Failed to prepare garment library.'
     }
@@ -80,7 +84,20 @@ export class WardrobeError extends Schema.TaggedError<WardrobeError>()('Wardrobe
 
 export type WardrobeFailure = WardrobeError | Document.EditRejected | Document.RigLocked
 
-export type RestFitStatus = 'Pinned' | 'Settled' | 'Settling unavailable' | 'Waiting' | 'Settling…'
+/**
+ * How a garment that can settle hangs: settled for the body, pose and fabric on screen, or before one of
+ * them changed. Nothing for its authored fit.
+ */
+export type RestFitStatus = 'Pinned' | 'Settled' | 'Outdated' | 'Settling…'
+
+/** One garment that `settle` solved. Its drape is not in the document yet. */
+export interface SettledGarment {
+  readonly id: string
+  readonly name: string
+  readonly drape: SavedDrape
+  readonly seconds: number
+  readonly stats: SettleStats
+}
 
 export interface WardrobeStatus {
   readonly attached: boolean
@@ -122,12 +139,8 @@ export interface WardrobeSessionHooks {
 }
 
 export interface GarmentLayerRest {
-  readonly needed: boolean
-  readonly preview?: FitRecord | null | undefined
-  readonly failure?: unknown
-  apply: (record: FitRecord) => void
-  skip: (error?: unknown) => void
-  snapshot: () => {key: string | undefined; pose: Float32Array | number[] | undefined; preview?: FitRecord | null}
+  /** Whether the saved drape fits what is on screen; null without one. */
+  readonly state: 'settled' | 'outdated' | null
 }
 
 export type GarmentCover = Parameters<ReturnType<typeof createTailored>['tuck']>[0][number]
@@ -158,7 +171,9 @@ export interface GarmentLayerInstance extends ContactLayer {
   reset?: () => void
   stopInteraction?: () => void
   pinIndices?: () => ArrayLike<number>
-  bakeInput?: () => BakeSnapshot & {input: unknown; base?: unknown}
+  settleInput?: (() => SettleSource) | undefined
+  /** Its cloth as a garment over it touches it. */
+  readonly worn?: SettleSurface | undefined
   /** Null forgets the preview, so that the next update fits exactly. */
   previewSurface?: (surface: LiftSurface | null) => void
   useTest?: (test: unknown) => void
@@ -298,13 +313,13 @@ export interface WardrobeDamageTests {
 export interface WardrobeHairFit {
   readonly remember: (frame: OutfitFrame) => void
   readonly read: (frame: OutfitFrame) => SurfaceLayer[]
-  readonly snapshots: (frame?: OutfitFrame) => ClothFitSnapshot[]
   readonly clear: () => void
 }
 
 export interface WardrobeBackend {
-  readonly clothVersions: Readonly<Record<string, string>> | undefined
-  readonly templates: Readonly<Record<string, {readonly stretchFit?: boolean | undefined} | undefined>>
+  readonly templates: Readonly<
+    Record<string, {readonly stretchFit?: boolean | undefined; readonly slot?: string | undefined} | undefined>
+  >
   readonly garmentPresets: ReadonlyArray<WardrobePresetEntry>
   readonly nightLooks: ReadonlyArray<WardrobeLookEntry>
   readonly fabrics: Readonly<Record<string, unknown>>
@@ -360,20 +375,12 @@ export interface WardrobeBackend {
     model: BodyFrame,
     items: GarmentItem[],
   ) => BodyFrame
-  readonly solveDrape: (
-    input: unknown,
+  readonly runSettle: (
+    request: SettleRequest,
     signal: AbortSignal,
     progress?: (value: number) => void,
-    rebuild?: boolean,
-  ) => Promise<{positions: ArrayLike<number>; stats: Record<string, unknown>}>
-  readonly settlePattern: (
-    input: unknown,
-    signal: AbortSignal,
-    base: unknown,
-    progress?: (value: number) => void,
-    rebuild?: boolean,
-  ) => Promise<{positions: ArrayLike<number>; stats: Record<string, unknown>}>
-  readonly packDrape: (snapshot: unknown, positions: ArrayLike<number>) => FitRecord
+  ) => Promise<SettleResult>
+  readonly packDrape: (source: SettleSource, positions: ArrayLike<number>) => SavedDrape
   readonly readZmod?: (bytes: ArrayBuffer, onStats?: (stats: {omittedJoins: number}) => void) => GarmentItem
   readonly appendZmodBlock?: (target: GarmentItem, imported: GarmentItem) => void
 }
@@ -404,8 +411,12 @@ export class Wardrobe extends Context.Service<
       options?: {readonly frame?: BodyFrame | undefined},
     ) => Effect.Effect<void, WardrobeError>
     readonly fitStatus: (id: string) => Effect.Effect<Option.Option<RestFitStatus>>
-    readonly bakeDrape: (id?: string) => Effect.Effect<void, WardrobeFailure>
-    readonly cancelBake: Effect.Effect<void>
+    /** Solves how the garments hang, the ones beneath first. The caller puts the drapes into the document. */
+    readonly settle: (
+      ids: readonly string[],
+      options?: {readonly amount?: number | undefined},
+    ) => Effect.Effect<readonly SettledGarment[], WardrobeError>
+    readonly cancelSettle: Effect.Effect<void>
     // Damage tests & publication helpers
     readonly hasDraft: (target?: DamageTarget) => boolean
     readonly confirmReplace: (target?: DamageTarget) => boolean
@@ -422,12 +433,9 @@ export class Wardrobe extends Context.Service<
     readonly clearSync: () => void
     readonly syncUi: () => void
     readonly restStatusSync: (id: string) => RestFitStatus | undefined
-    readonly restErrorSync: (id: string) => string | undefined
-    readonly clearRestSync: (id: string) => void
     readonly isBakingSync: () => string | undefined
     readonly bakedSync: (id: string) => boolean | undefined
     readonly contactLayerSync: (id: string) => ContactLayer | undefined
-    readonly previewSnapshotSync: (frame?: BodyFrame) => ClothFitSnapshot[]
     readonly previewSurface: (surface: LiftSurface, pose?: BodyFrame) => void
     /** Whether the clothes can be carried along with the body for now: no test, bake, pin or preview is using them. */
     readonly canPreviewSync: () => boolean
@@ -461,15 +469,6 @@ function peak(values: ArrayLike<number> | undefined): number {
   return max
 }
 
-export function isAutoSettlingAvailable(
-  item: Pick<GarmentItem, 'pattern'>,
-  clothVersions: Readonly<Record<string, string>> | undefined,
-): boolean {
-  const route = item.pattern ? '/api/clothing/nedo/garment' : '/api/clothing/bake'
-  const version = clothVersions?.[route]
-  return version !== undefined && version !== 'unavailable'
-}
-
 function findWornItem(items: ReadonlyArray<GarmentItem>, ref: string): GarmentItem | undefined {
   const normalized = loose(ref)
   return (
@@ -490,26 +489,8 @@ function toArrayBuffer(bytes: Uint8Array | ArrayBuffer): ArrayBuffer {
   return copy
 }
 
-async function loadClothVersions(): Promise<Readonly<Record<string, string>>> {
-  try {
-    const versions = await import('virtual:dynamic-version')
-    return (
-      versions.clothVersions ?? {
-        '/api/clothing/bake': 'unavailable',
-        '/api/clothing/nedo/garment': 'unavailable',
-      }
-    )
-  } catch {
-    return {
-      '/api/clothing/bake': 'unavailable',
-      '/api/clothing/nedo/garment': 'unavailable',
-    }
-  }
-}
-
 async function loadDefaultBackend(): Promise<WardrobeBackend> {
   const [
-    clothVersions,
     definitionsMod,
     visibilityMod,
     contactMod,
@@ -526,10 +507,9 @@ async function loadDefaultBackend(): Promise<WardrobeBackend> {
     programsMod,
     dynamicsMod,
     drapeMod,
-    nedoMod,
+    settleMod,
     tuckMod,
   ] = await Promise.all([
-    loadClothVersions(),
     import('../clothing/definitions.ts'),
     import('../clothing/visibility.ts'),
     import('../clothing/contact.ts'),
@@ -546,13 +526,12 @@ async function loadDefaultBackend(): Promise<WardrobeBackend> {
     import('../clothing/garment-programs.ts'),
     import('../dynamics/engine.ts'),
     import('../clothing/drape.ts'),
-    import('../clothing/nedo.ts'),
+    import('../clothing/settle-run.ts'),
     import('../clothing/tuck.ts'),
   ])
 
   return {
-    clothVersions,
-    templates: definitionsMod.templates as Readonly<Record<string, {readonly stretchFit?: boolean | undefined}>>,
+    templates: definitionsMod.templates,
     garmentPresets: atelierMod.garmentPresets as ReadonlyArray<WardrobePresetEntry>,
     nightLooks: nightMod.nightLooks as ReadonlyArray<WardrobeLookEntry>,
     fabrics: wardrobeMod.fabrics,
@@ -643,26 +622,8 @@ async function loadDefaultBackend(): Promise<WardrobeBackend> {
         .createDynamics(root as EpicEngine, epic)
         .garments(epic, state.dynamics, contactMod.prepareContacts({items}, undefined, epic)) as BodyFrame
     },
-    solveDrape: (input, signal, progress, rebuild) =>
-      drapeMod.solveDrape(
-        input as Parameters<typeof drapeMod.solveDrape>[0],
-        signal,
-        progress,
-        rebuild,
-      ) as unknown as Promise<{positions: ArrayLike<number>; stats: Record<string, unknown>}>,
-    settlePattern: (input, signal, base, progress, rebuild) =>
-      nedoMod.settlePattern(
-        input as Parameters<typeof nedoMod.settlePattern>[0],
-        signal,
-        base as Parameters<typeof nedoMod.settlePattern>[2],
-        progress,
-        rebuild,
-      ) as unknown as Promise<{positions: ArrayLike<number>; stats: Record<string, unknown>}>,
-    packDrape: (snapshot, positions) =>
-      drapeMod.packDrape(
-        snapshot as Parameters<typeof drapeMod.packDrape>[0],
-        positions as Parameters<typeof drapeMod.packDrape>[1],
-      ) as FitRecord,
+    runSettle: settleMod.runSettle,
+    packDrape: drapeMod.packDrape,
   }
 }
 
@@ -887,7 +848,6 @@ const make = (providedBackend?: WardrobeBackend) =>
         const layer = record.instance
         if (
           !resolved.templates[item.type]?.stretchFit ||
-          layer.rest ||
           item.drape ||
           layer.active ||
           (layer.pinIndices?.().length ?? 0) > 0 ||
@@ -991,8 +951,6 @@ const make = (providedBackend?: WardrobeBackend) =>
             refresh,
             (body, model, pose, target) => libraryFits?.read(body, model, pose, target),
           )
-          const previous = publication?.get(item.id)?.instance.rest?.snapshot().preview
-          if (previous) instance.rest?.apply(previous)
           createdRecord = {item, instance}
           record = createdRecord
           capturedStage.figure.group.add(instance.group)
@@ -1123,8 +1081,6 @@ const make = (providedBackend?: WardrobeBackend) =>
       const delta = time == null || motionTime == null ? 0 : Math.abs(time - motionTime)
       motionTime = time
       const result = updateSync(frame, look, time == null ? 0 : Math.min(1 / 30, delta))
-      // Automatic cloth settling is intentionally NOT scheduled when the native solver
-      // is unavailable — never fire HTTP POST requests that can only return 503.
       return result ?? look
     }
 
@@ -1232,30 +1188,11 @@ const make = (providedBackend?: WardrobeBackend) =>
     const restStatusSync = (id: string): RestFitStatus | undefined => {
       const record = records.get(id)
       const instance = record?.instance
-      const rest = instance?.rest
-      if (!record || !instance || !rest) return undefined
+      if (!record || !instance?.rest || !isShown() || record.item.visible === false) return undefined
       if ((instance.pinIndices?.().length ?? 0) > 0) return 'Pinned'
-      if (rest.preview && !rest.needed) return 'Settled'
-      if (!isShown() || record.item.visible === false) return undefined
-      const resolved = backend
-      const available = resolved ? isAutoSettlingAvailable(record.item, resolved.clothVersions) : false
-      if (rest.needed && !available) return 'Settling unavailable'
-      if (rest.failure) return 'Settling unavailable'
-      const playback = readPlayback()
-      if (rest.needed && !playback.active && !playback.dynamic) {
-        return activeBake?.id === id ? 'Settling…' : 'Waiting'
-      }
-      return undefined
-    }
-
-    const restErrorSync = (id: string): string | undefined => {
-      const failure = records.get(id)?.instance.rest?.failure
-      if (failure instanceof Error) return failure.message
-      return typeof failure === 'string' ? failure : undefined
-    }
-
-    const clearRestSync = (id: string): void => {
-      records.get(id)?.instance.rest?.skip()
+      if (activeBake?.id === id) return 'Settling…'
+      if (!instance.rest.state) return undefined
+      return instance.rest.state === 'settled' ? 'Settled' : 'Outdated'
     }
 
     const list = (options?: {readonly regions?: boolean | undefined}): Effect.Effect<WardrobeListing> =>
@@ -1659,75 +1596,80 @@ const make = (providedBackend?: WardrobeBackend) =>
         return value ? Option.some(value) : Option.none()
       }).pipe(Effect.withSpan('Wardrobe.fitStatus'))
 
-    const bakeDrape = Effect.fn('Wardrobe.bakeDrape')(function* (id?: string) {
+    const settle = Effect.fn('Wardrobe.settle')(function* (
+      ids: readonly string[],
+      options?: {readonly amount?: number | undefined},
+    ) {
       const resolved = yield* ensureBackend()
-      const state = yield* doc.current
-      const item = id
-        ? state.wardrobe?.items.find(candidate => candidate.id === id)
-        : resolved.selectedGarment(state.wardrobe)
-      if (!item || item.visible === false || !isShown()) {
-        return yield* Effect.fail(
-          new WardrobeError({reason: 'unknownGarment', ...(id ? {garment: id} : {}), cause: undefined}),
-        )
-      }
-      if (!isAutoSettlingAvailable(item, resolved.clothVersions)) {
-        return yield* Effect.fail(
-          new WardrobeError({reason: 'settlingUnavailable', garment: item.id, cause: undefined}),
-        )
-      }
-      const instance = records.get(item.id)?.instance
-      if (!instance?.bakeInput) {
-        return yield* Effect.fail(new WardrobeError({reason: 'invalidInput', garment: item.id, cause: undefined}))
-      }
+      const state = getState()
+      const worn = (state?.wardrobe?.items ?? []).filter(item => item.visible !== false)
+      const fail = (item: GarmentItem | string, reason: WardrobeErrorReason, cause?: unknown) =>
+        new WardrobeError({reason, garment: typeof item === 'string' ? item : (item.name ?? item.type), cause})
       const playback = readPlayback()
       if (playback.active || playback.dynamic) {
-        return yield* Effect.fail(new WardrobeError({reason: 'bakeFailed', garment: item.id, cause: undefined}))
-      }
-
-      const controller = new AbortController()
-      const job = {id: item.id, controller}
-      cancelBakeSync()
-      activeBake = job
-      updateIdleLatch()
-      yield* syncStatus
-
-      const cleanup = Effect.sync(() => {
-        if (activeBake === job) {
-          activeBake = null
-          updateIdleLatch()
-        }
-        controller.abort()
-      }).pipe(Effect.andThen(syncStatus))
-
-      yield* Effect.gen(function* () {
-        const snapshot = instance.bakeInput!()
-        const solved = yield* Effect.tryPromise({
-          try: () =>
-            item.pattern
-              ? resolved.settlePattern(snapshot.input, controller.signal, snapshot.base, undefined, true)
-              : resolved.solveDrape(snapshot.input, controller.signal, undefined, true),
-          catch: cause => new WardrobeError({reason: 'bakeFailed', garment: item.id, cause}),
-        })
-        if (activeBake !== job || !snapshot.valid()) {
-          return yield* Effect.fail(new WardrobeError({reason: 'bakeFailed', garment: item.id, cause: undefined}))
-        }
-        const drape = resolved.packDrape(snapshot, solved.positions)
-        instance.reset?.()
-        yield* applyEdit(
-          draft => {
-            const target = draft.wardrobe?.items.find(candidate => candidate.id === item.id)
-            if (target) target.drape = drape
-          },
-          {panel: true},
+        return yield* fail(
+          'The cloth',
+          'cannotSettle',
+          'cannot settle while a motion plays. Stop it with animation.stop first.',
         )
-      }).pipe(Effect.ensuring(cleanup))
+      }
+      // The list runs from the outside in. Clothes rest on the ones beneath, so those settle first.
+      const targets = worn.filter(item => ids.includes(item.id)).reverse()
+      for (const id of ids) if (!targets.some(item => item.id === id)) return yield* fail(id, 'unknownGarment')
+      const controller = new AbortController()
+      const settled = new Map<string, SettleSurface>()
+      const results: SettledGarment[] = []
+      cancelBakeSync()
+      const solve = Effect.gen(function* () {
+        for (const item of targets) {
+          const instance = records.get(item.id)?.instance
+          if (!isShown() || !instance?.settleInput) return yield* fail(item, 'cannotSettle')
+          activeBake = {id: item.id, controller}
+          updateIdleLatch()
+          yield* syncStatus
+          const source = instance.settleInput()
+          const place = worn.indexOf(item)
+          const layers = worn.flatMap((other, i) => {
+            const shoe = resolved.templates[other.type]?.slot === 'feet'
+            if (other === item || (i < place && !shoe)) return []
+            const surface = settled.get(other.id) ?? records.get(other.id)?.instance.worn
+            return surface ? [surface] : []
+          })
+          const start = performance.now()
+          const solved = yield* Effect.tryPromise({
+            try: () => resolved.runSettle({...source.request, layers, amount: options?.amount}, controller.signal),
+            catch: cause => fail(item, 'settleFailed', cause),
+          })
+          settled.set(item.id, {positions: solved.positions, indices: source.request.indices})
+          const drape = yield* Effect.try({
+            try: () => resolved.packDrape(source, solved.positions),
+            catch: cause => fail(item, 'settleFailed', cause),
+          })
+          results.push({
+            id: item.id,
+            name: item.name ?? item.type,
+            drape,
+            seconds: (performance.now() - start) / 1000,
+            stats: solved.stats,
+          })
+        }
+        for (const {id} of results) records.get(id)?.instance.reset?.()
+        return results
+      })
+      return yield* solve.pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            controller.abort()
+            if (activeBake?.controller === controller) activeBake = null
+            updateIdleLatch()
+          }).pipe(Effect.andThen(syncStatus)),
+        ),
+      )
     })
 
-    const cancelBake: Effect.Effect<void> = Effect.sync(() => {
-      const rest = activeBake ? records.get(activeBake.id)?.instance.rest : undefined
-      if (rest?.needed) rest.skip()
+    const cancelSettle: Effect.Effect<void> = Effect.sync(() => {
       cancelBakeSync()
-    }).pipe(Effect.andThen(syncStatus), Effect.withSpan('Wardrobe.cancelBake'))
+    }).pipe(Effect.andThen(syncStatus), Effect.withSpan('Wardrobe.cancelSettle'))
 
     const previewSurface = (surface: LiftSurface, pose: BodyFrame | undefined = currentModel): void => {
       const resolved = backend
@@ -1835,9 +1777,6 @@ const make = (providedBackend?: WardrobeBackend) =>
       return layer
     }
 
-    const previewSnapshotSync = (frame?: BodyFrame): ClothFitSnapshot[] =>
-      hairFit ? hairFit.snapshots((frame ?? currentModel) as OutfitFrame | undefined) : []
-
     const diagnosticsSync = (id: string): Record<string, unknown> | null => {
       const layer = records.get(id)?.instance
       if (!layer?.group.visible) return null
@@ -1883,8 +1822,8 @@ const make = (providedBackend?: WardrobeBackend) =>
       importGarment,
       prepareLibrary,
       fitStatus,
-      bakeDrape,
-      cancelBake,
+      settle,
+      cancelSettle,
       hasDraft,
       confirmReplace,
       clearTests,
@@ -1911,12 +1850,9 @@ const make = (providedBackend?: WardrobeBackend) =>
       clearSync,
       syncUi: () => {},
       restStatusSync,
-      restErrorSync,
-      clearRestSync,
       isBakingSync: () => activeBake?.id,
       bakedSync: id => records.get(id)?.instance.baked,
       contactLayerSync,
-      previewSnapshotSync,
       previewSurface,
       canPreviewSync,
       endPreviewSync,

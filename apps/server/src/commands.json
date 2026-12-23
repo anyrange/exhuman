@@ -2147,7 +2147,7 @@
     "name": "clothing.add",
     "group": "clothing",
     "summary": "Add a garment, shoe or accessory from the library (catalog.list garments); conflicting pieces are hidden.",
-    "description": "Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose in the browser. Settling loose cloth over lower layers needs the optional native cloth solver (not installed by exhuman); without it the authored tailored fit is used. motoJacket, trousers, jeans, chinos, the shirts, crewTee, scoopTank, ribSweater, pleatedMidi, flareDress, halterTop and capri are cut to the body and never need it.",
+    "description": "Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose. clothing.settle then lets loose ones hang.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -2363,6 +2363,55 @@
           "left",
           "right"
         ]
+      }
+    ]
+  },
+  {
+    "name": "clothing.settle",
+    "group": "clothing",
+    "summary": "Let loose clothes hang: weight, folds and contact with the body and the clothes beneath, for this pose.",
+    "description": "Simulates each garment in the current pose, from the inside out, and keeps the result with the project. Settle last: after the body, the pose, the fit and the fabric. A later change keeps the folds and carries them along, but clothing.list then says Outdated. \"all\" takes every worn garment that can settle; tight ones, shoes and jewelry stay as they are.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "garment"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero clothing.settle",
+        "note": "everything that is worn loose"
+      },
+      {
+        "cli": "--session hero clothing.settle hoodie --amount 60",
+        "note": "calmer folds"
+      },
+      {
+        "cli": "--session hero clothing.settle all --clear true"
+      }
+    ],
+    "fields": [
+      {
+        "key": "garment",
+        "kind": "string",
+        "optional": true,
+        "description": "Garment id from clothing.list (or its preset id / name)",
+        "defaultValue": "all"
+      },
+      {
+        "key": "amount",
+        "kind": "number",
+        "optional": true,
+        "description": "How far to go from the authored fit to the settled cloth, in %",
+        "defaultValue": 100,
+        "min": 0,
+        "max": 100
+      },
+      {
+        "key": "clear",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Take the settled folds off again",
+        "defaultValue": false
       }
     ]
   },

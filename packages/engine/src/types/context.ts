@@ -2,7 +2,6 @@
 // owner. Engine modules that take `ctx` type it with the narrowest intersection of slices they
 // read, for example
 //   export function localRig(ctx: Pick<DocumentSlice, 's' | 'snapshot' | 'replace' | 'notify'> & RuntimeSlice)
-import type {ClothFitSnapshot} from './hair.ts'
 import type {GameClipInput} from './hair-locks.ts'
 import type {EngineRoot, EngineRuntime, IdentityFile, PresetLibrary, RangeBounds, EpicSolveOptions} from './engine.ts'
 import type {BodyFrame} from './frame.ts'
@@ -154,7 +153,6 @@ export interface StageSlice {
 
 export interface ClothingWorkspace {
   /** The visible garments as the cloth fit reads them. */
-  previewSnapshot(frame?: BodyFrame): ClothFitSnapshot[]
 }
 
 export interface MotionPlayback {

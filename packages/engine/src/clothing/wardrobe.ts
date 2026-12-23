@@ -4,6 +4,7 @@ import {nightDesigns} from './night.ts'
 import {clipRegions} from './hair-clip-fit.ts'
 import {trouserRanges} from './night/trouser-block.ts'
 import {normalizeDrape} from './drape.ts'
+import {settles} from './settle-garment.ts'
 import {createPattern, normalizePattern} from './pattern.ts'
 import {normalizeMaterial, shaderDefaults} from './shader-settings.ts'
 import {normalizeZfab} from './wardrobe-zfab.ts'
@@ -421,7 +422,7 @@ function buildGarment(type: string, options: GarmentOptions, maps?: unknown) {
     normalizeRegion(base, source, maps, type, key)
     if (!damageRegions(item).includes(key)) base.damage.enabled = false
   }
-  if (!accessory && !template.side && !template.stretchFit && options.drape != null)
+  if (!accessory && !template.side && (!template.stretchFit || settles(type)) && options.drape != null)
     item.drape = normalizeDrape(options.drape)
   if (template.surface === 'loose') {
     item.pattern = options.pattern == null ? createPattern(type) : normalizePattern(options.pattern, type, true)

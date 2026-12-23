@@ -1,6 +1,7 @@
 import {addAccessory, addGarmentPreset, garmentPresets, makeLook} from '../clothing/atelier.ts'
 import {wearOutfit} from '../clothing/outfits.ts'
 import {editRegion, fabrics, removeGarment, setFabric} from '../clothing/wardrobe.ts'
+import {canSettle} from '../clothing/settle-garment.ts'
 import {nightLooks} from '../content/night.ts'
 import type {GarmentItem, Wardrobe} from '../types/state.ts'
 import {garmentNotes} from './garment-notes.ts'
@@ -60,6 +61,7 @@ export const clothingHandlers = {
       fabric: item.regions?.whole?.fabric ?? null,
       regions: Object.keys(item.regions ?? {}),
       fit: ctx.clothing.restStatus(item.id) ?? null,
+      ...(canSettle(item) ? {loose: true} : {}),
       ...(input.regions
         ? {
             detail: Object.fromEntries(
@@ -221,6 +223,57 @@ export const clothingHandlers = {
       fabric: after.fabric,
       ...(input.side ? {side: input.side} : {}),
       values: pick({...after[input.group]}, Object.keys(input.values)),
+    }
+  },
+
+  'clothing.settle': async (h, input) => {
+    const {ctx} = h
+    const items = (ctx.s.wardrobe?.items ?? []).filter(i => i.visible !== false)
+    const all = input.garment === 'all'
+    const targets = all ? items.filter(canSettle) : [worn(ctx.s.wardrobe, input.garment)]
+    if (input.clear) {
+      const settled = targets.filter(i => i.drape)
+      if (settled.length)
+        await h.edit(
+          s => {
+            for (const {id} of settled) delete worn(s.wardrobe, id).drape
+          },
+          {panel: true},
+        )
+      return {settled: [], cleared: settled.map(nameOf)}
+    }
+    if (!targets.length)
+      throw Error(
+        items.length
+          ? 'Nothing worn hangs loose. Worn: ' + items.map(nameOf).join(', ') + '.'
+          : 'Nothing is worn. Add a garment with clothing.add first.',
+      )
+    if (!all) {
+      const [item] = targets
+      if (item!.visible === false || ctx.s.look.clothing === false)
+        throw Error(nameOf(item!) + ' is hidden. Show it with clothing.visible first.')
+      if (!canSettle(item!)) throw Error(nameOf(item!) + ' is worn tight, so it has no loose cloth to settle.')
+    }
+    const solved = await ctx.clothing.settle(
+      targets.map(i => i.id),
+      input.amount / 100,
+    )
+    await h.edit(
+      s => {
+        for (const {id, drape} of solved) worn(s.wardrobe, id).drape = drape
+      },
+      {panel: true},
+    )
+    const round = (value: number) => Math.round(value * 10) / 10
+    return {
+      settled: solved.map(({id, name, seconds, stats}) => ({
+        id,
+        name,
+        seconds: round(seconds),
+        movedMm: round(stats.meanMovementMm),
+        maxMm: round(stats.maxMovementMm),
+        gapMm: round(stats.minGapMm),
+      })),
     }
   },
 

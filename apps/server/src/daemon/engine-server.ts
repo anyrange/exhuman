@@ -62,11 +62,11 @@ async function serveFile(roots: readonly string[], req: IncomingMessage, res: Se
 
 /** Starts the server. The asset environment must be applied first: packages/setup reads it on import. */
 export async function serveEngine(bundle: string, log: (line: string) => void): Promise<EngineServer> {
-  const [{epicRequest}, {packageHandler}, {clothRequest}] = (await Promise.all(
-    ['epic-local.mjs', 'package-service.mjs', 'cloth-unavailable.mjs'].map(
+  const [{epicRequest}, {packageHandler}] = (await Promise.all(
+    ['epic-local.mjs', 'package-service.mjs'].map(
       file => import(pathToFileURL(join(repoRoot, 'packages', 'setup', file)).href),
     ),
-  )) as [{epicRequest: Handler}, {packageHandler: () => Handler}, {clothRequest: Handler}]
+  )) as [{epicRequest: Handler}, {packageHandler: () => Handler}]
   const packages = packageHandler()
   const roots = [bundle, join(engineRoot, 'public')]
   const server = createServer((req, res) => {
@@ -76,10 +76,9 @@ export async function serveEngine(bundle: string, log: (line: string) => void): 
       res.end()
     }
     const files = () => void serveFile(roots, req, res).catch(failed)
-    const cloth = () => void clothRequest(req, res, files)
     // Reads only: this server has no way to download a package or accept its terms.
     const installed = () =>
-      req.method === 'GET' ? void Promise.resolve(packages(req, res, cloth)).catch(failed) : cloth()
+      req.method === 'GET' ? void Promise.resolve(packages(req, res, files)).catch(failed) : files()
     void Promise.resolve(epicRequest(req, res, installed)).catch(failed)
   })
   const port = await listen(server, preferredPorts().engine)

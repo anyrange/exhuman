@@ -1,8 +1,8 @@
 // Ambient declarations for the bundler features the engine uses. Both engine tsconfigs include
 // this file. It declares only what the sources import or read today:
 //   `?raw`                    app/export.ts, hair-studio/locks/package-worker.ts
-//   `virtual:dynamic-version` motion/preview-worker.ts, hair-studio/locks/prepare.ts,
-//                             clothing/solve-cache.ts (packages/engine/vite.engine.js)
+//   `virtual:dynamic-version` motion/preview-worker.ts, hair-studio/locks/prepare.ts
+//                             (packages/engine/vite.engine.js)
 //   `import.meta.env`         BASE_URL, MODE, DEV
 // JSON imports need nothing here: `resolveJsonModule` types them from their contents.
 //
@@ -17,7 +17,7 @@ declare module '*?raw' {
 }
 
 /**
- * The digest of the engine's sources, which versions the caches of solved cloth, hair and motion
+ * The digest of the engine's sources, which versions the caches of hair and motion
  * (`versionPlugin` in packages/engine/vite.engine.js).
  */
 declare module 'virtual:dynamic-version' {
@@ -25,8 +25,6 @@ declare module 'virtual:dynamic-version' {
   export default version
   export const bodyVersion: string | undefined
   export const lockVersion: string | undefined
-  /** Cloth service route → version (`'unavailable'` without a cloth backend). */
-  export const clothVersions: Readonly<Record<string, string>> | undefined
 }
 
 /** The Vite environment the engine reads. */

@@ -19,7 +19,7 @@ import type {GarmentUniforms} from './damage.ts'
 import type {GarmentItem, GarmentRegion} from './state.ts'
 import type {PoseBody} from './posing.ts'
 import type {RestShape} from './frame.ts'
-import type {FitRecord, TriangleTree} from './wardrobe.ts'
+import type {SavedDrape, TriangleTree} from './wardrobe.ts'
 import type {SparseSkin, TypedArray} from './geometry.ts'
 
 // ---------------------------------------------------------------------------------------------
@@ -225,7 +225,7 @@ export interface LapBody {
 // ---------------------------------------------------------------------------------------------
 // Pleat physics (`pleat-physics.ts`), contact panels (`pullover-contact.ts`)
 
-/** The pleat fields of a pattern surface read by the NeDO pleat setup. */
+/** The pleat fields of a pattern surface read by the pleat setup. */
 export interface PleatSource {
   pleats: PatternPleats
   creases: number[][]
@@ -667,7 +667,7 @@ export interface TailoredOptions {
 }
 
 /** A saved drape bake (`item.drape`, clothing/drape.ts normalizeDrape). */
-export type {FitRecord as DrapeRecord}
+export type {SavedDrape as DrapeRecord}
 
 export interface TailoredDrag {
   index: number
