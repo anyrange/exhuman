@@ -37,6 +37,7 @@ import * as plaidDress from './night/plaidDress.ts'
 import * as pleatedMidi from './night/pleatedMidi.ts'
 import * as plaidMini from './night/plaidMini.ts'
 import * as ribSweater from './night/ribSweater.ts'
+import * as satinSlip from './night/satinSlip.ts'
 import * as scoopTank from './night/scoopTank.ts'
 import * as slipDress from './night/slipDress.ts'
 import * as strider from './night/strider.ts'
@@ -85,6 +86,7 @@ export const nightDesigns: NightDesigns = {
   plaidMini,
   pleatedMidi,
   ribSweater,
+  satinSlip,
   scoopTank,
   slipDress,
   strider,

@@ -30,6 +30,7 @@ export const drawn: ReadonlySet<string> = new Set([
   'scoopTank',
   'pleatedMidi',
   'flareDress',
+  'satinSlip',
   'lowSneakers',
   'laceShoes',
   'loafers',

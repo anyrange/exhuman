@@ -9,11 +9,25 @@ import {editRegion, normalizeWardrobe, packWardrobe} from '../../src/clothing/wa
 import {dressForm} from '../support/form.mjs'
 import {cut, piece, size, testWhole} from '../support/pieces.mjs'
 
-testWhole('pleatedMidi', 'flareDress', 'lowSneakers', 'laceShoes', 'loafers', 'ankleBoots', 'combatBoots')
+testWhole('pleatedMidi', 'flareDress', 'satinSlip', 'lowSneakers', 'laceShoes', 'loafers', 'ankleBoots', 'combatBoots')
 
 test('a skirt follows its settings', () => {
   assert.ok(size(cut('pleatedMidi', {length: 60})).low > size(cut('pleatedMidi')).low + 80)
   assert.ok(size(cut('flareDress', {flare: 90}), 700).wide > size(cut('flareDress', {flare: 10}), 700).wide + 40)
+  assert.ok(size(cut('satinSlip', {length: 60})).low > size(cut('satinSlip')).low + 300)
+})
+
+test('a satin slip has no waist seam and no gathers', () => {
+  const {groups} = cut('satinSlip')
+  assert.deepEqual([...new Set(groups.map(({name}) => name))].sort(), ['straps', 'whole'])
+  // The front falls smoothly: from one height to the next the outline never steps.
+  const {positions: p} = cut('satinSlip'),
+    front = new Map()
+  for (let i = 0; i < p.length; i += 3) {
+    const y = Math.round(p[i + 1] * 100)
+    if (y > 90 && y < 118) front.set(y, Math.max(front.get(y) ?? -Infinity, p[i + 2] * 1000))
+  }
+  for (const [y, z] of front) if (front.has(y + 1)) assert.ok(Math.abs(front.get(y + 1) - z) < 9, `step at ${y} cm`)
 })
 
 test('the ranges the commands offer are the ones garments keep to', () => {

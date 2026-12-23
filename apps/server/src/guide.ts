@@ -34,7 +34,7 @@ const inShort = (about: string) => about.split(/[,;]/)[0]!.replace(/^(?:black|fu
 
 const SORTED = {
   Everyday:
-    'jeans slimJeans looseJeans chinos taperedChinos crewTee scoopTank ribSweater plainHoodie buttonShirt openShirt leatherJacket pleatedMidi flareDress opaqueTights lowSneakers laceShoes loafers ankleBoots combatBoots',
+    'jeans slimJeans looseJeans chinos taperedChinos crewTee scoopTank ribSweater plainHoodie buttonShirt openShirt leatherJacket pleatedMidi flareDress satinSlip opaqueTights lowSneakers laceShoes loafers ankleBoots combatBoots',
   Tops: 'sandTop sweater motoJacket knitCrew checkShirt hoodie longTee meshTop tourTee plainTee laceTie halterTop',
   Bottoms: 'sandShorts pleats tights trousers plaidMini plaidInk cutoff cargo capri',
   Dresses: 'slipDress plaidDress',
