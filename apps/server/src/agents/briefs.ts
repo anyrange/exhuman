@@ -62,12 +62,13 @@ const TASKS: Readonly<Record<RecreateStageId, {readonly part: string; readonly t
   face: {
     part: 'the face: its shape and proportions, eyes, nose, mouth, jaw, skin, marks and age',
     topics: 'match,face',
-    how: `- This is what makes it this person, so spend the most care here. Start with match on the portraits (face: the frontal one, side: a profile), only face and colors. It fits the shape by itself.
-- match brings the proportions near. What it leaves is yours: look at render.compare face at height 1200, name to yourself the three features that differ most from the reference, and change them with face.set, 10 to 40 a step. Exaggerate what is special about this face a little rather than losing it: an average face is always wrong.
-- Then the side: nose bridge and tip, lips, chin, forehead.
-- Then the skin: tone from the reference, undertone, variation, pores, age (face.age), freckles, moles in their places, and the bare lips. Then the eyes: colour, lids, lashes. Real skin is never even.
-- A neutral expression, or a trace of the one in the reference when it belongs to the person.
-- Judge in even light (scene.light even, or daylight), with the hair out of the face if it hides it.`,
+    how: `- This is what makes it this person, so spend the most care here. Take hair, hats and glasses off first, and use an even light (scene.light even).
+- Then run match with only face, skin and colors on every picture that shows the face: the portrait from the front first, then three quarters and profile, or the turnaround as a whole. It fits the sliders, sculpts what they cannot reach and lays the person's own skin over the face. It takes a minute or two. Read likeness.off in the answer: mm per feature, before and after.
+- Do not redo by hand what it did. Freckles, moles and blush are in the photo skin already, so add no marks or freckles on top, and leave its shape alone where likeness.off is below 1.
+- Then judge by eye with render.compare face at height 1200, from the front, three quarters and the side. Its picture is also in \`path\` of the match, taken from where the photo was taken: trust that one for widths, because a near camera widens the nose. Name the three features that still differ most and mend them with face.set, 5 to 20 a step. Keep a step only when the picture is better; undo it when not.
+- Never run match after that, or it starts again from what you changed. When most of it is off, undo back to it and try with other pictures or parts of them (--strength of face.likeness and skin.photo weakens each).
+- What it leaves to you: the brows' shape, lashes, the wetness and lids of the eyes, age lines (face.age), the bare lips.
+- A neutral expression, or a trace of the one in the reference when it belongs to the person.`,
   },
   hair: {
     part: 'the hair: cut, length, parting, volume, texture and colour, with brows, lashes and beard',
@@ -90,7 +91,7 @@ const TASKS: Readonly<Record<RecreateStageId, {readonly part: string; readonly t
     part: 'the whole person: how face, hair, body and clothes go together',
     topics: 'scene,qa',
     how: `- Look at the whole and at the face beside the references as if you saw both for the first time. What gives it away as someone else? Mend that, wherever it is.
-- Hair and clothes change how a face reads: check the width of the face and the size of the head again.
+- Do not run match for the face again: it was fitted without hair. Hair and clothes change how a face reads: check the width of the face and the size of the head again.
 - Run qa and fix its errors. Take the pose and the expression of the clearest reference.
 - Leave it in a light that shows the person well: daylight or softbox.`,
   },
