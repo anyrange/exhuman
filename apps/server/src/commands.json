@@ -1019,7 +1019,7 @@
     "name": "body.set",
     "group": "body",
     "summary": "Set body measurements (key=value, cm for lengths); each set value becomes a pinned solver target.",
-    "description": "Same path as dragging a Body → Params slider: the value becomes a solver target (pinned) and the body re-solves.\nPin other measurements first (body.pin or --pin) to keep them fixed while this one changes,\ne.g. `body.set waist=66 --pin height` keeps the height while slimming the waist.\nValues outside the live range are rejected unless --force true. Returns target vs fitted values.\nmasculine-feminine runs from -2 (masculine) to 2 (feminine); set it before the measurements it shapes.",
+    "description": "Same path as dragging a Body → Params slider: the value becomes a solver target (pinned) and the body re-solves.\nPin other measurements first (body.pin or --pin) to keep them fixed while this one changes,\ne.g. `body.set waist=66 --pin height` keeps the height while slimming the waist.\nValues outside the live range are rejected unless --force true. Returns target vs fitted values.\nfat and muscularity also widen the neck, unless you set or pin neck.\nmasculine-feminine runs from -2 (masculine) to 2 (feminine); set it before the measurements it shapes.",
     "scope": "session",
     "readOnly": false,
     "positional": [],

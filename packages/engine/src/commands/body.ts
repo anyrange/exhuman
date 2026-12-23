@@ -10,6 +10,10 @@ import type {CommandHandlers} from './handler.ts'
 
 type Region = 'breasts' | 'glutes'
 
+// The solver leaves the neck alone when the body gets fuller, and moves it little for a strong one. Setting
+// either gives the neck the centimetres below as an estimate, until somebody sets the neck.
+const neckPer = {fat: 1.6, muscularity: 0.8}
+
 /** The solved value of a body control; every control has one. */
 const valueOf = (values: ArrayLike<number>, id: number): number => values[id] ?? NaN
 
@@ -96,6 +100,15 @@ export const bodyHandlers = {
     })
     if (ctx.fixed) throw Error('This body is a fixed (non-parametric) shape. Convert it in the editor first.')
     const fitted0 = model.creatorValues || model.values
+    const byKey = (key: string) => list.find(c => keyOf(c.label) === key)
+    const neck = byKey('neck')
+    const follows =
+      neck &&
+      entries.some(([c]) => keyOf(c.label) in neckPer) &&
+      !pinned(ctx.s, String(neck.id)) &&
+      ![...entries.map(e => e[0]), ...pins].includes(neck)
+        ? neck
+        : undefined
     await h.edit(
       s => {
         for (const c of pins) {
@@ -106,13 +119,34 @@ export const bodyHandlers = {
           forgetEstimate(s, String(c.id))
           s.targets[c.id] = value
         }
+        if (follows && estimated(s, String(follows.id))) {
+          forgetEstimate(s, String(follows.id))
+          delete s.targets[follows.id]
+        }
       },
       {measure: true, ...(entries[0] && {measurementId: entries[0][0].id})},
     )
+    if (follows) {
+      const {model: free} = character(h)
+      const more = Object.entries(neckPer).reduce((sum, [key, cm]) => {
+        const c = byKey(key)
+        return sum + (c ? (ctx.s.targets[c.id] ?? 0) * cm : 0)
+      }, 0)
+      const b = ctx.bounds[follows.id] ?? follows
+      const target = Math.min(b.max, Math.max(b.min, valueOf(free.creatorValues || free.values, follows.id) + more))
+      if (more)
+        await h.edit(
+          s => {
+            s.targets[follows.id] = target
+            s.fitTargets = {...s.fitTargets, [follows.id]: target}
+          },
+          {measure: true},
+        )
+    }
     const solved = character(h).model
     const fitted = solved.creatorValues || solved.values
     const values: Record<string, unknown> = {}
-    for (const c of [...entries.map(e => e[0]), ...pins]) {
+    for (const c of [...entries.map(e => e[0]), ...pins, ...(follows ? [follows] : [])]) {
       values[keyOf(c.label)] = {
         target: rounded(ctx.s.targets[c.id]),
         fitted: round(valueOf(fitted, c.id)),
