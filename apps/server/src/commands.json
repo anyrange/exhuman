@@ -1382,6 +1382,43 @@
     ]
   },
   {
+    "name": "face.age",
+    "group": "face",
+    "summary": "Age of an adult face in years (18..90): lines, skin texture, uneven tone, volume loss and sag. \"none\" removes it.",
+    "description": "A layer over your own face.set and skin.set values: it never changes them, and they keep working on top.\nUp to 24 the face stays as modelled; lines start to show in the thirties.\nParts, in % of what the age gives (0..200, 100 = normal): lines (forehead, brows, eyes, nose to mouth, neck),\ntexture (pores, dryness), tone (blotches, age spots, under-eyes), shape (jowls, eye bags, folds, hollow temples, thinner lips).\nAge leaves hair alone: grey it with hair.color, brows.set and stubble.set.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "years"
+    ],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero face.age 45"
+      },
+      {
+        "cli": "--session hero face.age 60 lines=130 shape=70"
+      }
+    ],
+    "fields": [
+      {
+        "key": "years",
+        "kind": "unknown",
+        "optional": true,
+        "min": 18,
+        "max": 90
+      },
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": true,
+        "defaultValue": {},
+        "min": 0,
+        "max": 200
+      }
+    ]
+  },
+  {
     "name": "look.params",
     "group": "face",
     "summary": "Skin, eye, lip and makeup controls with ranges and current values (colors as #hex), plus the tone, finish and type choices.",
@@ -1475,13 +1512,16 @@
   {
     "name": "skin.set",
     "group": "face",
-    "summary": "Skin tone (#hex or tone index), finish preset, library map and the 66 skin shader controls.",
-    "description": "tone: #hex or 0–15 from catalog.list tones. finish: Natural, Soft matte, Dewy, Oily, After exercise, Freckled, Weathered. library: procedural (others need optional content). values: skin control key → number (look.params skin lists them).",
+    "summary": "Skin color as seen in a picture (#hex), marks, finish preset and the skin shader controls (freckles, pores, oil, ...).",
+    "description": "color: the #hex the lit face should show; use it for a color picked from a reference. It also turns on skinUndertone, skinVariation and skinPores where they are unset. tone: the raw pigment, #hex or 0–15 from catalog.list tones; it renders warmer than its #hex. marks: up to 16 moles, replaces the list ([] removes them). finish: Natural, Soft matte, Dewy, Oily, After exercise, Freckled, Weathered. library: procedural (others need optional content). values: skin control key → number (look.params skin lists them).",
     "scope": "session",
     "readOnly": false,
     "positional": [],
     "assignments": "values",
     "examples": [
+      {
+        "cli": "--session hero skin.set --color #80503e"
+      },
       {
         "cli": "--session hero skin.set --tone #c68e6e --finish Dewy"
       },
@@ -1498,6 +1538,20 @@
         "min": 0,
         "max": 15,
         "color": true
+      },
+      {
+        "key": "color",
+        "kind": "string",
+        "optional": true,
+        "description": "#hex the lit face shows in neutral light",
+        "color": true
+      },
+      {
+        "key": "marks",
+        "kind": "array",
+        "optional": true,
+        "description": "Moles: [{\"x\":-38,\"y\":-32,\"size\":2.5,\"depth\":70}], mm",
+        "item": "object"
       },
       {
         "key": "finish",

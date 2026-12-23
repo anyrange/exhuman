@@ -35,6 +35,7 @@ export const FaceParams = Schema.Struct({
   shape: Schema.optionalKey(Schema.Array(FaceShapeControl)),
   anatomy: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(FaceAnatomyRow))),
   expression: Schema.optionalKey(FaceExpression),
+  age: Schema.optionalKey(Schema.Unknown.annotate({description: 'face.age, with the shape section'})),
   smoothing: Schema.optionalKey(
     Schema.Struct({cheeks: Schema.Finite, chin: Schema.Finite, forehead: Schema.Finite}).annotate({
       description: 'face.smooth, with the shape section',
@@ -164,6 +165,49 @@ export const faceSmooth = defineCommand({
   ],
 })
 
+export const FaceAge = Schema.Struct({
+  years: Schema.Finite,
+  lines: Schema.Finite,
+  texture: Schema.Finite,
+  tone: Schema.Finite,
+  shape: Schema.Finite,
+}).annotate({description: 'Years, and the strength of each part in %'})
+export type FaceAge = typeof FaceAge.Type
+
+export const faceAge = defineCommand({
+  name: 'face.age',
+  group: 'face',
+  scope: 'session',
+  runsIn: 'page',
+  readOnly: false,
+  mcp: true,
+  summary:
+    'Age of an adult face in years (18..90): lines, skin texture, uneven tone, volume loss and sag. "none" removes it.',
+  description: [
+    'A layer over your own face.set and skin.set values: it never changes them, and they keep working on top.',
+    'Up to 24 the face stays as modelled; lines start to show in the thirties.',
+    'Parts, in % of what the age gives (0..200, 100 = normal): lines (forehead, brows, eyes, nose to mouth, neck),',
+    'texture (pores, dryness), tone (blotches, age spots, under-eyes), shape (jowls, eye bags, folds, hollow temples, thinner lips).',
+    'Age leaves hair alone: grey it with hair.color, brows.set and stubble.set.',
+  ].join('\n'),
+  input: Schema.Struct({
+    years: Schema.optionalKey(Schema.Union([Bounded(18, 90), Schema.Literal('none')])),
+    values: Schema.Record(Schema.String, Bounded(0, 200)).pipe(withDefault({})),
+  }),
+  output: Schema.Struct({age: Schema.NullOr(FaceAge)}),
+  positional: ['years'],
+  assignments: 'values',
+  examples: [{cli: '--session hero face.age 45'}, {cli: '--session hero face.age 60 lines=130 shape=70'}],
+})
+
+export const SkinMark = Schema.Struct({
+  x: Bounded(-80, 80).annotate({description: "mm from the middle of the face; + is the character's left"}),
+  y: Bounded(-180, 90).annotate({description: 'mm; pupils 5, nose tip -28, mouth -63, chin -95'}),
+  size: Bounded(0.3, 12).pipe(withDefault(2)),
+  depth: Bounded(0, 100).pipe(withDefault(60)),
+})
+export type SkinMark = typeof SkinMark.Type
+
 export const SkinControl = Schema.Struct({
   key: Schema.String,
   label: Schema.String,
@@ -188,6 +232,7 @@ export const SkinParams = Schema.Struct({
       description: 'The closest finish, and its controls that were changed since',
     }),
   ),
+  marks: Schema.optionalKey(Schema.Array(SkinMark)),
   library: Schema.String,
   libraries: Schema.Record(Schema.String, Schema.String),
   groups: Schema.Array(Schema.Struct({name: Schema.String, controls: Schema.Array(SkinControl)})),
@@ -368,14 +413,19 @@ export const skinSet = defineCommand({
   runsIn: 'page',
   readOnly: false,
   mcp: true,
-  summary: 'Skin tone (#hex or tone index), finish preset, library map and the 66 skin shader controls.',
+  summary:
+    'Skin color as seen in a picture (#hex), marks, finish preset and the skin shader controls (freckles, pores, oil, ...).',
   description:
-    'tone: #hex or 0–15 from catalog.list tones. finish: Natural, Soft matte, Dewy, Oily, After exercise, Freckled, Weathered. library: procedural (others need optional content). values: skin control key → number (look.params skin lists them).',
+    'color: the #hex the lit face should show; use it for a color picked from a reference. It also turns on skinUndertone, skinVariation and skinPores where they are unset. tone: the raw pigment, #hex or 0–15 from catalog.list tones; it renders warmer than its #hex. marks: up to 16 moles, replaces the list ([] removes them). finish: Natural, Soft matte, Dewy, Oily, After exercise, Freckled, Weathered. library: procedural (others need optional content). values: skin control key → number (look.params skin lists them).',
   input: Schema.Struct({
     tone: Schema.optionalKey(
       Schema.Union([HexColor, Schema.Int.check(Schema.isBetween({minimum: 0, maximum: 15}))]).annotate({
         description: '#hex, or 0 (light) to 15 (dark) from catalog.list tones',
       }),
+    ),
+    color: Schema.optionalKey(HexColor.annotate({description: '#hex the lit face shows in neutral light'})),
+    marks: Schema.optionalKey(
+      Schema.Array(SkinMark).annotate({description: 'Moles: [{"x":-38,"y":-32,"size":2.5,"depth":70}], mm'}),
     ),
     finish: Schema.optionalKey(Schema.String),
     library: Schema.optionalKey(Schema.String),
@@ -388,6 +438,7 @@ export const skinSet = defineCommand({
   }),
   assignments: 'values',
   examples: [
+    {cli: '--session hero skin.set --color #80503e'},
     {cli: '--session hero skin.set --tone #c68e6e --finish Dewy'},
     {cli: '--session hero skin.set skinFreckles=40 skinOil=35'},
   ],
@@ -463,6 +514,7 @@ export const faceCommands = [
   faceSet,
   faceExpression,
   faceSmooth,
+  faceAge,
   lookParams,
   eyesSet,
   eyesPreset,

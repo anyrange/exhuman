@@ -29,6 +29,8 @@ export interface HeadFrame {
   /** `settings.anatomy`. */
   brows: unknown
   scale: number
+  /** `settings.age` (head/age.ts), for the skin. */
+  age?: unknown
   /** Head surface vertices. */
   anchor: Vec3Buffer
   teeth: Vec3Buffer

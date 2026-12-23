@@ -5,7 +5,8 @@ import {microGLSL} from './micro.ts'
 import {libraryGLSL} from './library.ts'
 import {diffusionMap} from './diffusion.ts'
 import {spectralGain} from './spectrum.ts'
-import {readSkin} from './parameters.ts'
+import {readSkin, skinControls} from './parameters.ts'
+import {agedSkin, detailGLSL, detailUniforms} from './detail.ts'
 import {fetchRuntime} from '../epic/package-reader.ts'
 import type {ComplexionSlice, SkinMaterial, SkinSettings, SkinUniforms, SkinVectorUniform} from '../types/skin.ts'
 import type {Look} from '../types/state.ts'
@@ -30,7 +31,8 @@ export function skinMaterial(complexion: ComplexionSlice): SkinMaterial {
   const map = complexion.uniforms.dermis.value
   let stamp: string | null | undefined,
     patchesLoaded = false
-  const uniforms = {skinDiffusion: {value: lut}} as SkinUniforms
+  const detail = detailUniforms()
+  const uniforms = {skinDiffusion: {value: lut}, ...detail.uniforms} as unknown as SkinUniforms
   for (const key of [
     'Photo',
     'Coverage',
@@ -49,7 +51,8 @@ export function skinMaterial(complexion: ComplexionSlice): SkinMaterial {
     uniforms[('skin' + key) as SkinVectorUniform] = {value: new T.Vector4()}
   }
   function update(look: Look): SkinSettings {
-    const s = readSkin(look)
+    const s = agedSkin(look, readSkin(look), skinControls)
+    detail.update(look)
     if (!patchesLoaded && (s.skinPatchTone || s.skinPatchFlush)) {
       map.image.data.set(bodyPatchMap(), 8 * mapSize * mapSize)
       patchesLoaded = true
@@ -96,6 +99,8 @@ export function skinMaterial(complexion: ComplexionSlice): SkinMaterial {
     const scale = s.skinRadius * 0.01
     uniforms.skinGain.value.set(...gain, s.skinSaturation * 0.01)
     uniforms.skinSpread.value.set(scale * s.skinRed, scale * s.skinGreen, scale * s.skinBlue, s.skinScatter * 0.01)
+    // Melanin absorbs most of what scatters back, so deep skin glows less red at the shadow edge.
+    uniforms.skinSpread.value.w *= 1 - 0.5 * detail.uniforms.skinTrue.value.y
     uniforms.skinBack.value.set(s.skinTransmission * 0.01, s.skinDepth, s.skinForward * 0.01, s.skinShadow * 0.01)
     uniforms.skinOil.value.set(s.skinOil * 0.01, s.skinGloss * 0.01, s.skinZone * 0.01, s.skinSweat * 0.01)
     uniforms.skinLight.value.set(
@@ -136,6 +141,7 @@ export const skinGLSL =
   microGLSL +
   libraryGLSL +
   bodyPatchGLSL +
+  detailGLSL +
   `
 
 uniform vec4 skinPhoto,skinCoverage,skinSurface;
@@ -229,11 +235,17 @@ SkinSample sampleSkin(vec3 p,vec3 base){
   SkinSample sampleData;
   libraryDetail(p,zone,region,relief,varied,rough);
   varied*=bodyVariation(p);
+  #ifdef SKIN_DETAIL
+  float extra=skinDetail(p,zone,face,fine,varied,rough,oil);
+  #endif
   sampleData.relief=relief;
   sampleData.variation=vec2(broad.g,fine.g)-.5;
   vec4 chart=sampleLipChart(p);
   sampleData.fold=vec2(chart.r,chart.a)*lipResponse.y*lipControls.y;
   sampleData.pigment=complexionColor(clamp(mix(tone,varied,zone),.001,1.),p,fine,skinRegion.w,chart.g);
+  #ifdef SKIN_DETAIL
+  detailLips(p,sampleData.pigment);
+  #endif
   sampleData.height=((fine.r-.5)*.49*skinFinish.x*(.68+.32*face)+dry*(fine.a-.5)*.28-.82*lines)*zone;
   // A wider dynamic range makes small captured furrows legible under
   // oblique light. Keep the original scan calibration for legacy faces.
@@ -243,5 +255,8 @@ SkinSample sampleSkin(vec3 p,vec3 base){
   sampleData.rough=clamp(rough-.28*chart.r*(1.-lipControls.y)+.44*chart.b-.13*chart.a,.2,.95);
   sampleData.oil=mix(oil,.94,chart.a);
   sampleData.sweat=sweat;
+  #ifdef SKIN_DETAIL
+  sampleData.height+=extra;
+  #endif
   return sampleData;
 }`

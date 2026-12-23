@@ -24,6 +24,7 @@ import type {DefinedMaterial, QualitySet, SurfaceLateUniforms} from '../types/st
 import {acquireBodyDetail, bodyDetailGLSL, bodyTextureSlot} from '../skin/body-detail.ts'
 import {skinDefaults} from '../skin/parameters.ts'
 import {librarySlot} from '../skin/library.ts'
+import {hasDetail} from '../skin/detail.ts'
 import {skinGLSL, skinMaterial, opticsAttribute} from '../skin/material.ts'
 import {diffusionGLSL, skinSetupGLSL, skinOutputGLSL, shadowScatterGLSL} from '../skin/diffusion.ts'
 export {appearanceControls} from '../portrait/complexion.ts'
@@ -416,6 +417,10 @@ export async function createSurface(body: EngineRoot, {studio = false}: {studio?
         float response=.62-.09*smoothstep(.02,.6,-vFootVein.w);
         skinMacroNormal=normalize(mix(skinMacroNormal,normal,response*dorsal));
       }
+      #ifdef SKIN_DETAIL
+      // A crease is deep enough to shade the diffuse light, not only the shine.
+      if(detailFold>0.)skinMacroNormal=normalize(mix(skinMacroNormal,normal,.72*detailFold*skinExposure));
+      #endif
       if(atSeal && dot(normal,facet)<.12)
         normal=normalize(normal+(.12-dot(normal,facet))*facet);
       `,
@@ -549,6 +554,12 @@ export async function createSurface(body: EngineRoot, {studio = false}: {studio?
     if (paintsLeftEye(look) !== !!defines.PAINT_LEFT_EYE) {
       if (paintsLeftEye(look)) defines.PAINT_LEFT_EYE = 1
       else delete defines.PAINT_LEFT_EYE
+      material.needsUpdate = true
+    }
+    // Compiled in only for a look that uses it, so every other look draws exactly as before.
+    if (hasDetail(look) !== !!defines.SKIN_DETAIL) {
+      if (hasDetail(look)) defines.SKIN_DETAIL = 1
+      else delete defines.SKIN_DETAIL
       material.needsUpdate = true
     }
     lips.update(look.lipMap)

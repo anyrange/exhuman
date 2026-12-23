@@ -1,6 +1,7 @@
 import {Vector3} from 'three'
 import {setGaze} from '../app/gaze.ts'
 import {eyeFrame, gazeAt} from '../posing/gaze-target.ts'
+import {ageOf, ageParts} from '../head/age.ts'
 import {anatomy} from '../head/anatomy.ts'
 import {smoothRegions} from '../head/smoothing.ts'
 import {expressionPresets} from '../head/catalog.ts'
@@ -9,6 +10,8 @@ import {hasEyeMaps, prepareEyeMaps} from '../portrait/eye-atlas.ts'
 import {eyeFields, eyeLook, paintEye} from '../portrait/eye-settings.ts'
 import {masksReady, prepareMakeup} from '../portrait/makeup-material.ts'
 import {checkedMakeup, leftEyeColors, makeupFor, makeupTypes, shiftFoundation, skinLinear} from '../portrait/makeup.ts'
+import {seenTone} from '../skin/seen-tone.ts'
+import {detailControls, detailGroups, marksOf} from '../skin/detail.ts'
 import {applyFinish, finishes, skinControls, skinGroups, skinLibrary, tones} from '../skin/parameters.ts'
 import {hexColor, linearColor, lipControls} from './catalog.ts'
 import {character, checkRange, findControl, matchControl, namedKeys, round, unknownControl} from './controls.ts'
@@ -17,6 +20,8 @@ import type {EpicFrame} from '../types/frame.ts'
 import type {CommandHandlers} from './handler.ts'
 
 type AnatomySides = Partial<Record<'left' | 'right', Record<string, number>>>
+
+const allSkin = [...skinControls, ...detailControls]
 
 const smoothingOf = (layer: Record<string, unknown> | undefined) => ({
   cheeks: Number(layer?.cheeks ?? 0),
@@ -60,6 +65,7 @@ export const faceHandlers = {
           value: s.values?.[c.id] ?? 0,
         }))
       out.smoothing = smoothingOf(s.smoothing as Record<string, unknown> | undefined)
+      if (s.age) out.age = ageOf(s.age)
     }
     if (input.section === 'all' || input.section === 'anatomy') {
       out.anatomy = Object.fromEntries(
@@ -189,6 +195,29 @@ export const faceHandlers = {
     return {smoothing: smoothingOf(ctx.s.head.smoothing as Record<string, unknown> | undefined)}
   },
 
+  'face.age': async (h, input) => {
+    const {ctx} = h
+    character(h)
+    for (const k of Object.keys(input.values))
+      if (!(ageParts as readonly string[]).includes(k))
+        throw Error('Unknown part "' + k + '". Valid: ' + ageParts.join(', '))
+    if (input.years == null && !ctx.s.head.age) throw Error('Give the years first, e.g. face.age 45.')
+    await h.edit(
+      s => {
+        if (input.years === 'none') delete s.head.age
+        else {
+          const layer: Record<string, unknown> = {...(s.head.age as object | undefined), ...input.values}
+          if (input.years != null) layer.years = input.years
+          for (const k of ageParts) if (layer[k] === 100) delete layer[k]
+          s.head.age = layer
+        }
+        s.look.shade = 'studio'
+      },
+      {scene: true},
+    )
+    return {age: ctx.s.head.age ? ageOf(ctx.s.head.age) : null}
+  },
+
   'look.params': async (h, input) => {
     const {ctx} = h
     const look = ctx.s.look
@@ -201,7 +230,8 @@ export const faceHandlers = {
         finishes: Object.keys(finishes),
         library: look.skinLibrary ?? 'procedural',
         libraries: skinLibrary,
-        groups: skinGroups.map(g => ({
+        marks: marksOf(look),
+        groups: [...skinGroups, ...detailGroups].map(g => ({
           name: g.name,
           controls: g.controls.map(c => ({
             key: c.id,
@@ -329,13 +359,14 @@ export const faceHandlers = {
 
   'skin.set': async (h, input) => {
     const {ctx} = h
-    const tone = typeof input.tone === 'number' ? tones[input.tone] : input.tone
+    if (input.color && input.tone != null) throw Error('Give color (as seen) or tone (raw pigment), not both.')
+    const tone = input.color ? seenTone(input.color) : typeof input.tone === 'number' ? tones[input.tone] : input.tone
     if (input.finish && !finishes[input.finish])
       throw Error('Unknown finish "' + input.finish + '". Valid: ' + Object.keys(finishes).join(', '))
     if (input.library && !skinLibrary[input.library])
       throw Error('Unknown skin library "' + input.library + '". Valid: ' + Object.keys(skinLibrary).join(', '))
     const entries = Object.entries(input.values ?? {}).map(
-      ([k, v]) => [findControl(skinControls, k, 'skin control'), v] as const,
+      ([k, v]) => [findControl(allSkin, k, 'skin control'), v] as const,
     )
     for (const [c, v] of entries) checkRange(c.label + ' (' + c.id + ')', v, c)
     if (ctx.s.look.shade !== 'studio')
@@ -348,6 +379,18 @@ export const faceHandlers = {
     await h.edit(
       s => {
         if (tone) s.look.skin = tone
+        // A colour taken from a picture needs skin that keeps its undertone; own values come after.
+        if (input.color)
+          for (const [id, v] of [
+            ['skinUndertone', 100],
+            ['skinVariation', 60],
+            ['skinPores', 60],
+          ] as const)
+            s.look[id] ??= v
+        if (input.marks) {
+          if (input.marks.length) s.look.skinMarks = marksOf({...s.look, skinMarks: input.marks})
+          else delete s.look.skinMarks
+        }
         if (input.finish) applyFinish(s.look, input.finish)
         if (input.library) s.look.skinLibrary = input.library
         for (const [c, v] of entries) s.look[c.id] = v
@@ -361,6 +404,7 @@ export const faceHandlers = {
       skin: {
         tone: look.skin,
         library: look.skinLibrary ?? 'procedural',
+        ...(input.color ? {seen: input.color} : {}),
         ...Object.fromEntries(entries.map(([c]) => [c.id, look[c.id]])),
       },
     }
