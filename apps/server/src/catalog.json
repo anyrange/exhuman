@@ -1101,7 +1101,8 @@
       ["neckWidth","neckWidth","fit",110,290],
       ["neckDrop","neckDrop","fit",-20,160],
       ["flare","flare","fit",0,100],
-      ["pleats","pleats","fit",8,48]
+      ["pleats","pleats","fit",8,48],
+      ["check","check","fit",40,250]
     ],
     "hair.groom": [
       ["length","length","groom",35,160],

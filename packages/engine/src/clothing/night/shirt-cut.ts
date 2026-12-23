@@ -78,6 +78,13 @@ export const shirtCut =
         while (at < abs(x) + 60 && !flat(false, side * at, y)) at += 1
         return side * (at + wide / 2 + 0.5)
       })
+      if (side) {
+        // At the corner of the hem a ray meets no cloth, so the band runs on straight. Then it is drawn smooth.
+        const corner = middle.findIndex((_, i) => mix(high + 24, hem(0) + 1, i / 150) < hem(0) + 14)
+        for (let i = corner; i <= 150; i++) middle[i] = middle[corner - 1]
+        for (let pass = 0; pass < 40; pass++)
+          for (let i = 1; i < 150; i++) middle[i] = (middle[i - 1] + 2 * middle[i] + middle[i + 1]) / 4
+      }
       const run = (d: number, lift = 0) =>
         trace(150, t => flat(false, middle[Math.round(t * 150)] + d, mix(high + 24, hem(0) + 1, t))).map(q => ({
           ...q,
@@ -157,15 +164,16 @@ export const shirtCut =
         }
       }
     if (!tucked)
-      trim.stitch(
-        b,
-        'stitches',
-        trace(220, t => {
-          const a = abs(2 * t - 1) * PI
-          return torso(t < 0.5 ? -1 : 1, a, hem(a) + 8)
-        }),
-        thread,
-      )
+      // Each half by itself: the thread must not run across an open front.
+      for (const side of [-1, 1])
+        trim.stitch(
+          b,
+          'stitches',
+          trace(110, t => torso(side, t * PI, hem(t * PI) + 8)).filter(
+            ({p, normal}) => gap === null || (normal.y > -0.9 && side * p.x * 1000 > gap * s + wide * 0.3),
+          ),
+          thread,
+        )
     if (pocket) {
       const width = 104 * s,
         height = 122 * s,
@@ -307,5 +315,8 @@ export const shirtCut =
       edge.push({...hold[i], p: grid[7][i].clone().addScaledVector(normal, 0.0008), normal})
     }
     trim.stitch(b, 'stitches', edge, thread)
+    // The check is drawn in pattern space, so a larger pattern is a smaller piece of it.
+    const check = item.regions.whole.fit.check
+    if (typeof check === 'number' && check !== 100) for (let i = 0; i < b.uv.length; i++) b.uv[i] *= 100 / check
     finishShell(sheet, frame, item)
   }
