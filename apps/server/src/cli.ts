@@ -97,7 +97,7 @@ export function commandHelp(def: CliCommand): string {
   }
   out.push(
     '',
-    `${def.readOnly ? 'Read-only.' : def.scope === 'session' ? 'Journaled (undo/redo), returns {changed, diff, revision}.' : ''} JSON schemas: exh describe ${def.name}`,
+    `${def.readOnly ? 'Read-only.' : def.scope === 'session' ? `Journaled (undo/redo), returns ${def.name === 'run' || def.name === 'character' ? '{changes, revision}' : '{changed, diff, revision}'}.` : ''} JSON schemas: exh describe ${def.name}`,
   )
   return out.join('\n')
 }
@@ -161,13 +161,8 @@ export async function main(argv: string[]): Promise<number> {
       process.stdout.write(commandHelp(def) + '\n')
       return 0
     }
-    let input: Record<string, unknown>
-    if (def.name === 'run' && args.length && !args[0]!.startsWith('--')) {
-      const text =
-        args[0] === '-' ? await readStdin() : await (await import('node:fs/promises')).readFile(args[0]!, 'utf8')
-      const data = JSON.parse(text)
-      input = {commands: Array.isArray(data) ? data : data.commands}
-    } else input = parseCommandArgs(def, args)
+    let input = parseCommandArgs(def, args)
+    if (def.name === 'run') input = await runInput(input)
     if (def.name === 'setup' && !input.check && !input.acceptTerms) {
       if (await confirmTerms()) input.acceptTerms = true
       else
@@ -195,6 +190,20 @@ export async function main(argv: string[]): Promise<number> {
     else process.stderr.write(`error [${body.code}]: ${body.message}${body.hint ? `\nhint: ${body.hint}` : ''}\n`)
     return body.code === 'invalid_input' || body.code === 'unknown_command' ? 2 : 1
   }
+}
+
+/** `exh run`: a script stays a path that the daemon reads; steps, and what comes from stdin, are read here. */
+async function runInput({file, ...input}: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (typeof file !== 'string' || /\.[cm]?js$/.test(file)) return {...(file === undefined ? {} : {file}), ...input}
+  const text = file === '-' ? await readStdin() : await (await import('node:fs/promises')).readFile(file, 'utf8')
+  let steps: unknown
+  try {
+    steps = JSON.parse(text)
+  } catch (error) {
+    if (file.endsWith('.json')) throw error
+    return {script: text, ...input}
+  }
+  return {commands: Array.isArray(steps) ? steps : (steps as {commands?: unknown} | null)?.commands, ...input}
 }
 
 async function readStdin(): Promise<string> {

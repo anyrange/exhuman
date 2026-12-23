@@ -645,6 +645,8 @@ const make = (options: FakeOptions) =>
           }
           case 'run': {
             const batch = input as CommandInputDecoded<'run'>
+            if (batch.commands === undefined)
+              return yield* new FeatureUnavailable({feature: 'A script in run', reason: 'This is not the real daemon.'})
             const before = cloneState(record.state)
             const results: Array<{command: string; result: unknown}> = []
             for (const step of batch.commands) {

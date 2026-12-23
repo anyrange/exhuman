@@ -1,5 +1,6 @@
 import type {AnyCommand} from '../command.ts'
 import {bodyCommands} from './body.ts'
+import {characterCommands} from './character.ts'
 import {clothingCommands} from './clothing.ts'
 import {faceCommands} from './face.ts'
 import {hairCommands} from './hair.ts'
@@ -13,6 +14,7 @@ import {stateCommands} from './state.ts'
 export const commands = [
   ...metaCommands,
   ...sessionCommands,
+  ...characterCommands,
   ...stateCommands,
   ...bodyCommands,
   ...faceCommands,
@@ -44,6 +46,7 @@ export const findCommand = (name: string): AnyCommand | undefined => commandsByN
 
 export * from './beard.ts'
 export * from './body.ts'
+export * from './character.ts'
 export * from './clothing.ts'
 export * from './face.ts'
 export * from './hair.ts'

@@ -73,9 +73,8 @@ export const kindOf = (schema: JsonSchema | undefined): FieldKind => {
     case 'array':
       return 'array'
     case 'object':
-      return schema.properties === undefined && asSchema(schema.additionalProperties) !== undefined
-        ? 'record'
-        : 'object'
+      // A record of anything has no `additionalProperties` to describe.
+      return schema.properties === undefined && schema.additionalProperties !== false ? 'record' : 'object'
     default:
       return 'unknown'
   }
@@ -263,7 +262,7 @@ const AGENT_PROPERTY = {
   description: 'Your name, when several agents edit one session: undo and redo then stay on your own steps',
 }
 
-const IMAGE_COMMANDS: ReadonlySet<string> = new Set(['render', 'render.sheet', 'render.compare'])
+const IMAGE_COMMANDS: ReadonlySet<string> = new Set(['render', 'render.sheet', 'render.compare', 'run'])
 
 export const returnsImage = (command: AnyCommand) => IMAGE_COMMANDS.has(command.name)
 

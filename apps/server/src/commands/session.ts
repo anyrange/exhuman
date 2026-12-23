@@ -3,7 +3,6 @@ import {readFile} from 'node:fs/promises'
 import {NotFound, SessionExists, SessionNotFound} from '@exhuman/contracts'
 import * as Effect from 'effect/Effect'
 import {diffValues, sameState, stateHash, type State} from '../journal.ts'
-import {atStep} from '../services/command-errors.ts'
 import * as EngineHost from '../services/EngineHost.ts'
 import * as Files from '../services/Files.ts'
 import type {LiveSession} from '../services/LiveSession.ts'
@@ -158,11 +157,4 @@ export const historyHandlers: SessionHandlers = {
       const now = yield* session.readState
       return {equal: sameState(now, snapshot.state), diff: diffValues(snapshot.state, now, 6, '', input.limit)}
     }),
-  run: ({call}, input) =>
-    Effect.forEach(input.commands, ({command, input: stepInput}, index) =>
-      call(command, stepInput).pipe(
-        Effect.map(result => ({command, result})),
-        Effect.mapError(error => (error._tag === 'SessionStoreError' ? error : atStep(error, index + 1, command))),
-      ),
-    ).pipe(Effect.map(results => ({results}))),
 }

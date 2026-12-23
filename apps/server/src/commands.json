@@ -577,12 +577,30 @@
   {
     "name": "run",
     "group": "batch",
-    "summary": "Run a list of commands in one session as one atomic journal step (all roll back if one fails).",
-    "description": "Input is {\"commands\":[{\"command\":\"body.set\",\"input\":{...}}, ...]}. From the CLI: `exh run file.json` or `exh run -` (stdin) with a JSON array of {command,input}. Session lifecycle, history and snapshot commands are not allowed inside a batch.",
+    "summary": "Run a JavaScript file (or a list of commands) as one atomic undo step, and render, check, save and export.",
+    "description": "A script declares the character, `character({body: {waist: 64}, hair: {style: \"lob\"}, outfit: [\"plainTee\", \"trousers\"]})`,\nand calls any command as a function: `face.set({noseLength: 10})`, `render(\"face\")`, `const m = await body.measure()`.\nCommands run in order, also without await. `args` holds --args, `log(...)` adds lines to the answer.\nAn error stops the script and puts everything back. A session that does not exist is opened first.\nThe script has no files, network, process or timers, and 5 seconds of its own time (commands do not count).\nSteps instead of a script: {\"commands\":[{\"command\":\"body.set\",\"input\":{...}}, ...]}, or `exh run steps.json` with that array.\nSession lifecycle, history and snapshot commands are not allowed inside.",
     "scope": "session",
     "readOnly": false,
-    "positional": [],
+    "positional": [
+      "file"
+    ],
     "examples": [
+      {
+        "cli": "--session hero run character.js --views front,back,face"
+      },
+      {
+        "cli": "--session hero run character.js --args '{\"waist\":70}' --save hero.exhuman --glb hero.glb --qa",
+        "input": {
+          "script": "character({body: {waist: args.waist}})",
+          "args": {
+            "waist": 70
+          },
+          "views": [
+            "front",
+            "face"
+          ]
+        }
+      },
       {
         "cli": "--session hero run steps.json",
         "input": {
@@ -605,10 +623,162 @@
     ],
     "fields": [
       {
+        "key": "file",
+        "kind": "string",
+        "optional": true,
+        "description": "The script; the CLI also takes steps as .json, and - for stdin"
+      },
+      {
+        "key": "script",
+        "kind": "string",
+        "optional": true,
+        "description": "JavaScript source, instead of a file"
+      },
+      {
         "key": "commands",
         "kind": "array",
-        "optional": false,
+        "optional": true,
+        "description": "Steps, instead of a script",
         "item": "object"
+      },
+      {
+        "key": "args",
+        "kind": "unknown",
+        "optional": true
+      },
+      {
+        "key": "preset",
+        "kind": "enum",
+        "optional": true,
+        "description": "Starting body when the session is new or --fresh (default asian = Petite)",
+        "values": [
+          "asian",
+          "neutral"
+        ]
+      },
+      {
+        "key": "fresh",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Start over from the preset first (undoable)"
+      },
+      {
+        "key": "views",
+        "kind": "array",
+        "optional": true,
+        "description": "Render these named views into one sheet, e.g. front,three-quarter,back,face",
+        "item": "string"
+      },
+      {
+        "key": "size",
+        "kind": "number",
+        "optional": true,
+        "description": "Height of each view in the sheet, in pixels (default 768)"
+      },
+      {
+        "key": "out",
+        "kind": "string",
+        "optional": true,
+        "description": "Folder for the sheet, or its .png path"
+      },
+      {
+        "key": "save",
+        "kind": "string",
+        "optional": true,
+        "description": "Save the project to this .exhuman file"
+      },
+      {
+        "key": "glb",
+        "kind": "string",
+        "optional": true,
+        "description": "Export the rigged model to this .glb file"
+      },
+      {
+        "key": "game",
+        "kind": "string",
+        "optional": true,
+        "description": "Export the game model to this .glb file (options: exh.export in the script)"
+      },
+      {
+        "key": "qa",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Check the character and add the findings"
+      }
+    ]
+  },
+  {
+    "name": "character",
+    "group": "character",
+    "summary": "Declare the wanted character as plain data; only what differs from the current one is changed.",
+    "description": "In a script: character({...}). The whole object is checked first and every mistake is reported at once, with its path.\nApplying the same object again changes nothing. What you leave out stays as it is, except in outfit, which is the whole list.\nnull puts a value back to its default. `character.get` prints the current character in this form.\nSections:\n- preset: \"asian\" (Petite) or \"neutral\": the starting body. Another one than now starts the character over.\n- name: Text.\n- body: {waist: 64, height: 172, ...} in cm, keys and ranges of body.params. Each is pinned; null unpins it. pin: [\"hip\"] holds others where they are. breasts, glutes: {size: 10, left: {...}, right: {...}}.\n- face: {noseLength: 20, jawWidth: -10, ...} -100..100, keys of face.params (shape and anatomy). left: {...}, right: {...} for one side (anatomy rows). smooth: 40 or {cheeks, chin, forehead}.\n- skin: {tone: \"#c68e6e\" or 0..15, finish: \"Dewy\", library, skinFreckles: 30, ...} keys of look.params skin.\n- eyes: {preset: 3} (catalog.list eyes) or {eyeColor: \"#3b6a8a\", eyePupil: 35, left: {...}, right: {...}} keys of look.params eyes.\n- brows: {color, density, length, softness, lift}.\n- lashes: {shape: \"LongCurl\", color, Curl: 0.7, ...} keys of hair.params lashes.\n- lips: {lipColor: \"#a0675f\", lipTint: 10, lipGloss: 20, ...} keys of look.params lips.\n- makeup: {Foundation, Eyes, Blush, Lips}: each \"none\" or its fields, e.g. Lips: {Type: \"Natural\", Color: \"#8a2b35\", Opacity: 0.6}.\n- hair: \"none\", a style, or {style, color, rootColor, rootLength, rootFeather, accent, streaks, renderMode, groom: {length: 110, ...}, fringe: {...}, sides: {...}, back: {...}} (hair.groom).\n- beard: \"none\", a style, or {style, length, mustacheLength, density, color, curl, gray, mustache, soul, chin, jaw, cheeks, neck}.\n- stubble: \"none\" or {amount, scalp, color, mustache, soul, chin, jaw, cheeks, neck}.\n- outfit: The whole list of garments: ids, or {garment, color, fabric, fit: {...}, material: {...}, regions: {sleeves: {color, fabric, fit, material}}, visible, side}. Keys of clothing.params. What is not listed is taken off.\n- pose: A pose, or {pose, amount, correctives, joints: {head: [0, 10, 0], hand_l: {rotation, translation}}}.\n- hands: A preset, or {preset, polish: \"#b3123a\", nails: {length, opacity, gloss}, grip: 20, ..., left: ..., right: ...} (hands.set).\n- feet: A preset, or {preset, polish, toeCurl: 10, ..., left: ..., right: ...} (feet.set).\n- expression: A preset, or {preset, gaze: [0.2, 0], browRaise: 0.4, ...} keys of face.params expression.\n- scene: {light: \"daylight\", backdrop: \"#202020\" or \"none\", floor, exposure: 0.2, ...} keys of scene.params.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [],
+    "assignments": "character",
+    "examples": [
+      {
+        "cli": "--session hero character '--character={\"body\":{\"waist\":64},\"hair\":{\"style\":\"lob\",\"color\":\"#3b2417\"},\"outfit\":[\"plainTee\",\"trousers\"]}'",
+        "input": {
+          "character": {
+            "body": {
+              "waist": 64
+            },
+            "hair": {
+              "style": "lob",
+              "color": "#3b2417"
+            },
+            "outfit": [
+              "plainTee",
+              "trousers"
+            ]
+          }
+        }
+      }
+    ],
+    "fields": [
+      {
+        "key": "character",
+        "kind": "record",
+        "optional": false,
+        "description": "The sections, as listed in the description"
+      }
+    ]
+  },
+  {
+    "name": "character.get",
+    "group": "character",
+    "summary": "The current character as the object `character` takes: start from it, edit it, run it.",
+    "description": "Lists what differs from the defaults, and always the preset, the outfit and the pose. --out writes a script (`character({...})`) for `exh run`.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "sections"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero character.get"
+      },
+      {
+        "cli": "--session hero character.get body,outfit"
+      },
+      {
+        "cli": "--session hero character.get --out hero.js"
+      }
+    ],
+    "fields": [
+      {
+        "key": "sections",
+        "kind": "array",
+        "optional": true,
+        "description": "Only these sections",
+        "item": "enum"
+      },
+      {
+        "key": "out",
+        "kind": "string",
+        "optional": true,
+        "description": "Write it as a script to this .js file"
       }
     ]
   },

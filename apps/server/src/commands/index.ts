@@ -1,11 +1,13 @@
 // Every command the daemon implements itself or wraps; the rest run in the engine page alone.
 import {bodyHandlers} from './body.ts'
+import {characterHandlers} from './character.ts'
 import {clothingHandlers} from './clothing.ts'
 import {daemonHandlers} from './daemon.ts'
 import {hairHandlers} from './hair.ts'
 import type {Caller, Handled, SessionCaller} from './handler.ts'
 import {outputHandlers} from './output.ts'
 import {poseHandlers} from './pose.ts'
+import {runHandlers} from './run.ts'
 import {sceneHandlers} from './scene.ts'
 import {historyHandlers, sessionHandlers} from './session.ts'
 import {stateHandlers} from './state.ts'
@@ -20,6 +22,8 @@ const withSession = {
   ...poseHandlers,
   ...sceneHandlers,
   ...outputHandlers,
+  ...characterHandlers,
+  ...runHandlers,
 }
 
 const find = (table: object, name: string): unknown =>

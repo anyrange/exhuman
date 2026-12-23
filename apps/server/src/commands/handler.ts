@@ -31,6 +31,8 @@ export type Handled = Effect.Effect<unknown, SessionError, Services>
 
 export interface SessionCaller extends Caller {
   readonly session: LiveSession
+  /** Whether this call opened the session (only `run` does). */
+  readonly opened?: boolean | undefined
   /** Run this command's engine handler (packages/engine/src/commands) in the session's page. */
   readonly engine: (input: unknown) => Effect.Effect<any, SessionError>
   /** Call another command in the same session, inside the same journal step. */
