@@ -117,7 +117,7 @@ const start = () => [
   'Missing character files: ask the person to run `exh setup`. Only they can accept its terms.',
   '',
   'exh search leather jacket   the call for plain words',
-  'exh guide <topic>           the ids and ranges of one part',
+  'exh guide body,face,hair    the ids and ranges of these parts, in one answer',
   'exh describe <command>      its options; without a name, every command',
   '',
   `Topics: ${topicNames().join(', ')}`,
@@ -564,6 +564,10 @@ function cliText(topic: string | undefined, surface: Surface): string {
   if (!wanted || wanted === 'start') return start().join('\n')
   if (wanted === 'list' || wanted === 'topics') return topicList()
   if (wanted === 'commands') return commandLines()
+  // Several topics in one answer: body,face,hair.
+  const several = wanted.split(/[\s,]+/)
+  if (several.length > 1 && several.every(part => topicNamed(part) !== undefined))
+    return [...new Set(several)].map(part => cliText(part, surface)).join('\n\n')
   // `render` and `export` are both; the topic has more to say.
   const name = topicNamed(wanted)
   if (name) return [`# ${name}: ${TOPICS[name]!.about}`, '', ...TOPICS[name]!.text()].join('\n')

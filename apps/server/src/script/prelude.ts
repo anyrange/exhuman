@@ -25,10 +25,20 @@ export const prelude = `(functions, call, writeLog, args) => {
         throw new TypeError(path + ' cannot be changed')
       },
     })
+  // An answer read without await would be undefined, far from the mistake.
+  const later = (command, promise) =>
+    new Proxy(promise, {
+      get(from, key) {
+        const own = from[key]
+        if (typeof own === 'function') return own.bind(from)
+        if (typeof key !== 'string' || key in from || key === 'toJSON') return own
+        throw new TypeError(command + ' answers later: write (await ' + command + '(...)).' + key)
+      },
+    })
   const root = {}
   const leaves = []
   for (const {command, path} of functions) {
-    const fn = {[command]: (...given) => call(command, pack(given), new Error().stack)}[command]
+    const fn = {[command]: (...given) => later(command, call(command, pack(given), new Error().stack))}[command]
     leaves.push([path, fn])
   }
   leaves.sort(([a], [b]) => a.length - b.length)

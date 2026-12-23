@@ -1,3 +1,4 @@
+import {FIT_RANGES} from '@exhuman/contracts'
 import {addAccessory, addGarmentPreset, garmentPresets, makeLook} from '../clothing/atelier.ts'
 import {wearOutfit} from '../clothing/outfits.ts'
 import {editRegion, fabrics, removeGarment, setFabric} from '../clothing/wardrobe.ts'
@@ -192,7 +193,12 @@ export const clothingHandlers = {
     const {ctx} = h
     const item = worn(ctx.s.wardrobe, input.garment)
     const group = regionOf(item, input.region)[input.group] ?? {}
-    for (const k of Object.keys(input.values))
+    // A key of other garments does not stop a script: it says so and fits the rest.
+    const foreign = Object.keys(input.values).filter(
+      k => !(k in group) && input.group === 'fit' && input.region === 'whole' && Object.hasOwn(FIT_RANGES, k),
+    )
+    const values = Object.fromEntries(Object.entries(input.values).filter(([k]) => !foreign.includes(k)))
+    for (const k of Object.keys(values))
       if (!(k in group))
         throw Error(
           input.group +
@@ -212,7 +218,7 @@ export const clothingHandlers = {
         const target = worn(s.wardrobe, input.garment)
         if (input.side) target.side = input.side
         if (input.fabric) setFabric(target, input.region, input.fabric)
-        for (const [k, v] of Object.entries(input.values)) editRegion(target, input.region, input.group, k, v)
+        for (const [k, v] of Object.entries(values)) editRegion(target, input.region, input.group, k, v)
       },
       {panel: true},
     )
@@ -222,7 +228,10 @@ export const clothingHandlers = {
       region: input.region,
       fabric: after.fabric,
       ...(input.side ? {side: input.side} : {}),
-      values: pick({...after[input.group]}, Object.keys(input.values)),
+      values: pick({...after[input.group]}, Object.keys(values)),
+      ...(foreign.length
+        ? {notes: [`${nameOf(item)} has no ${foreign.join(', ')}. It has: ${Object.keys(group).join(', ')}`]}
+        : {}),
     }
   },
 
@@ -243,11 +252,14 @@ export const clothingHandlers = {
       return {settled: [], cleared: settled.map(nameOf)}
     }
     if (!targets.length)
-      throw Error(
-        items.length
-          ? 'Nothing worn hangs loose. Worn: ' + items.map(nameOf).join(', ') + '.'
-          : 'Nothing is worn. Add a garment with clothing.add first.',
-      )
+      return {
+        settled: [],
+        notes: [
+          items.length
+            ? 'clothing.settle: nothing worn hangs loose, so nothing changed.'
+            : 'clothing.settle: nothing is worn, so nothing changed.',
+        ],
+      }
     if (!all) {
       const [item] = targets
       if (item!.visible === false || ctx.s.look.clothing === false)

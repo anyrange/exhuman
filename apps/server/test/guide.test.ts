@@ -160,3 +160,9 @@ test('the skill and the pages about the CLI name what exists', async () => {
       assert.ok(resolveCommand(rest[0]!, rest[1]) || EXPECTED.includes(rest[0]!), `exh ${line}`)
     }
 })
+
+test('several topics come in one answer', () => {
+  const both = guideText('body, face')
+  assert.ok(both.includes(guideText('body')) && both.includes(guideText('face')))
+  assert.equal(guideText('body,body'), guideText('body'))
+})

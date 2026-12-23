@@ -125,3 +125,19 @@ describe('a script', () => {
     expect(log).toEqual(['["path"]'])
   })
 })
+
+describe('mistakes that need no second run', () => {
+  it('lets a script end with return, and errors keep their line', async () => {
+    const {log, error, calls} = await run("body.set({waist: 66})\nreturn 'done'")
+    expect({log, error}).toEqual({log: ['done'], error: ''})
+    expect(calls).toHaveLength(1)
+    expect((await run('\nbody.nothing()\nreturn 1')).error).toMatch(/2:/)
+  })
+
+  it('names the missing await', async () => {
+    const {error} = await run('const worn = clothing.list().items')
+    expect(error).toContain('write (await clothing.list(...)).items')
+    expect((await run('log((await clothing.list({regions: true})).regions)')).log).toEqual(['true'])
+    expect((await run('await Promise.all([body.set({waist: 66}), hair.set({style: "lob"})])')).error).toBe('')
+  })
+})

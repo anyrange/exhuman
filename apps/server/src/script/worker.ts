@@ -112,6 +112,19 @@ function stopped(failure: Failure): ScriptReply {
 
 let main: JSValueHandle | undefined
 
+/** A script may end with `return`, like the body of a function. What it returns goes to the log. */
+function evaluate(source: string): JSValueHandle {
+  try {
+    return vm.evalCode(source, start.name, EvalFlags.TYPE_MODULE)
+  } catch (error) {
+    if (!(error instanceof JSException) || !failureOf(error.handle).message.includes('return not in a function'))
+      throw error
+    // On the first line, so that errors keep their line numbers.
+    const body = `const answer = await (async () => {${source}\n})(); if (answer !== undefined) log(answer)`
+    return vm.evalCode(body, start.name, EvalFlags.TYPE_MODULE)
+  }
+}
+
 /** Run `work` and everything it sets off, then say where the script stands. */
 function step(work: () => void): ScriptReply {
   const began = Date.now()
@@ -149,6 +162,6 @@ port.postMessage(
   step(() => {
     const setUp = vm.evalCode(prelude, PRELUDE)
     vm.callFunction(setUp, vm.undefined, vm.hostToHandle(start.functions), call, writeLog, vm.hostToHandle(start.args))
-    main = vm.evalCode(start.source, start.name, EvalFlags.TYPE_MODULE)
+    main = evaluate(start.source)
   }),
 )

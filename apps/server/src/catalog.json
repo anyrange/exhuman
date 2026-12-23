@@ -231,6 +231,8 @@
       ["hands","hands"],
       ["feet","feet"],
       ["torso","torso"],
+      ["hips","hips"],
+      ["legs","legs"],
       ["top","top"]
     ],
     "joints": [
