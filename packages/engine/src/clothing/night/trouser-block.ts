@@ -180,7 +180,9 @@ export function profile(
   step: number,
   lanes: number,
   radius: (depth: number, angle: number) => number,
-  hang: (angle: number) => number,
+  hang: (angle: number, depth: number) => number,
+  /** How quickly it takes the curve of what lies below, going up. */
+  climb: (angle: number) => number = () => 1.4,
 ): TrouserProfile {
   let table = Array.from({length: rows}, (_, k) =>
     Array.from({length: lanes + 1}, (_, i) => radius(k * step, (i * PI) / lanes)),
@@ -188,9 +190,9 @@ export function profile(
   // Cloth falls from the fullest point above it and comes in no faster than `hang`. Upwards it takes
   // the curve of the hip quickly.
   for (let i = 0; i <= lanes; i++) {
-    const fall = hang((i * PI) / lanes) * step
-    for (let k = 1; k < rows; k++) table[k][i] = max(table[k][i], table[k - 1][i] - fall)
-    for (let k = rows - 2; k >= 0; k--) table[k][i] = max(table[k][i], table[k + 1][i] - 1.4 * step)
+    for (let k = 1; k < rows; k++)
+      table[k][i] = max(table[k][i], table[k - 1][i] - hang((i * PI) / lanes, k * step) * step)
+    for (let k = rows - 2; k >= 0; k--) table[k][i] = max(table[k][i], table[k + 1][i] - climb((i * PI) / lanes) * step)
   }
   for (let pass = 0; pass < 3; pass++)
     table = table.map((row, k) =>

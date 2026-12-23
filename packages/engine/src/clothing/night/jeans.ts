@@ -22,7 +22,7 @@ export const regions = {
 /** The other cuts of the catalog. */
 export const variants = {
   slimJeans: {whole: {fit: {hipEase: 4, thighEase: 14, kneeEase: 14, hem: 262, length: 93, break: 4}}},
-  looseJeans: {whole: {fit: {hipEase: 34, thighEase: 150, kneeEase: 165, hem: 500, break: 9}}},
+  looseJeans: {whole: {fit: {hipEase: 34, thighEase: 135, kneeEase: 200, hem: 540, length: 104, break: 16}}},
 }
 export {legRanges as ranges} from './leg-shell.ts'
 /** The thread and the metal keep their color when the denim is dyed. */
