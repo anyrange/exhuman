@@ -4,31 +4,21 @@ import {luminance} from './colors.ts'
 import {faceLength, type Face} from './face-points.ts'
 import type {Pixels, Rgb} from './picture.ts'
 
-/** Inner end, arch and tail: pairs of a lower and an upper point, right brow and left brow. */
-const STATIONS = {
-  inner: [
-    [65, 66],
-    [55, 107],
-    [295, 296],
-    [285, 336],
-  ],
-  middle: [
-    [52, 105],
-    [282, 334],
-  ],
-  outer: [
-    [53, 63],
-    [283, 293],
-  ],
-} as const
-export type BrowPart = keyof typeof STATIONS
-export type BrowWidths = {readonly [P in BrowPart]: number | null}
+/** Pairs of a lower and an upper point from the inner end to the tail, right brow and left brow. */
+const STATIONS = [
+  [65, 66],
+  [52, 105],
+  [53, 63],
+  [295, 296],
+  [282, 334],
+  [283, 293],
+] as const
 
-/** The share of the way from skin to hair at which a pixel belongs to the brow. */
-const HAIRY = 0.4
+/** Fainter than this, on the way from skin to hair, there is no brow. */
+const FAINT = 0.2
 
-/** How wide the hair of each part is across the brow, in % of the length of the face; null where hair covers it. */
-export function browWidths(pixels: Pixels, face: Face, skin: Rgb, brow: Rgb): BrowWidths {
+/** How high the brows are, in % of the length of the face; null when hair covers them or none are there. */
+export function browWidth(pixels: Pixels, face: Face, skin: Rgb, brow: Rgb): number | null {
   const size = faceLength(face),
     light = luminance(skin),
     contrast = light - luminance(brow)
@@ -59,16 +49,15 @@ export function browWidths(pixels: Pixels, face: Face, skin: Rgb, brow: Rgb): Br
       const t = from + i * step
       if (t > -0.1 && t < 1.4 && (peak < 0 || v > dark[peak]!)) peak = i
     }
-    if (peak < 0 || dark[peak]! < HAIRY) return 0
+    if (peak < 0 || dark[peak]! < FAINT) return 0
+    // The width at half the depth: loose hairs are fainter than dense ones, not narrower.
+    const half = dark[peak]! / 2
     let [first, last] = [peak, peak]
-    while (first > 0 && dark[first - 1]! >= HAIRY) first--
-    while (last < dark.length - 1 && dark[last + 1]! >= HAIRY) last++
+    while (first > 0 && dark[first - 1]! >= half) first--
+    while (last < dark.length - 1 && dark[last + 1]! >= half) last++
     // Dark all the way up is a fringe.
     return last === dark.length - 1 ? null : (100 * 0.5 * (last - first + 1)) / size
   }
-  const mean = (part: BrowPart) => {
-    const seen = STATIONS[part].flatMap(pair => across(pair) ?? [])
-    return seen.length ? seen.reduce((sum, v) => sum + v, 0) / seen.length : null
-  }
-  return {inner: mean('inner'), middle: mean('middle'), outer: mean('outer')}
+  const seen = STATIONS.flatMap(pair => across(pair) || []).sort((a, b) => a - b)
+  return seen.length < 3 ? null : seen[seen.length >> 1]!
 }
