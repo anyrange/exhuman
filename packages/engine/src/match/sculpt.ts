@@ -20,7 +20,7 @@ export interface Loose {
   /** mm by which the two sides of a face differ. */
   readonly uneven: number
 }
-export const LOOSE: Loose = {move: 3, turn: 4, grow: 0.05, mode: 1, apart: 0.7, uneven: 1}
+export const LOOSE: Loose = {move: 3, turn: 6, grow: 0.08, mode: 1.3, apart: 0.7, uneven: 1}
 
 /** The unknowns of the regions that move a point of the model, and how. */
 export interface Motion {
@@ -220,6 +220,13 @@ export interface SurfacePull {
   readonly along: ReadonlyArray<readonly [x: number, y: number, z: number, weight: number]>
 }
 
+/** Something known about the step itself: what its numbers, each times a factor, come to. */
+export interface Row {
+  readonly by: ReadonlyMap<number, number>
+  readonly wanted: number
+  readonly weight: number
+}
+
 /** One picture: its camera as `view` takes it, how sure each number is, and what it says. */
 export interface Look {
   readonly camera: ReadonlyArray<number>
@@ -245,10 +252,12 @@ export function sculptStep(
   now: ArrayLike<number>,
   loose: Loose = LOOSE,
   surface: ReadonlyArray<SurfacePull> = [],
+  rows: ReadonlyArray<Row> = [],
 ): {readonly likeness: Float64Array; readonly cameras: number[][]} | null {
   const motions = createMotions(head)
   const system = createSystem(motions.size + CAMERA * looks.length)
   holdTogether(system, head, motions, now, loose)
+  for (const {by, wanted, weight} of rows) system.add(by, wanted, weight)
   /** Adds what the regions do along a direction of the solved head at this point. */
   const toRegions = (at: FacePoint, a: number, b: number, c: number, row: Map<number, number>) => {
     for (const [k, vertex] of at.vertices.entries()) {

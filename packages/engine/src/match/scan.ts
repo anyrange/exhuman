@@ -17,7 +17,7 @@ import {basisOf, middleOf, type LikenessNote} from './likeness.ts'
 import {closeUp} from './portrait.ts'
 import {nearestTriangles, project} from './project.ts'
 import {sculptStep, type Loose, type SurfacePull} from './sculpt.ts'
-import {attach, canvasOf, HEAD_VERTICES, headTriangles, solved} from './stage.ts'
+import {attach, canvasOf, HEAD_VERTICES, headTriangles, regionsOf, solved} from './stage.ts'
 
 export interface MeshInput {
   readonly name: string
@@ -373,24 +373,6 @@ function outerSkin(h: EngineApi, positions: Float32Array, triangles: Uint32Array
   const neck = regionsOf(patches)
   for (let v = 0; v < seen.length; v++) if (neck[v] === 'neck') seen[v] = 0
   return seen
-}
-
-const PLAIN: Readonly<Record<string, string>> = {forheadTop: 'forehead', forhead: 'forehead'}
-/** The region that moves each vertex most, both sides under one name. */
-function regionsOf(patches: ReturnType<ReturnType<typeof character>['head']['regions']>['patches']): string[] {
-  const most = new Float32Array(HEAD_VERTICES),
-    out = Array.from({length: HEAD_VERTICES}, () => '')
-  for (const p of patches) {
-    const plain = p.id.replace(/_[LR]$/, ''),
-      name = PLAIN[plain] ?? (plain.startsWith('skull') ? 'skull' : plain)
-    p.row.forEach((i, v) => {
-      if (i >= 0 && v < HEAD_VERTICES && p.weights[i]! > most[v]!) {
-        most[v] = p.weights[i]!
-        out[v] = name
-      }
-    })
-  }
-  return out
 }
 
 /** A scan says more than pictures, so the regions may go further. */
