@@ -194,8 +194,8 @@ describe('the contract and the daemon', () => {
     expect([...new Set(READS.map(([name]) => name))].toSorted()).toEqual(reads.map(command => command.name).toSorted())
     const groups = new Set(allCommands.filter(command => command.journaled).map(command => command.group))
     const covered = new Set(EDITS.map(([name]) => findCommand(name)?.group))
-    // These have tests of their own: below, in cli.test.ts and in script.test.ts.
-    expect([...groups].filter(group => !covered.has(group)).toSorted()).toEqual(['character', 'session', 'snapshot'])
+    // These have tests of their own: below, in cli.test.ts, match.test.ts and script.test.ts.
+    expect([...groups].filter(group => !covered.has(group)).toSorted()).toEqual(['character', 'output', 'session', 'snapshot'])
   })
 
   it('agrees on every read before the edits', async t => {
