@@ -75,7 +75,7 @@ export const conversions = Object.freeze({
     license: 'CC BY 4.0',
     terms: './licenses/BodyParts3D.txt',
     bytes: 2797236,
-    // No digest: its members are fetched and pinned one by one (package-convert.ts), never the whole archive.
+    // No digest: its members are fetched and pinned one by one (anatomy-source.ts), never the whole archive.
     key: 'Addons/anatomy/atlas.json',
     path: 'atlas.json',
     url: anatomyArchive.url,

@@ -2,7 +2,7 @@
 import pins from './character-pins.json' with {type: 'json'}
 import {packFile, packFiles} from './pack-files.ts'
 import {sourcePin} from './source-pins.ts'
-import type {NamedSource} from './types.ts'
+import type {NamedSource, PinnedSource} from './types.ts'
 
 interface Group {
   inputs: string[]
@@ -28,6 +28,22 @@ export interface CharacterPackage {
 export const characterBase = '/api/exh/packages/character'
 export const sourceHost = 'https://cdn.unrealengine.com/dependencies'
 export const revision = pins.revision
+/** Where a publisher file or its archive is. No project, tab, environment override or manifest supplies a URL. */
+export function characterSourceUrl(item: Pick<PinnedSource, 'direct' | 'path' | 'remote' | 'pack'>) {
+  if (item.direct) {
+    if (!/^Engine\/[\w+./ -]+$/.test(item.path) || item.path.includes('..')) throw Error('Invalid source path.')
+    return (
+      'https://raw.githubusercontent.com/UnrealEngine/UnrealEngine/' +
+      revision +
+      '/' +
+      item.path.split('/').map(encodeURIComponent).join('/')
+    )
+  }
+  if (!/^UnrealEngine-\d+$/.test(item.remote ?? '') || !/^\w{40}$/.test(item.pack))
+    throw Error('Invalid dependency pack.')
+  return sourceHost + '/' + item.remote + '/' + item.pack
+}
+
 const labels: Record<string, [title: string, use: string]> = {
   body: ['Body model', 'Prepare the body mesh, bone weights and shape controls from body DNA.'],
   head: ['Face model', 'Build the neutral head, expressions and surface detail. Requires Python with NumPy.'],

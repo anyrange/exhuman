@@ -76,7 +76,7 @@ export default defineConfig({
       'test:scripts': live('vp test run --dir scripts/test --testTimeout 30000'),
       'test:public': {
         command:
-          'vp run test:scripts && vp run --filter @exhuman/engine test:public && vp run --filter exhuman --filter @exhuman/contracts --filter @exhuman/web test',
+          'vp run test:scripts && vp run --filter @exhuman/engine test:public && vp run --filter exhuman --filter @exhuman/contracts --filter @exhuman/setup --filter @exhuman/web test',
         cache: false,
       },
       'test:exh': live('vp run --filter exhuman test:exh'),
@@ -126,7 +126,13 @@ export default defineConfig({
     overrides: [
       {
         // The contracts and the new UI are written to stricter rules than the code they replace.
-        files: ['packages/contracts/**', 'apps/web/**', 'apps/server/src/rpc/**', 'packages/engine/src/host/**'],
+        files: [
+          'packages/contracts/**',
+          'packages/setup/**',
+          'apps/web/**',
+          'apps/server/src/rpc/**',
+          'packages/engine/src/host/**',
+        ],
         plugins: ['eslint', 'oxc', 'react', 'typescript', 'unicorn'],
         rules: {
           'oxc/no-accumulating-spread': 'error',

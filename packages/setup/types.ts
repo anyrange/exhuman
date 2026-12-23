@@ -37,20 +37,3 @@ export interface Progress {
   bytes: number
   message?: string | undefined
 }
-
-export interface ConvertJob {
-  sources: Paths
-  outputs: Paths
-  signal?: AbortSignal | undefined
-  progress?: ((message: string) => void) | undefined
-}
-
-export interface Cancellable {
-  signal?: AbortSignal | undefined
-}
-
-/** Whether a converter can run here, and if not, what to do about it. */
-export interface Availability {
-  available: boolean
-  reason?: string | undefined
-}

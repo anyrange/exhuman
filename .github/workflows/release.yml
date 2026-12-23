@@ -51,7 +51,7 @@ jobs:
           "$cli" guide > /dev/null
           # `exh setup` loads these only while it installs, so check that Node can load them.
           setup="$RUNNER_TEMP/installed/lib/node_modules/@anyrange/exhuman/dist/packages/setup"
-          for module in epic-local character-install character-maps/index character-materials/index; do
+          for module in epic-local services/Installer character-maps/index anatomy lip-relief; do
             node -e 'import(process.argv[1])' "$setup/$module.js"
           done
           trap '"$cli" daemon.stop' EXIT
