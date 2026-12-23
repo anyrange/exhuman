@@ -623,6 +623,7 @@ export interface CorneaUniforms {
   eyeWet: IUniform<number>
   eyeDepth: IUniform<number>
   eyePulse: IUniform<number>
+  eyeShade: IUniform<number>
   /** The slot of this eye (`tintEyeLeft` or `tintEyeRight`). */
   tintGlobe?: IUniform<Vector4>
   finishGlobe?: IUniform<Vector4>

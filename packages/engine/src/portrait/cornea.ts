@@ -93,7 +93,10 @@ export function cornea(
   update(options: IrisLook & Record<string, unknown>, head: PortraitHead | undefined, pupil?: number): void
 } {
   const pigment = irisEditor(side)
-  const material = new T.MeshStandardMaterial({map: pigment.map, roughness: 0.23})
+  const material: T.MeshStandardMaterial & {defines?: Record<string, unknown>} = new T.MeshStandardMaterial({
+    map: pigment.map,
+    roughness: 0.23,
+  })
   material.name = 'Cornea and iris'
   const upper = lids[side < 0 ? 0 : 1][0],
     lower = rim[side < 0 ? 0 : 1]
@@ -112,6 +115,7 @@ export function cornea(
     eyeWet: {value: 1},
     eyeDepth: {value: 1},
     eyePulse: {value: 0},
+    eyeShade: {value: 0},
   }
   uniforms.tintGlobe = uniforms['tint' + keySlot] as CorneaUniforms['tintGlobe']
   uniforms.finishGlobe = uniforms['finish' + keySlot] as CorneaUniforms['finishGlobe']
@@ -136,6 +140,15 @@ export function cornea(
     options = eyeLook(options, side === 1 ? 'left' : 'right')
     for (const key of [keySlot, 'EyeShell', 'LacrimalFluid']) setSlot(uniforms, key, options)
     uniforms.eyePulse.value = pupil
+    // Compiled in only with the natural skin, so that every other look draws exactly as before.
+    const shade = sat(Number(options.skinUndertone ?? 0) * 0.01)
+    uniforms.eyeShade.value = shade
+    if (shade > 0 !== !!material.defines?.EYE_SHADE) {
+      const defines = (material.defines ??= {})
+      if (shade > 0) defines.EYE_SHADE = 1
+      else delete defines.EYE_SHADE
+      material.needsUpdate = true
+    }
     uniforms.eyeRadius.value = pigment.update(options)
     uniforms.creatorEye.value = +(creatorEyesOn(options) && !!pigment.normal)
     uniforms.irisNormalField.value = pigment.normal || pigment.map
@@ -187,6 +200,9 @@ uniform vec4 tintGlobe,finishGlobe,tintEyeShell,tintLacrimalFluid;
 uniform vec2 eyeCentre,eyeSpan,eyeLids[33];
 uniform float eyeRadius,eyeWet,eyeDepth,eyePulse,creatorEye;
 uniform sampler2D irisNormalField;
+#ifdef EYE_SHADE
+uniform float eyeShade;
+#endif
 float gaussian(float x){return exp(-x*x);}
 `
 const optics = `
@@ -231,6 +247,12 @@ float corners=smoothstep(.02,.31,across)*(1.-smoothstep(.76,1.,across));
 float contact=(.16+.84*smoothstep(-.6,4.8,above))*(.33+.67*smoothstep(-.13,1.87,below));
 contact*=mix(.47,1.,corners);
 diffuseColor.rgb*=contact*mix(vec3(1.23,.77,.74),vec3(1.),corners);
+#ifdef EYE_SHADE
+// Lashes and brow shade the whites: beside the skin they are a soft grey, not paper.
+float white=smoothstep(1.02,1.16,r)*corners;
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)))*vec3(1.,.992,.975),.85*eyeShade*white);
+diffuseColor.rgb*=1.-eyeShade*white*(.10+.16*(1.-smoothstep(0.,5.,above)));
+#endif
 if(tintEyeShell.a>0.&&tintEyeShell.x>=0.)
   diffuseColor.rgb=mix(diffuseColor.rgb,tintEyeShell.rgb,(1.-contact)*tintEyeShell.a);
 `

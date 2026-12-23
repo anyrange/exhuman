@@ -1,5 +1,6 @@
 import {Color, Vector4} from 'three'
 import {ageAmount, ageOf} from '../head/age.ts'
+import {readSkin} from './parameters.ts'
 import type {IUniform} from 'three'
 import type {SkinControl, SkinGroup, SkinSettings} from '../types/skin.ts'
 import type {Look} from '../types/state.ts'
@@ -12,9 +13,21 @@ export const detailGroups: SkinGroup[] = [
     name: 'Natural skin',
     controls: (
       [
-        ['skinUndertone', 'Natural undertone', 'Melanin covers the blush: less red on deep skin, a neutral sheen.'],
-        ['skinVariation', 'Tone variation', 'Uneven tone over forehead, eye sockets, cheeks and jaw, as in a photo.'],
-        ['skinPores', 'Close-up pores', 'Pores and fine furrows that break up the shine on nose, cheeks and forehead.'],
+        [
+          'skinUndertone',
+          'Natural undertone',
+          'Melanin covers the blush: brown lids and ears and a broad, neutral sheen on deep skin, grey-white eyes.',
+        ],
+        [
+          'skinVariation',
+          'Tone variation',
+          'Uneven tone over the face, as in a photo. Spreads the freckles of Freckle density over the whole face.',
+        ],
+        [
+          'skinPores',
+          'Close-up pores',
+          'Pores, and in portraits the net of furrows between them, that break up the shine.',
+        ],
       ] as const
     ).map(([id, label, tip]) => ({id, label, tip, default: 0, min: 0, max: 100, step: 1, unit: '%'})),
   },
@@ -77,10 +90,25 @@ export function agedSkin(look: Look, s: SkinSettings, limits: SkinControl[]): Sk
   return out
 }
 
+/** How the finish shows on skin with this much melanin (0–1), and the freckles beyond the few everybody has. */
+export function sheenOf(s: SkinSettings, melanin: number) {
+  const {skinGloss = 45, skinSweat = 0, skinOil = 28, skinFreckles = 8, skinFreckleDark = 52} = s
+  // The shine of dry skin is broad. Gloss above the usual and sweat narrow it back to a wet glint.
+  const dry = Math.max(0, Math.min(1, 1 - (skinGloss - 45) / 23)) * (1 - 0.01 * skinSweat)
+  return {
+    broad: melanin * dry,
+    // Follows the finish: a matte one takes the added shine away as well.
+    oil: 0.42 * melanin * Math.min(1, skinOil / 28),
+    freckles: Math.max(0, Math.min(1, (skinFreckles - 8) / 92)),
+    freckleDepth: skinFreckleDark / 52,
+  }
+}
+
 export interface DetailUniforms {
   [name: string]: IUniform
   skinTrue: IUniform<Vector4>
   skinAge: IUniform<Vector4>
+  skinSheen: IUniform<Vector4>
   skinBare: IUniform<Color>
   skinMarks: IUniform<Vector4[]>
 }
@@ -88,6 +116,7 @@ export function detailUniforms(): {uniforms: DetailUniforms; update(look: Look):
   const uniforms: DetailUniforms = {
     skinTrue: {value: new Vector4()},
     skinAge: {value: new Vector4()},
+    skinSheen: {value: new Vector4()},
     skinBare: {value: new Color()},
     skinMarks: {value: Array.from({length: maxMarks}, () => new Vector4())},
   }
@@ -105,6 +134,8 @@ export function detailUniforms(): {uniforms: DetailUniforms; update(look: Look):
         level(look, 'skinVariation'),
         level(look, 'skinPores'),
       )
+      const sheen = sheenOf(readSkin(look), undertone * cover)
+      uniforms.skinSheen.value.set(sheen.broad, sheen.oil, sheen.freckles, sheen.freckleDepth)
       const age = ageOf(look.age),
         amount = ageAmount(age.years)
       uniforms.skinAge.value.set(
@@ -128,7 +159,7 @@ export function detailUniforms(): {uniforms: DetailUniforms; update(look: Look):
 export const detailGLSL = `
 #ifdef SKIN_DETAIL
 uniform vec3 skinBare;
-uniform vec4 skinTrue,skinAge,skinMarks[${maxMarks}];
+uniform vec4 skinTrue,skinAge,skinSheen,skinMarks[${maxMarks}];
 float detailFold=0.;
 float dHash(vec2 p){
   uvec2 v=uvec2(ivec2(floor(p*16.+.5))+ivec2(65536));
@@ -269,11 +300,24 @@ float skinDetail(vec3 p,float zone,float face,vec4 fine,vec3 bare,inout vec3 col
       +blotch*vec3(.10,.15,.17)+speck*vec3(.05,.06,.07);
     // Sparse fine blemishes keep it from looking airbrushed.
     shift-=vec3(.22,.36,.42)*dSpots(wrapFace(p)*.16,.07,13.)*.32*face;
+    float mid=dNoise(q*.62+p.z*300.)+.7*dNoise(q*1.15+p.z*500.)-.85;
+    shift+=mid*vec3(.09,.14,.16);
     color*=exp(shift*skinTrue.z*zone);
+    // Freckles lie over the whole face in many sizes, thickest over the nose and the upper cheeks.
+    if(skinSheen.z>0.){
+      float where=face*.22*(1.-.75*eye)*(1.-.6*jaw);
+      where=clamp(where+.75*cheek+.45*nose+.35*front*exp(-pow(x/12.,2.)-pow((q.y+14.)/16.,2.)),0.,1.);
+      vec2 s=wrapFace(p);
+      float cloud=.55+.9*dNoise(s*.085+31.);
+      float dense=skinSheen.z*where*cloud;
+      s+=.7*(vec2(dNoise(s*.7),dNoise(s*.7+37.))-.5);
+      float dots=.62*dSpots(s*.62,.95*dense,71.)+.6*dSpots(s*.4+9.,.6*dense,113.)+.5*dSpots(s*.23+3.,.22*dense,151.);
+      color*=exp(-dots*skinSheen.w*zone*vec3(.33,.62,.80));
+    }
     rough=clamp(rough+skinTrue.z*zone*.09*blotch,.22,.94);
   }
   // Melanin-rich skin shows a broad neutral sheen.
-  oil=clamp(oil+.42*skinTrue.y*zone*(.4+fine.g),0.,.9);
+  oil=clamp(oil+skinSheen.y*zone*(.4+fine.g),0.,.9);
   // Pores as small pits that widen towards the nose, on a jittered grid in the surface.
   if(skinTrue.w>0.){
     float where=clamp(.42*face+.85*cheek+1.1*nose+.5*front*smoothstep(26.,40.,q.y),0.,1.)*zone;
@@ -296,6 +340,23 @@ float skinDetail(vec3 p,float zone,float face,vec4 fine,vec3 bare,inout vec3 col
       color*=exp(-amount*pit*vec3(.16,.24,.27));
       rough=clamp(rough+amount*(.13*pit-.03),.2,.94);
       oil=clamp(oil-amount*.5*pit,0.,.9);
+    }
+  }
+  // The net of furrows between the pores is coarse enough for a portrait, where single pores are not.
+  if(skinTrue.w>0.){
+    float px=max(length(dFdx(p)),length(dFdy(p)))*1000.;
+    float seen=1.-smoothstep(.45,1.1,px);
+    if(seen>0.){
+      vec2 s=wrapFace(p);
+      // Two layers turned against each other and bent, so that no row of the noise grid shows.
+      s+=2.6*(vec2(dNoise(s*.23+5.),dNoise(s*.23+47.))-.5)+.9*(vec2(dNoise(s*.7+61.),dNoise(s*.7+83.))-.5);
+      vec2 a=mat2(.80,.60,-.60,.80)*s*.68,b=mat2(.39,-.92,.92,.39)*s*.84+17.;
+      float grain=smoothstep(0.,.2,abs(dNoise(a)-.5))+smoothstep(0.,.2,abs(dNoise(b)-.5))-1.35;
+      float where=(.25+.45*face+.5*cheek+.4*nose+.3*front*smoothstep(26.,40.,q.y))*zone;
+      float amount=skinTrue.w*where*seen;
+      height+=(.5+.35*skinTrue.y)*amount*grain;
+      color*=1.+.05*amount*grain;
+      oil=clamp(oil*(1.+.8*amount*grain),0.,.9);
     }
   }
   if(skinAge.x>0.){
@@ -331,6 +392,17 @@ float skinDetail(vec3 p,float zone,float face,vec4 fine,vec3 bare,inout vec3 col
     detailFold=max(detailFold,.4*dot0);
   }
   return height;
+}
+// The paint under every tone is red, most of all on lids and ears. Melanin covers that: they keep their
+// shade and take the hue of the skin, the lids a little deeper than the face. Lips and nails are left out.
+void detailLids(vec3 p,float zone,vec3 bare,inout vec3 color){
+  float x=abs(p.x)*1000.,y=(p.y-1.6)*1000.,z=p.z*1000.;
+  float lids=smoothstep(60.,85.,z)*exp(-pow((x-32.)/21.,4.)-pow((y-7.)/14.,4.));
+  float ears=smoothstep(60.,68.,x)*(1.-smoothstep(45.,56.,z))*smoothstep(-60.,-45.,y);
+  vec3 weights=vec3(.2126,.7152,.0722);
+  vec3 calm=bare*dot(color,weights)/max(.001,dot(bare,weights));
+  color=mix(color,calm*vec3(.95,1.,1.07),max(.9*max(lids,ears),.45*smoothstep(-75.,-50.,y))*skinTrue.y*zone);
+  color*=1.-.16*lids*skinTrue.y*zone;
 }
 // Lips on deep skin: melanin takes most of the red, above all in the upper lip.
 void detailLips(vec3 p,inout vec3 color){

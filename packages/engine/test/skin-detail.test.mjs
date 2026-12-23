@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Color} from 'three'
 import {ageAmount, agedFace, ageOf} from '../src/head/age.ts'
-import {agedSkin, detailGLSL, detailUniforms, hasDetail, marksOf, maxMarks} from '../src/skin/detail.ts'
-import {readSkin, skinControls} from '../src/skin/parameters.ts'
+import {agedSkin, detailGLSL, detailUniforms, hasDetail, marksOf, maxMarks, sheenOf} from '../src/skin/detail.ts'
+import {applyFinish, readSkin, skinControls} from '../src/skin/parameters.ts'
 import {seenTone} from '@exhuman/contracts'
 
 test('a look without the new settings has no detail and keeps its skin values', () => {
@@ -68,6 +68,37 @@ test('marks are limited in number and size', () => {
   assert.deepEqual(uniforms.skinMarks.value[0].toArray(), [-41, -31, 1, 0.5])
   update({skin: '#c68e6e'})
   assert.equal(uniforms.skinMarks.value[0].w, 0)
+})
+test('the shine of deep skin is broad and follows the finish', () => {
+  const sheen = (finish, melanin = 1) => {
+    const look = {}
+    applyFinish(look, finish)
+    return sheenOf(readSkin(look), melanin)
+  }
+  assert.equal(sheen('Natural').broad, 1)
+  assert.equal(sheen('Soft matte').broad, 1)
+  // A matte finish loses the shine that melanin adds; before, the neck and shoulders stayed wet.
+  assert.ok(sheen('Soft matte').oil < 0.3 * sheen('Natural').oil)
+  // A finish that is meant to look wet still does.
+  assert.ok(sheen('Dewy').broad < sheen('Natural').broad)
+  assert.equal(sheen('Oily').broad, 0)
+  assert.ok(sheen('After exercise').broad < 0.25)
+  // Fair skin, and skin without the natural undertone, keep their own shine.
+  assert.deepEqual([sheen('Natural', 0).broad, sheen('Natural', 0).oil], [0, 0])
+  const {uniforms, update} = detailUniforms()
+  update({skin: '#5a3323', skinUndertone: 100})
+  assert.ok(uniforms.skinSheen.value.x > 0.8)
+  update({skin: '#5a3323', skinVariation: 100})
+  assert.equal(uniforms.skinSheen.value.x, 0)
+  update({skin: '#f0c6ad', skinUndertone: 100})
+  assert.equal(uniforms.skinSheen.value.x, 0)
+})
+test('only freckles beyond the usual few spread over the face', () => {
+  const freckles = skinFreckles => sheenOf(readSkin({skinFreckles}), 0).freckles
+  assert.equal(sheenOf(readSkin({}), 0).freckles, 0)
+  assert.equal(freckles(0), 0)
+  assert.ok(freckles(60) > freckles(30) && freckles(30) > 0)
+  assert.equal(freckles(100), 1)
 })
 test('the pigment for a seen colour takes back the light of the face', () => {
   // Per channel of linear light: seen = gain * pigment + sheen.

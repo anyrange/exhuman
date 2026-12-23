@@ -190,7 +190,12 @@ SurfaceInfo surfaceAt(float facing,float nasal) {
  vec3 base=mix(skin,fabric*(1.+.04*fibres+.09*speck),suit);
  base=mix(base,mix(vec3(.48,.477,.485),vec3(.316,.32,.345),suit),clayMode);
  vec3 rawColor=base;
- vec3 ao=mix(vec3(.44,.335,.32),vec3(1.),pow(shade,1.22));
+ vec3 hollow=vec3(.44,.335,.32);
+ #ifdef SKIN_DETAIL
+ // Light between folds turns red in the blood. Melanin takes that away.
+ hollow=mix(hollow,vec3(.365,.352,.35),skinTrue.y*(1.-suit));
+ #endif
+ vec3 ao=mix(hollow,vec3(1.),pow(shade,1.22));
  // Live nasal shading uses visibility in the lighting pass, never twice.
  float separate=mix(skinRegion.w,1.,nasal)*(1.-suit)*(1.-stocking)*(1.-clayMode);
  base*=mix(ao,vec3(1.),separate);
@@ -418,6 +423,9 @@ export async function createSurface(body: EngineRoot, {studio = false}: {studio?
         skinMacroNormal=normalize(mix(skinMacroNormal,normal,response*dorsal));
       }
       #ifdef SKIN_DETAIL
+      // Dry skin shines broadly wherever it is: face, neck, joints and hands follow the finish alike.
+      skinFilmWidth=mix(skinFilmWidth,max(skinFilmWidth,.45+.24*skinFinish.y),skinSheen.x*skinMask());
+      roughnessFactor=mix(roughnessFactor,max(roughnessFactor,.42+.32*skinFinish.y),skinSheen.x*skinMask()*skinExposure);
       // A crease is deep enough to shade the diffuse light, not only the shine.
       if(detailFold>0.)skinMacroNormal=normalize(mix(skinMacroNormal,normal,.72*detailFold*skinExposure));
       #endif
@@ -428,7 +436,11 @@ export async function createSurface(body: EngineRoot, {studio = false}: {studio?
         .replace(
           '#include <lights_physical_fragment>',
           `#include <lights_physical_fragment>
-      material.specularColor=mix(material.specularColor,vec3(skinLight.w*surface.paint.specular*2.),skinWeight*(1.-metalnessFactor));`,
+      material.specularColor=mix(material.specularColor,vec3(skinLight.w*surface.paint.specular*2.),skinWeight*(1.-metalnessFactor));
+      #ifdef SKIN_DETAIL
+      // Spread out, the same shine would vanish: on deep skin it is most of what shows the form.
+      material.specularColor*=1.+1.6*skinSheen.x*skinMask()*skinExposure;
+      #endif`,
         )
         .replace(
           '#include <lights_fragment_end>',

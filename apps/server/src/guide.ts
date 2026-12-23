@@ -224,7 +224,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       '  or channels 0..1: browRaise, blink, squint, smile, frown, purse, jawOpen; gaze: [x, y], -1..1',
       '',
       "skin.set({color: '#8f5d4c'})   // as seen in a picture: sample a matte part of the lit cheek, compare in daylight",
-      '  fine-tune 0..100: skinUndertone, skinVariation, skinPores',
+      '  fine-tune 0..100: skinUndertone (sheen, lids), skinVariation (with skinFreckles: freckles all over), skinPores',
       "face.age({years: 60})   // 18..90, over your own values; values: {lines, texture, tone, shape} in %; years: 'none'",
       '  Hair stays: grey it with hair.color, brows.set and stubble.set.',
       `skin.set({tone: 6, finish: 'Dewy', skinFreckles: 40})   // tone ${between('skin.set', 'tone')}, light to deep, or #hex`,
