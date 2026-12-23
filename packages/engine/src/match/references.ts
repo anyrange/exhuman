@@ -58,9 +58,13 @@ export async function readPictures(
     const whole = {left: 0, top: 0, right: canvas.width, bottom: canvas.height}
     const figures = 'mask' in cut ? figuresOf(cut.mask) : []
     const backdrop: Rgb = 'mask' in cut ? cut.backdrop : [128, 128, 128]
-    const portrait = view === 'face' || !figures.length || (figures.length === 1 && figures[0]!.cropped)
+    let portrait = view === 'face' || !figures.length || (figures.length === 1 && figures[0]!.cropped)
+    let face = portrait || figures.length > 1 || (view && view !== 'front') ? null : await findFace(canvas, whole)
+    // A light sweater on a light backdrop is cut away with it, and the head alone passes for a whole figure.
+    const headOnly = face !== null && isHeadOnly(face, figures[0]!)
+    if (headOnly) portrait = true
     if (portrait) {
-      const face = (await findFace(canvas, whole)) ?? (await smallFace(canvas))
+      face ??= (await findFace(canvas, whole)) ?? (await smallFace(canvas))
       if (!face)
         throw new InvalidInput({
           reason:
@@ -70,7 +74,15 @@ export async function readPictures(
           hint: 'Cut the person out onto a plain background, or point at them with --area left,top,width,height.',
         })
       if ('refused' in cut && view !== 'face') notes.push(`${name}: only the face was used, because ${cut.refused}`)
-      people.push({from: name, said: view ?? 'face', canvas, pixels, figure: figures[0] ?? null, face, backdrop})
+      people.push({
+        from: name,
+        said: headOnly ? 'face' : (view ?? 'face'),
+        canvas,
+        pixels,
+        figure: figures[0] ?? null,
+        face,
+        backdrop,
+      })
       continue
     }
     for (const figure of figures) {
@@ -98,6 +110,10 @@ export async function readPictures(
   }
   return {people, notes}
 }
+
+/** From brows to chin a face is less than a tenth of a whole figure. */
+export const isHeadOnly = (face: Pick<Face, 'points'>, {top, bottom}: Pick<Figure, 'top' | 'bottom'>): boolean =>
+  faceLength(face) > 0.16 * (bottom - top)
 
 /** The finder misses faces that fill little of a picture: look closer at its upper half, middle first. */
 async function smallFace(canvas: HTMLCanvasElement): Promise<Face | null> {
