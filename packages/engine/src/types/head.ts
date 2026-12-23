@@ -847,6 +847,10 @@ export interface OcularPoint {
   inner: number
   up: number
   down: number
+  /** exhuman: the fold over the lid: how far it comes down, its forward edge, and how far outward. */
+  curtain: number
+  brim: number
+  outside: number
 }
 
 /** A smoothing zone weight (`smoothZone`). */

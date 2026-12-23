@@ -2,6 +2,7 @@
 // face sculpt deliberately masks this region out. Inputs are per side.
 import {Matrix3, Vector3} from 'three'
 import {HEAD, JOINTS, LEFT, RIGHT, LIDS} from './archive.ts'
+import {within} from './ranges.ts'
 import type {AnatomySettings, EyeSocket, HeadArchive, OcularPoint} from '../types/head.ts'
 
 export const ocularControls: {id: string; label: string}[] = [
@@ -14,6 +15,8 @@ export const ocularControls: {id: string; label: string}[] = [
   ['lidFoldHeight', 'Crease height'],
   ['lidFold', 'Crease depth'],
   ['lidHood', 'Upper lid hood'],
+  ['lidCover', 'Fold over the upper lid'],
+  ['lidDroop', 'Outer lid droop'],
   ['lidPad', 'Lower lid roll'],
   ['orbitalFullness', 'Under-eye volume'],
   ['tearTrough', 'Tear trough'],
@@ -29,7 +32,7 @@ const smooth = (x: number): number => {
   return u * u * (3 - 2 * u)
 }
 const bell = (x: number): number => Math.exp(-x * x)
-const weight = (x: unknown): number => Math.min(1, Math.max(-1, (Number(x) || 0) * 0.01))
+const weight = (id: string, x: unknown): number => within(id, x) * 0.01
 
 export function ocularFit(
   db: Pick<HeadArchive, 'fit' | 'skinIds' | 'skinOffsets' | 'parents' | 'mask' | 'raw'>,
@@ -67,6 +70,12 @@ export function ocularFit(
       const height = span * bell((upper - 4.25) / 3.68) * smooth((upper - 1) / 2.8)
       const hood = span * bell((upper - 5.8) / 2.8)
       const pad = span * bell((lower - 2.15) / 2.12)
+      // exhuman: the skin above the crease comes down over the lid, from corner to corner. It moves less than it
+      // is compressed (a slope below 1 above the lashes), so the lid never folds through itself.
+      const corners = smooth((x - 13) / 9) * smooth((57 - x) / 10) * smooth((z - 75) / 18)
+      const curtain = corners * smooth((upper - 0.2) / 5.2) * (1 - smooth((upper - 5) / 10))
+      const brim = corners * bell((upper - 6) / 3.4)
+      const outside = smooth((x - 26) / 20)
       const volume = edge * bell((x - 35) / 13) * bell((lower - 6) / 4.7)
       const trough = edge * bell((x - 25) / 9) * bell((lower - 7.6 - 0.44 * (x - 25)) / 2.6)
       const inner = edge * bell((x - 19.7) / 3.4) * bell((y - 7.4) / 5.1)
@@ -74,7 +83,26 @@ export function ocularFit(
       const down = span * bell(Math.max(0, lower) / 3.5) * smooth((8 - y) / 3)
       const medial = bell((x - 17) / 7.8) * bell((y - 5) / 8) * edge
       const lateral = bell((x - 45) / 9) * bell((y - 8) / 9) * edge
-      points.push({i, u, y, medial, lateral, support, fold, height, hood, pad, volume, trough, inner, up, down})
+      points.push({
+        i,
+        u,
+        y,
+        medial,
+        lateral,
+        support,
+        fold,
+        height,
+        hood,
+        pad,
+        volume,
+        trough,
+        inner,
+        up,
+        down,
+        curtain,
+        brim,
+        outside,
+      })
     }
     return {side, sign, from, to, joints, points}
   })
@@ -89,10 +117,10 @@ export function ocularFit(
     const mobile: NonNullable<EyeSocket['mobile']> = []
     for (const {side, sign, from, to, joints, points} of regions) {
       const controls = settings?.[side]
-      if (!controls || !ocularControls.some(c => weight(controls[c.id]))) continue
+      if (!controls || !ocularControls.some(c => weight(c.id, controls[c.id]))) continue
       if (rest === base) rest = base.slice()
       const kBlink = db.raw.indexOf(side === 'left' ? 'eyeBlinkL' : 'eyeBlinkR')
-      const get = (id: string): number => weight(controls[id])
+      const get = (id: string): number => weight(id, controls[id])
       const dx = 1.65 * get('globeOut'),
         dy = 1.45 * get('globeUp'),
         dz = 1.8 * get('globeDepth')
@@ -116,7 +144,9 @@ export function ocularFit(
         outside = get('outerCanthus'),
         span = get('canthalSpan')
       const upper = get('lidUpper'),
-        lower = get('lidLower')
+        lower = get('lidLower'),
+        cloak = get('lidCover'),
+        droop = get('lidDroop')
       for (const p of points) {
         const i = (JOINTS + p.i) * 3
         const inner = corner * p.inner
@@ -144,12 +174,16 @@ export function ocularFit(
         const depth = -(vertical * (p.y - 9) + lateral * p.u) / 22
         const lift = 1.95 * upper * p.up + 1.42 * lower * p.down
         if (vertical || lateral) add(rest, i, sign * lateral * 0.27, vertical * 0.27, depth * 0.27)
-        if (lift || vertical || lateral)
+        // Both together stop where the fold has reached the lashes.
+        const sum = cloak + droop * p.outside
+        const veil = sum > 1.2 ? 1.2 + 0.4 * Math.tanh((sum - 1.2) / 0.4) : sum
+        const fall = -3.1 * veil * p.curtain
+        if (lift || vertical || lateral || fall)
           mobile.push([
             i,
             kBlink,
-            lift + 0.73 * vertical,
-            0.73 * depth - (lift * (p.y - 9)) / 13,
+            lift + 0.73 * vertical + fall,
+            0.73 * depth - ((lift + fall) * (p.y - 9)) / 13 + 1.1 * veil * p.brim,
             0.73 * sign * lateral,
           ])
       }
