@@ -36,7 +36,8 @@
     "fflate": "catalog:",
     "meshoptimizer": "catalog:",
     "pako": "2.1.0",
-    "playwright-core": "catalog:"
+    "playwright-core": "catalog:",
+    "quickjs-wasi": "catalog:"
   },
   "engines": {
     "node": ">=22.18.0"

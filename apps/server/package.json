@@ -20,6 +20,7 @@
     "@modelcontextprotocol/sdk": "catalog:",
     "effect": "catalog:",
     "playwright-core": "catalog:",
+    "quickjs-wasi": "catalog:",
     "vite": "catalog:"
   },
   "devDependencies": {

@@ -258,6 +258,9 @@ catalogs:
     playwright-core:
       specifier: 1.66.0
       version: 1.66.0
+    quickjs-wasi:
+      specifier: 3.10.0
+      version: 3.10.0
     react:
       specifier: 19.2.7
       version: 19.2.7
@@ -314,6 +317,9 @@ importers:
       playwright-core:
         specifier: 'catalog:'
         version: 1.66.0
+      quickjs-wasi:
+        specifier: 'catalog:'
+        version: 3.10.0
       vite:
         specifier: 'catalog:'
         version: '@voidzero-dev/vite-plus-core@8.4.4000(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)'
@@ -514,6 +520,9 @@ importers:
       playwright-core:
         specifier: 'catalog:'
         version: 1.66.0
+      quickjs-wasi:
+        specifier: 'catalog:'
+        version: 3.10.0
 
   packages/setup:
     dependencies:
@@ -2662,6 +2671,10 @@ packages:
   qs@6.17.2:
     resolution: {integrity: sha512-bvpC1/FAyCs9N4zOou5SfKHfyzEnDadNuspMmBKFU7enxU6Mx2DMtDhXavBs2G3SC1SpyDhJkOk5InIIMMEksw==}
     engines: {node: '>=0.6'}
+
+  quickjs-wasi@3.10.0:
+    resolution: {integrity: sha512-+qCDxjbYcxIuIeIv0M/LTL7tePYFwvEhmuhZzhAzjLUtWQLkNE+UVOC+rBQXUXiK0hl4E8gAYk9UjWYSWk8Vqw==}
+    engines: {node: '>=20'}
 
   range-parser@1.3.0:
     resolution: {integrity: sha512-hek2mFQpPuI4E1BBKrSto+BU3e3x4xuarsbiwr3+lf7p44juvFMV0XFWQAP3xUyqXA4RrXLIoaSUGbSt056ZMw==}
@@ -4837,6 +4850,8 @@ snapshots:
     dependencies:
       es-define-property: 1.0.1
       side-channel: 1.1.1
+
+  quickjs-wasi@3.10.0: {}
 
   range-parser@1.3.0: {}
 
