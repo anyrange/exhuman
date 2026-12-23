@@ -62,7 +62,7 @@ const aged: [part: 'lines' | 'texture' | 'tone', id: string, amount: number][] =
   ['tone', 'skinMottle', 24],
   ['tone', 'skinSpots', 9],
   ['tone', 'skinSun', 10],
-  ['tone', 'skinEye', 8],
+  ['tone', 'skinEye', 5],
 ]
 /** The skin settings with the age on top. The stored values stay the person's own. */
 export function agedSkin(look: Look, s: SkinSettings, limits: SkinControl[]): SkinSettings {
@@ -81,19 +81,20 @@ export interface DetailUniforms {
   [name: string]: IUniform
   skinTrue: IUniform<Vector4>
   skinAge: IUniform<Vector4>
+  skinBare: IUniform<Color>
   skinMarks: IUniform<Vector4[]>
 }
 export function detailUniforms(): {uniforms: DetailUniforms; update(look: Look): void} {
   const uniforms: DetailUniforms = {
     skinTrue: {value: new Vector4()},
     skinAge: {value: new Vector4()},
+    skinBare: {value: new Color()},
     skinMarks: {value: Array.from({length: maxMarks}, () => new Vector4())},
   }
-  const color = new Color()
   return {
     uniforms,
     update(look) {
-      const {r, g, b} = color.set(look.skin)
+      const {r, g, b} = uniforms.skinBare.value.set(look.skin)
       const light = 0.2126 * r + 0.7152 * g + 0.0722 * b
       // How much melanin covers the blood: nothing on fair skin, nearly all on deep skin.
       const cover = Math.max(0, Math.min(1, (0.5 - light) / 0.4))
@@ -106,7 +107,12 @@ export function detailUniforms(): {uniforms: DetailUniforms; update(look: Look):
       )
       const age = ageOf(look.age),
         amount = ageAmount(age.years)
-      uniforms.skinAge.value.set(amount * age.lines * 0.01, amount * age.texture * 0.01, amount * age.tone * 0.01, 0)
+      uniforms.skinAge.value.set(
+        amount * age.lines * 0.01,
+        amount * age.texture * 0.01,
+        amount * age.tone * 0.01,
+        undertone,
+      )
       const marks = marksOf(look)
       uniforms.skinMarks.value.forEach((v, i) => {
         const m = marks[i]
@@ -121,6 +127,7 @@ export function detailUniforms(): {uniforms: DetailUniforms; update(look: Look):
 // expression and pose, and the texture baker records it in the exported maps.
 export const detailGLSL = `
 #ifdef SKIN_DETAIL
+uniform vec3 skinBare;
 uniform vec4 skinTrue,skinAge,skinMarks[${maxMarks}];
 float detailFold=0.;
 float dHash(vec2 p){
@@ -231,7 +238,7 @@ vec2 ageCreases(vec3 p){
   return vec2(fine*front+neck,broad*front)*a;
 }
 // Returns the height it adds, and changes colour, roughness and oil.
-float skinDetail(vec3 p,float zone,float face,vec4 fine,inout vec3 color,inout float rough,inout float oil){
+float skinDetail(vec3 p,float zone,float face,vec4 fine,vec3 bare,inout vec3 color,inout float rough,inout float oil){
   vec2 q=vec2(p.x,p.y-1.6)*1000.;
   float x=abs(q.x),height=0.;
   float front=smoothstep(.045,.08,p.z)*face;
@@ -241,6 +248,15 @@ float skinDetail(vec3 p,float zone,float face,vec4 fine,inout vec3 color,inout f
   float blush=.73*cheek+.42*nose;
   color/=mix(vec3(1.),vec3(1.068,.787,.844),blush*skinTrue.x*.85);
   color*=exp(-vec3(.12,-.34,-.23)*(.32*vFeatures.z)*skinTrue.x);
+  // The painted lids are redder than lids in a photo. Keep their shade, take most of the hue from the skin.
+  if(skinAge.w>0.){
+    float lids=front*exp(-pow((x-31.)/22.,4.)-pow((q.y-4.)/13.,4.));
+    vec3 weights=vec3(.2126,.7152,.0722);
+    vec3 calm=bare*dot(color,weights)/max(.001,dot(bare,weights));
+    color=mix(color,calm,.62*lids*skinAge.w);
+  }
+  // Cheeks carry the blood; chin, neck and body are yellower than the face above them.
+  color*=exp(vec3(.03-.12*skinTrue.y,-.05,-.18)*smoothstep(-30.,-90.,q.y)*zone*skinAge.w);
   // Zones: a deeper, cooler forehead edge, temples and jaw; warm, lighter centre of the face.
   if(skinTrue.z>0.){
     float centre=front*exp(-pow(x/26.,2.)-pow((q.y+20.)/42.,2.));
@@ -257,7 +273,7 @@ float skinDetail(vec3 p,float zone,float face,vec4 fine,inout vec3 color,inout f
     rough=clamp(rough+skinTrue.z*zone*.09*blotch,.22,.94);
   }
   // Melanin-rich skin shows a broad neutral sheen.
-  oil=clamp(oil+.16*skinTrue.y*zone*(.4+fine.g),0.,.9);
+  oil=clamp(oil+.42*skinTrue.y*zone*(.4+fine.g),0.,.9);
   // Pores as small pits that widen towards the nose, on a jittered grid in the surface.
   if(skinTrue.w>0.){
     float where=clamp(.42*face+.85*cheek+1.1*nose+.5*front*smoothstep(26.,40.,q.y),0.,1.)*zone;
@@ -299,7 +315,7 @@ float skinDetail(vec3 p,float zone,float face,vec4 fine,inout vec3 color,inout f
     float spots=.20*dSpots(s*.07,.10*late,3.)+.24*dSpots(s*.15,.06*late,57.);
     color*=exp(-where*zone*spots*vec3(.62,1.02,1.26));
     float under=front*exp(-pow((x-29.)/15.,2.)-pow((q.y+4.)/7.,2.));
-    color*=exp(-under*skinAge.z*vec3(.10,.13,.09));
+    color*=exp(-under*skinAge.z*vec3(.07,.10,.13));
     float l=dot(color,vec3(.2126,.7152,.0722));
     color=mix(color,vec3(l)*vec3(1.10,.985,.86),.10*skinAge.z*zone);
   }
@@ -319,7 +335,7 @@ float skinDetail(vec3 p,float zone,float face,vec4 fine,inout vec3 color,inout f
 // Lips on deep skin: melanin takes most of the red, above all in the upper lip.
 void detailLips(vec3 p,inout vec3 color){
   float light=dot(color,vec3(.2126,.7152,.0722));
-  color=mix(color,light*vec3(1.42,.90,.80),lipBorder(p)*.62*skinTrue.y);
+  color=mix(color,light*vec3(1.36,.925,.80),lipBorder(p)*.6*skinTrue.y*(1.-.8*cosmetics.x));
 }
 #endif
 `

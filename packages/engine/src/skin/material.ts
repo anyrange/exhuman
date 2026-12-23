@@ -236,7 +236,7 @@ SkinSample sampleSkin(vec3 p,vec3 base){
   libraryDetail(p,zone,region,relief,varied,rough);
   varied*=bodyVariation(p);
   #ifdef SKIN_DETAIL
-  float extra=skinDetail(p,zone,face,fine,varied,rough,oil);
+  float extra=skinDetail(p,zone,face,fine,skinBare*skinGain.rgb,varied,rough,oil);
   #endif
   sampleData.relief=relief;
   sampleData.variation=vec2(broad.g,fine.g)-.5;
