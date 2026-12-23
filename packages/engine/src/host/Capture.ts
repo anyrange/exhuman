@@ -8,7 +8,15 @@ import type {Look, Viewpoint} from '../types/state.ts'
 import * as Document from './Document.ts'
 import * as EngineSession from './EngineSession.ts'
 import * as Groom from './Groom.ts'
-import {axisOf, compareOutlines, picturedOutline, renderedOutline, type OutlineBand, type Pixels} from './outline.ts'
+import {
+  axisOf,
+  compareOutlines,
+  croppedOutline,
+  picturedOutline,
+  renderedOutline,
+  type OutlineBand,
+  type Pixels,
+} from './outline.ts'
 import * as Motion from './Motion.ts'
 import {differenceOf, type AreaChange, type AreaMap} from './difference.ts'
 import {paintMarks, rulerMarks, rulerScene} from './rulers.ts'
@@ -596,7 +604,19 @@ const make = (providedBackend?: CaptureBackend) =>
       right.g.drawImage(still, 0, 0, right.out.width, height)
 
       const shown = left.g.getImageData(0, 0, width, height)
-      const pictured = picturedOutline(shown)
+      // The outline comes from the whole picture, at a size that is quick to read.
+      const size = Math.min(1, 1600 / Math.max(source.width, source.height))
+      const whole = yield* canvas(source.width * size, source.height * size)
+      whole.g.drawImage(source, 0, 0, whole.out.width, whole.out.height)
+      const inWhole = croppedOutline(whole.g.getImageData(0, 0, whole.out.width, whole.out.height), {
+        left: x * size,
+        top: y * size,
+        scale: (h * size) / height,
+        width,
+        height,
+      })
+      // Around a plain part of a busy picture there may still be a backdrop to tell the figure from.
+      const pictured = 'refused' in inWhole ? picturedOutline(shown) : inWhole
       const [wanted, backdrop] = 'refused' in pictured ? [null, null] : [pictured.outline, pictured.backdrop]
       const drawn = wanted && renderedOutline(right.g.getImageData(0, 0, right.out.width, height))
       const match = wanted && drawn ? {wanted, drawn, ...compareOutlines(wanted, drawn)} : null

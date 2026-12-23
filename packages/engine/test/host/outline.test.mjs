@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {axisOf, compareOutlines, picturedOutline, renderedOutline} from '../../src/host/outline.ts'
+import {axisOf, compareOutlines, croppedOutline, picturedOutline, renderedOutline} from '../../src/host/outline.ts'
 
 // A figure of stacked boxes [left, right, top, bottom] on a backdrop that darkens downwards.
 function picture(width, height, boxes, {alpha = false, back = y => 200 - y / 4} = {}) {
@@ -22,6 +22,23 @@ test('the figure is what differs from a shaded plain backdrop, without stray pie
   const {outline} = picturedOutline(pixels)
   assert.deepEqual([outline.left, outline.right, outline.top, outline.bottom], [70, 130, 20, 180])
   assert.equal(axisOf(outline), 100)
+})
+
+test('a tight crop keeps pale clothes, though sleeves stand in its margins', () => {
+  // Dark legs, and a pale sweater whose sleeves reach past the crop.
+  const pixels = picture(200, 200, [[80, 120, 100, 180]])
+  for (let y = 40; y < 100; y++)
+    for (let x = 62; x < 138; x++) {
+      const pale = 200 - y / 4 + 18
+      pixels.data.set([pale, pale, pale], 4 * (y * 200 + x))
+    }
+  const crop = {left: 64, top: 20, scale: 0.5, width: 144, height: 340}
+  const {outline} = croppedOutline(pixels, crop)
+  assert.deepEqual([outline.left, outline.right, outline.top, outline.bottom], [0, 144, 40, 320])
+  // Read alone, the crop loses them.
+  const alone = {width: 72, height: 170, data: new Uint8ClampedArray(4 * 72 * 170)}
+  for (let y = 0; y < 170; y++) alone.data.set(pixels.data.subarray(4 * ((y + 20) * 200 + 64), 4 * ((y + 20) * 200 + 136)), 4 * y * 72)
+  assert.ok(picturedOutline(alone).outline.top > 60)
 })
 
 test('a busy backdrop has no outline to compare', () => {
