@@ -387,11 +387,32 @@ function beltEnd(b: NightBuilder, at: MotoSurface, sign: number, scale: number) 
   stitch(b, keeper, 2.4)
 }
 
-export function finishFront(b: NightBuilder, shell: GridPanel, sign: number, scale: number): void {
+function coinPocket(b: NightBuilder, at: MotoSurface, sign: number): void {
+  const flap = patch(
+    b,
+    'welts',
+    20,
+    10,
+    (u, v) =>
+      at(
+        0.107 + u * 0.341,
+        0.176 + 0.068 * v - 0.01 * u - 0.014 * bell((u - 0.5) / 0.29) * (1 - v),
+        3 + 2 * sin(u * PI),
+      ),
+    true,
+  )
+  rim(b, flap[0], sign)
+  rim(b, flap.at(-1)!, -sign)
+  for (const i of [0, -1]) rim(b, edge(flap, i), i ? sign : -sign)
+  stitch(b, flap[1])
+  stud(b, surface(flap)(0.5, 0.33, 1.6), 5.5)
+}
+
+export function finishFront(b: NightBuilder, shell: GridPanel, sign: number, scale: number, belted: boolean): void {
   const at = surface(shell),
     left = sign < 0
   band(b, shell, sign)
-  beltEnd(b, at, sign, scale)
+  if (belted) beltEnd(b, at, sign, scale)
   rim(b, edge(shell, 0), -sign)
   // Fold out the inner facing. It is broadest just above the bust,
   // where its upper edge cuts back toward the notch below the collar.
@@ -429,24 +450,7 @@ export function finishFront(b: NightBuilder, shell: GridPanel, sign: number, sca
       5,
       new Vector3(0.43, -1, 0.08),
     )
-    const flap = patch(
-      b,
-      'welts',
-      20,
-      10,
-      (u, v) =>
-        at(
-          0.107 + u * 0.341,
-          0.176 + 0.068 * v - 0.01 * u - 0.014 * bell((u - 0.5) / 0.29) * (1 - v),
-          3 + 2 * sin(u * PI),
-        ),
-      true,
-    )
-    rim(b, flap[0], sign)
-    rim(b, flap.at(-1)!, -sign)
-    for (const i of [0, -1]) rim(b, edge(flap, i), i ? sign : -sign)
-    stitch(b, flap[1])
-    stud(b, surface(flap)(0.5, 0.33, 1.6), 5.5)
+    if (belted) coinPocket(b, at, sign)
   } else {
     zip(
       b,
@@ -471,6 +475,7 @@ export function finishShoulder(
   back: GridPanel,
   sign: number,
   stand: SurfacePoint[],
+  belted: boolean,
 ): void {
   const at = surface(front),
     rear = surface(back)
@@ -503,6 +508,7 @@ export function finishShoulder(
   rim(b, edge(collar, 0), -sign, 'lapels')
   stitch(b, collar[1])
   stud(b, surface(collar)(0.79, 0.155, 2))
+  if (!belted) return
   const epaulet = patch(
     b,
     'belt',

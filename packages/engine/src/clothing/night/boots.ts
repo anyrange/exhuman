@@ -126,7 +126,9 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
     const local = jacketBuilder({}) as NightBuilder
     local.occlusion = []
     boot(local, item)
-    patterns.set(item.type, {height, ease, ...local.finish(), shade: local.occlusion})
+    const made = local.finish()
+    if (item.type === 'combatBoots') trimToe(made.positions)
+    patterns.set(item.type, {height, ease, ...made, shade: local.occlusion})
   }
   const {positions, regions, uv, indices, shade} = patterns.get(item.type)!
   const p = vec()
@@ -144,6 +146,21 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
       if (sign > 0) b.tri(a, c, d)
       else b.tri(a, d, c)
     }
+  }
+}
+
+/** A leaner boot on the same last: a shorter and lower toe. */
+function trimToe(p: Float32Array | number[]): void {
+  for (let i = 0; i < p.length; i += 3) {
+    const y = p[i + 1],
+      ahead = smooth((p[i + 2] - 92) / 84)
+    // The shaft leaves room for the leg of the trousers.
+    const shaft = smooth((y - 105) / 60)
+    p[i] += 4 * shaft * (p[i] / Math.hypot(p[i], p[i + 2] + 4))
+    p[i + 2] += 4 * shaft * ((p[i + 2] + 4) / Math.hypot(p[i], p[i + 2] + 4))
+    p[i] *= 1 - 0.05 * ahead
+    p[i + 1] = y - 0.17 * ahead * max(0, min(y, 70) - 12)
+    p[i + 2] -= 10 * ahead
   }
 }
 

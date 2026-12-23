@@ -13,7 +13,7 @@ const start = topStart({
   chestEase: 66,
   waistEase: 104,
   hipEase: 14,
-  sleeveEase: 72,
+  sleeveEase: 40,
   wrist: 218,
   neckWidth: 134,
   neckDrop: 34,
@@ -32,6 +32,7 @@ export const regions = {
     material: {roughness: 0.25, weaveContrast: 0, weaveNormalStrength: 0},
   },
 }
+export const keeps = ['buttons']
 export const recut = true
 export const clearance = shellClearance
 export const cut = shirtCut({

@@ -144,6 +144,33 @@ function slices(
   }
 }
 
+/** The least radii that never bend inwards along the limb, one column for each direction, softly rounded. */
+function bridged(rows: number[][]): number[][] {
+  const out = rows.map(row => row.slice()),
+    last = rows.length - 1
+  for (let i = 0; i < rows[0].length; i++) {
+    const hull: number[] = []
+    for (let k = 0; k <= last; k++) {
+      while (hull.length > 1) {
+        const a = hull[hull.length - 2],
+          b = hull[hull.length - 1]
+        if ((rows[b][i] - rows[a][i]) * (k - a) > (rows[k][i] - rows[a][i]) * (b - a)) break
+        hull.pop()
+      }
+      hull.push(k)
+    }
+    for (let h = 1; h < hull.length; h++)
+      for (let k = hull[h - 1]; k <= hull[h]; k++)
+        out[k][i] = mix(rows[hull[h - 1]][i], rows[hull[h]][i], (k - hull[h - 1]) / (hull[h] - hull[h - 1]))
+  }
+  let soft = out
+  for (let pass = 0; pass < 6; pass++)
+    soft = soft.map((row, k) =>
+      row.map((r, i) => max(rows[k][i], 0.5 * r + 0.25 * (soft[max(0, k - 1)][i] + soft[min(last, k + 1)][i]))),
+    )
+  return soft
+}
+
 export interface TopBlock {
   sheet: Shell
   s: number
@@ -319,20 +346,61 @@ export function topBlock(
     },
     () => draft.hang,
   )
-  const tube = (x: number) => {
-    const t = (abs(x) - shoulder.x) / (wrist.x - shoulder.x),
-      own = arms(abs(x)).girth,
-      end = max(0.05, fit.sleeve / 100),
-      narrow = smooth((t - end * (1 - (draft.gather ?? 0.62))) / (end * (draft.gather ?? 0.62)))
-    // A short sleeve keeps its width.
-    const loose = own + fit.sleeveEase
-    return fit.sleeve < 60 ? loose : mix(loose, max(fit.wrist, own + 6), narrow)
+  // Cloth does not follow the arm into the hollows below the shoulder and at the elbow. In every
+  // direction the sleeve runs straight from one fullest point to the next.
+  const armStep = 10,
+    armFrom = shoulder.x - 40 * s,
+    armCount = Math.ceil((wrist.x - armFrom) / armStep) + 1
+  // Nearer the shoulder a slice is no whole ring, or still holds a part of the chest.
+  const whole = Math.ceil((shoulder.x + 42 * s - armFrom) / armStep)
+  const own = Array.from({length: armCount}, (_, k) => arms(armFrom + max(whole, k) * armStep))
+  const axisAt = own.map((_, k) => {
+    const near = own.slice(max(0, k - 5), k + 6)
+    return {
+      cx: near.reduce((sum, c) => sum + c.cx, 0) / near.length,
+      cy: near.reduce((sum, c) => sum + c.cy, 0) / near.length,
+    }
+  })
+  const turns = 32
+  const bareArm = own.map(({hull}, k) =>
+    Array.from({length: turns}, (_, i) => {
+      const a = (2 * PI * i) / turns
+      return reach(hull, axisAt[k].cx, axisAt[k].cy, cos(a), sin(a))
+    }),
+  )
+  const tense = bridged(bareArm.slice(whole))
+  const taut = bareArm.map((row, k) =>
+    k < whole ? row : row.map((r, i) => r + smooth((k - whole) / 7) * min(tense[k - whole][i] - r, 16 * s)),
+  )
+  /** The skin and the taut line over it at a place along the arm, `a` radians from the top to the front. */
+  const armAt = (x: number, dy: number, dz: number) => {
+    const v = max(0, min(armCount - 1.001, (abs(x) - armFrom) / armStep)),
+      k = Math.floor(v),
+      f = v - k,
+      u = ((atan2(dz, dy) / (2 * PI) + 1) % 1) * turns,
+      i = Math.floor(u) % turns,
+      j = (i + 1) % turns,
+      g = u - Math.floor(u)
+    const read = (t: number[][]) => mix(mix(t[k][i], t[k][j], g), mix(t[k + 1][i], t[k + 1][j], g), f)
+    return {skin: read(bareArm), taut: read(taut), girth: mix(own[k].girth, own[k + 1].girth, f)}
+  }
+  const armAxis = (x: number) => {
+    const v = max(0, min(armCount - 1.001, (abs(x) - armFrom) / armStep)),
+      k = Math.floor(v)
+    return {cx: mix(axisAt[k].cx, axisAt[k + 1].cx, v - k), cy: mix(axisAt[k].cy, axisAt[k + 1].cy, v - k)}
   }
   const armReach = (x: number, dy: number, dz: number) => {
-    const {hull, cx, cy, girth} = arms(abs(x))
+    const t = (abs(x) - shoulder.x) / (wrist.x - shoulder.x),
+      end = max(0.05, fit.sleeve / 100),
+      gather = draft.gather ?? 0.62,
+      // A short sleeve keeps its width.
+      narrow = fit.sleeve < 60 ? 0 : smooth((t - end * (1 - gather)) / (end * gather)),
+      {skin, taut: straight, girth} = armAt(x, dy, dz)
+    const room = mix(fit.sleeveEase, max(fit.wrist - girth, 6), narrow) / (2 * PI)
     // The sleeve hangs from the arm: most of its room lies below, and none at the armhole.
-    const room = max(0, (tube(x) - girth) / (2 * PI)) * smooth((abs(x) - shoulder.x + 30) / (110 * s))
-    return reach(hull, cx, cy, dy, dz) + gap + room * (1 - 0.72 * dy)
+    return (
+      mix(straight, skin, narrow ** 2) + gap + room * smooth((abs(x) - shoulder.x + 30) / (110 * s)) * (1 - 0.72 * dy)
+    )
   }
   for (const {skin, p: q, out} of sheet.nodes) {
     const x = skin.x * 1000,
@@ -347,7 +415,7 @@ export function topBlock(
     const push = max(0, round(top - to, a) - r) * share
     q.set(x + (x / r) * push, to, z + ((z - cz) / r) * push)
     if (w > 0) {
-      const {cx, cy} = arms(abs(x)),
+      const {cx, cy} = armAxis(x),
         dy = y - cx,
         dz = z - cy,
         d = hypot(dy, dz) || 1

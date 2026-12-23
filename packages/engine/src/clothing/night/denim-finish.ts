@@ -8,7 +8,10 @@ const dye = /* glsl */ `
     float slub=denimNoise(at*vec2(1150.,150.))*.5+denimNoise(at*vec2(520.,90.))*.35;
     float pick=denimNoise(at*vec2(900.,900.))*clothResolved(at*vec2(450.,450.));
     float cloud=denimNoise(at*vec2(31.,17.))*.6+denimNoise(at*vec2(90.,60.))*.4;
-    float worn=1.+.22*slub+.3*pick+.16*cloud;
+    // Lighter where the front of the thigh and the seat rub, on both legs alike.
+    float across=abs(at.x);
+    float rub=exp(-pow((across-.13)/.055,2.))*smoothstep(.42,.6,at.y)*(1.-smoothstep(.74,.9,at.y));
+    float worn=1.+.42*slub+.34*pick+.2*cloud+.3*rub;
     if(!g_colorMapSet)diffuseColor.rgb=diffuseColor.rgb*worn+vec3(.0045,.005,.0055)*max(0.,slub+.4*pick);
     if(!g_roughnessMapSet)roughnessFactor=clamp(roughnessFactor+.06*slub,.4,1.);
   }

@@ -11,7 +11,7 @@ import {finishFront, finishBack, finishSleeve, finishShoulder} from './moto-trim
 export {finish} from './moto-leather.ts'
 
 const {PI, abs, sin, cos, min, max} = Math
-const leather = (name: string, roughness: number, fit: Record<string, number> = {}, color = '#1e1e1f') => ({
+const leather = (name: string, roughness: number, fit: Record<string, number | boolean> = {}, color = '#232325') => ({
   name,
   fit,
   fabric: 'leather',
@@ -19,16 +19,31 @@ const leather = (name: string, roughness: number, fit: Record<string, number> = 
   material: {roughness, weaveContrast: 0.07, weaveTiling: 9, weaveNormalStrength: 0.32},
 })
 export const regions = {
-  whole: leather('Whole', 0.44, {length: 100, ease: 0}),
-  body: leather('Shell', 0.46),
-  sleeves: leather('Sleeves', 0.43, {ease: 0, length: 100}),
-  lapels: leather('Collar and lapels', 0.395),
-  belt: leather('Belt and keepers', 0.425),
-  welts: leather('Facings and pockets', 0.45, {}, '#111113'),
+  whole: leather('Whole', 0.55, {length: 100, ease: 0, belted: true}),
+  body: leather('Shell', 0.56),
+  sleeves: leather('Sleeves', 0.55, {ease: 0, length: 100}),
+  lapels: leather('Collar and lapels', 0.52),
+  belt: leather('Belt and keepers', 0.53),
+  welts: leather('Facings and pockets', 0.55, {}, '#161618'),
   thread: leather('Topstitching', 0.72, {}, '#333134'),
   hardware: leather('Antique nickel', 0.34, {}, '#a29e96'),
 }
 Object.assign(regions.hardware.material, {metalness: 0.91, weaveContrast: 0, weaveNormalStrength: 0})
+/** The metal keeps its color when the leather is dyed. */
+export const keeps = ['hardware']
+const matte = {material: {color: '#323235', roughness: 0.64}}
+/** The plain cut of the catalog: close to the body, without belt, epaulets and coin pocket. */
+export const variants = {
+  leatherJacket: {
+    whole: {...matte, fit: {ease: -14, length: 107, belted: false}},
+    body: matte,
+    sleeves: {...matte, fit: {ease: -9, length: 98}},
+    lapels: matte,
+    belt: matte,
+    welts: {material: {color: '#2a2a2c', roughness: 0.68}},
+    thread: {material: {color: '#2c2c2e'}},
+  },
+}
 
 // The long ridge of each compression fold runs obliquely around the arm.
 // Let the ridges split and fade into the smoother underside and zip vent.
@@ -153,6 +168,9 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
   const mm = (joint('neck_01').y - b.waist) / 329
   const at = (x: number, h: number, z: number) => new Vector3(x * mm, b.waist + h * mm, z * mm)
   const {whole, sleeves} = item.regions as MotoRegions
+  const belted = whole.fit.belted !== false
+  // Close leather lies smooth: a loose jacket creases more.
+  const creased = mix(0.3, 0.62, smooth((whole.fit.ease + 20) / 20))
   const ease = whole.fit.ease * 0.86,
     drop = (whole.fit.length - 100) * 3
   const crown = shoulderHeight(body, frame, b.waist, mm) + 10
@@ -236,6 +254,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
         const flank = crease((x - (front ? 120 : 215) + 0.13 * h + 5 * sign) / 21)
         const creaseLine = crease((x - (front ? 63 : 118) - 0.128 * h) / 29)
         return (
+          creased *
           fall *
           ((3 + 5 * pull) * sideFold +
             4 * flank +
@@ -264,7 +283,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           const radius =
             53 -
             14 * v +
-            8 * bell((v - 0.145) / 0.123) +
+            8 * smooth((whole.fit.ease + 16) / 16) * bell((v - 0.145) / 0.123) +
             4 * bell((v - 0.53) / 0.18) +
             biceps(v) +
             sleeves.fit.ease * 0.64 +
@@ -281,7 +300,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
         },
         side > 0,
       )
-      sleeve.fold = (u, v) => compression((front ? 1 : -1) * u * PI, v, sign)
+      sleeve.fold = (u, v) => creased * compression((front ? 1 : -1) * u * PI, v, sign)
       panels.push(sleeve)
       frontBack.push(shell)
       trim.push(() => {
@@ -304,13 +323,13 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
             b.uv[k.id * 2 + 1] = (mm * 410 * j) / rows
           }
         finishSleeve(b, sleeve, front, side)
-        if (front) finishFront(b, shell, sign, mm)
+        if (front) finishFront(b, shell, sign, mm, belted)
         else stand = finishBack(b, shell, sign, neck)
       })
     }
-    trim.push(() => finishShoulder(b, frontBack[0], frontBack[1], sign, stand))
+    trim.push(() => finishShoulder(b, frontBack[0], frontBack[1], sign, stand, belted))
   }
-  settle(b, panels, bodyColliders(body, frame)[0].tree, 0.013)
+  settle(b, panels, bodyColliders(body, frame)[0].tree, mix(0.0085, 0.013, smooth((whole.fit.ease + 16) / 16)))
   for (const finish of trim) finish()
 }
 

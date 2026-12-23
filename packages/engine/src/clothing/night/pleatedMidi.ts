@@ -11,7 +11,7 @@ const suiting = {
   color: '#56585e',
   material: {roughness: 0.9, weaveContrast: 0.07, weaveNormalStrength: 0.2},
 }
-const start: SkirtFit = {length: 100, waistHeight: 0, hipEase: 24, flare: 22, pleats: 26}
+const start: SkirtFit = {length: 100, waistHeight: 0, hipEase: 8, flare: 24, pleats: 22}
 export const regions = {
   whole: {...suiting, name: 'Whole', fit: start},
   folds: {...suiting, name: 'Inside of the pleats'},

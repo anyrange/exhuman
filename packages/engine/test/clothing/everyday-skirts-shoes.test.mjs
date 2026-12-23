@@ -4,12 +4,12 @@ import {FIT_RANGES, TYPE_FIT_RANGES} from '@exhuman/contracts'
 import {addGarmentPreset} from '../../src/clothing/atelier.ts'
 import {nightDesigns} from '../../src/clothing/night.ts'
 import {cutPanels} from '../../src/clothing/stretch-fit.ts'
-import {coincident, hides, tucksInto} from '../../src/clothing/tuck.ts'
+import {coincident, hides, meetsShoe, tucksInto} from '../../src/clothing/tuck.ts'
 import {editRegion, normalizeWardrobe, packWardrobe} from '../../src/clothing/wardrobe.ts'
 import {dressForm} from '../support/form.mjs'
 import {cut, piece, size, testWhole} from '../support/pieces.mjs'
 
-testWhole('pleatedMidi', 'flareDress', 'lowSneakers', 'laceShoes', 'loafers', 'ankleBoots')
+testWhole('pleatedMidi', 'flareDress', 'lowSneakers', 'laceShoes', 'loafers', 'ankleBoots', 'combatBoots')
 
 test('a skirt follows its settings', () => {
   assert.ok(size(cut('pleatedMidi', {length: 60})).low > size(cut('pleatedMidi')).low + 80)
@@ -43,6 +43,24 @@ test('a shirt tucks into trousers and skirts until it is worn out', () => {
   assert.ok(hides('openShirt', 'crewTee') && hides('motoJacket', 'scoopTank') && hides('hoodie', 'chinos'))
   assert.ok(!hides('crewTee', 'openShirt'))
   assert.deepEqual(coincident([0, 0, 0, 1, 0, 0, 0, 0, 0]), [[0, 2]])
+})
+
+test('narrow legs go into a boot, and other trousers fall over the shoe', () => {
+  const slim = piece('jeans', {hem: 262, kneeEase: 14})
+  assert.ok(meetsShoe(piece('boots'), slim) && !meetsShoe(slim, piece('boots')))
+  assert.ok(meetsShoe(piece('combatBoots'), slim) && !meetsShoe(slim, piece('combatBoots')))
+  assert.ok(meetsShoe(piece('jeans'), piece('boots')) && !meetsShoe(piece('boots'), piece('jeans')))
+  assert.ok(meetsShoe(slim, piece('canvasLow')) && !meetsShoe(piece('canvasLow'), slim))
+  assert.ok(!meetsShoe(piece('trousers'), piece('boots')))
+})
+
+test('dyeing a whole garment leaves its thread, buttons and rubber alone', () => {
+  const state = {look: {}},
+    jeans = addGarmentPreset(state, 'jeans'),
+    thread = jeans.regions.stitches.material.color
+  editRegion(jeans, 'whole', 'material', 'color', '#112233')
+  assert.equal(jeans.regions.whole.material.color, '#112233')
+  assert.equal(jeans.regions.stitches.material.color, thread)
 })
 
 const lowest = positions => size({positions}).low

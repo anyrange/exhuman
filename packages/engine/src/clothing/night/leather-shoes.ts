@@ -86,7 +86,7 @@ function draft(b: NightBuilder, style: ShoeStyle, height: number, ease: number):
       z = cos(t),
       foot = 1 - smooth((h - 25) / 55),
       out = lift + slack * smooth((h - 40) / 40)
-    const toe = 11 * smooth((z - 0.45) / 0.5),
+    const toe = 15 * smooth((z - 0.45) / 0.5),
       heel = 5 * smooth((0.18 - z) / 0.56) * (1 - smooth((h - 4) / 40))
     const waist = smooth((z + 0.14) / 0.3) * (1 - smooth((z - 0.35) / 0.4)) * (1 - smooth((h - 20) / 26))
     const breadth =
@@ -97,11 +97,16 @@ function draft(b: NightBuilder, style: ShoeStyle, height: number, ease: number):
     const reach =
       5 * (1 - smooth((h - 16) / 28)) * smooth((z - 0.5) / 0.5) - 2.4 * bell((h - 28) / 10) * smooth((z - 0.67) / 0.33)
     const hollow = 3 * smooth((-z - 0.24) / 0.66) * bell((h - 112) / 26)
-    const depth = mix(back, front, (z + 1) / 2) + z * out + reach + hollow
+    // The last of the boots is long and blunt: a shoe ends closer to the toes, and lies lower over them.
+    const long = mix(back, front, (z + 1) / 2) + z * out + reach + hollow,
+      ahead = smooth((long - 96) / 80),
+      depth = long - 9 * ahead
+    const crown = 0.2 * ahead * max(0, min(h, 60) - 12)
     const y =
       h +
       9 * (1 - smooth((h - 12) / 41)) * smooth((depth - 116) / 73) +
-      7 * smooth((depth - 79) / 64) * smooth((h + 6) / 23)
+      5 * smooth((depth - 79) / 64) * smooth((h + 6) / 23) -
+      crown
     return vec(shift - 8 * foot * smooth((z - 0.44) / 0.56) + x * (breadth + out), y, depth)
   }
   const seat = (t: number, h: number, lift = 0): Vector3 => {

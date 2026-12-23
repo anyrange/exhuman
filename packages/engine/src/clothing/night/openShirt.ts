@@ -1,26 +1,25 @@
 import {shellClearance, shellPose} from '../shell.ts'
 import {shirtCut} from './shirt-cut.ts'
-import {topStart} from './top-shell.ts'
+import {topRanges, topStart} from './top-shell.ts'
 export {finish} from './plaid-finish.ts'
-export {topRanges as ranges} from './top-shell.ts'
 
 // A brushed plaid shirt worn open over another top. The second color of the check is the thread color.
 const flannel = {
   fabric: 'woven',
-  color: '#1e2740',
-  material: {roughness: 0.93, weaveContrast: 0.05, weaveNormalStrength: 0.2, stripeColor: '#a98c72'},
+  color: '#30394c',
+  material: {roughness: 0.93, weaveContrast: 0.05, weaveNormalStrength: 0.2, stripeColor: '#bca38f'},
 }
 const start = topStart({
   chestEase: 120,
   waistEase: 215,
   hipEase: 130,
-  sleeveEase: 92,
+  sleeveEase: 52,
   wrist: 232,
   neckWidth: 138,
   neckDrop: 6,
 })
 export const regions = {
-  whole: {...flannel, name: 'Whole', fit: start},
+  whole: {...flannel, name: 'Whole', fit: {...start, check: 100}},
   sleeves: {...flannel, name: 'Sleeves'},
   collar: {...flannel, name: 'Collar'},
   placket: {...flannel, name: 'Front bands'},
@@ -34,6 +33,9 @@ export const regions = {
     material: {roughness: 0.32, weaveContrast: 0, weaveNormalStrength: 0},
   },
 }
+export const keeps = ['buttons', 'stitches']
+/** `check` is the size of the plaid, in percent. */
+export const ranges = {...topRanges, check: [40, 250, 100] as const}
 export const recut = true
 export const clearance = shellClearance
 export const cut = shirtCut({

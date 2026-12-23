@@ -44,6 +44,8 @@ export interface NightDesign {
   clearance?: number
   /** The cut's vertices depend on the wearer's shape, so a new shape rebuilds the garment. */
   recut?: boolean
+  /** Regions that dyeing the whole garment leaves alone, such as rivets and contrast stitching. */
+  keeps?: readonly string[]
   /** The presets that are another version of the design, by preset id. */
   variants?: Record<string, NightVariant>
   /** Lowest, highest and starting value of the fit settings the design measures in units of its own. */

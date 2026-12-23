@@ -39,7 +39,7 @@ const cases: ReadonlyArray<readonly [line: string, said: string, message: RegExp
   ['body.set wasit=64', 'Unknown body control "wasit"', /it is waist/, 'exh body.set waist=64'],
   ['body.set --height 178', '', /height=178/, 'exh body.set height=178'],
   ['body.set noseWidth=10', 'Unknown body control "noseWidth"', /key of face\.set/, 'exh face.set noseWidth=10'],
-  ['clothing.add jacket', 'Unknown garment "jacket"', /motoJacket/, 'exh clothing.add motoJacket'],
+  ['clothing.add jacket', 'Unknown garment "jacket"', /leatherJacket|motoJacket/, undefined],
   ['clothing.add skirt', 'Unknown garment "skirt"', /pleats/, undefined],
   ['clothing.add', 'garment: Missing key', /garment is missing/, undefined],
   ['hair.color brown', 'color: Use a #RRGGBB color', /not a #RRGGBB color/, "exh hair.color '#5a3825'"],

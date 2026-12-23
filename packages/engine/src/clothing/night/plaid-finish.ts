@@ -1,7 +1,7 @@
 import type {MeshStandardMaterial} from 'three'
 
-// A yarn-dyed check in pattern space: broad bands of the second color, a pair of dark lines and one light
-// thread, with the warp and the weft mixed by a twill. Every line is averaged over the pixel.
+// A yarn-dyed check in pattern space: broad bands of the second color with dark lines, light threads
+// between them, with the warp and the weft mixed by a twill. Every line is averaged over the pixel.
 const helpers = /* glsl */ `
   float plaidBand(float at,float centre,float width,float px){
     float d=abs(fract(at-centre+.5)-.5);
@@ -9,16 +9,18 @@ const helpers = /* glsl */ `
   }
   vec3 plaidYarn(float at,vec3 ground,vec3 second,float px){
     vec3 yarn=ground;
-    yarn=mix(yarn,second,plaidBand(at,.25,.3,px));
-    yarn=mix(yarn,ground*.35,plaidBand(at,.17,.028,px)+plaidBand(at,.33,.028,px));
-    yarn=mix(yarn,mix(ground,vec3(.42,.6,.78),.62),plaidBand(at,.72,.022,px));
-    yarn=mix(yarn,ground*.4,plaidBand(at,.6,.05,px)+plaidBand(at,.84,.05,px));
+    yarn=mix(yarn,second,plaidBand(at,.25,.4,px));
+    // Two dark lines cross the light band, and a warm one runs along both of its edges.
+    yarn=mix(yarn,ground*.8,plaidBand(at,.19,.034,px)+plaidBand(at,.31,.034,px));
+    yarn=mix(yarn,second*vec3(.5,.36,.29),plaidBand(at,.045,.034,px)+plaidBand(at,.455,.034,px));
+    // Light threads in the dark band.
+    yarn=mix(yarn,mix(ground,vec3(.8,.76,.72),.6),plaidBand(at,.68,.018,px)+plaidBand(at,.82,.018,px));
     return yarn;
   }
 `
 const check = /* glsl */ `
   if(g_kind==FAB_WOVEN&&!g_colorMapSet){
-    vec2 plaidAt=vFabricUV/vec2(.074,.08);
+    vec2 plaidAt=vFabricUV/vec2(.054,.057);
     vec2 plaidPx=max(vec2(.004),fwidth(plaidAt));
     vec2 fibre=vFabricUV*vec2(900.,900.);
     float fuzz=(clothRandom(floor(fibre))-.5)*clothResolved(fibre);

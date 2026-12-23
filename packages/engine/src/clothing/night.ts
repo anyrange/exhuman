@@ -9,6 +9,7 @@ import * as cargo from './night/cargo.ts'
 import * as checkShirt from './night/checkShirt.ts'
 import * as chinos from './night/chinos.ts'
 import * as choker from './night/choker.ts'
+import * as combatBoots from './night/combatBoots.ts'
 import * as crewTee from './night/crewTee.ts'
 import * as crossChain from './night/crossChain.ts'
 import * as cutoff from './night/cutoff.ts'
@@ -31,6 +32,7 @@ import * as meshTop from './night/meshTop.ts'
 import * as motoJacket from './night/motoJacket.ts'
 import * as openShirt from './night/openShirt.ts'
 import * as pendant from './night/pendant.ts'
+import * as plainHoodie from './night/plainHoodie.ts'
 import * as plaidDress from './night/plaidDress.ts'
 import * as pleatedMidi from './night/pleatedMidi.ts'
 import * as plaidMini from './night/plaidMini.ts'
@@ -55,6 +57,7 @@ export const nightDesigns: NightDesigns = {
   checkShirt,
   chinos,
   choker,
+  combatBoots,
   crewTee,
   crossChain,
   cutoff,
@@ -77,6 +80,7 @@ export const nightDesigns: NightDesigns = {
   motoJacket,
   openShirt,
   pendant,
+  plainHoodie,
   plaidDress,
   plaidMini,
   pleatedMidi,

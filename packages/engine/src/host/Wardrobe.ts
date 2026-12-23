@@ -329,6 +329,8 @@ export interface WardrobeBackend {
   readonly hides?: (outer: string, inner: string) => boolean
   /** A shirt that goes into the trousers or skirt, which are listed below it. */
   readonly tucksInto?: (outer: GarmentItem, inner: GarmentItem) => boolean
+  /** Whether trousers fall over the shoe, or a boot takes the end of the leg in. */
+  readonly meetsShoe?: (outer: GarmentItem, inner: GarmentItem) => boolean
   readonly hasClothing: (state: EditorState) => boolean
   readonly fittedBandKeys: (wardrobe: WardrobeState | undefined) => unknown
   readonly underLayer: (look: PresentedLook, items: GarmentItem[]) => PresentedLook
@@ -540,6 +542,7 @@ async function loadDefaultBackend(): Promise<WardrobeBackend> {
     isPullover: type => definitionsMod.isPullover(type),
     hides: tuckMod.hides,
     tucksInto: tuckMod.tucksInto,
+    meetsShoe: tuckMod.meetsShoe,
     hasClothing: state => visibilityMod.hasClothing(state),
     fittedBandKeys: wardrobe => contactMod.fittedBandKeys(wardrobe),
     underLayer: (look, items) => layersMod.underLayer(look, items) as PresentedLook,
@@ -819,15 +822,19 @@ const make = (providedBackend?: WardrobeBackend) =>
       for (const [i, inner] of worn.entries()) {
         const tuck = records.get(inner.id)?.instance.tuck
         if (!tuck) continue
-        const over = worn.filter((outer, j) =>
-          j < i
-            ? resolved.hides?.(outer.type, inner.type) && !resolved.tucksInto?.(inner, outer)
-            : resolved.tucksInto?.(outer, inner),
+        // Trousers and shoes meet the same way in whatever order they were put on.
+        const meets = (outer: GarmentItem) => !!resolved.meetsShoe?.(outer, inner)
+        const over = worn.filter(
+          (outer, j) =>
+            meets(outer) ||
+            (j < i
+              ? resolved.hides?.(outer.type, inner.type) && !resolved.tucksInto?.(inner, outer)
+              : resolved.tucksInto?.(outer, inner)),
         )
         tuck(
           over.flatMap(outer => {
             const cover = records.get(outer.id)?.instance.cover
-            return cover ? {...cover, around: !!resolved.tucksInto?.(outer, inner)} : []
+            return cover ? {...cover, around: meets(outer) || !!resolved.tucksInto?.(outer, inner)} : []
           }),
         )
       }

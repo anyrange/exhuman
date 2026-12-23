@@ -34,6 +34,7 @@ export const FIT_RANGES = {
   neckDrop: [-20, 160],
   flare: [0, 100],
   pleats: [8, 48],
+  check: [40, 250],
 } as const satisfies Record<string, readonly [number, number]>
 
 type FitRanges = Readonly<Partial<Record<keyof typeof FIT_RANGES, readonly [number, number]>>>
@@ -54,6 +55,7 @@ export const TYPE_FIT_RANGES: Readonly<Record<string, FitRanges>> = {
   jeans: LEGS,
   chinos: LEGS,
   ribSweater: TOPS,
+  plainHoodie: TOPS,
   crewTee: TOPS,
   scoopTank: TOPS,
   buttonShirt: TOPS,
@@ -176,7 +178,7 @@ export const clothingAdd = defineCommand({
   input: Schema.Struct({
     garment: Schema.String.annotate({
       description:
-        'Preset id, e.g. jeans, chinos, crewTee, buttonShirt, openShirt, ribSweater, flareDress, pleatedMidi, trousers, hoodie, motoJacket, boots, loafers, lowSneakers, tights, buttonClip (a hair clip; add several)',
+        'Preset id, e.g. jeans, chinos, crewTee, buttonShirt, openShirt, ribSweater, plainHoodie, flareDress, pleatedMidi, trousers, hoodie, leatherJacket, motoJacket, boots, combatBoots, loafers, lowSneakers, tights, buttonClip (a hair clip; add several)',
     }),
     color: Schema.optionalKey(HexColor.annotate({description: 'Dye the whole garment'})),
   }),
@@ -255,7 +257,7 @@ export const clothingFit = defineCommand({
   summary:
     'Garment fit/material/fabric values per region: ease, length, offset, stretch, height (tuck), tilt, scale, ...',
   description:
-    'group fit keys: ease -50..100, length 25..250, offset 0..50, stretch 25..200, height 0..100, tilt -18..18, scale 20..220, turn -180..180, thickness .5..4, clearance 0..5. trousers are drafted from the body, in mm around one leg: thighEase 40..210, kneeEase 30..210, hem 300..650 (opening), waistHeight -35..60, break 0..25, pleat 0..32, shoe 0..35 (room for the shoe; 24 clears boots, less keeps a narrow leg), press 0..100 (crease, %), length 84..106 (% of the inseam). jeans and chinos: the same keys, wider (thighEase and kneeEase 10..260, hem 220..650, waistHeight -60..80, length 60..106), and hipEase 0..80, turnUp 0..60 (turned hem, mm). ribSweater, crewTee, scoopTank, buttonShirt, openShirt, mm around: chestEase 0..320, waistEase and hipEase 0..420, sleeveEase 0..220, wrist 130..460 (sleeve opening), neckWidth 110..290, neckDrop -20..160 (lower neckline), sleeve 0..106 (% of the arm), length 60..140 (%); buttonShirt tucked=true or false. pleatedMidi and flareDress: length 45..170 (100 ends at the knee), hipEase 0..220, flare 0..100; pleatedMidi pleats 8..48 (count). buttonClip sits on the hair: --side, around 0..180 (° from the face to the back of the head), height 0..100 (ears to crown), scale 20..220 (size, %), turn (rotation), offset (mm off the hair); a dye colors its button, --region thread or clip the rest. highTops and canvasLow: slim 0..100 (0 roomy, 100 close to the foot). Only keys the region already has are written (see clothing.list --regions true). --fabric switches the fabric (catalog.list fabrics).',
+    'group fit keys: ease -50..100, length 25..250, offset 0..50, stretch 25..200, height 0..100, tilt -18..18, scale 20..220, turn -180..180, thickness .5..4, clearance 0..5. trousers are drafted from the body, in mm around one leg: thighEase 40..210, kneeEase 30..210, hem 300..650 (opening), waistHeight -35..60, break 0..25, pleat 0..32, shoe 0..35 (room for the shoe; 24 clears boots, less keeps a narrow leg), press 0..100 (crease, %), length 84..106 (% of the inseam). jeans and chinos: the same keys, wider (thighEase and kneeEase 10..260, hem 220..650, waistHeight -60..80, length 60..106), and hipEase 0..80, turnUp 0..60 (turned hem, mm). ribSweater, plainHoodie, crewTee, scoopTank, buttonShirt, openShirt, mm around: chestEase 0..320, waistEase and hipEase 0..420, sleeveEase 0..220, wrist 130..460 (sleeve opening), neckWidth 110..290, neckDrop -20..160 (lower neckline), sleeve 0..106 (% of the arm), length 60..140 (%); buttonShirt tucked=true or false; openShirt check 40..250 (size of the plaid, %). motoJacket belted=true or false (belt ends, epaulets and coin pocket); leatherJacket is its close, plain cut. pleatedMidi and flareDress: length 45..170 (100 ends at the knee), hipEase 0..220, flare 0..100; pleatedMidi pleats 8..48 (count). buttonClip sits on the hair: --side, around 0..180 (° from the face to the back of the head), height 0..100 (ears to crown), scale 20..220 (size, %), turn (rotation), offset (mm off the hair); a dye colors its button, --region thread or clip the rest. highTops and canvasLow: slim 0..100 (0 roomy, 100 close to the foot). Only keys the region already has are written (see clothing.list --regions true). --fabric switches the fabric (catalog.list fabrics).',
   input: Schema.Struct({
     garment: GarmentRef,
     region: Schema.String.pipe(withDefault('whole')),

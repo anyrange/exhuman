@@ -39,6 +39,8 @@ export const variants = {
   },
 }
 export {legRanges as ranges} from './leg-shell.ts'
+/** Buttons keep their color when the cloth is dyed. */
+export const keeps = ['buttons']
 export const recut = true
 export const clearance = shellClearance
 
@@ -46,12 +48,17 @@ const band = 36
 export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
   const fit = legSettings(item.regions.whole.fit, start)
   const block = legBlock(body, frame, fit),
-    {sheet, s, fork, hem, waistline, hip, leg, flat, outseam, chart, left, back} = block,
+    {sheet, s, fork, hem, edge, waistline, hip, leg, flat, outseam, chart, left, back} = block,
     {trim} = sheet
-  sheet.fold(legFolds(block, fit, 1.15))
+  sheet.fold(legFolds(block, fit, 1.25))
+  const charts = [chart(false), chart(true)]
   sheet.sew(b, face => {
     const side = sheet.sides[face]
-    return {region: 'whole', key: (side & left ? 'l' : 'r') + (side & back ? 'b' : 'f'), chart}
+    return {
+      region: 'whole',
+      key: (side & left ? 'l' : 'r') + (side & back ? 'b' : 'f'),
+      chart: charts[side & back ? 1 : 0]!,
+    }
   })
   for (const side of [1, -1]) {
     trim.ribbon(
@@ -72,7 +79,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
     trim.ribbon(b, 'pockets', mouth(0), [
       [-2.2, -0.6, 0.75],
       [-1.2, 1.6, 0.1],
-      [1.8, 1.7, 0],
+      [1.8, 1.25, 0],
       [3.4, 0.2, 0.35],
     ])
     trim.stitch(b, 'stitches', mouth(6))
@@ -106,17 +113,17 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
       trim.stitch(
         b,
         'stitches',
-        line(110, t => leg(side, t, hem + 26)),
+        line(110, t => leg(side, t, edge(t) + 26)),
       )
       trim.ribbon(
         b,
         'whole',
-        line(110, t => leg(side, t, hem + 28)),
+        line(110, t => leg(side, t, edge(t) + 28)),
         hemRidge,
       )
     }
   }
-  for (const loop of sheet.loops()) if (sheet.nodes[loop[0]].p.y * 1000 < fork) trim.turn(b, 'whole', loop, 1.4, 16)
+  for (const loop of sheet.loops()) if (sheet.nodes[loop[0]].p.y * 1000 < fork) trim.turn(b, 'whole', loop, 1.4, 7)
 
   trim.ribbon(
     b,
@@ -132,7 +139,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
     line(50, t => flat(false, 1.5, mix(flyTop, fork + 22 * s, t))),
     [
       [-2.4, 0.1, 0.8],
-      [-1.4, 1.7, 0.1],
+      [-1.4, 1.25, 0.1],
       [2.6, 1.6, 0],
       [4.6, 0.3, 0.15],
     ],
@@ -140,7 +147,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
   const curve = (t: number) =>
     flat(false, mix(34, 3, smooth((t - 0.6) / 0.4) ** 1.5), mix(flyTop, flyLow, min(1, t * 1.1)))
   trim.stitch(b, 'stitches', line(60, curve))
-  waistband(b, block, {band, region: 'waistband', stitches: null, loops: [0.55, 1.7, -0.55, -1.7, PI - 0.02]})
+  waistband(b, block, {band, region: 'waistband', stitches: null, loops: [0.55, 1.25, -0.55, -1.25, PI - 0.02]})
   const front = flat(false, 6, waistline(0) - band / 2)
   if (front) trim.button(b, 'buttons', front, 7.5, {thread: 'stitches', lift: 2.4})
   finishShell(sheet, frame, item)

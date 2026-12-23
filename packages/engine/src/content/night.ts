@@ -3,6 +3,7 @@
 const piece = (type: string, name: string, slot: string, id = type) => ({id, type, name, slot})
 export const nightPresets = [
   piece('motoJacket', 'Onyx moto jacket', 'coat'),
+  piece('motoJacket', 'Fitted leather jacket', 'coat', 'leatherJacket'),
   piece('trousers', 'Classic trousers', 'bottom'),
   piece('jeans', 'Straight jeans', 'bottom'),
   piece('jeans', 'Slim jeans', 'bottom', 'slimJeans'),
@@ -11,6 +12,7 @@ export const nightPresets = [
   piece('chinos', 'Tapered trousers with turned hem', 'bottom', 'taperedChinos'),
   piece('knitCrew', 'Slouch knit', 'top'),
   piece('ribSweater', 'Ribbed crew sweater', 'top'),
+  piece('plainHoodie', 'Plain hoodie', 'top'),
   piece('buttonShirt', 'Button-up shirt', 'top'),
   piece('openShirt', 'Open plaid shirt', 'coat'),
   piece('crewTee', 'Crew-neck T-shirt', 'top'),
@@ -32,6 +34,7 @@ export const nightPresets = [
   piece('cargo', 'Cargo jeans', 'bottom'),
   piece('capri', 'Cut-out capri leggings', 'bottom'),
   piece('boots', 'Lace-up boots', 'feet'),
+  piece('combatBoots', 'Trim lace-up boots', 'feet'),
   piece('buckles', 'Double-buckle boots', 'feet'),
   piece('strider', 'Harness boots', 'feet'),
   piece('highTops', 'Canvas high-tops', 'feet'),
