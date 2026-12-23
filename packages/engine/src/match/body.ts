@@ -332,7 +332,7 @@ export function fitOutlines(
           !(ownCovered > 0.6 && dressed.same && nearby(dressed.same, dressed.mask, x, y) > 0.5)
         // Hair and collars stand off the neck all around.
         const hairy = view.hair ? nearby(view.hair, wanted, x, y) : 0
-        if (part === 'neck' && (hairy > 0.1 || covered > 0.6 || ownCovered > 0.6)) {
+        if (part === 'neck' && (hairy > 0.1 || covered > 0.35 || ownCovered > 0.35)) {
           doubtIt(hairy > 0.1 ? 'hair' : 'cloth')
           continue
         }

@@ -4,7 +4,7 @@ import {placeClip} from './hair-clip-fit.ts'
 import {starter} from '../content/starter.ts'
 import {addGarment, createGarment, createWardrobe, editRegion, moveGarment, setFabric} from './wardrobe.ts'
 import {applySheerKnit} from './stocking-material.ts'
-import {dyeNightTights} from './night-hosiery.ts'
+import {dyeNightTights, dyeOpaqueTights} from './night-hosiery.ts'
 import {applyKnifePleats} from './pleated-skirt.ts'
 import type {AccessoryPack, OutfitState} from '../types/wardrobe.ts'
 import type {NightVariant} from '../types/night.ts'
@@ -85,7 +85,7 @@ export function addGarmentPreset(state: OutfitState, kind: string) {
   if (kind === 'lockChain' && w.items.some(i => i.type === 'tourTee' && i.visible)) item.regions.whole.fit.offset = 40
   if (kind === 'crossChain' && w.items.some(i => i.type === 'laceTie' && i.visible))
     Object.assign(item.regions.whole.fit, {offset: 0, fine: true})
-  if (kind === 'tights') state.look.stockings = 0
+  if (kind === 'tights' || kind === 'opaqueTights') state.look.stockings = 0
   if (kind === 'pleats' || preset.slot === 'bottom' || preset.slot === 'dress') state.look.skirt = false
   // Insert beneath outer pieces even if tights are added last. Never
   // reorder layers the user already arranged.
@@ -137,11 +137,12 @@ function configure(item: GarmentItem, kind: string | undefined, knitVersion: num
     Object.assign(band.contact, {width: 16, ratio: 78, stiffness: 105, depth: 1.5, bulge: 65})
     Object.assign(bow.fit, {fan: true, turn: 10})
     item.region = 'whole'
-  } else if (kind === 'tights') {
+  } else if (kind === 'tights' || kind === 'opaqueTights') {
     item.damageProfile = 'staged'
     applySheerKnit(item, knitVersion as never)
     item.regions.band.fit.highTop = true
     item.regions.band.contact.enabled = false
+    if (kind === 'opaqueTights') dyeOpaqueTights(item)
     item.region = 'leg'
   } else if (kind === 'pleats') {
     applyKnifePleats(item)

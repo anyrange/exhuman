@@ -625,6 +625,18 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
       if (moved < 0.02) break
     }
     await apply(values)
+    // Ask for the body that was reached, not for the one that pulled it there.
+    const {model} = character(h),
+      reached = model.creatorValues ?? model.values
+    await h.edit(
+      s => {
+        for (const {control, key} of active)
+          if (control !== undefined && !(key === 'height' && height !== undefined))
+            s.targets[control] = round(reached[control]!, 2)
+      },
+      {measure: true, resetFit: true},
+    )
+    shots.clear()
     const next = await measure()
     if (score(next) > score(now)) now = next
     else {

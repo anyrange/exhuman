@@ -5,6 +5,7 @@ export const garmentNotes: Readonly<Partial<Record<string, string>>> = {
   sweater: 'cropped chunky sweater off one shoulder; knitCrew is the full-length one',
   pleats: 'short pleated skirt, plain color',
   tights: 'sheer tights, waist to toe',
+  opaqueTights: 'thick matte black tights, no skin shows',
   garter: 'satin band with a bow around one thigh',
   motoJacket: 'open black leather biker jacket, worn over a top',
   trousers: 'full-length plain trousers with a waistband',
