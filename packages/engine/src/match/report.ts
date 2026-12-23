@@ -1,4 +1,5 @@
 // Puts what is left into words an agent can act on: what is off, by how much, and the call that helps.
+import {rangeOf} from '../head/ranges.ts'
 import type {EditorState} from '../types/state.ts'
 import {PARTS, ROWS, type Outlook, type Part, type PartTrust, type Worn} from './body.ts'
 import {colorGap, dominantColors, hexOf, type FaceColors} from './colors.ts'
@@ -171,7 +172,11 @@ export function describeRemains({
       const off = face.features[name]
       if (off < 2) continue
       const values = faceValues.head.values ?? {}
-      const ends = FEATURE_CONTROLS[name].filter(key => Math.abs(Number(values[key] ?? 0)) >= 99)
+      const ends = FEATURE_CONTROLS[name].filter(key => {
+        const [min, max] = rangeOf(key),
+          at = Number(values[key] ?? 0)
+        return at <= min + 1 || at >= max - 1
+      })
       out.push({
         what: `face: ${name} ${off.toFixed(1)} % off${ends.length ? `; ${ends.join(', ')} at the end of the range` : ''}`,
         next: `exh face.params anatomy --group ${name === 'jaw' ? 'Outline' : name === 'mouth' ? 'Lips' : name === 'eyes' ? 'Eyes' : name === 'nose' ? 'Nose' : 'Brows'}`,

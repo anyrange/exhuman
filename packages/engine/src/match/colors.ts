@@ -52,7 +52,7 @@ function medianColor(samples: Rgb[]): Rgb | null {
   return [mid(0), mid(1), mid(2)]
 }
 
-const luminance = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b
+export const luminance = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 /** Pixels within `radius` of a point that `keep` accepts. */
 function disc(

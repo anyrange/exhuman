@@ -6,6 +6,7 @@ import {faceHandlers} from '../commands/face.ts'
 import {hairHandlers} from '../commands/hair.ts'
 import type {CommandHandlers} from '../commands/handler.ts'
 import {anatomy} from '../head/anatomy.ts'
+import {rangeOf, within} from '../head/ranges.ts'
 import {axisOf, compareOutlines, type Outline} from '../host/outline.ts'
 import type {EngineApi} from '../host/page-api.ts'
 import type {EditorState, Vec3} from '../types/state.ts'
@@ -25,6 +26,7 @@ import {colorGap, corrected, faceColors, hairColor, hexOf, rgbOf, skinAndHair, t
 import {alignPoints, fitFace, pointErrors, type Camera, type Sight} from './face.ts'
 import {CHIN, FEATURE_NAMES, type Face} from './face-points.ts'
 import {findFace} from './landmarks.ts'
+import {browWidths, type BrowPart} from './brows.ts'
 import {boxOf, resample, type Mask} from './mask.ts'
 import type {Pixels, Rgb} from './picture.ts'
 import {silhouette, project, type Orbit, type Placement} from './project.ts'
@@ -147,6 +149,12 @@ const ANATOMY = [
   'cornerRise',
 ]
 /** Ears are not among the points, and depth hardly shows from the front. */
+/** The rows of brow hair that make each part of a brow thicker. */
+const BROW_ROWS: Readonly<Record<BrowPart, string>> = {
+  inner: 'hairInnerWidth',
+  middle: 'hairMidWidth',
+  outer: 'hairOuterWidth',
+}
 const UNSEEN = /^ear|^skullDepth$/
 
 const outlineOfMask = (mask: Mask): Outline => ({
@@ -655,8 +663,63 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
     return {trust: fit.trust, hidden: hiddenKeys, limits: atLimit.map(v => v.key)}
   }
 
+  // Colours last: thicker brows move the finder's points a little, and the lips are read between those.
+  if (main && wants('face')) await fitBrows(main)
   if (colorGoal && wants('colors')) {
     await fitColors(colorGoal)
+  }
+
+  /** Thicker or thinner brow hair until as much of it shows as in the picture. */
+  async function fitBrows({pixels, face}: Person & {face: Face}) {
+    const seen = faceColors(pixels, face)
+    if (!seen?.brows) return
+    const goal = browWidths(pixels, face, seen.skin, seen.brows)
+    const drawn = () => {
+      const {near, colors} = now
+      return near.face && colors?.brows
+        ? browWidths(near.shot.pixels, near.face, colors.skin, colors.brows)
+        : {inner: null, middle: null, outer: null}
+    }
+    const parts = Object.keys(BROW_ROWS) as BrowPart[]
+    const valueOf = (part: BrowPart) =>
+      Number((ctx.s.head.anatomy as {left?: Record<string, number>} | undefined)?.left?.[BROW_ROWS[part]] ?? 0)
+    // How much a step of 100 adds; measured with the first step.
+    const slope: Record<BrowPart, number> = {inner: 1.5, middle: 1.5, outer: 1.5}
+    const gapOf = (at: ReturnType<typeof drawn>) =>
+      parts.reduce((sum, p) => sum + (goal[p] === null || at[p] === null ? 0 : Math.abs(goal[p] - at[p])), 0)
+    for (let pass = 0; pass < 3; pass++) {
+      const at = drawn(),
+        undo = ctx.snapshot(),
+        was = now
+      if (gapOf(at) < 0.4) break
+      const from = Object.fromEntries(parts.map(p => [p, valueOf(p)])) as Record<BrowPart, number>
+      const wanted = parts.flatMap(p =>
+        goal[p] === null || at[p] === null ? [] : [from[p] + (100 * (goal[p] - at[p])) / slope[p]],
+      )
+      if (!wanted.length) break
+      // The finder does not lie exactly on either brow, so one part may look bare. A brow is thick or thin as a
+      // whole: no part goes far from the others.
+      const middle = wanted.reduce((sum, v) => sum + v, 0) / wanted.length
+      const values = Object.fromEntries(
+        parts.map(p => {
+          const own = goal[p] === null || at[p] === null ? middle : from[p] + (100 * (goal[p] - at[p])) / slope[p]
+          return [BROW_ROWS[p], round(within(BROW_ROWS[p], Math.max(middle - 40, Math.min(middle + 40, own))), 0)]
+        }),
+      )
+      await faceHandlers['face.set'](h, {side: 'both', anatomy: true, values})
+      now = await measure(now.views)
+      const next = drawn()
+      if (gapOf(next) >= gapOf(at)) {
+        await h.restore(undo)
+        now = was
+        break
+      }
+      for (const p of parts) {
+        const [a, b, moved] = [at[p], next[p], valueOf(p) - from[p]]
+        if (a !== null && b !== null && Math.abs(moved) > 10)
+          slope[p] = Math.max(0.4, Math.min(6, (100 * (b - a)) / moved))
+      }
+    }
   }
 
   async function fitColors(goal: NonNullable<typeof colorGoal>) {
@@ -873,8 +936,8 @@ function faceVariables(h: EngineApi): FaceVariable[] {
     row,
     start: 0,
     now,
-    min: -100,
-    max: 100,
+    min: rangeOf(key)[0],
+    max: rangeOf(key)[1],
     // The prior is about the neutral face, not about where an earlier match left off.
     spread,
     step: 20,
@@ -897,7 +960,7 @@ function writeFace(s: EditorState, variables: ReadonlyArray<FaceVariable>, value
     else
       for (const side of ['left', 'right'] as const) {
         // Sides that differ keep their difference.
-        const next = Math.max(-100, Math.min(100, (sides[side][key] ?? 0) + value - now))
+        const next = within(key, (sides[side][key] ?? 0) + value - now)
         if (Math.abs(next) >= 0.5) sides[side][key] = round(next, 1)
         else delete sides[side][key]
       }
