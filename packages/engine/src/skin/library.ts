@@ -204,8 +204,7 @@ export function librarySlot(notify: (message: string) => void, load: SampleLoade
   }
   async function ready() {
     while (requested) await requested
-    if (failed)
-      throw Error(selected!.item.title + ' is unavailable. Download it in Packages or choose Procedural before baking.')
+    if (failed) throw Error(selected!.item.title + ' is unavailable. Choose the procedural skin before baking.')
   }
   function dispose() {
     disposed = true

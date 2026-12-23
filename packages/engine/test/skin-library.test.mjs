@@ -37,7 +37,7 @@ test('missing and invalid maps leave procedural skin usable and allow retry',asy
   for(const id of ['porcelain','porcelain-gray']){
     slot.update(id,skinDefaults)
     await assert.rejects(slot.ready(),/unavailable/)
-    assert.match(messages.at(-1),/Packages/)
+    assert.match(messages.at(-1),/is missing or invalid\. Showing procedural skin/)
     assert.equal(slot.uniforms.skinSample.value.x,0)
     slot.update('procedural',skinDefaults)
     await slot.ready()
