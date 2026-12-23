@@ -11,6 +11,7 @@ exh <command> --help     exh describe [command] [--search text]     exh guide [t
 - Edits return `{changed, revision, diff}` and are one undo step each (`exh undo`, `exh redo`).
 - `--session NAME` or `EXH_SESSION` picks the session (default `default`). The daemon starts with
   the first command and stops after 20 idle minutes. Sessions resume exactly after a restart.
+- `exh run character.js` runs a [script](scripts.md): the wanted character in one file.
 - `exh run steps.json` (or `-` for stdin) runs a JSON array of `{"command","input"}` as one atomic
   step. A batch containing `render` or `render.sheet` reports each PNG’s path and metadata.
   Set `out` in the step’s input to choose where the daemon writes the PNG.
