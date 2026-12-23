@@ -283,8 +283,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       `  fabric: ${ids('fabrics')}`,
       ...when(
         has('clothing.settle'),
-        "clothing.settle({garments: 'all'})   // loose clothes fall and fold, 1-10 s each. Do it last, after body and pose",
-        '  amount 50 goes half way, clear true goes back. "Outdated" in clothing.list: settle again before the last picture.',
+        'clothing.settle()   // loose clothes fall and fold. Do it last, after body and pose',
       ),
     ],
   },
