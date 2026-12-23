@@ -4,9 +4,9 @@ import {createHash} from 'node:crypto'
 import {mkdtemp,readFile,rm,symlink,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {readModel,readPackFile,validate} from '../../../setup/package-store.mjs'
-import {models,managed,entries,expectedHash} from '../../../setup/package-catalog.mjs'
-import {requiredKeys} from '../../../setup/character-catalog.mjs'
+import {readModel,readPackFile,validate} from '../../../setup/package-store.ts'
+import {models,managed,entries,expectedHash} from '../../../setup/package-catalog.ts'
+import {requiredKeys} from '../../../setup/character-catalog.ts'
 import {parseTable} from '../../src/platform/table.ts'
 import runtime from '../../../setup/epic-runtime.json' with {type:'json'}
 import tables from '../../../setup/epic-tables.json' with {type:'json'}
@@ -70,7 +70,7 @@ test('removing the original table header preserves every literal value',async t=
 })
 
 test('the legacy atlas and reproducible compressor produce the same verified geometry',async t=>{
-  const {atlasKey}=await import('../../../setup/package-catalog.mjs')
+  const {atlasKey}=await import('../../../setup/package-catalog.ts')
   const {inflateSync,deflateSync}=await import('fflate')
   const record=entries.find(([key])=>key===atlasKey)[1]
   assert.equal(expectedHash(record,record.legacy.bytes),record.legacy.sha256)

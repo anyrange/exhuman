@@ -4,10 +4,10 @@ import {createHash} from 'node:crypto'
 import {copyFile,mkdir,mkdtemp,readFile,readdir,rm,truncate,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {basename,join,resolve} from 'node:path'
-import {checkMaterials,convertMaterials} from '../../../setup/character-materials/index.mjs'
-import {installCharacter} from '../../../setup/character-install.mjs'
-import {generatedKeys,managedFolder} from '../../../setup/character-catalog.mjs'
-import {readMountedFile} from '../../../setup/package-store.mjs'
+import {checkMaterials,convertMaterials} from '../../../setup/character-materials/index.ts'
+import {installCharacter} from '../../../setup/character-install.ts'
+import {generatedKeys,managedFolder} from '../../../setup/character-catalog.ts'
+import {readMountedFile} from '../../../setup/package-store.ts'
 import recipe from '../../../setup/character-materials/recipe.json' with {type:'json'}
 import files from '../../../setup/pack-files.json' with {type:'json'}
 import pins from '../../../setup/character-pins.json' with {type:'json'}

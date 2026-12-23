@@ -43,11 +43,11 @@ type Progress = (message: string) => void
 
 async function services() {
   applyAssetEnvironment()
-  const catalog = await import('../../../packages/setup/character-catalog.mjs')
-  const store = await import('../../../packages/setup/package-store.mjs')
-  const install = await import('../../../packages/setup/character-install.mjs')
-  const tools = await import('../../../packages/setup/character-tools/setup.mjs')
-  const pkg = await import('../../../packages/setup/package-catalog.mjs')
+  const catalog = await import('../../../packages/setup/character-catalog.ts')
+  const store = await import('../../../packages/setup/package-store.ts')
+  const install = await import('../../../packages/setup/character-install.ts')
+  const tools = await import('../../../packages/setup/character-tools/setup.ts')
+  const pkg = await import('../../../packages/setup/package-catalog.ts')
   return {catalog, store, install, tools, pkg}
 }
 
@@ -130,7 +130,7 @@ export async function runSetup({
       signal,
       prepareTools,
       receivePack: undefined,
-      progress: ({bytes, message}: {bytes: number; message?: string}) => {
+      progress: ({bytes, message}) => {
         const text = message ?? `${(bytes / 1e6).toFixed(1)} / ${(item.bytes / 1e6).toFixed(1)} MB`
         if (text !== last) progress(`[${item.id}] ${text}`)
         last = text
@@ -144,7 +144,7 @@ export async function runSetup({
 
 async function installOptional(progress: Progress, signal: AbortSignal) {
   // BodyParts3D skull atlas, lip relief.
-  const service = await import('../../../packages/setup/package-service.mjs')
+  const service = await import('../../../packages/setup/package-service.ts')
   for (const id of ['anatomy', 'lips']) {
     progress(`[optional:${id}] installing`)
     try {

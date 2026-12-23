@@ -1,0 +1,31 @@
+{
+  // The converters' numerical loops over typed arrays: strict, but without noUncheckedIndexedAccess, which
+  // would need a `!` on nearly every element. Everything else in this package has the full workspace base.
+  // Emits declarations, so the strict projects that import these modules check against their types only.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noUncheckedIndexedAccess": false,
+    "lib": ["ESNext", "DOM"],
+    "types": ["node"],
+    "noUnusedLocals": true,
+    "composite": true,
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "rootDir": "..",
+    "outDir": "node_modules/.cache/setup-numeric",
+    "tsBuildInfoFile": "node_modules/.cache/setup-numeric/tsconfig.tsbuildinfo"
+  },
+  "files": [
+    "character-body/archive.ts",
+    "character-body/dna.ts",
+    "character-body/geometry.ts",
+    "character-body/rig.ts",
+    "character-maps/bake.ts",
+    "package-convert.ts",
+    "anatomy-source.ts",
+    "../engine/src/math/mesh.ts",
+    "../engine/src/platform/table.ts",
+    "../engine/src/platform/body-detail.ts",
+    "../engine/src/studio/material-instance.ts"
+  ]
+}

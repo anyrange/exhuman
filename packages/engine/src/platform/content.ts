@@ -1,4 +1,4 @@
-import {contentFiles} from '../../../setup/content-catalog.mjs'
+import {contentFiles} from '../../../setup/content-catalog.ts'
 import type {ViteImportMeta} from './host.ts'
 
 /** Reads a content library image from the local asset routes, in the page and in its workers. */

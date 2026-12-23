@@ -6,12 +6,12 @@ import {createServer} from 'node:http'
 import {join,dirname} from 'node:path'
 import {tmpdir} from 'node:os'
 import {mkdir,mkdtemp,readdir,rm,symlink,writeFile} from 'node:fs/promises'
-import {companionPaths} from '../../../setup/companion-install.mjs'
-import {characterBase,generatedKeys,managedFolder,requiredKeys} from '../../../setup/character-catalog.mjs'
-import {contactKey} from '../../../setup/package-catalog.mjs'
-import {readMountedFile} from '../../../setup/package-store.mjs'
-import {packageHandler} from '../../../setup/package-service.mjs'
-import {loadTables} from '../../../setup/epic-data.mjs'
+import {companionPaths} from '../../../setup/companion-install.ts'
+import {characterBase,generatedKeys,managedFolder,requiredKeys} from '../../../setup/character-catalog.ts'
+import {contactKey} from '../../../setup/package-catalog.ts'
+import {readMountedFile} from '../../../setup/package-store.ts'
+import {packageHandler} from '../../../setup/package-service.ts'
+import {loadTables} from '../../../setup/epic-data.ts'
 import files from '../../../setup/pack-files.json' with {type:'json'}
 import tables from '../../../setup/epic-tables.json' with {type:'json'}
 

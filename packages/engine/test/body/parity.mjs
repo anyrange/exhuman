@@ -1,4 +1,4 @@
-import {addonPath} from '../../../setup/addon-path.mjs'
+import {addonPath} from '../../../setup/addon-path.ts'
 // Dedicated numerical worker for scripts/body/parity.py. The stdout protocol
 // carries float32 arrays, never full 3D assets or rendered images.
 import { readFile } from 'node:fs/promises'

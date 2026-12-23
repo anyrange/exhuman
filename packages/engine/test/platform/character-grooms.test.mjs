@@ -2,8 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
-import {validate} from '../../../setup/package-store.mjs'
-import {checkPython} from '../../../setup/character-head/index.mjs'
+import {validate} from '../../../setup/package-store.ts'
+import {checkPython} from '../../../setup/character-head/index.ts'
 
 test('same-size hairstyle revisions must match one complete size and hash pair',()=>{
   const current=Buffer.from('new'),old=Buffer.from('old')

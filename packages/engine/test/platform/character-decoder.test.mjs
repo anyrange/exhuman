@@ -5,10 +5,10 @@ import {mkdir,mkdtemp,readFile,readdir,rm,stat,symlink,writeFile} from 'node:fs/
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {gzipSync} from 'node:zlib'
-import {checkDecoder,installDecoder,stageDecoder} from '../../../setup/character-grooms/decoder.mjs'
+import {checkDecoder,installDecoder,stageDecoder} from '../../../setup/character-grooms/decoder.ts'
 import pins from '../../../setup/character-grooms/decoder-pins.json' with {type:'json'}
 import catalog from '../../../setup/character-pins.json' with {type:'json'}
-import {sourceHost} from '../../../setup/character-catalog.mjs'
+import {sourceHost} from '../../../setup/character-catalog.ts'
 
 const skip=!pins.inputs[process.platform]||!(process.arch==='x64'||process.platform==='darwin'&&process.arch==='arm64')
 const digest=(data,algo='sha256')=>createHash(algo).update(data).digest('hex')

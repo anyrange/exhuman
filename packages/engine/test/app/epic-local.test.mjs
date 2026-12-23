@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
-import {epicRoot,resolveAsset,resolveTable} from '../../../setup/epic-paths.mjs'
-import {epicRequest} from '../../../setup/epic-local.mjs'
+import {epicRoot,resolveAsset,resolveTable} from '../../../setup/epic-paths.ts'
+import {epicRequest} from '../../../setup/epic-local.ts'
 import assets from '../../../setup/epic-runtime.json' with {type:'json'}
 import tables from '../../../setup/epic-tables.json' with {type:'json'}
 

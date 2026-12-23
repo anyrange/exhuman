@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {mkdtemp,readFile,readdir,rm,symlink,truncate,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {basename,join,resolve} from 'node:path'
-import {checkDna,checkHandles,convertDna,convertHandles} from '../../../setup/character-dna/index.mjs'
+import {checkDna,checkHandles,convertDna,convertHandles} from '../../../setup/character-dna/index.ts'
 import dna from '../../../setup/character-dna/recipe.json' with {type:'json'}
 import handles from '../../../setup/character-dna/handles.json' with {type:'json'}
 import pins from '../../../setup/character-pins.json' with {type:'json'}

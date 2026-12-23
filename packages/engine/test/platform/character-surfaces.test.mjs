@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {mkdtemp,mkdir,readFile,readdir,rm,symlink,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {basename,dirname,join,resolve} from 'node:path'
-import {checkSurfaces,convertSurfaces} from '../../../setup/character-surfaces/index.mjs'
+import {checkSurfaces,convertSurfaces} from '../../../setup/character-surfaces/index.ts'
 import recipe from '../../../setup/character-surfaces/recipe.json' with {type:'json'}
 import files from '../../../setup/pack-files.json' with {type:'json'}
 import pins from '../../../setup/character-pins.json' with {type:'json'}

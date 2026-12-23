@@ -4,13 +4,13 @@ import {mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import test from 'node:test'
-import {epicRoot} from '../../../setup/epic-paths.mjs'
-import {checkGroom,convertGroom} from '../../../setup/character-grooms/convert.mjs'
-import {stageDecoder} from '../../../setup/character-grooms/decoder.mjs'
+import {epicRoot} from '../../../setup/epic-paths.ts'
+import {checkGroom,convertGroom} from '../../../setup/character-grooms/convert.ts'
+import {stageDecoder} from '../../../setup/character-grooms/decoder.ts'
 import pins from '../../../setup/character-pins.json' with {type:'json'}
 import catalog from '../../../setup/epic-grooms.json' with {type:'json'}
 import files from '../../../setup/pack-files.json' with {type:'json'}
-import {validate} from '../../../setup/package-store.mjs'
+import {validate} from '../../../setup/package-store.ts'
 
 test('every optional groom has exactly one known source and one binary output',()=>{
   const {inputs,outputs}=pins.groups.grooms

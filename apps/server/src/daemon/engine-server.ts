@@ -63,7 +63,7 @@ async function serveFile(roots: readonly string[], req: IncomingMessage, res: Se
 /** Starts the server. The asset environment must be applied first: packages/setup reads it on import. */
 export async function serveEngine(bundle: string, log: (line: string) => void): Promise<EngineServer> {
   const [{epicRequest}, {packageHandler}] = (await Promise.all(
-    ['epic-local.mjs', 'package-service.mjs'].map(
+    ['epic-local.ts', 'package-service.ts'].map(
       file => import(pathToFileURL(join(repoRoot, 'packages', 'setup', file)).href),
     ),
   )) as [{epicRequest: Handler}, {packageHandler: () => Handler}]

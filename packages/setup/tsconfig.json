@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rewriteRelativeImportExtensions": false,
+    "lib": ["ESNext", "DOM"],
+    "types": ["node"],
+    "noUnusedLocals": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "references": [{"path": "./tsconfig.numeric.json"}],
+  "include": ["**/*.ts"],
+  "exclude": ["character-body/archive.ts", "character-body/dna.ts", "character-body/geometry.ts", "character-body/rig.ts", "character-maps/bake.ts", "package-convert.ts", "node_modules"]
+}

@@ -5,12 +5,18 @@
   "license": "MIT",
   "private": true,
   "type": "module",
+  "scripts": {
+    "typecheck": "tsc -b tsconfig.numeric.json && tsc -p tsconfig.json"
+  },
   "dependencies": {
+    "acorn": "catalog:",
     "fflate": "catalog:",
     "meshoptimizer": "catalog:",
     "pako": "2.1.0"
   },
   "devDependencies": {
-    "esbuild": "catalog:"
+    "@types/node": "catalog:",
+    "@types/pako": "2.0.4",
+    "typescript": "catalog:"
   }
 }

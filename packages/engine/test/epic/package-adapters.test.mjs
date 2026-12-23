@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import files from '../../../setup/pack-files.json' with {type:'json'}
-import {readMountedFile} from '../../../setup/package-store.mjs'
-import {expectedHash} from '../../../setup/package-catalog.mjs'
+import {readMountedFile} from '../../../setup/package-store.ts'
+import {expectedHash} from '../../../setup/package-catalog.ts'
 import {readRuntime,runtimeURL,presetPreview,readBodyTile} from '../../src/epic/package-reader.ts'
 import {writeDNA,writeCharacterFile,isCharacterFile} from '../../src/epic/package-writer.ts'
 import {readIdentity,dnaKind,fingerprint} from '../../src/epic/identity-files.ts'

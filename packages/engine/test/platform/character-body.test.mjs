@@ -5,11 +5,11 @@ import {copyFile,mkdir,mkdtemp,readFile,readdir,rm,truncate,writeFile} from 'nod
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {gunzipSync} from 'node:zlib'
-import {convertBody} from '../../../setup/character-body/index.mjs'
-import {bodyInput} from '../../../setup/character-body/dna.mjs'
-import {surface,masks} from '../../../setup/character-body/geometry.mjs'
-import {rig} from '../../../setup/character-body/rig.mjs'
-import {characterPackages,managedFolder} from '../../../setup/character-catalog.mjs'
+import {convertBody} from '../../../setup/character-body/index.ts'
+import {bodyInput} from '../../../setup/character-body/dna.ts'
+import {surface,masks} from '../../../setup/character-body/geometry.ts'
+import {rig} from '../../../setup/character-body/rig.ts'
+import {characterPackages,managedFolder} from '../../../setup/character-catalog.ts'
 
 const key='Runtime/epic/form-v1.bin'
 const fixture=process.env.EXH_TEST_BODY_DNA
@@ -81,8 +81,8 @@ test('the packed basis inserts morph channels before inherited skin translations
 // external content and never reads or modifies a user's prepared installation.
 test('an isolated body install produces the original FRMA payload and reuses it offline',
   {skip:!fixture&&'Set EXH_TEST_BODY_DNA to a licensed body_model.dna'},async t=>{
-    const {installCharacter}=await import('../../../setup/character-install.mjs')
-    const {readMountedFile}=await import('../../../setup/package-store.mjs')
+    const {installCharacter}=await import('../../../setup/character-install.ts')
+    const {readMountedFile}=await import('../../../setup/package-store.ts')
     const {readEpic}=await import('../../src/epic/archive.ts')
     const root=await temp(t),pack=join(root,'absent'),source=resolve(fixture)
     const cache=join(root,managedFolder,'sources')

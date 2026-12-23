@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {libraryItems} from '../../../setup/content-catalog.mjs'
+import {libraryItems} from '../../../setup/content-catalog.ts'
 import {starter} from '../../src/content/starter.ts'
 import {names} from '../../src/app/studio-presets.ts'
 import {presets} from '../../src/head/catalog.ts'

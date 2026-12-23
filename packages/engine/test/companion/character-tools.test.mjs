@@ -6,9 +6,9 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {promisify} from 'node:util'
 import test from 'node:test'
-import {pythonTargets} from '../../../setup/managed-python.mjs'
-import {setupCharacterTools,checkCharacterTools} from '../../../setup/character-tools/setup.mjs'
-import {installCharacter} from '../../../setup/character-install.mjs'
+import {pythonTargets} from '../../../setup/managed-python.ts'
+import {setupCharacterTools,checkCharacterTools} from '../../../setup/character-tools/setup.ts'
+import {installCharacter} from '../../../setup/character-install.ts'
 
 const run=promisify(execFile)
 async function sandbox(t){
@@ -60,7 +60,7 @@ test('failed converter prerequisite stops a reviewed setup before the first char
 test('truncated installer cannot publish an interpreter or reach the optional decoder',async t=>{
   const root=await sandbox(t)
   const code=`
-    import {setupCharacterTools} from '../setup/character-tools/setup.mjs'
+    import {setupCharacterTools} from '../setup/character-tools/setup.ts'
     globalThis.fetch=async url=>{
       if(!url.startsWith('https://github.com/astral-sh/uv/'))throw Error('Unexpected request')
       return new Response('truncated')

@@ -7,10 +7,10 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
-import {characterBase,characterPackages,generatedKeys,missingCharacter,requiredKeys,revision,sourceHost} from '../../../setup/character-catalog.mjs'
-import {fetchSources,privateDirectory,unpackSources} from '../../../setup/character-download.mjs'
-import {packageHandler} from '../../../setup/package-service.mjs'
-import {installCharacter} from '../../../setup/character-install.mjs'
+import {characterBase,characterPackages,generatedKeys,missingCharacter,requiredKeys,revision,sourceHost} from '../../../setup/character-catalog.ts'
+import {fetchSources,privateDirectory,unpackSources} from '../../../setup/character-download.ts'
+import {packageHandler} from '../../../setup/package-service.ts'
+import {installCharacter} from '../../../setup/character-install.ts'
 
 const digest=(bytes,hash='sha256')=>createHash(hash).update(bytes).digest('hex')
 async function temp(t){

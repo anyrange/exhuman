@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {mkdtemp,readFile,readdir,rm,symlink,writeFile} from 'node:fs/promises'
 import {basename,join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
-import {checkRig,convertRig} from '../../../setup/character-rig/index.mjs'
+import {checkRig,convertRig} from '../../../setup/character-rig/index.ts'
 import recipe from '../../../setup/character-rig/recipe.json' with {type:'json'}
 import pins from '../../../setup/character-pins.json' with {type:'json'}
 import files from '../../../setup/pack-files.json' with {type:'json'}

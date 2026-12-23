@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {packSample,librarySlot} from '../src/skin/library.ts'
 import {skinDefaults,skinLibrary,skinSamples} from '../src/skin/parameters.ts'
-import {addonPaths} from '../../setup/package-catalog.mjs'
-import {requiredKeys} from '../../setup/character-catalog.mjs'
+import {addonPaths} from '../../setup/package-catalog.ts'
+import {requiredKeys} from '../../setup/character-catalog.ts'
 
 test('the three local maps are optional and are not character dependencies',()=>{
   const paths=['color','gray','normal'].map(name=>addonPaths.get('skin/porcelain/'+name+'.png'))

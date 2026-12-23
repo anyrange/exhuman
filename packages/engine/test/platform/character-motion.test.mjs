@@ -4,13 +4,13 @@ import {gunzipSync} from 'node:zlib'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {copyFile,mkdir,mkdtemp,readFile,readdir,rm,symlink,truncate,writeFile} from 'node:fs/promises'
-import {checkMotion,convertMotion} from '../../../setup/character-motion/index.mjs'
-import {installCharacter} from '../../../setup/character-install.mjs'
-import {managedFolder} from '../../../setup/character-catalog.mjs'
+import {checkMotion,convertMotion} from '../../../setup/character-motion/index.ts'
+import {installCharacter} from '../../../setup/character-install.ts'
+import {managedFolder} from '../../../setup/character-catalog.ts'
 import recipe from '../../../setup/character-motion/recipe.json' with {type:'json'}
 import pins from '../../../setup/character-pins.json' with {type:'json'}
 import files from '../../../setup/pack-files.json' with {type:'json'}
-import {readMountedFile,validate} from '../../../setup/package-store.mjs'
+import {readMountedFile,validate} from '../../../setup/package-store.ts'
 import {parseTable} from '../../src/platform/table.ts'
 
 const group=pins.groups.motion

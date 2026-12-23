@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {test} from 'node:test'
 import {gzipSync,gunzipSync} from 'node:zlib'
-import {SetupError} from '../../../setup/character-download.mjs'
-import {checkPython} from '../../../setup/character-head/index.mjs'
-import {motionParts} from '../../../setup/character-motion/index.mjs'
-import {packArchive,repackArchive} from '../../../setup/character-tools/archive.mjs'
-import {pythonFailure,verifiedOutput} from '../../../setup/character-tools/results.mjs'
+import {SetupError} from '../../../setup/character-download.ts'
+import {checkPython} from '../../../setup/character-head/index.ts'
+import {motionParts} from '../../../setup/character-motion/index.ts'
+import {packArchive,repackArchive} from '../../../setup/character-tools/archive.ts'
+import {pythonFailure,verifiedOutput} from '../../../setup/character-tools/results.ts'
 
 test('motion uses fixed XYZ composition, signed zeros and continuous rotations without SciPy',async t=>{
   const {available,python}=await checkPython({modules:['numpy']})

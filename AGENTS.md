@@ -45,8 +45,8 @@ Unreal Engine content under the Unreal Engine EULA. Users install it on their ow
 - Never add an MCP or HTTP path that accepts publisher terms on the user's behalf.
 - The same applies to any other restricted input (models, weights, textures, datasets). If
   redistribution is prohibited or unclear, keep it out and flag it. New packages go through
-  [the package catalog](packages/setup/package-catalog.mjs) with publisher, terms, revision, source,
-  byte count and SHA-256, reuse [the verified downloader](packages/setup/package-download.mjs), and
+  [the package catalog](packages/setup/package-catalog.ts) with publisher, terms, revision, source,
+  byte count and SHA-256, reuse [the verified downloader](packages/setup/package-download.ts), and
   get a row in [LICENSES.md](LICENSES.md).
 - Keep [LICENSE](LICENSE) (both copyright lines, unchanged permission text), [NOTICE](NOTICE),
   the third-party notices and the asset pins and digests intact.
@@ -75,7 +75,7 @@ commands, everything else is a task in [`vite.config.ts`](vite.config.ts), run w
 | `vp run build` | Build the engine and the web UI |
 | `vp run bench` | Benchmarks (`--quick` for a short run) |
 | `vp run golden:capture` / `golden:check` | Capture or compare goldens (renders, GLBs, state) |
-| `vp run check:specifiers` | Every relative specifier names a file; the engine sources are TypeScript without `@ts-nocheck` |
+| `vp run check:specifiers` | Every relative specifier names a file; the engine and setup sources are TypeScript without `@ts-nocheck` |
 | `vp run licenses:check` / `licenses:generate` | Check or regenerate the shipped dependency notices |
 | `vp run assets:audit` | Asset audit of the source and both builds (engine, web UI); `--source-only` skips the builds |
 | `vp run assets:snapshot` | Audit, then write a copy of the source without Git history to `output/source-*` for review |

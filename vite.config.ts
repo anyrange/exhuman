@@ -70,7 +70,8 @@ const live = (command: string) => ({command, cache: false})
 export default defineConfig({
   run: {
     tasks: {
-      typecheck: 'vp run -r typecheck && tsc -p scripts',
+      // The packages that import packages/setup check against its emitted declarations, so those come first.
+      typecheck: 'tsc -b packages/setup/tsconfig.numeric.json && vp run -r typecheck && tsc -p scripts',
       test: {command: 'vp run test:scripts && vp run -r test', cache: false},
       'test:scripts': live('vp test run --dir scripts/test --testTimeout 30000'),
       'test:public': {
@@ -109,7 +110,7 @@ export default defineConfig({
     ignorePatterns: [...ENGINE_FMT_IGNORE, ...SETUP_DATA, ...UPSTREAM, ...GENERATED, '**/*.md'],
   },
   lint: {
-    ignorePatterns: [...ENGINE_LINT_IGNORE, 'packages/setup/**', ...UPSTREAM, ...GENERATED],
+    ignorePatterns: [...ENGINE_LINT_IGNORE, ...UPSTREAM, ...GENERATED],
     jsPlugins: [{name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin'}],
     // A rule is an error or it is off: warnings fail nothing, so nobody fixes them.
     categories: {correctness: 'error'},
