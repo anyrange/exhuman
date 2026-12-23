@@ -9,7 +9,7 @@ web UI; the ids in code are what the CLI and MCP take.
 | Starting characters | Petite (starter body + outfit) `asian`, Neutral MetaHuman body `neutral` |
 | Hairstyles | 2 studio grooms: Bob Straight `Hair_M_BobStraight`, Short Casual `Hair_S_Casual`. 16 procedural cuts: `silk`, `bob`, Flicked shag `shag`, `pixie`, Long bob `lob`, `waves`, Curls `coils`, Ponytail `tail`, `braid`, `cascade`, Loose waves `tousled`, Soft bob `softBob`, Long straight `long`, Short swept `swept`, Curly crop `curlyCrop`, Short coils `coily` |
 | Complete outfits | 6 looks: `heather`, `plum`, `washed`, `bias`, `tour`, `midnight` |
-| Garments | 43: 12 tops, 9 bottoms, 2 dresses, 5 shoes, 15 accessories (listed below) |
+| Garments | 59: 17 tops, 15 bottoms, 3 dresses, 9 shoes, 15 accessories (listed below) |
 | Fabrics | 11: `wool` `woven` `jersey` `denim` `satin` `velvet` `leather` `lace` `rib` `hosiery` `silk` |
 | Body poses | 11: Studio `study`, `relaxed`, A-pose `a`, T-pose `t`, `contrapposto`, `stride`, `squat`, `reach`, Petite · Reference `asianReference`, Petite · Fitted `asianFitted`, `kawaii` |
 | Hand and foot poses | 6 hand poses: `open` `fist` `pinch` `point` `hold` `fan`; 6 foot poses: `splayed` `toesUp` `curled` `tiptoe` `pointed` `ballet` |
@@ -22,14 +22,14 @@ web UI; the ids in code are what the CLI and MCP take.
 | Exports | 9: `glb` `game` `obj` `animation` `csv` `maps` `faceMaps` `assembly` `project` |
 
 <details>
-<summary>All 43 garments, grouped as in the web UI's Clothing library</summary>
+<summary>All 59 garments, grouped as in the web UI's Clothing library</summary>
 
 | Group | Garments (CLI id) |
 | --- | --- |
-| Tops | Sand crop top `sandTop`, Foldover sweater `sweater`, Onyx moto jacket `motoJacket`, Slouch knit `knitCrew`, Plum flannel `checkShirt`, Washed hoodie `hoodie`, Black long sleeve `longTee`, Mesh long sleeve `meshTop`, Tour tee `tourTee`, Floral tie top `laceTie`, Halter crop top `halterTop`, Plain tee `plainTee` |
-| Bottoms | Sand track shorts `sandShorts`, Knife-pleated skirt `pleats`, Sheer tights `tights`, Classic trousers `trousers`, Heather plaid skirt `plaidMini`, Ink plaid skirt `plaidInk`, Denim cutoffs `cutoff`, Cargo jeans `cargo`, Cut-out capri leggings `capri` |
-| Dresses | Lace slip dress `slipDress`, Handkerchief dress `plaidDress` |
-| Shoes | Lace-up boots `boots`, Double-buckle boots `buckles`, Harness boots `strider`, Canvas high-tops `highTops`, Low canvas sneakers `canvasLow` |
+| Tops | Sand crop top `sandTop`, Foldover sweater `sweater`, Onyx moto jacket `motoJacket`, Slouch knit `knitCrew`, Ribbed crew sweater `ribSweater`, Button-up shirt `buttonShirt`, Open plaid shirt `openShirt`, Crew-neck T-shirt `crewTee`, Scoop-neck tank `scoopTank`, Plum flannel `checkShirt`, Washed hoodie `hoodie`, Black long sleeve `longTee`, Mesh long sleeve `meshTop`, Tour tee `tourTee`, Floral tie top `laceTie`, Halter crop top `halterTop`, Plain tee `plainTee` |
+| Bottoms | Sand track shorts `sandShorts`, Knife-pleated skirt `pleats`, Sheer tights `tights`, Classic trousers `trousers`, Straight jeans `jeans`, Slim jeans `slimJeans`, Loose jeans `looseJeans`, Straight chinos `chinos`, Tapered trousers with turned hem `taperedChinos`, Knee-length pleated skirt `pleatedMidi`, Heather plaid skirt `plaidMini`, Ink plaid skirt `plaidInk`, Denim cutoffs `cutoff`, Cargo jeans `cargo`, Cut-out capri leggings `capri` |
+| Dresses | Flared knee-length dress `flareDress`, Lace slip dress `slipDress`, Handkerchief dress `plaidDress` |
+| Shoes | Lace-up boots `boots`, Double-buckle boots `buckles`, Harness boots `strider`, Canvas high-tops `highTops`, Plain leather sneakers `lowSneakers`, Leather lace-up shoes `laceShoes`, Penny loafers `loafers`, Ankle boots with block heel `ankleBoots`, Low canvas sneakers `canvasLow` |
 | Accessories | Satin garter `garter`, Ribbed beanie `beanie`, Black frames `glasses`, Loop choker `choker`, Velvet choker `velvetBand`, Drop pendant `pendant`, Cross chains `crossChain`, Lock necklace `lockChain`, Chain belt `hipChain`, Eyelet belt `eyeletBelt`, Button hair clip `buttonClip`, Diamond anklet `diamondCuff`, Rail anklet `railCuff`, Four-band stack `silverStack`, Silver band `silverRing` |
 
 </details>
