@@ -88,7 +88,17 @@ export function surfaceFamily(item: GarmentItem | null | undefined): string | un
   return item?.pattern && family !== 'couture' ? 'loose' : family
 }
 
-const closedShoes = new Set(['boots', 'buckles', 'strider', 'highTops', 'canvasLow'])
+const closedShoes = new Set([
+  'boots',
+  'buckles',
+  'strider',
+  'highTops',
+  'canvasLow',
+  'lowSneakers',
+  'laceShoes',
+  'loafers',
+  'ankleBoots',
+])
 export function underLayer<L extends CoverLook>(look: L, items: GarmentItem[]): L {
   // Preview frames can reuse the last rendered appearance.
   if (look.hairCover || look.closedFootwear) {

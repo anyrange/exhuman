@@ -16,6 +16,22 @@ export const drawn: ReadonlySet<string> = new Set([
   'capri',
   'canvasLow',
   'buttonClip',
+  'jeans',
+  'slimJeans',
+  'looseJeans',
+  'chinos',
+  'taperedChinos',
+  'ribSweater',
+  'buttonShirt',
+  'openShirt',
+  'crewTee',
+  'scoopTank',
+  'pleatedMidi',
+  'flareDress',
+  'lowSneakers',
+  'laceShoes',
+  'loafers',
+  'ankleBoots',
 ])
 
 /**
