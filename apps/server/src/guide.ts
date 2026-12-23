@@ -281,7 +281,11 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       '    slim: 55, 45, 370, shoe 8. relaxed: 145, 140, 485, pleat 18',
       '  everyday tops and dress, mm: chestEase, waistEase, neckDrop, sleeveEase; buttonShirt tucked=false',
       `  fabric: ${ids('fabrics')}`,
-      ...when(has('clothing.settle'), 'clothing.settle lets loose cloth fall and fold. Run it after the pose.'),
+      ...when(
+        has('clothing.settle'),
+        "clothing.settle({garments: 'all'})   // loose clothes fall and fold, 1-10 s each. Do it last, after body and pose",
+        '  amount 50 goes half way, clear true goes back. "Outdated" in clothing.list: settle again before the last picture.',
+      ),
     ],
   },
   pose: {
