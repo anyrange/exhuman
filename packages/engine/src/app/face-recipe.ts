@@ -3,6 +3,7 @@ import {keyFlagControls} from '../studio/key-flag.ts'
 import {eyeKeys} from '../portrait/eye-settings.ts'
 import {appearanceControls} from '../portrait/complexion.ts'
 import {accents} from '../portrait/accents.ts'
+import {detailControls} from '../skin/detail.ts'
 import {skinControls} from '../skin/parameters.ts'
 import type {EditorState, HeadSettings} from '../types/state.ts'
 import type {FaceCard, FaceRecipe, FaceRow} from '../types/app.ts'
@@ -21,6 +22,8 @@ const keys = [
       )
       .map(c => c.id),
     ...accents.map(c => c.id),
+    ...detailControls.map(c => c.id),
+    'skinMarks',
     'skin',
     'skinLibrary',
     'skinSource',

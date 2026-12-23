@@ -769,7 +769,7 @@
     "name": "character",
     "group": "character",
     "summary": "Declare the wanted character as plain data; only what differs from the current one is changed.",
-    "description": "In a script: character({...}). The whole object is checked first and every mistake is reported at once, with its path.\nApplying the same object again changes nothing. What you leave out stays as it is, except in outfit, which is the whole list.\nnull puts a value back to its default. `character.get` prints the current character in this form.\nSections:\n- preset: \"asian\" (Petite) or \"neutral\": the starting body. Another one than now starts the character over.\n- name: Text.\n- body: {waist: 64, height: 172, ...} in cm, keys and ranges of body.params. Each is pinned; null unpins it. pin: [\"hip\"] holds others where they are. breasts, glutes: {size: 10, left: {...}, right: {...}}.\n- face: {noseLength: 20, jawWidth: -10, ...} -100..100, keys of face.params (shape and anatomy). left: {...}, right: {...} for one side (anatomy rows). smooth: 40 or {cheeks, chin, forehead}.\n- skin: {tone: \"#c68e6e\" or 0..15, finish: \"Dewy\", library, skinFreckles: 30, ...} keys of look.params skin.\n- eyes: {preset: 3} (catalog.list eyes) or {eyeColor: \"#3b6a8a\", eyePupil: 35, left: {...}, right: {...}} keys of look.params eyes.\n- brows: {color, density, length, softness, lift}.\n- lashes: {shape: \"LongCurl\", color, Curl: 0.7, ...} keys of hair.params lashes.\n- lips: {lipColor: \"#a0675f\", lipTint: 10, lipGloss: 20, ...} keys of look.params lips.\n- makeup: {Foundation, Eyes, Blush, Lips}: each \"none\" or its fields, e.g. Lips: {Type: \"Natural\", Color: \"#8a2b35\", Opacity: 0.6}.\n- hair: \"none\", a style, or {style, color, rootColor, rootLength, rootFeather, accent, streaks, renderMode, groom: {length: 110, ...}, fringe: {...}, sides: {...}, back: {...}} (hair.groom).\n- beard: \"none\", a style, or {style, length, mustacheLength, density, color, curl, gray, mustache, soul, chin, jaw, cheeks, neck}.\n- stubble: \"none\" or {amount, scalp, color, mustache, soul, chin, jaw, cheeks, neck}.\n- outfit: The whole list of garments: ids, or {garment, color, fabric, fit: {...}, material: {...}, regions: {sleeves: {color, fabric, fit, material}}, visible, side}. Keys of clothing.params. What is not listed is taken off.\n- pose: A pose, or {pose, amount, correctives, joints: {head: [0, 10, 0], hand_l: {rotation, translation}}}.\n- hands: A preset, or {preset, polish: \"#b3123a\", nails: {length, opacity, gloss}, grip: 20, ..., left: ..., right: ...} (hands.set).\n- feet: A preset, or {preset, polish, toeCurl: 10, ..., left: ..., right: ...} (feet.set).\n- expression: A preset, or {preset, gaze: [0.2, 0], browRaise: 0.4, ...} keys of face.params expression.\n- scene: {light: \"daylight\", backdrop: \"#202020\" or \"none\", floor, exposure: 0.2, ...} keys of scene.params.",
+    "description": "In a script: character({...}). The whole object is checked first and every mistake is reported at once, with its path.\nApplying the same object again changes nothing. What you leave out stays as it is, except in outfit, which is the whole list.\nnull puts a value back to its default. `character.get` prints the current character in this form.\nSections:\n- preset: \"asian\" (Petite) or \"neutral\": the starting body. Another one than now starts the character over.\n- name: Text.\n- body: {waist: 64, height: 172, ...} in cm, keys and ranges of body.params. Each is pinned; null unpins it. pin: [\"hip\"] holds others where they are. breasts, glutes: {size: 10, left: {...}, right: {...}}.\n- face: {noseLength: 20, jawWidth: -10, ...} -100..100, keys of face.params (shape and anatomy). left: {...}, right: {...} for one side (anatomy rows). smooth: 40 or {cheeks, chin, forehead}. age: 60 (years, 18..90) or {years, lines, texture, tone, shape} (face.age).\n- skin: {color: \"#c68e6e\" as seen in a picture, or tone: 0..15 or a raw pigment, marks: [{x, y, size, depth}], finish: \"Dewy\", library, skinFreckles: 30, ...} keys of look.params skin.\n- eyes: {preset: 3} (catalog.list eyes) or {eyeColor: \"#3b6a8a\", eyePupil: 35, left: {...}, right: {...}} keys of look.params eyes.\n- brows: {color, density, length, softness, lift}.\n- lashes: {shape: \"LongCurl\", color, Curl: 0.7, ...} keys of hair.params lashes.\n- lips: {lipColor: \"#a0675f\", lipTint: 10, lipGloss: 20, ...} keys of look.params lips.\n- makeup: {Foundation, Eyes, Blush, Lips}: each \"none\" or its fields, e.g. Lips: {Type: \"Natural\", Color: \"#8a2b35\", Opacity: 0.6}.\n- hair: \"none\", a style, or {style, color, rootColor, rootLength, rootFeather, accent, streaks, renderMode, groom: {length: 110, ...}, fringe: {...}, sides: {...}, back: {...}} (hair.groom).\n- beard: \"none\", a style, or {style, length, mustacheLength, density, color, curl, gray, mustache, soul, chin, jaw, cheeks, neck}.\n- stubble: \"none\" or {amount, scalp, color, mustache, soul, chin, jaw, cheeks, neck}.\n- outfit: The whole list of garments: ids, or {garment, color, fabric, fit: {...}, material: {...}, regions: {sleeves: {color, fabric, fit, material}}, visible, side}. Keys of clothing.params. What is not listed is taken off.\n- pose: A pose, or {pose, amount, correctives, joints: {head: [0, 10, 0], hand_l: {rotation, translation}}}.\n- hands: A preset, or {preset, polish: \"#b3123a\", nails: {length, opacity, gloss}, grip: 20, ..., left: ..., right: ...} (hands.set).\n- feet: A preset, or {preset, polish, toeCurl: 10, ..., left: ..., right: ...} (feet.set).\n- expression: A preset, or {preset, gaze: [0.2, 0], browRaise: 0.4, ...} keys of face.params expression.\n- scene: {light: \"daylight\", backdrop: \"#202020\" or \"none\", floor, exposure: 0.2, ...} keys of scene.params.",
     "scope": "session",
     "readOnly": false,
     "positional": [],
@@ -1382,6 +1382,43 @@
     ]
   },
   {
+    "name": "face.age",
+    "group": "face",
+    "summary": "Age of an adult face in years (18..90): lines, skin texture, uneven tone, volume loss and sag. \"none\" removes it.",
+    "description": "A layer over your own face.set and skin.set values: it never changes them, and they keep working on top.\nUp to 24 the face stays as modelled; lines start to show in the thirties.\nParts, in % of what the age gives (0..200, 100 = normal): lines (forehead, brows, eyes, nose to mouth, neck),\ntexture (pores, dryness), tone (blotches, age spots, under-eyes), shape (jowls, eye bags, folds, hollow temples, thinner lips).\nAge leaves hair alone: grey it with hair.color, brows.set and stubble.set.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "years"
+    ],
+    "assignments": "values",
+    "examples": [
+      {
+        "cli": "--session hero face.age 45"
+      },
+      {
+        "cli": "--session hero face.age 60 lines=130 shape=70"
+      }
+    ],
+    "fields": [
+      {
+        "key": "years",
+        "kind": "unknown",
+        "optional": true,
+        "min": 18,
+        "max": 90
+      },
+      {
+        "key": "values",
+        "kind": "record",
+        "optional": true,
+        "defaultValue": {},
+        "min": 0,
+        "max": 200
+      }
+    ]
+  },
+  {
     "name": "look.params",
     "group": "face",
     "summary": "Skin, eye, lip and makeup controls with ranges and current values (colors as #hex), plus the tone, finish and type choices.",
@@ -1475,13 +1512,16 @@
   {
     "name": "skin.set",
     "group": "face",
-    "summary": "Skin tone (#hex or tone index), finish preset, library map and the 66 skin shader controls.",
-    "description": "tone: #hex or 0–15 from catalog.list tones. finish: Natural, Soft matte, Dewy, Oily, After exercise, Freckled, Weathered. library: procedural (others need optional content). values: skin control key → number (look.params skin lists them).",
+    "summary": "Skin color as seen in a picture (#hex), marks, finish preset and the skin shader controls (freckles, pores, oil, ...).",
+    "description": "color: the #hex the lit face should show; use it for a color picked from a reference. It also turns on skinUndertone, skinVariation and skinPores where they are unset. tone: the raw pigment, #hex or 0–15 from catalog.list tones; it renders warmer than its #hex. marks: up to 16 moles, replaces the list ([] removes them). finish: Natural, Soft matte, Dewy, Oily, After exercise, Freckled, Weathered. library: procedural (others need optional content). values: skin control key → number (look.params skin lists them).",
     "scope": "session",
     "readOnly": false,
     "positional": [],
     "assignments": "values",
     "examples": [
+      {
+        "cli": "--session hero skin.set --color #80503e"
+      },
       {
         "cli": "--session hero skin.set --tone #c68e6e --finish Dewy"
       },
@@ -1498,6 +1538,20 @@
         "min": 0,
         "max": 15,
         "color": true
+      },
+      {
+        "key": "color",
+        "kind": "string",
+        "optional": true,
+        "description": "#hex the lit face shows in neutral light",
+        "color": true
+      },
+      {
+        "key": "marks",
+        "kind": "array",
+        "optional": true,
+        "description": "Moles: [{\"x\":-38,\"y\":-32,\"size\":2.5,\"depth\":70}], mm",
+        "item": "object"
       },
       {
         "key": "finish",

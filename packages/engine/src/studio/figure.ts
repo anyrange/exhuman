@@ -13,6 +13,7 @@ import * as T from 'three'
 import {createPortrait} from '../portrait/index.ts'
 import {createWardrobe} from '../wardrobe/index.ts'
 import {createSkirt} from '../skirt/index.ts'
+import {detailOff} from '../skin/detail.ts'
 import {createSurface, studioLook} from './fabric.ts'
 import {inheritSource} from './material-slots.ts'
 import {eyeKeys} from '../portrait/eye-settings.ts'
@@ -48,6 +49,7 @@ export function materialView(look: FigureLook): FigureLook {
     lipMap: null,
     textureOverrides: false,
     creatorSkin: null,
+    ...detailOff,
     creatorMakeup: null,
     creatorDental: undefined,
     creatorLashes: {...lashDefaults, bEnableGrooms: look.creatorLashes?.bEnableGrooms ?? lashDefaults.bEnableGrooms},
@@ -293,6 +295,8 @@ export async function createFigure(body: EngineRoot) {
     surface.shadows.update(group)
     setSurface(m)
     updateBodyBounds(geometry, m, look.bodyEditing)
+    // The face carries the age: its shape is already fitted, the skin takes its part from here.
+    if (m.head?.age) look = {...look, age: m.head.age}
     look = materialView(look)
     if (contactOnly && !first && !preview) {
       syncDigits(m, look)

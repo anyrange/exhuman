@@ -265,6 +265,8 @@ export interface FaceShape {
   lashes?: string | number
   precision?: PrecisionLayer
   smoothing?: SmoothingLayer
+  /** exhuman: the age layer (`head/age.ts` reads it). */
+  age?: unknown
   anatomy?: AnatomySettings
   neckFit?: Record<string, number>
   neckInfluence?: number

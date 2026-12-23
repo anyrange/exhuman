@@ -7,6 +7,7 @@ import {lipProfiles, lipSection, limitLipProfiles} from './lip-shape.ts'
 import {supportControls} from './support.ts'
 import {structure} from './jaw.ts'
 import {ocularControls} from './ocular.ts'
+import {ageFields, ageUnit} from './age.ts'
 import {HEAD, JOINTS} from './archive.ts'
 import type {AnatomyControl, AnatomyLayer, AnatomyLobe, AnatomyRow, HeadArchive, LipProfile} from '../types/head.ts'
 
@@ -196,6 +197,8 @@ anatomy.Brows.push(
     ['hairSpread', 'Follicle spread'],
   ].map(([id, label]) => ({id, label, groom: true})),
 )
+// exhuman: the fields face.age moves (head/age.ts). Not controls of their own, so not in `anatomy`.
+const ageRows: AnatomyRow[] = Object.keys(ageFields).map(id => [id, id])
 function controlValue(id: string, value: unknown): number {
   const x = Math.max(-100, Math.min(100, Number(value) || 0))
   // Protect the nasal base when the upper lip is raised to show teeth.
@@ -209,6 +212,7 @@ export function createAnatomy(db: Pick<HeadArchive, 'fit' | 'mask'>, anchor: Arr
   const cache = new Map<string, Float32Array>()
   function field([id, , ...lobes]: AnatomyRow): Float32Array {
     if (cache.has(id)) return cache.get(id)!
+    const age = Object.hasOwn(ageFields, id) ? ageFields[id] : undefined
     const profile = typeof lobes[0] === 'function' ? (lobes.shift() as LipProfile) : null
     const values: number[] = [],
       v = new Vector3()
@@ -240,7 +244,7 @@ export function createAnatomy(db: Pick<HeadArchive, 'fit' | 'mask'>, anchor: Arr
       // Protect eyelids, mouth interior at depth, the ears and neck seam.
       const socket = ease((((x - 32) / 22) ** 2 + ((y - 8) / 14) ** 2 + ((z - 106) / 18) ** 2 - 1) * 0.8)
       const guard = id === 'foreheadPlane' ? ease((y - 12) / 20) : socket
-      const mask = guard * ease((z - 8) / 30) * ease((y + 147) / 27)
+      const mask = (age ? 1 : guard) * ease((z - 8) / 30) * ease((y + 147) / 27)
       if (!mask) continue
       v.set(0, 0, 0)
       // Round the diagonal turn beside the chin. Move material from
@@ -251,6 +255,10 @@ export function createAnatomy(db: Pick<HeadArchive, 'fit' | 'mask'>, anchor: Arr
           ease((x - 20) / 10) * ease((59 - x) / 13) * ease((z - 81) / 16) * ease((-y - 43) / 22) * ease((y + 104) / 17)
         const bend = w * (2 * d * d - 1) * Math.exp(-d * d)
         v.set(0.38 * bend, -0.16 * bend, 0.86 * bend)
+      }
+      if (age) {
+        age(x, y, z, v)
+        v.multiplyScalar(100 / ageUnit)
       }
       if (profile) {
         const section = lipSection(anchor, x, y, z)
@@ -290,7 +298,7 @@ export function createAnatomy(db: Pick<HeadArchive, 'fit' | 'mask'>, anchor: Arr
     let out = base
     const left = limitLipProfiles(settings.left),
       right = limitLipProfiles(settings.right)
-    for (const rows of Object.values(shapes))
+    for (const rows of [...Object.values(shapes), ageRows])
       for (const row of rows) {
         const id = row[0],
           l = controlValue(id, left?.[id]),

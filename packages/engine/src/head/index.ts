@@ -16,6 +16,7 @@ import {enableHandleMath} from './handle-math.ts'
 import {makeStrokeTool} from './strokes.ts'
 import {ocularFit} from './ocular.ts'
 import {precisionLayer, lidClosure} from './precision.ts'
+import {agedFace} from './age.ts'
 import {smoothingLayer} from './smoothing.ts'
 import {createAnatomy} from './anatomy.ts'
 import {readHead, HEAD, JOINTS, LEFT, RIGHT, LIDS} from './archive.ts'
@@ -267,7 +268,8 @@ export async function loadHead(data: HeadSource, options: LoadHeadOptions = {}):
   async function archiveFace(settings: FaceShape): Promise<EncodedFace> {
     await enableCreator()
     const {encodeFace} = await import('../state/face.ts')
-    fit(settings)
+    // The age stays a layer of the character. Baked into the shape as well it would count twice.
+    fit({...settings, age: undefined})
     return encodeFace(db as FaceDatabase, patches, delta, listing.markers(settings), settings as HeadSettings)
   }
   async function openFaceState(id: string, state: FaceStateRecord): Promise<string> {
@@ -281,7 +283,8 @@ export async function loadHead(data: HeadSource, options: LoadHeadOptions = {}):
   function hasIdentity(id: string): boolean {
     return Object.hasOwn(allPresets, id) || !!nativeIdentity(db, id)
   }
-  function fit(settings: FaceShape, preview?: FieldState): Float32Array {
+  function fit(source: FaceShape, preview?: FieldState): Float32Array {
+    const settings = agedFace(source)
     const {
       expression,
       rawExpression,
@@ -365,7 +368,8 @@ export async function loadHead(data: HeadSource, options: LoadHeadOptions = {}):
   }
   // Immutable local face binding in the DNA reference frame. Joined rigs
   // remap the 27 shared body joints by name, never by storage index.
-  function binding(settings: FaceShape = {}): HeadBinding {
+  function binding(source: FaceShape = {}): HeadBinding {
+    const settings = agedFace(source)
     if (db.jointNames?.length !== JOINTS) throw Error('The face binding tables need to be refreshed.')
     const fit = neutral(settings),
       base = delta
@@ -428,7 +432,8 @@ export async function loadHead(data: HeadSource, options: LoadHeadOptions = {}):
     }
     return tables
   }
-  function previewPose(settings: FaceShape): (raw: Float32Array, out?: Float32Array) => Float32Array {
+  function previewPose(source: FaceShape): (raw: Float32Array, out?: Float32Array) => Float32Array {
+    const settings = agedFace(source)
     return poseFromFit(db, anchor, settings, previewState(settings), rig, closeLids, compress)
   }
   function presentation(settings: FaceShape, inspectTeeth: boolean, preview?: FieldState): void {
@@ -437,6 +442,8 @@ export async function loadHead(data: HeadSource, options: LoadHeadOptions = {}):
     const {neckFit, ...local} = settings
     const key = JSON.stringify([local, inspectTeeth, !!preview])
     if (key !== geometryKey) {
+      const {age} = settings
+      settings = agedFace(settings)
       let fitted = fit(settings, preview)
       // Only the named muscle controls switch to the volume. Direct joint
       // edits, gaze and the legacy brow channels retain their native behavior.
@@ -467,6 +474,7 @@ export async function loadHead(data: HeadSource, options: LoadHeadOptions = {}):
         eyeLeft: part(LEFT, RIGHT),
         eyeRight: part(RIGHT, LIDS),
         lashes: part(LIDS),
+        ...(age === undefined ? {} : {age}),
         lashStyle: (settings.lashes ?? 'default') as string,
         inspectTeeth,
         raw,
@@ -581,12 +589,13 @@ export async function loadHead(data: HeadSource, options: LoadHeadOptions = {}):
 export function poseFromFit(
   db: HeadArchive,
   anchor: ArrayLike<number>,
-  settings: FaceShape,
+  source: FaceShape,
   {rest, base, lids, entry}: HeadPreviewState,
   rig = createRig(db, anchor),
   closeLids = lidClosure(db, anchor),
   compress = smileCorrective(db, anchor),
 ): (raw: Float32Array, out?: Float32Array) => Float32Array {
+  const settings = agedFace(source)
   const tmp = new Float32Array(rest.length)
   return (raw, out) => {
     const pose = closeLids(base, lids.open, raw, lids)
