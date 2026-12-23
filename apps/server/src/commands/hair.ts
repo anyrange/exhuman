@@ -67,7 +67,16 @@ export const hairHandlers: SessionHandlers = {
           length: look.browLength ?? null,
           softness: look.browSoftness ?? null,
           lift: look.browLift ?? 0,
-          ranges: {density: [0, 100], length: [0, 100], softness: [0, 100], lift: [0, 100]},
+          thickness: look.browThickness ?? 50,
+          arch: look.browArch ?? 50,
+          ranges: {
+            density: [0, 100],
+            length: [0, 100],
+            softness: [0, 100],
+            lift: [0, 100],
+            thickness: [0, 100],
+            arch: [0, 100],
+          },
         },
         stubble: {
           amount: look.stubble ?? 0,

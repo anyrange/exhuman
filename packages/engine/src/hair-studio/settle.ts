@@ -98,6 +98,7 @@ function route(
   field: ContactField,
   margin: number,
   drape: DrapeScratch | null,
+  lead: number,
 ): number {
   const end = start + stride
   let at = start + 6
@@ -113,7 +114,7 @@ function route(
   // A long tip can wrap around the opposite shoulder. Let the first
   // contact choose the side so a forward tip cannot flip the nape.
   const side = p[at + 2] > 0 ? 1 : -1
-  const first = drape ? planDrape(p, start, at, field, margin, side, drape) : max(start + 6, at - 12)
+  const first = drape ? planDrape(p, start, at, field, margin, side, drape) : max(start + 6, at - lead)
   let px = p[first - 3],
     py = p[first - 2],
     pz = p[first - 1]
@@ -167,6 +168,8 @@ export function settle(
   fibers: HairFibers,
   field: ContactField,
   follow: {base: GroomSource; groom: HairGroom} | null = null,
+  /** How far above the first contact a lock starts to turn, in array places (3 a station). */
+  lead = 12,
 ): {guides: number; fitGuides: number; steps: number; touched: number} {
   const drape = follow
     ? {
@@ -199,7 +202,7 @@ export function settle(
   for (let id = 0; id < total; id++) {
     const start = id * stride,
       margin = 0.007 + 0.004 * ((id * 0.618034) % 1)
-    const first = route(p, start, field, margin, drape)
+    const first = route(p, start, field, margin, drape, lead)
     if (first < 0) continue
     for (let i = first; i < start + stride; i += 3) {
       const l = (len[i / 3] = distance(source, i))
@@ -267,7 +270,7 @@ export function settle(
     const key = Math.floor((id * original) / count)
     const margin = 0.006 + 0.004 * ((key * 0.618034) % 1)
     if (drape) drape.source.set(f.subarray(start, end))
-    const first = route(f, start, field, margin, drape)
+    const first = route(f, start, field, margin, drape, lead)
     if (first < 0) continue
     touched++
     let best = Infinity,

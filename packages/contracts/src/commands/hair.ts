@@ -24,6 +24,9 @@ export const GROOM_RANGES = {
   taper: [0, 100],
   bangs: [0, 100],
   fade: [0, 100],
+  fadeHeight: [0, 100],
+  lineUp: [0, 100],
+  flyaway: [0, 100],
   waveSize: [4, 200],
   tuckLeft: [0, 100],
   tuckRight: [0, 100],
@@ -98,11 +101,15 @@ export const Brows = Schema.Struct({
   length: Schema.NullOr(Schema.Finite),
   softness: Schema.NullOr(Schema.Finite),
   lift: Schema.optionalKey(Schema.Finite),
+  thickness: Schema.optionalKey(Schema.Finite),
+  arch: Schema.optionalKey(Schema.Finite),
   ranges: Schema.Struct({
     density: Range,
     length: Range,
     softness: Range,
     lift: Schema.optionalKey(Range),
+    thickness: Schema.optionalKey(Range),
+    arch: Schema.optionalKey(Range),
   }),
 })
 export type Brows = typeof Brows.Type
@@ -187,7 +194,7 @@ export const hairSet = defineCommand({
     'Same as clicking a card in Hair → Hairstyle → Library: the cut is fitted to the head and replaces any headwear.',
     'Studio grooms (20,000 strands, from setup): Hair_M_BobStraight ("Bob Straight"), Hair_S_Casual ("Short Casual").',
     'Procedural cuts (no download, editable): silk, bob, shag (short, layered, ends flicked out), pixie (short, side-swept), lob (long bob to the collarbone), waves, coils, tail, braid, cascade.',
-    'Rooted cuts (procedural, a root for every hair, the most natural): tousled (loose waves to the shoulders, side part), softBob (chin length, ends turned in), long (straight to the waist, with bangs), swept (short, combed over the forehead), curlyCrop (short curls with a skin fade), coily (very short coils). hair.groom has part, bangs, fade, waveSize, tuckLeft/tuckRight and gray for them.',
+    'Rooted cuts (procedural, a root for every hair, the most natural): tousled (loose waves to the shoulders, side part), softBob (chin length, ends turned in), long (straight to the waist, with bangs), swept (short, combed over the forehead), sidePart (short, parted, combed to the side and off the forehead), curlyCrop (short curls with a skin fade), coily (very short coils). hair.groom has part, bangs, fade, fadeHeight, lineUp, flyaway, waveSize, tuckLeft/tuckRight and gray for them.',
     'Use "none" to remove hair. Color defaults to the style\'s own color.',
   ].join('\n'),
   input: Schema.Struct({
@@ -253,7 +260,7 @@ export const hairGroom = defineCommand({
     )}. With --zone fringe|sides|back only ${GROOM_ZONE_KEYS.join('/')} apply to that zone. renderMode: strands|hybrid.
 taper (0 = off) shortens the hair at the nape and above the ears toward a fade; the crown and the fringe keep their length.
 bangs lays a fringe over the forehead on any loose cut, brow length at length=100. waveSize is the length of one wave in mm (curl sets its height). gray turns that share of the hairs gray (any cut).
-fade cuts the sides and the nape down to the skin (rooted cuts and studio grooms); tuckLeft and tuckRight comb a side behind the ear (rooted cuts only).
+fade cuts the sides and the nape down to the skin (rooted cuts and studio grooms); fadeHeight is how high it reaches: 50 is normal, 75 a high fade. tuckLeft and tuckRight comb a side behind the ear, 90 shows the ear; lineUp cuts the hairline to a clean, square line; flyaway loosens single hairs (rooted cuts only).
 On rooted cuts part moves the parting toward the character's left (+) or right (-); 0 is the middle.`,
   input: Schema.Struct({
     values: Schema.Record(Schema.String, Schema.Finite).pipe(withDefault({})),
@@ -293,15 +300,17 @@ export const browsSet = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: 'Eyebrows: color (#hex), density, length, softness and lift (0..100).',
+  summary: 'Eyebrows: color (#hex), density, thickness, arch, length, softness and lift (0..100).',
   description:
-    'lift raises the hairs off the skin in layers, for bushy brows. The shape is in the anatomy rows: face.params anatomy --group Brows.',
+    'thickness is the height of the brow and arch its bow: 50 is normal, thickness 85 and arch 10 are heavy, straight brows.\nlift raises the hairs off the skin in layers, for bushy brows. The finer shape is in the anatomy rows: face.params anatomy --group Brows.',
   input: Schema.Struct({
     color: Schema.optionalKey(HexColor),
     density: Schema.optionalKey(Percent),
     length: Schema.optionalKey(Percent),
     softness: Schema.optionalKey(Percent),
     lift: Schema.optionalKey(Percent),
+    thickness: Schema.optionalKey(Percent.annotate({description: 'Height of the brow; 50 is normal'})),
+    arch: Schema.optionalKey(Percent.annotate({description: '50 is normal, 0 a straight brow'})),
   }),
   output: Schema.Struct({
     brows: Schema.Struct({
@@ -310,9 +319,14 @@ export const browsSet = defineCommand({
       length: Schema.optional(Schema.Finite),
       softness: Schema.optional(Schema.Finite),
       lift: Schema.optional(Schema.Finite),
+      thickness: Schema.optional(Schema.Finite),
+      arch: Schema.optional(Schema.Finite),
     }),
   }),
-  examples: [{cli: '--session hero brows.set --color #2a1d18 --density 80'}],
+  examples: [
+    {cli: '--session hero brows.set --color #2a1d18 --density 80'},
+    {cli: '--session hero brows.set --density 95 --thickness 85 --arch 15'},
+  ],
 })
 
 export const stubbleSet = defineCommand({

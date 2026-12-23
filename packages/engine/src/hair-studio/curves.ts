@@ -38,6 +38,7 @@ export const cuts = {
   softBob: 'Soft bob',
   long: 'Long straight',
   swept: 'Short swept',
+  sidePart: 'Short side part',
   curlyCrop: 'Curly crop',
   coily: 'Short coils',
 }
@@ -55,8 +56,9 @@ const layered: Record<string, Partial<HairGroom>> = {
 const fine: Partial<HairGroom> = {renderMode: 'strands', strandDetail: true, gloss: 24, tips: 6, width: 110}
 const grown: Record<string, Partial<HairGroom>> = {
   tousled: {part: 55, curl: 55, clump: 65, density: 16000, frizz: 6, gloss: 14},
-  softBob: {part: 45, curl: 30, clump: 50, density: 16000, frizz: 8},
-  long: {part: 0, curl: 8, clump: 40, density: 18000, frizz: 2, bangs: 60},
+  softBob: {part: 45, curl: 40, clump: 50, density: 18000, frizz: 8, gloss: 14, flyaway: 20},
+  long: {part: 0, curl: 8, clump: 40, density: 18000, frizz: 2, bangs: 60, gloss: 14},
+  sidePart: {part: 45, curl: 25, clump: 45, density: 18000, frizz: 3, gloss: 14},
   swept: {part: 30, curl: 20, clump: 50, density: 16000, frizz: 4},
   curlyCrop: {part: 0, curl: 70, clump: 60, density: 20000, frizz: 3, fade: 80, gloss: 10},
   coily: {part: 0, curl: 80, clump: 60, density: 20000, frizz: 3, gloss: 8},
@@ -141,7 +143,7 @@ export function validateGroom(g: any, hasWig: boolean): void {
       check(Object.hasOwn(limits, field) && num(v, ...limits[field]))
   }
   check(g.coverage === undefined || num(g.coverage, 0, 150))
-  for (const key of ['bangs', 'fade', 'tuckLeft', 'tuckRight', 'gray'])
+  for (const key of ['bangs', 'fade', 'fadeHeight', 'lineUp', 'flyaway', 'tuckLeft', 'tuckRight', 'gray'])
     check(g[key] === undefined || num(g[key], 0, 100))
   check(g.waveSize === undefined || num(g.waveSize, 4, 200))
   // exhuman: the taper (taperCut below).
@@ -992,9 +994,9 @@ function guideLength(src: Float32Array, p: number): number {
 }
 
 /** Clip strands rooted in the faded part of the head, for a groom whose roots cover the scalp. */
-function clipFade(out: Float32Array, fade: number): void {
+function clipFade(out: Float32Array, fade: number, height?: number): void {
   for (let p = 0; p < out.length; p += stride) {
-    const kept = fadeAt(fade, out[p + 1], out[p + 2])
+    const kept = fadeAt(fade, out[p + 1], out[p + 2], height)
     if (kept >= 1) continue
     const full = guideLength(out, p)
     const share = min(1, max(0.0016 / max(full, 1e-6), kept ** 2.2))
@@ -1078,6 +1080,8 @@ export function children(base: GroomSource, styled: StyledGuides, s: HairGroom, 
       phase = rng() * 6.28
       fly = 1
       shade[i] = 0.72 + rng() * 0.56
+      // Locks of grown hair differ in tone, as sun and dye leave them.
+      if (base.grown) shade[i] *= 0.82 + 0.34 * ((g * 0.618034) % 1)
     } else if (layer) {
       phase = layer.phase[id]
       fly = layer.fly[id]
@@ -1129,7 +1133,7 @@ export function children(base: GroomSource, styled: StyledGuides, s: HairGroom, 
   }
   if (combed && !follow) inner = spreadUndercoat(out, false)
   if (inner) for (let i = 0; i < count; i++) if (inner[i]) shade[i] *= 0.73
-  if (s.fade && authored && !base.grown) clipFade(out, s.fade)
+  if (s.fade && authored && !base.grown) clipFade(out, s.fade, s.fadeHeight)
   if (s.bangs && !base.grown && base.cut !== 'custom') addFringe(base, styled, s, {out, ids, shade, inner, widths})
   const rows = refinementRows(s)
   if (rows) refineFollowers(out, ids, styled.out, rows, stride)

@@ -1,5 +1,6 @@
 import {starter} from '../content/starter.ts'
 import {browMuscles} from './brow-muscles.ts'
+import {rangeOf} from './ranges.ts'
 import type {HeadSettings} from '../types/state.ts'
 import type {
   ExpressionChannel,
@@ -288,7 +289,7 @@ const def = (id: string, label: string, group: string, min = -100, max = 100, st
   step,
   default: value,
 })
-export const controls = semantics.map(([group, id, label]) => def(id, label, group))
+export const controls = semantics.map(([group, id, label]) => def(id, label, group, ...rangeOf(id)))
 export const faces: ExpressionChannel[] = [
   ['browRaise', 'Raise brows', 'Brows', 'browRaiseIn', 'browRaiseOuter'],
   ['browInner', 'Inner brow', 'Brows', 'browRaiseIn'],

@@ -85,6 +85,8 @@ export const browsSection = table(
       {key: 'length', ...PERCENT, now: brows.length, initial: 0},
       {key: 'softness', ...PERCENT, now: brows.softness, initial: 0},
       {key: 'lift', ...PERCENT, now: brows.lift, initial: 0},
+      {key: 'thickness', ...PERCENT, now: brows.thickness, initial: 50},
+      {key: 'arch', ...PERCENT, now: brows.arch, initial: 50},
     ]),
   values => ({command: 'brows.set', input: values}),
 )

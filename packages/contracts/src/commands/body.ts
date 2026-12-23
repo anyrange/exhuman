@@ -114,6 +114,7 @@ export const bodySet = defineCommand({
     'Pin other measurements first (body.pin or --pin) to keep them fixed while this one changes,',
     'e.g. `body.set waist=66 --pin height` keeps the height while slimming the waist.',
     'Values outside the live range are rejected unless --force true. Returns target vs fitted values.',
+    'fat and muscularity also widen the neck, unless you set or pin neck.',
     'masculine-feminine runs from -2 (masculine) to 2 (feminine); set it before the measurements it shapes.',
   ].join('\n'),
   input: Schema.Struct({

@@ -217,7 +217,8 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
     text: () => [
       'face.set({noseLength: -15, jawWidth: -25, eyeSize: 10})   // -100..100: 15 shows, 60 is a lot',
       ...groups('face.set', group => group.endsWith(' anatomy')).map(line => `  ${line}`),
-      `  and ${controlTable('face.set').filter(c => c.group.endsWith(' anatomy')).length} finer rows (lids, nostrils, lip edge): exh search upper lid`,
+      `  and ${controlTable('face.set').filter(c => c.group.endsWith(' anatomy')).length} finer rows, some past 100 (face.params has each range): exh search upper lid`,
+      '  lidCover 100 monolid, 150 hooded, -100 deep crease; lidDroop lowers the outer half; cornerFold inner fold',
       'face.smooth({amount: 40})   // 0..100, folds and bumps',
       `face.expression({preset: 'smile'})   // ${ids('expressions')}`,
       '  or channels 0..1: browRaise, blink, squint, smile, frown, purse, jawOpen; gaze: [x, y], -1..1',
@@ -231,7 +232,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       '  marks: [{x: -41, y: -31, size: 1.9, depth: 48}]   // moles, mm; x+ her left; pupils y 5, nose tip -28, chin -95',
       '  0..100: skinFreckles, skinOil, skinSweat, skinLines, skinSpots, skinFlush',
       `eyes.preset({index: 4})   // 1..${choices('eyes').length}; or eyes.set({eyeColor: '#5b87a8', eyePupil: 35})`,
-      "lips.set({lipColor: '#a0675f', lipGloss: 20})   // the bare lips",
+      "lips.set({lipColor: '#a0675f', lipGloss: 20, lipPale: 60})   // the bare lips; lipPale takes out the pink",
       "makeup.set({layer: 'Lips', values: {Type: 'Natural', Color: '#9b2f3f', Opacity: 0.6}})",
       `  Type for Lips: ${ids('makeupLips')}; Blush: ${ids('makeupBlush')}`,
       `  Eyes: ${ids('makeupEyes')}`,
@@ -242,7 +243,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
     about: 'cuts, color, groom, beard, stubble, brows, lashes',
     text: () => [
       "hair.set({style: 'tousled', color: '#3b2417'})   // 'none' removes it",
-      '  Most natural, a root for every hair: tousled, softBob, long, swept, curlyCrop, coily. All:',
+      '  Most natural, a root for every hair: tousled, softBob, long, swept, sidePart, curlyCrop, coily. All:',
       `  ${choices('hairstyles')
         .map(({id, name, about}) => (about || name.toLowerCase() !== id ? `${id} (${about || name})` : id))
         .join(', ')}`,
@@ -252,15 +253,19 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       `  ${controlList(controlTable('hair.groom'))}`,
       '  hair.groom({part: 55, bangs: 60})   // part + is her left; bangs, fade, tuckLeft, tuckRight, gray 0..100',
       '  fade: skin at the ears and nape. waveSize: mm of one wave, curl its height. fade and tuck: the natural cuts.',
+      '  fadeHeight 75: a high fade. lineUp 80: a clean, square hairline. flyaway 30: loose hairs. tuckLeft 90: her left ear shows.',
       '  a zone takes length, curl, part, volume, hold',
       '',
       `beard.set({style: 'full', length: 20})   // ${ids('beards')}, none`,
       `  length ${between('beard.set', 'length')} mm, mustacheLength ${between('beard.set', 'mustacheLength')} mm, density, curl, gray 0..100`,
-      `  thickness 85, edge 80: dense, with a clean line. areas 0..100: ${controlTable('beard.set')
+      `  short at length 10, density 85: a dense, dark beard. edge 80: a clean line. areas 0..100: ${controlTable(
+        'beard.set',
+      )
         .map(c => c.key)
         .join(', ')}`,
       'stubble.set({amount: 45})   // 25 a shadow, 50 stubble; scalp: 70 shades the skin of a buzz cut',
-      "brows.set({color: '#2a1d18', density: 80})   // density, length, softness, lift 0..100",
+      "brows.set({color: '#2a1d18', density: 80})   // density, thickness, arch, length, softness, lift 0..100",
+      '  thickness 90, arch 10: heavy, straight brows. 50 and 50 are normal.',
       `lashes.set({shape: 'LongCurl'})   // ${ids('lashes')}`,
       '',
       'Look at hair from the front, the left and the back.',

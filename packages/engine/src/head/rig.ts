@@ -1,6 +1,7 @@
 import {Euler, Matrix4, Quaternion, Vector3} from 'three'
 import {HEAD, JOINTS} from './archive.ts'
 import {faces, allExpressionPresets} from './catalog.ts'
+import {within} from './ranges.ts'
 import type {AnatomySettings, BrowMuscleSolve, FaceRig, FaceShape, HeadArchive} from '../types/head.ts'
 
 const DEG = Math.PI / 180
@@ -242,7 +243,7 @@ export function createRig(db: HeadArchive, anchor: ArrayLike<number>): FaceRig {
     const {jointControlOffsets: offsets, jointChannels: ids, jointValues: values} = db
     restChannels.fill(0)
     for (const {side, key, i, gain} of drivers) {
-      const amount = gain * Math.max(-1, Math.min(1, (anatomy[side]?.[key] || 0) * 0.01))
+      const amount = gain * (within(key, anatomy[side]?.[key]) * 0.01)
       if (!amount) continue
       for (let j = offsets[i]; j < offsets[i + 1]; j++) {
         const k = ids[j],

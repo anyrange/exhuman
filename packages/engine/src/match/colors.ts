@@ -52,7 +52,7 @@ function medianColor(samples: Rgb[]): Rgb | null {
   return [mid(0), mid(1), mid(2)]
 }
 
-const luminance = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b
+export const luminance = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 /** Pixels within `radius` of a point that `keep` accepts. */
 function disc(
@@ -140,7 +140,8 @@ export function hairColor(pixels: Pixels, mask: Mask, face: Face, skin: Rgb): Rg
       if (!mask.data[i]) continue
       const color: Rgb = [data[4 * i]!, data[4 * i + 1]!, data[4 * i + 2]!]
       all++
-      if (skinLike(color, skin)) continue
+      // Copper hair has the hue of shaded skin, so only what is also as light as skin counts as skin.
+      if (skinLike(color, skin) && luminance(color) > 0.6 * luminance(skin)) continue
       samples.push(color)
       const beside = (step: number) => data[4 * (i + (mask.data[i + step] ? step : 0)) + 1]!
       grain += Math.abs(2 * color[1] - beside(-2) - beside(2))

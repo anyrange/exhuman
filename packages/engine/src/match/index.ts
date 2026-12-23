@@ -6,6 +6,7 @@ import {faceHandlers} from '../commands/face.ts'
 import {hairHandlers} from '../commands/hair.ts'
 import type {CommandHandlers} from '../commands/handler.ts'
 import {anatomy} from '../head/anatomy.ts'
+import {rangeOf, within} from '../head/ranges.ts'
 import {axisOf, compareOutlines, type Outline} from '../host/outline.ts'
 import type {EngineApi} from '../host/page-api.ts'
 import type {EditorState, Vec3} from '../types/state.ts'
@@ -25,6 +26,7 @@ import {colorGap, corrected, faceColors, hairColor, hexOf, rgbOf, skinAndHair, t
 import {alignPoints, fitFace, pointErrors, type Camera, type Sight} from './face.ts'
 import {CHIN, FEATURE_NAMES, type Face} from './face-points.ts'
 import {findFace} from './landmarks.ts'
+import {browWidth} from './brows.ts'
 import {boxOf, resample, type Mask} from './mask.ts'
 import type {Pixels, Rgb} from './picture.ts'
 import {silhouette, project, type Orbit, type Placement} from './project.ts'
@@ -655,8 +657,32 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
     return {trust: fit.trust, hidden: hiddenKeys, limits: atLimit.map(v => v.key)}
   }
 
+  // Colours last: thicker brows move the finder's points a little, and the lips are read between those.
+  if (main && wants('face')) await fitBrows(main)
   if (colorGoal && wants('colors')) {
     await fitColors(colorGoal)
+  }
+
+  /** Thicker or thinner brows, until they are as wide as in the picture. A thickness that was set stays. */
+  async function fitBrows({pixels, face}: Person & {face: Face}) {
+    if (ctx.s.look.browThickness !== undefined) return
+    const seen = faceColors(pixels, face)
+    const goal = seen?.brows && browWidth(pixels, face, seen.skin, seen.brows)
+    if (!goal) return
+    let value = 50
+    for (let pass = 0; pass < 2; pass++) {
+      const {near, colors} = now
+      const drawn = near.face && colors?.brows && browWidth(near.shot.pixels, near.face, colors.skin, colors.brows)
+      if (!drawn) return
+      // 50 more doubles the height of the brow. Grey brows and folded lids are easy to misread, so not to the ends.
+      const next = Math.round(Math.max(35, Math.min(95, value + 50 * Math.log2(goal / drawn))))
+      if (Math.abs(next - value) < 5) return
+      value = next
+      await h.edit(s => {
+        s.look.browThickness = value
+      })
+      now = await measure(now.views)
+    }
   }
 
   async function fitColors(goal: NonNullable<typeof colorGoal>) {
@@ -873,8 +899,8 @@ function faceVariables(h: EngineApi): FaceVariable[] {
     row,
     start: 0,
     now,
-    min: -100,
-    max: 100,
+    min: rangeOf(key)[0],
+    max: rangeOf(key)[1],
     // The prior is about the neutral face, not about where an earlier match left off.
     spread,
     step: 20,
@@ -897,7 +923,7 @@ function writeFace(s: EditorState, variables: ReadonlyArray<FaceVariable>, value
     else
       for (const side of ['left', 'right'] as const) {
         // Sides that differ keep their difference.
-        const next = Math.max(-100, Math.min(100, (sides[side][key] ?? 0) + value - now))
+        const next = within(key, (sides[side][key] ?? 0) + value - now)
         if (Math.abs(next) >= 0.5) sides[side][key] = round(next, 1)
         else delete sides[side][key]
       }

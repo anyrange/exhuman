@@ -72,11 +72,15 @@ export const faceSet = defineCommand({
   runsIn: 'page',
   readOnly: false,
   mcp: true,
-  summary: 'Set face shape sliders and anatomy rows (−100..100), e.g. noseLength=30 jawWidth=-20 nostrilSpan=-15.',
+  summary:
+    'Set face shape sliders and anatomy rows (most −100..100, some further), e.g. noseLength=30 jawWidth=-20 lidCover=60.',
   description:
     'Takes the keys of face.params: Face → Shape sliders (head.values) and anatomy rows (head.anatomy), which --side can limit to one side. With --anatomy true every key must be an anatomy row.',
   input: Schema.Struct({
-    values: Schema.Record(Schema.String, Bounded(-100, 100)),
+    values: Schema.Record(
+      Schema.String,
+      Bounded(-400, 400).annotate({description: 'The range of each key is in face.params'}),
+    ),
     anatomy: Schema.Boolean.pipe(withDefault(false)),
     side: Side.pipe(withDefault('both')),
   }),
@@ -457,7 +461,8 @@ export const lipsSet = defineCommand({
     'Colors (#hex): lipColor, lipLowerColor. Ranges 0..100: lipLowerMix (how much the lower lip takes lipLowerColor),',
     'lipTint (saturation of the lip color), lipGloss, lipGradient, lipFeather (edge softness), lipScattering,',
     'lipDefinition (fold definition), lipCorners (corner fade), lipFine (relief), lipMapStrength (photo-fitted lips only),',
-    'lipBounce, lipDepth (inner lip shading), lowerLipShade (shadow below the lip). Current values: look.params lips.',
+    'lipBounce, lipDepth (inner lip shading), lowerLipShade (shadow below the lip),',
+    'lipPale (takes out the natural pink: 100 leaves the skin color and lipColor by lipTint). Current values: look.params lips.',
   ].join('\n'),
   input: Schema.Struct({
     values: Schema.Record(Schema.String, Schema.Union([Schema.Finite, HexColor])),

@@ -132,11 +132,12 @@ export const hairHandlers = {
       if (zone && !isZoneKey(k)) throw Error(k + ' cannot be set per zone.')
     }
     const rootedCut = isRooted(ctx.s.look.groom.cut)
-    for (const k of ['tuckLeft', 'tuckRight', 'fade'])
-      if (input.values[k] && !rootedCut && !(k === 'fade' && isEpicGroom(ctx.s.look.groom.cut)))
+    const fades = ['fade', 'fadeHeight']
+    for (const k of ['tuckLeft', 'tuckRight', 'lineUp', 'flyaway', ...fades])
+      if (input.values[k] && !rootedCut && !(fades.includes(k) && isEpicGroom(ctx.s.look.groom.cut)))
         throw Error(
           `${k} needs hair rooted all over the head; "${ctx.s.look.groom.cut}" hangs from its parting. Use ${rootedNames.join(', ')}` +
-            (k === 'fade' ? ' or a studio groom, or taper.' : '.'),
+            (fades.includes(k) ? ' or a studio groom, or taper.' : '.'),
         )
     if (input.clear?.length && !zone) throw Error('clear needs a zone: fringe, sides or back.')
     const studio = ctx.stage.figure.studio
@@ -171,6 +172,8 @@ export const hairHandlers = {
       if (input.length != null) s.look.browLength = input.length
       if (input.softness != null) s.look.browSoftness = input.softness
       if (input.lift != null) s.look.browLift = input.lift
+      if (input.thickness != null) s.look.browThickness = input.thickness
+      if (input.arch != null) s.look.browArch = input.arch
       s.look.shade = 'studio'
     })
     const l = ctx.s.look
@@ -181,6 +184,8 @@ export const hairHandlers = {
         length: l.browLength,
         softness: l.browSoftness,
         lift: l.browLift ?? 0,
+        thickness: l.browThickness ?? 50,
+        arch: l.browArch ?? 50,
       },
     }
   },
