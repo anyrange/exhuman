@@ -230,7 +230,8 @@ export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDra
   }
   let preview: (() => void) | null = null,
     orbitFrame = 0,
-    lastFloor = 0
+    lastFloor = 0,
+    floorDue: (() => void) | null = null
   function render({studioOnly = false}: RenderOptions = {}) {
     if (!ready) return
     if (orbitFrame) {
@@ -439,8 +440,13 @@ export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDra
     if (reference) reference.floor.floor.visible = floor.floor.visible
     // A local edit above the ground leaves the contact patch alone.
     // Keep the main shadow live and refresh ground contact on release.
-    if (!look.fixedGround)
-      lastFloor = updateFloorShadow(floor, figure.geometry, m, lastFloor, performance.now(), figure.group)
+    if (!look.fixedGround) {
+      const now = performance.now(),
+        frame = m
+      const drawn = updateFloorShadow(floor, figure.geometry, frame, lastFloor, now, figure.group)
+      floorDue = drawn && drawn !== now ? () => floor.refresh(figure.geometry, figure.group, frame.preview) : null
+      lastFloor = drawn
+    }
     renderer.shadowMap.needsUpdate = true
     ready = true
     if (fit) frame()
@@ -494,6 +500,10 @@ export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDra
     scene,
     frame,
     render,
+    settleFloor() {
+      floorDue?.()
+      floorDue = null
+    },
     update,
     previewSurface,
     onRender,
