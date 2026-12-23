@@ -87,18 +87,40 @@ export interface CoverSurface {
 /** Panels that hang beside a skirt or trousers, and are not tucked into them. */
 export const besideHips: ReadonlySet<string> = new Set(['sleeves', 'cuffs'])
 
-/** The covering panels of a garment, sharing its live positions. */
+/** The covering panels of a garment, sharing its live positions. `rest` is its cut, arms out. */
 export function coverSurface(
   type: string,
   positions: Float32Array,
   indices: ArrayLike<number>,
   groups: readonly NamedGroup[],
+  rest?: ArrayLike<number>,
 ): CoverSurface | null {
   const names = covers[type]
   if (!names) return null
+  // A cuff hangs beside the hips and shares its name with the hem band. It would draw trousers out to the wrist.
+  // The folded inside of the band faces the body, and would push them out through it.
+  const misleads = (i: number): boolean => {
+    if (!rest || !overTrousers.has(type)) return false
+    const at = (k: number, axis: number) => rest[3 * indices[i + k]! + axis]!
+    if (Math.abs(at(0, 0)) > 0.34) return true
+    const [ux, uy, uz, vx, vy, vz] = [1, 2].flatMap(k => [0, 1, 2].map(axis => at(k, axis) - at(0, axis))) as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ]
+    const nx = uy * vz - uz * vy,
+      ny = uz * vx - ux * vz,
+      nz = ux * vy - uy * vx
+    return nx * at(0, 0) + nz * at(0, 2) < -0.3 * Math.hypot(nx, ny, nz) * Math.hypot(at(0, 0), at(0, 2))
+  }
   const list: number[] = []
   for (const {name, start, count} of groups)
-    if (names.includes(name)) for (let i = start; i < start + count; i++) list.push(indices[i]!)
+    if (names.includes(name))
+      for (let i = start; i < start + count; i += 3)
+        if (!misleads(i)) list.push(indices[i]!, indices[i + 1]!, indices[i + 2]!)
   return {positions, indices: Uint32Array.from(list)}
 }
 

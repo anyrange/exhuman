@@ -37,3 +37,12 @@ test('only a jacket over a top and a jumper over trousers hide anything',()=>{
   assert.ok(hides('motoJacket','tourTee')&&hides('knitCrew','trousers')&&hides('hoodie','trousers'))
   assert.ok(!hides('tourTee','motoJacket')&&!hides('knitCrew','plaidMini')&&!hides('checkShirt','slipDress'))
 })
+
+test('a hem band covers trousers, and the cuffs beside the hips do not',()=>{
+  const near=sheet(.2,4,0),far=sheet(.2,4,0)
+  for(let i=0;i<far.positions.length;i+=3)far.positions[i]+=.6
+  const n=near.positions.length/3,positions=Float32Array.of(...near.positions,...far.positions)
+  const indices=[...near.indices,...far.indices.map(i=>i+n)],bands=[{name:'ribbing',start:0,count:indices.length}]
+  assert.equal(coverSurface('hoodie',positions,indices,bands,positions).indices.length,near.indices.length)
+  assert.equal(coverSurface('plainHoodie',positions,indices,bands,positions).indices.length,indices.length)
+})
