@@ -83,7 +83,8 @@ export const clothingHandlers = {
           const end = (far: number) => {
             const copy = structuredClone(item)
             editRegion(copy, key, group, name, far)
-            return Number({...copy.regions[key]?.[group]}[name])
+            const written: Readonly<Record<string, unknown>> = {...copy.regions[key]?.[group]}
+            return Number(written[name])
           }
           return [[name, {value, min: end(-1e9), max: end(1e9)}]]
         }),
