@@ -31,6 +31,11 @@ export const FaceExpression = Schema.Struct({
 })
 export type FaceExpression = typeof FaceExpression.Type
 
+const PhotoNote = Schema.Struct({
+  from: Schema.Array(Schema.Struct({picture: Schema.String, sha256: Schema.String})),
+  strength: Schema.Finite,
+})
+
 export const FaceParams = Schema.Struct({
   shape: Schema.optionalKey(Schema.Array(FaceShapeControl)),
   anatomy: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(FaceAnatomyRow))),
@@ -40,6 +45,9 @@ export const FaceParams = Schema.Struct({
     Schema.Struct({cheeks: Schema.Finite, chin: Schema.Finite, forehead: Schema.Finite}).annotate({
       description: 'face.smooth, with the shape section',
     }),
+  ),
+  likeness: Schema.optionalKey(
+    PhotoNote.annotate({description: 'The pictures of face.likeness, with the shape section'}),
   ),
 })
 export type FaceParams = typeof FaceParams.Type
@@ -237,6 +245,7 @@ export const SkinParams = Schema.Struct({
     }),
   ),
   marks: Schema.optionalKey(Schema.Array(SkinMark)),
+  photo: Schema.optionalKey(PhotoNote.annotate({description: 'The pictures skin.photo read the complexion from'})),
   library: Schema.String,
   libraries: Schema.Record(Schema.String, Schema.String),
   groups: Schema.Array(Schema.Struct({name: Schema.String, controls: Schema.Array(SkinControl)})),

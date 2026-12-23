@@ -20,7 +20,7 @@ import { ExhRpcs, EngineRpcs, findCommand, decodeCommandInput, mcpTools } from "
 |---|---|
 | `src/primitives.ts` | `SessionName`, `SnapshotName`, `Revision`, `StateHash`, `ClientLabel`, `CoalesceKey` and `ViewerId` (all branded), plus `HexColor`, `FilePath`, `Vec3`, `Camera`, `Viewpoint`, named views and crops, `EncodedImage` (raw bytes), `EditorState`, `ChangeSummary`, `DiffEntry` and the `withDefault` helper. |
 | `src/command.ts` | `defineCommand`, `CommandSpec`/`Command`/`AnyCommand`, scope, executor (`runsIn`), group, examples. |
-| `src/commands/*.ts` | The 93 command contracts and the registry (`commands`, `allCommands`, `findCommand`, and the types `CommandInput<N>` and `CommandOutput<N>`). |
+| `src/commands/*.ts` | The 95 command contracts and the registry (`commands`, `allCommands`, `findCommand`, and the types `CommandInput<N>` and `CommandOutput<N>`). |
 | `src/derive.ts` | Everything derived from a command: JSON Schema, CLI fields, `describe`, `/v1/commands` descriptors, MCP tools, input validation, and the person-only (licence terms) guard. |
 | `src/errors.ts` | Tagged errors, `ErrorCode`, `HTTP_STATUS`, `exitCodeFor`, `toErrorBody` (the `{code, message, hint, details}` body), and the unions `CommandError` and `ExhError`. |
 | `src/events.ts` | `DaemonEvent`: the activity feed and document changes. |
@@ -70,7 +70,7 @@ import { ExhRpcs, EngineRpcs, findCommand, decodeCommandInput, mcpTools } from "
 
 ## Commands
 
-There are 93 commands: 49 `page`, 37 `daemon` and 7 `cli`. Each `defineCommand` carries:
+There are 95 commands: 51 `page`, 37 `daemon` and 7 `cli`. Each `defineCommand` carries:
 - `name`, `group`, `summary` and `description`;
 - `scope` (local/daemon/session) and `runsIn` (cli/daemon/page);
 - `readOnly`, `journaled` (by default every session command that is not `readOnly`), `batchable` (defaults to session scope) and `mcp`;

@@ -154,7 +154,7 @@ export const clothingParams = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: true,
-  summary: 'What a library garment can be set to, worn or not: its regions, fabrics, colors and fit keys with ranges.',
+  summary: 'What a garment can be set to, worn or not: fabrics, colors and fit keys with ranges.',
   description:
     'The values are those the garment starts with. clothing.fit and the outfit of `character` take these keys.',
   input: Schema.Struct({

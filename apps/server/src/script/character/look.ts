@@ -19,6 +19,7 @@ import {
   type Issues,
   type Side,
 } from './check.ts'
+import {planPhoto, SKIN_PHOTO, toldPhoto} from './photo.ts'
 import {linesOf, type Edit, type Section} from './section.ts'
 
 const PERCENT = {kind: 'number', min: 0, max: 100} as const
@@ -132,8 +133,9 @@ const readMarks = (issues: Issues, value: unknown) => {
 }
 
 export const skinSection: Section = {
-  plan: ({read, issues}, value) =>
+  plan: (reader, value) =>
     Effect.gen(function* () {
+      const {read, issues} = reader
       const {skin} = yield* read('look.params', {section: 'skin'})
       const wanted = readObject(issues, 'skin', value)
       if (wanted === undefined) return []
@@ -166,7 +168,9 @@ export const skinSection: Section = {
         'library',
         'finish',
         'marks',
+        'photo',
       ])
+      const photo = own.photo === undefined ? [] : yield* planPhoto(reader, SKIN_PHOTO, own.photo, skin.photo)
       const marks = own.marks === undefined ? undefined : readMarks(issues, own.marks)
       const marked = marks !== undefined && JSON.stringify(marks) !== JSON.stringify(skin.marks ?? [])
       const finish =
@@ -185,7 +189,7 @@ export const skinSection: Section = {
         (worn?.finish === finish && worn.changed.every(key => controls.some(({field}) => field.key === key)))
       const some = there ? differing(controls) : controls
       const both = differing(base)
-      if (there && !some.length && !both.length && !marked) return []
+      if (there && !some.length && !both.length && !marked) return photo
       return [
         {
           command: 'skin.set',
@@ -203,6 +207,7 @@ export const skinSection: Section = {
           ],
           path: 'skin',
         },
+        ...photo,
       ]
     }),
   get: ({read}) =>
@@ -221,6 +226,7 @@ export const skinSection: Section = {
         tone: skin.tone,
         ...(named && base.finish !== 'Natural' ? {finish: base.finish, ...own} : values),
         ...(skin.marks?.length ? {marks: skin.marks} : {}),
+        ...(skin.photo ? {photo: toldPhoto(skin.photo)} : {}),
         ...(skin.library === 'procedural' ? {} : {library: skin.library}),
       }
     }),

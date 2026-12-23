@@ -769,7 +769,7 @@
     "name": "character",
     "group": "character",
     "summary": "Declare the wanted character as plain data; only what differs from the current one is changed.",
-    "description": "In a script: character({...}). The whole object is checked first and every mistake is reported at once, with its path.\nApplying the same object again changes nothing. What you leave out stays as it is, except in outfit, which is the whole list.\nnull puts a value back to its default. `character.get` prints the current character in this form.\nSections:\n- preset: \"asian\" (Petite) or \"neutral\": the starting body. Another one than now starts the character over.\n- name: Text.\n- body: {waist: 64, height: 172, ...} in cm, keys and ranges of body.params. Each is pinned; null unpins it. pin: [\"hip\"] holds others where they are. breasts, glutes: {size: 10, left: {...}, right: {...}}.\n- face: {noseLength: 20, jawWidth: -10, ...} -100..100, keys of face.params (shape and anatomy). left: {...}, right: {...} for one side (anatomy rows). smooth: 40 or {cheeks, chin, forehead}. age: 60 (years, 18..90) or {years, lines, texture, tone, shape} (face.age).\n- skin: {color: \"#c68e6e\" as seen in a picture, or tone: 0..15 or a raw pigment, marks: [{x, y, size, depth}], finish: \"Dewy\", library, skinFreckles: 30, ...} keys of look.params skin.\n- eyes: {preset: 3} (catalog.list eyes) or {eyeColor: \"#3b6a8a\", eyePupil: 35, left: {...}, right: {...}} keys of look.params eyes.\n- brows: {color, density, length, softness, lift}.\n- lashes: {shape: \"LongCurl\", color, Curl: 0.7, ...} keys of hair.params lashes.\n- lips: {lipColor: \"#a0675f\", lipTint: 10, lipGloss: 20, ...} keys of look.params lips.\n- makeup: {Foundation, Eyes, Blush, Lips}: each \"none\" or its fields, e.g. Lips: {Type: \"Natural\", Color: \"#8a2b35\", Opacity: 0.6}.\n- hair: \"none\", a style, or {style, color, rootColor, rootLength, rootFeather, accent, streaks, renderMode, groom: {length: 110, ...}, fringe: {...}, sides: {...}, back: {...}} (hair.groom).\n- beard: \"none\", a style, or {style, length, mustacheLength, density, color, curl, gray, mustache, soul, chin, jaw, cheeks, neck}.\n- stubble: \"none\" or {amount, scalp, color, mustache, soul, chin, jaw, cheeks, neck}.\n- outfit: The whole list of garments: ids, or {garment, color, fabric, fit: {...}, material: {...}, regions: {sleeves: {color, fabric, fit, material}}, visible, side}. Keys of clothing.params. What is not listed is taken off.\n- pose: A pose, or {pose, amount, correctives, joints: {head: [0, 10, 0], hand_l: {rotation, translation}}}.\n- hands: A preset, or {preset, polish: \"#b3123a\", nails: {length, opacity, gloss}, grip: 20, ..., left: ..., right: ...} (hands.set).\n- feet: A preset, or {preset, polish, toeCurl: 10, ..., left: ..., right: ...} (feet.set).\n- expression: A preset, or {preset, gaze: [0.2, 0], browRaise: 0.4, ...} keys of face.params expression.\n- scene: {light: \"daylight\", backdrop: \"#202020\" or \"none\", floor, exposure: 0.2, ...} keys of scene.params.",
+    "description": "In a script: character({...}). The whole object is checked first and every mistake is reported at once, with its path.\nApplying the same object again changes nothing. What you leave out stays as it is, except in outfit, which is the whole list.\nnull puts a value back to its default. `character.get` prints the current character in this form.\nSections:\n- preset: \"asian\" (Petite) or \"neutral\": the starting body. Another one than now starts the character over.\n- name: Text.\n- body: {waist: 64, height: 172, ...} in cm, keys and ranges of body.params. Each is pinned; null unpins it. pin: [\"hip\"] holds others where they are. breasts, glutes: {size: 10, left: {...}, right: {...}}.\n- face: {noseLength: 20, jawWidth: -10, ...} -100..100, keys of face.params (shape and anatomy). left: {...}, right: {...} for one side (anatomy rows). smooth: 40 or {cheeks, chin, forehead}. age: 60 (years, 18..90) or {years, lines, texture, tone, shape} (face.age). photo: \"face.png\" sculpts it after a portrait (face.likeness).\n- skin: {color: \"#c68e6e\" as seen in a picture, or tone: 0..15 or a raw pigment, marks: [{x, y, size, depth}], photo: \"face.png\" for own freckles and blush (skin.photo), finish: \"Dewy\", library, skinFreckles: 30, ...} keys of look.params skin.\n- eyes: {preset: 3} (catalog.list eyes) or {eyeColor: \"#3b6a8a\", eyePupil: 35, left: {...}, right: {...}} keys of look.params eyes.\n- brows: {color, density, length, softness, lift}.\n- lashes: {shape: \"LongCurl\", color, Curl: 0.7, ...} keys of hair.params lashes.\n- lips: {lipColor: \"#a0675f\", lipTint: 10, lipGloss: 20, ...} keys of look.params lips.\n- makeup: {Foundation, Eyes, Blush, Lips}: each \"none\" or its fields, e.g. Lips: {Type: \"Natural\", Color: \"#8a2b35\", Opacity: 0.6}.\n- hair: \"none\", a style, or {style, color, rootColor, rootLength, rootFeather, accent, streaks, renderMode, groom: {length: 110, ...}, fringe: {...}, sides: {...}, back: {...}} (hair.groom).\n- beard: \"none\", a style, or {style, length, mustacheLength, density, color, curl, gray, mustache, soul, chin, jaw, cheeks, neck}.\n- stubble: \"none\" or {amount, scalp, color, mustache, soul, chin, jaw, cheeks, neck}.\n- outfit: The whole list of garments: ids, or {garment, color, fabric, fit: {...}, material: {...}, regions: {sleeves: {color, fabric, fit, material}}, visible, side}. Keys of clothing.params. What is not listed is taken off.\n- pose: A pose, or {pose, amount, correctives, joints: {head: [0, 10, 0], hand_l: {rotation, translation}}}.\n- hands: A preset, or {preset, polish: \"#b3123a\", nails: {length, opacity, gloss}, grip: 20, ..., left: ..., right: ...} (hands.set).\n- feet: A preset, or {preset, polish, toeCurl: 10, ..., left: ..., right: ...} (feet.set).\n- expression: A preset, or {preset, gaze: [0.2, 0], browRaise: 0.4, ...} keys of face.params expression.\n- scene: {light: \"daylight\", backdrop: \"#202020\" or \"none\", floor, exposure: 0.2, ...} keys of scene.params.",
     "scope": "session",
     "readOnly": false,
     "positional": [],
@@ -2134,7 +2134,7 @@
   {
     "name": "clothing.params",
     "group": "clothing",
-    "summary": "What a library garment can be set to, worn or not: its regions, fabrics, colors and fit keys with ranges.",
+    "summary": "What a garment can be set to, worn or not: fabrics, colors and fit keys with ranges.",
     "description": "The values are those the garment starts with. clothing.fit and the outfit of `character` take these keys.",
     "scope": "session",
     "readOnly": true,
@@ -3652,8 +3652,8 @@
   {
     "name": "match",
     "group": "output",
-    "summary": "Fit the character to reference pictures by itself: body, pose, face and colours. Takes a turnaround sheet and a portrait.",
-    "description": "Finds the people in each picture and which side they show, then changes measurements, arms and legs, face sliders and\ncolours until outline, face points and colours agree. One undo step; it never leaves the character worse than before.\nDress and style the hair first where you can: outlines are compared with what the character wears. Measurements that\ncloth or long hair hides stay as they are and are listed in leftAlone. Colours are fitted in the light of the scene.\nPictures need a plain or simple background. --height sets the height in cm; a picture alone only shows proportions.",
+    "summary": "Fit the character to reference pictures by itself: body, pose, face, skin and colours. Takes a turnaround sheet and a portrait.",
+    "description": "Finds the people in each picture and which side they show, then changes measurements, arms and legs, face sliders and\ncolours until outline, face points and colours agree. One undo step; it never leaves the character worse than before.\nA portrait also sculpts the face past the sliders, as face.likeness does, and gives the skin: freckles, moles, blush\nand beard shadow, as skin.photo does.\nDress and style the hair first where you can: outlines are compared with what the character wears. Measurements that\ncloth or long hair hides stay as they are and are listed in leftAlone. Colours are fitted in the light of the scene.\nPictures need a plain or simple background. --height sets the height in cm; a picture alone only shows proportions.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -3767,6 +3767,99 @@
         "kind": "string",
         "optional": true,
         "description": "Where to write the comparison picture"
+      }
+    ]
+  },
+  {
+    "name": "face.likeness",
+    "group": "face",
+    "summary": "Sculpt the face after a person's portrait or the 3D scan of a head, past the reach of the sliders.",
+    "description": "Starts from the face as it is, so fit the sliders first: exh match does both. Looks at the character from where each\npicture was taken, moves lids, nose, lips, brows and jaw to their places, and looks again. It refuses when the face\nwould not get closer. Sliders, age and expressions keep working on top. Sizes the irises too, unless they were set.\nUse a sharp portrait from the front; three quarters give the depth. Take off hats, masks and glasses.\nA .glb or .obj of a head works too, alone: a scan, or what a picture-to-3D model made. It is found, turned and scaled\nby its face, so any size and side will do, with Y or Z up. Best bald, with a neutral face. likeness.off.scan then lists\nhow far each region is from the mesh, in mm, before and after. Only the shape is taken: skin.photo takes the skin.\nWithout a picture, --strength changes how much of it shows; the picture \"none\" removes it.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "picture"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero face.likeness face.png --also turnaround.png"
+      },
+      {
+        "cli": "--session hero face.likeness head.glb"
+      },
+      {
+        "cli": "--session hero face.likeness --strength 70"
+      },
+      {
+        "cli": "--session hero face.likeness none"
+      }
+    ],
+    "fields": [
+      {
+        "key": "picture",
+        "kind": "string",
+        "optional": true,
+        "description": "Portrait from the front (add @left,top,width,height to use a part), or a .glb or .obj; or none"
+      },
+      {
+        "key": "also",
+        "kind": "array",
+        "optional": true,
+        "description": "More pictures of the same face, such as three quarters or a turnaround sheet",
+        "item": "string"
+      },
+      {
+        "key": "strength",
+        "kind": "number",
+        "optional": true,
+        "description": "How much of it shows, 100 unless set",
+        "min": 0,
+        "max": 100
+      }
+    ]
+  },
+  {
+    "name": "skin.photo",
+    "group": "face",
+    "summary": "Give the face the person's own skin from a portrait: freckles, moles, blush, beard shadow. match does it too.",
+    "description": "Lays the picture on the face, takes the light of the room out, and leaves out hair, brows, eyes, lips and backdrop.\nWhat is left goes over the skin color: skin.set still sets the tone, and marks from skin.set lie on top.\nIt is part of the project and of exported GLBs. Fit the face first (match), so that everything lands in its place.\nTakes a sharp portrait in even light, from the front or up to three quarters; add more with --also.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "picture"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero skin.photo face.png"
+      },
+      {
+        "cli": "--session hero skin.photo face.png --also left.png,right.png --strength 80"
+      },
+      {
+        "cli": "--session hero skin.photo none"
+      }
+    ],
+    "fields": [
+      {
+        "key": "picture",
+        "kind": "string",
+        "optional": true,
+        "description": "Portrait, or none to remove it; add @left,top,width,height to use a part. Left out: only --strength"
+      },
+      {
+        "key": "also",
+        "kind": "array",
+        "optional": true,
+        "description": "More portraits of the same person, such as three quarters from each side",
+        "item": "string"
+      },
+      {
+        "key": "strength",
+        "kind": "number",
+        "optional": true,
+        "description": "How much of it shows, 100 unless set",
+        "min": 0,
+        "max": 100
       }
     ]
   },

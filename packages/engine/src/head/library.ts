@@ -103,6 +103,7 @@ export function importedNeutral(db: Pick<HeadArchive, 'identities'>, shape: Face
     !Object.keys(shape.edits ?? {}).length &&
     !Object.keys(shape.strokes ?? {}).length &&
     !Object.keys(shape.regionEdits ?? {}).length &&
+    !shape.likeness?.strength &&
     !Object.keys(shape.blend ?? {}).length &&
     !shape.appliedBlends?.length
   return {...imported, clean}

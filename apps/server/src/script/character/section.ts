@@ -14,6 +14,8 @@ export interface Reader {
   /** The same for answers that never change, such as the catalog. */
   readonly fixed: <A = any>(command: string, input?: unknown) => Work<A>
   readonly issues: Issues
+  /** Where relative paths start. */
+  readonly cwd?: string | undefined
   readonly note: (text: string) => void
 }
 

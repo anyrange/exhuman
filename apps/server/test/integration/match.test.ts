@@ -125,3 +125,85 @@ test('a picture without a person leaves the character alone and says why', async
   assert.match(JSON.stringify(json), /not a picture/)
   assert.equal(await hashOf('alone'), before)
 }, 120_000)
+
+test('takes the skin from a portrait as one step, keeps it in a script, and refuses a picture without a face', async t => {
+  if (skip) return t.skip(skip)
+  const face = join(dir, 'moles.png')
+  await ok('session.open', 'spotted')
+  await ok('-s', 'spotted', 'skin.set', '--marks', '[{"x":-38,"y":-32,"size":4,"depth":90}]')
+  await ok('-s', 'spotted', 'render', 'face', '--width', '900', '--height', '900', '--out', face)
+
+  await ok('session.open', 'plain')
+  const untouched = await hashOf('plain')
+  const {photo} = await ok('-s', 'plain', 'skin.photo', face)
+  assert.deepEqual(photo, {from: [face], strength: 100})
+  const worn = await hashOf('plain')
+  assert.notEqual(worn, untouched)
+  await writeFile(join(dir, 'plain.js'), `character({skin: {photo: 'moles.png'}})`)
+  await ok('-s', 'plain', 'run', join(dir, 'plain.js'))
+  assert.equal(await hashOf('plain'), worn)
+
+  const back = join(dir, 'nobody.png')
+  await ok('-s', 'spotted', 'render', 'back', '--width', '600', '--height', '800', '--out', back)
+  const {code, json} = await exh('-s', 'plain', 'skin.photo', back)
+  assert.equal(code, 1, JSON.stringify(json))
+  assert.equal(await hashOf('plain'), worn)
+  await ok('-s', 'plain', 'undo')
+  assert.equal(await hashOf('plain'), untouched)
+}, 240_000)
+
+test('sculpts a face after a portrait, keeps it through a script and a project, and takes it off again', async t => {
+  if (skip) return t.skip(skip)
+  const face = join(dir, 'somebody.png')
+  await ok('session.open', 'somebody')
+  await ok('-s', 'somebody', 'face.set', 'noseWidth=95', 'mouthWidth=80', 'eyeSpace=70', 'jawWidth=80', 'noseLength=60')
+  await ok('-s', 'somebody', 'render', 'face', '--width', '1600', '--height', '1600', '--out', face)
+
+  await ok('session.open', 'sculpted')
+  const untouched = await hashOf('sculpted')
+  const {likeness} = (await ok('-s', 'sculpted', 'face.likeness', face)) as {
+    likeness: {from: string[]; off: {front: Record<string, [number, number]>}}
+  }
+  assert.deepEqual(likeness.from, [face])
+  const [before, after] = [0, 1].map(k => Object.values(likeness.off.front).reduce((sum, pair) => sum + pair[k]!, 0))
+  assert.ok(after! < 0.7 * before!, `${before} mm to ${after} mm`)
+  const worn = await hashOf('sculpted')
+  assert.notEqual(worn, untouched)
+  await writeFile(join(dir, 'sculpted.js'), `character({face: {photo: 'somebody.png'}})`)
+  await ok('-s', 'sculpted', 'run', join(dir, 'sculpted.js'))
+  assert.equal(await hashOf('sculpted'), worn)
+
+  await ok('-s', 'sculpted', 'face.likeness', 'none')
+  assert.notEqual(await hashOf('sculpted'), worn)
+  await ok('-s', 'sculpted', 'undo')
+  assert.equal(await hashOf('sculpted'), worn)
+  await ok('-s', 'sculpted', 'undo')
+  assert.equal(await hashOf('sculpted'), untouched)
+}, 240_000)
+
+test('fits the head to a mesh, and refuses one without a face', async t => {
+  if (skip) return t.skip(skip)
+  const scan = join(dir, 'scan.glb')
+  await ok('session.open', 'scanned')
+  await ok('-s', 'scanned', 'face.set', 'noseWidth=95', 'mouthWidth=80', 'eyeSpace=70', 'jawWidth=80', 'noseLength=60')
+  await ok('-s', 'scanned', 'export', 'glb', '--out', scan)
+
+  await ok('session.open', 'fitted')
+  const untouched = await hashOf('fitted')
+  const {likeness} = (await ok('-s', 'fitted', 'face.likeness', scan)) as {
+    likeness: {off: {scan: Record<string, [number, number]>}}
+  }
+  for (const region of ['nose', 'mouth', 'jaw', 'cheek'])
+    assert.ok(likeness.off.scan[region]![1] < 0.6, `${region}: ${likeness.off.scan[region]!.join()} mm`)
+  const worn = await hashOf('fitted')
+  assert.notEqual(worn, untouched)
+
+  const flat = join(dir, 'flat.obj')
+  await writeFile(flat, 'v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0.2\nf 1 2 3\nf 1 3 4\n')
+  const {code, json} = await exh('-s', 'fitted', 'face.likeness', flat)
+  assert.equal(code, 1)
+  assert.match(JSON.stringify(json), /No face was found/)
+  assert.equal(await hashOf('fitted'), worn)
+  await ok('-s', 'fitted', 'undo')
+  assert.equal(await hashOf('fitted'), untouched)
+}, 240_000)

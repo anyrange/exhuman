@@ -151,13 +151,59 @@ export function precisionLayer(
   return Object.assign(apply, {offset})
 }
 
+/**
+ * Lids of a person may stand further open than the head model's, but a blink always travels the same way. How
+ * far each vertex of an upper lid has to come down more, in cm, when its eye closes.
+ */
+export function widerLids(
+  anchor: ArrayLike<number>,
+  curve: (name: string) => ReadonlyArray<number>,
+): (delta: ArrayLike<number>) => [index: number, side: 'l' | 'r', extra: number][] {
+  const at = (v: number, k: number) => anchor[3 * v + k]! * 1000
+  const sides = (['l', 'r'] as const).map(side => {
+    const upper = curve(`crv_eyelid_upper_${side}`),
+      lower = curve(`crv_eyelid_lower_${side}`)
+    const nearest = (ids: ReadonlyArray<number>, x: number) =>
+      ids.reduce((best, v) => (Math.abs(at(v, 0) - x) < Math.abs(at(best, 0) - x) ? v : best))
+    const pairs = upper.map(v => [v, nearest(lower, at(v, 0))] as const)
+    const rows: [vertex: number, pair: number, weight: number][] = []
+    for (let v = 0; v < HEAD; v++) {
+      const x = at(v, 0)
+      const pair = pairs.findIndex(([u]) => u === nearest(upper, x)),
+        [u, l] = pairs[pair]!
+      const up = at(v, 1) - at(u, 1)
+      if (Math.abs(at(u, 0) - x) > 1.5 || Math.abs(at(v, 2) - at(u, 2)) > 9 || up > 9) continue
+      // Below the margin only its rim, which is nearer to it than to the lower lid.
+      if (up < -Math.min(1.5, (at(u, 1) - at(l, 1)) / 2)) continue
+      const t = Math.max(0, up / 9)
+      rows.push([v, pair, 1 - t * t * (3 - 2 * t)])
+    }
+    return {side, pairs, rows}
+  })
+  return delta =>
+    sides.flatMap(({side, pairs, rows}) => {
+      const y = (v: number) => delta[3 * (JOINTS + v) + 1]!
+      const more = pairs.map(([u, l]) => Math.max(0, y(u) - y(l)))
+      return rows.flatMap(([v, pair, weight]): [number, 'l' | 'r', number][] =>
+        more[pair]! && weight ? [[3 * (JOINTS + v) + 1, side, more[pair]! * weight]] : [],
+      )
+    })
+}
+
 // The original blink closes the fitted base lids. Fade the extra opening
 // around the mobile part of each lid during closure, leaving the outer
 // corner, brow and cheek corrections in place. Never bake this into DNA.
 export function lidClosure(
   db: Pick<HeadArchive, 'raw'>,
   anchor: ArrayLike<number>,
-): (delta: Float32Array, base: Float32Array, raw: ArrayLike<number>, socket: EyeSocket | undefined) => Float32Array {
+  curve: (name: string) => ReadonlyArray<number>,
+): (
+  delta: Float32Array,
+  base: Float32Array,
+  raw: ArrayLike<number>,
+  socket: EyeSocket | undefined,
+  own?: boolean,
+) => Float32Array {
   const left = db.raw.indexOf('eyeBlinkL'),
     right = db.raw.indexOf('eyeBlinkR')
   const rows: [index: number, channel: number, weight: number][] = []
@@ -169,8 +215,9 @@ export function lidClosure(
     const d = ((Math.abs(x) - 32) / 19) ** 2 + ((y - 8) / 15) ** 2 + ((z - 107) / 15) ** 2
     if (d < 1) rows.push([j + 3 * JOINTS, x > 0 ? left : right, Math.min(1, (1 - d) * 1.65)])
   }
-  return (delta, base, raw, socket) => {
-    if ((delta === base && !socket?.mobile) || !(raw[left] || raw[right])) return delta
+  let wider: ReturnType<typeof widerLids> | undefined
+  return (delta, base, raw, socket, own) => {
+    if ((delta === base && !socket?.mobile && !own) || !(raw[left] || raw[right])) return delta
     const out = delta.slice()
     // Remove lid lift along its whole arc, including the depth component.
     // Precision corrections have a separate, softer falloff.
@@ -183,6 +230,10 @@ export function lidClosure(
         const strength = raw[id] * w
         out[j + 1] += (base[j + 1] - delta[j + 1]) * strength
       }
+    if (own) {
+      wider ??= widerLids(anchor, curve)
+      for (const [j, side, extra] of wider(out)) out[j] -= extra * raw[side === 'l' ? left : right]
+    }
     return out
   }
 }

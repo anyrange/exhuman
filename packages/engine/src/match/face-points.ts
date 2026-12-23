@@ -34,3 +34,33 @@ export const CHIN = 152
 export const SKIN_POINTS = 468
 export const faceLength = ({points}: Pick<Face, 'points'>) =>
   Math.hypot(points[TOP]![0] - points[CHIN]![0], points[TOP]![1] - points[CHIN]![1])
+
+/** Runs of points and where the point of the other side is: [first, its partner, how many]. */
+const SIDES = [
+  [3, 248, 1],
+  [7, 249, 1],
+  [20, 250, 74],
+  [95, 324, 56],
+  [153, 380, 11],
+  [165, 391, 3],
+  [169, 394, 6],
+  [176, 400, 19],
+  [196, 419, 1],
+  [198, 420, 1],
+  [201, 421, 47],
+  [468, 473, 1],
+  [469, 476, 1],
+  [470, 475, 1],
+  [471, 474, 1],
+  [472, 477, 1],
+] as const
+/** The point of the other half of the face, by point; itself on the middle line. */
+export const OTHER_SIDE = (() => {
+  const out = Array.from({length: 478}, (_, i) => i)
+  for (const [first, partner, count] of SIDES)
+    for (let k = 0; k < count; k++) {
+      out[first + k] = partner + k
+      out[partner + k] = first + k
+    }
+  return out
+})()

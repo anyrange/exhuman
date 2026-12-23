@@ -1,7 +1,7 @@
 // Finds the 478 points of MediaPipe's face mesh in a picture (Apache-2.0, in the engine's own page; no
 // picture leaves the machine). The fit runs it on the reference and on its own render alike, so what the
 // model gets wrong about both cancels out.
-import type {Face, Point} from './face-points.ts'
+import {OTHER_SIDE, type Face, type Point} from './face-points.ts'
 import type {Box} from './mask.ts'
 interface FaceMesh {
   setOptions(options: Record<string, unknown>): void
@@ -63,7 +63,21 @@ function cut(source: Source, {left, top, right, bottom}: Box, backdrop: string) 
   return {canvas, x, y, scale}
 }
 
-/** The face in this part of a picture, or null. Looks twice: once for the head, then closely at the face. */
+function mirrored(source: HTMLCanvasElement) {
+  const canvas = document.createElement('canvas')
+  canvas.width = source.width
+  canvas.height = source.height
+  const g = canvas.getContext('2d')!
+  g.translate(source.width, 0)
+  g.scale(-1, 1)
+  g.drawImage(source, 0, 0)
+  return canvas
+}
+
+/**
+ * The face in this part of a picture, or null. Looks twice: once for the head, then closely at the face, there
+ * also in the mirror. What the finder gets wrong differently on the left and on the right cancels out.
+ */
 export async function findFace(source: Source, area: Box, backdrop = '#c8c8c8'): Promise<Face | null> {
   started ??= start().catch(error => {
     started = undefined
@@ -76,6 +90,14 @@ export async function findFace(source: Source, area: Box, backdrop = '#c8c8c8'):
     const {canvas, x, y, scale} = cut(source, box, backdrop)
     const found = await detect(canvas)
     if (!found) break
+    if (look === 1) {
+      const other = await detect(mirrored(canvas))
+      if (other)
+        for (const [i, p] of found.entries()) {
+          const q = other[OTHER_SIDE[i]!]!
+          found[i] = {x: (p.x + 1 - q.x) / 2, y: (p.y + q.y) / 2, z: (p.z + q.z) / 2}
+        }
+    }
     const points = found.map((p): Point => [x + (p.x * EDGE) / scale, y + (p.y * EDGE) / scale])
     // The mesh is in proportion in all three axes, so its cheeks give the turn of the head.
     const [a, b] = [found[234]!, found[454]!]

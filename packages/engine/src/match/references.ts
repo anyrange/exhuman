@@ -14,12 +14,20 @@ export interface PictureInput {
   readonly base64: string
   readonly view?: string
   readonly area?: readonly [number, number, number, number]
+  /** Which file it is, to remember with what is read from it. */
+  readonly source?: PictureSource
+}
+
+export interface PictureSource {
+  readonly picture: string
+  readonly sha256: string
 }
 
 export type ViewName = 'front' | 'three-quarter' | 'left' | 'right' | 'back'
 
 export interface Person {
   readonly from: string
+  readonly source?: PictureSource | undefined
   /** What the caller said it shows. */
   readonly said: string | undefined
   readonly canvas: HTMLCanvasElement
@@ -36,7 +44,7 @@ export async function readPictures(
 ): Promise<{people: Person[]; notes: string[]}> {
   const people: Person[] = [],
     notes: string[] = []
-  for (const {name, base64, view, area = [0, 0, 1, 1]} of pictures) {
+  for (const {name, base64, view, area = [0, 0, 1, 1], source} of pictures) {
     const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0))
     const image = await decode(bytes).catch(() => null)
     if (!image)
@@ -76,6 +84,7 @@ export async function readPictures(
       if ('refused' in cut && view !== 'face') notes.push(`${name}: only the face was used, because ${cut.refused}`)
       people.push({
         from: name,
+        source,
         said: headOnly ? 'face' : (view ?? 'face'),
         canvas,
         pixels,
@@ -99,6 +108,7 @@ export async function readPictures(
       const plausible = face && faceLength(face) > 0.05 * tall && faceLength(face) < 0.14 * tall ? face : null
       people.push({
         from: name,
+        source,
         said: figures.length === 1 ? view : undefined,
         canvas,
         pixels,
