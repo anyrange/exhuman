@@ -25,10 +25,10 @@ character({
 ```
 
 ```sh
-exh --session hero run character.js --views front,three-quarter,face
+exh --session hero run character.js --views front,three-quarter,face --qa
 ```
 
-Open the PNG it names and compare it with what was asked. Change the script and run it again. Do this until
+`qa` in the answer lists faults, each with a repair. Open the PNG it names and compare it with what was asked. Change the script and run it again. Do this until
 the picture is right: numbers do not show whether a character looks right. Then deliver:
 
 ```sh
