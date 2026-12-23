@@ -85,6 +85,8 @@ const MEASURES: Readonly<Record<string, number>> = {
   knee: 0.16,
   calf: 0.18,
 }
+/** In cm. Matching again and again must not make a person smaller each time. */
+const SHORTEST = 155
 /** Neighbours grow and shrink together: how far apart their relative changes usually are. */
 const TOGETHER: ReadonlyArray<readonly [string, string, number]> = [
   ['neck', 'chest', 0.08],
@@ -111,6 +113,8 @@ const TOGETHER: ReadonlyArray<readonly [string, string, number]> = [
 const UNEVEN = 6
 /** Sliders without a unit: build shows in the shape between the measurements. */
 const BUILD: Readonly<Record<string, number>> = {'masculine-feminine': 0.7, muscularity: 0.5, fat: 0.6}
+/** Loose clothes look like muscle or fat: one match moves these no further than this. */
+const BUILD_REACH: Readonly<Record<string, number>> = {muscularity: 1, fat: 1.2}
 const LIMB_SPREAD = {clavicle: 4, upperarm: 22, lowerarm: 7, thigh: 8, calf: 4} as const
 
 /** Anatomy rows that a face finder's points can tell apart; the shape sliders come first. */
@@ -494,14 +498,20 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
         const value = known ? height : at,
           spread = build ?? at * share!,
           // The live range is where the solver is at ease; a real body may lie a little outside.
-          beyond = build ? 0 : 0.04 * at
+          beyond = build ? 0 : 0.04 * at,
+          reach = BUILD_REACH[key] ?? Infinity
         variables.push({
           key,
           control: control.id,
           start: value,
           // A picture shows proportions, not centimetres: a large head must not make a very short person.
-          min: known ? value : Math.max(key === 'height' ? 0.92 * at : -Infinity, Math.min(min - beyond, at)),
-          max: known ? value : Math.min(key === 'height' ? 1.08 * at : Infinity, Math.max(max + beyond, at)),
+          min: known
+            ? value
+            : Math.max(
+                key === 'height' ? Math.max(0.92 * at, Math.min(at, SHORTEST)) : at - reach,
+                Math.min(min - beyond, at),
+              ),
+          max: known ? value : Math.min(key === 'height' ? 1.08 * at : at + reach, Math.max(max + beyond, at)),
           spread: known ? 1e-3 : spread,
           step: build ? 0.25 : Math.max(0.5, 0.05 * at),
         })
@@ -843,10 +853,11 @@ function faceVariables(h: EngineApi): FaceVariable[] {
       .flat()
       .map(r => r.id),
   )
-  const slider = (key: string, start: number, spread: number, row: boolean): FaceVariable => ({
+  const slider = (key: string, now: number, spread: number, row: boolean): FaceVariable => ({
     key,
     row,
-    start,
+    start: 0,
+    now,
     min: -100,
     max: 100,
     // The prior is about the neutral face, not about where an earlier match left off.
@@ -865,13 +876,13 @@ function writeFace(s: EditorState, variables: ReadonlyArray<FaceVariable>, value
   const shape = {...s.head.values},
     old = s.head.anatomy as {left?: Record<string, number>; right?: Record<string, number>} | undefined
   const sides = {left: {...old?.left}, right: {...old?.right}}
-  for (const [i, {key, row, start}] of variables.entries()) {
+  for (const [i, {key, row, now = 0}] of variables.entries()) {
     const value = round(values[i]!, 1)
     if (!row) shape[key] = value
     else
       for (const side of ['left', 'right'] as const) {
         // Sides that differ keep their difference.
-        const next = Math.max(-100, Math.min(100, (sides[side][key] ?? 0) + value - start))
+        const next = Math.max(-100, Math.min(100, (sides[side][key] ?? 0) + value - now))
         if (Math.abs(next) >= 0.5) sides[side][key] = round(next, 1)
         else delete sides[side][key]
       }

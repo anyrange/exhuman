@@ -4,6 +4,8 @@
 export interface Variable {
   readonly key: string
   readonly start: number
+  /** The value now, when it is not where the prior has its middle. */
+  readonly now?: number
   readonly min: number
   readonly max: number
   /** How far the value may plausibly be from the start (one standard deviation of the prior). */

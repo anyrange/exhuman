@@ -151,7 +151,7 @@ export function describeRemains({
           part === 'head'
             ? 'exh catalog.list hairstyles, or exh hair.groom volume=.. length=..'
             : part === 'hand'
-              ? 'exh hands.set --preset relaxed'
+              ? 'exh hands.set grip=25 fingerSpread=10'
               : 'exh catalog.list garments (shoes)',
         weight: (100 * off) / all,
       })

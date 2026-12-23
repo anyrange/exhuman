@@ -56,7 +56,7 @@ export const match = defineCommand({
     only: Schema.optionalKey(Schema.Array(MatchPart).annotate({description: 'Fit only these, e.g. face,colors'})),
     rounds: Schema.Int.check(Schema.isBetween({minimum: 1, maximum: 6}))
       .annotate({description: 'More rounds take longer and fit a little closer'})
-      .pipe(withDefault(3)),
+      .pipe(withDefault(2)),
     height: Schema.optionalKey(
       Schema.Finite.check(Schema.isBetween({minimum: 135, maximum: 220})).annotate({description: 'Known height in cm'}),
     ),

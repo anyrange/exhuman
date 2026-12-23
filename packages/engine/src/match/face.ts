@@ -222,7 +222,7 @@ export function fitFace(
     for (let k = span * group; k < span * (group + 1); k++) out[k] = (moved[k]! - base[k]!) / step
     return out
   }
-  const still = variables.map(v => ({...v, min: v.start, max: v.start}))
+  const still = variables.map(v => ({...v, start: v.now ?? v.start, min: v.now ?? v.start, max: v.now ?? v.start}))
   const placed = solve(
     {
       variables: [...still, ...cameras],
