@@ -9,5 +9,5 @@
   },
   "references": [{"path": "./tsconfig.numeric.json"}],
   "include": ["**/*.ts"],
-  "exclude": ["character-body/archive.ts", "character-body/dna.ts", "character-body/geometry.ts", "character-body/rig.ts", "character-maps/bake.ts", "package-convert.ts", "node_modules"]
+  "exclude": ["character-body/archive.ts", "character-body/dna.ts", "character-body/geometry.ts", "character-body/rig.ts", "character-maps/bake.ts", "character-materials/material-instance.ts", "pack-body-detail.ts", "package-convert.ts", "table.ts", "node_modules"]
 }

@@ -7,7 +7,7 @@ import {join} from 'node:path'
 import {readModel,readPackFile,validate} from '../../../setup/package-store.ts'
 import {models,managed,entries,expectedHash} from '../../../setup/package-catalog.ts'
 import {requiredKeys} from '../../../setup/character-catalog.ts'
-import {parseTable} from '../../src/platform/table.ts'
+import {parseTable} from '../../../setup/table.ts'
 import runtime from '../../../setup/epic-runtime.json' with {type:'json'}
 import tables from '../../../setup/epic-tables.json' with {type:'json'}
 

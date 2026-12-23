@@ -1,7 +1,7 @@
 // Read generated data without executing code from the local workspace.
 import {readFileSync, realpathSync, statSync} from 'node:fs'
 import {join} from 'node:path'
-import {parseTable} from '../engine/src/platform/table.ts'
+import {parseTable} from './table.ts'
 import {generatedKeys, managedFolder} from './character-catalog.ts'
 import {epicRoot} from './epic-paths.ts'
 import tables from './epic-tables.json' with {type: 'json'}

@@ -11,7 +11,7 @@ import recipe from '../../../setup/character-motion/recipe.json' with {type:'jso
 import pins from '../../../setup/character-pins.json' with {type:'json'}
 import files from '../../../setup/pack-files.json' with {type:'json'}
 import {readMountedFile,validate} from '../../../setup/package-store.ts'
-import {parseTable} from '../../src/platform/table.ts'
+import {parseTable} from '../../../setup/table.ts'
 
 const group=pins.groups.motion
 
