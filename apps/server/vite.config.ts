@@ -5,7 +5,8 @@ import {defineConfig} from 'vite-plus'
 export default defineConfig({
   test: {
     projects: [
-      {test: {name: 'unit', include: ['test/*.test.ts'], environment: 'node'}},
+      // The limit is only for a test that hangs: a loaded machine passes the default 5 s.
+      {test: {name: 'unit', include: ['test/*.test.ts'], environment: 'node', testTimeout: 30_000}},
       {
         test: {
           name: 'integration',

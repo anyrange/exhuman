@@ -101,7 +101,6 @@ const READS = [
   on('snapshot.create', {name: 'before'}),
   on('snapshot.list', {}),
   on('snapshot.diff', {name: 'before'}),
-  on('snapshot.delete', {name: 'before'}),
   on('state.get', {}),
   on('state.get', {path: 'look', keys: true}),
   on('state.get', {path: 'look.exposure'}),
@@ -116,12 +115,18 @@ const READS = [
   on('face.params', {section: 'expression'}),
   on('look.params', {}),
   on('hair.params', {}),
+  on('character.get', {}),
   on('clothing.list', {}),
+  on('clothing.params', {garment: 'hoodie'}),
   on('pose.params', {}),
   on('scene.params', {}),
   on('render', {view: 'face', width: 128, height: 128, out: 'face.png'}),
   on('render.sheet', {tileWidth: 96, tileHeight: 128, out: 'sheet.png'}),
+  on('render.frames', {clip: 'wave', count: 2, tileHeight: 128, out: 'frames.png'}),
   on('render.compare', {reference: 'face.png', view: 'face', height: 256, out: 'compare.png'}),
+  on('render.diff', {a: 'before', width: 128, height: 128, out: 'diff.png'}),
+  on('qa', {}),
+  on('snapshot.delete', {name: 'before'}),
   on('export', {format: 'csv', out: 'body.csv'}),
 ]
 
@@ -189,8 +194,8 @@ describe('the contract and the daemon', () => {
     expect([...new Set(READS.map(([name]) => name))].toSorted()).toEqual(reads.map(command => command.name).toSorted())
     const groups = new Set(allCommands.filter(command => command.journaled).map(command => command.group))
     const covered = new Set(EDITS.map(([name]) => findCommand(name)?.group))
-    // These two have tests of their own below and in cli.test.ts.
-    expect([...groups].filter(group => !covered.has(group)).toSorted()).toEqual(['session', 'snapshot'])
+    // These have tests of their own: below, in cli.test.ts and in script.test.ts.
+    expect([...groups].filter(group => !covered.has(group)).toSorted()).toEqual(['character', 'session', 'snapshot'])
   })
 
   it('agrees on every read before the edits', async t => {

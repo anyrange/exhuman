@@ -8,6 +8,7 @@
 - [Animation](animation.md): the clips, and making your own from poses
 - [Save and export](export.md): every export format, and the terms exports stay under
 - [Game engines](game-engines.md): `export game`, its levels of detail, bone names and materials
+- [Render and check](render.md): `exh qa`, rulers, and what an edit changed
 - [CLI](cli.md): output, errors, sessions and step files
 - [Scripts](scripts.md): a whole character in one file with `exh run character.js`
 - [MCP](mcp.md): the MCP server and its tools

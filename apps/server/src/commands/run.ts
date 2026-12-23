@@ -115,10 +115,7 @@ const outputs = Effect.fnUntraced(function* (caller: SessionCaller, input: RunIn
   const made: Record<string, unknown> = {}
   const notes: Array<string> = []
   let image: Record<string, unknown> = {}
-  if (input.qa === true) {
-    if (findCommand('qa') === undefined) notes.push('qa: this version has no `qa` command.')
-    else made.qa = yield* call('qa', {})
-  }
+  if (input.qa === true) made.qa = yield* call('qa', {})
   if (input.views !== undefined) {
     const size = input.size ?? DEFAULT_SIZE
     const {out} = input

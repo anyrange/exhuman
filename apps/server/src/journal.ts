@@ -224,6 +224,15 @@ export class Journal {
     return entry
   }
 
+  /** The character at a revision, or null when the history no longer holds it. `now` is how it is drawn. */
+  stateAt(revision: number, now: State): State | null {
+    if (revision === this.revision) return now
+    const steps = [...this.undo, ...this.redo],
+      own = steps.find(step => step.revision === revision)
+    // Taking back the first step gives a revision of its own, but the state is the one before that step.
+    return own?.after ?? steps.find(step => step.revision === revision + 1)?.before ?? null
+  }
+
   /** Pop the last step; the caller restores `entry.before`. */
   takeUndo(): JournalEntry | null {
     const entry = this.undo.pop() ?? null

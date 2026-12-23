@@ -10,6 +10,9 @@ import {
 } from '@exhuman/contracts'
 import * as Effect from 'effect/Effect'
 import * as Stream from 'effect/Stream'
+import {character} from '../commands/controls.ts'
+import {AREAS, areaMap} from '../qa/areas.ts'
+import {readDrawn} from '../qa/scene.ts'
 import type {EditorState as DocumentState} from '../types/state.ts'
 import type {CapturedStill} from './Capture.ts'
 import type {EngineApi} from './page-api.ts'
@@ -127,7 +130,10 @@ export function createBackend(api: EngineApi, runCommand: RunCommand): EngineRpc
         'render',
         async () => {
           const {format, width, height, bytes, camera, settling} = await api.render(request)
-          return {image: {format, width, height, bytes}, camera: normalizeViewpoint(camera), settling}
+          const still = {image: {format, width, height, bytes}, camera: normalizeViewpoint(camera), settling}
+          if (!request.areas) return still
+          const {body, model} = character(api)
+          return {...still, areas: areaMap(readDrawn(api, body, model), api.ctx.stage.camera, width, height)}
         },
         'render',
       ),
@@ -156,6 +162,23 @@ export function createBackend(api: EngineApi, runCommand: RunCommand): EngineRpc
           return {image: {format, width, height: tall, bytes}, outline}
         },
         'render.compare',
+      ),
+    renderDiff: ({before, after, maps, labels}) =>
+      attempt(
+        'render',
+        async () => {
+          const {format, width, height, bytes, changedPercent, areas} = await api.difference(
+            before.bytes,
+            after.bytes,
+            {
+              maps,
+              labels,
+              names: AREAS,
+            },
+          )
+          return {image: {format, width, height, bytes}, changedPercent, areas}
+        },
+        'render.diff',
       ),
     exportFile: (format, resolution, clips) =>
       attempt(
@@ -200,6 +223,7 @@ export function createFailedBackend(cause: unknown): EngineRpcBackend {
     runCommand: failed,
     renderStill: failed,
     renderCompare: failed,
+    renderDiff: failed,
     renderSheet: failed,
     exportFile: failed,
     exportGame: () => Stream.fromEffect(failed()),

@@ -263,3 +263,20 @@ test('a step is not taken back when a later one changed the same value', () => {
   assert.equal(without(c, first), null)
   assert.equal(journal.laterStepOn(first), later)
 })
+
+test('a revision gives the state it had, also after undo, and null once it is gone', () => {
+  const journal = new Journal()
+  const states = [0, 1, 2, 3].map(waist => ({targets: {waist}}))
+  for (const i of [1, 2, 3]) journal.record('body.set', {}, states[i - 1]!, states[i]!)
+  assert.deepEqual(
+    [0, 1, 2, 3].map(revision => journal.stateAt(revision, states[3]!)),
+    states,
+  )
+  journal.takeUndo()
+  // Revision 4 is the character with step 3 taken back; step 3 can still be brought back.
+  assert.equal(journal.stateAt(4, states[2]!), states[2])
+  assert.equal(journal.stateAt(3, states[2]!), states[3])
+  assert.equal(journal.stateAt(9, states[2]!), null)
+  journal.record('body.set', {}, states[2]!, {targets: {waist: 9}})
+  assert.equal(journal.stateAt(3, {targets: {waist: 9}}), null)
+})

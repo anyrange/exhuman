@@ -59,9 +59,7 @@ const garmentLines = () => {
   ]
 }
 
-/** `run` has the option before this build has the command. */
-const runsQa = takes('run', 'qa') && has('qa')
-const RUN_FLAGS = ['views', 'out', 'save', 'glb', 'qa'].filter(flag => (flag === 'qa' ? runsQa : takes('run', flag)))
+const RUN_FLAGS = ['views', 'out', 'save', 'glb', 'qa'].filter(flag => takes('run', flag))
 const scripts = has('character') && takes('run', 'script')
 
 const start = () => [
@@ -85,7 +83,7 @@ const start = () => [
         '```',
         '```sh',
         ...when(!takes('run', 'preset'), 'exh --session hero session.open --preset neutral'),
-        `exh --session hero run character.js${takes('run', 'views') ? ' --views front,three-quarter,face' : ''}${runsQa ? ' --qa' : ''}`,
+        `exh --session hero run character.js${takes('run', 'views') ? ' --views front,three-quarter,face' : ''}${takes('run', 'qa') ? ' --qa' : ''}`,
         ...when(
           takes('run', 'save') && takes('run', 'glb'),
           'exh --session hero run character.js --save hero.exhuman --glb hero.glb   # when it looks right',
@@ -375,22 +373,21 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
   qa: {
     about: 'check a character before you deliver it',
     text: () => [
-      ...when(
-        has('qa'),
-        'exh qa answers {ok, findings: [{code, severity, message, got, fix}]}. Do what `fix` says, then run it again.',
-        ...when(runsQa, 'exh run character.js --qa runs it after the script.'),
-        '',
-      ),
-      'Check yourself:',
-      '- body.set: `missed` is not in the answer; body.measure has the values you asked for',
-      '- clothing.add: `hidden` names what the new piece replaced',
-      '- clothing.list: every garment is visible and in order, outermost first',
-      '- exh render.sheet --views front,left,back: no skin through cloth, no gap between hair and head',
-      '- exh render face: eyes, brows and lips as wanted, no hair in the eyes',
-      '- hands and feet, when they show: exh render hands',
-      '- exh export game: `game.valid` is true and `game.problems` is empty',
+      'exh qa                      measures faults on the posed character, worst first',
+      '  ok: true is no errors or warnings. Each finding has code, where, got and fix, a call to try.',
+      '  Run the fix, then qa again: one fault can take two or three rounds.',
+      '  --min-severity warning    leaves out notes; --only skin-through-garment,hair-in-head picks codes',
+      'exh run character.js --qa   runs it after the script',
+      'Codes: skin-through-garment garment-through-garment garment-floating feet-below-floor feet-above-floor',
+      '  hand-in-body hand-in-garment hair-in-head eyelid-in-eye lashes-in-eye lips-cross target-missed same-slot',
+      '  garment-hidden out-of-frame; notes: bare-top bare-bottom unusual-proportions export-pose export-heavy',
+      'Run it after body, clothing and pose, and before an export.',
       '',
-      'snapshot.create good keeps a state you like. snapshot.diff good lists what changed since.',
+      'It does not judge likeness, color or taste. Look: exh render.sheet --views front,left,back,face',
+      'Proportions in cm: exh render.sheet --views front,left,back --rulers',
+      'What did an edit change: `exh snapshot.create before`, make the edit, then `exh render.diff before`',
+      '  areas: percent changed per part of the body; diff: the changed values.',
+      'After an export for a game: `game.valid` is true and `game.problems` is empty.',
     ],
   },
   export: {

@@ -439,10 +439,13 @@ export function explain(error: unknown, call: Call, keepIssues = false): ErrorBo
   if (!reader.problems.length) return base
   const target = reader.other === undefined ? def : commandNamed(reader.other)!
   const fix = reader.certain ? callText(surface, target, reader.fixed, who) : undefined
+  const problems = reader.problems.join('; ')
+  // An error in a script starts with its place and the command there: `hero.js:3:1 hair.set: ...`.
+  const placed = def.name === 'run' && /^[^\s:]+:\d+:\d+ /.test(problems)
   return {
     code: base.code,
     ...(details === undefined ? {} : {details}),
-    message: `${def.name}: ${reader.problems.join('; ')}`,
+    message: placed ? problems : `${def.name}: ${problems}`,
     // The daemon's own hint says more than ours when the problem is one only it knows.
     ...(fix ? {fix} : {hint: (!covered && body.hint) || more(surface, def.name)}),
   }

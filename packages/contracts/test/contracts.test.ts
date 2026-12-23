@@ -83,7 +83,7 @@ describe('command contracts', () => {
       assert.isDefined(render)
       if (render === undefined) return
       const ok = yield* decodeCommandInput(render, {view: 'face'})
-      assert.deepStrictEqual(ok, {view: 'face', width: 768, height: 1024, transparent: false})
+      assert.deepStrictEqual(ok, {view: 'face', width: 768, height: 1024, transparent: false, rulers: false})
       const failure = yield* Effect.flip(decodeCommandInput(render, {width: 10, background: 'red'}))
       assert.strictEqual(failure._tag, 'InvalidInput')
       assert.deepStrictEqual((failure.issues ?? []).map(issue => issue.path).sort(), ['background', 'width'])

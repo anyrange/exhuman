@@ -158,6 +158,8 @@ test('MCP tools are derived from the spec with session routing', async () => {
     'render',
     'render.sheet',
     'render.compare',
+    'render.diff',
+    'qa',
     'export',
     'undo',
     'snapshot.restore',

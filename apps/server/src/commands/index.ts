@@ -5,6 +5,7 @@ import {clothingHandlers} from './clothing.ts'
 import {daemonHandlers} from './daemon.ts'
 import {hairHandlers} from './hair.ts'
 import type {Caller, Handled, SessionCaller} from './handler.ts'
+import {diffHandlers} from './diff.ts'
 import {outputHandlers} from './output.ts'
 import {poseHandlers} from './pose.ts'
 import {runHandlers} from './run.ts'
@@ -24,6 +25,7 @@ const withSession = {
   ...outputHandlers,
   ...characterHandlers,
   ...runHandlers,
+  ...diffHandlers,
 }
 
 const find = (table: object, name: string): unknown =>
