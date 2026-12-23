@@ -64,6 +64,7 @@ const GENERATED = [
   'pnpm-lock.yaml',
   'bench/results.json',
   'apps/server/src/commands.json',
+  'apps/server/src/catalog.json',
 ]
 
 // Tasks read the user's assets, EXH_HOME, Chrome and the GPU, none of which Vite Task

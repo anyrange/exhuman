@@ -194,13 +194,17 @@ export const faceHandlers = {
       // Which finish the values spell out; applyFinish leaves the groups it does not own alone.
       const values = (from: typeof look) => skinControls.map(c => Number(from[c.id] ?? c.default))
       const current = values(look)
-      const finish = Object.keys(finishes).find(id => {
-        const applied = {...look}
-        for (const c of skinControls) applied[c.id] ??= c.default
-        applyFinish(applied, id)
-        return values(applied).every((v, i) => Math.abs(v - (current[i] ?? 0)) < 1e-6)
-      })
-      out.skin = {...skin, finish: finish ?? null}
+      const [base] = Object.keys(finishes)
+        .map(id => {
+          const applied = {...look}
+          for (const c of skinControls) applied[c.id] ??= c.default
+          applyFinish(applied, id)
+          const wanted = values(applied)
+          const changed = skinControls.filter((_, i) => Math.abs((wanted[i] ?? 0) - (current[i] ?? 0)) >= 1e-6)
+          return {finish: id, changed: changed.map(c => c.id)}
+        })
+        .sort((a, b) => a.changed.length - b.changed.length)
+      out.skin = {...skin, finish: base && !base.changed.length ? base.finish : null, base}
     }
     if (want('eyes')) {
       const fields = Object.values(eyeFields)

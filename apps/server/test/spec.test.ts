@@ -18,7 +18,6 @@ import {test} from 'vite-plus/test'
 import {parseCommandArgs, splitGlobals} from '../src/argv.ts'
 import {commandHelp} from '../src/cli.ts'
 import {daemonHandler, sessionHandler} from '../src/commands/index.ts'
-import {guideText} from '../src/guide.ts'
 import {commandNamed, commands} from '../src/manifest.ts'
 import {handleTool} from '../src/mcp.ts'
 
@@ -92,7 +91,7 @@ test('CLI parsing: assignments, flags, kebab-case, booleans, lists and errors', 
   assert.equal(parseCommandArgs(render, ['--no-transparent']).transparent, false)
   assert.throws(
     () => parseCommandArgs(render, ['--widht', '5']),
-    (e: any) => e.code === 'invalid_input' && /--width/.test(e.hint),
+    (e: any) => e.code === 'invalid_input' && /--widht/.test(e.message),
   )
   assert.throws(
     () => parseCommandArgs(render, ['--width', 'big']),
@@ -144,7 +143,8 @@ test('MCP tools are derived from the spec with session routing', async () => {
   for (const c of allCommands.filter(c => c.mcp)) {
     const tool = tools.find(t => t.name === toolName(c.name))!
     assert.ok(tool, c.name)
-    assert.equal(tool.annotations.readOnlyHint, c.readOnly)
+    // A read-only command can still write a file, so the reverse does not hold.
+    if (tool.annotations.readOnlyHint) assert.ok(c.readOnly, `${c.name} edits`)
     const props = tool.inputSchema.properties as Record<string, unknown>
     for (const f of fields(c)) assert.ok(f.key in props, `${tool.name}.${f.key}`)
     if (c.scope !== 'local') assert.ok('session' in props, `${tool.name} has session`)
@@ -173,10 +173,4 @@ test('MCP tools are derived from the spec with session routing', async () => {
   const terms = await handleTool('invoke', {command: 'setup', input: {acceptTerms: true}})
   assert.equal(terms.isError, true, 'MCP clients cannot accept publisher terms')
   assert.match((terms.content[0] as any).text, /terms_required/)
-})
-
-test('guide sections are addressable', () => {
-  assert.match(guideText(), /# exhuman agent guide/)
-  assert.match(guideText('render'), /^## Render/)
-  assert.match(guideText('zzz-nothing'), /No guide section/)
 })

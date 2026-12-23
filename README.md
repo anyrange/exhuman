@@ -46,7 +46,7 @@ Set up exhuman, a headless 3D human character editor for agents
 4. Check it: exh doctor
    If it reports missing character files, ask me to run `exh setup` and
    accept the publisher terms myself. Never accept them for me.
-5. Learn it from the tool: exh guide, exh --help, exh describe <command>.
+5. Learn it from the tool: exh guide, exh search <plain words>, exh describe <command>.
 ```
 
 ## Your first character
@@ -143,8 +143,8 @@ Renders and exports that contain the character stay under the **Unreal Engine EU
 **CLI.** `exh [--session NAME] <command> [args]`. Output is JSON when piped, edits are one undo
 step each, and `exh run steps.json` runs several commands as one step. [docs/cli.md](docs/cli.md)
 
-**MCP.** `exh mcp --session NAME` is a stdio MCP server with tools for the common commands and
-`invoke` for the rest; renders come back inline. [docs/mcp.md](docs/mcp.md)
+**MCP.** `exh mcp --session NAME` is a stdio MCP server with four tools: run a script, call any
+command, read the guide, and see the status. Renders come back inline. [docs/mcp.md](docs/mcp.md)
 
 **Web UI.** `exh ui --session NAME` opens the session in a browser. Edits from the CLI, MCP and the
 UI show up everywhere at once. [docs/web-ui.md](docs/web-ui.md)

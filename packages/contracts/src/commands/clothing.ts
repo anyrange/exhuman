@@ -90,6 +90,45 @@ export const clothingList = defineCommand({
   examples: [{cli: '--session hero clothing.list'}, {cli: '--session hero clothing.list --regions true'}],
 })
 
+const RangedValue = Schema.Union([
+  Schema.Struct({value: Schema.Finite, min: Schema.Finite, max: Schema.Finite}),
+  Schema.Struct({value: Schema.Boolean}),
+])
+
+export const GarmentParams = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  type: Schema.String,
+  regions: Schema.Record(
+    Schema.String,
+    Schema.Struct({
+      fabric: Schema.String,
+      color: Schema.NullOr(Schema.String),
+      fit: Schema.Record(Schema.String, RangedValue),
+      material: Schema.optionalKey(Schema.Record(Schema.String, RangedValue)),
+    }),
+  ),
+})
+export type GarmentParams = typeof GarmentParams.Type
+
+export const clothingParams = defineCommand({
+  name: 'clothing.params',
+  group: 'clothing',
+  scope: 'session',
+  runsIn: 'page',
+  readOnly: true,
+  summary: 'What a library garment can be set to, worn or not: its regions, fabrics, colors and fit keys with ranges.',
+  description:
+    'The values are those the garment starts with. clothing.fit and the outfit of `character` take these keys.',
+  input: Schema.Struct({
+    garment: Schema.String.annotate({description: 'Preset id from catalog.list garments'}),
+    material: Schema.Boolean.annotate({description: 'Also the material values'}).pipe(withDefault(false)),
+  }),
+  output: GarmentParams,
+  positional: ['garment'],
+  examples: [{cli: '--session hero clothing.params hoodie'}],
+})
+
 export const clothingAdd = defineCommand({
   name: 'clothing.add',
   group: 'clothing',
@@ -232,6 +271,7 @@ export const clothingVisible = defineCommand({
 
 export const clothingCommands = [
   clothingList,
+  clothingParams,
   clothingAdd,
   clothingLook,
   clothingRemove,

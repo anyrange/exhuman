@@ -169,6 +169,11 @@ export const SkinParams = Schema.Struct({
   finish: Schema.NullOr(Schema.String).annotate({
     description: 'The finish the values spell out; null once one of its controls was changed',
   }),
+  base: Schema.optionalKey(
+    Schema.Struct({finish: Schema.String, changed: Schema.Array(Schema.String)}).annotate({
+      description: 'The closest finish, and its controls that were changed since',
+    }),
+  ),
   library: Schema.String,
   libraries: Schema.Record(Schema.String, Schema.String),
   groups: Schema.Array(Schema.Struct({name: Schema.String, controls: Schema.Array(SkinControl)})),

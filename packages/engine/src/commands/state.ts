@@ -69,7 +69,7 @@ export const stateHandlers = {
       })),
       poses: poseChoices(character(h).body.poses).map(([id, name]) => ({id, name})),
       clips: Object.entries(clipLengths).map(([id, c]) => ({id, seconds: c.length ?? null})),
-      expressions: Object.entries(expressionPresets).map(([id, e]) => ({id, name: e.label ?? id})),
+      expressions: Object.entries(expressionPresets).map(([id, e]) => ({id, name: e.label ?? id, values: e.values})),
       // Only the eyes catalog reads the colour chart (half a megabyte, once per page).
       eyes:
         input.kind === 'eyes'

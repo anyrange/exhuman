@@ -21,18 +21,8 @@ import {asianPreset} from '../survey/asian.ts'
 export const presets = Object.freeze({asian: asianPreset})
 export {referenceAngles} from './stance.ts'
 import {stanceSolver} from './stance.ts'
-import {templates} from '../posing/templates.ts'
-export const poses = {
-  study: 'Studio',
-  relaxed: 'Relaxed',
-  a: 'A-pose',
-  t: 'T-pose',
-  contrapposto: 'Contrapposto',
-  stride: 'Stride',
-  squat: 'Squat',
-  reach: 'Reach',
-  ...Object.fromEntries(Object.entries(templates).map(([id, v]) => [id, v.label])),
-}
+import {poses} from '../posing/names.ts'
+export {poses}
 export const groups = bodyGroups
 export async function loadEpic(options: LoadEpicOptions = {}): Promise<EpicEngine> {
   const [data, poseSkin] = await Promise.all([

@@ -37,11 +37,12 @@ import { ExhRpcs, EngineRpcs, findCommand, decodeCommandInput, mcpTools } from "
 - `fields(command)` gives the flags, their kinds, enum values, defaults and descriptions, so the existing `parseCommandArgs` and help work unchanged.
 - `command.positional` and `command.assignments` drive bare arguments and `key=value` arguments.
 - `describeCommand` and `searchCommands` produce `exh describe`.
-- Commands with `runsIn: "cli"` (guide, describe, setup, doctor, ui, daemon.logs) never reach the daemon.
+- Commands with `runsIn: "cli"` (guide, search, describe, setup, doctor, ui, daemon.logs) never reach the daemon.
 - `run steps.json`, which reads a steps file, stays a CLI special case.
 
 **MCP.**
-- `mcpTools()` returns the tool list: the 31 commands marked `mcp: true`, then `describe` and `invoke`. Names come from `toolName`.
+- `exh mcp` lists four tools (`apps/server/src/mcp-tools.ts`); `exh_run` takes its schema from the `run` contract.
+- `mcpTools()` returns the list of `exh mcp --tools full`: the 31 commands marked `mcp: true`, then `describe` and `invoke`. Names come from `toolName`.
 - `mcpToolCommand(name)` maps a tool back to its command.
 - Before running any command for an agent, call `personOnlyViolation(command, input)`. It returns `TermsRequired` when input sets a field only the person may set (today, `setup --accept-terms`).
 - For `render` and `render.sheet` (`returnsImage`), pass `includeImage: true`. The image arrives in `InvokeResult.attachments` as raw bytes; MCP base64-encodes it into image content.

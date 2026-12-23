@@ -17,6 +17,15 @@ export interface GarmentPreset {
 }
 export const presets: readonly GarmentPreset[] = garmentPresets
 
+function libraryGarment(wanted: string): GarmentPreset {
+  const preset =
+    presets.find(p => p.id === wanted) ??
+    presets.find(p => loose(p.id) === loose(wanted) || loose(p.name) === loose(wanted))
+  if (preset) return preset
+  const choices = presets.map(p => ({id: p.id, name: p.name, about: garmentNotes[p.id]}))
+  throw Error(unknownChoice('garment', wanted, choices))
+}
+
 const nameOf = (item: GarmentItem): string => item.name ?? item.type
 
 const matches = (item: GarmentItem, ref: string): boolean =>
@@ -62,19 +71,45 @@ export const clothingHandlers = {
     return {shown: ctx.s.look.clothing !== false, items}
   },
 
+  'clothing.params': (h, input) => {
+    const preset = libraryGarment(input.garment)
+    const item = makeLook({ids: [preset.id]}, h.ctx.runtime.root).items[0]!
+    // The editor clamps what it writes: writing far outside a range on a copy shows where it ends.
+    const ranged = (key: string, group: 'fit' | 'material', values: Readonly<Record<string, unknown>>) =>
+      Object.fromEntries(
+        Object.entries(values).flatMap(([name, value]): [string, {value: unknown; min?: number; max?: number}][] => {
+          if (typeof value === 'boolean') return [[name, {value}]]
+          if (typeof value !== 'number') return []
+          const end = (far: number) => {
+            const copy = structuredClone(item)
+            editRegion(copy, key, group, name, far)
+            const written: Readonly<Record<string, unknown>> = {...copy.regions[key]?.[group]}
+            return Number(written[name])
+          }
+          return [[name, {value, min: end(-1e9), max: end(1e9)}]]
+        }),
+      )
+    return {
+      id: preset.id,
+      name: nameOf(item),
+      type: item.type,
+      regions: Object.fromEntries(
+        Object.entries(item.regions).map(([key, {fabric, fit, material}]) => [
+          key,
+          {
+            fabric,
+            color: material.color ?? null,
+            fit: ranged(key, 'fit', {...fit}),
+            ...(input.material ? {material: ranged(key, 'material', {...material})} : {}),
+          },
+        ]),
+      ),
+    }
+  },
+
   'clothing.add': async (h, input) => {
     const {ctx} = h
-    const preset =
-      presets.find(p => p.id === input.garment) ??
-      presets.find(p => loose(p.id) === loose(input.garment) || loose(p.name) === loose(input.garment))
-    if (!preset)
-      throw Error(
-        unknownChoice(
-          'garment',
-          input.garment,
-          presets.map(p => ({id: p.id, name: p.name, about: garmentNotes[p.id]})),
-        ),
-      )
+    const preset = libraryGarment(input.garment)
     const visibleBefore = new Set((ctx.s.wardrobe?.items ?? []).filter(i => i.visible !== false).map(i => i.id))
     let added = ''
     await h.edit(

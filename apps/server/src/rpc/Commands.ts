@@ -37,7 +37,10 @@ const decodeChange = decodeWire(ChangeSummary)
 /** The daemon adds the journal's summary to the result of every journaled command. */
 const splitChange = (result: Record<string, unknown>) => {
   const {changed, revision, diff, coalesced, ...output} = result
-  return {output, change: {changed, revision, diff, coalesced}}
+  // One that lists its changes in words answers with those instead of the paths of the state.
+  const summary =
+    changed === undefined ? {changed: output.changes ?? [], revision, diff: []} : {changed, revision, diff}
+  return {output, change: {...summary, coalesced}}
 }
 
 const make = Effect.gen(function* () {
@@ -80,13 +83,15 @@ const make = Effect.gen(function* () {
     const summary = change === undefined ? undefined : yield* Effect.exit(decodeChange(change))
     if (summary !== undefined && Exit.isFailure(summary)) mismatch(command.name, 'change summary', summary.cause)
 
+    // `run` has other things to answer than its sheet.
+    const drawn = Predicate.isObject(output.sheet) ? (output.sheet as Record<string, unknown>) : output
     const attachments: ReadonlyArray<Attachment> =
       image !== undefined && request.includeImage === true && returnsImage(command)
         ? [
             {
               kind: 'image',
-              ...(Predicate.isString(output.path) ? {path: output.path} : {}),
-              image: {format: 'png', width: Number(output.width), height: Number(output.height), bytes: image},
+              ...(Predicate.isString(drawn.path) ? {path: drawn.path} : {}),
+              image: {format: 'png', width: Number(drawn.width), height: Number(drawn.height), bytes: image},
             },
           ]
         : []

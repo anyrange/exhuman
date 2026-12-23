@@ -2,7 +2,8 @@
   {
     "name": "guide",
     "group": "meta",
-    "summary": "The agent guide: workflow, conventions and the command map.",
+    "summary": "How to use exhuman: a one-screen start, or one topic with its real ids and ranges.",
+    "description": "Without a topic it prints the quick start. A command name prints what `describe` does, and any other words are searched.",
     "scope": "local",
     "readOnly": true,
     "positional": [
@@ -13,7 +14,10 @@
         "cli": "guide"
       },
       {
-        "cli": "guide render"
+        "cli": "guide --list"
+      },
+      {
+        "cli": "guide clothing"
       }
     ],
     "fields": [
@@ -21,14 +25,49 @@
         "key": "topic",
         "kind": "string",
         "optional": true,
-        "description": "Show only the section whose heading contains this text"
+        "description": "A topic of --list, a command name, or words to search for"
+      },
+      {
+        "key": "list",
+        "kind": "boolean",
+        "optional": true,
+        "description": "List the topics",
+        "defaultValue": false
+      }
+    ]
+  },
+  {
+    "name": "search",
+    "group": "meta",
+    "summary": "Find commands, options, controls and catalog entries from plain words; each hit is a call to make.",
+    "description": "At most ten hits, best first. Works without a daemon and without the character files.",
+    "scope": "local",
+    "readOnly": true,
+    "positional": [
+      "words"
+    ],
+    "examples": [
+      {
+        "cli": "search \"leather jacket\""
+      },
+      {
+        "cli": "search \"wider hips\""
+      }
+    ],
+    "fields": [
+      {
+        "key": "words",
+        "kind": "string",
+        "optional": false,
+        "description": "What you want, in plain words"
       }
     ]
   },
   {
     "name": "describe",
     "group": "meta",
-    "summary": "Describe one command (arguments, JSON schemas, examples) or list all commands; --search filters by text.",
+    "summary": "One command: its options with ranges and two examples. Without a name, one line per command.",
+    "description": "Prints text. --full prints the JSON schemas of the input and the output; so does --json.",
     "scope": "local",
     "readOnly": true,
     "positional": [
@@ -36,13 +75,13 @@
     ],
     "examples": [
       {
-        "cli": "describe"
-      },
-      {
         "cli": "describe body.set"
       },
       {
-        "cli": "describe --search hair"
+        "cli": "describe body.set --full"
+      },
+      {
+        "cli": "describe"
       }
     ],
     "fields": [
@@ -56,7 +95,14 @@
         "key": "search",
         "kind": "string",
         "optional": true,
-        "description": "Case-insensitive text to match in names and summaries"
+        "description": "List only commands whose name or text contains this"
+      },
+      {
+        "key": "full",
+        "kind": "boolean",
+        "optional": true,
+        "description": "JSON with the input and output schemas",
+        "defaultValue": false
       }
     ]
   },
@@ -215,7 +261,9 @@
         "key": "lines",
         "kind": "number",
         "optional": true,
-        "defaultValue": 80
+        "defaultValue": 80,
+        "min": 1,
+        "max": 5000
       }
     ]
   },
@@ -411,7 +459,9 @@
         "key": "steps",
         "kind": "number",
         "optional": true,
-        "defaultValue": 1
+        "defaultValue": 1,
+        "min": 1,
+        "max": 200
       }
     ]
   },
@@ -435,7 +485,9 @@
         "key": "steps",
         "kind": "number",
         "optional": true,
-        "defaultValue": 1
+        "defaultValue": 1,
+        "min": 1,
+        "max": 200
       }
     ]
   },
@@ -456,7 +508,9 @@
         "key": "limit",
         "kind": "number",
         "optional": true,
-        "defaultValue": 20
+        "defaultValue": 20,
+        "min": 1,
+        "max": 200
       }
     ]
   },
@@ -570,19 +624,39 @@
         "key": "limit",
         "kind": "number",
         "optional": true,
-        "defaultValue": 60
+        "defaultValue": 60,
+        "min": 1,
+        "max": 500
       }
     ]
   },
   {
     "name": "run",
     "group": "batch",
-    "summary": "Run a list of commands in one session as one atomic journal step (all roll back if one fails).",
-    "description": "Input is {\"commands\":[{\"command\":\"body.set\",\"input\":{...}}, ...]}. From the CLI: `exh run file.json` or `exh run -` (stdin) with a JSON array of {command,input}. Session lifecycle, history and snapshot commands are not allowed inside a batch.",
+    "summary": "Run a JavaScript file (or a list of commands) as one atomic undo step, and render, check, save and export.",
+    "description": "A script declares the character, `character({body: {waist: 64}, hair: {style: \"lob\"}, outfit: [\"plainTee\", \"trousers\"]})`,\nand calls any command as a function: `face.set({noseLength: 10})`, `render(\"face\")`, `const m = await body.measure()`.\nCommands run in order, also without await. `args` holds --args, `log(...)` adds lines to the answer.\nAn error stops the script and puts everything back. A session that does not exist is opened first.\nThe script has no files, network, process or timers, and 5 seconds of its own time (commands do not count).\nSteps instead of a script: {\"commands\":[{\"command\":\"body.set\",\"input\":{...}}, ...]}, or `exh run steps.json` with that array.\nSession lifecycle, history and snapshot commands are not allowed inside.",
     "scope": "session",
     "readOnly": false,
-    "positional": [],
+    "positional": [
+      "file"
+    ],
     "examples": [
+      {
+        "cli": "--session hero run character.js --views front,back,face"
+      },
+      {
+        "cli": "--session hero run character.js --args '{\"waist\":70}' --save hero.exhuman --glb hero.glb --qa",
+        "input": {
+          "script": "character({body: {waist: args.waist}})",
+          "args": {
+            "waist": 70
+          },
+          "views": [
+            "front",
+            "face"
+          ]
+        }
+      },
       {
         "cli": "--session hero run steps.json",
         "input": {
@@ -605,10 +679,164 @@
     ],
     "fields": [
       {
+        "key": "file",
+        "kind": "string",
+        "optional": true,
+        "description": "The script; the CLI also takes steps as .json, and - for stdin"
+      },
+      {
+        "key": "script",
+        "kind": "string",
+        "optional": true,
+        "description": "JavaScript source, instead of a file"
+      },
+      {
         "key": "commands",
         "kind": "array",
-        "optional": false,
+        "optional": true,
+        "description": "Steps, instead of a script",
         "item": "object"
+      },
+      {
+        "key": "args",
+        "kind": "unknown",
+        "optional": true
+      },
+      {
+        "key": "preset",
+        "kind": "enum",
+        "optional": true,
+        "description": "Starting body when the session is new or --fresh (default asian = Petite)",
+        "values": [
+          "asian",
+          "neutral"
+        ]
+      },
+      {
+        "key": "fresh",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Start over from the preset first (undoable)"
+      },
+      {
+        "key": "views",
+        "kind": "array",
+        "optional": true,
+        "description": "Render these named views into one sheet, e.g. front,three-quarter,back,face",
+        "item": "string"
+      },
+      {
+        "key": "size",
+        "kind": "number",
+        "optional": true,
+        "description": "Height of each view in the sheet, in pixels (default 768)",
+        "min": 128,
+        "max": 2048
+      },
+      {
+        "key": "out",
+        "kind": "string",
+        "optional": true,
+        "description": "Folder for the sheet, or its .png path"
+      },
+      {
+        "key": "save",
+        "kind": "string",
+        "optional": true,
+        "description": "Save the project to this .exhuman file"
+      },
+      {
+        "key": "glb",
+        "kind": "string",
+        "optional": true,
+        "description": "Export the rigged model to this .glb file"
+      },
+      {
+        "key": "game",
+        "kind": "string",
+        "optional": true,
+        "description": "Export the game model to this .glb file (options: exh.export in the script)"
+      },
+      {
+        "key": "qa",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Check the character and add the findings"
+      }
+    ]
+  },
+  {
+    "name": "character",
+    "group": "character",
+    "summary": "Declare the wanted character as plain data; only what differs from the current one is changed.",
+    "description": "In a script: character({...}). The whole object is checked first and every mistake is reported at once, with its path.\nApplying the same object again changes nothing. What you leave out stays as it is, except in outfit, which is the whole list.\nnull puts a value back to its default. `character.get` prints the current character in this form.\nSections:\n- preset: \"asian\" (Petite) or \"neutral\": the starting body. Another one than now starts the character over.\n- name: Text.\n- body: {waist: 64, height: 172, ...} in cm, keys and ranges of body.params. Each is pinned; null unpins it. pin: [\"hip\"] holds others where they are. breasts, glutes: {size: 10, left: {...}, right: {...}}.\n- face: {noseLength: 20, jawWidth: -10, ...} -100..100, keys of face.params (shape and anatomy). left: {...}, right: {...} for one side (anatomy rows). smooth: 40 or {cheeks, chin, forehead}.\n- skin: {tone: \"#c68e6e\" or 0..15, finish: \"Dewy\", library, skinFreckles: 30, ...} keys of look.params skin.\n- eyes: {preset: 3} (catalog.list eyes) or {eyeColor: \"#3b6a8a\", eyePupil: 35, left: {...}, right: {...}} keys of look.params eyes.\n- brows: {color, density, length, softness, lift}.\n- lashes: {shape: \"LongCurl\", color, Curl: 0.7, ...} keys of hair.params lashes.\n- lips: {lipColor: \"#a0675f\", lipTint: 10, lipGloss: 20, ...} keys of look.params lips.\n- makeup: {Foundation, Eyes, Blush, Lips}: each \"none\" or its fields, e.g. Lips: {Type: \"Natural\", Color: \"#8a2b35\", Opacity: 0.6}.\n- hair: \"none\", a style, or {style, color, rootColor, rootLength, rootFeather, accent, streaks, renderMode, groom: {length: 110, ...}, fringe: {...}, sides: {...}, back: {...}} (hair.groom).\n- beard: \"none\", a style, or {style, length, mustacheLength, density, color, curl, gray, mustache, soul, chin, jaw, cheeks, neck}.\n- stubble: \"none\" or {amount, scalp, color, mustache, soul, chin, jaw, cheeks, neck}.\n- outfit: The whole list of garments: ids, or {garment, color, fabric, fit: {...}, material: {...}, regions: {sleeves: {color, fabric, fit, material}}, visible, side}. Keys of clothing.params. What is not listed is taken off.\n- pose: A pose, or {pose, amount, correctives, joints: {head: [0, 10, 0], hand_l: {rotation, translation}}}.\n- hands: A preset, or {preset, polish: \"#b3123a\", nails: {length, opacity, gloss}, grip: 20, ..., left: ..., right: ...} (hands.set).\n- feet: A preset, or {preset, polish, toeCurl: 10, ..., left: ..., right: ...} (feet.set).\n- expression: A preset, or {preset, gaze: [0.2, 0], browRaise: 0.4, ...} keys of face.params expression.\n- scene: {light: \"daylight\", backdrop: \"#202020\" or \"none\", floor, exposure: 0.2, ...} keys of scene.params.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [],
+    "assignments": "character",
+    "examples": [
+      {
+        "cli": "--session hero character '--character={\"body\":{\"waist\":64},\"hair\":{\"style\":\"lob\",\"color\":\"#3b2417\"},\"outfit\":[\"plainTee\",\"trousers\"]}'",
+        "input": {
+          "character": {
+            "body": {
+              "waist": 64
+            },
+            "hair": {
+              "style": "lob",
+              "color": "#3b2417"
+            },
+            "outfit": [
+              "plainTee",
+              "trousers"
+            ]
+          }
+        }
+      }
+    ],
+    "fields": [
+      {
+        "key": "character",
+        "kind": "record",
+        "optional": false,
+        "description": "The sections, as listed in the description"
+      }
+    ]
+  },
+  {
+    "name": "character.get",
+    "group": "character",
+    "summary": "The current character as the object `character` takes: start from it, edit it, run it.",
+    "description": "Lists what differs from the defaults, and always the preset, the outfit and the pose. --out writes a script (`character({...})`) for `exh run`.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "sections"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero character.get"
+      },
+      {
+        "cli": "--session hero character.get body,outfit"
+      },
+      {
+        "cli": "--session hero character.get --out hero.js"
+      }
+    ],
+    "fields": [
+      {
+        "key": "sections",
+        "kind": "array",
+        "optional": true,
+        "description": "Only these sections",
+        "item": "enum"
+      },
+      {
+        "key": "out",
+        "kind": "string",
+        "optional": true,
+        "description": "Write it as a script to this .js file"
       }
     ]
   },
@@ -646,7 +874,9 @@
         "kind": "number",
         "optional": true,
         "description": "Collapse objects deeper than this",
-        "defaultValue": 2
+        "defaultValue": 2,
+        "min": 0,
+        "max": 12
       },
       {
         "key": "keys",
@@ -1035,7 +1265,9 @@
       {
         "key": "values",
         "kind": "record",
-        "optional": false
+        "optional": false,
+        "min": -100,
+        "max": 100
       },
       {
         "key": "anatomy",
@@ -1085,14 +1317,18 @@
         "key": "values",
         "kind": "record",
         "optional": true,
-        "description": "Channel key → value, e.g. browRaise=0.4"
+        "description": "Channel key → value, e.g. browRaise=0.4",
+        "min": -1,
+        "max": 1
       },
       {
         "key": "gaze",
         "kind": "array",
         "optional": true,
         "description": "[x, y] eye direction, -1..1",
-        "item": "number"
+        "item": "number",
+        "min": -1,
+        "max": 1
       }
     ]
   },
@@ -1118,13 +1354,17 @@
         "key": "amount",
         "kind": "number",
         "optional": true,
-        "description": "All three areas"
+        "description": "All three areas",
+        "min": 0,
+        "max": 100
       },
       {
         "key": "values",
         "kind": "record",
         "optional": true,
-        "defaultValue": {}
+        "defaultValue": {},
+        "min": 0,
+        "max": 100
       }
     ]
   },
@@ -1214,7 +1454,8 @@
       {
         "key": "index",
         "kind": "number",
-        "optional": false
+        "optional": false,
+        "min": 1
       }
     ]
   },
@@ -1240,7 +1481,10 @@
         "key": "tone",
         "kind": "unknown",
         "optional": true,
-        "description": "#hex, or 0 (light) to 15 (dark) from catalog.list tones"
+        "description": "#hex, or 0 (light) to 15 (dark) from catalog.list tones",
+        "min": 0,
+        "max": 15,
+        "color": true
       },
       {
         "key": "finish",
@@ -1377,7 +1621,8 @@
       {
         "key": "color",
         "kind": "string",
-        "optional": true
+        "optional": true,
+        "color": true
       }
     ]
   },
@@ -1406,34 +1651,43 @@
       {
         "key": "color",
         "kind": "string",
-        "optional": false
+        "optional": false,
+        "color": true
       },
       {
         "key": "rootColor",
         "kind": "unknown",
-        "optional": true
+        "optional": true,
+        "color": true
       },
       {
         "key": "rootLength",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 120
       },
       {
         "key": "rootFeather",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 1,
+        "max": 80
       },
       {
         "key": "accent",
         "kind": "string",
         "optional": true,
-        "description": "Color of the streaks"
+        "description": "Color of the streaks",
+        "color": true
       },
       {
         "key": "streaks",
         "kind": "number",
         "optional": true,
-        "description": "Share of the locks in the accent color"
+        "description": "Share of the locks in the accent color",
+        "min": 0,
+        "max": 100
       }
     ]
   },
@@ -1514,27 +1768,36 @@
       {
         "key": "color",
         "kind": "string",
-        "optional": true
+        "optional": true,
+        "color": true
       },
       {
         "key": "density",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 100
       },
       {
         "key": "length",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 100
       },
       {
         "key": "softness",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 100
       },
       {
         "key": "lift",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 100
       }
     ]
   },
@@ -1565,25 +1828,32 @@
       {
         "key": "amount",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 100
       },
       {
         "key": "scalp",
         "kind": "number",
         "optional": true,
-        "description": "Hair shade on the scalp under short hair"
+        "description": "Hair shade on the scalp under short hair",
+        "min": 0,
+        "max": 100
       },
       {
         "key": "color",
         "kind": "unknown",
         "optional": true,
-        "description": "#hex, or \"hair\" to follow the hair colour"
+        "description": "#hex, or \"hair\" to follow the hair colour",
+        "color": true
       },
       {
         "key": "values",
         "kind": "record",
         "optional": true,
-        "defaultValue": {}
+        "defaultValue": {},
+        "min": 0,
+        "max": 100
       }
     ]
   },
@@ -1640,41 +1910,54 @@
         "key": "length",
         "kind": "number",
         "optional": true,
-        "description": "Millimetres at the chin"
+        "description": "Millimetres at the chin",
+        "min": 1,
+        "max": 80
       },
       {
         "key": "mustacheLength",
         "kind": "number",
         "optional": true,
-        "description": "Millimetres; until set it follows --length"
+        "description": "Millimetres; until set it follows --length",
+        "min": 1,
+        "max": 25
       },
       {
         "key": "density",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 100
       },
       {
         "key": "color",
         "kind": "unknown",
         "optional": true,
-        "description": "#hex, or \"hair\" to follow the hair colour"
+        "description": "#hex, or \"hair\" to follow the hair colour",
+        "color": true
       },
       {
         "key": "curl",
         "kind": "number",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 100
       },
       {
         "key": "gray",
         "kind": "number",
         "optional": true,
-        "description": "Share of gray hairs"
+        "description": "Share of gray hairs",
+        "min": 0,
+        "max": 100
       },
       {
         "key": "values",
         "kind": "record",
         "optional": true,
-        "defaultValue": {}
+        "defaultValue": {},
+        "min": 0,
+        "max": 100
       }
     ]
   },
@@ -1703,12 +1986,15 @@
       {
         "key": "values",
         "kind": "record",
-        "optional": true
+        "optional": true,
+        "min": 0,
+        "max": 1
       },
       {
         "key": "color",
         "kind": "string",
-        "optional": true
+        "optional": true,
+        "color": true
       }
     ]
   },
@@ -1733,6 +2019,37 @@
         "kind": "boolean",
         "optional": true,
         "description": "Include each region's fit/material values",
+        "defaultValue": false
+      }
+    ]
+  },
+  {
+    "name": "clothing.params",
+    "group": "clothing",
+    "summary": "What a library garment can be set to, worn or not: its regions, fabrics, colors and fit keys with ranges.",
+    "description": "The values are those the garment starts with. clothing.fit and the outfit of `character` take these keys.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "garment"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero clothing.params hoodie"
+      }
+    ],
+    "fields": [
+      {
+        "key": "garment",
+        "kind": "string",
+        "optional": false,
+        "description": "Preset id from catalog.list garments"
+      },
+      {
+        "key": "material",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Also the material values",
         "defaultValue": false
       }
     ]
@@ -1771,7 +2088,8 @@
         "key": "color",
         "kind": "string",
         "optional": true,
-        "description": "Dye the whole garment"
+        "description": "Dye the whole garment",
+        "color": true
       }
     ]
   },
@@ -1851,7 +2169,8 @@
       {
         "key": "color",
         "kind": "string",
-        "optional": false
+        "optional": false,
+        "color": true
       },
       {
         "key": "region",
@@ -2019,7 +2338,9 @@
         "key": "amount",
         "kind": "number",
         "optional": true,
-        "description": "Pose strength %"
+        "description": "Pose strength %",
+        "min": 0,
+        "max": 100
       },
       {
         "key": "correctives",
@@ -2062,7 +2383,9 @@
         "kind": "array",
         "optional": true,
         "description": "[x,y,z] degrees",
-        "item": "number"
+        "item": "number",
+        "min": -180,
+        "max": 180
       },
       {
         "key": "translation",
@@ -2245,7 +2568,8 @@
         "kind": "number",
         "optional": true,
         "description": "Seconds",
-        "defaultValue": 0
+        "defaultValue": 0,
+        "min": 0
       },
       {
         "key": "play",
@@ -2342,7 +2666,8 @@
       {
         "key": "color",
         "kind": "unknown",
-        "optional": false
+        "optional": false,
+        "color": true
       }
     ]
   },
@@ -2422,13 +2747,17 @@
         "key": "width",
         "kind": "number",
         "optional": true,
-        "defaultValue": 768
+        "defaultValue": 768,
+        "min": 64,
+        "max": 4096
       },
       {
         "key": "height",
         "kind": "number",
         "optional": true,
-        "defaultValue": 1024
+        "defaultValue": 1024,
+        "min": 64,
+        "max": 4096
       },
       {
         "key": "transparent",
@@ -2441,7 +2770,8 @@
         "key": "background",
         "kind": "string",
         "optional": true,
-        "description": "Solid background color"
+        "description": "Solid background color",
+        "color": true
       },
       {
         "key": "out",
@@ -2485,19 +2815,25 @@
         "key": "tileWidth",
         "kind": "number",
         "optional": true,
-        "defaultValue": 384
+        "defaultValue": 384,
+        "min": 64,
+        "max": 2048
       },
       {
         "key": "tileHeight",
         "kind": "number",
         "optional": true,
-        "defaultValue": 512
+        "defaultValue": 512,
+        "min": 64,
+        "max": 2048
       },
       {
         "key": "columns",
         "kind": "number",
         "optional": true,
-        "description": "Default: all views in one row up to 5"
+        "description": "Default: all views in one row up to 5",
+        "min": 1,
+        "max": 8
       },
       {
         "key": "transparent",
@@ -2508,7 +2844,8 @@
       {
         "key": "background",
         "kind": "string",
-        "optional": true
+        "optional": true,
+        "color": true
       },
       {
         "key": "out",
@@ -2596,13 +2933,17 @@
         "kind": "array",
         "optional": true,
         "description": "Part of the reference as fractions of its size: left,top,width,height",
-        "item": "number"
+        "item": "number",
+        "min": 0,
+        "max": 1
       },
       {
         "key": "height",
         "kind": "number",
         "optional": true,
-        "defaultValue": 900
+        "defaultValue": 900,
+        "min": 256,
+        "max": 2048
       },
       {
         "key": "out",

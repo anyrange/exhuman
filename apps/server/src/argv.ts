@@ -1,6 +1,7 @@
 // Turns `exh <command> [positional...] [--flag value] [key=value]` into a command
 // input object, using only the command's fields in the manifest.
 import type {CliCommand, FieldInfo} from '@exhuman/contracts'
+import {kebab} from './call.ts'
 import {ExhError} from './errors.ts'
 
 export interface Globals {
@@ -12,6 +13,30 @@ export interface Globals {
   version: boolean
   compact: boolean
 }
+
+/** Something in the arguments that is not a value of an option of the command. */
+export interface ArgProblem {
+  readonly kind: 'unknown' | 'value' | 'missing' | 'extra'
+  /** The option as an input key, or the word that has no place. */
+  readonly key: string
+  readonly raw?: string | undefined
+  readonly text: string
+}
+
+/** Every problem of a line, and the input as far as it could be read, for mistakes.ts to correct. */
+export class ArgumentError extends ExhError {
+  readonly input: Record<string, unknown>
+  readonly problems: ReadonlyArray<ArgProblem>
+
+  constructor(command: string, input: Record<string, unknown>, problems: ReadonlyArray<ArgProblem>) {
+    super('invalid_input', `${command}: ${problems.map(({text}) => text).join('; ')}`, `exh describe ${command}`)
+    this.input = input
+    this.problems = problems
+  }
+}
+
+/** A value that does not fit the kind of its option. */
+class BadValue extends Error {}
 
 const camel = (flag: string) => flag.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase())
 
@@ -36,13 +61,8 @@ export function looseValue(text: string): unknown {
   return text
 }
 
-function coerce(field: FieldInfo, raw: string, command: string): unknown {
-  const bad = (expected: string) =>
-    new ExhError(
-      'invalid_input',
-      `--${field.key} expects ${expected}, got "${raw}".`,
-      `See \`exh describe ${command}\`.`,
-    )
+function coerce(field: FieldInfo, raw: string): unknown {
+  const bad = (expected: string) => new BadValue(`${kebab(field.key)} "${raw}" is not ${expected}`)
   switch (field.kind) {
     case 'number': {
       const n = Number(raw)
@@ -135,12 +155,21 @@ export function parseCommandArgs(def: CliCommand, args: string[]): Record<string
   const info = def.fields
   const byKey = new Map(info.map(f => [f.key, f]))
   const input: Record<string, unknown> = {}
+  const problems: ArgProblem[] = []
   const positional = [...def.positional]
   const assign = def.assignments ? byKey.get(def.assignments) : undefined
   const set = (field: FieldInfo, value: unknown) => {
     if (field.kind === 'array' && Array.isArray(input[field.key]) && Array.isArray(value))
       (input[field.key] as unknown[]).push(...value)
     else input[field.key] = value
+  }
+  const read = (field: FieldInfo, raw: string) => {
+    try {
+      set(field, coerce(field, raw))
+    } catch (error) {
+      if (!(error instanceof BadValue)) throw error
+      problems.push({kind: 'value', key: field.key, raw, text: error.message})
+    }
   }
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!
@@ -151,15 +180,13 @@ export function parseCommandArgs(def: CliCommand, args: string[]): Record<string
         negate = true
         flag = flag.slice(3)
       }
-      const key = camel(flag)
-      const field = byKey.get(key)
+      const field = byKey.get(camel(flag))
       if (!field) {
-        const known = info.map(f => '--' + f.key).join(', ') || '(none)'
-        throw new ExhError(
-          'invalid_input',
-          `Unknown option --${flag} for ${def.name}.`,
-          `Options: ${known}. See \`exh ${def.name} --help\`.`,
-        )
+        // The word after it is its value, unless that is the next option.
+        const next = args[i + 1]
+        if (inline === undefined && next !== undefined && !next.startsWith('--')) inline = args[++i]
+        problems.push({kind: 'unknown', key: flag, raw: inline, text: `no option --${flag}`})
+        continue
       }
       if (field.kind === 'boolean' && inline === undefined) {
         const next = args[i + 1]
@@ -173,27 +200,32 @@ export function parseCommandArgs(def: CliCommand, args: string[]): Record<string
       }
       if (inline === undefined) {
         inline = args[++i]
-        if (inline === undefined)
-          throw new ExhError('invalid_input', `--${flag} needs a value.`, `See \`exh ${def.name} --help\`.`)
+        if (inline === undefined) {
+          problems.push({kind: 'missing', key: field.key, text: `--${flag} needs a value`})
+          break
+        }
       }
-      set(field, coerce(field, inline, def.name))
+      read(field, inline)
       continue
     }
     const eq = arg.indexOf('=')
-    if (assign && eq > 0 && /^[\w.\-:]+$/.test(arg.slice(0, eq))) {
-      const record = (input[assign.key] ??= {}) as Record<string, unknown>
-      record[arg.slice(0, eq)] = looseValue(arg.slice(eq + 1))
-      continue
+    if (eq > 0 && /^[\w.\-:]+$/.test(arg.slice(0, eq))) {
+      const key = arg.slice(0, eq)
+      if (assign) {
+        const record = (input[assign.key] ??= {}) as Record<string, unknown>
+        record[key] = looseValue(arg.slice(eq + 1))
+        continue
+      }
+      // `streaks=40` where the command has --streaks. A text with "=" in it is still a text.
+      if (byKey.has(camel(key))) {
+        read(byKey.get(camel(key))!, arg.slice(eq + 1))
+        continue
+      }
     }
     const key = positional.shift()
-    if (!key)
-      throw new ExhError(
-        'invalid_input',
-        `Unexpected argument "${arg}" for ${def.name}.`,
-        `See \`exh ${def.name} --help\`.`,
-      )
-    const field = byKey.get(key)!
-    set(field, coerce(field, arg, def.name))
+    if (key) read(byKey.get(key)!, arg)
+    else problems.push({kind: 'extra', key: arg, text: `"${arg}" has no place in this command`})
   }
+  if (problems.length) throw new ArgumentError(def.name, input, problems)
   return input
 }

@@ -99,7 +99,7 @@ What the example shows, and what we hold each other to:
 
 ## Errors that agents read
 
-An agent decides its next step from `{error: {code, message, hint}}`, the CLI's exit code and MCP's
+An agent decides its next step from `{error: {code, message, hint, fix}}`, the CLI's exit code and MCP's
 `isError`, so those are API. The errors a command can answer with are classes in
 [`packages/contracts`](../../packages/contracts/src/errors.ts). Anything else goes to the log, and the client gets
 `internal`.

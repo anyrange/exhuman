@@ -14,6 +14,7 @@ export const COMMAND_GROUPS = [
   'history',
   'snapshot',
   'batch',
+  'character',
   'state',
   'body',
   'face',

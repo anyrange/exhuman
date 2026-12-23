@@ -12,6 +12,7 @@ import {
 import * as Effect from 'effect/Effect'
 import * as Result from 'effect/Result'
 import {ExhError} from '../errors.ts'
+import {resolveCommand} from '../manifest.ts'
 import {paths} from '../paths.ts'
 
 interface LocalEnv {
@@ -26,17 +27,19 @@ type LocalHandlers = {
 const localHandlers: LocalHandlers = {
   async guide(_env, input) {
     const {guideText} = await import('../guide.ts')
-    return {guide: guideText(input.topic)}
+    return {guide: guideText(input.list ? 'list' : input.topic)}
+  },
+  async search(_env, input) {
+    const {search, hitCall} = await import('../search.ts')
+    return {hits: search(input.words).map(hit => ({call: hitCall(hit), ...hit}))}
   },
   async describe(_env, input) {
     if (input.command) {
-      const command = findCommand(input.command)
+      const [first = '', second] = input.command.split(' ')
+      const found = resolveCommand(first, second)?.command
+      const command = found && findCommand(found.name)
       if (!command)
-        throw new ExhError(
-          'unknown_command',
-          `Unknown command "${input.command}".`,
-          'List commands with `exh describe`.',
-        )
+        throw new ExhError('unknown_command', `Unknown command "${input.command}".`, 'exh search <plain words>')
       return {commands: [describeCommand(command)]}
     }
     const list = searchCommands(input.search)

@@ -12,6 +12,8 @@ Except for the three Soft Porcelain maps, the grant excludes models, data, artwo
 | Browser WebAssembly dependencies of the AnyHair solver | [Native dependencies](packages/engine/public/licenses/Native-Web.txt) |
 | Bundled packages and fonts | [Dependency licenses](packages/engine/public/licenses/Dependencies.txt) |
 
+The npm package installs its Node dependencies from the registry with their own licenses. One of them carries other code inside: [`quickjs-wasi`](https://github.com/vercel-labs/quickjs-wasi) (MIT, Copyright (c) 2026 Vercel, Inc.), the sandbox of `exh run`, contains [QuickJS-ng](https://github.com/quickjs-ng/quickjs) compiled to WebAssembly, under the [same MIT terms](#quickjs-ng).
+
 exhuman does not ship Companion. The MIT and zlib notices for the pako compressor, which `packages/setup` uses, are in the [dependency licenses](packages/engine/public/licenses/Dependencies.txt).
 
 ## Local inputs
@@ -62,4 +64,35 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+### QuickJS-ng
+
+The JavaScript engine inside `quickjs-wasi`:
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2017-2024 Fabrice Bellard
+Copyright (c) 2017-2024 Charlie Gordon
+Copyright (c) 2023-2025 Ben Noordhuis
+Copyright (c) 2023-2025 Saúl Ibarra Corretgé
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 ```

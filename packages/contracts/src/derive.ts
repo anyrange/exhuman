@@ -40,6 +40,11 @@ export interface FieldInfo {
   readonly defaultValue?: unknown
   readonly values?: ReadonlyArray<string>
   readonly item?: FieldKind
+  /** The range of the number, or of every number in the list or record. */
+  readonly min?: number
+  readonly max?: number
+  /** Takes a #RRGGBB color. */
+  readonly color?: true
 }
 
 const asSchema = (value: unknown): JsonSchema | undefined =>
@@ -73,9 +78,8 @@ export const kindOf = (schema: JsonSchema | undefined): FieldKind => {
     case 'array':
       return 'array'
     case 'object':
-      return schema.properties === undefined && asSchema(schema.additionalProperties) !== undefined
-        ? 'record'
-        : 'object'
+      // A record of anything has no `additionalProperties` to describe.
+      return schema.properties === undefined && schema.additionalProperties !== false ? 'record' : 'object'
     default:
       return 'unknown'
   }
@@ -88,6 +92,26 @@ const itemSchema = (schema: JsonSchema): JsonSchema | undefined => {
   const kinds = new Set(prefix.map(kindOf))
   return kinds.size === 1 ? prefix[0] : undefined
 }
+
+const membersOf = (schema: JsonSchema): ReadonlyArray<JsonSchema> => {
+  const members = [...asArray(schema.anyOf), ...asArray(schema.oneOf)].map(asSchema)
+  return members.length > 0 ? members.filter(member => member !== undefined) : [schema]
+}
+
+/** The numbers a field takes. A whole number without a range has the limits of its type, which say nothing. */
+const rangeOf = (schema: JsonSchema): {min?: number; max?: number} => {
+  const values = [asSchema(schema.additionalProperties), itemSchema(schema), schema].find(
+    candidate => candidate !== undefined && membersOf(candidate).some(member => kindOf(member) === 'number'),
+  )
+  const number = values && membersOf(values).find(member => kindOf(member) === 'number')
+  const {minimum, maximum} = number ?? {}
+  return {
+    ...(Predicate.isNumber(minimum) && minimum > Number.MIN_SAFE_INTEGER ? {min: minimum} : {}),
+    ...(Predicate.isNumber(maximum) && maximum < Number.MAX_SAFE_INTEGER ? {max: maximum} : {}),
+  }
+}
+
+const HEX = '^#[0-9a-fA-F]{6}$'
 
 export const fieldsOf = (schema: Schema.Top): ReadonlyArray<FieldInfo> => {
   const root = jsonSchema(schema)
@@ -107,6 +131,8 @@ export const fieldsOf = (schema: Schema.Top): ReadonlyArray<FieldInfo> => {
       ...('default' in field ? {defaultValue: field.default} : {}),
       ...(values !== undefined ? {values} : {}),
       ...(item !== undefined ? {item} : {}),
+      ...rangeOf(field),
+      ...(membersOf(field).some(member => member.pattern === HEX) ? {color: true as const} : {}),
     }
   })
 }
@@ -263,7 +289,7 @@ const AGENT_PROPERTY = {
   description: 'Your name, when several agents edit one session: undo and redo then stay on your own steps',
 }
 
-const IMAGE_COMMANDS: ReadonlySet<string> = new Set(['render', 'render.sheet', 'render.compare'])
+const IMAGE_COMMANDS: ReadonlySet<string> = new Set(['render', 'render.sheet', 'render.compare', 'run'])
 
 export const returnsImage = (command: AnyCommand) => IMAGE_COMMANDS.has(command.name)
 
@@ -276,6 +302,23 @@ const callSchema = (command: AnyCommand, schema: JsonSchema): JsonSchema => ({
     ...(command.scope === 'session' && !command.readOnly ? {agent: AGENT_PROPERTY} : {}),
   },
 })
+
+/**
+ * What a client may assume of a call. A command that leaves the character alone can still write a file the
+ * caller names, over one that is there, or delete a snapshot or a session, so `readOnly` alone does not answer it.
+ */
+export const toolAnnotations = (command: AnyCommand): McpTool['annotations'] => {
+  const {fields: input} = command.input as unknown as {readonly fields: Readonly<Record<string, unknown>>}
+  const writesFile = 'out' in input || command.name === 'session.save'
+  const deletes = 'forget' in input || 'replace' in input || command.name.endsWith('.delete')
+  const readOnly = command.readOnly && !writesFile && !deletes && command.name !== 'snapshot.create'
+  return {
+    readOnlyHint: readOnly,
+    destructiveHint: writesFile || deletes,
+    idempotentHint: readOnly,
+    openWorldHint: false,
+  }
+}
 
 const toolDescription = (command: AnyCommand) => {
   const parts = [command.summary]
@@ -297,12 +340,7 @@ export const mcpTools = (): ReadonlyArray<McpTool> => [
         title: command.name,
         description: toolDescription(command),
         inputSchema: command.scope === 'local' ? schema : callSchema(command, schema),
-        annotations: {
-          readOnlyHint: command.readOnly,
-          destructiveHint: false,
-          idempotentHint: command.readOnly,
-          openWorldHint: false,
-        },
+        annotations: toolAnnotations(command),
       }
     }),
   {
@@ -341,7 +379,7 @@ export const mcpTools = (): ReadonlyArray<McpTool> => [
       },
       required: ['command'],
     },
-    annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: false},
+    annotations: {readOnlyHint: false, destructiveHint: true, openWorldHint: false},
   },
 ]
 

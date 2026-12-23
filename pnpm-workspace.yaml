@@ -23,6 +23,7 @@ catalog:
   lucide-react: 1.85.0
   meshoptimizer: 0.25.0
   playwright-core: 1.66.0
+  quickjs-wasi: 3.10.0
   react: 19.2.7
   react-dom: 19.2.7
   typescript: 7.0.2

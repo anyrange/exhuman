@@ -9,6 +9,7 @@ import {
   UnknownCommand,
   type AnyCommand,
   type CommandError,
+  type CommandInputDecoded,
 } from '@exhuman/contracts'
 import * as Cause from 'effect/Cause'
 import * as Context from 'effect/Context'
@@ -19,6 +20,7 @@ import * as Layer from 'effect/Layer'
 import * as Predicate from 'effect/Predicate'
 import type {Services} from '../commands/handler.ts'
 import {daemonHandler, sessionHandler} from '../commands/index.ts'
+import {sessionForRun} from '../commands/run.ts'
 import {diffValues, prune} from '../journal.ts'
 import * as Activity from './Activity.ts'
 import {isCommandError} from './command-errors.ts'
@@ -45,6 +47,7 @@ interface Job {
   readonly cwd: string | undefined
   readonly client: string
   readonly coalesce: string | undefined
+  readonly opened?: boolean
 }
 
 export class CommandRunner extends Context.Service<
@@ -87,13 +90,19 @@ const make = Effect.gen(function* () {
     const work = Effect.suspend((): Effect.Effect<unknown, SessionError, Services> =>
       handler === undefined
         ? engine(input)
-        : handler({session, sessionName: job.session, cwd: job.cwd, client: job.client, engine, call}, input),
+        : handler(
+            {session, sessionName: job.session, cwd: job.cwd, client: job.client, opened: job.opened, engine, call},
+            input,
+          ),
     )
     if (nested) return work
     if (!command.journaled) return command.readOnly ? work : Effect.tap(work, () => session.readState)
     return Effect.gen(function* () {
       const {client, coalesce} = job
       const {result, entry} = yield* session.mutate(command.name, input, work, {client, coalesce})
+      // A command that lists its changes in words does not need the paths of the state as well.
+      if (Predicate.hasProperty(result, 'changes'))
+        return {...result, changes: entry ? result.changes : [], revision: session.journal.revision}
       const summary = {
         changed: entry?.changed ?? [],
         revision: session.journal.revision,
@@ -118,6 +127,10 @@ const make = Effect.gen(function* () {
       const handler = daemonHandler(command.name)
       if (handler === undefined) return yield* Effect.die(new Error(`${command.name} has no implementation`))
       return yield* handler({sessionName: job.session, cwd: job.cwd, client: job.client}, input)
+    }
+    if (command.name === 'run') {
+      const {session, opened} = yield* sessionForRun(job.session, job.cwd, input as CommandInputDecoded<'run'>)
+      return yield* session.enqueue(inSession(command, input, session, {...job, session: session.name, opened}, false))
     }
     const session = yield* sessions.get(job.session)
     return yield* session.enqueue(inSession(command, input, session, job, false))

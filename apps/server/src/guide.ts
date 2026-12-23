@@ -1,139 +1,523 @@
-// The agent guide printed by `exh guide` and served as MCP server instructions.
-// Sections start with "## "; `exh guide <topic>` prints the matching ones.
+// The guide in tiers: `exh guide` is one screen, `exh guide <topic>` is what a script needs about one
+// part, with the ids and ranges of the catalog and the options of the manifest. Lines about a command
+// that this build does not have are left out (`has`, `takes`), so the text never names one that is missing.
+import type {CliCommand} from '@exhuman/contracts'
+import {callText, type Surface} from './call.ts'
+import {BODY_CONTROLS, choices, choiceIds, controlTable, type Choice} from './catalog.ts'
+import {commandLines, controlList, describeText, range} from './help.ts'
+import {commandNamed, resolveCommand} from './manifest.ts'
+import {searchText} from './search.ts'
 
-const GUIDE = `# exhuman agent guide
+const has = (command: string) => commandNamed(command) !== undefined
+const fieldOf = (command: string, key: string) => commandNamed(command)?.fields.find(f => f.key === key)
+const takes = (command: string, key: string) => fieldOf(command, key) !== undefined
+/** Lines that are only there when what they are about is. */
+const when = (condition: boolean, ...lines: string[]) => (condition ? lines : [])
 
-exhuman (\`exh\`) drives a 3D character engine headlessly: a daemon keeps the
-editor open in headless Chrome, and every command edits, inspects, renders or exports
-one named session. Everything you can do is listed by \`exh describe\`; this guide is
-the workflow.
+const ids = (kind: string) => choiceIds(kind).join(', ')
+const values = (command: string, key: string) => (fieldOf(command, key)?.values ?? []).join(', ')
+const between = (command: string, key: string) => range(fieldOf(command, key) ?? {})
+const keyRange = (table: string, key: string) => range(controlTable(table).find(c => c.key === key) ?? {})
+const fit = (key: string) => keyRange('clothing.fit', key)
 
-## First run
+/** `Nose: bridge, noseWidth` for every group of a table. */
+const groups = (table: string, skip: (group: string) => boolean) =>
+  [...new Set(controlTable(table).map(c => c.group))]
+    .filter(group => !skip(group))
+    .map(group => {
+      const own = controlTable(table).filter(c => c.group === group)
+      return `${group}: ${own.map(c => c.key).join(', ')}`
+    })
 
-1. \`exh doctor\` — Node, assets, Chrome, GPU and daemon in one report.
-2. If assets are missing: \`exh setup\` prints the publisher terms (Epic/Unreal Engine
-   EULA for the MetaHuman-derived character). Only a person may accept them; then run
-   \`exh setup --accept-terms\`. Never accept on someone's behalf. \`exh setup --check\`
-   never downloads.
-3. \`exh session.open --preset asian\` (Petite starter) or \`--preset neutral\`, or
-   \`exh session.open --path look.exhuman\` to open a saved project.
+/** A garment in a few words: the first part of its note. */
+const inShort = (about: string) => about.split(/[,;]/)[0]!.replace(/^(?:black|full-length) (?=\w+ \w)/, '')
 
-## Sessions
+const SORTED = {
+  Tops: 'sandTop sweater motoJacket knitCrew checkShirt hoodie longTee meshTop tourTee plainTee laceTie halterTop',
+  Bottoms: 'sandShorts pleats tights trousers plaidMini plaidInk cutoff cargo capri',
+  Dresses: 'slipDress plaidDress',
+  Shoes: 'boots buckles strider highTops canvasLow',
+}
+const garmentLines = () => {
+  const known = Object.values(SORTED).flatMap(list => list.split(' '))
+  const line = (title: string, list: ReadonlyArray<Choice>, notes: boolean) =>
+    `${title}: ${list.map(({id, about}) => (notes ? `${id} (${inShort(about)})` : id)).join(', ')}`
+  return [
+    ...Object.entries(SORTED).map(([title, list]) =>
+      line(
+        title,
+        choices('garments').filter(({id}) => list.split(' ').includes(id)),
+        true,
+      ),
+    ),
+    // Everything else, so that a new garment is listed before someone sorts it.
+    line(
+      'Other',
+      choices('garments').filter(({id}) => !known.includes(id)),
+      false,
+    ),
+  ]
+}
 
-- Every command acts on one session: \`--session NAME\` (or EXH_SESSION). Open it first.
-- The daemon starts itself on the first command and stops after 20 idle minutes.
-  Idle sessions are parked on disk after 30 minutes and resume on next use with the
-  exact same state, journal and snapshots.
-- \`session.list\`, \`session.info\`, \`session.close [--forget]\`, \`session.reset\`.
-- Sessions are serialized: commands on one session run one at a time; different
-  sessions run in parallel.
-- A person may have the same session open in the web UI (\`exh ui --session NAME\`)
-  and edit it while you work; their steps show up in \`history\` with client "web.<tab>".
+/** `run` has the option before this build has the command. */
+const runsQa = takes('run', 'qa') && has('qa')
+const RUN_FLAGS = ['views', 'out', 'save', 'glb', 'qa'].filter(flag => (flag === 'qa' ? runsQa : takes('run', flag)))
+const scripts = has('character') && takes('run', 'script')
 
-## Look before and after you edit
+const start = () => [
+  '# exhuman: 3D human characters from the command line',
+  '',
+  ...(scripts
+    ? [
+        'Write the character as a script, run it, look at the picture, change the script, run it again.',
+        '',
+        '```js',
+        '// character.js',
+        'character({',
+        "  preset: 'neutral',",
+        '  body: {masculineFeminine: 1.5, height: 172, waist: 68, hip: 98},',
+        '  face: {noseWidth: -20, jawWidth: -15, eyeSize: 10},',
+        '  skin: {tone: 6},',
+        "  hair: {style: 'lob', color: '#3b2417'},",
+        "  outfit: [{garment: 'hoodie', color: '#7c8f86'}, 'cargo', 'canvasLow'],",
+        "  pose: 'contrapposto',",
+        '})',
+        '```',
+        '```sh',
+        ...when(!takes('run', 'preset'), 'exh --session hero session.open --preset neutral'),
+        `exh --session hero run character.js${takes('run', 'views') ? ' --views front,three-quarter,face' : ''}${runsQa ? ' --qa' : ''}`,
+        ...when(
+          takes('run', 'save') && takes('run', 'glb'),
+          'exh --session hero run character.js --save hero.exhuman --glb hero.glb   # when it looks right',
+        ),
+        '```',
+      ]
+    : [
+        'Write the character as steps, run them, look at the picture, change the steps, run them again.',
+        '',
+        '```sh',
+        'exh --session hero session.open --preset neutral',
+        "cat > steps.json <<'E'",
+        '[{"command":"body.set","input":{"masculine-feminine":1.5,"height":172,"waist":68}},',
+        ' {"command":"hair.set","input":{"style":"lob","color":"#3b2417"}},',
+        ' {"command":"clothing.look","input":{"look":"washed"}}]',
+        'E',
+        'exh --session hero run steps.json',
+        'exh --session hero render.sheet --views front,three-quarter,face',
+        'exh --session hero session.save hero.exhuman',
+        'exh --session hero export glb --out hero.glb',
+        '```',
+      ]),
+  ...when(scripts, 'Only what differs is edited. Left out: stays. null: back to the default. outfit: the whole list.'),
+  'A run is one undo step, and a mistake changes nothing.',
+  'Open the PNG and judge it: numbers do not show whether a character looks right.',
+  '',
+  'Lengths are cm, colors #RRGGBB, most sliders -100..100. --session names the character.',
+  'Missing character files: ask the person to run `exh setup`. Only they can accept its terms.',
+  '',
+  'exh search leather jacket   the call for plain words',
+  'exh guide <topic>           the ids and ranges of one part',
+  'exh describe <command>      its options; without a name, every command',
+  '',
+  `Topics: ${topicNames().join(', ')}`,
+]
 
-- \`catalog.list <kind>\` gives valid ids: presets, hairstyles, garments, looks, poses,
-  clips, expressions, eyes, skins, tones, finishes, lights, views, crops, lashes,
-  handPresets, footPresets, fabrics, exports.
-  \`garments\` rows say what each piece looks like (\`about\`): names alone mislead.
-- \`body.params\` (keys, ranges, units, pins), \`face.params\`, \`hair.params\`,
-  \`look.params\` (skin, eyes, makeup), \`scene.params\`, \`clothing.list\`,
-  \`state.get <path>\` (dotted path into the raw editor state; --depth limits output).
-- \`render --view front\` writes a PNG; \`render.sheet\` makes a labelled contact sheet
-  of several views. Look at the image after meaningful edits — numbers alone do not
-  tell you whether the character looks right.
+const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<string>}>> = {
+  script: {
+    about: 'how a run works: scripts, steps, what comes back',
+    text: () => [
+      ...when(
+        scripts,
+        'A script is JavaScript in which every command is a function that takes its options:',
+        "  exh clothing.add hoodie --color '#3d5a80'   is  clothing.add({garment: 'hoodie', color: '#3d5a80'})",
+        '  exh body.set waist=66                       is  body.set({waist: 66})',
+        'Commands run in order. Await one to use its answer: const m = await body.measure({survey: false})',
+        'A script has no network, files or timers.',
+        ...when(
+          takes('run', 'args'),
+          `--args '{"waist":70}' is \`args\` in the script; log(...) adds lines to the answer.`,
+        ),
+        ...when(
+          takes('run', 'fresh'),
+          '--fresh starts over from the preset, so the script alone decides the character.',
+        ),
+        '',
+      ),
+      'Steps are the same as JSON, for `exh run steps.json` or `exh run -` (stdin):',
+      '  [{"command":"hair.set","input":{"style":"lob"}},{"command":"pose.set","input":{"pose":"stride"}}]',
+      '',
+      'A run is one undo step. The first mistake stops it and puts the character back as it was.',
+      'Not inside a run: session, snapshot and history commands, and run itself.',
+      ...when(RUN_FLAGS.length > 0, `Options: ${RUN_FLAGS.map(flag => `--${flag}`).join(', ')}. See exh describe run.`),
+      ...when(!takes('run', 'views'), 'Then look: exh render.sheet --views front,three-quarter,face'),
+      '',
+      'Order: body, face and skin, hair, clothing, pose, scene. Clothes and hair follow later changes of the body.',
+      'Say what you want, not how much to change it: then the script can run again and again.',
+      'Ids and ranges: exh guide body, face, hair, clothing, pose, scene.',
+    ],
+  },
+  character: {
+    about: 'the parts of a character and where each is set',
+    text: () => [
+      ...when(
+        has('character'),
+        '`character({...})` in a script declares the wanted character; running it again changes nothing.',
+        '  Its parts: exh describe character.',
+        '',
+      ),
+      ...when(has('character.get'), 'exh character.get prints the present one in the same form.', ''),
+      `Start: exh session.open --preset <id>`,
+      ...choices('presets').map(({id, name, about}) => `  ${id}: ${name}, ${about}`),
+      '',
+      'Part      Set with                                           Read with',
+      'body      body.set, body.detail                              body.params, body.measure',
+      'face      face.set, face.smooth, face.expression             face.params shape',
+      'look      skin.set, eyes.set, eyes.preset, lips.set,         look.params skin, eyes, lips or makeup',
+      '          makeup.set',
+      'hair      hair.set, hair.color, hair.groom, beard.set,       hair.params',
+      '          stubble.set, brows.set, lashes.set',
+      'clothing  clothing.look, clothing.add, clothing.dye,         clothing.list',
+      '          clothing.fit, clothing.remove',
+      'pose      pose.set, pose.joint, hands.set, feet.set          pose.params',
+      'scene     scene.light, scene.backdrop                        scene.params',
+      '',
+      'state.get <path> reads anything else. state.set <path> <json> writes it, and nothing checks the value.',
+      '',
+      'Plausible adults, cm:',
+      "  body.set({'masculine-feminine': 1.5, height: 168, chest: 90, waist: 70, hip: 97})",
+      "  body.set({'masculine-feminine': -1.5, muscularity: 0.5, height: 180, chest: 102, waist: 84, hip: 99})",
+    ],
+  },
+  body: {
+    about: 'measurements, build, breasts and glutes',
+    text: () => [
+      "body.set({'masculine-feminine': 1.5, height: 172, waist: 68, hip: 98})",
+      "body.set({waist: 64, pin: ['height', 'hip']})   // pin: these keep their present value",
+      '',
+      `Build, no unit: ${controlList(BODY_CONTROLS.filter(c => !c.unit))}`,
+      '  masculine-feminine: -2 masculine, 2 feminine. Set it before the measurements, or with them.',
+      'Circumferences and lengths, about what a body takes, cm:',
+      `  ${controlList(BODY_CONTROLS.filter(c => c.unit))}`,
+      'The limits move with the height; body.params has the live ones, and an error names them.',
+      'Everything is in cm: a height of 1.78 m is 178.',
+      '',
+      'A value you set is pinned, and the solver moves the others to fit. `missed` in the answer lists what the',
+      "body could not reach: unpin something with body.pin({keys: ['hip'], off: true}) or body.unpin-all.",
+      '',
+      "body.detail({region: 'breasts', size: 20, lift: 10})   // side: 'left' or 'right' for one",
+      `  breasts: ${controlList(controlTable('body.detail breasts'))}`,
+      `  glutes: ${controlList(controlTable('body.detail glutes'))}`,
+      '',
+      'body.measure lists what was reached. Judge the picture from the front and from the left.',
+    ],
+  },
+  face: {
+    about: 'face shape, expression, skin, eyes, lips, makeup',
+    text: () => [
+      'face.set({noseLength: -15, jawWidth: -25, eyeSize: 10})   // -100..100: 15 shows, 60 is a lot',
+      ...groups('face.set', group => group.endsWith(' anatomy')).map(line => `  ${line}`),
+      `  and ${controlTable('face.set').filter(c => c.group.endsWith(' anatomy')).length} finer rows (lids, nostrils, lip edge): exh search upper lid`,
+      'face.smooth({amount: 40})   // 0..100, folds and bumps',
+      `face.expression({preset: 'smile'})   // ${ids('expressions')}`,
+      '  or channels 0..1: browRaise, blink, squint, smile, frown, purse, jawOpen; gaze: [x, y], -1..1',
+      '',
+      `skin.set({tone: 6, finish: 'Dewy', skinFreckles: 40})   // tone ${between('skin.set', 'tone')}, light to deep, or #hex`,
+      `  finish: ${ids('finishes')}`,
+      '  0..100: skinFreckles, skinOil, skinSweat, skinLines, skinSpots, skinFlush',
+      `eyes.preset({index: 4})   // 1..${choices('eyes').length}; or eyes.set({eyeColor: '#5b87a8', eyePupil: 35})`,
+      "lips.set({lipColor: '#a0675f', lipGloss: 20})   // the bare lips",
+      "makeup.set({layer: 'Lips', values: {Type: 'Natural', Color: '#9b2f3f', Opacity: 0.6}})",
+      `  Type for Lips: ${ids('makeupLips')}; Blush: ${ids('makeupBlush')}`,
+      `  Eyes: ${ids('makeupEyes')}`,
+      '  Eyes take PrimaryColor and SecondaryColor. Opacity, Intensity, Roughness 0..1.',
+    ],
+  },
+  hair: {
+    about: 'cuts, color, groom, beard, stubble, brows, lashes',
+    text: () => [
+      "hair.set({style: 'lob', color: '#3b2417'})   // 'none' removes it",
+      `  ${choices('hairstyles')
+        .map(({id, name, about}) => (about || name.toLowerCase() !== id ? `${id} (${about || name})` : id))
+        .join(', ')}`,
+      "hair.color({color: '#6b4327', accent: '#d9a860', streaks: 40})   // rootColor, rootLength 0..120 mm",
+      '  blonde #c9a26b, brown #5a3825, black #1a1310, ginger #a5522d',
+      "hair.groom({length: 120, volume: 20})   // zone: 'fringe', 'sides' or 'back' for one part",
+      `  ${controlList(controlTable('hair.groom'))}`,
+      "  bangs: hair.groom({length: 70, zone: 'fringe'}); a fade: hair.groom({taper: 75})",
+      '  a zone takes length, curl, part, volume, hold',
+      '',
+      `beard.set({style: 'full', length: 20})   // ${ids('beards')}, none`,
+      `  length ${between('beard.set', 'length')} mm, mustacheLength ${between('beard.set', 'mustacheLength')} mm, density, curl, gray 0..100`,
+      `  areas 0..100: ${controlTable('beard.set')
+        .map(c => c.key)
+        .join(', ')}`,
+      'stubble.set({amount: 45})   // 25 a shadow, 50 stubble; scalp: 70 shades the skin of a buzz cut',
+      "brows.set({color: '#2a1d18', density: 80})   // density, length, softness, lift 0..100",
+      `lashes.set({shape: 'LongCurl'})   // ${ids('lashes')}`,
+      '',
+      'Look at hair from the front, the left and the back.',
+    ],
+  },
+  clothing: {
+    about: 'garments, outfits, color, fit, fabric',
+    text: () => [
+      "clothing.add({garment: 'hoodie', color: '#3d5a80'})   // hides what it replaces and says so",
+      ...garmentLines(),
+      `clothing.look({look: 'plum'})   // a whole outfit: ${ids('looks')}`,
+      "clothing.dye({garment: 'hoodie', color: '#222222'})   // region: a name from clothing.list",
+      "clothing.remove({garment: 'all'})   // or one id",
+      "clothing.visible({garment: 'hoodie', visible: false})",
+      "clothing.fit({garment: 'knitCrew', height: 100})   // front tuck",
+      `  most: ease ${fit('ease')}, length ${fit('length')} %, offset ${fit('offset')}`,
+      `  trousers, mm: thighEase ${fit('thighEase')}, kneeEase ${fit('kneeEase')}, hem ${fit('hem')}, shoe ${fit('shoe')}, pleat ${fit('pleat')}`,
+      '    slim: 55, 45, 370, shoe 8. relaxed: 145, 140, 485, pleat 18',
+      `  fabric: ${ids('fabrics')}`,
+      ...when(has('clothing.settle'), 'clothing.settle lets loose cloth fall and fold. Run it after the pose.'),
+    ],
+  },
+  pose: {
+    about: 'poses, joints, hands, feet, nails',
+    text: () => [
+      `pose.set({pose: 'contrapposto', amount: 80})   // amount 0..100 %`,
+      `  ${ids('poses')}`,
+      '',
+      "pose.joint({joint: 'head', rotation: [15, 0, 0]})   // degrees on top of the pose; replaces the last value",
+      '  joints: head, neck_01, spine_04 (chest), spine_02, pelvis; with _l or _r: clavicle, upperarm, lowerarm,',
+      '  hand, thigh, calf, foot, ball. mirror: true turns the other side too.',
+      '  x twists the bone.',
+      '  y+ brings an arm or a leg toward the middle, y- lifts it out; head, neck and spine lean to their left.',
+      '  z- brings an arm forward and bends an elbow or a knee; z+ moves a thigh forward, the head and spine back.',
+      '  A guard, both fists up:',
+      "  pose.joint({joint: 'upperarm_l', rotation: [0, 10, -40], mirror: true})",
+      "  pose.joint({joint: 'lowerarm_l', rotation: [0, -5, -115], mirror: true})",
+      '  pose.clear removes the turns.',
+      '',
+      `hands.set({preset: 'fist', side: 'right'})   // ${ids('handPresets')}`,
+      `  ${controlList(controlTable('hands.set').filter(c => ['Gesture', 'Wrist'].includes(c.group)))}`,
+      `feet.set({preset: 'tiptoe'})   // ${ids('footPresets')}`,
+      "hands.set({polish: '#b3123a'})   // nails: one color, or five separated by commas from the thumb",
+      "hands.set({kind: 'shape', values: {fingerPlateEdge: 6}})   // nail length, 0..15 mm",
+      '',
+      `animation.play({clip: 'Idle', time: 1.5})   // one frame of ${ids('clips')}; animation.stop ends it`,
+    ],
+  },
+  scene: {
+    about: 'light and backdrop',
+    text: () => [
+      "scene.light({mood: 'daylight', exposure: 0.3})",
+      `  mood: ${choices('lights')
+        .map(({id, name}) => (name.toLowerCase() === id ? id : `${id} (${name})`))
+        .join(', ')}`,
+      ...controlTable('scene.light').map(c => `  ${c.key.padEnd(14)}${range(c)} ${c.group}, ${c.label.toLowerCase()}`),
+      '  floor         true or false, the shadow on the ground',
+      "scene.backdrop({color: '#202020'})   // 'none' for the gradient of the mood",
+      '',
+      'daylight and softbox show the shape best; nocturne, the default, is dark.',
+    ],
+  },
+  render: {
+    about: 'pictures: views, sheets, cameras, sizes',
+    text: () => [
+      'exh render.sheet --views front,three-quarter,left,back,face   every view in one PNG, the cheapest look',
+      'exh render face --width 768 --height 768 --out face.png       one view',
+      `Views: ${ids('views')}`,
+      ...when(takes('run', 'views'), 'exh run character.js --views front,face renders after the script.'),
+      '',
+      `render: --width and --height ${between('render', 'width')} (768x1024), --transparent, --background '#ffffff'`,
+      `  --crop ${values('render', 'crop')}`,
+      `  --angle ${values('render', 'angle')}`,
+      `  --camera '{"position":[0,1.6,0.6],"target":[0,1.55,0]}'   metres, Y up, the character faces +Z`,
+      `render.sheet: --tile-width and --tile-height ${between('render.sheet', 'tileWidth')} (384x512), --columns ${between('render.sheet', 'columns')}`,
+      '',
+      'The answer has the path of the PNG. Without --out it is under renders/<session>/ in the exhuman home.',
+      'Over MCP the picture comes with the answer.',
+      'Render small to check and large to deliver. After a change of the face look at face and face-left.',
+      'Renders contain Epic Games content: pass the notice on when they are shared.',
+    ],
+  },
+  match: {
+    about: 'work toward a reference picture',
+    text: () => [
+      ...when(has('match'), 'exh match reference.png --view front   fits the body to the picture by itself.', ''),
+      'exh render.compare reference.png front   the picture, the character and both outlines in one PNG',
+      '  overlap: shared area of the outlines, 0..1. null when the backdrop of the picture is not plain.',
+      '  bands: both widths from head to foot in % of the height, with arms, torso and legs apart.',
+      '  --area 0.4,0,0.2,1 picks one figure of a sheet, as fractions: left,top,width,height.',
+      '',
+      '1. Take the pose of the picture first (pose.set t for a T-pose sheet), then the height.',
+      '2. Compare. Find the band that differs most and change its measurement: across-shoulder, chest, waist,',
+      '   high-hip, hip, thigh, calf; inseam for the length of the legs.',
+      '3. Compare again, front and left, until no band is off by more than 1.',
+      '4. Hair and clothes change the outline: compare the body before you add them.',
+      '5. Judge the face by eye, one feature at a time, 10..30 a step: exh render.compare reference.png face',
+      'Colors: read #hex values from the picture for skin.set, hair.color and clothing.dye.',
+    ],
+  },
+  qa: {
+    about: 'check a character before you deliver it',
+    text: () => [
+      ...when(
+        has('qa'),
+        'exh qa answers {ok, findings: [{code, severity, message, got, fix}]}. Do what `fix` says, then run it again.',
+        ...when(runsQa, 'exh run character.js --qa runs it after the script.'),
+        '',
+      ),
+      'Check yourself:',
+      '- body.set: `missed` is not in the answer; body.measure has the values you asked for',
+      '- clothing.add: `hidden` names what the new piece replaced',
+      '- clothing.list: every garment is visible and in order, outermost first',
+      '- exh render.sheet --views front,left,back: no skin through cloth, no gap between hair and head',
+      '- exh render face: eyes, brows and lips as wanted, no hair in the eyes',
+      '- hands and feet, when they show: exh render hands',
+      '- exh export game: `game.valid` is true and `game.problems` is empty',
+      '',
+      'snapshot.create good keeps a state you like. snapshot.diff good lists what changed since.',
+    ],
+  },
+  export: {
+    about: 'GLB, game files, projects, measurements',
+    text: () => [
+      'exh export glb --out hero.glb       rigged, in the present pose, with clothes and hair',
+      'exh export game --bones godot --lod 1,0.5,0.25 --out hero.glb   A-pose, 52 bones, face blendshapes',
+      'exh session.save hero.exhuman       the project; session.open --path hero.exhuman reopens it',
+      'exh body.measure --format csv --out hero.csv   every measurement as a table',
+      ...when(takes('run', 'glb'), 'exh run character.js --glb hero.glb --save hero.exhuman does it after the script.'),
+      `Formats: ${values('export', 'format')}`,
+      '--resolution 512, 1024, 2048 or 4096: texture size. 1024 halves the time and the file.',
+      '',
+      'For game:',
+      `  --bones ${values('export', 'bones')}: ue5 for Unreal, godot for Godot, mixamo for Unity and the web`,
+      '  --lod 1,0.5,0.25 are shares of the triangles, 60000,20000 budgets. One file each: hero_LOD0.glb, ...',
+      '  --full-body keeps the skin under the clothes, for a game that takes them off',
+      `  --hair ${values('export', 'hair')}; --textures ${values('export', 'textures')}; --no-expressions; --twist-bones`,
+      '  Read game.valid, game.problems, and the triangles and deviation of each level (metres; 0.002 is hard to see).',
+      '',
+      '`notices` in the answer are the terms of Epic Games for these files. Pass them on to the person.',
+    ],
+  },
+  sessions: {
+    about: 'sessions, undo, snapshots, several agents',
+    text: () => [
+      'exh session.open --name hero --preset neutral   a new one; --path hero.exhuman a saved one;',
+      '  the name alone resumes it, --replace starts over',
+      '--session hero or EXH_SESSION picks it for every command. One session is one character.',
+      'session.list, session.info, session.reset, session.close hero (--forget deletes it)',
+      '',
+      'undo, undo 3, redo, history. A run is one step, and an undo is exact.',
+      'snapshot.create before-hair, snapshot.restore before-hair, snapshot.diff before-hair, snapshot.list',
+      '',
+      'Commands on one session run one at a time; different sessions run at once.',
+      'Several agents on one character: each adds --as NAME (MCP: agent). Its undo and redo then stay on its own',
+      'steps. session.reset, snapshot.restore and an undo without a name change everything: leave them to one agent.',
+      'A person can watch and edit in a browser: exh ui --session hero. Read values again before you change them.',
+      '',
+      'The daemon starts by itself and stops after 20 idle minutes; sessions stay on disk and resume as they were.',
+      'Opening takes about 3 s, an edit 20..400 ms, a view 60 ms, a GLB 2..5 s. Keep one session and work in it.',
+    ],
+  },
+  errors: {
+    about: 'what an error says and what to do',
+    text: () => [
+      '{"error":{"code","message","hint","fix"}}, exit code 2 for a wrong call, 1 for the rest.',
+      'message: what it got and what is allowed, every mistake of the call at once.',
+      'fix: the corrected call, only when it is certain. Run it.',
+      '',
+      'invalid_input       a wrong option, type, value or id',
+      'unknown_command     exh search <words>, or exh describe',
+      'no_session          exh session.open --name hero',
+      'session_exists      use it, or add --replace to start over',
+      'session_busy        many commands wait; try again',
+      'page_crashed        exh session.open --name hero brings the last state back',
+      'engine_error        the edit was rolled back; the message says why',
+      'unavailable         cannot run on this computer; do not try again',
+      'not_found           no such file, snapshot or path',
+      'setup_required      a person has to run exh setup; stop and ask',
+      'terms_required      the same: only a person can accept the terms',
+      'daemon_unreachable  see exh daemon.logs; the next command starts it again',
+      'unauthorized, internal   see exh doctor and exh daemon.logs',
+      '',
+      'In a run the hint names the step that failed. Nothing was changed.',
+    ],
+  },
+  setup: {
+    about: 'install, terms, checks',
+    text: () => [
+      'exh doctor          Node, character files, Chrome, GPU and daemon, with a fix for each problem',
+      'exh setup --check   what is installed; downloads nothing',
+      '',
+      'The character files come from Epic Games under the Unreal Engine EULA. `exh setup` prints the terms.',
+      'Only the person may accept them. Stop and ask them to run `exh setup` in a terminal.',
+      'Never pass --accept-terms for them. No MCP tool can accept them.',
+      'It downloads about 440 MB once and keeps it in ~/.exhuman/assets.',
+      '',
+      'Optional parts that are not installed answer `unavailable`.',
+      'EXH_HOME moves the folder for state. EXH_SESSION and EXH_AGENT are the defaults of --session and --as.',
+      'Without a GPU renders take seconds instead of milliseconds.',
+    ],
+  },
+}
 
-## Editing
+export function topicNames() {
+  return Object.keys(TOPICS)
+}
 
-Mutating commands return {changed, revision, diff}: diff lists the state paths that
-changed with small before/after values. Each one is one undo step.
+export const topicList = () =>
+  Object.entries(TOPICS)
+    .map(([name, {about}]) => `${name.padEnd(10)} ${about}`)
+    .join('\n')
 
-- Body: \`body.set waist=64 hip=96 --pin height\`. Lengths and circumferences in cm,
-  sliders 0..1 or as in body.params. Set values become pinned solver targets; --pin
-  freezes more controls; \`body.pin\`, \`body.unpin-all\`. \`body.detail\` shapes
-  breasts/glutes/muscle definition. \`body.measure --format csv --out m.csv\`.
-- Face: \`face.set key=value\`, \`face.smooth --amount 40\`, \`face.expression smile\`, \`eyes.set\`, \`eyes.preset\`,
-  \`skin.set --tone '#c58c6b'\`, \`lips.set lipColor=#a0675f lipTint=5\` (the base lips),
-  \`makeup.set --layer Lips --color '#9b2f3f'\` (a makeup layer on top).
-- Hair: \`hair.set Hair_S_Casual --color '#7b4731'\`, \`hair.color\`, \`hair.groom\`
-  (\`taper=70\` fades the nape and the sides), \`brows.set\`, \`lashes.set\`.
-  \`beard.set full --length 25\` for a beard or mustache of strands (ten styles),
-  \`stubble.set --amount 45\` for stubble or a beard shadow, \`--scalp 60\` for the skin
-  under a fade or a buzz cut. \`hair.set none\` removes hair.
-- Clothing: \`clothing.add hoodie --color '#3d5a80'\`, \`clothing.look plum\`,
-  \`clothing.dye\`, \`clothing.fit\`, \`clothing.visible\`, \`clothing.remove\`.
-  Adding a garment can hide garments it replaces; the result says which.
-- Pose: \`pose.set contrapposto\`, \`pose.joint upperarm_l --rotation 0,10,-40 --mirror\`, \`hands.set fist\`, \`feet.set tiptoe\`,
-  \`animation.play\`. Scene: \`scene.light nocturne\`, \`scene.backdrop '#202020'\`.
-- Raw: \`state.set <path> <json>\` writes any editor state field (validated by the
-  editor). Prefer the typed commands; use this for the long tail.
+/** What people type for a topic. */
+const ALSO: Readonly<Record<string, string>> = {
+  script: 'scripts batch steps',
+  character: 'characters preset presets',
+  body: 'measurements figure',
+  face: 'skin eyes lips makeup expression expressions',
+  hair: 'beard brows lashes stubble hairstyle hairstyles',
+  clothing: 'clothes garment garments outfit outfits look looks',
+  pose: 'poses hands feet joints nails animation',
+  scene: 'light lighting backdrop',
+  render: 'renders views camera',
+  match: 'reference compare',
+  qa: 'check checks',
+  export: 'exports glb game save',
+  sessions: 'session snapshot snapshots agents',
+  errors: 'error',
+  setup: 'install terms',
+}
 
-## Undo, snapshots and batches
+const topicNamed = (name: string) => {
+  const key = name.toLowerCase()
+  return topicNames().find(topic => topic === key || ALSO[topic]?.split(' ').includes(key))
+}
 
-- \`undo [--steps n]\`, \`redo\`, \`history\`. Undo restores the exact previous state and
-  verifies it.
-- Several agents on one session: each adds \`--as NAME\` (EXH_AGENT, or the MCP \`agent\`
-  argument). \`undo\` and \`redo\` then stay on your own steps and keep what others
-  changed. \`session.reset\` and \`snapshot.restore\` still change everything.
-- \`snapshot.create NAME\` before exploring, \`snapshot.restore NAME\` to go back
-  (exact; restore is itself undoable), \`snapshot.diff NAME\`, \`snapshot.list\`.
-- \`exh run file.json\` (or \`-\` for stdin) runs a JSON array of {command, input}
-  atomically: if any step fails the session is rolled back to before the batch.
-  Example: [{"command":"hair.set","input":{"style":"Hair_S_Casual"}},
-  {"command":"pose.set","input":{"pose":"t"}}]
+const commandFor = (name: string): CliCommand | undefined => {
+  const [first = '', second] = name
+    .replace(/^exh\s+/, '')
+    .replace(/^([a-z]+)_([a-z_]+)$/, (_, group: string, verb: string) => `${group}.${verb.replaceAll('_', '-')}`)
+    .split(/\s+/)
+  return resolveCommand(first, second)?.command
+}
 
-## Render
+/** The texts write a call as a function or as a command line. A client of the MCP server writes JSON. */
+const forMcp = () => {
+  const def = commandNamed('hair.set')!
+  const input = {style: 'lob', color: '#3b2417'}
+  return `As a tool call, ${callText('cli', def, input)}, or hair.set({...}), is ${callText('mcp', def, input)}. exh run is exh_run.`
+}
 
-- \`render --view front|back|left|right|three-quarter|face|face-three-quarter|face-left|
-  face-right|face-back|eyes|hands|feet|torso|top\` or \`--camera '{"position":[x,y,z],"target":[x,y,z]}'\`
-  (metres). \`--width/--height\` in pixels (default 768x1024), \`--transparent\`,
-  \`--background '#ffffff'\`, \`--out path.png\` (default ~/.exhuman/renders/<session>/).
-- \`render.sheet --views front,three-quarter,face\` for a contact sheet.
-- \`render.compare reference.png front\` holds the character against a picture: both side by
-  side, their outlines laid over each other, and \`bands\` with both widths from head to foot.
-  Fix the band that differs most, then compare again.
-- Over MCP, render tools return the image inline plus its path.
+export function guideText(topic?: string, surface: Surface = 'cli'): string {
+  const text = cliText(topic, surface)
+  return surface === 'mcp' && /\bexh [a-z]|^[a-z.]+\(\{/m.test(text) ? `${text}\n\n${forMcp()}` : text
+}
 
-## Export and save
-
-- \`export glb\` (rigged, posed bind), \`export obj\`, \`export animation\` (needs a rig),
-  \`export csv\` (measurements), \`export maps\`, \`export assembly\`, \`export project\`.
-- \`export game --bones godot|ue5|mixamo --lod 1,0.5,0.25\` writes engine-ready GLBs (A-pose, 52
-  humanoid bones, ARKit blendshapes), one per level. Read \`game.valid\`, \`game.problems\` and
-  each level's \`triangles\` and \`deviation\` (metres). Budgets work too: \`--lod 1,100000,40000\`.
-- Character exports carry the Epic/Unreal Engine licence notice; it is returned in
-  \`notices\`. Pass it on to the person: exported MetaHuman-derived files may only be
-  used under those terms.
-- \`session.save --path look.exhuman\` saves a project; \`session.open --path\` reopens it.
-
-## Errors
-
-Errors are {"error":{"code","message","hint"}} with exit code 1 (2 for invalid input
-or unknown command). Codes: invalid_input, unknown_command, no_session, session_exists,
-session_busy, page_crashed, engine_error, unavailable, not_found, setup_required,
-terms_required, daemon_unreachable, unauthorized, internal. Read the hint; it names the
-command that fixes the problem. \`unavailable\` means the editor cannot do that here
-(for example cloth settling needs the native solver) — do not retry.
-
-## Output
-
-JSON on stdout when piped or with --json (\`--compact\` for one line); readable text on
-a terminal. \`exh <command> --help\` shows options; \`exh describe <command>\` gives JSON
-schemas and examples. Commands also accept \`exh body set\` for \`exh body.set\`.
-`
-
-export function guideText(topic?: string): string {
-  if (!topic) return GUIDE.trim()
-  const sections = GUIDE.split(/\n(?=## )/)
-  const needle = topic.toLowerCase()
-  const hits = sections.slice(1).filter(s => s.split('\n')[0]!.toLowerCase().includes(needle))
-  const found = hits.length ? hits : sections.slice(1).filter(s => s.toLowerCase().includes(needle))
-  if (!found.length) {
-    const headings = sections
-      .slice(1)
-      .map(s => s.split('\n')[0]!.replace('## ', ''))
-      .join(', ')
-    return `No guide section matches "${topic}". Sections: ${headings}.`
-  }
-  return found.map(s => s.trim()).join('\n\n')
+function cliText(topic: string | undefined, surface: Surface): string {
+  const wanted = topic?.trim()
+  if (!wanted || wanted === 'start') return start().join('\n')
+  if (wanted === 'list' || wanted === 'topics') return topicList()
+  if (wanted === 'commands') return commandLines()
+  // `render` and `export` are both; the topic has more to say.
+  const name = topicNamed(wanted)
+  if (name) return [`# ${name}: ${TOPICS[name]!.about}`, '', ...TOPICS[name]!.text()].join('\n')
+  const command = commandFor(wanted)
+  return command ? describeText(command) : searchText(wanted, surface)
 }

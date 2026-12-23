@@ -1,70 +1,84 @@
 ---
 name: exhuman
-description: Create, edit, render and export realistic 3D human characters (MetaHuman-style body, face, hair, clothing, pose) headlessly with the exhuman `exh` CLI or its MCP server. Use when asked to design a character, change body measurements, hairstyle, outfit or pose, render views of a character, or export a rigged GLB.
+description: Create, edit, render and export realistic 3D human characters (body, face, hair, clothing, pose) with the exhuman `exh` CLI or its MCP server. Use when asked to design a character, match a reference picture of a person, change measurements, hair, outfit or pose, render views of a character, or export a rigged GLB for a game or the web.
 ---
 
 # exhuman
 
-`exh` runs a 3D character editor headlessly. Every command edits, inspects,
-renders or exports one named session; a daemon keeps the editor warm. Use the MCP
-tools (`exh mcp`) when they are connected, otherwise the CLI. Both share sessions.
+`exh` edits, renders and exports 3D human characters without a window. One session is one character.
 
-## Start
+## The loop
 
-1. `exh doctor` — must report ok. If assets are missing, **stop and ask the person**
-   to run `exh setup` themselves: it shows Epic Games / Unreal Engine terms that
-   only they can accept (`exh setup --accept-terms`). Never accept for them.
-2. Pick a unique session name for your task and use it on every call:
-   `exh --session hero session.open --preset asian` (Petite) or `--preset neutral`,
-   or `--path file.exhuman` to continue a saved project.
-3. Read `exh guide` once (also the MCP server instructions). `exh describe <command>`
-   gives exact arguments and JSON schemas; `exh catalog.list <kind>` gives valid ids.
+Write the character as a script and run it.
 
-## Work loop
+```js
+// character.js
+character({
+  preset: 'neutral',
+  body: {masculineFeminine: 1.5, height: 172, waist: 68, hip: 98},
+  face: {noseWidth: -20, jawWidth: -15, eyeSize: 10},
+  skin: {tone: 6},
+  hair: {style: 'lob', color: '#3b2417'},
+  outfit: [{garment: 'hoodie', color: '#7c8f86'}, 'cargo', 'canvasLow'],
+  pose: 'contrapposto',
+})
+```
 
-- Inspect: `body.params`, `face.params`, `hair.params`, `look.params` (skin, eyes, lips, makeup),
-  `scene.params`, `clothing.list`, `state.get <path>`.
-  Ask for one part where you can: `face.params shape`, `look.params skin`, `body.params --group Arms`.
-- Before exploring alternatives: `snapshot.create <name>`.
-- Pick clothes by the `about` text in `catalog.list garments`, not by name: `sweater` is a crop top.
-- Edit with typed commands: `body.set waist=64 --pin height`, `hair.set Hair_S_Casual --color '#7b4731'`,
-  `clothing.add hoodie --color '#3d5a80'`, `clothing.dye`, `pose.set contrapposto`, `face.expression smile`,
-  `hands.set --polish '#b3123a'`.
-  Each returns `{changed, diff, revision}` and is one undo step.
-- Look: `render.sheet` (front, three-quarter, left, back, face) or `render --view face`.
-  Open the PNG and judge it; numbers alone do not show whether the character looks right.
-- Wrong turn: `undo`, or `snapshot.restore <name>` (exact).
-- Matching a picture: `render.compare reference.png front` (also `left`, `back`, `face`). Read `bands`
-  for which height is too wide or narrow, change that measurement, compare again.
-- Splitting one character with other agents: same `--session`, own `--as NAME` (MCP: `agent`). `undo`
-  then takes back only your steps. Do not use `session.reset` or `snapshot.restore` while others work.
-- Several dependent edits: `exh run steps.json` (atomic; rolls back on any failure).
-- Deliver: `session.save --path out.exhuman`, `export glb --out out.glb`.
-- For a game engine: `export game --bones godot|ue5|mixamo --lod 1,0.5,0.25 --out hero.glb`. Check
-  `game.valid` and `game.problems` in the result, and `deviation` per level. Skin under clothes is left
-  out; add `--full-body` when the game changes clothes.
+```sh
+exh --session hero run character.js --views front,three-quarter,face
+```
 
-## Speed (measured, see bench/RESULTS.md)
+Open the PNG it names and compare it with what was asked. Change the script and run it again. Do this until
+the picture is right: numbers do not show whether a character looks right. Then deliver:
 
-- Keep one session per character and keep working in it: opening a session loads the
-  editor (~2.7 s warm, ~3.6 s with no daemon). Edits then cost 20–400 ms, reads a few ms.
-- In loops prefer MCP tools (or HTTP) over spawning `exh`: a CLI call adds ~0.17 s of
-  process start per command; MCP adds a few ms.
-- Renders are cheap on a GPU (768×1024 ≈ 60 ms, 2048² ≈ 160 ms, sheet ≈ 0.2 s): render
-  small to check, large only to deliver. Without a GPU (SwiftShader) renders take seconds.
-- `exh run` batches are for atomicity, not speed: the editor's work per edit dominates.
-  Do not put `render` inside a batch from the CLI (its result inlines the PNG).
-- `undo`/`snapshot.restore` take ~0.4 s (a full editor restore). `export glb` takes 2–5 s
-  and ~60 MB; `--resolution 1024` roughly halves both.
+```sh
+exh --session hero run character.js --save hero.exhuman --glb hero.glb
+```
+
+Only what differs is edited. What you leave out stays, `null` is the default again, and `outfit` is the whole list.
+Every command is a function too: `face.smooth({amount: 40})` after `character`. `exh character.get --out hero.js`
+prints the present character as a script.
+
+A run is one undo step, and a mistake in it changes nothing. For one small change, call a command alone:
+`exh --session hero hair.color '#6b4327'`.
+
+## Find ids and ranges, do not guess them
+
+- `exh search leather jacket` gives the exact call for plain words.
+- `exh guide clothing` has the ids and ranges of one part. Topics: script, character, body, face, hair, clothing,
+  pose, scene, render, match, qa, export, sessions, errors, setup.
+- `exh describe body.set` lists the options of a command; `exh describe` lists every command.
+
+Over MCP these are the tools `exh_run`, `exh_guide` (topics, commands and plain words) and `exh_call`
+(`{"command":"hair.color","input":{"color":"#6b4327"}}`). `exh_status` says what is open and what is missing.
+Pictures come back in the answer.
+
+## Conventions
+
+- Lengths and circumferences are cm (a height of 1.78 m is 178). Colors are `#RRGGBB`. Most sliders are -100..100,
+  and 15 already shows.
+- Pick clothes by their description, not by their id: `sweater` is a crop top.
+- Say the value you want, not how much to change it, so the script can run again.
+- An error names every mistake of the call. When it has `fix`, that is the corrected call.
+- Answers in a pipe are short JSON: a row of a list leaves out what equals `<list>Defaults`. `--json` gives all of it.
+
+## The rest
+
+| To | Use |
+| --- | --- |
+| See it from more sides | `exh render.sheet --views front,left,back,face` |
+| Match a picture | `exh guide match`, `exh render.compare reference.png front` |
+| Go back | `exh undo`, `exh snapshot.create before-hair`, `exh snapshot.restore before-hair` |
+| Read what is there | `exh body.params`, `exh clothing.list`, `exh look.params skin` |
+| Export for a game engine | `exh guide export` |
+| Share one character between agents | `--as NAME` on every call; `exh guide sessions` |
+| Let the person watch and edit | `exh ui --session hero`; read values again before you change them |
+| Find out what is wrong | `exh doctor` |
 
 ## Rules
 
-- Errors are `{error: {code, message, hint}}`. Follow the hint. `invalid_input` lists
-  valid keys/ranges; `unavailable` means the feature cannot run here — do not retry.
-- Body lengths and circumferences are centimetres; colours are `#RRGGBB`.
-- Exports and renders of the character are derived from Epic's MetaHuman content.
-  Relay the `notices` returned by `export` to the person.
-- Close sessions you no longer need: `session.close` (add `--forget` to delete them).
-- The person can watch and edit the same session in a browser: suggest
-  `exh ui --session <name>`. Their edits appear in `history` (client `web.<tab>`) and change
-  the state under you, so re-read values (`*.params`, `state.get`) before relative edits.
+- When character files are missing, stop and ask the person to run `exh setup`. It prints terms of Epic Games that
+  only they can accept. Never pass `--accept-terms` for them.
+- Renders and exports contain Epic Games content. Pass the `notice` or `notices` of an answer on to the person.
+- `unavailable` means that it cannot run on this computer. Do not try again.
+- Use a session name of your own, and close it when you are done: `exh session.close hero`.

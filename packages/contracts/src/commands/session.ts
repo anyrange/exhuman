@@ -2,6 +2,7 @@ import * as Schema from 'effect/Schema'
 import {defineCommand} from '../command.ts'
 import {DiffEntry, FilePath, Revision, SessionName, SnapshotName, StateHash, withDefault} from '../primitives.ts'
 import {Preset, SessionInfo} from '../session.ts'
+import {EPIC_NOTICE} from './output.ts'
 
 const HistoryRow = Schema.Struct({
   revision: Revision,
@@ -301,6 +302,29 @@ export const BatchStep = Schema.Struct({
   input: Schema.Record(Schema.String, Schema.Unknown).pipe(withDefault({})),
 })
 
+/** What `run` writes after the script or the steps, in the same call. */
+const runOutputs = {
+  views: Schema.optionalKey(
+    Schema.Array(Schema.String)
+      .check(Schema.isBetweenLength(1, 16))
+      .annotate({description: 'Render these named views into one sheet, e.g. front,three-quarter,back,face'}),
+  ),
+  size: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({minimum: 128, maximum: 2048})).annotate({
+      description: 'Height of each view in the sheet, in pixels (default 768)',
+    }),
+  ),
+  out: Schema.optionalKey(FilePath.annotate({description: 'Folder for the sheet, or its .png path'})),
+  save: Schema.optionalKey(FilePath.annotate({description: 'Save the project to this .exhuman file'})),
+  glb: Schema.optionalKey(FilePath.annotate({description: 'Export the rigged model to this .glb file'})),
+  game: Schema.optionalKey(
+    FilePath.annotate({description: 'Export the game model to this .glb file (options: exh.export in the script)'}),
+  ),
+  qa: Schema.optionalKey(Schema.Boolean.annotate({description: 'Check the character and add the findings'})),
+}
+
+const WrittenFile = Schema.Struct({path: Schema.String, bytes: Schema.optionalKey(Schema.Int)})
+
 export const run = defineCommand({
   name: 'run',
   group: 'batch',
@@ -309,16 +333,70 @@ export const run = defineCommand({
   readOnly: false,
   mcp: true,
   batchable: false,
-  summary: 'Run a list of commands in one session as one atomic journal step (all roll back if one fails).',
-  description:
-    'Input is {"commands":[{"command":"body.set","input":{...}}, ...]}. From the CLI: `exh run file.json` or `exh run -` (stdin) with a JSON array of {command,input}. Session lifecycle, history and snapshot commands are not allowed inside a batch.',
+  summary: 'Run a JavaScript file (or a list of commands) as one atomic undo step, and render, check, save and export.',
+  description: [
+    'A script declares the character, `character({body: {waist: 64}, hair: {style: "lob"}, outfit: ["plainTee", "trousers"]})`,',
+    'and calls any command as a function: `face.set({noseLength: 10})`, `render("face")`, `const m = await body.measure()`.',
+    'Commands run in order, also without await. `args` holds --args, `log(...)` adds lines to the answer.',
+    'An error stops the script and puts everything back. A session that does not exist is opened first.',
+    'The script has no files, network, process or timers, and 5 seconds of its own time (commands do not count).',
+    'Steps instead of a script: {"commands":[{"command":"body.set","input":{...}}, ...]}, or `exh run steps.json` with that array.',
+    'Session lifecycle, history and snapshot commands are not allowed inside.',
+  ].join('\n'),
   input: Schema.Struct({
-    commands: Schema.Array(BatchStep).check(Schema.isBetweenLength(1, 200)),
+    file: Schema.optionalKey(
+      FilePath.annotate({description: 'The script; the CLI also takes steps as .json, and - for stdin'}),
+    ),
+    script: Schema.optionalKey(Schema.String.annotate({description: 'JavaScript source, instead of a file'})),
+    commands: Schema.optionalKey(
+      Schema.Array(BatchStep)
+        .check(Schema.isBetweenLength(1, 200))
+        .annotate({description: 'Steps, instead of a script'}),
+    ),
+    args: Schema.optionalKey(Schema.Unknown.annotate({description: 'JSON the script reads as `args`'})),
+    preset: Schema.optionalKey(
+      Preset.annotate({description: 'Starting body when the session is new or --fresh (default asian = Petite)'}),
+    ),
+    fresh: Schema.optionalKey(Schema.Boolean.annotate({description: 'Start over from the preset first (undoable)'})),
+    ...runOutputs,
   }),
   output: Schema.Struct({
-    results: Schema.Array(Schema.Struct({command: Schema.String, result: Schema.Unknown})),
+    results: Schema.optionalKey(
+      Schema.Array(Schema.Struct({command: Schema.String, result: Schema.Unknown})).annotate({
+        description: 'With `commands`: the answer of each step',
+      }),
+    ),
+    session: Schema.optionalKey(Schema.String),
+    opened: Schema.optionalKey(Schema.Boolean).annotate({description: 'The session is new'}),
+    changes: Schema.optionalKey(
+      Schema.Array(Schema.String).annotate({description: 'With a script: what it changed, e.g. "body.waist: 70 → 64"'}),
+    ),
+    notes: Schema.optionalKey(Schema.Array(Schema.String)),
+    log: Schema.optionalKey(Schema.Array(Schema.String)),
+    sheet: Schema.optionalKey(
+      Schema.Struct({
+        path: Schema.String,
+        width: Schema.Int,
+        height: Schema.Int,
+        views: Schema.Array(Schema.String),
+      }),
+    ),
+    files: Schema.optionalKey(Schema.Array(WrittenFile)),
+    qa: Schema.optionalKey(Schema.Unknown),
+    notice: Schema.optionalKey(Schema.String),
   }),
+  positional: ['file'],
+  notices: [EPIC_NOTICE],
   examples: [
+    {cli: '--session hero run character.js --views front,back,face'},
+    {
+      cli: `--session hero run character.js --args '{"waist":70}' --save hero.exhuman --glb hero.glb --qa`,
+      input: {
+        script: 'character({body: {waist: args.waist}})',
+        args: {waist: 70},
+        views: ['front', 'face'],
+      },
+    },
     {
       cli: '--session hero run steps.json',
       input: {

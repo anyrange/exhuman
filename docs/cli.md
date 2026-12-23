@@ -2,20 +2,39 @@
 
 ```text
 exh [--session NAME] [--as AGENT] [--json] <command> [positional] [--option value] [key=value ...]
-exh <command> --help     exh describe [command] [--search text]     exh guide [topic]
 ```
 
-- Output is JSON when piped or with `--json` (`--compact` for one line), and readable text on a
-  terminal. Errors are `{"error":{"code","message","hint"}}`, with exit code 2 for bad input or an
-  unknown command and 1 otherwise.
+| To find | Use |
+| --- | --- |
+| How to start | `exh guide` |
+| The ids and ranges of one part | `exh guide clothing` (`exh guide --list` for the topics) |
+| The call for plain words | `exh search leather jacket` |
+| Every command, or the options of one | `exh describe`, `exh describe body.set` (`--full` for the JSON schemas) |
+| Everything about a command | `exh body.set --help` |
+
+The guide and the search need neither the daemon nor the character files.
+
+- Output is JSON when piped, and readable text on a terminal. In a pipe, a list of five or more rows says once what
+  most of them have in common: `controlsDefaults` holds the values that the rows of `controls` leave out. `--json`
+  prints every value in every row, so use it in scripts that read the answer. `--compact` is the same on one line.
 - Edits return `{changed, revision, diff}` and are one undo step each (`exh undo`, `exh redo`).
 - `--session NAME` or `EXH_SESSION` picks the session (default `default`). The daemon starts with
   the first command and stops after 20 idle minutes. Sessions resume exactly after a restart.
+- `exh run character.js` runs a [script](scripts.md): the wanted character in one file.
 - `exh run steps.json` (or `-` for stdin) runs a JSON array of `{"command","input"}` as one atomic
   step. A batch containing `render` or `render.sheet` reports each PNG’s path and metadata.
   Set `out` in the step’s input to choose where the daemon writes the PNG.
-- `exh guide` prints the agent guide: workflow, conventions and the command map. `exh describe`
-  lists every command; `exh describe <command>` prints its arguments, JSON schemas and examples.
+
+## Errors
+
+```sh
+$ exh body.set height=1.78 wasit=64
+{"error":{"code":"invalid_input","message":"body.set: …","fix":"exh body.set height=178 waist=64"}}
+```
+
+An error is one line. `message` names every mistake of the call and what is allowed. `fix` is the corrected call, and
+is there only when it is certain; otherwise `hint` says where to look. The exit code is 2 for bad input or an unknown
+command, and 1 for everything else.
 
 ## Several agents on one character
 
