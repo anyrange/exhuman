@@ -121,10 +121,10 @@ function numeric(
   if (!Number.isFinite(raw)) return fallback
   if (group === 'fit' && key === 'scale' && templates[type!]?.surface === 'jewelry' && type !== 'buttonClip')
     return Math.min(150, Math.max(40, raw as number))
-  if (group === 'fit' && type === 'trousers' && Object.hasOwn(trouserRanges, key)) {
-    const [low, high] = trouserRanges[key as keyof typeof trouserRanges]
-    return Math.min(high, Math.max(low, raw as number))
-  }
+  // Garments drafted in millimetres have ranges of their own.
+  const own = type === 'trousers' ? (trouserRanges as Record<string, readonly number[]>) : nightDesigns[type!]?.ranges
+  const drafted = group === 'fit' && own && Object.hasOwn(own, key) ? own[key] : undefined
+  if (drafted) return Math.min(drafted[1], Math.max(drafted[0], raw as number))
   const [min, max] = (ranges as Record<string, Record<string, number[]>>)[group][key]
   const limit =
     group === 'fit' && key === 'height'

@@ -29,6 +29,12 @@ export type NightPoseFrame = NightFrame | TailoredModel | (StretchFrame & BindRe
  * One night design module. The hooks are declared as methods: each module types its parameters
  * with its own (narrower or wider) views of the builder, frame and body.
  */
+/** Changes to a design's regions, by region. */
+export type NightVariant = Record<
+  string,
+  {fit?: Record<string, number | boolean>; fabric?: string; material?: Record<string, unknown>}
+>
+
 export interface NightDesign {
   /** Adds the design's panels to the builder. */
   cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void
@@ -38,6 +44,10 @@ export interface NightDesign {
   clearance?: number
   /** The cut's vertices depend on the wearer's shape, so a new shape rebuilds the garment. */
   recut?: boolean
+  /** The presets that are another version of the design, by preset id. */
+  variants?: Record<string, NightVariant>
+  /** Lowest, highest and starting value of the fit settings the design measures in units of its own. */
+  ranges?: Readonly<Record<string, readonly number[]>>
   /** Moves the cut from the rest frame into the posed frame. */
   pose?(
     cut: NightPoseCut,

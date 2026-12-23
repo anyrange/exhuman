@@ -19,7 +19,7 @@ character({
   face: {noseWidth: -20, jawWidth: -15, eyeSize: 10},
   skin: {tone: 6},
   hair: {style: 'tousled', color: '#3b2417'},
-  outfit: [{garment: 'hoodie', color: '#7c8f86'}, 'cargo', 'canvasLow'],
+  outfit: [{garment: 'ribSweater', color: '#7c8f86'}, 'jeans', 'lowSneakers'],
   pose: 'contrapposto',
 })
 ```

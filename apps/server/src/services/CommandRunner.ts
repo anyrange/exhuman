@@ -153,7 +153,7 @@ const make = Effect.gen(function* () {
     const session =
       job.command === 'session.open' || job.command === 'session.close'
         ? (named ?? job.session ?? 'default')
-        : (job.session ?? null)
+        : (job.session ?? (findCommand(job.command)?.scope === 'daemon' ? null : 'default'))
     const result: Record<string, unknown> =
       Exit.isSuccess(outcome) && Predicate.isObject(outcome.value) ? {...outcome.value} : {}
     let input = prune(job.input ?? {}, 3, 12)

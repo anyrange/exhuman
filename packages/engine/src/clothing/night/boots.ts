@@ -57,7 +57,7 @@ const last = [
   [215, 44, -54, 40.6, 0, 6],
   [300, 52, -65, 50, 0, 6],
 ]
-function section(h: number): number[] {
+export function section(h: number): number[] {
   const i = last.findIndex(row => h < row[0]) - 1
   const a = last[max(0, i - 1)],
     b = last[i],
@@ -73,7 +73,7 @@ function section(h: number): number[] {
 
 // The foot's heading comes from the ball joint. Measure the shoe size on
 // the live wearer, leaving the lug profile and eyelet counts unchanged.
-function sizing(body: NightBody, frame: NightFrame, sign: number) {
+export function sizing(body: NightBody, frame: NightFrame, sign: number) {
   const joint = (name: string) =>
     vec().fromArray(frame.joints, body.jointNames.indexOf(name + (sign === 1 ? '_l' : '_r')) * 3)
   const ankle = joint('foot'),

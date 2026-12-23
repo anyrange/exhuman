@@ -15,20 +15,52 @@ export const FIT_RANGES = {
   turn: [-180, 180],
   thickness: [0.5, 4],
   clearance: [0, 5],
-  waistHeight: [-35, 60],
-  thighEase: [40, 210],
-  kneeEase: [30, 210],
-  hem: [300, 650],
+  waistHeight: [-90, 80],
+  thighEase: [10, 260],
+  kneeEase: [10, 260],
+  hem: [220, 650],
   break: [0, 25],
   pleat: [0, 32],
   press: [0, 100],
   shoe: [0, 35],
+  hipEase: [0, 420],
+  turnUp: [0, 60],
+  chestEase: [0, 320],
+  waistEase: [0, 420],
+  sleeve: [0, 106],
+  sleeveEase: [0, 220],
+  wrist: [130, 460],
+  neckWidth: [110, 290],
+  neckDrop: [-20, 160],
+  flare: [0, 100],
+  pleats: [8, 48],
 } as const satisfies Record<string, readonly [number, number]>
 
+type FitRanges = Readonly<Partial<Record<keyof typeof FIT_RANGES, readonly [number, number]>>>
+
+const LEGS: FitRanges = {length: [60, 106], waistHeight: [-60, 80], hipEase: [0, 80]}
+const TOPS: FitRanges = {length: [60, 140]}
+const SKIRTS: FitRanges = {length: [45, 170], waistHeight: [-90, 60], hipEase: [0, 220]}
+
 /** Garment types that take less than the general range of a key. */
-export const TYPE_FIT_RANGES: Readonly<
-  Record<string, Readonly<Partial<Record<keyof typeof FIT_RANGES, readonly [number, number]>>>>
-> = {trousers: {length: [84, 106]}}
+export const TYPE_FIT_RANGES: Readonly<Record<string, FitRanges>> = {
+  trousers: {
+    length: [84, 106],
+    waistHeight: [-35, 60],
+    thighEase: [40, 210],
+    kneeEase: [30, 210],
+    hem: [300, 650],
+  },
+  jeans: LEGS,
+  chinos: LEGS,
+  ribSweater: TOPS,
+  crewTee: TOPS,
+  scoopTank: TOPS,
+  buttonShirt: TOPS,
+  openShirt: TOPS,
+  pleatedMidi: SKIRTS,
+  flareDress: {length: [45, 170], hipEase: [0, 220]},
+}
 
 const GarmentRef = Schema.String.annotate({
   description: 'Garment id from clothing.list (or its preset id / name)',
@@ -138,11 +170,11 @@ export const clothingAdd = defineCommand({
   mcp: true,
   summary: 'Add a garment, shoe or accessory from the library (catalog.list garments); conflicting pieces are hidden.',
   description:
-    'Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose in the browser. Settling loose cloth over lower layers needs the optional native cloth solver (not installed by exhuman); without it the authored tailored fit is used. motoJacket, trousers, halterTop and capri are cut to the body and never need it.',
+    'Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose in the browser. Settling loose cloth over lower layers needs the optional native cloth solver (not installed by exhuman); without it the authored tailored fit is used. motoJacket, trousers, jeans, chinos, the shirts, crewTee, scoopTank, ribSweater, pleatedMidi, flareDress, halterTop and capri are cut to the body and never need it.',
   input: Schema.Struct({
     garment: Schema.String.annotate({
       description:
-        'Preset id, e.g. knitCrew, plaidMini, trousers, capri, halterTop, motoJacket, boots, canvasLow, hoodie, sweater, pleats, tights, buttonClip (a hair clip; add several)',
+        'Preset id, e.g. jeans, chinos, crewTee, buttonShirt, openShirt, ribSweater, flareDress, pleatedMidi, trousers, hoodie, motoJacket, boots, loafers, lowSneakers, tights, buttonClip (a hair clip; add several)',
     }),
     color: Schema.optionalKey(HexColor.annotate({description: 'Dye the whole garment'})),
   }),
@@ -157,6 +189,7 @@ export const clothingAdd = defineCommand({
   examples: [
     {cli: '--session hero clothing.add hoodie --color #3d5a80'},
     {cli: '--session hero clothing.add canvasLow', note: 'low canvas sneakers with a white sole'},
+    {cli: '--session hero clothing.add slimJeans --color #1f2a3d'},
     {cli: '--session hero clothing.add buttonClip --color #f2b632', note: 'each one more takes the next free place'},
   ],
 })
@@ -220,7 +253,7 @@ export const clothingFit = defineCommand({
   summary:
     'Garment fit/material/fabric values per region: ease, length, offset, stretch, height (tuck), tilt, scale, ...',
   description:
-    'group fit keys: ease -50..100, length 25..250, offset 0..50, stretch 25..200, height 0..100, tilt -18..18, scale 20..220, turn -180..180, thickness .5..4, clearance 0..5. trousers are drafted from the body, in mm around one leg: thighEase 40..210, kneeEase 30..210, hem 300..650 (opening), waistHeight -35..60, break 0..25, pleat 0..32, shoe 0..35 (room for the shoe; 24 clears boots, less keeps a narrow leg), press 0..100 (crease, %), length 84..106 (% of the inseam). buttonClip sits on the hair: --side, around 0..180 (° from the face to the back of the head), height 0..100 (ears to crown), scale 20..220 (size, %), turn (rotation), offset (mm off the hair); a dye colors its button, --region thread or clip the rest. highTops and canvasLow: slim 0..100 (0 roomy, 100 close to the foot). Only keys the region already has are written (see clothing.list --regions true). --fabric switches the fabric (catalog.list fabrics).',
+    'group fit keys: ease -50..100, length 25..250, offset 0..50, stretch 25..200, height 0..100, tilt -18..18, scale 20..220, turn -180..180, thickness .5..4, clearance 0..5. trousers are drafted from the body, in mm around one leg: thighEase 40..210, kneeEase 30..210, hem 300..650 (opening), waistHeight -35..60, break 0..25, pleat 0..32, shoe 0..35 (room for the shoe; 24 clears boots, less keeps a narrow leg), press 0..100 (crease, %), length 84..106 (% of the inseam). jeans and chinos: the same keys, wider (thighEase and kneeEase 10..260, hem 220..650, waistHeight -60..80, length 60..106), and hipEase 0..80, turnUp 0..60 (turned hem, mm). ribSweater, crewTee, scoopTank, buttonShirt, openShirt, mm around: chestEase 0..320, waistEase and hipEase 0..420, sleeveEase 0..220, wrist 130..460 (sleeve opening), neckWidth 110..290, neckDrop -20..160 (lower neckline), sleeve 0..106 (% of the arm), length 60..140 (%); buttonShirt tucked=true or false. pleatedMidi and flareDress: length 45..170 (100 ends at the knee), hipEase 0..220, flare 0..100; pleatedMidi pleats 8..48 (count). buttonClip sits on the hair: --side, around 0..180 (° from the face to the back of the head), height 0..100 (ears to crown), scale 20..220 (size, %), turn (rotation), offset (mm off the hair); a dye colors its button, --region thread or clip the rest. highTops and canvasLow: slim 0..100 (0 roomy, 100 close to the foot). Only keys the region already has are written (see clothing.list --regions true). --fabric switches the fabric (catalog.list fabrics).',
   input: Schema.Struct({
     garment: GarmentRef,
     region: Schema.String.pipe(withDefault('whole')),
@@ -248,6 +281,9 @@ export const clothingFit = defineCommand({
       note: 'slim cut, for low shoes',
     },
     {cli: '--session hero clothing.fit trousers thighEase=145 kneeEase=140 hem=485 pleat=18', note: 'relaxed, pleated'},
+    {cli: '--session hero clothing.fit jeans thighEase=60 kneeEase=60 hem=380', note: 'a closer leg'},
+    {cli: '--session hero clothing.fit buttonShirt tucked=false', note: 'worn over the waistband'},
+    {cli: '--session hero clothing.fit pleatedMidi length=120 pleats=24'},
     {cli: '--session hero clothing.fit buttonClip around=80 height=55 scale=130 turn=20 --side right'},
     {cli: '--session hero clothing.fit highTops slim=70', note: 'closer to the foot'},
   ],
