@@ -180,7 +180,7 @@ export const hairSet = defineCommand({
   description: [
     'Same as clicking a card in Hair → Hairstyle → Library: the cut is fitted to the head and replaces any headwear.',
     'Studio grooms (20,000 strands, from setup): Hair_M_BobStraight ("Bob Straight"), Hair_S_Casual ("Short Casual").',
-    'Procedural cuts (no download, editable): silk, bob, shag (short, layered, ends flicked out), waves, coils, tail, braid, cascade.',
+    'Procedural cuts (no download, editable): silk, bob, shag (short, layered, ends flicked out), pixie (short, side-swept), lob (long bob to the collarbone), waves, coils, tail, braid, cascade.',
     'Use "none" to remove hair. Color defaults to the style\'s own color.',
   ].join('\n'),
   input: Schema.Struct({

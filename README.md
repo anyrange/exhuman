@@ -110,7 +110,7 @@ with the Short Casual groom and the Carbon light, between `snapshot.create` and 
 | What | Count | For example (CLI id) |
 | --- | ---: | --- |
 | Starting characters | 2 | Petite (starter body + outfit) `asian`, Neutral MetaHuman body `neutral` |
-| Hairstyles | 10 | Bob Straight `Hair_M_BobStraight`, Short Casual `Hair_S_Casual`, `silk`, … |
+| Hairstyles | 12 | Bob Straight `Hair_M_BobStraight`, Short Casual `Hair_S_Casual`, `silk`, … |
 | Complete outfits | 6 | `heather`, `plum`, `washed`, `bias`, … |
 | Garments | 41 | Sand crop top `sandTop`, Sand track shorts `sandShorts`, Foldover sweater `sweater`, … |
 | Fabrics | 11 | `wool`, `woven`, `jersey`, `denim`, … |

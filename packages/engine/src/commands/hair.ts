@@ -105,6 +105,8 @@ export const hairHandlers = {
       if (input.streaks !== undefined) g.edits = streaked(g.edits, input.streaks)
       if (input.rootColor === 'none') {
         for (const key of ['rootColor', 'rootLength', 'rootFeather', 'strandDetail']) delete g[key]
+        // Some cuts are drawn with fine strands whatever their colour.
+        if (groomSettings(g.cut).strandDetail) g.strandDetail = true
         return
       }
       if (input.rootColor) g.rootColor = input.rootColor
@@ -145,7 +147,7 @@ export const hairHandlers = {
       },
       {scene: false},
     )
-    if (input.renderMode) studio?.display(input.renderMode)
+    if (input.renderMode) studio?.display(input.renderMode === 'strands' ? 'Strands' : 'Hybrid')
     if (ctx.motion.active) ctx.motion.refresh()
     return {groom: pick({...ctx.s.look.groom}, [...groomKeys, 'cut', 'renderMode', 'zones'])}
   },

@@ -1350,7 +1350,7 @@
     "name": "hair.set",
     "group": "hair",
     "summary": "Apply a hairstyle (Epic studio grooms like Hair_S_Casual / Hair_M_BobStraight, or procedural cuts), optionally with a color.",
-    "description": "Same as clicking a card in Hair → Hairstyle → Library: the cut is fitted to the head and replaces any headwear.\nStudio grooms (20,000 strands, from setup): Hair_M_BobStraight (\"Bob Straight\"), Hair_S_Casual (\"Short Casual\").\nProcedural cuts (no download, editable): silk, bob, shag (short, layered, ends flicked out), waves, coils, tail, braid, cascade.\nUse \"none\" to remove hair. Color defaults to the style's own color.",
+    "description": "Same as clicking a card in Hair → Hairstyle → Library: the cut is fitted to the head and replaces any headwear.\nStudio grooms (20,000 strands, from setup): Hair_M_BobStraight (\"Bob Straight\"), Hair_S_Casual (\"Short Casual\").\nProcedural cuts (no download, editable): silk, bob, shag (short, layered, ends flicked out), pixie (short, side-swept), lob (long bob to the collarbone), waves, coils, tail, braid, cascade.\nUse \"none\" to remove hair. Color defaults to the style's own color.",
     "scope": "session",
     "readOnly": false,
     "positional": [
