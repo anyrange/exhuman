@@ -9,6 +9,7 @@ import {structure} from './jaw.ts'
 import {ocularControls} from './ocular.ts'
 import {ageFields, ageUnit} from './age.ts'
 import {HEAD, JOINTS} from './archive.ts'
+import {within} from './ranges.ts'
 import type {AnatomyControl, AnatomyLayer, AnatomyLobe, AnatomyRow, HeadArchive, LipProfile} from '../types/head.ts'
 
 const shapes: Record<string, AnatomyRow[]> = {
@@ -200,7 +201,7 @@ anatomy.Brows.push(
 // exhuman: the fields face.age moves (head/age.ts). Not controls of their own, so not in `anatomy`.
 const ageRows: AnatomyRow[] = Object.keys(ageFields).map(id => [id, id])
 function controlValue(id: string, value: unknown): number {
-  const x = Math.max(-100, Math.min(100, Number(value) || 0))
+  const x = within(id, value)
   // Protect the nasal base when the upper lip is raised to show teeth.
   return id === 'philtrumSlope' && x < -65 ? -65 + 22 * Math.tanh((x + 65) / 22) : x
 }

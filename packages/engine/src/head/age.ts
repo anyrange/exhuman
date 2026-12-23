@@ -1,5 +1,6 @@
 import type {Vector3} from 'three'
 import type {FaceShape} from '../types/head.ts'
+import {within} from './ranges.ts'
 
 // exhuman: an age in years. It is a layer: the face and skin values stay the person's own, and what age
 // adds is worked out when the face is fitted (here) and shaded (skin/detail.ts).
@@ -15,14 +16,14 @@ export interface AgeSettings {
 export const ageParts = ['lines', 'texture', 'tone', 'shape'] as const
 export const ageRange = [18, 90] as const
 
-const within = (v: unknown, min: number, max: number, fallback: number) =>
+const bounded = (v: unknown, min: number, max: number, fallback: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback
 /** Reads the stored layer; without one (or with a damaged one) the face has no age. */
 export function ageOf(value: unknown): AgeSettings {
   const row = (value && typeof value === 'object' ? value : {}) as Partial<AgeSettings>
-  const part = (k: (typeof ageParts)[number]) => within(row[k], 0, 200, 100)
+  const part = (k: (typeof ageParts)[number]) => bounded(row[k], 0, 200, 100)
   return {
-    years: within(row.years, ageRange[0], ageRange[1], ageRange[0]),
+    years: bounded(row.years, ageRange[0], ageRange[1], ageRange[0]),
     lines: part('lines'),
     texture: part('texture'),
     tone: part('tone'),
@@ -100,8 +101,7 @@ const rows: Record<string, number> = {
 const values: Record<string, number> = {upperLip: -22, lowerLip: -14, earSize: 10}
 function added(own: Record<string, number> | undefined, add: Record<string, number>, amount: number) {
   const out = {...own}
-  for (const [id, v] of Object.entries(add))
-    out[id] = Math.max(-100, Math.min(100, (Number(own?.[id]) || 0) + v * amount))
+  for (const [id, v] of Object.entries(add)) out[id] = within(id, (Number(own?.[id]) || 0) + v * amount)
   return out
 }
 /** The face settings with the age worked in, and without the layer itself. */

@@ -4,6 +4,7 @@ import {setGaze} from '../app/gaze.ts'
 import {eyeFrame, gazeAt} from '../posing/gaze-target.ts'
 import {ageOf, ageParts} from '../head/age.ts'
 import {anatomy} from '../head/anatomy.ts'
+import {rangeOf} from '../head/ranges.ts'
 import {smoothRegions} from '../head/smoothing.ts'
 import {expressionPresets} from '../head/catalog.ts'
 import {checkedPair, eyePresets} from '../portrait/creator-eyes.ts'
@@ -76,8 +77,8 @@ export const faceHandlers = {
             rows.map(r => ({
               key: r.id,
               label: r.label,
-              min: -100,
-              max: 100,
+              min: rangeOf(r.id)[0],
+              max: rangeOf(r.id)[1],
               left: sides?.left?.[r.id] ?? 0,
               right: sides?.right?.[r.id] ?? 0,
             })),
@@ -114,6 +115,9 @@ export const faceHandlers = {
     for (const [key, value] of Object.entries(input.values)) {
       const control = input.anatomy ? undefined : matchControl(head.controls, key)
       const row = control ? undefined : matchControl(rows, key)
+      const known = control ?? row
+      if (known)
+        checkRange(known.label + ' (' + known.id + ')', value, {min: rangeOf(known.id)[0], max: rangeOf(known.id)[1]})
       if (control) shape.push([control, value])
       else if (row) parts.push([row, value])
       else throw Error(unknownControl(input.anatomy ? rows : [...head.controls, ...rows], key, 'face control'))

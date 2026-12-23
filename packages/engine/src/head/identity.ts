@@ -3,6 +3,7 @@ import {checkFaceSteps} from './operations.ts'
 import {Euler, Quaternion, Matrix4} from 'three'
 import {nativeIdentity} from './library.ts'
 import {HEAD} from './archive.ts'
+import {within} from './ranges.ts'
 import {allPresets, semantics} from './catalog.ts'
 import {applyTransforms, hasRegions} from './regions.ts'
 import {applyStrokes} from './strokes.ts'
@@ -197,7 +198,7 @@ export function createIdentity(db: HeadArchive, listing: Pick<MarkerSet, 'marker
     }
     const values: Record<string, number> = {...allPresets[settings.preset!]?.values, ...settings.values}
     for (const [group, id, label, ...ops] of semantics) {
-      const x = clamp(+values[id] || 0, -100, 100) * 0.01
+      const x = within(id, values[id]) * 0.01
       if (!x) continue
       for (const [key, a, b, c, s = 0, rx = 0, ry = 0, rz = 0] of ops) {
         if (typeof key === 'string') move(key, [a, b, c], [rx, ry, rz], s, x, true)

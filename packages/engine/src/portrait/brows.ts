@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {within} from '../head/ranges.ts'
 import {browY, browWidth} from './pigment.ts'
 import {sat, lerp, bell, smooth, random} from './surface.ts'
 import type {Binder, BrowAnatomy, BrowOptions, BrowSide, BrowStyle} from '../types/portrait.ts'
@@ -19,7 +20,7 @@ export function browStyle(options: BrowOptions, m: number, anatomy: BrowAnatomy 
   const raise = sat((options.browLift || 0) * 0.01)
   // The generated curve always owns the complete shadow and fill mask.
   const sides = (['right', 'left'] as const).map((side): BrowSide => {
-    const amount = (k: string): number => Math.max(-1, Math.min(1, (anatomy?.[side]?.[k] || 0) / 100))
+    const amount = (k: string): number => within(k, anatomy?.[side]?.[k]) / 100
     // Leave room on the temple for the longest individual strands.
     return {
       start: 3.4 * amount('hairStart'),
