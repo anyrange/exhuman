@@ -158,8 +158,9 @@ export function createBackend(api: EngineApi, runCommand: RunCommand): EngineRpc
             height: tall,
             bytes,
             outline,
+            refused,
           } = await api.compare(reference, render.bytes, {area, height})
-          return {image: {format, width, height: tall, bytes}, outline}
+          return {image: {format, width, height: tall, bytes}, outline, ...(refused === undefined ? {} : {refused})}
         },
         'render.compare',
       ),

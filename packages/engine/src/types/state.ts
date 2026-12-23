@@ -48,7 +48,7 @@ export type CropId =
   | 'legs'
   | 'feet'
 /** The studio light moods normalizeProject keeps; anything else becomes 'nocturne'. */
-export type LightMood = 'nocturne' | 'sand' | 'daylight' | 'graphite' | 'softbox'
+export type LightMood = 'nocturne' | 'sand' | 'daylight' | 'graphite' | 'softbox' | 'even'
 /** Viewport shading; anything else becomes 'studio'. */
 export type ShadeMode = 'clay' | 'wire' | 'rig' | 'studio'
 /** The procedural hair cut of the look; anything else becomes 'none'. 'studio' means `look.groom`. */

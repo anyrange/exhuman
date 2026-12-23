@@ -67,7 +67,7 @@ Pictures come back in the answer.
 | To | Use |
 | --- | --- |
 | See it from more sides | `exh render.sheet --views front,left,back,face` |
-| Match a picture | `exh guide match`, `exh render.compare reference.png front` |
+| Match a picture | `exh match turnaround.png face.png` first, then `exh guide match` |
 | Go back | `exh undo`, `exh snapshot.create before-hair`, `exh snapshot.restore before-hair` |
 | Read what is there | `exh body.params`, `exh clothing.list`, `exh look.params skin` |
 | Make it move | `exh guide animation` |

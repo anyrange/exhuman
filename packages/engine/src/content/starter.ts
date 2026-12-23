@@ -50,6 +50,7 @@ export const starter = {
     {id: 'sweater', type: 'sweater', name: 'Foldover sweater'},
     {id: 'pleats', type: 'skirt', name: 'Knife-pleated skirt'},
     {id: 'tights', type: 'stocking', name: 'Sheer tights'},
+    {id: 'opaqueTights', type: 'stocking', name: 'Opaque tights'},
     {id: 'garter', type: 'ribbon', name: 'Satin garter'},
     ...nightPresets,
     // exhuman: the tour tee's cut, full length and without the print (atelier.ts, tourTee-print.ts).

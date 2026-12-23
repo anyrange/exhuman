@@ -32,7 +32,8 @@ export const targetsMissed = (targets: readonly Asked[]): Found[] =>
         [wanted, reached] = [asked, got].map(value => Math.round(value * 100) / 100) as [number, number]
       return say(
         'target-missed',
-        'warning',
+        // A hip of 105 instead of 106 cm is worth a note, not a repair.
+        metric && Math.abs(asked - got) < 0.02 * asked ? 'info' : 'warning',
         `The body cannot reach ${key} ${wanted}${unit} with the other measurements`,
         key,
         `${reached}${unit}, asked ${wanted}${unit}`,

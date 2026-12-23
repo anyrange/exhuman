@@ -8,7 +8,7 @@ import type {Look, Viewpoint} from '../types/state.ts'
 import * as Document from './Document.ts'
 import * as EngineSession from './EngineSession.ts'
 import * as Groom from './Groom.ts'
-import {axisOf, compareOutlines, outlineOf, plainBackdrop, type OutlineBand, type Pixels} from './outline.ts'
+import {axisOf, compareOutlines, picturedOutline, renderedOutline, type OutlineBand, type Pixels} from './outline.ts'
 import * as Motion from './Motion.ts'
 import {differenceOf, type AreaChange, type AreaMap} from './difference.ts'
 import {paintMarks, rulerMarks, rulerScene} from './rulers.ts'
@@ -119,8 +119,10 @@ export interface CompareOptions {
 }
 
 export interface CapturedComparison extends CapturedSheet {
-  /** Null when the reference has no plain backdrop to tell the figure from. */
+  /** Null when the figure of the reference cannot be told from its background. */
   readonly outline: {readonly overlap: number; readonly bands: ReadonlyArray<OutlineBand>} | null
+  /** Why there is no outline. */
+  readonly refused?: string
 }
 
 export interface DifferenceOptions {
@@ -594,9 +596,9 @@ const make = (providedBackend?: CaptureBackend) =>
       right.g.drawImage(still, 0, 0, right.out.width, height)
 
       const shown = left.g.getImageData(0, 0, width, height)
-      const backdrop = plainBackdrop(shown)
-      const wanted = backdrop && outlineOf(shown, 'backdrop')
-      const drawn = wanted && outlineOf(right.g.getImageData(0, 0, right.out.width, height), 'alpha')
+      const pictured = picturedOutline(shown)
+      const [wanted, backdrop] = 'refused' in pictured ? [null, null] : [pictured.outline, pictured.backdrop]
+      const drawn = wanted && renderedOutline(right.g.getImageData(0, 0, right.out.width, height))
       const match = wanted && drawn ? {wanted, drawn, ...compareOutlines(wanted, drawn)} : null
 
       const sheet = yield* canvas(width * (match ? 3 : 2), height)
@@ -620,7 +622,7 @@ const make = (providedBackend?: CaptureBackend) =>
         panel.g.drawImage(right.out, at, top, right.out.width * scale, height * scale)
         sheet.g.drawImage(panel.out, width, 0)
         // Red is only in the reference, blue only in the render, dark in both.
-        const fitted = outlineOf(panel.g.getImageData(0, 0, width, height), 'alpha')
+        const fitted = renderedOutline(panel.g.getImageData(0, 0, width, height))
         for (let row = 0; row < height; row++) {
           let start = 0,
             last = -1
@@ -647,6 +649,7 @@ const make = (providedBackend?: CaptureBackend) =>
         height,
         bytes,
         outline: match && {overlap: match.overlap, bands: match.bands},
+        ...('refused' in pictured ? {refused: pictured.refused} : {}),
       } satisfies CapturedComparison
     })
 

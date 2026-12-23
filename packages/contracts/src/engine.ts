@@ -98,7 +98,12 @@ export const CompareRequest = Schema.Struct({
 })
 export type CompareRequest = typeof CompareRequest.Type
 
-export const ComparedImage = Schema.Struct({image: EncodedImage, outline: Schema.NullOr(OutlineMatch)})
+export const ComparedImage = Schema.Struct({
+  image: EncodedImage,
+  outline: Schema.NullOr(OutlineMatch),
+  /** Why the reference has no outline to compare. */
+  refused: Schema.optionalKey(Schema.String),
+})
 export type ComparedImage = typeof ComparedImage.Type
 
 export const DiffRequest = Schema.Struct({

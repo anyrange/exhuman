@@ -30,7 +30,7 @@ exhuman does not ship Humanoit's photo hair generation (SAFE-Hair) or speech. Th
 | Character models, rig data and textures | [Publisher terms](packages/engine/public/licenses/Unreal-Engine.txt) and [OpenRigLogic license](packages/engine/public/licenses/OpenRigLogic.txt) for the corresponding components. |
 | Momentum Human Rig, pose data and studio maps | [Apache 2.0](packages/engine/public/body/LICENSE.txt) and [Meta notice](packages/engine/public/body/NOTICE.txt) |
 | Photo hair generation with SAFE-Hair | The [model and reference data licenses](packages/engine/public/licenses/SAFE-Hair.txt) limit this combination to internal noncommercial research. Companion downloads these inputs separately. |
-| Face and pose landmark models | [MediaPipe model sources and notices](packages/engine/public/licenses/MediaPipe.txt) |
+| Face and pose landmark models | [MediaPipe model sources and notices](packages/engine/public/licenses/MediaPipe.txt). `match` uses the `@mediapipe/face_mesh` package (Apache 2.0), which is shipped with the engine. |
 | Locally converted facial anatomy | [BodyParts3D, CC BY 4.0](packages/engine/public/licenses/BodyParts3D.txt) · [20130619 archive](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/20130619/) |
 | Locally converted lip detail | [Infinite 3D Head Scan, CC BY 3.0](packages/engine/public/licenses/LipScan.txt) |
 | Local Stocking detail package in `Addons/stockings` and associated behavior | Adapted from Sakura Rabbit’s updated Stocking Tears project. Sources include `Wazi_Normal_Tension.psd`, `Fabric_Linen_Normal.png`, the `Resources/dong` stocking masks, the pull and contour scripts and the tear and fabric shaders. Third-party material. Distribution pending review. |

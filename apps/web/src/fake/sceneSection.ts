@@ -14,6 +14,7 @@ const MOOD_COLORS: Readonly<Record<string, readonly [inner: string, outer: strin
   sand: ['#eddac6', '#b79582'],
   graphite: ['#252830', '#0a0b0f'],
   softbox: ['#c4c2be', '#a4a39f'],
+  even: ['#d2d3d4', '#bfc0c2'],
 }
 const MOODS = Object.keys(MOOD_COLORS)
 

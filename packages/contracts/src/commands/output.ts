@@ -149,7 +149,7 @@ export const renderCompare = defineCommand({
   summary: 'Hold the character against a reference picture: side by side at the same size, with measured outlines.',
   description: [
     'Writes one PNG: the reference, the render and both outlines (red: only the reference, blue: only the render).',
-    "When the reference has a plain backdrop, bands lists the width of both figures from head to foot in % of the figure's height,",
+    "When the reference has a plain or simple background, bands lists the width of both figures from head to foot in % of the figure's height,",
     'with arms, torso and legs apart in parts; overlap says how much of the outlines agree. Fix the band with the least overlap first.',
     '--area picks one figure of a turnaround, or the face, as fractions of the picture: left,top,width,height.',
     'Outlines only compare when both show the same part of the body in a similar pose. Judge faces by eye.',
@@ -171,9 +171,11 @@ export const renderCompare = defineCommand({
     height: Schema.Int,
     view: Schema.String,
     overlap: Schema.NullOr(Schema.Finite).annotate({
-      description: 'Shared area of both outlines, 0..1. Null when the reference has no plain backdrop',
+      description:
+        'Shared area of both outlines, 0..1. Null when the figure cannot be told from its background; note says why',
     }),
     bands: Schema.Array(OutlineBand),
+    note: Schema.optionalKey(Schema.String),
     notice: Schema.String,
     bytes: Schema.optionalKey(Schema.Int),
   }),

@@ -1,3 +1,4 @@
+import {estimated} from '../app/fit-targets.ts'
 import {QA_SEVERITIES, type QaCode} from '@exhuman/contracts'
 import type {PerspectiveCamera} from 'three'
 import type {EngineApi} from '../host/page-api.ts'
@@ -50,7 +51,7 @@ function stateFindings(h: EngineApi, body: EpicEngine, model: EpicFrame, drawn: 
           body.controls.flatMap(({id, label, metric, diagnostic}) => {
             const asked = s.targets[id],
               got = solved[Number(id)]
-            return typeof asked === 'number' && got !== undefined && !diagnostic
+            return typeof asked === 'number' && got !== undefined && !diagnostic && !estimated(s, String(id))
               ? {key: keyOf(label), metric: !!metric, asked, got}
               : []
           }),

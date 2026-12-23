@@ -136,6 +136,23 @@ function addRuns(item: GarmentItem, body?: HosieryBody): void {
   if (saved.marks.length) item.damageBake = {version: 1, chart: 1, generator: 2, marks: structuredClone(saved.marks)}
 }
 
+/** Thick matte tights, through which no skin shows. */
+export function dyeOpaqueTights({regions}: GarmentItem): void {
+  for (const region of Object.values(regions))
+    if (region.material.shader === 'hosiery')
+      Object.assign(region.material, {
+        color: '#131112',
+        roughness: 0.95,
+        opacity: 1,
+        frostBodyCoverage: 1,
+        frostFootCoverage: 1,
+        pearlStrength: 0,
+        pearlGlintStrength: 0,
+        specularStrength: 0.012,
+        rimTransmission: 0,
+      })
+}
+
 // Only tune the fitted shell included in the looks. Leave loose hosiery presets untouched.
 export function dyeNightTights(item: GarmentItem, ids: string[], body?: HosieryBody): void {
   const heavy = ids.includes('knitCrew') || ids.includes('knitTuck')

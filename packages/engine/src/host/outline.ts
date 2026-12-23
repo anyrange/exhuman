@@ -1,11 +1,8 @@
 // Measures the outline of a figure in a picture, so that a render can be held against a reference.
 
-export interface Pixels {
-  readonly width: number
-  readonly height: number
-  /** RGBA, row by row. */
-  readonly data: ArrayLike<number>
-}
+import {segment, type Pixels, type Rgb} from '../match/picture.ts'
+
+export type {Pixels}
 
 export interface Outline {
   readonly width: number
@@ -29,55 +26,21 @@ export interface OutlineBand {
   readonly parts?: {readonly reference: number[]; readonly render: number[]}
 }
 
-const MARGIN = 0.02
-/** Sum of the channel differences that sets a figure apart from its backdrop. */
-const CONTRAST = 60
-
-/** The mean color of a row's two margins. Studio backdrops shade from top to bottom, not from side to side. */
-function rowBackdrop({width, data}: Pixels, y: number): [number, number, number] {
-  const n = Math.max(1, Math.round(width * MARGIN)),
-    sum: [number, number, number] = [0, 0, 0]
-  for (let k = 0; k < n; k++)
-    for (const x of [k, width - 1 - k]) for (let c = 0; c < 3; c++) sum[c]! += data[4 * (y * width + x) + c]! / (2 * n)
-  return sum
-}
-
-/** The backdrop of a picture, or null when its margins are not one plain color. */
-export function plainBackdrop(pixels: Pixels): [number, number, number] | null {
-  const {width, height, data} = pixels,
-    n = Math.max(1, Math.round(width * MARGIN))
-  const mean: [number, number, number] = [0, 0, 0]
-  let busy = 0
-  for (let y = 0; y < height; y++) {
-    const row = rowBackdrop(pixels, y)
-    for (let c = 0; c < 3; c++) mean[c]! += row[c]! / height
-    for (let k = 0; k < n; k++)
-      for (const x of [k, width - 1 - k]) {
-        const i = 4 * (y * width + x)
-        const off = Math.abs(data[i]! - row[0]) + Math.abs(data[i + 1]! - row[1]) + Math.abs(data[i + 2]! - row[2])
-        if (off > CONTRAST) busy++
-      }
-  }
-  return busy > 0.04 * 2 * n * height ? null : mean
-}
-
-/** The figure in a picture: opaque pixels of a transparent render, or whatever differs from a plain backdrop. */
-export function outlineOf(pixels: Pixels, from: 'alpha' | 'backdrop'): Outline | null {
-  const {width, height, data} = pixels,
-    mask = new Uint8Array(width * height)
-  for (let y = 0; y < height; y++) {
-    const back = from === 'backdrop' ? rowBackdrop(pixels, y) : null
-    for (let x = 0; x < width; x++) {
-      const i = 4 * (y * width + x)
-      mask[y * width + x] = Number(
-        back
-          ? Math.abs(data[i]! - back[0]) + Math.abs(data[i + 1]! - back[1]) + Math.abs(data[i + 2]! - back[2]) >
-              CONTRAST
-          : data[i + 3]! > 96,
-      )
-    }
-  }
+/** The figure of a transparent render. */
+export function renderedOutline({width, height, data}: Pixels): Outline | null {
+  const mask = new Uint8Array(width * height)
+  for (let i = 0; i < mask.length; i++) mask[i] = Number(data[4 * i + 3]! > 96)
   return largest(mask, width, height)
+}
+
+/** The largest figure of a reference picture with the colour behind it, or why it cannot be told from there. */
+export function picturedOutline(
+  pixels: Pixels,
+): {readonly outline: Outline; readonly backdrop: Rgb} | {readonly refused: string} {
+  const cut = segment(pixels)
+  if ('refused' in cut) return cut
+  const outline = largest(cut.mask.data, pixels.width, pixels.height)
+  return outline ? {outline, backdrop: cut.backdrop} : {refused: 'nothing in it stands out from the background'}
 }
 
 // A crop of a turnaround often holds a hand of the figure next to it. Keep the largest piece only.

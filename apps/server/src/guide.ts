@@ -343,7 +343,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       '  floor         true or false, the shadow on the ground',
       "scene.backdrop({color: '#202020'})   // 'none' for the gradient of the mood",
       '',
-      'daylight and softbox show the shape best; nocturne, the default, is dark.',
+      'even is the flat light of a reference sheet; daylight and softbox show the shape; nocturne, the default, is dark.',
     ],
   },
   render: {
@@ -369,7 +369,20 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
   match: {
     about: 'work toward a reference picture',
     text: () => [
-      ...when(has('match'), 'exh match reference.png --view front   fits the body to the picture by itself.', ''),
+      ...when(
+        has('match'),
+        'exh match turnaround.png face.png   finds the figures and fits body, pose, face and colors by itself: start here',
+        '  --front a.png --left b.png names the pictures; sheet.png@0,0,0.25,1 is a part of one; --height 172 if you know it.',
+        '  Plain or simple backgrounds. About 30 s, one undo step. Open the picture in `path`: red is only in the',
+        '  reference, blue only on the character.',
+        '  remains: what is still off, worst first, each with the call that helps. wears: the clothes and their colors.',
+        '  leftAlone: what cloth or hair hides. Set those by eye.',
+        'Reference sheets are lit evenly: `exh scene.light even`, before you match colors.',
+        'Then dress it: `exh character.get --out hero.js`, add hair, beard and outfit to that script, `exh run hero.js`.',
+        'Match again with --only face,colors. Leave body out when the clothes are looser than in the picture.',
+        '',
+        'By hand, or to check:',
+      ),
       'exh render.compare reference.png front   the picture, the character and both outlines in one PNG',
       '  overlap: shared area of the outlines, 0..1. null when the backdrop of the picture is not plain.',
       '  bands: both widths from head to foot in % of the height, with arms, torso and legs apart.',

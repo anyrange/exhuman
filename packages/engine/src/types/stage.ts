@@ -42,7 +42,7 @@ export type ViewId = 'front' | 'threeQuarter' | 'left' | 'right' | 'back' | 'top
 export type FocusAngle = ViewId | 'surface' | 'dorsal' | 'toes' | 'profile' | null
 
 /** Light moods (`studio/rig-light.ts` `moods`); `look.light` holds one. */
-export type LightMoodId = 'nocturne' | 'daylight' | 'sand' | 'graphite' | 'softbox'
+export type LightMoodId = 'nocturne' | 'daylight' | 'sand' | 'graphite' | 'softbox' | 'even'
 
 /** `[color, intensity]` of one studio light. */
 export type LightSetting = [color: number, intensity: number]
@@ -62,6 +62,8 @@ export interface LightMood {
   elevation?: number
   rotation?: number
   turn?: number
+  /** Strength of the key's shadow until the look sets one, 0 to 1. */
+  shadow?: number
 }
 
 /** `createStage(host, body, options)`. */

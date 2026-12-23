@@ -67,7 +67,8 @@ export const sceneLight = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: 'Studio lighting: mood (nocturne, daylight, sand, graphite, softbox) and key/fill/edge/ambient controls.',
+  summary:
+    'Studio lighting: mood (nocturne, daylight, sand, graphite, softbox, even) and key/fill/edge/ambient controls.',
   description: `Controls: ${Object.entries(LIGHT_CONTROLS)
     .map(([key, control]) => `${key} ${control.min}..${control.max}`)
     .join(', ')}; floor true/false.`,

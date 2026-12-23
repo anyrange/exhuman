@@ -26,6 +26,8 @@ interface Params {
     min: number
     max: number
     pinned: boolean
+    /** Read from a picture by `exh match`. */
+    estimated: boolean
     readOnly: boolean
   }>
   readonly detail: Readonly<Record<Region, {controls: ReadonlyArray<TissueRow>}>>
@@ -41,15 +43,15 @@ const hundredths = (value: number) => Math.round(value * 100) / 100
 const measures = ({controls}: Params): ReadonlyArray<Field & {pinned: boolean}> =>
   controls
     .filter(({readOnly}) => !readOnly)
-    .map(({key, label, value, min, max, pinned}) => ({
+    .map(({key, label, value, min, max, pinned, estimated}) => ({
       key,
       label,
       kind: 'number',
       min,
       max,
-      now: pinned ? value : undefined,
+      now: pinned || estimated ? value : undefined,
       initial: null,
-      pinned,
+      pinned: pinned || estimated,
     }))
 
 const tissue = ({detail}: Params, region: Region) => {
@@ -70,7 +72,12 @@ export const bodySection: Section = {
       const height = params.controls.find(({key}) => key === 'height')
       const taller = typeof wanted.height === 'number' && height !== undefined && !same(height.value, wanted.height)
       // The ranges move with the height, so the others are checked against them once it is set.
-      const ranges = taller ? fields.map(field => (field.key === 'height' ? field : wider(field))) : fields
+      // They also move with each other: a whole body, as a match or character.get gives it, can lie outside
+      // the ranges of the present one.
+      const whole = fields.filter(({key}) => typeof wanted[camel(key)] === 'number').length > WHOLE
+      const ranges = fields.map(field =>
+        field.key === 'height' ? field : taller ? wider(field) : whole ? further(field) : field,
+      )
       const values = readFields(issues, 'body', wanted, ranges, [...REGIONS, 'pin'])
       const pins = pinsOf(wanted.pin)
       if (wanted.pin !== undefined && pins === undefined)
@@ -85,6 +92,10 @@ export const bodySection: Section = {
         ({to, field}) => to !== null && !(field.now !== undefined && close(field.now, to)),
       )
       const now = taller ? set.filter(({field}) => field.key === 'height') : set
+      const outside = now.some(({field, to}) => {
+        const {min = -Infinity, max = Infinity} = fields.find(({key}) => key === field.key) ?? {}
+        return typeof to === 'number' && (to < min || to > max)
+      })
       const edits: Array<Edit> = []
       if (off.length)
         edits.push({
@@ -96,7 +107,11 @@ export const bodySection: Section = {
       if (now.length || held.length)
         edits.push({
           command: 'body.set',
-          input: {values: valuesOf(now), ...(held.length ? {pin: held.map(({key}) => key)} : {})},
+          input: {
+            values: valuesOf(now),
+            ...(held.length ? {pin: held.map(({key}) => key)} : {}),
+            ...(outside ? {force: true} : {}),
+          },
           changes: [
             ...now.map(({path, field, to}) => {
               const before = params.controls.find(({key}) => key === field.key)?.value
@@ -138,6 +153,13 @@ export const bodySection: Section = {
 const close = (now: unknown, to: unknown) =>
   typeof now === 'number' && typeof to === 'number' && Math.abs(hundredths(now) - to) <= 0.006
 
+/** From this many measurements on they describe a body together. */
+const WHOLE = 4
+const further = (field: Field): Field => ({
+  ...field,
+  min: (field.min ?? 0) - 0.15 * Math.abs(field.min ?? 0),
+  max: (field.max ?? 0) + 0.15 * Math.abs(field.max ?? 0),
+})
 const wider = (field: Field): Field => ({...field, min: (field.min ?? 0) - 40, max: (field.max ?? 0) + 40})
 
 const pinsOf = (value: unknown): ReadonlyArray<string> | undefined =>

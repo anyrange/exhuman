@@ -19,5 +19,5 @@
     "../setup/package-catalog.mjs",
     "../setup/*.json"
   ],
-  "exclude": ["src/host/**", "src/commands/**", "src/qa/**", "src/**/*-worker.ts", "src/hair-studio/locks/worker.ts"]
+  "exclude": ["src/host/**", "src/commands/**", "src/qa/**", "src/match/**", "src/**/*-worker.ts", "src/hair-studio/locks/worker.ts"]
 }

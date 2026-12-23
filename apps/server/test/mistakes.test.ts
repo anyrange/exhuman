@@ -134,3 +134,9 @@ test('no stack traces, and files that are not there', () => {
   })
   assert.equal(session.fix, 'exh_call {"command":"session.open","input":{"name":"hero"}}')
 })
+
+test('an option can be written like a setting', () => {
+  const read = (name: string, ...args: string[]) => parseCommandArgs(commandNamed(name)!, args)
+  assert.deepEqual(read('scene.light', 'mood=even', 'exposure=0.2'), {mood: 'even', values: {exposure: 0.2}})
+  assert.deepEqual(read('beard.set', 'style=short', 'length=12'), {style: 'short', length: 12})
+})
