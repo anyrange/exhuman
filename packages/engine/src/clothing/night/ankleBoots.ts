@@ -4,7 +4,7 @@ import {shoeCut, shoePose, shoeRegions, type ShoeStyle} from './leather-shoes.ts
 
 const {PI, abs} = Math
 export const regions = {
-  ...shoeRegions('#161618', '#121213', {gloss: 0.36}),
+  ...shoeRegions('#161618', '#121213', {gloss: 0.47}),
   zip: {
     name: 'Zip',
     fabric: 'woven',
