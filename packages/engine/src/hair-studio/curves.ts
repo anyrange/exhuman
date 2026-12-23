@@ -145,6 +145,8 @@ export function validateGroom(g: any, hasWig: boolean): void {
   check(g.coverage === undefined || num(g.coverage, 0, 150))
   for (const key of ['bangs', 'fade', 'fadeHeight', 'lineUp', 'flyaway', 'tuckLeft', 'tuckRight', 'gray'])
     check(g[key] === undefined || num(g[key], 0, 100))
+  check(g.crown === undefined || num(g.crown, -60, 100))
+  check(g.hairline === undefined || num(g.hairline, -100, 100))
   check(g.waveSize === undefined || num(g.waveSize, 4, 200))
   // exhuman: the taper (taperCut below).
   check(g.taper === undefined || num(g.taper, 0, 100))

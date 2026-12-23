@@ -31,6 +31,7 @@ import {browWidth} from './brows.ts'
 import {boxOf, resample, type Mask} from './mask.ts'
 import type {Pixels, Rgb} from './picture.ts'
 import {portraitOf, takeLikeness, type LikenessNote} from './likeness.ts'
+import {matchHair, type HairMatchRequest} from './hair.ts'
 import {closeUp, showsSkin, skinOf} from './portrait.ts'
 import {silhouette, project, type Orbit, type Placement} from './project.ts'
 import {
@@ -1192,6 +1193,7 @@ async function faceLikeness(h: EngineApi, {pictures, strength, remove}: PhotoReq
 }
 
 export const matchHandlers = {
+  'hair.match': (h: EngineApi, input: unknown) => matchHair(h, input as HairMatchRequest),
   'skin.photo': (h: EngineApi, input: unknown) => skinPhoto(h, input as PhotoRequest),
   'face.likeness': (h: EngineApi, input: unknown) => faceLikeness(h, input as PhotoRequest),
   match: (h: EngineApi, input: unknown) => match(h, input as MatchRequest),

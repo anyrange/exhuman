@@ -70,7 +70,7 @@ import { ExhRpcs, EngineRpcs, findCommand, decodeCommandInput, mcpTools } from "
 
 ## Commands
 
-There are 95 commands: 51 `page`, 37 `daemon` and 7 `cli`. Each `defineCommand` carries:
+There are 96 commands: 52 `page`, 37 `daemon` and 7 `cli`. Each `defineCommand` carries:
 - `name`, `group`, `summary` and `description`;
 - `scope` (local/daemon/session) and `runsIn` (cli/daemon/page);
 - `readOnly`, `journaled` (by default every session command that is not `readOnly`), `batchable` (defaults to session scope) and `mcp`;

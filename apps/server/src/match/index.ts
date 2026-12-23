@@ -113,6 +113,26 @@ const fromPhoto =
     })
 
 export const matchHandlers: SessionHandlers = {
+  'hair.match': ({session, cwd, engine}, input) =>
+    Effect.gen(function* () {
+      const pictures = yield* Effect.forEach([input.picture], text => {
+        const parsed = parsePicture(text)
+        return 'bad' in parsed ? Effect.fail(badPart(parsed.bad)) : readPicture({...parsed, view: 'face'}, cwd)
+      })
+      yield* session.setViewport(...VIEWPORT)
+      const {imageBase64, ...found} = yield* engine({pictures, rounds: input.rounds, style: input.style})
+      const files = yield* Files.Files
+      const path = files.targetPath({
+        kind: 'renders',
+        session: session.name,
+        out: input.out,
+        cwd,
+        fallback: `${stamp()}-hair-match.png`,
+      })
+      yield* files.write(path, Buffer.from(String(imageBase64), 'base64'))
+      session.emit('render', {path, view: 'match'})
+      return {path, ...found}
+    }),
   'face.likeness': fromPhoto('face.likeness', 'shape'),
   'skin.photo': fromPhoto('skin.photo', 'skin'),
   match: ({session, cwd, engine}, input) =>

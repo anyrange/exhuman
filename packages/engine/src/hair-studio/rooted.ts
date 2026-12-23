@@ -230,6 +230,8 @@ export const rootedKeys = [
   'fadeHeight',
   'lineUp',
   'flyaway',
+  'crown',
+  'hairline',
 ] as const
 
 /** Latitude of a barber's line across the forehead, square at the temples, at `u` degrees from the face. */
@@ -326,6 +328,8 @@ export function rooted(
     partX = part * 0.62,
     full = part < 0 ? 1 : -1
   const {hang} = cut
+  // Combed up at the top, or flat: the sides keep their depth.
+  const crownUp = (groom.crown ?? 0) / 100
 
   /** The lateral position of the parting on the unit sphere, from the forehead to the crown. */
   const partAt = (z: number) =>
@@ -340,7 +344,9 @@ export function rooted(
     // No hairline is a drawn curve: it dips and rises by a few millimetres.
     const rough =
       (1 - lined) * smooth(100, 70, u) * (0.016 * sin(5.3 * azimuth + 0.7) + 0.012 * sin(17 * azimuth + 2.1))
-    const inside = asin(y) - lerp(hairline(azimuth, false), boxed(u), lined * smooth(66, 58, u)) - corner - rough
+    const raised = ((groom.hairline ?? 0) / 100) * 0.13 * smooth(85, 45, u)
+    const inside =
+      asin(y) - raised - lerp(hairline(azimuth, false), boxed(u), lined * smooth(66, 58, u)) - corner - rough
     if (inside < 0) return
     // The last millimetres before the skin thin out.
     const thin = lerp(0.13, 0.02, lined)
@@ -367,7 +373,7 @@ export function rooted(
     if (rng && kept < 1 && rng() > 6 * kept) return
     const pz = max(-0.45, min(0.8, z)),
       px = partAt(pz),
-      far = 0.1 * acos(min(1, x * px + y * sqrt(1 - px * px - pz * pz) + z * pz))
+      far = 0.1 * acos(min(1, x * px + y * sqrt(max(0, 1 - px * px - pz * pz)) + z * pz))
     return {x, y, z, azimuth, inside, bang, side: offset < 0 ? -1 : 1, far, kept}
   }
 
@@ -518,6 +524,7 @@ export function rooted(
         const from = root.far + s
         const goal =
           depth *
+          (1 + 1.1 * crownUp * smooth(0.45, 0.9, ny)) *
           (bang
             ? 0.4 + 0.3 * smooth(0, 0.05, s)
             : hang

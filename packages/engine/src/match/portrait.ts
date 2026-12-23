@@ -40,7 +40,7 @@ export const showsSkin = (person: Person): person is Person & {face: Face} =>
   person.face !== null && faceLength(person.face) >= SKIN_FACE && Math.abs(person.face.turn) < TURNED
 
 /** Finds from where a picture was taken, judged by the face as it is now, and looks at the character from there. */
-async function sameView(h: EngineApi, face: Face): Promise<CloseUp & {readonly face: Face}> {
+async function sameView(h: EngineApi, face: Face): Promise<CloseUp & {readonly face: Face; readonly camera: Camera}> {
   const turned = Math.abs(face.turn) >= 20
   let camera: Camera = {azimuth: turned ? face.turn : 0, elevation: 0, distance: 1.3}
   let seen = await closeUp(h, camera)
@@ -65,7 +65,13 @@ async function sameView(h: EngineApi, face: Face): Promise<CloseUp & {readonly f
   }
   if (!seen.face)
     throw new InvalidInput({reason: "The character's own face is hidden.", hint: 'Take off what covers it.'})
-  return {shot: seen.shot, face: seen.face}
+  return {shot: seen.shot, face: seen.face, camera}
+}
+
+/** Where a picture of this face was taken from, judged by the character's face as it is now. */
+export async function cameraFor(h: EngineApi, face: Face): Promise<Camera> {
+  const {azimuth, elevation = 0, distance} = (await sameView(h, face)).camera
+  return {azimuth, elevation, distance}
 }
 
 /** The complexion that these portraits show, or null when none of them shows enough skin. */

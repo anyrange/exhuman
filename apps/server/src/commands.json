@@ -1765,7 +1765,7 @@
     "name": "hair.groom",
     "group": "hair",
     "summary": "Groom parameters: length, volume, curl, part, density, width, clump, frizz, gloss, roots, tips, hold, stiffness, ...",
-    "description": "Ranges: length 35..160, volume -30..100, curl 0..100, part -100..100, density 1000..20000, width 30..210, coverage 0..150, clump 0..100, frizz 0..100, gloss 0..100, roots 0..100, tips 0..100, hold 0..98, stiffness 0..100, damping 1..100, wind -100..100, friction 0..150, taper 0..100, bangs 0..100, fade 0..100, fadeHeight 0..100, lineUp 0..100, flyaway 0..100, waveSize 4..200, tuckLeft 0..100, tuckRight 0..100, gray 0..100. With --zone fringe|sides|back only length/curl/part/volume/hold apply to that zone. renderMode: strands|hybrid.\ntaper (0 = off) shortens the hair at the nape and above the ears toward a fade; the crown and the fringe keep their length.\nbangs lays a fringe over the forehead on any loose cut, brow length at length=100. waveSize is the length of one wave in mm (curl sets its height). gray turns that share of the hairs gray (any cut).\nfade cuts the sides and the nape down to the skin (rooted cuts and studio grooms); fadeHeight is how high it reaches: 50 is normal, 75 a high fade. tuckLeft and tuckRight comb a side behind the ear, 90 shows the ear; lineUp cuts the hairline to a clean, square line; flyaway loosens single hairs (rooted cuts only).\nOn rooted cuts part moves the parting toward the character's left (+) or right (-); 0 is the middle.",
+    "description": "Ranges: length 35..160, volume -30..100, curl 0..100, part -100..100, density 1000..20000, width 30..210, coverage 0..150, clump 0..100, frizz 0..100, gloss 0..100, roots 0..100, tips 0..100, hold 0..98, stiffness 0..100, damping 1..100, wind -100..100, friction 0..150, taper 0..100, bangs 0..100, fade 0..100, fadeHeight 0..100, lineUp 0..100, flyaway 0..100, waveSize 4..200, tuckLeft 0..100, tuckRight 0..100, gray 0..100, crown -60..100, hairline -100..100. With --zone fringe|sides|back only length/curl/part/volume/hold apply to that zone. renderMode: strands|hybrid.\ntaper (0 = off) shortens the hair at the nape and above the ears toward a fade; the crown and the fringe keep their length.\nbangs lays a fringe over the forehead on any loose cut, brow length at length=100. waveSize is the length of one wave in mm (curl sets its height). gray turns that share of the hairs gray (any cut).\nfade cuts the sides and the nape down to the skin (rooted cuts and studio grooms); fadeHeight is how high it reaches: 50 is normal, 75 a high fade. tuckLeft and tuckRight comb a side behind the ear, 90 shows the ear; lineUp cuts the hairline to a clean, square line; flyaway loosens single hairs; crown lifts the hair at the top and hairline moves the line over the forehead up (+) or down (-), up to 13 mm (rooted cuts only).\nOn rooted cuts part moves the parting toward the character's left (+) or right (-); 0 is the middle.",
     "scope": "session",
     "readOnly": false,
     "positional": [],
@@ -1821,6 +1821,54 @@
           "strands",
           "hybrid"
         ]
+      }
+    ]
+  },
+  {
+    "name": "hair.match",
+    "group": "hair",
+    "summary": "Fit the hair to a portrait by itself: the cut, its length, volume, parting and tucks, and the color.",
+    "description": "Finds the hair in the picture, looks at the character from where it was taken, and tries cuts and groom values until\nboth outlines agree. It takes a minute or two and is one undo step. Fit the face first (match), and put on the top.\nThe outline says nothing about curl, wave size, strand width or gloss: set those by eye afterwards (hair.groom).\n--style keeps to one cut. The picture it writes shows the reference, the character, and both outlines: red is only\nin the reference, blue only on the character.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "picture"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero hair.match face.png"
+      },
+      {
+        "cli": "--session hero hair.match face.png --style tousled"
+      }
+    ],
+    "fields": [
+      {
+        "key": "picture",
+        "kind": "string",
+        "optional": false,
+        "description": "Portrait from the front with all of the hair; add @left,top,width,height to use a part"
+      },
+      {
+        "key": "style",
+        "kind": "string",
+        "optional": true,
+        "description": "Fit only this cut (catalog.list hairstyles)"
+      },
+      {
+        "key": "rounds",
+        "kind": "number",
+        "optional": true,
+        "description": "More rounds take longer and fit a little closer",
+        "defaultValue": 3,
+        "min": 1,
+        "max": 5
+      },
+      {
+        "key": "out",
+        "kind": "string",
+        "optional": true,
+        "description": "Where to write the comparison picture"
       }
     ]
   },

@@ -69,7 +69,11 @@ export interface HairGroom extends Groom {
   flyaway?: number
   /** 0..100: hair combed behind the ear. */
   tuckLeft?: number
+  /** −60..100: how much higher the hair stands at the top. */
+  crown?: number
   tuckRight?: number
+  /** −100..100: the line over the forehead moved up or down, by up to 13 mm. */
+  hairline?: number
   /** 0..100: share of gray hairs. */
   gray?: number
   /** Strand-only cut height and its variation (mm). */
