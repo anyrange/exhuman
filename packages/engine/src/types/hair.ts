@@ -90,7 +90,7 @@ export interface HairExportTerms {
   notice: string
 }
 
-/** Minimal catalog item slice read from `setup/content-catalog.mjs`. */
+/** Minimal catalog item slice read from `setup/content-catalog.ts`. */
 export interface ContentCatalogItem {
   kind: string
   title: string

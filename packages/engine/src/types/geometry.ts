@@ -52,7 +52,7 @@ export interface SparseSkin {
   readonly weights: Float32Array
 }
 
-/** Four fixed influences per render vertex (`math/mesh.ts` `applySkin4`, `body/index.ts` `createBody`). */
+/** Four fixed influences per render vertex (`math/mesh.ts` `applySkin4`). */
 export interface Skin4 {
   readonly skinIndices: Uint16Array
   readonly skinWeights: Float32Array

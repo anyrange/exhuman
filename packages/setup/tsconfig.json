@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rewriteRelativeImportExtensions": false,
+    "lib": ["ESNext", "DOM"],
+    "types": ["node"],
+    "noUnusedLocals": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "references": [{"path": "./tsconfig.numeric.json"}],
+  "include": ["**/*.ts"],
+  "exclude": ["character-body/archive.ts", "character-body/dna.ts", "character-body/geometry.ts", "character-body/rig.ts", "character-maps/bake.ts",
+    "character-maps/geometry.ts", "character-materials/material-instance.ts", "pack-body-detail.ts", "anatomy.ts",
+    "lip-relief.ts", "table.ts", "node_modules"]
+}

@@ -12,7 +12,7 @@ The architecture is in [docs/architecture.md](docs/architecture.md), the daemon 
 | [`apps/server`](apps/server) | `exh` CLI, daemon (Effect services), MCP server | TypeScript, run by Node type stripping |
 | [`apps/web`](apps/web) | Web UI served by the daemon at `/` (`exh ui`) | React, Effect atoms; see [web UI](docs/internals/web-ui.md) and its [README](apps/web/README.md) |
 | [`packages/engine`](packages/engine) | The character engine, from Humanoit, run headless in the daemon's page | TypeScript; see [Engine](#engine) |
-| [`packages/setup`](packages/setup) | Package catalog, verified downloads, asset middlewares, from Humanoit | Upstream code: surgical hooks only |
+| [`packages/setup`](packages/setup) | Package catalog, the installer behind `exh setup`, converters and the asset routes | TypeScript and Effect services; see [Setup](#setup) |
 | [`packages/contracts`](packages/contracts) | Command contracts, errors, events and RPCs shared by the CLI, daemon, engine and web UI | Effect |
 | [`packages/npm`](packages/npm) | The published npm package, assembled by [`scripts/pack.mjs`](scripts/pack.mjs) | See [releasing](docs/internals/releasing.md) |
 | [`.changeset`](.changeset) | Release notes waiting for the next version | Add one with `vp run changeset` for user-facing changes |
@@ -45,8 +45,8 @@ Unreal Engine content under the Unreal Engine EULA. Users install it on their ow
 - Never add an MCP or HTTP path that accepts publisher terms on the user's behalf.
 - The same applies to any other restricted input (models, weights, textures, datasets). If
   redistribution is prohibited or unclear, keep it out and flag it. New packages go through
-  [the package catalog](packages/setup/package-catalog.mjs) with publisher, terms, revision, source,
-  byte count and SHA-256, reuse [the verified downloader](packages/setup/package-download.mjs), and
+  [the package catalog](packages/setup/package-catalog.ts) with publisher, terms, revision, source,
+  byte count and SHA-256, reuse [the verified downloader](packages/setup/services/Downloads.ts), and
   get a row in [LICENSES.md](LICENSES.md).
 - Keep [LICENSE](LICENSE) (both copyright lines, unchanged permission text), [NOTICE](NOTICE),
   the third-party notices and the asset pins and digests intact.
@@ -75,7 +75,7 @@ commands, everything else is a task in [`vite.config.ts`](vite.config.ts), run w
 | `vp run build` | Build the engine and the web UI |
 | `vp run bench` | Benchmarks (`--quick` for a short run) |
 | `vp run golden:capture` / `golden:check` | Capture or compare goldens (renders, GLBs, state) |
-| `vp run check:specifiers` | Every relative specifier names a file; the engine sources are TypeScript without `@ts-nocheck` |
+| `vp run check:specifiers` | Every relative specifier names a file; the engine and setup sources are TypeScript without `@ts-nocheck` |
 | `vp run licenses:check` / `licenses:generate` | Check or regenerate the shipped dependency notices |
 | `vp run assets:audit` | Asset audit of the source and both builds (engine, web UI); `--source-only` skips the builds |
 | `vp run assets:snapshot` | Audit, then write a copy of the source without Git history to `output/source-*` for review |
@@ -143,9 +143,22 @@ behaviour changes go in separate commits. The body says why.
   [`src/types`](packages/engine/src/types/README.md).
 - [`shipped/`](packages/engine/shipped) holds JavaScript that exports copy into users' files byte
   for byte. Do not format or type it.
-- `packages/setup` is upstream JavaScript with its own dense style; `vp fmt` and `vp lint` skip it.
 - Engine tests stay on `node:test` (see below); run them with `vp run --filter @exhuman/engine test`.
   They run from `packages/engine`, and many paths in them are relative to it.
+
+## Setup
+
+- What touches the network, the disk or a child process is an Effect service in
+  [`packages/setup/services/`](packages/setup/services). Readers, geometry and packing are plain
+  functions beside them, one folder per character group.
+- The converter scripts are Python, and the pins and recipes (JSON) are compared byte for byte: `vp fmt`
+  skips them. Every output must equal its pin in
+  [`pack-files.json`](packages/setup/pack-files.json).
+- `EXH_TEST_CONVERTERS=1 vp run --filter @exhuman/setup test conversion` converts every group again
+  from the publisher files of your installation, offline, into a temporary folder and compares the
+  results. Run it when you change a converter. It takes about a minute.
+- The npm package ships these modules as JavaScript ([`scripts/pack.mjs`](scripts/pack.mjs)). Its smoke
+  test in [`release.yml`](.github/workflows/release.yml) names the modules that load on demand.
 
 ## Commands and the engine page
 
@@ -172,25 +185,26 @@ behaviour changes go in separate commits. The body says why.
 
 - **Erasable syntax only** (Node type stripping, no build step for the server): no enums,
   namespaces, parameter properties or `import =`. Import local files with their `.ts` extension.
-- The strict base [`tsconfig.base.json`](tsconfig.base.json) applies to `apps/`, `bench/` and
-  `packages/contracts`, including `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`.
+- The strict base [`tsconfig.base.json`](tsconfig.base.json) applies to `apps/`, `bench/`,
+  `packages/contracts` and `packages/setup`, including `exactOptionalPropertyTypes` and
+  `noUncheckedIndexedAccess` (off for the numeric modules in `packages/setup/tsconfig.numeric.json`).
   Write `prop?: T | undefined` when callers pass `undefined`.
 - Prefer narrowing over `as` and `!`. A non-null assertion needs a reason a reader can check
   nearby; a lint or type suppression needs a comment saying why.
 - Small modules with named exports, data-first functions and plain objects. Validate at the edges
   (Effect Schema, in the contracts) and trust types inside.
-- The daemon's services follow [Effect services](docs/internals/effect-services.md); web UI code
+- The services of the daemon and of setup follow [Effect services](docs/internals/effect-services.md); web UI code
   follows [web UI](docs/internals/web-ui.md).
 
 ## Tests
 
 - **Engine** (`packages/engine/test`): `node:test`, run by
   [`test/support/run.mjs`](packages/engine/test/support/run.mjs). They stay on `node:test`, not
-  Vitest: moving the 338 files is not mechanical (104 `t.after` calls in 74 files, 42 `t.mock` in
-  20, subtests, `t.diagnostic`, `t.signal`, `t.plan` and 26 `skip` options), and it would put a
+  Vitest: moving the 337 files is not mechanical (68 `t.after` calls in 50 files, 18 `t.mock` in
+  8, subtests, `t.diagnostic`, `t.signal`, `t.plan` and 33 `skip` options), and it would put a
   second runner's semantics under tests that work. Use `skipWithoutAssets` from
   `test/support/assets.mjs` for a single asset-dependent test.
-- **Apps** (`apps/server/test`, tests next to the code in `apps/web/src`): Vitest through `vp test`
+- **Apps and setup** (`apps/server/test`, `packages/setup/test`, tests next to the code in `apps/web/src`): Vitest through `vp test`
   (`import {describe, it, expect} from 'vite-plus/test'`). Unit tests must not need assets, Chrome
   or a daemon. End-to-end tests go in `apps/server/test/integration/`, use their own `EXH_HOME`,
   skip cleanly without assets or Chrome, and write outputs outside the checkout.

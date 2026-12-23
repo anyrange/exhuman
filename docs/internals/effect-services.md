@@ -44,6 +44,18 @@ the API, the UI palette and MCP all read it from there. Keep it that way:
 | `Setup` | Which character files are installed |
 | `DaemonLog` | The log file |
 
+The installer behind `exh setup` has services of its own, in
+[`packages/setup/services/`](../../packages/setup/services), beside the converters, pins and scripts
+they use. The CLI and the daemon's `Setup` build them for one call and let them go:
+
+| Service | Its one job |
+| --- | --- |
+| `Installer` | The run through the groups, its progress lines and the optional packages |
+| `Converters` | Make a group's files from its publisher files, each checked against its pin |
+| `Python`, `Decoder` | The private Python and Epic's texture decoder: check, install, use |
+| `Downloads` | Pinned publisher files: resumable, checked, cached by their SHA-256 |
+| `PackageStore` | The installed files: read them checked, replace a group at once |
+
 [`LiveSession.ts`](../../apps/server/src/services/LiveSession.ts) is not a service: `Sessions` makes one per open
 session. [`daemon/layer.ts`](../../apps/server/src/daemon/layer.ts) wires everything, and
 [`daemon/main.ts`](../../apps/server/src/daemon/main.ts) is one scoped program: closing it stops the server,

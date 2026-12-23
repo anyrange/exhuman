@@ -42,7 +42,7 @@
       "tools": "OpenRigLogic, C++17, NumPy and SciPy",
       "step": "Decode the body DNA. Build triangulation, joints, skin, sparse shape data, contours and region masks. Write a gzipped FRMA archive.",
       "check": "The JavaScript converter requires only body_model.dna and Node.js with fflate. Verify the full uncompressed FRMA payload against the historical reference. Gzip representation can vary.",
-      "converter": "../character-body/index.mjs",
+      "converter": "../character-body/index.ts",
       "uncompressedSha256": "9d026cf90e634d18f8049bb7becc7dd3bd1922589b3d2ce102c87bc150a79198"
     },
     "bodyDNA": {

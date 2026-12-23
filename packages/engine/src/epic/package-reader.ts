@@ -1,7 +1,7 @@
 // Only packaged character files can be loaded through this adapter. Never use
 // a project name or an arbitrary filesystem path as a model source.
 import files from '../../../setup/pack-files.json' with {type: 'json'}
-import {expectedHash} from '../../../setup/package-catalog.mjs'
+import {expectedHash} from '../../../setup/package-catalog.ts'
 import type {NodeProbeGlobal} from '../types/engine.ts'
 import type {PackFileRecord, RuntimeGlobal, RuntimeReadOptions} from '../types/epic.ts'
 
@@ -41,7 +41,7 @@ export function presetPreview(key: string): string | null {
 // enter a browser bundle. Callers receive a standalone Uint8Array which
 // can be transferred to workers without exposing an underlying buffer pool.
 async function installed(key: string, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
-  const path = '../../../setup/package-store.mjs'
+  const path = '../../../setup/package-store.ts'
   const {readMountedFile} = await import(/* @vite-ignore */ path)
   signal?.throwIfAborted()
   const bytes = await readMountedFile(key)

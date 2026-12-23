@@ -1,6 +1,6 @@
 // Shapes of the tissue solver and the skin material.
 import type {DataArrayTexture, DataTexture, IUniform, Vector2, Vector3, Vector4} from 'three'
-import type {libraryItems} from '../../../setup/content-catalog.mjs'
+import type {libraryItems} from '../../../setup/content-catalog.ts'
 import type {NumericArray} from './geometry.ts'
 import type {CreatorSkin, CreatorSkinGroup, CreatorSkinValue, Look} from './state.ts'
 import type {Uniforms} from './three-ext.ts'
@@ -48,7 +48,7 @@ export interface SkinGroup {
 }
 /** `readSkin`: every skin slider id → its clamped value. */
 export type SkinSettings = Record<string, number>
-/** An installable content item (`setup/content-catalog.mjs` `libraryItems`). */
+/** An installable content item (`setup/content-catalog.ts` `libraryItems`). */
 export type LibraryItem = (typeof libraryItems)[number]
 /** A `skinSamples` entry: a skin library item with the authored or the gray bumps. */
 export interface SkinSample {

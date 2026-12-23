@@ -8,7 +8,7 @@ declare const DedicatedWorkerGlobalScope: (abstract new () => object) | undefine
 const url = '/api/exh/epic-tables'
 async function readTables() {
   if ((globalThis as NodeProbeGlobal).process?.versions?.node) {
-    const loader = '../../../setup/epic-data.mjs'
+    const loader = '../../../setup/epic-data.ts'
     return (await import(/* @vite-ignore */ loader)).loadTables()
   }
   const response = await fetch(url, {credentials: 'same-origin', cache: 'no-store'})

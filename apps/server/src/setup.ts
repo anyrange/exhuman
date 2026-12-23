@@ -1,9 +1,10 @@
-// `exh setup`: prepare the private character files on this computer by reusing
-// upstream's verified download and conversion pipeline (packages/setup). No browser,
-// no Companion pairing. Progress goes to stderr; results are returned as data.
+// `exh setup`: the private character files on this computer. packages/setup does the work; this is what
+// the command, `exh status`, `exh doctor` and the daemon ask of it, and the terms a person accepts first.
 import {mkdir, readFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {applyAssetEnvironment, engineRoot, paths} from './paths.ts'
+import * as Effect from 'effect/Effect'
+import * as Installer from '../../../packages/setup/services/Installer.ts'
+import {engineRoot, paths} from './paths.ts'
 
 export interface SetupGroup {
   id: string
@@ -21,7 +22,7 @@ export interface SetupStatus {
   root: string
   groups: SetupGroup[]
   optional: {id: string; title: string; publisher: string; license: string; installed: boolean}[]
-  tools: {python: string | null; decoder: string; reason?: string}
+  tools: Installer.InstallStatus['tools']
 }
 
 export const TERMS_NOTICE = [
@@ -39,36 +40,23 @@ export const TERMS_NOTICE = [
   'By passing --accept-terms (or answering "yes") you agree to these terms on your own behalf.',
 ].join('\n')
 
-type Progress = (message: string) => void
+/** Runs `use` with the installer of the asset folders that the environment names now. */
+const withInstaller = <A, E>(use: (installer: Installer.Installer['Service']) => Effect.Effect<A, E>) =>
+  Effect.suspend(() =>
+    Effect.flatMap(Installer.Installer, use).pipe(Effect.provide(Installer.layerLive(paths().roots))),
+  )
 
-async function services() {
-  applyAssetEnvironment()
-  const catalog = await import('../../../packages/setup/character-catalog.mjs')
-  const store = await import('../../../packages/setup/package-store.mjs')
-  const install = await import('../../../packages/setup/character-install.mjs')
-  const tools = await import('../../../packages/setup/character-tools/setup.mjs')
-  const pkg = await import('../../../packages/setup/package-catalog.mjs')
-  return {catalog, store, install, tools, pkg}
-}
+const ensureRoots = Effect.promise(async () => {
+  for (const folder of Object.values(paths().roots)) await mkdir(folder, {recursive: true, mode: 0o700})
+})
 
-async function ensureRoots() {
-  const p = paths()
-  await mkdir(p.packages, {recursive: true, mode: 0o700})
-  await mkdir(p.epic, {recursive: true, mode: 0o700})
-  return p
-}
-
-export async function checkSetup(): Promise<SetupStatus> {
-  const p = await ensureRoots()
-  const {catalog, install, tools, pkg} = await services()
-  const state = (await install.inspectCharacter(p.epic, p.packages, undefined)) as {
-    present: string[]
-    installed: string[]
-  }
-  const present = new Set(state.present)
-  const groups: SetupGroup[] = Object.values(catalog.characterPackages as Record<string, any>).map(item => {
-    const missing = (item.outputs as string[]).filter(key => !present.has(key)).length
-    return {
+/** Which character files are installed, and whether the conversion tools work. It installs nothing. */
+export const setupStatus: Effect.Effect<SetupStatus> = ensureRoots.pipe(
+  Effect.andThen(withInstaller(installer => installer.status)),
+  Effect.map(({ready, groups, optional, tools}) => ({
+    ready,
+    root: paths().home,
+    groups: groups.map(({item, missing}) => ({
       id: item.id,
       title: item.title,
       use: item.use,
@@ -77,85 +65,50 @@ export async function checkSetup(): Promise<SetupStatus> {
       downloadBytes: item.bytes,
       ready: missing === 0,
       missing,
-    }
-  })
-  const optional = Object.entries(pkg.managed as Record<string, any>).map(([id, item]) => ({
-    id,
-    title: item.title,
-    publisher: item.publisher,
-    license: item.license,
-    installed: state.installed.includes(id),
-  }))
-  let toolState: SetupStatus['tools'] = {python: null, decoder: 'missing'}
-  try {
-    const result = (await tools.checkCharacterTools({withDecoder: true})) as {python: string; decoder: string}
-    toolState = {python: result.python, decoder: result.decoder}
-  } catch (error) {
-    toolState = {python: null, decoder: 'missing', reason: (error as Error).message}
-  }
-  const ready = catalog.missingCharacter(state.present).length === 0
-  return {ready, root: p.home, groups, optional, tools: toolState}
-}
+    })),
+    optional: optional.map(({id, item, installed}) => ({
+      id,
+      title: item.title,
+      publisher: item.publisher,
+      license: item.license,
+      installed,
+    })),
+    tools,
+  })),
+)
+
+/** `setupStatus` for the callers outside the daemon. */
+export const checkSetup = () => Effect.runPromise(setupStatus)
 
 export interface SetupOptions {
   optional?: boolean
-  progress?: Progress
+  /** Gets each line that tells the person what is happening. */
+  progress?: (line: string) => void
+  /** Stops the run. What it was building is removed; finished groups and downloaded bytes stay. */
   signal?: AbortSignal
 }
 
-// Runs every missing character group in catalog order (body first). Verified
-// downloads are cached by SHA-256, so an interrupted run resumes where it stopped.
-export async function runSetup({
-  optional = false,
-  progress = () => {},
-  signal = new AbortController().signal,
-}: SetupOptions = {}) {
-  const p = await ensureRoots()
-  const {catalog, install, tools} = await services()
+/**
+ * Installs every character group that is missing. Only the CLI calls this, after the person at the
+ * terminal accepted the terms.
+ */
+export function runSetup({optional = false, progress = () => {}, signal}: SetupOptions = {}) {
   const started = Date.now()
-  let toolsReady = false
-  const prepareTools = async (options: any) => {
-    if (toolsReady) return
-    await tools.setupCharacterTools({...options, withDecoder: true})
-    toolsReady = true
-  }
-  const results: {id: string; seconds: number}[] = []
-  for (const item of Object.values(catalog.characterPackages as Record<string, any>)) {
-    const t0 = Date.now()
-    let last = ''
-    progress(`[${item.id}] ${item.title}`)
-    await install.installCharacter(item.id, {
-      pack: p.epic,
-      root: p.packages,
-      signal,
-      prepareTools,
-      receivePack: undefined,
-      progress: ({bytes, message}: {bytes: number; message?: string}) => {
-        const text = message ?? `${(bytes / 1e6).toFixed(1)} / ${(item.bytes / 1e6).toFixed(1)} MB`
-        if (text !== last) progress(`[${item.id}] ${text}`)
-        last = text
-      },
-    })
-    results.push({id: item.id, seconds: (Date.now() - t0) / 1000})
-  }
-  if (optional) await installOptional(progress, signal)
-  return {seconds: (Date.now() - started) / 1000, groups: results, status: await checkSetup()}
-}
-
-async function installOptional(progress: Progress, signal: AbortSignal) {
-  // BodyParts3D skull atlas, lip relief.
-  const service = await import('../../../packages/setup/package-service.mjs')
-  for (const id of ['anatomy', 'lips']) {
-    progress(`[optional:${id}] installing`)
-    try {
-      await (service as any).installManaged(id, {
-        signal,
-        progress: (bytes: number) => progress(`[optional:${id}] ${bytes} bytes`),
-      })
-    } catch (error) {
-      progress(`[optional:${id}] skipped: ${(error as Error).message}`)
-    }
-  }
+  const run = ensureRoots.pipe(
+    Effect.andThen(
+      withInstaller(installer =>
+        Effect.gen(function* () {
+          const groups = yield* installer.install(progress)
+          if (optional) yield* installer.installOptional(progress)
+          return groups
+        }),
+      ),
+    ),
+    Effect.flatMap(groups =>
+      Effect.map(setupStatus, status => ({seconds: (Date.now() - started) / 1000, groups, status})),
+    ),
+  )
+  return Effect.runPromise(run, {signal})
 }
 
 export async function termsText(): Promise<string> {

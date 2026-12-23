@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "bench": "node run.ts",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -b ../packages/setup/tsconfig.numeric.json && tsc -p tsconfig.json"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "catalog:",

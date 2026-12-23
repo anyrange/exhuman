@@ -1,4 +1,4 @@
-import {libraryItems} from '../../../setup/content-catalog.mjs'
+import {libraryItems} from '../../../setup/content-catalog.ts'
 import type {SkinControl, SkinControlRow, SkinGroup, SkinSample, SkinSettings} from '../types/skin.ts'
 import type {Look} from '../types/state.ts'
 // One schema for the live material, older projects and both inspector layouts.

@@ -63,7 +63,8 @@ exh doctor
 your machine into `~/.exhuman/assets` (about two minutes). The body, head, rig, materials, grooms
 and motion come from Epic Games' MetaHuman and Unreal Engine content under the **Unreal Engine
 EULA**. Setup prints those terms and downloads nothing until a person accepts them
-(`--accept-terms`, or typing `yes`). No MCP tool or HTTP route can accept them.
+(`--accept-terms`, or typing `yes`). No MCP tool or HTTP route can accept them. If setup is stopped or the
+connection breaks, run it again: finished groups are kept and a download continues where it stopped.
 
 - `exh setup --check` reports what is installed.
 - `exh setup --optional` adds the optional add-ons: the BodyParts3D skull and a lip relief

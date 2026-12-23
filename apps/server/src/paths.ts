@@ -1,9 +1,8 @@
-// Every file exhuman owns lives under one state root. Upstream services read
-// their roots from documented environment variables when they are first
-// imported, so applyAssetEnvironment() must run before importing packages/setup.
+// Every file exhuman owns lives under one state root.
 import {homedir} from 'node:os'
 import {join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {assetRoots} from '../../../packages/setup/asset-roots.ts'
 
 export const repoRoot = fileURLToPath(new URL('../../../', import.meta.url))
 /** The engine package: the engine page and its public files. */
@@ -40,11 +39,8 @@ export function paths(home = exhHome()) {
   return {
     home,
     assets,
-    // Companion's private store: converted character files, Python tools, decoder.
-    packages: join(assets, 'packages'),
-    // A read-only "prepared pack" mount. exhuman never writes into it; it exists so the
-    // upstream lookup order (pack first, then the managed store) has a valid directory.
-    epic: join(assets, 'epic'),
+    /** The installed character files and a prepared pack; EXH_PACKAGES_ROOT and EXH_EPIC_ROOT override them. */
+    roots: assetRoots({...process.env, EXH_ASSETS_DIR: assets}),
     sessions: join(home, 'sessions'),
     renders: join(home, 'renders'),
     exports: join(home, 'exports'),
@@ -61,10 +57,3 @@ export function paths(home = exhHome()) {
 export const webRoot = join(repoRoot, 'apps', 'web')
 export const webDist = join(webRoot, 'dist')
 export const contractsRoot = join(repoRoot, 'packages', 'contracts')
-
-export function applyAssetEnvironment(home = exhHome()): void {
-  const p = paths(home)
-  process.env.EXH_PACKAGES_ROOT ||= p.packages
-  process.env.EXH_EPIC_ROOT ||= p.epic
-  process.env.EXH_IMPORT_ROOT ||= p.epic
-}

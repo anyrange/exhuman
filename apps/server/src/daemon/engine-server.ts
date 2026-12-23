@@ -1,11 +1,12 @@
 // Serves the engine page to the daemon's own Chrome, on loopback: the built page, the engine's public
-// files and the installed character files, which `epicRequest` guards. Nothing here installs anything.
+// files and the installed character files, which `epicRoutes` guards. Nothing here installs anything.
 import {readFile} from 'node:fs/promises'
 import {createServer, type IncomingMessage, type Server, type ServerResponse} from 'node:http'
 import type {AddressInfo} from 'node:net'
 import {extname, join, normalize, sep} from 'node:path'
-import {pathToFileURL} from 'node:url'
-import {engineRoot, preferredPorts, repoRoot} from '../paths.ts'
+import {characterRoute} from '../../../../packages/setup/character-route.ts'
+import {epicRoutes} from '../../../../packages/setup/epic-local.ts'
+import {engineRoot, paths, preferredPorts} from '../paths.ts'
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -17,8 +18,6 @@ const MIME: Record<string, string> = {
   '.webp': 'image/webp',
 }
 const LOOPBACK_HOST = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/
-
-type Handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => unknown
 
 export interface EngineServer {
   readonly url: string
@@ -60,14 +59,10 @@ async function serveFile(roots: readonly string[], req: IncomingMessage, res: Se
   reply(404, 'text/plain', 'Not found.')
 }
 
-/** Starts the server. The asset environment must be applied first: packages/setup reads it on import. */
 export async function serveEngine(bundle: string, log: (line: string) => void): Promise<EngineServer> {
-  const [{epicRequest}, {packageHandler}] = (await Promise.all(
-    ['epic-local.mjs', 'package-service.mjs'].map(
-      file => import(pathToFileURL(join(repoRoot, 'packages', 'setup', file)).href),
-    ),
-  )) as [{epicRequest: Handler}, {packageHandler: () => Handler}]
-  const packages = packageHandler()
+  const assets = paths().roots
+  const epic = epicRoutes(assets)
+  const character = characterRoute(assets)
   const roots = [bundle, join(engineRoot, 'public')]
   const server = createServer((req, res) => {
     const failed = (error: unknown) => {
@@ -78,8 +73,8 @@ export async function serveEngine(bundle: string, log: (line: string) => void): 
     const files = () => void serveFile(roots, req, res).catch(failed)
     // Reads only: this server has no way to download a package or accept its terms.
     const installed = () =>
-      req.method === 'GET' ? void Promise.resolve(packages(req, res, files)).catch(failed) : files()
-    void Promise.resolve(epicRequest(req, res, installed)).catch(failed)
+      req.method === 'GET' ? void Promise.resolve(character(req, res, files)).catch(failed) : files()
+    void Promise.resolve(epic(req, res, installed)).catch(failed)
   })
   const port = await listen(server, preferredPorts().engine)
   return {

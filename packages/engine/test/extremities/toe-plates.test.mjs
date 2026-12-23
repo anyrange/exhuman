@@ -2,7 +2,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {resolveAsset} from '../../../setup/epic-paths.mjs'
+import {resolveAsset} from '../support/asset-paths.mjs'
 import * as T from 'three'
 import {readEpic} from '../../src/epic/archive.ts'
 import {createNailMask} from '../../src/extremities/nails.ts'

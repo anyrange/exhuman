@@ -3,7 +3,7 @@
 // - every relative module specifier in the engine and in the code that imports it names a file
 //   that exists (Node's type stripping does not map `.js` to `.ts`, so one left on an old
 //   extension fails only at run time);
-// - the engine sources are TypeScript that the compiler checks: no JavaScript, no `@ts-nocheck`.
+// - the engine and setup sources are TypeScript that the compiler checks: no JavaScript, no `@ts-nocheck`.
 //
 //   node scripts/specifiers/check.mjs [--json]
 //
@@ -82,8 +82,8 @@ const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--
 const problems = []
 let checked = 0
 for (const file of files) {
-  if (file.startsWith('packages/engine/src/')) {
-    if (/\.[mc]?jsx?$/.test(file)) problems.push(`${file}: engine sources are TypeScript`)
+  if (file.startsWith('packages/engine/src/') || file.startsWith('packages/setup/')) {
+    if (/\.[mc]?jsx?$/.test(file)) problems.push(`${file}: engine and setup sources are TypeScript`)
     else if (readFileSync(join(root, file), 'utf8').includes('@ts-nocheck'))
       problems.push(`${file}: remove @ts-nocheck`)
   }

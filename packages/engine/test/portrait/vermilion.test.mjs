@@ -1,9 +1,9 @@
 // @needs-assets
-import {addonPath} from '../../../setup/addon-path.mjs'
+import {addonPath} from '../support/asset-paths.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {resolveAsset} from '../../../setup/epic-paths.mjs'
+import {resolveAsset} from '../support/asset-paths.mjs'
 import {readEpic} from '../../src/epic/archive.ts'
 import {lipField} from '../../src/portrait/vermilion.ts'
 import {skipWithoutAddon} from '../support/assets.mjs'

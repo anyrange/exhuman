@@ -4,7 +4,7 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 import * as Stream from 'effect/Stream'
-import {checkSetup} from '../setup.ts'
+import {setupStatus} from '../setup.ts'
 import {decodeWire} from '../wire.ts'
 
 /**
@@ -39,7 +39,7 @@ const progressOf = (status: SetupStatus): SetupProgress => {
 
 const make = Effect.gen(function* () {
   const check = Effect.fn('Setup.status')(function* () {
-    return yield* Effect.promise(checkSetup).pipe(Effect.flatMap(decodeStatus), Effect.orDie)
+    return yield* setupStatus.pipe(Effect.flatMap(decodeStatus), Effect.orDie)
   })
   // The check looks at every installed file and starts Python once, so calls in a row share it.
   const status = yield* Effect.cachedWithTTL(check(), '5 seconds')

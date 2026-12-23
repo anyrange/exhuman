@@ -1,4 +1,4 @@
-import {resolveAsset} from '../../../setup/epic-paths.mjs'
+import {resolveAsset} from './asset-paths.mjs'
 import {loadEpic,presets} from '../../src/epic/index.ts'
 import {loadPoseSkin} from '../../src/posing/skin.ts'
 import {readFile} from 'node:fs/promises'

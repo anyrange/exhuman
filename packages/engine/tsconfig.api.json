@@ -14,9 +14,13 @@
   "include": [
     "src/**/*",
     "src/**/*.json",
-    "../setup/character-catalog.mjs",
-    "../setup/content-catalog.mjs",
-    "../setup/package-catalog.mjs",
+    "../setup/anatomy-source.ts",
+    "../setup/character-catalog.ts",
+    "../setup/content-catalog.ts",
+    "../setup/pack-files.ts",
+    "../setup/package-catalog.ts",
+    "../setup/source-pins.ts",
+    "../setup/types.ts",
     "../setup/*.json"
   ],
   "exclude": ["src/host/**", "src/commands/**", "src/qa/**", "src/match/**", "src/**/*-worker.ts", "src/hair-studio/locks/worker.ts"]
