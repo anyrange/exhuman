@@ -169,17 +169,15 @@ test('Stage manages mount lifecycle, explicit readiness Latch, surfaceReady, and
       // Still waiting for surface.library.ready().
       assert.deepEqual(events, [])
       assert.equal(stage.isMountedSync(), true)
-      assert.equal((yield* stage.status).engine, 'epic')
 
       releaseSurface()
       yield* Fiber.join(readyFiber)
       assert.deepEqual(events, ['ready'])
 
-      // Remounting for another engine disposes the previous view and stage cleanly.
-      yield* stage.mount({}, {engine: 'momentum'})
+      // Remounting disposes the previous view and stage cleanly.
+      yield* stage.mount({}, {engine: 'epic'})
       assert.equal(first.isDisposed(), true)
       assert.deepEqual(first.calls.slice(-2), [['view.dispose'], ['stage.dispose']])
-      assert.equal((yield* stage.status).engine, 'momentum')
     }).pipe(Effect.provide(makeLayer(backend))),
   )
 

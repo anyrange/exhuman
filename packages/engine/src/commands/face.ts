@@ -17,7 +17,6 @@ import {applyFinish, finishes, skinControls, skinGroups, skinLibrary, tones} fro
 import {hexColor, linearColor, lipControls} from './catalog.ts'
 import {character, checkRange, findControl, matchControl, namedKeys, round, unknownControl} from './controls.ts'
 import type {EngineApi} from '../host/page-api.ts'
-import type {EpicFrame} from '../types/frame.ts'
 import type {CommandHandlers} from './handler.ts'
 
 type AnatomySides = Partial<Record<'left' | 'right', Record<string, number>>>
@@ -34,7 +33,7 @@ const smoothingOf = (layer: Record<string, unknown> | undefined) => ({
 const viewer = 4
 
 function aimAt({ctx}: EngineApi, target: 'camera' | readonly [number, number, number]) {
-  const eyes = eyeFrame(ctx.fitIdentity(false, ctx.s) as EpicFrame)
+  const eyes = eyeFrame(ctx.fitIdentity(false, ctx.s))
   if (!eyes) throw Error('This character has no eyes to turn.')
   // The front views look at the character from straight ahead, at the height of what they show.
   const point =
@@ -65,7 +64,7 @@ export const faceHandlers = {
           max: c.max,
           value: s.values?.[c.id] ?? 0,
         }))
-      out.smoothing = smoothingOf(s.smoothing as Record<string, unknown> | undefined)
+      out.smoothing = smoothingOf(s.smoothing)
       if (s.age) out.age = ageOf(s.age)
     }
     if (input.section === 'all' || input.section === 'anatomy') {
@@ -196,7 +195,7 @@ export const faceHandlers = {
       if (Object.keys(layer).length) s.head.smoothing = layer
       else delete s.head.smoothing
     })
-    return {smoothing: smoothingOf(ctx.s.head.smoothing as Record<string, unknown> | undefined)}
+    return {smoothing: smoothingOf(ctx.s.head.smoothing)}
   },
 
   'face.age': async (h, input) => {
@@ -416,7 +415,7 @@ export const faceHandlers = {
 
   'lips.set': async (h, input) => {
     const {ctx} = h
-    const controls = new Map(lipControls.map(c => [c.id as string, c]))
+    const controls = new Map(lipControls.map(c => [c.id, c]))
     for (const [k, v] of Object.entries(input.values)) {
       const c = controls.get(k)
       if (!c) throw Error(unknownControl(namedKeys([...controls.keys()]), k, 'lip control'))

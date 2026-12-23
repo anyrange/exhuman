@@ -407,7 +407,7 @@ function unwrap(
       indices[i] = dup.get(a)!
     }
   }
-  const result = {uv: new Float32Array(uv), indices, source} as unknown as Record<string, unknown>
+  const result = {uv: new Float32Array(uv), indices, source} as Record<string, unknown>
   for (const key of ['positions', 'lockIds', 'stations', 'shade'] as const) {
     const array = core[key],
       n = key === 'positions' ? 3 : 1

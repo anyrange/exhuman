@@ -185,7 +185,7 @@ export const stateSet = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: "Low-level: set one state path through the editor's edit pipeline (prefer the typed commands).",
+  summary: 'Low-level: set one state path through the same checks as every edit (prefer the typed commands).',
   description: [
     'Writes value at a dotted path inside ctx.edit(), so the scene re-solves and the step is journaled like any panel edit.',
     'Use this for controls that have no dedicated command (e.g. look.keyWarmth, head.detailScale).',

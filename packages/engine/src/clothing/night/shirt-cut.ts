@@ -221,7 +221,7 @@ export const shirtCut =
 
     // The collar: a stand around the neck, and the fall folded over it down to two points.
     const line = block.neckLine(84),
-      tree = bodyColliders(body as Parameters<typeof bodyColliders>[0], frame)[0].tree
+      tree = bodyColliders(body, frame)[0].tree
     const axis = new Vector3().fromArray(frame.joints, 3 * body.jointNames.indexOf('neck_01'))
     const lengths = [0]
     for (let i = 1; i < line.length; i++) lengths.push(lengths[i - 1] + line[i].p.distanceTo(line[i - 1].p) * 1000)

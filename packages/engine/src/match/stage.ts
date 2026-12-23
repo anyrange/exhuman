@@ -61,7 +61,7 @@ export async function shoot(h: EngineApi, orbit: Orbit, width: number, height: n
 }
 
 /** The body for a state that is not shown. The result is only valid until the next solve. */
-export const solved = (h: EngineApi, state: EditorState): EpicFrame => h.ctx.fitIdentity(false, state) as EpicFrame
+export const solved = (h: EngineApi, state: EditorState): EpicFrame => h.ctx.fitIdentity(false, state)
 
 const PART_OF: [RegExp, (typeof PARTS)[number]][] = [
   [/^head|^FACIAL|^neck_02/, 'head'],

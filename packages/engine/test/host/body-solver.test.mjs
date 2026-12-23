@@ -164,7 +164,7 @@ function makeHarness({athletic = new Uint8Array([9, 9]), attachments = new Map()
   const stubRuntime = Layer.succeed(
     EngineRuntime.EngineRuntime,
     EngineRuntime.EngineRuntime.of({
-      load: () => Effect.succeed(runtime),
+      load: Effect.succeed(runtime),
       progress: Stream.empty,
     }),
   )
@@ -175,7 +175,7 @@ function makeHarness({athletic = new Uint8Array([9, 9]), attachments = new Map()
       lastCalculateArgs = {body, state, extra}
       return body.evaluate(state.targets, state.pose, extra)
     },
-    presetsFor: () => ['asian', 'neutral'],
+    presets: ['asian', 'neutral'],
     labelOf: id => (id === 'asian' ? 'Petite' : 'Neutral'),
     hasRegions: head => Boolean(head?.regions),
     async readIdentity(_root, kind, bytes, meta) {
@@ -215,7 +215,6 @@ test('BodySolver opens identities, caches attachments, enforces athletic require
       // Basic preset open + synchronous solve + ranges + measurements.
       const state = makeState({preset: 'neutral'})
       const identity = yield* solver.open(state)
-      assert.equal(identity.engine, 'epic')
       assert.equal(identity.file, null)
       assert.equal(identity.fixed, false)
       assert.equal(harness.stats().prepareLookCalls, 1)
@@ -230,11 +229,11 @@ test('BodySolver opens identities, caches attachments, enforces athletic require
       assert.equal(solver.measurements(identity, state, frame, bounds), 'pose=relaxed,h=170,min=150')
 
       // Choices expose Athletic when runtime.athletic is present.
-      assert.deepEqual(solver.presetChoices('epic'), [
+      assert.deepEqual(solver.presetChoices(), [
         ['asian', 'Petite'],
         ['neutral', 'Neutral'],
       ])
-      assert.deepEqual(solver.blendChoices(identity.runtime, 'epic')[0], ['builtin:athletic', 'Athletic'])
+      assert.deepEqual(solver.blendChoices(identity.runtime)[0], ['builtin:athletic', 'Athletic'])
 
       // Body attachment uses AssetStore.get, caches by id, enables creator head, and sets activeFile scale in ranges.
       const attachedState = makeState({

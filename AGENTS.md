@@ -11,7 +11,7 @@ The architecture is in [docs/architecture.md](docs/architecture.md), the daemon 
 | --- | --- | --- |
 | [`apps/server`](apps/server) | `exh` CLI, daemon (Effect services), MCP server | TypeScript, run by Node type stripping |
 | [`apps/web`](apps/web) | Web UI served by the daemon at `/` (`exh ui`) | React, Effect atoms; see [web UI](docs/internals/web-ui.md) and its [README](apps/web/README.md) |
-| [`packages/engine`](packages/engine) | The character engine, from Humanoit, run headless in the daemon's page | TypeScript; see [Engine and upstream code](#engine-and-upstream-code) |
+| [`packages/engine`](packages/engine) | The character engine, from Humanoit, run headless in the daemon's page | TypeScript; see [Engine](#engine) |
 | [`packages/setup`](packages/setup) | Package catalog, verified downloads, asset middlewares, from Humanoit | Upstream code: surgical hooks only |
 | [`packages/contracts`](packages/contracts) | Command contracts, errors, events and RPCs shared by the CLI, daemon, engine and web UI | Effect |
 | [`packages/npm`](packages/npm) | The published npm package, assembled by [`scripts/pack.mjs`](scripts/pack.mjs) | See [releasing](docs/internals/releasing.md) |
@@ -65,7 +65,7 @@ commands, everything else is a task in [`vite.config.ts`](vite.config.ts), run w
 | Command | What it does |
 | --- | --- |
 | `vp install` | Install the workspace (`--frozen-lockfile` in CI) |
-| `vp check` / `vp check --fix` | Oxfmt formatting, Oxlint (type-aware) over the exhuman code |
+| `vp check` / `vp check --fix` | Oxfmt formatting, Oxlint (type-aware) over the code |
 | `vp run typecheck` | `tsc` in every package |
 | `vp run test` | All unit tests; engine tests use the assets when installed |
 | `vp run test:scripts` | Tests of the golden comparison, the GPU lock, the source checks, the installer's checks, and the links and pictures of the README and `docs/` |
@@ -111,10 +111,9 @@ take turns through a lock in `~/.exhuman/locks`, because there is one GPU.
 Run these before every commit, in order:
 
 1. **`vp check`** and **`vp run typecheck`**: formatting, lint and types.
-2. **`vp run test:public`** (and `vp run test` when you have the assets). With assets, the engine
-   tests in [`known-failures.json`](packages/engine/test/support/known-failures.json) are known
-   failures. The run fails on any other failure and on a listed test that passes, so remove tests
-   from the list when you fix them and never add one. Engine tests that read
+2. **`vp run test:public`** (and `vp run test` when you have the assets). Every test must
+   pass. One that reads an optional add-on skips itself without it (`skipWithoutAddon` in
+   [`test/support/assets.mjs`](packages/engine/test/support/assets.mjs)). Engine tests that read
    the assets must be detectable (their imports reach `src/epic/tables.ts`, or the file has a
    `// @needs-assets` line), so the suite stays green without them.
 3. **`vp run assets:audit --source-only`** (plus `vp run licenses:check` when dependencies or
@@ -133,7 +132,7 @@ when goldens had to be re-captured and why.
 (`fix(setup): ...`, `feat(server): ...`). One logical change per commit; moves, reformatting and
 behaviour changes go in separate commits. The body says why.
 
-## Engine and upstream code
+## Engine
 
 - `packages/engine` started as Humanoit's editor. The page (`index.html`) boots
   [`src/host/boot.ts`](packages/engine/src/host/boot.ts): Effect services own the document, the
@@ -189,7 +188,7 @@ behaviour changes go in separate commits. The body says why.
   [`test/support/run.mjs`](packages/engine/test/support/run.mjs). They stay on `node:test`, not
   Vitest: moving the 338 files is not mechanical (104 `t.after` calls in 74 files, 42 `t.mock` in
   20, subtests, `t.diagnostic`, `t.signal`, `t.plan` and 26 `skip` options), and it would put a
-  second runner's semantics under upstream tests. Use `skipWithoutAssets` from
+  second runner's semantics under tests that work. Use `skipWithoutAssets` from
   `test/support/assets.mjs` for a single asset-dependent test.
 - **Apps** (`apps/server/test`, tests next to the code in `apps/web/src`): Vitest through `vp test`
   (`import {describe, it, expect} from 'vite-plus/test'`). Unit tests must not need assets, Chrome

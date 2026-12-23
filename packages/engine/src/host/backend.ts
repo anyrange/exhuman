@@ -45,8 +45,8 @@ const VALID_CROPS = new Set<Crop>([
 const VALID_SIDES = new Set<Side>(['both', 'left', 'right'])
 
 function normalizeViewpoint(camera: CapturedStill['camera']): Viewpoint {
-  const crop: Crop = VALID_CROPS.has(camera.crop as Crop) ? (camera.crop as Crop) : 'full'
-  const side: Side = VALID_SIDES.has(camera.side as Side) ? (camera.side as Side) : 'both'
+  const crop: Crop = VALID_CROPS.has(camera.crop) ? camera.crop : 'full'
+  const side: Side = VALID_SIDES.has(camera.side) ? camera.side : 'both'
   const up = camera.up !== undefined ? asVec3(camera.up, [0, 1, 0]) : undefined
   const depth = typeof camera.depth === 'number' && Number.isFinite(camera.depth) ? camera.depth : undefined
   const gate = typeof camera.gate === 'number' && Number.isFinite(camera.gate) ? camera.gate : undefined

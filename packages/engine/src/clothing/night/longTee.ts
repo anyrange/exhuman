@@ -1,7 +1,7 @@
 import {Vector3} from 'three'
 import type {MeshStandardMaterial} from 'three'
 import type {GridCell, GridPanel, NightBody, NightBuilder, NightFrame, NightItem} from '../../types/night-outerwear.ts'
-import type {HipContour, LongTeeFit} from '../../types/night-tops.ts'
+import type {LongTeeFit} from '../../types/night-tops.ts'
 import {plaidContour} from './plaidMini-waist.ts'
 import {bodyColliders} from '../cloth-contact.ts'
 import {shoulderHeight} from '../jacket-builder.ts'
@@ -148,7 +148,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
     armFit = item.regions.sleeves.fit as LongTeeFit
   // The cropped pattern ends above the hips. Extended hems must follow
   // the seat and leave room for the waistband, including at the side seams.
-  const atHip = !mesh && fit.length > 100 ? (plaidContour(body, frame, b.waist) as HipContour) : null
+  const atHip = !mesh && fit.length > 100 ? plaidContour(body, frame, b.waist) : null
   const ease = fit.ease * 0.58,
     armEase = armFit.ease * 0.41
   const panels: GridPanel[] = [],

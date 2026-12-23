@@ -26,7 +26,7 @@ export function exportGeometry(figure: Pick<Figure, 'body' | 'geometry' | 'expor
   out.setAttribute('position', expandAttribute(g.attributes.position, map))
   out.setAttribute('normal', expandAttribute(figure.exportNormals(), map))
   const uv = Float32Array.from(b.uv)
-  if (b.engine === 'epic') for (let i = 0; i < uv.length; i += 2) uv[i] *= 0.5
+  for (let i = 0; i < uv.length; i += 2) uv[i] *= 0.5
   out.setAttribute('uv', new T.BufferAttribute(uv, 2))
   return out
 }
@@ -84,7 +84,7 @@ export function bakeOutfit(
   const {figure, renderer} = stage,
     {surface, body} = figure
   const mode = stage.look!.shade
-  const tiles = body.engine === 'epic' ? 2 : 1
+  const tiles = 2
   const single = tile !== null
   const h = Math.min(resolution, Math.floor(renderer.capabilities.maxTextureSize / tiles)),
     w = single ? h : h * tiles

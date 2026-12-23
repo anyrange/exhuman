@@ -19,8 +19,7 @@ import {
   refineExportSurface,
 } from '../clothing/export.ts'
 import {templates} from '../clothing/definitions.ts'
-import type {EngineRoot, EpicEngine} from '../types/engine.ts'
-import type {EpicFrame} from '../types/frame.ts'
+import type {EpicEngine} from '../types/engine.ts'
 import type {SparseSkin} from '../types/geometry.ts'
 import type {GarmentItem} from '../types/state.ts'
 import type {Stage} from '../types/stage.ts'
@@ -30,7 +29,7 @@ import type {ExportObject, GameGlbOptions, GameLevel, GlbOptions, GlbRig, PosedF
 // Transform each world-space bind into a local transform without assuming
 // storage order. The exported pose is the bind pose, preserving sculpt and
 // nonlinear contact corrections already evaluated on the visible surface.
-export function posedRig(b: Pick<EngineRoot, 'jointNames' | 'parents'>, m: PosedFrame) {
+export function posedRig(b: Pick<EpicEngine, 'jointNames' | 'parents'>, m: PosedFrame) {
   const root = new T.Group()
   root.name = 'Skeleton'
   const rest = b.jointNames.map((name: string, i: number) =>
@@ -51,7 +50,7 @@ export function posedRig(b: Pick<EngineRoot, 'jointNames' | 'parents'>, m: Posed
   root.updateMatrixWorld(true)
   return {root, bones, skeleton: new T.Skeleton(bones)}
 }
-export function skinSurface(g: T.BufferGeometry, b: EngineRoot, m: {skin?: SparseSkin | null}): void {
+export function skinSurface(g: T.BufferGeometry, b: EpicEngine, m: {skin?: SparseSkin | null}): void {
   let skinIndices: Uint16Array, skinWeights: Float32Array
   if (m.skin) ({skinIndices, skinWeights} = applySkin4({...m.skin, baseIndex: b.baseIndex}))
   else {
@@ -96,7 +95,7 @@ function prepare(
   const material = rigged
     ? (bakeOutfit(stage, g, resolution!) as T.MeshStandardMaterial)
     : new T.MeshStandardMaterial({name: 'Body'})
-  if (rigged) skinSurface(g, b, m as EpicFrame)
+  if (rigged) skinSurface(g, b, m)
   if (!assembly && m.refinement) refineExportSurface(g, m.refinement)
   const bind = (geometry: T.BufferGeometry, mat: T.Material | T.Material[], name: string, garment = false) => {
     // Only known body parts participate in name-based face and shape layouts.
@@ -228,7 +227,7 @@ function prepare(
     origin.traverseVisible(accessory as (object: T.Object3D) => void)
     if (assembly && !assembly.multi) {
       let bindStocking
-      neutralStockings(b as EpicEngine, m, items, (item, obj, shell, inactiveMarks) => {
+      neutralStockings(b, m, items, (item, obj, shell, inactiveMarks) => {
         const geometry = shell.geometry!.clone(),
           name = garmentName(item, obj)
         geometries.push(geometry)
@@ -258,7 +257,7 @@ async function encode(
   game = false,
 ): Promise<Uint8Array> {
   const {GLTFExporter} = await import('three/addons/exporters/GLTFExporter.js')
-  const credits = state?.engine === 'epic' ? [...epicExportNotice, ...lipDetailNotice] : lipDetailNotice
+  const credits = state ? [...epicExportNotice, ...lipDetailNotice] : lipDetailNotice
   const exporter = new GLTFExporter()
   exporter.register(writer => ({
     beforeParse() {

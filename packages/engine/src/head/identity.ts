@@ -197,7 +197,7 @@ export function createIdentity(db: HeadArchive, listing: Pick<MarkerSet, 'marker
       if (both && pair !== vertex) add(pair, true)
     }
     const values: Record<string, number> = {...allPresets[settings.preset!]?.values, ...settings.values}
-    for (const [group, id, label, ...ops] of semantics) {
+    for (const [, id, , ...ops] of semantics) {
       const x = within(id, values[id]) * 0.01
       if (!x) continue
       for (const [key, a, b, c, s = 0, rx = 0, ry = 0, rz = 0] of ops) {

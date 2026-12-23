@@ -15,7 +15,7 @@ let started: Promise<(image: HTMLCanvasElement) => Promise<{x: number; y: number
 async function start() {
   const {files, script} = await import('./face-finder-files.ts')
   const absolute = (url: string) => new URL(url, import.meta.url).href
-  const page = window as unknown as {FaceMesh?: new (config: {locateFile: (name: string) => string}) => FaceMesh}
+  const page = window as {FaceMesh?: new (config: {locateFile: (name: string) => string}) => FaceMesh}
   await new Promise<void>((done, fail) => {
     const element = document.createElement('script')
     element.src = absolute(script)

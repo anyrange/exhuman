@@ -597,7 +597,7 @@ export interface TailoredModel {
   rest: RestShape
   skin: SparseSkin
   stature?: number
-  samples?: {readonly [index: number]: Tape | undefined}
+  samples?: {readonly [index: number]: Tape | undefined} | undefined
   refinement?: unknown
   pose?: unknown
 }

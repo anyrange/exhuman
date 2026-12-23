@@ -70,7 +70,7 @@ export function knitNormals(body: KnitBody, seat = false): (source: Float32Array
 }
 
 export const baseLayerGLSL = `
-uniform bool baseLayer,momentum,tailored;
+uniform bool baseLayer,tailored;
 uniform float seamTension;
 uniform vec3 baseTint;
 // Distances on the unposed body in metres. The sleeve runs along the
@@ -79,8 +79,7 @@ void fittingSet(vec3 p,out float suit,out float seam,out vec3 fabric){
  float x=abs(p.x),y=p.y,z=p.z;
  float arm=smoothstep(.19,.285,x);
  float collar=1.416+.049*smoothstep(.002,.116,x)+.025*(1.-smoothstep(-.065,.06,z))-y;
- float cuff=momentum?dot(vec3(.526,1.115,.123)-vec3(x,y,z),vec3(.69,-.54,.48)):
-                     dot(vec3(.456,1.001,.129)-vec3(x,y,z),vec3(.53,-.61,.59));
+ float cuff=dot(vec3(.456,1.001,.129)-vec3(x,y,z),vec3(.53,-.61,.59));
  float crop=y-1.108+.28*arm+.005*cos(21.*x);
  float upper=min(collar,min(crop,cuff));
  float hip=smoothstep(.01,.175,x);

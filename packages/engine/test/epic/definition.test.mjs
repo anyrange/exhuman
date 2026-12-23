@@ -13,7 +13,7 @@ import {calculate} from '../../src/app/models.ts'
 const path=join(epicRoot,'BodySources','Athletic.body')
 const local={skip:!existsSync(path)}
 test('Petite retains her shape, skeleton and measurement targets at zero',local,async()=>{
-  const b=await rig(),state=stateFor('asian','epic')
+  const b=await rig(),state=stateFor('asian')
   const before=calculate(b,state)
   const positions=before.restPositions.slice(),values=before.raw.slice(),targets={...state.targets}
   prepareDefinition(b,readFileSync(path))
@@ -36,7 +36,7 @@ test('Petite retains her shape, skeleton and measurement targets at zero',local,
   assert.deepEqual(calculate(b,state).restPositions,positions)
 })
 test('definition drags are reversible and leave the fitted body untouched until release',local,async()=>{
-  const body=await rig(),state=stateFor('asian','epic')
+  const body=await rig(),state=stateFor('asian')
   prepareDefinition(body,readFileSync(path))
   for(const [start,end] of [[0,100],[100,0],[35,70]]){
     state.detail.muscleDefinition=start
@@ -57,7 +57,7 @@ test('definition drags are reversible and leave the fitted body untouched until 
 test('Athletic is available only to body blending and its offsets survive reopening',local,async()=>{
   const root=await rig(),library=await loadEpicPresets(root)
   const runtime={root,library,athletic:readFileSync(path)}
-  const ctx={s:stateFor('asian','epic'),body:root,runtime,library}
+  const ctx={s:stateFor('asian'),body:root,runtime,library}
   bindRuntime(ctx)
   assert.deepEqual(ctx.presetChoices(),[['asian','Petite']])
   assert.deepEqual(ctx.blendChoices(),[[athleticKey,'Athletic'],['asian','Petite']])

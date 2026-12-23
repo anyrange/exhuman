@@ -50,7 +50,7 @@ test('curved terminators spread most in red, flat Lambert stays unchanged',()=>{
   a.dispose();b.dispose()
 })
 test('bind-pose optics cover every vertex and include both thin and thick regions',()=>{
-  for(const [id,count] of [['epic',54412],['momentum',75666]]){
+  for(const [id,count] of [['epic',54412]]){
     const data=readFileSync(resolveAsset('public/studio/'+id+'.skin'))
     assert.equal(data.length,count*2)
     assert.ok(data.some((v,i)=>i%2===1&&v<48))

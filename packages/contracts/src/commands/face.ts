@@ -366,7 +366,7 @@ export const lookParams = defineCommand({
   summary:
     'Skin, eye, lip and makeup controls with ranges and current values (colors as #hex), plus the tone, finish and type choices.',
   description:
-    "Everything skin.set, eyes.set, lips.set and makeup.set accept. Skin controls are grouped as in the editor's Skin panel; makeup colors are converted from the editor's linear values to #hex.",
+    "Everything skin.set, eyes.set, lips.set and makeup.set accept. Skin controls are grouped by what they change; makeup colors are converted from the editor's linear values to #hex.",
   input: Schema.Struct({
     section: Schema.Literals(['skin', 'eyes', 'lips', 'makeup', 'all'])
       .annotate({description: 'One section keeps the answer short'})

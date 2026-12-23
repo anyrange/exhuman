@@ -1,6 +1,5 @@
 import type {DamageHooks, DamageHost, DamageMark, DamageTarget, DamageTest} from '../types/garments.ts'
 import type {GarmentItem} from '../types/state.ts'
-import type {DamageBakeOwner} from '../types/damage.ts'
 import {checkWardrobeSize} from '../app/storage.ts'
 import {damageRegions} from './definitions.ts'
 import {committedMarks, createDamageTest, damageRecord} from './damage-test.ts'
@@ -26,7 +25,7 @@ export function garmentTests(ctx: DamageHost, {records, selected, canInteract, d
       if (typeof target === 'string') return id === target
       if (!target) return true
       const next = target.items?.find(item => item.id === id)
-      return !next || !damageRegions(next).length || !test.compatible(next as DamageBakeOwner)
+      return !next || !damageRegions(next).length || !test.compatible(next)
     })
   }
   function hasDraft(target?: DamageTarget) {
@@ -49,12 +48,12 @@ export function garmentTests(ctx: DamageHost, {records, selected, canInteract, d
       instance = records.get(id)?.instance
     const test = tests.get(id),
       dirty = !!test?.dirty
-    const saved = committedMarks(item as DamageBakeOwner | undefined),
+    const saved = committedMarks(item),
       marks = test?.marks ?? saved
     const openings = marks.filter((m: DamageMark) => m.kind === 'opening').length
     const active = !!(instance?.pulling || instance?.pinCount || dragging())
     const busy = !canInteract() || !!ctx.pending || !item?.visible || !instance?.group.visible
-    const valid = !!item && !instance?.suspended && (!test || test.compatible(item as DamageBakeOwner))
+    const valid = !!item && !instance?.suspended && (!test || test.compatible(item))
     const inactive = instance?.inactiveMarks?.length ?? 0
     const playing = !!ctx.motion?.clothing
     const blockedReason = playing

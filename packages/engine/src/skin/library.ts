@@ -194,12 +194,7 @@ export function librarySlot(notify: (message: string) => void, load: SampleLoade
         () => {
           if (disposed || requested !== job) return
           failed = !!selected
-          notify(
-            failed
-              ? item.title +
-                  ' is missing or invalid. Showing procedural skin. Check Settings → Integrations → Packages.'
-              : '',
-          )
+          notify(failed ? item.title + ' is missing or invalid. Showing procedural skin.' : '')
         },
       )
       .finally(() => {
@@ -209,8 +204,7 @@ export function librarySlot(notify: (message: string) => void, load: SampleLoade
   }
   async function ready() {
     while (requested) await requested
-    if (failed)
-      throw Error(selected!.item.title + ' is unavailable. Download it in Packages or choose Procedural before baking.')
+    if (failed) throw Error(selected!.item.title + ' is unavailable. Choose the procedural skin before baking.')
   }
   function dispose() {
     disposed = true

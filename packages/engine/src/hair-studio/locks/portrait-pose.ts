@@ -83,7 +83,7 @@ function evaluate(rest: LockFrames) {
       // Bias 128 puts zero shear exactly on a code. Code 0 is reserved.
       width[s] = ((128 + round((slip * 127) / maxSlip)) << 8) | (fan?.[s] ?? 0)
     }
-    return {centers, n, t, b: frame.binormals as Float32Array, width}
+    return {centers, n, t, b: frame.binormals, width}
   }
 }
 

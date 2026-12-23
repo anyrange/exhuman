@@ -43,7 +43,7 @@ export function identityMixer(
     native: NativeBody | null | undefined,
   ): RestShape | NativeRaw {
     const ratio = clamp((blend?.amount || 0) / 100, 0, 1)
-    if (!ratio || (!presets[blend?.key!] && !blend?.raw)) return source
+    if (!ratio || (!presets[blend?.key ?? ''] && !blend?.raw)) return source
     const target = blend!.raw ? fromRaw(blend!.raw, native) : identity(blend!.key!, native),
       region = (blendRegions as Record<string, RegExp | null>)[blend!.region]
     if (!region && ratio === 1) return target

@@ -19,7 +19,7 @@ test('AssetStore and EngineRuntime load the real character model and solve synch
       assert.ok(Object.keys(tables).length > 0)
 
       // Concurrent load calls share one in-flight load and return the same runtime bundle.
-      const [first, second] = yield* Effect.all([runtime.load('epic'), runtime.load('epic')], {
+      const [first, second] = yield* Effect.all([runtime.load, runtime.load], {
         concurrency: 'unbounded',
       })
       assert.equal(first, second)
@@ -35,7 +35,7 @@ test('AssetStore and EngineRuntime load the real character model and solve synch
     import('../../src/app/models.ts'),
   ])
   await result.root.enableReference()
-  const state = stateFor('asian', 'epic', result.library)
+  const state = stateFor('asian', result.library)
   const frame = calculate(result.root, state)
   assert.equal(frame.positions.length, 54412 * 3)
   assert.ok(Number.isFinite(frame.stature) && frame.stature > 100)

@@ -33,6 +33,7 @@ export function validateRig(s: EditorState): void {
   if (options != null) {
     if (!options || typeof options !== 'object' || Array.isArray(options))
       throw Error('Invalid animation rig settings.')
+    // Older projects lack some of them.
     const {multi = false, reel = false, clip = null} = options
     if (typeof multi !== 'boolean' || typeof reel !== 'boolean') throw Error('Invalid animation rig settings.')
     s.rig.options = {multi, reel: mode === 'shapes' && reel, clip: null}

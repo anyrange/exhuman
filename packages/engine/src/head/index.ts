@@ -216,7 +216,7 @@ export async function loadHead(data: HeadSource, options: LoadHeadOptions = {}):
   // comparison may have evaluated a different identity since the last draw.
   const fields = new WeakMap<ArrayLike<number>, Float64Array[]>()
   const facePreview = (head: Pick<HeadFrame, 'anchor'> | null | undefined): FieldState => ({
-    levels: fields.get(head?.anchor!),
+    levels: head?.anchor && fields.get(head.anchor),
   })
   let relax: ReturnType<typeof smoothingLayer> | undefined,
     unfiltered: Float32Array,
@@ -452,7 +452,7 @@ export async function loadHead(data: HeadSource, options: LoadHeadOptions = {}):
         typeof settings.expression === 'string'
           ? allExpressionPresets[settings.expression]?.values
           : settings.expression
-      const simulate = settings.tissue === true && !inspectTeeth && browMuscles.some(([id]) => expr?.[id]! > 0)
+      const simulate = settings.tissue === true && !inspectTeeth && browMuscles.some(([id]) => (expr?.[id] ?? 0) > 0)
       const rest = simulate ? toAnchor(anchor, db, fitted).subarray(0, LIDS * 3) : null
       const raw = inspectTeeth ? new Float32Array(263) : (simulate ? jointsOnly : express)(settings, fitted, delta)
       const posing = closeLids(delta, socket.open, raw, socket)

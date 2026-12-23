@@ -231,7 +231,7 @@ function paintBackdrop(
 async function loadDefaultBackend(): Promise<CaptureBackend> {
   const rigLightMod = await import('../studio/rig-light.ts')
   return {
-    createCanvas: () => document.createElement('canvas') as unknown as CaptureCanvas2D,
+    createCanvas: () => document.createElement('canvas') as CaptureCanvas2D,
     decodeImage: async bytes => {
       const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)]))
       try {
@@ -244,7 +244,7 @@ async function loadDefaultBackend(): Promise<CaptureBackend> {
       }
     },
     encode: async (canvas, mime, quality) => {
-      const element = canvas as unknown as HTMLCanvasElement
+      const element = canvas as HTMLCanvasElement
       // Not `toBlob`: it rounds the colours of half-transparent pixels, such as hair, differently.
       const response = await fetch(element.toDataURL(mime, quality))
       return new Uint8Array(await response.arrayBuffer())

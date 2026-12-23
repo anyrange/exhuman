@@ -7,22 +7,21 @@ import * as Layer from 'effect/Layer'
 import * as PubSub from 'effect/PubSub'
 import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
-import type {EngineKey, EngineRuntime as LoadedRuntime} from '../types/engine.ts'
+import type {EngineRuntime as LoadedRuntime} from '../types/engine.ts'
 import * as AssetStore from './AssetStore.ts'
 
 export class EngineLoadError extends Schema.TaggedError<EngineLoadError>()('EngineLoadError', {
-  engine: Schema.String,
   cause: Schema.Defect(),
 }) {
   override get message() {
-    return `Cannot load the "${this.engine}" character model.`
+    return 'Cannot load the character model.'
   }
 }
 
 export class EngineRuntime extends Context.Service<
   EngineRuntime,
   {
-    readonly load: (key: EngineKey) => Effect.Effect<LoadedRuntime, AssetStore.AssetMissing | EngineLoadError>
+    readonly load: Effect.Effect<LoadedRuntime, AssetStore.AssetMissing | EngineLoadError>
     readonly progress: Stream.Stream<number>
   }
 >()('exh/engine/EngineRuntime') {}
@@ -34,68 +33,53 @@ const make = Effect.gen(function* () {
     PubSub.publishUnsafe(progress, fraction)
   }
 
-  const loadModel = (engine: EngineKey) =>
-    Effect.gen(function* () {
-      yield* assets.tables
-      if (engine !== 'epic') {
-        return yield* Effect.tryPromise({
-          try: async signal => {
-            signal.throwIfAborted()
-            const {getEngine} = await import('../app/models.ts')
-            const root = await getEngine(engine, report)
-            return {root, library: null, athletic: null}
-          },
-          catch: cause => new EngineLoadError({engine, cause}),
+  const loadModel = Effect.gen(function* () {
+    yield* assets.tables
+    const files = yield* Effect.all(
+      {
+        bytes: assets.packageFile('epic/form-v1.bin'),
+        skin: assets.packageFile('posing/skin-v1.bin'),
+      },
+      {concurrency: 'unbounded'},
+    )
+    return yield* Effect.tryPromise({
+      try: async signal => {
+        signal.throwIfAborted()
+        const [{loadEpic}, {loadPoseSkin}, {loadEpicPresets}, {loadAthleticBody}] = await Promise.all([
+          import('../epic/index.ts'),
+          import('../posing/skin.ts'),
+          import('../presets/epic.ts'),
+          import('../epic/definition.ts'),
+        ])
+        signal.throwIfAborted()
+        const poseSkin = await loadPoseSkin({bytes: files.skin, signal})
+        const root = await loadEpic({
+          native: false,
+          bytes: files.bytes,
+          poseSkin,
+          onProgress: f => report(f * 0.59),
         })
-      }
-      const files = yield* Effect.all(
-        {
-          bytes: assets.packageFile('epic/form-v1.bin'),
-          skin: assets.packageFile('posing/skin-v1.bin'),
-        },
-        {concurrency: 'unbounded'},
-      )
-      return yield* Effect.tryPromise({
-        try: async signal => {
-          signal.throwIfAborted()
-          const [{loadEpic}, {loadPoseSkin}, {loadEpicPresets}, {loadAthleticBody}] = await Promise.all([
-            import('../epic/index.ts'),
-            import('../posing/skin.ts'),
-            import('../presets/epic.ts'),
-            import('../epic/definition.ts'),
+        signal.throwIfAborted()
+        if (typeof window !== 'undefined') {
+          await Promise.all([
+            root.enableReference(),
+            !location.pathname.endsWith('/lab.html') && root.enableHead({onProgress: f => report(0.59 + f * 0.39)}),
           ])
-          signal.throwIfAborted()
-          const poseSkin = await loadPoseSkin({bytes: files.skin, signal})
-          const root = await loadEpic({
-            native: false,
-            bytes: files.bytes,
-            poseSkin,
-            onProgress: f => report(f * 0.59),
-          })
-          signal.throwIfAborted()
-          if (typeof window !== 'undefined') {
-            await Promise.all([
-              root.enableReference(),
-              !location.pathname.endsWith('/lab.html') && root.enableHead({onProgress: f => report(0.59 + f * 0.39)}),
-            ])
-          }
-          report(1)
-          const [library, athletic] = await Promise.all([loadEpicPresets(root, {signal}), loadAthleticBody(root)])
-          return {root, library, athletic}
-        },
-        catch: cause => new EngineLoadError({engine, cause}),
-      })
+        }
+        report(1)
+        const [library, athletic] = await Promise.all([loadEpicPresets(root, {signal}), loadAthleticBody(root)])
+        return {root, library, athletic}
+      },
+      catch: cause => new EngineLoadError({cause}),
     })
+  })
 
-  // One in-flight load per engine key; evict failures immediately so retries work.
-  const models = yield* Cache.makeWith(loadModel, {
-    capacity: 2,
+  // One load that every caller shares; a failure is forgotten at once, so the next call tries again.
+  const models = yield* Cache.makeWith((_: 'model') => loadModel, {
+    capacity: 1,
     timeToLive: exit => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero),
   })
-
-  const load = Effect.fn('EngineRuntime.load')(function* (key: EngineKey) {
-    return yield* Cache.get(models, key)
-  })
+  const load = Cache.get(models, 'model').pipe(Effect.withSpan('EngineRuntime.load'))
 
   return EngineRuntime.of({load, progress: Stream.fromPubSub(progress)})
 })

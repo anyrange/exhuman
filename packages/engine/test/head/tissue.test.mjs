@@ -7,6 +7,7 @@ import {createTissue} from '../../src/head/tissue/index.ts'
 import {registerSkull} from '../../src/head/tissue/skull.ts'
 import {cable} from '../../src/head/tissue/path.ts'
 import {potential,determinant} from '../../src/head/tissue/elastic.ts'
+import {skipWithoutAddon} from '../support/assets.mjs'
 
 const solver=createTissue(data)
 const fit=(preset,expression={},tissue=false)=>head.apply(rest,{preset,expression,tissue}).head
@@ -59,7 +60,7 @@ test('a contracting cable wraps over a bony ridge and applies the gradient of it
   }
 })
 
-test('zero activation, rigid origins and tangential skull constraints are respected',()=>{
+test('zero activation, rigid origins and tangential skull constraints are respected',{skip:skipWithoutAddon('anatomy/atlas.json')},()=>{
   const original=base.slice(),p=fit('neutral',{blink:1}).anchor.slice(),copy=p.slice()
   assert.equal(solver.deform(base,p,{frontalMedialL:0,blink:1}),p)
   assert.deepEqual(p,copy)
@@ -82,7 +83,7 @@ test('zero activation, rigid origins and tangential skull constraints are respec
   assert.ok(solver.inspect(base,{frontalMedialL:.9,frontalLateralL:.85,corrugatorR:.7}).skin.every(Number.isFinite))
 })
 
-test('insertions lift, gather, depress, squeeze and return to rest through actual head path',()=>{
+test('insertions lift, gather, depress, squeeze and return to rest through actual head path',{skip:skipWithoutAddon('anatomy/atlas.json')},()=>{
   const pose=expr=>fit('neutral',expr,true)
   let last=0
   for(const a of [.15,.4,.7,1]){
@@ -108,7 +109,7 @@ test('insertions lift, gather, depress, squeeze and return to rest through actua
   assert.deepEqual(pose({frontalLateralL:1}).anchor,outer)
 })
 
-test('tissue respects eyelid closure, globes, lash strip and dental vertices',()=>{
+test('tissue respects eyelid closure, globes, lash strip and dental vertices',{skip:skipWithoutAddon('anatomy/atlas.json')},()=>{
   const blink=fit('lena',{blink:1})
   const q=fit('lena',{blink:1,orbitalSqueezeL:1,frontalLateralR:.8},true)
   for(const id of ['teeth','eyeLeft','eyeRight','lashes','raw'])assert.deepEqual(q[id],blink[id])
@@ -116,7 +117,7 @@ test('tissue respects eyelid closure, globes, lash strip and dental vertices',()
   assert.notDeepEqual(q.anchor,blink.anchor)
 })
 
-test('independent and opposing muscle actions conserve bulk volume over several fitted identities',()=>{
+test('independent and opposing muscle actions conserve bulk volume over several fitted identities',{skip:skipWithoutAddon('anatomy/atlas.json')},()=>{
   for(const preset of ['neutral','lena','kai','noa']){
     const {anchor:a,teeth,eyeLeft,eyeRight}=fit(preset)
     const neutral=new Float32Array([...a,...teeth,...eyeLeft,...eyeRight])

@@ -682,7 +682,7 @@ export function rooted(
   }
   // An even subset, when the lattice gives a few too many.
   const chosen = Array.from({length: guides}, (_, i) => sites[floor((i * sites.length) / guides)]!)
-  const locks: Lock[] = chosen.map(({x, y, z}) => ({
+  const locks: Lock[] = chosen.map(() => ({
     length: rng(),
     lift: 0.84 + 0.32 * rng(),
     phase: TAU * rng() * (1 - cut.waveUnison),

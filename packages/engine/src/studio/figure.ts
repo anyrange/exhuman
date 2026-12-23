@@ -19,15 +19,14 @@ import {inheritSource} from './material-slots.ts'
 import {eyeKeys} from '../portrait/eye-settings.ts'
 import {lashDefaults} from '../portrait/head-properties.ts'
 import {seconds} from '../platform/clock.ts'
-import type {EngineRoot} from '../types/engine.ts'
+import type {EpicEngine} from '../types/engine.ts'
 import type {EpicFrame} from '../types/frame.ts'
 import type {Look} from '../types/state.ts'
 import type {SurfacePreview} from '../types/stage.ts'
 import type {HeadedEngine} from '../types/rig.ts'
 import type {SkirtFrame} from '../types/survey.ts'
 import type {EyeSample, PortraitFrame, PortraitHead} from '../types/portrait.ts'
-import type {HandDetailOptions, PlateSync, SeatPatch} from '../types/hands.ts'
-import type {FootDetailOptions, ToePlateSync, ToeRefineBody} from '../types/feet.ts'
+import type {SeatPatch} from '../types/hands.ts'
 import type {DefinedMaterial, FigureLook, OverrideUniforms, SplitAttribute} from '../types/studio.ts'
 
 // The source switch gates the whole material pass, independently of
@@ -87,7 +86,7 @@ export function updateBodyBounds(
   } else geometry.computeBoundingSphere()
 }
 
-export async function createFigure(body: EngineRoot) {
+export async function createFigure(body: EpicEngine) {
   let seatNormals: ((source: Float32Array) => Float32Array) | undefined
   const geometry = new T.BufferGeometry()
   geometry.setIndex(new T.BufferAttribute(body.triangles || body.indices, 1))
@@ -103,19 +102,19 @@ export async function createFigure(body: EngineRoot) {
   mesh.name = 'Fitted body'
   const group = new T.Group()
   group.add(mesh)
-  const portrait = body.engine === 'epic' ? createPortrait(body, surface.uniforms.eyeClosure.value) : null
+  const portrait = createPortrait(body, surface.uniforms.eyeClosure.value)
   const studio = portrait ? hairStudio(body, portrait.group) : null
   const strandShadows =
-    studio && createStrandShadows(group, studio as unknown as Parameters<typeof createStrandShadows>[1], surface)
-  const skirt = body.engine === 'epic' ? createSkirt(body) : null
-  const wardrobe = body.engine === 'epic' ? createWardrobe(body) : null
+    studio && createStrandShadows(group, studio as Parameters<typeof createStrandShadows>[1], surface)
+  const skirt = createSkirt(body)
+  const wardrobe = createWardrobe(body)
   if (wardrobe) group.add(wardrobe.group)
   if (portrait) group.add(portrait.group)
   if (skirt) group.add(skirt.group)
   // Keep simulation, picking and sculpting on welded points. Only expand the
   // render mesh at UV seams for materials that sample the texture tiles.
   const contact = contactSurface(),
-    tips = createToeRefinement(body as ToeRefineBody)
+    tips = createToeRefinement(body)
   let first = true,
     preview: ReturnType<typeof eyePreview> | null | undefined,
     current: EpicFrame | undefined,
@@ -127,7 +126,7 @@ export async function createFigure(body: EngineRoot) {
       (surface.uniforms as OverrideUniforms).bodyDetailMap.value &&
       mesh.material === surface.material &&
       surface.uniforms.clayMode.value === 0
-    if (!(bodyUVs || surface.overrides.enabled || surface.makeup.enabled || slotUVs) || body.engine !== 'epic') {
+    if (!(bodyUVs || surface.overrides.enabled || surface.makeup.enabled || slotUVs)) {
       mesh.geometry = contact.update(geometry, patch)
       return
     }
@@ -190,7 +189,7 @@ export async function createFigure(body: EngineRoot) {
   }
   function fittedNormals(source: Float32Array, tailored: unknown) {
     const normals = smoothKnit(source)
-    if (!tailored || body.engine !== 'epic') return normals
+    if (!tailored) return normals
     seatNormals ??= knitNormals(body, true)
     return seatNormals(normals)
   }
@@ -220,8 +219,8 @@ export async function createFigure(body: EngineRoot) {
     syncMapped()
   }
   function syncDigits(m: EpicFrame, look: FigureLook) {
-    syncFingerNails({body, mesh, m, look, geometry} as PlateSync)
-    const plates = syncToePlates({body, mesh, m, look, geometry} as ToePlateSync)
+    syncFingerNails({body, mesh, m, look, geometry})
+    const plates = syncToePlates({body, mesh, m, look, geometry})
     patch = tips.update(m, look, plates)
     if (patch?.seated) setSurface(patch.seated)
     syncMapped()
@@ -236,17 +235,15 @@ export async function createFigure(body: EngineRoot) {
     handRest: Float32Array | undefined
   function update(m: EpicFrame, look: FigureLook = studioLook as FigureLook, contactOnly = false) {
     surface.uniforms.shinDefinition.value = m.shinDefinition ?? 0
-    const settings = body.engine === 'epic' && look.footDetail
+    const settings = look.footDetail
     const key = settings && Object.keys(settings).length ? JSON.stringify(settings) : ''
     if (key !== detailKey || (key && detailRest !== m.restPositions && !detail!.sameRest(m.restPositions))) {
       detail?.dispose()
       detailKey = key
-      detail = key
-        ? createFootDetail({body, mesh: {geometry}, rest: m.restPositions, settings} as FootDetailOptions)
-        : null
+      detail = key ? createFootDetail({body, mesh: {geometry}, rest: m.restPositions, settings}) : null
     }
     detailRest = m.restPositions
-    const skin = body.engine === 'epic' && look.handDetail
+    const skin = look.handDetail
     const handSettings =
       skin && Object.keys(skin).length
         ? JSON.stringify([skin, raisedFingernails(m.digits, 'left'), raisedFingernails(m.digits, 'right')])
@@ -262,7 +259,7 @@ export async function createFigure(body: EngineRoot) {
             rest: handRest,
             settings: skin,
             digits: m.digits,
-          } as HandDetailOptions)
+          })
         : null
     } else if (hands && handRest !== m.restPositions) {
       handRest = m.restPositions
@@ -307,8 +304,7 @@ export async function createFigure(body: EngineRoot) {
     const sculpt = !dressed && look.shade !== 'studio'
     mesh.material = sculpt ? clay : surface.material
     const mode = look.shade === 'rig' ? 'clay' : look.shade
-    const frame =
-      body.engine === 'epic' ? -m.values[28] * 0.5 : (m.values as unknown as Record<string, number>).frame * 0.01
+    const frame = -m.values[28] * 0.5
     const covered = look.showHair === false || (dressed && look.head && look.head !== 'none')
     const dirty = portrait?.update(m as PortraitFrame, {
       ...look,

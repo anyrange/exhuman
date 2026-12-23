@@ -1029,7 +1029,7 @@ function changesBetween(h: EngineApi, before: EditorState, after: EditorState) {
   const pose = pairs(
     Object.keys(after.angles)
       .filter(id => JSON.stringify(after.angles[id]) !== JSON.stringify(before.angles[id]))
-      .map((id): [string, number[]] => [id, (after.angles[id] as Vec3).map(v => round(v, 1))]),
+      .map((id): [string, number[]] => [id, after.angles[id]!.map(v => round(v, 1))]),
   )
   type Sides = {left?: Record<string, number>}
   const values = (s: EditorState): Record<string, number> => ({

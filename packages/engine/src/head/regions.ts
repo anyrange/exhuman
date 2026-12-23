@@ -22,7 +22,7 @@ export const hasRegions = (h: FaceShape | null | undefined): boolean =>
       Object.keys(h.strokes || {}).length ||
       Object.keys(h.regionEdits || {}).length ||
       (h.creatorBlend &&
-        Object.values(h.blend || {}).some(op => (Array.isArray(op) ? op : [op]).some(x => x?.weight! > 0))))
+        Object.values(h.blend || {}).some(op => (Array.isArray(op) ? op : [op]).some(x => (x?.weight ?? 0) > 0))))
   )
 const named = (db: Pick<HeadArchive, 'byName'>, id: string): number => {
   const index = db.byName[id]?.index

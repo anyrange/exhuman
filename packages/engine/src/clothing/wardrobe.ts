@@ -176,7 +176,7 @@ function baseRegions(type: string, design?: AccessoryDesign): Record<string, Gar
       Object.entries(regions).map(([id, spec]) => {
         const part = region(spec.name, spec.fabric, {color: spec.color, fit: {...spec.fit}})
         if (spec.physical) Object.assign(part.physical, spec.physical)
-        part.material = normalizeMaterial(spec.material, part.material as never)
+        part.material = normalizeMaterial(spec.material, part.material)
         return [id, part]
       }),
     )
@@ -351,7 +351,7 @@ function normalizeRegion(base: GarmentRegion, source: unknown, maps: unknown, ty
       if (!/^\d+$/.test(id) || !Array.isArray(maps) || !Object.hasOwn(maps, id)) throw Error('Missing garment texture.')
       material[key] = maps[id as `${number}`]
     }
-    base.material = normalizeMaterial(material, base.material as never)
+    base.material = normalizeMaterial(material, base.material)
     // Older woven garments stored a sheen value even though this shader
     // has no sheen control. Preserve it on file round trips.
     if (base.material.shader === 'woven' && Number.isFinite(material.specularStrength))
@@ -573,10 +573,13 @@ export function editRegion(item: GarmentItem, key: string, group: string, proper
     if (group === 'material') {
       if (property === 'shader') target.material = newFinish(settings, value as string)
       else
-        settings[property] = normalizeMaterial({knitVersion: settings.knitVersion, [property]: value}, {
-          shader: settings.shader,
-          [property]: settings[property],
-        } as never)[property]
+        settings[property] = normalizeMaterial(
+          {knitVersion: settings.knitVersion, [property]: value},
+          {
+            shader: settings.shader,
+            [property]: settings[property],
+          },
+        )[property]
     } else settings[property] = numeric(group, property, value, settings[property] as number, item.type, key)
   }
   return item.regions[key]

@@ -85,7 +85,7 @@ test('the installed reader and writer round trip the editable body, combined mes
   skip:required.some(([key])=>!present.has(key))&&'Requires the locally installed character package.'
 },async()=>{
   const {getEngine,project,calculate}=await import('../../src/app/models.ts')
-  const root=await getEngine('epic')
+  const root=await getEngine()
   await Promise.all([root.enableHead(),root.enableReference()])
   const s=project('asian')
   const model=calculate(root,s)

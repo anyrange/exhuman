@@ -13,7 +13,7 @@ import type {OutfitContext, OutfitFrame, OutfitRecord, SavedOutfit, SurfaceLayer
 export function fittedOutfit(
   ctx: OutfitContext,
   records: Map<string, OutfitRecord>,
-  make: (...args: unknown[]) => OutfitRecord['instance'] = createLayer as unknown as (
+  make: (...args: unknown[]) => OutfitRecord['instance'] = createLayer as (
     ...args: unknown[]
   ) => OutfitRecord['instance'],
 ) {

@@ -14,8 +14,7 @@ export interface Shaded {
 }
 
 /** The search tree of a surface. It is kept with the surface: `refit` it when the positions have changed. */
-export const treeOf = (surface: Surface): TriangleTree =>
-  layerTree(surface as {positions: Float32Array; indices: ArrayLike<number>})
+export const treeOf = (surface: Surface): TriangleTree => layerTree(surface)
 
 /** The part of the surface that each vertex stands for, in square metres. */
 export function vertexAreas({positions: p, indices}: Surface): Float32Array {

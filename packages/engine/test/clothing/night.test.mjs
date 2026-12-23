@@ -37,7 +37,7 @@ test('After Hours presets are independent, editable Starter pieces',()=>{
 
 test('the six distinct outfits fit in either dress order, without changing the character',()=>{
   assert.deepEqual(nightLooks.map(l=>l.ref),[1,2,3,4,6,7])
-  const s=stateFor('asian','epic'),original=s.wardrobe
+  const s=stateFor('asian'),original=s.wardrobe
   for(const {name,ids} of nightLooks){
     const w=makeLook({ids})
     assert.ok(w.items.every(i=>i.visible),name)
@@ -66,7 +66,7 @@ test('Heather has one card and preserves saved tucks',()=>{
 })
 
 test('changing a slot keeps the hidden fit and the rest of the outfit',()=>{
-  const s=stateFor('asian','epic')
+  const s=stateFor('asian')
   const old=s.wardrobe.items[0]
   const dress=addGarmentPreset(s,'plaidDress')
   assert.equal(old.visible,false)
@@ -164,7 +164,7 @@ test('sampled grain is assigned by panel, including mixed-material shoes',()=>{
 })
 
 test('each cut has finite material groups and stable indices after a body refit and a pose change',async()=>{
-  const body=await rig(),s=stateFor('asian','epic')
+  const body=await rig(),s=stateFor('asian')
   const initial=calculate(body,s)
   const edited=calculate(body,{...s,detail:{...s.detail,abdomen:15}})
   const posed=calculate(body,{...s,pose:'relaxed'})

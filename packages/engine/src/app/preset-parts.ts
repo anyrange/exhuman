@@ -30,8 +30,7 @@ function attachment(dst: EditorState, src: EditorState, key: string): void {
 // presentation, expression, rig pose, name and project ID. In particular,
 // never transplant a body attachment when the user has selected Head only.
 export function applyParts(current: EditorState, source: EditorState, part: string): EditorState {
-  if (!['head', 'body', 'both'].includes(part) || current.engine !== 'epic' || source.engine !== 'epic')
-    throw Error('Choose a MetaHuman preset to apply individual parts.')
+  if (!['head', 'body', 'both'].includes(part)) throw Error('Apply the head, the body or both.')
   const state: ProjectJson = copy(current)
   if (part !== 'body') {
     const {expression, rawExpression} = state.head
@@ -65,12 +64,11 @@ export function presetChoices(
   id: string,
   saved?: SavedProject | null,
 ) {
-  if (ctx.s.engine !== 'epic' || (saved && saved.state.engine !== 'epic')) return []
   const name = saved?.state.name ?? labelOf(id)
   const head = !!saved || !!ctx.library!.get(id)?.faceId
   const use = (part: string) =>
     ctx.task('Applying ' + name + '…', async () => {
-      const next = saved ? normalizeProject(saved.state, ctx.library) : stateFor(id, 'epic', ctx.library)
+      const next = saved ? normalizeProject(saved.state, ctx.library) : stateFor(id, ctx.library)
       const state = applyParts(ctx.snapshot(), next, part)
       const idBefore = ctx.saveId
       await ctx.replace(state, {id: idBefore, fit: false, keep: true})

@@ -56,7 +56,7 @@ export function createShape(data: EpicArchive) {
   const ref = tapeSamples(data, data.base, normals(data.base, data.triangles))
   const fitter = makeFitter(data, ref)
   const neutral = readMeasures(data, ref, data.base, new Float64Array(data.rawNames.length))
-  function evaluate(solved: ShapeInput, options = {}): RestShape {
+  function evaluate(solved: ShapeInput, _options = {}): RestShape {
     const {x, raw} = solved
     const positions = deform(data, raw)
     const joints = estimateJoints(data, positions, raw)

@@ -83,7 +83,7 @@ async function load(request: AbortController): Promise<boolean | undefined> {
     setTearPixels(data)
     activate((full = texture(data, 1024, 8)))
     for (const state of users) state.refresh?.()
-    tearMip(data, 1024, () => new Promise(resolve => setTimeout(() => resolve(request === controller), 0))).then(
+    void tearMip(data, 1024, () => new Promise(resolve => setTimeout(() => resolve(request === controller), 0))).then(
       mip => {
         if (!mip || request !== controller) return
         half = texture(mip, 512, 8)

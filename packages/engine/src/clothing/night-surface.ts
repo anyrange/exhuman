@@ -18,7 +18,7 @@ export function surfaceProfile(
   design?: NightSurfaceDesign,
 ): NightSurfaceProfile | undefined {
   const panel = design?.regions[region]
-  if (!panel || panel.material?.metalness! > 0.2 || type === 'glasses') return
+  if (!panel || (panel.material?.metalness ?? 0) > 0.2 || type === 'glasses') return
   let name: string | undefined
   if (type === 'highTops' || type === 'canvasLow') {
     if (['canvas', 'tongue', 'piping', 'whole'].includes(region)) name = 'canvas'

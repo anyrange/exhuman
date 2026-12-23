@@ -2,7 +2,6 @@ import {toes} from '../extremities/controls.ts'
 import {createToeRelax} from '../extremities/relax.ts'
 import {restProfile} from '../extremities/rest-profile.ts'
 import {smooth} from '../math/mesh.ts'
-import type {Vec3} from '../types/geometry.ts'
 import type {EpicArchive} from '../types/engine.ts'
 import type {EpicFrame} from '../types/frame.ts'
 import type {EditorState} from '../types/state-link.ts'
@@ -109,7 +108,7 @@ export function keepAirToes(project: EditorState, pose: AirToePose): void {
         ['_02', -values[toe + 'Ip']],
       ] as [string, number][]) {
         if (!deg) continue
-        const angles = (project.angles[toe + joint + suffix] ??= [0, 0, 0]) as Vec3
+        const angles = (project.angles[toe + joint + suffix] ??= [0, 0, 0])
         angles[2] += deg
       }
       const dip = values[toe + 'Dip']

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {project,presetsFor} from '../../src/app/models.ts'
+import {project,order} from '../../src/app/models.ts'
 import {nativeProject,normalizeProject,bundle,readProject} from '../../src/app/storage.ts'
 import {settings} from '../../src/hair-studio/curves.ts'
 
 test('new projects have no hairstyle unless their source supplies one',()=>{
-  for(const id of presetsFor('epic'))assert.equal(project(id).look.hair,'none',id)
+  for(const id of order)assert.equal(project(id).look.hair,'none',id)
   for(const frame of [-1,1]){
     const entry={id:'ue:Example',name:'Example',values:{28:frame},prior:[],raw:[]}
     assert.equal(nativeProject(entry).look.hair,'none')

@@ -272,8 +272,7 @@ export const bodyMeasure = defineCommand({
   mcp: true,
   summary:
     'The measurement report: every control (target/fitted/with sculpt), face distances and the anthropometric survey.',
-  description:
-    "JSON by default. --format csv returns (and with --out writes) the same CSV as the editor's Measurements export.",
+  description: 'JSON by default. --format csv returns (and with --out writes) the same CSV as `export csv`.',
   input: Schema.Struct({
     format: Schema.Literals(['json', 'csv']).pipe(withDefault('json')),
     out: Schema.optionalKey(FilePath.annotate({description: 'Write the CSV here'})),

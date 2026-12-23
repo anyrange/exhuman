@@ -3,7 +3,7 @@
 // read, for example
 //   export function localRig(ctx: Pick<DocumentSlice, 's' | 'snapshot' | 'replace' | 'notify'> & RuntimeSlice)
 import type {GameClipInput} from './hair-locks.ts'
-import type {EngineRoot, EngineRuntime, IdentityFile, PresetLibrary, RangeBounds, EpicSolveOptions} from './engine.ts'
+import type {EpicEngine, EngineRuntime, IdentityFile, PresetLibrary, RangeBounds, EpicSolveOptions} from './engine.ts'
 import type {BodyFrame} from './frame.ts'
 import type {CameraTools, CropId, Side, Stage} from './stage.ts'
 import type {EditorState} from './state-link.ts'
@@ -113,7 +113,7 @@ export interface RuntimeSlice {
   runtime: EngineRuntime
   library: PresetLibrary | null
   /** The root, with the open identity's `evaluate` when one is loaded (`adapt`). */
-  body: EngineRoot
+  body: EpicEngine
   /** The open identity file, if any. */
   file: IdentityFile | null | undefined
   /** The identity the last solve used. */

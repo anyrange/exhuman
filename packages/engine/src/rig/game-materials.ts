@@ -81,7 +81,7 @@ export function gameTextures(out: T.Object3D, format: GameTextures): {dispose():
   const convert = (texture: T.Texture, slot: Slot, material: Mapped, mesh: T.Mesh): T.Texture => {
     const source = shared(texture)
     const {width, height} = source.data as {width: number; height: number}
-    const seen = slot === 'map' && (material.transparent || material.alphaTest > 0 || / eye$/.test(mesh.name))
+    const seen = slot === 'map' && (material.transparent || material.alphaTest > 0 || mesh.name.endsWith(' eye'))
     const jpeg = format === 'jpeg' && !seen && width * height > 256 * 256 && texture.format === T.RGBAFormat
     if (!jpeg && source === texture.source) return texture
     const key = texture.uuid + jpeg
@@ -139,7 +139,7 @@ export function gameHair(out: T.Object3D, name: string, mode: GameHair): {dispos
       made.push(core)
       mesh.material = core
       if (mode !== 'layered') continue
-      const fringe = (mesh as T.SkinnedMesh).clone() as T.SkinnedMesh
+      const fringe = (mesh as T.SkinnedMesh).clone()
       fringe.material = soft
       fringe.name = 'Hair fringe'
       fringe.renderOrder = mesh.renderOrder + 1
@@ -182,7 +182,7 @@ function family(material: T.Material): string | null {
   const [first] = maps
   if (first && maps.some(([, texture]) => !sameTiling(texture, first[1]))) return null
   return [
-    ...written.map(key => m[key] as unknown),
+    ...written.map(key => m[key]),
     m.emissive.getHex(),
     m.normalMap ? m.normalScale.toArray() : '',
     ...maps.map(([slot, texture]) => [slot, texture.source.uuid, texture.wrapS, texture.wrapT]),
@@ -290,7 +290,7 @@ export function mergeMaterials(out: T.Object3D): () => void {
     const materials = merged.map(members => {
       const [{material: main}] = members
       if (members.length === 1) return main
-      const one = main.clone() as Mapped
+      const one = main.clone()
       one.roughness = members.reduce((sum, {material: own}) => sum + own.roughness, 0) / members.length
       one.color.set(0xffffff)
       one.vertexColors = true

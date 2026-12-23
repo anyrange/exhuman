@@ -12,10 +12,8 @@
 // the installed character package into a temporary read-only view. Nothing is
 // copied and nothing is written next to the assets.
 //
-// With assets, a fixed set of upstream tests fails (they need files `exh setup` does not
-// install, or hard-code other values). known-failures.json lists them by file and name. The
-// run fails on any other failure, and on a listed test that passes or no longer exists, so
-// the list can only shrink.
+// A test that reads an optional add-on skips itself when the add-on is not installed
+// (`skipWithoutAddon` in assets.mjs).
 import {spawnSync} from 'node:child_process'
 import {existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync} from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
@@ -98,25 +96,10 @@ function judge({status, signal}) {
     console.error('engine tests: FAIL, no test ran')
     return 1
   }
-  const key = t => t.file + ' :: ' + t.name
-  const failed = new Set(tests.filter(t => !t.ok).map(key))
-  const passed = new Set(tests.filter(t => t.ok && !t.skip).map(key))
-  // The listed tests need the assets, so the list says nothing about a run without them.
-  const listed = source
-    ? Object.entries(JSON.parse(readFileSync(join(engine, 'test/support/known-failures.json'), 'utf8')))
-        .filter(([file]) => run.includes(file))
-        .flatMap(([file, names]) => names.map(name => key({file, name})))
-    : []
-  const known = new Set(listed)
-  const filtered = nodeArgs.some(a => /^--test-(?:name-pattern|skip-pattern|only|shard)/.test(a))
-  const problems = [
-    ...[...failed].filter(t => !known.has(t)).map(t => 'new failure: ' + t),
-    ...listed.filter(t => !failed.has(t) && passed.has(t)).map(t => 'listed as failing but passes, remove it: ' + t),
-    ...(filtered ? [] : listed.filter(t => !failed.has(t) && !passed.has(t)).map(t => 'listed as failing but did not run: ' + t)),
-  ]
+  const problems = tests.filter(t => !t.ok).map(t => t.file + ' :: ' + t.name)
+  const count = `${problems.length} failed, ${tests.filter(t => t.skip).length} skipped`
   // A failure the reporter did not attribute (a crash of the runner itself) must not pass.
-  if (status && !failed.size) problems.push('node --test exited with ' + status)
-  const count = `${failed.size} failed, ${[...failed].filter(t => known.has(t)).length} of them known`
+  if (status && !problems.length) problems.push('node --test exited with ' + status)
   console.log(problems.length ? `engine tests: FAIL, ${count}\n  ${problems.join('\n  ')}` : `engine tests: PASS, ${count}`)
   return problems.length ? 1 : 0
 }

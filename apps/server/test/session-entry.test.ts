@@ -27,7 +27,7 @@ it.each(['addInitScript', 'goto'])('revokes the pending RPC ticket when %s fails
   expect(error).toMatchObject({
     _tag: 'EngineFailure',
     stage: 'start',
-    message: 'The editor failed to start: page startup failed',
+    message: 'The engine failed to start: page startup failed',
   })
   expect(onTicketCancelled).toHaveBeenCalledOnce()
   expect(onContextClosed).toHaveBeenCalledOnce()
@@ -53,6 +53,6 @@ it('reports the page error when the page never connects', async () => {
   }
   expect(await openingFails({connect, page})).toMatchObject({
     code: 'engine_error',
-    message: 'The editor failed to start: boot.ts broke',
+    message: 'The engine failed to start: boot.ts broke',
   })
 })

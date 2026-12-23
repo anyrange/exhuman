@@ -166,7 +166,7 @@ export interface Complexion {
 /** The body fields `featureMasks` reads. */
 export interface FeatureBody {
   anchor: Float32Array
-  engine: 'epic' | 'momentum'
+  engine: string
   /** One nail weight per welded vertex (epic only). */
   nailMask?: ArrayLike<number> | undefined
 }
@@ -249,7 +249,7 @@ export interface BrowOptions {
 // attachment.ts
 
 /** Moves bound points with the head: writes into `dst`. */
-export type Deform = (dst: Float32Array, head?: Pick<HeadFrame, 'anchor' | 'scale'> | undefined) => void
+export type Deform = (dst: Float32Array, head?: Pick<HeadFrame, 'anchor' | 'scale'>) => void
 /** `projector(...)`: binds source points to the skin triangles under them. */
 export type Binder = (src: Float32Array) => Deform
 /** A triangle of the projector's grid in projected coordinates. */

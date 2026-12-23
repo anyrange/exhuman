@@ -208,7 +208,7 @@ export async function fitTemplate(
     robustPose = true,
   } = options
   signal?.throwIfAborted()
-  const count = positionsCm?.length! / 3
+  const count = (positionsCm?.length ?? NaN) / 3
   check(Number.isInteger(count) && count >= 3 && count <= V, 'Invalid template vertex count.')
   const positions = coordinates(positionsCm, count, 'template'),
     ids = mapping(sourceIds, count)

@@ -4,7 +4,7 @@ import {surfaceFit} from './fit-surface.ts'
 import * as T from 'three'
 import {follower} from '../portrait/surface.ts'
 import {projector} from '../portrait/attachment.ts'
-import {N, stride, preset, style, knownCut, children} from './curves.ts'
+import {N, preset, style, knownCut, children} from './curves.ts'
 import {isRooted, layWaves, rootedKeys} from './rooted.ts'
 import {cutSource, trimFibers} from './trim.ts'
 import {lockSession} from './locks/session.ts'
@@ -194,9 +194,9 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
         ? createLockSolver(session.bake!.rig, look!.groom!, {
             scalp,
             contact: liveField ?? contact,
-            colliders: earColliders as never[],
+            colliders: earColliders,
           })
-        : simulate(current!, look!.groom!, earColliders as never[], scalp, contact)))
+        : simulate(current!, look!.groom!, earColliders, scalp, contact)))
     let clock = 0,
       last = performance.now(),
       acc = 0
@@ -387,7 +387,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
         const motion = live!.update(parent.matrix, now / 1000, liveField)
         if (steps !== (physics as ReturnType<typeof createLockSolver>).stats.steps)
           hybrid.applyMotion(motion, (physics as ReturnType<typeof createLockSolver>).fan)
-      } else if (!physics && previous?.angleTo(old)! > 0.004)
+      } else if (!physics && (previous?.angleTo(old) ?? 0) > 0.004)
         shake(false, [(previous!.y - old.y) * 200, 0, (previous!.x - old.x) * 160])
       return
     }
@@ -509,7 +509,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
     const follow = cut === 'custom' && !base.strandOnly && s.fit?.follow ? {base, groom: s} : null
     // The close crop is fixed to the scalp. Its nape hairs should stay on
     // the skin instead of being routed around the collar like long locks.
-    stats = base.closeCrop ? null : settle(styled, fibers, field, follow as never, base.grown ? 6 : 12)
+    stats = base.closeCrop ? null : settle(styled, fibers, field, follow, base.grown ? 6 : 12)
     if (base.grown) layWaves(base, styled.out, fibers.out, base.closeCrop ? null : field)
     trimFibers(base, fibers, s)
     fitKey = signature

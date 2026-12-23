@@ -99,7 +99,7 @@ function isEngineError(error: unknown): error is EngineError {
     typeof error === 'object' &&
     error !== null &&
     '_tag' in error &&
-    typeof (error as {_tag: unknown})._tag === 'string' &&
+    typeof error._tag === 'string' &&
     ENGINE_ERROR_TAGS.has((error as {_tag: string})._tag)
   )
 }
@@ -120,7 +120,7 @@ const inputHint = (command: string | undefined): string =>
 function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message
   if (typeof error === 'object' && error !== null && 'message' in error) {
-    const message = (error as {message: unknown}).message
+    const message = error.message
     if (typeof message === 'string') return message
   }
   return String(error)
@@ -143,10 +143,7 @@ export function jsonSafeState(value: unknown): EditorState {
 export function classifyEngineError(error: unknown, stage: EngineFailure['stage'], command?: string): EngineError {
   if (isEngineError(error)) return error
   const tag =
-    typeof error === 'object' &&
-    error !== null &&
-    '_tag' in error &&
-    typeof (error as {_tag: unknown})._tag === 'string'
+    typeof error === 'object' && error !== null && '_tag' in error && typeof error._tag === 'string'
       ? (error as {_tag: string})._tag
       : undefined
   const message = errorMessage(error).trim() || 'Engine operation failed.'
@@ -189,7 +186,7 @@ export function classifyEngineError(error: unknown, stage: EngineFailure['stage'
     reason: message.slice(0, REASON_LIMIT),
     stage,
     ...(command !== undefined ? {command} : {}),
-    hint: 'The editor reported this; `exh daemon.logs` has details.',
+    hint: 'The engine reported this; `exh daemon.logs` has details.',
   })
 }
 

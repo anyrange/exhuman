@@ -302,7 +302,7 @@ export function fitOutlines(
       >(),
       seen = new Map<Part, number>()
     for (let y = 0; y < height; y++)
-      for (let x = (y & 1) as number; x < width; x += 2) {
+      for (let x = y & 1; x < width; x += 2) {
         const p = y * width + x
         const nearWanted = Math.abs(field[p]!) < 5,
           nearOwn = Math.abs(dressedField[p]!) < 5

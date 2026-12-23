@@ -6,7 +6,6 @@
 // Producers:
 //   epic       `epic/index.ts` `evaluate` (pose result of `posing/index.ts` `createPoser`,
 //              finished by `extremities/index.ts`, plus the identity fields below)
-//   momentum   `body/index.ts` `evaluate` (`resultBuffers`) spread by `app/models.ts` `evaluate`
 //   overlays   motion (`motion/frame.ts`, `motion/preview-cache.ts`, `motion/sitting.ts`),
 //              dynamics (`dynamics/engine.ts`, `dynamics/refine.ts`, `dynamics/air-toes.ts`),
 //              the editor drag preview (`app/editor.ts` `draw`) and `epic/projection.ts`.
@@ -91,7 +90,7 @@ export interface PoseResult {
   balancedShoulders: boolean
 }
 
-/** The fields every solved frame has, whichever engine made it. */
+/** The fields every solved frame has. */
 export interface FrameCore {
   positions: Vec3Buffer
   normals: Vec3Buffer
@@ -121,18 +120,8 @@ export interface EpicFrame extends FrameCore, PoseResult, FrameOverlays {
   headMultiplier?: number
 }
 
-/** A frame of the parametric momentum body: `body/index.ts` `evaluate` + `app/models.ts`. */
-export interface MomentumFrame extends FrameCore, FrameOverlays {
-  scales: Float32Array
-  restScales: Float32Array
-  identity: Float32Array
-  parameters: Float32Array
-  /** Control values by id (`defaults` merged with the project's targets); `values.height` is the stature in cm. */
-  values: Record<string, number>
-}
-
 /** `ctx.model`, `stage.model` and the frame every presenter receives. */
-export type BodyFrame = EpicFrame | MomentumFrame
+export type BodyFrame = EpicFrame
 
 /**
  * Fields added to a solved frame after the solve. All optional: a plain edit has none of them.

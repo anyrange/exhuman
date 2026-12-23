@@ -165,7 +165,7 @@ export const make = (
       : (errors.at(-1) ?? (error instanceof Error ? error.message : String(error)))
     return new EngineFailure({
       stage: 'start',
-      reason: `The editor failed to start: ${reason}`.slice(0, REASON_LIMIT),
+      reason: `The engine failed to start: ${reason}`.slice(0, REASON_LIMIT),
       ...(answered && 'hint' in error && error.hint !== undefined ? {hint: error.hint} : {}),
     })
   }

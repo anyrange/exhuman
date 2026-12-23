@@ -13,7 +13,7 @@ import * as Layer from 'effect/Layer'
 import * as ManagedRuntime from 'effect/ManagedRuntime'
 import {setClock} from '../platform/clock.ts'
 import type {Checkpoint, DocumentOrigin, EditOptions, EditPhase, ReplaceOptions} from '../types/context.ts'
-import type {EngineKey, EngineRoot, EngineRuntime as LoadedRuntime, IdentityFile, RangeBounds} from '../types/engine.ts'
+import type {EpicEngine, EngineRuntime as LoadedRuntime, IdentityFile, RangeBounds} from '../types/engine.ts'
 import type {BodyFrame} from '../types/frame.ts'
 import type {RuntimeBlendPlan, RuntimeFitOptions} from '../types/app.ts'
 import type {CameraTools, CropId, Side, Stage as RawStage, ViewId} from '../types/stage.ts'
@@ -60,7 +60,6 @@ export function makeLayer(hostHooks: EngineSession.SessionHostHooks = EngineSess
 export const layer = makeLayer()
 
 export interface HeadlessHostHandle {
-  readonly engine: EngineKey
   readonly clock: EngineClock.EngineClock['Service']
   readonly ids: IdGenerator.IdGenerator['Service']
   readonly assets: AssetStore.AssetStore['Service']
@@ -151,7 +150,6 @@ export async function startHeadlessPage(): Promise<void> {
   )
 
   const params = new URLSearchParams(location.search)
-  const engineKey: EngineKey = params.get('engine') === 'momentum' ? 'momentum' : 'epic'
 
   const program = Effect.gen(function* () {
     const clock = yield* EngineClock.EngineClock
@@ -168,12 +166,9 @@ export async function startHeadlessPage(): Promise<void> {
     const capture = yield* Capture.Capture
     const exporter = yield* Exporter.Exporter
 
-    const initialData = yield* engineRuntime.load(engineKey)
+    const initialData = yield* engineRuntime.load
 
-    const loadEngine = (key: string): Promise<LoadedRuntime> => {
-      const target: EngineKey = key === 'momentum' ? 'momentum' : 'epic'
-      return managed.runPromise(engineRuntime.load(target))
-    }
+    const loadEngine = (): Promise<LoadedRuntime> => managed.runPromise(engineRuntime.load)
 
     const runSessionEdit = (write: (state: EditorState) => void, phase: EditPhase, options: EditOptions): void => {
       const exit = managed.runSyncExit(session.editSync(write, phase, options))
@@ -255,7 +250,7 @@ export async function startHeadlessPage(): Promise<void> {
         ])
 
         const preset = params.get('preset') ?? ''
-        const initial = runtimeMod.stateFor(preset, engineKey, initialData.library)
+        const initial = runtimeMod.stateFor(preset, initialData.library)
         const quality = params.get('quality')
         if (quality && qualityMod.profileNames.includes(quality)) {
           initial.look.quality = qualityMod.qualitySet(quality)
@@ -417,10 +412,10 @@ export async function startHeadlessPage(): Promise<void> {
             return session.identitySync()?.library ?? initialData.library
           },
           set library(_value) {},
-          get body(): EngineRoot {
+          get body(): EpicEngine {
             return session.identitySync()?.body ?? initialData.root
           },
-          set body(_value: EngineRoot) {},
+          set body(_value: EpicEngine) {},
           get file(): IdentityFile | null | undefined {
             return session.identitySync()?.file ?? null
           },
@@ -699,11 +694,11 @@ export async function startHeadlessPage(): Promise<void> {
           replace,
           restore: state => guarded(() => runSessionRestore(state)),
           reset: async preset => {
-            const {library} = await loadEngine('epic')
-            await replace(runtimeMod.stateFor(preset, 'epic', library), {fit: true, keep: false})
+            const {library} = await loadEngine()
+            await replace(runtimeMod.stateFor(preset, library), {fit: true, keep: false})
           },
           openProject: async bytes => {
-            const {library} = await loadEngine('epic')
+            const {library} = await loadEngine()
             const state = await storageMod.readProject(bytes, library)
             await guarded(() => runSessionReplace(state, {newProject: true}))
           },
@@ -731,7 +726,6 @@ export async function startHeadlessPage(): Promise<void> {
         page.exhuman = api
         page.exh = activeCtx
         page.exhHost = {
-          engine: engineKey,
           clock,
           ids,
           assets,

@@ -25,7 +25,7 @@ import type {StrandPreviewResponse} from '../types/workers.ts'
 // original paths. No migration of old projects or library files is needed.
 export const adaptiveStrands = (g: HairGroom | null | undefined): boolean => g?.adaptiveStrands ?? !!g?.strandOnly
 export const canReduce = (order: {subdivisions?: StrandSubdivisions} | null | undefined): boolean =>
-  order?.subdivisions?.spans! > movingBudget
+  (order?.subdivisions?.spans ?? 0) > movingBudget
 
 function source(
   u: StrandPreviewUniforms,

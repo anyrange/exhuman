@@ -481,7 +481,7 @@ export function createGarmentMaterial(
     })
   }
   const metal =
-    design?.regions[options.region!]?.material?.metalness! > 0.4 &&
+    (design?.regions[options.region!]?.material?.metalness ?? 0) > 0.4 &&
     ['hardware', 'eyelets', 'snaps'].includes(options.region!) &&
     options.type !== 'eyeletBelt'
   owners.set(material, state)

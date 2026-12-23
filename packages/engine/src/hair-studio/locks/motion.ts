@@ -6,7 +6,6 @@ import type {
   LockContactSurface,
   LockMotionSettings,
   LockMotionStats,
-  LockScalpCollider,
   LockSeamSample,
   LockSolver,
   LockSolverOptions,
@@ -84,7 +83,7 @@ export function createLockSolver(
     gripping: 0,
     sliding: 0,
   }
-  const surfaces = lockContacts(frames, p, scalp as LockScalpCollider | null | undefined, colliders, stats)
+  const surfaces = lockContacts(frames, p, scalp, colliders, stats)
   const traction = lockFriction(frames, p, delta, surfaces, stats)
   const {fan} = traction
   const drive = new Float32Array(6)
@@ -319,8 +318,8 @@ export function createLockSolver(
       if (quiet[l] >= sleepAfter) {
         if (
           (!primary && quiet[owner] < sleepAfter) ||
-          (dirty && surfaces.awake(contact as LockContactSurface | null | undefined, a, b)) ||
-          (friction && scale && traction.awake(contact as LockContactSurface | null | undefined, a, b))
+          (dirty && surfaces.awake(contact, a, b)) ||
+          (friction && scale && traction.awake(contact, a, b))
         )
           quiet[l] = 0
         else {
@@ -346,20 +345,8 @@ export function createLockSolver(
           p[k + 2] = rest[k + 2] + delta[d + 2] * t
         }
       }
-      const push =
-        contact || scalp || colliders.length
-          ? surfaces.resolve(contact as LockContactSurface | null | undefined, a, b, twist[l], hit, dirty)
-          : 0
-      const grip = traction.correct(
-        contact as LockContactSurface | null | undefined,
-        a,
-        b,
-        scale,
-        friction,
-        dirty,
-        surfaces.state.surfaceGap,
-        hit,
-      )
+      const push = contact || scalp || colliders.length ? surfaces.resolve(contact, a, b, twist[l], hit, dirty) : 0
+      const grip = traction.correct(contact, a, b, scale, friction, dirty, surfaces.state.surfaceGap, hit)
       if (grip > 0.000001) limitStretch(a, b)
       let speed = 0,
         error = 0,

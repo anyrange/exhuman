@@ -43,7 +43,13 @@ type Field = (node: ShellNode) => number
 // The bones a garment follows. Twist and corrective joints count towards the bone they belong to.
 const limbs = ['clavicle', 'upperarm', 'lowerarm', 'hand', 'thigh', 'calf', 'foot']
 const majors = [
-  ...['pelvis', 'spine_01', 'spine_02', 'spine_03', 'spine_04', 'spine_05', 'neck_01'],
+  'pelvis',
+  'spine_01',
+  'spine_02',
+  'spine_03',
+  'spine_04',
+  'spine_05',
+  'neck_01',
   ...limbs.flatMap(name => [name + '_l', name + '_r']),
 ]
 function majorOf(name: string): number {
@@ -93,8 +99,8 @@ const skins = new WeakMap<object, ReturnType<typeof skinLimbs>>()
 function limbsOf(body: NightBody, frame: SkinnedFrame) {
   const skin = frame.skin
   if (!skin) return null
-  let found = skins.get(skin.weights as object)
-  if (!found) skins.set(skin.weights as object, (found = skinLimbs(body, skin, frame.positions.length / 3)))
+  let found = skins.get(skin.weights)
+  if (!found) skins.set(skin.weights, (found = skinLimbs(body, skin, frame.positions.length / 3)))
   return found
 }
 
@@ -230,8 +236,8 @@ export function shell(body: NightBody, frame: SkinnedFrame, keep: (p: Vector3) =
         b = faces[i - (i % 3) + ((i + 1) % 3)]
       if (f[a] > 0 === f[b] > 0) continue
       const s = f[a] / (f[a] - f[b])
-      if (s < 0.22 && !nodes[a].fixed && !(nearest.get(a)?.f! < s)) nearest.set(a, {to: b, f: s})
-      if (s > 0.78 && !nodes[b].fixed && !(nearest.get(b)?.f! < 1 - s)) nearest.set(b, {to: a, f: 1 - s})
+      if (s < 0.22 && !nodes[a].fixed && !((nearest.get(a)?.f ?? Infinity) < s)) nearest.set(a, {to: b, f: s})
+      if (s > 0.78 && !nodes[b].fixed && !((nearest.get(b)?.f ?? Infinity) < 1 - s)) nearest.set(b, {to: a, f: 1 - s})
     }
     const from = nodes.map(n => ({p: n.p.clone(), skin: n.skin.clone()}))
     for (const [i, {to, f: s}] of nearest) {
@@ -339,7 +345,7 @@ export function shell(body: NightBody, frame: SkinnedFrame, keep: (p: Vector3) =
   for (const node of nodes) node.out.copy(node.normal)
 
   let lines = 0
-  const tree = bodyColliders(body as Parameters<typeof bodyColliders>[0], frame)[0].tree
+  const tree = bodyColliders(body, frame)[0].tree
   const ignored = limbs ? blinders(limbs.limb) : null
   const api: Shell = {
     get nodes() {
@@ -841,10 +847,9 @@ function trimmer(sheet: Shell, trim: Sewn['trim']): Trimmer {
         region,
         18,
         shape.length - 1,
-        (u, _, i, j) => {
+        (u, _v, _i, j) => {
           const [r, height, shade] = shape[j],
             a = 2 * Math.PI * u
-          void i
           return {at, lift: height + lift, shade, aside: on(r * radius * Math.cos(a), r * radius * Math.sin(a))}
         },
         true,
@@ -941,7 +946,7 @@ export function shellPose(cut: Cut, gap = 0.0025) {
     const key = keyOf(item)
     let data = held.get(ref.positions)?.get(key)
     if (!data) {
-      const b = jacketBuilder(ref as Parameters<typeof jacketBuilder>[0]) as unknown as NightBuilder
+      const b = jacketBuilder(ref) as NightBuilder
       b.occlusion = []
       cut(b, body, ref, item)
       data = held.get(ref.positions)?.get(key)
@@ -1095,7 +1100,7 @@ function clear(
   ref: SkinnedFrame,
   gap: number,
 ) {
-  const tree = bodyColliders({triangles: body.triangles} as Parameters<typeof bodyColliders>[0], frame)[0].tree
+  const tree = bodyColliders({triangles: body.triangles}, frame)[0].tree
   const limbs = limbsOf(body, ref),
     ignored = limbs ? blinders(limbs.limb) : null
   const move = new Float32Array(p.length),

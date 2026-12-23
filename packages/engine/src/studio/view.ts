@@ -144,8 +144,8 @@ export function cameraTools(stage: Omit<Stage, 'camera'> & {readonly camera: T.P
     let size = Math.max(h / pad, (width * 1.21) / stage.camera.aspect)
     v.set((box.max.x + box.min.x) * 0.32, h * (host.clientWidth < 540 ? 0.477 : 0.482), 0)
     const joint = (name: string) => body.jointNames.indexOf(name)
-    function target(name: string, alt: string, y = 0): void {
-      const i = joint(body.engine === 'epic' ? name : alt)
+    function target(name: string, y = 0): void {
+      const i = joint(name)
       if (i >= 0) v.fromArray(m!.joints, 3 * i)
       v.y += y
     }
@@ -153,14 +153,14 @@ export function cameraTools(stage: Omit<Stage, 'camera'> & {readonly camera: T.P
       const span = box.getSize(dir),
         radius = span.length() * 0.5
       size = Math.max(h + 0.5 * radius, (width + 0.5 * radius) / stage.camera.aspect) / pad
-    } else if (crop === 'mouth' && body.engine === 'epic') {
+    } else if (crop === 'mouth') {
       v.setScalar(0)
       for (const id of [2909, 2879]) v.add(dir.fromArray(m.positions, id * 3))
       v.multiplyScalar(0.5)
       v.x = 0
       v.z += 0.003
       size = Math.max(0.077, 0.116 / stage.camera.aspect)
-    } else if (crop === 'eyes' && body.engine === 'epic') {
+    } else if (crop === 'eyes') {
       const ids = side === 'left' ? [4009, 3896] : side === 'right' ? [938, 825] : [4009, 3896, 938, 825]
       v.setScalar(0)
       for (const id of ids) v.add(dir.fromArray(m.positions, id * 3))
@@ -168,8 +168,8 @@ export function cameraTools(stage: Omit<Stage, 'camera'> & {readonly camera: T.P
       v.z += 0.005
       size =
         side === 'both' ? Math.max(0.066, 0.118 / stage.camera.aspect) : Math.max(0.035, 0.045 / stage.camera.aspect)
-    } else if (crop === 'head' || crop === 'eyes' || crop === 'mouth') {
-      target('head', 'c_head', 0.052)
+    } else if (crop === 'head') {
+      target('head', 0.052)
       v.z += 0.024
       size = Math.max(0.38, 0.3 / stage.camera.aspect)
       if (stage.figure.studio?.root.visible) {
@@ -181,13 +181,13 @@ export function cameraTools(stage: Omit<Stage, 'camera'> & {readonly camera: T.P
         }
       }
     } else if (crop === 'torso') {
-      target('spine_04', 'c_spine2')
+      target('spine_04')
       size = Math.max(0.82, 0.69 / stage.camera.aspect)
     } else if (crop === 'hips') {
-      target('pelvis', 'c_root', -0.018)
+      target('pelvis', -0.018)
       size = Math.max(0.61, 0.48 / stage.camera.aspect)
     } else if (crop === 'legs') {
-      target('thigh_l', 'l_upleg')
+      target('thigh_l')
       v.x = 0
       v.y *= 0.438
       size = Math.max(v.y * 2.47, 0.68 / stage.camera.aspect)
@@ -231,11 +231,11 @@ export function cameraTools(stage: Omit<Stage, 'camera'> & {readonly camera: T.P
           }
         }
       } else if (feet) {
-        target('foot_l', right ? 'r_foot' : 'l_foot', 0.022)
+        target('foot_l', 0.022)
         v.z += 0.065
         size = Math.max(0.36, 0.57 / stage.camera.aspect)
       } else {
-        target('hand_l', right ? 'r_wrist' : 'l_wrist', -0.058)
+        target('hand_l', -0.058)
         size = Math.max(0.38, 0.34 / stage.camera.aspect)
       }
     }
@@ -244,7 +244,7 @@ export function cameraTools(stage: Omit<Stage, 'camera'> & {readonly camera: T.P
       size *= Math.max(1, 0.8 / pad)
     }
     const distance = size / (2 * Math.tan((stage.camera.fov * Math.PI) / 360))
-    if (angle === 'surface' && body.engine === 'epic' && crop === 'hands') {
+    if (angle === 'surface' && crop === 'hands') {
       // Use the current metacarpal plane. A static front camera collapses
       // most of the fingers onto each other in the relaxed and studio poses.
       const sign = side === 'right' ? -1 : 1
@@ -258,7 +258,7 @@ export function cameraTools(stage: Omit<Stage, 'camera'> & {readonly camera: T.P
         return move(v, distance, Math.atan2(normal.x, normal.z), Math.asin(clamp(normal.y, -0.998, 0.998)), animated)
       }
     }
-    if (crop === 'feet' && body.engine === 'epic' && ['dorsal', 'toes', 'profile'].includes(angle!)) {
+    if (crop === 'feet' && ['dorsal', 'toes', 'profile'].includes(angle!)) {
       // Use the foot's own heading even for a turned-out stance. Leave
       // room for the complete lift when switching views mid-gesture.
       const sign = side === 'right' ? -1 : 1,
@@ -284,7 +284,7 @@ export function cameraTools(stage: Omit<Stage, 'camera'> & {readonly camera: T.P
         animated,
       )
     }
-    if (angle === 'surface' && body.engine === 'epic' && crop === 'feet') {
+    if (angle === 'surface' && crop === 'feet') {
       const sign = side === 'right' ? -1 : 1,
         suffix = sign > 0 ? '_l' : '_r'
       const forward = dir

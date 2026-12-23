@@ -119,7 +119,7 @@ export function projector(
 export function attachments(
   data: PortraitSource,
   group: Group,
-): (head: HeadFrame | undefined, style: BrowStyle, scalp?: HeadFrame | undefined) => void {
+): (head: HeadFrame | undefined, style: BrowStyle, scalp?: HeadFrame) => void {
   const bound = new WeakMap<Object3D, BoundObject>()
   const brow = group.getObjectByName('Individual brow hairs') as Mesh
   const hair = group.getObjectByName('Hair')!

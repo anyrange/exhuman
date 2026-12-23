@@ -120,10 +120,7 @@ export function createCouture(body: CoutureBody, item: GarmentItem, identity: ()
       sheets.length,
       ...ordered.map(
         s =>
-          clothSheet(
-            cut as unknown as Parameters<typeof clothSheet>[0],
-            s as Parameters<typeof clothSheet>[1],
-          ) as unknown as ClothSheetSolve,
+          clothSheet(cut as Parameters<typeof clothSheet>[0], s as Parameters<typeof clothSheet>[1]) as ClothSheetSolve,
       ),
     )
     const g = new BufferGeometry()

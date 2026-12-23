@@ -31,7 +31,7 @@ function profile(p,center){
 }
 
 test('Petite keeps a rounded side profile from the unloaded sculpt through the settled size range',()=>{
-  const s=stateFor('asian','epic')
+  const s=stateFor('asian')
   for(const pose of ['asianFitted','asianReference','a','study']){
     s.pose=pose
     for(const edit of [null,{},{size:30},{size:45},{size:30,roundness:60,lift:10}]){

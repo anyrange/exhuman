@@ -70,7 +70,7 @@ export function knitSurface(): KnitSurface {
   }
   function project() {
     revision = test?.revision
-    suspended = !!test && !test.compatible(item as DamageBakeOwner)
+    suspended = !!test && !test.compatible(item)
     let result = projectDamage(shell!, suspended ? base : (preview?.marks ?? current()))
     // Do not silently apply an incompatible draft to a shorter cut. Already
     // committed marks outside the new cut are retained in the file.
@@ -128,15 +128,15 @@ export function knitSurface(): KnitSurface {
       shell !== surface ||
       test !== session ||
       revision !== session?.revision ||
-      base !== committedMarks(next as DamageBakeOwner)
+      base !== committedMarks(next)
     item = next
     profile = next.damageProfile
     if (!changed) return false
     if (shell !== surface) dispose()
     shell = surface
-    const switched = test !== session || base !== committedMarks(item as DamageBakeOwner)
+    const switched = test !== session || base !== committedMarks(item)
     test = session
-    base = committedMarks(item as DamageBakeOwner)
+    base = committedMarks(item)
     preview = null
     project()
     if (switched && !test?.dirty) releaseTools()
@@ -146,7 +146,7 @@ export function knitSurface(): KnitSurface {
     return test && !suspended && supportsTool(item, 'tear', h!.region) && item!.regions[h!.region]?.damage.enabled
   }
   function amend(marks: readonly DamageMark[]) {
-    if (!test || suspended || marks === current() || !test.apply(item as DamageBakeOwner, marks)) return false
+    if (!test || suspended || marks === current() || !test.apply(item, marks)) return false
     preview = null
     project()
     return true

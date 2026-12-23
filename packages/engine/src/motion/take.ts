@@ -3,7 +3,6 @@ import {readClip} from './clip.ts'
 import {HEAD} from '../head/archive.ts'
 import {faceReference, refitPreviewFace} from './preview-face.ts'
 import {Quaternion} from 'three'
-import type {EpicEngine} from '../types/engine.ts'
 import type {EpicFrame} from '../types/frame.ts'
 import type {
   CapturedTake,
@@ -31,7 +30,7 @@ export function captureTake(
   if (clip.baked) return {fps, count, stride, length: clip.length, bytes: clip.bytes, physics: false}
   const move = body && !!clip.body
   const external = move && clip.external
-  const bind = external && clip.bind!(ctx.runtime.root as EpicEngine, (ctx.model as EpicFrame).rest)
+  const bind = external && clip.bind!(ctx.runtime.root, (ctx.model as EpicFrame).rest)
   const width = external ? ctx.runtime.root.jointNames.length * 9 : 342 * 7
   const sample = clip.sampler()
   const raw = face && (clip.face || clip.seated) ? new Float32Array(count * 263) : null

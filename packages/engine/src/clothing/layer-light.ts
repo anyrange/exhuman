@@ -323,7 +323,7 @@ export function createLayerLight() {
       }
       if (!track)
         for (const src of sources) {
-          scratch = scatter(src, dst, values as Float32Array, receivers[src.slot][dst.slot], scratch) ?? scratch
+          scratch = scatter(src, dst, values, receivers[src.slot][dst.slot], scratch) ?? scratch
         }
       contact.needsUpdate = true
     }

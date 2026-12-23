@@ -237,7 +237,7 @@ export interface RuntimeHost
   importDNA(file: {name: string}, bytes: Uint8Array<ArrayBuffer>, metadata: AttachmentRef): Promise<ImportedIdentity>
 }
 
-/** `engineFor('epic')`: the runtime with the epic root. */
+/** `engineFor()`: the runtime with the epic root. */
 export type EpicRuntime = EngineRuntime & {root: EpicEngine}
 
 /** The hair studio with the id of the wig asset it holds (`ctx.restoreAssets`). */

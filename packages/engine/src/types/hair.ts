@@ -19,7 +19,7 @@ import type {
   Vector3,
   Vector4,
 } from 'three'
-import type {EpicArchive, EngineRoot} from './engine.ts'
+import type {EpicArchive, EpicEngine} from './engine.ts'
 import type {EpicFrame, MotionPreviewOverlay} from './frame.ts'
 import type {IndexArray, Vec3Buffer} from './geometry.ts'
 import type {EditorState, Groom, Look} from './state.ts'
@@ -419,8 +419,8 @@ export type StrandUniforms = DetailUniforms &
 /** Motion preview sample passed to `prepareOrder`. */
 export interface OrderSample {
   positions: Float32Array[]
-  motion?: Float32Array
-  contact?: Uint8Array | null
+  motion?: Float32Array | undefined
+  contact?: Uint8Array | null | undefined
 }
 
 /** Return value of `strands(...)` (`render.ts`). */
@@ -626,7 +626,7 @@ export interface OutfitContext {
   s: EditorState
   saved: OutfitSavedProject[]
   saveId: string | undefined
-  runtime: {root: EngineRoot}
+  runtime: {root: EpicEngine}
   motion: {active: boolean; dynamic?: boolean}
 }
 
@@ -634,7 +634,8 @@ export interface OutfitContext {
 // Baking & export (`bake.ts`)
 
 /** Supported hair bake/export types. */
-export type HairBakeType = 'game' | 'glb' | 'abc' | 'motion' | 'style' | 'workspace' | 'live' | string
+/** 'game', 'glb', 'abc', 'motion', 'style', 'workspace' or 'live'. */
+export type HairBakeType = string
 
 /** Options passed to `bake(ctx, type, options)`. */
 export interface HairBakeOptions {

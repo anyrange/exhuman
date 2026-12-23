@@ -26,7 +26,7 @@ export function mergedCut(first: number, second: number): number {
 // The draw pass consumes this very same rest-space frame. A signed depth
 // window stops a stamp on the shin from reappearing on the back of the leg.
 export function preparePattern<T extends TearRunFrame>(run: T, pattern: DamagePattern): T & PatternedTearFields {
-  if (!stockingDetail) throw Error('This tear pattern needs the Stocking detail package. See Settings → Packages.')
+  if (!stockingDetail) throw Error('This tear pattern needs the Stocking detail package, which is not installed.')
   const {hole, stretch} = pattern
   run.pattern = pattern
   const [u, v] = anchors[hole]

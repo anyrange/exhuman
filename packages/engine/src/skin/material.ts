@@ -11,13 +11,10 @@ import {fetchRuntime} from '../epic/package-reader.ts'
 import type {ComplexionSlice, SkinMaterial, SkinSettings, SkinUniforms, SkinVectorUniform} from '../types/skin.ts'
 import type {Look} from '../types/state.ts'
 
-export async function opticsAttribute(engine: string, n: number): Promise<T.BufferAttribute> {
-  const res =
-    engine === 'epic'
-      ? await fetchRuntime('studio/epic.skin')
-      : await fetch((import.meta.env?.BASE_URL || './') + 'studio/' + engine + '.skin')
+export async function opticsAttribute(n: number): Promise<T.BufferAttribute> {
+  const res = await fetchRuntime('studio/epic.skin')
   const bytes = new Uint8Array(await res.arrayBuffer())
-  if (!res.ok || bytes.length !== n * 2) throw Error('Skin optics data does not match ' + engine + ' mesh')
+  if (!res.ok || bytes.length !== n * 2) throw Error('Skin optics data does not match the mesh')
   const data = new Float32Array(n * 2)
   for (let i = 0; i < data.length; i += 2) {
     data[i] = bytes[i] / 510

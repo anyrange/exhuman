@@ -249,9 +249,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   self.onmessage = ({data}: MessageEvent<RuntimeZipInput>) => {
     try {
       const bytes = buildRuntimeZip(data)
-      ;(self as unknown as {postMessage(message: unknown, transfer?: Transferable[]): void}).postMessage({bytes}, [
-        bytes.buffer,
-      ])
+      ;(self as {postMessage(message: unknown, transfer?: Transferable[]): void}).postMessage({bytes}, [bytes.buffer])
     } catch (error) {
       self.postMessage({error: (error as Error).message || 'Could not package runtime hair'})
     }

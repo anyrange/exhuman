@@ -50,7 +50,7 @@ function prepareMask(id: string): Promise<void> | undefined {
   return pending.get(id)
 }
 export const prepareMakeup = (m: Makeup | null | undefined): Promise<(void | undefined)[]> =>
-  Promise.all(maskList(m).map(prepareMask))
+  Promise.all(maskList(m).map(async id => prepareMask(id)))
 export const masksReady = (m: Makeup | null | undefined): boolean => maskList(m).every(id => loaded.has(id))
 
 function texture(id: string): T.DataTexture {

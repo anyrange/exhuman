@@ -1,5 +1,3 @@
-body/LICENSE.txt
-body/NOTICE.txt
 hair-bust/lime-back.png
 hair-bust/lime-front.png
 hair-bust/lime-wearerLeft.png

@@ -7,7 +7,7 @@ import {loadEpicPresets} from '../../src/presets/epic.ts'
 const root=await rig(),library=await loadEpicPresets(root)
 const layer=(region,weight)=>({region,symmetry:true,type:'Both',sources:[{key:'asian',weight},{key:'neutral',weight:0}]})
 async function session(){
-  const s=stateFor('neutral','epic')
+  const s=stateFor('neutral')
   s.targets={}
   s.layers=[{...layer('bicep_l',.4),sealed:true},layer('thigh_l',.1)]
   const ctx={s,library,body:root,runtime:{root,library}}
@@ -64,7 +64,7 @@ test('live blend previews the current weights without refitting, then releases t
 })
 
 test('preparing design donors leaves the displayed pose buffers intact and matches a captured body',async()=>{
-  const s=stateFor('neutral','epic')
+  const s=stateFor('neutral')
   const c={s,library,body:root,runtime:{root,library}}
   bindRuntime(c)
   const {project,calculate}=await import('../../src/app/models.ts')
@@ -113,7 +113,7 @@ test('preview follows ordered donor weights for whole body, bilateral regions an
 })
 
 for(const pinned of [false,true])test(`a new marker previews from ${pinned?'pinned':'fresh'} Petite without rebuilding the identity`,async()=>{
-  const c=await session(),s=stateFor('asian','epic')
+  const c=await session(),s=stateFor('asian')
   if(pinned)s.targets={4:68}
   c.s=s
   c.layers=null

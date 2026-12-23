@@ -7,7 +7,7 @@ import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
 import * as SubscriptionRef from 'effect/SubscriptionRef'
 import type {WebGLRenderer} from 'three'
-import type {EngineKey, EngineRoot} from '../types/engine.ts'
+import type {EpicEngine} from '../types/engine.ts'
 import type {BodyFrame} from '../types/frame.ts'
 import type {StageWithImports, StudioWithAsset} from '../types/app.ts'
 import type {
@@ -48,7 +48,6 @@ export class StageError extends Schema.TaggedError<StageError>()('StageError', {
 
 export interface StageStatus {
   readonly mounted: boolean
-  readonly engine: EngineKey | null
   readonly crop: CropId
   readonly side: Side
   readonly eyeSelection: Side
@@ -85,7 +84,7 @@ export interface StageCameraApi {
 }
 
 export interface StageBackend {
-  readonly createStage: (host: HTMLElement, root: EngineRoot, options?: StageMountOptions) => Promise<RawStage>
+  readonly createStage: (host: HTMLElement, root: EpicEngine, options?: StageMountOptions) => Promise<RawStage>
   readonly createView: (stage: RawStage, host: HTMLElement) => CameraTools
 }
 
@@ -94,7 +93,7 @@ export class Stage extends Context.Service<
   {
     readonly mount: (
       host: HTMLElement,
-      root: EngineRoot,
+      root: EpicEngine,
       options?: StageMountOptions,
     ) => Effect.Effect<RawStage, StageError>
     readonly dispose: Effect.Effect<void>
@@ -167,7 +166,6 @@ const make = (providedBackend?: StageBackend) =>
     let backend: StageBackend | undefined = providedBackend
     let currentStage: RawStage | undefined
     let currentView: CameraTools | undefined
-    let currentEngine: EngineKey | null = null
     let crop: CropId = 'full'
     let side: Side = 'both'
     let eyeSelection: Side = 'both'
@@ -178,7 +176,6 @@ const make = (providedBackend?: StageBackend) =>
     const mountedLatch = yield* Latch.make(false)
     const statusRef = yield* SubscriptionRef.make<StageStatus>({
       mounted: false,
-      engine: null,
       crop,
       side,
       eyeSelection,
@@ -187,7 +184,6 @@ const make = (providedBackend?: StageBackend) =>
 
     const currentStatus = (): StageStatus => ({
       mounted: currentStage !== undefined,
-      engine: currentEngine,
       crop,
       side,
       eyeSelection,
@@ -201,7 +197,6 @@ const make = (providedBackend?: StageBackend) =>
       const stage = currentStage
       currentView = undefined
       currentStage = undefined
-      currentEngine = null
       comparing = false
       compareKey = null
       lastShakeKick = undefined
@@ -229,7 +224,7 @@ const make = (providedBackend?: StageBackend) =>
 
     const mount = Effect.fn('Stage.mount')(function* (
       host: HTMLElement,
-      root: EngineRoot,
+      root: EpicEngine,
       options?: StageMountOptions,
     ) {
       const resolved = yield* ensureBackend()
@@ -250,7 +245,6 @@ const make = (providedBackend?: StageBackend) =>
       )
       currentStage = createdStage
       currentView = createdView
-      currentEngine = root.engine === 'momentum' ? 'momentum' : 'epic'
       comparing = false
       compareKey = null
       yield* mountedLatch.open

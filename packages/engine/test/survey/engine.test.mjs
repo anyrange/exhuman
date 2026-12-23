@@ -76,7 +76,7 @@ test('A rotated polygonal section recovers the same taut-tape perimeter', () => 
 })
 
 test('The fitted Petite has 42 supported estimates against the survey reference', () => {
-  const model = calculate(body, stateFor('asian','epic')),
+  const model = calculate(body, stateFor('asian')),
     rows = surveyReport(body, model)
   const supported = rows.filter((r) => r.status !== 'unsupported')
   const mm = supported.filter((r) => r.unit === 'mm')
