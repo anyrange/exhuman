@@ -173,6 +173,16 @@ test('layers in either order are fine, and so are belts in their loops', () => {
   assert.deepEqual(garmentThroughGarment(scene(undefined, {worn: [garment(wavy, {slot: 'belt'}), garment(a)]})), [])
 })
 
+test('a top that stands out in the opening of a shirt is not under it the wrong way round', () => {
+  // The shirt lies inside the tee but for a few points, as at the front edges of an open shirt.
+  const shirt = tube({radius: (y, angle) => (y > 0.45 && y < 0.55 && Math.cos(angle) > 0.8 ? 0.17 : 0.158), bottom: 0.2, top: 0.8}),
+    tee = garment(tube({radius: 0.165, bottom: 0.2, top: 0.8}), {type: 'crewTee', ref: 'crewTee'})
+  const worn = type => scene(undefined, {worn: [garment(shirt, {name: 'Shirt', ref: type, type}), tee]})
+  assert.deepEqual(garmentThroughGarment(worn('openShirt')), [])
+  // Garments without a known order are still taken as they lie.
+  assert.equal(garmentThroughGarment(worn('tourTee'))[0].message, 'Shirt comes through Tee')
+})
+
 test('a garment that stands off the body floats, one with a loose hem does not', () => {
   const loose = tube({radius: y => 0.155 + 0.25 * (0.8 - y), bottom: 0.2, top: 0.8}),
     wide = tube({radius: 0.2, bottom: 0.2, top: 0.8})
