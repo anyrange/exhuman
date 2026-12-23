@@ -1,5 +1,6 @@
 // The checks of `exh qa` that measure what is drawn. The limits were set on the built-in characters and
 // outfits: each lies above what looks clean in close renders, and below what looks wrong.
+import {hides} from '../clothing/tuck.ts'
 import type {QaCode, QaFinding, QaSeverity} from '@exhuman/contracts'
 import {
   at,
@@ -257,7 +258,11 @@ export const garmentThroughGarment: Check = drawn => {
         return points.filter(({out}) => out > 0).length / Math.max(1, points.length)
       }
       const direct = poking(under, sides, region => !beside(region, over, under) && outside(region) <= 0.6),
-        swapped = [...sides.keys()].filter(region => !beside(region, over, under) && outside(region) > 0.8)
+        // A jacket or an open shirt lies over the top in it by its cut. What the opening shows stands out past
+        // the front edges, which is no sign that the two are the other way round.
+        swapped = hides(over.type, under.type)
+          ? []
+          : [...sides.keys()].filter(region => !beside(region, over, under) && outside(region) > 0.8)
       return [
         ...report(under, over, direct),
         ...(swapped.length
