@@ -1,15 +1,8 @@
 // Finds the 478 points of MediaPipe's face mesh in a picture (Apache-2.0, in the engine's own page; no
 // picture leaves the machine). The fit runs it on the reference and on its own render alike, so what the
 // model gets wrong about both cancels out.
-import binaryGraph from '@mediapipe/face_mesh/face_mesh.binarypb?url'
-import script from '@mediapipe/face_mesh/face_mesh.js?url'
-import assetData from '@mediapipe/face_mesh/face_mesh_solution_packed_assets.data?url'
-import assetLoader from '@mediapipe/face_mesh/face_mesh_solution_packed_assets_loader.js?url'
-import wasmLoader from '@mediapipe/face_mesh/face_mesh_solution_simd_wasm_bin.js?url'
-import wasm from '@mediapipe/face_mesh/face_mesh_solution_simd_wasm_bin.wasm?url'
 import type {Face, Point} from './face-points.ts'
 import type {Box} from './mask.ts'
-
 interface FaceMesh {
   setOptions(options: Record<string, unknown>): void
   onResults(listen: (result: {multiFaceLandmarks?: {x: number; y: number; z: number}[][]}) => void): void
@@ -17,17 +10,10 @@ interface FaceMesh {
   send(input: {image: HTMLCanvasElement}): Promise<void>
 }
 
-const files: Readonly<Record<string, string>> = {
-  'face_mesh.binarypb': binaryGraph,
-  'face_mesh_solution_packed_assets.data': assetData,
-  'face_mesh_solution_packed_assets_loader.js': assetLoader,
-  'face_mesh_solution_simd_wasm_bin.js': wasmLoader,
-  'face_mesh_solution_simd_wasm_bin.wasm': wasm,
-}
-
 let started: Promise<(image: HTMLCanvasElement) => Promise<{x: number; y: number; z: number}[] | undefined>> | undefined
 
 async function start() {
+  const {files, script} = await import('./face-finder-files.ts')
   const absolute = (url: string) => new URL(url, import.meta.url).href
   const page = window as unknown as {FaceMesh?: new (config: {locateFile: (name: string) => string}) => FaceMesh}
   await new Promise<void>((done, fail) => {
