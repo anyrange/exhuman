@@ -54,6 +54,23 @@ test('a fade shortens the sides to the skin and leaves the top', () => {
   assert.ok(low(100).length < 0.6 * low(0).length)
 })
 
+test('a high fade reaches further up, and the front over the forehead keeps its length', () => {
+  assert.ok(fadeAt(100, 1.64, 0, 80) < fadeAt(100, 1.64, 0))
+  assert.ok(fadeAt(100, 1.655, 0.09, 80) >= 0.5)
+})
+
+test('hair tucked behind an ear leaves it bare, and short cuts keep off both ears', () => {
+  const over = (cut, values, side) =>
+    points(grow(cut, values).fibers).filter(([x, y, z]) => x * side > 0.06 && y < 1.6 && y > 1.57 && z > 0.005 && z < 0.03).length
+  assert.ok(over('tousled', {tuckLeft: 90}, 1) < 0.2 * over('tousled', {tuckLeft: 90}, -1))
+  for (const side of [-1, 1]) assert.ok(over('sidePart', {}, side) < 20)
+})
+
+test('hair swept from a side parting stays off the middle of the face', () => {
+  const face = points(grow('tousled', {part: 55}).fibers).filter(([x, y, z]) => z > 0.07 && y < 1.6 && Math.abs(x) < 0.03)
+  assert.equal(face.length, 0)
+})
+
 test('bangs cover the forehead', () => {
   const over = bangs => points(grow('long', {bangs}).fibers).filter(([x, y, z]) => z > 0.08 && y < 1.66 && Math.abs(x) < 0.03)
   assert.equal(over(0).length, 0)
@@ -91,7 +108,7 @@ test('gray marks a share of the hairs, fewer at the nape, and lightens exported 
 
 test('the other cuts do not change without the new values', () => {
   const plain = settings('bob')
-  for (const key of ['bangs', 'fade', 'waveSize', 'tuckLeft', 'tuckRight', 'gray']) assert.ok(!plain[key], key)
+  for (const key of ['bangs', 'fade', 'fadeHeight', 'lineUp', 'flyaway', 'waveSize', 'tuckLeft', 'tuckRight', 'gray']) assert.ok(!plain[key], key)
   assert.deepEqual(preset('bob', plain).src, preset('bob').src)
 })
 

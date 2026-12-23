@@ -1661,7 +1661,7 @@
     "name": "hair.set",
     "group": "hair",
     "summary": "Apply a hairstyle (Epic studio grooms like Hair_S_Casual / Hair_M_BobStraight, or procedural cuts), optionally with a color.",
-    "description": "Same as clicking a card in Hair → Hairstyle → Library: the cut is fitted to the head and replaces any headwear.\nStudio grooms (20,000 strands, from setup): Hair_M_BobStraight (\"Bob Straight\"), Hair_S_Casual (\"Short Casual\").\nProcedural cuts (no download, editable): silk, bob, shag (short, layered, ends flicked out), pixie (short, side-swept), lob (long bob to the collarbone), waves, coils, tail, braid, cascade.\nRooted cuts (procedural, a root for every hair, the most natural): tousled (loose waves to the shoulders, side part), softBob (chin length, ends turned in), long (straight to the waist, with bangs), swept (short, combed over the forehead), curlyCrop (short curls with a skin fade), coily (very short coils). hair.groom has part, bangs, fade, waveSize, tuckLeft/tuckRight and gray for them.\nUse \"none\" to remove hair. Color defaults to the style's own color.",
+    "description": "Same as clicking a card in Hair → Hairstyle → Library: the cut is fitted to the head and replaces any headwear.\nStudio grooms (20,000 strands, from setup): Hair_M_BobStraight (\"Bob Straight\"), Hair_S_Casual (\"Short Casual\").\nProcedural cuts (no download, editable): silk, bob, shag (short, layered, ends flicked out), pixie (short, side-swept), lob (long bob to the collarbone), waves, coils, tail, braid, cascade.\nRooted cuts (procedural, a root for every hair, the most natural): tousled (loose waves to the shoulders, side part), softBob (chin length, ends turned in), long (straight to the waist, with bangs), swept (short, combed over the forehead), sidePart (short, parted, combed to the side and off the forehead), curlyCrop (short curls with a skin fade), coily (very short coils). hair.groom has part, bangs, fade, fadeHeight, lineUp, flyaway, waveSize, tuckLeft/tuckRight and gray for them.\nUse \"none\" to remove hair. Color defaults to the style's own color.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -1765,7 +1765,7 @@
     "name": "hair.groom",
     "group": "hair",
     "summary": "Groom parameters: length, volume, curl, part, density, width, clump, frizz, gloss, roots, tips, hold, stiffness, ...",
-    "description": "Ranges: length 35..160, volume -30..100, curl 0..100, part -100..100, density 1000..20000, width 30..210, coverage 0..150, clump 0..100, frizz 0..100, gloss 0..100, roots 0..100, tips 0..100, hold 0..98, stiffness 0..100, damping 1..100, wind -100..100, friction 0..150, taper 0..100, bangs 0..100, fade 0..100, waveSize 4..200, tuckLeft 0..100, tuckRight 0..100, gray 0..100. With --zone fringe|sides|back only length/curl/part/volume/hold apply to that zone. renderMode: strands|hybrid.\ntaper (0 = off) shortens the hair at the nape and above the ears toward a fade; the crown and the fringe keep their length.\nbangs lays a fringe over the forehead on any loose cut, brow length at length=100. waveSize is the length of one wave in mm (curl sets its height). gray turns that share of the hairs gray (any cut).\nfade cuts the sides and the nape down to the skin (rooted cuts and studio grooms); tuckLeft and tuckRight comb a side behind the ear (rooted cuts only).\nOn rooted cuts part moves the parting toward the character's left (+) or right (-); 0 is the middle.",
+    "description": "Ranges: length 35..160, volume -30..100, curl 0..100, part -100..100, density 1000..20000, width 30..210, coverage 0..150, clump 0..100, frizz 0..100, gloss 0..100, roots 0..100, tips 0..100, hold 0..98, stiffness 0..100, damping 1..100, wind -100..100, friction 0..150, taper 0..100, bangs 0..100, fade 0..100, fadeHeight 0..100, lineUp 0..100, flyaway 0..100, waveSize 4..200, tuckLeft 0..100, tuckRight 0..100, gray 0..100. With --zone fringe|sides|back only length/curl/part/volume/hold apply to that zone. renderMode: strands|hybrid.\ntaper (0 = off) shortens the hair at the nape and above the ears toward a fade; the crown and the fringe keep their length.\nbangs lays a fringe over the forehead on any loose cut, brow length at length=100. waveSize is the length of one wave in mm (curl sets its height). gray turns that share of the hairs gray (any cut).\nfade cuts the sides and the nape down to the skin (rooted cuts and studio grooms); fadeHeight is how high it reaches: 50 is normal, 75 a high fade. tuckLeft and tuckRight comb a side behind the ear, 90 shows the ear; lineUp cuts the hairline to a clean, square line; flyaway loosens single hairs (rooted cuts only).\nOn rooted cuts part moves the parting toward the character's left (+) or right (-); 0 is the middle.",
     "scope": "session",
     "readOnly": false,
     "positional": [],
@@ -1827,14 +1827,17 @@
   {
     "name": "brows.set",
     "group": "hair",
-    "summary": "Eyebrows: color (#hex), density, length, softness and lift (0..100).",
-    "description": "lift raises the hairs off the skin in layers, for bushy brows. The shape is in the anatomy rows: face.params anatomy --group Brows.",
+    "summary": "Eyebrows: color (#hex), density, thickness, arch, length, softness and lift (0..100).",
+    "description": "thickness is the height of the brow and arch its bow: 50 is normal, thickness 85 and arch 10 are heavy, straight brows.\nlift raises the hairs off the skin in layers, for bushy brows. The finer shape is in the anatomy rows: face.params anatomy --group Brows.",
     "scope": "session",
     "readOnly": false,
     "positional": [],
     "examples": [
       {
         "cli": "--session hero brows.set --color #2a1d18 --density 80"
+      },
+      {
+        "cli": "--session hero brows.set --density 95 --thickness 85 --arch 15"
       }
     ],
     "fields": [
@@ -1869,6 +1872,22 @@
         "key": "lift",
         "kind": "number",
         "optional": true,
+        "min": 0,
+        "max": 100
+      },
+      {
+        "key": "thickness",
+        "kind": "number",
+        "optional": true,
+        "description": "Height of the brow; 50 is normal",
+        "min": 0,
+        "max": 100
+      },
+      {
+        "key": "arch",
+        "kind": "number",
+        "optional": true,
+        "description": "50 is normal, 0 a straight brow",
         "min": 0,
         "max": 100
       }

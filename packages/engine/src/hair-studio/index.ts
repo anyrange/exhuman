@@ -485,6 +485,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
       s.taper,
       s.bangs,
       s.fade,
+      s.fadeHeight,
       s.waveSize,
       recipe,
     ])
@@ -508,7 +509,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
     const follow = cut === 'custom' && !base.strandOnly && s.fit?.follow ? {base, groom: s} : null
     // The close crop is fixed to the scalp. Its nape hairs should stay on
     // the skin instead of being routed around the collar like long locks.
-    stats = base.closeCrop ? null : settle(styled, fibers, field, follow as never)
+    stats = base.closeCrop ? null : settle(styled, fibers, field, follow as never, base.grown ? 6 : 12)
     if (base.grown) layWaves(base, styled.out, fibers.out, base.closeCrop ? null : field)
     trimFibers(base, fibers, s)
     fitKey = signature

@@ -15,6 +15,7 @@
       ["softBob","Soft bob"],
       ["long","Long straight"],
       ["swept","Short swept"],
+      ["sidePart","Short side part"],
       ["curlyCrop","Curly crop"],
       ["coily","Short coils"]
     ],
@@ -1121,6 +1122,9 @@
       ["taper","taper","groom",0,100],
       ["bangs","bangs","groom",0,100],
       ["fade","fade","groom",0,100],
+      ["fadeHeight","fadeHeight","groom",0,100],
+      ["lineUp","lineUp","groom",0,100],
+      ["flyaway","flyaway","groom",0,100],
       ["waveSize","waveSize","groom",4,200],
       ["tuckLeft","tuckLeft","groom",0,100],
       ["tuckRight","tuckRight","groom",0,100],

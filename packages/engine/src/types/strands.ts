@@ -61,6 +61,12 @@ export interface HairGroom extends Groom {
   fade?: number
   /** Length of a wave in millimetres. */
   waveSize?: number
+  /** 0..100, 50 is normal: how high up the head a fade reaches. */
+  fadeHeight?: number
+  /** 0..100: the hairline is cut to a clean, square line. */
+  lineUp?: number
+  /** 0..100: single hairs that leave the shape of a rooted cut. */
+  flyaway?: number
   /** 0..100: hair combed behind the ear. */
   tuckLeft?: number
   tuckRight?: number

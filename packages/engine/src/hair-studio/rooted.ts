@@ -50,6 +50,10 @@ export interface RootedCut {
   gather: number
   /** Widens the bare corners of a man's hairline. */
   temples: number
+  /** How far the front of a parted cut leans forward instead of back, 0..1. */
+  forward?: number
+  /** Long hair rooted beside the ear falls in front of the shoulder. */
+  drape?: number
 }
 
 const cuts = {
@@ -58,37 +62,37 @@ const cuts = {
     length: -0.19,
     hang: true,
     sides: 1,
-    uneven: [0.022, 0.035],
+    uneven: [0.028, 0.05],
     lift: 0.034,
     rise: 0.9,
-    open: [0.48, 0.95],
-    flare: 0.42,
+    open: [0.42, 0.95],
+    flare: 0.26,
     tuck: 0.2,
     sweep: 0,
     tangle: 0.2,
-    waveSize: 0.066,
-    waveHeight: 0.02,
+    waveSize: 0.082,
+    waveHeight: 0.026,
     waveUnison: 0.75,
-    waveSplit: 0.35,
+    waveSplit: 0.22,
     split: 5,
     gather: 0.22,
     temples: 0,
   },
   softBob: {
     comb: 'part',
-    length: -0.115,
+    length: -0.108,
     hang: true,
     sides: 1,
-    uneven: [0.012, 0.016],
-    lift: 0.044,
+    uneven: [0.014, 0.022],
+    lift: 0.038,
     rise: 0.9,
     open: [0.6, 0.95],
-    flare: 0.5,
-    tuck: 1.8,
+    flare: 0.24,
+    tuck: 1.5,
     sweep: 0,
     tangle: 0.2,
     waveSize: 0.1,
-    waveHeight: 0.02,
+    waveHeight: 0.026,
     waveUnison: 0.4,
     waveSplit: 0.9,
     split: 5,
@@ -115,6 +119,7 @@ const cuts = {
     split: 6,
     gather: 0.5,
     temples: 0,
+    drape: 1,
   },
   swept: {
     comb: 'whorl',
@@ -137,11 +142,33 @@ const cuts = {
     gather: 0.3,
     temples: 0.3,
   },
+  sidePart: {
+    comb: 'part',
+    length: 0.056,
+    hang: false,
+    sides: 0.34,
+    uneven: [0.12, 0.14],
+    lift: 0.013,
+    rise: 0.75,
+    open: [1.15, 1.1],
+    flare: 0,
+    tuck: 0,
+    sweep: 0,
+    tangle: 0.3,
+    waveSize: 0.08,
+    waveHeight: 0.008,
+    waveUnison: 0.4,
+    waveSplit: 1,
+    split: 7,
+    gather: 0.4,
+    temples: 0.35,
+    forward: 0.65,
+  },
   curlyCrop: {
     comb: 'whorl',
     length: 0.034,
     hang: false,
-    sides: 0.65,
+    sides: 0.5,
     uneven: [0.15, 0.2],
     lift: 0.018,
     rise: 0.9,
@@ -200,7 +227,17 @@ export const rootedKeys = [
   'waveSize',
   'tuckLeft',
   'tuckRight',
+  'fadeHeight',
+  'lineUp',
+  'flyaway',
 ] as const
+
+/** Latitude of a barber's line across the forehead, square at the temples, at `u` degrees from the face. */
+const boxed = (u: number) =>
+  u < 34 ? 0.5 - 0.00002 * u * u : lerp(lerp(0.477, 0.27, smooth(34, 50, u)), 0.1, smooth(47, 66, u))
+
+/** Room for the ear under hanging hair, spread wide so that the hair passes it in one smooth sheet. */
+const overEar = (a: number, b: number) => 0.017 * exp(-(((abs(a) - 1.62) / 0.62) ** 2) - ((b + 0.16) / 0.42) ** 2)
 
 /** Where along long hair a station sits: closer together at the root, so that no straight piece cuts the scalp. */
 const spaced = (u: number) => (u - 0.056 * (1 - exp(-u / 0.08))) / 0.944
@@ -247,12 +284,14 @@ export interface RootedOptions {
 }
 
 /** Share of the length the clipper leaves at a place (portrait metres): skin at the ears and the nape. */
-export function fadeAt(fade: number | undefined, y: number, z: number): number {
+export function fadeAt(fade: number | undefined, y: number, z: number, height = 50): number {
   if (!fade) return 1
   const strength = min(1, fade / 100)
   // The line runs higher at the temples than at the nape.
-  const low = lerp(-0.05, 0.004, smooth(-0.09, 0.04, z)) - 0.06 * (1 - strength)
-  return smooth(low, low + 0.105, y - centreY)
+  const low = lerp(-0.05, 0.004, smooth(-0.09, 0.04, z)) - 0.06 * (1 - strength) + 0.0009 * (height - 50)
+  // The hair over the forehead belongs to the top, though the line is no higher than the sides there.
+  const front = 0.55 * smooth(0.05, 0.075, z - centreZ) * smooth(0.02, 0.04, y - centreY)
+  return max(front, smooth(low, low + 0.105, y - centreY))
 }
 
 export interface RootedSource {
@@ -271,44 +310,58 @@ export function rooted(
   groom: HairGroom,
   guides: number,
   N: number,
-  {skull = ellipsoid, at = () => groom, fringe}: RootedOptions = {},
+  options: RootedOptions = {},
 ): RootedSource {
+  const {at = () => groom, fringe} = options
+  let {skull = ellipsoid} = options
   const cut: RootedCut = cuts[name]
-  const bangs = (groom.bangs ?? 0) / 100
+  const bare = skull
+  // Nothing passes over an ear the hair is tucked behind.
+  const shown = (a: number) => 1 - (((a > 0 ? groom.tuckLeft : groom.tuckRight) ?? 0) / 100) * smooth(1.95, 1.6, abs(a))
+  if (cut.hang) skull = (a, b) => bare(a, b) + overEar(a, b) * shown(a)
+  const bangs = (groom.bangs ?? 0) / 100,
+    lined = (groom.lineUp ?? 0) / 100,
+    flyaway = (groom.flyaway ?? 0) / 100
   const part = (groom.part ?? 0) / 100,
     partX = part * 0.62,
     full = part < 0 ? 1 : -1
   const {hang} = cut
 
   /** The lateral position of the parting on the unit sphere, from the forehead to the crown. */
-  const partAt = (z: number) => partX * smooth(-0.75, 0.35, z) + 0.015 * sin(9 * z)
+  const partAt = (z: number) =>
+    partX * smooth(-0.75, 0.35, z) + 0.013 * sin(9 * z) + 0.008 * sin(37 * z) + 0.005 * sin(83 * z)
   function plant(x: number, y: number, z: number, rng?: () => number): Root | undefined {
     const azimuth = atan2(x, z),
       a = abs(azimuth)
     const u = (a * 180) / PI
-    const corner = cut.temples ? cut.temples * (0.05 * smooth(70, 50, u) + 0.09 * exp(-(((u - 33) / 12) ** 2))) : 0
-    const inside = asin(y) - hairline(azimuth, false) - corner
+    const corner = cut.temples
+      ? (1 - lined) * cut.temples * (0.05 * smooth(70, 50, u) + 0.09 * exp(-(((u - 33) / 12) ** 2)))
+      : 0
+    const inside = asin(y) - lerp(hairline(azimuth, false), boxed(u), lined * smooth(66, 58, u)) - corner
     if (inside < 0) return
     // The last millimetres before the skin thin out.
-    if (rng && rng() > 0.35 + 0.65 * smooth(0, 0.06, inside)) return
+    const thin = lerp(hang ? 0.06 : 0.13, 0.02, lined)
+    if (rng && rng() > lerp(hang ? 0.35 : 0.12, 0.7, lined) + 0.65 * smooth(0, thin, inside)) return
     const blur = rng ? rng() - 0.5 : 0
-    const reach = (0.44 - 0.34 * smooth(0.25, 0.8, a)) * (0.75 + 0.35 * bangs) + 0.24 * blur
-    const bang = bangs > 0 && a < 0.85 + 0.15 * blur && inside < reach
+    const reach = (0.44 - 0.34 * smooth(0.25, 0.8, a)) * (0.75 + 0.35 * bangs) + 0.3 * blur
+    const bang = bangs > 0 && a < 0.85 + 0.34 * blur && inside < reach
     if (fringe && !bang) return
+    // Skin shows through a fringe: it is one thin layer.
+    if (rng && bang && rng() < 0.3 * smooth(0.02, 0.1, reach - inside)) return
     const line = x - partAt(z),
-      offset = line + 0.05 * blur
+      offset = line + (hang ? 0.07 : 0.26) * blur
     // More roots where the hair moves apart: along the parting, behind the fringe and at the front edge.
     if (rng && hang) {
       const seam = max(
         smooth(0.13, 0.03, abs(line)) * smooth(-0.75, -0.4, z),
-        bangs > 0 && a < 1 ? smooth(0.16, 0.05, abs(inside - reach)) : 0,
+        bangs > 0 && a < 1.1 ? 1.8 * smooth(0.24, 0.06, abs(inside - reach)) : 0,
         smooth(0.12, 0.04, inside),
       )
       if (rng() > 0.4 + 0.6 * seam) return
     }
-    const kept = fadeAt(groom.fade, centreY + y * 0.105, centreZ + z * 0.095)
+    const kept = fadeAt(groom.fade, centreY + y * 0.105, centreZ + z * 0.095, groom.fadeHeight)
     // Nothing is left where the clipper reached the skin.
-    if (rng && kept < 1 && rng() > 12 * kept) return
+    if (rng && kept < 1 && rng() > 6 * kept) return
     const pz = max(-0.45, min(0.8, z)),
       px = partAt(pz),
       far = 0.1 * acos(min(1, x * px + y * sqrt(1 - px * px - pz * pz) + z * pz))
@@ -329,6 +382,7 @@ export function rooted(
     out: Float32Array,
     waves: Float32Array,
     start: number,
+    away = 0,
   ): void {
     const {side, bang, kept} = root
     let nx = root.x,
@@ -343,7 +397,8 @@ export function rooted(
         (1 + (1.1 * own.volume) / 100) *
         lock.lift *
         (hang ? 0.9 + 0.2 * loose : 0.8 + 0.4 * loose) *
-        (hang ? 1 : lerp(0.3, 1, kept)),
+        (hang ? 1 : lerp(0.12, 1, kept)) *
+        (1 + 0.4 * away * loose),
     )
     const tuck = ((side > 0 ? groom.tuckLeft : groom.tuckRight) ?? 0) / 100
     const open = max(cut.open[side === full ? 0 : 1] - 0.25 * min(1, 2 * bangs), tuck * 1.95)
@@ -351,20 +406,29 @@ export function rooted(
     // Where a hanging strand ends, or how long a short one is.
     let end = hang ? crown - (crown - cut.length) * scale + spread * min(1.6, scale) : -9
     // The lower layers of a cut that turns in stay under it.
-    if (hang) end += 0.035 * smooth(1, 1.8, cut.tuck) * smooth(0.07, 0.14, root.far)
+    if (hang) end += 0.05 * smooth(1, 1.5, cut.tuck) * smooth(0.07, 0.14, root.far)
     let total = 1.4
     if (!hang) {
-      const low = lerp(cut.sides, 1, smooth(-0.1, 0.62, ny))
+      const low = lerp(cut.sides, 1, smooth(-0.1, cut.comb === 'part' ? 0.75 : 0.62, ny))
       total = cut.length * scale * low * (1 + spread) * (0.5 + 0.5 * smooth(0, 0.18, root.inside))
+    }
+    if (!hang) {
+      // Clipped around the ear, a little longer in front of it.
+      const ear = smooth(1.02, 1.24, abs(root.azimuth)) * smooth(2.05, 1.85, abs(root.azimuth))
+      total = lerp(total, min(total, 0.005 + 0.085 * root.inside), ear)
+      // The nape tapers, and tight curls keep behind the hairline instead of hanging over it.
+      const nape = smooth(2.0, 2.3, abs(root.azimuth))
+      total = lerp(total, min(total, 0.009 + 0.1 * root.inside), nape)
+      if (cut.tangle > 1) total = min(total, 0.0045 + 0.09 * root.inside)
     }
     if (bang) {
       // Brow length, longer toward the temples.
       end =
         0.02 -
-        0.05 * smooth(0.3, 0.85, abs(root.azimuth)) -
+        0.07 * smooth(0.3, 0.9, abs(root.azimuth)) -
         0.1 * (scale - 1) +
-        0.014 * (loose - 0.5) +
-        0.02 * (lock.length - 0.5)
+        0.024 * (loose - 0.5) +
+        0.007 * (lock.length - 0.5)
       total = 0.2
     }
     if (kept < 1) total = min(total, lerp(0.0016, hang ? 0.3 : total, kept ** 1.9))
@@ -383,8 +447,9 @@ export function rooted(
     line[1] = py
     line[2] = pz
     const falls = hang || bang
+    const ahead = bang ? 0 : 0.2 * (cut.drape ?? 0) * smooth(2.1, 1.7, abs(root.azimuth))
     // The hair lies low along the parting, or its two sides leave a notch; the full side of a deep one stands up.
-    const near = min(1, max(0.003 / depth, side === full ? 0.5 * abs(part) : 0))
+    const near = min(1, max(0.006 / depth, side === full ? 0.5 * abs(part) : 0))
     // Short steps over the skull; `pace` grows for the rest of the way once the strand hangs.
     let pace = bang ? 0.004 : hang ? 0.006 : max(0.0002, total / 40)
     const partHair = cut.comb === 'part'
@@ -409,7 +474,7 @@ export function rooted(
           const hold = 1 - smooth(open - 0.28, open + 0.12, azimuth)
           const front = hold * smooth(-0.2, 0.25, nz) * smooth(-0.35, -0.05, ny)
           const a = side * (0.9 * top + 1.25 * front) * smooth(-0.6, 0.1, nz + 0.35 * top),
-            b = -(0.18 * top + front * (0.3 + tuck * 0.6)),
+            b = -(0.18 * top + front * (0.3 + tuck * 0.6)) + (cut.forward ?? 0) * front * 1.4,
             g = (1 - 0.93 * front) * (0.35 + 0.65 * smooth(1, 0.6, ny)),
             m = a * nx + b * nz
           fx = dx * g + a - m * nx
@@ -447,13 +512,13 @@ export function rooted(
         fz = fz * ct + cz * st
         l = 1 / (hypot(fx, fy, fz) || 1)
         // The hair thickens away from the parting, and what has come further lies on top: a new root starts below it.
-        const away = root.far + s
+        const from = root.far + s
         const goal =
           depth *
           (bang
             ? 0.4 + 0.3 * smooth(0, 0.05, s)
             : hang
-              ? (near + (1 - near) * smooth(0, 0.13, away)) * sqrt(s / (away + 0.004))
+              ? (near + (1 - near) * smooth(0, 0.13, from)) * sqrt(s / (from + 0.004))
               : 1)
         const climb = step * (kept < 1 ? max(cut.rise, 0.8) : cut.rise) * max(-0.6, 1 - h / max(goal, 0.0004))
         h = max(0.0003, h + climb)
@@ -472,17 +537,26 @@ export function rooted(
         px = nx * target
         py = ny * target
         pz = nz * target
+        // Hair that hangs does not follow the head back in below its widest place.
+        if (hang && !bang && ny < 0.25) {
+          const wide = hypot(px, pz) || 1,
+            was = hypot(line[3 * n]!, line[3 * n + 2]!)
+          if (wide < was) {
+            px *= was / wide
+            pz *= was / wide
+          }
+        }
         if (falls && (ny < -0.3 || (ny < (bang ? 0.5 : 0) && fy * l < -0.75))) {
           free = true
           if (!bang) pace = max(0.004, (0.03 + 0.05 * cut.tuck + max(0, py - end)) / (steps - n))
         }
       } else {
         const left = max(0, py - end)
-        const inward = bang ? 0 : 1.6 * cut.tuck * smooth(0.08, 0.015, left)
-        const outward = bang ? 0 : cut.flare * smooth(-0.15, -0.05, py) * smooth(0.05, 0.1, left)
+        const inward = bang ? 0 : 1.6 * cut.tuck * smooth(0.08, 0.015, left) * (1 - 0.45 * smooth(0.0, -0.05, pz))
+        const outward = bang ? 0 : (cut.flare + 0.7 * away * loose) * smooth(-0.15, -0.05, py) * smooth(0.05, 0.1, left)
         const flat = 1 / (hypot(px, pz) || 1)
         const wx = px * flat * (outward - inward),
-          wz = pz * flat * (0.6 * outward - inward),
+          wz = pz * flat * (0.6 * outward - inward) + ahead * smooth(0.02, -0.08, py) * smooth(-0.32, -0.2, py),
           l = 1 / hypot(wx, 1, wz)
         const mix = bang ? 0.4 : 0.25 + (inward ? 0.2 : 0)
         vx = lerp(vx, wx * l, mix)
@@ -511,6 +585,15 @@ export function rooted(
           }
         }
       }
+      // Hair combed over from a parting frames the face: none of it hangs before the eyes.
+      if (hang && !bang && pz > 0 && py < 0.06) {
+        const least = 0.5 * smooth(0.06, 0.0, py),
+          flat = hypot(px, pz)
+        if (side * atan2(px, pz) < least) {
+          px = side * flat * sin(least)
+          pz = flat * cos(least)
+        }
+      }
       n++
       const k = 3 * n
       line[k] = px
@@ -533,8 +616,9 @@ export function rooted(
       calm = hang ? 0.55 * min(1, cut.tuck) : 0
     // Hair that hangs in one place waves in step from the top layer to the lowest, apart from the locks beside it.
     const round = hang ? atan2(px, pz) : 0,
-      cell = floor((round * 30) / TAU + 0.25 * loose),
-      ripple = hang ? 3.8 * (abs(43758.5453 * sin(12.9898 * ((cell + 30) % 30) + 4.1)) % 1) : 0
+      cell = floor((round * 22) / TAU + 0.12 * loose),
+      dice = abs(43758.5453 * sin(12.9898 * ((cell + 22) % 22) + 4.1)) % 1,
+      ripple = hang ? 5.2 * dice : 0
     const from = hang ? 0.015 : 0,
       to = hang ? 0.075 : min(0.3 * length, 0.6 * size)
     for (let j = 0, k = 0; j < N; j++) {
@@ -653,11 +737,11 @@ export function rooted(
       leader = leaders[slot]!
     if (leader < 0) leaders[slot] = i
     const phase = lock.phase + cut.waveSplit * (((sub + 1) * 0.618034) % 1)
-    const stray = rng() < 0.03 && root.kept === 1 && root.z < 0.45
-    grow(root, lock, phase, rng(), (rng() - 0.5) * (stray ? 0.7 : 0.12), fibers, waves, p)
+    const stray = rng() < 0.03 + 0.12 * flyaway && root.kept === 1 && root.z < (flyaway ? 0.75 : 0.45)
+    grow(root, lock, phase, rng(), (rng() - 0.5) * (stray ? 0.7 : 0.12), fibers, waves, p, stray ? flyaway : 0)
     // Strands draw to their leader and with it, less, to the lock's own line; each keeps its place in the lock.
     const own = clump * root.kept * (stray ? 0.25 : 0.8 + 0.3 * rng())
-    const tight = root.bang ? 0.8 : min(0.96, (1 - cut.gather) * own),
+    const tight = root.bang ? 0.62 : min(0.96, (1 - cut.gather) * own),
       wide = min(0.9, 0.45 * (1 - cut.gather) * own)
     const target = leader < 0 ? q : leader * stride,
       paths = leader < 0 ? src : fibers,
@@ -680,7 +764,8 @@ export function rooted(
         fibers[k]! /= e
         fibers[k + 2] = (z + 0.012) / e - 0.012 + centreZ
       }
-    const thin = (0.6 + 0.4 * smooth(0, 0.1, root.inside)) * (0.2 + 0.8 * smooth(0, 0.8, root.kept))
+    const thin =
+      (stray ? 0.55 : 1) * (0.6 + 0.4 * smooth(0, 0.1, root.inside)) * (0.2 + 0.8 * smooth(0, 0.8, root.kept))
     widths.fill(max(1, floor(255 * thin)), i * N, i * N + N)
   }
   return {src, fibers, links, widths, waves, guideWaves}
@@ -735,4 +820,4 @@ export function grayHairs(gray: number | undefined, out: Float32Array, stride: n
   return marks
 }
 /** Linear colour of a gray hair. */
-export const grayPigment = [0.33, 0.33, 0.345] as const
+export const grayPigment = [0.45, 0.45, 0.465] as const
