@@ -12,11 +12,13 @@ const covers: Record<string, readonly string[]> = {
   chinos: ['whole', 'waistband'],
   pleatedMidi: ['whole', 'waistband'],
   ribSweater: ['whole', 'bands'],
+  plainHoodie: ['whole', 'ribbing'],
   crewTee: ['whole'],
   scoopTank: ['whole'],
   buttonShirt: ['whole', 'sleeves'],
   openShirt: ['whole', 'sleeves'],
   boots: ['upper'],
+  combatBoots: ['upper'],
   ankleBoots: ['upper'],
 }
 const shirts = new Set([
@@ -29,6 +31,7 @@ const shirts = new Set([
   'laceTie',
   'halterTop',
   'ribSweater',
+  'plainHoodie',
   'crewTee',
   'scoopTank',
   'buttonShirt',
@@ -50,7 +53,7 @@ export const tucksInto = (outer: Pick<GarmentItem, 'type'>, inner: Pick<GarmentI
   shellBottoms.has(outer.type) && inner.type === 'buttonShirt' && inner.regions.whole?.fit.tucked !== false
 
 const legs = new Set(['jeans', 'chinos']),
-  shafts = new Set(['boots', 'ankleBoots']),
+  shafts = new Set(['boots', 'combatBoots', 'ankleBoots']),
   shoes = new Set([...shafts, 'canvasLow', 'highTops', 'lowSneakers', 'laceShoes', 'loafers'])
 /** A leg narrow enough to go into a boot. */
 const narrow = ({regions}: Pick<GarmentItem, 'regions'>): boolean =>

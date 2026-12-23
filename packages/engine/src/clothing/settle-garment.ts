@@ -91,8 +91,16 @@ const cuts: Readonly<Record<string, Cut>> = {
 /** Tailored garments cut to stretch over the body that nonetheless hang loose somewhere. */
 export const settles = (type: string): boolean => Object.hasOwn(cuts, type)
 
+interface Item {
+  type: string
+  pattern?: unknown
+  regions?: Readonly<Record<string, {fit?: Readonly<Record<string, unknown>> | undefined} | undefined>> | undefined
+}
+/** Leather cut close to the body has no slack to fall: settling would only crumple it. */
+const close = ({type, regions}: Item): boolean => type === 'motoJacket' && Number(regions?.whole?.fit?.ease ?? 0) <= -8
+
 /** Whether a garment has loose cloth: a sewn pattern, or a tailored one that settles. */
-export const canSettle = (item: {type: string; pattern?: unknown}): boolean => !!item.pattern || settles(item.type)
+export const canSettle = (item: Item): boolean => !!item.pattern || (settles(item.type) && !close(item))
 
 export function settleRequest(r: SettleRequest): SettleInput {
   const region = new Array<string>(r.positions.length / 3).fill('whole')

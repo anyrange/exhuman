@@ -11,6 +11,7 @@ const picture = (name: string) => `/thumbs/garments/${encodeURIComponent(name)}.
 export const drawn: ReadonlySet<string> = new Set([
   'plainTee',
   'motoJacket',
+  'leatherJacket',
   'trousers',
   'halterTop',
   'capri',
@@ -22,6 +23,7 @@ export const drawn: ReadonlySet<string> = new Set([
   'chinos',
   'taperedChinos',
   'ribSweater',
+  'plainHoodie',
   'buttonShirt',
   'openShirt',
   'crewTee',
@@ -32,6 +34,7 @@ export const drawn: ReadonlySet<string> = new Set([
   'laceShoes',
   'loafers',
   'ankleBoots',
+  'combatBoots',
 ])
 
 /**

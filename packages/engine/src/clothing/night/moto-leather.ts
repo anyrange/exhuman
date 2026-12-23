@@ -23,7 +23,7 @@ export function finish(material: MeshStandardMaterial, region?: string): void {
       if(g_kind==FAB_LEATHER&&!motoThread){
         vec3 delta=reflect(-view,n)-light.direction;
         float gloss=1.-smoothstep(.26,.78,mat.roughness);
-        float spread=exp(-2.85*dot(delta,delta));
+        float spread=exp(-2.2*dot(delta,delta));
         reflected.directSpecular+=light.color*(.055*gloss*spread*
           (1.-.93*vOcclusion)*saturate(dot(n,light.direction)));
       }
@@ -53,7 +53,7 @@ export function finish(material: MeshStandardMaterial, region?: string): void {
           slope-=g_weaveNormalStrength*(.34*skin.xy+.23*pore.xy+.11*macro.xy);
         if(!g_roughnessMapSet)
           roughnessFactor+=.093*vOcclusion-.092*skin.z-.058*pore.z-.092*macro.z;
-        if(!g_colorMapSet)diffuseColor.rgb*=1.+.17*macro.z+.32*skin.z+.22*pore.z;
+        if(!g_colorMapSet)diffuseColor.rgb*=1.+.1*macro.z+.2*skin.z+.16*pore.z;
       }
       normal=clothUnit(yarnBasis`,
         )

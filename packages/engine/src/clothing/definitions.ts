@@ -89,6 +89,7 @@ export function surfaceFamily(item: GarmentItem | null | undefined): string | un
 
 const closedShoes = new Set([
   'boots',
+  'combatBoots',
   'buckles',
   'strider',
   'highTops',

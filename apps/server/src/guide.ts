@@ -34,7 +34,7 @@ const inShort = (about: string) => about.split(/[,;]/)[0]!.replace(/^(?:black|fu
 
 const SORTED = {
   Everyday:
-    'jeans slimJeans looseJeans chinos taperedChinos crewTee scoopTank ribSweater buttonShirt openShirt pleatedMidi flareDress lowSneakers laceShoes loafers ankleBoots',
+    'jeans slimJeans looseJeans chinos taperedChinos crewTee scoopTank ribSweater plainHoodie buttonShirt openShirt leatherJacket pleatedMidi flareDress opaqueTights lowSneakers laceShoes loafers ankleBoots combatBoots',
   Tops: 'sandTop sweater motoJacket knitCrew checkShirt hoodie longTee meshTop tourTee plainTee laceTie halterTop',
   Bottoms: 'sandShorts pleats tights trousers plaidMini plaidInk cutoff cargo capri',
   Dresses: 'slipDress plaidDress',
@@ -274,22 +274,19 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
   clothing: {
     about: 'garments, outfits, color, fit, fabric',
     text: () => [
-      "clothing.add({garment: 'hoodie', color: '#3d5a80'})   // hides what it replaces and says so",
+      "clothing.add({garment: 'hoodie', color: '#3d5a80'})   // hides what it replaces",
       ...garmentLines(),
       `clothing.look({look: 'plum'})   // a whole outfit: ${ids('looks')}`,
-      "clothing.dye({garment: 'hoodie', color: '#222222'})   // region: a name from clothing.list",
+      "clothing.dye({garment: 'hoodie', color: '#222222'})   // region: a name from clothing.list. Whole keeps thread, buttons, soles",
       "clothing.remove({garment: 'all'})   // or one id",
       "clothing.visible({garment: 'hoodie', visible: false})",
       "clothing.fit({garment: 'knitCrew', height: 100})   // front tuck",
       `  most: ease ${fit('ease')}, length ${fit('length')} %, offset ${fit('offset')}`,
       `  trousers, mm: thighEase ${fit('thighEase')}, kneeEase ${fit('kneeEase')}, hem ${fit('hem')}, shoe ${fit('shoe')}, pleat ${fit('pleat')}`,
-      '    slim: 55, 45, 370, shoe 8. relaxed: 145, 140, 485, pleat 18',
       '  everyday tops and dress, mm: chestEase, waistEase, neckDrop, sleeveEase; buttonShirt tucked=false',
+      '  openShirt check 40..250 % (plaid size); motoJacket belted=false. Slim legs go into boots',
       `  fabric: ${ids('fabrics')}`,
-      ...when(
-        has('clothing.settle'),
-        'clothing.settle()   // loose clothes fall and fold. Do it last, after body and pose',
-      ),
+      ...when(has('clothing.settle'), 'clothing.settle()   // loose clothes fall and fold. Last, after body and pose'),
     ],
   },
   pose: {
