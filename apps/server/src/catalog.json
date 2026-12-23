@@ -96,6 +96,11 @@
       ["blink","Blink"],
       ["teeth","Show teeth"]
     ],
+    "clips": [
+      ["wave","wave","Raises the right hand and waves with a smile, once"],
+      ["lookAround","lookAround","Turns the head to the left and to the right, eyes first"],
+      ["walk","walk","Walks on the spot at an easy pace"]
+    ],
     "skins": [
       ["procedural","Procedural"],
       ["porcelain","Soft Porcelain"],

@@ -1,7 +1,7 @@
 // The names an agent can pick from, read from the engine's own tables: what `exh guide`, `exh search`,
 // `exh describe` and the error messages know without a daemon. Only names, labels and ranges that are
 // code of this repository go in, and no module that reads the installed files is imported: the body
-// controls, the studio grooms, the clip and the eye presets belong to the installed character, so
+// controls, the studio grooms, the Idle clip and the eye presets belong to the installed character, so
 // apps/server/src/catalog.ts names those by hand.
 import {
   BEARD_STYLE_NAMES,
@@ -57,6 +57,7 @@ export async function catalog() {
     accents,
     pose,
     makeup,
+    motion,
   ] = await Promise.all(
     [
       'head/catalog.ts',
@@ -76,6 +77,7 @@ export async function catalog() {
       'portrait/accents.ts',
       'posing/names.ts',
       'portrait/makeup.ts',
+      'motion/recipes.ts',
     ].map(engine),
   )
   const {anatomy} = await engine('head/anatomy.ts')
@@ -92,6 +94,7 @@ export async function catalog() {
       looks: night.nightLooks.map(({name, ids}: any) => [name.toLowerCase(), name, ids.join(', ')]),
       poses: pose.poseChoices(pose.poses).map(([id, name]: [string, string]) => [id, name]),
       expressions: Object.entries(head.expressionPresets).map(([id, e]: [string, any]) => [id, e.label ?? id]),
+      clips: Object.entries(motion.recipes).map(([id, clip]: [string, any]) => [id, id, clip.about ?? '']),
       skins: named(skin.skinLibrary),
       tones: skin.tones.map((color: string, i: number) => [String(i), color]),
       finishes: ids(Object.keys(skin.finishes)),
