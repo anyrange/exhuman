@@ -15,10 +15,10 @@ const fleece = {
   material: {roughness: 0.95, weaveContrast: 0.03, weaveNormalStrength: 0.1},
 }
 const start = topStart({
-  chestEase: 84,
+  chestEase: 96,
   waistEase: 104,
-  hipEase: 30,
-  sleeveEase: 66,
+  hipEase: 34,
+  sleeveEase: 80,
   wrist: 182,
   sleeve: 104,
   neckWidth: 150,
@@ -88,11 +88,12 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
   const fit = topSettings(item.regions.whole.fit, start)
   const block = topBlock(body, frame, b.waist, fit, {
     drop: 214,
-    hang: 0.07,
+    hang: 0.035,
+    tent: 0.62,
     shoulder: 14,
     gather: 0.22,
     gap: 5.5,
-    over: 8,
+    over: 11,
     bands: {hem: 56, cuff: 60, lift: 1.4},
   })
   const {sheet, s, bands, back, sleeve, left, hem, pit, flat} = block,

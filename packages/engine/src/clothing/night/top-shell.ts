@@ -56,6 +56,8 @@ export interface TopDraft {
   open?(height: number): number
   /** How steeply the cloth may come in below the fullest point: 0.05 hangs straight, 0.6 follows the body. */
   hang: number
+  /** How steeply the front falls from the collarbone to the fullest point of the chest. Left out: as the body does. */
+  tent?: number
   /** How far down the arm the armhole seam lies from the shoulder joint. */
   shoulder?: number
   /** The share of the arm over which the sleeve narrows to the wrist. */
@@ -169,6 +171,15 @@ function bridged(rows: number[][]): number[][] {
       row.map((r, i) => max(rows[k][i], 0.5 * r + 0.25 * (soft[max(0, k - 1)][i] + soft[min(last, k + 1)][i]))),
     )
   return soft
+}
+
+/** Symmetric convex slices of the trunk and the legs, without the arms, by height in mm. */
+export function bodySlices(body: NightBody, frame: NightFrame): (y: number) => Section {
+  const limb = skinLimb(body, frame),
+    {positions: p} = frame,
+    reachOfArm = 1000 * frame.joints[3 * body.jointNames.indexOf('upperarm_l')] - 6
+  const armed = (i: number) => (limb ? limb[i].startsWith('arm') : abs(p[3 * i]) * 1000 > reachOfArm)
+  return slices(p, body.triangles ?? [], 1, 8, (a, b, c) => !armed(a) && !armed(b) && !armed(c))
 }
 
 export interface TopBlock {
@@ -330,6 +341,8 @@ export function topBlock(
       : mix(fit.waistEase, fit.hipEase, smooth((waist - y) / (waist - hips)))
   const ease = (y: number) =>
     draft.close ? mix(fit.hipEase, room(y), smooth((y - waist - 18 * s) / (75 * s))) : room(y)
+  // Under a tented chest the front hangs free, and its hem lies against the belly.
+  const lean = (y: number) => (draft.tent === undefined ? 0 : mix(-0.6, 0.35, smooth((y - hips) / (chest - hips))))
   const rows = Math.ceil((top - min(lowest, waist) + 30) / 10)
   const round = profile(
     rows,
@@ -340,11 +353,12 @@ export function topBlock(
       return (
         reach(trunk(y).hull, 0, cz, sin(a), cos(a)) +
         gap +
-        ease(y) / (2 * PI) +
+        (ease(y) / (2 * PI)) * (1 + lean(y) * max(0, cos(a))) +
         (draft.over ?? 0) * smooth((waist + 15 * s - y) / (60 * s))
       )
     },
     () => draft.hang,
+    a => mix(draft.tent ?? 1.4, 1.4, smooth((a - 1) / 0.7)),
   )
   // Cloth does not follow the arm into the hollows below the shoulder and at the elbow. In every
   // direction the sleeve runs straight from one fullest point to the next.
@@ -411,7 +425,7 @@ export function topBlock(
       a = angle(x, z),
       r = hypot(x, z - cz) || 1
     // On the shoulders the cloth rests on the body; the draft takes over at the chest.
-    const share = (1 - w) * smooth((shoulder.y + 14 * s - y) / (70 * s))
+    const share = (1 - w) * smooth((shoulder.y + 14 * s - y) / ((draft.tent === undefined ? 70 : 125) * s))
     const push = max(0, round(top - to, a) - r) * share
     q.set(x + (x / r) * push, to, z + ((z - cz) / r) * push)
     if (w > 0) {
