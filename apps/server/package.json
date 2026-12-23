@@ -15,6 +15,7 @@
     "test:ui": "vp test run --project integration test/integration/ui.test.ts"
   },
   "dependencies": {
+    "@anyrange/nest": "catalog:",
     "@effect/platform-node": "catalog:",
     "@exhuman/contracts": "workspace:*",
     "@modelcontextprotocol/sdk": "catalog:",

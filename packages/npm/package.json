@@ -30,6 +30,7 @@
     "prepack": "node ../../scripts/pack.mjs"
   },
   "dependencies": {
+    "@anyrange/nest": "catalog:",
     "@effect/platform-node": "catalog:",
     "@modelcontextprotocol/sdk": "catalog:",
     "acorn": "catalog:",

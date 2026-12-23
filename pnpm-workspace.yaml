@@ -4,12 +4,13 @@ packages:
   - bench
 
 catalog:
+  '@anyrange/nest': 0.13.0
   # The Effect family is pinned together, as in t3code.
-  '@effect/atom-react': 4.2.0
-  '@effect/platform-node': 4.2.0
-  '@effect/platform-node-shared': 4.2.0
-  '@effect/vitest': 4.2.0
-  effect: 4.2.0
+  '@effect/atom-react': 4.2.1
+  '@effect/platform-node': 4.2.1
+  '@effect/platform-node-shared': 4.2.1
+  '@effect/vitest': 4.2.1
+  effect: 4.2.1
   '@fontsource/ibm-plex-mono': 5.3.2
   '@fontsource/ibm-plex-sans': 5.3.0
   '@modelcontextprotocol/sdk': 1.32.2
@@ -34,6 +35,17 @@ allowBuilds:
   esbuild: true
 
 strictPeerDependencies: true
+# Nest runs the coding agent that is installed and signed in on this machine, so the copies that its
+# SDK would bring for every platform are left out. In order: pnpm compares it with its own sorted list.
+ignoredOptionalDependencies:
+  - '@anthropic-ai/claude-agent-sdk-darwin-arm64'
+  - '@anthropic-ai/claude-agent-sdk-darwin-x64'
+  - '@anthropic-ai/claude-agent-sdk-linux-arm64'
+  - '@anthropic-ai/claude-agent-sdk-linux-arm64-musl'
+  - '@anthropic-ai/claude-agent-sdk-linux-x64'
+  - '@anthropic-ai/claude-agent-sdk-linux-x64-musl'
+  - '@anthropic-ai/claude-agent-sdk-win32-arm64'
+  - '@anthropic-ai/claude-agent-sdk-win32-x64'
 overrides:
   vite@*: 'catalog:'
 
@@ -44,3 +56,5 @@ permissions:
     skills: false
   '@tanstack/router-plugin':
     skills: false
+minimumReleaseAgeExclude:
+  - '@anyrange/nest@0.13.0'
