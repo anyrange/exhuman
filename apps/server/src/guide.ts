@@ -277,7 +277,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       "clothing.add({garment: 'hoodie', color: '#3d5a80'})   // hides what it replaces",
       ...garmentLines(),
       `clothing.look({look: 'plum'})   // a whole outfit: ${ids('looks')}`,
-      "clothing.dye({garment: 'hoodie', color: '#222222'})   // region: a name from clothing.list. Whole keeps thread, buttons, soles",
+      "clothing.dye({garment: 'hoodie', color: '#222222'})   // region: see clothing.list. Thread, buttons, soles stay",
       "clothing.remove({garment: 'all'})   // or one id",
       "clothing.visible({garment: 'hoodie', visible: false})",
       "clothing.fit({garment: 'knitCrew', height: 100})   // front tuck",
