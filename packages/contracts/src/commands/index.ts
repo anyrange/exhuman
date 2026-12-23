@@ -6,6 +6,7 @@ import {clothingCommands} from './clothing.ts'
 import {diffCommands} from './diff.ts'
 import {faceCommands} from './face.ts'
 import {hairCommands} from './hair.ts'
+import {matchCommands} from './match.ts'
 import {metaCommands} from './meta.ts'
 import {outputCommands} from './output.ts'
 import {poseCommands} from './pose.ts'
@@ -29,6 +30,7 @@ export const commands = [
   ...outputCommands,
   ...diffCommands,
   ...qaCommands,
+  ...matchCommands,
 ] as const
 
 export type Commands = (typeof commands)[number]
@@ -57,6 +59,7 @@ export * from './character.ts'
 export * from './clothing.ts'
 export * from './face.ts'
 export * from './hair.ts'
+export * from './match.ts'
 export * from './meta.ts'
 export * from './output.ts'
 export * from './pose.ts'

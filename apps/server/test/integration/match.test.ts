@@ -1,0 +1,127 @@
+// Renders a character with known measurements, matches a fresh one to the pictures and compares the two.
+// Needs the assets and Chrome; skips cleanly without. The pictures go to the OS temp folder.
+import assert from 'node:assert/strict'
+import {execFile} from 'node:child_process'
+import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {afterAll, beforeAll, test} from 'vite-plus/test'
+
+const bin = fileURLToPath(new URL('../../bin/exh.mjs', import.meta.url))
+let skip: string | false = false
+let dir = ''
+
+interface Answer {
+  readonly code: number
+  readonly json: Record<string, unknown>
+}
+
+const exh = (...args: string[]) =>
+  new Promise<Answer>(resolve => {
+    execFile(process.execPath, [bin, '--json', ...args], {maxBuffer: 64 << 20, cwd: dir}, (error, stdout) => {
+      let json: Record<string, unknown> = {raw: stdout}
+      try {
+        json = JSON.parse(stdout) as Record<string, unknown>
+      } catch {
+        // The raw text says what went wrong.
+      }
+      resolve({code: error ? 1 : 0, json})
+    })
+  })
+
+async function ok(...args: string[]) {
+  const {code, json} = await exh(...args)
+  assert.equal(code, 0, `exh ${args.join(' ')} failed: ${JSON.stringify(json)}`)
+  return json
+}
+
+/** Every `{key, value}` in the answer of body.params. */
+async function measurements(session: string): Promise<Record<string, number>> {
+  const out: Record<string, number> = {}
+  const walk = (value: unknown) => {
+    if (typeof value !== 'object' || value === null) return
+    if ('key' in value && 'value' in value && typeof value.key === 'string' && typeof value.value === 'number')
+      out[value.key] = value.value
+    for (const inner of Object.values(value)) walk(inner)
+  }
+  walk(await ok('-s', session, 'body.params'))
+  return out
+}
+
+const hashOf = async (session: string) => (await ok('-s', session, 'session.info')).stateHash
+
+beforeAll(async () => {
+  if (process.env.EXH_SKIP_INTEGRATION) {
+    skip = 'EXH_SKIP_INTEGRATION is set'
+    return
+  }
+  try {
+    const {checkSetup} = await import('../../src/setup.ts')
+    if (!(await checkSetup()).ready) {
+      skip = 'character assets are not installed (exh setup)'
+      return
+    }
+    const {launchChrome} = await import('../../src/daemon/chrome.ts')
+    const {browser} = await launchChrome()
+    await browser.close()
+  } catch (error) {
+    skip = `Chrome is not available: ${(error as Error).message.split('\n')[0]}`
+    return
+  }
+  dir = await mkdtemp(join(tmpdir(), 'exh-match-'))
+})
+
+afterAll(async () => {
+  if (dir) await rm(dir, {recursive: true, force: true})
+})
+
+test('finds the measurements of a known character in its pictures, as one undo step', async t => {
+  if (skip) return t.skip(skip)
+  await ok('session.open', 'known')
+  await ok(
+    '-s',
+    'known',
+    'body.set',
+    'height=172',
+    'chest=94',
+    'waist=74',
+    'hip=103',
+    'thigh=59',
+    'calf=37',
+    '--force',
+    'true',
+  )
+  const views = ['front', 'left', 'back'] as const
+  for (const view of views)
+    await ok('-s', 'known', 'render', view, '--width', '600', '--height', '800', '--out', join(dir, `${view}.png`))
+  await ok('-s', 'known', 'render', 'face', '--width', '700', '--height', '700', '--out', join(dir, 'face.png'))
+
+  await ok('session.open', 'fresh')
+  const [wanted, start, untouched] = [await measurements('known'), await measurements('fresh'), await hashOf('fresh')]
+  const pictures = [...views, 'face'].flatMap(view => [`--${view}`, join(dir, `${view}.png`)])
+  const found = await ok('-s', 'fresh', 'match', ...pictures, '--height', '172', '--out', join(dir, 'sheet.png'))
+  const got = await measurements('fresh')
+
+  for (const key of ['chest', 'waist', 'high-hip', 'hip', 'thigh', 'calf', 'inseam']) {
+    const off = (values: Record<string, number>) => Math.abs(values[key]! / wanted[key]! - 1)
+    assert.ok(off(got) < 0.05, `${key}: ${got[key]} instead of ${wanted[key]}, from ${start[key]}`)
+  }
+  const [before, after] = found.score as [number, number]
+  assert.ok(after > before && after > 0.9, `score ${before} -> ${after}`)
+  assert.deepEqual([...(await readFile(join(dir, 'sheet.png'))).subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47])
+
+  await ok('-s', 'fresh', 'undo')
+  assert.equal(await hashOf('fresh'), untouched)
+}, 240_000)
+
+test('a picture without a person leaves the character alone and says why', async t => {
+  if (skip) return t.skip(skip)
+  await ok('session.open', 'alone')
+  const before = await hashOf('alone')
+  await writeFile(join(dir, 'text.png'), 'no picture')
+  const {code, json} = await exh('-s', 'alone', 'match', join(dir, 'text.png'))
+  assert.equal(code, 1)
+  assert.match(JSON.stringify(json), /not a picture/)
+  assert.equal(await hashOf('alone'), before)
+}, 120_000)

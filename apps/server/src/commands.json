@@ -3235,7 +3235,7 @@
     "name": "render.compare",
     "group": "output",
     "summary": "Hold the character against a reference picture: side by side at the same size, with measured outlines.",
-    "description": "Writes one PNG: the reference, the render and both outlines (red: only the reference, blue: only the render).\nWhen the reference has a plain backdrop, bands lists the width of both figures from head to foot in % of the figure's height,\nwith arms, torso and legs apart in parts; overlap says how much of the outlines agree. Fix the band with the least overlap first.\n--area picks one figure of a turnaround, or the face, as fractions of the picture: left,top,width,height.\nOutlines only compare when both show the same part of the body in a similar pose. Judge faces by eye.",
+    "description": "Writes one PNG: the reference, the render and both outlines (red: only the reference, blue: only the render).\nWhen the reference has a plain or simple background, bands lists the width of both figures from head to foot in % of the figure's height,\nwith arms, torso and legs apart in parts; overlap says how much of the outlines agree. Fix the band with the least overlap first.\n--area picks one figure of a turnaround, or the face, as fractions of the picture: left,top,width,height.\nOutlines only compare when both show the same part of the body in a similar pose. Judge faces by eye.",
     "scope": "session",
     "readOnly": true,
     "positional": [
@@ -3627,6 +3627,127 @@
           "warning",
           "info"
         ]
+      }
+    ]
+  },
+  {
+    "name": "match",
+    "group": "output",
+    "summary": "Fit the character to reference pictures by itself: body, pose, face and colours. Takes a turnaround sheet and a portrait.",
+    "description": "Finds the people in each picture and which side they show, then changes measurements, arms and legs, face sliders and\ncolours until outline, face points and colours agree. One undo step; it never leaves the character worse than before.\nDress and style the hair first where you can: outlines are compared with what the character wears. Measurements that\ncloth or long hair hides stay as they are and are listed in leftAlone. Colours are fitted in the light of the scene.\nPictures need a plain or simple background. --height sets the height in cm; a picture alone only shows proportions.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "reference",
+      "face"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero match turnaround.png face.png"
+      },
+      {
+        "cli": "--session hero match front.png --only body,pose --height 172"
+      },
+      {
+        "cli": "--session hero match --front sheet.png@0,0,0.25,1 --side sheet.png@0.5,0,0.25,1"
+      }
+    ],
+    "fields": [
+      {
+        "key": "reference",
+        "kind": "string",
+        "optional": true,
+        "description": "Turnaround sheet, whole person or portrait"
+      },
+      {
+        "key": "face",
+        "kind": "string",
+        "optional": true,
+        "description": "Picture of the face; add @left,top,width,height to use a part"
+      },
+      {
+        "key": "front",
+        "kind": "string",
+        "optional": true,
+        "description": "Picture of the front; add @left,top,width,height to use a part"
+      },
+      {
+        "key": "side",
+        "kind": "string",
+        "optional": true,
+        "description": "Picture of a profile; add @left,top,width,height to use a part"
+      },
+      {
+        "key": "left",
+        "kind": "string",
+        "optional": true,
+        "description": "Picture of the character's left side (it looks to the left); add @left,top,width,height to use a part"
+      },
+      {
+        "key": "right",
+        "kind": "string",
+        "optional": true,
+        "description": "Picture of the character's right side (it looks to the right); add @left,top,width,height to use a part"
+      },
+      {
+        "key": "back",
+        "kind": "string",
+        "optional": true,
+        "description": "Picture of the back; add @left,top,width,height to use a part"
+      },
+      {
+        "key": "view",
+        "kind": "enum",
+        "optional": true,
+        "description": "What reference shows, when match gets it wrong",
+        "values": [
+          "front",
+          "three-quarter",
+          "side",
+          "left",
+          "right",
+          "back",
+          "face"
+        ]
+      },
+      {
+        "key": "area",
+        "kind": "array",
+        "optional": true,
+        "description": "Part of reference to use, as fractions of its size: left,top,width,height",
+        "item": "number",
+        "min": 0,
+        "max": 1
+      },
+      {
+        "key": "only",
+        "kind": "array",
+        "optional": true,
+        "description": "Fit only these, e.g. face,colors",
+        "item": "enum"
+      },
+      {
+        "key": "rounds",
+        "kind": "number",
+        "optional": true,
+        "description": "More rounds take longer and fit a little closer",
+        "defaultValue": 3,
+        "min": 1,
+        "max": 6
+      },
+      {
+        "key": "height",
+        "kind": "number",
+        "optional": true,
+        "description": "Known height in cm",
+        "min": 135,
+        "max": 220
+      },
+      {
+        "key": "out",
+        "kind": "string",
+        "optional": true,
+        "description": "Where to write the comparison picture"
       }
     ]
   }

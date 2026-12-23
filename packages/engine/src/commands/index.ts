@@ -5,6 +5,7 @@ import {bodyHandlers} from './body.ts'
 import {clothingHandlers} from './clothing.ts'
 import {faceHandlers} from './face.ts'
 import {hairHandlers} from './hair.ts'
+import {matchHandlers} from '../match/index.ts'
 import {poseHandlers} from './pose.ts'
 import {qaHandlers} from './qa.ts'
 import {sceneHandlers} from './scene.ts'
@@ -20,6 +21,7 @@ const handlers = new Map(
     ...poseHandlers,
     ...sceneHandlers,
     ...qaHandlers,
+    ...matchHandlers,
   }) as [string, (h: EngineApi, input: unknown) => unknown][],
 )
 
