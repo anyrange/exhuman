@@ -406,7 +406,8 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
   let now: Measured = before
   if (main && wants('face')) {
     const changes = new Map<string, Float32Array>()
-    for (let pass = 0; pass < rounds; pass++) {
+    // A round of the face takes about a second, and most of what people recognise is in it.
+    for (let pass = 0; pass <= rounds; pass++) {
       const undo = ctx.snapshot()
       const {sights, points} = await sightsOf(now)
       if (!points) break

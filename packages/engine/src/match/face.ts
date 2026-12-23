@@ -38,6 +38,9 @@ const POINT_WEIGHTS = (() => {
   const importance: Record<Feature, number> = {jaw: 2.4, eyes: 1.3, brows: 0.8, nose: 1.1, mouth: 1.1}
   for (const name of FEATURE_NAMES) for (const i of FEATURES[name]) weights[i] = importance[name]
   for (const i of HAIRLINE) weights[i] = 0.05
+  // A millimetre at the middle of a lid or the inner end of a brow changes the expression; elsewhere nobody sees it.
+  for (const i of [159, 158, 160, 145, 144, 153, 386, 385, 387, 374, 373, 380]) weights[i] = 6
+  for (const i of [55, 65, 107, 285, 295, 336]) weights[i] = 2.4
   return weights
 })()
 
