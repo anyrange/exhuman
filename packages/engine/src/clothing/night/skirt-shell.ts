@@ -56,13 +56,14 @@ export interface Skirt {
 
 /** One pleat: how far along its width each fold lies, and how far it stands out. */
 const knife = [
-  [0, -0.9],
-  [0.3, 0.1],
-  [0.62, 0.75],
-  [0.93, 1],
-  [0.99, 0.75],
-  [0.6, -0.55],
-  [0.5, -1],
+  [0, -0.8],
+  [0.22, 0.05],
+  [0.5, 0.62],
+  [0.78, 0.92],
+  [0.94, 1],
+  [0.995, 0.7],
+  [0.72, -0.5],
+  [0.62, -1],
 ] as const
 
 export function hangSkirt(sheet: Shell, body: NightBody, frame: NightFrame, draft: SkirtDraft): Skirt {
@@ -117,8 +118,13 @@ export function hangSkirt(sheet: Shell, body: NightBody, frame: NightFrame, draf
       h = v * long,
       {a, out} = angle(i)
     let r = drafted(h, min(PI, abs(a)))
-    if (pleats) r += out * (mix(1.5, 6.5, v ** 0.8) * smooth(h / 26)) + 3 - 8 * max(0, 1 - h / 21)
-    else if (draft.waves) {
+    if (pleats) {
+      // Pressed flat over the hips, the pleats open towards the hem, each a little differently.
+      const k = Math.floor(i / knife.length),
+        own = 1 + 0.28 * sin(2.4 * k + 1) * v
+      r += out * own * (mix(1.7, 8.5, v ** 1.15) * smooth(h / 26)) + 3 - 8 * max(0, 1 - h / 21)
+      r += 3.5 * v * v * sin(5 * a + 0.6 * sin(3 * a))
+    } else if (draft.waves) {
       const {count, depth} = draft.waves
       r +=
         depth *
@@ -151,7 +157,7 @@ export function hangSkirt(sheet: Shell, body: NightBody, frame: NightFrame, draf
       const i = Math.floor(((face - first) / 2) % cols),
         closing = i === cols - 1
       return {
-        region: pleats && i % knife.length > 2 ? folds : region,
+        region: pleats && i % knife.length > 4 ? folds : region,
         key: closing ? 'skirt-end' : 'skirt',
         chart(node) {
           const [u, v] = place.get(node) ?? [atan2(node.p.x, node.p.z), node.p.y]
