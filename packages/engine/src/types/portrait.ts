@@ -226,6 +226,10 @@ export interface BrowStyle {
   density: number
   /** How far the hairs stand off the skin in layers, 0..1. */
   raise: number
+  /** Height of the brow against the normal one, 1 is normal. */
+  thick: number
+  /** How much of the arch is taken out (1 is a straight brow) or, below 0, added. */
+  flat: number
   /** Right, then left. */
   sides: BrowSide[]
   key: string
@@ -237,6 +241,8 @@ export interface BrowOptions {
   browSoftness?: number | undefined
   browDensity?: number | undefined
   browLift?: number | undefined
+  browThickness?: number | undefined
+  browArch?: number | undefined
 }
 
 // ---------------------------------------------------------------------------------------------

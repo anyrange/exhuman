@@ -18,6 +18,8 @@ export function browStyle(options: BrowOptions, m: number, anatomy: BrowAnatomy 
   const span = 42.8 + 8.9 * length
   const density = options.browDensity ?? 68
   const raise = sat((options.browLift || 0) * 0.01)
+  const thick = 2 ** ((sat((options.browThickness ?? 50) * 0.01) - 0.5) * 2)
+  const flat = 1 - 0.02 * Math.min(100, Math.max(0, options.browArch ?? 50))
   // The generated curve always owns the complete shadow and fill mask.
   const sides = (['right', 'left'] as const).map((side): BrowSide => {
     const amount = (k: string): number => within(k, anatomy?.[side]?.[k]) / 100
@@ -51,8 +53,10 @@ export function browStyle(options: BrowOptions, m: number, anatomy: BrowAnatomy 
     m,
     density,
     raise,
+    thick,
+    flat,
     sides,
-    key: [m, density, length, soft, raise, ...sides.flatMap(Object.values)].join('/'),
+    key: [m, density, length, soft, raise, thick, flat, ...sides.flatMap(Object.values)].join('/'),
   }
 }
 function pathX(t: number, side: number, b: BrowStyle): number {
@@ -70,8 +74,12 @@ function pathY(t: number, side: number, b: BrowStyle): number {
     head * smooth(0.55, 0.02, t) +
     peak * arch +
     1.5 * bend * (bell((t - 0.65) / 0.105) - 0.55 * arch)
+  // A straight brow keeps its height over the pupil; the head comes up and the tail falls less.
+  const straight =
+    b.flat && b.flat * (4.2 * (0.72 - Math.sin(Math.PI * t * 0.877)) + 0.6 * (0.35 - arch) + 1.3 * t ** 5)
   return (
     browY(t, b.m, side) +
+    straight +
     lift -
     inner -
     drop * smooth(0.54, 1, t) +
@@ -91,7 +99,8 @@ function width(t: number, b: BrowStyle, side: number): number {
     (1.19 + 0.15 * b.soft + (0.33 + 0.1 * b.length) * smooth(0.66, 0.98, t)) *
     (1 + 0.38 * fullness) *
     (1 + 0.72 * a.fan * smooth(0.47, 0.94, t)) *
-    spread
+    spread *
+    b.thick
   )
 }
 // Sample the outer band of the same guides as the ribbons and shadow.
@@ -256,6 +265,7 @@ export function browWarp(
           (1 + 0.21 * b.m) *
           (0.57 + 0.65 * density) *
           (1 + 0.86 * gauge) *
+          b.thick ** 0.55 *
           (1 + 0.34 * fan * outer) *
           (1 + 0.9 * up)
         const shade = 0.43 + rand() * 0.53
