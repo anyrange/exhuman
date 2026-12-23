@@ -1,6 +1,6 @@
 import test from 'node:test'
 import {readFile} from 'node:fs/promises'
-import {resolveAsset} from '../../../setup/epic-paths.ts'
+import {resolveAsset} from '../support/asset-paths.mjs'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import fingerprints from './makeup-hashes.json' with {type:'json'}

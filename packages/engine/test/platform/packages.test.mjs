@@ -4,7 +4,8 @@ import {createHash} from 'node:crypto'
 import {mkdtemp,readFile,rm,symlink,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {readModel,readPackFile,validate} from '../../../setup/package-store.ts'
+import {readPackFile,readPackage,validate} from '../../../setup/package-store.ts'
+import {epicRoot} from '../support/asset-paths.mjs'
 import {models,managed,entries,expectedHash} from '../../../setup/package-catalog.ts'
 import {requiredKeys} from '../../../setup/character-catalog.ts'
 import {parseTable} from '../../../setup/table.ts'
@@ -17,7 +18,7 @@ async function temp(t){
   return root
 }
 
-test('the pack catalog covers every required file and has only exact, pinned entries',()=>{
+test('the pack catalog covers every required file and has only exact, pinned entries',async()=>{
   const expected=[...runtime.filter(k=>!k.startsWith('thumbs/')).map(k=>'Runtime/'+k),
     ...tables.map(k=>'Tables/'+k)]
   assert.deepEqual([...requiredKeys].sort(),expected.sort())
@@ -31,15 +32,15 @@ test('the pack catalog covers every required file and has only exact, pinned ent
     assert.ok(item.url.startsWith('https://')&&item.terms&&item.revision&&item.license)
     assert.match(item.path,/^[\w.-]+$/)
   }
-  assert.throws(()=>readPackFile('../secret'))
-  assert.throws(()=>readModel('__proto__'))
+  await assert.rejects(readPackFile('../secret',epicRoot),/Unknown/)
+  await assert.rejects(readPackage('__proto__',epicRoot),/Unknown/)
 })
 
 test('missing core and linked models fail closed',async t=>{
   const root=await temp(t),old=join(root,'original')
   await writeFile(old,'unchanged')
   await symlink(old,join(root,models.pose.path),'file')
-  await assert.rejects(readModel('pose',root),/link/)
+  await assert.rejects(readPackage('pose',root),/link/)
   assert.equal(await readFile(old,'utf8'),'unchanged')
 })
 
@@ -56,7 +57,7 @@ test('current and legacy literal tables accept only their two pinned size and di
 
 test('removing the original table header preserves every literal value',async t=>{
   const keys=['Tables/posing/solver-data.js','Tables/conform/custom/presets.js']
-  const old=await Promise.all(keys.map(key=>readPackFile(key).catch(()=>null)))
+  const old=await Promise.all(keys.map(key=>readPackFile(key,epicRoot).catch(()=>null)))
   if(!old.every(Boolean))return t.skip('No installed legacy tables')
   for(const [i,key] of keys.entries()){
     const record=entries.find(([name])=>name===key)[1]
@@ -75,7 +76,7 @@ test('the legacy atlas and reproducible compressor produce the same verified geo
   const record=entries.find(([key])=>key===atlasKey)[1]
   assert.equal(expectedHash(record,record.legacy.bytes),record.legacy.sha256)
   assert.equal(expectedHash(record,record.bytes+1),undefined)
-  const bytes=await readPackFile(atlasKey).catch(()=>null)
+  const bytes=await readPackFile(atlasKey,epicRoot).catch(()=>null)
   if(!bytes)return t.skip('Optional atlas absent')
   const data=JSON.parse(bytes)
   for(const bone of Object.values(data))

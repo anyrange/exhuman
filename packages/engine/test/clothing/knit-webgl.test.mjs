@@ -1,4 +1,4 @@
-import {addonPath} from '../../../setup/addon-path.ts'
+import {addonPath} from '../support/asset-paths.mjs'
 // CLOTH_WEBGL=1 node --test tests/clothing/knit-webgl.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'

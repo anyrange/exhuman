@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import {resolveAsset} from '../../../setup/epic-paths.ts'
+import {resolveAsset} from '../support/asset-paths.mjs'
 import { Color } from 'three'
 import { loadEpic, presets } from '../../src/epic/index.ts'
 import { loadPoseSkin } from '../../src/posing/skin.ts'

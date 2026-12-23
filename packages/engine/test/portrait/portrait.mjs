@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {resolveAsset} from '../../../setup/epic-paths.ts'
+import {resolveAsset} from '../support/asset-paths.mjs'
 import * as T from 'three'
 import {loadEpic} from '../../src/epic/index.ts'
 import {loadPoseSkin} from '../../src/posing/skin.ts'

@@ -3,7 +3,7 @@
 // no Companion pairing. Progress goes to stderr; results are returned as data.
 import {mkdir, readFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {applyAssetEnvironment, engineRoot, paths} from './paths.ts'
+import {engineRoot, paths} from './paths.ts'
 
 export interface SetupGroup {
   id: string
@@ -42,7 +42,6 @@ export const TERMS_NOTICE = [
 type Progress = (message: string) => void
 
 async function services() {
-  applyAssetEnvironment()
   const catalog = await import('../../../packages/setup/character-catalog.ts')
   const store = await import('../../../packages/setup/package-store.ts')
   const install = await import('../../../packages/setup/character-install.ts')
@@ -53,18 +52,15 @@ async function services() {
 
 async function ensureRoots() {
   const p = paths()
-  await mkdir(p.packages, {recursive: true, mode: 0o700})
-  await mkdir(p.epic, {recursive: true, mode: 0o700})
+  await mkdir(p.roots.packages, {recursive: true, mode: 0o700})
+  await mkdir(p.roots.pack, {recursive: true, mode: 0o700})
   return p
 }
 
 export async function checkSetup(): Promise<SetupStatus> {
   const p = await ensureRoots()
-  const {catalog, install, tools, pkg} = await services()
-  const state = (await install.inspectCharacter(p.epic, p.packages)) as {
-    present: string[]
-    installed: string[]
-  }
+  const {catalog, store, tools, pkg} = await services()
+  const state = await store.inspectPackages(p.roots)
   const present = new Set(state.present)
   const groups: SetupGroup[] = Object.values(catalog.characterPackages as Record<string, any>).map(item => {
     const missing = (item.outputs as string[]).filter(key => !present.has(key)).length
@@ -125,8 +121,8 @@ export async function runSetup({
     let last = ''
     progress(`[${item.id}] ${item.title}`)
     await install.installCharacter(item.id, {
-      pack: p.epic,
-      root: p.packages,
+      pack: p.roots.pack,
+      root: p.roots.packages,
       signal,
       prepareTools,
       receivePack: undefined,
@@ -144,7 +140,7 @@ export async function runSetup({
 
 async function installOptional(progress: Progress, signal: AbortSignal) {
   // BodyParts3D skull atlas, lip relief.
-  const service = await import('../../../packages/setup/package-service.ts')
+  const service = await import('../../../packages/setup/package-install.ts')
   for (const id of ['anatomy', 'lips']) {
     progress(`[optional:${id}] installing`)
     try {

@@ -7,7 +7,7 @@ import {release} from 'node:os'
 import {basename, isAbsolute, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {promisify} from 'node:util'
-import {companionPaths} from '../companion-install.ts'
+import {assetRoots} from '../asset-roots.ts'
 import {privateDirectory, SetupError} from '../character-download.ts'
 import {checkDecoder, installDecoder} from '../character-grooms/decoder.ts'
 import {checkSurfaces} from '../character-surfaces/index.ts'
@@ -100,7 +100,7 @@ async function pythonFor({
     throw new SetupError(overrideHelp)
   }
   const {requirements, folder} = await plan()
-  const {root} = companionPaths()
+  const root = assetRoots().packages
   const python = await current(root, folder)
   if (await verify(python, signal)) return python!
   if (!install) throw new SetupError('Python conversion tools are missing or incomplete. Run `exh setup`.')

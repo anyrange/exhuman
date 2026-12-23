@@ -99,7 +99,7 @@ test('cached sources rebuild all six exact material tables and a second install 
     await install()
     assert.ok(events.length>1)
     for(const key of recipe.outputs){
-      const data=await readMountedFile(key,pack,root)
+      const data=await readMountedFile(key,{pack,packages:root})
       assert.equal(data.length,files[key].bytes,key)
       assert.equal(createHash('sha256').update(data).digest('hex'),files[key].sha256,key)
     }

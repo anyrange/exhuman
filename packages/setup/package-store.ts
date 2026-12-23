@@ -1,15 +1,14 @@
+// Reads installed files. Nothing is released before its size and SHA-256 match the pins.
 import {createHash} from 'node:crypto'
 import {constants} from 'node:fs'
 import {open, realpath} from 'node:fs/promises'
 import {join} from 'node:path'
+import {type AssetRoots, assetRoots} from './asset-roots.ts'
 import {generatedKeys, managedFolder} from './character-catalog.ts'
-import {contentFiles} from './content-catalog.ts'
-import {epicRoot, modelRoot} from './epic-paths.ts'
-import files from './pack-files.json' with {type: 'json'}
-import {type Hashes, expectedHash, matchesHash, managed, conversions} from './package-catalog.ts'
-import type {PackFile} from './types.ts'
+import {contentKeys} from './content-catalog.ts'
+import {packFile} from './pack-files.ts'
+import {type Hashes, conversions, expectedHash, managed, matchesHash} from './package-catalog.ts'
 
-export {modelRoot}
 export function validate<Bytes extends Uint8Array>(bytes: Bytes, record: Hashes): Bytes {
   if (!matchesHash(record, bytes.length, createHash('sha256').update(bytes).digest('hex')))
     throw Error('Package checksum mismatch.')
@@ -33,38 +32,73 @@ export async function readVerified(root: string, key: string, record: Hashes): P
     await file.close()
   }
 }
-export function readPackFile(key: string, root = epicRoot) {
-  if (!Object.hasOwn(files, key)) throw Error('Unknown package file.')
-  return readVerified(root, key, (files as Record<string, PackFile>)[key]!)
+
+/** A file of a pack folder, by its key. */
+export async function readPackFile(key: string, pack: string): Promise<Buffer> {
+  return readVerified(pack, key, packFile(key))
 }
-export function readModel(id: string, root = modelRoot) {
-  if (!Object.hasOwn(managed, id)) throw Error('Unknown package.')
-  const item = managed[id]!
-  return readVerified(root, item.path, item.key ? (files as Record<string, PackFile>)[item.key]! : (item as Hashes))
+
+/** An optional package by its id, from the managed store only. */
+export async function readPackage(id: string, packages: string): Promise<Buffer> {
+  const item = Object.hasOwn(managed, id) ? managed[id] : undefined
+  if (!item) throw Error('Unknown package.')
+  const record = item.key ? packFile(item.key) : {bytes: item.bytes, sha256: item.sha256 ?? ''}
+  return readVerified(packages, item.path, record)
 }
 
 const supplements = new Map(Object.entries(conversions).map(([id, item]) => [item.key, id]))
-const libraryPath = (key: string) => join('Library', (files as Record<string, PackFile>)[key]!.sha256)
-export async function readMountedFile(key: string, pack?: string, root = modelRoot): Promise<Buffer> {
-  if (contentFiles.has(key)) {
+
+/** A character file by its key: from the prepared pack, else from what `exh setup` installed. */
+export async function readMountedFile(key: string, roots: AssetRoots = assetRoots()): Promise<Buffer> {
+  if (contentKeys.has(key)) {
+    const record = packFile(key)
     try {
-      return await readVerified(root, libraryPath(key), (files as Record<string, PackFile>)[key]!)
+      return await readVerified(roots.packages, join('Library', record.sha256), record)
     } catch {
-      /* An authorized local pack can also provide the same pinned file. */
+      // A prepared pack may hold the same pinned file.
     }
   }
   try {
-    return await readPackFile(key, pack)
+    return await readPackFile(key, roots.pack)
   } catch (error) {
     const group = generatedKeys.get(key)
-    if (group) return readVerified(root, join(managedFolder, group, key), (files as Record<string, PackFile>)[key]!)
+    if (group) return readVerified(roots.packages, join(managedFolder, group, key), packFile(key))
     const id = supplements.get(key)
-    if (id) return readModel(id, root)
+    if (id) return readPackage(id, roots.packages)
     throw error
   }
 }
-export function readMountedModel(id: string, pack: string | undefined, root: string) {
-  if (!Object.hasOwn(managed, id)) throw Error('Unknown package.')
-  const {key} = managed[id]!
-  return key ? readMountedFile(key, pack, root) : readModel(id, root)
+
+/** An optional package by its id, from the pack or the managed store. */
+export async function readMountedPackage(id: string, roots: AssetRoots): Promise<Buffer> {
+  const key = Object.hasOwn(managed, id) ? managed[id]?.key : undefined
+  return key ? readMountedFile(key, roots) : readPackage(id, roots.packages)
+}
+
+/** The names whose files are intact, one file at a time to bound the memory. */
+async function intact(
+  names: Iterable<string>,
+  roots: AssetRoots,
+  read: (name: string, roots: AssetRoots) => Promise<Buffer>,
+  signal: AbortSignal | undefined,
+) {
+  const found: string[] = []
+  for (const name of names) {
+    signal?.throwIfAborted()
+    try {
+      await read(name, roots)
+      found.push(name)
+    } catch {
+      // Missing or changed: not installed.
+    }
+  }
+  return found
+}
+
+/** The keys of the character files and the ids of the optional packages that are installed. */
+export async function inspectPackages(roots: AssetRoots, signal?: AbortSignal) {
+  return {
+    present: await intact(generatedKeys.keys(), roots, readMountedFile, signal),
+    installed: await intact(Object.keys(managed), roots, readMountedPackage, signal),
+  }
 }

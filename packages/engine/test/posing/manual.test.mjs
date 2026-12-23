@@ -1,4 +1,4 @@
-import {addonPath} from '../../../setup/addon-path.ts'
+import {addonPath} from '../support/asset-paths.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {readFileSync} from 'node:fs'

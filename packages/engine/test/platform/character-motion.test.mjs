@@ -116,7 +116,7 @@ test('a cancelled package can be retried and reused offline without a prepared c
     const signal=new AbortController().signal
     await install(signal,()=>{})
     await rm(cache,{recursive:true})
-    for(const key of group.outputs)await readMountedFile(key,pack,root)
+    for(const key of group.outputs)await readMountedFile(key,{pack,packages:root})
     const repeated=[]
     await install(signal,event=>repeated.push(event))
     assert.equal(repeated.length,1)

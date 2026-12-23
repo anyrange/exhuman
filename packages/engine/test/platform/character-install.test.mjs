@@ -9,7 +9,7 @@ import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {characterBase,characterPackages,generatedKeys,missingCharacter,requiredKeys,revision,sourceHost} from '../../../setup/character-catalog.ts'
 import {fetchSources,privateDirectory,unpackSources} from '../../../setup/character-download.ts'
-import {packageHandler} from '../../../setup/package-service.ts'
+import {characterRoute} from '../../../setup/character-route.ts'
 import {installCharacter} from '../../../setup/character-install.ts'
 
 const digest=(bytes,hash='sha256')=>createHash(hash).update(bytes).digest('hex')
@@ -97,7 +97,7 @@ test('the managed source cache rejects a linked directory',async t=>{
 })
 
 test('the status route is read only and refuses other origins',async t=>{
-  const root=await temp(t),handler=packageHandler({root,pack:root})
+  const root=await temp(t),handler=characterRoute({packages:root,pack:root})
   const server=createServer((req,res)=>handler(req,res,()=>res.writeHead(404).end()))
   server.listen(0,'127.0.0.1')
   await once(server,'listening')

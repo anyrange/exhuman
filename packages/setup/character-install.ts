@@ -1,10 +1,9 @@
 import {randomUUID} from 'node:crypto'
 import {join, dirname, basename} from 'node:path'
 import {readFile, writeFile, rename, mkdir, mkdtemp, rm, lstat, realpath} from 'node:fs/promises'
-import {type CharacterPackage, characterPackages, generatedKeys, managedFolder} from './character-catalog.ts'
+import {type CharacterPackage, characterPackages, managedFolder} from './character-catalog.ts'
 import {privateDirectory, fetchSources, SetupError} from './character-download.ts'
-import {managed} from './package-catalog.ts'
-import {readPackFile, readMountedFile, readMountedModel} from './package-store.ts'
+import {readPackFile, readMountedFile} from './package-store.ts'
 import type {Availability, Cancellable, ConvertJob, Progress} from './types.ts'
 
 type InstallJob = Omit<ConvertJob, 'progress'> & {progress: (message: string) => void}
@@ -22,27 +21,6 @@ interface InstallOptions {
 }
 
 const bodyKey = 'Runtime/epic/form-v1.bin'
-export async function inspectCharacter(pack: string | undefined, root: string, signal?: AbortSignal) {
-  const present: string[] = []
-  // Bound peak memory. No scripts, interpreters or network on a status check.
-  for (const key of generatedKeys.keys()) {
-    signal?.throwIfAborted()
-    try {
-      await readMountedFile(key, pack, root)
-      present.push(key)
-    } catch {}
-  }
-  const installed: string[] = []
-  for (const id of Object.keys(managed)) {
-    signal?.throwIfAborted()
-    try {
-      await readMountedModel(id, pack, root)
-      installed.push(id)
-    } catch {}
-  }
-  return {present, installed}
-}
-
 async function prepare(id: string, pack: string, root: string, signal: AbortSignal): Promise<Convert> {
   let check: ((options: Cancellable) => Promise<Availability>) | undefined, convert: Convert
   if (id === 'body') {
@@ -56,7 +34,7 @@ async function prepare(id: string, pack: string, root: string, signal: AbortSign
     const mod = await import('./character-maps/index.ts')
     let body: Buffer
     try {
-      body = await readMountedFile(bodyKey, pack, root)
+      body = await readMountedFile(bodyKey, {pack, packages: root})
     } catch {
       throw new SetupError('Set up the body model before installing skin shading.')
     }
@@ -74,7 +52,7 @@ async function prepare(id: string, pack: string, root: string, signal: AbortSign
     const mod = await import('./character-grooms/convert.ts')
     let body: Buffer
     try {
-      body = await readMountedFile(bodyKey, pack, root)
+      body = await readMountedFile(bodyKey, {pack, packages: root})
     } catch {
       throw new SetupError('Set up the body model before installing studio hairstyles.')
     }
@@ -116,7 +94,7 @@ async function existing(item: CharacterPackage, pack: string, root: string, sign
   for (const key of item.outputs) {
     signal.throwIfAborted()
     try {
-      await readMountedFile(key, pack, root)
+      await readMountedFile(key, {pack, packages: root})
     } catch {
       return false
     }

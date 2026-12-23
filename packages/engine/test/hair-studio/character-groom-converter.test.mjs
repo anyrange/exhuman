@@ -4,7 +4,7 @@ import {mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import test from 'node:test'
-import {epicRoot} from '../../../setup/epic-paths.ts'
+import {epicRoot} from '../support/asset-paths.mjs'
 import {checkGroom,convertGroom} from '../../../setup/character-grooms/convert.ts'
 import {stageDecoder} from '../../../setup/character-grooms/decoder.ts'
 import pins from '../../../setup/character-pins.json' with {type:'json'}

@@ -1,4 +1,4 @@
-import {addonPath} from '../../../setup/addon-path.ts'
+import {addonPath} from '../support/asset-paths.mjs'
 // CLOTH_WEBGL=1 node --test tests/clothing/shader-webgl.test.mjs
 // No app server, existing tabs or project state required.
 import test from 'node:test'

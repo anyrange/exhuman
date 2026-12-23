@@ -11,7 +11,6 @@ import type {Browser, BrowserContext} from 'playwright-core'
 import {launchChrome, readRenderer} from '../daemon/chrome.ts'
 import {engineBundle} from '../daemon/engine-bundle.ts'
 import {serveEngine} from '../daemon/engine-server.ts'
-import {applyAssetEnvironment} from '../paths.ts'
 import * as DaemonLog from './DaemonLog.ts'
 import * as EngineTransport from './EngineTransport.ts'
 
@@ -75,7 +74,6 @@ const make = ({onStart}: Options) =>
 
     const startServer = Effect.gen(function* () {
       if (server !== null) return server
-      applyAssetEnvironment()
       const t0 = Date.now()
       const running = yield* Effect.acquireRelease(
         attempt('The engine page could not be served', async () => serveEngine(await engineBundle(log.line), log.line)),

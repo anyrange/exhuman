@@ -7,8 +7,7 @@ import {lstat, mkdir, readFile, writeFile} from 'node:fs/promises'
 import {homedir} from 'node:os'
 import {isAbsolute, join} from 'node:path'
 import {fetchSources, privateDirectory, SetupError} from '../character-download.ts'
-import {companionPaths} from '../companion-install.ts'
-import {assetsDir} from '../exh-home.ts'
+import {assetRoots} from '../asset-roots.ts'
 import {conversionEnv, verifiedPython} from '../character-tools/python.ts'
 import {pythonFailure} from '../character-tools/results.ts'
 import pins from './decoder-pins.json' with {type: 'json'}
@@ -39,7 +38,7 @@ async function localDecoder(signal?: AbortSignal) {
   if (!record) throw new SetupError(unsupported)
   const override = process.env.EXH_GROOM_OODLE
   if (override) return verifiedBytes(override, signal)
-  const dir = join(companionPaths().root, folder)
+  const dir = join(assetRoots().packages, folder)
   const current = await lstat(dir).catch(() => null)
   const installed = current?.isDirectory() && (await verifiedBytes(join(dir, record.sha256), signal))
   if (installed || !mac) return installed
@@ -66,7 +65,7 @@ export async function installDecoder({
   const status = await checkDecoder({signal})
   if (status.available) return status
   if (!record || process.env.EXH_GROOM_OODLE) throw new SetupError(status.reason)
-  const {root} = companionPaths()
+  const root = assetRoots().packages
   try {
     signal.throwIfAborted()
     await mkdir(root, {recursive: true, mode: 0o700})
@@ -104,7 +103,7 @@ export function runCharacterPython(
   signal?.throwIfAborted()
   const configured = verifiedPython() || process.env.EXH_CHARACTER_PYTHON
   if (configured && !isAbsolute(configured)) throw Error('EXH_CHARACTER_PYTHON requires an absolute path.')
-  const venv = join(assetsDir(), 'models', 'momentum', 'venv', win ? 'Scripts/python.exe' : 'bin/python')
+  const venv = join(assetRoots().packages, '../models', 'momentum', 'venv', win ? 'Scripts/python.exe' : 'bin/python')
   const python = configured || (existsSync(venv) ? venv : win ? 'python.exe' : 'python3')
   const env: NodeJS.ProcessEnv = {PATH: process.env.PATH, HOME: cwd, TMPDIR: cwd, LANG: 'en_US.UTF-8'}
   if (win) Object.assign(env, {SystemRoot: process.env.SystemRoot, USERPROFILE: cwd, TEMP: cwd, TMP: cwd})

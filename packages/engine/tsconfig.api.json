@@ -17,7 +17,9 @@
     "../setup/anatomy-source.ts",
     "../setup/character-catalog.ts",
     "../setup/content-catalog.ts",
+    "../setup/pack-files.ts",
     "../setup/package-catalog.ts",
+    "../setup/source-pins.ts",
     "../setup/types.ts",
     "../setup/*.json"
   ],

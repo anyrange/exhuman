@@ -84,7 +84,7 @@ test('an isolated offline bake matches the original map hashes and reuses both f
     const config={pack,root,signal:new AbortController().signal,
       progress:({message})=>messages.push(message),receivePack:()=>assert.fail('Unexpected download')}
     await installCharacter('maps',config)
-    for(const key of keys)assert.equal((await readMountedFile(key,pack,root)).length,108824)
+    for(const key of keys)assert.equal((await readMountedFile(key,{pack,packages:root})).length,108824)
     assert.ok(messages.some(message=>message.includes('occlusion')))
     assert.ok(messages.some(message=>message.includes('thickness')))
     messages.length=0

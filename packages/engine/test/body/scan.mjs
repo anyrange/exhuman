@@ -1,4 +1,4 @@
-import {addonPath} from '../../../setup/addon-path.ts'
+import {addonPath} from '../support/asset-paths.mjs'
 import { readFile } from 'node:fs/promises'
 import { loadBody, presets, poses } from '../../src/body/index.ts'
 import { contactDetector } from './contact.mjs'

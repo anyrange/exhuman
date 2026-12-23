@@ -7,7 +7,7 @@ import {isAbsolute, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {lstat, writeFile} from 'node:fs/promises'
 import files from '../pack-files.json' with {type: 'json'}
-import {assetsDir} from '../exh-home.ts'
+import {assetRoots} from '../asset-roots.ts'
 import pins from '../character-pins.json' with {type: 'json'}
 import {SetupError} from '../character-download.ts'
 import {compressHead} from './archive.ts'
@@ -55,7 +55,7 @@ export async function checkPython({
   const explicit = process.env.EXH_CHARACTER_PYTHON
   if (explicit && !isAbsolute(explicit))
     return {available: false, reason: 'EXH_CHARACTER_PYTHON requires an absolute path.'}
-  const momentum = process.env.MHR_ASSETS_DEST || join(assetsDir(), 'models', 'momentum')
+  const momentum = process.env.MHR_ASSETS_DEST || join(assetRoots().packages, '../models', 'momentum')
   const candidates = explicit
     ? [explicit]
     : [join(momentum, 'venv', windows ? 'Scripts/python.exe' : 'bin/python'), windows ? 'python.exe' : 'python3']

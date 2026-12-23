@@ -1,7 +1,6 @@
 // The content library: optional files pinned by byte length and digest.
-import files from './pack-files.json' with {type: 'json'}
+import {packFile} from './pack-files.ts'
 import accessories from './accessory-catalog.json' with {type: 'json'}
-import type {PackFile} from './types.ts'
 
 const contentOrigin = 'https://humanoit.dev/library/'
 export const contentItems = [
@@ -58,8 +57,8 @@ export const contentItems = [
 ].map(item =>
   Object.freeze({
     ...item,
-    bytes: item.keys.reduce((sum, key) => sum + (files as Record<string, PackFile>)[key]!.bytes, 0),
+    bytes: item.keys.reduce((sum, key) => sum + packFile(key).bytes, 0),
   }),
 )
-export const contentFiles = new Map(contentItems.flatMap(item => item.keys.map((key, index) => [key, {item, index}])))
+export const contentKeys: ReadonlySet<string> = new Set(contentItems.flatMap(item => item.keys))
 export const libraryItems = contentItems.filter(item => item.distributable)

@@ -1,7 +1,8 @@
 // Publisher paths and file hashes only. Never accept a URL or path from the UI.
 import pins from './character-pins.json' with {type: 'json'}
-import files from './pack-files.json' with {type: 'json'}
-import type {NamedSource, PackFile, PinnedSource} from './types.ts'
+import {packFile, packFiles} from './pack-files.ts'
+import {sourcePin} from './source-pins.ts'
+import type {NamedSource} from './types.ts'
 
 interface Group {
   inputs: string[]
@@ -51,10 +52,10 @@ export const characterPackages: Record<string, CharacterPackage> = {}
 for (const [id, [title, use]] of Object.entries(labels)) {
   const spec = (pins.groups as Record<string, Group>)[id]
   if (!spec) continue
-  const sources = spec.inputs.map(name => ({name, ...(pins.inputs as Record<string, PinnedSource>)[name]!}))
+  const sources = spec.inputs.map(name => ({name, ...sourcePin(name)}))
   const packs = new Map(sources.map(s => [s.pack, s.compressed]))
   for (const key of spec.outputs) {
-    if (!Object.hasOwn(files, key) || generatedKeys.has(key)) throw Error('Invalid character package output ' + key)
+    if (!Object.hasOwn(packFiles, key) || generatedKeys.has(key)) throw Error('Invalid character package output ' + key)
     generatedKeys.set(key, id)
   }
   characterPackages[id] = Object.freeze({
@@ -76,9 +77,7 @@ export const managedFolder = 'character-5.9'
 
 // Only the character data produced by setup is needed to open the editor.
 // Prepared packs may also contain decorative previews.
-export const requiredKeys = [...generatedKeys.keys()].filter(
-  key => (files as Record<string, PackFile>)[key]!.group === 'character',
-)
+export const requiredKeys = [...generatedKeys.keys()].filter(key => packFile(key).group === 'character')
 export const missingCharacter = (present: Iterable<string>) => {
   const seen = new Set(present)
   return requiredKeys.filter(key => !seen.has(key))
