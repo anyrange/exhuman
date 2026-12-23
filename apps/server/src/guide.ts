@@ -217,7 +217,8 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
     text: () => [
       'face.set({noseLength: -15, jawWidth: -25, eyeSize: 10})   // -100..100: 15 shows, 60 is a lot',
       ...groups('face.set', group => group.endsWith(' anatomy')).map(line => `  ${line}`),
-      `  and ${controlTable('face.set').filter(c => c.group.endsWith(' anatomy')).length} finer rows (lids, nostrils, lip edge): exh search upper lid`,
+      `  and ${controlTable('face.set').filter(c => c.group.endsWith(' anatomy')).length} finer rows, some past 100 (face.params has each range): exh search upper lid`,
+      '  lidCover 100 monolid, 150 hooded, -100 deep crease; lidDroop lowers the outer half; cornerFold inner fold',
       'face.smooth({amount: 40})   // 0..100, folds and bumps',
       `face.expression({preset: 'smile'})   // ${ids('expressions')}`,
       '  or channels 0..1: browRaise, blink, squint, smile, frown, purse, jawOpen; gaze: [x, y], -1..1',
@@ -231,7 +232,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       '  marks: [{x: -41, y: -31, size: 1.9, depth: 48}]   // moles, mm; x+ her left; pupils y 5, nose tip -28, chin -95',
       '  0..100: skinFreckles, skinOil, skinSweat, skinLines, skinSpots, skinFlush',
       `eyes.preset({index: 4})   // 1..${choices('eyes').length}; or eyes.set({eyeColor: '#5b87a8', eyePupil: 35})`,
-      "lips.set({lipColor: '#a0675f', lipGloss: 20})   // the bare lips",
+      "lips.set({lipColor: '#a0675f', lipGloss: 20, lipPale: 60})   // the bare lips; lipPale takes out the pink",
       "makeup.set({layer: 'Lips', values: {Type: 'Natural', Color: '#9b2f3f', Opacity: 0.6}})",
       `  Type for Lips: ${ids('makeupLips')}; Blush: ${ids('makeupBlush')}`,
       `  Eyes: ${ids('makeupEyes')}`,
