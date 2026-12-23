@@ -82,9 +82,25 @@ describe('export game', () => {
     const out = join(home, 'single', 'hero.glb')
     const {path, game} = await exportGame({out, twistBones: true})
     expect(path).toBe(out)
-    expect(requests.at(-1)).toEqual({resolution: 512, bones: 'godot', twistBones: true, expressions: true, lods: [1]})
+    expect(requests.at(-1)).toEqual({
+      resolution: 512,
+      bones: 'godot',
+      twistBones: true,
+      expressions: true,
+      fullBody: false,
+      hair: 'layered',
+      textures: 'jpeg',
+      lods: [1],
+    })
     expect(game?.valid).toBe(false)
     expect(game?.problems.map(({code}) => code)).toEqual(['bone_count'])
+  })
+
+  it('passes on what the file should keep', async () => {
+    await exportGame({out: join(home, 'keep', 'hero.glb'), fullBody: true, hair: 'mask', textures: 'png'})
+    expect(requests.at(-1)).toMatchObject({fullBody: true, hair: 'mask', textures: 'png'})
+    const answer = await invoke('export', {format: 'glb', fullBody: true})
+    expect(answer._tag === 'Failure' && answer.failure.message).toMatch(/"fullBody" only applies to a game export/)
   })
 
   it('takes full detail followed by triangle budgets', async () => {

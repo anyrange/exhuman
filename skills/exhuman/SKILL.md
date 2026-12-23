@@ -41,7 +41,8 @@ tools (`exh mcp`) when they are connected, otherwise the CLI. Both share session
 - Several dependent edits: `exh run steps.json` (atomic; rolls back on any failure).
 - Deliver: `session.save --path out.exhuman`, `export glb --out out.glb`.
 - For a game engine: `export game --bones godot|ue5|mixamo --lod 1,0.5,0.25 --out hero.glb`. Check
-  `game.valid` and `game.problems` in the result, and `deviation` per level.
+  `game.valid` and `game.problems` in the result, and `deviation` per level. Skin under clothes is left
+  out; add `--full-body` when the game changes clothes.
 
 ## Speed (measured, see bench/RESULTS.md)
 

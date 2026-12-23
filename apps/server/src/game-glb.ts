@@ -20,6 +20,7 @@ interface Node {
   children?: number[]
   mesh?: number
   skin?: number
+  extras?: {exhuman?: {lift?: number; hiddenSkin?: number}}
   matrix?: number[]
   translation?: number[]
   rotation?: number[]
@@ -64,6 +65,8 @@ export interface GameExpectation {
 
 export interface GameReport {
   readonly height: number
+  readonly lift: number
+  readonly hiddenSkin: number
   readonly expressions: string[]
   readonly materials: GameSummary['materials']
   readonly extensions: string[]
@@ -375,7 +378,7 @@ export function checkGameGlb(data: Uint8Array, expected: GameExpectation): GameR
   if (!(height > 0.4 && height < 3))
     error('height', `The character is ${height.toFixed(2)} units tall. In metres it should be between 0.4 and 3.`)
   else if (!(height > width && height > depth)) error('up_axis', 'The character is not standing along +Y.')
-  if (low[1] < -0.35 || low[1] > 0.1)
+  if (Math.abs(low[1]) > 0.02)
     report('warning', 'ground', `The lowest point is at ${low[1].toFixed(2)} m instead of the ground at 0.`)
   const marks = LANDMARKS[expected.bones]
   const at = (name: string): Vec | undefined => {
@@ -394,7 +397,10 @@ export function checkGameGlb(data: Uint8Array, expected: GameExpectation): GameR
   }
   if (expected.expressions && !expressions.size) error('no_expressions', 'The face has no blendshapes.')
 
+  const made = nodes.find(({extras}) => extras?.exhuman)?.extras?.exhuman
   return {
+    lift: Math.round((made?.lift ?? 0) * 10000) / 10000,
+    hiddenSkin: made?.hiddenSkin ?? 0,
     height: Math.round(height * 1000) / 1000,
     expressions: [...expressions],
     materials,

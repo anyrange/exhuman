@@ -419,15 +419,18 @@ export async function gameGlbs(
   title: string,
   resolution: number,
   {state, shapes, progress}: Pick<GlbRig, 'state' | 'shapes' | 'progress'>,
-  {lods, onGarments, ...skeleton}: GameGlbOptions,
+  {lods, onGarments, fullBody = false, hair = 'layered', textures = 'jpeg', ...skeleton}: GameGlbOptions,
 ): Promise<GameLevel[]> {
   const [
     {joinRig},
     {reduceGameRig, skinRigidParts},
     {fitTextures},
-    {levelsOf, thinBeard, simplifierReady},
+    {levelsOf, rebuild, thinBeard, thinGarment, simplifierReady},
     {layerGaps},
     {compactGlb},
+    {closeReach, shoeReach, visibleSkin},
+    {packSkin, quietExpressions, splitExpressions, standOnGround},
+    {gameHair, gameTextures, mergeMaterials},
   ] = await Promise.all([
     import('../rig/combined.ts'),
     import('../rig/game.ts'),
@@ -435,6 +438,9 @@ export async function gameGlbs(
     import('../rig/optimize.ts'),
     import('../rig/layers.ts'),
     import('../rig/sparse.ts'),
+    import('../rig/hidden-skin.ts'),
+    import('../rig/game-mesh.ts'),
+    import('../rig/game-materials.ts'),
   ])
   await stage.figure.surface.library.ready()
   await readyGarmentMaps(stage.figure.group)
@@ -447,29 +453,62 @@ export async function gameGlbs(
   const {out, garments, dispose} = await withTearPixels(items, () =>
     prepare(stage, title, resolution, true, assembly, shapes, items, true, thinBeard),
   )
-  const textures = fitTextures(out, resolution)
+  const temporary: {dispose(): void}[] = [fitTextures(out, resolution)]
   try {
+    const body = (out.children as T.Mesh[]).find(({name}) => name === 'Fitted body')!.geometry
+    const shoes = new Set(items.filter(({type}) => templates[type]?.slot === 'feet').map(({id}) => id))
+    const clothes = (out.children as T.Mesh[]).filter(
+      ({userData}) => userData.exhumanGarment && templates[userData.exhumanGarment.type]?.surface !== 'jewelry',
+    )
+    const isShoe = (mesh: T.Mesh) => shoes.has(mesh.userData.exhumanGarment.id)
     out.userData.exhuman = {version: 1, units: 'metres', bind: 'A', maxInfluences: 4, shapes: shapes?.length ?? 0}
     reduceGameRig(out, assembly, skeleton)
+    // Clothes took their four strongest joints from the full rig, which merge into other bones than those
+    // of the skin below. Take the weights of the reduced skin instead, so that both bend alike.
+    const follow = garmentBinder(body)
+    for (const mesh of clothes) if (mesh.geometry.attributes.skinWeight) follow(mesh.geometry)
     skinRigidParts(out, assembly.skeleton)
+    const feet = clothes.filter(isShoe).map(({geometry}) => geometry)
+    const lift = standOnGround(out, assembly.skeleton, feet.length ? feet : [body])
+    const skin = fullBody
+      ? null
+      : visibleSkin(
+          body,
+          clothes.map(mesh => ({
+            geometry: mesh.geometry,
+            material: mesh.material,
+            reach: isShoe(mesh) ? shoeReach : closeReach,
+          })),
+        )
+    const hiddenSkin = skin ? (body.index!.count - skin.length) / 3 : 0
+    if (skin) rebuild(body, [{indices: skin}])
+    quietExpressions(out)
+    const drift = Math.max(0, ...clothes.map(({geometry}) => thinGarment(geometry)))
+    temporary.push(gameHair(out, 'Baked hair cards', hair), gameTextures(out, textures))
+    Object.assign(out.userData.exhuman, {lift, hiddenSkin, hair})
     if (garments.included.length || garments.omitted.length) out.userData.exhumanGarments = garments
     onGarments?.(garments)
     engineAttributes(out)
-    const {show, restore} = await levelsOf(out, {gaps: layerGaps(clothLayers(out, items))})
+    const {show, restore} = await levelsOf(out, {gaps: layerGaps(clothLayers(out, items)), drift})
     const levels: GameLevel[] = []
     for (const [level, target] of lods.entries()) {
       await progress?.('Writing LOD ' + level + '…')
       const stats = show(target)
+      const unmerge = mergeMaterials(out)
+      packSkin(out)
+      const join = splitExpressions(out, 'Fitted body')
       try {
         out.userData.exhuman.lod = {level, ...stats}
         levels.push({bytes: compactGlb(await encode(out, state, [], true)), ...stats})
       } finally {
+        join()
+        unmerge()
         restore()
       }
     }
     return levels
   } finally {
-    textures.dispose()
+    for (const thing of temporary) thing.dispose()
     dispose()
   }
 }

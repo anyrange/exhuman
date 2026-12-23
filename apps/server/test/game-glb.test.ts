@@ -45,6 +45,13 @@ describe('checkGameGlb', () => {
     expect(codes({zUp: true})).toContain('error up_axis')
   })
 
+  it('reports the lift and the skin left out, and a character that does not stand on the ground', () => {
+    const edit: SyntheticGame['edit'] = ({nodes}) => (nodes[0]!.extras = {exhuman: {lift: 0.02471, hiddenSkin: 40}})
+    expect(checkGameGlb(gameGlb({edit}), expected)).toMatchObject({lift: 0.0247, hiddenSkin: 40})
+    expect(checkGameGlb(gameGlb(), expected)).toMatchObject({lift: 0, hiddenSkin: 0})
+    expect(codes({ground: -0.03})).toEqual(['warning ground'])
+  })
+
   it('finds missing and oversized textures', () => {
     expect(codes({edit: ({images}) => delete images[0]!.bufferView})).toContain('error missing_texture')
     expect(codes({texture: {width: 1024, height: 1024}})).toEqual(['warning texture_size'])

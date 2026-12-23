@@ -66,11 +66,11 @@ test('levels start from the full mesh, whatever came before, and restore gives i
   assert.deepEqual(show(1),{target:1,trianglesBefore:first.trianglesBefore,trianglesAfter:first.trianglesBefore,error:0})
 })
 
-test('a budget counts the whole scene, and shared geometry once',async()=>{
+test('a budget counts the whole scene, and shared geometry as often as it is drawn',async()=>{
   const shared=new SphereGeometry(.1,48,32),other=new SphereGeometry(.2,32,24)
   const {show}=await levelsOf(sceneOf(new Mesh(shared),new Mesh(shared),new Mesh(other)))
   const {trianglesBefore,trianglesAfter,error}=show(600)
-  assert.equal(trianglesBefore,2976+1472)
+  assert.equal(trianglesBefore,2*2976+1472)
   assert.ok(trianglesAfter<=630&&trianglesAfter>500,String(trianglesAfter))
   assert.ok(error>0&&error<.02)
 })
@@ -181,13 +181,13 @@ test('covered layers sink until each has room to move, at every level',async()=>
   assert.ok(!gaps.has(skirt))
   const {show,restore}=await levelsOf(sceneOf(new Mesh(skin),new Mesh(tights),new Mesh(skirt)),{gaps})
   show(1)
-  assert.ok(radii(skin).every(r=>near(r,.097,3e-5)),'two layers of 2 mm above it')
-  assert.ok(radii(tights).every(r=>near(r,.099,3e-5)))
+  assert.ok(radii(skin).every(r=>near(r,.093,3e-5)),'two layers of 4 mm above it')
+  assert.ok(radii(tights).every(r=>near(r,.097,3e-5)))
   assert.ok(radii(skirt).every(r=>near(r,.101)))
   restore()
   assert.ok(radii(skin).every(r=>near(r,.1)))
   show(.1)
-  assert.ok(Math.max(...radii(skin))<.097&&Math.max(...radii(tights))<.099)
+  assert.ok(Math.max(...radii(skin))<.093&&Math.max(...radii(tights))<.097)
   assert.ok(radii(skirt).every(r=>near(r,.101)))
 })
 

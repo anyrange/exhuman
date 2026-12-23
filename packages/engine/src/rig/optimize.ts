@@ -43,7 +43,7 @@ const hairCards = 'Baked hair cards',
   // The face is what people look at. Everything that moves with it stays twice as close.
   faceTolerance = 0.5
 // Metres kept free between two layers of a moving character, and the furthest one may sink.
-const movingRoom = 0.002,
+const movingRoom = 0.004,
   deepest = 0.01
 const smallest = 0.00005,
   largest = 0.02
@@ -153,7 +153,7 @@ function remapAttribute(attr: T.BufferAttribute, remap: Uint32Array, unique: num
 }
 
 /** Keep only the vertices of `parts`, one part per material region. Attributes are replaced, not written to. */
-function rebuild(geometry: T.BufferGeometry, parts: Region[]): (attr: T.BufferAttribute) => T.BufferAttribute {
+export function rebuild(geometry: T.BufferGeometry, parts: Region[]): (attr: T.BufferAttribute) => T.BufferAttribute {
   const kept = new Uint32Array(parts.reduce((n, {indices}) => n + indices.length, 0))
   const groups: T.BufferGeometry['groups'] = []
   let used = 0
@@ -229,6 +229,29 @@ export function thinBeard(geometry: T.BufferGeometry): void {
   geometry.userData = {...geometry.userData, hairRows: rowsAt(strand.rows, share)}
 }
 
+/** Triangles of one garment at the full level of a game export, and how far its surface may move for that. */
+const garmentBudget = 30000,
+  garmentError = 0.00025
+
+/**
+ * Laces, stitches and piping are modelled for close-ups. Take away the detail that a game cannot show and
+ * answer how far the surface moved, in metres. Await `simplifierReady` first.
+ */
+export function thinGarment(geometry: T.BufferGeometry): number {
+  if (trianglesOf(geometry) <= garmentBudget) return 0
+  const source = sourceOf(geometry, 1)
+  if (!source) return 0
+  const share = garmentBudget / source.triangles
+  let error = 0
+  const parts = source.regions.map(({indices, materialIndex}) => {
+    const [kept, moved] = simplify(source, indices, garmentError, Math.floor((indices.length * share) / 3) * 3)
+    error = Math.max(error, moved)
+    return {materialIndex, indices: kept}
+  })
+  rebuild(geometry, parts)
+  return error
+}
+
 export interface LevelStats {
   target: number
   trianglesBefore: number
@@ -240,6 +263,8 @@ export interface LevelStats {
 export interface LevelOptions {
   /** The gaps from each vertex of a mesh to the clothing over it (`layerGaps`). */
   gaps?: ReadonlyMap<T.BufferGeometry, T.BufferAttribute>
+  /** How far the full meshes already are from the live ones, in metres. */
+  drift?: number
 }
 
 /**
@@ -247,15 +272,16 @@ export interface LevelOptions {
  * triangles (up to 1) or a triangle budget (above 1). `show` swaps a level in and `restore` puts
  * the full meshes back.
  */
-export async function levelsOf(out: T.Object3D, {gaps}: LevelOptions = {}) {
+export async function levelsOf(out: T.Object3D, {gaps, drift = 0}: LevelOptions = {}) {
   await MeshoptSimplifier.ready
   const strands = new Map<T.BufferGeometry, Strands>(),
     hair = new Set<T.BufferGeometry>(),
-    geometries = new Set<T.BufferGeometry>()
+    // How many meshes draw each geometry: the soft edges of hair are drawn from the same cards.
+    geometries = new Map<T.BufferGeometry, number>()
   out.traverse(object => {
     const {isMesh, geometry, name} = object as T.Mesh
     if (!isMesh || !geometry) return
-    geometries.add(geometry)
+    geometries.set(geometry, (geometries.get(geometry) ?? 0) + 1)
     if (name === hairCards) hair.add(geometry)
     const strand = strandsOf(name, geometry)
     if (
@@ -264,14 +290,15 @@ export async function levelsOf(out: T.Object3D, {gaps}: LevelOptions = {}) {
     )
       strands.set(geometry, strand)
   })
-  const full = [...geometries].map(g => ({
+  const drawn = (g: T.BufferGeometry) => geometries.get(g) ?? 1
+  const full = [...geometries.keys()].map(g => ({
     g,
     attributes: {...g.attributes},
     morphAttributes: {...g.morphAttributes},
     index: g.index,
     groups: g.groups.map(group => ({...group})),
   }))
-  const sum = () => [...geometries].reduce((n, g) => n + trianglesOf(g), 0)
+  const sum = () => [...geometries.keys()].reduce((n, g) => n + trianglesOf(g) * drawn(g), 0)
   const trianglesBefore = sum()
   let sources: Source[] | undefined
   // Triangles of every source at growing errors. Each step starts from the one before, which
@@ -279,7 +306,7 @@ export async function levelsOf(out: T.Object3D, {gaps}: LevelOptions = {}) {
   const ladder: {error: number; counts: number[]}[] = []
   let climbing: Uint32Array[][] = []
   function climb(): boolean {
-    sources ??= [...geometries]
+    sources ??= [...geometries.keys()]
       .filter(g => !strands.has(g))
       .flatMap(g => sourceOf(g, hair.has(g) ? hairTolerance : g.morphAttributes.position ? faceTolerance : 1) ?? [])
     const last = ladder.at(-1)
@@ -300,12 +327,13 @@ export async function levelsOf(out: T.Object3D, {gaps}: LevelOptions = {}) {
     const share = wanted / trianglesBefore
     if (share === 1) {
       for (const [g, gap] of gaps ?? []) settleUnder(g, gap, 0)
-      return {target, trianglesBefore, trianglesAfter: trianglesBefore, error: 0}
+      return {target, trianglesBefore, trianglesAfter: trianglesBefore, error: drift}
     }
     for (const [g, strand] of strands) thinStrands(g, strand, share)
-    const strandTriangles = [...strands.keys()].reduce((n, g) => n + trianglesOf(g), 0)
+    const strandTriangles = [...strands.keys()].reduce((n, g) => n + trianglesOf(g) * drawn(g), 0)
     const budget = wanted - strandTriangles
-    const total = (step: number) => ladder[step].counts.reduce((a, b) => a + b, 0)
+    const total = (step: number) =>
+      ladder[step].counts.reduce((n, count, i) => n + count * drawn(sources![i].geometry), 0)
     let step = 0
     while (step < ladder.length || climb()) {
       if (total(step) <= budget) break
@@ -313,8 +341,8 @@ export async function levelsOf(out: T.Object3D, {gaps}: LevelOptions = {}) {
     }
     const fine = ladder[Math.max(0, Math.min(step, ladder.length) - 1)],
       coarse = ladder[Math.min(step, ladder.length - 1)]
-    const from = fine.counts.reduce((a, b) => a + b, 0),
-      to = coarse.counts.reduce((a, b) => a + b, 0)
+    const from = total(ladder.indexOf(fine)),
+      to = total(ladder.indexOf(coarse))
     const blend = from > to ? Math.min(1, Math.max(0, (from - budget) / (from - to))) : 1
     const shared = fine.error + (coarse.error - fine.error) * blend
     let error = shared
@@ -335,11 +363,11 @@ export async function levelsOf(out: T.Object3D, {gaps}: LevelOptions = {}) {
       if (gap) settling.set(geometry, move(gap))
     }
     for (const [g, gap] of settling) settleUnder(g, gap, shared)
-    for (const g of geometries) {
+    for (const g of geometries.keys()) {
       g.computeBoundingBox()
       g.computeBoundingSphere()
     }
-    return {target, trianglesBefore, trianglesAfter: sum(), error}
+    return {target, trianglesBefore, trianglesAfter: sum(), error: error + drift}
   }
   function restore(): void {
     for (const {g, attributes, morphAttributes, index, groups} of full) {

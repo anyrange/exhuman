@@ -68,7 +68,7 @@ export const renderFrame = (session: LiveSession, {format, quality, ...input}: F
 const round = (metres: number) => Math.round(metres * 1e4) / 1e4
 const tenthsOfMm = ([x, y, z]: readonly [number, number, number]) => [round(x), round(y), round(z)] as const
 
-const GAME_OPTIONS = ['bones', 'twistBones', 'lod', 'expressions'] as const
+const GAME_OPTIONS = ['bones', 'twistBones', 'lod', 'expressions', 'fullBody', 'hair', 'textures'] as const
 
 const DEFAULT_TEXTURE_SIZE = 2048
 
@@ -115,8 +115,18 @@ const exportGame = Effect.fnUntraced(function* (
 ) {
   const files = yield* Files.Files
   const {bones = 'mixamo', twistBones = false, expressions = true, lod = [1]} = input
+  const {fullBody = false, hair = 'layered', textures = 'jpeg'} = input
   const resolution = input.resolution ?? DEFAULT_TEXTURE_SIZE
-  const levels = yield* session.exportGame({resolution, bones, twistBones, expressions, lods: lod})
+  const levels = yield* session.exportGame({
+    resolution,
+    bones,
+    twistBones,
+    expressions,
+    fullBody,
+    hair,
+    textures,
+    lods: lod,
+  })
   const file = levels[0]
   if (!file)
     return yield* new EngineFailure({
@@ -158,6 +168,8 @@ const exportGame = Effect.fnUntraced(function* (
       up: '+Y' as const,
       forward: '+Z' as const,
       height: first.report.height,
+      lift: first.report.lift,
+      hiddenSkin: first.report.hiddenSkin,
       expressions: first.report.expressions,
       materials: first.report.materials,
       extensions: first.report.extensions,

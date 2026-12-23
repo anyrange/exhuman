@@ -4,7 +4,7 @@ import * as T from 'three'
 
 type Picture = CanvasImageSource & {width: number; height: number}
 
-const drawable = (image: unknown): image is Picture =>
+export const drawable = (image: unknown): image is Picture =>
   [globalThis.HTMLImageElement, globalThis.HTMLCanvasElement, globalThis.ImageBitmap, globalThis.OffscreenCanvas].some(
     kind => kind && image instanceof kind,
   )
