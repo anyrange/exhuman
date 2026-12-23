@@ -7,7 +7,7 @@ web UI; the ids in code are what the CLI and MCP take.
 | What | Built in (CLI id) |
 | --- | --- |
 | Starting characters | Petite (starter body + outfit) `asian`, Neutral MetaHuman body `neutral` |
-| Hairstyles | 2 studio grooms: Bob Straight `Hair_M_BobStraight`, Short Casual `Hair_S_Casual`. 16 procedural cuts: `silk`, `bob`, Flicked shag `shag`, `pixie`, Long bob `lob`, `waves`, Curls `coils`, Ponytail `tail`, `braid`, `cascade`, Loose waves `tousled`, Soft bob `softBob`, Long straight `long`, Short swept `swept`, Curly crop `curlyCrop`, Short coils `coily` |
+| Hairstyles | 2 studio grooms: Bob Straight `Hair_M_BobStraight`, Short Casual `Hair_S_Casual`. 17 procedural cuts: `silk`, `bob`, Flicked shag `shag`, `pixie`, Long bob `lob`, `waves`, Curls `coils`, Ponytail `tail`, `braid`, `cascade`, Loose waves `tousled`, Soft bob `softBob`, Long straight `long`, Short swept `swept`, Short side part `sidePart`, Curly crop `curlyCrop`, Short coils `coily` |
 | Complete outfits | 6 looks: `heather`, `plum`, `washed`, `bias`, `tour`, `midnight` |
 | Garments | 60: 17 tops, 16 bottoms, 3 dresses, 9 shoes, 15 accessories (listed below) |
 | Fabrics | 11: `wool` `woven` `jersey` `denim` `satin` `velvet` `leather` `lace` `rib` `hosiery` `silk` |
