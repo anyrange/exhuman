@@ -3,10 +3,12 @@ import type {DaemonEvent} from '@exhuman/contracts'
 import {
   ACTIVITY_LIMIT,
   emptyLog,
+  isOutsideState,
   READS_LIMIT,
   reduceEvent,
   sectionForPath,
   sessionTrack,
+  sourceLabel,
   sourceOf,
   type EventLog,
 } from './eventLog'
@@ -54,6 +56,28 @@ describe('event log reducer', () => {
     expect(sourceOf('mcp.claude', SELF)).toBe('mcp')
     expect(sourceOf('robot', SELF)).toBe('agent')
     expect(sourceOf(null, SELF)).toBe('daemon')
+  })
+
+  it('names the agents in here as a person would', () => {
+    expect(sourceOf('agent.artist', SELF)).toBe('agent')
+    expect(sourceLabel('agent', 'agent.artist')).toBe('your agent')
+    expect(sourceLabel('agent', 'agent.recreate')).toBe('recreation')
+    expect(sourceLabel('you', SELF)).toBe('you')
+  })
+
+  it('counts what agents do by session, without touching the character', () => {
+    const news = (session: string) => ({type: 'agents.changed', session, thread: 'thr_1', at})
+    const before = reduce([changed('cli', ['targets.1'])])
+    const log = reduce([news('hero'), news('hero'), news('other')], before)
+    expect(sessionTrack(log, 'hero').agentsSeq).not.toBe(sessionTrack(before, 'hero').agentsSeq)
+    expect(sessionTrack(log, 'hero').revision).toBe(sessionTrack(before, 'hero').revision)
+    expect(log.activity).toBe(before.activity)
+  })
+
+  it('knows that commands about agents leave the character alone', () => {
+    for (const name of ['agent.send', 'agent.forget', 'recreate', 'recreate.answer'])
+      expect(isOutsideState(name)).toBe(true)
+    expect(isOutsideState('body.set')).toBe(false)
   })
 
   it('records commands newest first with their outcome', () => {

@@ -149,9 +149,12 @@ command, read the guide, and see the status. Renders come back inline. [docs/mcp
 **Web UI.** `exh ui --session NAME` opens the session in a browser. Edits from the CLI, MCP and the
 UI show up everywhere at once. [docs/web-ui.md](docs/web-ui.md)
 
+**Agents inside.** `exh recreate portrait.jpg,front.jpg` has your own Claude Code or Codex recreate an
+adult part by part, judged by a second agent. Also in the web UI. [docs/agents.md](docs/agents.md)
+
 ## Documentation
 
-[Install](docs/install.md) · [First character](docs/first-character.md) · [Built in](docs/built-in.md) · [Export](docs/export.md) · [CLI](docs/cli.md) · [MCP](docs/mcp.md) · [Web UI](docs/web-ui.md) · [How it works](docs/architecture.md) · [Development](docs/development.md)
+[Install](docs/install.md) · [First character](docs/first-character.md) · [Built in](docs/built-in.md) · [Export](docs/export.md) · [CLI](docs/cli.md) · [MCP](docs/mcp.md) · [Web UI](docs/web-ui.md) · [Agents](docs/agents.md) · [How it works](docs/architecture.md) · [Development](docs/development.md)
 
 [All docs](docs/README.md) has the full list.
 

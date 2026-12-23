@@ -20,11 +20,12 @@ import { ExhRpcs, EngineRpcs, findCommand, decodeCommandInput, mcpTools } from "
 |---|---|
 | `src/primitives.ts` | `SessionName`, `SnapshotName`, `Revision`, `StateHash`, `ClientLabel`, `CoalesceKey` and `ViewerId` (all branded), plus `HexColor`, `FilePath`, `Vec3`, `Camera`, `Viewpoint`, named views and crops, `EncodedImage` (raw bytes), `EditorState`, `ChangeSummary`, `DiffEntry` and the `withDefault` helper. |
 | `src/command.ts` | `defineCommand`, `CommandSpec`/`Command`/`AnyCommand`, scope, executor (`runsIn`), group, examples. |
-| `src/commands/*.ts` | The 67 command contracts and the registry (`commands`, `allCommands`, `findCommand`, and the types `CommandInput<N>` and `CommandOutput<N>`). |
+| `src/commands/*.ts` | The 93 command contracts and the registry (`commands`, `allCommands`, `findCommand`, and the types `CommandInput<N>` and `CommandOutput<N>`). |
 | `src/derive.ts` | Everything derived from a command: JSON Schema, CLI fields, `describe`, `/v1/commands` descriptors, MCP tools, input validation, and the person-only (licence terms) guard. |
 | `src/errors.ts` | Tagged errors, `ErrorCode`, `HTTP_STATUS`, `exitCodeFor`, `toErrorBody` (the `{code, message, hint, details}` body), and the unions `CommandError` and `ExhError`. |
 | `src/events.ts` | `DaemonEvent`: the activity feed and document changes. |
 | `src/viewport.ts` | `FrameRequest` and `Frame` for interactive viewports. |
+| `src/agents.ts` | The agents inside exhuman: harnesses, conversations, and `recreationOf`, which reads a recreation from the timeline of its job. |
 | `src/files.ts` | `Files.Read` stream parts (header, then byte chunks). |
 | `src/session.ts`, `src/daemon.ts`, `src/setup.ts` | `SessionInfo`, `DaemonStatus`, `Health`, `SetupStatus` and `SetupProgress`. |
 | `src/rpc.ts` | `ExhRpcs` and `invokeRequest`. |
@@ -69,7 +70,7 @@ import { ExhRpcs, EngineRpcs, findCommand, decodeCommandInput, mcpTools } from "
 
 ## Commands
 
-There are 67 commands: 36 `page`, 25 `daemon` and 6 `cli`. Each `defineCommand` carries:
+There are 93 commands: 49 `page`, 37 `daemon` and 7 `cli`. Each `defineCommand` carries:
 - `name`, `group`, `summary` and `description`;
 - `scope` (local/daemon/session) and `runsIn` (cli/daemon/page);
 - `readOnly`, `journaled` (by default every session command that is not `readOnly`), `batchable` (defaults to session scope) and `mcp`;
@@ -148,6 +149,8 @@ Every tool maps to a command through `toolName`, and runs through `Command.Invok
 | `Viewport.Frame` | `ViewportRequest` | `Frame \| null` | `CommandError` |
 | `Viewport.Open` | `ViewportRequest` | stream of `Frame`; waits while the session is parked, ends when it closes, never opens it | `CommandError`, `TooManyStreams` |
 | `Viewport.Update` | `ViewportRequest` | void | `CommandError` |
+| `Agent.Watch` | `{thread}` | stream: the timeline of a conversation, then its events | `CommandError`, `TooManyStreams` |
+| `Agent.KeepPicture` | `{bytes}` | `{path}` | `CommandError` |
 | `Files.Read` | `{path}` | stream of `FilePart` | `NotFound` |
 | `Setup.Status` | — | `SetupStatus` | — |
 | `Setup.Watch` | — | stream of `SetupProgress` | — |

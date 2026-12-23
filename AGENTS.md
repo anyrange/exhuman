@@ -10,6 +10,7 @@ The architecture is in [docs/architecture.md](docs/architecture.md), the daemon 
 | Path | What it is | Rules |
 | --- | --- | --- |
 | [`apps/server`](apps/server) | `exh` CLI, daemon (Effect services), MCP server | TypeScript, run by Node type stripping |
+| [`apps/server/src/agents`](apps/server/src/agents) | The agents inside exhuman: chat and `recreate`, over [Nest](https://github.com/anyrange/nest) ([docs](docs/agents.md)) | What they are told is in `crew.ts` and `briefs.ts`. Tests use scripted agents, never real ones |
 | [`apps/web`](apps/web) | Web UI served by the daemon at `/` (`exh ui`) | React, Effect atoms; see [web UI](docs/internals/web-ui.md) and its [README](apps/web/README.md) |
 | [`packages/engine`](packages/engine) | The character engine, from Humanoit, run headless in the daemon's page | TypeScript; see [Engine](#engine) |
 | [`packages/setup`](packages/setup) | Package catalog, the installer behind `exh setup`, converters and the asset routes | TypeScript and Effect services; see [Setup](#setup) |

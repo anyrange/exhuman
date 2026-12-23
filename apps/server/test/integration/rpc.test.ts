@@ -96,6 +96,7 @@ const READS = [
   on('daemon.status', {gpu: false, setup: false}),
   on('session.list', {}),
   on('session.info', {}),
+  on('agent.list', {all: true}),
   on('session.save', {path: 'save.exhuman'}),
   on('history', {}),
   on('snapshot.create', {name: 'before'}),
@@ -188,9 +189,14 @@ const compareReads = async () => {
   return problems
 }
 
+// These ask a coding agent, or need a talk with one. agents.test.ts reads them with scripted agents.
+const WITH_AGENTS = new Set(['agent.models', 'agent.read', 'recreate.status'])
+
 describe('the contract and the daemon', () => {
   it('has a case for every read command', () => {
-    const reads = allCommands.filter(command => command.readOnly && command.runsIn !== 'cli')
+    const reads = allCommands.filter(
+      command => command.readOnly && command.runsIn !== 'cli' && !WITH_AGENTS.has(command.name),
+    )
     expect([...new Set(READS.map(([name]) => name))].toSorted()).toEqual(reads.map(command => command.name).toSorted())
     const groups = new Set(allCommands.filter(command => command.journaled).map(command => command.group))
     const covered = new Set(EDITS.map(([name]) => findCommand(name)?.group))

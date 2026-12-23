@@ -38,6 +38,17 @@ The fake daemon in `src/fake` runs in the page with synthetic data. In the dev c
 `window.__exhFake.agent('body.set', {values: {waist: 80}})` makes an edit as if an MCP agent had
 sent it.
 
+Its agents are scripted. Any message gets an answer with edits and pictures, and the preset "Recreate a
+person from photos" goes through all five parts. Some things only show when asked for:
+
+| Do this                                         | To see                                      |
+| ----------------------------------------------- | ------------------------------------------- |
+| Send "limit", "sign in" or "fail"               | A chat that fails, and what it advises      |
+| Recreate with "child" in the message            | A recreation that is refused                |
+| Recreate with "fail" in the message             | One that breaks off at the hair             |
+| `window.__exhFake.signIn(false)`, then open Chat | A computer with no agent that can work      |
+| Add `?pace=150` to the address                  | The same, quicker: a beat in milliseconds   |
+
 ## Point it at a daemon
 
 The backend is chosen once, at load:
@@ -72,13 +83,29 @@ src/
     body/ face/ look/ hair/ clothing/ pose/ scene/
                 what is particular to each section
     sections/   the generic section: a form per command
+    agent/      the chat with the agents: presets, messages, the parts of a recreation
     dock/ viewport/ common/ ui/
   routes/       TanStack file routes: /, /s/$session/{body,face,look,hair,clothing,pose,scene},
                 and /s/$session/$section for anything without its own page
 ```
 
-Each route is its own chunk. The palette, the export dialog, the session dialogs and the command
+Each route is its own chunk. The chat, the palette, the export dialog, the session dialogs and the command
 forms load when they are first opened.
+
+## The chat
+
+One panel beside the viewport (⌘J, or **Chat** in the top bar) holds every conversation about the open
+character. There is one kind of chat. `components/agent/presets.ts` lists the ready-made ways to begin
+one: most only fill the message, and those with `photos` first ask for some. `recreate` starts the
+`recreate` command instead of `agent.send`; its chat shows the parts of the person, and goes on with
+the agent that made them once that is over.
+
+- `Agent.Watch` gives a conversation and then its events, which `foldWatch` applies. Import only
+  `@anyrange/nest/schemas`; the rest of Nest is for the daemon.
+- `agent.list` and `recreate.status` are read again on `agents.changed`, not on each revision.
+- `toolWords.ts` says what a tool call did in plain words. Its input and result are one click away.
+- `readPicture.ts` turns a picture upright and makes it small enough before `Agent.KeepPicture`.
+- `markdown.ts` parses the little markdown that agents write into data. No HTML is ever rendered.
 
 ## Inspector controls
 
@@ -152,7 +179,15 @@ once the daemon does its part. Types are written as the decoded output.
 - Body and clothing edits cost 0.6 to 1.2 s each, so the character follows a drag at about one
   frame a second. The engine has a cheaper path for drags that the page hook does not offer yet.
 
+- `recreate.status` does not say what a recreation was given. "Start again" and the photos of the first
+  message come from this browser's memory (`rememberedInput`), so another browser has neither.
+- `agent.list` does not mark a recreation as running while its maker answers later messages, so the top
+  bar does not show that work.
+
 ### Serving
+
+- `Files.Read` refuses the pictures a person gave (`agents/pictures`). The page shows its own small copies
+  until it is loaded again, then only how many there were.
 
 - A page served from elsewhere cannot connect: a browser cannot add an `Authorization` header to a
   WebSocket, and the daemon takes its cookie only from its own pages. That needs a short-lived ticket.

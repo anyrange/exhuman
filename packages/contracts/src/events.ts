@@ -118,6 +118,13 @@ export const ExportEvent = Schema.Struct({
   format: Schema.String,
 })
 
+export const AgentsChangedEvent = Schema.Struct({
+  type: Schema.Literal('agents.changed'),
+  session: Schema.String,
+  at: IsoDateTime,
+  thread: Schema.String,
+}).annotate({description: 'A conversation with an agent began, ended, waits or is gone. Read agent.list again.'})
+
 export const DaemonEvent = Schema.Union([
   HelloEvent,
   EventsDroppedEvent,
@@ -133,6 +140,7 @@ export const DaemonEvent = Schema.Union([
   PlaybackChangedEvent,
   RenderEvent,
   ExportEvent,
+  AgentsChangedEvent,
 ])
 export type DaemonEvent = typeof DaemonEvent.Type
 
@@ -151,6 +159,7 @@ export const DAEMON_EVENT_TYPES = [
   'playback.changed',
   'render',
   'export',
+  'agents.changed',
 ] as const satisfies ReadonlyArray<DaemonEvent['type']>
 export const DaemonEventType = Schema.Literals(DAEMON_EVENT_TYPES)
 export type DaemonEventType = typeof DaemonEventType.Type

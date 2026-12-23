@@ -1,4 +1,12 @@
-import {FOOT_CONTROLS, HAND_CONTROLS, type DaemonEvent, type DiffEntry, type ErrorBody} from '@exhuman/contracts'
+import {
+  ARTIST,
+  FOOT_CONTROLS,
+  HAND_CONTROLS,
+  RECREATE,
+  type DaemonEvent,
+  type DiffEntry,
+  type ErrorBody,
+} from '@exhuman/contracts'
 
 export type Source = 'you' | 'web' | 'cli' | 'mcp' | 'agent' | 'daemon'
 
@@ -9,6 +17,15 @@ export const sourceOf = (client: string | null | undefined, self: string): Sourc
   if (client === 'cli' || client.startsWith('cli.')) return 'cli'
   if (client === 'mcp' || client.startsWith('mcp.')) return 'mcp'
   return 'agent'
+}
+
+/** Who a mark names. The agents inside exhuman are called after what they do. */
+export const sourceLabel = (source: Source, client: string | null) => {
+  if (source === 'you') return 'you'
+  if (client === null || client === '') return 'daemon'
+  if (client === `agent.${ARTIST}`) return 'your agent'
+  if (client === `agent.${RECREATE}`) return 'recreation'
+  return client.replace(/^agent\./, '')
 }
 
 export interface ActivityEntry {
@@ -51,6 +68,10 @@ export interface SessionTrack {
   readonly outsideBySection: Readonly<Partial<Record<SectionId, StateChange>>>
   readonly snapshotsSeq: number
   readonly playbackSeq: number
+  /** Moves on when a conversation with an agent begins, ends, waits or is gone. */
+  readonly agentsSeq: number
+  /** The same for one conversation, by its id. */
+  readonly agentSeqs: Readonly<Record<string, number>>
 }
 
 export interface EventLog {
@@ -93,6 +114,8 @@ const emptyTrack: SessionTrack = {
   outsideBySection: {},
   snapshotsSeq: 0,
   playbackSeq: 0,
+  agentsSeq: 0,
+  agentSeqs: {},
 }
 
 const updateTrack = (
@@ -121,9 +144,9 @@ const pushRead = (reads: ReadonlyArray<ActivityEntry>, entry: ActivityEntry) => 
 // These leave the character alone but write something a person will look for later.
 const WRITES = new Set(['export', 'session.save', 'snapshot.create', 'snapshot.delete'])
 
-/** Commands that do something other than edit the character: files, snapshots, sessions. */
+/** Commands that do something other than edit the character: files, snapshots, sessions, agents. */
 export const isOutsideState = (command: string) =>
-  WRITES.has(command) || command.startsWith('session.') || command.startsWith('daemon.')
+  WRITES.has(command) || /^(session|daemon|agent)\.|^recreate(\.|$)/.test(command)
 
 const isRead = (entry: ActivityEntry) => entry.readOnly && entry.ok && !WRITES.has(entry.command)
 
@@ -238,6 +261,16 @@ export const reduceEvent = (log: EventLog, event: DaemonEvent | {readonly type: 
         ...log,
         seq,
         sessions: updateTrack(log, event.session, track => ({...track, playbackSeq: track.playbackSeq + 1})),
+      }
+    case 'agents.changed':
+      return {
+        ...log,
+        seq,
+        sessions: updateTrack(log, event.session, track => ({
+          ...track,
+          agentsSeq: seq,
+          agentSeqs: {...track.agentSeqs, [event.thread]: seq},
+        })),
       }
     case 'command': {
       const entry: ActivityEntry = {

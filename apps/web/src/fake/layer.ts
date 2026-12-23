@@ -24,6 +24,8 @@ export interface FakeHandle {
     input?: unknown,
     options?: {readonly client?: string; readonly session?: string},
   ) => Promise<unknown>
+  /** Whether a coding agent is signed in on this pretended computer. */
+  readonly signIn: (signedIn: boolean) => void
 }
 
 declare global {
@@ -32,11 +34,15 @@ declare global {
   }
 }
 
+// `?pace=100` makes the scripted agents quicker: a beat in milliseconds.
+const pace = Number(new URLSearchParams(globalThis.location?.search ?? '').get('pace'))
+
 export const layerBrowser = Layer.effectDiscard(
   Effect.gen(function* () {
     const daemon = yield* FakeDaemon.FakeDaemon
     const run = Effect.runPromise
     window.__exhFake = {
+      signIn: daemon.agents.signIn,
       agent: (command, input = {}, options = {}) =>
         run(
           Schema.decodeUnknownEffect(InvokeRequest)({
@@ -54,4 +60,4 @@ export const layerBrowser = Layer.effectDiscard(
         ),
     }
   }),
-).pipe(Layer.provideMerge(layerClient()))
+).pipe(Layer.provideMerge(layerClient({...FakeDaemon.defaultOptions, ...(pace > 0 ? {pace} : {})})))

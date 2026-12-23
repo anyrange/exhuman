@@ -10,6 +10,8 @@ at once.
 - A rail of seven sections (Body, Face, Skin, Hair, Clothing, Pose, Scene) opens an inspector each.
 - The viewport is rendered by the daemon and orbits.
 - The dock under it shows the activity of every client, the undo history and snapshots.
+- **Chat** (`⌘J`) talks to an agent about the character. Its presets recreate a person from photos, copy
+  an outfit or a hairstyle, change the age, and more ([agents](agents.md)).
 - **Export** in the top bar saves files.
 - ⌘K opens a palette that builds a form for any command.
 - It follows the system's light or dark theme, and the top bar switches between them.

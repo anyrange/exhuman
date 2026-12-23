@@ -1,7 +1,7 @@
-import {useAtomSet} from '@effect/atom-react'
+import {useAtomSet, useAtomValue} from '@effect/atom-react'
 import {useEffect, useLayoutEffect, useRef} from 'react'
 import {useCommand} from '~/hooks/useCommand'
-import {paletteAtom} from '~/state/ui'
+import {agentPanelAtom, paletteAtom} from '~/state/ui'
 
 const editable = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
@@ -9,10 +9,12 @@ const editable = (target: EventTarget | null) =>
 
 export function useShortcuts(session: string, live: boolean) {
   const setPalette = useAtomSet(paletteAtom)
+  const panel = useAtomValue(agentPanelAtom)
+  const setPanel = useAtomSet(agentPanelAtom)
   const {invoke} = useCommand('shortcuts')
-  const latest = useRef({session, live, invoke, setPalette})
+  const latest = useRef({session, live, invoke, setPalette, panel, setPanel})
   useLayoutEffect(() => {
-    latest.current = {session, live, invoke, setPalette}
+    latest.current = {session, live, invoke, setPalette, panel, setPanel}
   })
 
   useEffect(() => {
@@ -24,6 +26,12 @@ export function useShortcuts(session: string, live: boolean) {
       if (key === 'k') {
         event.preventDefault()
         set(current => ({open: !current.open, command: undefined}))
+        return
+      }
+      if (key === 'j' && ready) {
+        event.preventDefault()
+        const {panel: now, setPanel: show} = latest.current
+        show({open: !now.open, focus: !now.open})
         return
       }
       if (key === 'z' && ready && !editable(event.target)) {

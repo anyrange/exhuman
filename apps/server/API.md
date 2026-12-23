@@ -137,6 +137,9 @@ other's edits. The contracts README lists every RPC and the route it stands for.
 - **Results.** A command whose output does not fit the contract still answers, marked
   `outputMismatch: true`, with its output as the daemon made it and its change (left out only if the
   change summary is what does not fit); the daemon logs the mismatch. It ran; do not run it again.
+- **Agents.** `Agent.Watch {thread}` gives a conversation as it is, then each event that changes it, for
+  `applyEvent` of `@anyrange/nest/schemas`; the bytes of pictures are left out. `Agent.KeepPicture` keeps a
+  picture and answers with the path that `recreate` and `agent.send` take.
 - **Terms.** Nothing here can accept publisher terms. `Setup.Status` and `Setup.Watch` only report.
   `Setup.Watch` looks every 5 s at which file groups are installed; it cannot see the progress
   of a download.
@@ -239,6 +242,7 @@ event first, then one event per change.
 | `playback.changed` | `clip` (`{id, time, playing}`, or `null` after `animation.stop`); not an edit, so `revision` stays |
 | `render` | `path`, `view` |
 | `export` | `path`, `format`; one per file |
+| `agents.changed` | `thread`: a conversation with an agent inside exhuman began, went on, waits or is gone |
 
 The `command` events make an activity feed: they show reads and failures too, which
 `state.changed` does not. A preview can draw a new frame when `state.changed` arrives

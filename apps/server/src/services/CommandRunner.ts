@@ -22,10 +22,12 @@ import type {Services} from '../commands/handler.ts'
 import {daemonHandler, sessionHandler} from '../commands/index.ts'
 import {sessionForRun} from '../commands/run.ts'
 import {diffValues, prune} from '../journal.ts'
+import * as Desk from '../agents/Desk.ts'
 import * as Activity from './Activity.ts'
 import {isCommandError} from './command-errors.ts'
 import * as DaemonLog from './DaemonLog.ts'
 import * as EventHub from './EventHub.ts'
+import * as Files from './Files.ts'
 import type {LiveSession, SessionError} from './LiveSession.ts'
 import * as Sessions from './Sessions.ts'
 
@@ -38,6 +40,8 @@ export interface RunRequest {
   readonly client?: unknown
   /** Merge consecutive journal steps with the same key into one undo step (see Journal.record). */
   readonly coalesce?: unknown
+  /** The only folders it may write files to. Left out: anywhere the person may. */
+  readonly writesWithin?: ReadonlyArray<string> | undefined
 }
 
 interface Job {
@@ -195,6 +199,7 @@ const make = Effect.gen(function* () {
     }
     const fiber = yield* execute(command, job).pipe(
       Effect.provideContext(services),
+      Effect.provideService(Files.WritesWithin, request.writesWithin),
       Effect.catchCause(cause => Effect.fail(answerable(job.command, cause))),
       Effect.onExit(exit => Effect.sync(() => announce(job, command?.readOnly ?? true, Date.now() - started, exit))),
       Effect.forkDetach,
@@ -202,6 +207,7 @@ const make = Effect.gen(function* () {
     return yield* Fiber.join(fiber)
   })
 
+  yield* (yield* Desk.Desk).openRunner(run)
   return CommandRunner.of({run})
 })
 

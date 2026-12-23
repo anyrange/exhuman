@@ -1,9 +1,20 @@
 import {findCommand, type CommandInput, type CommandOutput, type KnownCommandName} from '@exhuman/contracts'
 import * as Effect from 'effect/Effect'
+import * as Predicate from 'effect/Predicate'
 import {AsyncResult, Atom} from 'effect/reactivity'
 import {commandOf, invokeAny, type Invoked} from '~/rpc/commands'
 import {UnexpectedOutput, type ClientError} from '~/rpc/errors'
-import {playbackSeqAtom, reconnectsAtom, resyncsAtom, revisionAtom, sessionsSeqAtom, snapshotsSeqAtom} from './events'
+import {
+  agentKey,
+  agentSeqAtom,
+  agentsSeqAtom,
+  playbackSeqAtom,
+  reconnectsAtom,
+  resyncsAtom,
+  revisionAtom,
+  sessionsSeqAtom,
+  snapshotsSeqAtom,
+} from './events'
 import {CLIENT_LABEL, exhRuntime} from './runtime'
 
 interface QueryKey {
@@ -14,7 +25,13 @@ interface QueryKey {
 
 // What these return does not depend on the character, so an edit does not make them stale. A
 // daemon that restarted may know other things, so a new connection does.
-const CONSTANT: ReadonlySet<string> = new Set(['catalog.list'])
+const CONSTANT: ReadonlySet<string> = new Set(['catalog.list', 'agent.models'])
+
+/** What agents say and do changes with `agents.changed`, not with each edit they make. */
+const isAboutAgents = (name: string) => name.startsWith('agent.') || name === 'recreate.status'
+
+const threadIn = (input: unknown) =>
+  Predicate.hasProperty(input, 'thread') && Predicate.isString(input.thread) ? input.thread : undefined
 
 const queryFamily = Atom.family((key: string) => {
   const {command: name, session, input}: QueryKey = JSON.parse(key)
@@ -23,7 +40,11 @@ const queryFamily = Atom.family((key: string) => {
     // Events were dropped: whatever they said is unknown, so every read is made again.
     get(resyncsAtom)
     if (constant) get(reconnectsAtom)
-    else if (session !== undefined) get(revisionAtom(session))
+    else if (session !== undefined && isAboutAgents(name)) {
+      get(reconnectsAtom)
+      const thread = threadIn(input)
+      get(thread === undefined ? agentsSeqAtom(session) : agentSeqAtom(agentKey(session, thread)))
+    } else if (session !== undefined) get(revisionAtom(session))
     if (session !== undefined && name.startsWith('snapshot.')) get(snapshotsSeqAtom(session))
     if (session !== undefined && name === 'pose.params') get(playbackSeqAtom(session))
     if (name.startsWith('session.')) get(sessionsSeqAtom)

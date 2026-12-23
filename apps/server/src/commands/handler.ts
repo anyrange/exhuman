@@ -1,6 +1,7 @@
 // What a command implemented in the daemon is given, and the shape of the handler tables beside this file.
 import type {CommandInputDecoded, KnownCommandName} from '@exhuman/contracts'
 import type * as Effect from 'effect/Effect'
+import type * as Agents from '../agents/Agents.ts'
 import type * as Activity from '../services/Activity.ts'
 import type * as EngineHost from '../services/EngineHost.ts'
 import type * as Files from '../services/Files.ts'
@@ -21,6 +22,7 @@ export interface Caller {
 /** The services a handler may use. */
 export type Services =
   | Activity.Activity
+  | Agents.Agents
   | EngineHost.EngineHost
   | Files.Files
   | Sessions.Sessions

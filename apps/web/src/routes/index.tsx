@@ -1,19 +1,22 @@
-import {useAtomSet} from '@effect/atom-react'
-import {createFileRoute, Link} from '@tanstack/react-router'
+import {RegistryContext, useAtomSet} from '@effect/atom-react'
+import {createFileRoute, Link, useNavigate} from '@tanstack/react-router'
 import * as Cause from 'effect/Cause'
+import * as Exit from 'effect/Exit'
 import {AsyncResult} from 'effect/reactivity'
-import {Ellipsis, Plus} from 'lucide-react'
+import {Ellipsis, ImagePlus, Plus} from 'lucide-react'
+import {useContext} from 'react'
 import {ErrorCallout} from '~/components/common/ErrorCallout'
 import {Button} from '~/components/ui/button'
 import {DropdownMenu, DropdownMenuContent, DropdownMenuTrigger} from '~/components/ui/dropdown-menu'
+import {Spinner} from '~/components/ui/spinner'
 import {Empty, EmptyDescription, EmptyHeader, EmptyTitle} from '~/components/ui/empty'
-import {useQuery} from '~/hooks/useCommand'
+import {useCommand, useQuery} from '~/hooks/useCommand'
 import {describeError, errorMessage} from '~/rpc/errors'
 import {SessionMenuItems, StatusDot} from '~/shell/session/SessionMenu'
-import type {SessionRow} from '~/shell/session/sessions'
+import {freeName, type SessionRow} from '~/shell/session/sessions'
 import {StatusMenu} from '~/shell/StatusMenu'
 import {ThemeToggle, Wordmark} from '~/shell/TopBar'
-import {sessionDialogAtom} from '~/state/ui'
+import {agentPanelAtom, sessionDialogAtom} from '~/state/ui'
 
 function SessionItem({row}: {readonly row: SessionRow}) {
   return (
@@ -48,6 +51,35 @@ function SessionItem({row}: {readonly row: SessionRow}) {
   )
 }
 
+/** The way in for someone who only has pictures: a new character, with the chat open beside it. */
+function FromPhotos({taken}: {readonly taken: ReadonlyArray<string>}) {
+  const navigate = useNavigate()
+  const setPanel = useAtomSet(agentPanelAtom)
+  const registry = useContext(RegistryContext)
+  const {invoke, pending} = useCommand('home:photos')
+  const begin = async () => {
+    const exit = await invoke('session.open', {name: freeName(taken), preset: 'neutral'})
+    if (Exit.isFailure(exit)) return
+    const {name} = exit.value.output
+    const {chatDraftAtom} = await import('~/state/agents')
+    registry.update(chatDraftAtom(name), draft => ({...draft, preset: 'recreate' as const}))
+    setPanel({open: true})
+    void navigate({to: '/s/$session/body', params: {session: name}})
+  }
+  return (
+    <section className="flex items-center gap-4 rounded-lg border bg-card p-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <h2 className="text-sm font-semibold">Turn photos into a character</h2>
+        <p className="text-xs text-muted-foreground">Add photos of a person and watch agents recreate them.</p>
+      </div>
+      <Button size="lg" disabled={pending} onClick={() => void begin()}>
+        {pending ? <Spinner data-icon="inline-start" /> : <ImagePlus data-icon="inline-start" />}
+        {pending ? 'Getting ready' : 'Start from photos'}
+      </Button>
+    </section>
+  )
+}
+
 function Sessions() {
   const result = useQuery('session.list', {})
   const setDialog = useAtomSet(sessionDialogAtom)
@@ -62,7 +94,8 @@ function Sessions() {
         <ThemeToggle />
       </header>
       <main className="mx-auto flex w-full max-w-xl flex-col gap-3 px-4 py-10">
-        <div className="flex items-baseline justify-between">
+        {sessions === undefined ? null : <FromPhotos taken={sessions.map(row => row.name)} />}
+        <div className="mt-3 flex items-baseline justify-between">
           <h1 className="text-base font-semibold tracking-tight">Sessions</h1>
           <Button size="sm" variant="outline" onClick={() => setDialog({_tag: 'Open'})}>
             <Plus data-icon="inline-start" />

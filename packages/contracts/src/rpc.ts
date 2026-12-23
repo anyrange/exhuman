@@ -1,3 +1,4 @@
+import {FeedEvent, ThreadTimeline} from '@anyrange/nest/schemas'
 import * as Schema from 'effect/Schema'
 import * as Rpc from 'effect/rpc/Rpc'
 import * as RpcGroup from 'effect/rpc/RpcGroup'
@@ -155,6 +156,26 @@ export const FilesReadRpc = Rpc.make('Files.Read', {
   stream: true,
 })
 
+export const AgentWatchRpc = Rpc.make('Agent.Watch', {
+  payload: {thread: Schema.String},
+  // As JSON texts: the unions in them have members that the binary format cannot tell apart.
+  success: Schema.Union([
+    Schema.Struct({type: Schema.Literal('timeline'), timeline: Schema.fromJsonString(ThreadTimeline)}),
+    Schema.Struct({type: Schema.Literal('event'), event: Schema.fromJsonString(FeedEvent)}),
+  ]).annotate({
+    description: 'The conversation as it is, then each event that changes it (applyEvent of @anyrange/nest/schemas)',
+  }),
+  error: Schema.Union([CommandError, TooManyStreams]),
+  stream: true,
+})
+
+/** A picture from a browser, which has no path to give. Commands then take the path that comes back. */
+export const AgentKeepPictureRpc = Rpc.make('Agent.KeepPicture', {
+  payload: {bytes: Schema.Uint8Array},
+  success: Schema.Struct({path: Schema.String}),
+  error: CommandError,
+})
+
 export const SetupStatusRpc = Rpc.make('Setup.Status', {success: SetupStatus})
 
 export const SetupWatchRpc = Rpc.make('Setup.Watch', {success: SetupProgress, stream: true})
@@ -171,6 +192,8 @@ export const ExhRpcs = RpcGroup.make(
   ViewportOpenRpc,
   ViewportUpdateRpc,
   FilesReadRpc,
+  AgentWatchRpc,
+  AgentKeepPictureRpc,
   SetupStatusRpc,
   SetupWatchRpc,
 )
