@@ -161,6 +161,7 @@ test('points are compared after size, place and tilt are taken out', () => {
   const drawn = wanted.map(([x, y]) => [30 + c * x - s * y, 40 + s * x + c * y])
   const aligned = alignPoints(wanted, drawn)
   assert.ok(pointErrors({points: wanted}, aligned).all < 1e-6)
+  assert.ok(pointErrors({points: wanted}, aligned).cost < 1e-6)
   aligned[1] = [aligned[1][0] + 10, aligned[1][1]]
   const {features} = pointErrors({points: wanted}, aligned)
   assert.ok(features.nose > 0.1)
