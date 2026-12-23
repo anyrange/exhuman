@@ -2,6 +2,7 @@ import {alignFlow} from './line-field.ts'
 import * as T from 'three'
 import {cascade} from './cascade.ts'
 import {lob, pixie, shag} from './layered.ts'
+import {fadeAt, fringeOver, isCropped, isRooted, rooted, type Skull} from './rooted.ts'
 import {random, smooth} from '../portrait/surface.ts'
 import {hairline} from '../portrait/scalp.ts'
 import {epicGroom, epicSettings, isEpicGroom} from './epic-grooms.ts'
@@ -33,6 +34,12 @@ export const cuts = {
   tail: 'Ponytail',
   braid: 'Braid',
   cascade: 'Cascade',
+  tousled: 'Loose waves',
+  softBob: 'Soft bob',
+  long: 'Long straight',
+  swept: 'Short swept',
+  curlyCrop: 'Curly crop',
+  coily: 'Short coils',
 }
 export const knownCut = (cut: string): boolean => Object.hasOwn(cuts, cut) || isEpicGroom(cut) || cut === 'custom'
 export const regions = ['All', 'Fringe', 'Sides', 'Back']
@@ -43,6 +50,16 @@ const layered: Record<string, Partial<HairGroom>> = {
   shag: {renderMode: 'strands', strandDetail: true, clump: 68, gloss: 9, tips: 25},
   pixie: {renderMode: 'strands', strandDetail: true, clump: 60, gloss: 12, tips: 18, part: 55},
   lob: {renderMode: 'strands', strandDetail: true, clump: 45, gloss: 20, tips: 18, part: 30},
+}
+// Cuts with a strand for every follicle: their own shape at the neutral values.
+const fine: Partial<HairGroom> = {renderMode: 'strands', strandDetail: true, gloss: 24, tips: 6, width: 110}
+const grown: Record<string, Partial<HairGroom>> = {
+  tousled: {part: 55, curl: 55, clump: 65, density: 16000, frizz: 6, gloss: 14},
+  softBob: {part: 45, curl: 30, clump: 50, density: 16000, frizz: 8},
+  long: {part: 0, curl: 8, clump: 40, density: 18000, frizz: 2, bangs: 60},
+  swept: {part: 30, curl: 20, clump: 50, density: 16000, frizz: 4},
+  curlyCrop: {part: 0, curl: 70, clump: 60, density: 20000, frizz: 3, fade: 80, gloss: 10},
+  coily: {part: 0, curl: 80, clump: 60, density: 20000, frizz: 3, gloss: 8},
 }
 export function settings(cut = 'waves'): HairGroom {
   return {
@@ -68,6 +85,7 @@ export function settings(cut = 'waves'): HairGroom {
     edits: [],
     zones: {},
     ...layered[cut],
+    ...(Object.hasOwn(grown, cut) ? {...fine, ...grown[cut]} : {}),
     ...(epicSettings(cut) as Partial<HairGroom> | undefined),
   }
 }
@@ -123,6 +141,9 @@ export function validateGroom(g: any, hasWig: boolean): void {
       check(Object.hasOwn(limits, field) && num(v, ...limits[field]))
   }
   check(g.coverage === undefined || num(g.coverage, 0, 150))
+  for (const key of ['bangs', 'fade', 'tuckLeft', 'tuckRight', 'gray'])
+    check(g[key] === undefined || num(g[key], 0, 100))
+  check(g.waveSize === undefined || num(g.waveSize, 4, 200))
   // exhuman: the taper (taperCut below).
   check(g.taper === undefined || num(g.taper, 0, 100))
   check(g.friction === undefined || num(g.friction, 0, 150))
@@ -346,7 +367,13 @@ function gatherOverCrown(
 
 // Sweep from an off-center sagittal part over the crown, then fall toward the shoulders.
 // A guide is a bundle. Children have deterministic individual offsets along its length.
-export function preset(cut: string): GroomSource {
+export function preset(cut: string, groom = settings(cut), skull?: Skull): GroomSource {
+  if (isRooted(cut))
+    return {
+      ...rooted(cut, groom, guides, N, {skull, at: (x, z) => zoneOptions(groom, x, z)}),
+      closeCrop: isCropped(cut),
+      grown: true,
+    }
   if (isEpicGroom(cut)) return epicGroom(cut)
   if (cut === 'cascade') return cascade(guides, N)
   if (cut === 'shag') return shag(guides, N)
@@ -875,7 +902,9 @@ export function style(base: GroomSource, s: HairGroom, roots: ArrayLike<number>)
       side = Math.sign(src[p + 15]) || 1,
       zone = region(src[p + 15], src[p + 17])
     zones[i] = zone
-    const opts = zoneOptions(s, src[p + 15], src[p + 17])
+    const zoned = zoneOptions(s, src[p + 15], src[p + 17])
+    // A rooted cut is grown to these values already.
+    const opts = base.grown ? {...zoned, length: 100, volume: 0, curl: 0, part: 0} : zoned
     const root = headRadius(roots[3 * i], roots[3 * i + 1], roots[3 * i + 2])
     const free = parted.has(base.cut!),
       jitter = rng(),
@@ -904,6 +933,8 @@ export function style(base: GroomSource, s: HairGroom, roots: ArrayLike<number>)
       out.set(src.subarray(p, p + stride), p)
       continue
     }
+    // Turns of the curl from the first quarter of the guide to its end.
+    const turns = opts.waveSize ? (2 * PI * 0.75 * length * guideLength(src, p)) / (opts.waveSize * 0.001) : 16
     for (let j = 0; j < N; j++) {
       const t = j / (N - 1),
         k = p + 3 * j
@@ -914,7 +945,10 @@ export function style(base: GroomSource, s: HairGroom, roots: ArrayLike<number>)
       for (let d = 0; d < 3; d++) {
         const a = p + 3 * l + d
         const point = base.strandOnly && length === 1 ? src[k + d] : src[a] + (src[a + 3] - src[a]) * mix
-        out[k + d] = point + (roots[3 * i + d] - src[p + d]) * (base.closeCrop ? 1 : 1 - smooth(0, 0.29, t))
+        out[k + d] =
+          point +
+          (roots[3 * i + d] - src[p + d]) *
+            (base.closeCrop || base.grown ? 1 - (base.closeCrop ? 0 : smooth(0.1, 0.6, t)) : 1 - smooth(0, 0.29, t))
       }
       const r = opts.curl * 0.00022 * smooth(0, 0.44, t) * (1 - cutback)
       let b = opts.volume * 0.00039 * smooth(0, free && opts.volume > 0 ? 0.1 : 0.2, t)
@@ -922,13 +956,13 @@ export function style(base: GroomSource, s: HairGroom, roots: ArrayLike<number>)
       if (b < 0) b = -min(-b, inwardRoom(root, out[k], out[k + 1], out[k + 2]))
       if (free) {
         if (b) lift(out, k, b)
-        out[k] += sin(phase + u * 16) * r
-        out[k + 2] += cos(phase + u * 16) * r
+        out[k] += sin(phase + u * turns) * r
+        out[k + 2] += cos(phase + u * turns) * r
         if (opts.part) shiftPart(out, k, opts.part)
       } else {
-        out[k] += b * side + sin(phase + u * 16) * r + opts.part * 0.00045 * sin(PI * t) ** 2 * (1 - u)
+        out[k] += b * side + sin(phase + u * turns) * r + opts.part * 0.00045 * sin(PI * t) ** 2 * (1 - u)
         out[k + 1] += b * 0.8 * sin(PI * t)
-        out[k + 2] += cos(phase + u * 16) * r + b * Math.sign(out[k + 2]) * 0.48
+        out[k + 2] += cos(phase + u * turns) * r + b * Math.sign(out[k + 2]) * 0.48
       }
       for (const [e, f] of edits.get(i) || []) {
         if (e.op === 'Shape') {
@@ -950,11 +984,64 @@ export function style(base: GroomSource, s: HairGroom, roots: ArrayLike<number>)
   return {out, holds, zones}
 }
 
+function guideLength(src: Float32Array, p: number): number {
+  let sum = 0
+  for (let k = p + 3; k < p + stride; k += 3)
+    sum += Math.hypot(src[k] - src[k - 3], src[k + 1] - src[k - 2], src[k + 2] - src[k - 1])
+  return sum
+}
+
+/** Clip strands rooted in the faded part of the head, for a groom whose roots cover the scalp. */
+function clipFade(out: Float32Array, fade: number): void {
+  for (let p = 0; p < out.length; p += stride) {
+    const kept = fadeAt(fade, out[p + 1], out[p + 2])
+    if (kept >= 1) continue
+    const full = guideLength(out, p)
+    const share = min(1, max(0.0016 / max(full, 1e-6), kept ** 2.2))
+    for (let j = 1; j < N; j++) {
+      // Going up the strand, every source station lies ahead of the one written.
+      const at = j * share,
+        l = Math.floor(at)
+      for (let d = 0; d < 3; d++)
+        clipped[3 * j + d] = out[p + 3 * l + d] + (out[p + 3 * l + 3 + d] - out[p + 3 * l + d]) * (at - l)
+    }
+    for (let k = 3; k < stride; k++) out[p + k] = clipped[k]
+  }
+}
+const clipped = new Float32Array(stride + 3)
+
+/** Give a share of the strands to a fringe. Each one rides on the guide whose root is nearest. */
+function addFringe(base: GroomSource, styled: StyledGuides, s: HairGroom, fibers: HairFibers): void {
+  const {out, ids, inner, widths} = fibers
+  const every = max(2, Math.round(9 - 0.04 * (s.bangs ?? 0))),
+    count = Math.floor(ids.length / every)
+  if (!count) return
+  const {fibers: hair, waves} = fringeOver(s, count, N, base.skull)
+  for (let i = 0; i < count; i++) {
+    const p = i * stride,
+      id = i * every
+    let best = Infinity,
+      guide = 0
+    for (let g = 0; g < styled.out.length; g += stride) {
+      const near =
+        (hair[p] - styled.out[g]) ** 2 + (hair[p + 1] - styled.out[g + 1]) ** 2 + (hair[p + 2] - styled.out[g + 2]) ** 2
+      if (near < best) {
+        best = near
+        guide = g
+      }
+    }
+    for (let k = 0; k < stride; k++) out[id * stride + k] = hair[p + k] + waves[p + k]
+    ids[id] = guide / stride
+    if (inner) inner[id] = 0
+    widths?.fill(230, id * N, id * N + N)
+  }
+}
+
 // The same generator feeds the viewport, card bake and Alembic.
 export function children(base: GroomSource, styled: StyledGuides, s: HairGroom, count = s.density): HairFibers {
   const {src, fibers, links} = base as GroomSource & {links: Uint16Array},
     n = src.length / stride
-  const authored = base.strandOnly || isEpicGroom(base.cut)
+  const authored = base.strandOnly || base.grown || isEpicGroom(base.cut)
   const follow = !authored && fibers && s.fit?.follow,
     combed = !authored && fibers && s.fit?.comb
   const layer = follow ? fillLayer(fibers, !!base.widths) : null
@@ -1015,7 +1102,7 @@ export function children(base: GroomSource, styled: StyledGuides, s: HairGroom, 
       const lock = base.cut === 'cascade' ? smooth(0, 0.15, t) * (1 - 0.55 * smooth(0.77, 1, t)) : 1
       const r = (1 - s.clump * 0.009 * t) * (0.48 + 0.52 * smooth(0, 0.3, t)) * lock
       const f = (narrow ? 0.000055 : 0.00012) * s.frizz * (t + 0.24) * fly
-      const rootBlend = base.closeCrop ? 1 : 1 - smooth(0, 0.29, t)
+      const rootBlend = base.closeCrop ? 1 : base.grown ? 1 - smooth(0.1, 0.6, t) : 1 - smooth(0, 0.29, t)
       for (let d = 0; d < 3; d++) {
         let v = styled.out[l + d]
         if (fibers) {
@@ -1029,7 +1116,7 @@ export function children(base: GroomSource, styled: StyledGuides, s: HairGroom, 
             const projected = Math.fround(src[l + d] + guideSnap * rootBlend)
             const delta = v - projected + snap * rootBlend - off * s.clump * 0.003 * t
             v = delta ? original + delta : original
-          } else v += off * (1 - s.clump * 0.003 * t) + (snap - guideSnap) * rootBlend
+          } else v += off * (1 - (base.grown ? 0 : s.clump) * 0.003 * t) + (snap - guideSnap) * rootBlend
         }
         out[k + d] = v
       }
@@ -1042,6 +1129,8 @@ export function children(base: GroomSource, styled: StyledGuides, s: HairGroom, 
   }
   if (combed && !follow) inner = spreadUndercoat(out, false)
   if (inner) for (let i = 0; i < count; i++) if (inner[i]) shade[i] *= 0.73
+  if (s.fade && authored && !base.grown) clipFade(out, s.fade)
+  if (s.bangs && !base.grown && base.cut !== 'custom') addFringe(base, styled, s, {out, ids, shade, inner, widths})
   const rows = refinementRows(s)
   if (rows) refineFollowers(out, ids, styled.out, rows, stride)
   return {out, ids, shade, inner, widths}

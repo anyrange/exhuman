@@ -7,6 +7,7 @@
 import {Color} from 'three'
 import {lipBounds} from './pigment.ts'
 import {hairline} from './scalp.ts'
+import {fadeAt, isRooted} from '../hair-studio/rooted.ts'
 import {smooth} from './surface.ts'
 
 export const stubbleZones = ['Mustache', 'Chin', 'Jaw', 'Cheeks', 'Neck'] as const
@@ -31,6 +32,12 @@ const sat = (x: number) => Math.min(1, Math.max(0, x))
 export const level = (options: StubbleOptions, key: string, fallback: number) => {
   const value = options[key]
   return typeof value === 'number' && Number.isFinite(value) ? sat(value * 0.01) : fallback
+}
+
+/** Hair rooted all over the scalp darkens the skin between the roots, less where a clipper took it off. */
+function scalpShade(options: StubbleOptions): {level: number; fade: number} {
+  const groom = options.hair === 'studio' ? (options.groom as {cut?: string; fade?: number} | undefined) : undefined
+  return {level: level(options, 'scalpShade', isRooted(groom?.cut) || groom?.fade ? 1 : 0), fade: groom?.fade ?? 0}
 }
 
 /** The level of the soul patch; undefined follows the chin. */
@@ -127,7 +134,7 @@ export function createStubble(anchor: ArrayLike<number>) {
   let scalpRows: number[][] | undefined
   function key(options: StubbleOptions): string {
     const amount = level(options, 'stubble', 0),
-      scalp = level(options, 'scalpShade', 0)
+      {level: scalp, fade} = scalpShade(options)
     if (!amount && !scalp) return ''
     const c = colorOf(options),
       h = options.hairColor
@@ -139,7 +146,7 @@ export function createStubble(anchor: ArrayLike<number>) {
       c?.b,
       soulLevel(options) ?? 'chin',
     ]
-      .concat([scalp, h?.r, h?.g, h?.b, options.skin?.r, options.skin?.g, options.skin?.b])
+      .concat([scalp, fade, h?.r, h?.g, h?.b, options.skin?.r, options.skin?.g, options.skin?.b])
       .join('/')
   }
   /** Multiply the stubble and the scalp shade into a linear RGB tint, in place. */
@@ -168,10 +175,14 @@ export function createStubble(anchor: ArrayLike<number>) {
         if (w) shade(i, w, ratio)
       }
     }
-    const scalp = level(options, 'scalpShade', 0)
+    const {level: scalp, fade} = scalpShade(options)
     if (scalp && options.hairColor) {
       const ratio = ratioOf(options.hairColor, skin)
-      for (const [i, mask] of (scalpRows ??= scalpMask(anchor))) shade(i, sat(mask * scalp * 0.92 * grainAt(i)), ratio)
+      for (const [i, mask] of (scalpRows ??= scalpMask(anchor))) {
+        // The shade starts under the first clipped hairs, too short to draw.
+        const kept = smooth(0, 0.5, fadeAt(fade, anchor[i + 1]! + 0.022, anchor[i + 2]!))
+        shade(i, sat(mask * scalp * 0.92 * kept * grainAt(i)), ratio)
+      }
     }
   }
   return {key, apply}

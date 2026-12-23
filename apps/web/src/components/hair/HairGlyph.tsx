@@ -61,8 +61,18 @@ const SHAPES: Readonly<Record<string, Shape>> = {
   },
 }
 
+/** Cuts drawn with the glyph of a close relative. */
+const LIKE: Readonly<Record<string, string>> = {
+  tousled: 'waves',
+  softBob: 'bob',
+  long: 'silk',
+  swept: 'pixie',
+  curlyCrop: 'Hair_S_Casual',
+  coily: 'Hair_S_Casual',
+}
+
 export function HairGlyph({cut, color}: {readonly cut: string; readonly color: string}) {
-  const shape = SHAPES[cut] ?? (cut === 'none' ? undefined : {front: CAP})
+  const shape = SHAPES[LIKE[cut] ?? cut] ?? (cut === 'none' ? undefined : {front: CAP})
   return (
     <svg viewBox="4 2 40 42" className="h-full w-auto" aria-hidden>
       {shape?.back !== undefined ? (

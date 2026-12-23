@@ -59,6 +59,12 @@ const BASE: Record<GroomKey, number> = {
   wind: 0,
   friction: 100,
   taper: 0,
+  bangs: 0,
+  fade: 0,
+  waveSize: 66,
+  tuckLeft: 0,
+  tuckRight: 0,
+  gray: 0,
 }
 
 interface Style {
@@ -95,6 +101,12 @@ const STYLES: ReadonlyArray<Style> = [
   {id: 'coils', name: 'Coils', color: null, source: 'procedural', groom: {curl: 82}},
   {id: 'tail', name: 'Ponytail', color: null, source: 'procedural', groom: {hold: 45}},
   {id: 'braid', name: 'Braid', color: null, source: 'procedural', groom: {clump: 70}},
+  {id: 'tousled', name: 'Loose waves', color: null, source: 'procedural', groom: {curl: 55, part: 55}},
+  {id: 'softBob', name: 'Soft bob', color: null, source: 'procedural', groom: {curl: 30, part: 45}},
+  {id: 'long', name: 'Long straight', color: null, source: 'procedural', groom: {bangs: 60}},
+  {id: 'swept', name: 'Short swept', color: null, source: 'procedural', groom: {part: 30}},
+  {id: 'curlyCrop', name: 'Curly crop', color: null, source: 'procedural', groom: {curl: 70, fade: 80}},
+  {id: 'coily', name: 'Short coils', color: null, source: 'procedural', groom: {curl: 80}},
 ]
 
 const groomFor = (style: Style): FakeGroom => ({

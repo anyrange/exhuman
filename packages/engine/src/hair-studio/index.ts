@@ -5,6 +5,7 @@ import * as T from 'three'
 import {follower} from '../portrait/surface.ts'
 import {projector} from '../portrait/attachment.ts'
 import {N, stride, preset, style, knownCut, children} from './curves.ts'
+import {isRooted, layWaves, rootedKeys} from './rooted.ts'
 import {cutSource, trimFibers} from './trim.ts'
 import {lockSession} from './locks/session.ts'
 import {createLockSolver, lockDt} from './locks/motion.ts'
@@ -439,8 +440,14 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
       if (s.pending) return
       if (!asset.src) throw Error('Approve this shape before editing strands.')
     } else if (source) clear()
-    if (base?.cut !== s.cut) {
-      base = s.cut === 'custom' ? ({...asset, cut: s.cut} as HairBase) : {...preset(s.cut), cut: s.cut}
+    const skull = (azimuth: number, latitude: number) => api.scalpRadius(azimuth, latitude) * 0.001
+    // Moving a parting or a fringe on a rooted cut grows the hair again.
+    const recipe = isRooted(s.cut) ? JSON.stringify(rootedKeys.map(k => s[k])) : undefined
+    if (base?.cut !== s.cut || base.recipe !== recipe) {
+      base =
+        s.cut === 'custom'
+          ? ({...asset, cut: s.cut} as HairBase)
+          : {...preset(s.cut, s, skull), cut: s.cut, skull, recipe}
       const roots = new Float32Array(base.src.length / N)
       for (let k = 0; k < roots.length; k += 3) roots.set(base.src.subarray(k * N, k * N + 3), k)
       bind = base.anchors
@@ -476,6 +483,10 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
       s.endHeight,
       s.tipVariation,
       s.taper,
+      s.bangs,
+      s.fade,
+      s.waveSize,
+      recipe,
     ])
     const layers = m.preview ? null : surfaces(m)
     const signature = layers ? surfaceFit(fitKey, layers, matrix) : fitKey
@@ -498,6 +509,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
     // The close crop is fixed to the scalp. Its nape hairs should stay on
     // the skin instead of being routed around the collar like long locks.
     stats = base.closeCrop ? null : settle(styled, fibers, field, follow as never)
+    if (base.grown) layWaves(base, styled.out, fibers.out, base.closeCrop ? null : field)
     trimFibers(base, fibers, s)
     fitKey = signature
     if (!edited && view && identical(current!.out, styled.out) && identical(view.fibers.out, fibers.out)) {

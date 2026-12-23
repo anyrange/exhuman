@@ -5,6 +5,7 @@ import {guideWidth} from './guide-width.ts'
 import {densityGrid} from './locks/optics.ts'
 import {bakeStrandLight} from './strand-light.ts'
 import {fractions} from './strand-spans.ts'
+import {grayPigment} from './rooted.ts'
 import type {DetailUniforms, FloatTexture, HairFibers, HairGroom} from '../types/strands.ts'
 
 // Extra rows exist only in the draw call. The scissors, collision fields,
@@ -68,6 +69,7 @@ export function detailGeometry(
   dye: ArrayLike<number>,
   wispStart: number,
   u: DetailUniforms,
+  gray?: Uint8Array,
 ): T.InstancedBufferGeometry {
   const count = ids.length,
     rows = Math.ceil(count / rowSize),
@@ -78,7 +80,8 @@ export function detailGeometry(
   for (let i = 0; i < count; i++) {
     info[i * 4] = ids[i]
     info[i * 4 + 1] = shade[i]
-    info[i * 4 + 2] = dye[ids[i]]
+    // Two more marks a gray hair.
+    info[i * 4 + 2] = dye[ids[i]] + (gray?.[i] ? 2 : 0)
     let length = 0
     for (let j = 0; j < N; j++) {
       const p = i * N + j,
@@ -152,7 +155,7 @@ vec4 strand;
 float guideStep;
 uint curveWord;
 bool spatialSpan;
-float accentWeight;
+float accentWeight,grayHair;
 vec3 correction(int id){
   if(offsetMode==2)id=int(texelFetch(slotMap,ivec2(id%1024,id/1024),0).r)-1;
   if(id<0)return vec3(0.);
@@ -218,7 +221,8 @@ void sampleFiber(out vec3 p,out vec3 axis,out float station,out float arc,out fl
     fade*=mix(.03,1.,smoothstep(0.,entry,arc));
   }
   strand=vec4(info.x,shape.x,(gl_VertexID%2==0?-1.:1.)*shape.y*radius,info.y);
-  accentWeight=info.z;
+  grayHair=step(1.5,info.z);
+  accentWeight=info.z-2.*grayHair;
   if(offsetMode==1||offsetMode==2){
     int base=fiber*${N}+j;
     vec3 offA=correction(base),offB=correction(base+1);
@@ -286,7 +290,7 @@ vec3 shadeFiber(vec3 rest,vec3 T,vec3 n,vec3 l,vec3 v,float t,float arc){
   float seed=clamp((strand.w-.72)/.56,0.,1.);
   float lengthAtRoot=texelFetch(rootLengths,ivec2(int(strand.x),0),0).r;
   float grow=hairGrowth(vec2(lengthAtRoot,rootFeather),arc,strand.x,seed);
-  vec3 color=hairPigment(tint,accent,accentWeight,rootDye,grow);
+  vec3 color=mix(hairPigment(tint,accent,accentWeight,rootDye,grow),vec3(${grayPigment.join(',')}),grayHair);
   // Project light and eye into the fiber cross-section. Separate
   // reflection, transmission and internal reflection along the tangent.
   float tl=clamp(dot(T,l),-1.,1.),tv=clamp(dot(T,v),-1.,1.);

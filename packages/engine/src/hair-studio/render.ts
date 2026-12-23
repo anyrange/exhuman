@@ -14,6 +14,7 @@ import {pixelsPerMetre} from './strand-budget.ts'
 import {origin, size, cell} from './contact.ts'
 import {scalpOrigin, scalpProjectionGLSL} from './scalp-field.ts'
 import {fitHeadwear, headwearGLSL} from './headwear.ts'
+import {grayHairs} from './rooted.ts'
 import {keyVector} from '../studio/rig-light.ts'
 import {N, stride, children, accentMask, defaultAccent} from './curves.ts'
 import type {CameraUserData} from '../types/three-ext.ts'
@@ -231,6 +232,8 @@ export function strands(
 ): StrandView {
   const count = fibers.ids.length,
     dye: Float32Array = accentMask(s)
+  let gray = grayHairs(s.gray, fibers.out, stride),
+    grayShare = s.gray ?? 0
   const sortDepth = s.cut === 'cascade' || (s.cut === 'custom' && !!contact)
   let fine = !!s.strandDetail,
     finish = s
@@ -577,7 +580,7 @@ export function strands(
   function geometry(): T.BufferGeometry {
     updateGuideFinish(uniforms, finish, fine)
     return fine
-      ? detailGeometry(fibers, dye, wispStart, uniforms)
+      ? detailGeometry(fibers, dye, wispStart, uniforms, gray)
       : shared
         ? sharedRibbon(fibers, dye, uniforms.centers!)
         : ribbons(fibers, dye, wispStart)
@@ -826,15 +829,20 @@ export function strands(
   paint(styled.out)
   let hasDye = dye.some(Boolean)
   function updateAccent(opt: StudioGroom): void {
-    if (!hasDye && !opt.edits?.some(edit => edit.op === 'Tint')) return
+    const regrayed = (opt.gray ?? 0) !== grayShare
+    if (!regrayed && !hasDye && !opt.edits?.some(edit => edit.op === 'Tint')) return
     const next: Float32Array = accentMask(opt)
-    if (!next.some((v, i) => v !== dye[i])) return
+    if (!regrayed && !next.some((v, i) => v !== dye[i])) return
+    if (regrayed) {
+      grayShare = opt.gray ?? 0
+      gray = grayHairs(grayShare, fibers.out, stride)
+    }
     dye.set(next)
     hasDye = dye.some(Boolean)
     if (!order) return
     if (fine) {
       const map = uniforms.fiberInfo.value
-      for (let i = 0; i < count; i++) map.image.data![4 * i + 2] = dye[fibers.ids[i]]
+      for (let i = 0; i < count; i++) map.image.data![4 * i + 2] = dye[fibers.ids[i]] + (gray?.[i] ? 2 : 0)
       map.needsUpdate = true
       return
     }

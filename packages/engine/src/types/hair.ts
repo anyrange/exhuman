@@ -296,6 +296,7 @@ export interface SolvedCurves {
 
 /** Extended groom settings fields used by hair-studio modules (narrowed over `state.ts` `Groom`). */
 export interface StudioGroom extends Groom {
+  gray?: number
   fit?: WigFitSettings
   wire?: boolean
   endHeight?: number
@@ -347,6 +348,11 @@ export interface HairBase {
   renderLockId?: Int32Array
   closeCrop?: boolean
   strandOnly?: boolean
+  grown?: boolean
+  recipe?: string | undefined
+  waves?: Float32Array
+  guideWaves?: Float32Array
+  skull?: (azimuth: number, latitude: number) => number
   wispStart?: number
   roots?: Float32Array
   bindFibers?: HairDeform
