@@ -22,18 +22,28 @@ import type {SessionHandlers} from './handler.ts'
 
 const views: Readonly<Record<string, (typeof NAMED_VIEWS)[keyof typeof NAMED_VIEWS] | undefined>> = NAMED_VIEWS
 
-const stamp = () => new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-')
+export const stamp = () => new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-')
 
 interface Encoding {
   readonly format?: ImageFormat
   readonly quality?: number
   readonly settle?: boolean
   readonly live?: boolean
+  readonly areas?: boolean
 }
 
-const renderOne = Effect.fnUntraced(function* (
+/** A view across the body, level enough for one scale to hold for all of it. */
+const levelView = (view: string, angle: string | undefined, camera: typeof RenderInput.Type.camera): boolean => {
+  if (camera) {
+    const [x, y, z] = [0, 1, 2].map(i => camera.target[i]! - camera.position[i]!) as [number, number, number]
+    return Math.abs(y) <= 0.12 * Math.hypot(x, y, z)
+  }
+  return !['top', 'bottom'].includes(angle ?? views[view]?.view ?? '') && views[view]?.crop !== 'feet'
+}
+
+export const renderOne = Effect.fnUntraced(function* (
   session: LiveSession,
-  input: Omit<typeof RenderInput.Type, 'out'>,
+  input: Omit<typeof RenderInput.Type, 'out' | 'rulers'> & {readonly rulers?: boolean},
   {format = 'png', ...encoding}: Encoding = {},
 ) {
   const named = Object.hasOwn(views, input.view) ? views[input.view] : undefined
@@ -43,7 +53,7 @@ const renderOne = Effect.fnUntraced(function* (
       hint: `Use one of: ${NAMED_VIEW_NAMES.join(', ')}, or pass --camera.`,
     })
   yield* session.setViewport(input.width, input.height)
-  const {image, camera, settling} = yield* session.renderStill({
+  const {image, camera, settling, areas} = yield* session.renderStill({
     view: input.angle ?? named?.view ?? 'front',
     crop: input.crop ?? named?.crop ?? 'full',
     ...(input.camera !== undefined ? {camera: input.camera} : {}),
@@ -51,10 +61,11 @@ const renderOne = Effect.fnUntraced(function* (
     height: input.height,
     transparent: input.transparent,
     ...(input.background !== undefined ? {background: input.background} : {}),
+    ...(input.rulers ? {rulers: true} : {}),
     format,
     ...encoding,
   })
-  return {image, camera, settling: Boolean(settling)}
+  return {image, camera, settling: Boolean(settling), ...(areas && {areas})}
 })
 
 /**
@@ -190,6 +201,11 @@ export const outputHandlers: SessionHandlers = {
   render: ({session, cwd}, input) =>
     Effect.gen(function* () {
       const files = yield* Files.Files
+      if (input.rulers && !levelView(input.view, input.angle, input.camera))
+        return yield* new InvalidInput({
+          reason: 'Rulers need a level view: from above or below, one scale does not hold for the whole body.',
+          hint: 'Use front, back, left or right.',
+        })
       const {image, camera} = yield* renderOne(session, input)
       const fallback = `${stamp()}-${input.view.replace(/[^\w-]+/g, '_')}.png`
       const path = files.targetPath({kind: 'renders', session: session.name, out: input.out, cwd, fallback})
@@ -216,6 +232,7 @@ export const outputHandlers: SessionHandlers = {
             width: input.tileWidth,
             height: input.tileHeight,
             transparent: input.transparent,
+            rulers: input.rulers && levelView(view, undefined, undefined),
             ...(input.background !== undefined ? {background: input.background} : {}),
           }),
           ({image}) => ({label: view, image}),

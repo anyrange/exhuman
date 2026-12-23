@@ -189,6 +189,11 @@ export interface EngineApi {
     render: Uint8Array,
     options: Capture.CompareOptions,
   ): Promise<Capture.CapturedComparison>
+  difference(
+    before: Uint8Array,
+    after: Uint8Array,
+    options: Capture.DifferenceOptions,
+  ): Promise<Capture.CapturedDifference>
   exportFile(format: string, options?: Exporter.ExportOptions): Promise<Exporter.ExportedFile>
   exportGame(options: Exporter.GameOptions): Promise<Exporter.ExportedGame>
   saveProject(): Promise<Exporter.ProjectFile>

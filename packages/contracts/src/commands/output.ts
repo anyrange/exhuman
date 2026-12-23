@@ -44,6 +44,10 @@ export const renderViewFields = {
   camera: Schema.optionalKey(Camera.annotate({description: 'Explicit camera; wins over view/crop'})),
 }
 
+const rulers = Schema.Boolean.annotate({
+  description: 'Draw a scale in cm and the height of chin, shoulders, chest, waist, hip and knees (level views)',
+}).pipe(withDefault(false))
+
 const background = Schema.optionalKey(HexColor.annotate({description: 'Solid background color'}))
 
 export const RenderInput = Schema.Struct({
@@ -54,6 +58,7 @@ export const RenderInput = Schema.Struct({
     description: 'Transparent background, floor hidden',
   }).pipe(withDefault(false)),
   background,
+  rulers,
   out: Schema.optionalKey(
     FilePath.annotate({
       description: 'PNG path (default ~/.exhuman/renders/<session>/<time>-<view>.png)',
@@ -115,6 +120,7 @@ export const renderSheet = defineCommand({
     ),
     transparent: Schema.Boolean.pipe(withDefault(false)),
     background: Schema.optionalKey(HexColor),
+    rulers,
     out: Schema.optionalKey(FilePath),
   }),
   output: Schema.Struct({
@@ -128,6 +134,7 @@ export const renderSheet = defineCommand({
   notices: [EPIC_NOTICE],
   examples: [
     {cli: '--session hero render.sheet'},
+    {cli: '--session hero render.sheet --views front,left,back --rulers', note: 'heights and widths in cm'},
     {cli: '--session hero render.sheet --views front,face,back --out sheet.png'},
   ],
 })

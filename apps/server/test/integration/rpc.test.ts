@@ -101,7 +101,6 @@ const READS = [
   on('snapshot.create', {name: 'before'}),
   on('snapshot.list', {}),
   on('snapshot.diff', {name: 'before'}),
-  on('snapshot.delete', {name: 'before'}),
   on('state.get', {}),
   on('state.get', {path: 'look', keys: true}),
   on('state.get', {path: 'look.exposure'}),
@@ -122,6 +121,9 @@ const READS = [
   on('render', {view: 'face', width: 128, height: 128, out: 'face.png'}),
   on('render.sheet', {tileWidth: 96, tileHeight: 128, out: 'sheet.png'}),
   on('render.compare', {reference: 'face.png', view: 'face', height: 256, out: 'compare.png'}),
+  on('render.diff', {a: 'before', width: 128, height: 128, out: 'diff.png'}),
+  on('qa', {}),
+  on('snapshot.delete', {name: 'before'}),
   on('export', {format: 'csv', out: 'body.csv'}),
 ]
 

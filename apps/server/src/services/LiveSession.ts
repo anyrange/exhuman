@@ -14,6 +14,7 @@ import {
   type RenderRequest,
   type SessionStatus,
   type CompareRequest,
+  type DiffRequest,
   type SheetRequest,
   type TextureResolution,
 } from '@exhuman/contracts'
@@ -466,6 +467,7 @@ export const make = (
     renderStill: (request: RenderRequest) => call(client => client['Render.Still'](request)),
     renderSheet: (request: SheetRequest) => call(client => client['Render.Sheet'](request)),
     renderCompare: (request: CompareRequest) => call(client => client['Render.Compare'](request)),
+    renderDiff: (request: DiffRequest) => call(client => client['Render.Diff'](request)),
     exportFile: (format: EngineExportFormat, resolution?: typeof TextureResolution.Type, clips?: readonly string[]) =>
       call(client =>
         client['Export.File']({

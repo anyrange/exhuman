@@ -132,6 +132,7 @@ function makeFakeBackend(overrides: Partial<EngineRpcBackend> = {}): EngineRpcBa
       }),
     renderCompare: ({height}) =>
       Effect.succeed({image: {format: 'png', width: 3 * height, height, bytes: pngBytes}, outline: null}),
+    renderDiff: ({after}) => Effect.succeed({image: after, changedPercent: 0, areas: []}),
     exportFile: format =>
       Effect.succeed({
         name: `hero.${format}`,

@@ -24,6 +24,8 @@ import {
   type RenderedImage,
   type CompareRequest,
   type ComparedImage,
+  type DiffImage,
+  type DiffRequest,
   type SheetRequest,
   type TextureResolution,
 } from '@exhuman/contracts'
@@ -57,6 +59,7 @@ export interface EngineRpcBackend {
   readonly renderStill: (request: RenderRequest) => Effect.Effect<RenderedImage, EngineError>
   readonly renderSheet: (request: SheetRequest) => Effect.Effect<EncodedImage, EngineError>
   readonly renderCompare: (request: CompareRequest) => Effect.Effect<ComparedImage, EngineError>
+  readonly renderDiff: (request: DiffRequest) => Effect.Effect<DiffImage, EngineError>
   readonly exportFile: (
     format: EngineExportFormat,
     resolution?: typeof TextureResolution.Type,
@@ -223,6 +226,7 @@ export const makeHandlersLayer = (backend: EngineRpcBackend) =>
     'Render.Still': request => backend.renderStill(request),
     'Render.Sheet': request => backend.renderSheet(request),
     'Render.Compare': request => backend.renderCompare(request),
+    'Render.Diff': request => backend.renderDiff(request),
     'Export.File': ({format, resolution, clips}) => backend.exportFile(format, resolution, clips),
     'Export.Game': request => backend.exportGame(request),
     'Project.Save': () => backend.saveProject(),

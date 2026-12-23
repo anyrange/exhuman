@@ -2,6 +2,7 @@ import * as Schema from 'effect/Schema'
 import * as Rpc from 'effect/rpc/Rpc'
 import * as RpcGroup from 'effect/rpc/RpcGroup'
 import {GameBoneNames, GameHair, GameLods, GameTextures, TextureResolution} from './commands/output.ts'
+import {AreaChange} from './commands/diff.ts'
 import {GpuMode} from './daemon.ts'
 import {EngineBusy, EngineFailure, FeatureUnavailable, InvalidInput, SetupRequired} from './errors.ts'
 import {OutlineMatch} from './outline.ts'
@@ -57,14 +58,23 @@ export const RenderRequest = Schema.Struct({
   settle: Schema.optionalKey(Schema.Boolean),
   /** Draw a drag as it stands: clothes and hair that live edits left are not fitted first. */
   live: Schema.optionalKey(Schema.Boolean),
+  /** Draw a scale in cm and the levels of the body over the picture. */
+  rulers: Schema.optionalKey(Schema.Boolean),
+  /** Answer with a map of the body areas in the picture, for `Render.Diff`. */
+  areas: Schema.optionalKey(Schema.Boolean),
 })
 export type RenderRequest = typeof RenderRequest.Type
+
+/** Which area of the body each cell of a render shows: 0 for the background. */
+export const AreaMap = Schema.Struct({width: Schema.Int, height: Schema.Int, cells: Schema.Uint8Array})
+export type AreaMap = typeof AreaMap.Type
 
 export const RenderedImage = Schema.Struct({
   image: EncodedImage,
   camera: Viewpoint,
   /** The next frame may differ: hair is still moving, or live edits left something to fit. */
   settling: Schema.optionalKey(Schema.Boolean),
+  areas: Schema.optionalKey(AreaMap),
 })
 export type RenderedImage = typeof RenderedImage.Type
 
@@ -90,6 +100,21 @@ export type CompareRequest = typeof CompareRequest.Type
 
 export const ComparedImage = Schema.Struct({image: EncodedImage, outline: Schema.NullOr(OutlineMatch)})
 export type ComparedImage = typeof ComparedImage.Type
+
+export const DiffRequest = Schema.Struct({
+  before: EncodedImage,
+  after: EncodedImage,
+  maps: Schema.Array(AreaMap),
+  labels: Schema.Tuple([Schema.String, Schema.String]),
+})
+export type DiffRequest = typeof DiffRequest.Type
+
+export const DiffImage = Schema.Struct({
+  image: EncodedImage,
+  changedPercent: Schema.Finite,
+  areas: Schema.Array(AreaChange),
+})
+export type DiffImage = typeof DiffImage.Type
 
 export const ENGINE_EXPORT_FORMATS = ['glb', 'obj', 'animation', 'csv', 'maps', 'faceMaps', 'assembly'] as const
 export const EngineExportFormat = Schema.Literals(ENGINE_EXPORT_FORMATS)
@@ -186,6 +211,12 @@ export const RenderCompareRpc = Rpc.make('Render.Compare', {
   error: EngineError,
 })
 
+export const RenderDiffRpc = Rpc.make('Render.Diff', {
+  payload: DiffRequest,
+  success: DiffImage,
+  error: EngineError,
+})
+
 export const ExportFileRpc = Rpc.make('Export.File', {
   payload: {
     format: EngineExportFormat,
@@ -223,6 +254,7 @@ export const EngineRpcs = RpcGroup.make(
   RenderStillRpc,
   RenderSheetRpc,
   RenderCompareRpc,
+  RenderDiffRpc,
   ExportFileRpc,
   ExportGameRpc,
   ProjectSaveRpc,

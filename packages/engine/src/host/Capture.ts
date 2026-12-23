@@ -10,6 +10,8 @@ import * as EngineSession from './EngineSession.ts'
 import * as Groom from './Groom.ts'
 import {axisOf, compareOutlines, outlineOf, plainBackdrop, type OutlineBand, type Pixels} from './outline.ts'
 import * as Motion from './Motion.ts'
+import {differenceOf, type AreaChange, type AreaMap} from './difference.ts'
+import {paintMarks, rulerMarks, rulerScene} from './rulers.ts'
 import * as Stage from './Stage.ts'
 import * as Wardrobe from './Wardrobe.ts'
 
@@ -76,6 +78,8 @@ export interface StillOptions {
   readonly settle?: boolean | undefined
   /** Draw what live edits left (see `EngineSession.finishLive`) instead of fitting it first. */
   readonly live?: boolean | undefined
+  /** Draw a scale in cm and the levels of the body over a level view. */
+  readonly rulers?: boolean | undefined
 }
 
 export interface CapturedStill {
@@ -119,6 +123,17 @@ export interface CapturedComparison extends CapturedSheet {
   readonly outline: {readonly overlap: number; readonly bands: ReadonlyArray<OutlineBand>} | null
 }
 
+export interface DifferenceOptions {
+  readonly maps: readonly AreaMap[]
+  readonly names: readonly string[]
+  readonly labels: readonly [string, string]
+}
+
+export interface CapturedDifference extends CapturedSheet {
+  readonly changedPercent: number
+  readonly areas: ReadonlyArray<AreaChange>
+}
+
 export interface CaptureContext2D {
   fillStyle: string | CanvasGradient
   font: string
@@ -159,6 +174,12 @@ export class Capture extends Context.Service<
       render: Uint8Array,
       options: CompareOptions,
     ) => Effect.Effect<CapturedComparison, CaptureError>
+    /** Two renders of one view side by side, and the second one again with what changed marked. */
+    readonly difference: (
+      before: Uint8Array,
+      after: Uint8Array,
+      options: DifferenceOptions,
+    ) => Effect.Effect<CapturedDifference, CaptureError>
   }
 >()('exh/engine/Capture') {}
 
@@ -388,6 +409,13 @@ const make = (providedBackend?: CaptureBackend) =>
         })
       }
 
+      if (options.rulers) {
+        const {width: w, height: h} = finalCanvas
+        const scene = rulerScene(rawStage, w, h)
+        const g = finalCanvas.getContext('2d')
+        if (scene && g) paintMarks(g, rulerMarks(scene))
+      }
+
       const savedCamera = stage.camera.save() ?? {
         position: [0, 0, 0],
         target: [0, 0, 0],
@@ -465,6 +493,67 @@ const make = (providedBackend?: CaptureBackend) =>
         height: out.height,
         bytes,
       } satisfies CapturedSheet
+    })
+
+    const difference = Effect.fn('Capture.difference')(function* (
+      before: Uint8Array,
+      after: Uint8Array,
+      {maps, names, labels}: DifferenceOptions,
+    ) {
+      const resolved = yield* ensureBackend()
+      const [first, second] = yield* Effect.all(
+        [before, after].map(bytes =>
+          Effect.tryPromise({
+            try: () => resolved.decodeImage(bytes) as Promise<CanvasImageSource & {width: number; height: number}>,
+            catch: cause => new CaptureError({reason: 'decodeFailed', cause}),
+          }),
+        ),
+      )
+      const {width, height} = second!
+      const bar = Math.round(height * 0.07)
+      const out = resolved.createCanvas()
+      out.width = 3 * width
+      out.height = height + bar
+      const g = out.getContext('2d')
+      if (!g) return yield* Effect.fail(new CaptureError({reason: 'contextUnavailable', cause: undefined}))
+      g.fillStyle = '#1c1a18'
+      g.fillRect(0, 0, out.width, out.height)
+      for (const [i, image] of [first!, second!, second!].entries()) g.drawImage(image, i * width, bar, width, height)
+      const found = yield* Effect.try({
+        try: () =>
+          differenceOf(g.getImageData(0, bar, width, height), g.getImageData(width, bar, width, height), maps, names),
+        catch: cause => new CaptureError({reason: 'invalidInput', cause}),
+      })
+      // The figure steps back, so that the marked change stands out whatever its colors are.
+      g.fillStyle = 'rgba(22,24,28,0.62)'
+      g.fillRect(2 * width, bar, width, height)
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          const strength = found.change[y * width + x]!
+          if (!strength) continue
+          let end = x + 1
+          while (end < width && found.change[y * width + end]! >> 5 === strength >> 5) end++
+          g.fillStyle = `rgba(255,${190 - (strength >> 5) * 18},40,${(0.35 + (0.6 * strength) / 255).toFixed(2)})`
+          g.fillRect(2 * width + x, bar + y, end - x, 1)
+          x = end - 1
+        }
+      g.fillStyle = '#e8e2da'
+      g.font = `${Math.round(bar * 0.5)}px sans-serif`
+      g.textBaseline = 'middle'
+      for (const [i, text] of [...labels, `changed ${found.changedPercent} %`].entries())
+        g.fillText(text, i * width + bar * 0.4, bar * 0.55)
+      const bytes = yield* Effect.tryPromise({
+        try: () => resolved.encode(out, 'image/png'),
+        catch: cause => new CaptureError({reason: 'encodeFailed', cause}),
+      })
+      return {
+        format: 'png',
+        width: out.width,
+        height: out.height,
+        bytes,
+        changedPercent: found.changedPercent,
+        areas: found.areas,
+      } satisfies CapturedDifference
     })
 
     /** The reference, the render and both outlines side by side, with the two figures at the same size. */
@@ -561,7 +650,7 @@ const make = (providedBackend?: CaptureBackend) =>
       } satisfies CapturedComparison
     })
 
-    return Capture.of({still, sheet, compare})
+    return Capture.of({still, sheet, compare, difference})
   })
 
 export const layer = Layer.effect(Capture, make())

@@ -3,6 +3,7 @@ import {animationCommands} from './animation.ts'
 import {bodyCommands} from './body.ts'
 import {characterCommands} from './character.ts'
 import {clothingCommands} from './clothing.ts'
+import {diffCommands} from './diff.ts'
 import {faceCommands} from './face.ts'
 import {hairCommands} from './hair.ts'
 import {metaCommands} from './meta.ts'
@@ -26,6 +27,7 @@ export const commands = [
   ...animationCommands,
   ...sceneCommands,
   ...outputCommands,
+  ...diffCommands,
   ...qaCommands,
 ] as const
 
@@ -58,6 +60,7 @@ export * from './hair.ts'
 export * from './meta.ts'
 export * from './output.ts'
 export * from './pose.ts'
+export * from './diff.ts'
 export * from './qa.ts'
 export * from './scene.ts'
 export * from './session.ts'
