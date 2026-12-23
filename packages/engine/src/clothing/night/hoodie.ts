@@ -56,6 +56,18 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
   const crown = shoulderHeight(body, frame, b.waist, mm) + 21
   const {whole, sleeves, hood, cord, pocket} = item.regions as HoodieRegions
   const ease = whole.fit.ease * 0.68
+  // The block has room for a bust. On a flatter chest that room would stand out as one, so it is taken in.
+  // On a fuller chest the front falls from it like a tent, instead of closing in below.
+  const bust = chestDepth(frame, b.waist, mm)
+  const roomFor = 36 - max(0, min(36, 156 - bust.depth)),
+    beyond = bust.depth - 171
+  const tent = (h: number, depth: number) =>
+    beyond > 0
+      ? max(0, bust.depth + 8 - (h < bust.height ? 0.1 * (bust.height - h) : 0.55 * (h - bust.height)) - depth)
+      : 0
+  // The hem band goes around wider hips together with the waistband of trousers, which it would squeeze.
+  const hips = hipRoom(frame, b.waist, mm),
+    lower = (h: number) => smooth((30 - h) / 110)
   const length = (whole.fit.length - 100) * 2.3
   // `pullover-contact.ts` indexes these four blocks of body, welt, sleeve and cuff.
   // Finishers may append details only after all 33,672 base points.
@@ -100,11 +112,13 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
             ease +
             18 * Math.exp((h - 172) / 15) -
             4.2 * bell((h - 9) / 45) +
-            5 * bell((h - 87) / 60)
+            5 * bell((h - 87) / 60) +
+            0.6 * hips.side * lower(h)
           const mid = 11 + 7 * lift - 24 * chest
+          const block = 143 + 4.5 * fullness + roomFor * bell((h - 139) / 69) + 3 * bell((h - 38) / 47)
           const depth = front
-            ? 143 + 4.5 * fullness + 36 * bell((h - 139) / 69) + 3 * bell((h - 38) / 47)
-            : -72 + 5 * lift - 29 * chest - 35 * bell((h + 43) / 23) - 9 * bell((h - 25) / 48)
+            ? block + max(tent(h, block), hips.front * lower(h))
+            : -72 + 5 * lift - 29 * chest - 35 * bell((h + 43) / 23) - 9 * bell((h - 25) / 48) - hips.back * lower(h)
           const shape = sqrt(1 - r ** (2.42 + (front ? 1.05 * bell((h - 145) / 90) : 0.2)))
           const p = new Vector3(r * half, h, mix(mid, depth + face * ease, shape))
           if (j > under) {
@@ -166,11 +180,15 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           const gather = front ? 16 * (1 - smooth((u - 0.24) / 0.3)) : 3 + 7 * (1 - smooth(u / 0.47))
           const lift = front ? 10 * bell((u - 0.54) / 0.22) * sin(PI * u) : 0
           const end = new Vector3(
-            sign * (175.6 - taper + ease + length * 0.15) * sin(a) * mm,
+            sign * (175.6 - taper + ease + length * 0.15 + hips.side) * sin(a) * mm,
             b.waist +
               (-121 - 15 * face * cos(a) + lift - length + 1.6 * cos(a * 8) + 3.5 * sin(PI * u) * sin(3 * a + sign)) *
                 mm,
-            mm * (21 + face * (122 - gather + ease + length * 0.1) * sqrt(1 - sin(a) ** 2.45)),
+            mm *
+              (21 +
+                face *
+                  (122 - gather + ease + length * 0.1 + (front ? hips.front : hips.back)) *
+                  sqrt(1 - sin(a) ** 2.45)),
           )
           return end.lerp(root, v)
         },
@@ -343,6 +361,36 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
   }
   settle(b, panels, bodyColliders(body, frame)[0].tree, 0.006)
   for (const add of finishers) add()
+}
+
+/** How far the chest reaches to the front and where, in units of the block above the waist. */
+function chestDepth({positions: p}: NightFrame, waist: number, mm: number): {depth: number; height: number} {
+  let depth = 0,
+    height = 0
+  for (let i = 0; i < p.length; i += 3) {
+    const h = (p[i + 1] - waist) / mm
+    if (h < 90 || h > 190 || abs(p[i]) > 140 * mm || p[i + 2] <= depth * mm) continue
+    depth = p[i + 2] / mm
+    height = h
+  }
+  return {depth, height}
+}
+
+/** How much wider than the block the hips are where the hem band lies, in its units. */
+function hipRoom({positions: p}: NightFrame, waist: number, mm: number): Record<'side' | 'front' | 'back', number> {
+  let side = 154,
+    front = 116,
+    back = 81
+  for (let i = 0; i < p.length; i += 3) {
+    const x = abs(p[i]) / mm
+    if (abs((p[i + 1] - waist) / mm + 120) > 12 || x > 260) continue
+    side = max(side, x)
+    front = max(front, p[i + 2] / mm)
+    back = max(back, -p[i + 2] / mm)
+  }
+  // Wider hips also fill their trousers more, so the band gets a little room for the cloth.
+  const room = (wider: number) => wider + min(wider, 9)
+  return {side: room(side - 154), front: room(front - 116), back: room(back - 81)}
 }
 
 // A 3.2 mm folded return at each rib-knit edge. Continue the same wales
