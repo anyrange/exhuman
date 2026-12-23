@@ -142,6 +142,7 @@ function makeHarness({failStudioRender = false, settling = false, canvasOpts = {
       },
     },
     onUpdate: new Set(),
+    onPosed: new Set(),
     cropGate: 0,
     cropDepth: 0,
     floor: {floor: floorA},

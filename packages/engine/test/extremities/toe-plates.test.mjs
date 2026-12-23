@@ -64,7 +64,7 @@ test('every plate control changes real mesh data or finish on its selected side'
     const digits={toePlates:100,left:{[control.id]:control.id==='toePlates'?0:control.max}}
     // RGB controls are optical inputs. With no local layer the global
     // polish should still be visible, independent of the stored color.
-    const channel=/^toePlate(Red|Green|Blue)$/.test(control.id)
+    const channel=/^toePlate(Red|Green|Blue)$|NailPaint$/.test(control.id)
     if(channel){
       assert.deepEqual(base,evaluate(digits))
       digits.left.toePlateTint=65

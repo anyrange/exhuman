@@ -121,7 +121,7 @@ test('unknown required settings fail before replacing or saving a design',()=>{
 })
 
 test('only opaque closed shoes hide extra toe geometry, even when reusing an appearance',()=>{
-  for(const type of ['boots','buckles','strider','highTops']){
+  for(const type of ['boots','buckles','strider','highTops','canvasLow']){
     const item=createGarment(type)
     const covered=underLayer({clothing:true},[item])
     assert.equal(covered.closedFootwear,true)

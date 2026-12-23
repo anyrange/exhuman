@@ -72,6 +72,10 @@ const DRAWINGS: Readonly<Record<Flat, Drawing>> = {
     outline: 'M6 21c0-4 8-7 18-7s18 3 18 7v6c0 4-8 7-18 7S6 31 6 27Z',
     seams: 'M6 21c0 4 8 7 18 7s18-3 18-7',
   },
+  button: {
+    outline: 'M4 21h40v6H4ZM24 9a15 15 0 1 0 0 30 15 15 0 0 0 0-30Z',
+    seams: 'M24 13a11 11 0 1 0 0 22 11 11 0 0 0 0-22M20 20l8 8M28 20l-8 8',
+  },
 }
 
 export function GarmentFlat({flat, color}: {readonly flat: Flat; readonly color?: string | undefined}) {

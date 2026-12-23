@@ -28,7 +28,8 @@ tools (`exh mcp`) when they are connected, otherwise the CLI. Both share session
 - Before exploring alternatives: `snapshot.create <name>`.
 - Pick clothes by the `about` text in `catalog.list garments`, not by name: `sweater` is a crop top.
 - Edit with typed commands: `body.set waist=64 --pin height`, `hair.set Hair_S_Casual --color '#7b4731'`,
-  `clothing.add hoodie --color '#3d5a80'`, `clothing.dye`, `pose.set contrapposto`, `face.expression smile`.
+  `clothing.add hoodie --color '#3d5a80'`, `clothing.dye`, `pose.set contrapposto`, `face.expression smile`,
+  `hands.set --polish '#b3123a'`.
   Each returns `{changed, diff, revision}` and is one undo step.
 - Look: `render.sheet` (front, three-quarter, left, back, face) or `render --view face`.
   Open the PNG and judge it; numbers alone do not show whether the character looks right.

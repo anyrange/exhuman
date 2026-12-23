@@ -80,6 +80,7 @@ function makeHarness(hookOverrides = {}, motionOverrides = {}) {
   const fakeRawStage = {
     renderer: {capabilities: {maxTextureSize: 4096}, shadowMap: {needsUpdate: false}},
     onUpdate: new Set(),
+    onPosed: new Set(),
     orbit: {getDistance: () => 5},
     baseDistance: 5,
     cropDepth: 0,

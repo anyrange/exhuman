@@ -1,5 +1,6 @@
 import {nightDesigns} from './night.ts'
 import {includedAccessories, conflicts, garmentSlot} from './definitions.ts'
+import {placeClip} from './hair-clip-fit.ts'
 import {starter} from '../content/starter.ts'
 import {addGarment, createGarment, createWardrobe, editRegion, moveGarment, setFabric} from './wardrobe.ts'
 import {applySheerKnit} from './stocking-material.ts'
@@ -79,6 +80,7 @@ export function addGarmentPreset(state: OutfitState, kind: string) {
   state.look.clothing = true
   state.look.shade = 'studio'
   configure(item, kind)
+  if (kind === 'buttonClip') placeClip(item, w.items)
   if (kind === 'lockChain' && w.items.some(i => i.type === 'tourTee' && i.visible)) item.regions.whole.fit.offset = 40
   if (kind === 'crossChain' && w.items.some(i => i.type === 'laceTie' && i.visible))
     Object.assign(item.regions.whole.fit, {offset: 0, fine: true})

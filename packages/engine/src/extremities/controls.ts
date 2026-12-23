@@ -224,7 +224,7 @@ export const digitPresets = {
   pointed: {area: feet, label: 'Point', values: {ankleFlex: -35, ballFlex: -6, toeCurl: 14}},
   ballet: {area: feet, label: 'Turn out', values: {ankleTurn: 21, ankleFlex: -6, ballFlex: 8}},
 }
-addNailControls({shape, angle, hands, fingers, feet, toes, labels, action, digitControls})
+addNailControls({control, shape, angle, hands, fingers, feet, toes, labels, action, digitControls})
 const keys = Object.fromEntries(digitControls.map(c => [c.id, c]))
 export function controlsFor(
   settings: DigitValues | null | undefined,

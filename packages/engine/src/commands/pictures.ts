@@ -8,7 +8,15 @@ interface PicturedGarment {
 const picture = (name: string) => `/thumbs/garments/${encodeURIComponent(name)}.webp`
 
 /** Presets without a product shot. The web UI draws a flat of them itself. */
-export const drawn: ReadonlySet<string> = new Set(['plainTee', 'motoJacket', 'trousers', 'halterTop', 'capri'])
+export const drawn: ReadonlySet<string> = new Set([
+  'plainTee',
+  'motoJacket',
+  'trousers',
+  'halterTop',
+  'capri',
+  'canvasLow',
+  'buttonClip',
+])
 
 /**
  * A garment with a slot is pictured by its id, one without by its type. Accessories from installed

@@ -55,5 +55,7 @@ export const starter = {
     // exhuman: the tour tee's cut, full length and without the print (atelier.ts, tourTee-print.ts).
     // Not an After Hours card, so it needs no product shot.
     {id: 'plainTee', type: 'tourTee', name: 'Plain tee', slot: 'top'},
+    // Several can be worn at once, so it has no slot (clothing/hair-clip.ts).
+    {id: 'buttonClip', type: 'buttonClip', name: 'Button hair clip'},
   ],
 }

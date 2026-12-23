@@ -65,6 +65,7 @@ function makeHarness({loadClipImpl, previewBakeSupported = false, prefersReduced
   const rawStage = {
     renderer: {shadowMap: {needsUpdate: false}, capabilities: {maxTextureSize: 4096}},
     onUpdate: new Set(),
+    onPosed: new Set(),
     figure: {
       group: {add() {}, children: []},
       studio: null,

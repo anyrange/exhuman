@@ -28,6 +28,8 @@ export const garmentNotes: Readonly<Partial<Record<string, string>>> = {
   buckles: 'boots with two buckles, shoes',
   strider: 'harness boots, shoes',
   highTops: 'canvas high-top sneakers, shoes',
+  canvasLow: 'low canvas sneakers with a white sole, shoes',
+  buttonClip: 'round button on a metal hair clip; add it again for more clips',
   beanie: 'ribbed knitted hat',
   glasses: 'eyeglasses with black frames',
   hipChain: 'chain worn as a belt',

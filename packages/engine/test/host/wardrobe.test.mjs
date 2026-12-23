@@ -105,6 +105,7 @@ function makeHarness({
   const rawStage = {
     renderer: {shadowMap: {needsUpdate: false}, capabilities: {maxTextureSize: 4096}},
     onUpdate,
+    onPosed: new Set(),
     figure: {
       group: figureGroup,
       studio,
@@ -384,6 +385,7 @@ function makeHarness({
     rawStage,
     figureGroup,
     onUpdate,
+    onPosed: new Set(),
     studio,
     createdLayers,
     getNetworkAttempts: () => networkAttempts,

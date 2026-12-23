@@ -78,6 +78,8 @@ export interface GlassesPass {
 export type HighTopFit = {
   ease: number
   height: number
+  /** 0 is the roomy last, 100 sits close to the foot. */
+  slim: number
 }
 
 /** Local builder used to build the cached high-top pattern (`bow` tracks loose lace weights). */

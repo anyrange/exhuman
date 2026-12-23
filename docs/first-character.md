@@ -82,6 +82,21 @@ exh --session hero clothing.fit trousers thighEase=145 kneeEase=140 hem=485 plea
 exh --session hero clothing.fit trousers --fabric denim
 ```
 
+Button hair clips sit on whatever hair is worn, or on a bare scalp. Add as many as you like; each
+takes the next free place:
+
+```sh
+exh --session hero clothing.add buttonClip --color '#f2b632'
+exh --session hero clothing.fit buttonClip around=80 height=55 scale=130 --side right
+```
+
+Nail polish is one color, or five from the thumb to the little finger:
+
+```sh
+exh --session hero hands.set --polish '#b3123a'
+exh --session hero feet.set --polish '#f28fb0,#ffd166,#7bdcb5,#8ecae6,#c8a2e8'
+```
+
 Web UI: **Clothing**. Outfits replace everything worn. The Library adds single pieces. Each row
 under Wearing opens to dye, fit, hide or remove it.
 

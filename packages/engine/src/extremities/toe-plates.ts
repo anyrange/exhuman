@@ -495,12 +495,15 @@ function plateShape(
   const gloss = (c.toePlateGloss ?? 0) * 0.01
   function paint(look: NailLook, enamel: T.MeshPhysicalMaterial, load: number): void {
     const creator = (look.skinSource === 'creator' && look.creatorSkin?.Skin) as CreatorToeSkin | false | undefined
-    const local = c.toePlateTint > 0
-    const polish = local
-      ? new T.Color().setRGB(c.toePlateRed / 255, c.toePlateGreen / 255, c.toePlateBlue / 255, T.SRGBColorSpace)
-      : creator
-        ? new T.Color().fromArray(creator.ToenailTintColor)
-        : new T.Color(look.nailColor ?? '#edc5b7')
+    const local = c.toePlateTint > 0,
+      own = local && q('Paint')
+    const polish = own
+      ? new T.Color().setHex(own - 1, T.SRGBColorSpace)
+      : local
+        ? new T.Color().setRGB(c.toePlateRed / 255, c.toePlateGreen / 255, c.toePlateBlue / 255, T.SRGBColorSpace)
+        : creator
+          ? new T.Color().fromArray(creator.ToenailTintColor)
+          : new T.Color(look.nailColor ?? '#edc5b7')
     const tint = sat(
       (local ? c.toePlateTint * 0.01 : creator ? creator.ToenailTintIntensity : (look.nailTint ?? 18) * 0.01) +
         q('Polish') * 0.01,

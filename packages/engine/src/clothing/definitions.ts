@@ -33,6 +33,7 @@ const nightTemplates = nightPresets
     return [type, {name, slot, coverage, surface: 'tailored', ...cut, fabric: 'woven'}]
   })
 export const templates: Record<string, GarmentTemplate> = {
+  buttonClip: {name: 'Button hair clip', surface: 'jewelry', fabric: 'woven', side: 'left', authored: true},
   ...Object.fromEntries(nightTemplates),
   accessory: {name: 'Accessory', surface: 'jewelry', fabric: 'woven'},
   ...Object.fromEntries(
@@ -87,7 +88,7 @@ export function surfaceFamily(item: GarmentItem | null | undefined): string | un
   return item?.pattern && family !== 'couture' ? 'loose' : family
 }
 
-const closedShoes = new Set(['boots', 'buckles', 'strider', 'highTops'])
+const closedShoes = new Set(['boots', 'buckles', 'strider', 'highTops', 'canvasLow'])
 export function underLayer<L extends CoverLook>(look: L, items: GarmentItem[]): L {
   // Preview frames can reuse the last rendered appearance.
   if (look.hairCover || look.closedFootwear) {

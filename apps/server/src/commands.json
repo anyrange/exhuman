@@ -1752,7 +1752,12 @@
         "cli": "--session hero clothing.add hoodie --color #3d5a80"
       },
       {
-        "cli": "--session hero clothing.add boots"
+        "cli": "--session hero clothing.add canvasLow",
+        "note": "low canvas sneakers with a white sole"
+      },
+      {
+        "cli": "--session hero clothing.add buttonClip --color #f2b632",
+        "note": "each one more takes the next free place"
       }
     ],
     "fields": [
@@ -1760,7 +1765,7 @@
         "key": "garment",
         "kind": "string",
         "optional": false,
-        "description": "Preset id, e.g. knitCrew, plaidMini, trousers, capri, halterTop, motoJacket, boots, hoodie, sweater, pleats, tights"
+        "description": "Preset id, e.g. knitCrew, plaidMini, trousers, capri, halterTop, motoJacket, boots, canvasLow, hoodie, sweater, pleats, tights, buttonClip (a hair clip; add several)"
       },
       {
         "key": "color",
@@ -1860,7 +1865,7 @@
     "name": "clothing.fit",
     "group": "clothing",
     "summary": "Garment fit/material/fabric values per region: ease, length, offset, stretch, height (tuck), tilt, scale, ...",
-    "description": "group fit keys: ease -50..100, length 25..250, offset 0..50, stretch 25..200, height 0..100, tilt -18..18, scale 20..220, turn -180..180, thickness .5..4, clearance 0..5. trousers are drafted from the body, in mm around one leg: thighEase 40..210, kneeEase 30..210, hem 300..650 (opening), waistHeight -35..60, break 0..25, pleat 0..32, shoe 0..35 (room for the shoe; 24 clears boots, less keeps a narrow leg), press 0..100 (crease, %), length 84..106 (% of the inseam). Only keys the region already has are written (see clothing.list --regions true). --fabric switches the fabric (catalog.list fabrics).",
+    "description": "group fit keys: ease -50..100, length 25..250, offset 0..50, stretch 25..200, height 0..100, tilt -18..18, scale 20..220, turn -180..180, thickness .5..4, clearance 0..5. trousers are drafted from the body, in mm around one leg: thighEase 40..210, kneeEase 30..210, hem 300..650 (opening), waistHeight -35..60, break 0..25, pleat 0..32, shoe 0..35 (room for the shoe; 24 clears boots, less keeps a narrow leg), press 0..100 (crease, %), length 84..106 (% of the inseam). buttonClip sits on the hair: --side, around 0..180 (° from the face to the back of the head), height 0..100 (ears to crown), scale 20..220 (size, %), turn (rotation), offset (mm off the hair); a dye colors its button, --region thread or clip the rest. highTops and canvasLow: slim 0..100 (0 roomy, 100 close to the foot). Only keys the region already has are written (see clothing.list --regions true). --fabric switches the fabric (catalog.list fabrics).",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -1882,6 +1887,13 @@
       {
         "cli": "--session hero clothing.fit trousers thighEase=145 kneeEase=140 hem=485 pleat=18",
         "note": "relaxed, pleated"
+      },
+      {
+        "cli": "--session hero clothing.fit buttonClip around=80 height=55 scale=130 turn=20 --side right"
+      },
+      {
+        "cli": "--session hero clothing.fit highTops slim=70",
+        "note": "closer to the foot"
       }
     ],
     "fields": [
@@ -1919,6 +1931,16 @@
         "key": "fabric",
         "kind": "string",
         "optional": true
+      },
+      {
+        "key": "side",
+        "kind": "enum",
+        "optional": true,
+        "description": "The character's side, for a hair clip",
+        "values": [
+          "left",
+          "right"
+        ]
       }
     ]
   },
@@ -2074,8 +2096,8 @@
   {
     "name": "hands.set",
     "group": "pose",
-    "summary": "Hand pose: preset (open, fist, pinch, point, hold, fan) and/or controls (grip, pinch, fingerSpread, indexMcp, thumbIp, wristFlex, ...).",
-    "description": "Gesture %: grip, pinch, palmCup, opposition 0..100, fingerSpread -35..100. Wrist °: wristFlex, wristDeviation, wristTurn. Thumb °: thumbBase, thumbSpread, thumbRoll, thumbMcp, thumbIp. Fingers (index/middle/ring/pinky) °: Base, Mcp, Pip, Dip, Spread, Roll (e.g. indexPip). --kind shape edits hand shape/nail controls instead.",
+    "summary": "Hand pose: preset (open, fist, pinch, point, hold, fan) and/or controls (grip, pinch, fingerSpread, indexMcp, thumbIp, wristFlex, ...), and nail color (polish).",
+    "description": "Gesture %: grip, pinch, palmCup, opposition 0..100, fingerSpread -35..100. Wrist °: wristFlex, wristDeviation, wristTurn. Thumb °: thumbBase, thumbSpread, thumbRoll, thumbMcp, thumbIp. Fingers (index/middle/ring/pinky) °: Base, Mcp, Pip, Dip, Spread, Roll (e.g. indexPip). --kind shape edits hand shape/nail controls instead, e.g. fingerPlateEdge 0..15 (nail length, mm), fingerPlateTint 0..100 (how opaque the polish is) and fingerPlateGloss -50..50.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -2088,6 +2110,14 @@
       },
       {
         "cli": "--session hero hands.set grip=40 fingerSpread=20"
+      },
+      {
+        "cli": "--session hero hands.set --polish '#b3123a'",
+        "note": "red nails"
+      },
+      {
+        "cli": "--session hero hands.set --side left --polish '#f28fb0,#ffd166,#7bdcb5,#8ecae6,#c8a2e8'",
+        "note": "one color per finger, thumb first"
       }
     ],
     "fields": [
@@ -2121,13 +2151,19 @@
           "pose",
           "shape"
         ]
+      },
+      {
+        "key": "polish",
+        "kind": "string",
+        "optional": true,
+        "description": "Nail polish: one #RRGGBB for every nail, or five separated by commas, from the thumb or big toe to the little one; \"none\" takes it off"
       }
     ]
   },
   {
     "name": "feet.set",
     "group": "pose",
-    "summary": "Foot pose: preset (splayed, toesUp, curled, tiptoe, pointed, ballet) and/or controls (toeCurl, toeFan, ankleFlex, ballFlex, ...).",
+    "summary": "Foot pose: preset (splayed, toesUp, curled, tiptoe, pointed, ballet) and/or controls (toeCurl, toeFan, ankleFlex, ballFlex, ...), and nail color (polish; bare feet only).",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -2137,6 +2173,9 @@
     "examples": [
       {
         "cli": "--session hero feet.set tiptoe"
+      },
+      {
+        "cli": "--session hero feet.set --polish '#b3123a'"
       }
     ],
     "fields": [
@@ -2170,6 +2209,12 @@
           "pose",
           "shape"
         ]
+      },
+      {
+        "key": "polish",
+        "kind": "string",
+        "optional": true,
+        "description": "Nail polish: one #RRGGBB for every nail, or five separated by commas, from the thumb or big toe to the little one; \"none\" takes it off"
       }
     ]
   },

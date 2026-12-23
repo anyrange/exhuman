@@ -1,4 +1,4 @@
-// Black canvas high tops. The last is authored in millimetres, from toe to heel.
+// Canvas sneakers: the high top, and the low cut of the same last (canvasLow.ts). The last is authored in millimetres, from toe to heel.
 // Each station describes the centre (then collar), eye stay, side and insole.
 import {Vector3} from 'three'
 import type {MeshStandardMaterial} from 'three'
@@ -10,7 +10,7 @@ export {pose} from './highTops-pose.ts'
 
 const rubber = {roughness: 0.59, weaveNormalStrength: 0, weaveContrast: 0}
 export const regions = {
-  whole: {name: 'Whole', fabric: 'woven', color: '#18191c', fit: {ease: 0, height: 50}},
+  whole: {name: 'Whole', fabric: 'woven', color: '#18191c', fit: {ease: 0, height: 50, slim: 0}},
   canvas: {
     name: 'Canvas',
     fabric: 'woven',
@@ -52,6 +52,78 @@ const last = [
   [26, 132, -35, 26, 115, -35, 22, 72, -35, 12, 16, -51],
   [0, 134, -44, 0, 116, -46, 0, 70, -42, 0, 17, -53],
 ]
+// The low cut shares the toe and the vamp. Its throat is shorter, and the collar passes under the ankle bone.
+const lowLast = [
+  ...last.slice(0, 7),
+  [0, 66, 80, 29, 57, 74, 44, 34, 72, 47, 8, 66],
+  [0, 74, 70, 29, 64, 64, 42, 38, 56, 43, 10, 45],
+  [0, 81, 62, 29, 70, 54, 41, 42, 42, 41, 11, 26],
+  [0, 87, 56, 29, 75, 46, 39, 46, 27, 39, 12, 7],
+  [0, 93, 51, 29, 79, 38, 38, 47, 14, 38, 12, -9],
+  [24, 90, 40, 32, 77, 30, 37, 46, 2, 36, 13, -23],
+  [34, 76, 20, 36, 66, 12, 37, 44, -9, 30, 14, -38],
+  [36, 64, -6, 36, 56, -8, 34, 40, -22, 22, 15, -46],
+  [25, 68, -36, 25, 60, -36, 22, 42, -36, 12, 16, -51],
+  [0, 69, -46, 0, 61, -47, 0, 44, -44, 0, 17, -53],
+]
+/** What tells the two cuts apart, in the last's millimetres. */
+interface Style {
+  last: number[][]
+  eyelets: number
+  /** Creases and gathers of the shaft around the ankle. */
+  creases: number
+  tongue: [height: number, depth: number]
+  /** The knot, then the loop and the tail on the side `s`. */
+  knot: [y: number, z: number]
+  loop(s: number): [number, number, number][]
+  tail(s: number): [number, number, number][]
+  /** Below this height the bow hangs loose. */
+  loose: number
+  /** Where the fit's height starts to lift the upper, over what distance and how much. */
+  rise: [from: number, over: number, by: number]
+}
+const highStyle: Style = {
+  last,
+  eyelets: 7,
+  creases: 1,
+  tongue: [163, 49],
+  knot: [128, 62],
+  loop: s => [
+    [17, 116, 68],
+    [38, 92 + 4 * s, 81],
+    [33, 79 + 3 * s, 77],
+    [18, 93 + 5 * s, 71],
+  ],
+  tail: s => [
+    [13, 116, 72],
+    [26, 103, 79],
+    [31, 88 + 6 * s, 83],
+    [32, 78 + 10 * s, 92 - 7 * s],
+  ],
+  loose: 123,
+  rise: [67, 88, 0.5],
+}
+export const lowStyle: Style = {
+  last: lowLast,
+  eyelets: 6,
+  creases: 0.25,
+  tongue: [111, 46],
+  knot: [96, 61],
+  loop: s => [
+    [16, 95, 68],
+    [36, 78 + 3 * s, 78],
+    [33, 67 + 2 * s, 75],
+    [17, 85 + 4 * s, 71],
+  ],
+  tail: s => [
+    [12, 91, 72],
+    [24, 78, 82],
+    [30, 65 + 4 * s, 88],
+    [32, 56 + 7 * s, 95 - 6 * s],
+  ],
+  loose: 90,
+  rise: [40, 45, 0.3],
+}
 const tau = 2 * Math.PI
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z)
 function curve(points: Vector3[], t: number, roundStart = false) {
@@ -74,12 +146,12 @@ function curve(points: Vector3[], t: number, roundStart = false) {
 
 // The sewn pattern is common to both feet and all refits. Build it once
 // in local mm, then mirror and size each copy without resampling the seams.
-let pattern: HighTopPattern | undefined
-function makePattern(): HighTopPattern {
+const patterns = new Map<Style, HighTopPattern>()
+function makePattern(style: Style): HighTopPattern {
   const b = jacketBuilder({}) as unknown as HighTopBuilder
   b.occlusion = []
   b.bow = []
-  shoe(b)
+  shoe(b, style)
   // Keep the higher medial instep and let the outside lace row turn
   // down toward the little toe. Move the facing, eyelets and tape
   // together in last space, leaving the cap and the sole untouched.
@@ -97,8 +169,13 @@ function makePattern(): HighTopPattern {
 
 // Fit in the ground plane along the wearer's own foot direction. Keep the
 // undersole level even if the ball joint is higher than the toes.
-export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void {
-  const {positions, uv, indices, regions, occlusion, bow} = (pattern ??= makePattern())
+export const cut = (b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem): void =>
+  cutPair(b, body, frame, item, highStyle)
+export function cutPair(b: NightBuilder, body: NightBody, frame: NightFrame, item: NightItem, style: Style): void {
+  let pattern = patterns.get(style)
+  if (!pattern) patterns.set(style, (pattern = makePattern(style)))
+  const {positions, uv, indices, regions, occlusion, bow} = pattern
+  const [riseFrom, riseOver, riseBy] = style.rise
   for (const sign of [1, -1]) {
     const joint = (name: string) =>
       new Vector3().fromArray(frame.joints, body.jointNames.indexOf(name + (sign === 1 ? '_l' : '_r')) * 3)
@@ -126,6 +203,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
     const sx = (Math.max(width / 0.046, length * 0.93) + fit.ease * 0.002) * 0.001
     const sy = (ankle.y - floor) / 77,
       sz = Math.max(length, tip / 0.177) * 0.001
+    const slim = fit.slim / 100
     const start = b.regions.length
     for (let i = 0; i < regions.length; i++) {
       const p = point.fromArray(positions, i * 3)
@@ -141,12 +219,19 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
         2 * bell((p.z - 40) / 50) -
         12 * smooth((p.z - 120) / 80) -
         3 * bell((p.z - 10) / 45) * bell((p.y - 84) / 50)
-      const y = p.y + (fit.height - 50) * 0.5 * smooth((p.y - 67) / 88)
-      const z = p.z * sz
+      let y = p.y + (fit.height - 50) * riseBy * smooth((p.y - riseFrom) / riseOver)
+      let length = p.z
+      if (slim) {
+        // A thinner foxing band, and less spare room in front of the toes and over them.
+        y -= slim * 4 * smooth(p.y / 24) * (1 - smooth((p.y - 30) / 40))
+        y -= slim * 0.03 * Math.max(0, p.y - 16) * smooth((p.z - 70) / 70)
+        length -= slim * 8 * smooth((p.z - 95) / 95)
+      }
+      const z = length * sz
       point
         .set(ankle.x, floor + y * sy, ankle.z)
         .addScaledVector(axis, z)
-        .addScaledVector(lateral, sx * x)
+        .addScaledVector(lateral, sx * (1 - slim * (0.1 - 0.075 * smooth((p.z - 10) / 60))) * x)
       if (b.occlusion) b.occlusion[start + i] = occlusion[i] ?? 0
       b.vertex(regions[i], point, uv[i * 2] * 0.001, uv[i * 2 + 1] * 0.001)
     }
@@ -160,7 +245,9 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
   }
 }
 
-function shoe(b: HighTopBuilder) {
+function shoe(b: HighTopBuilder, style: Style) {
+  const {creases, eyelets} = style
+  const [knotY, knotZ] = style.knot
   const seam: number[] = []
   const patch = (
     name: string,
@@ -211,7 +298,7 @@ function shoe(b: HighTopBuilder) {
         }
   }
   for (const side of [-1, 1]) {
-    const controls = [0, 3, 6, 9].map(i => last.map(row => V(row[i] * side, row[i + 1], row[i + 2])))
+    const controls = [0, 3, 6, 9].map(i => style.last.map(row => V(row[i] * side, row[i + 1], row[i + 2])))
     function upper(t: number, h: number) {
       const row = controls.map(points => curve(points, t, true))
       const p = curve(row, h, t <= 11)
@@ -229,7 +316,7 @@ function shoe(b: HighTopBuilder) {
       const ridge = 1.32 * bell((counter + 3) / 4.5) + 0.88 * smooth(-counter / 9)
       p.x +=
         side *
-        (fold * bell((p.z - 4) / 31) + ridge * smooth((p.y - 16) / 36)) *
+        (creases * fold * bell((p.z - 4) / 31) + ridge * smooth((p.y - 16) / 36)) *
         smooth((t - 8) / 2) *
         smooth(15.8 - t) *
         smooth(h) *
@@ -245,7 +332,7 @@ function shoe(b: HighTopBuilder) {
       p.x *= 1 - 0.137 * bell((t - 2.71) / 0.72) * smooth(h / 1.25) * smooth((3 - h) / 0.72)
       p.x *= 1 - 0.087 * bell((t - 4.46) / 1.26) * bell((h - 1.13) / 0.48)
       const gather = bell((p.y - 83) / 6) - 0.76 * bell((p.y - 74) / 5)
-      p.z += 1.6 * gather * smooth((t - 12.5) / 2.3)
+      p.z += 1.6 * creases * gather * smooth((t - 12.5) / 2.3)
       return p
     }
     function normal(t: number, h: number) {
@@ -260,7 +347,7 @@ function shoe(b: HighTopBuilder) {
       if (t === 16) n.x = 0
       return p.addScaledVector(n, offset)
     }
-    const step = 6.45 / 6,
+    const step = 6.45 / (eyelets - 1),
       eye = (k: number) => 4.22 + step * k
     const bore = (t: number) => 1.108 + 0.063 * bell((t - 4.04) / 1.32) + 0.041 * bell((t - 6.18) / 1.65)
     const capEdge = (h: number) => 2.79 + 0.03 * smooth(h / 2.65)
@@ -307,8 +394,8 @@ function shoe(b: HighTopBuilder) {
             0.45 * bell((16 - t - 0.7) / 0.16) +
             0.46 * bell((t - capEdge(h)) / 0.17) +
             0.52 * bell((h - 1.69) / 0.18) * smooth(12.7 - t) +
-            0.77 * crease +
-            0.4 * bell((p.y - 83) / 6) * smooth((t - 12.5) / 2.3),
+            0.77 * creases * crease +
+            0.4 * creases * bell((p.y - 83) / 6) * smooth((t - 12.5) / 2.3),
         )
       }
     cord('stripe', 24, u => surface(capEdge(u * 3), u * 3, 0.25), 0.66, 0.66, V(0, 0, 1))
@@ -319,7 +406,7 @@ function shoe(b: HighTopBuilder) {
       const h = 0.9 * v
       if (u < 1) return surface(3.25 + 7.75 * u, h, 1.15)
       const p = surface(11, h, 1.15)
-      p.lerp(V(side * 25 * v, 163 - 9 * v * v, 49 - 9 * v * v), u - 1)
+      p.lerp(V(side * 25 * v, style.tongue[0] - 9 * v * v, style.tongue[1] - 9 * v * v), u - 1)
       p.z += 4.25 * v * v * Math.sin(Math.PI * (u - 1))
       return p
     }
@@ -348,13 +435,13 @@ function shoe(b: HighTopBuilder) {
       const tEnd = 12.26 + v * 1.28
       return surface(t, h, off + rise * smooth((tEnd - t) * 2.5))
     }
-    const sockets = Array.from({length: 7}, (_, k) => surface(eye(k), bore(eye(k)), 2.35))
+    const sockets = Array.from({length: eyelets}, (_, k) => surface(eye(k), bore(eye(k)), 2.35))
     const strip = patch('piping', 58, 18, (u, v) => facing(start(v) + (12.26 + v * 1.28 - start(v)) * u, v), side > 0)
     for (const [j, row] of strip.entries())
       for (const [i, vertex] of row.entries()) {
         const d = j / 18
         let shadow = 0.36 * bell((d - 0.79) / 0.04) + 0.36 * bell((d - 0.9) / 0.04) + 0.27 * bell((d - 0.13) / 0.05)
-        for (let k = 0; k < 7; k++) shadow += 0.82 * bell(vertex.p.distanceTo(sockets[k]) / 6)
+        for (let k = 0; k < eyelets; k++) shadow += 0.82 * bell(vertex.p.distanceTo(sockets[k]) / 6)
         b.occlusion[vertex.id] = Math.min(0.97, shadow + 0.18 * bell((d - 0.45) / 0.28))
       }
     cord(
@@ -604,7 +691,7 @@ function shoe(b: HighTopBuilder) {
       })
       for (const [j, row] of hole.entries())
         for (const vertex of row) b.occlusion[vertex.id] = [0.66, 0.18, 0.05, 0, 0.03, 0.28, 0.84][j]
-      if (k < 6) {
+      if (k < eyelets - 1) {
         const top = side > 0
         const up = n.clone().add(normal(t + step, bore(t + step)))
         up.x = 0
@@ -646,23 +733,15 @@ function shoe(b: HighTopBuilder) {
     )
     // Tie at the top pair. Each eyelet, fold and tail has a continuous
     // path back to the knot. Roll the loose ends to expose the underside.
-    const run = [V(0, 128, 62), V(13 * side, 127, 56), V(23 * side, 125, 45), sockets[6]]
+    const run = [
+      V(0, knotY, knotZ),
+      V(13 * side, knotY - 1, knotZ - 6),
+      V(23 * side, knotY - 3, knotZ - 17),
+      sockets.at(-1)!,
+    ]
     cord('laces', 20, u => curve(run, 3 * u), 3, 0.98, V(0, 0, 1), 8)
-    const loop = [
-      V(0, 128, 62),
-      V(17, 116, 68),
-      V(38, 92 + 4 * side, 81),
-      V(33, 79 + 3 * side, 77),
-      V(18, 93 + 5 * side, 71),
-      V(0, 127, 63),
-    ]
-    const tail = [
-      V(0, 128, 65),
-      V(13, 116, 72),
-      V(26, 103, 79),
-      V(31, 88 + 6 * side, 83),
-      V(32, 78 + 10 * side, 92 - 7 * side),
-    ]
+    const loop = [V(0, knotY, knotZ), ...style.loop(side).map(p => V(...p)), V(0, knotY - 1, knotZ + 1)]
+    const tail = [V(0, knotY, knotZ + 3), ...style.tail(side).map(p => V(...p))]
     const bowStart = b.regions.length
     for (const points of [loop, tail]) {
       for (const p of points) p.x *= side
@@ -671,12 +750,12 @@ function shoe(b: HighTopBuilder) {
     const end = tail.at(-1)!,
       dir = end.clone().sub(tail.at(-2)!).normalize()
     cord('laces', 3, u => end.clone().addScaledVector(dir, 10 * u - 0.8), 1.37, 1.2, V(0, 0, 1), 8)
-    for (let i = bowStart; i < b.regions.length; i++) b.bow[i] = smooth((123 - b.positions[i * 3 + 1]) / 32)
+    for (let i = bowStart; i < b.regions.length; i++) b.bow[i] = smooth((style.loose - b.positions[i * 3 + 1]) / 32)
   }
   cord(
     'laces',
     16,
-    u => V(1.5 * Math.sin(tau * u), 128 + 4 * Math.sin(tau * u), 63 + 4 * Math.cos(tau * u)),
+    u => V(1.5 * Math.sin(tau * u), knotY + 4 * Math.sin(tau * u), knotZ + 1 + 4 * Math.cos(tau * u)),
     3.27,
     1.6,
     V(0, 0, 1),
