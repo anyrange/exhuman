@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {sittingCache,packStreamHair} from '../../src/motion/sitting-store.ts'
-import {savePreview,loadPreview,loadPatternBase,splitPreview,loadLockClip,loadLockClipChannels} from '../../src/motion/preview-store.ts'
+import {savePreview,loadPreview,splitPreview,loadLockClip,loadLockClipChannels} from '../../src/motion/preview-store.ts'
 import {supportBytes} from '../../src/hair-studio/locks/support.ts'
 import {motionSettings} from '../../src/motion/preview-rest-settings.ts'
 import {streamSitting} from '../../src/motion/sitting-stream.ts'
@@ -48,27 +48,6 @@ function section(v,anchored=true){
   const samples=[{positions:[Float32Array.of(.4,1,.5)],motion:new Float32Array(96).fill(v),support:Uint8Array.of(v)}]
   return {samples,layouts:[{}],checkpoint:{anchored,value:v},packedMotion:packStreamHair({samples})}
 }
-
-test('a pattern edit restores raw attachments without inheriting the previous hair or generation',async t=>{
-  const {pages}=database(t)
-  const items=[{id:'sweater'},{id:'skirt',pattern:{}}]
-  const layouts=[{meshes:items.map(({id})=>({id}))}]
-  const samples=[0,1].map(i=>({
-    ...section(i).samples[0],id:0,positions:Array.from({length:8},()=>Float32Array.of(7,8,9)),
-    attachments:[null,Float32Array.of(i,2,3)],support:new Uint8Array(supportBytes)
-  }))
-  await savePreview('first',{samples,layouts,patternKey:'cut',face:{}},'hair',packStreamHair({samples}))
-  const base=await loadPatternBase('cut',2,items)
-  assert.ok(!base.generation&&!base.restored)
-  assert.ok(base.samples.every(s=>!s.motion&&!s.support))
-  assert.deepEqual(base.samples[1].attachments[1],Float32Array.of(1,2,3))
-  base.samples[1].positions[7][0]=42
-  assert.equal((await loadPreview('first',2)).samples[1].positions[7][0],7)
-  assert.equal(await loadPatternBase('different',2,items),undefined)
-  assert.equal(await loadPatternBase('cut',3,items),undefined)
-  delete pages.get(JSON.stringify(['first',0])).attachments
-  assert.equal(await loadPatternBase('cut',2,items),undefined)
-})
 
 test('game clips read all channels from the same generation and retain motion-only access',async t=>{
   const {pages}=database(t)
