@@ -8,6 +8,7 @@ import {garmentMaterials} from '../../src/clothing/export.ts'
 import {createGarmentMaterial} from '../../src/clothing/shader.ts'
 import {damageRun} from '../../src/clothing/knit-damage.ts'
 import {setTearPixels} from '../../src/clothing/tear-pattern.ts'
+import {skipWithoutAddon} from '../support/assets.mjs'
 
 function mark(hole=0,kind='opening'){
   const run=damageRun({id:hole+1,kind,region:'leg',side:'l',seed:17,
@@ -51,7 +52,7 @@ function bake(tearRuns,{pose=0,lift=0,legacyDamage}={}){
   }finally{g.dispose();src.dispose();fabrics.dispose()}
 }
 
-test('portable tears bake cutouts, dark yarn and raised edges only on the supported rest panel',t=>{
+test('portable tears bake cutouts, dark yarn and raised edges only on the supported rest panel',{skip:skipWithoutAddon('stockings/stocking-tears.bin')},t=>{
   const masks=addonPath('stockings/stocking-tears.bin')
   setTearPixels(unzlibSync(readFileSync(masks)))
   t.after(()=>setTearPixels(null))
@@ -67,7 +68,7 @@ test('portable tears bake cutouts, dark yarn and raised edges only on the suppor
   assert.deepEqual(bake([{id:1}]).centers,[0,0,0])
 })
 
-test('retained runs thin the portable knit and overlapping openings bake in either order',()=>{
+test('retained runs thin the portable knit and overlapping openings bake in either order',{skip:skipWithoutAddon('stockings/stocking-tears.bin')},()=>{
   const partial=mark(0,'run'),a=mark(1),b=mark(2)
   const retained=bake([partial])
   assert.ok(retained.data.some((v,i)=>i%4===3&&v>0&&v<150))

@@ -82,8 +82,8 @@ export function detailSpan(out: Float32Array, id: number, contact?: LockContactP
     // Use the existing rest field only during binding. Ignore small changes
     // and bound the influence of steep or discontinuous garment edges.
     if (contact?.gap && length2 >= chordLength * chordLength) {
-      const start = (contact.gap as (x: number, y: number, z: number) => number)(out[k - 3], out[k - 2], out[k - 1])
-      const finish = (contact.gap as (x: number, y: number, z: number) => number)(out[k], out[k + 1], out[k + 2])
+      const start = contact.gap(out[k - 3], out[k - 2], out[k - 1])
+      const finish = contact.gap(out[k], out[k + 1], out[k + 2])
       score *= Math.max(1, Math.min(3, (start - finish) / 0.004))
     }
     if (score > best) {

@@ -132,7 +132,7 @@ test('rejects corrupt input before allocating attacker-controlled vectors',async
     corrupt(new DataView(copy.buffer),copy)
     await assert.rejects(importBodyDNA(b,copy),/Body DNA/)
   }
-  await assert.rejects(exportBodyDNA({...b,engine:'momentum'},base),/MetaHuman/)
+  await assert.rejects(exportBodyDNA({...b,engine:'other'},base),/MetaHuman/)
 })
 test('stale metadata cannot overwrite modified native geometry',async()=>{
   const copy=clips.combined.slice()

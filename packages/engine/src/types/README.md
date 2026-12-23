@@ -7,8 +7,8 @@ The shared shapes:
 | File | Holds |
 | --- | --- |
 | `geometry.ts` | Typed-array aliases (`Vec3Buffer`, `QuatBuffer`, `IndexArray`, `NumericArray`), `Topology`, `SparseSkin`, `Skin4`, `MeshAttributes` |
-| `frame.ts` | `BodyFrame` = `EpicFrame` \| `MomentumFrame`, `RestShape`, `HeadFrame`, `PoseResult`, `FrameOverlays`, `RefinementPatch` |
-| `engine.ts` | `EpicArchive` (the decoded archive), `EpicSolveOptions`, controls and ranges, `EngineRoot` = `EpicEngine` \| `MomentumEngine`, `PresetLibrary`, `IdentityFile`, `EngineRuntime`, `EpicTables` |
+| `frame.ts` | `BodyFrame` = `EpicFrame`, `RestShape`, `HeadFrame`, `PoseResult`, `FrameOverlays`, `RefinementPatch` |
+| `engine.ts` | `EpicArchive` (the decoded archive), `EpicSolveOptions`, controls and ranges, `EpicEngine` (the loaded engine), `PresetLibrary`, `IdentityFile`, `EngineRuntime`, `EpicTables` |
 | `stage.ts` | `Stage`, `Figure`, `CameraTools`, `CropId`, `Side`, `ViewId`, `LightMoodId`, `LightMood`, `PresentedLook`, `Photo` |
 | `state.ts` | The project document: `EditorState`, `Look`, `Wardrobe`, `Head`, `Viewpoint`, `CameraOptics` and the rest of the saved state |
 | `state-link.ts` | The four state names the files above use |

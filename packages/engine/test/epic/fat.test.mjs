@@ -28,7 +28,7 @@ function frame(before,after){
 
 test('a fresh Petite lets Stable Fat expand the torso, limbs and hands from the fitted starting shape',()=>{
   for(const custom of [false,true]){
-    const s=stateFor(undefined,'epic',library)
+    const s=stateFor(undefined,library)
     s.custom=custom
     const start=calculate(body,s)
     const full=calculate(body,{...s,targets:{...s.targets,27:max}},drag)
@@ -92,7 +92,7 @@ test('Fat respects a fitted waist and height and keeps the result through reopen
 })
 
 test('editing Fat starts from the exact stored Creator identity with existing pins',async()=>{
-  const s=stateFor('asian','epic',library)
+  const s=stateFor('asian',library)
   s.targets={4:65,7:91}
   const entry=library.fromFrame(calculate(body,s))
   const b={...body,evaluate:entry.evaluate}
@@ -120,7 +120,7 @@ test('large Fat edits remeasure pinned circumferences on the changing surface',(
 })
 
 test('an intervening native evaluation cannot replace a Fat drag or its starting pins',async()=>{
-  const s=stateFor('asian','epic',library)
+  const s=stateFor('asian',library)
   s.targets={4:65,7:91}
   const entry=library.fromFrame(calculate(body,s))
   const b={...body,evaluate:entry.evaluate}

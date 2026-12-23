@@ -21,9 +21,9 @@ export function layerGaps(layers: T.BufferGeometry[]): Map<T.BufferGeometry, T.B
     for (const [k, tree] of outer.entries()) {
       tree.getBoundingBox(box).expandByScalar(reach)
       for (let v = 0; v < position.count; v++) {
-        ray.origin.fromBufferAttribute(position as T.BufferAttribute, v)
+        ray.origin.fromBufferAttribute(position, v)
         if (!box.containsPoint(ray.origin)) continue
-        ray.direction.fromBufferAttribute(normal as T.BufferAttribute, v)
+        ray.direction.fromBufferAttribute(normal, v)
         let hit = tree.raycastFirst(ray, T.DoubleSide, 0, reach)
         // A ray through an exact edge can miss both of its triangles. Look again beside it.
         if (!hit) {

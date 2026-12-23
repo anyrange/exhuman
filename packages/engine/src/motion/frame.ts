@@ -12,7 +12,7 @@ import {digitControls} from '../extremities/controls.ts'
 import {createRetargeter} from './retarget.ts'
 import type {EpicFrame} from '../types/frame.ts'
 import type {BodyDetail, Digits, EditorState, JointOffsets, Vec3} from '../types/state.ts'
-import type {AirToePose, PoseBody} from '../types/posing.ts'
+import type {AirToePose} from '../types/posing.ts'
 import type {AnimatedBody, AnimatedState, AnimateOptions, ClipBinder, PlayableClip, Retarget} from '../types/motion.ts'
 
 export function animateIdentity(
@@ -32,7 +32,7 @@ export function animateIdentity(
   const face = (!clip.external || clip.face) && faceTrack && facePlayer(body, model, s.head, bodyMoves)
   const sample = clip.sampler()
   const expression = clip.seated && face && seatedExpression(body.head!.rawControls)
-  const rig = bodyMoves ? createPoser({...body, ...model.skin, poseSkin: null} as PoseBody) : null
+  const rig = bodyMoves ? createPoser({...body, ...model.skin, poseSkin: null}) : null
   const convert = bodyMoves ? (clip.external ? clip.bind!(body, model.rest) : retargeter(body, model.rest)) : null
   const seated = bodyMoves && clip.seated && seatedSolver(body, model, s, rig!, convert as Retarget, sample)
   const d = new Float64Array(body.jointNames.length * 9)

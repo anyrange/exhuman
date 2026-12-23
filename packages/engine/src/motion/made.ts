@@ -10,10 +10,9 @@ import {allExpressionPresets} from '../head/catalog.ts'
 import {eyeChannels, eyeMotion} from '../portrait/eye-motion.ts'
 import {createPoser} from '../posing/index.ts'
 import type {EpicEngine} from '../types/engine.ts'
-import type {EpicPoser} from '../types/epic.ts'
 import type {RestShape} from '../types/frame.ts'
 import type {FaceShape} from '../types/head.ts'
-import type {Digits, DigitSide, EditorState, JointAngles, Vec3} from '../types/state.ts'
+import type {Digits, EditorState, JointAngles, Vec3} from '../types/state.ts'
 import {curve, looped, turns, type Curve} from './curves.ts'
 
 export const madeFps = 30
@@ -280,7 +279,7 @@ function bindMade(recipe: ClipRecipe, state: EditorState, body: EpicEngine, rest
   const keys = fullKeys(recipe.keys, state),
     times = keys.map(({time}) => time)
   const skeleton = skeletonOf(body, rest)
-  const pose = stanceSolver(body, createPoser(body) as EpicPoser)
+  const pose = stanceSolver(body, createPoser(body))
   const options = {correctives: state.correctives, detail: activeDetail(state), ground: true}
   const solve = ({pose: id, amount, joints}: FullKey, digits: Digits): SolvedKey => {
     const angles = digitAngles(digits, joints, id, amount / 100)
@@ -293,7 +292,7 @@ function bindMade(recipe: ClipRecipe, state: EditorState, body: EpicEngine, rest
   }
   const digitsOf = ({hands}: FullKey): Digits => {
     const digits = structuredClone(state.digits)
-    for (const side of sides) digits[side] = {...digits[side], ...hands[side]} as DigitSide
+    for (const side of sides) digits[side] = {...digits[side], ...hands[side]}
     return digits
   }
   const presets = new Map<string, SolvedKey>()

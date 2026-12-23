@@ -446,7 +446,7 @@ function mergeOpening(
         }
         if (indices.length) coverage = Math.min(coverage, kept / indices.length)
       }
-      const grabs = tearValue(dest, ...(mark.point as [number, number, number])) > 0.85
+      const grabs = tearValue(dest, ...mark.point) > 0.85
       const quality = coverage + (grabs ? 0.3 : 0) - 0.15 * (scale - 1)
       if (coverage >= 0.75 && grabs && quality > score) {
         score = quality
@@ -478,7 +478,7 @@ function fitAlongRun(
     let conflict = false
     for (const {r} of nearby) {
       if (r.kind !== 'opening') continue
-      if (tearValue(r, ...(candidate.point as [number, number, number])) > 0.65) {
+      if (tearValue(r, ...candidate.point) > 0.65) {
         conflict = true
         break
       }

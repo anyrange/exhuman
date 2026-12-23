@@ -8,7 +8,7 @@ import {torsoPreview} from '../../src/epic/torso.ts'
 const body=await rig()
 
 test('finger and toe gestures reuse the fitted digit shape while updating the posed surface and plate settings',()=>{
-  const s=stateFor('asian','epic')
+  const s=stateFor('asian')
   s.pose='a'
   s.digits={indexLength:6,bigtoeWidth:4,left:{},right:{}}
   const first=calculate(body,s),open=first.positions.slice()
@@ -42,7 +42,7 @@ test('finger and toe gestures reuse the fitted digit shape while updating the po
 })
 
 test('a body fit measures the combined torso surface once, after both sculpt regions',t=>{
-  const project=stateFor('asian','epic')
+  const project=stateFor('asian')
   project.targets[4]=70
   const measure=t.mock.method(body.native,'measure')
   const m=calculate(body,project)
@@ -54,7 +54,7 @@ test('a body fit measures the combined torso surface once, after both sculpt reg
 })
 
 test('drag samples reuse settled tissue, then release resolves the exact final body without another pin solve',()=>{
-  const s=stateFor('asian','epic'),measurementPreview={fixedSculpt:true}
+  const s=stateFor('asian'),measurementPreview={fixedSculpt:true}
   s.targets[4]=65
   const first=calculate(body,s,{measurementPreview})
   s.targets[4]=73
@@ -79,7 +79,7 @@ test('drag samples reuse settled tissue, then release resolves the exact final b
 test('local edits follow the posed body without solving pins or accumulating displacement',t=>{
   const measure=t.mock.method(body.native,'measure')
   for(const [region,pose] of [['breasts','relaxed'],['glutes','relaxed'],['breasts','squat'],['glutes','squat']]){
-    const s=stateFor('asian','epic')
+    const s=stateFor('asian')
     s.pose=pose
     const model=calculate(body,s),before=model.positions.slice(),start=s.detail[region]
     const count=measure.mock.callCount(),revision=body.native.revision

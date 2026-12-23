@@ -109,7 +109,7 @@ test('the native surface tape probe leaves the next interactive fit intact',()=>
 test('body delta scales fitted vertex and joint offsets, preserves the stored head and is reversible',async()=>{
   const state=project('asian')
   const source=library.fromFrame(calculate(b,state))
-  const donor=library.fromFrame(calculate(b,stateFor('asian','epic')))
+  const donor=library.fromFrame(calculate(b,stateFor('asian')))
   const entry=library.blend(source,[{file:donor,weight:.4}],{region:'Whole'})
   const body={...b,evaluate:entry.evaluate}
   assert.equal(typeof b.native.blendRegions,'function')

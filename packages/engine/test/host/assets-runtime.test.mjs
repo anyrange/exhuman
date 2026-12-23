@@ -181,26 +181,25 @@ test('EngineRuntime shares one in-flight load per key, propagates AssetMissing, 
       const runtime = yield* EngineRuntime.EngineRuntime
 
       // Missing tables propagates as AssetMissing and is not cached.
-      const missing = yield* Effect.flip(runtime.load('epic'))
+      const missing = yield* Effect.flip(runtime.load)
       assert.equal(missing._tag, 'AssetMissing')
       assert.equal(tableCalls, 1)
       assert.deepEqual(packageCalls, [])
 
       // Concurrent loads share one in-flight lookup, fail with EngineLoadError on invalid archive bytes, and evict.
       tablesAvailable = true
-      const f1 = yield* Effect.forkChild(Effect.flip(runtime.load('epic')))
-      const f2 = yield* Effect.forkChild(Effect.flip(runtime.load('epic')))
+      const f1 = yield* Effect.forkChild(Effect.flip(runtime.load))
+      const f2 = yield* Effect.forkChild(Effect.flip(runtime.load))
       yield* Effect.yieldNow
       yield* Deferred.succeed(gate, undefined)
       const [e1, e2] = yield* Effect.all([Fiber.join(f1), Fiber.join(f2)])
       assert.equal(e1._tag, 'EngineLoadError')
       assert.equal(e2._tag, 'EngineLoadError')
-      assert.equal(e1.engine, 'epic')
       assert.equal(tableCalls, 2)
       assert.deepEqual(packageCalls.slice().sort(), ['epic/form-v1.bin', 'posing/skin-v1.bin'])
 
       // After failure eviction, a subsequent call attempts a fresh load.
-      const e3 = yield* Effect.flip(runtime.load('epic'))
+      const e3 = yield* Effect.flip(runtime.load)
       assert.equal(e3._tag, 'EngineLoadError')
       assert.equal(tableCalls, 3)
       assert.equal(packageCalls.length, 4)

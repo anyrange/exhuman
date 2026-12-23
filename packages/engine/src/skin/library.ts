@@ -194,12 +194,7 @@ export function librarySlot(notify: (message: string) => void, load: SampleLoade
         () => {
           if (disposed || requested !== job) return
           failed = !!selected
-          notify(
-            failed
-              ? item.title +
-                  ' is missing or invalid. Showing procedural skin. Check Settings → Integrations → Packages.'
-              : '',
-          )
+          notify(failed ? item.title + ' is missing or invalid. Showing procedural skin.' : '')
         },
       )
       .finally(() => {

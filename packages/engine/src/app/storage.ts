@@ -34,8 +34,7 @@ import {verifiedQuality} from '../studio/quality.ts'
 import {normalizeCloseLights} from '../studio/close-light.ts'
 import {readViewpoint} from '../studio/view.ts'
 import {validateGroom} from '../hair-studio/curves.ts'
-import {project, names, faceSettings, lookFor, presetsFor} from './models.ts'
-import {poses as momentumPoses} from '../body/parameters.ts'
+import {project, names, faceSettings, lookFor, order} from './models.ts'
 import {presets, poses} from '../epic/index.ts'
 import {defaultRanges} from '../epic/ranges.ts'
 import {legacyDetail} from '../survey/legacy.ts'
@@ -103,7 +102,7 @@ export function nativeProject(entry: NativeEntry, previous?: Pick<EditorState, '
   s.head.preset = entry.faceId || 'neutral'
   const f = (entry.values![28] || 0) > 0
   s.look = {
-    ...lookFor('neutral', 'epic'),
+    ...lookFor('neutral'),
     ...(f
       ? {skin: '#e3b098', top: '#937782', shorts: '#594652', hairColor: '#61372b'}
       : {skin: '#ecb99a', top: '#6e747d', shorts: '#41424c', hairColor: '#5f4132'}),
@@ -177,37 +176,34 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
   }
   const source = safe(ordinary)
   if (plain(source.look)) Object.assign(source.look, maps)
-  const engine = source.engine === 'momentum' ? 'momentum' : 'epic'
+  if (source.engine != null && source.engine !== 'epic')
+    throw Error('This project was made with another body engine, which exhuman does not have.')
   const key = source.preset || 'neutral'
-  const native = engine === 'epic' && okKey(key) ? library?.get(key) : null
-  if (!native && key !== 'neutral' && !presetsFor(engine).includes(key))
-    throw Error('This project references an unavailable preset')
-  const base = native ? nativeProject(native) : project(key, engine)
+  const native = okKey(key) ? library?.get(key) : null
+  if (!native && key !== 'neutral' && !order.includes(key)) throw Error('This project references an unavailable preset')
+  const base = native ? nativeProject(native) : project(key)
   const s: ProjectJson = {...base}
   if (faceLibrary != null) {
-    if (engine !== 'epic' || !Array.isArray(faceLibrary) || faceLibrary.length > 64)
-      throw Error('Invalid project face library.')
+    if (!Array.isArray(faceLibrary) || faceLibrary.length > 64) throw Error('Invalid project face library.')
     s.faceLibrary = faceLibrary.map(checkedFace)
     if (new Set(s.faceLibrary.map((row: SavedFace) => row.id)).size !== s.faceLibrary.length)
       throw Error('Duplicate face identifier.')
   }
   if (lipLibrary != null) {
-    if (engine !== 'epic' || !Array.isArray(lipLibrary) || lipLibrary.length > maxLipPresets)
-      throw Error('Invalid project lip library.')
+    if (!Array.isArray(lipLibrary) || lipLibrary.length > maxLipPresets) throw Error('Invalid project lip library.')
     s.lipLibrary = lipLibrary.map(checkedLipPreset)
     if (new Set(s.lipLibrary.map((row: {id: string}) => row.id)).size !== s.lipLibrary.length)
       throw Error('Duplicate lip preset identifier.')
   }
-  if (engine === 'epic' && source.startClip === 'SunDance') s.startClip = source.startClip
-  if (engine === 'epic' && source.animations != null) s.animations = checkedAnimations(source.animations)
+  if (source.startClip === 'SunDance') s.startClip = source.startClip
+  if (source.animations != null) s.animations = checkedAnimations(source.animations)
   if (wardrobe != null) {
-    if (engine !== 'epic') throw Error('An editable wardrobe needs the MetaHuman body.')
     s.wardrobe = normalizeWardrobe(wardrobe)
   }
-  if (engine === 'epic' && plain(source.dynamics)) s.dynamics = dynamicsProfile(source.dynamics)
+  if (plain(source.dynamics)) s.dynamics = dynamicsProfile(source.dynamics)
   for (const [k, v] of Object.entries(source))
     if (k in base || ['camera', 'scale', 'measurements', 'customId', 'rig'].includes(k)) s[k] = v
-  if (engine === 'epic' && plain(source.fitTargets)) {
+  if (plain(source.fitTargets)) {
     const entries = Object.entries(source.fitTargets).filter(
       ([id, v]) => /^([0-9]|[12][0-9])$/.test(id) && Number.isFinite(v) && source.targets?.[id] === v,
     )
@@ -219,7 +215,7 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
   if (viewpoint) s.viewpoint = viewpoint
   for (const k of core) s[k] = {...base[k], ...(plain(source[k]) ? source[k] : {})}
   // Older projects carried an unused default donor even when no blend was applied.
-  const available = (id: string) => presetsFor(engine).includes(id) || (okKey(id) && library?.get(id))
+  const available = (id: string) => order.includes(id) || (okKey(id) && library?.get(id))
   if (!s.blend.raw && !available(s.blend.key)) {
     if (s.blend.amount) throw Error('This project references an unavailable preset for blending')
     // Rig signatures include the original serialized blend, even at zero weight.
@@ -227,7 +223,7 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
   }
   // The short-lived multi-source picker included unweighted placeholders.
   // Drop unused slots on reopen. Never replace a weighted source with a different body.
-  if (engine === 'epic' && Array.isArray(s.layers))
+  if (Array.isArray(s.layers))
     for (const layer of s.layers) {
       if (!Array.isArray(layer?.sources)) continue
       for (const row of layer.sources) {
@@ -235,7 +231,7 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
         else if (row?.weight === 0 && typeof row.key === 'string' && row.key.startsWith('body:')) row.key = athleticKey
       }
     }
-  const canBlend = (id: string) => available(id) || (engine === 'epic' && id === athleticKey)
+  const canBlend = (id: string) => available(id) || id === athleticKey
   if (
     Array.isArray(s.layers) &&
     s.layers.some((layer: ProjectJson) => layer?.sources?.some?.((row: ProjectJson) => !canBlend(row?.key)))
@@ -252,7 +248,6 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
   if (typeof source.look?.showHair !== 'boolean') {
     const oldCut = native ? (native.values![28] > 0 ? 'bun' : 'crop') : key === 'neutral' ? 'none' : 'bun'
     const automatic =
-      engine === 'epic' &&
       base.look.hair === 'none' &&
       s.look.hair === oldCut &&
       oldCut !== 'none' &&
@@ -275,7 +270,7 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
   if (s.look.creatorMaterials) s.look.creatorMaterials = checkedMaterialSet(s.look.creatorMaterials)
   // Missing on earlier project files. Don't silently replace a painted
   // material with a new default when reopening one of those files.
-  if ((source.look && source.look.creatorSkin == null) || engine !== 'epic') {
+  if (source.look && source.look.creatorSkin == null) {
     delete s.look.creatorSkin
     delete s.look.skinSource
     delete s.look.creatorFinish
@@ -308,12 +303,12 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
     if (s.digits[side].relax != null) s.digits[side].relax = restProfile(s.digits, side)
   }
   const sections = source.detail?.sections ?? source.sections
-  if (engine === 'epic' && sections?.units != null && sections.units !== legacyDetail.sections.units) {
+  if (sections?.units != null && sections.units !== legacyDetail.sections.units) {
     // Standalone profiles have their own coordinate system. Matching them
     // against the old drawing would silently replace the author's stations.
     validateSections(sections)
     s.detail.sections = sections
-  } else if (engine === 'epic' && sections) {
+  } else if (sections) {
     s.detail = {...structuredClone(legacyDetail), ...s.detail}
     s.detail.sections = mergeSections(legacyDetail.sections, sections)
     // Keep old edits available, but never re-enable an automatic sculpt.
@@ -340,12 +335,12 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
   normalizeCloseLights(s.look)
   if ('footDetail' in s.look) {
     const detail = checkedFootDetail(s.look.footDetail)
-    if (engine === 'epic' && Object.keys(detail).length) s.look.footDetail = detail
+    if (Object.keys(detail).length) s.look.footDetail = detail
     else delete s.look.footDetail
   }
   if ('handDetail' in s.look) {
     const detail = checkedHandDetail(s.look.handDetail)
-    if (engine === 'epic' && Object.keys(detail).length) s.look.handDetail = detail
+    if (Object.keys(detail).length) s.look.handDetail = detail
     else delete s.look.handDetail
   }
   for (const key of ['mapFaceStrength', 'mapBodyStrength'])
@@ -361,13 +356,12 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
     else delete s.detail.breasts
   }
   if (!Array.isArray(s.layers)) s.layers = []
-  if (engine === 'momentum') s.layers = []
-  s.engine = engine
+  s.engine = 'epic'
   s.preset = key
   s.version = 3
   if (typeof s.name !== 'string') s.name = base.name
   s.name = s.name.trim().slice(0, 80) || base.name
-  if (!Object.hasOwn(engine === 'momentum' ? momentumPoses : poses, s.pose)) s.pose = base.pose
+  if (!Object.hasOwn(poses, s.pose)) s.pose = base.pose
   if (!['nocturne', 'sand', 'daylight', 'graphite', 'softbox', 'even'].includes(s.look.light)) s.look.light = 'nocturne'
   if (!['clay', 'wire', 'rig', 'studio'].includes(s.look.shade)) s.look.shade = 'studio'
   if (source.clothing !== undefined) s.look.clothing = source.clothing !== false
@@ -389,57 +383,54 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
   )
     throw Error('The saved pose contains invalid translations')
   for (const [name, v] of Object.entries(s.angles)) {
-    if (engine === 'momentum' && /^\d+$/.test(name) && Number.isFinite(v)) continue
     if (!Array.isArray(v) || v.length !== 3 || !v.every(x => Number.isFinite(x) && Math.abs(x) <= 360))
       delete s.angles[name]
   }
-  if (engine === 'epic') {
-    for (const layer of s.layers) {
-      if (!plain(layer)) throw Error('Invalid body blend')
-      if (
-        layer.anchor != null &&
-        (!Array.isArray(layer.anchor) ||
-          layer.anchor.length !== 429 ||
-          !layer.anchor.every((x: number) => Number.isFinite(x) && Math.abs(x) < 500))
-      )
-        throw Error('Invalid blend origin')
-      if (
-        layer.pins != null &&
-        (!plain(layer.pins) ||
-          Object.entries(layer.pins as BodyTargets).some(
-            ([id, v]) =>
-              !/^([0-9]|[12][0-9])$/.test(id) || [5, 22].includes(+id) || !Number.isFinite(v) || Math.abs(v) > 1000,
-          ))
-      )
-        throw Error('Invalid blend pins')
-    }
-    for (const [k, v] of Object.entries(s.targets as BodyTargets))
-      if (!/^([0-9]|[12][0-9])$/.test(k) || [5, 22].includes(+k) || !Number.isFinite(v) || Math.abs(v) > 1000)
-        delete s.targets[k]
+  for (const layer of s.layers) {
+    if (!plain(layer)) throw Error('Invalid body blend')
     if (
-      s.poseOffsets != null &&
-      (!plain(s.poseOffsets) ||
-        Object.entries(s.poseOffsets).some(
-          ([name, v]) =>
-            !/^\w{1,80}$/.test(name) ||
-            !Array.isArray(v) ||
-            v.length !== 6 ||
-            !v.every((x, i) => Number.isFinite(x) && Math.abs(x) <= 4 && (i < 3 || x > -0.99)),
+      layer.anchor != null &&
+      (!Array.isArray(layer.anchor) ||
+        layer.anchor.length !== 429 ||
+        !layer.anchor.every((x: number) => Number.isFinite(x) && Math.abs(x) < 500))
+    )
+      throw Error('Invalid blend origin')
+    if (
+      layer.pins != null &&
+      (!plain(layer.pins) ||
+        Object.entries(layer.pins as BodyTargets).some(
+          ([id, v]) =>
+            !/^([0-9]|[12][0-9])$/.test(id) || [5, 22].includes(+id) || !Number.isFinite(v) || Math.abs(v) > 1000,
         ))
     )
-      throw Error('The saved pose contains invalid joint offsets')
-    for (const [k, length] of [
-      ['prior', 288],
-      ['solved', 429],
-      ['sourceRaw', 429],
-    ])
-      if (
-        s[k] != null &&
-        (!Array.isArray(s[k]) || s[k].length !== length || !s[k].every(x => Number.isFinite(x) && Math.abs(x) < 500))
-      )
-        throw Error('The ' + k + ' control vector is invalid')
-    s.reference = true
+      throw Error('Invalid blend pins')
   }
+  for (const [k, v] of Object.entries(s.targets as BodyTargets))
+    if (!/^([0-9]|[12][0-9])$/.test(k) || [5, 22].includes(+k) || !Number.isFinite(v) || Math.abs(v) > 1000)
+      delete s.targets[k]
+  if (
+    s.poseOffsets != null &&
+    (!plain(s.poseOffsets) ||
+      Object.entries(s.poseOffsets).some(
+        ([name, v]) =>
+          !/^\w{1,80}$/.test(name) ||
+          !Array.isArray(v) ||
+          v.length !== 6 ||
+          !v.every((x, i) => Number.isFinite(x) && Math.abs(x) <= 4 && (i < 3 || x > -0.99)),
+      ))
+  )
+    throw Error('The saved pose contains invalid joint offsets')
+  for (const [k, length] of [
+    ['prior', 288],
+    ['solved', 429],
+    ['sourceRaw', 429],
+  ])
+    if (
+      s[k] != null &&
+      (!Array.isArray(s[k]) || s[k].length !== length || !s[k].every(x => Number.isFinite(x) && Math.abs(x) < 500))
+    )
+      throw Error('The ' + k + ' control vector is invalid')
+  s.reference = true
   s.ranges = {...defaultRanges, ...s.ranges}
   if ('creatorFit' in s.ranges) s.ranges.creatorFit = s.ranges.creatorFit === true
   s.ranges.multiplier = clamp(+s.ranges.multiplier || 2.5, 1, 5)

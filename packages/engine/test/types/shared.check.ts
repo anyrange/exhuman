@@ -7,7 +7,6 @@
 import type * as Mesh from '../../src/math/mesh.ts'
 import type * as Posing from '../../src/posing/index.ts'
 import type * as PoseSkin from '../../src/posing/skin.ts'
-import type * as Body from '../../src/body/index.ts'
 import type * as Epic from '../../src/epic/index.ts'
 import type * as Ranges from '../../src/epic/ranges.ts'
 import type * as View from '../../src/studio/view.ts'
@@ -32,12 +31,11 @@ import type {
 import type {
   EngineRuntime,
   EpicControl,
-  MomentumFrameBuffers,
   PoseId,
   PoseSkinTable,
   RangeSettings,
 } from '../../src/types/engine.ts'
-import type {EpicFrame, MomentumFrame, PoseResult, RefinementPatch} from '../../src/types/frame.ts'
+import type {EpicFrame, PoseResult, RefinementPatch} from '../../src/types/frame.ts'
 import type {Extent, Skin4, Topology} from '../../src/types/geometry.ts'
 import type {StrandPreviewPlan, StrandPreviewResponse, StretchWorkerResponse} from '../../src/types/workers.ts'
 import type {CameraUserData, ObjectUserData, Uniforms} from '../../src/types/three-ext.ts'
@@ -78,17 +76,10 @@ export type GeometryChecks = [
   Expect<Fits<PoseSkinFile, PoseSkinTable>>,
 ]
 
-// --- frame.ts: body/index.ts (momentum), posing/index.ts (epic pose result) ---------------------
-type MomentumBody = Awaited<ReturnType<typeof Body.loadBody>>
-type MomentumEvaluate = ReturnType<MomentumBody['evaluate']>
-type MomentumRaw = ReturnType<MomentumBody['evaluateRaw']>
+// --- frame.ts: posing/index.ts (the pose result) ------------------------------------------------
 type Pose = ReturnType<ReturnType<typeof Posing.createPoser>>
 type PoseArrays = Pick<PoseResult, 'positions' | 'joints' | 'rotations' | 'poseEuler'>
 export type FrameChecks = [
-  // The momentum solve's reused buffers are exactly the momentum frame without values and stature.
-  Expect<Fits<MomentumEvaluate, MomentumFrameBuffers>>,
-  Expect<Fits<MomentumRaw, MomentumFrameBuffers>>,
-  Expect<Fits<MomentumEvaluate & {values: Record<string, number>; stature: number}, MomentumFrame>>,
   // The poser's packed arrays. (`skin`, `skinMatrices` and `localTRS` are assigned after the
   // literal, so inference still sees `skin: null`: checked by reading.)
   Expect<Fits<Pick<Pose, 'joints' | 'rotations' | 'poseEuler'>, Pick<PoseArrays, 'joints' | 'rotations' | 'poseEuler'>>>,

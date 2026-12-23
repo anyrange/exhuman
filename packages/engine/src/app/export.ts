@@ -8,7 +8,6 @@ import {assemblyProjectFiles} from './storage.ts'
 import {zipSync, strToU8} from 'fflate'
 import {capture} from './photo.ts'
 import {surveyReport} from '../survey/index.ts'
-import type {EpicFrame} from '../types/frame.ts'
 import type {ExportedAsset, GameAsset, GameAssetOptions} from '../types/export.ts'
 import type {ExportHost, MeasureHost, StudioWithAsset, WardrobeReport, WardrobeReportItem} from '../types/app.ts'
 const quote = (v: unknown) => '"' + String(v ?? '').replaceAll('"', '""') + '"'
@@ -65,9 +64,8 @@ export function measurements(ctx: Pick<ExportHost, 'body' | 's' | 'model' | 'bou
     ])
   }
   if (b.head) for (const g of b.head.measure(m)) rows.push(['Face', g.label, 'mm', '', g.value, g.value, '', '', true])
-  if (s.engine === 'epic')
-    for (const r of surveyReport(b, m))
-      rows.push(['Survey · ' + r.status, r.label, r.unit, '', '', r.value ?? '', '', '', true])
+  for (const r of surveyReport(b, m))
+    rows.push(['Survey · ' + r.status, r.label, r.unit, '', '', r.value ?? '', '', '', true])
   return rows.map(r => r.map(quote).join(',')).join('\r\n') + '\r\n'
 }
 const asset = (data: ExportedAsset['data'], name: string, type: string): ExportedAsset => ({data, name, type})
@@ -102,7 +100,7 @@ export async function buildGame(ctx: ExportHost, options: GameAssetOptions): Pro
 
 /** Ask for the publisher's terms, then run an export with the eyes, motion and teeth at rest. */
 async function holdStill<A>(ctx: ExportHost, kind: string, build: () => Promise<A>): Promise<A | false> {
-  if (ctx.s.engine === 'epic' && kind !== 'csv' && !(await confirmExport())) return false
+  if (kind !== 'csv' && !(await confirmExport())) return false
   const studio = ctx.stage?.figure?.studio as StudioWithAsset | null | undefined
   if (
     (kind === 'assembly' || (studio?.root.visible && ['glb', 'game', 'obj', 'animation'].includes(kind))) &&
@@ -110,7 +108,7 @@ async function holdStill<A>(ctx: ExportHost, kind: string, build: () => Promise<
   )
     return false
   const run = () => (ctx.eyes ? ctx.eyes.still(build) : build())
-  const inspecting = (ctx.model as EpicFrame | undefined)?.head?.inspectTeeth || ctx.drawnDentalPose
+  const inspecting = ctx.model?.head?.inspectTeeth || ctx.drawnDentalPose
   try {
     if (inspecting) {
       ctx.suspendDental = true

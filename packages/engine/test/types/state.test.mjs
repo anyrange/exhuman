@@ -69,7 +69,7 @@ export function stateProblems(s) {
   const problems = []
   if (!members(problems, 'state', s, keys.editorStateKeys)) return problems
   expect(problems, 'state.version', s.version === 3)
-  expect(problems, 'state.engine', ['epic', 'momentum'].includes(s.engine))
+  expect(problems, 'state.engine', s.engine === 'epic')
   for (const k of ['preset', 'name', 'pose']) expect(problems, 'state.' + k, typeof s[k] === 'string')
   for (const k of ['parametric', 'correctives', 'reference', 'custom', 'clean'])
     expect(problems, 'state.' + k, typeof s[k] === 'boolean')
@@ -167,14 +167,12 @@ test('the checks reject documents that contradict the types', () => {
 })
 
 test('new and normalized projects are EditorState documents', {skip: skipWithoutAssets}, async () => {
-  const {project, presetsFor, engines} = await import('../../src/app/models.ts')
+  const {project, order} = await import('../../src/app/models.ts')
   const {normalizeProject} = await import('../../src/app/storage.ts')
-  for (const engine of Object.keys(engines)) {
-    for (const key of ['neutral', ...presetsFor(engine)]) {
-      const s = project(key, engine)
-      assert.deepEqual(stateProblems(s), [], `project(${key}, ${engine})`)
-      assert.deepEqual(stateProblems(normalizeProject(structuredClone(s))), [], `normalizeProject(project(${key}, ${engine}))`)
-    }
+  for (const key of ['neutral', ...order]) {
+    const s = project(key)
+    assert.deepEqual(stateProblems(s), [], `project(${key})`)
+    assert.deepEqual(stateProblems(normalizeProject(structuredClone(s))), [], `normalizeProject(project(${key}))`)
   }
 })
 

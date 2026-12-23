@@ -178,8 +178,7 @@ export function reduceGameRig(
   }
   for (const [i, bone] of bones.entries())
     if (!index.has(bone))
-      for (const child of bone.children.slice())
-        if (!(child as T.Bone).isBone) kept[palette[i]].attach(child as T.Object3D)
+      for (const child of bone.children.slice()) if (!(child as T.Bone).isBone) kept[palette[i]].attach(child)
   for (const bone of bones) if (!index.has(bone)) bone.removeFromParent()
   root.updateMatrixWorld(true)
   skeleton.bones = kept

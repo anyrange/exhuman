@@ -93,7 +93,7 @@ export function garmentBinder(body: T.BufferGeometry) {
       const k = 3 * hit.faceIndex,
         idx = body.index!.array
       const ids: [number, number, number] = [idx[k], idx[k + 1], idx[k + 2]]
-      tri.setFromAttributeAndIndices(position as T.BufferAttribute, ...ids)
+      tri.setFromAttributeAndIndices(position, ...ids)
       if (!tri.getBarycoord(hit.point, q)) q.set(1, 0, 0)
       blend(body.attributes, dst, i, ids, q.toArray())
     }
@@ -167,7 +167,7 @@ function packMaps(
 }
 
 const kind = (u: Record<string, T.IUniform>) => shaderOptions[u.g_kind.value][0]
-const sheer = (u: Record<string, T.IUniform>) => ['hosiery', 'silk', 'lace'].includes(kind(u) as string)
+const sheer = (u: Record<string, T.IUniform>) => ['hosiery', 'silk', 'lace'].includes(kind(u))
 
 function texturePixels(tex: T.Texture | null | undefined) {
   if (!tex) return null
@@ -363,7 +363,7 @@ export function garmentMaterials({weave = false}: {weave?: boolean} = {}) {
         m.normalScale.setScalar(u.g_weaveNormalStrength.value as number)
       }
       if (geometry?.attributes.uv && (!m.map || !m.normalMap)) {
-        const fabric = weaveMaps(kind(u) as string, u, (src as GarmentMaterialWithDefines).defines, tiles, maps)
+        const fabric = weaveMaps(kind(u), u, (src as GarmentMaterialWithDefines).defines, tiles, maps)
         if (!m.map && u.g_weaveContrast.value) m.map = fabric.color()
         if (!m.normalMap && u.g_weaveNormalStrength.value) m.normalMap = fabric.normal()
       }

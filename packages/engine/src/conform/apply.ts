@@ -7,7 +7,7 @@ import {matchTemplate} from './match.ts'
 import {conformFace, bakeFace} from './face.ts'
 import {conformBody, bakeBody, rigFromFile} from './body.ts'
 import type {DocumentSlice, RuntimeSlice} from '../types/context.ts'
-import type {EngineRoot, EpicEngine} from '../types/engine.ts'
+import type {EpicEngine} from '../types/engine.ts'
 import type {AttachmentRef, EditorState} from '../types/state.ts'
 import type {
   BodyConform,
@@ -33,7 +33,7 @@ export function neutralFrame(
   s.translations = {}
   s.poseOffsets = null
   const body = ctx.activeFile ? {...ctx.runtime.root, evaluate: ctx.activeFile.evaluate} : ctx.runtime.root
-  const m = calculate(body as EngineRoot, s)
+  const m = calculate(body, s)
   return {
     s,
     restPositions: m.restPositions.slice(),
@@ -45,7 +45,7 @@ export async function templates(
   ctx: Pick<DocumentSlice, 'snapshot'> & Pick<RuntimeSlice, 'runtime' | 'activeFile'>,
 ): Promise<Uint8Array> {
   const {s, restPositions} = neutralFrame(ctx)
-  return templatePackage(restPositions, (ctx.runtime.root as EpicEngine).head!.neutral(s.head))
+  return templatePackage(restPositions, ctx.runtime.root.head!.neutral(s.head))
 }
 const bounds = (p: ArrayLike<number>, k: number): [number, number] => {
   let lo = Infinity,
@@ -129,7 +129,7 @@ export async function buildConform(
   options: ConformOptions = {},
   progress: (message: string) => void = () => {},
 ) {
-  const b = ctx.runtime.root as EpicEngine,
+  const b = ctx.runtime.root,
     s = ctx.snapshot(),
     now = neutralFrame(ctx)
   const bodyPart = !options.isolate && (parts.combined || parts.body)

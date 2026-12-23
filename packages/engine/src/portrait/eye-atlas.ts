@@ -21,7 +21,7 @@ async function read(name: string, length: number): Promise<Uint8Array> {
 async function request(name: string, size: number): Promise<Uint8Array> {
   let rec = sources.get(name)
   if (!rec) {
-    rec = {} as EyeMapRecord
+    rec = {}
     sources.set(name, rec)
     rec.load = read(name, size)
       .then(bytes => (rec!.bytes = bytes))

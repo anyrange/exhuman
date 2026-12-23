@@ -5,6 +5,7 @@ import {MeshBVH} from 'three-mesh-bvh'
 import {head,rest,data} from '../support/measure.mjs'
 import {registerSkull} from '../../src/head/tissue/skull.ts'
 import {HEAD} from '../../src/head/archive.ts'
+import {skipWithoutAddon} from '../support/assets.mjs'
 
 const faces=[]
 for(let i=0;i<data.triangles.length;i+=3){
@@ -20,7 +21,7 @@ function geometry(p,t){
 }
 
 for(const preset of ['neutral',...Object.keys(head.nativePresets)]){
-  test('registered atlas clears skin on '+preset,()=>{
+  test('registered atlas clears skin on '+preset,{skip:skipWithoutAddon('anatomy/atlas.json')},()=>{
     const face=head.apply(rest,{preset}).head
     const restPose=new Float32Array([...face.anchor,...face.teeth,...face.eyeLeft,...face.eyeRight])
     const before=restPose.slice()

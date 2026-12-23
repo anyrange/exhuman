@@ -13,7 +13,7 @@ import type {
   WebGLRenderer,
 } from 'three'
 import type {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import type {EngineRoot} from './engine.ts'
+import type {EpicEngine} from './engine.ts'
 import type {BodyFrame} from './frame.ts'
 import type {Vec3} from './geometry.ts'
 import type {CameraOptics, Look, Viewpoint} from './state-link.ts'
@@ -106,7 +106,7 @@ export type FigureWardrobe = ReturnType<typeof import('../wardrobe/index.ts').cr
 
 /** `stage.figure`: the body mesh and everything attached to it (`studio/figure.ts` `createFigure`). */
 export interface Figure {
-  body: EngineRoot
+  body: EpicEngine
   group: Group
   mesh: Mesh
   geometry: BufferGeometry

@@ -6,8 +6,9 @@ import {readFileSync} from 'node:fs'
 import {resolveAsset} from '../../../setup/epic-paths.mjs'
 import {readEpic} from '../../src/epic/archive.ts'
 import {lipField} from '../../src/portrait/vermilion.ts'
+import {skipWithoutAddon} from '../support/assets.mjs'
 
-test('lip coordinates cover the seam, follow each rim and exclude the body',async()=>{
+test('lip coordinates cover the seam, follow each rim and exclude the body',{skip:skipWithoutAddon('portrait/lip-scan/height.r8')},async()=>{
   const {anchor}=await readEpic({bytes:readFileSync(resolveAsset('public/epic/form-v1.bin'))})
   const band=lipField({anchor,engine:'epic'})
   assert.equal(band.count,anchor.length/3)

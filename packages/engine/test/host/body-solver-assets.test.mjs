@@ -18,12 +18,11 @@ test('BodySolver opens real Epic identity, solves synchronously, computes ranges
     Effect.gen(function* () {
       const runtime = yield* EngineRuntime.EngineRuntime
       const solver = yield* BodySolver.BodySolver
-      const loaded = yield* runtime.load('epic')
+      const loaded = yield* runtime.load
       yield* Effect.promise(() => loaded.root.enableReference())
-      const state = stateFor('neutral', 'epic', loaded.library)
+      const state = stateFor('neutral', loaded.library)
 
       const identity = yield* solver.open(state)
-      assert.equal(identity.engine, 'epic')
       assert.equal(identity.runtime, loaded)
 
       const frame = solver.solve(identity, state)

@@ -194,9 +194,9 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
         ? createLockSolver(session.bake!.rig, look!.groom!, {
             scalp,
             contact: liveField ?? contact,
-            colliders: earColliders as never[],
+            colliders: earColliders,
           })
-        : simulate(current!, look!.groom!, earColliders as never[], scalp, contact)))
+        : simulate(current!, look!.groom!, earColliders, scalp, contact)))
     let clock = 0,
       last = performance.now(),
       acc = 0
@@ -509,7 +509,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
     const follow = cut === 'custom' && !base.strandOnly && s.fit?.follow ? {base, groom: s} : null
     // The close crop is fixed to the scalp. Its nape hairs should stay on
     // the skin instead of being routed around the collar like long locks.
-    stats = base.closeCrop ? null : settle(styled, fibers, field, follow as never, base.grown ? 6 : 12)
+    stats = base.closeCrop ? null : settle(styled, fibers, field, follow, base.grown ? 6 : 12)
     if (base.grown) layWaves(base, styled.out, fibers.out, base.closeCrop ? null : field)
     trimFibers(base, fibers, s)
     fitKey = signature

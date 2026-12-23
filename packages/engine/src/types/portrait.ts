@@ -166,7 +166,7 @@ export interface Complexion {
 /** The body fields `featureMasks` reads. */
 export interface FeatureBody {
   anchor: Float32Array
-  engine: 'epic' | 'momentum'
+  engine: string
   /** One nail weight per welded vertex (epic only). */
   nailMask?: ArrayLike<number> | undefined
 }

@@ -27,7 +27,7 @@ test('Only listed local pack files use private locations and no data ships inlin
       assert.ok(source.includes("tables['"+key+"']") && source.length<512,path)
     }
   }
-  for(const key of ['body/momentum.fmr','studio/momentum.skin','studio/momentum.ao','portrait/lip-scan/height.r8']){
+  for(const key of ['portrait/lip-scan/height.r8']){
     assert.equal(resolveAsset('public/'+key),join(epicRoot,'Addons',key))
     assert.ok(!existsSync('public/'+key))
   }
@@ -43,7 +43,7 @@ test('The private pack is loopback only and unrelated requests pass through',asy
     const res={setHeader(){},writeHead(code){status=code},end(){return status}}
     return epicRequest(req,res,()=>null)
   }
-  for(const url of ['/api/exh/epic-tables','/epic/form-v1.bin','/api/exh/body-detail','/body/momentum.fmr','/stockings/stocking-folds.png',
+  for(const url of ['/api/exh/epic-tables','/epic/form-v1.bin','/api/exh/body-detail','/portrait/lip-scan/height.r8','/stockings/stocking-folds.png',
     '/api/exh/athletic-body','/api/exh/body-detail/0']){
     assert.equal(await request(url,{origin:'https://example.org'}),403)
     assert.equal(await request(url,{host:'example.org'}),403)

@@ -15,7 +15,7 @@ import {waistHeight} from '../../src/clothing/pattern-fit.ts'
 import {normalizeWardrobe,packWardrobe,resetRegion} from '../../src/clothing/wardrobe.ts'
 
 test('new Petite projects start dressed, while saved projects retain their chosen layers',()=>{
-  const state=stateFor('asian','epic'),w=state.wardrobe
+  const state=stateFor('asian'),w=state.wardrobe
   const [top,shorts]=w.items
   assert.deepEqual(w.items.map(i=>i.type),['sandTop','sandShorts'])
   assert.equal(state.look.clothing,true)
@@ -51,7 +51,7 @@ test('loose folds follow the body outside the collision radius without being pus
 })
 
 test('a loose garment follows the preview and restores its fitted geometry on release',async t=>{
-  const body=await rig(),frame=calculate(body,stateFor('asian','epic'))
+  const body=await rig(),frame=calculate(body,stateFor('asian'))
   const group=new Group(),mesh=new Mesh(new BoxGeometry(.4,.4,.25).translate(0,1.1,0))
   group.add(mesh)
   t.after(()=>{mesh.geometry.dispose();mesh.material.dispose()})
@@ -75,7 +75,7 @@ test('stretch preview keeps the fitted buffers intact and only publishes the lat
     terminate(){this.stopped=true}
   }
   t.after(()=>{if(original)globalThis.Worker=original;else delete globalThis.Worker})
-  const body=await rig(),s=stateFor('asian','epic'),item=s.wardrobe.items[0]
+  const body=await rig(),s=stateFor('asian'),item=s.wardrobe.items[0]
   let frame=calculate(body,s)
   const piece=createLayer(body,item,frame,0,()=>frame)
   t.after(()=>piece.dispose())
@@ -105,7 +105,7 @@ test('stretch preview keeps the fitted buffers intact and only publishes the lat
 })
 
 test('Sand panels keep finite relief, a close rear fit and the same topology when posed',async()=>{
-  const body=await rig(),s=stateFor('asian','epic'),frame=calculate(body,s)
+  const body=await rig(),s=stateFor('asian'),frame=calculate(body,s)
   const tree=bodyColliders(body,frame)[0].tree
   const pieces=s.wardrobe.items.map(item=>{
     const piece=createLayer(body,item,frame,0,()=>frame)

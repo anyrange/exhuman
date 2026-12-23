@@ -111,10 +111,9 @@ take turns through a lock in `~/.exhuman/locks`, because there is one GPU.
 Run these before every commit, in order:
 
 1. **`vp check`** and **`vp run typecheck`**: formatting, lint and types.
-2. **`vp run test:public`** (and `vp run test` when you have the assets). With assets, the engine
-   tests in [`known-failures.json`](packages/engine/test/support/known-failures.json) are known
-   failures. The run fails on any other failure and on a listed test that passes, so remove tests
-   from the list when you fix them and never add one. Engine tests that read
+2. **`vp run test:public`** (and `vp run test` when you have the assets). Every test must
+   pass. One that reads an optional add-on skips itself without it (`skipWithoutAddon` in
+   [`test/support/assets.mjs`](packages/engine/test/support/assets.mjs)). Engine tests that read
    the assets must be detectable (their imports reach `src/epic/tables.ts`, or the file has a
    `// @needs-assets` line), so the suite stays green without them.
 3. **`vp run assets:audit --source-only`** (plus `vp run licenses:check` when dependencies or

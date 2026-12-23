@@ -1,7 +1,6 @@
 import {animateIdentity} from './frame.ts'
 import {loadRoutine} from './routines.ts'
 import type {BodyFrame, EpicFrame} from '../types/frame.ts'
-import type {EpicEngine} from '../types/engine.ts'
 import type {EditorContext} from '../types/context.ts'
 import type {PlayableClip} from '../types/motion.ts'
 
@@ -14,7 +13,7 @@ export async function liveRoutine(
   load: (id: string, get: undefined, names: string[] | undefined) => Promise<PlayableClip> = loadRoutine,
   animate = animateIdentity,
 ) {
-  const clip = await load(template, undefined, (ctx.runtime.root as EpicEngine).head!.rawControls)
+  const clip = await load(template, undefined, ctx.runtime.root.head!.rawControls)
   const {length, fps} = clip
   let actor: ReturnType<typeof animateIdentity>,
     binding: BodyFrame | undefined,
@@ -23,7 +22,7 @@ export async function liveRoutine(
   function pose(time: number, force = false): EpicFrame | null | undefined {
     if (ctx.model !== binding) {
       binding = ctx.model
-      actor = animate(ctx.runtime.root as EpicEngine, binding as EpicFrame, ctx.s, clip, {ground: false})
+      actor = animate(ctx.runtime.root, binding as EpicFrame, ctx.s, clip, {ground: false})
       at = undefined
     }
     // Do not run the live garment and pressure passes at monitor refresh
@@ -32,7 +31,7 @@ export async function liveRoutine(
     if (t === at) return force ? frame : null
     const seek = at === undefined || t < at || t - at > 0.2
     const source = actor.pose(t, seek)
-    const model = ctx.dynamics.update(source, t, seek) as EpicFrame
+    const model = ctx.dynamics.update(source, t, seek)
     frame = {...model, hairPlayback: true, routinePreview: true}
     at = t
     return frame

@@ -13,7 +13,15 @@
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {epicRoot} from '../../../setup/epic-paths.mjs'
+import {addonPath} from '../../../setup/addon-path.mjs'
 
 const declared = process.env.EXH_TEST_ASSETS
 export const assetsAvailable = declared ? declared === '1' : existsSync(join(epicRoot, 'Runtime'))
 export const skipWithoutAssets = assetsAvailable ? false : 'needs the character assets (run `exh setup`)'
+
+/**
+ * `false` when the optional add-on file `name` is installed, else the reason to skip a test that
+ * reads it: `test('…', {skip: skipWithoutAddon('anatomy/atlas.json')}, …)`.
+ */
+export const skipWithoutAddon = name =>
+  existsSync(addonPath(name)) ? false : `needs the optional add-on file ${name}, which is not installed`

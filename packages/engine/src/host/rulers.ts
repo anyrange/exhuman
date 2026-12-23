@@ -156,7 +156,7 @@ export function rulerScene(
   height: number,
 ): RulerScene | null {
   if (!model || !('samples' in model)) return null
-  const frame = model as EpicFrame,
+  const frame = model,
     forward = camera.getWorldDirection(new Vector3())
   if (Math.abs(forward.y) > LEVEL_VIEW) return null
   const right = new Vector3(-forward.z, 0, forward.x).normalize(),

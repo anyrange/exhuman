@@ -18,7 +18,7 @@ import * as T from 'three'
 import {smooth} from '../math/mesh.ts'
 import {defaults, featureMasks, complexionUniforms, dermisGLSL} from '../portrait/complexion.ts'
 import {acquireMicro} from '../skin/micro.ts'
-import type {EngineRoot} from '../types/engine.ts'
+import type {EpicEngine} from '../types/engine.ts'
 import type {Look} from '../types/state.ts'
 import type {DefinedMaterial, QualitySet, SurfaceLateUniforms} from '../types/studio.ts'
 import {acquireBodyDetail, bodyDetailGLSL, bodyTextureSlot} from '../skin/body-detail.ts'
@@ -49,33 +49,28 @@ export const studioLook = {
   shade: 'studio',
   details: 74,
 }
-export function garmentField(body: EngineRoot): Float32Array {
+export function garmentField(body: EpicEngine): Float32Array {
   // Studio one-piece edge and leg coordinate in the neutral pose.
   const field = new Float32Array((body.anchor.length / 3) * 2)
-  const mhr = body.engine === 'momentum'
   for (let i = 0, j = 0; i < body.anchor.length; i += 3, j += 2) {
     const x = Math.abs(body.anchor[i]),
       y = body.anchor[i + 1],
       z = body.anchor[i + 2],
       v = i / 3
-    const shoulder = mhr
-      ? body.regions.arms[v]
-      : Math.min(
-          1,
-          body.regions.bicep[v] +
-            body.regions.elbow[v] +
-            body.regions.forearm[v] +
-            body.regions.wrist[v] +
-            body.regions.hand[v],
-        )
+    const shoulder = Math.min(
+      1,
+      body.regions.bicep[v] +
+        body.regions.elbow[v] +
+        body.regions.forearm[v] +
+        body.regions.wrist[v] +
+        body.regions.hand[v],
+    )
     const back = smooth(0.065, -0.04, z)
     const neck = 1.386 + 0.024 * back + 0.076 * smooth(0, 0.114, x) - y
     const arm = 0.186 - 0.055 * smooth(1.207, 1.386, y) - x - 0.057 * shoulder + 0.012 * back
     const outer = 0.23 - x - 0.05 * shoulder
     const tank = Math.min(neck, arm + 0.025 * smooth(1.23, 1.17, y), outer)
-    field[j] = mhr
-      ? Math.min(tank + 0.02, (body.regions.shirt[v] - 0.5) * 0.055 + 0.18 * smooth(1.1, 1.03, y), outer + 0.14)
-      : tank
+    field[j] = tank
     field[j + 1] = y + 0.042 * (x - 0.106)
   }
   return field
@@ -223,7 +218,7 @@ SurfaceInfo surfaceAt(float facing,float nasal) {
  return material;
 }`
 
-export async function createSurface(body: EngineRoot, {studio = false}: {studio?: boolean} = {}) {
+export async function createSurface(body: EpicEngine, {studio = false}: {studio?: boolean} = {}) {
   const complexion = complexionUniforms(),
     skin = skinMaterial(complexion)
   const overrides = createOverrides(),
@@ -251,7 +246,6 @@ export async function createSurface(body: EngineRoot, {studio = false}: {studio?
     seamTension: {value: 1},
     baseTint: {value: new T.Color()},
     baseLayer: {value: true},
-    momentum: {value: body.engine === 'momentum'},
     meshTop: {value: false},
     meshShorts: {value: false},
     knitOpacity: {value: 0},
@@ -277,12 +271,7 @@ export async function createSurface(body: EngineRoot, {studio = false}: {studio?
   // have different lifetimes, so each owns a separate component.
   const ao = new Float32Array(n * 4)
   for (let i = 0; i < n; i++) ao[4 * i] = ao[4 * i + 1] = 1
-  const [optics, res] = await Promise.all([
-    opticsAttribute(body.engine, n),
-    body.engine === 'epic'
-      ? fetchRuntime('studio/epic.ao')
-      : fetch((import.meta.env?.BASE_URL || './') + 'studio/' + body.engine + '.ao'),
-  ])
+  const [optics, res] = await Promise.all([opticsAttribute(n), fetchRuntime('studio/epic.ao')])
   if (res.ok) {
     const bytes = new Uint8Array(await res.arrayBuffer())
     if (bytes.length === n * 2)
@@ -294,7 +283,7 @@ export async function createSurface(body: EngineRoot, {studio = false}: {studio?
   const [micro, scan, detail] = await Promise.all([
     acquireMicro(),
     loadLipRelief(),
-    studio && body.engine === 'epic' ? acquireBodyDetail() : null,
+    studio ? acquireBodyDetail() : null,
   ])
   ;(uniforms as typeof uniforms & SurfaceLateUniforms).bodyDetailMap = {value: detail?.texture ?? null}
   ;(uniforms as typeof uniforms & SurfaceLateUniforms).bodyDefinition = {value: 0}
@@ -367,7 +356,7 @@ export async function createSurface(body: EngineRoot, {studio = false}: {studio?
       // can point behind a tiny triangle. Keep its tangent direction,
       // limiting only the component along the actual deformed facet.
       vec3 fold=vec3(abs(vForm.x),vForm.yz)-vec3(.024,1.535,.110);
-      bool atSeal=!momentum && dot(fold,fold)<.000144;
+      bool atSeal=dot(fold,fold)<.000144;
       vec3 facet=vec3(0.);
       if(atSeal){
         vec3 area=cross(dx,dy);
@@ -378,8 +367,7 @@ export async function createSurface(body: EngineRoot, {studio = false}: {studio?
       vec3 facingView=normalize(vViewPosition);
       float facing=saturate(dot(facingView,normal));
       // Respect authored base colors that replace the procedural complexion.
-      bool proceduralFace=!momentum;
-      float nasal=proceduralFace ? nasalRegion(vForm,vShade.x)*(1.-customFace.x) : 0.;
+      float nasal=nasalRegion(vForm,vShade.x)*(1.-customFace.x);
       SurfaceInfo surface=surfaceAt(facing,nasal);
       diffuseColor.rgb=surface.albedo;
       skinMacroNormal=normal;
@@ -583,7 +571,7 @@ export async function createSurface(body: EngineRoot, {studio = false}: {studio?
       detail && look.shade === 'studio' && inheritSource(look) ? skinValues.skinBodyDefinition * 0.01 : 0
     const base = look.clothing === false
     uniforms.baseLayer.value = base
-    uniforms.tailored.value = body.engine === 'epic' && !!look.tailored
+    uniforms.tailored.value = !!look.tailored
     uniforms.seamTension.value = (look.seamTension ?? 70) / 70
     const feet = look.footDetail
     uniforms.ankleGain.value.set(ankleGain(feet?.left), ankleGain(feet?.right))

@@ -14,7 +14,7 @@ import type {ContactLayer, LayerMesh, LibraryModel, PoseSnapshot, SavedDrape} fr
 import type {SettleRequest, SettleSource} from '../clothing/settle-garment.ts'
 import type {SettleResult, SettleStats, SettleSurface} from '../clothing/settle.ts'
 import type {EditOptions} from '../types/context.ts'
-import type {EngineRoot, EpicEngine} from '../types/engine.ts'
+import type {EpicEngine} from '../types/engine.ts'
 import type {BodyFrame, EpicFrame, MotionPreviewOverlay} from '../types/frame.ts'
 import type {DrawnHead} from '../clothing/hair-clip.ts'
 import type {LiftSurface} from '../types/app.ts'
@@ -335,7 +335,7 @@ export interface WardrobeBackend {
   readonly fittedBandKeys: (wardrobe: WardrobeState | undefined) => unknown
   readonly underLayer: (look: PresentedLook, items: GarmentItem[]) => PresentedLook
   readonly createLayer: (
-    body: EngineRoot,
+    body: EpicEngine,
     item: GarmentItem,
     frame: BodyFrame,
     layer: number,
@@ -348,7 +348,7 @@ export interface WardrobeBackend {
     preview?: {layerShadow?: Uint8Array | null; layerKey?: string} | null,
   ) => void
   readonly garmentPreview: (
-    body: EngineRoot,
+    body: EpicEngine,
     model: BodyFrame,
     base: Float32Array,
     loose: Group[],
@@ -364,15 +364,15 @@ export interface WardrobeBackend {
   readonly packWardrobe: (wardrobe: WardrobeState) => WardrobeState
   readonly addAccessory: (state: EditorState, preset: WardrobePresetEntry) => GarmentItem
   readonly addGarmentPreset: (state: EditorState, kind: string) => GarmentItem
-  readonly makeLook: (look: WardrobeLookEntry, body?: EngineRoot) => WardrobeState
+  readonly makeLook: (look: WardrobeLookEntry, body?: EpicEngine) => WardrobeState
   readonly wearOutfit: (state: EditorState, packed: unknown) => void
   readonly createHairFit: (ctx: OutfitContext, records: Map<string, OutfitRecord>) => WardrobeHairFit
   readonly createDamageTests: (ctx: DamageHost, hooks: DamageHooks) => WardrobeDamageTests
   readonly createLibraryCache: () => WardrobeLibraryCache
   readonly createGarmentPrograms: (stage: ProgramStage) => WardrobePrograms
-  readonly committedBody: (root: EngineRoot, state: EditorState, model: BodyFrame) => BodyFrame
+  readonly committedBody: (root: EpicEngine, state: EditorState, model: BodyFrame) => BodyFrame
   readonly contactFrameForPrepare: (
-    root: EngineRoot,
+    root: EpicEngine,
     state: EditorState,
     model: BodyFrame,
     items: GarmentItem[],
@@ -390,7 +390,7 @@ export interface WardrobeBackend {
 export class Wardrobe extends Context.Service<
   Wardrobe,
   {
-    readonly attach: (root: EngineRoot) => Effect.Effect<void, WardrobeError>
+    readonly attach: (root: EpicEngine) => Effect.Effect<void, WardrobeError>
     readonly clear: Effect.Effect<void>
     readonly sync: (state: EditorState, frame: BodyFrame) => Effect.Effect<void, WardrobeError>
     readonly idle: Effect.Effect<void>
@@ -427,11 +427,11 @@ export class Wardrobe extends Context.Service<
     readonly bakeDamageSync: () => void
     readonly restoreIntactSync: () => void
     // Synchronous hot-path and runtime bridge methods (zero Effect allocation per frame)
-    readonly bindBodySync: (root: EngineRoot | undefined) => void
+    readonly bindBodySync: (root: EpicEngine | undefined) => void
     readonly setModelSync: (frame: BodyFrame | undefined) => void
     readonly bindSession: (hooks: WardrobeSessionHooks) => void
     readonly setPlaybackReader: (reader: () => WardrobePlaybackState) => void
-    readonly attachSync: (root?: EngineRoot) => void
+    readonly attachSync: (root?: EpicEngine) => void
     readonly clearSync: () => void
     readonly syncUi: () => void
     readonly restStatusSync: (id: string) => RestFitStatus | undefined
@@ -534,8 +534,8 @@ async function loadDefaultBackend(): Promise<WardrobeBackend> {
 
   return {
     templates: definitionsMod.templates,
-    garmentPresets: atelierMod.garmentPresets as ReadonlyArray<WardrobePresetEntry>,
-    nightLooks: nightMod.nightLooks as ReadonlyArray<WardrobeLookEntry>,
+    garmentPresets: atelierMod.garmentPresets,
+    nightLooks: nightMod.nightLooks,
     fabrics: wardrobeMod.fabrics,
     damageRegions: item => (item ? definitionsMod.damageRegions(item) : []),
     surfaceFamily: item => (item ? definitionsMod.surfaceFamily(item) : undefined),
@@ -548,19 +548,19 @@ async function loadDefaultBackend(): Promise<WardrobeBackend> {
     underLayer: (look, items) => layersMod.underLayer(look, items) as PresentedLook,
     createLayer: (body, item, frame, layer, identity, refresh, prepared) =>
       layersMod.createLayer(
-        body as Parameters<typeof layersMod.createLayer>[0],
+        body,
         item,
-        frame as Parameters<typeof layersMod.createLayer>[2],
+        frame,
         layer,
         identity as Parameters<typeof layersMod.createLayer>[4],
-        refresh as Parameters<typeof layersMod.createLayer>[5],
+        refresh,
         prepared as unknown as Parameters<typeof layersMod.createLayer>[6],
       ) as GarmentLayerInstance,
     createLayerLight: () => layerLightMod.createLayerLight(),
     garmentPreview: (body, model, base, looseGroups, shells) =>
       tailoredMod.garmentPreview(
-        body as Parameters<typeof tailoredMod.garmentPreview>[0],
-        model as Parameters<typeof tailoredMod.garmentPreview>[1],
+        body,
+        model,
         base,
         looseGroups,
         shells as Parameters<typeof tailoredMod.garmentPreview>[4],
@@ -568,13 +568,7 @@ async function loadDefaultBackend(): Promise<WardrobeBackend> {
     addGarment: (wardrobe, type, options) => wardrobeMod.addGarment(wardrobe, type, options),
     createWardrobe: () => wardrobeMod.createWardrobe(),
     editRegion: (item, region, group, key, value) => {
-      wardrobeMod.editRegion(
-        item,
-        region,
-        group as Parameters<typeof wardrobeMod.editRegion>[2],
-        key,
-        value as Parameters<typeof wardrobeMod.editRegion>[4],
-      )
+      wardrobeMod.editRegion(item, region, group, key, value)
     },
     removeGarment: (wardrobe, id) => {
       wardrobeMod.removeGarment(wardrobe, id)
@@ -611,19 +605,19 @@ async function loadDefaultBackend(): Promise<WardrobeBackend> {
     createGarmentPrograms: stage => programsMod.createGarmentPrograms(stage),
     committedBody: (root, state, model) => {
       const epic = model as EpicFrame & {baked?: boolean}
-      if (state.engine !== 'epic' || state.look.clothing === false || epic.baked || !state.wardrobe?.items?.length) {
+      if (state.look.clothing === false || epic.baked || !state.wardrobe?.items?.length) {
         return model
       }
       const contacts = contactMod.prepareContacts(state.wardrobe, undefined, epic)
       if (!contacts.garments.length && !contacts.patches.length) return model
-      return dynamicsMod.createDynamics(root as EpicEngine, epic).garments(epic, state.dynamics, contacts) as BodyFrame
+      return dynamicsMod.createDynamics(root, epic).garments(epic, state.dynamics, contacts)
     },
     contactFrameForPrepare: (root, state, model, items) => {
-      const epic = model as EpicFrame
+      const epic = model
       if (!contactMod.hasContacts({items})) return model
       return dynamicsMod
-        .createDynamics(root as EpicEngine, epic)
-        .garments(epic, state.dynamics, contactMod.prepareContacts({items}, undefined, epic)) as BodyFrame
+        .createDynamics(root, epic)
+        .garments(epic, state.dynamics, contactMod.prepareContacts({items}, undefined, epic))
     },
     runSettle: settleMod.runSettle,
     packDrape: drapeMod.packDrape,
@@ -638,7 +632,7 @@ const make = (providedBackend?: WardrobeBackend) =>
     const ids = yield* IdGenerator.IdGenerator
 
     let backend: WardrobeBackend | undefined = providedBackend
-    let currentRoot: EngineRoot | undefined
+    let currentRoot: EpicEngine | undefined
     let currentModel: BodyFrame | undefined
     let attachedStage: RawStage | undefined
     let sessionHooks: WardrobeSessionHooks | undefined
@@ -701,7 +695,7 @@ const make = (providedBackend?: WardrobeBackend) =>
 
     const isShown = (): boolean => {
       const state = getState()
-      return Boolean(state && state.look.clothing !== false && state.engine === 'epic')
+      return Boolean(state && state.look.clothing !== false)
     }
 
     const instancesSync = (): WardrobeRecord[] =>
@@ -889,7 +883,7 @@ const make = (providedBackend?: WardrobeBackend) =>
       const resolved = backend
       const state = getState()
       if (!resolved || !state || !attachedStage || !currentRoot) return undefined
-      const items = state.engine === 'epic' ? state.wardrobe?.items : undefined
+      const items = state.wardrobe?.items
       if (!items?.length && !records.size) return undefined
 
       for (const [id, record] of records) {
@@ -945,7 +939,7 @@ const make = (providedBackend?: WardrobeBackend) =>
             if (geometryChanged) {
               tuckWorn(resolved, getState()?.wardrobe?.items ?? [])
               capturedStage.renderer.shadowMap.needsUpdate = true
-              shadeOutfit((capturedStage.model as EpicFrame | undefined)?.preview)
+              shadeOutfit(capturedStage.model?.preview)
             }
             capturedStage.render()
           }
@@ -1011,7 +1005,7 @@ const make = (providedBackend?: WardrobeBackend) =>
       }
       shadeOutfit()
       if (!publication && look.hair === 'studio' && !look.bodyEditing && !dt) {
-        hairFit?.remember(frame as OutfitFrame)
+        hairFit?.remember(frame)
       }
       return resolved.underLayer(look, items)
     }
@@ -1026,7 +1020,7 @@ const make = (providedBackend?: WardrobeBackend) =>
     const animateGrip = (): void => {
       const state = getState()
       if (!movingTest() || !isShown() || !attachedStage || !state) return
-      const stageModel = attachedStage.model as (EpicFrame & {preview?: MotionPreviewOverlay}) | undefined
+      const stageModel = attachedStage.model
       if (!stageModel?.preview) return
       if (!instancesSync().some(record => record.instance.active)) return
       updateGripSync(stageModel, state.look)
@@ -1147,7 +1141,7 @@ const make = (providedBackend?: WardrobeBackend) =>
       }).pipe(Effect.andThen(PubSub.shutdown(statusRef.pubsub))),
     )
 
-    const attachSync = (root?: EngineRoot): void => {
+    const attachSync = (root?: EpicEngine): void => {
       if (root) currentRoot = root
       const rawStage = stage.rawSync()
       if (!rawStage) return
@@ -1163,7 +1157,7 @@ const make = (providedBackend?: WardrobeBackend) =>
       publishStatusSync()
     }
 
-    const attach = Effect.fn('Wardrobe.attach')(function* (root: EngineRoot) {
+    const attach = Effect.fn('Wardrobe.attach')(function* (root: EpicEngine) {
       yield* ensureBackend()
       attachSync(root)
       yield* syncStatus
@@ -1570,7 +1564,7 @@ const make = (providedBackend?: WardrobeBackend) =>
                 if (programStage !== rawStage) {
                   garmentPrograms?.dispose()
                   programStage = rawStage
-                  garmentPrograms = resolved.createGarmentPrograms(rawStage as ProgramStage)
+                  garmentPrograms = resolved.createGarmentPrograms(rawStage)
                 }
                 shaderWork = garmentPrograms?.warm(visible)
               }
@@ -1578,12 +1572,7 @@ const make = (providedBackend?: WardrobeBackend) =>
               const playback = readPlayback()
               if (currentRoot && model && state && libraryFits && !playback.active && !playback.dynamic) {
                 const contactFrame = resolved.contactFrameForPrepare(currentRoot, state, model, visible)
-                fitWork = libraryFits.prepare(
-                  currentRoot,
-                  model as LibraryModel,
-                  visible,
-                  contactFrame as Pick<LibraryModel, 'positions'>,
-                )
+                fitWork = libraryFits.prepare(currentRoot, model, visible, contactFrame)
               }
               await Promise.all([fitWork, shaderWork])
             },

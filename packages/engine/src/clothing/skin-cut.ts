@@ -276,7 +276,7 @@ function bond(cut: Sewn, ref: SkinnedFrame, body: NightBody): SkinBond {
   const {positions: p, indices} = cut,
     n = p.length / 3,
     t = body.triangles!
-  const tree = bodyColliders(body as Parameters<typeof bodyColliders>[0], ref)[0].tree
+  const tree = bodyColliders(body, ref)[0].tree
   const at = new Uint32Array(3 * n),
     weights = new Float32Array(6 * n),
     hold = new Float32Array(n)

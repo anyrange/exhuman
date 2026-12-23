@@ -13,7 +13,7 @@ import {animateIdentity} from '../../src/motion/frame.ts'
 import {exportBodyDNA,importBodyDNA} from '../../src/dna/index.ts'
 
 const b=await rig(),a=b.anchor
-const preset=()=>stateFor('asian','epic')
+const preset=()=>stateFor('asian')
 
 test('Petite preserves its default fit through project and DNA export',async()=>{
   const s=preset(),base=project('asian')

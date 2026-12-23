@@ -160,7 +160,7 @@ function makeHarness(hookOverrides = {}, motionOverrides = {}) {
   const stubRuntime = Layer.succeed(
     EngineRuntime.EngineRuntime,
     EngineRuntime.EngineRuntime.of({
-      load: key => Effect.succeed({root: {...root, engine: key}, library: null, athletic: null}),
+      load: Effect.succeed({root, library: null, athletic: null}),
       progress: Stream.empty,
     }),
   )
@@ -168,7 +168,7 @@ function makeHarness(hookOverrides = {}, motionOverrides = {}) {
   const solverBackend = {
     athleticKey: 'builtin:athletic',
     calculate: (body, state) => body.evaluate(state.targets, state.pose),
-    presetsFor: () => ['asian', 'neutral'],
+    presets: ['asian', 'neutral'],
     labelOf: id => (id === 'asian' ? 'Petite' : 'Neutral'),
     hasRegions: () => false,
     readIdentity: async () => {

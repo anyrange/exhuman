@@ -1,6 +1,5 @@
 import {motionToeInputs} from '../dynamics/air-toes.ts'
 import {surfaceFamily} from '../clothing/definitions.ts'
-import type {EpicEngine} from '../types/engine.ts'
 import type {EpicFrame, HeadFrame} from '../types/frame.ts'
 import type {EditorState} from '../types/state.ts'
 import type {EditorContext} from '../types/context.ts'
@@ -28,7 +27,7 @@ export function previewInput(
   faceOnly = false,
 ) {
   const {s, model: m} = ctx as Pick<EditorContext, 's'> & {model: EpicFrame & {head: HeadFrame}},
-    root = ctx.runtime.root as EpicEngine
+    root = ctx.runtime.root
   const {jointNames, parents, topology, anchor, triangles, engine} = root
   const regions: Record<string, Float32Array> = {}
   for (const k of ['thigh', 'calf', 'gluteus', 'bicep', 'forearm', 'hand', 'arms']) regions[k] = root.regions[k]

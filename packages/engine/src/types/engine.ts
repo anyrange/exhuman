@@ -1,16 +1,13 @@
 // The character engine as the rest of the code uses it: the decoded Creator archive, the loaded
-// engine root (`epic/index.ts` `loadEpic`, `body/index.ts` `loadBody` via `app/models.ts`
-// `getEngine`), its solve options, controls and ranges, the preset library and identity files,
+// engine root (`epic/index.ts` `loadEpic` via `app/models.ts` `getEngine`), its solve
+// options, controls and ranges, the preset library and identity files,
 // and the runtime bundle `app/runtime.ts` `engineFor` returns (`ctx.runtime`).
 //
 // Bridge types (`ReturnType<typeof import(...)>`) follow the function that makes the value. That
 // function is never annotated with a bridge to itself (that is circular): declare the shape instead.
 import type {SparseSkin, Topology} from './geometry.ts'
-import type {EpicFrame, MomentumFrame, RawCoefficients, RestShape} from './frame.ts'
+import type {EpicFrame, RawCoefficients, RestShape} from './frame.ts'
 import type {EditorState} from './state-link.ts'
-
-/** The two solvers. `'epic'` is the MetaHuman body; `'momentum'` the parametric body. */
-export type EngineKey = 'epic' | 'momentum'
 
 /** Loading progress in [0, 1]. */
 export type ProgressCallback = (fraction: number) => void
@@ -128,7 +125,7 @@ export interface PoseSkinTable {
 // Solving
 // ---------------------------------------------------------------------------------------------
 
-/** Measurement targets by contour id (epic) or control id (momentum), as `EditorState.targets` holds them. */
+/** Measurement targets by contour id, as `EditorState.targets` holds them. */
 export type BodyTargets = EditorState['targets']
 
 /**
@@ -173,19 +170,6 @@ export interface EpicSolveOptions {
   manualAngles?: EditorState['angles']
 }
 
-/** Options of the momentum `evaluate(values, pose, options)` (`body/index.ts`). */
-export interface MomentumSolveOptions {
-  correctives?: boolean
-  expressions?: ArrayLike<number>
-  /** Radians per model parameter, up to 130. */
-  poseDeltas?: ArrayLike<number>
-  angles?: EditorState['angles']
-  translations?: EditorState['translations']
-  posePreview?: {roll?: number}
-  identityDelta?: ArrayLike<number>
-  computeNormals?: boolean
-}
-
 /** One epic body control (`epic/ranges.ts` `createRanges` → `controls`). */
 export interface EpicControl {
   /** Contour id. */
@@ -199,20 +183,6 @@ export interface EpicControl {
   step: number
   diagnostic: boolean
 }
-
-/** One momentum control (`body/parameters.ts` `controls`, remapped by `app/models.ts` `getEngine`). */
-export interface MomentumControl {
-  id: string
-  label: string
-  group: string
-  min: number
-  max: number
-  step: number
-  default: number
-  metric: boolean
-}
-
-export type BodyControl = EpicControl | MomentumControl
 
 /** The limits of one body control (`NativeBody.ranges`, `ctx.rangeTable()`, `ctx.bounds`). */
 export type RangeBounds = Pick<RangeEndpoints, 'min' | 'max'>
@@ -249,7 +219,7 @@ export type NativeBody = Awaited<ReturnType<typeof import('../epic/native.ts').c
 /** `extremities/nails.ts` `createNailMask`. */
 export type NailMask = ReturnType<typeof import('../extremities/nails.ts').createNailMask>
 
-/** The loaded epic engine (`epic/index.ts` `loadEpic`): the archive plus its solvers. */
+/** The loaded engine (`epic/index.ts` `loadEpic`): the archive plus its solvers. `ctx.runtime.root`. */
 export interface EpicEngine extends EpicArchive {
   engine: 'epic'
   presets: Readonly<Record<string, unknown>>
@@ -268,48 +238,6 @@ export interface EpicEngine extends EpicArchive {
   readonly nailMask: NailMask
   readonly head: HeadRuntime | undefined
 }
-
-/** `body/index.ts` `createBody`. */
-export interface MomentumBody {
-  vertexCount: number
-  baseIndex: Uint32Array
-  anchor: Float32Array
-  indices: Uint32Array
-  uv: Float32Array
-  skinIndices: Uint16Array
-  skinWeights: Float32Array
-  jointNames: string[]
-  parents: ArrayLike<number>
-  parameterNames: string[]
-  limits: unknown
-  rigControls: unknown
-  regions: Record<string, Float32Array>
-  landmarks: unknown
-  evaluate(values: Record<string, number>, pose?: string, options?: MomentumSolveOptions): MomentumFrameBuffers
-  evaluateRaw(
-    identity?: ArrayLike<number>,
-    parameters?: ArrayLike<number>,
-    expressions?: ArrayLike<number>,
-    correctives?: boolean,
-  ): MomentumFrameBuffers
-}
-
-/** The reused result buffers of the momentum solve, before `app/models.ts` adds `values` and `stature`. */
-export type MomentumFrameBuffers = Omit<MomentumFrame, 'values' | 'stature'>
-
-/** The loaded momentum engine (`app/models.ts` `getEngine('momentum')`). */
-export interface MomentumEngine extends MomentumBody {
-  engine: 'momentum'
-  controls: MomentumControl[]
-  defaults: Readonly<Record<string, number>>
-  presets: Readonly<Record<string, unknown>>
-  poses: Readonly<Record<string, string>>
-  /** The welded triangles (`indices` of the momentum archive). */
-  triangles: Uint32Array
-}
-
-/** `ctx.runtime.root`: the engine of the open project. Narrow on `engine`. */
-export type EngineRoot = EpicEngine | MomentumEngine
 
 // ---------------------------------------------------------------------------------------------
 // Presets and identity files
@@ -390,9 +318,9 @@ export interface PresetLibrary {
   previewBlend: (...args: never[]) => unknown
 }
 
-/** `app/runtime.ts` `engineFor(key)`: `ctx.runtime`. `library` and `athletic` exist for epic only. */
+/** `app/runtime.ts` `engineFor()`: `ctx.runtime`. */
 export interface EngineRuntime {
-  root: EngineRoot
+  root: EpicEngine
   library: PresetLibrary | null
   /** The local Athletic body source (`epic/definition.ts` `loadAthleticBody`), or `null` when unavailable. */
   athletic: Uint8Array | null

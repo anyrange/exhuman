@@ -400,7 +400,7 @@ export function createTailored(
     }
     const p = frame.positions
     rotations = frame.rotations
-    const drape = item.drape as DrapeRecord | undefined
+    const drape = item.drape
     if (usesPulloverGrid(item.type)) supports = layers.filter(layer => layer.contactSurface)
     settings = currentKey()
     const current = still?.choose(drape, settings, rotations, base.length, rest) ?? null

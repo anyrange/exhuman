@@ -25,7 +25,7 @@ export const skullLandmarks = {
 
 export function skullAtlas(): SkullBones {
   const data = tables['Addons/anatomy/atlas.json']
-  if (!data) throw Error('Tissue simulation needs the Facial anatomy package. See Settings → Packages.')
+  if (!data) throw Error('Tissue simulation needs the Facial anatomy add-on: run `exh setup --optional`.')
   const packed = JSON.parse(data) as Record<string, [count: number, encoded: string]>
   const bones: SkullBones = {}
   for (const [name, [count, encoded]] of Object.entries(packed)) {

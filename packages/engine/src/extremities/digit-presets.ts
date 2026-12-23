@@ -157,7 +157,7 @@ export function digitIdentities(
         if (p.enabled !== relax!.enabled || p.tip !== relax!.tip || p.curl.some((v, i) => v !== relax!.curl[i]))
           return false
       }
-      const current = state.look?.[detailKey]?.[key] as DetailValues | undefined
+      const current = state.look?.[detailKey]?.[key]
       if (!!current !== !!detail) return false
       if (detail)
         for (const {id} of fields) {

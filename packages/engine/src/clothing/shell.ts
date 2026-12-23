@@ -99,8 +99,8 @@ const skins = new WeakMap<object, ReturnType<typeof skinLimbs>>()
 function limbsOf(body: NightBody, frame: SkinnedFrame) {
   const skin = frame.skin
   if (!skin) return null
-  let found = skins.get(skin.weights as object)
-  if (!found) skins.set(skin.weights as object, (found = skinLimbs(body, skin, frame.positions.length / 3)))
+  let found = skins.get(skin.weights)
+  if (!found) skins.set(skin.weights, (found = skinLimbs(body, skin, frame.positions.length / 3)))
   return found
 }
 
@@ -345,7 +345,7 @@ export function shell(body: NightBody, frame: SkinnedFrame, keep: (p: Vector3) =
   for (const node of nodes) node.out.copy(node.normal)
 
   let lines = 0
-  const tree = bodyColliders(body as Parameters<typeof bodyColliders>[0], frame)[0].tree
+  const tree = bodyColliders(body, frame)[0].tree
   const ignored = limbs ? blinders(limbs.limb) : null
   const api: Shell = {
     get nodes() {
@@ -946,7 +946,7 @@ export function shellPose(cut: Cut, gap = 0.0025) {
     const key = keyOf(item)
     let data = held.get(ref.positions)?.get(key)
     if (!data) {
-      const b = jacketBuilder(ref as Parameters<typeof jacketBuilder>[0]) as NightBuilder
+      const b = jacketBuilder(ref) as NightBuilder
       b.occlusion = []
       cut(b, body, ref, item)
       data = held.get(ref.positions)?.get(key)
@@ -1100,7 +1100,7 @@ function clear(
   ref: SkinnedFrame,
   gap: number,
 ) {
-  const tree = bodyColliders({triangles: body.triangles} as Parameters<typeof bodyColliders>[0], frame)[0].tree
+  const tree = bodyColliders({triangles: body.triangles}, frame)[0].tree
   const limbs = limbsOf(body, ref),
     ignored = limbs ? blinders(limbs.limb) : null
   const move = new Float32Array(p.length),

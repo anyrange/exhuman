@@ -233,7 +233,7 @@ const make = (providedBackend?: GroomBackend) =>
         lockBaked = true
       }
 
-      const groom = rawStage.look?.groom as StudioGroom | undefined
+      const groom = rawStage.look?.groom
       if (groom?.wind) {
         yield* setStatus({
           settling: false,

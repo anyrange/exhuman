@@ -9,7 +9,7 @@ import {contactDetector} from '../body/contact.mjs'
 const b=await rig()
 const posed={...project('asian'),pose:'asianReference'}
 test('Kawaii keeps Fitted T available and poses both hands independently',async()=>{
-  const original=stateFor('asian','epic')
+  const original=stateFor('asian')
   assert.equal(original.pose,'asianFitted')
   const standing=calculate(b,original).positions.slice()
   const s={...original,pose:'kawaii'}
@@ -40,7 +40,7 @@ test('Kawaii keeps Fitted T available and poses both hands independently',async(
 
 test('Pose stays independent from body and manual joint offsets',()=>{
   assert.deepEqual(normalizeProject(posed),posed)
-  assert.equal(normalizeProject({...project(undefined,'momentum'),pose:posed.pose}).pose,'relaxed')
+  assert.equal(normalizeProject({...project(),pose:'unknown'}).pose,'relaxed')
   for(const preset of ['asian','neutral']){
     const s=project(preset)
     const t=calculate(b,{...s,pose:'t'}),original=t.positions.slice()

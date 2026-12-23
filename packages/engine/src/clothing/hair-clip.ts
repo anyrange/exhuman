@@ -168,7 +168,7 @@ function castOut({positions: p, index, matrix}: HeadSurface, rays: readonly Vect
     n = new Vector3(),
     q = new Vector3()
   const read = (v: Vector3, i: number) => {
-    v.fromArray(p as number[], 3 * i)
+    v.fromArray(p, 3 * i)
     if (matrix) v.applyMatrix4(matrix)
     return v.sub(center)
   }
@@ -320,7 +320,7 @@ export interface DrawnHead extends Omit<HeadSupport, 'scalp'> {
 
 export function createHairClip() {
   const group = new Group()
-  const metal = createMetal({color: '#ffffff', metalness: 1, roughness: 0.3} as MetalFinish)
+  const metal = createMetal({color: '#ffffff', metalness: 1, roughness: 0.3})
   const plastic = () => new MeshPhysicalMaterial({clearcoat: 0.7, clearcoatRoughness: 0.16})
   const materials: MeshStandardMaterial[] = [plastic(), new MeshPhysicalMaterial(), metal]
   for (const [i, name] of clipParts.entries()) materials[i].name = name
@@ -342,13 +342,13 @@ export function createHairClip() {
       if (name === 'clip') updateMetal(material, {color, metalness, roughness} as MetalFinish)
       else {
         material.color.set(color!)
-        material.metalness = (metalness as number | undefined) ?? 0
-        material.roughness = (roughness as number | undefined) ?? 0.5
+        material.metalness = metalness ?? 0
+        material.roughness = roughness ?? 0.5
       }
-      const clear = ((opacity as number | undefined) ?? 1) < 1
+      const clear = (opacity ?? 1) < 1
       if (material.transparent !== clear) material.needsUpdate = true
       material.transparent = clear
-      material.opacity = (opacity as number | undefined) ?? 1
+      material.opacity = opacity ?? 1
     }
   }
   /** Seats the clip on the drawn head. Only new hair, a new body or a new fit measures the surface again. */

@@ -179,7 +179,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
   }
 
   // The hood lies open around the neck, and its bag rests on the back.
-  const {tree} = bodyColliders(body as Parameters<typeof bodyColliders>[0], frame)[0]
+  const {tree} = bodyColliders(body, frame)[0]
   const axis = new Vector3().fromArray(frame.joints, 3 * body.jointNames.indexOf('neck_01'))
   const last = line.length - 1,
     far = [0]

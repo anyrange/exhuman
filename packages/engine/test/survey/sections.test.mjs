@@ -1,14 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { rig } from '../support/shape.mjs'
-import { project, calculate, presetsFor } from '../../src/app/models.ts'
+import { project, calculate, order } from '../../src/app/models.ts'
 
 import {legacyDetail} from '../../src/survey/legacy.ts'
 const body = await rig()
 const authored = () => ({...project('asian'), custom:true, detail:structuredClone(legacyDetail)})
 test('The body fit has no joint rotations and its bind survives pose changes', () => {
   const state = project('asian')
-  assert.ok(presetsFor('epic').includes('asian') && !presetsFor('momentum').includes('asian'))
+  assert.ok(order.includes('asian'))
   assert.deepEqual(state.angles, {})
   const bind = calculate(body, state).restPositions.slice()
   for (const pose of Object.keys(body.poses)) {

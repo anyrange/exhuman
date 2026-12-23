@@ -3,7 +3,7 @@
 // because worker programs reach this file.
 import type {BufferAttribute, BufferGeometry, Group, Material, Mesh, Quaternion, Vector3} from 'three'
 import type {IndexArray, TypedArray} from './geometry.ts'
-import type {EngineRoot, EpicArchive, EpicTables} from './engine.ts'
+import type {EpicEngine, EpicArchive, EpicTables} from './engine.ts'
 import type {DynamicsFrameState, EpicFrame, HeadFrame, MotionPreviewOverlay, RestShape} from './frame.ts'
 import type {
   DynamicsProfile,
@@ -608,7 +608,7 @@ export type FacePlay = (raw: Float32Array) => FaceSurface
 // Animated identity (`frame.ts`)
 
 /** The body an actor poses: the archive with a head rig (the page's head runtime or a worker's fitted tables). */
-export type AnimatedBody = EpicArchive & {head?: PreviewHeadRig}
+export type AnimatedBody = EpicArchive & {head?: PreviewHeadRig | undefined}
 
 /** The project fields an actor reads (`s`, or a worker's `PreviewState`). */
 export type AnimatedState = Pick<EditorState, 'head' | 'correctives' | 'custom' | 'detail'> & {
@@ -804,7 +804,7 @@ export interface StreamCoverage {
  */
 export interface TakeContext {
   dynamics: {enabled: boolean}
-  runtime: {root: EngineRoot}
+  runtime: {root: EpicEngine}
   model: unknown
 }
 

@@ -9,7 +9,7 @@ import * as Semaphore from 'effect/Semaphore'
 import * as Stream from 'effect/Stream'
 import * as SubscriptionRef from 'effect/SubscriptionRef'
 import type {DocumentOrigin, EditOptions, EditPhase} from '../types/context.ts'
-import type {EngineKey, EngineRuntime as LoadedRuntime, RangeBounds} from '../types/engine.ts'
+import type {EngineRuntime as LoadedRuntime, RangeBounds} from '../types/engine.ts'
 import type {BodyFrame, EpicFrame} from '../types/frame.ts'
 import type {LiftSurface, RuntimeBlendPlan, RuntimeFitOptions} from '../types/app.ts'
 import type {EditorState} from '../types/state.ts'
@@ -198,7 +198,7 @@ const make = (hostHooks: SessionHostHooks = defaultHostHooks) =>
     let externalBusy = false
     let busyLabel = ''
 
-    const currentRaw = (): ArrayLike<number> | null | undefined => (model as EpicFrame | undefined)?.raw
+    const currentRaw = (): ArrayLike<number> | null | undefined => model?.raw
 
     const syncStatus = Effect.suspend(() => {
       const busy = busyDepth > 0 || externalBusy
@@ -279,7 +279,7 @@ const make = (hostHooks: SessionHostHooks = defaultHostHooks) =>
     }
 
     const canDrawLive = (): boolean =>
-      identity?.engine === 'epic' && stage.isMountedSync() && motion.isStillSync() && wardrobe.canPreviewSync()
+      identity !== null && stage.isMountedSync() && motion.isStillSync() && wardrobe.canPreviewSync()
 
     /**
      * Show a step of a drag. The body is solved exactly, since the next step continues from it. Fitting
@@ -330,7 +330,7 @@ const make = (hostHooks: SessionHostHooks = defaultHostHooks) =>
       const {resumeTime} = motion.beforeSetupSync(prepared)
       wardrobe.clearSync()
       carried = null
-      const changeEngine = !identity || identity.engine !== state.engine || !stage.isMountedSync()
+      const mount = !identity || !stage.isMountedSync()
 
       const rigCheck = hostHooks.checkRig ?? defaultCheckRig
       yield* Effect.tryPromise({
@@ -342,10 +342,10 @@ const make = (hostHooks: SessionHostHooks = defaultHostHooks) =>
       yield* motion.prepare
 
       if (!restore && (!keep || newProject)) {
-        motion.projectClipSync(state.startClip as string | null | undefined)
+        motion.projectClipSync(state.startClip)
       }
 
-      if (changeEngine) {
+      if (mount) {
         motion.setEyeModeSync('off')
         const host = hostHooks.stageHost?.()
         if (host) {
@@ -364,8 +364,8 @@ const make = (hostHooks: SessionHostHooks = defaultHostHooks) =>
         stage.camera.applyViewpointBeforeDraw(viewpoint)
       }
 
-      drawSync(fit || changeEngine, false, true)
-      stage.camera.applyViewpointAfterDraw(viewpoint, fit || changeEngine)
+      drawSync(fit || mount, false, true)
+      stage.camera.applyViewpointAfterDraw(viewpoint, fit || mount)
 
       if (resumeTime != null) {
         yield* motion.afterSetup(resumeTime)
@@ -721,17 +721,12 @@ const make = (hostHooks: SessionHostHooks = defaultHostHooks) =>
 
     const status: Effect.Effect<SessionStatus> = SubscriptionRef.get(statusRef)
 
-    const currentEngineKey = (): EngineKey => {
-      const state = doc.stateSync()
-      return state?.engine === 'momentum' ? 'momentum' : 'epic'
-    }
-
-    const presetChoicesSync = () => solver.presetChoices(currentEngineKey())
+    const presetChoicesSync = () => solver.presetChoices()
 
     const blendChoicesSync = () => {
       const runtime: LoadedRuntime | undefined = identity?.runtime
       if (!runtime) return presetChoicesSync()
-      return solver.blendChoices(runtime, currentEngineKey())
+      return solver.blendChoices(runtime)
     }
 
     return EngineSession.of({

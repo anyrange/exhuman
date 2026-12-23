@@ -1,4 +1,3 @@
-import type {EpicFrame} from '../types/frame.ts'
 import type {EditorState, RigSettings} from '../types/state.ts'
 import type {DocumentSlice, MotionSlice, RuntimeSlice, StageSlice} from '../types/context.ts'
 import type {HeadedEngine, MotionClip, RigFrame, RigUi} from '../types/rig.ts'
@@ -42,7 +41,7 @@ export async function buildRig(
   const neutral = neutralState(s),
     b = ctx.runtime.root as HeadedEngine
   try {
-    const m = ctx.fitIdentity(false, neutral) as EpicFrame
+    const m = ctx.fitIdentity(false, neutral)
     const rig = joinRig(posedRig(b, m), b, m as RigFrame, neutral.head)
     rig.skeleton.dispose()
     await step('Calibrating the neutral body…')
@@ -93,7 +92,7 @@ export async function exportGame(
   if (ctx.s.engine !== 'epic') throw Error('Choose an editable character for game export.')
   const state = neutralState(ctx.snapshot()),
     step = progress(ctx),
-    motions = await findClips(ctx.s, clips, ctx.runtime.root as HeadedEngine)
+    motions = await findClips(ctx.s, clips, ctx.runtime.root)
   try {
     const m = ctx.fitIdentity(false, state)
     const shapes = expressions
@@ -125,7 +124,7 @@ export async function exportAnimation(
   if (names) {
     const state = neutralState(s),
       step = progress(ctx),
-      clips = await findClips(s, names, ctx.runtime.root as HeadedEngine)
+      clips = await findClips(s, names, ctx.runtime.root)
     try {
       const m = ctx.fitIdentity(false, state)
       ctx.stage.update(m, {...s.look, shade: 'studio'}, false)
@@ -177,7 +176,7 @@ export async function exportVoice(
   const state = neutralState(ctx.snapshot()),
     step = progress(ctx)
   const fps = clip.length <= 109 ? 50 : 30
-  const speechBody = await (loadRoutine as (id: string) => Promise<MotionClip>)('quiet'),
+  const speechBody = await loadRoutine('quiet'),
     voice = clip
   clip = {
     ...voice,

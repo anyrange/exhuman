@@ -49,7 +49,7 @@ test('Keeping a pose reconstructs the animated surface, undo source and authored
  await b.enableHead({bytes:await read('public/head/model-v1.bin')})
  const lib=await loadEpicPresets(b)
  for(const key of ['asian','neutral']){
-    const s=stateFor(key,'epic',lib),source=b,id='Idle'
+    const s=stateFor(key,lib),source=b,id='Idle'
     const ref=calculate(source,s),orig=ref.positions.slice()
     const item=await clip(id),p=animateIdentity(b,ref,s,item)
     p.pose(.79*item.length)

@@ -11,7 +11,6 @@ import {createLockField} from './locks/field.ts'
 import {packFan} from './locks/friction.ts'
 import type {HeadFrame} from '../types/frame.ts'
 import type {LockRig} from '../types/hair-locks.ts'
-import type {LockSeamSample} from '../types/hair-lock-render.ts'
 import type {
   HairPreviewAdvance,
   HairPreviewSnapshot,
@@ -43,7 +42,7 @@ export function previewHair(
   if (rig) {
     solver = createLockSolver(rig as LockRig, settings!, {
       scalp: field,
-      colliders: earColliders as never[],
+      colliders: earColliders,
     })
   } else {
     const base = (src ? {src} : preset(settings!.cut)) as {src: Float32Array}
@@ -53,7 +52,7 @@ export function previewHair(
     projector(body, true, true)(roots)(fitted, head as HeadFrame | undefined)
     const styled = style(base, settings!, fitted)
     if (rest) styled.out.set(rest as Float32Array)
-    solver = simulate(styled, settings!, earColliders as never[], field, {
+    solver = simulate(styled, settings!, earColliders, field, {
       project: (p, k, m) => (contact as ReturnType<typeof contactField>).project(p, k, m),
     })
   }
@@ -116,10 +115,7 @@ export function previewHair(
       // Integrate on one fixed clock even for 24/25 fps or fractional final
       // samples. The remainder belongs to the checkpoint, not the page.
       carry += elapsed
-      ;(solver as ReturnType<typeof createLockSolver>).setContact(
-        contact as ReturnType<ReturnType<typeof createLockField>>,
-        Math.floor((carry + 1e-9) / lockDt),
-      )
+      ;(solver as ReturnType<typeof createLockSolver>).setContact(contact, Math.floor((carry + 1e-9) / lockDt))
       while (carry + 1e-9 >= lockDt) {
         carry -= lockDt
         ;(solver as ReturnType<typeof createLockSolver>).step(time - carry, 0, acceleration, angular)
@@ -196,7 +192,7 @@ export function fitHairLoop(
     }
     progress((i + 1) / samples.length)
   }
-  if (groom.rig) smoothLockSeam(samples as LockSeamSample[])
+  if (groom.rig) smoothLockSeam(samples)
 }
 
 // The last and first keys can differ substantially even after the cloth

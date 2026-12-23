@@ -331,9 +331,8 @@ export function createLoose(
       } else {
         const tree = bodyColliders(body, {refinement: pose} as Parameters<typeof bodyColliders>[1])[0]?.tree
         // Folds settled on another body or in another pose follow, and may then need to clear the skin again.
-        if (tree && still.state === 'outdated')
-          project(tree as Parameters<typeof project>[0], cloth.positions, null, cloth.thickness)
-        if (pattern.lap && tree) clearLap(cloth.positions, tree as Parameters<typeof clearLap>[1], cloth.pinned)
+        if (tree && still.state === 'outdated') project(tree, cloth.positions, null, cloth.thickness)
+        if (pattern.lap && tree) clearLap(cloth.positions, tree, cloth.pinned)
         measurePattern(cloth, pattern.lap?.neutral ?? pattern.positions, tree)
         draw.sync(tree, layers)
       }

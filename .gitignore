@@ -134,14 +134,6 @@ leg-widths.json
 !/packages/engine/public/hair-bust/magenta-front.png
 !/packages/engine/public/hair-bust/magenta-wearerLeft.png
 !/packages/engine/public/hair-bust/magenta-wearerRight.png
-!/packages/engine/public/thumbs/momentum-athlete.jpg
-!/packages/engine/public/thumbs/momentum-balanced.jpg
-!/packages/engine/public/thumbs/momentum-classic.jpg
-!/packages/engine/public/thumbs/momentum-compact.jpg
-!/packages/engine/public/thumbs/momentum-dancer.jpg
-!/packages/engine/public/thumbs/momentum-power.jpg
-!/packages/engine/public/thumbs/momentum-soft.jpg
-!/packages/engine/public/thumbs/momentum-statuesque.jpg
 # The reviewed pictures of the README and docs/, each also listed with its digest in scripts/audit/readme-images.txt.
 !/docs/images/banner.webp
 !/docs/images/ui-dark.webp
@@ -193,8 +185,6 @@ Tables/
 /packages/engine/src/head/tissue/atlas/mesh.js
 /packages/engine/public/auto-align/
 /packages/engine/public/portrait/lip-scan/
-/packages/engine/public/studio/momentum.*
-/packages/engine/public/body/momentum.fmr
 Addons/
 *.task
 *.uasset

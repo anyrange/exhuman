@@ -6,8 +6,6 @@ import type {ClipKey, ClipRecipe, CommandInputDecoded} from '@exhuman/contracts'
 import {expressionPresets} from '../head/catalog.ts'
 import {clipEntries, knownEntry} from '../motion/library.ts'
 import {madeClip} from '../motion/made.ts'
-import type {EpicEngine} from '../types/engine.ts'
-import type {EpicFrame} from '../types/frame.ts'
 import type {EngineApi} from '../host/page-api.ts'
 import type {EditorState, Vec3} from '../types/state.ts'
 import {character, checkRange, findControl, round} from './controls.ts'
@@ -313,8 +311,8 @@ export const poseHandlers = {
     const {seconds, last} = clipLength(keys, loop, input.seconds)
     const recipe: ClipRecipe = {keys: keys.slice(0, last), loop, seconds, ...(life ? {} : {life})}
     const speed = loop
-      ? madeClip(name, recipe, ctx.s, body as EpicEngine)
-          .bind(body, (model as EpicFrame).rest)
+      ? madeClip(name, recipe, ctx.s, body)
+          .bind(body, model.rest)
           .travel.map(metres => round(metres / seconds, 3))
       : []
     if (ctx.motion.active) ctx.motion.stop()

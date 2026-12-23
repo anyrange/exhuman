@@ -11,7 +11,7 @@ import {studioLook} from './fabric.ts'
 import {createWire} from './wire.ts'
 import {fitGate, readOptics} from './optics.ts'
 import {qualityPipeline} from './quality-pipeline.ts'
-import type {EngineRoot, EpicEngine} from '../types/engine.ts'
+import type {EpicEngine} from '../types/engine.ts'
 import type {BodyFrame, EpicFrame} from '../types/frame.ts'
 import type {Look} from '../types/state.ts'
 import type {
@@ -62,7 +62,7 @@ export function solidBackdrop(look: {backdrop?: unknown}) {
   return typeof look.backdrop === 'string' && /^#[\da-f]{6}$/i.test(look.backdrop) ? look.backdrop : null
 }
 
-export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDrag = false}: StageOptions = {}) {
+export async function createStage(host: HTMLElement, body: EpicEngine, {panOnDrag = false}: StageOptions = {}) {
   const scene = new T.Scene()
   let camera = new T.PerspectiveCamera(20, 1, 0.012, 80) as StageLens
   const renderer = new T.WebGLRenderer({
@@ -182,7 +182,7 @@ export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDra
     setOptics({focal: mm})
   }
   function syncField() {
-    const c = readOptics(cameraState, cropGate || camera.aspect || 1, (body as EpicEngine).native?.camera)
+    const c = readOptics(cameraState, cropGate || camera.aspect || 1, body.native?.camera)
     camera.fov = fitGate(c.vfov, camera.aspect, cropGate)
     orbit.minDistance = Math.min(0.11, 0.025 / Math.tan((c.vfov * Math.PI) / 360))
     orbit.maxDistance = Math.max(15, 6 / Math.tan((c.vfov * Math.PI) / 360))
@@ -320,7 +320,7 @@ export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDra
     if (!measure()) return
     if (cropGate) syncField()
     else if (Number.isFinite(cameraState?.fov))
-      camera.fov = readOptics(cameraState, camera.aspect, (body as EpicEngine).native?.camera).vfov
+      camera.fov = readOptics(cameraState, camera.aspect, body.native?.camera).vfov
     camera.updateProjectionMatrix()
     if (ready) {
       const next = framing()!.d
@@ -363,7 +363,7 @@ export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDra
     other.surface.keyDisk.update(keyDiskScale(light.activeKey, appearance?.keyDiameter), light.activeKey)
     const shadow = createFloor(renderer, scene)
     const topology = createWire(body, other.mesh)
-    other.update(model as EpicFrame, {...look, quality: appearance?.quality})
+    other.update(model, {...look, quality: appearance?.quality})
     shadow.refresh(other.geometry)
     topology.update(look.shade === 'wire')
     shadow.surface.uniforms.deep.value = floor.surface.uniforms.deep.value
@@ -375,7 +375,7 @@ export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDra
       floor: shadow,
       wire: topology,
       caption,
-      stature: (model.values as Record<string, number>)[body.engine === 'epic' ? 0 : 'height'],
+      stature: model.values[0],
     }
     frame()
   }
@@ -401,18 +401,18 @@ export async function createStage(host: HTMLElement, body: EngineRoot, {panOnDra
     for (const updateLayer of onUpdate) look = updateLayer(m, look) ?? look
     state = m
     appearance = look
-    seat.update(m as EpicFrame)
+    seat.update(m)
     if (contactOnly && ready && !fit && !reference) {
       // The pose, camera, styling and ground contact stay fixed while
       // sliding a thigh band. Keep the moving shadow on the wearer live.
-      figure.update(m as EpicFrame, look, true)
+      figure.update(m, look, true)
       wire.update(look.shade === 'wire')
       renderer.shadowMap.needsUpdate = true
       render()
       return
     }
     quality.apply(look)
-    figure.update(m as EpicFrame, look)
+    figure.update(m, look)
     for (const place of onPosed) place(m)
     wire.update(look.shade === 'wire')
     const mood = light.setMood(look.light, look)

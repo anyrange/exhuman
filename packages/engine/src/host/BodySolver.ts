@@ -3,10 +3,8 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Schema from 'effect/Schema'
 import type {
-  EngineKey,
-  EngineRoot,
-  EngineRuntime as LoadedRuntime,
   EpicEngine,
+  EngineRuntime as LoadedRuntime,
   IdentityFile,
   PresetLibrary,
   RangeBounds,
@@ -62,11 +60,10 @@ export class IdentityError extends Schema.TaggedError<IdentityError>()('Identity
 }
 
 export interface SolvedIdentity {
-  readonly engine: EngineKey
   readonly runtime: LoadedRuntime
   readonly library: PresetLibrary | null
   readonly file: IdentityFile | null
-  readonly body: EngineRoot
+  readonly body: EpicEngine
   readonly fixed: boolean
   blendPlan: RuntimeBlendPlan | null
   activeFile: IdentityFile | null | undefined
@@ -78,8 +75,8 @@ export interface SolveOptions extends RuntimeFitOptions {
 
 export interface BodySolverBackend {
   readonly athleticKey: string
-  readonly calculate: (body: EngineRoot, state: EditorState, extra?: CalculateExtra) => BodyFrame
-  readonly presetsFor: (engine: string) => readonly string[]
+  readonly calculate: (body: EpicEngine, state: EditorState, extra?: CalculateExtra) => BodyFrame
+  readonly presets: readonly string[]
   readonly labelOf: (id: string) => string
   readonly hasRegions: (head: FaceShape) => boolean
   readonly readIdentity: (
@@ -90,7 +87,7 @@ export interface BodySolverBackend {
   ) => Promise<IdentityFile>
   readonly prepareLook: (state: EditorState) => Promise<void>
   readonly measurements: (ctx: {
-    body: EngineRoot
+    body: EpicEngine
     s: EditorState
     model: BodyFrame | undefined
     bounds: Record<string, {min: number; max: number} | undefined>
@@ -121,24 +118,23 @@ export class BodySolver extends Context.Service<
       frame: BodyFrame | undefined,
       bounds: RangeBounds[],
     ) => string
-    readonly presetChoices: (engine: EngineKey) => [key: string, label: string][]
-    readonly blendChoices: (runtime: LoadedRuntime, engine: EngineKey) => [key: string, label: string][]
+    readonly presetChoices: () => [key: string, label: string][]
+    readonly blendChoices: (runtime: LoadedRuntime) => [key: string, label: string][]
   }
 >()('exh/engine/BodySolver') {}
 
 function creatorSource(file: IdentityFile | null | undefined, state: EditorState): boolean {
   return (
-    state.engine === 'epic' &&
-    (file?.kind === 'preset' ||
-      file?.kind === 'archive' ||
-      file?.kind === 'blend' ||
-      state.attachments?.body?.format === 'creator-body' ||
-      state.layers?.length > 0)
+    file?.kind === 'preset' ||
+    file?.kind === 'archive' ||
+    file?.kind === 'blend' ||
+    state.attachments?.body?.format === 'creator-body' ||
+    state.layers?.length > 0
   )
 }
 
-function adapt(body: EngineRoot, file: IdentityFile | null | undefined): EngineRoot {
-  return file ? ({...body, evaluate: file.evaluate} as EpicEngine) : body
+function adapt(body: EpicEngine, file: IdentityFile | null | undefined): EpicEngine {
+  return file ? {...body, evaluate: file.evaluate} : body
 }
 
 function designKey(id: string, raw?: number[] | null): string {
@@ -182,7 +178,7 @@ async function loadDefaultBackend(): Promise<BodySolverBackend> {
   return {
     athleticKey: definitionMod.athleticKey,
     calculate: (body, state, extra) => modelsMod.calculate(body, state, extra),
-    presetsFor: engine => modelsMod.presetsFor(engine),
+    presets: modelsMod.order,
     labelOf: id => storageMod.labelOf(id),
     hasRegions: head => regionsMod.hasRegions(head),
     readIdentity: (root, kind, bytes, meta) => identityFilesMod.readIdentity(root, kind, bytes, meta),
@@ -192,7 +188,7 @@ async function loadDefaultBackend(): Promise<BodySolverBackend> {
         eyeAtlasMod.prepareLookEyes(state.look),
         makeupMaterialMod.prepareMakeup(state.look.creatorMakeup),
         epicGroomsMod.prepareEpicGroom(state.look.groom?.cut),
-        state.engine === 'epic' ? headMaterialMod.prepareHeadMaterials() : null,
+        headMaterialMod.prepareHeadMaterials(),
       ])
     },
     measurements: ctx => exportMod.measurements(ctx),
@@ -239,7 +235,6 @@ const make = (providedBackend?: BodySolverBackend) =>
       resolvedBackend: BodySolverBackend,
     ): Effect.Effect<IdentityFile | null, IdentityError | AssetStore.AssetMissing | AssetStore.AttachmentError> =>
       Effect.gen(function* () {
-        if (state.engine !== 'epic') return null
         for (const kind of ['face', 'body'] as const) {
           const meta = state.attachments[kind]
           if (!meta) continue
@@ -247,7 +242,7 @@ const make = (providedBackend?: BodySolverBackend) =>
             Effect.gen(function* () {
               const bytes = yield* assets.get(meta.id)
               return yield* Effect.tryPromise({
-                try: () => resolvedBackend.readIdentity(runtime.root as CreatorRoot, kind, bytes, meta),
+                try: () => resolvedBackend.readIdentity(runtime.root, kind, bytes, meta),
                 catch: cause => new IdentityError({reason: 'readFailed', cause}),
               })
             }),
@@ -285,7 +280,7 @@ const make = (providedBackend?: BodySolverBackend) =>
               const name = 'Athletic'
               const file = yield* Effect.tryPromise({
                 try: () =>
-                  resolvedBackend.readIdentity(runtime.root as CreatorRoot, 'body', athleticBytes, {
+                  resolvedBackend.readIdentity(runtime.root, 'body', athleticBytes, {
                     name,
                     format: 'creator-body',
                   }),
@@ -304,13 +299,13 @@ const make = (providedBackend?: BodySolverBackend) =>
             }),
           )
         }
-        if (id !== 'neutral' && !resolvedBackend.presetsFor('epic').includes(id)) {
+        if (id !== 'neutral' && !resolvedBackend.presets.includes(id)) {
           return yield* Effect.fail(new IdentityError({reason: 'unknownBlendSource', cause: Error(id)}))
         }
         return yield* cachedIdentity(designKey(id, sourceRaw), () =>
           Effect.try({
             try: () => {
-              const epicRoot = runtime.root as EpicEngine
+              const epicRoot = runtime.root
               const {raw, x, positions, joints, rotations} = epicRoot.designRest(id, sourceRaw)
               return {
                 id,
@@ -324,7 +319,7 @@ const make = (providedBackend?: BodySolverBackend) =>
                 restJoints: joints,
                 restRotations: rotations,
                 evaluate: (targets, pose, extra) => epicRoot.evaluate(targets, pose, extra),
-              } as IdentityFile
+              }
             },
             catch: cause => new IdentityError({reason: 'readFailed', cause}),
           }),
@@ -339,7 +334,7 @@ const make = (providedBackend?: BodySolverBackend) =>
     ): Effect.Effect<RuntimeBlendPlan | null, IdentityError> =>
       Effect.gen(function* () {
         const runtime = identity.runtime
-        if (state.engine !== 'epic' || !state.layers?.length) return null
+        if (!state.layers?.length) return null
         if (state.layers.length > 40) {
           return yield* Effect.fail(new IdentityError({reason: 'tooManyBlendLayers', cause: undefined}))
         }
@@ -358,7 +353,7 @@ const make = (providedBackend?: BodySolverBackend) =>
                     adapt(runtime.root, identity.file),
                     {...state, solved: null, targets: {}, blend: {amount: 0}} as EditorState,
                     {detail: {}, clean: false, digits: null},
-                  ) as EpicFrame,
+                  ),
                   {id: state.preset, name: state.name, head: state.head},
                 )
 
@@ -409,12 +404,11 @@ const make = (providedBackend?: BodySolverBackend) =>
     })
 
     const open = Effect.fn('BodySolver.open')(function* (state: EditorState, previousPlan?: RuntimeBlendPlan | null) {
-      const engineKey: EngineKey = state.engine === 'momentum' ? 'momentum' : 'epic'
-      const runtime = yield* engineRuntime.load(engineKey)
+      const runtime = yield* engineRuntime.load
       const resolvedBackend = yield* ensureBackend()
       const file = yield* resolveIdentity(state, runtime, resolvedBackend)
 
-      if (state.engine === 'epic' && state.detail?.muscleDefinition && !runtime.athletic) {
+      if (state.detail?.muscleDefinition && !runtime.athletic) {
         return yield* Effect.fail(new IdentityError({reason: 'athleticMissing', cause: Error('Athletic data missing')}))
       }
 
@@ -422,7 +416,7 @@ const make = (providedBackend?: BodySolverBackend) =>
         try: async () => {
           await resolvedBackend.prepareLook(state)
           if (resolvedBackend.hasRegions(state.head as unknown as FaceShape) || creatorSource(file, state)) {
-            await (runtime.root as EpicEngine).head?.enableCreator()
+            await runtime.root.head?.enableCreator()
           }
         },
         catch: cause => new IdentityError({reason: 'prepareFailed', cause}),
@@ -433,7 +427,6 @@ const make = (providedBackend?: BodySolverBackend) =>
       const blendPlan = yield* planBlendWith({runtime, file}, state, resolvedBackend, previousPlan)
 
       return {
-        engine: engineKey,
         runtime,
         library: runtime.library,
         file,
@@ -550,7 +543,7 @@ const make = (providedBackend?: BodySolverBackend) =>
         let base = blendBase(identity, state)
         if (last.anchor && base.kind === 'design') {
           const raw = Float32Array.from(last.anchor)
-          const {positions, joints} = (identity.runtime.root as EpicEngine).fitter.evaluate({raw})
+          const {positions, joints} = identity.runtime.root.fitter.evaluate({raw})
           base = {...base, raw, restPositions: positions, restJoints: joints}
         }
         if ((!last.anchor || base.kind === 'design') && base.raw.every((v, i) => v === initial.raw[i])) {
@@ -566,8 +559,7 @@ const make = (providedBackend?: BodySolverBackend) =>
       const result = blended(identity, state)
       identity.activeFile = result
       const body = adapt(identity.runtime.root, result)
-      const coupledFace =
-        !bodyStateOnly && !!state.head && creatorSource(result, state) && (body as EpicEngine).head?.direct
+      const coupledFace = !bodyStateOnly && !!state.head && creatorSource(result, state) && body.head?.direct
       const extra: CalculateExtra = {
         continueFit: follow,
         inspectTeeth,
@@ -581,17 +573,16 @@ const make = (providedBackend?: BodySolverBackend) =>
       }
       const frame = backend.calculate(body, state, extra)
       if (live && blendPreview && identity.blendPlan?.lastBase && result) {
-        startBlendPreview(identity, state, blendPreview, identity.blendPlan.lastBase, result, frame as EpicFrame)
+        startBlendPreview(identity, state, blendPreview, identity.blendPlan.lastBase, result, frame)
       }
       return frame
     }
 
     const ranges = (identity: SolvedIdentity, state: EditorState, frame?: BodyFrame): RangeBounds[] => {
-      if (state.engine !== 'epic') return []
-      const native = (identity.body as EpicEngine).native
+      const native = identity.body.native
       if (!native) return []
       if (!identity.activeFile) return native.ranges(state.ranges)
-      const epicFrame = frame as EpicFrame | undefined
+      const epicFrame = frame
       const values = epicFrame?.creatorValues ?? epicFrame?.values
       const height = values?.[0]
       const target = state.targets[0]
@@ -617,13 +608,13 @@ const make = (providedBackend?: BodySolverBackend) =>
       return backend.measurements({body: identity.body, s: state, model: frame, bounds: boundsRecord})
     }
 
-    const presetChoices = (engine: EngineKey): [key: string, label: string][] => {
+    const presetChoices = (): [key: string, label: string][] => {
       if (!backend) return []
-      return backend.presetsFor(engine).map(key => [key, backend!.labelOf(key)])
+      return backend.presets.map(key => [key, backend!.labelOf(key)])
     }
 
-    const blendChoices = (runtime: LoadedRuntime, engine: EngineKey): [key: string, label: string][] => {
-      const choices = presetChoices(engine)
+    const blendChoices = (runtime: LoadedRuntime): [key: string, label: string][] => {
+      const choices = presetChoices()
       if (!backend || !runtime.athletic) return choices
       return [[backend.athleticKey, 'Athletic'], ...choices]
     }

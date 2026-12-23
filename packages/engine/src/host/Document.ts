@@ -229,7 +229,7 @@ function makeSnapshot(state: EditorState, options?: DocumentSnapshotOptions): Ed
     if (view) copy.viewpoint = view
   }
   const raw = options?.solvedRaw
-  if (copy.engine === 'epic' && raw && Object.keys(copy.targets).length) {
+  if (raw && Object.keys(copy.targets).length) {
     copy.solved = Array.from(raw)
   }
   return copy
@@ -284,7 +284,7 @@ const make = (providedBackend?: DocumentBackend) =>
         state = {...state}
         delete state.viewpoint
       }
-      if (state.engine === 'epic') state.hairHistoryId ??= id || ids.next()
+      state.hairHistoryId ??= id || ids.next()
       if (origin?.state?.hairHistoryId) state.hairHistoryId = origin.state.hairHistoryId
       const resolvedOrigin: DocumentOrigin | null = origin ?? resolvedBackend.resetPoint(state)
       if (fresh && resolvedOrigin) resolvedOrigin.fresh = true
@@ -318,7 +318,7 @@ const make = (providedBackend?: DocumentBackend) =>
     const freezeState = (solvedRaw?: ArrayLike<number> | null): EditorState => {
       if (!currentState) throw Error('Document has not been initialized.')
       const live = {...currentState}
-      if (live.engine === 'epic' && solvedRaw && Object.keys(live.targets).length) live.solved = Array.from(solvedRaw)
+      if (solvedRaw && Object.keys(live.targets).length) live.solved = Array.from(solvedRaw)
       const next = freeze(live, frozen)
       frozen = next
       return next

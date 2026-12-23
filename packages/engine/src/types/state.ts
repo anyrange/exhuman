@@ -11,7 +11,7 @@
 //   studio/close-light.ts, studio/view.ts, studio/optics.ts, hair-studio/curves.ts validateGroom(),
 //   rig/schema.ts, dynamics/engine.ts profile(), epic/breasts.ts regionSettings()
 //
-// Older project versions and the second solver ('momentum') are why several members are unions
+// Older project versions are why several members are unions
 // or optional. Nested catalogs that other modules validate (Creator skin, eyes, makeup and
 // material parameter sets, garment patterns, groom edits) are typed only as deep as this
 // document needs; the files of those modules own the detail.
@@ -30,8 +30,8 @@ export type AssetId = string
 /** A random UUID (`crypto.randomUUID()`). */
 export type Uuid = string
 export type Vec3 = [number, number, number]
-/** The body solver. Every current document is 'epic'; 'momentum' is the older Meta Momentum body. */
-export type EngineId = 'epic' | 'momentum'
+/** The body solver a document was made with; the format keeps the field. */
+export type EngineId = 'epic'
 export type Side = 'left' | 'right'
 export type ViewSide = Side | 'both'
 /** studio/view.ts `crops`. */
@@ -58,9 +58,9 @@ export type HairCut = 'none' | 'crop' | 'bun' | 'studio'
 // Body
 
 /**
- * Pinned body measurements by control id. For 'epic' the ids are '0'..'29' without the two
+ * Pinned body measurements by control id: the ids are '0'..'29' without the two
  * diagnostics '5' and '22' (epic/ranges.ts `bodyGroups`); metric controls are in cm and stay
- * within ±1000. 'momentum' keys are its control names (body/parameters.ts).
+ * within ±1000.
  */
 export type BodyTargets = Record<string, number>
 
@@ -150,8 +150,8 @@ export interface BodyBlend {
 // ---------------------------------------------------------------------------------------------
 // Pose and digits
 
-/** Joint name → local XYZ rotation in degrees (each |x| ≤ 360). 'momentum' also uses numeric ids → degrees. */
-export type JointAngles = Record<string, Vec3 | number>
+/** Joint name → local XYZ rotation in degrees (each |x| ≤ 360). */
+export type JointAngles = Record<string, Vec3>
 /** Joint name → translation in metres (each |x| ≤ 4). */
 export type JointTranslations = Record<string, Vec3>
 /** Joint name → six offsets, each |x| ≤ 4 and the last three > −0.99 (normalizeProject). */

@@ -263,7 +263,7 @@ function makeHarness({failStudioRender = false, settling = false, canvasOpts = {
   const runtime = Layer.succeed(
     EngineRuntime.EngineRuntime,
     EngineRuntime.EngineRuntime.of({
-      load: () => Effect.succeed({root, library: null, athletic: null}),
+      load: Effect.succeed({root, library: null, athletic: null}),
       progress: Stream.empty,
     }),
   )
@@ -276,7 +276,7 @@ function makeHarness({failStudioRender = false, settling = false, canvasOpts = {
   const solverBackend = {
     athleticKey: 'builtin:athletic',
     calculate: body => body.evaluate({}, 'relaxed'),
-    presetsFor: () => ['neutral'],
+    presets: ['neutral'],
     labelOf: id => id,
     hasRegions: () => false,
     readIdentity: async () => {

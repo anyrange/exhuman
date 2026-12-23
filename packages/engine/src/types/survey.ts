@@ -1,163 +1,9 @@
-// Shapes of the momentum body rig, the anthropometric survey and the pleated skirt.
+// Shapes of the anthropometric survey and the pleated skirt.
 import type {Color, Vector3} from 'three'
-import type {EngineKey, EpicArchive, ProgressCallback} from './engine.ts'
+import type {EpicArchive} from './engine.ts'
 import type {TapeSamples} from './frame.ts'
 import type {NumericArray, Vec2, Vec3} from './geometry.ts'
-import type {BodySections, JointAngles, ShadeMode} from './state.ts'
-
-// ---------------------------------------------------------------------------------------------
-// body/archive.ts, body/rig.ts
-
-/** A list of numbers with the array methods (`some`, `map`): for the callers of those. */
-export type NumberList = number[] | Float32Array | Float64Array
-
-/** The element classes `body/archive.ts` decodes (`u8`, `i16`, `u16`, `u32`, `f32`). */
-export type MomentumArray = Uint8Array | Int16Array | Uint16Array | Uint32Array | Float32Array
-
-/**
- * The decoded momentum archive (`body/archive.ts` `readArchive`). The JSON header gives the names;
- * every other field is a packed array whose element kind the header declares. `body/rig.ts`
- * `packed` also reads the `<key>Ranges`, `<key>Offsets`, `<key>Scales` and `<key>Data` tables of
- * `shapes` and `pose` by computed name.
- */
-export interface MomentumArchive {
-  source: unknown
-  jointNames: string[]
-  parameterNames: string[]
-  /** Welded rest surface, centimetres. */
-  base: MomentumArray
-  /** Eight influences per welded vertex. */
-  weights: MomentumArray
-  jointIds: MomentumArray
-  /** Render triangles. */
-  indices: MomentumArray
-  /** Render vertex → welded vertex. */
-  baseIndex: MomentumArray
-  uv: MomentumArray
-  parents: MomentumArray
-  /** `[min, max]` per model parameter. */
-  limits: MomentumArray
-  /** Sparse rig transform: row (joint × 7 + channel), column (parameter), factor. */
-  paramRow: MomentumArray
-  paramCol: MomentumArray
-  paramData: MomentumArray
-  preRot: MomentumArray
-  offset: MomentumArray
-  /** Eight floats per joint: translation, rotation, scale of the inverse bind. */
-  inverse: MomentumArray
-  /** Sparse corrective network layer. */
-  nnRow: MomentumArray
-  nnCol: MomentumArray
-  nnData: MomentumArray
-  poseScales: MomentumArray
-  shapesScales: MomentumArray
-  [table: string]: unknown
-}
-
-/** `readArchive` options. */
-export interface ReadArchiveOptions {
-  url?: string | URL
-  onProgress?: ProgressCallback
-  signal?: AbortSignal
-  /** The gzip archive itself instead of a download. */
-  bytes?: BodyInit
-}
-
-/** Joint transforms of one rig evaluation (`body/rig.ts` `states`), centimetres. */
-export interface RigState {
-  joints: Float64Array
-  rotations: Float64Array
-  scales: Float64Array
-}
-
-/** `body/rig.ts` `createRig`: the identity blend, the joint solve and the skinning of the momentum rig. */
-export interface MomentumRig {
-  rest: RigState
-  posed: RigState
-  /** Identity (45) and optional expression (72) coefficients onto the welded base. */
-  blend(identity: NumericArray, expression: NumericArray | undefined, output: Float32Array): void
-  /** Solves `rig` for the model parameters; `angles` are manual joint rotations in degrees. */
-  state(
-    params: NumericArray,
-    rig: RigState,
-    correctives?: boolean,
-    headScale?: number,
-    angles?: JointAngles | null,
-    poseEuler?: Float64Array,
-  ): void
-  /** Skins `input` with up to eight influences per vertex into `out`. */
-  skin(
-    state: RigState,
-    input: Float32Array,
-    out: Float32Array,
-    correctives?: boolean,
-    override?: NumericArray | null,
-  ): void
-}
-
-/** One joint channel a rig parameter drives (`body/rig-controls.ts`). */
-export interface RigTarget {
-  joint: number
-  name: string
-  axis: string
-  factor: number
-}
-
-/** One model parameter of the momentum rig (`body/rig-controls.ts` `describeRig`). */
-export interface RigControl {
-  index: number
-  name: string
-  group: string
-  unit: 'dm' | 'rad' | 'log2' | 'coefficient'
-  min: number
-  max: number
-  locked: boolean
-  targets: RigTarget[]
-}
-
-/** Momentum control amounts by id (`body/parameters.ts` `normalized`): `height` in cm, the rest in [-1, 1]. */
-export type BodyAmounts = Record<string, number>
-
-/** Render vertex ids of the momentum landmarks on one side (`body/regions.ts` `makeLandmarks`). */
-export interface SideLandmarks {
-  eyeInner: number
-  eyeOuter: number
-  eyeUpper: number
-  eyeLower: number
-  brow: number
-  mouth: number
-  shoulder: number
-  elbow: number
-  wrist: number
-  knee: number
-  ankleInner: number
-  ankleOuter: number
-  heel: number
-  toeBig: number
-  toeSecond: number
-  toeThird: number
-  toeFourth: number
-  toeLittle: number
-  arch: number
-  thumb: number
-  index: number
-  middle: number
-  ring: number
-  pinky: number
-}
-
-/** `body/regions.ts` `makeLandmarks`. */
-export interface BodyLandmarks {
-  crown: number
-  chin: number
-  nose: number
-  upperLip: number
-  lowerLip: number
-  sternum: number
-  navel: number
-  left: SideLandmarks
-  right: SideLandmarks
-}
+import type {BodySections, ShadeMode} from './state.ts'
 
 // ---------------------------------------------------------------------------------------------
 // survey/slices.ts, survey/foot.ts, survey/index.ts
@@ -166,7 +12,7 @@ export interface BodyLandmarks {
 export type SurveyBody = Pick<EpicArchive, 'anchor' | 'triangles' | 'jointIds' | 'offsets' | 'jointNames'>
 
 /** An engine root as `measureSurvey` checks it: only an epic root can be measured. */
-export type SurveyEngine = SurveyBody & {engine: EngineKey}
+export type SurveyEngine = SurveyBody & {engine: string}
 
 /** The body parts `survey/slices.ts` `sections` cuts. */
 export type SurveyGroupId = 'torso' | 'leg' | 'foot' | 'arm' | 'hand' | 'head'

@@ -344,7 +344,7 @@ export const shoeClearance = 0.0003
 const cell = 0.012
 /** Widens the shoe where the foot is broader. All layers of the wall move together, so none shows through. */
 function makeRoom(points: Vector3[], linings: readonly boolean[], body: NightBody, frame: NightFrame): void {
-  const {tree} = bodyColliders(body as Parameters<typeof bodyColliders>[0], frame)[0]
+  const {tree} = bodyColliders(body, frame)[0]
   const tight = new Map<string, {at: Vector3; push: Vector3; by: number}[]>()
   const key = (x: number, y: number, z: number) => `${x},${y},${z}`
   const at = (v: number) => Math.floor(v / cell)

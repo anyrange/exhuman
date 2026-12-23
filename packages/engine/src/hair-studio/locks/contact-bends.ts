@@ -29,8 +29,8 @@ export function sectionRisks(out: Float32Array, contact?: LockContactProbe | nul
       if (
         (front && long) ||
         !contact?.gap ||
-        (contact.gap as (x: number, y: number, z: number) => number)(out[k - 3], out[k - 2], out[k - 1]) <= limit ||
-        (contact.gap as (x: number, y: number, z: number) => number)(out[k], out[k + 1], out[k + 2]) <= limit
+        contact.gap(out[k - 3], out[k - 2], out[k - 1]) <= limit ||
+        contact.gap(out[k], out[k + 1], out[k + 2]) <= limit
       )
         risk[b] = 1
     }

@@ -19,7 +19,7 @@ import type {
   PreviewMessage,
 } from '../types/motion.ts'
 import type {EditOptions} from '../types/context.ts'
-import type {EngineRoot, EpicEngine} from '../types/engine.ts'
+import type {EpicEngine} from '../types/engine.ts'
 import type {BodyFrame, EpicFrame, HeadFrame} from '../types/frame.ts'
 import type {LegSide, LiftSurface, PreviewPlayer, PreviewRequestOptions, StudioWithAsset} from '../types/app.ts'
 import type {FocusAngle, Stage as RawStage} from '../types/stage.ts'
@@ -174,18 +174,18 @@ export interface MotionPreviewBaker {
 export interface MotionBackend {
   readonly clips: Readonly<Record<string, MotionClipMeta>>
   readonly labelOfClip: (id: string) => string
-  readonly loadClip: (id: string, state: EditorState, root: EngineRoot | undefined) => Promise<PlayableClip>
+  readonly loadClip: (id: string, state: EditorState, root: EpicEngine | undefined) => Promise<PlayableClip>
   /** Whether a clip made from poses has this name, and what its motion depends on. */
   readonly madeSignature?: (state: EditorState | undefined, id: string) => string | undefined
   readonly animateIdentity: (
-    body: EngineRoot,
+    body: EpicEngine,
     model: BodyFrame,
     state: EditorState,
     clip: PlayableClip,
     options: {ground: boolean; bodyTrack: boolean; faceTrack: boolean},
   ) => LiveClipPlayer
-  readonly openBake: (bytes: Uint8Array, model: BodyFrame, body: EngineRoot) => {sample: (t: number) => BodyFrame}
-  readonly createDynamics: (body: EngineRoot, model: BodyFrame) => DynamicsInstance
+  readonly openBake: (bytes: Uint8Array, model: BodyFrame, body: EpicEngine) => {sample: (t: number) => BodyFrame}
+  readonly createDynamics: (body: EpicEngine, model: BodyFrame) => DynamicsInstance
   readonly profile: (source?: DynamicsInput) => DynamicsProfile
   readonly hasContacts: (wardrobe: EditorState['wardrobe'], layerFor?: (id: string) => unknown) => boolean
   readonly contactSignature: (wardrobe: EditorState['wardrobe']) => Record<string, unknown>
@@ -196,11 +196,11 @@ export interface MotionBackend {
     model: BodyFrame,
   ) => Record<string, unknown>
   readonly createLegLift: (
-    body: EngineRoot,
+    body: EpicEngine,
     source: EpicFrame,
   ) => (frame: EpicFrame, leg: LegSide, amount: number) => EpicFrame
   readonly createToeRelax: (
-    body: EngineRoot,
+    body: EpicEngine,
     source: EpicFrame,
   ) => (frame: EpicFrame, leg: LegSide, amount: number, profile: unknown) => EpicFrame
   readonly restProfile: (digits: EditorState['digits'], leg: LegSide) => unknown
@@ -210,7 +210,7 @@ export interface MotionBackend {
     ctx: {
       s: EditorState
       model: BodyFrame
-      runtime: {root: EngineRoot}
+      runtime: {root: EpicEngine}
       stage: RawStage
     },
     template: string,
@@ -219,7 +219,7 @@ export interface MotionBackend {
     ctx: {
       s: EditorState
       model: BodyFrame
-      runtime: {root: EngineRoot}
+      runtime: {root: EpicEngine}
       stage: RawStage
     },
     template: string,
@@ -227,13 +227,13 @@ export interface MotionBackend {
   ) => PreviewInput
   readonly buildPreviewOutfit?: (state: EditorState) => {items: unknown[]; cuff: number | null}
   readonly captureTake?: (
-    ctx: {dynamics: {enabled: boolean}; runtime: {root: EngineRoot}; model: BodyFrame},
+    ctx: {dynamics: {enabled: boolean}; runtime: {root: EpicEngine}; model: BodyFrame},
     clip: PlayableClip,
     options: {voice?: boolean; body?: boolean; face?: boolean},
   ) => CapturedTake
   readonly previewIndex?: (info: PreviewInfo, time: number) => number
   readonly openPreview?: (
-    body: EngineRoot,
+    body: EpicEngine,
     model: BodyFrame,
     items: unknown[],
     client: PreviewClient,
@@ -274,7 +274,7 @@ export class Motion extends Context.Service<
     readonly setDynamicsEnabled: (enabled: boolean) => void
     readonly setDynamicsLabActive: (active: boolean) => void
     // Synchronous hot-path and runtime bridge methods (zero Effect allocation per frame)
-    readonly bindBodySync: (root: EngineRoot | undefined) => void
+    readonly bindBodySync: (root: EpicEngine | undefined) => void
     readonly setModelSync: (frame: BodyFrame | undefined) => void
     readonly bindSession: (hooks: MotionSessionHooks) => void
     readonly beforeSetupSync: (prepared: Document.PreparedTransition) => {readonly resumeTime: number | null}
@@ -396,36 +396,23 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
       return recipe && madeMod.clipSignature(recipe, state)
     },
     animateIdentity: (body, model, state, clip, options) =>
-      frameMod.animateIdentity(
-        body as Parameters<typeof frameMod.animateIdentity>[0],
-        model as EpicFrame,
-        state,
-        clip,
-        options,
-      ) as LiveClipPlayer,
-    openBake: (bytes, model, body) =>
-      dynamicsCacheMod.openBake(bytes, model as EpicFrame, body as Parameters<typeof dynamicsCacheMod.openBake>[2]) as {
-        sample: (t: number) => BodyFrame
-      },
-    createDynamics: (body, model) =>
-      dynamicsEngineMod.createDynamics(
-        body as Parameters<typeof dynamicsEngineMod.createDynamics>[0],
-        model as EpicFrame,
-      ) as DynamicsInstance,
+      frameMod.animateIdentity(body, model, state, clip, options) as LiveClipPlayer,
+    openBake: (bytes, model, body) => dynamicsCacheMod.openBake(bytes, model, body),
+    createDynamics: (body, model) => dynamicsEngineMod.createDynamics(body, model),
     profile: source => dynamicsEngineMod.profile(source),
     hasContacts: (wardrobe, layerFor) =>
       clothingContactMod.hasContacts(wardrobe, layerFor as Parameters<typeof clothingContactMod.hasContacts>[1]),
-    contactSignature: wardrobe => clothingContactMod.contactSignature(wardrobe) as Record<string, unknown>,
+    contactSignature: wardrobe => clothingContactMod.contactSignature(wardrobe),
     legacyCuff: (look, wardrobe) => clothingContactMod.legacyCuff(look, wardrobe),
     prepareContacts: (wardrobe, layerFor, model) =>
       clothingContactMod.prepareContacts(
         wardrobe,
         layerFor as Parameters<typeof clothingContactMod.prepareContacts>[1],
-        model as EpicFrame,
-      ) as Record<string, unknown>,
-    createLegLift: (body, source) => liftMod.createLegLift(body as EpicEngine, source),
+        model,
+      ),
+    createLegLift: (body, source) => liftMod.createLegLift(body, source),
     createToeRelax: (body, source) =>
-      relaxMod.createToeRelax(body as EpicEngine, source) as (
+      relaxMod.createToeRelax(body, source) as (
         frame: EpicFrame,
         leg: LegSide,
         amount: number,
@@ -464,11 +451,7 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
       const {look} = s
       const outfit = previewInputMod.previewOutfit(s)
       const custom = outfit.items.some(item => item.type === 'custom' || item.type === 'sunveil')
-      const surface = drapeMod.fitKey(
-        epicModel.restPositions,
-        ctx.runtime.root as Parameters<typeof drapeMod.fitKey>[1],
-        {type: custom ? 'custom' : 'body'},
-      )
+      const surface = drapeMod.fitKey(epicModel.restPositions, ctx.runtime.root, {type: custom ? 'custom' : 'body'})
       const studio = ctx.stage.figure.studio as StudioWithAsset | null | undefined
       return JSON.stringify([
         template,
@@ -501,7 +484,7 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
               look.groom.renderMode !== 'strands' && studio?.locks?.key,
             ]
           : null,
-        previewOutfitMod.motionOutfit(outfit.items as Parameters<typeof previewOutfitMod.motionOutfit>[0], template),
+        previewOutfitMod.motionOutfit(outfit.items, template),
         outfit.cuff,
       ])
     },
@@ -512,13 +495,12 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
         faceOnly,
       ) as unknown as PreviewInput,
     buildPreviewOutfit: state => previewInputMod.previewOutfit(state),
-    captureTake: (ctx, clip, options) =>
-      takeMod.captureTake(ctx as Parameters<typeof takeMod.captureTake>[0], clip, options),
+    captureTake: (ctx, clip, options) => takeMod.captureTake(ctx, clip, options),
     previewIndex: (info, time) => previewCacheMod.previewIndex(info, time),
     openPreview: (body, model, items, client, info, first, prepareOrder) =>
       previewCacheMod.openPreview(
-        body as EpicEngine,
-        model as EpicFrame,
+        body,
+        model,
         items as Parameters<typeof previewCacheMod.openPreview>[2],
         client,
         info,
@@ -531,10 +513,9 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
         time,
         direction,
         immediate,
-      ) as BodyFrame | null | undefined,
+      ),
     routines: routinesMod.routines,
-    liveRoutine: (ctx, template) =>
-      liveMod.liveRoutine(ctx as Parameters<typeof liveMod.liveRoutine>[0], template) as Promise<PreviewPlayer>,
+    liveRoutine: (ctx, template) => liveMod.liveRoutine(ctx as Parameters<typeof liveMod.liveRoutine>[0], template),
     prefersReducedMotion: () =>
       typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
   }
@@ -548,7 +529,7 @@ const make = (providedBackend?: MotionBackend) =>
     const clock = yield* EngineClock.EngineClock
 
     let backend: MotionBackend | undefined = providedBackend
-    let currentRoot: EngineRoot | undefined
+    let currentRoot: EpicEngine | undefined
     let currentModel: BodyFrame | undefined
     let sessionHooks: MotionSessionHooks | undefined
 
@@ -676,7 +657,7 @@ const make = (providedBackend?: MotionBackend) =>
     const drawEyesSync = (sample: EyeFrame | null): void => {
       const rawStage = stage.rawSync()
       const state = doc.stateSync()
-      const headFrame = (currentModel as EpicFrame | undefined)?.head
+      const headFrame = currentModel?.head
       if (!rawStage || !state || (isSessionBusy() && sample) || enabled || headFrame?.inspectTeeth) return
       if (rawStage.figure.animateEyes(sample, state.head)) {
         rawStage.renderer.shadowMap.needsUpdate = true
@@ -750,18 +731,18 @@ const make = (providedBackend?: MotionBackend) =>
 
     const activeWardrobeForDynamics = (): EditorState['wardrobe'] => {
       const state = doc.stateSync()
-      return state && state.engine === 'epic' && state.look.clothing !== false ? state.wardrobe : undefined
+      return state && state.look.clothing !== false ? state.wardrobe : undefined
     }
 
     const dynamicsActiveSync = (): boolean => {
       const state = doc.stateSync()
-      return dynamicsLabActive && state?.engine === 'epic'
+      return dynamicsLabActive && state != null
     }
 
     const hasGarmentsSync = (): boolean => {
       const state = doc.stateSync()
       const resolved = backend
-      if (!resolved || !state || state.engine !== 'epic' || state.look.clothing === false) return false
+      if (!resolved || !state || state.look.clothing === false) return false
       return (
         resolved.hasContacts(state.wardrobe, layerFor) ||
         Boolean(dynamicsEngine?.retained()) ||
@@ -854,7 +835,7 @@ const make = (providedBackend?: MotionBackend) =>
       }
       if (!lab) {
         if (!standing) {
-          dynamicsFrame = dynamicsEngine.garments(dynamicsSource, state.dynamics, live as DynamicsTools)
+          dynamicsFrame = dynamicsEngine.garments(dynamicsSource, state.dynamics, live)
           return dynamicsFrame
         }
         if (seek) dynamicsEngine.reset()
@@ -876,7 +857,7 @@ const make = (providedBackend?: MotionBackend) =>
       if (checkpoint !== undefined) dynamicsEngine.restore(checkpoint)
       else if (seek) dynamicsEngine.reset()
       if (dynamicsEnabled && !dynamicsSource.baked) {
-        dynamicsFrame = dynamicsEngine.step(dynamicsSource, dynamicsSettingsSync(), live as DynamicsTools, atTime)
+        dynamicsFrame = dynamicsEngine.step(dynamicsSource, dynamicsSettingsSync(), live, atTime)
       } else {
         dynamicsEngine.clearGarments()
         dynamicsFrame = source
@@ -1002,7 +983,7 @@ const make = (providedBackend?: MotionBackend) =>
         if (options?.focus !== false && stage.cropSync() !== 'feet') {
           stage.camera.focus('feet', {animated: !options?.immediate})
         }
-        const source = (stage.rawSync()?.model ?? currentModel) as EpicFrame | undefined
+        const source = stage.rawSync()?.model ?? currentModel
         if (!source) return
         bindFootLiftSync(source)
         footLiftLeg = side
@@ -1140,7 +1121,7 @@ const make = (providedBackend?: MotionBackend) =>
         dynamicsActiveSync() || hasGarmentsSync()
           ? updateDynamicsSync(sampled, time, !direction || rendered < 0 || time < rendered, undefined)
           : sampled
-      presentMotionFrameSync(direction ? ({...shown, hairPlayback: true} as BodyFrame) : shown, fit)
+      presentMotionFrameSync(direction ? {...shown, hairPlayback: true} : shown, fit)
       rendered = time
       publishStateSync()
     }
@@ -1403,10 +1384,7 @@ const make = (providedBackend?: MotionBackend) =>
               const activeStudio = (stage.rawSync() ?? rawStage).figure.studio
               const prepareOrder = activeStudio?.prepareOrder
                 ? (decodedData: DecodedFrame, slots: PreviewInfo['contactSlots']) =>
-                    activeStudio.prepareOrder!(
-                      decodedData as Parameters<NonNullable<typeof activeStudio.prepareOrder>>[0],
-                      slots,
-                    )
+                    activeStudio.prepareOrder(decodedData, slots)
                 : undefined
               const decoded = resolved.openPreview!(
                 currentRoot!,
@@ -1502,7 +1480,7 @@ const make = (providedBackend?: MotionBackend) =>
       if (changed && redraw && suspended === 0 && currentModel && state) {
         stage.present(updateDynamicsSync(currentModel, 0, true, undefined), state.look)
       }
-      if (priorEyes !== 'off' && state?.engine === 'epic') {
+      if (priorEyes !== 'off' && state) {
         setEyeModeSync(priorEyes)
       }
       priorEyes = 'off'
@@ -1513,7 +1491,7 @@ const make = (providedBackend?: MotionBackend) =>
     const startSync = async (id = selected, dir = 1, seconds: number | null = null): Promise<void> => {
       const resolved = await ensureBackendPromise()
       const state = doc.stateSync()
-      if (!hasClip(resolved, state, id) || !state || state.engine !== 'epic' || isSessionBusy()) return
+      if (!hasClip(resolved, state, id) || !state || isSessionBusy()) return
       if (dynamic) stopSync(true, false)
       // A clip made from poses changes with its recipe and with the character it was made for.
       const same = selected === id && (!ready || ready.signature === resolved.madeSignature?.(state, id))
@@ -1595,7 +1573,7 @@ const make = (providedBackend?: MotionBackend) =>
       if (dynamic) {
         if (enabled && suspended === 0 && takePlayer) {
           const state = doc.stateSync()
-          const playerModel = takePlayer.model as (EpicFrame & {preview?: {group: {visible: boolean}}}) | undefined
+          const playerModel = takePlayer.model
           if (takePlayer.provisional) {
             rendered = -1
             drawSync(fit)
@@ -1659,7 +1637,7 @@ const make = (providedBackend?: MotionBackend) =>
 
     const beforeSetupSync = (prepared: Document.PreparedTransition): {readonly resumeTime: number | null} => {
       cancelFootLiftSync(false)
-      const continuing = dynamic && !clothing && prepared.restore && prepared.state.engine === 'epic'
+      const continuing = dynamic && !clothing && prepared.restore
       const resumeTime = dynamic && !clothing && !continuing && !prepared.newProject ? time : null
       if (!continuing) stopSync(false, false)
       clearDynamicsSync()
@@ -1681,7 +1659,7 @@ const make = (providedBackend?: MotionBackend) =>
       const simulate = dynamicsActiveSync() || (state.look.clothing !== false && hasGarmentsSync())
       const shown = simulate && !enabled ? updateDynamicsSync(frame, 0, true, undefined) : frame
       presentStage(shown, fit)
-      if (footLiftLeg) updateFootLiftSync(shown as EpicFrame, false)
+      if (footLiftLeg) updateFootLiftSync(shown, false)
       refreshSync(false)
     }
 
@@ -1708,7 +1686,7 @@ const make = (providedBackend?: MotionBackend) =>
     const play = Effect.fn('Motion.play')(function* (clip: string, options: MotionPlayOptions = {}) {
       const resolved = yield* ensureBackend()
       const state = doc.stateSync()
-      if (!state || state.engine !== 'epic') {
+      if (!state) {
         return yield* Effect.fail(new MotionError({reason: 'unsupportedEngine', clip, cause: undefined}))
       }
       if (!hasClip(resolved, state, clip)) {

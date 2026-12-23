@@ -6,10 +6,10 @@ import {stateFor} from '../src/app/runtime.ts'
 import {normalizeProject} from '../src/app/storage.ts'
 
 test('only new Petite projects start with subtle body texture',()=>{
-  const s=stateFor('asian','epic')
+  const s=stateFor('asian')
   assert.equal(s.look.skinBodyDefinition,10)
-  assert.equal(stateFor(undefined,'epic').look.skinBodyDefinition,10)
-  assert.equal(stateFor('neutral','epic').look.skinBodyDefinition,100)
+  assert.equal(stateFor(undefined).look.skinBodyDefinition,10)
+  assert.equal(stateFor('neutral').look.skinBodyDefinition,100)
   for(const value of [0,10,100,148]){
     s.look.skinBodyDefinition=value
     assert.equal(normalizeProject(s).look.skinBodyDefinition,value)

@@ -6,11 +6,11 @@ import {poseChoices,project} from '../../src/app/models.ts'
 import {normalizeProject} from '../../src/app/storage.ts'
 
 test('Petite starts with 0.70 teeth whiteness and preserves saved edits',()=>{
-  const state=stateFor('asian','epic')
+  const state=stateFor('asian')
   assert.equal(state.look.creatorDental.Whiteness,.70)
   state.look.creatorDental.Whiteness=0
   assert.equal(normalizeProject(state).look.creatorDental.Whiteness,0)
-  assert.equal(stateFor('neutral','epic').look.creatorDental,undefined)
+  assert.equal(stateFor('neutral').look.creatorDental,undefined)
 })
 
 test('pose pickers omit only Sitting while saved seated projects still load',()=>{
@@ -23,9 +23,9 @@ test('pose pickers omit only Sitting while saved seated projects still load',()=
 test('retired bodies cannot be opened as templates, saves or blend sources',()=>{
   const legacy=['petite','muse','dancer','athlete','balanced','power','statuesque','soft','compact','classic']
   for(const preset of legacy){
-    assert.equal(stateFor(preset,'epic').preset,'asian')
-    for(const engine of ['epic','momentum'])
-      assert.throws(()=>normalizeProject({engine,preset}),/unavailable preset/)
+    assert.equal(stateFor(preset).preset,'asian')
+    assert.throws(()=>normalizeProject({preset}),/unavailable preset/)
+    assert.throws(()=>normalizeProject({engine:'epic',preset}),/unavailable preset/)
     assert.throws(()=>normalizeProject({...project(),layers:[{sources:[{key:preset,weight:1}]}]}),/unavailable preset/)
   }
   const old={...project(),blend:{key:'athlete',amount:0,region:'Whole'}}
@@ -46,4 +46,8 @@ test('a fitted profile with its own station grid survives repeated saves without
   for(const broken of [{units:0},{armOffset:100},{rows:[[0,0,0,0],[0,0,0,0]]}]){
     assert.throws(()=>normalizeProject({...input,detail:{sections:{...sections,...broken}}}),/Invalid/)
   }
+})
+
+test('a project of the body engine exhuman does not have says so',()=>{
+  assert.throws(()=>normalizeProject({...project(),engine:'momentum'}),/another body engine/)
 })

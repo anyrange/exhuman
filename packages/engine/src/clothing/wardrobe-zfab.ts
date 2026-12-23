@@ -114,7 +114,7 @@ export function normalizeZfab(input: any): ZfabRecord {
       values[key] = value
     }
   }
-  check(Object.keys(values).length <= 128 && required.every(key => number(values[key]) && (values[key] as number) >= 0))
+  check(Object.keys(values).length <= 128 && required.every(key => number(values[key]) && values[key] >= 0))
   return {name: input.name.trim().slice(0, 96) || 'Imported fabric', values}
 }
 export function physicalRecord(file: CloFields): ZfabRecord {

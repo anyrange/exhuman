@@ -12,7 +12,7 @@ import {exportCreatorBody,importCreatorBody} from '../../src/state/body.ts'
 
 const body=await rig(),head=await body.enableHead()
 await head.enableCreator()
-const petite=stateFor('asian','epic')
+const petite=stateFor('asian')
 const rest=calculate(body,petite,{head:undefined}).rest
 const landmarks=[9958,15954,2949,2970,17088]
 const seam=new Set(),neck=[]

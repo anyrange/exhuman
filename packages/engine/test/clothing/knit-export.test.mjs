@@ -8,6 +8,7 @@ import {addGarmentPreset} from '../../src/clothing/atelier.ts'
 import {garmentMaterials,compactGarment} from '../../src/clothing/export.ts'
 import {createGarmentMaterial,garmentUniforms,knitCoverage} from '../../src/clothing/shader.ts'
 import {growDamage} from '../../src/clothing/knit-damage.ts'
+import {skipWithoutAddon} from '../support/assets.mjs'
 
 function sheet(){
   const g=new T.BufferGeometry()
@@ -86,7 +87,7 @@ test('stocking export splits slots and legs, keeps weights and bakes coverage on
   leg.dispose();heel.dispose()
 })
 
-test('portable folds sample each leg separately and disappear under lift',()=>{
+test('portable folds sample each leg separately and disappear under lift',{skip:skipWithoutAddon('stockings/contact.txt')},()=>{
   const {g,shell}=sheet(),fabrics=garmentMaterials()
   for(const name of ['strain','knitMagnitude','damage'])g.attributes[name].array.fill(0)
   const rest=new T.BufferAttribute(new Float32Array(8*3),3)

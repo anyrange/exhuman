@@ -119,7 +119,7 @@ export interface PosedArrays {
   rotations: Float32Array
 }
 
-/** Skin weights `translatePose` spreads a joint move with: sparse (epic) or eight per vertex (momentum, no `offsets`). */
+/** Skin weights `translatePose` spreads a joint move with: sparse with `offsets`, or a fixed number per vertex. */
 export interface TranslationSkin {
   offsets?: ArrayLike<number>
   jointIds: ArrayLike<number>
@@ -129,8 +129,7 @@ export interface TranslationSkin {
 /** A posed result `translatePose` moves in place. */
 export interface TranslatablePose {
   positions: Float32Array
-  /** Epic poses hold `Float32Array`, the momentum solve `Float64Array`. */
-  joints: Float32Array | Float64Array
+  joints: Float32Array
   rotations: ArrayLike<number>
   skin: TranslationSkin
   skinMatrices?: Float64Array | null
