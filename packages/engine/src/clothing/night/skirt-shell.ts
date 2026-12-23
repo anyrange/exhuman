@@ -126,7 +126,9 @@ export function hangSkirt(sheet: Shell, body: NightBody, frame: NightFrame, draf
         (0.75 * cos(count * a + 0.4 * sin(2 * a)) + 0.35 * cos((count + 3) * a + 1))
     }
     const p = new Vector3(sin(a) * r, top - h, cz + cos(a) * r).multiplyScalar(0.001)
-    const thigh = 0.62 * smooth((h - 90 * s) / (300 * s)),
+    // A raised thigh lifts the front of the skirt, while the back hangs on.
+    const front = smooth((cos(a) + 0.5) / 1.2),
+      thigh = mix(0.62 * smooth((h - 90 * s) / (300 * s)), 0.96 * smooth((h - 50 * s) / (130 * s)), front),
       left = smooth((p.x * 1000 + 75) / 150)
     return {
       p,
