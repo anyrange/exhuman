@@ -64,6 +64,13 @@ const resources=new Map([
   ['hair-solver/mesh_to_groom.wasm','74add5e476fb62733bdff0c3e9721c280858439fa4686fb19093a646721764df'],
   ['hair-solver/mesh_to_groom_64.wasm','ea489f48bccc491948b389d21606f03d69b3e46e3dce0e6dfa5b3e1a57b52ad2']
 ])
+// The face finder of `match`: the model and runtime of Google's @mediapipe/face_mesh 0.4.1633559619, published on
+// npm under Apache 2.0 and byte for byte as published there. Any other bytes under these names are refused.
+const faceFinder=new Set([
+  'dbe5905c582c0462cdaea17e7e6ecea92edaa8cccc515c5e2e7291f2cbb5fb99', // face_mesh_solution_packed_assets.data
+  'fb9e9cfe8b83a914e40eab2efd3b0d92a61f82a7c968589f223ab2a7e331d314' // face_mesh_solution_simd_wasm_bin.wasm
+])
+const isFaceFinder=(asset,bytes)=>/^assets\/face_mesh_solution_[\w.-]+\.(?:data|wasm)$/.test(asset)&&faceFinder.has(sha(bytes))
 // The locked meshoptimizer JavaScript embeds WASM in chunks. Match those
 // exact fragments instead of exempting every bundle that contains one.
 const fragments=text=>text.match(/[A-Za-z0-9+/_-]{96,}/g)??[]
@@ -155,6 +162,7 @@ for(const root of builds){
   const list=walk(root)
   for(const path of list){
     const asset=path.slice(root.length+1)
+    if(root==='packages/engine/dist'&&isFaceFinder(asset,regular(path)))continue
     if(forbidden(path))unsafe.add(path)
     if(!publicFiles.has(asset)&&!builtFile.test(asset))unsafe.add('Unlisted build file · '+path)
     inspect(path,regular(path),asset)
@@ -168,6 +176,7 @@ if(process.argv.includes('--package')){
     for(const path of list){
       const origin=path.slice(packed.length+1),built=builds.find(root=>origin.startsWith(root+'/'))
       const asset=origin.startsWith(publicDir)?origin.slice(publicDir.length):built&&origin.slice(built.length+1)
+      if(built==='packages/engine/dist'&&isFaceFinder(asset,regular(path)))continue
       if(forbidden(origin))unsafe.add(path)
       // Sources are listed in Git, as the TypeScript they were stripped from; builds are checked by name.
       const known=built?publicFiles.has(asset)||builtFile.test(asset):sourceHashes.has(origin)||sourceHashes.has(origin.replace(/\.js$/,'.ts'))
