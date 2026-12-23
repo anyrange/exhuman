@@ -101,7 +101,14 @@ export function skinMaterial(complexion: ComplexionSlice): SkinMaterial {
     uniforms.skinSpread.value.set(scale * s.skinRed, scale * s.skinGreen, scale * s.skinBlue, s.skinScatter * 0.01)
     // Melanin absorbs most of what scatters back, so deep skin glows less red at the shadow edge.
     uniforms.skinSpread.value.w *= 1 - 0.5 * detail.uniforms.skinTrue.value.y
-    uniforms.skinBack.value.set(s.skinTransmission * 0.01, s.skinDepth, s.skinForward * 0.01, s.skinShadow * 0.01)
+    // For the same reason less light comes through its ears and fingers.
+    const passes = 1 - 0.7 * detail.uniforms.skinTrue.value.y
+    uniforms.skinBack.value.set(
+      s.skinTransmission * 0.01 * passes,
+      s.skinDepth,
+      s.skinForward * 0.01,
+      s.skinShadow * 0.01,
+    )
     uniforms.skinOil.value.set(s.skinOil * 0.01, s.skinGloss * 0.01, s.skinZone * 0.01, s.skinSweat * 0.01)
     uniforms.skinLight.value.set(
       s.skinSpecular * 0.01,
@@ -244,6 +251,7 @@ SkinSample sampleSkin(vec3 p,vec3 base){
   sampleData.fold=vec2(chart.r,chart.a)*lipResponse.y*lipControls.y;
   sampleData.pigment=complexionColor(clamp(mix(tone,varied,zone),.001,1.),p,fine,skinRegion.w,chart.g);
   #ifdef SKIN_DETAIL
+  detailLids(p,zone,skinBare*skinGain.rgb,sampleData.pigment);
   detailLips(p,sampleData.pigment);
   #endif
   sampleData.height=((fine.r-.5)*.49*skinFinish.x*(.68+.32*face)+dry*(fine.a-.5)*.28-.82*lines)*zone;
