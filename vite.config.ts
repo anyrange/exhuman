@@ -1,8 +1,7 @@
 import {defineConfig} from 'vite-plus'
 
-// Upstream Humanoit code keeps its own dense style; fmt and lint skip it.
-// bench/task/ is the upstream-style script whose length the bench reports as is.
-const UPSTREAM = ['scripts/audit/**', 'scripts/licenses.mjs', 'scripts/package-audit.mjs', 'bench/task/**']
+// Lists the audit compares, and the bench's script whose length is reported as it is.
+const AS_IS = ['scripts/audit/**', 'bench/task/**']
 const ENGINE_FMT_IGNORE = [
   'packages/engine/*.*',
   'packages/engine/public/**',
@@ -81,10 +80,10 @@ export default defineConfig({
     bracketSpacing: false,
     arrowParens: 'avoid',
     trailingComma: 'all',
-    ignorePatterns: [...ENGINE_FMT_IGNORE, ...SETUP_DATA, ...UPSTREAM, ...GENERATED, '**/*.md'],
+    ignorePatterns: [...ENGINE_FMT_IGNORE, ...SETUP_DATA, ...AS_IS, ...GENERATED, '**/*.md'],
   },
   lint: {
-    ignorePatterns: [...ENGINE_LINT_IGNORE, ...UPSTREAM, ...GENERATED],
+    ignorePatterns: [...ENGINE_LINT_IGNORE, ...AS_IS, ...GENERATED],
     jsPlugins: [{name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin'}],
     // A rule is an error or it is off: warnings fail nothing, so nobody fixes them.
     categories: {correctness: 'error'},

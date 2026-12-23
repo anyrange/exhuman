@@ -200,8 +200,8 @@ behaviour changes go in separate commits. The body says why.
 
 - **Engine** (`packages/engine/test`): `node:test`, run by
   [`test/support/run.mjs`](packages/engine/test/support/run.mjs). They stay on `node:test`, not
-  Vitest: moving the 328 files is not mechanical (68 `t.after` calls in 50 files, 18 `t.mock` in
-  8, subtests, `t.diagnostic`, `t.signal`, `t.plan` and 19 `skip` options), and it would put a
+  Vitest: moving the 337 files is not mechanical (68 `t.after` calls in 50 files, 18 `t.mock` in
+  8, subtests, `t.diagnostic`, `t.signal`, `t.plan` and 33 `skip` options), and it would put a
   second runner's semantics under tests that work. Use `skipWithoutAssets` from
   `test/support/assets.mjs` for a single asset-dependent test.
 - **Apps and setup** (`apps/server/test`, `packages/setup/test`, tests next to the code in `apps/web/src`): Vitest through `vp test`
