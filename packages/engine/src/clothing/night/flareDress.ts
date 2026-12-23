@@ -18,7 +18,7 @@ const bodice = topStart({
   hipEase: 26,
   sleeveEase: 46,
   neckWidth: 222,
-  neckDrop: 26,
+  neckDrop: 46,
 })
 const skirtStart = {length: 100, waistHeight: 0, hipEase: 34, flare: 24, pleats: 26}
 const {chestEase, waistEase, sleeve, sleeveEase, neckWidth, neckDrop} = bodice

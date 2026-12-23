@@ -3,7 +3,7 @@ import type {NightBuilder} from '../../types/night-outerwear.ts'
 import type {ClothPoint} from '../shell.ts'
 import {line, type LegBlock} from './leg-shell.ts'
 
-const {PI, abs, max} = Math
+const {PI, abs, hypot, max} = Math
 
 /** A lapped seam: offset across, height, shade. */
 export const seam = [
@@ -97,10 +97,21 @@ export function turnUp(
 ): void {
   const cols = 90
   const low = Array.from({length: cols + 1}, (_, i) => {
+    // Below a raised edge the ray meets the other side of the leg, away from the cloth above.
+    const above = leg(side, i / cols, hem + 60)?.p
+    const found = (y: number) => {
+      const p = leg(side, i / cols, y)?.p
+      return !!p && (!above || hypot(p.x - above.x, p.z - above.z) < 0.03)
+    }
     let y = hem - 12
-    while (y < hem + 40 && !leg(side, i / cols, y)) y += 1
+    while (y < hem + 40 && !found(y)) y += 1
     return y + 0.5
   })
+  // Where the hem rises over the shoe its height comes in steps, so draw the fold's edge smooth above them.
+  const round = (i: number) => (i + cols) % cols
+  let line = low.map((_, i) => max(...[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(k => low[round(i + k)])))
+  for (let pass = 0; pass < 10; pass++)
+    line = line.map((y, i) => max(low[i], 0.5 * y + 0.25 * (line[round(i - 1)] + line[round(i + 1)])))
   const rows = [
     [0, -0.6, 0.3],
     [0, 1.4, 0.1],
@@ -116,7 +127,7 @@ export function turnUp(
     region,
     cols,
     rows.length - 1,
-    (u, _, i, j) => ({at: leg(side, u, low[i] + rows[j][0])!, lift: rows[j][1], shade: rows[j][2]}),
+    (u, _, i, j) => ({at: leg(side, u, line[i] + rows[j][0])!, lift: rows[j][1], shade: rows[j][2]}),
     side > 0,
   )
 }

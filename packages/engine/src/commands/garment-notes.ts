@@ -9,7 +9,7 @@ export const garmentNotes: Readonly<Partial<Record<string, string>>> = {
   motoJacket: 'open black leather biker jacket, worn over a top',
   trousers: 'full-length plain trousers with a waistband',
   jeans: 'full-length five-pocket denim jeans, straight leg, light contrast stitching, blue',
-  slimJeans: 'blue five-pocket jeans, close to the leg down to the ankle',
+  slimJeans: 'blue five-pocket jeans, close to the leg down to the ankle; with boots set clothing.fit length=82',
   looseJeans: 'blue five-pocket jeans, wide loose leg',
   chinos: 'full-length cotton trousers, straight leg, slanted pockets, beige',
   taperedChinos: 'black cotton trousers that narrow to the ankle, hem turned up once',

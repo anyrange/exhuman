@@ -3,6 +3,7 @@
 // the toe, and then sized to each foot.
 import {Vector3} from 'three'
 import type {NightBody, NightBuilder, NightCut, NightFrame, NightItem} from '../../types/night-outerwear.ts'
+import {bodyColliders} from '../cloth-contact.ts'
 import {jacketBuilder} from '../jacket-builder.ts'
 import {bell, mix, smooth} from '../sand-finish.ts'
 import {section, sizing} from './boots.ts'
@@ -319,6 +320,44 @@ export function quarters({sheet, seat, thread, style}: Last, open: number, foot:
   }
 }
 
+/** Little, as the cut already makes room for the foot. More would press the layers of the wall together. */
+export const shoeClearance = 0.0003
+const cell = 0.012
+/** Widens the shoe where the foot is broader. All layers of the wall move together, so none shows through. */
+function makeRoom(points: Vector3[], linings: readonly boolean[], body: NightBody, frame: NightFrame): void {
+  const {tree} = bodyColliders(body as Parameters<typeof bodyColliders>[0], frame)[0]
+  const tight = new Map<string, {at: Vector3; push: Vector3; by: number}[]>()
+  const key = (x: number, y: number, z: number) => `${x},${y},${z}`
+  const at = (v: number) => Math.floor(v / cell)
+  for (const [i, p] of points.entries()) {
+    if (!tree.closest(p.x, p.y, p.z, 0.03, null)) continue
+    const by = (linings[i] ? 0.0008 : 0.0032) - (tree.dx * tree.nx + tree.dy * tree.ny + tree.dz * tree.nz)
+    if (by <= 0) continue
+    const name = key(at(p.x), at(p.y), at(p.z)),
+      list = tight.get(name) ?? []
+    list.push({at: p.clone(), push: vec(tree.nx, 0, tree.nz).multiplyScalar(by), by})
+    tight.set(name, list)
+  }
+  if (!tight.size) return
+  for (const p of points) {
+    let most = 0,
+      sum = 0
+    const move = vec(),
+      [x, y, z] = [at(p.x), at(p.y), at(p.z)]
+    for (let i = -1; i < 2; i++)
+      for (let j = -1; j < 2; j++)
+        for (let k = -1; k < 2; k++)
+          for (const near of tight.get(key(x + i, y + j, z + k)) ?? []) {
+            const share = 1 - smooth(near.at.distanceTo(p) / cell)
+            if (share <= 0) continue
+            most = max(most, near.by * smooth(share * 1.6))
+            move.addScaledVector(near.push, share)
+            sum += share
+          }
+    if (sum && move.lengthSq() > 1e-12) p.addScaledVector(move.normalize(), most)
+  }
+}
+
 interface Pattern extends NightCut {
   shade: number[]
 }
@@ -340,10 +379,17 @@ export const shoeCut =
       p = vec()
     for (const sign of [1, -1]) {
       const world = sizing(body, frame, sign),
-        start = b.regions.length
+        start = b.regions.length,
+        points = regions.map((_, i) => world(p.fromArray(positions, i * 3)).clone())
+      makeRoom(
+        points,
+        regions.map(name => name === 'lining'),
+        body,
+        frame,
+      )
       for (let i = 0; i < regions.length; i++) {
         b.occlusion[start + i] = shade[i]
-        b.vertex(regions[i], world(p.fromArray(positions, i * 3)), uv[2 * i] * 0.001, uv[2 * i + 1] * 0.001)
+        b.vertex(regions[i], points[i], uv[2 * i] * 0.001, uv[2 * i + 1] * 0.001)
       }
       for (let i = 0; i < indices.length; i += 3) {
         const [a, c, d] = [indices[i], indices[i + 1], indices[i + 2]].map(k => start + k)

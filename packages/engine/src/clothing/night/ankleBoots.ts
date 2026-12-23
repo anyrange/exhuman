@@ -47,3 +47,4 @@ const style: ShoeStyle = {
 }
 export const cut = shoeCut(style)
 export const pose = shoePose(style)
+export {shoeClearance as clearance} from './leather-shoes.ts'
