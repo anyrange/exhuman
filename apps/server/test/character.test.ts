@@ -33,13 +33,25 @@ const garment = (id: string): Item => ({
   },
 })
 
+interface Photo {
+  from: Array<{picture: string; sha256: string}>
+  strength: number
+}
+const photoOf = ({picture, also = [], strength = 100}: any, old: Photo | undefined): Photo | undefined => {
+  const read = (path: string) => ({picture: join(home, path), sha256: hashOf(join(home, path))})
+  if (picture === 'none') return undefined
+  return {from: picture ? [picture, ...also].map(read) : old!.from, strength}
+}
+
 const makeCharacter = () => {
   const now = {
     name: 'Synthetic',
     preset: 'asian',
     pins: {} as Record<string, number>,
     lips: {lipTint: 15, lipColor: '#aa5555'} as Record<string, unknown>,
-    photo: undefined as undefined | {from: Array<{picture: string; sha256: string}>; strength: number},
+    photo: undefined as undefined | Photo,
+    likeness: undefined as undefined | Photo,
+    nose: 0,
     scene: {exposure: 0} as Record<string, number>,
     mood: 'studio',
     backdrop: null as string | null,
@@ -86,10 +98,20 @@ const makeCharacter = () => {
         ],
       },
     }),
-    'skin.photo': ({picture, also = [], strength = 100}) => {
-      const read = (path: string) => ({picture: join(home, path), sha256: hashOf(join(home, path))})
-      if (picture === 'none') now.photo = undefined
-      else now.photo = {from: picture ? [picture, ...also].map(read) : now.photo!.from, strength}
+    'skin.photo': input => {
+      now.photo = photoOf(input, now.photo)
+    },
+    'face.params': () => ({
+      shape: [{key: 'noseWidth', label: 'Nose width', min: -100, max: 100, value: now.nose}],
+      anatomy: {},
+      smoothing: {},
+      ...(now.likeness ? {likeness: now.likeness} : {}),
+    }),
+    'face.set': ({values}) => {
+      now.nose = values.noseWidth
+    },
+    'face.likeness': input => {
+      now.likeness = photoOf(input, now.likeness)
     },
     'lips.set': ({values}) => Object.assign(now.lips, values),
     'scene.params': () => ({
@@ -138,6 +160,7 @@ const makeCharacter = () => {
     'clothing.visible': ({garment: id, visible}) => (worn(id).visible = visible),
   }
   const reads = new Set([
+    'face.params',
     'state.get',
     'body.params',
     'look.params',
@@ -201,6 +224,26 @@ describe('skin.photo', () => {
   })
   it('says what it takes', async () => {
     expect(await mistakes({skin: {photo: {pictures: [], strength: 300}}})).toContain('skin.photo')
+  })
+})
+
+describe('face.photo', () => {
+  it('sculpts after the sliders, once, and comes back from character.get', async () => {
+    writeFileSync(join(home, 'face.png'), 'one')
+    const wanted = {face: {photo: 'face.png', noseWidth: -12}}
+    expect((await apply(wanted)).changes).toHaveLength(2)
+    expect(hero.edits).toEqual(['face.set', 'face.likeness'])
+    expect((await apply(wanted)).changes).toEqual([])
+    expect(await run(describeCharacter(hero, ['face']))).toMatchObject({
+      character: {face: {noseWidth: -12, photo: join(home, 'face.png')}},
+    })
+    await apply({face: {photo: {pictures: ['face.png'], strength: 70}}})
+    expect(hero.now.likeness).toMatchObject({strength: 70})
+    await apply({face: null})
+    expect(hero.now).toMatchObject({likeness: undefined, nose: 0})
+  })
+  it('says what it takes', async () => {
+    expect(await mistakes({face: {photo: 7}})).toContain('face.photo')
   })
 })
 

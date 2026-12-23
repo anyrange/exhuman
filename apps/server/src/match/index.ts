@@ -87,26 +87,34 @@ const readPicture = Effect.fn('match.readPicture')(function* (spec: PictureSpec,
 /** The page renders whole figures in this shape. */
 const VIEWPORT = [750, 1000] as const
 
-export const matchHandlers: SessionHandlers = {
-  'skin.photo': ({session, cwd, engine}, {picture, also = [], strength}) =>
+/** What a portrait gives: `none` takes it off, a strength alone keeps the picture it came from. */
+const fromPhoto =
+  (command: 'face.likeness' | 'skin.photo', what: string): NonNullable<SessionHandlers['skin.photo']> =>
+  ({session, cwd, engine}, {picture, also = [], strength}) =>
     Effect.gen(function* () {
       const how = strength === undefined ? {} : {strength}
       if (picture === 'none') return yield* engine({remove: true})
       if (picture === undefined && !also.length) {
         if (strength === undefined)
           return yield* new InvalidInput({
-            reason: 'There is no picture to take the skin from.',
-            hint: 'exh skin.photo face.png, or exh skin.photo none to remove it.',
+            reason: `There is no picture to take the ${what} from.`,
+            hint: `exh ${command} face.png, or exh ${command} none to remove it.`,
           })
         return yield* engine(how)
       }
       const pictures = yield* Effect.forEach([...(picture === undefined ? [] : [picture]), ...also], text => {
         const parsed = parsePicture(text)
-        return 'bad' in parsed ? Effect.fail(badPart(parsed.bad)) : readPicture({...parsed, view: 'face'}, cwd)
+        return 'bad' in parsed
+          ? Effect.fail(badPart(parsed.bad))
+          : readPicture(command === 'skin.photo' ? {...parsed, view: 'face'} : parsed, cwd)
       })
       yield* session.setViewport(...VIEWPORT)
       return yield* engine({pictures, ...how})
-    }),
+    })
+
+export const matchHandlers: SessionHandlers = {
+  'face.likeness': fromPhoto('face.likeness', 'shape'),
+  'skin.photo': fromPhoto('skin.photo', 'skin'),
   match: ({session, cwd, engine}, input) =>
     Effect.gen(function* () {
       const started = Date.now()

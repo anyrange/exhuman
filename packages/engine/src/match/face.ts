@@ -33,7 +33,7 @@ export interface FaceModel {
   readonly center: readonly [number, number, number]
 }
 
-const POINT_WEIGHTS = (() => {
+export const POINT_WEIGHTS = (() => {
   const weights = new Float32Array(SKIN_POINTS).fill(0.35)
   const importance: Record<Feature, number> = {jaw: 2.4, eyes: 1.3, brows: 0.8, nose: 1.1, mouth: 1.1}
   for (const name of FEATURE_NAMES) for (const i of FEATURES[name]) weights[i] = importance[name]
@@ -46,9 +46,10 @@ const POINT_WEIGHTS = (() => {
 
 /** Share of the face length the finder is sure about. */
 const SIGMA = 0.006
-const CAMERA = 7
+/** Numbers of a camera: yaw, pitch, roll, scale, x, y and one over its distance. */
+export const CAMERA = 7
 
-function cameraVariables({name, face, azimuth}: Sight): Variable[] {
+export function cameraVariables({name, face, azimuth}: Sight): Variable[] {
   const size = faceLength(face),
     [cx, cy] = middle(face)
   const own = (
@@ -83,13 +84,13 @@ const middle = ({points}: Face): [number, number] => [
   (points[TOP]![1] + points[CHIN]![1]) / 2,
 ]
 
-const cameraOf = (values: ReadonlyArray<number>): Camera => {
+export const cameraOf = (values: ReadonlyArray<number>): Camera => {
   const [azimuth = 0, elevation = 0, , , , , near = 0.6] = values
   return {azimuth, elevation, distance: 1 / near}
 }
 
 /** Camera values as a function from head space to the picture. */
-function view(values: ReadonlyArray<number>, center: readonly [number, number, number]) {
+export function view(values: ReadonlyArray<number>, center: readonly [number, number, number]) {
   const [yaw, pitch, roll, scale, x0, y0, near] = values as [number, number, number, number, number, number, number]
   const rad = Math.PI / 180
   const [sy, cy, sp, cp, sr, cr] = [
@@ -112,7 +113,7 @@ function view(values: ReadonlyArray<number>, center: readonly [number, number, n
 }
 
 /** Which way out of the face is, for each point of the jaw. Along the jaw the finder's points may slide. */
-function wayOut({points}: Face): Map<number, readonly [number, number]> {
+export function wayOut({points}: Face): Map<number, readonly [number, number]> {
   const jaw = FEATURES.jaw
   return new Map(
     jaw.map((i, k) => {
@@ -124,7 +125,7 @@ function wayOut({points}: Face): Map<number, readonly [number, number]> {
   )
 }
 
-const at = (vertices: ArrayLike<number>, {vertices: ids, weights}: FacePoint): [number, number, number] => {
+export const pointOn = (vertices: ArrayLike<number>, {vertices: ids, weights}: FacePoint): [number, number, number] => {
   const out: [number, number, number] = [0, 0, 0]
   for (let k = 0; k < 3; k++) for (let c = 0; c < 3; c++) out[c]! += vertices[3 * ids[k]! + c]! * weights[k]!
   return out
@@ -153,6 +154,8 @@ export interface FaceFit {
   readonly rounds: number
   /** Where the first picture was taken from. */
   readonly camera: Camera
+  /** The camera of every picture, as `view` takes it. */
+  readonly cameras: number[][]
 }
 
 /** Fits `variables`, which `model.shape` takes, with a camera of its own for each picture. */
@@ -184,7 +187,7 @@ export function fitFace(
     const unit = Math.sqrt(weight) / (SIGMA * faceLength(face))
     for (let i = 0; i < SKIN_POINTS; i++) {
       const point = points[i]
-      const [x, y] = point ? place(...at(vertices, point)) : face.points[i]!
+      const [x, y] = point ? place(...pointOn(vertices, point)) : face.points[i]!
       const w = unit * Math.sqrt(POINT_WEIGHTS[i]! / 6)
       const [dx, dy] = [x - face.points[i]![0], y - face.points[i]![1]]
       const way = outs[group]!.get(i)
@@ -245,7 +248,7 @@ export function fitFace(
       place = view(values.slice(own, own + CAMERA), model.center)
     return pointErrors(
       sight.face,
-      sight.points.map(point => (point ? place(...at(vertices, point)) : null)),
+      sight.points.map(point => (point ? place(...pointOn(vertices, point)) : null)),
     )
   }
   return {
@@ -255,6 +258,7 @@ export function fitFace(
     after: errorsOf(fitted.values),
     rounds: fitted.rounds,
     camera: cameraOf(fitted.values.slice(own, own + CAMERA)),
+    cameras: sights.map((_, g) => fitted.values.slice(own + CAMERA * g, own + CAMERA * (g + 1))),
   }
 }
 

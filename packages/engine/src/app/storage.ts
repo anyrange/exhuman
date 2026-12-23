@@ -9,6 +9,7 @@ import {restProfile} from '../extremities/rest-profile.ts'
 import {checkedFootDetail} from '../extremities/foot-detail.ts'
 import {checkedHandDetail} from '../extremities/hand-detail.ts'
 import {checkDentalIdentity} from '../head/dental-identity.ts'
+import {checkLikeness} from '../head/likeness.ts'
 import {checkSmoothing} from '../head/smoothing.ts'
 import {outfitName} from '../clothing/outfits.ts'
 import {captureFace} from './face-recipe.ts'
@@ -300,6 +301,7 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
   checkDentalIdentity(s.head)
   checkSmoothing(s.head.smoothing)
   checkNeckFit(s.head.neckFit)
+  checkLikeness(s.head.likeness)
   if (source.head && source.head.lashes == null) s.head.lashes = 'default'
   s.digits = {...s.digits, left: {...s.digits.left}, right: {...s.digits.right}}
   for (const side of ['left', 'right'] as const) {

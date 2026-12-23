@@ -4,6 +4,7 @@ import type {EditorState} from '../types/state.ts'
 import {PARTS, ROWS, type Outlook, type Part, type PartTrust, type Worn} from './body.ts'
 import {colorGap, dominantColors, hexOf, type FaceColors} from './colors.ts'
 import type {FaceErrors} from './face.ts'
+import type {LikenessNote} from './likeness.ts'
 import {FEATURE_NAMES, type Feature} from './face-points.ts'
 import type {Rgb} from './picture.ts'
 import type {Placement} from './project.ts'
@@ -80,6 +81,8 @@ interface RemainsInput {
   readonly views: ReadonlyArray<ViewResult>
   readonly references: ReadonlyArray<Outlook>
   readonly face: FaceErrors | null
+  /** Where the face was sculpted, what that left says more than the finder's points on a render. */
+  readonly likeness?: LikenessNote | null
   readonly faceValues: EditorState
   readonly colors: (FaceColors & {readonly hair: Rgb | null}) | null
   readonly goal: PersonColors | null
@@ -92,6 +95,7 @@ interface RemainsInput {
 export function describeRemains({
   views,
   face,
+  likeness,
   faceValues,
   colors,
   goal,
@@ -169,8 +173,9 @@ export function describeRemains({
   }
   if (face)
     for (const name of FEATURE_NAMES) {
-      const off = face.features[name]
-      if (off < 2) continue
+      const left = likeness?.off.front?.[name]?.[1],
+        off = face.features[name]
+      if (likeness ? (left ?? 0) < 1.5 : off < 2) continue
       const values = faceValues.head.values ?? {}
       const ends = FEATURE_CONTROLS[name].filter(key => {
         const [min, max] = rangeOf(key),
@@ -178,7 +183,7 @@ export function describeRemains({
         return at <= min + 1 || at >= max - 1
       })
       out.push({
-        what: `face: ${name} ${off.toFixed(1)} % off${ends.length ? `; ${ends.join(', ')} at the end of the range` : ''}`,
+        what: `face: ${name} ${left === undefined ? `${off.toFixed(1)} %` : `${left.toFixed(1)} mm`} off${ends.length ? `; ${ends.join(', ')} at the end of the range` : ''}`,
         next: `exh face.params anatomy --group ${name === 'jaw' ? 'Outline' : name === 'mouth' ? 'Lips' : name === 'eyes' ? 'Eyes' : name === 'nose' ? 'Nose' : 'Brows'}`,
         weight: 6 * off,
       })

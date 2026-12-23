@@ -30,6 +30,7 @@ import {CHIN, FEATURE_NAMES, type Face} from './face-points.ts'
 import {browWidth} from './brows.ts'
 import {boxOf, resample, type Mask} from './mask.ts'
 import type {Pixels, Rgb} from './picture.ts'
+import {portraitOf, takeLikeness, type LikenessNote} from './likeness.ts'
 import {closeUp, showsSkin, skinOf} from './portrait.ts'
 import {silhouette, project, type Orbit, type Placement} from './project.ts'
 import {
@@ -392,6 +393,7 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
 
   // The face first: the body is then scaled by a face of the right length.
   let now: Measured = before
+  let likeness: LikenessNote | null = null
   if (main && wants('face')) {
     const changes = new Map<string, Float32Array>()
     // The camera found with another person's face is a little off, so it is looked for again with the new one.
@@ -413,6 +415,9 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
         }
       }
     }
+    // Then what the sliders cannot reach.
+    likeness = await takeLikeness(h, faces, {rounds})
+    if (likeness) now = await findCamera(await measure(now.views))
     await refresh()
   }
 
@@ -797,6 +802,15 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
   // The views were drawn before the colours changed.
   if (colorGoal && wants('colors') && references.length) now = await measure()
 
+  /** The finder reads some places differently on a render. After sculpting, the mesh itself says where they are. */
+  function sculptedErrors(face: Measured['face'], note: LikenessNote): Measured['face'] {
+    if (!face) return null
+    const features = {...face.features}
+    // The length from brows to chin is taken as 112 mm.
+    for (const name of FEATURE_NAMES) features[name] = (note.off.front?.[name]?.[1] ?? 1.12 * features[name]) / 1.12
+    return {...face, features, all: FEATURE_NAMES.reduce((sum, name) => sum + features[name], 0) / FEATURE_NAMES.length}
+  }
+
   function score(at: Measured): number {
     const parts: [number, number][] = []
     if (at.views.length) parts.push([at.views.reduce((sum, v) => sum + v.overlap, 0) / at.views.length, 1])
@@ -821,6 +835,7 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
     }),
   )
   const end = ctx.snapshot()
+  if (likeness) now = {...now, face: sculptedErrors(now.face, likeness)}
   const pair = (a: number, b: number, digits = 2): [number, number] => [round(a, digits), round(b, digits)]
   const colorNames = ['skin', 'lips', 'eyes', 'brows', 'hair'] as const
   return {
@@ -848,6 +863,7 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
           ),
         }
       : {}),
+    ...(likeness ? {likeness} : {}),
     ...(ownSkin ? {skin: ownSkin} : {}),
     set: changesBetween(h, start, end),
     leftAlone: trustNotes(
@@ -860,6 +876,7 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
       views: now.views,
       references: references.map(r => r.outlook),
       face: now.face,
+      likeness,
       faceValues: end,
       colors: now.colors,
       goal: colorGoal,
@@ -1051,21 +1068,21 @@ function changesBetween(h: EngineApi, before: EditorState, after: EditorState) {
       .slice(0, 12),
   )
   const look = pairs(
-    (['skin', 'lipColor', 'eyeColor', 'browColor', 'hairColor'] as const)
+    (['skin', 'lipColor', 'eyeColor', 'eyeIris', 'browColor', 'hairColor'] as const)
       .filter(key => after.look[key] !== before.look[key])
       .map((key): [string, string] => [key, String(after.look[key])]),
   )
   return {...(measures && {body: measures}), ...(pose && {pose}), ...(face && {face}), ...(look && {look})}
 }
 
-interface SkinPhotoRequest {
+interface PhotoRequest {
   readonly pictures?: ReadonlyArray<PictureInput>
   readonly strength?: number
   readonly remove?: boolean
 }
 
 /** Only the complexion of the person in some portraits; or how strong it shows, or none. */
-async function skinPhoto(h: EngineApi, {pictures, strength, remove}: SkinPhotoRequest) {
+async function skinPhoto(h: EngineApi, {pictures, strength, remove}: PhotoRequest) {
   const {ctx} = h
   const old = ctx.s.look.photoSkin
   const answer = () => {
@@ -1118,7 +1135,54 @@ async function skinPhoto(h: EngineApi, {pictures, strength, remove}: SkinPhotoRe
   return answer()
 }
 
+/** Only the shape of the face, from the face as it is now; or how strong it shows, or none. */
+async function faceLikeness(h: EngineApi, {pictures, strength, remove}: PhotoRequest) {
+  const {ctx} = h
+  const old = ctx.s.head.likeness
+  const answer = (note?: LikenessNote) => {
+    const own = ctx.s.head.likeness
+    return {
+      likeness: own
+        ? {from: own.from.map(f => f.picture), strength: own.strength, ...(note ? {off: note.off} : {})}
+        : null,
+    }
+  }
+  if (remove) {
+    if (old)
+      await h.edit(s => {
+        delete s.head.likeness
+      })
+    return answer()
+  }
+  if (!pictures?.length) {
+    if (!old)
+      throw new InvalidInput({
+        reason: 'This face has no likeness from a picture yet.',
+        hint: 'Give a portrait: exh face.likeness face.png',
+      })
+    await h.edit(s => {
+      s.head.likeness = {...old, strength: strength ?? old.strength}
+    })
+    return answer()
+  }
+  const {people} = await readPictures(pictures)
+  const faces = people.filter((p): p is Person & {face: Face} => p.face !== null)
+  if (!portraitOf(faces))
+    throw new InvalidInput({
+      reason: 'No picture shows a face that is large enough and from the front.',
+      hint: 'Use a sharp portrait from the front, at least 400 pixels wide; add three quarters with --also.',
+    })
+  const note = await takeLikeness(h, faces, {rounds: 2, strength})
+  if (!note)
+    throw new InvalidInput({
+      reason: 'The face could not be brought closer to the picture, so it stays as it was.',
+      hint: 'Take off hats, masks and glasses, or run exh match, which fits the face sliders first.',
+    })
+  return answer(note)
+}
+
 export const matchHandlers = {
-  'skin.photo': (h: EngineApi, input: unknown) => skinPhoto(h, input as SkinPhotoRequest),
+  'skin.photo': (h: EngineApi, input: unknown) => skinPhoto(h, input as PhotoRequest),
+  'face.likeness': (h: EngineApi, input: unknown) => faceLikeness(h, input as PhotoRequest),
   match: (h: EngineApi, input: unknown) => match(h, input as MatchRequest),
 } satisfies CommandHandlers

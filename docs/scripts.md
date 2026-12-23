@@ -57,12 +57,13 @@ is one step for `undo`. Three scripts to start from are in [`examples/`](../exam
 
 - Removing a line from the script does not undo what it did before. Use `null` or `--fresh` for that.
 
-- `skin: {photo: 'face.png'}` takes freckles, moles and blush from a portrait (`exh skin.photo`). The character
+- `face: {photo: 'face.png'}` sculpts the face after a portrait, past the sliders (`exh face.likeness`), and
+  `skin: {photo: 'face.png'}` takes freckles, moles and blush from it (`exh skin.photo`). The character
   keeps what it read, and the script reads the picture again only when the file changed. `character.get` writes
   its path; for a picture you no longer have, save the project instead.
 
 `exh character.get` prints the current character as such an object, and `--out hero.js` writes it as a
-script. Sculpting, brush strokes in the hair and garments that are not in the library are not part of it.
+script. Sculpting by hand, brush strokes in the hair and garments that are not in the library are not part of it.
 
 ## Everything else
 

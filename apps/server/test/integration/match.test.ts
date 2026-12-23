@@ -151,3 +151,32 @@ test('takes the skin from a portrait as one step, keeps it in a script, and refu
   await ok('-s', 'plain', 'undo')
   assert.equal(await hashOf('plain'), untouched)
 }, 240_000)
+
+test('sculpts a face after a portrait, keeps it through a script and a project, and takes it off again', async t => {
+  if (skip) return t.skip(skip)
+  const face = join(dir, 'somebody.png')
+  await ok('session.open', 'somebody')
+  await ok('-s', 'somebody', 'face.set', 'noseWidth=95', 'mouthWidth=80', 'eyeSpace=70', 'jawWidth=80', 'noseLength=60')
+  await ok('-s', 'somebody', 'render', 'face', '--width', '1600', '--height', '1600', '--out', face)
+
+  await ok('session.open', 'sculpted')
+  const untouched = await hashOf('sculpted')
+  const {likeness} = (await ok('-s', 'sculpted', 'face.likeness', face)) as {
+    likeness: {from: string[]; off: {front: Record<string, [number, number]>}}
+  }
+  assert.deepEqual(likeness.from, [face])
+  const [before, after] = [0, 1].map(k => Object.values(likeness.off.front).reduce((sum, pair) => sum + pair[k]!, 0))
+  assert.ok(after! < 0.7 * before!, `${before} mm to ${after} mm`)
+  const worn = await hashOf('sculpted')
+  assert.notEqual(worn, untouched)
+  await writeFile(join(dir, 'sculpted.js'), `character({face: {photo: 'somebody.png'}})`)
+  await ok('-s', 'sculpted', 'run', join(dir, 'sculpted.js'))
+  assert.equal(await hashOf('sculpted'), worn)
+
+  await ok('-s', 'sculpted', 'face.likeness', 'none')
+  assert.notEqual(await hashOf('sculpted'), worn)
+  await ok('-s', 'sculpted', 'undo')
+  assert.equal(await hashOf('sculpted'), worn)
+  await ok('-s', 'sculpted', 'undo')
+  assert.equal(await hashOf('sculpted'), untouched)
+}, 240_000)

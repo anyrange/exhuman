@@ -334,9 +334,10 @@ function cleaned({light, red, blue, known}: Seen, marks: ReadonlyArray<Point>): 
     sure.map(v => (v > 0.6 ? 1 : 0)),
     N,
     N,
-    0.9 * MM,
+    1.6 * MM,
   )
-  for (let i = 0; i < sure.length; i++) sure[i]! *= ramp(0.72, 0.98, eroded[i]!)
+  for (let i = 0; i < sure.length; i++) sure[i]! *= ramp(0.8, 0.99, eroded[i]!)
+  const support = blur(sure, N, N, 5 * MM)
 
   const [lowLight, midLight] = [smoothKnown(light, sure, N, N, 13 * MM), smoothKnown(light, sure, N, N, 4 * MM)]
   const [lowRed, lowBlue] = [smoothKnown(red, sure, N, N, 13 * MM), smoothKnown(blue, sure, N, N, 13 * MM)],
@@ -349,25 +350,28 @@ function cleaned({light, red, blue, known}: Seen, marks: ReadonlyArray<Point>): 
     const s = sure[i]!
     // Shine is lighter than the skin and as pale as the lamp: it is not pigment.
     const fine = light[i]! - midLight[i]!,
-      mid = midLight[i]! - lowLight[i]!
+      // Beside a border it stems from the few spots along it, which would draw the border as a line.
+      inside = ramp(0.4, 0.85, support[i]!),
+      mid = inside * (midLight[i]! - lowLight[i]!)
     out.light[i] =
       s * holding(fine > 0 ? 0.75 * fine : 1.3 * fine, 1.2) +
       0.45 * (mid > 0 ? 0.5 * mid : mid) +
       0.3 * holding(both(lowLight, i), 0.35)
     // Light that skin throws on skin is warm: beside the nose and between the brows it is not blush.
     out.red[i] =
-      s * holding(red[i]! - midRed[i]!, 0.3) + 0.55 * (midRed[i]! - lowRed[i]!) + 0.6 * holding(both(lowRed, i), 0.22)
+      s * holding(red[i]! - midRed[i]!, 0.3) +
+      0.55 * inside * (midRed[i]! - lowRed[i]!) +
+      0.6 * holding(both(lowRed, i), 0.22)
     out.blue[i] =
       s * holding(blue[i]! - midBlue[i]!, 0.45) +
-      0.55 * (midBlue[i]! - lowBlue[i]!) +
+      0.55 * inside * (midBlue[i]! - lowBlue[i]!) +
       0.55 * holding(both(lowBlue, i), 0.3)
   }
   // Brows and strands are filled from around them; the edge of the face and the features fade into the own skin.
-  const support = blur(sure, N, N, 5 * MM)
   for (let i = 0; i < weight.length; i++) {
     const height = heightOf(i)
     weight[i] =
-      ramp(0.12, 0.45, support[i]!) *
+      ramp(0.25, 0.9, support[i]!) *
       ramp(0.25, 0.75, known[i]!) *
       (1 - feature[i]!) *
       (1 - 0.3 * lids[i]!) *

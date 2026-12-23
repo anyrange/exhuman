@@ -143,6 +143,7 @@ const head = {
     'appliedBlends',
     'smoothing',
     'neckFit',
+    'likeness',
     'anatomy',
     'precision',
   ],

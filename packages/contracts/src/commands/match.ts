@@ -69,6 +69,50 @@ export const skinPhoto = defineCommand({
   ],
 })
 
+const Off = Schema.Record(Schema.String, Schema.Record(Schema.String, Change)).annotate({
+  description: 'How far eyes, brows, nose, mouth and jaw are off in mm, before and after, per view',
+})
+
+export const faceLikeness = defineCommand({
+  name: 'face.likeness',
+  group: 'face',
+  scope: 'session',
+  runsIn: 'page',
+  readOnly: false,
+  summary: "Sculpt the face after a person's portrait, past the reach of the sliders. match does it too.",
+  description: [
+    'Starts from the face as it is, so fit the sliders first: exh match does both. Looks at the character from where each',
+    'picture was taken, moves lids, nose, lips, brows and jaw to their places, and looks again. It refuses when the face',
+    'would not get closer. Sliders, age and expressions keep working on top. Sizes the irises too, unless they were set.',
+    'Use a sharp portrait from the front; three quarters give the depth. Take off hats, masks and glasses.',
+    'Without a picture, --strength changes how much of it shows; the picture "none" removes it.',
+  ].join('\n'),
+  input: Schema.Struct({
+    picture: Schema.optionalKey(
+      FilePath.annotate({description: 'Portrait from the front; or none. Add @left,top,width,height to use a part'}),
+    ),
+    also: Schema.optionalKey(
+      Schema.Array(FilePath)
+        .check(Schema.isMaxLength(3))
+        .annotate({description: 'More pictures of the same face, such as three quarters or a turnaround sheet'}),
+    ),
+    strength: Schema.optionalKey(
+      Schema.Finite.check(Schema.isBetween({minimum: 0, maximum: 100})).annotate({
+        description: 'How much of it shows, 100 unless set',
+      }),
+    ),
+  }),
+  output: Schema.Struct({
+    likeness: Schema.NullOr(Schema.Struct({...PhotoSkinNote.fields, off: Schema.optionalKey(Off)})),
+  }),
+  positional: ['picture'],
+  examples: [
+    {cli: '--session hero face.likeness face.png --also turnaround.png'},
+    {cli: '--session hero face.likeness --strength 70'},
+    {cli: '--session hero face.likeness none'},
+  ],
+})
+
 export const match = defineCommand({
   name: 'match',
   group: 'output',
@@ -81,7 +125,8 @@ export const match = defineCommand({
   description: [
     'Finds the people in each picture and which side they show, then changes measurements, arms and legs, face sliders and',
     'colours until outline, face points and colours agree. One undo step; it never leaves the character worse than before.',
-    'A portrait also gives the skin: freckles, moles, blush and beard shadow, as skin.photo does.',
+    'A portrait also sculpts the face past the sliders, as face.likeness does, and gives the skin: freckles, moles, blush',
+    'and beard shadow, as skin.photo does.',
     'Dress and style the hair first where you can: outlines are compared with what the character wears. Measurements that',
     'cloth or long hair hides stay as they are and are listed in leftAlone. Colours are fitted in the light of the scene.',
     'Pictures need a plain or simple background. --height sets the height in cm; a picture alone only shows proportions.',
@@ -119,6 +164,7 @@ export const match = defineCommand({
       }),
     ),
     colors: Schema.optionalKey(Schema.Record(Schema.String, ColorChange)),
+    likeness: Schema.optionalKey(Schema.Struct({...PhotoSkinNote.fields, off: Off})),
     skin: Schema.optionalKey(
       PhotoSkinNote.annotate({description: 'Portraits the freckles, moles and blush came from'}),
     ),
@@ -149,4 +195,4 @@ export const match = defineCommand({
   ],
 })
 
-export const matchCommands = [match, skinPhoto] as const
+export const matchCommands = [match, faceLikeness, skinPhoto] as const

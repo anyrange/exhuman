@@ -1,9 +1,6 @@
 // skin, eyes, brows, lashes, lips and makeup: tables of values that one command writes each.
 import * as Effect from 'effect/Effect'
 import {seenTone} from '@exhuman/contracts'
-import {readFile} from 'node:fs/promises'
-import {parsePicture, sha256Of} from '../../match/index.ts'
-import {absolute} from '../../services/Files.ts'
 import {changeLine} from '../changes.ts'
 import {
   differing,
@@ -22,6 +19,7 @@ import {
   type Issues,
   type Side,
 } from './check.ts'
+import {planPhoto, SKIN_PHOTO, toldPhoto} from './photo.ts'
 import {linesOf, type Edit, type Section} from './section.ts'
 
 const PERCENT = {kind: 'number', min: 0, max: 100} as const
@@ -134,66 +132,6 @@ const readMarks = (issues: Issues, value: unknown) => {
   return undefined
 }
 
-interface Photo {
-  readonly from: ReadonlyArray<{readonly picture: string; readonly sha256: string}>
-  readonly strength: number
-}
-
-/** `'face.png'`, or `{pictures: ['face.png', 'left.png'], strength: 80}`. */
-const readPhoto = (issues: Issues, value: unknown) => {
-  if (value === null || value === 'none') return {pictures: [], strength: 0}
-  const {pictures, strength = 100} = (isPlain(value) ? value : {pictures: value}) as Record<string, unknown>
-  const list = Array.isArray(pictures) ? pictures : [pictures]
-  if (
-    list.length >= 1 &&
-    list.length <= 4 &&
-    list.every((item): item is string => typeof item === 'string' && item !== '') &&
-    typeof strength === 'number' &&
-    strength >= 0 &&
-    strength <= 100
-  )
-    return {pictures: list, strength}
-  issues.add('skin.photo', "expected 'face.png', {pictures: ['face.png'], strength: 0..100} or 'none'")
-  return undefined
-}
-
-const AREA = /@[\d.]+,[\d.]+,[\d.]+,[\d.]+$/
-
-/** Whether the skin was read from this picture, as the file is now. One that is gone still counts. */
-const isFrom = (picture: string, cwd: string | undefined, from: Photo['from'][number]) =>
-  Effect.promise(async () => {
-    const parsed = parsePicture(picture)
-    if ('bad' in parsed) return false
-    const path = absolute(parsed.path, cwd),
-      part = parsed.area ? `@${parsed.area.join()}` : ''
-    const bytes = await readFile(path).catch(() => undefined)
-    if (bytes === undefined) return from.picture === path + part
-    // One file may have several paths.
-    return sha256Of(bytes) === from.sha256 && (part ? from.picture.endsWith(part) : !AREA.test(from.picture))
-  })
-
-const planPhoto = Effect.fnUntraced(function* (
-  {issues, cwd}: Parameters<Section['plan']>[0],
-  value: unknown,
-  now: Photo | undefined,
-) {
-  const wanted = readPhoto(issues, value)
-  if (wanted === undefined) return []
-  const {pictures, strength} = wanted
-  const edit = (input: Readonly<Record<string, unknown>>, change: string): ReadonlyArray<Edit> => [
-    {command: 'skin.photo', input, changes: [change], path: 'skin.photo'},
-  ]
-  if (!pictures.length) return now ? edit({picture: 'none'}, changeLine('skin.photo', now.from.length, 'none')) : []
-  const there =
-    now !== undefined &&
-    now.from.length === pictures.length &&
-    (yield* Effect.forEach(pictures, (picture, i) => isFrom(picture, cwd, now.from[i]!))).every(Boolean)
-  if (there)
-    return now.strength === strength ? [] : edit({strength}, changeLine('skin.photo.strength', now.strength, strength))
-  const [picture, ...also] = pictures
-  return edit({picture, ...(also.length ? {also} : {}), strength}, changeLine('skin.photo', null, pictures.join(', ')))
-})
-
 export const skinSection: Section = {
   plan: (reader, value) =>
     Effect.gen(function* () {
@@ -232,7 +170,7 @@ export const skinSection: Section = {
         'marks',
         'photo',
       ])
-      const photo = own.photo === undefined ? [] : yield* planPhoto(reader, own.photo, skin.photo)
+      const photo = own.photo === undefined ? [] : yield* planPhoto(reader, SKIN_PHOTO, own.photo, skin.photo)
       const marks = own.marks === undefined ? undefined : readMarks(issues, own.marks)
       const marked = marks !== undefined && JSON.stringify(marks) !== JSON.stringify(skin.marks ?? [])
       const finish =
@@ -292,11 +230,6 @@ export const skinSection: Section = {
         ...(skin.library === 'procedural' ? {} : {library: skin.library}),
       }
     }),
-}
-
-const toldPhoto = ({from, strength}: Photo) => {
-  const pictures = from.map(({picture}) => picture)
-  return pictures.length === 1 && strength === 100 ? pictures[0] : {pictures, strength}
 }
 
 const pick = (value: Readonly<Record<string, unknown>>, keys: ReadonlyArray<string>) =>

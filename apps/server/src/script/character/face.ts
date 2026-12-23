@@ -21,6 +21,7 @@ import {
   type Wanted,
 } from './check.ts'
 import {changeLine} from '../changes.ts'
+import {FACE_PHOTO, planPhoto, toldPhoto} from './photo.ts'
 import {linesOf, type Edit, type Section} from './section.ts'
 
 interface Row {
@@ -68,16 +69,21 @@ const smoothFields = (values: Readonly<Record<string, number>>): ReadonlyArray<F
   AREAS.map(key => ({key, kind: 'number', min: 0, max: 100, now: values[key] ?? 0, initial: 0}))
 
 export const faceSection: Section = {
-  plan: ({read, issues}, value) =>
+  plan: (reader, value) =>
     Effect.gen(function* () {
-      const {shape, smoothing, age} = yield* read('face.params', {section: 'shape'})
+      const {read, issues} = reader
+      const {shape, smoothing, age, likeness} = yield* read('face.params', {section: 'shape'})
       const {anatomy} = yield* read('face.params', {section: 'anatomy'})
       const [whole, parts, smooth] = [shapeFields(shape), partFields(anatomy), smoothFields(smoothing)]
       const all = value === null ? Object.fromEntries([...whole, ...parts.left].map(({key}) => [key, null])) : value
-      const wanted = readObject(issues, 'face', value === null ? {...(all as Plain), smooth: 0, age: null} : all)
+      const wanted = readObject(
+        issues,
+        'face',
+        value === null ? {...(all as Plain), smooth: 0, age: null, photo: null} : all,
+      )
       if (wanted === undefined) return []
       // Every key belongs to one of the two tables; a wrong one is looked up in both.
-      const named = readFields(issues, 'face', wanted, [...whole, ...parts.left], [...SIDES, 'smooth', 'age'])
+      const named = readFields(issues, 'face', wanted, [...whole, ...parts.left], [...SIDES, 'smooth', 'age', 'photo'])
       const isPart = ({field}: Wanted) => parts.left.includes(field)
       const both = Object.fromEntries(named.filter(isPart).map(({field, to}) => [field.key, to]))
       const own = (side: Side) => (wanted[side] === undefined ? {} : {[side]: wanted[side]})
@@ -127,11 +133,13 @@ export const faceSection: Section = {
             path: 'face.age',
           })
       }
+      // Last: it starts from the face that the rest makes.
+      if (wanted.photo !== undefined) edits.push(...(yield* planPhoto(reader, FACE_PHOTO, wanted.photo, likeness)))
       return edits
     }),
   get: ({read}) =>
     Effect.gen(function* () {
-      const {shape, smoothing, age} = yield* read('face.params', {section: 'shape'})
+      const {shape, smoothing, age, likeness} = yield* read('face.params', {section: 'shape'})
       const {anatomy} = yield* read('face.params', {section: 'anatomy'})
       const smooth = orNothing(given(smoothFields(smoothing)))
       return orNothing({
@@ -139,6 +147,7 @@ export const faceSection: Section = {
         ...givenSides(partFields(anatomy)),
         ...(smooth === undefined ? {} : {smooth}),
         ...(age === undefined ? {} : {age: aged(age)}),
+        ...(likeness === undefined ? {} : {photo: toldPhoto(likeness)}),
       })
     }),
 }

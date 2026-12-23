@@ -183,6 +183,17 @@ export interface Digits {
 // ---------------------------------------------------------------------------------------------
 // Head
 
+/** What a person's face has beyond the sliders (`head/likeness.ts`). */
+export interface Likeness {
+  version: 1
+  /** The correction of every region of the head: base64 of 16-bit numbers. */
+  data: string
+  /** 0..100. */
+  strength: number
+  /** The pictures it was found from, so that the same call does not read them again. */
+  from: {picture: string; sha256: string}[]
+}
+
 /**
  * The face (`s.head`), head/catalog.ts faceSettings() merged under the saved values.
  * Slider values are −100..100, expression channels 0..1 (signed channels −1..1).
@@ -235,6 +246,8 @@ export interface HeadSettings {
   smoothing?: Record<string, unknown>
   /** Neck fit control id → value (survey/neck.ts checkNeckFit). */
   neckFit?: Record<string, number>
+  /** A person's own shape, found from pictures. */
+  likeness?: Likeness
   anatomy?: Record<string, unknown>
   precision?: unknown
   [key: string]: unknown
