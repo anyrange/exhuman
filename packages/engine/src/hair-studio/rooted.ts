@@ -65,7 +65,7 @@ const cuts = {
     uneven: [0.028, 0.05],
     lift: 0.034,
     rise: 0.9,
-    open: [0.42, 0.95],
+    open: [0.28, 0.95],
     flare: 0.26,
     tuck: 0.2,
     sweep: 0,
@@ -86,7 +86,7 @@ const cuts = {
     uneven: [0.014, 0.022],
     lift: 0.038,
     rise: 0.9,
-    open: [0.6, 0.95],
+    open: [0.34, 0.95],
     flare: 0.24,
     tuck: 1.5,
     sweep: 0,
@@ -337,11 +337,14 @@ export function rooted(
     const corner = cut.temples
       ? (1 - lined) * cut.temples * (0.05 * smooth(70, 50, u) + 0.09 * exp(-(((u - 33) / 12) ** 2)))
       : 0
-    const inside = asin(y) - lerp(hairline(azimuth, false), boxed(u), lined * smooth(66, 58, u)) - corner
+    // No hairline is a drawn curve: it dips and rises by a few millimetres.
+    const rough =
+      (1 - lined) * smooth(100, 70, u) * (0.016 * sin(5.3 * azimuth + 0.7) + 0.012 * sin(17 * azimuth + 2.1))
+    const inside = asin(y) - lerp(hairline(azimuth, false), boxed(u), lined * smooth(66, 58, u)) - corner - rough
     if (inside < 0) return
     // The last millimetres before the skin thin out.
-    const thin = lerp(hang ? 0.06 : 0.13, 0.02, lined)
-    if (rng && rng() > lerp(hang ? 0.35 : 0.12, 0.7, lined) + 0.65 * smooth(0, thin, inside)) return
+    const thin = lerp(0.13, 0.02, lined)
+    if (rng && rng() > lerp(0.12, 0.7, lined) + 0.88 * smooth(0, thin, inside)) return
     const blur = rng ? rng() - 0.5 : 0
     const reach = (0.44 - 0.34 * smooth(0.25, 0.8, a)) * (0.75 + 0.35 * bangs) + 0.3 * blur
     const bang = bangs > 0 && a < 0.85 + 0.34 * blur && inside < reach
@@ -349,7 +352,7 @@ export function rooted(
     // Skin shows through a fringe: it is one thin layer.
     if (rng && bang && rng() < 0.3 * smooth(0.02, 0.1, reach - inside)) return
     const line = x - partAt(z),
-      offset = line + (hang ? 0.07 : 0.26) * blur
+      offset = line + (hang ? 0.035 : 0.26) * blur
     // More roots where the hair moves apart: along the parting, behind the fringe and at the front edge.
     if (rng && hang) {
       const seam = max(
@@ -406,7 +409,7 @@ export function rooted(
     // Where a hanging strand ends, or how long a short one is.
     let end = hang ? crown - (crown - cut.length) * scale + spread * min(1.6, scale) : -9
     // The lower layers of a cut that turns in stay under it.
-    if (hang) end += 0.05 * smooth(1, 1.5, cut.tuck) * smooth(0.07, 0.14, root.far)
+    if (hang) end += 0.022 * smooth(1, 1.5, cut.tuck) * smooth(0.07, 0.14, root.far)
     let total = 1.4
     if (!hang) {
       const low = lerp(cut.sides, 1, smooth(-0.1, cut.comb === 'part' ? 0.75 : 0.62, ny))
@@ -691,7 +694,8 @@ export function rooted(
     guideWaves = new Float32Array(src.length)
   const at3 = new Float64Array(guides * 3),
     group = new Int8Array(guides)
-  const groupOf = (root: Root) => (root.bang ? 4 : 0) + (partHair(root) ? root.side : 0)
+  // A fringe has no parting: its locks close over the middle of the forehead.
+  const groupOf = (root: Root) => (root.bang ? 4 : partHair(root) ? root.side : 0)
   const partHair = (root: Root) => cut.comb === 'part' && root.z > -0.3
   for (let i = 0; i < guides; i++) {
     const root = chosen[i]!,
