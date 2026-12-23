@@ -26,6 +26,8 @@ interface Params {
     min: number
     max: number
     pinned: boolean
+    /** Read from a picture by `exh match`. */
+    estimated: boolean
     readOnly: boolean
   }>
   readonly detail: Readonly<Record<Region, {controls: ReadonlyArray<TissueRow>}>>
@@ -41,15 +43,15 @@ const hundredths = (value: number) => Math.round(value * 100) / 100
 const measures = ({controls}: Params): ReadonlyArray<Field & {pinned: boolean}> =>
   controls
     .filter(({readOnly}) => !readOnly)
-    .map(({key, label, value, min, max, pinned}) => ({
+    .map(({key, label, value, min, max, pinned, estimated}) => ({
       key,
       label,
       kind: 'number',
       min,
       max,
-      now: pinned ? value : undefined,
+      now: pinned || estimated ? value : undefined,
       initial: null,
-      pinned,
+      pinned: pinned || estimated,
     }))
 
 const tissue = ({detail}: Params, region: Region) => {

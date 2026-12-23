@@ -281,6 +281,8 @@ test('joints name their part of the body', () => {
 test('missed targets tell what was asked and what came out', () => {
   assert.deepEqual(targetsMissed([{key: 'hip', metric: true, asked: 100, got: 100.4}]), [])
   const [finding] = targetsMissed([{key: 'hip', metric: true, asked: 140, got: 130.13}])
+  assert.equal(finding.severity, 'warning')
+  assert.equal(targetsMissed([{key: 'hip', metric: true, asked: 100, got: 99}])[0].severity, 'info')
   assert.equal(finding.got, '130.13 cm, asked 140 cm')
   assert.equal(finding.fix, 'exh body.set hip=130.13')
 })

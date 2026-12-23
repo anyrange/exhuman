@@ -72,7 +72,7 @@ const FEATURE_CONTROLS: Readonly<Record<Feature, readonly string[]>> = {
 
 export interface Remains {
   readonly what: string
-  readonly next?: string
+  readonly next?: string | undefined
 }
 
 interface RemainsInput {
@@ -151,7 +151,10 @@ export function describeRemains({
           part === 'head'
             ? 'exh catalog.list hairstyles, or exh hair.groom volume=.. length=..'
             : part === 'hand'
-              ? 'exh hands.set grip=25 fingerSpread=10'
+              ? // Hands that were posed are off because the arms are.
+                Object.keys(faceValues.digits ?? {}).length
+                ? undefined
+                : 'exh hands.set grip=25 fingerSpread=10'
               : 'exh catalog.list garments (shoes)',
         weight: (100 * off) / all,
       })

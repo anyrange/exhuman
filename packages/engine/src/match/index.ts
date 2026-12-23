@@ -631,8 +631,11 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
     await h.edit(
       s => {
         for (const {control, key} of active)
-          if (control !== undefined && !(key === 'height' && height !== undefined))
+          if (control !== undefined && !(key === 'height' && height !== undefined)) {
             s.targets[control] = round(reached[control]!, 2)
+            // Read from a picture, not asked for: the solver may miss it without a fault.
+            ;(s.fitTargets ??= {})[control] = s.targets[control]
+          }
       },
       {measure: true, resetFit: true},
     )
@@ -659,7 +662,7 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
   async function fitColors(goal: NonNullable<typeof colorGoal>) {
     let best = now,
       undo = ctx.snapshot()
-    for (let pass = 0; pass < 2; pass++) {
+    for (let pass = 0; pass < 4; pass++) {
       const seen = now.colors
       if (!seen) break
       const look = ctx.s.look
@@ -668,7 +671,7 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
       if (goal.lips && seen.lips) {
         const lip = hexOf(corrected(rgbOf(look.lipColor ?? '#af565f'), seen.lips, goal.lips))
         await faceHandlers['lips.set'](h, {
-          values: {lipColor: lip, lipLowerColor: lip, lipTint: Math.max(45, look.lipTint ?? 0)},
+          values: {lipColor: lip, lipLowerColor: lip, lipTint: Math.max(70, look.lipTint ?? 0)},
         })
       }
       if (goal.eyes && seen.eyes && look.eyeSource !== 'creator' && look.eyeColor)
