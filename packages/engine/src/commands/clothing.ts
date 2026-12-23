@@ -156,6 +156,7 @@ export const clothingHandlers = {
     const items = ctx.s.wardrobe?.items ?? []
     const targets =
       input.garment === 'all' ? items : items.filter(i => i.id === input.garment || matches(i, input.garment))
+    if (!items.length && input.garment === 'all') return {removed: [], remaining: 0}
     if (!targets.length)
       throw Error(
         'No garment "' +
