@@ -8,6 +8,9 @@ const read=file=>readFileSync(join(root,file),'utf8')
 // The packages whose production dependencies were the root's before the workspace split.
 const browserPackages=['packages/engine','packages/setup','apps/web']
 const output='packages/engine/public/licenses'
+// Packages that name a licence but ship no text of it. face_mesh is Google's, and the notice of MediaPipe holds the
+// same Apache 2.0 text.
+const elsewhere={'@mediapipe/face_mesh':output+'/MediaPipe.txt'}
 // Git can check out notices with CRLF while npm supplies LF (or vice versa).
 export const sameNotice=(a,b)=>a.replaceAll('\r\n','\n')===b.replaceAll('\r\n','\n')
 
@@ -50,6 +53,11 @@ export function notices(){
     if(name.startsWith('@exhuman/'))continue // our own workspace packages: LICENSE covers them
     sections.push('\n'+name+' '+version+'  ·  '+(typeof license==='object'?license?.type:license)+'\n')
     const files=readdirSync(dir).filter(file=>/^(license|copying|notice)(\..+)?$/i.test(file)).sort()
+    if(!files.length&&elsewhere[name]){
+      const text=read(elsewhere[name])
+      sections.push(text.slice(text.indexOf('MediaPipe source license')).trim())
+      continue
+    }
     if(!files.length)throw Error('Missing notice for '+name)
     for(const file of files)sections.push(readFileSync(join(dir,file),'utf8').trim())
   }
