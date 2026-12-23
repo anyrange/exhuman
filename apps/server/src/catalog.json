@@ -10,7 +10,13 @@
       ["coils","Curls"],
       ["tail","Ponytail"],
       ["braid","Braid"],
-      ["cascade","Cascade"]
+      ["cascade","Cascade"],
+      ["tousled","Loose waves"],
+      ["softBob","Soft bob"],
+      ["long","Long straight"],
+      ["swept","Short swept"],
+      ["curlyCrop","Curly crop"],
+      ["coily","Short coils"]
     ],
     "garments": [
       ["sandTop","Sand crop top","cropped fitted top, long sleeves"],
@@ -1080,7 +1086,13 @@
       ["damping","damping","groom",1,100],
       ["wind","wind","groom",-100,100],
       ["friction","friction","groom",0,150],
-      ["taper","taper","groom",0,100]
+      ["taper","taper","groom",0,100],
+      ["bangs","bangs","groom",0,100],
+      ["fade","fade","groom",0,100],
+      ["waveSize","waveSize","groom",4,200],
+      ["tuckLeft","tuckLeft","groom",0,100],
+      ["tuckRight","tuckRight","groom",0,100],
+      ["gray","gray","groom",0,100]
     ],
     "beard.set": [
       ["mustache","mustache","zones",0,100],

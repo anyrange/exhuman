@@ -76,7 +76,7 @@ const start = () => [
         '  body: {masculineFeminine: 1.5, height: 172, waist: 68, hip: 98},',
         '  face: {noseWidth: -20, jawWidth: -15, eyeSize: 10},',
         '  skin: {tone: 6},',
-        "  hair: {style: 'lob', color: '#3b2417'},",
+        "  hair: {style: 'tousled', color: '#3b2417'},",
         "  outfit: [{garment: 'hoodie', color: '#7c8f86'}, 'cargo', 'canvasLow'],",
         "  pose: 'contrapposto',",
         '})',
@@ -238,7 +238,8 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
   hair: {
     about: 'cuts, color, groom, beard, stubble, brows, lashes',
     text: () => [
-      "hair.set({style: 'lob', color: '#3b2417'})   // 'none' removes it",
+      "hair.set({style: 'tousled', color: '#3b2417'})   // 'none' removes it",
+      '  Most natural, a root for every hair: tousled, softBob, long, swept, curlyCrop, coily. All:',
       `  ${choices('hairstyles')
         .map(({id, name, about}) => (about || name.toLowerCase() !== id ? `${id} (${about || name})` : id))
         .join(', ')}`,
@@ -246,12 +247,13 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       '  blonde #c9a26b, brown #5a3825, black #1a1310, ginger #a5522d',
       "hair.groom({length: 120, volume: 20})   // zone: 'fringe', 'sides' or 'back' for one part",
       `  ${controlList(controlTable('hair.groom'))}`,
-      "  bangs: hair.groom({length: 70, zone: 'fringe'}); a fade: hair.groom({taper: 75})",
+      '  hair.groom({part: 55, bangs: 60})   // part + is her left; bangs, fade, tuckLeft, tuckRight, gray 0..100',
+      '  fade: skin at the ears and nape. waveSize: mm of one wave, curl its height. fade and tuck: the natural cuts.',
       '  a zone takes length, curl, part, volume, hold',
       '',
       `beard.set({style: 'full', length: 20})   // ${ids('beards')}, none`,
       `  length ${between('beard.set', 'length')} mm, mustacheLength ${between('beard.set', 'mustacheLength')} mm, density, curl, gray 0..100`,
-      `  areas 0..100: ${controlTable('beard.set')
+      `  thickness 85, edge 80: dense, with a clean line. areas 0..100: ${controlTable('beard.set')
         .map(c => c.key)
         .join(', ')}`,
       'stubble.set({amount: 45})   // 25 a shadow, 50 stubble; scalp: 70 shades the skin of a buzz cut',

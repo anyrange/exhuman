@@ -2028,13 +2028,17 @@
         "key": "thickness",
         "kind": "number",
         "optional": true,
-        "description": "Width of the hairs; 50 is normal"
+        "description": "Width of the hairs; 50 is normal",
+        "min": 0,
+        "max": 100
       },
       {
         "key": "edge",
         "kind": "number",
         "optional": true,
-        "description": "Shaves the borders to a clean line"
+        "description": "Shaves the borders to a clean line",
+        "min": 0,
+        "max": 100
       },
       {
         "key": "values",
