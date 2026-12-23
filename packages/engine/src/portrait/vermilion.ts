@@ -85,6 +85,7 @@ export const lipGLSL = `
 uniform vec4 lipFinish;
 uniform vec2 lipResponse; // light spread near contact and fold definition
 uniform vec3 lowerLipTint;
+uniform float lipPink;
 uniform vec3 lipControls; // lower blend, custom chart present, chart strength
 uniform sampler2D lipScan;
 varying vec3 vLipBand;
@@ -141,7 +142,7 @@ vec3 colourLips(vec3 skin,vec3 p,vec4 detail,float separateAO,float pigment){
   float tone=clamp(.61+.45*dot(skin,vec3(.59,.31,.1)),.48,1.1);
   // A thin, partially transmitting layer preserves the native colour
   // variation. Use a separate narrower region for the contact line.
-  vec3 tissue=skin*mix(vec3(1.),mix(vec3(1.01,.52,.6),vec3(.94,.46,.54),top),lip);
+  vec3 tissue=skin*mix(vec3(1.),mix(vec3(1.01,.52,.6),vec3(.94,.46,.54),top),lip*lipPink);
   vec3 tint=mix(vermilionTint,lowerLipTint,(1.-top)*lipControls.x);
   vec3 dye=tint*tone*(1.+.22*(detail.g-.5)+.11*(detail.a-.5));
   dye*=mix(vec3(1.12,1.03,1.06),vec3(.91,.97,1.),top);

@@ -179,6 +179,7 @@ export function complexionUniforms(): Complexion {
     vermilionTint: {value: new T.Color()},
     lipFinish: {value: new T.Vector4()},
     lipBounce: {value: 0},
+    lipPink: {value: 1},
     lipShelfShade: {value: 0},
     lipResponse: {value: new T.Vector2()},
     lowerLipTint: {value: new T.Color()},
@@ -202,6 +203,7 @@ export function complexionUniforms(): Complexion {
       value(look, 'lipMapStrength'),
     )
     uniforms.lipBounce.value = value(look, 'lipBounce')
+    uniforms.lipPink.value = 1 - sat((look.lipPale || 0) * 0.01)
     uniforms.lipShelfShade.value = look.lipMap ? sat((look.lowerLipShade || 0) * 0.01) : 0
     uniforms.lipFinish.value.set(
       value(look, 'lipGradient'),

@@ -17,6 +17,8 @@ export const accents = [
   {group: 'Skin', id: 'jawContour', label: 'Jaw contour'},
   {group: 'Skin', id: 'cheekWarmth', label: 'Cheek tint'},
   {group: 'Lips', id: 'lowerLipShade', label: 'Below lip shadow'},
+  // exhuman: not a mask but a term of the lip shader (portrait/complexion.ts).
+  {group: 'Lips', id: 'lipPale', label: 'Less pink'},
 ]
 export function createAccents(anchor: Float32Array, pigment: TintLayer): Accents {
   const masks: number[][] = [],

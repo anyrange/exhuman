@@ -133,6 +133,8 @@ export interface AppearanceControl {
 export type ComplexionLook = Partial<AppearanceSliders> & {
   lipMap?: string | null | undefined
   lowerLipShade?: number | undefined
+  /** exhuman: takes the natural pink out of the lips, 0..100. */
+  lipPale?: number | undefined
 }
 
 /** The uniforms `complexionUniforms` builds; the skin material reads `dermis` and `skinFinish`. */
@@ -146,6 +148,8 @@ export interface ComplexionUniforms {
   vermilionTint: IUniform<Color>
   lipFinish: IUniform<Vector4>
   lipBounce: IUniform<number>
+  /** exhuman: how much of the blood shows through the lips, 1 by default. */
+  lipPink: IUniform<number>
   lipShelfShade: IUniform<number>
   lipResponse: IUniform<Vector2>
   lowerLipTint: IUniform<Color>
