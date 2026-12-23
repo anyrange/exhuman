@@ -1,12 +1,8 @@
-// A revision identifies the exact UTF-8 manifest by byte length and digest.
-// Stable routes let a newer editor request data with an existing Companion.
+// The content library: optional files pinned by byte length and digest.
 import files from './pack-files.json' with {type:'json'}
 import accessories from './accessory-catalog.json' with {type:'json'}
 
-export const libraryProtocol=1
-export const libraryRoute='/api/exh/packages/library'
-export const libraryStatusRoute=libraryRoute+'/status'
-export const contentOrigin='https://humanoit.dev/library/'
+const contentOrigin='https://humanoit.dev/library/'
 export const contentItems=[{
   id:'porcelain',version:1,kind:'skin',title:'Soft Porcelain',publisher:'Humanoit',
   revision:'352-b6ee93e729b81ed55b88fc9f5599908c621bd523b036131b0ee9b46eaa04cfa6',
@@ -30,17 +26,6 @@ export const contentItems=[{
   strandSha256:'e4cfa0fa964cc28c4384a9133553e5d188f32d342d74d69f188c04f16e162815',
   keys:['Addons/hairstyles/shadow-blonde.jpg','Addons/hairstyles/shadow-blonde.hair']
 },...accessories.map(item=>({...item,kind:'accessories',dependencies:['character'],source:contentOrigin}))
-].map(item=>Object.freeze({...item,route:libraryRoute,bytes:item.keys.reduce((sum,key)=>sum+files[key].bytes,0)}))
+].map(item=>Object.freeze({...item,bytes:item.keys.reduce((sum,key)=>sum+files[key].bytes,0)}))
 export const contentFiles=new Map(contentItems.flatMap(item=>item.keys.map((key,index)=>[key,{item,index}])))
-export const manifestBytes=({id,version},records)=>JSON.stringify({format:'humanoit-content-1',id,version,
-  files:records.map(({bytes,sha256})=>({bytes,sha256}))})
-export const contentManifest=item=>manifestBytes(item,item.keys.map(key=>files[key]))
-export function manifestRecord(revision){
-  const match=typeof revision==='string'&&/^([1-9][0-9]{0,4})-([a-f0-9]{64})$/.exec(revision)
-  if(!match||Number(match[1])>16384)throw Error('Invalid library revision.')
-  return {bytes:Number(match[1]),sha256:match[2]}
-}
-export const objectName=record=>'library/'+record.sha256
 export const libraryItems=contentItems.filter(item=>item.distributable)
-export const libraryObjects=new Map(libraryItems.flatMap(item=>[manifestRecord(item.revision),...item.keys.map(k=>files[k])]
-  .map(record=>[objectName(record),record])))

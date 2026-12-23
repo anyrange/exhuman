@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
-import {characterBase,characterInstallSize,characterPackages,generatedKeys,missingCharacter,requiredKeys,revision,sourceHost} from '../../../setup/character-catalog.mjs'
+import {characterBase,characterPackages,generatedKeys,missingCharacter,requiredKeys,revision,sourceHost} from '../../../setup/character-catalog.mjs'
 import {fetchSources,privateDirectory,unpackSources} from '../../../setup/character-download.mjs'
 import {packageHandler} from '../../../setup/package-service.mjs'
 import {installCharacter} from '../../../setup/character-install.mjs'
@@ -29,7 +29,6 @@ const options=()=>({signal:new AbortController().signal,progress:()=>{}})
 test('the data-only catalog builds in dependency order and fully satisfies startup',()=>{
   const groups=Object.values(characterPackages)
   assert.equal(groups[0].id,'body')
-  assert.equal(characterInstallSize(groups),379087656)
   assert.equal(generatedKeys.size,114)
   assert.equal(requiredKeys.length,112)
   assert.ok([...generatedKeys.keys()].every(key=>!key.endsWith('.wasm')))
@@ -97,22 +96,17 @@ test('the managed source cache rejects a linked directory',async t=>{
   assert.deepEqual(await readdir(outside),[])
 })
 
-test('character setup accepts no URLs, request bodies, foreign origins or stale revisions',async t=>{
+test('the status route is read only and refuses other origins',async t=>{
   const root=await temp(t),handler=packageHandler({root,pack:root})
   const server=createServer((req,res)=>handler(req,res,()=>res.writeHead(404).end()))
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
   t.after(()=>{server.close();server.closeAllConnections()})
-  const origin='http://127.0.0.1:'+server.address().port
-  const item=characterPackages.maps
-  const post=(headers,body)=>fetch(origin+item.route,{method:'POST',headers:{origin,'x-exh-revision':item.revision,...headers},body})
-  assert.deepEqual(await (await fetch(origin+characterBase)).json(),{present:[],installed:[]})
-  assert.equal((await fetch(origin+item.route+'?url=external')).status,404)
-  assert.equal((await post({origin:'https://example.org'})).status,403)
-  assert.equal((await post({'x-exh-revision':'old'})).status,400)
-  assert.equal((await post({},'path')).status,400)
-  const result=await post({})
-  assert.match(result.headers.get('content-type'),/ndjson/)
-  assert.match(await result.text(),/body model/)
+  const origin='http://127.0.0.1:'+server.address().port,url=origin+characterBase
+  assert.deepEqual(await (await fetch(url)).json(),{present:[],installed:[]})
+  assert.equal((await fetch(url,{headers:{origin:'https://example.org'}})).status,403)
+  assert.equal((await fetch(url,{method:'POST',headers:{origin}})).status,405)
+  assert.equal((await fetch(url+'/maps',{method:'POST',headers:{origin}})).status,404)
+  assert.equal((await fetch(url+'?url=external')).status,404)
   assert.deepEqual(await readdir(root),[])
 })

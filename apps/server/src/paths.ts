@@ -66,5 +66,4 @@ export function applyAssetEnvironment(home = exhHome()): void {
   const p = paths(home)
   process.env.EXH_PACKAGES_ROOT ||= p.packages
   process.env.EXH_EPIC_ROOT ||= p.epic
-  process.env.EXH_IMPORT_ROOT ||= p.epic
 }

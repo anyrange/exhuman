@@ -5,11 +5,11 @@ import {once} from 'node:events'
 import {createServer} from 'node:http'
 import {join,dirname} from 'node:path'
 import {tmpdir} from 'node:os'
-import {cp,mkdir,mkdtemp,readdir,rm,symlink,writeFile} from 'node:fs/promises'
+import {mkdir,mkdtemp,readdir,rm,symlink,writeFile} from 'node:fs/promises'
 import {companionPaths} from '../../../setup/companion-install.mjs'
 import {characterBase,generatedKeys,managedFolder,requiredKeys} from '../../../setup/character-catalog.mjs'
-import {contactKey,fileRoute,modelRoute,packageBase,textileKeys} from '../../../setup/package-catalog.mjs'
-import {availableFiles,readMountedFile} from '../../../setup/package-store.mjs'
+import {contactKey} from '../../../setup/package-catalog.mjs'
+import {readMountedFile} from '../../../setup/package-store.mjs'
 import {packageHandler} from '../../../setup/package-service.mjs'
 import {loadTables} from '../../../setup/epic-data.mjs'
 import files from '../../../setup/pack-files.json' with {type:'json'}
@@ -41,18 +41,8 @@ async function fixture(t,folder,key,value=key){
   return path
 }
 
-test('checking a new Companion neither requires nor creates a local source or installation',async t=>{
-  const {get,home,pack,source}=await setup(t)
-  assert.notEqual(pack,source)
-  assert.deepEqual(await (await get(characterBase)).json(),{present:[],installed:[]})
-  assert.deepEqual(await (await get(packageBase)).json(),{present:[],installed:[]})
-  assert.deepEqual(await readdir(home),[])
-  assert.equal(companionPaths(home,{EXH_EPIC_ROOT:source}).source,undefined)
-  assert.equal(companionPaths(home,{EXH_IMPORT_ROOT:home}).source,home)
-})
-
 test('managed data alone passes the startup check and local table reader',async t=>{
-  const {get,pack,root,source}=await setup(t)
+  const {get,pack,root}=await setup(t)
   for(const key of requiredKeys){
     const data=key.endsWith('.json')?'{}':key.endsWith('.js')?'export const example=1':key
     await fixture(t,join(root,managedFolder,generatedKeys.get(key)),key,data)
@@ -60,42 +50,29 @@ test('managed data alone passes the startup check and local table reader',async 
   assert.deepEqual(await (await get(characterBase)).json(),{present:requiredKeys,installed:[]})
   assert.deepEqual(Object.keys(loadTables(pack,root)),tables)
   await assert.rejects(readdir(pack),{code:'ENOENT'})
-  await assert.rejects(readdir(source),{code:'ENOENT'})
 })
 
-test('read-only optional data works independently alongside installed stocking details',async t=>{
-  const {get,pack,root,source}=await setup(t)
-  const key='BodySources/Athletic.body'
-  const path=await fixture(t,source,key)
-  await fixture(t,pack,contactKey,'old contact data')
-  await fixture(t,source,'Addons/stockings/stocking-weave.png','weave')
-  await writeFile(join(source,'extra.wasm'),'unlisted')
-  const {present}=await (await get(packageBase)).json()
-  assert.deepEqual(present.sort(),[key,contactKey,'Addons/stockings/stocking-weave.png'].sort())
+test('checking an empty installation creates nothing',async t=>{
+  const {get,home}=await setup(t)
   assert.deepEqual(await (await get(characterBase)).json(),{present:[],installed:[]})
-  assert.equal(await (await get(fileRoute(key))).text(),key)
-  assert.equal((await get(fileRoute('extra.wasm'))).status,404)
-  assert.equal(await (await get(fileRoute(contactKey))).text(),'old contact data')
-  assert.equal(await (await get(fileRoute('Addons/stockings/stocking-weave.png'))).text(),'weave')
-  assert.deepEqual(await availableFiles(pack),[contactKey])
-  await assert.rejects(readdir(root),{code:'ENOENT'})
+  assert.deepEqual(await readdir(home),[])
+})
 
+test('a changed or linked file in the mounted pack is refused',async t=>{
+  const {pack,root}=await setup(t)
+  const key='BodySources/Athletic.body'
+  const path=await fixture(t,pack,key)
+  const other=await fixture(t,pack,contactKey)
+  assert.equal((await readMountedFile(key,pack,root)).toString(),key)
   await writeFile(path,'x'.repeat(key.length))
-  assert.equal((await get(fileRoute(key))).status,404)
-  await assert.rejects(readMountedFile(key,pack,root,source),/checksum/)
+  await assert.rejects(readMountedFile(key,pack,root),/checksum/)
   await rm(path)
-  await symlink(join(pack,contactKey),path,'file')
-  await assert.rejects(readMountedFile(key,pack,root,source),/link/)
+  await symlink(other,path,'file')
+  await assert.rejects(readMountedFile(key,pack,root),/link/)
 })
 
-test('existing add-ons are reused, while generated models stay in the managed store',async t=>{
-  const {get,source}=await setup(t)
-  await fixture(t,source,'Addons/anatomy/atlas.json','{}')
-  const key=requiredKeys[0]
-  await fixture(t,source,key)
+test('an optional package counts as installed from the pack or the managed store',async t=>{
+  const {get,pack}=await setup(t)
+  await fixture(t,pack,'Addons/anatomy/atlas.json','{}')
   assert.deepEqual(await (await get(characterBase)).json(),{present:[],installed:['anatomy']})
-  assert.deepEqual(await (await get(packageBase)).json(),{present:['Addons/anatomy/atlas.json'],installed:['anatomy']})
-  assert.equal((await get(fileRoute(key))).status,404)
-  assert.equal(await (await get(modelRoute('anatomy'))).text(),'{}')
 })
-

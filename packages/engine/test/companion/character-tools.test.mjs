@@ -11,7 +11,6 @@ import {setupCharacterTools,checkCharacterTools} from '../../../setup/character-
 import {installCharacter} from '../../../setup/character-install.mjs'
 
 const run=promisify(execFile)
-const cli=fileURLToPath(new URL('../../../setup/character-tools/setup.mjs',import.meta.url))
 async function sandbox(t){
   const dir=await mkdtemp(join(tmpdir(),'character tools '))
   t.after(()=>rm(dir,{recursive:true,force:true,maxRetries:3}))
@@ -35,16 +34,6 @@ test('character tools pin CPython 3.12 binary wheels and never request CUDA or t
     }
     assert.deepEqual(names,['numpy','scipy','pillow',...platform==='win32-x64'?['msvc_runtime']:[]])
   }
-})
-
-test('CLI diagnostics stay offline and reject invalid commands and bad overrides without writing',async t=>{
-  const home=await sandbox(t)
-  const env={HOME:home,USERPROFILE:home,SystemRoot:process.env.SystemRoot,PATH:process.env.PATH}
-  await assert.rejects(run(process.execPath,[cli,'--check'],{env}),/missing or incomplete|Automatic Python setup/)
-  await assert.rejects(run(process.execPath,[cli,'--install','--other'],{env}),/Use setup.mjs/)
-  env.EXH_CHARACTER_PYTHON='relative'
-  await assert.rejects(run(process.execPath,[cli,'--install','--with-decoder'],{env}),/absolute Python path/)
-  assert.deepEqual(await readdir(home),[])
 })
 
 test('tool checks and setup respect cancellation before any filesystem or network operation',async()=>{

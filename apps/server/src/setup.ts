@@ -61,7 +61,7 @@ async function ensureRoots() {
 export async function checkSetup(): Promise<SetupStatus> {
   const p = await ensureRoots()
   const {catalog, install, tools, pkg} = await services()
-  const state = (await install.inspectCharacter(p.epic, p.packages, undefined)) as {
+  const state = (await install.inspectCharacter(p.epic, p.packages)) as {
     present: string[]
     installed: string[]
   }

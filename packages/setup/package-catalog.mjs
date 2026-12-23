@@ -1,31 +1,7 @@
-import {libraryProtocol,libraryRoute,libraryStatusRoute,contentItems} from './content-catalog.mjs'
-// Fixed publisher inputs. The library also accepts a manifest ID, resolved
-// only against allowlisted Humanoit objects. No client-supplied URLs or paths.
-import {characterRoutes,requiredKeys} from './character-catalog.mjs'
+// Fixed publisher inputs. No client-supplied URLs or paths.
 import {anatomyArchive} from './anatomy-source.mjs'
 import files from './pack-files.json' with {type:'json'}
 
-const unreal='https://www.unrealengine.com/eula/unrealengine'
-const epic={publisher:'Epic Games',terms:unreal,license:'Unreal Engine EULA · 5.9'}
-export const groups={
-  character:{...epic,title:'Character editor',use:'Body, head, rig, materials, DNA, Idle and generated tables.'},
-  skin:{...epic,title:'Skin detail',use:'Nine optional 2K normal and cavity maps in Skin.'},
-  ...Object.fromEntries(contentItems.map(item=>[item.id,item])),
-  athletic:{...epic,title:'Athletic shape',use:'Optional body source in BodySources.'},
-  grooms:{...epic,title:'Studio hairstyles',use:'Bob Straight and Short Casual with previews in Runtime/epic/grooms.'},
-  momentum:{title:'Momentum Human Rig',publisher:'Meta',license:'Apache 2.0',terms:'./body/NOTICE.txt',
-    use:'Legacy body rig and studio shading. Repack the v1.2.2 rig locally.'},
-  anatomy:{title:'Facial anatomy',publisher:'BodyParts3D',license:'CC BY 4.0',terms:'./licenses/BodyParts3D.txt',
-    use:'Skull geometry for tissue simulation. Run the atlas converter locally.'},
-  lips:{title:'Lip relief',publisher:'Lee Perry-Smith',license:'CC BY 3.0',terms:'./licenses/LipScan.txt',
-    use:'Filtered displacement from the Infinite scan. Run the lip converter locally.'},
-  textiles:{title:'After Hours textile detail',publisher:'Humanoit · private authoring',revision:'after-hours-textiles-v1',
-    license:'Local use only · distribution pending review',terms:'https://ai.google.dev/gemini-api/terms',
-    source:'Local material swatches generated with Google Nano Banana from user-supplied references',
-    use:'Optional garment surface maps. Import only an authorized local copy and reopen the workspace.'},
-  stockings:{title:'Stocking detail',publisher:'Sakura Rabbit',license:'Rights review pending',
-    use:'Fold, weave and tear maps. Only use locally converted files from a source you have permission to use.'}
-}
 // Size alone is useful for discovery but cannot distinguish two versions
 // of a fixed-width groom. Validate both fields together on every read.
 export function expectedHash(record,size){
@@ -39,9 +15,6 @@ export function matchesHash(record,size,hash){
 }
 export const entries=Object.entries(files)
 export const textileKeys=entries.filter(([,record])=>record.group==='textiles').map(([key])=>key)
-export const packageBase='/api/exh/packages'
-export const fileRoute=key=>packageBase+'/file/'+key
-export const modelRoute=id=>packageBase+'/model/'+id
 export const models={
   face:{title:'Face landmarks',use:'Find facial features in a reference photo.',bytes:3758596,
     url:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
@@ -56,10 +29,12 @@ for(const [id,file] of Object.entries(models))Object.freeze(Object.assign(file,{
 }))
 Object.freeze(models)
 export const conversions={
-  anatomy:{...groups.anatomy,bytes:2797236,key:'Addons/anatomy/atlas.json',path:'atlas.json',
+  anatomy:{title:'Facial anatomy',publisher:'BodyParts3D',license:'CC BY 4.0',terms:'./licenses/BodyParts3D.txt',
+    bytes:2797236,key:'Addons/anatomy/atlas.json',path:'atlas.json',
     url:anatomyArchive.url,
     use:'Download selected skull surfaces and simplify them locally for tissue simulation.'},
-  lips:{...groups.lips,bytes:43603192,key:'Addons/portrait/lip-scan/height.r8',path:'height.r8',
+  lips:{title:'Lip relief',publisher:'Lee Perry-Smith',license:'CC BY 3.0',terms:'./licenses/LipScan.txt',
+    bytes:43603192,key:'Addons/portrait/lip-scan/height.r8',path:'height.r8',
     url:'https://casual-effects.com/g3d/data10/research/model/lpshead/lpshead.zip',
     sha256:'cc683bb006de4c1770ffbf0ec6da64c02df0173398001013b3782814b6d619ca',
     use:'Extract lip surface detail locally from the Infinite scan. Reopen the project to apply it.'}
@@ -68,30 +43,6 @@ for(const [id,item] of Object.entries(conversions))Object.freeze(Object.assign(i
   revision:id+'-v1-'+files[item.key].sha256
 }))
 export const managed=Object.freeze({...models,...conversions})
-
-export const packageRoutes=new Map([
-  [packageBase,['GET']],
-  [libraryRoute,['GET','POST']],[libraryStatusRoute,['GET']],
-  ...characterRoutes,
-  ...entries.map(([key])=>[fileRoute(key),['GET']]),
-  ...Object.keys(managed).map(id=>[modelRoute(id),['GET','POST']])
-])
-
-// Older Companions reject unknown routes before CORS. Probing one would
-// look like a network failure and disconnect the entire editor session.
-export function supportsPackageRoute(path,service){
-  if(path===libraryRoute||path===libraryStatusRoute)return service?.library===libraryProtocol
-  return packageRoutes.has(path)
-}
-
-export function inventory(present){
-  const found=new Set(present)
-  return Object.fromEntries(Object.keys(groups).map(id=>{
-    const list=id==='character'?requiredKeys:entries.filter(([,record])=>record.group===id).map(([key])=>key)
-    const missing=list.filter(key=>!found.has(key))
-    return [id,{count:list.length,bytes:list.reduce((n,key)=>n+files[key].bytes,0),missing}]
-  }))
-}
 
 // Only these add-ons can be requested by their legacy asset URLs.
 export const addonPaths=new Map(entries.filter(([key])=>key.startsWith('Addons/')&&(!/\.(txt|json)$/.test(key)||key.startsWith('Addons/accessories/')))

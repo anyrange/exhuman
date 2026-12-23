@@ -2,7 +2,6 @@
 // and a reviewed package install may download them. A check stays offline.
 import {execFile} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {realpathSync} from 'node:fs'
 import {lstat,mkdir,mkdtemp,readFile,realpath,rename,rm,writeFile} from 'node:fs/promises'
 import {release} from 'node:os'
 import {basename,isAbsolute,join} from 'node:path'
@@ -73,7 +72,7 @@ async function pythonFor({install,progress,signal}){
   const {root}=companionPaths()
   const python=await current(root,folder)
   if(await verify(python,signal))return python
-  if(!install)throw new SetupError('Python conversion tools are missing or incomplete. Run setup.mjs --install.')
+  if(!install)throw new SetupError('Python conversion tools are missing or incomplete. Run `exh setup`.')
   await mkdir(root,{recursive:true,mode:0o700})
   const base=await privateDirectory(root,folder)
   const home=await mkdtemp(join(base,'py-'))
@@ -115,20 +114,4 @@ export function setupCharacterTools(options={}){
 
 export function checkCharacterTools(options={}){
   return prepare({...options,install:false})
-}
-
-async function main([action,option,...rest]){
-  if(!['--check','--install'].includes(action)||(option!==undefined&&option!=='--with-decoder')||rest.length)
-    throw Error('Use setup.mjs --check or --install. Add --with-decoder only after accepting the publisher terms.')
-  const withDecoder=option==='--with-decoder'
-  const result=await prepare({install:action==='--install',withDecoder,progress:({message})=>console.log(message)})
-  console.log('Character Python ready at '+result.python)
-  console.log(result.decoder==='ready'?'Texture decoder ready.':'Decoder deferred until the editor’s Download step. No publisher files requested.')
-}
-
-if(process.argv[1]?.endsWith('setup.mjs')&&realpathSync(process.argv[1])===fileURLToPath(import.meta.url)){
-  main(process.argv.slice(2)).catch(error=>{
-    console.error('Character tools unavailable. '+error.message)
-    process.exitCode=1
-  })
 }
