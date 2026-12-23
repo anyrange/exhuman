@@ -9,6 +9,7 @@ import {getAsset, saveAsset, normalizeProject} from '../app/storage.ts'
 import {checkRig, neutralState, detachRig, modes, rigSignature} from './schema.ts'
 import {fittedShapes, decodeShapes, transientShapes} from './morphs.ts'
 import {loadClip} from '../motion/clip.ts'
+import {findClips} from '../motion/library.ts'
 import {gameGlbs, glb, posedRig} from '../studio/rig-export.ts'
 import {joinRig} from './combined.ts'
 import {withBakedHair} from '../hair-studio/bake.ts'
@@ -83,11 +84,16 @@ export async function exportGame(
     Pick<RuntimeSlice, 'runtime' | 'fitIdentity'> &
     Pick<StageSlice, 'stage' | 'draw'>,
   name: string,
-  {expressions = true, ...options}: GameGlbOptions & {expressions?: boolean},
+  {
+    expressions = true,
+    clips = [],
+    ...options
+  }: Omit<GameGlbOptions, 'clips'> & {expressions?: boolean; clips?: readonly string[]},
 ): Promise<GameLevel[]> {
   if (ctx.s.engine !== 'epic') throw Error('Choose an editable character for game export.')
   const state = neutralState(ctx.snapshot()),
-    step = progress(ctx)
+    step = progress(ctx),
+    motions = await findClips(ctx.s, clips, ctx.runtime.root as HeadedEngine)
   try {
     const m = ctx.fitIdentity(false, state)
     const shapes = expressions
@@ -97,7 +103,7 @@ export async function exportGame(
       : null
     ctx.stage.update(m, {...state.look, shade: 'studio'}, false)
     return await withBakedHair(ctx, () =>
-      gameGlbs(ctx.stage, name, ctx.resolution || 2048, {state, shapes, progress: step}, options),
+      gameGlbs(ctx.stage, name, ctx.resolution || 2048, {state, shapes, progress: step}, {...options, clips: motions}),
     )
   } finally {
     ctx.draw()
@@ -112,8 +118,25 @@ export async function exportAnimation(
     Pick<MotionSlice, 'motion'>,
   name: string,
   onGarments?: GlbOptions['onGarments'],
+  /** Clips to write with the outfit. Without them the file follows the project's saved rig. */
+  names?: readonly string[],
 ): Promise<Awaited<ReturnType<typeof glb>>> {
   const s = ctx.snapshot()
+  if (names) {
+    const state = neutralState(s),
+      step = progress(ctx),
+      clips = await findClips(s, names, ctx.runtime.root as HeadedEngine)
+    try {
+      const m = ctx.fitIdentity(false, state)
+      ctx.stage.update(m, {...s.look, shade: 'studio'}, false)
+      return await withBakedHair(ctx, () =>
+        glb(ctx.stage, name, ctx.resolution || 2048, {state, clips, progress: step}, {onGarments}),
+      )
+    } finally {
+      ctx.draw()
+      ctx.repaint()
+    }
+  }
   if (!s.rig) throw Error('Build a rig in Pose → Rigging first.')
   await checkRig(s, getAsset)
   const state = neutralState(s),

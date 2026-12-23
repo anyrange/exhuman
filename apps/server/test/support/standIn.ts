@@ -19,6 +19,9 @@ export interface StandIn {
   /** Replaces the page's connection, to make it fail. */
   readonly connect?: Connected
   readonly exportGame?: (request: GameExportRequest) => Stream.Stream<ExportedGameLevel>
+  readonly exportFile?: (request: {format: string; clips?: readonly string[]}) => Uint8Array
+  /** Answers an engine command in place of state.set. */
+  readonly command?: (command: string, input: Record<string, unknown>) => unknown
   readonly onContextClosed?: () => void
   readonly onTicketCancelled?: () => void
   /** Runs before each engine command, and may fail it or hold it up. */
@@ -41,7 +44,13 @@ const setPath = (document: Document, {path, value}: {path: string; value: unknow
 }
 
 const clientFor = (
-  {document = syntheticDocument, beforeCommand = () => Effect.void, exportGame = () => Stream.empty}: StandIn,
+  {
+    document = syntheticDocument,
+    beforeCommand = () => Effect.void,
+    exportGame = () => Stream.empty,
+    exportFile = () => Buffer.from('synthetic export'),
+    command: answer = () => undefined,
+  }: StandIn,
   preset: string,
 ) => {
   let current = structuredClone(document(preset))
@@ -57,10 +66,22 @@ const clientFor = (
         current = structuredClone(document(payload.preset))
       }),
     'Export.Game': exportGame,
+    'Export.File': (request: {format: string; clips?: readonly string[]}) =>
+      Effect.sync(() => ({name: `synthetic.${request.format}`, bytes: exportFile(request), notices: []})),
+    'Render.Still': () =>
+      Effect.succeed({
+        image: {format: 'png', width: 1, height: 1, bytes: Buffer.from('still')},
+        camera: {position: [0, 1, 3], target: [0, 1, 0], up: [0, 1, 0], crop: 'full'},
+        settling: false,
+      }),
+    'Render.Sheet': ({tiles}: {tiles: unknown[]}) =>
+      Effect.succeed({format: 'png', width: tiles.length, height: 1, bytes: Buffer.from('sheet')}),
     'Project.Save': () => Effect.succeed({name: 'synthetic.exhuman', bytes: Buffer.from('synthetic project')}),
     // state.set is the only engine command these tests call.
     'Command.Run': ({command, input, live}: {command: string; input: {path: string; value: unknown}; live?: boolean}) =>
       Effect.map(beforeCommand(command, {live}), () => {
+        const output = answer(command, input)
+        if (output !== undefined) return {output}
         current = setPath(current, input)
         return {output: {path: input.path, value: input.value}}
       }),

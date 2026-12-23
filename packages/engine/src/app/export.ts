@@ -73,10 +73,14 @@ export function measurements(ctx: Pick<ExportHost, 'body' | 's' | 'model' | 'bou
 const asset = (data: ExportedAsset['data'], name: string, type: string): ExportedAsset => ({data, name, type})
 
 /** Build one export as a file. Returns false when the user declined the publisher's terms. */
-export async function buildAsset(ctx: ExportHost, kind: string): Promise<ExportedAsset | false> {
+export async function buildAsset(
+  ctx: ExportHost,
+  kind: string,
+  clips?: readonly string[],
+): Promise<ExportedAsset | false> {
   if (!isCharacterFile(kind) && !['glb', 'obj', 'assembly', 'animation', 'csv', 'maps', 'faceMaps'].includes(kind))
     throw Error('Unsupported export format.')
-  return holdStill(ctx, kind, () => exportStill(ctx, kind))
+  return holdStill(ctx, kind, () => exportStill(ctx, kind, clips))
 }
 
 /** Build a game export: one GLB per level of detail. Returns false when the user declined the publisher's terms. */
@@ -121,7 +125,7 @@ async function holdStill<A>(ctx: ExportHost, kind: string, build: () => Promise<
     }
   }
 }
-async function exportStill(ctx: ExportHost, kind: string): Promise<ExportedAsset> {
+async function exportStill(ctx: ExportHost, kind: string, clips?: readonly string[]): Promise<ExportedAsset> {
   const {s} = ctx
   const name = slug(s.name)
   const clothing = s.look.clothing !== false && s.wardrobe?.items.some(item => item.visible !== false)
@@ -137,7 +141,7 @@ async function exportStill(ctx: ExportHost, kind: string): Promise<ExportedAsset
   }
   if (kind === 'animation') {
     const {exportAnimation} = await import('../rig/local.ts')
-    const bytes = await exportAnimation(ctx, name, animationReport)
+    const bytes = await exportAnimation(ctx, name, animationReport, clips ?? ['Idle'])
     if (clothing)
       ctx.notify(
         wardrobeNote(animation!) +

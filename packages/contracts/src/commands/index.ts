@@ -1,4 +1,5 @@
 import type {AnyCommand} from '../command.ts'
+import {animationCommands} from './animation.ts'
 import {bodyCommands} from './body.ts'
 import {characterCommands} from './character.ts'
 import {clothingCommands} from './clothing.ts'
@@ -21,6 +22,7 @@ export const commands = [
   ...hairCommands,
   ...clothingCommands,
   ...poseCommands,
+  ...animationCommands,
   ...sceneCommands,
   ...outputCommands,
 ] as const
@@ -44,6 +46,7 @@ if (commandsByName.size !== allCommands.length) {
 
 export const findCommand = (name: string): AnyCommand | undefined => commandsByName.get(name)
 
+export * from './animation.ts'
 export * from './beard.ts'
 export * from './body.ts'
 export * from './character.ts'

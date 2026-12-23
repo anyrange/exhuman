@@ -93,7 +93,7 @@ export const boneNamings: Record<GameBoneNames, BoneNaming> = {
 
 // Several helper joints can map to the same parent. Merge those weights
 // and pad unused slots with zeroes as required by glTF.
-function remapSkin(geometry: T.BufferGeometry, palette: number[]): void {
+export function remapSkin(geometry: T.BufferGeometry, palette: number[]): void {
   const {skinIndex, skinWeight} = geometry.attributes
   const ids = skinIndex.array,
     weights = skinWeight.array
@@ -123,6 +123,20 @@ function remapSkin(geometry: T.BufferGeometry, palette: number[]): void {
   }
 }
 
+interface GameSkeleton {
+  bones?: GameBoneNames
+  twistBones?: boolean
+}
+
+/** The joints a game skeleton keeps, in the order it lists them. */
+export function gameBones(
+  bones: T.Bone[],
+  {bones: naming = 'mixamo', twistBones = false}: GameSkeleton = {},
+): T.Bone[] {
+  const {names, twists} = boneNamings[naming]
+  return bones.filter(({name}) => Object.hasOwn(names, name) || (twistBones && Object.hasOwn(twists, name)))
+}
+
 /**
  * Keep the humanoid joints and move every other influence to the nearest kept ancestor. Only the
  * temporary export scene changes. Its expression deltas are already fitted in neutral space.
@@ -130,11 +144,11 @@ function remapSkin(geometry: T.BufferGeometry, palette: number[]): void {
 export function reduceGameRig(
   out: T.Object3D,
   {root, bones, skeleton}: Pick<RigAssembly, 'root' | 'bones' | 'skeleton'>,
-  {bones: naming = 'mixamo', twistBones = false}: {bones?: GameBoneNames; twistBones?: boolean} = {},
+  {bones: naming = 'mixamo', twistBones = false}: GameSkeleton = {},
 ): void {
   const {label, names, twists} = boneNamings[naming]
   const rename = twistBones ? {...names, ...twists} : names
-  const kept = bones.filter(b => Object.hasOwn(rename, b.name))
+  const kept = gameBones(bones, {bones: naming, twistBones})
   const found = new Set(kept.map(b => b.name))
   const missing = Object.keys(rename).filter(name => !found.has(name))
   if (missing.length || found.size !== kept.length)

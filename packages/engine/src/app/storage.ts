@@ -1,3 +1,6 @@
+import {CLIP_NAME_PATTERN, ClipRecipe} from '@exhuman/contracts'
+import * as Option from 'effect/Option'
+import * as Schema from 'effect/Schema'
 import {checkNeckFit} from '../survey/neck.ts'
 import {tx} from './project-library.ts'
 import {athleticKey} from '../epic/definition.ts'
@@ -153,6 +156,14 @@ export function labelOf(key: string): string {
   return names[key] || (/^ue:[fm]_/.test(key) ? fixedLabel(key.slice(3)) : key.replace(/^ue:/, ''))
 }
 import {profile as dynamicsProfile} from '../dynamics/engine.ts'
+const readAnimations = Schema.decodeUnknownOption(Schema.Record(Schema.String, ClipRecipe))
+/** The clips a project made, or an error that says they are damaged. */
+function checkedAnimations(source: unknown): Record<string, ClipRecipe> {
+  const read = readAnimations(source)
+  if (Option.isNone(read) || !Object.keys(read.value).every(name => CLIP_NAME_PATTERN.test(name)))
+    throw Error('The saved animation clips are invalid.')
+  return structuredClone(read.value) as Record<string, ClipRecipe>
+}
 export function normalizeProject(input: ProjectJson, library?: PresetLibrary | null): EditorState {
   if (!plain(input) || (!input.preset && !input.targets)) throw Error('Choose an exhuman project or MetaHuman DNA file')
   // Garment images and pattern records have their own validation and size limits.
@@ -192,6 +203,7 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
       throw Error('Duplicate lip preset identifier.')
   }
   if (engine === 'epic' && source.startClip === 'SunDance') s.startClip = source.startClip
+  if (engine === 'epic' && source.animations != null) s.animations = checkedAnimations(source.animations)
   if (wardrobe != null) {
     if (engine !== 'epic') throw Error('An editable wardrobe needs the MetaHuman body.')
     s.wardrobe = normalizeWardrobe(wardrobe)

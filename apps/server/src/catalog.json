@@ -86,6 +86,13 @@
       ["browFurrow","Furrow"],
       ["browQuery","Question"],
       ["concern","Concern"],
+      ["angry","Angry"],
+      ["sad","Sad"],
+      ["afraid","Afraid"],
+      ["disgust","Disgust"],
+      ["softSmile","Soft smile"],
+      ["wink","Wink"],
+      ["pout","Pout"],
       ["blink","Blink"],
       ["teeth","Show teeth"]
     ],

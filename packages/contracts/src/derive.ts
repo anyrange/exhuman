@@ -289,7 +289,13 @@ const AGENT_PROPERTY = {
   description: 'Your name, when several agents edit one session: undo and redo then stay on your own steps',
 }
 
-const IMAGE_COMMANDS: ReadonlySet<string> = new Set(['render', 'render.sheet', 'render.compare', 'run'])
+const IMAGE_COMMANDS: ReadonlySet<string> = new Set([
+  'render',
+  'render.sheet',
+  'render.frames',
+  'render.compare',
+  'run',
+])
 
 export const returnsImage = (command: AnyCommand) => IMAGE_COMMANDS.has(command.name)
 

@@ -175,7 +175,9 @@ export interface MotionPreviewBaker {
 export interface MotionBackend {
   readonly clips: Readonly<Record<string, MotionClipMeta>>
   readonly labelOfClip: (id: string) => string
-  readonly loadClip: (id: string) => Promise<PlayableClip>
+  readonly loadClip: (id: string, state: EditorState, root: EngineRoot | undefined) => Promise<PlayableClip>
+  /** Whether a clip made from poses has this name, and what its motion depends on. */
+  readonly madeSignature?: (state: EditorState | undefined, id: string) => string | undefined
   readonly animateIdentity: (
     body: EngineRoot,
     model: BodyFrame,
@@ -344,6 +346,9 @@ export class Motion extends Context.Service<
   }
 >()('exh/engine/Motion') {}
 
+const hasClip = (backend: MotionBackend, state: EditorState | undefined, id: string): boolean =>
+  Object.hasOwn(backend.clips, id) || backend.madeSignature?.(state, id) !== undefined
+
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value))
 }
@@ -351,6 +356,8 @@ function clamp(value: number, min: number, max: number): number {
 async function loadDefaultBackend(): Promise<MotionBackend> {
   const [
     clipMod,
+    libraryMod,
+    madeMod,
     frameMod,
     routinesMod,
     previewCacheMod,
@@ -371,6 +378,8 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
     restProfileMod,
   ] = await Promise.all([
     import('../motion/clip.ts'),
+    import('../motion/library.ts'),
+    import('../motion/made.ts'),
     import('../motion/frame.ts'),
     import('../motion/routines.ts'),
     import('../motion/preview-cache.ts'),
@@ -398,7 +407,11 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
   return {
     clips: clipMod.clips as Readonly<Record<string, MotionClipMeta>>,
     labelOfClip: id => clipMod.labelOfClip(id),
-    loadClip: id => clipMod.loadClip(id),
+    loadClip: (id, state, root) => libraryMod.openClip(state, id, root as EpicEngine),
+    madeSignature: (state, id) => {
+      const recipe = state && libraryMod.findEntry(state, id)?.recipe
+      return recipe && madeMod.clipSignature(recipe, state)
+    },
     animateIdentity: (body, model, state, clip, options) =>
       frameMod.animateIdentity(
         body as Parameters<typeof frameMod.animateIdentity>[0],
@@ -1302,6 +1315,7 @@ const make = (providedBackend?: MotionBackend) =>
               settings,
               controls,
               take?.id,
+              take?.clip.signature,
               take?.body,
               take?.face,
               take?.clip.planted,
@@ -1558,9 +1572,10 @@ const make = (providedBackend?: MotionBackend) =>
     const startSync = async (id = selected, dir = 1, seconds: number | null = null): Promise<void> => {
       const resolved = await ensureBackendPromise()
       const state = doc.stateSync()
-      if (!Object.hasOwn(resolved.clips, id) || !state || state.engine !== 'epic' || isSessionBusy()) return
+      if (!hasClip(resolved, state, id) || !state || state.engine !== 'epic' || isSessionBusy()) return
       if (dynamic) stopSync(true, false)
-      const same = selected === id
+      // A clip made from poses changes with its recipe and with the character it was made for.
+      const same = selected === id && (!ready || ready.signature === resolved.madeSignature?.(state, id))
       pauseSync()
       if (waitingRafHandle) {
         clock.cancelFrame(waitingRafHandle)
@@ -1579,7 +1594,7 @@ const make = (providedBackend?: MotionBackend) =>
         loading = true
         publishStateSync()
         try {
-          const clip = await resolved.loadClip(id)
+          const clip = await resolved.loadClip(id, state, currentRoot)
           if (taskGeneration !== token) return
           ready = clip
         } catch (error) {
@@ -1755,7 +1770,7 @@ const make = (providedBackend?: MotionBackend) =>
       if (!state || state.engine !== 'epic') {
         return yield* Effect.fail(new MotionError({reason: 'unsupportedEngine', clip, cause: undefined}))
       }
-      if (!Object.hasOwn(resolved.clips, clip)) {
+      if (!hasClip(resolved, state, clip)) {
         return yield* Effect.fail(new MotionError({reason: 'unknownClip', clip, cause: undefined}))
       }
       const dir = options.direction ?? (options.play === false ? 0 : 1)
@@ -1906,7 +1921,7 @@ const make = (providedBackend?: MotionBackend) =>
       stillPromise,
       projectClipSync,
       startRoutineSync,
-      hasClipSync: id => Boolean(backend && Object.hasOwn(backend.clips, id)),
+      hasClipSync: id => Boolean(backend && hasClip(backend, doc.stateSync(), id)),
       setEyeModeSync,
       eyeModeSync: () => eyeMode,
       toggleFootLiftSync,

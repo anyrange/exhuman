@@ -8,7 +8,11 @@ export interface ExportedAsset {
 }
 
 /** `app/export.ts` `buildGame` options. */
-export type GameAssetOptions = Omit<GameGlbOptions, 'onGarments'> & {expressions?: boolean}
+export type GameAssetOptions = Omit<GameGlbOptions, 'onGarments' | 'clips'> & {
+  expressions?: boolean
+  /** Clips to add, by name. */
+  clips?: readonly string[]
+}
 /** One game export: a GLB per level of detail, most detailed first. */
 export interface GameAsset {
   name: string

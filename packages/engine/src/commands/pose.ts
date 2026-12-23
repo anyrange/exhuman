@@ -2,8 +2,12 @@ import {writeJoint} from '../app/joint-edit.ts'
 import {epicPoseControls} from '../app/models.ts'
 import {digitControls, digitPresets, fingers, toes} from '../extremities/controls.ts'
 import {nailPaint} from '../extremities/nail-controls.ts'
-import {clips} from '../motion/clip.ts'
-import type {CommandInputDecoded} from '@exhuman/contracts'
+import type {ClipKey, ClipRecipe, CommandInputDecoded} from '@exhuman/contracts'
+import {expressionPresets} from '../head/catalog.ts'
+import {clipEntries, knownEntry} from '../motion/library.ts'
+import {madeClip} from '../motion/made.ts'
+import type {EpicEngine} from '../types/engine.ts'
+import type {EpicFrame} from '../types/frame.ts'
 import type {EngineApi} from '../host/page-api.ts'
 import type {EditorState, Vec3} from '../types/state.ts'
 import {character, checkRange, findControl, round} from './controls.ts'
@@ -17,7 +21,6 @@ interface DigitPresetSpec {
 }
 const presetsOf = (area: Area): [id: string, preset: DigitPresetSpec][] =>
   Object.entries(digitPresets as Record<string, DigitPresetSpec>).filter(([, preset]) => preset.area === area)
-export const clipLengths: Readonly<Record<string, {length?: number}>> = clips
 
 const scaled = ([x, y, z]: readonly [number, number, number], by: number): Vec3 => [x * by, y * by, z * by]
 const fourDecimals = (v: number): number => round(v, 4)
@@ -112,6 +115,76 @@ async function setDigits(h: EngineApi, area: Area, input: CommandInputDecoded<'h
 
 const jointLabels = epicPoseControls as [id: string, label: string][]
 
+/** What each key refers to, by its exact name. The first unknown name fails with where it is. */
+function checkKeys(h: EngineApi, keys: readonly ClipKey[]): ClipKey[] {
+  const {body} = character(h),
+    {head} = character(h)
+  const poses = Object.keys(body.poses).filter(id => id !== 'sitting')
+  const joints = new Set<string>(body.jointNames)
+  const hands = digitControls.filter(({area, kind}) => area === 'Hands' && kind === 'pose')
+  return keys.map((key, i) => {
+    const at = 'keys[' + i + ']'
+    const fail = (text: string): never => {
+      throw Error(at + text)
+    }
+    if (i === 0 ? key.time !== 0 : key.time <= keys[i - 1]!.time + 0.03)
+      fail(i ? '.time must be at least 0.04 s after the key before it.' : '.time must be 0.')
+    if (key.pose !== undefined && !poses.includes(key.pose))
+      fail('.pose: unknown pose "' + key.pose + '". Valid: ' + poses.join(', '))
+    for (const id of Object.keys(key.joints ?? {}))
+      if (!joints.has(id))
+        fail('.joints: unknown joint "' + id + '". Common: ' + jointLabels.map(([id]) => id).join(', '))
+    const checkHand = (hand: string | Readonly<Record<string, number>>) => {
+      if (typeof hand === 'string') {
+        const valid = presetsOf('Hands').map(([id]) => id)
+        if (!valid.includes(hand)) fail('.hands: unknown preset "' + hand + '". Valid: ' + valid.join(', '))
+        return hand
+      }
+      return Object.fromEntries(
+        Object.entries(hand).map(([id, value]) => {
+          const control = findControl(hands, id, 'hand control')
+          checkRange(at + ' ' + control.id, value, control)
+          return [control.id, value]
+        }),
+      )
+    }
+    const {expression} = key
+    if (typeof expression === 'string' && !Object.hasOwn(expressionPresets, expression))
+      fail('.expression: unknown preset "' + expression + '". Valid: ' + Object.keys(expressionPresets).join(', '))
+    return {
+      ...key,
+      ...(key.hands
+        ? {hands: Object.fromEntries(Object.entries(key.hands).map(([side, hand]) => [side, checkHand(hand)]))}
+        : {}),
+      ...(expression && typeof expression === 'object'
+        ? {
+            expression: Object.fromEntries(
+              Object.entries(expression).map(([id, value]) => {
+                const control = findControl(head.expressions, id, 'expression channel')
+                checkRange(at + ' ' + control.id, value, control)
+                return [control.id, value]
+              }),
+            ),
+          }
+        : {}),
+    }
+  })
+}
+
+/** How long a clip is, and how many of its keys count: a last key that only closes a loop does not. */
+function clipLength(keys: readonly ClipKey[], loop: boolean, wanted?: number): {seconds: number; last: number} {
+  const end = keys.at(-1)!,
+    contents = (key: ClipKey) => JSON.stringify({...key, time: undefined})
+  const closes = loop && keys.length > 2 && (contents(end) === '{}' || contents(end) === contents(keys[0]!))
+  const last = keys.length - (closes ? 1 : 0)
+  const seconds = wanted ?? (loop && !closes ? end.time + end.time / (keys.length - 1) : end.time)
+  if (seconds < end.time || (loop && !closes && seconds <= end.time))
+    throw Error(
+      'seconds (' + seconds + ') must be ' + (loop ? 'after' : 'at or after') + ' the last key (' + end.time + ' s).',
+    )
+  return {seconds: round(seconds, 3), last}
+}
+
 export const poseHandlers = {
   'pose.params': async h => {
     const {ctx} = h
@@ -155,7 +228,7 @@ export const poseHandlers = {
           ? {
               id: motion.id,
               time: fourDecimals(motion.time),
-              seconds: clipLengths[motion.id]?.length ?? null,
+              seconds: clipEntries(s).find(({id}) => id === motion.id)?.seconds ?? null,
               playing: motion.playing,
             }
           : null,
@@ -224,11 +297,50 @@ export const poseHandlers = {
 
   'animation.play': async (h, input) => {
     const {ctx} = h
-    if (!Object.hasOwn(clips, input.clip) && !ctx.motion.hasClip(input.clip))
-      throw Error('Unknown clip "' + input.clip + '". Valid: ' + Object.keys(clips).join(', '))
-    await h.guard(() => ctx.motion.start(input.clip, input.play ? 1 : 0, input.time))
+    const {id} = knownEntry(ctx.s, input.clip)
+    await h.guard(() => ctx.motion.start(id, input.play ? 1 : 0, input.time))
     if (!input.play) ctx.motion.pause()
     return {clip: ctx.motion.id, time: ctx.motion.time, playing: ctx.motion.playing}
+  },
+
+  'animation.make': async (h, input) => {
+    const {ctx} = h
+    const {body, model} = character(h)
+    const {name, loop, life} = input
+    if (clipEntries(undefined).some(({id}) => id.toLowerCase() === name.toLowerCase()))
+      throw Error('"' + name + '" is a built-in clip. Choose another name.')
+    const keys = checkKeys(h, input.keys)
+    const {seconds, last} = clipLength(keys, loop, input.seconds)
+    const recipe: ClipRecipe = {keys: keys.slice(0, last), loop, seconds, ...(life ? {} : {life})}
+    const speed = loop
+      ? madeClip(name, recipe, ctx.s, body as EpicEngine)
+          .bind(body, (model as EpicFrame).rest)
+          .travel.map(metres => round(metres / seconds, 3))
+      : []
+    if (ctx.motion.active) ctx.motion.stop()
+    await h.edit(s => {
+      s.animations = {...s.animations, [name]: recipe}
+    })
+    return {
+      name,
+      seconds,
+      loop,
+      keys: recipe.keys.length,
+      ...(speed.some(v => Math.abs(v) > 0.02) ? {speed} : {}),
+    }
+  },
+
+  'animation.remove': async (h, {name}) => {
+    const {ctx} = h
+    const own = ctx.s.animations ?? {}
+    if (!Object.hasOwn(own, name))
+      throw Error('This project has no clip "' + name + '". It has: ' + (Object.keys(own).join(', ') || 'none') + '.')
+    if (ctx.motion.active) ctx.motion.stop()
+    await h.edit(s => {
+      delete s.animations![name]
+      if (!Object.keys(s.animations!).length) delete s.animations
+    })
+    return {removed: name}
   },
 
   'animation.stop': async h => {

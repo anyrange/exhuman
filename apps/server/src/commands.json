@@ -1291,7 +1291,7 @@
   {
     "name": "face.expression",
     "group": "face",
-    "summary": "Apply an expression preset (smile, laugh, surprise, ...) and/or set expression channels (0..1) and gaze.",
+    "summary": "Apply an expression preset (smile, angry, sad, ...) and/or set expression channels (0..1) and gaze.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -1304,6 +1304,13 @@
       },
       {
         "cli": "--session hero face.expression browRaise=0.5 --gaze 0.3,0"
+      },
+      {
+        "cli": "--session hero face.expression softSmile --look-at camera",
+        "note": "eyes on the viewer with the head turned"
+      },
+      {
+        "cli": "--session hero face.expression --look-at '[0.6,1.2,1]'"
       }
     ],
     "fields": [
@@ -1311,7 +1318,7 @@
         "key": "preset",
         "kind": "string",
         "optional": true,
-        "description": "neutral, smile, laugh, surprise, browFurrow, browQuery, concern, blink, teeth"
+        "description": "neutral, smile, softSmile, laugh, wink, surprise, angry, sad, afraid, disgust, pout, concern, browFurrow, browQuery, blink, teeth"
       },
       {
         "key": "values",
@@ -1325,10 +1332,16 @@
         "key": "gaze",
         "kind": "array",
         "optional": true,
-        "description": "[x, y] eye direction, -1..1",
+        "description": "[x, y] eye direction, -1..1: x to the right of the character, y up",
         "item": "number",
         "min": -1,
         "max": 1
+      },
+      {
+        "key": "lookAt",
+        "kind": "unknown",
+        "optional": true,
+        "description": "Turn the eyes to \"camera\" (the one of the front views) or to a point [x,y,z] in metres, for the pose as it is now. Pose first, then aim"
       }
     ]
   },
@@ -2545,7 +2558,7 @@
     "name": "animation.play",
     "group": "pose",
     "summary": "Show an animation clip at a given time (paused by default) so renders capture that frame.",
-    "description": "Clips come from catalog.list clips (Idle is installed by setup). Playback is view state, not saved in the project; use animation.stop to return to the authored pose.",
+    "description": "Clips come from catalog.list clips; animation.make adds your own. Playback is view state, not saved in the project; use animation.stop to return to the authored pose.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -2592,6 +2605,212 @@
       }
     ],
     "fields": []
+  },
+  {
+    "name": "animation.make",
+    "group": "pose",
+    "summary": "Make an animation clip from poses. It is saved in the project, plays in renders and goes into exports.",
+    "description": "A key keeps everything the key before it set, so it only lists what changes. The first one starts from the pose of the character.\nCurves between keys are smooth: motion slows down where it turns around and flows through keys on the way.\nFeet stay planted where they stand unless `lift` names them; when a foot comes down in a new place the body follows, so steps do not slide.\nA loop returns to its first key after --seconds (default: the time of the last key when it has nothing else in it, or else one more step). A looped walk stays on the spot; `speed` says how fast to move it.\nLook at the result with render.frames. The same name again replaces the clip.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "name"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero animation.make nod --keys '[{\"time\":0},{\"time\":0.3,\"joints\":{\"head\":[0,0,-14]}},{\"time\":0.6,\"joints\":{\"head\":[0,0,3]}},{\"time\":1,\"joints\":{\"head\":[0,0,0]}}]'"
+      },
+      {
+        "cli": "--session hero animation.make bounce --loop true --keys '[{\"time\":0,\"pose\":\"relaxed\"},{\"time\":0.4,\"move\":[0,-6,0]},{\"time\":0.8}]'",
+        "note": "the last key has nothing but its time: the loop ends there"
+      }
+    ],
+    "fields": [
+      {
+        "key": "name",
+        "kind": "string",
+        "optional": false
+      },
+      {
+        "key": "keys",
+        "kind": "array",
+        "optional": false,
+        "item": "object"
+      },
+      {
+        "key": "loop",
+        "kind": "boolean",
+        "optional": true,
+        "defaultValue": false
+      },
+      {
+        "key": "seconds",
+        "kind": "number",
+        "optional": true,
+        "description": "Length of the clip",
+        "max": 60
+      },
+      {
+        "key": "life",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Add breathing, blinks and small eye movements",
+        "defaultValue": true
+      }
+    ]
+  },
+  {
+    "name": "animation.remove",
+    "group": "pose",
+    "summary": "Remove a clip that animation.make saved in the project.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "name"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero animation.remove nod"
+      }
+    ],
+    "fields": [
+      {
+        "key": "name",
+        "kind": "string",
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "render.frames",
+    "group": "output",
+    "summary": "Render moments of an animation clip into one contact sheet PNG, labelled with their time.",
+    "description": "The frames are spread evenly over the clip, or over --from and --to. A loop leaves out its end, which is its start again. The pose of the character is back afterwards.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "clip",
+      "view"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero render.frames wave --count 6"
+      },
+      {
+        "cli": "--session hero render.frames walk left --count 8 --out walk.png"
+      }
+    ],
+    "fields": [
+      {
+        "key": "clip",
+        "kind": "string",
+        "optional": false,
+        "description": "Clip id from catalog.list clips"
+      },
+      {
+        "key": "count",
+        "kind": "number",
+        "optional": true,
+        "defaultValue": 6,
+        "min": 1,
+        "max": 16
+      },
+      {
+        "key": "from",
+        "kind": "number",
+        "optional": true,
+        "description": "Seconds",
+        "min": 0
+      },
+      {
+        "key": "to",
+        "kind": "number",
+        "optional": true,
+        "description": "Seconds"
+      },
+      {
+        "key": "view",
+        "kind": "string",
+        "optional": true,
+        "description": "Named view: front, back, left, right, three-quarter, threeQuarter, face, face-three-quarter, face-left, face-right, face-back, eyes, hands, feet, torso, top",
+        "defaultValue": "front"
+      },
+      {
+        "key": "crop",
+        "kind": "enum",
+        "optional": true,
+        "description": "Override the framing (full, head, eyes, torso, feet, ...)",
+        "values": [
+          "full",
+          "far",
+          "head",
+          "eyes",
+          "mouth",
+          "torso",
+          "hips",
+          "handPair",
+          "hands",
+          "legs",
+          "feet"
+        ]
+      },
+      {
+        "key": "angle",
+        "kind": "enum",
+        "optional": true,
+        "description": "Override the orbit angle of the named view",
+        "values": [
+          "front",
+          "back",
+          "left",
+          "right",
+          "threeQuarter",
+          "top",
+          "bottom"
+        ]
+      },
+      {
+        "key": "camera",
+        "kind": "object",
+        "optional": true,
+        "description": "Explicit camera; wins over view/crop"
+      },
+      {
+        "key": "tileWidth",
+        "kind": "number",
+        "optional": true,
+        "defaultValue": 320,
+        "min": 64,
+        "max": 2048
+      },
+      {
+        "key": "tileHeight",
+        "kind": "number",
+        "optional": true,
+        "defaultValue": 560,
+        "min": 64,
+        "max": 2048
+      },
+      {
+        "key": "columns",
+        "kind": "number",
+        "optional": true,
+        "min": 1,
+        "max": 8
+      },
+      {
+        "key": "background",
+        "kind": "string",
+        "optional": true,
+        "color": true
+      },
+      {
+        "key": "out",
+        "kind": "string",
+        "optional": true,
+        "description": "Absolute path, or relative to the CLI working directory"
+      }
+    ]
   },
   {
     "name": "scene.params",
@@ -2957,7 +3176,7 @@
     "name": "export",
     "group": "output",
     "summary": "Export the character: glb (rigged), game (engine-ready GLB with LODs), obj, animation glb, measurements csv, material maps, assembly zip or project.",
-    "description": "Formats (same code as the editor's Export menu):\n  glb        rigged GLB in the current pose as bind pose, with clothing and baked hair (Y-up, metres)\n  game       GLB for Godot, Unreal, Unity or Three.js: A-pose, 52 humanoid bones, face blendshapes, fitted outfit;\n             --bones picks the bone names, --lod writes one file per level (hero_LOD0.glb, hero_LOD1.glb, ...).\n             The soles stand at 0 and skin under clothes is left out (--full-body keeps it).\n             The files are read back and checked: see `game.valid` and `game.problems`\n  obj        surface model\n  animation  animation GLB (requires a rig built in Pose → Rig; otherwise reports unavailable)\n  csv        all body measurements, face distances and the survey report\n  maps       material texture ZIP; faceMaps: face texture ZIP\n  assembly   ZIP with GLB, project, measurements, preview and Creator records\n  project    .exhuman editable project (same as session.save)\nThe upstream confirmation dialogs are bypassed; their licence notices are returned in `notices`.",
+    "description": "Formats (same code as the editor's Export menu):\n  glb        rigged GLB in the current pose as bind pose, with clothing and baked hair (Y-up, metres)\n  game       GLB for Godot, Unreal, Unity or Three.js: A-pose, 52 humanoid bones, face blendshapes, fitted outfit;\n             --bones picks the bone names, --lod writes one file per level (hero_LOD0.glb, hero_LOD1.glb, ...).\n             The soles stand at 0 and skin under clothes is left out (--full-body keeps it).\n             --clips adds animation clips, in the first level.\n             The files are read back and checked: see `game.valid` and `game.problems`\n  obj        surface model\n  animation  animated GLB with every joint of the rig (1,185, face included), the outfit and hair; --clips picks the motion (default Idle)\n  csv        all body measurements, face distances and the survey report\n  maps       material texture ZIP; faceMaps: face texture ZIP\n  assembly   ZIP with GLB, project, measurements, preview and Creator records\n  project    .exhuman editable project (same as session.save)\nThe upstream confirmation dialogs are bypassed; their licence notices are returned in `notices`.",
     "scope": "session",
     "readOnly": true,
     "positional": [
@@ -2981,6 +3200,20 @@
           "out": "hero.glb"
         },
         "note": "Writes hero_LOD0.glb, hero_LOD1.glb and hero_LOD2.glb"
+      },
+      {
+        "cli": "--session hero export game --clips Idle,wave --out hero.glb",
+        "input": {
+          "format": "game",
+          "clips": [
+            "Idle",
+            "wave"
+          ],
+          "out": "hero.glb"
+        }
+      },
+      {
+        "cli": "--session hero export animation --clip wave --out wave.glb"
       },
       {
         "cli": "--session hero export csv"
@@ -3072,6 +3305,19 @@
           "jpeg",
           "png"
         ]
+      },
+      {
+        "key": "clips",
+        "kind": "array",
+        "optional": true,
+        "description": "game, animation: clips to add, by id from catalog.list clips",
+        "item": "string"
+      },
+      {
+        "key": "clip",
+        "kind": "string",
+        "optional": true,
+        "description": "One clip, like clips with a single name"
       }
     ]
   }

@@ -110,6 +110,7 @@ export const GameExportRequest = Schema.Struct({
   fullBody: Schema.optionalKey(Schema.Boolean),
   hair: Schema.optionalKey(GameHair),
   textures: Schema.optionalKey(GameTextures),
+  clips: Schema.optionalKey(Schema.Array(Schema.String)),
   lods: GameLods,
 })
 export type GameExportRequest = typeof GameExportRequest.Type
@@ -189,6 +190,7 @@ export const ExportFileRpc = Rpc.make('Export.File', {
   payload: {
     format: EngineExportFormat,
     resolution: Schema.optionalKey(TextureResolution),
+    clips: Schema.optionalKey(Schema.Array(Schema.String)),
   },
   success: ExportedFile,
   error: EngineError,

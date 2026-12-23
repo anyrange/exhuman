@@ -42,6 +42,8 @@ export const defaultTextureSize = 2048
 export interface ExportOptions {
   /** Texture atlas size in pixels; the default is `defaultTextureSize`. */
   readonly resolution?: number | undefined
+  /** Animation clips to add, by name. */
+  readonly clips?: readonly string[] | undefined
 }
 
 export interface ExportedFile {
@@ -52,7 +54,7 @@ export interface ExportedFile {
   readonly notices: ReadonlyArray<string>
 }
 
-export interface GameOptions extends ExportOptions, GameAssetOptions {}
+export interface GameOptions extends Pick<ExportOptions, 'resolution'>, GameAssetOptions {}
 
 export interface ExportedGame {
   readonly name: string
@@ -72,7 +74,7 @@ export interface ProjectFile {
 
 export interface ExporterBackend {
   readonly defaultResolution: () => number
-  readonly build: (host: ExportHost, format: string) => Promise<ExportedAsset | false>
+  readonly build: (host: ExportHost, format: string, clips?: readonly string[]) => Promise<ExportedAsset | false>
   readonly buildGame: (host: ExportHost, options: GameAssetOptions) => Promise<GameAsset | false>
   readonly bundle: (state: EditorState) => Promise<Uint8Array>
 }
@@ -97,7 +99,7 @@ async function loadDefaultBackend(): Promise<ExporterBackend> {
   const [exportMod, storageMod] = await Promise.all([import('../app/export.ts'), import('../app/storage.ts')])
   return {
     defaultResolution: () => defaultTextureSize,
-    build: (host, format) => exportMod.buildAsset(host, format),
+    build: (host, format, clips) => exportMod.buildAsset(host, format, clips),
     buildGame: (host, options) => exportMod.buildGame(host, options),
     bundle: state => storageMod.bundle(state),
   }
@@ -204,9 +206,9 @@ const make = (providedBackend?: ExporterBackend) =>
         )
       })
 
-    const file = Effect.fn('Exporter.file')((format: string, {resolution}: ExportOptions = {}) =>
+    const file = Effect.fn('Exporter.file')((format: string, {resolution, clips}: ExportOptions = {}) =>
       exportWith(format, resolution, async (resolved, host) => {
-        const asset = await resolved.build(host, format)
+        const asset = await resolved.build(host, format, clips)
         return asset && {name: asset.name, type: asset.type, bytes: await assetBytes(asset.data)}
       }),
     )
