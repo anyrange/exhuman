@@ -50,9 +50,9 @@ web UI ───── WebSocket /v1/rpc ─────────┘         
 | Face | Shape sliders, anatomy rows, expressions, gaze, eyes, skin tone and finish, makeup layers | |
 | Hair | Epic grooms and procedural cuts, colour and roots, groom settings, beards, brows, lashes | Photo hair generation, strand brushes |
 | Clothing | Looks, garments and accessories, dye, fabrics, fit values | Cloth settling and baking |
-| Pose | Pose presets, joints, hand and foot poses, the installed clip (Idle) | Dance and Sitting clips |
+| Pose | Pose presets, joints, hand and foot poses, the clips Idle, wave, lookAround and walk, [clips made from poses](animation.md) | Dance and Sitting clips |
 | Scene | Light moods and controls, backdrop, named views, crops and explicit cameras | |
-| Output | PNG renders and contact sheets, GLB, game GLB with levels of detail, OBJ, CSV, texture maps, assembly ZIP, projects | Animation GLB (needs the interactive rig step) |
+| Output | PNG renders and contact sheets, GLB, game GLB with levels of detail, OBJ, CSV, texture maps, animated GLB, assembly ZIP, projects | |
 | Sessions | Named sessions, undo and redo, snapshots and diffs, atomic step files, web UI | |
 
 Hand-drawn tools (sculpt markers, texture painting, 2D pattern editing) are interactive. Their
@@ -68,8 +68,8 @@ results live in the state, so `state.set` can still write them.
   anything else needs the character, they are fitted exactly. The result is the same as without a drag.
   Garments sewn from a pattern (the knife-pleated skirt) are fitted at every step, which takes about a
   second.
-- **One animation clip.** Only Idle (45 s) is installed. Animation export needs a rig built in the
-  interactive editor.
+- **Made clips are posed, not captured.** Only Idle (45 s) is recorded motion. The other clips are
+  curves between a few poses: good for gestures and a calm walk, not for running, jumping or fights.
 
 ## Performance
 

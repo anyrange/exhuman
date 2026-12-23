@@ -86,6 +86,7 @@ ambient occlusion.
 - Skin stays for 25 mm inside every opening, under sheer clothes, and where one can
   look under loose ones, such as skirts. It sits 4 mm or more below
   tight cloth, but a speck can still show beside a narrow strap when the hip bends by 90°.
-- Animations are not included. Retarget them to the exported A-pose.
+- Exported [clips](animation.md) (`--clips Idle,walk`) are in the first level only. Other animations have to
+  be retargeted to the exported A-pose.
 - Cloth is skinned, not simulated, and the live skin and strand lighting stays in the editor.
 - The files are made from Epic Games' content: see the [terms](export.md#terms).

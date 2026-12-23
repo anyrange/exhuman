@@ -116,7 +116,7 @@ with the Short Casual groom and the Carbon light, between `snapshot.create` and 
 | Fabrics | 11 | `wool`, `woven`, `jersey`, `denim`, … |
 | Body poses | 11 | Studio `study`, `relaxed`, A-pose `a`, T-pose `t`, … |
 | Hand and foot poses | 12 | `open`, `fist`, `pinch`, … |
-| Expressions | 9 | `neutral`, `smile`, `laugh`, `surprise`, … |
+| Expressions | 16 | `neutral`, `smile`, `laugh`, `surprise`, … |
 | Skin tones and finishes | 16 and 7 | `Natural`, `Soft matte`, `Dewy`, … |
 | Eye presets and lash styles | 12 and 8 | Natural `default`, Long Curl `LongCurl`, Long Slight Curl `LongSlightCurl`, … |
 | Light moods | 5 | `nocturne`, `daylight`, Sienna `sand`, Carbon `graphite`, `softbox` |

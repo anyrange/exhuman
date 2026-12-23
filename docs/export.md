@@ -6,7 +6,7 @@
 | `exh export glb` | Rigged GLB in the current pose | Clothing and baked hair; Y-up, metres; `--resolution` sets texture size (default 2048) |
 | `exh export game` | GLB for game engines, one file per level of detail | A-pose, humanoid bones, blendshapes, checked after writing: see [game engines](game-engines.md) |
 | `exh export obj` | Surface model (OBJ) | |
-| `exh export animation` | Animation GLB | Needs a rig built in the editor's Pose → Rig step; answers `unavailable` headlessly |
+| `exh export animation` | Animated GLB with every joint of the rig, face included | `--clips Idle,walk` picks the [clips](animation.md) (default Idle); clothing and baked hair; large, so prefer `export game --clips` for games |
 | `exh export csv` | Measurements CSV | Every body measurement, face distances and the survey report |
 | `exh export maps` | Material texture ZIP | `--resolution` applies |
 | `exh export faceMaps` | Face texture ZIP | |
