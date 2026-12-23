@@ -106,12 +106,15 @@ const disk = <A>(file: string, run: () => Promise<A>) =>
     Effect.tryPromise({try: run, catch: cause => new DownloadError({file, reason: 'disk', cause})}),
   )
 
-/** What a later run can continue: the transfer stopped, but no byte of it was wrong. */
+/**
+ * What a later run can continue: the transfer stopped, or the server refused to go on for now (429, 503),
+ * but no byte of it was wrong. A 416 says that what is there does not fit the file.
+ */
 const resumable = (error: DownloadError) =>
   error.reason === 'unreachable' ||
   error.reason === 'timeout' ||
   error.reason === 'incomplete' ||
-  (error.reason === 'response' && error.status !== undefined && error.status >= 500)
+  (error.reason === 'response' && error.status !== undefined && error.status >= 400 && error.status !== 416)
 
 async function openPartial(path: string) {
   const file = await open(path, constants.O_RDWR | constants.O_CREAT | constants.O_NOFOLLOW, 0o600)

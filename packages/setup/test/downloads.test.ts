@@ -209,6 +209,27 @@ describe('an interrupted download', () => {
     }),
   )
 
+  it.effect.each([403, 429, 503])('keeps its bytes when the server answers HTTP %i', status =>
+    Effect.gen(function* () {
+      const cache = yield* temporaryFolder
+      yield* write(join(cache, part), archive.subarray(0, 9))
+      const busy = publisher(() => new Response('later', {status}))
+      expect(yield* Effect.flip(fetchSources(cache, sources, busy))).toMatchObject({reason: 'response', status})
+      expect(yield* list(cache)).toEqual([part])
+      expect(yield* text((yield* fetchSources(cache, sources, ranged(archive))).a)).toBe('abc')
+    }),
+  )
+
+  it.effect('starts again after HTTP 416', () =>
+    Effect.gen(function* () {
+      const cache = yield* temporaryFolder
+      yield* write(join(cache, part), archive.subarray(0, 9))
+      const refused = publisher(() => new Response(null, {status: 416}))
+      expect(yield* Effect.flip(fetchSources(cache, sources, refused))).toMatchObject({reason: 'response', status: 416})
+      expect(yield* list(cache)).toEqual([])
+    }),
+  )
+
   it.effect('refuses a range of another file', () =>
     Effect.gen(function* () {
       const cache = yield* temporaryFolder
