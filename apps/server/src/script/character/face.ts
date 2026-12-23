@@ -20,6 +20,7 @@ import {
   type Side,
   type Wanted,
 } from './check.ts'
+import {changeLine} from '../changes.ts'
 import {linesOf, type Edit, type Section} from './section.ts'
 
 interface Row {
@@ -49,20 +50,34 @@ const partFields = (groups: Readonly<Record<string, ReadonlyArray<Row & Record<S
   return {left: side('left'), right: side('right')}
 }
 
+const AGE_PARTS = ['lines', 'texture', 'tone', 'shape'] as const
+type Age = Readonly<Record<'years' | (typeof AGE_PARTS)[number], number>>
+
+const ageFields = (now: Age | undefined): ReadonlyArray<Field> => [
+  {key: 'years', kind: 'number', min: 18, max: 90, now: now?.years},
+  ...AGE_PARTS.map(key => ({key, kind: 'number', min: 0, max: 200, now: now?.[key] ?? 100, initial: 100}) as const),
+]
+
+/** The years alone when every part is at its normal strength. */
+const aged = (age: Age) => {
+  const parts = given(ageFields(age).slice(1))
+  return Object.keys(parts).length ? {years: age.years, ...parts} : age.years
+}
+
 const smoothFields = (values: Readonly<Record<string, number>>): ReadonlyArray<Field> =>
   AREAS.map(key => ({key, kind: 'number', min: 0, max: 100, now: values[key] ?? 0, initial: 0}))
 
 export const faceSection: Section = {
   plan: ({read, issues}, value) =>
     Effect.gen(function* () {
-      const {shape, smoothing} = yield* read('face.params', {section: 'shape'})
+      const {shape, smoothing, age} = yield* read('face.params', {section: 'shape'})
       const {anatomy} = yield* read('face.params', {section: 'anatomy'})
       const [whole, parts, smooth] = [shapeFields(shape), partFields(anatomy), smoothFields(smoothing)]
       const all = value === null ? Object.fromEntries([...whole, ...parts.left].map(({key}) => [key, null])) : value
-      const wanted = readObject(issues, 'face', value === null ? {...(all as Plain), smooth: 0} : all)
+      const wanted = readObject(issues, 'face', value === null ? {...(all as Plain), smooth: 0, age: null} : all)
       if (wanted === undefined) return []
       // Every key belongs to one of the two tables; a wrong one is looked up in both.
-      const named = readFields(issues, 'face', wanted, [...whole, ...parts.left], [...SIDES, 'smooth'])
+      const named = readFields(issues, 'face', wanted, [...whole, ...parts.left], [...SIDES, 'smooth', 'age'])
       const isPart = ({field}: Wanted) => parts.left.includes(field)
       const both = Object.fromEntries(named.filter(isPart).map(({field, to}) => [field.key, to]))
       const own = (side: Side) => (wanted[side] === undefined ? {} : {[side]: wanted[side]})
@@ -91,17 +106,39 @@ export const faceSection: Section = {
             path: 'face.smooth',
           })
       }
+      if (wanted.age === null || wanted.age === 'none') {
+        if (age !== undefined)
+          edits.push({
+            command: 'face.age',
+            input: {years: 'none'},
+            changes: [changeLine('face.age', age.years, 'none')],
+            path: 'face.age',
+          })
+      } else if (wanted.age !== undefined) {
+        const own = isPlain(wanted.age) ? wanted.age : {years: wanted.age}
+        if (own.years === undefined && age === undefined) issues.add('face.age', 'give the years, from 18 to 90')
+        const some = differing(readFields(issues, 'face.age', own, ageFields(age)))
+        const {years, ...values} = valuesOf(some)
+        if (some.length)
+          edits.push({
+            command: 'face.age',
+            input: {...(years === undefined ? {} : {years}), values},
+            changes: linesOf(some),
+            path: 'face.age',
+          })
+      }
       return edits
     }),
   get: ({read}) =>
     Effect.gen(function* () {
-      const {shape, smoothing} = yield* read('face.params', {section: 'shape'})
+      const {shape, smoothing, age} = yield* read('face.params', {section: 'shape'})
       const {anatomy} = yield* read('face.params', {section: 'anatomy'})
       const smooth = orNothing(given(smoothFields(smoothing)))
       return orNothing({
         ...given(shapeFields(shape)),
         ...givenSides(partFields(anatomy)),
         ...(smooth === undefined ? {} : {smooth}),
+        ...(age === undefined ? {} : {age: aged(age)}),
       })
     }),
 }

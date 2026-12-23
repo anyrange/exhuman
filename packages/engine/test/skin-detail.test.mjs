@@ -4,7 +4,7 @@ import {Color} from 'three'
 import {ageAmount, agedFace, ageOf} from '../src/head/age.ts'
 import {agedSkin, detailGLSL, detailUniforms, hasDetail, marksOf, maxMarks} from '../src/skin/detail.ts'
 import {readSkin, skinControls} from '../src/skin/parameters.ts'
-import {seenTone} from '../src/skin/seen-tone.ts'
+import {seenTone} from '@exhuman/contracts'
 
 test('a look without the new settings has no detail and keeps its skin values', () => {
   const look = {skin: '#c68e6e'}

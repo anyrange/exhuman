@@ -1,10 +1,12 @@
 // skin, eyes, brows, lashes, lips and makeup: tables of values that one command writes each.
 import * as Effect from 'effect/Effect'
+import {seenTone} from '@exhuman/contracts'
 import {changeLine} from '../changes.ts'
 import {
   differing,
   given,
   givenSides,
+  isPlain,
   orNothing,
   readChoice,
   readFields,
@@ -14,6 +16,7 @@ import {
   sideGroups,
   valuesOf,
   type Field,
+  type Issues,
   type Side,
 } from './check.ts'
 import {linesOf, type Edit, type Section} from './section.ts'
@@ -114,6 +117,18 @@ export const lashesSection = table(
 const skinFields = (skin: any): ReadonlyArray<Field> =>
   (skin.groups as Array<{controls: Array<Control>}>).flatMap(({controls}) => controls.map(controlField))
 
+const isHex = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+
+/** The moles, with what is left out filled in the way `skin.set` does. */
+const readMarks = (issues: Issues, value: unknown) => {
+  const list: ReadonlyArray<unknown> = value === null ? [] : Array.isArray(value) ? value : [undefined]
+  const marks = list.map(item => ({size: 2, depth: 60, ...(isPlain(item) ? item : {})}) as Record<string, unknown>)
+  if (marks.every(mark => ['x', 'y', 'size', 'depth'].every(key => typeof mark[key] === 'number')))
+    return marks.map(({x, y, size, depth}) => ({x, y, size, depth}))
+  issues.add('skin.marks', 'expected [{x, y, size, depth}, ...] in mm')
+  return undefined
+}
+
 export const skinSection: Section = {
   plan: ({read, issues}, value) =>
     Effect.gen(function* () {
@@ -124,7 +139,15 @@ export const skinSection: Section = {
       const own = typeof wanted.tone === 'number' ? {...wanted, tone: tones[wanted.tone] ?? wanted.tone} : wanted
       const last = tones.length - 1
       if (typeof own.tone === 'number') issues.add('skin.tone', `${own.tone} is outside 0 to ${last}; or give a color`)
+      if (own.tone !== undefined && own.color !== undefined)
+        issues.add('skin', 'give color (as seen in a picture) or tone (the pigment), not both')
       const plain: ReadonlyArray<Field> = [
+        // Only the pigment is stored, so a color is there when the pigment is the one it stands for.
+        {
+          key: 'color',
+          kind: 'color',
+          now: isHex(own.color) && seenTone(own.color) === skin.tone ? own.color.toLowerCase() : skin.tone,
+        },
         ...(typeof own.tone === 'number' ? [] : [{key: 'tone', kind: 'color', now: skin.tone} as const]),
         {
           key: 'library',
@@ -134,8 +157,16 @@ export const skinSection: Section = {
           initial: 'procedural',
         },
       ]
-      const base = readFields(issues, 'skin', pick(own, ['tone', 'library']), plain)
-      const controls = readFields(issues, 'skin', own, skinFields(skin), ['tone', 'library', 'finish'])
+      const base = readFields(issues, 'skin', pick(own, ['color', 'tone', 'library']), plain)
+      const controls = readFields(issues, 'skin', own, skinFields(skin), [
+        'color',
+        'tone',
+        'library',
+        'finish',
+        'marks',
+      ])
+      const marks = own.marks === undefined ? undefined : readMarks(issues, own.marks)
+      const marked = marks !== undefined && JSON.stringify(marks) !== JSON.stringify(skin.marks ?? [])
       const finish =
         own.finish === undefined
           ? undefined
@@ -152,18 +183,20 @@ export const skinSection: Section = {
         (worn?.finish === finish && worn.changed.every(key => controls.some(({field}) => field.key === key)))
       const some = there ? differing(controls) : controls
       const both = differing(base)
-      if (there && !some.length && !both.length) return []
+      if (there && !some.length && !both.length && !marked) return []
       return [
         {
           command: 'skin.set',
           input: {
             ...valuesOf(both),
             ...(there ? {} : {finish}),
+            ...(marked ? {marks} : {}),
             ...(some.length ? {values: valuesOf(some)} : {}),
           },
           changes: [
             ...linesOf(both),
             ...(there ? [] : [changeLine('skin.finish', skin.finish ?? 'custom', finish)]),
+            ...(marked ? [changeLine('skin.marks', skin.marks?.length ?? 0, marks.length)] : []),
             ...linesOf(differing(controls)),
           ],
           path: 'skin',
@@ -185,6 +218,7 @@ export const skinSection: Section = {
       return {
         tone: skin.tone,
         ...(named && base.finish !== 'Natural' ? {finish: base.finish, ...own} : values),
+        ...(skin.marks?.length ? {marks: skin.marks} : {}),
         ...(skin.library === 'procedural' ? {} : {library: skin.library}),
       }
     }),
