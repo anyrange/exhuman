@@ -61,7 +61,15 @@ export const CATALOG_ROWS = {
     picture: Picture,
   }),
   poses: NamedRow,
-  clips: Schema.Struct({id: Schema.String, seconds: Schema.NullOr(Schema.Finite)}),
+  clips: Schema.Struct({
+    id: Schema.String,
+    seconds: Schema.NullOr(Schema.Finite),
+    source: Schema.optionalKey(
+      Schema.Literals(['installed', 'exhuman', 'project']).annotate({description: 'project: made by animation.make'}),
+    ),
+    loop: Schema.optionalKey(Schema.Boolean),
+    about: Schema.optionalKey(Schema.String),
+  }),
   expressions: Schema.Struct({
     id: Schema.String,
     name: Schema.String,

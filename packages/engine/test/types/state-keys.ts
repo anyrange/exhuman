@@ -70,6 +70,7 @@ const state = {
     'camera',
     'dynamics',
     'rig',
+    'animations',
     'startClip',
     'fitTargets',
     'poseGround',

@@ -78,7 +78,7 @@ For input that does not fit the command, `details.issues` lists `{path, message}
 | unknown_command, no_session, not_found | 404 | |
 | session_exists, session_busy | 409 | |
 | setup_required, terms_required | 412 | assets missing; publisher terms not accepted |
-| unavailable | 501 | the feature cannot run here (e.g. cloth settling, animation export without a rig) |
+| unavailable | 501 | the feature cannot run here (e.g. cloth settling) |
 | page_crashed | 410 | the session's editor page died; `session.open <name>` reopens it from its journal |
 | engine_error | 422 | the editor failed in an unexpected way |
 | internal, daemon_unreachable | 500, 503 | |

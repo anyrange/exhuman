@@ -466,8 +466,14 @@ export const make = (
     renderStill: (request: RenderRequest) => call(client => client['Render.Still'](request)),
     renderSheet: (request: SheetRequest) => call(client => client['Render.Sheet'](request)),
     renderCompare: (request: CompareRequest) => call(client => client['Render.Compare'](request)),
-    exportFile: (format: EngineExportFormat, resolution?: typeof TextureResolution.Type) =>
-      call(client => client['Export.File']({format, ...(resolution !== undefined ? {resolution} : {})})),
+    exportFile: (format: EngineExportFormat, resolution?: typeof TextureResolution.Type, clips?: readonly string[]) =>
+      call(client =>
+        client['Export.File']({
+          format,
+          ...(resolution !== undefined ? {resolution} : {}),
+          ...(clips !== undefined ? {clips} : {}),
+        }),
+      ),
     exportGame: (request: GameExportRequest) => call(client => Stream.runCollect(client['Export.Game'](request))),
     setViewport,
     persist,

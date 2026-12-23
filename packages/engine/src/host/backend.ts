@@ -1,7 +1,6 @@
 // The handlers behind the engine RPC (`transport.ts`), written against the page's `EngineApi`.
 import {
   ENGINE_PROTOCOL,
-  FeatureUnavailable,
   findCommand,
   type Crop,
   type EngineFailure,
@@ -158,24 +157,16 @@ export function createBackend(api: EngineApi, runCommand: RunCommand): EngineRpc
         },
         'render.compare',
       ),
-    exportFile: (format, resolution) =>
-      format === 'animation' && !api.ctx.s.rig
-        ? Effect.fail(
-            new FeatureUnavailable({
-              feature: 'export animation',
-              reason: "Animation export needs a character rig, which is built in the editor's Pose → Rig step.",
-              hint: 'Use export glb for a rigged model in the current pose.',
-            }),
-          )
-        : attempt(
-            'export',
-            () =>
-              finished(async () => {
-                const {name, bytes, notices} = await api.exportFile(format, {resolution})
-                return {name, bytes, notices}
-              }),
-            'export',
-          ),
+    exportFile: (format, resolution, clips) =>
+      attempt(
+        'export',
+        () =>
+          finished(async () => {
+            const {name, bytes, notices} = await api.exportFile(format, {resolution, clips})
+            return {name, bytes, notices}
+          }),
+        'export',
+      ),
     exportGame: request =>
       attempt('export', () => api.exportGame(request), 'export').pipe(
         Effect.map(({levels, ...game}) => Stream.fromIterable(levels.map(level => ({...game, ...level})))),

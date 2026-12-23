@@ -130,8 +130,10 @@ test('the engine RPC runs real state, binary, error propagation and cleanup roun
     const glbInfo = inspectGlb(Buffer.from(glb.bytes))
     assert.ok(glbInfo.meshes > 0 && glbInfo.nodes > 0)
 
+    const motion = await run(session.exportFile('animation', 512, ['wave']))
+    assert.equal(inspectGlb(Buffer.from(motion.bytes)).animations, 1)
+
     // 7. Real typed error propagation over live browser Effect RPC.
-    assert.equal((await refusal(session.exportFile('animation')))._tag, 'FeatureUnavailable')
     const refused = await refusal(session.runCommand('body.set', {values: {waist: 1}}))
     assert.equal(refused._tag, 'InvalidInput')
     assert.match(refused.message, /must be within/)

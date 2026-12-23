@@ -60,6 +60,7 @@ export interface EngineRpcBackend {
   readonly exportFile: (
     format: EngineExportFormat,
     resolution?: typeof TextureResolution.Type,
+    clips?: readonly string[],
   ) => Effect.Effect<ExportedFile, EngineError>
   readonly exportGame: (request: GameExportRequest) => Stream.Stream<ExportedGameLevel, EngineError>
   readonly saveProject: () => Effect.Effect<ProjectFile, EngineError>
@@ -222,7 +223,7 @@ export const makeHandlersLayer = (backend: EngineRpcBackend) =>
     'Render.Still': request => backend.renderStill(request),
     'Render.Sheet': request => backend.renderSheet(request),
     'Render.Compare': request => backend.renderCompare(request),
-    'Export.File': ({format, resolution}) => backend.exportFile(format, resolution),
+    'Export.File': ({format, resolution, clips}) => backend.exportFile(format, resolution, clips),
     'Export.Game': request => backend.exportGame(request),
     'Project.Save': () => backend.saveProject(),
     'Project.Open': ({bytes}) => backend.openProject(bytes),

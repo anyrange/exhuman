@@ -66,6 +66,8 @@ export interface PlayableClip {
   baked?: boolean
   bytes?: Uint8Array
   label?: string
+  /** Set by a clip made from poses: changes with anything that changes its motion. */
+  signature?: string
   bind?(body: ExternalBody, rest: Pick<RestShape, 'joints' | 'rotations'>): ClipBinder
   sampler(options?: {independent?: boolean}): (time: number) => ClipPose
 }

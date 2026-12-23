@@ -5,6 +5,7 @@
 - [Install](install.md): requirements, the installer, the character files, environment variables
 - [Your first character](first-character.md): six steps from a neutral body to an exported GLB
 - [Built in](built-in.md): every starting character, hairstyle, garment, pose and light mood
+- [Animation](animation.md): the clips, and making your own from poses
 - [Save and export](export.md): every export format, and the terms exports stay under
 - [Game engines](game-engines.md): `export game`, its levels of detail, bone names and materials
 - [CLI](cli.md): output, errors, sessions and step files

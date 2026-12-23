@@ -32,7 +32,7 @@ import type {
   QualitySet,
   Viewpoint,
 } from './state.ts'
-import type {ExpressionShape, GarmentReport} from './rig.ts'
+import type {ExpressionShape, GarmentReport, MotionClip} from './rig.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Optics (`optics.ts`)
@@ -361,6 +361,8 @@ export interface GlbRig {
   state: EditorState
   shapes?: ExpressionShape[] | null
   motion?: Parameters<typeof import('../rig/animation.ts').animation>[4] | null
+  /** Clips of a dressed file: the outfit comes along and skin under it is left out. */
+  clips?: readonly MotionClip[]
   multi?: boolean
   reel?: boolean
   progress?: (message: string) => unknown
@@ -376,6 +378,8 @@ export interface GameGlbOptions {
   fullBody?: boolean
   hair?: GameHair
   textures?: GameTextures
+  /** Clips to write into the most detailed level. */
+  clips?: readonly MotionClip[]
   lods: readonly LodTarget[]
   onGarments?: GlbOptions['onGarments']
 }

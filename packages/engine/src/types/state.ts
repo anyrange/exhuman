@@ -16,6 +16,7 @@
 // material parameter sets, garment patterns, groom edits) are typed only as deep as this
 // document needs; the files of those modules own the detail.
 
+import type {ClipRecipe} from '@exhuman/contracts'
 import type {Quaternion} from 'three'
 import type {EpicEngine} from './engine.ts'
 
@@ -989,6 +990,8 @@ export interface EditorState {
   camera?: CameraOptics
   dynamics?: DynamicsProfile
   rig?: RigSettings
+  /** Clips made from poses, by name. */
+  animations?: Record<string, ClipRecipe>
   /** Only 'SunDance'. */
   startClip?: 'SunDance'
   /** Fitted values of pinned targets, by control id ('0'..'29'). */

@@ -10,7 +10,7 @@ import {moods} from '../studio/rig-light.ts'
 import {crops, views} from '../studio/view.ts'
 import {eyeSwatch} from './catalog.ts'
 import {presets} from './clothing.ts'
-import {clipLengths} from './pose.ts'
+import {clipEntries} from '../motion/library.ts'
 import {character, fieldsOf} from './controls.ts'
 import {garmentNotes} from './garment-notes.ts'
 import {garmentPicture, lookPicture} from './pictures.ts'
@@ -68,7 +68,13 @@ export const stateHandlers = {
         picture: lookPicture(l),
       })),
       poses: poseChoices(character(h).body.poses).map(([id, name]) => ({id, name})),
-      clips: Object.entries(clipLengths).map(([id, c]) => ({id, seconds: c.length ?? null})),
+      clips: clipEntries(h.ctx.s).map(({id, seconds, source, loop, about}) => ({
+        id,
+        seconds,
+        source,
+        loop,
+        ...(about ? {about} : {}),
+      })),
       expressions: Object.entries(expressionPresets).map(([id, e]) => ({id, name: e.label ?? id, values: e.values})),
       // Only the eyes catalog reads the colour chart (half a megabyte, once per page).
       eyes:
@@ -102,7 +108,7 @@ export const stateHandlers = {
         {id: 'glb', name: 'Rigged model (GLB, posed bind)'},
         {id: 'game', name: 'Game model (GLB with LODs, humanoid bones)'},
         {id: 'obj', name: 'Surface model (OBJ)'},
-        {id: 'animation', name: 'Animation rig (GLB, needs Pose → Rig)'},
+        {id: 'animation', name: 'Animated model (GLB, every joint of the rig)'},
         {id: 'csv', name: 'Measurements (CSV)'},
         {id: 'maps', name: 'Material maps (ZIP)'},
         {id: 'faceMaps', name: 'Face maps (ZIP)'},

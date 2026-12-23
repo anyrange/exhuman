@@ -310,6 +310,7 @@ const make = (providedBackend?: CaptureBackend) =>
       // Let the camera / viewport resize settle for one EngineClock animation frame.
       if (!live) yield* stage.waitForFrame
 
+      if (!live) rawStage.settleFloor?.()
       const floors = stage.floorsSync()
       const shown = floors.map(floor => floor.visible)
       const clear = transparent || Boolean(background)

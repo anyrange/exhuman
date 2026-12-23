@@ -219,6 +219,7 @@ test('startEngineTransport serves EngineRpcs over binary WebSocket frames with e
   const pngBytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])
   const glbBytes = Uint8Array.from([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 0, 16, 0, 0, 0])
   let openedBytes = null
+  let exportedClips
   let resetPreset = null
 
   const renderer = {UNMASKED_RENDERER_WEBGL: 1, UNMASKED_VENDOR_WEBGL: 2}
@@ -258,7 +259,10 @@ test('startEngineTransport serves EngineRpcs over binary WebSocket frames with e
       assert.deepEqual(tiles, [{label: 'front', bytes: pngBytes}])
       return {format: 'png', width: opts.columns * opts.tileWidth, height: opts.tileHeight, bytes: pngBytes}
     },
-    exportFile: async format => ({name: `hero.${format}`, bytes: glbBytes, notices: ['synthetic test notice']}),
+    exportFile: async (format, {clips}) => {
+      exportedClips = clips
+      return {name: `hero.${format}`, bytes: glbBytes, notices: ['synthetic test notice']}
+    },
     saveProject: async () => ({name: currentState.name, bytes: projectZip}),
     openProject: async bytes => {
       openedBytes = bytes
@@ -327,14 +331,15 @@ test('startEngineTransport serves EngineRpcs over binary WebSocket frames with e
         assert.deepEqual(openedBytes, projectZip)
         assert.equal((yield* client['Document.Get']()).state.name, 'Loaded From Zip')
 
-        // Native binary transfer: Export.File + FeatureUnavailable for unrigged animation.
+        // Native binary transfer: Export.File, with its clips.
         const exported = yield* client['Export.File']({format: 'glb', resolution: 512})
         assert.equal(exported.name, 'hero.glb')
         assert.deepEqual(exported.bytes, glbBytes)
         assert.deepEqual(exported.notices, ['synthetic test notice'])
 
-        const unrigged = yield* Effect.flip(client['Export.File']({format: 'animation'}))
-        assert.equal(unrigged._tag, 'FeatureUnavailable')
+        const animated = yield* client['Export.File']({format: 'animation', clips: ['walk']})
+        assert.equal(animated.name, 'hero.animation')
+        assert.deepEqual(exportedClips, ['walk'])
 
         // Native binary transfer: Render.Still & Render.Sheet.
         const still = yield* client['Render.Still']({

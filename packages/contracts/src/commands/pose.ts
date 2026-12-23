@@ -398,7 +398,7 @@ export const animationPlay = defineCommand({
   journal: false,
   summary: 'Show an animation clip at a given time (paused by default) so renders capture that frame.',
   description:
-    'Clips come from catalog.list clips (Idle is installed by setup). Playback is view state, not saved in the project; use animation.stop to return to the authored pose.',
+    'Clips come from catalog.list clips; animation.make adds your own. Playback is view state, not saved in the project; use animation.stop to return to the authored pose.',
   input: Schema.Struct({
     clip: Schema.String.pipe(withDefault('Idle')),
     time: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)).annotate({description: 'Seconds'}).pipe(withDefault(0)),

@@ -154,6 +154,8 @@ export interface Stage {
   /** Frames the figure (and the comparison) in the viewport. */
   frame(): void
   render(options?: RenderOptions): void
+  /** Draws the shadow under the feet for the frame on show. Playback refreshes it ten times a second. */
+  settleFloor?(): void
   /** Presents a solved frame; `fit` reframes the camera, `contactOnly` keeps pose, camera and styling. */
   update(frame: BodyFrame, look?: PresentedLook, fit?: boolean, contactOnly?: boolean, draw?: boolean): void
   previewSurface(frame: SurfacePreview): void

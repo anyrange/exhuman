@@ -46,7 +46,7 @@ A run is one undo step, and a mistake in it changes nothing. For one small chang
 
 - `exh search leather jacket` gives the exact call for plain words.
 - `exh guide clothing` has the ids and ranges of one part. Topics: script, character, body, face, hair, clothing,
-  pose, scene, render, match, qa, export, sessions, errors, setup.
+  pose, animation, scene, render, match, qa, export, sessions, errors, setup.
 - `exh describe body.set` lists the options of a command; `exh describe` lists every command.
 
 Over MCP these are the tools `exh_run`, `exh_guide` (topics, commands and plain words) and `exh_call`
@@ -70,6 +70,7 @@ Pictures come back in the answer.
 | Match a picture | `exh guide match`, `exh render.compare reference.png front` |
 | Go back | `exh undo`, `exh snapshot.create before-hair`, `exh snapshot.restore before-hair` |
 | Read what is there | `exh body.params`, `exh clothing.list`, `exh look.params skin` |
+| Make it move | `exh guide animation` |
 | Export for a game engine | `exh guide export` |
 | Share one character between agents | `--as NAME` on every call; `exh guide sessions` |
 | Let the person watch and edit | `exh ui --session hero`; read values again before you change them |

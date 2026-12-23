@@ -305,9 +305,10 @@ export const exportCommand = defineCommand({
     '  game       GLB for Godot, Unreal, Unity or Three.js: A-pose, 52 humanoid bones, face blendshapes, fitted outfit;',
     '             --bones picks the bone names, --lod writes one file per level (hero_LOD0.glb, hero_LOD1.glb, ...).',
     '             The soles stand at 0 and skin under clothes is left out (--full-body keeps it).',
+    '             --clips adds animation clips, in the first level.',
     '             The files are read back and checked: see `game.valid` and `game.problems`',
     '  obj        surface model',
-    '  animation  animation GLB (requires a rig built in Pose → Rig; otherwise reports unavailable)',
+    '  animation  animated GLB with every joint of the rig (1,185, face included), the outfit and hair; --clips picks the motion (default Idle)',
     '  csv        all body measurements, face distances and the survey report',
     '  maps       material texture ZIP; faceMaps: face texture ZIP',
     '  assembly   ZIP with GLB, project, measurements, preview and Creator records',
@@ -366,6 +367,12 @@ export const exportCommand = defineCommand({
         description: 'game: jpeg (default) for textures without alpha, or png for lossless ones in a larger file',
       }),
     ),
+    clips: Schema.optionalKey(
+      Schema.Array(Schema.String)
+        .check(Schema.isBetweenLength(1, 16))
+        .annotate({description: 'game, animation: clips to add, by id from catalog.list clips'}),
+    ),
+    clip: Schema.optionalKey(Schema.String.annotate({description: 'One clip, like clips with a single name'})),
   }),
   output: Schema.Struct({
     path: Schema.String,
@@ -384,6 +391,11 @@ export const exportCommand = defineCommand({
       input: {format: 'game', bones: 'godot', lod: [1, 0.5, 0.25], resolution: 1024, out: 'hero.glb'},
       note: 'Writes hero_LOD0.glb, hero_LOD1.glb and hero_LOD2.glb',
     },
+    {
+      cli: '--session hero export game --clips Idle,wave --out hero.glb',
+      input: {format: 'game', clips: ['Idle', 'wave'], out: 'hero.glb'},
+    },
+    {cli: '--session hero export animation --clip wave --out wave.glb'},
     {cli: '--session hero export csv'},
   ],
 })

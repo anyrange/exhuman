@@ -978,6 +978,8 @@ export interface HeadRuntimeApi {
   lashes: {id: string; label: string}[]
   /** Raw rig control names. */
   rawControls: string[]
+  /** The raw controls that an expression of a face sets. */
+  expressionRaw(settings: FaceShape): Float32Array
   reliefCount: number
   precisionOffset(layer: PrecisionLayer | undefined, id: number): number[]
   facePreview(head: Pick<HeadFrame, 'anchor'> | null | undefined): FieldState

@@ -70,6 +70,10 @@ const tenthsOfMm = ([x, y, z]: readonly [number, number, number]) => [round(x), 
 
 const GAME_OPTIONS = ['bones', 'twistBones', 'lod', 'expressions', 'fullBody', 'hair', 'textures'] as const
 
+const CLIP_OPTIONS = ['clips', 'clip'] as const
+const clipsOf = ({clips, clip}: CommandInputDecoded<'export'>) =>
+  clips || clip !== undefined ? [...(clips ?? []), ...(clip !== undefined ? [clip] : [])] : undefined
+
 const DEFAULT_TEXTURE_SIZE = 2048
 
 /** `hero.glb` as `hero_LOD1.glb`, the suffix engines pair levels by. */
@@ -115,6 +119,7 @@ const exportGame = Effect.fnUntraced(function* (
 ) {
   const files = yield* Files.Files
   const {bones = 'mixamo', twistBones = false, expressions = true, lod = [1]} = input
+  const clips = clipsOf(input)
   const {fullBody = false, hair = 'layered', textures = 'jpeg'} = input
   const resolution = input.resolution ?? DEFAULT_TEXTURE_SIZE
   const levels = yield* session.exportGame({
@@ -126,6 +131,7 @@ const exportGame = Effect.fnUntraced(function* (
     hair,
     textures,
     lods: lod,
+    ...(clips ? {clips} : {}),
   })
   const file = levels[0]
   if (!file)
@@ -235,6 +241,77 @@ export const outputHandlers: SessionHandlers = {
         imageBase64: Buffer.from(sheet.bytes).toString('base64'),
       }
     }),
+  'render.frames': ({session, cwd, call}, input) =>
+    Effect.gen(function* () {
+      const files = yield* Files.Files
+      const {clip, count, from = 0, view} = input
+      const {clip: shown} = (yield* call('pose.params', {})) as {
+        clip: {id: string; time: number; playing: boolean} | null
+      }
+      const {clips} = (yield* call('catalog.list', {kind: 'clips'})) as {
+        clips: {id: string; seconds: number; loop: boolean}[]
+      }
+      const entry = clips.find(({id}) => id === clip) ?? clips.find(({id}) => id.toLowerCase() === clip.toLowerCase())
+      if (!entry)
+        return yield* new InvalidInput({
+          reason: `Unknown clip "${clip}".`,
+          hint: `Use one of: ${clips.map(({id}) => id).join(', ')}, or make one with animation.make.`,
+        })
+      const to = Math.min(input.to ?? entry.seconds, entry.seconds)
+      if (from >= to)
+        return yield* new InvalidInput({
+          reason: `--from ${from} is not before ${to}, where the frames end.`,
+          hint: `${entry.id} is ${entry.seconds} s long.`,
+        })
+      // The end of a whole loop looks like its start.
+      const steps = entry.loop && input.to === undefined ? count : Math.max(1, count - 1)
+      const times = Array.from({length: count}, (_, i) => Math.round((from + ((to - from) * i) / steps) * 1000) / 1000)
+      const tiles = yield* Effect.forEach(times, time =>
+        Effect.gen(function* () {
+          yield* call('animation.play', {clip: entry.id, time, play: false})
+          const {image} = yield* renderOne(session, {
+            view,
+            ...(input.crop !== undefined ? {crop: input.crop} : {}),
+            ...(input.angle !== undefined ? {angle: input.angle} : {}),
+            ...(input.camera !== undefined ? {camera: input.camera} : {}),
+            ...(input.background !== undefined ? {background: input.background} : {}),
+            width: input.tileWidth,
+            height: input.tileHeight,
+            transparent: false,
+          })
+          return {label: `${time.toFixed(2)} s`, image}
+        }),
+      ).pipe(
+        Effect.ensuring(
+          Effect.ignore(
+            shown
+              ? call('animation.play', {clip: shown.id, time: shown.time, play: shown.playing})
+              : call('animation.stop', {}),
+          ),
+        ),
+      )
+      const sheet = yield* session.renderSheet({
+        tiles,
+        columns: input.columns ?? Math.min(count, count > 8 ? Math.ceil(count / 2) : 8),
+        tileWidth: input.tileWidth,
+        tileHeight: input.tileHeight,
+      })
+      const fallback = `${stamp()}-${entry.id}.png`
+      const path = files.targetPath({kind: 'renders', session: session.name, out: input.out, cwd, fallback})
+      yield* files.write(path, sheet.bytes)
+      session.emit('render', {path, view: 'frames'})
+      return {
+        path,
+        clip: entry.id,
+        seconds: entry.seconds,
+        times,
+        width: sheet.width,
+        height: sheet.height,
+        bytes: sheet.bytes.length,
+        notice: EPIC_NOTICE_SHORT,
+        imageBase64: Buffer.from(sheet.bytes).toString('base64'),
+      }
+    }),
   'render.compare': ({session, cwd}, {reference, area, height, out, ...input}) =>
     Effect.gen(function* () {
       const files = yield* Files.Files
@@ -283,7 +360,10 @@ export const outputHandlers: SessionHandlers = {
   export: ({session, cwd}, input) =>
     Effect.gen(function* () {
       if (input.format === 'game') return yield* exportGame(session, cwd, input)
-      const extra = GAME_OPTIONS.filter(key => input[key] !== undefined)
+      const extra = [
+        ...GAME_OPTIONS.filter(key => input[key] !== undefined),
+        ...(input.format === 'animation' ? [] : CLIP_OPTIONS.filter(key => input[key] !== undefined)),
+      ]
       if (extra.length)
         return yield* new InvalidInput({
           reason: `${extra.map(key => `"${key}"`).join(', ')} only applies to a game export, not to ${input.format}.`,
@@ -293,7 +373,7 @@ export const outputHandlers: SessionHandlers = {
       const file =
         input.format === 'project'
           ? {...(yield* session.saveProject), notices: []}
-          : yield* session.exportFile(input.format, input.resolution)
+          : yield* session.exportFile(input.format, input.resolution, clipsOf(input))
       const path = files.targetPath({
         kind: 'exports',
         session: session.name,

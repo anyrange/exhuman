@@ -1,3 +1,4 @@
+import {remapSkin} from '../rig/game.ts'
 import {portableTangents, shapeNormals} from '../rig/surface.ts'
 import {neutralStockings, stockingBinder, visibleGarments, garmentReport, isFittedStocking} from '../rig/garments.ts'
 import {bakeDental} from '../portrait/head-material.ts'
@@ -81,6 +82,8 @@ function prepare(
   items: GarmentItem[] = [],
   game = false,
   thinBeard?: (geometry: T.BufferGeometry) => void,
+  /** Take the outfit as it is fitted to the exported A-pose, instead of leaving cloth out of a neutral rig. */
+  dressed = game,
 ) {
   const figure = stage.figure,
     b = figure.body,
@@ -122,7 +125,7 @@ function prepare(
   const head = bones[b.jointNames.indexOf('head')]
   const geometries = [g],
     baked: {dispose(): void}[] = [],
-    fabrics = garmentMaterials({weave: game})
+    fabrics = garmentMaterials({weave: dressed})
   let bindSnapshot: ((geometry: T.BufferGeometry) => void) | undefined, cuticle: T.Material | undefined
   function addGarment(
     geometry: T.BufferGeometry,
@@ -141,11 +144,11 @@ function prepare(
   function accessory(obj: ExportObject): void {
     if (!obj.isMesh || obj === figure.mesh || obj.userData.eyePreview) return
     const garment = garmentOwner(obj, origin)
-    // Neutral garments are rebuilt separately on the fitted identity. A game export
+    // Neutral garments are rebuilt separately on the fitted identity. A dressed export
     // keeps the outfit, which `stage.update` has fitted to the exported A-pose.
     const joint = obj.userData.jewelryJoint
     const worn = garment && (obj.knitItem ?? items.find(item => item.id === garment.id))
-    if (garment && assembly && !joint && (!game || (worn && isFittedStocking(worn)))) return
+    if (garment && assembly && !joint && (!dressed || (worn && isFittedStocking(worn)))) return
     const geometry = obj.geometry.clone()
     geometry.applyMatrix4(new T.Matrix4().multiplyMatrices(local, obj.matrixWorld))
     geometries.push(geometry)
@@ -164,6 +167,8 @@ function prepare(
       if (rigged) {
         bindSnapshot ??= garmentBinder(g)
         bindSnapshot(geometry)
+        // Glasses, a hat or a collar belong to the head, not to the muscles of the face below them.
+        if (dressed && assembly) wearOnBody(geometry, bones, b.jointNames.length)
         if (worn && isFittedStocking(worn)) {
           if (!obj.knitShell)
             throw Error('Missing committed surface for “' + name + '”. Reopen this garment before exporting.')
@@ -171,7 +176,7 @@ function prepare(
         } else {
           garmentCoverage(geometry, mat)
           mat = fabrics.portable(mat, geometry)
-          if (game && [mat].flat().some(m => (m as T.MeshStandardMaterial).normalMap)) portableTangents(geometry)
+          if (dressed && [mat].flat().some(m => (m as T.MeshStandardMaterial).normalMap)) portableTangents(geometry)
         }
       }
       addGarment(geometry, mat, garment, name)
@@ -238,7 +243,7 @@ function prepare(
     const garments = garmentReport(
       items,
       owners,
-      assembly?.multi ? 'multi' : game ? 'game' : assembly ? 'neutral' : 'posed',
+      assembly?.multi ? 'multi' : dressed ? 'game' : assembly ? 'neutral' : 'posed',
     )
     return {out, garments, dispose}
   } catch (error) {
@@ -305,7 +310,7 @@ export async function glb(
   const optimize = rig && (await import('../rig/optimize.ts'))
   await optimize?.simplifierReady
   const {out, garments, dispose} = await withTearPixels(items, () =>
-    prepare(stage, title, resolution, true, assembly, rig?.shapes, items, false, optimize?.thinBeard),
+    prepare(stage, title, resolution, true, assembly, rig?.shapes, items, false, optimize?.thinBeard, !!rig?.clips),
   )
   try {
     const animations: T.AnimationClip[] = []
@@ -318,6 +323,14 @@ export async function glb(
           ),
         )
       if (rig.reel && rig.shapes?.length) animations.push(shapeReel(out))
+      if (rig.clips?.length) {
+        const {clipTracks, sampleClips} = await import('../rig/clips.ts')
+        const sampled = await sampleClips(assembly!, b, m, rig.state, rig.clips, assembly!.bones, (f, n) =>
+          rig.progress?.('Sampling motion · ' + (f + 1) + ' / ' + n),
+        )
+        const {lift} = await standDressed(out, assembly!.skeleton, items)
+        animations.push(...clipTracks(sampled, assembly!.bones, {lift}))
+      }
       out.userData.exhuman = {
         version: 1,
         units: 'metres',
@@ -346,6 +359,26 @@ export async function glb(
   } finally {
     dispose()
   }
+}
+/** Hand the influence of facial joints on a garment to the body joint they hang from. */
+function wearOnBody(geometry: T.BufferGeometry, bones: T.Bone[], bodyJoints: number) {
+  const index = new Map(bones.map((bone, i) => [bone as T.Object3D, i]))
+  remapSkin(
+    geometry,
+    bones.map((bone, i) => {
+      let at = i
+      for (let up: T.Object3D | null = bone; up && at >= bodyJoints; up = up.parent) at = index.get(up) ?? at
+      return at
+    }),
+  )
+}
+
+function faces(out: T.Object3D): T.Mesh[] {
+  const found: T.Mesh[] = []
+  out.traverse(object => {
+    if ((object as T.Mesh).geometry?.morphAttributes.position?.length) found.push(object as T.Mesh)
+  })
+  return found
 }
 interface ExportJson {
   nodes: {skin?: number}[]
@@ -410,6 +443,44 @@ function clothLayers(out: T.Object3D, items: GarmentItem[]): T.BufferGeometry[] 
   return layers.sort((a, b) => a.rank - b.rank).map(({geometry}) => geometry)
 }
 
+/** The body and the clothes of an export scene, jewelry and glasses aside. */
+function wornMeshes(out: T.Object3D, items: GarmentItem[]) {
+  const meshes = out.children as T.Mesh[]
+  const shoes = new Set(items.filter(({type}) => templates[type]?.slot === 'feet').map(({id}) => id))
+  return {
+    body: meshes.find(({name}) => name === 'Fitted body')!.geometry,
+    clothes: meshes.filter(
+      ({userData}) => userData.exhumanGarment && templates[userData.exhumanGarment.type]?.surface !== 'jewelry',
+    ),
+    isShoe: (mesh: T.Mesh) => shoes.has(mesh.userData.exhumanGarment.id),
+  }
+}
+
+/** Stand a dressed character on its soles and, unless `fullBody`, leave out the skin its clothes hide. */
+async function standDressed(out: T.Object3D, skeleton: T.Skeleton, items: GarmentItem[], fullBody = false) {
+  const [{standOnGround}, {closeReach, shoeReach, visibleSkin}, {rebuild}] = await Promise.all([
+    import('../rig/game-mesh.ts'),
+    import('../rig/hidden-skin.ts'),
+    import('../rig/optimize.ts'),
+  ])
+  const {body, clothes, isShoe} = wornMeshes(out, items)
+  const feet = clothes.filter(isShoe).map(({geometry}) => geometry)
+  const lift = standOnGround(out, skeleton, feet.length ? feet : [body])
+  const skin = fullBody
+    ? null
+    : visibleSkin(
+        body,
+        clothes.map(mesh => ({
+          geometry: mesh.geometry,
+          material: mesh.material,
+          reach: isShoe(mesh) ? shoeReach : closeReach,
+        })),
+      )
+  const hiddenSkin = skin ? (body.index!.count - skin.length) / 3 : 0
+  if (skin) rebuild(body, [{indices: skin}])
+  return {lift, hiddenSkin}
+}
+
 /**
  * The fitted A-pose with its outfit on a humanoid skeleton, once per level of detail. Every level
  * is simplified from the full mesh, so errors do not add up from one level to the next.
@@ -419,17 +490,16 @@ export async function gameGlbs(
   title: string,
   resolution: number,
   {state, shapes, progress}: Pick<GlbRig, 'state' | 'shapes' | 'progress'>,
-  {lods, onGarments, fullBody = false, hair = 'layered', textures = 'jpeg', ...skeleton}: GameGlbOptions,
+  {lods, onGarments, fullBody = false, hair = 'layered', textures = 'jpeg', clips = [], ...skeleton}: GameGlbOptions,
 ): Promise<GameLevel[]> {
   const [
     {joinRig},
-    {reduceGameRig, skinRigidParts},
+    {gameBones, reduceGameRig, skinRigidParts},
     {fitTextures},
-    {levelsOf, rebuild, thinBeard, thinGarment, simplifierReady},
+    {levelsOf, thinBeard, thinGarment, simplifierReady},
     {layerGaps},
     {compactGlb},
-    {closeReach, shoeReach, visibleSkin},
-    {packSkin, quietExpressions, splitExpressions, standOnGround},
+    {packSkin, quietExpressions, splitExpressions},
     {gameHair, gameTextures, mergeMaterials},
   ] = await Promise.all([
     import('../rig/combined.ts'),
@@ -438,7 +508,6 @@ export async function gameGlbs(
     import('../rig/optimize.ts'),
     import('../rig/layers.ts'),
     import('../rig/sparse.ts'),
-    import('../rig/hidden-skin.ts'),
     import('../rig/game-mesh.ts'),
     import('../rig/game-materials.ts'),
   ])
@@ -455,33 +524,22 @@ export async function gameGlbs(
   )
   const temporary: {dispose(): void}[] = [fitTextures(out, resolution)]
   try {
-    const body = (out.children as T.Mesh[]).find(({name}) => name === 'Fitted body')!.geometry
-    const shoes = new Set(items.filter(({type}) => templates[type]?.slot === 'feet').map(({id}) => id))
-    const clothes = (out.children as T.Mesh[]).filter(
-      ({userData}) => userData.exhumanGarment && templates[userData.exhumanGarment.type]?.surface !== 'jewelry',
-    )
-    const isShoe = (mesh: T.Mesh) => shoes.has(mesh.userData.exhumanGarment.id)
+    const {body, clothes} = wornMeshes(out, items)
     out.userData.exhuman = {version: 1, units: 'metres', bind: 'A', maxInfluences: 4, shapes: shapes?.length ?? 0}
+    const {clipTracks, expressionWeights, sampleClips} = await import('../rig/clips.ts')
+    const kept = gameBones(assembly.bones, skeleton)
+    const sampled = clips.length
+      ? await sampleClips(assembly, b, m, state, clips, kept, (f, n) =>
+          progress?.('Sampling motion · ' + (f + 1) + ' / ' + n),
+        )
+      : []
     reduceGameRig(out, assembly, skeleton)
     // Clothes took their four strongest joints from the full rig, which merge into other bones than those
     // of the skin below. Take the weights of the reduced skin instead, so that both bend alike.
     const follow = garmentBinder(body)
     for (const mesh of clothes) if (mesh.geometry.attributes.skinWeight) follow(mesh.geometry)
     skinRigidParts(out, assembly.skeleton)
-    const feet = clothes.filter(isShoe).map(({geometry}) => geometry)
-    const lift = standOnGround(out, assembly.skeleton, feet.length ? feet : [body])
-    const skin = fullBody
-      ? null
-      : visibleSkin(
-          body,
-          clothes.map(mesh => ({
-            geometry: mesh.geometry,
-            material: mesh.material,
-            reach: isShoe(mesh) ? shoeReach : closeReach,
-          })),
-        )
-    const hiddenSkin = skin ? (body.index!.count - skin.length) / 3 : 0
-    if (skin) rebuild(body, [{indices: skin}])
+    const {lift, hiddenSkin} = await standDressed(out, assembly.skeleton, items, fullBody)
     quietExpressions(out)
     const drift = Math.max(0, ...clothes.map(({geometry}) => thinGarment(geometry)))
     temporary.push(gameHair(out, 'Baked hair cards', hair), gameTextures(out, textures))
@@ -490,6 +548,9 @@ export async function gameGlbs(
     onGarments?.(garments)
     engineAttributes(out)
     const {show, restore} = await levelsOf(out, {gaps: layerGaps(clothLayers(out, items)), drift})
+    const {poses} = await import('../rig/morphs.ts')
+    const names = poses.map(({name}) => name),
+      weigh = sampled.length && shapes?.length ? expressionWeights(b.head.rawControls, poses) : undefined
     const levels: GameLevel[] = []
     for (const [level, target] of lods.entries()) {
       await progress?.('Writing LOD ' + level + '…')
@@ -499,7 +560,8 @@ export async function gameGlbs(
       const join = splitExpressions(out, 'Fitted body')
       try {
         out.userData.exhuman.lod = {level, ...stats}
-        levels.push({bytes: compactGlb(await encode(out, state, [], true)), ...stats})
+        const animations = level ? [] : clipTracks(sampled, kept, {lift, faces: faces(out), weigh, names})
+        levels.push({bytes: compactGlb(await encode(out, state, animations, true)), ...stats})
       } finally {
         join()
         unmerge()

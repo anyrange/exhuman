@@ -539,6 +539,11 @@ export async function loadHead(data: HeadSource, options: LoadHeadOptions = {}):
     teethControls,
     lashes,
     rawControls: db.raw,
+    /** The raw controls that an expression of this face sets. */
+    expressionRaw: (settings: FaceShape): Float32Array => {
+      const fitted = fit(settings)
+      return express(settings, fitted, delta)
+    },
     reliefCount: db.reliefCount ?? 0,
     precisionOffset: precision.offset,
     facePreview,
