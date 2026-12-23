@@ -23,12 +23,14 @@ import {coveredPoints} from './colors.ts'
 import {closeUp} from './portrait.ts'
 import type {Person} from './references.ts'
 import {curvePulls, ON_CURVES} from './curves.ts'
+import {noseOff, noseRows, noseView, WINDOW, type NoseView} from './looks.ts'
+import {meetRim, profileLook, profileOf, settleCamera, type Profile} from './profile.ts'
 import {sculptStep, type HeadNow, type Look, type Loose, type Pull} from './sculpt.ts'
 import {FRAME, findShifts, type Shift} from './dense.ts'
 import {nearestTriangles, project} from './project.ts'
 import type {Pixels} from './picture.ts'
 import {ramp} from './planes.ts'
-import {attach, canvasOf, HEAD_VERTICES, headTriangles, solved, type Shot} from './stage.ts'
+import {attach, canvasOf, HEAD_VERTICES, headTriangles, regionsOf, solved, type Shot} from './stage.ts'
 
 /** A picture of the face. */
 export interface Portrait {
@@ -48,6 +50,8 @@ interface Seen {
   camera: number[]
   drawn: Face
   points: (FacePoint | null)[]
+  /** The nose by its looks, where the picture is sharp enough. The finder's points then say nothing about it. */
+  nose: NoseView | null
 }
 
 const likenessOf = (h: EngineApi) => {
@@ -102,6 +106,12 @@ export interface Tune {
   /** How much an edge counts, and how much the finder's points still do beside the edges. */
   readonly edge?: number
   readonly trust?: number
+  /** How much the nose counts that comes closest to the picture. */
+  readonly nose?: number
+  /** mm that nostrils and wings may be off. */
+  readonly part?: number
+  /** mm that the outline from the side may be off. */
+  readonly side?: number
 }
 
 /** Mean distance in mm per feature, for each picture. */
@@ -112,6 +122,8 @@ interface Judged {
   readonly cost: number
   readonly points: number
   readonly off: ReadonlyArray<Off>
+  /** The outline from the side, when a picture shows it. */
+  readonly profile: Off | null
 }
 
 export interface Sculpted {
@@ -130,10 +142,11 @@ export interface Sculpted {
 export async function sculptLikeness(
   h: EngineApi,
   portraits: ReadonlyArray<Portrait>,
+  aside: ReadonlyArray<Aside> = [],
   tune: Tune = {},
   report: (text: string) => void = () => {},
 ): Promise<Sculpted | null> {
-  const {rounds = 4, loose} = tune
+  const {rounds = 4, loose, nose: noseTrust = 0.03, side = 0.8} = tune
   const triangles = headTriangles(h)
   const positionsNow = () => Float32Array.from(solved(h, h.ctx.s).positions.subarray(0, 3 * HEAD_VERTICES))
   // The cameras are told from here, wherever the face goes.
@@ -153,8 +166,11 @@ export async function sculptLikeness(
         const sight: Sight = {...portrait, weight: 1, points}
         // Later the camera and the face are solved together: alone, the camera would make up for the face.
         camera = before ? camera! : fitFace(still, [], [sight], 0).cameras[0]!
-        out[i] = {portrait, shot, camera, drawn, points}
+        out[i] = {portrait, shot, camera, drawn, points, nose: null}
       }
+      const {face} = portrait
+      if (faceLength(face) >= SHARP && Math.abs(face.turn) < 12)
+        out[i]!.nose = noseView(h, {...portrait, ...out[i]!, center, positions, triangles})
     }
     return out
   }
@@ -163,30 +179,42 @@ export async function sculptLikeness(
     const positions = positionsNow()
     return seen.map(s => (faceLength(s.portrait.face) >= SHARP ? layOver(s, positions, triangles, center) : null))
   }
-  const judge = (seen: ReadonlyArray<Seen>, laid: ReadonlyArray<Laid | null>): Judged => {
-    const {cost, off} = pointsOff(seen, positionsNow(), center)
+  const judge = (seen: ReadonlyArray<Seen>, laid: ReadonlyArray<Laid | null>, profile: Profile | null): Judged => {
+    const positions = positionsNow(),
+      {cost, off} = pointsOff(seen, positions, center),
+      outline = profile && profileOff(profile, positions, triangles, center, regions)
     // The edges count as much as the points: they see what the finder reads differently on a render.
     const edges = laid[0] ? EDGE_FEATURES.reduce((sum, name) => sum + (laid[0]!.off[name] ?? 0), 0) / 4 : 0
     report(
       `cost ${cost.toFixed(3)} edges ${edges.toFixed(3)}\n` +
         off.map((o, i) => `${seen[i]!.portrait.name} ${told(o)}`).join('\n') +
-        laid.map(l => (l ? `\nedges ${told(l.off)}` : '')).join(''),
+        laid.map(l => (l ? `\nedges ${told(l.off)}` : '')).join('') +
+        (outline ? `\nprofile ${told(outline)}` : ''),
     )
-    return {cost: cost + edges, points: cost, off}
+    const parts = outline ? Object.values(outline) : []
+    const fromSide = parts.reduce((sum, d) => sum + d, 0) / Math.max(1, parts.length)
+    return {cost: cost + edges + 0.5 * fromSide, points: cost, off, profile: outline}
   }
 
   const {patches} = character(h).head.regions()
   let seen = await look(null)
   if (!seen) return null
   let laid = lay(seen)
-  const before = judge(seen, laid)
-  let best = {after: before, data: null as string | null, seen, laid, state: h.ctx.snapshot()}
+  const regions = regionsOf(patches)
+  let profile: Profile | null = null
+  for (const {person, scale} of aside) profile ??= profileOf(person, positionsNow(), triangles, center, scale)
+  const before = judge(seen, laid, profile)
+  const from = likenessOf(h)
+  let best = {after: before, data: null as string | null, seen, laid, profile, state: h.ctx.snapshot()}
   for (let round = 0; round < rounds; round++) {
     const now = likenessOf(h),
       positions = positionsNow()
     const head: HeadNow = {...character(h).head.regions(h.ctx.s.head), positions, basis: basisOf(h), center}
     const looks = seen.map((s, i) => lookOf(s, placeOf(s.camera, positions, center), laid[i] ?? null, tune))
-    const step = sculptStep(head, looks, now, loose)
+    if (profile) looks.push(profileLook(profile, positions, triangles, center, side, v => regions[v] === 'neck'))
+    const {nose, shot} = seen[0]!
+    const rows = nose ? await noseRows(h, shot, nose, now, SPREADS[round] ?? 0.8, noseTrust) : []
+    const step = sculptStep(head, looks, now, loose, [], rows)
     if (!step) break
     const data = packLikeness(step.likeness, patches)
     await h.edit(s => {
@@ -196,15 +224,63 @@ export async function sculptLikeness(
     if (!next) break
     seen = next
     laid = lay(next)
-    const after = judge(seen, laid),
+    if (profile) profile = settleCamera({...profile, camera: step.cameras.at(-1)!}, positionsNow(), triangles, center)
+    const after = judge(seen, laid, profile),
       gain = best.after.cost - after.cost
     // Better edges do not make up for points that went astray.
-    if (gain > 0 && after.points < before.points) best = {after, data, seen, laid, state: h.ctx.snapshot()}
+    if (gain > 0 && after.points < before.points) best = {after, data, seen, laid, profile, state: h.ctx.snapshot()}
     // One round may overshoot and the next come back; two in a row do not.
     if (gain < 0.01 * before.cost && best.after !== after && round > 1) break
   }
+  // A feature that is worse than before is not paid for by the others: its regions go back, half or all the way.
+  for (const [feature, ids] of Object.entries(MOVED_BY))
+    for (const share of [0.5, 0]) {
+      const rose = riseOf(feature, before, best.after)
+      if (!best.data || rose <= SMALL) break
+      const numbers = unpackLikeness(best.data, patches)
+      let at = 0
+      for (const {id, modes} of patches) {
+        const next = at + 7 + modes
+        if (ids.some(name => id.startsWith(name)))
+          for (let k = at; k < next; k++) numbers[k] = from[k]! + share * (numbers[k]! - from[k]!)
+        at = next
+      }
+      const data = packLikeness(numbers, patches)
+      await h.edit(s => {
+        s.head.likeness = {version: 1, data, strength: 100, from: []}
+      })
+      const next = await look(best.seen)
+      if (!next) break
+      const nextLaid = lay(next),
+        aside = best.profile && settleCamera(best.profile, positionsNow(), triangles, center),
+        after = judge(next, nextLaid, aside)
+      report(`${feature} rose ${rose.toFixed(2)}, at ${share} ${riseOf(feature, before, after).toFixed(2)}`)
+      if (riseOf(feature, before, after) < rose - 0.02 && after.cost < Math.min(1.05 * best.after.cost, before.cost))
+        best = {after, data, seen: next, laid: nextLaid, profile: aside, state: h.ctx.snapshot()}
+    }
   await h.restore(best.state)
   return {before, ...best}
+}
+
+/** The regions of the head that make a feature. */
+const MOVED_BY: Readonly<Record<string, readonly string[]>> = {
+  nose: ['nose'],
+  mouth: ['mouth'],
+  eyes: ['eye_'],
+  brows: ['forhead_'],
+  jaw: ['jaw', 'chin'],
+}
+/** mm that a feature may be further off than before: less than what two looks at the same face differ by. */
+const SMALL = 0.1
+/** How much further off a feature is than before, in mm, from the front or from the side. */
+const riseOf = (feature: string, before: Judged, after: Judged) => {
+  const rise = (a: Off | null | undefined, b: Off | null | undefined, name: string) =>
+    a?.[name] === undefined || b?.[name] === undefined ? 0 : b[name] - a[name]
+  return Math.max(
+    rise(before.off[0], after.off[0], feature),
+    // A side view is small: an eighth of its pixel is a quarter of a millimetre.
+    rise(before.profile, after.profile, feature === 'jaw' ? 'chin' : feature) - 0.15,
+  )
 }
 
 const EDGE_FEATURES = ['eyes', 'nose', 'mouth', 'brows'] as const
@@ -217,20 +293,28 @@ const told = (off: Off) =>
 function pointsOff(seen: ReadonlyArray<Seen>, positions: Float32Array, center: HeadNow['center']) {
   let sum = 0,
     total = 0
-  const off = seen.map(({portrait: {face, weight, covered}, camera, points}): Off => {
+  const off = seen.map(({portrait: {face, weight, covered}, camera, points, nose}): Off => {
     const place = view(camera, center),
       out = wayOut(face),
       mm = mmOf(face)
     const found = new Map(curvePulls(face, placeOf(camera, positions, center), covered).map(c => [c.point, c.off * mm]))
     for (const [i, at] of points.entries()) {
-      if (!at || ON_CURVES.has(i) || WINGS.has(i)) continue
+      if (!at || ON_CURVES.has(i) || WINGS.has(i) || (nose && NOSE.has(i))) continue
       const [x, y] = place(...pointOn(positions, at)),
         [dx, dy] = [x - face.points[i]![0], y - face.points[i]![1]],
         way = out.get(i)
       found.set(i, (way ? Math.abs(way[0] * dx + way[1] * dy) : Math.hypot(dx, dy)) * mm)
     }
+    const byLooks = nose?.shifts ? noseOff(nose.shifts) : null
+    if (byLooks !== null) {
+      // As much as the finder's points would count.
+      const share = 8 * weight
+      sum += share * byLooks ** 2
+      total += share
+    }
     return Object.fromEntries(
       Object.entries(FEATURES).flatMap(([feature, ids]) => {
+        if (feature === 'nose' && nose) return byLooks === null ? [] : [[feature, byLooks]]
         const all = ids.flatMap(i => {
           const d = found.get(i)
           if (d === undefined) return []
@@ -275,6 +359,48 @@ function portraitsFrom(people: ReadonlyArray<FacePerson>, main: FacePerson): Por
     }
   })
 }
+/** A person who may be seen from the side, and how many pixels a metre has there. */
+export interface Aside {
+  readonly person: Person
+  readonly scale: number
+}
+export function asideFrom(people: ReadonlyArray<Person>): Aside[] {
+  return people
+    .filter(p => p.figure && !p.figure.cropped && p.said !== 'back' && !(p.face && Math.abs(p.face.turn) < 50))
+    .map(person => {
+      const {top, bottom} = person.figure!
+      const same = people.find(p => p.canvas === person.canvas && p.face && !turned(p.face))
+      return {person, scale: same ? faceLength(same.face!) / 0.112 : (bottom - top) / 1.7}
+    })
+}
+/** How far the outline from the side is off, in mm, per part of the face. */
+function profileOff(
+  {rim, camera}: Profile,
+  positions: Float32Array,
+  triangles: Uint32Array,
+  center: HeadNow['center'],
+  regions: ReadonlyArray<string>,
+): Off {
+  const parts = new Map<string, number[]>()
+  for (const {edge, off} of meetRim(rim, positions, triangles, camera, center, 8)) {
+    const region = regions[edge.at.vertices[0]]!,
+      part = PARTS_ASIDE[region]
+    if (part) parts.set(part, [...(parts.get(part) ?? []), Math.abs((1000 / camera[3]!) * off)])
+  }
+  return Object.fromEntries(
+    [...parts]
+      .filter(([, all]) => all.length > 3)
+      .map(([part, all]) => [part, all.reduce((s, d) => s + d, 0) / all.length]),
+  )
+}
+const PARTS_ASIDE: Readonly<Record<string, string>> = {
+  forehead: 'forehead',
+  nose: 'nose',
+  mouth: 'mouth',
+  chin: 'chin',
+  jaw: 'chin',
+}
+
 const turned = (face: Face) => (Math.abs(face.turn) >= FRONT ? 1 : 0)
 
 /** How wide the irises are for the distance between the eyes. */
@@ -319,9 +445,10 @@ export interface LikenessNote {
 /** Sculpts the face after the people in the pictures. Null, and nothing changed, when that does not help. */
 export async function takeLikeness(
   h: EngineApi,
-  people: ReadonlyArray<FacePerson>,
+  everybody: ReadonlyArray<Person>,
   {rounds, strength = 100}: {readonly rounds: number; readonly strength?: number | undefined},
 ): Promise<LikenessNote | null> {
+  const people = everybody.filter((p): p is FacePerson => p.face !== null)
   const main = portraitOf(people)
   if (!main) return null
   const portraits = portraitsFrom(people, main),
@@ -337,7 +464,8 @@ export async function takeLikeness(
     },
     {scene: true},
   )
-  const found = await sculptLikeness(h, portraits, {rounds: rounds + 2})
+  const aside = asideFrom(everybody)
+  const found = await sculptLikeness(h, portraits, aside, {rounds: rounds + 2})
   // A size that was set stays.
   const iris =
     found?.data && start.look.eyeSource !== 'creator' && start.look.eyeIris === 50
@@ -346,7 +474,9 @@ export async function takeLikeness(
   await h.restore(start)
   if (!found?.data || found.after.cost > 0.98 * found.before.cost) return null
   const {data, before, after} = found
-  const used = people.filter(p => portraits.some(q => q.canvas === p.canvas))
+  const used = everybody.filter(
+    p => portraits.some(q => q.canvas === p.canvas) || (after.profile && aside.some(q => q.person === p)),
+  )
   const from = [...new Map(used.flatMap(({source}) => (source ? [[source.sha256, source]] : []))).values()]
   await h.edit(
     s => {
@@ -363,6 +493,10 @@ export async function takeLikeness(
       Object.entries(after.off[i]!).map(([k, v]) => [k, [round(before.off[i]![k] ?? v, 2), round(v, 2)]]),
     )
   }
+  if (after.profile && before.profile)
+    off.side = Object.fromEntries(
+      Object.entries(after.profile).map(([k, v]) => [k, [round(before.profile![k] ?? v, 2), round(v, 2)]]),
+    )
   return {from: from.map(f => f.picture), strength, off}
 }
 
@@ -376,10 +510,10 @@ const placeOf = (camera: ReadonlyArray<number>, positions: ArrayLike<number>, ce
 }
 
 function lookOf(
-  {portrait: {face, weight, name, azimuth, covered}, camera, points}: Seen,
+  {portrait: {face, weight, name, azimuth, covered}, camera, points, nose}: Seen,
   place: Place,
   laid: Laid | null,
-  {sigma = 0.5, edge = 0.7, trust: rest = 0.15}: Tune,
+  {sigma = 0.5, edge = 0.7, trust: rest = 0.15, part = 0.15}: Tune,
 ): Look {
   const out = wayOut(face),
     mm = mmOf(face),
@@ -387,11 +521,11 @@ function lookOf(
   const pulls: Pull[] = []
   for (let i = 0; i < SKIN_POINTS; i++) {
     const at = points[i]
-    if (!at || WINGS.has(i) || ON_CURVES.has(i)) continue
+    if (!at || WINGS.has(i) || ON_CURVES.has(i) || (nose && NOSE.has(i))) continue
     const way = out.get(i),
       // Edges are truer than points, but only the points know the outline.
       trust = laid && !way ? rest : 1,
-      w = (mm / sigma) * Math.sqrt((trust * weight * POINT_WEIGHTS[i]!) / 2)
+      w = (mm / sigma) * Math.sqrt((trust * (NOSE.has(i) ? 0.3 : 1) * weight * POINT_WEIGHTS[i]!) / 2)
     pulls.push({
       at,
       to: face.points[i]!,
@@ -422,7 +556,7 @@ function lookOf(
           ],
     })
   }
-  if (Math.abs(face.turn) < 12)
+  if (!nose && Math.abs(face.turn) < 12)
     for (const [i, vertex] of WIDEST)
       if (points[i])
         pulls.push({
@@ -430,13 +564,33 @@ function lookOf(
           to: face.points[i]!,
           along: [[1, 0, 2.5 * mm * Math.sqrt(weight)]],
         })
+  for (const {vertices, by, upright} of nose?.shifts ?? []) {
+    const some = vertices.filter((_, i) => i % 4 === 0),
+      w = (mm / part) * Math.sqrt(weight / some.length)
+    for (const v of some) {
+      const [x, y] = place(v)
+      pulls.push({
+        at: {vertices: [v, v, v], weights: [1, 0, 0]},
+        to: [x + by[0] * nose!.toPicture, y + by[1] * nose!.toPicture],
+        along: upright
+          ? [
+              [1, 0, w],
+              [0, 1, w],
+            ]
+          : [[1, 0, w]],
+      })
+    }
+  }
   // Neighbouring places see mostly the same pixels.
-  for (const {at, to, along} of laid?.shifts ?? [])
+  for (const {at, to, along} of laid?.shifts ?? []) {
+    // There the whole nose is compared, which knows better than its edges one by one.
+    if (nose && onNose(nose, at)) continue
     pulls.push({
       at,
       to,
       along: along.map(([x, y, sure]) => [x, y, edge * sure * ramp(0.2, 0.8, sure) * mm * Math.sqrt(weight)] as const),
     })
+  }
   return {
     camera,
     usual: [camera[0]!, 0, ...camera.slice(2, 6), 0.55],
@@ -446,6 +600,15 @@ function lookOf(
   }
 }
 
+/** The finder reads a third of how wide or tilted a nose is, and half of how high it sits. */
+const NOSE: ReadonlySet<number> = new Set([...FEATURES.nose, 3, 5, 51, 195, 197, 281, 248])
+/** mm by which the looks of a nose are smoothed, round by round. */
+const SPREADS = [1.8, 1.2, 0.8]
+
+const onNose = ({nose, place}: NoseView, at: FacePoint) => {
+  const [x, y] = place(at.vertices[0]).map(Math.round) as [number, number]
+  return x >= 0 && y >= 0 && x < WINDOW.size && y < WINDOW.size && nose[y * WINDOW.size + x]! > 0.4
+}
 const JAW: ReadonlySet<number> = new Set(FEATURES.jaw)
 /**
  * Around the wings of the nose the finder sees other places on a render than on a photo. Edges know better, and

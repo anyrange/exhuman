@@ -27,7 +27,7 @@ const BINS = 8
 const CHANNELS = 2 * BINS
 
 /** Directions of the edges around each pixel, in lightness and in redness, freed of how strong the light is. */
-function edges({data}: Pixels, size: number, spread: number, scale: number): Float32Array[] {
+export function edges({data}: Pixels, size: number, spread: number, scale: number): Float32Array[] {
   const planes = [new Float32Array(size * size), new Float32Array(size * size)] as const
   for (let i = 0; i < size * size; i++) {
     const [l, a] = lab([data[4 * i]!, data[4 * i + 1]!, data[4 * i + 2]!])

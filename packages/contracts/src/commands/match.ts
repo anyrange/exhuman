@@ -71,7 +71,7 @@ export const skinPhoto = defineCommand({
 
 const Off = Schema.Record(Schema.String, Schema.Record(Schema.String, Change)).annotate({
   description:
-    'How far eyes, brows, nose, mouth and jaw are off in mm, before and after, per view; regions of the head under scan',
+    'How far eyes, brows, nose, mouth and jaw are off in mm, before and after, per view; the outline under side, regions of the head under scan',
 })
 
 export const faceLikeness = defineCommand({
@@ -85,7 +85,8 @@ export const faceLikeness = defineCommand({
     'Starts from the face as it is, so fit the sliders first: exh match does both. Looks at the character from where each',
     'picture was taken, moves lids, nose, lips, brows and jaw to their places, and looks again. It refuses when the face',
     'would not get closer. Sliders, age and expressions keep working on top. Sizes the irises too, unless they were set.',
-    'Use a sharp portrait from the front; three quarters give the depth. Take off hats, masks and glasses.',
+    'Use a sharp portrait from the front. A turnaround sheet adds the depth: three quarters, and the outline of the profile',
+    'for nose, lips and chin. A feature that would end further off than before is held back. Take off hats and glasses.',
     'A .glb or .obj of a head works too, alone: a scan, or what a picture-to-3D model made. It is found, turned and scaled',
     'by its face, so any size and side will do, with Y or Z up. Best bald, with a neutral face. likeness.off.scan then lists',
     'how far each region is from the mesh, in mm, before and after. Only the shape is taken: skin.photo takes the skin.',

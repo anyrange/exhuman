@@ -14,6 +14,8 @@ import {
 import {widerLids} from '../src/head/precision.ts'
 import {findShifts} from '../src/match/dense.ts'
 import {view} from '../src/match/face.ts'
+import {comparer, findPlace, rowsOf, WINDOW} from '../src/match/looks.ts'
+import {profileOf} from '../src/match/profile.ts'
 import {isMesh, joined, placeOver, surfaceOf} from '../src/match/scan.ts'
 import {joinSteps, LOOSE, sculptStep} from '../src/match/sculpt.ts'
 
@@ -241,6 +243,123 @@ test('without a word from the pictures a likeness goes back to none', () => {
     now,
   )
   assert.ok(step.likeness.every(v => Math.abs(v) < 1e-3), `${step.likeness}`)
+})
+
+test('sums of equations become rows that say the same', () => {
+  const rows = [[1, 2, 0], [0, 1, -1], [2, 0, 1], [1, 1, 1]],
+    wanted = [3, -1, 2, 4],
+    matrix = new Float64Array(9),
+    right = new Float64Array(3)
+  for (const [i, row] of rows.entries())
+    for (let a = 0; a < 3; a++) {
+      right[a] += row[a] * wanted[i]
+      for (let b = 0; b < 3; b++) matrix[3 * a + b] += row[a] * row[b]
+    }
+  const again = new Float64Array(9),
+    side = new Float64Array(3)
+  for (const {by, wanted: w, weight} of rowsOf(matrix, right, 3, [0, 1, 2], 4))
+    for (const [a, u] of by) {
+      side[a] += u * w * weight ** 2
+      for (const [b, v] of by) again[3 * a + b] += u * v * weight ** 2
+    }
+  matrix.forEach((v, i) => assert.ok(Math.abs(4 * v - again[i]) < 1e-6))
+  right.forEach((v, i) => assert.ok(Math.abs(4 * v - side[i]) < 1e-6))
+})
+
+test('a nostril is found where the portrait has it, in other light', () => {
+  const {size, scale} = WINDOW
+  const picture = (cx, cy, light) => {
+    const data = new Uint8ClampedArray(4 * size * size)
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const dark = Math.exp(-((((x - cx) / 9) ** 2 + ((y - cy) / 5) ** 2) ** 2)),
+          shade = light * (1 - 0.8 * dark) * (0.9 + (0.1 * x) / size)
+        data.set([215 * shade, 165 * shade, 145 * shade, 255], 4 * (y * size + x))
+      }
+    return {width: size, height: size, data}
+  }
+  const [dx, dy] = findPlace(comparer(picture(70, 80, 1), picture(76, 72, 0.7)), [70, 80])
+  assert.ok(Math.abs(dx - 6 / scale) < 0.3, `${dx}`)
+  assert.ok(Math.abs(dy + 8 / scale) < 0.3, `${dy}`)
+})
+
+// The middle line of a made-up face, from the top of the forehead to the throat: height and depth in metres.
+const LINE = [
+  [1.72, 0.07], [1.69, 0.092], [1.665, 0.097], [1.65, 0.093], [1.635, 0.104], [1.615, 0.122], [1.608, 0.124],
+  [1.602, 0.118], [1.6, 0.1], [1.59, 0.1], [1.582, 0.107], [1.574, 0.1], [1.566, 0.106], [1.556, 0.096], [1.54, 0.101],
+  [1.528, 0.095], [1.522, 0.08], [1.518, 0.045], [1.49, 0.03], [1.46, 0.02],
+]
+function faceFromTheSide() {
+  const positions = new Float32Array(3 * 24_049),
+    triangles = []
+  // A band along the line, 6 cm wide, closed at the back.
+  LINE.forEach(([y, z], i) => {
+    positions.set([-0.03, y, z, 0.03, y, z, -0.03, y, -0.1, 0.03, y, -0.1], 12 * i)
+    if (i)
+      for (const [a, b] of [[0, 1], [0, 2], [1, 3], [2, 3]]) {
+        const [p, q, r, s] = [4 * (i - 1) + a, 4 * (i - 1) + b, 4 * i + a, 4 * i + b]
+        triangles.push(p, q, r, q, s, r)
+      }
+  })
+  positions.fill(-1, 12 * LINE.length)
+  return {positions, triangles: Uint32Array.from(triangles)}
+}
+/** The same face in a picture, `side` 1 looking to the right, `scale` pixels to the metre. */
+function sidePicture(side, scale) {
+  const [width, height] = [300, 700],
+    data = new Uint8ClampedArray(4 * width * height),
+    mask = new Uint8Array(width * height)
+  const depthAt = y => {
+    if (y > LINE[0][0] || y < LINE.at(-1)[0]) return null
+    const i = LINE.findIndex(([h]) => h <= y),
+      [a, b] = [LINE[Math.max(0, i - 1)], LINE[i]]
+    return a === b ? a[1] : a[1] + ((a[0] - y) / (a[0] - b[0])) * (b[1] - a[1])
+  }
+  const FINE = 4
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      let share = 0
+      for (let j = 0; j < FINE; j++)
+        for (let i = 0; i < FINE; i++) {
+          const up = 1.75 - (y + (j + 0.5) / FINE) / scale,
+            out = (side * (x + (i + 0.5) / FINE - 150)) / scale,
+            front = up > 1.46 ? depthAt(up) : 0.05
+          if (front !== null && out < front && out > -0.1 && up > 0.1) share += 1 / FINE ** 2
+        }
+      const i = y * width + x
+      mask[i] = share > 0.5 ? 1 : 0
+      ;[205, 160, 140].forEach((v, c) => (data[4 * i + c] = share * v + (1 - share) * 200))
+      data[4 * i + 3] = 255
+    }
+  const rows = [...Array(height).keys()].filter(y => mask.subarray(y * width, (y + 1) * width).includes(1))
+  const columns = [...Array(width).keys()].filter(x => rows.some(y => mask[y * width + x]))
+  return {
+    from: 'side.png',
+    pixels: {width, height, data},
+    backdrop: [200, 200, 200],
+    figure: {left: columns[0], right: columns.at(-1) + 1, top: rows[0], bottom: rows.at(-1) + 1, mask: {width, height, data: mask}},
+  }
+}
+test('a side view is told from its outline, whichever way it looks, and nothing else passes for one', () => {
+  const {positions, triangles} = faceFromTheSide(),
+    center = [0, 1.6, 0.03]
+  for (const side of [1, -1]) {
+    const found = profileOf(sidePicture(side, 400), positions, triangles, center, 410)
+    assert.ok(found)
+    assert.equal(Math.sign(found.camera[0]), -side)
+    // A pixel is 2.5 mm here.
+    assert.ok(found.far < 0.7, `${found.far} mm`)
+    assert.ok(Math.abs(found.camera[3] / 400 - 1) < 0.04, `${found.camera[3]}`)
+  }
+  const block = sidePicture(1, 400)
+  for (let y = 0; y < 700; y++)
+    for (let x = 0; x < 300; x++) {
+      const inside = x > 110 && x < 190 && y > 12 && y < 660
+      block.figure.mask.data[y * 300 + x] = inside ? 1 : 0
+      block.pixels.data.set(inside ? [205, 160, 140, 255] : [200, 200, 200, 255], 4 * (y * 300 + x))
+    }
+  Object.assign(block.figure, {left: 111, right: 190, top: 13, bottom: 660})
+  assert.equal(profileOf(block, positions, triangles, center, 410), null)
 })
 
 /** Dark lines on skin, moved by `dx`, `dy` pixels, in light of some strength. */

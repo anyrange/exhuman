@@ -417,7 +417,7 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
       }
     }
     // Then what the sliders cannot reach.
-    likeness = await takeLikeness(h, faces, {rounds})
+    likeness = await takeLikeness(h, people, {rounds})
     if (likeness) now = await findCamera(await measure(now.views))
     await refresh()
   }
@@ -1182,7 +1182,7 @@ async function faceLikeness(h: EngineApi, {pictures, strength, remove}: PhotoReq
       reason: 'No picture shows a face that is large enough and from the front.',
       hint: 'Use a sharp portrait from the front, at least 400 pixels wide; add three quarters with --also.',
     })
-  const note = await takeLikeness(h, faces, {rounds: 2, strength})
+  const note = await takeLikeness(h, people, {rounds: 2, strength})
   if (!note)
     throw new InvalidInput({
       reason: 'The face could not be brought closer to the picture, so it stays as it was.',
