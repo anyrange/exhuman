@@ -10,6 +10,7 @@ import {rangeOf, within} from '../head/ranges.ts'
 import {axisOf, compareOutlines, type Outline} from '../host/outline.ts'
 import type {EngineApi} from '../host/page-api.ts'
 import type {EditorState, Vec3} from '../types/state.ts'
+import {armSwing, armTurns} from './arms.ts'
 import {
   fitOutlines,
   gridTop,
@@ -478,6 +479,65 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
     trust = fitted.trust
     hidden = fitted.hidden
     limits = fitted.limits
+    if (wants('pose')) await hangArms()
+  }
+
+  /** Turns the arms until the hands and forearms beside the body are where the pictures have them. */
+  async function hangArms() {
+    const facing = references.findIndex(r => r.name === 'front' || r.name === 'back'),
+      slanted = references.findIndex(r => r.name === 'three-quarter')
+    const {jointNames} = character(h).body
+    const joints = ['upperarm_l', 'upperarm_r'] as const
+    const look = (index: number) => {
+      const {laid, azimuth} = references[index]!,
+        {worn, placement} = now.views[index]!
+      const {joints: at} = solved(h, ctx.s)
+      const [left, right] = joints.map(joint => {
+        const k = 3 * jointNames.indexOf(joint)
+        const [x, y] = project([at[k]!, at[k + 1]!, at[k + 2]!], orbitOf(azimuth), placement)
+        return [x!, y!] as const
+      }) as [readonly [number, number], readonly [number, number]]
+      return {wanted: laid.mask, drawn: worn.mask, azimuth, left, right}
+    }
+    /** Degrees to the right of the picture for the left and the right arm. */
+    const outwards = () => {
+      if (facing < 0) return [null, null]
+      const {wanted, drawn, azimuth, left, right} = look(facing)
+      const axis = axisOf(outlineOfMask(wanted))
+      // From the front the left arm is on the right.
+      return azimuth === 0
+        ? armTurns(wanted, drawn, axis, [right, left]).reverse()
+        : armTurns(wanted, drawn, axis, [left, right])
+    }
+    const backwards = () => {
+      if (slanted < 0) return 0
+      const {wanted, drawn, azimuth, left, right} = look(slanted)
+      const swing = armSwing(wanted, drawn, (left[1] + right[1]) / 2) ?? 0
+      return Math.max(-20, Math.min(20, swing / Math.sin((azimuth * Math.PI) / 180)))
+    }
+    for (let pass = 0; pass < 4; pass++) {
+      const out = outwards(),
+        back = backwards()
+      if ([...out, back].every(turn => Math.abs(turn ?? 0) < 0.7)) return
+      const sideways = facing < 0 ? [] : limbTurns(h, ctx.s, references[facing]!.azimuth),
+        fromSide = limbTurns(h, ctx.s, 90)
+      const undo = ctx.snapshot()
+      await h.edit(s => {
+        for (const [i, joint] of joints.entries()) {
+          const from = (s.angles[joint] as Vec3 | undefined) ?? [0, 0, 0],
+            [a, b] = [sideways, fromSide].map(limbs => limbs.find(l => l.joint === joint)?.angles ?? [0, 0, 0])
+          s.angles[joint] = from.map((v, c) => round(v + (out[i] ?? 0) * a![c]! + back * b![c]!, 3)) as Vec3
+        }
+      })
+      const next = await measure(),
+        gain = next.views.reduce((sum, v, k) => sum + v.overlap - now.views[k]!.overlap, 0)
+      if (gain <= 0) {
+        await h.restore(undo)
+        shots.clear()
+        return
+      }
+      now = next
+    }
   }
 
   async function fitBody() {
