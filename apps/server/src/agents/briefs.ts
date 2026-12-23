@@ -73,7 +73,9 @@ const TASKS: Readonly<Record<RecreateStageId, {readonly part: string; readonly t
   hair: {
     part: 'the hair: cut, length, parting, volume, texture and colour, with brows, lashes and beard',
     topics: 'hair',
-    how: `- Choose the cut by how the hair falls and how long it is, not by its name. Try two or three that come near, one run each with a face view, and keep the nearest.
+    how: `- Start with hair.match on the portrait from the front. It measures the hair in the picture and fits the cut, length, volume, parting, tucks and colour by itself; it takes a minute or two. Its picture is in \`path\`: red is only in the reference, blue only on the character. Go on from its result; curl, wave size, clump and flyaway are left to you.
+- Leave the shape of the face alone: it was fitted to the pictures by measuring.
+- When it refuses or its cut is of another kind, choose the cut by how the hair falls and how long it is, not by its name. Try two or three that come near, one run each with a face view, and keep the nearest.
 - Then groom it: length and volume by zone, parting, bangs, curl, hairline. Settings act together, so do not creep along one of them: render a grid of six quite different combinations of volume, fringe volume, part, tuckLeft and tuckRight, look at them side by side, and go on from the nearest. A value at the end of its range is a sign that another one is wrong.
 - How the hair leaves the face counts most: how much forehead, temple and ear shows on each side, and that no lock hangs in front of the face in profile. A sweep that lies on the forehead like a cap wants fringe volume and a tuck of 25 to 45 on its side. Then the colour at root and tip.
 - Brows carry much of a likeness: thickness, arch, density and colour. Then lashes and beard or stubble.
@@ -91,7 +93,7 @@ const TASKS: Readonly<Record<RecreateStageId, {readonly part: string; readonly t
     part: 'the whole person: how face, hair, body and clothes go together',
     topics: 'scene,qa',
     how: `- Look at the whole and at the face beside the references as if you saw both for the first time. What gives it away as someone else? Mend that, wherever it is.
-- Do not run match for the face again: it was fitted without hair. Hair and clothes change how a face reads: check the width of the face and the size of the head again.
+- Leave the shape of the face alone, whatever the critic says of nose, eyes or jaw: it was fitted by measuring, and hands made it worse each time. Do not run match for the face again: it was fitted without hair. When a face reads too wide or too narrow, change the hair and the light around it.
 - Run qa and fix its errors. Take the pose and the expression of the clearest reference.
 - Leave it in a light that shows the person well: daylight or softbox.`,
   },
