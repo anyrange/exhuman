@@ -114,17 +114,19 @@ export async function taskSection(ctx: Ctx) {
   }
 
   // Iteration: one more measurement change, then look at the result (an agent's inner loop).
+  // Both ways edit the same session in turn, so each sets a value the other did not leave behind:
+  // setting the value the body already has would time an edit that changes nothing.
   const lookCli: number[] = [],
     lookHttp: number[] = []
   for (let i = -N.warmup; i < N.cheap; i++) {
     const png = join(dir, 'look.png')
     const t0 = now()
-    await d.cliOk(['-s', 'task', 'body.set', `waist=${i & 1 ? 62 : 66}`])
+    await d.cliOk(['-s', 'task', 'body.set', 'waist=62'])
     await d.cliOk(['-s', 'task', 'render', 'front', '--width', '768', '--height', '1024', '--out', png])
     const ms = now() - t0
     checkPng(await readFile(png), {width: 768, height: 1024})
     const t1 = now()
-    await d.run('body.set', {values: {waist: i & 1 ? 66 : 62}}, 'task')
+    await d.run('body.set', {values: {waist: 66}}, 'task')
     await d.run('render', {view: 'front', width: 768, height: 1024, out: png}, 'task')
     const msHttp = now() - t1
     checkPng(await readFile(png), {width: 768, height: 1024})
