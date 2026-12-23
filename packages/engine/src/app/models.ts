@@ -166,7 +166,7 @@ function evaluate(body: EngineRoot, s: EditorState, extra: CalculateExtra): Body
 }
 
 // Sitting is still used by saved projects and the seated motion clip.
-export const poseChoices = (poses: Record<string, string>) => Object.entries(poses).filter(([id]) => id !== 'sitting')
+export {poseChoices} from '../posing/names.ts'
 
 export const epicPoseControls = [
   ['head', 'Head'],
