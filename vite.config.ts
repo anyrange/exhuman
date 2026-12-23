@@ -2,13 +2,7 @@ import {defineConfig} from 'vite-plus'
 
 // Upstream Humanoit code keeps its own dense style; fmt and lint skip it.
 // bench/task/ is the upstream-style script whose length the bench reports as is.
-const UPSTREAM = [
-  'packages/setup/**',
-  'scripts/audit/**',
-  'scripts/licenses.mjs',
-  'scripts/package-audit.mjs',
-  'bench/task/**',
-]
+const UPSTREAM = ['scripts/audit/**', 'scripts/licenses.mjs', 'scripts/package-audit.mjs', 'bench/task/**']
 const ENGINE_FMT_IGNORE = [
   'packages/engine/*.*',
   'packages/engine/public/**',
@@ -56,6 +50,8 @@ const ENGINE_LINT_IGNORE = [
     'wardrobe',
   ].map(dir => 'packages/engine/src/' + dir + '/**'),
 ]
+// The pins, recipes and catalogs are compared byte for byte.
+const SETUP_DATA = ['packages/setup/**/*.json']
 const GENERATED = [
   '**/dist/**',
   '**/node_modules/**',
@@ -110,10 +106,10 @@ export default defineConfig({
     bracketSpacing: false,
     arrowParens: 'avoid',
     trailingComma: 'all',
-    ignorePatterns: [...ENGINE_FMT_IGNORE, ...UPSTREAM, ...GENERATED, '**/*.md'],
+    ignorePatterns: [...ENGINE_FMT_IGNORE, ...SETUP_DATA, ...UPSTREAM, ...GENERATED, '**/*.md'],
   },
   lint: {
-    ignorePatterns: [...ENGINE_LINT_IGNORE, ...UPSTREAM, ...GENERATED],
+    ignorePatterns: [...ENGINE_LINT_IGNORE, 'packages/setup/**', ...UPSTREAM, ...GENERATED],
     jsPlugins: [{name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin'}],
     // A rule is an error or it is off: warnings fail nothing, so nobody fixes them.
     categories: {correctness: 'error'},

@@ -3,5 +3,6 @@
 import {homedir} from 'node:os'
 import {join} from 'node:path'
 
-export const exhHome=(env=process.env,home=homedir())=>env.EXH_HOME||join(home,'.exhuman')
-export const assetsDir=(env=process.env,home=homedir())=>env.EXH_ASSETS_DIR||join(exhHome(env,home),'assets')
+export const exhHome = (env = process.env, home = homedir()) => env.EXH_HOME || join(home, '.exhuman')
+export const assetsDir = (env = process.env, home = homedir()) =>
+  env.EXH_ASSETS_DIR || join(exhHome(env, home), 'assets')
