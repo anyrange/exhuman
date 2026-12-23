@@ -544,7 +544,7 @@ function hollows(nodes: ShellNode[]): Float32Array {
       for (const j of near) sum.add(at[j])
       return sum.divideScalar(near.length)
     })
-  return Float32Array.from(nodes, ({p, normal}, i) => max(0, min(0.6, (at[i].sub(p).dot(normal) - 0.0005) * 330)))
+  return Float32Array.from(nodes, ({p, normal}, i) => max(0, min(0.6, (at[i].sub(p).dot(normal) - 0.0006) * 210)))
 }
 
 // ---------------------------------------------------------------------------------------------

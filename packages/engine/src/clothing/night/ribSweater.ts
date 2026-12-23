@@ -14,8 +14,9 @@ const start = topStart({
   chestEase: 130,
   waistEase: 175,
   hipEase: 80,
-  sleeveEase: 105,
-  wrist: 215,
+  sleeveEase: 62,
+  wrist: 176,
+  sleeve: 104,
   neckWidth: 142,
   neckDrop: 0,
 })
@@ -59,6 +60,6 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
 export const pose = shellPose(cut, 0.004)
 
 export function finish(material: MeshStandardMaterial, region: string): void {
-  if (region === 'bands') ribbed(material, 0.0052, 0.2)
-  else ribbed(material, 0.0066, 0.15, 0.0052)
+  if (region === 'bands') ribbed(material, 0.0048, 0.2)
+  else ribbed(material, 0.0043, 0.13, 0.0036)
 }
