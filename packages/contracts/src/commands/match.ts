@@ -27,7 +27,7 @@ export const match = defineCommand({
   name: 'match',
   group: 'output',
   scope: 'session',
-  runsIn: 'daemon',
+  runsIn: 'page',
   readOnly: false,
   mcp: true,
   summary:
