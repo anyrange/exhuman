@@ -27,7 +27,7 @@ export const garmentNotes: Readonly<Partial<Record<string, string>>> = {
   plaidInk: 'short pleated plaid skirt, dark',
   checkShirt: 'open plaid flannel shirt slipped off the shoulders, worn over a top',
   satinSlip: 'smooth satin slip dress to mid-calf, thin straps, draped neckline, no seams or gathers',
-  slipDress: 'short sleeveless dress, thin straps and lace, gathered under the bust; satinSlip is the smooth long one',
+  slipDress: 'lace slip, short, thin straps, gathered under the bust; satinSlip is the smooth long one',
   hoodie: 'loose washed hooded sweatshirt, front pocket, short, gathered at the hem; plainHoodie hangs straight',
   plainHoodie: 'smooth pullover hoodie, straight to the hips, pouch pocket, two cords, ribbed cuffs and hem',
   cutoff: 'very short denim shorts',

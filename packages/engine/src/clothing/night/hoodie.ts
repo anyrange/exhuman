@@ -378,7 +378,7 @@ function chestDepth({positions: p}: NightFrame, waist: number, mm: number): {dep
 
 /** How much wider than the block the hips are where the hem band lies, in its units. */
 function hipRoom({positions: p}: NightFrame, waist: number, mm: number): Record<'side' | 'front' | 'back', number> {
-  let side = 154,
+  let side = 156,
     front = 116,
     back = 81
   for (let i = 0; i < p.length; i += 3) {
@@ -390,7 +390,7 @@ function hipRoom({positions: p}: NightFrame, waist: number, mm: number): Record<
   }
   // Wider hips also fill their trousers more, so the band gets a little room for the cloth.
   const room = (wider: number) => wider + min(wider, 9)
-  return {side: room(side - 154), front: room(front - 116), back: room(back - 81)}
+  return {side: room(side - 156), front: room(front - 116), back: room(back - 81)}
 }
 
 // A 3.2 mm folded return at each rib-knit edge. Continue the same wales
