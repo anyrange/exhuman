@@ -15,7 +15,7 @@ import {beardOf, type BeardStyle, type BeardZone} from '@exhuman/contracts'
 import {fineRibbons} from './brows.ts'
 import {lipBounds} from './pigment.ts'
 import {facialZones, soulPatch} from './stubble.ts'
-import {bell, lerp, random, sat, smooth} from './surface.ts'
+import {lerp, random, sat, smooth} from './surface.ts'
 
 type Surface = {anchor: Float32Array; triangles: ArrayLike<number>}
 type Rgb = {r: number; g: number; b: number}

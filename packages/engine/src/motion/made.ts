@@ -13,7 +13,6 @@ import type {EpicEngine} from '../types/engine.ts'
 import type {EpicPoser} from '../types/epic.ts'
 import type {RestShape} from '../types/frame.ts'
 import type {FaceShape} from '../types/head.ts'
-import type {PlayableClip} from '../types/motion.ts'
 import type {Digits, DigitSide, EditorState, JointAngles, Vec3} from '../types/state.ts'
 import {curve, looped, turns, type Curve} from './curves.ts'
 

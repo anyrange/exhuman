@@ -555,7 +555,7 @@ async function loadDefaultBackend(): Promise<WardrobeBackend> {
         identity as Parameters<typeof layersMod.createLayer>[4],
         refresh as Parameters<typeof layersMod.createLayer>[5],
         prepared as unknown as Parameters<typeof layersMod.createLayer>[6],
-      ) as unknown as GarmentLayerInstance,
+      ) as GarmentLayerInstance,
     createLayerLight: () => layerLightMod.createLayerLight(),
     garmentPreview: (body, model, base, looseGroups, shells) =>
       tailoredMod.garmentPreview(
@@ -740,7 +740,7 @@ const make = (providedBackend?: WardrobeBackend) =>
             },
           },
         }
-        hairFit = resolved.createHairFit(outfitCtx, records as unknown as Map<string, OutfitRecord>)
+        hairFit = resolved.createHairFit(outfitCtx, records as Map<string, OutfitRecord>)
       }
       if (!damageTests) {
         const damageHost: DamageHost = {
@@ -770,7 +770,7 @@ const make = (providedBackend?: WardrobeBackend) =>
           },
         }
         damageTests = resolved.createDamageTests(damageHost, {
-          records: records as unknown as DamageHooks['records'],
+          records: records as DamageHooks['records'],
           selected: () => {
             const state = doc.stateSync()
             return state ? resolved.selectedGarment(state.wardrobe) : undefined
@@ -800,7 +800,7 @@ const make = (providedBackend?: WardrobeBackend) =>
         const previewGarments = preview.items as GarmentItem[]
         for (const child of preview.group.children) {
           if (!child.visible) continue
-          const mesh = child as unknown as LayerMesh & {userData: {previewGarmentId?: string}}
+          const mesh = child as LayerMesh & {userData: {previewGarmentId?: string}}
           const item = previewGarments.find(candidate => candidate.id === mesh.userData.previewGarmentId)
           if (item) parts.push({type: item.type, mesh, shift: mesh.position})
         }
@@ -1059,7 +1059,7 @@ const make = (providedBackend?: WardrobeBackend) =>
           if (movingTest() && preview) {
             const previewGarments = preview.items as GarmentItem[]
             for (const child of previewGroup.children) {
-              const mesh = child as unknown as Mesh & {userData: {previewGarmentId?: string}}
+              const mesh = child as Mesh & {userData: {previewGarmentId?: string}}
               const id = mesh.userData.previewGarmentId
               const matched = id ? previewGarments.find(candidate => candidate.id === id) : undefined
               if (!id || !resolved.damageRegions(matched).length) continue
@@ -1479,8 +1479,8 @@ const make = (providedBackend?: WardrobeBackend) =>
             let readZmod = resolved.readZmod
             if (!readZmod || !appendFn) {
               const zmodMod = await import('../clothing/wardrobe-zmod.ts')
-              readZmod ??= zmodMod.readZmod as unknown as NonNullable<WardrobeBackend['readZmod']>
-              appendFn ??= zmodMod.appendBlock as unknown as NonNullable<WardrobeBackend['appendZmodBlock']>
+              readZmod ??= zmodMod.readZmod as NonNullable<WardrobeBackend['readZmod']>
+              appendFn ??= zmodMod.appendBlock as NonNullable<WardrobeBackend['appendZmodBlock']>
             }
             const item = readZmod(toArrayBuffer(input.bytes), stats => {
               omittedJoins = stats.omittedJoins
@@ -1570,7 +1570,7 @@ const make = (providedBackend?: WardrobeBackend) =>
                 if (programStage !== rawStage) {
                   garmentPrograms?.dispose()
                   programStage = rawStage
-                  garmentPrograms = resolved.createGarmentPrograms(rawStage as unknown as ProgramStage)
+                  garmentPrograms = resolved.createGarmentPrograms(rawStage as ProgramStage)
                 }
                 shaderWork = garmentPrograms?.warm(visible)
               }
@@ -1580,9 +1580,9 @@ const make = (providedBackend?: WardrobeBackend) =>
                 const contactFrame = resolved.contactFrameForPrepare(currentRoot, state, model, visible)
                 fitWork = libraryFits.prepare(
                   currentRoot,
-                  model as unknown as LibraryModel,
+                  model as LibraryModel,
                   visible,
-                  contactFrame as unknown as Pick<LibraryModel, 'positions'>,
+                  contactFrame as Pick<LibraryModel, 'positions'>,
                 )
               }
               await Promise.all([fitWork, shaderWork])
@@ -1765,7 +1765,7 @@ const make = (providedBackend?: WardrobeBackend) =>
         throw error
       }
       if (result !== null && typeof result === 'object' && 'then' in result && typeof result.then === 'function') {
-        return Promise.resolve(result).finally(restore) as unknown as T
+        return Promise.resolve(result).finally(restore) as T
       }
       restore()
       return result

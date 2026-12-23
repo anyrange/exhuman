@@ -19,42 +19,16 @@ const ENGINE_FMT_IGNORE = [
   'packages/engine/src/hair-studio/alembicExport.ts',
   'packages/engine/src/hair-studio/types.ts',
 ]
-// Lint the engine services; the upstream modules under them are not linted yet.
 const ENGINE_LINT_IGNORE = [
   'packages/engine/*.*',
   'packages/engine/{public,shipped,test}/**',
-  'packages/engine/src/*.*',
-  ...[
-    'app',
-    'assembly',
-    'automation',
-    'body',
-    'clothing',
-    'conform',
-    'content',
-    'dna',
-    'dynamics',
-    'epic',
-    'extremities',
-    'hair-studio',
-    'head',
-    'lips',
-    'math',
-    'motion',
-    'platform',
-    'portrait',
-    'posing',
-    'precision',
-    'presets',
-    'rig',
-    'skin',
-    'skirt',
-    'state',
-    'studio',
-    'survey',
-    'types',
-    'wardrobe',
-  ].map(dir => 'packages/engine/src/' + dir + '/**'),
+  // Worker entry points: they need the WebWorker library, which only tsconfig.worker.json sets, and lint reads
+  // tsconfig.json. `vp run typecheck` checks them.
+  'packages/engine/src/**/*-worker.ts',
+  'packages/engine/src/hair-studio/locks/worker.ts',
+  // Third-party TypeScript (AnyHair, Apache-2.0).
+  'packages/engine/src/hair-studio/alembicExport.ts',
+  'packages/engine/src/hair-studio/types.ts',
 ]
 const GENERATED = [
   '**/dist/**',
@@ -127,6 +101,22 @@ export default defineConfig({
       'typescript/restrict-template-expressions': 'off',
     },
     overrides: [
+      {
+        files: ['packages/engine/src/**'],
+        rules: {
+          // `const {name, ...rest} = item` leaves a field out. A callback may name what it is given.
+          'eslint/no-unused-vars': ['error', {argsIgnorePattern: '^_', ignoreRestSiblings: true}],
+          // Off: the engine's modules are functions that return records of closures. None of them reads `this`,
+          // so they may be taken out of their record.
+          'typescript/unbound-method': 'off',
+          // Off: older projects lack fields that the types of a current one promise, so defaults are needed.
+          'typescript/no-useless-default-assignment': 'off',
+          // Off: a list of known length is allocated once in the solvers.
+          'unicorn/no-new-array': 'off',
+          // Off: names from files are searched for control characters on purpose.
+          'eslint/no-control-regex': 'off',
+        },
+      },
       {
         // The contracts and the new UI are written to stricter rules than the code they replace.
         files: ['packages/contracts/**', 'apps/web/**', 'apps/server/src/rpc/**', 'packages/engine/src/host/**'],

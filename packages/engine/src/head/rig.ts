@@ -23,13 +23,13 @@ export function expressionMap(
     }
     const expr =
       typeof settings.expression === 'string' ? allExpressionPresets[settings.expression]?.values : settings.expression
-    for (const [id, label, group, ...ops] of faces) {
+    for (const [id, , , ...ops] of faces) {
       // Corner contact is a fraction of the available opening. A fixed
       // sticky weight would invert the outer seam when the jaw closes.
       const x =
         id === 'lipContact'
           ? saturate(expr?.lipContact) * Math.min(0.63, 2.5 * saturate(expr?.jawOpen))
-          : +expr?.[id]! || 0
+          : +(expr?.[id] ?? 0) || 0
       if (x === 0) continue
       if (id === 'lookX' || id === 'lookY' || id === 'jawShift') set(ops[+(x > 0)] as string, Math.abs(x))
       else

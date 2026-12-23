@@ -148,7 +148,7 @@ function curve(points: Vector3[], t: number, roundStart = false) {
 // in local mm, then mirror and size each copy without resampling the seams.
 const patterns = new Map<Style, HighTopPattern>()
 function makePattern(style: Style): HighTopPattern {
-  const b = jacketBuilder({}) as unknown as HighTopBuilder
+  const b = jacketBuilder({}) as HighTopBuilder
   b.occlusion = []
   b.bow = []
   shoe(b, style)
@@ -438,7 +438,7 @@ function shoe(b: HighTopBuilder, style: Style) {
     const sockets = Array.from({length: eyelets}, (_, k) => surface(eye(k), bore(eye(k)), 2.35))
     const strip = patch('piping', 58, 18, (u, v) => facing(start(v) + (12.26 + v * 1.28 - start(v)) * u, v), side > 0)
     for (const [j, row] of strip.entries())
-      for (const [i, vertex] of row.entries()) {
+      for (const vertex of row) {
         const d = j / 18
         let shadow = 0.36 * bell((d - 0.79) / 0.04) + 0.36 * bell((d - 0.9) / 0.04) + 0.27 * bell((d - 0.13) / 0.05)
         for (let k = 0; k < eyelets; k++) shadow += 0.82 * bell(vertex.p.distanceTo(sockets[k]) / 6)
@@ -578,7 +578,7 @@ function shoe(b: HighTopBuilder, style: Style) {
         name,
         perimeter,
         c - a,
-        (u, v, i, j) => edgePoint(u * 16, ...(profile[a + j] as unknown as [number, number])),
+        (u, v, i, j) => edgePoint(u * 16, ...(profile[a + j] as [number, number])),
         side > 0,
       )
       for (const [j, row] of band.entries())
@@ -654,8 +654,14 @@ function shoe(b: HighTopBuilder, style: Style) {
             const a = prev[j - 1],
               d = prev[j],
               c = row[j - 1]
-            if (i !== 1) side > 0 ? b.tri(a, d, id) : b.tri(a, id, d)
-            if (i !== perimeter) side > 0 ? b.tri(a, id, c) : b.tri(a, c, id)
+            if (i !== 1) {
+              if (side > 0) b.tri(a, d, id)
+              else b.tri(a, id, d)
+            }
+            if (i !== perimeter) {
+              if (side > 0) b.tri(a, id, c)
+              else b.tri(a, c, id)
+            }
           }
           row.push(id)
         }

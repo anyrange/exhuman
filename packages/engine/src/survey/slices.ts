@@ -47,7 +47,7 @@ export function sections(b: SurveyBody): SurveyGroups {
       x > 0 && y < 0.91 && x < 0.26,
       x > 0 && y < 0.155,
       x > 0 && arm,
-      x > 0 && y < 1.11 && x > 0.31 && arm && !name.startsWith('thumb'),
+      y < 1.11 && x > 0.31 && arm && !name.startsWith('thumb'),
       y > 1.4 && Math.abs(x) < 0.125,
     ]
     for (let c = 0; c < f.length; c++)

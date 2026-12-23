@@ -346,7 +346,7 @@ export function strands(
     finish: {value: new T.Vector4()},
     sun: {value: new T.Vector3()},
     power: {value: 1},
-  } as unknown as StrandUniforms
+  } as StrandUniforms
   Object.assign(uniforms, detailUniforms())
   uniforms.spanIndices = {value: emptySlots}
   uniforms.moving = {value: false}
@@ -607,7 +607,7 @@ export function strands(
         guideSamples,
         uniforms.orderedSpans as Parameters<typeof strandOrder>[3],
         skipWide,
-      ) as unknown as StrandOrderHandle
+      ) as StrandOrderHandle
     if (shared)
       return far => {
         uniforms.wide!.value = far
@@ -777,12 +777,12 @@ export function strands(
           preview = strandPreview(
             fibers,
             guideSamples,
-            uniforms as unknown as StrandPreviewUniforms,
+            uniforms as StrandPreviewUniforms,
             order.subdivisions!,
             styled,
             field!,
             contact!,
-            viewport as unknown as Parameters<typeof strandPreview>[7],
+            viewport as Parameters<typeof strandPreview>[7],
           )
         const moving = playback || uniforms.moving.value || uniforms.offsetMode.value !== 0
         // Keep asynchronous view keys independent of temporary render sizes.

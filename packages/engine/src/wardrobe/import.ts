@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {normals} from '../math/mesh.ts'
-import {min, max, abs, clamp, mix, vec, draw, weights, release} from './core.ts'
+import {min, max, abs, clamp, vec, draw, weights, release} from './core.ts'
 import type {
   GLBFile,
   GLBInput,

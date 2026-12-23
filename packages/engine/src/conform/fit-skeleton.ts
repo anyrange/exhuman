@@ -14,7 +14,7 @@ export function controls(b: Pick<FitModel, 'rawNames' | 'jointNames'>): {axes: F
   const names = [
     ...b.rawNames,
     ...Array.from({length: 15}, (_, i) => 'global_' + i),
-    ...[...'xyz'].map(k => 'pose_rigid_root.t' + k),
+    ...['x', 'y', 'z'].map(k => 'pose_rigid_root.t' + k),
   ]
   const axes: FitAxis[] = []
   function add(name: string, order: string): void {

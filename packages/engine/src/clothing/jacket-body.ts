@@ -92,6 +92,7 @@ export function jacketBody(
   frame: CutFrame,
   item: Pick<GarmentItem, 'regions'>,
 ): void {
+  // Older projects have no fit.
   const {fit = {}} = (item.regions as CutRegions).whole
   const joint = (name: string) => new Vector3().fromArray(frame.joints, 3 * body.jointNames.indexOf(name))
   const neck = joint('neck_01'),

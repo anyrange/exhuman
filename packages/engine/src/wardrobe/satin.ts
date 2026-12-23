@@ -1,23 +1,5 @@
 import {makeFit, basis} from '../skirt/fit.ts'
-import {
-  sin,
-  cos,
-  min,
-  max,
-  abs,
-  tau,
-  clamp,
-  smooth,
-  mix,
-  grid,
-  finish,
-  draw,
-  release,
-  mode,
-  colors,
-  tint,
-  textile,
-} from './core.ts'
+import {sin, cos, abs, tau, clamp, smooth, grid, finish, draw, release, mode, colors, tint, textile} from './core.ts'
 import type {Mesh} from 'three'
 import type {SkirtFrame} from '../types/survey.ts'
 import type {SatinRow, WardrobeBody, WardrobeFrame, WardrobeLook} from '../types/conform.ts'

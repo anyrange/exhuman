@@ -92,7 +92,7 @@ function sourceOf(geometry: T.BufferGeometry, tolerance: number): Source | null 
   const targets = (morphAttributes.position ?? []) as T.BufferAttribute[]
   if (!index || !position || index.count < 9 || (targets.length && !geometry.morphTargetsRelative)) return null
   const all = [...Object.values(geometry.attributes), ...Object.values(morphAttributes).flat()]
-  if (all.some(a => (a as unknown as T.InterleavedBufferAttribute).isInterleavedBufferAttribute)) return null
+  if (all.some(a => (a as T.InterleavedBufferAttribute).isInterleavedBufferAttribute)) return null
   const {count} = position
   const positions = Float32Array.from(position.array)
   const indices = Uint32Array.from(index.array)

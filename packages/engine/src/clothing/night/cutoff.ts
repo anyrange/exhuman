@@ -107,8 +107,8 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           )
         },
         sign === face,
-      ) as unknown as CutoffPanel
-      panel.fitWeight = (u, v) => smooth((1 - u) / 0.12) * smooth(u / 0.19) * (front ? 0.27 : 0.84)
+      ) as CutoffPanel
+      panel.fitWeight = u => smooth((1 - u) / 0.12) * smooth(u / 0.19) * (front ? 0.27 : 0.84)
       panel.fold = (u, v, p) => {
         const h = (b.waist - p.y) / mm,
           r = abs(p.x) / mm / 168

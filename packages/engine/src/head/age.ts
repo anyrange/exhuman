@@ -110,11 +110,11 @@ export function agedFace<S extends FaceShape>(settings: S): S {
   const {age, ...rest} = settings
   const {years, shape} = ageOf(age)
   const amount = ageAmount(years) * shape * 0.01
-  if (!amount) return rest as unknown as S
+  if (!amount) return rest as S
   const sides = rest.anatomy as Partial<Record<'left' | 'right', Record<string, number>>> | undefined
   return {
     ...rest,
     values: added(rest.values as Record<string, number> | undefined, values, amount),
     anatomy: {...sides, left: added(sides?.left, rows, amount), right: added(sides?.right, rows, amount)},
-  } as unknown as S
+  } as S
 }

@@ -23,7 +23,8 @@ export function periocular(data: PortraitSource, finish: TintLayer): Periocular 
     if (mask <= 0) continue
     const ids = new Set<number>()
     neighborhood(i / 3, ids)
-    for (const j of [...ids]) neighborhood(j, ids)
+    // A copy: the set grows in the loop.
+    for (const j of Array.from(ids)) neighborhood(j, ids)
     ids.delete(i / 3)
     points.set(i, {i, mask, fan: [], samples: Array.from(ids, j => 3 * j)})
   }

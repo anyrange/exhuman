@@ -19,15 +19,7 @@ import type {
 } from 'three'
 import type {WardrobeBody} from './conform.ts'
 import type {BandLoad, EdgePin, ElasticEdge} from './posing.ts'
-import type {
-  AccessoryDesign,
-  CutFrame,
-  LayerTree,
-  PanelMesh,
-  PatternLayout,
-  SandBuilder,
-  SheetSpan,
-} from './garments.ts'
+import type {AccessoryDesign, CutFrame, LayerTree, PanelMesh, SandBuilder, SheetSpan} from './garments.ts'
 import type {IndexArray} from './geometry.ts'
 import type {BindFrame, BindReference} from './patterns.ts'
 import type {TapePoint} from './epic.ts'

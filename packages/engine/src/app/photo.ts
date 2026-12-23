@@ -56,7 +56,7 @@ function paintBackground(ctx: PhotoHost, g: CanvasRenderingContext2D, out: HTMLC
     return
   }
   const bg = moods[look.light].bg
-  const [_, tx, ty] = bg.match(/at (\d+)% (\d+)%/)!
+  const [, tx, ty] = bg.match(/at (\d+)% (\d+)%/)!
   const cx = +tx * 0.01 * out.width,
     cy = +ty * 0.01 * out.height
   const rx = Math.SQRT2 * Math.max(cx, out.width - cx),
@@ -64,8 +64,7 @@ function paintBackground(ctx: PhotoHost, g: CanvasRenderingContext2D, out: HTMLC
   g.save()
   g.scale(1, ry / rx)
   const blend = g.createRadialGradient(cx, (cy * rx) / ry, 0, cx, (cy * rx) / ry, rx)
-  for (const [i, [, hex, f]] of [...bg.matchAll(/(#[\da-f]+)(?: (\d+)%)?/gi)].entries())
-    blend.addColorStop(f ? Number(f) * 0.01 : 0, hex)
+  for (const [, hex, f] of bg.matchAll(/(#[\da-f]+)(?: (\d+)%)?/gi)) blend.addColorStop(f ? Number(f) * 0.01 : 0, hex)
   g.fillStyle = blend
   g.fillRect(0, 0, out.width, (out.height * rx) / ry)
   g.restore()

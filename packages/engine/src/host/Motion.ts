@@ -402,32 +402,30 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
         state,
         clip,
         options,
-      ) as unknown as LiveClipPlayer,
+      ) as LiveClipPlayer,
     openBake: (bytes, model, body) =>
-      dynamicsCacheMod.openBake(
-        bytes,
-        model as EpicFrame,
-        body as Parameters<typeof dynamicsCacheMod.openBake>[2],
-      ) as unknown as {sample: (t: number) => BodyFrame},
+      dynamicsCacheMod.openBake(bytes, model as EpicFrame, body as Parameters<typeof dynamicsCacheMod.openBake>[2]) as {
+        sample: (t: number) => BodyFrame
+      },
     createDynamics: (body, model) =>
       dynamicsEngineMod.createDynamics(
         body as Parameters<typeof dynamicsEngineMod.createDynamics>[0],
         model as EpicFrame,
-      ) as unknown as DynamicsInstance,
+      ) as DynamicsInstance,
     profile: source => dynamicsEngineMod.profile(source),
     hasContacts: (wardrobe, layerFor) =>
       clothingContactMod.hasContacts(wardrobe, layerFor as Parameters<typeof clothingContactMod.hasContacts>[1]),
-    contactSignature: wardrobe => clothingContactMod.contactSignature(wardrobe) as unknown as Record<string, unknown>,
+    contactSignature: wardrobe => clothingContactMod.contactSignature(wardrobe) as Record<string, unknown>,
     legacyCuff: (look, wardrobe) => clothingContactMod.legacyCuff(look, wardrobe),
     prepareContacts: (wardrobe, layerFor, model) =>
       clothingContactMod.prepareContacts(
         wardrobe,
         layerFor as Parameters<typeof clothingContactMod.prepareContacts>[1],
         model as EpicFrame,
-      ) as unknown as Record<string, unknown>,
+      ) as Record<string, unknown>,
     createLegLift: (body, source) => liftMod.createLegLift(body as EpicEngine, source),
     createToeRelax: (body, source) =>
-      relaxMod.createToeRelax(body as EpicEngine, source) as unknown as (
+      relaxMod.createToeRelax(body as EpicEngine, source) as (
         frame: EpicFrame,
         leg: LegSide,
         amount: number,
@@ -515,7 +513,7 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
       ) as unknown as PreviewInput,
     buildPreviewOutfit: state => previewInputMod.previewOutfit(state),
     captureTake: (ctx, clip, options) =>
-      takeMod.captureTake(ctx as unknown as Parameters<typeof takeMod.captureTake>[0], clip, options),
+      takeMod.captureTake(ctx as Parameters<typeof takeMod.captureTake>[0], clip, options),
     previewIndex: (info, time) => previewCacheMod.previewIndex(info, time),
     openPreview: (body, model, items, client, info, first, prepareOrder) =>
       previewCacheMod.openPreview(
@@ -526,10 +524,10 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
         info,
         first,
         prepareOrder as Parameters<typeof previewCacheMod.openPreview>[6],
-      ) as unknown as DecodedTakePlayer,
+      ) as DecodedTakePlayer,
     dynamicPose: (player, time, direction, immediate) =>
       previewCacheMod.dynamicPose(
-        player as unknown as Parameters<typeof previewCacheMod.dynamicPose>[0],
+        player as Parameters<typeof previewCacheMod.dynamicPose>[0],
         time,
         direction,
         immediate,

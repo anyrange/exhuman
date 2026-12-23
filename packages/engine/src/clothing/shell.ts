@@ -43,7 +43,13 @@ type Field = (node: ShellNode) => number
 // The bones a garment follows. Twist and corrective joints count towards the bone they belong to.
 const limbs = ['clavicle', 'upperarm', 'lowerarm', 'hand', 'thigh', 'calf', 'foot']
 const majors = [
-  ...['pelvis', 'spine_01', 'spine_02', 'spine_03', 'spine_04', 'spine_05', 'neck_01'],
+  'pelvis',
+  'spine_01',
+  'spine_02',
+  'spine_03',
+  'spine_04',
+  'spine_05',
+  'neck_01',
   ...limbs.flatMap(name => [name + '_l', name + '_r']),
 ]
 function majorOf(name: string): number {
@@ -230,8 +236,8 @@ export function shell(body: NightBody, frame: SkinnedFrame, keep: (p: Vector3) =
         b = faces[i - (i % 3) + ((i + 1) % 3)]
       if (f[a] > 0 === f[b] > 0) continue
       const s = f[a] / (f[a] - f[b])
-      if (s < 0.22 && !nodes[a].fixed && !(nearest.get(a)?.f! < s)) nearest.set(a, {to: b, f: s})
-      if (s > 0.78 && !nodes[b].fixed && !(nearest.get(b)?.f! < 1 - s)) nearest.set(b, {to: a, f: 1 - s})
+      if (s < 0.22 && !nodes[a].fixed && !((nearest.get(a)?.f ?? Infinity) < s)) nearest.set(a, {to: b, f: s})
+      if (s > 0.78 && !nodes[b].fixed && !((nearest.get(b)?.f ?? Infinity) < 1 - s)) nearest.set(b, {to: a, f: 1 - s})
     }
     const from = nodes.map(n => ({p: n.p.clone(), skin: n.skin.clone()}))
     for (const [i, {to, f: s}] of nearest) {
@@ -841,10 +847,9 @@ function trimmer(sheet: Shell, trim: Sewn['trim']): Trimmer {
         region,
         18,
         shape.length - 1,
-        (u, _, i, j) => {
+        (u, _v, _i, j) => {
           const [r, height, shade] = shape[j],
             a = 2 * Math.PI * u
-          void i
           return {at, lift: height + lift, shade, aside: on(r * radius * Math.cos(a), r * radius * Math.sin(a))}
         },
         true,
@@ -941,7 +946,7 @@ export function shellPose(cut: Cut, gap = 0.0025) {
     const key = keyOf(item)
     let data = held.get(ref.positions)?.get(key)
     if (!data) {
-      const b = jacketBuilder(ref as Parameters<typeof jacketBuilder>[0]) as unknown as NightBuilder
+      const b = jacketBuilder(ref as Parameters<typeof jacketBuilder>[0]) as NightBuilder
       b.occlusion = []
       cut(b, body, ref, item)
       data = held.get(ref.positions)?.get(key)

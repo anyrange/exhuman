@@ -56,7 +56,6 @@ import type {
   RecentHairstyleRow,
   SavedFace,
   SavedHairstyle,
-  SavedProject,
 } from '../types/app.ts'
 
 const forbidden = new Set(['prototype', '__proto__', 'constructor'])

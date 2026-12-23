@@ -13,7 +13,7 @@ import type {
 } from '../types/engine.ts'
 import type {BodyFrame, EpicFrame} from '../types/frame.ts'
 import type {FaceShape} from '../types/head.ts'
-import type {BlendPreview, CalculateExtra, RuntimeBlendPlan, RuntimeFitOptions} from '../types/app.ts'
+import type {BlendPreview, BlendingLibrary, CalculateExtra, RuntimeBlendPlan, RuntimeFitOptions} from '../types/app.ts'
 import type {AttachmentRef, BlendLayer, CreatorRoot, EditorState} from '../types/state.ts'
 import * as AssetStore from './AssetStore.ts'
 import * as EngineRuntime from './EngineRuntime.ts'
@@ -474,9 +474,7 @@ const make = (providedBackend?: BodySolverBackend) =>
 
     function blendBase(identity: SolvedIdentity, state: EditorState): IdentityFile {
       const layers = identity.blendPlan!
-      const library = identity.library as unknown as {
-        blend: (base: IdentityFile, sources: {file: IdentityFile; weight: number}[], op: BlendLayer) => IdentityFile
-      }
+      const library = identity.library as BlendingLibrary
       const prior = state.layers.slice(0, -1)
       const key = layerKey(prior)
       if (layers.prefix?.key !== key) {
@@ -500,9 +498,7 @@ const make = (providedBackend?: BodySolverBackend) =>
         const last = state.layers.at(-1)
         const lastDonors = layers.layers.at(-1)
         if (last && lastDonors && identity.library) {
-          const library = identity.library as unknown as {
-            blend: (base: IdentityFile, sources: {file: IdentityFile; weight: number}[], op: BlendLayer) => IdentityFile
-          }
+          const library = identity.library as BlendingLibrary
           layers.lastBase = anchored(identity, blendBase(identity, state), last, state.layers.length - 1)
           layers.file = library.blend(layers.lastBase, weighted(last, lastDonors), last)
           layers.key = key
@@ -523,16 +519,7 @@ const make = (providedBackend?: BodySolverBackend) =>
       const lastLayer = state.layers.at(-1)
       const lastDonors = layers?.layers.at(-1)
       if (!layers || !lastLayer || !lastDonors || !identity.library) return
-      const library = identity.library as unknown as {
-        previewBlend: (
-          base: IdentityFile,
-          file: IdentityFile,
-          frame: EpicFrame,
-          donors: IdentityFile[],
-          op: BlendLayer,
-          strength: number,
-        ) => BlendPreview['render']
-      }
+      const library = identity.library as BlendingLibrary
       preview.render = library.previewBlend(base, file, frame, lastDonors, lastLayer, state.bodyDelta ?? 1)
       preview.plan = layers
     }

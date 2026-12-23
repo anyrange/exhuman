@@ -179,7 +179,7 @@ async function bakeBody(
   keys: number,
   identity: string | undefined,
 ): Promise<PreviewLoop> {
-  const {body, template, base} = input
+  const {body, base} = input
   self.postMessage({progress: 0})
   const parts = Math.max(1, Math.min(6, Math.floor((navigator.hardwareConcurrency || 4) / 2)))
   const overlap = 3,

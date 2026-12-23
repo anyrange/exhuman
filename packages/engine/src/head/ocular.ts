@@ -48,7 +48,8 @@ export function ocularFit(
       to = k ? LIDS : RIGHT
     const joints = new Set(db.skinIds.subarray(db.skinOffsets[from], db.skinOffsets[to]))
     // The rotational pivot is the parent of the weighted globe joint.
-    for (const id of [...joints]) joints.add(db.parents[id])
+    // A copy: the set grows in the loop.
+    for (const id of Array.from(joints)) joints.add(db.parents[id])
     const points: OcularPoint[] = []
     for (let i = 0; i < HEAD; i++) {
       const j = i * 3,

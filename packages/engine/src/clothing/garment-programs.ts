@@ -122,7 +122,7 @@ export function createGarmentPrograms(stage: ProgramStage) {
       let transmission = !linear && items.some(i => i.visible && i.type === 'glasses')
       if (!linear && !transmission)
         stage.scene.traverseVisible(o => {
-          if ((o as TransmissiveNode).material?.transmission! > 0) transmission = true
+          if (((o as TransmissiveNode).material?.transmission ?? 0) > 0) transmission = true
         })
       for (const {type, regions, visible} of items) {
         if (!visible || (only && type !== only) || !supported.has(type)) continue

@@ -165,7 +165,7 @@ export function arrangement(
     custom = pattern.kind === 'custom'
   // Scale the underlying cut with the avatar's waist and stature. Ease is
   // retained in rest lengths so the solver can redistribute fullness.
-  const sx = autoSize ? clamp(frame?.values?.[4]! > 35 ? frame!.values![4] / 70 : scale, 0.58, 1.6) : 1
+  const sx = autoSize ? clamp((frame?.values?.[4] ?? 0) > 35 ? frame!.values![4] / 70 : scale, 0.58, 1.6) : 1
   const sy = (autoSize ? (skirt ? scale : (high - waist) / 0.363) : 1) * length
   const top = skirt ? waist : high
   const neck = body?.jointNames?.indexOf('neck_01')

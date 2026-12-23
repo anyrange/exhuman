@@ -58,7 +58,7 @@ export interface EpicContour {
 export type ArchiveArrayKind = 'f4' | 'u4' | 'i2' | 'u2' | 'u1'
 
 /**
- * The epic body data every engine module reads (`data`, `body`, `root` in upstream code). The JSON
+ * The epic body data every engine module reads (there called `data`, `body` or `root`). The JSON
  * header supplies the scalar and list fields, the packed arrays follow it (their element kinds are
  * those the installed `form-v1` archive declares), and `readEpic` derives the rest.
  */

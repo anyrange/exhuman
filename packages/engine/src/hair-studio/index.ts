@@ -4,7 +4,7 @@ import {surfaceFit} from './fit-surface.ts'
 import * as T from 'three'
 import {follower} from '../portrait/surface.ts'
 import {projector} from '../portrait/attachment.ts'
-import {N, stride, preset, style, knownCut, children} from './curves.ts'
+import {N, preset, style, knownCut, children} from './curves.ts'
 import {isRooted, layWaves, rootedKeys} from './rooted.ts'
 import {cutSource, trimFibers} from './trim.ts'
 import {lockSession} from './locks/session.ts'
@@ -387,7 +387,7 @@ export function hairStudio(body: HairStudioBody, parent: T.Object3D): HairStudio
         const motion = live!.update(parent.matrix, now / 1000, liveField)
         if (steps !== (physics as ReturnType<typeof createLockSolver>).stats.steps)
           hybrid.applyMotion(motion, (physics as ReturnType<typeof createLockSolver>).fan)
-      } else if (!physics && previous?.angleTo(old)! > 0.004)
+      } else if (!physics && (previous?.angleTo(old) ?? 0) > 0.004)
         shake(false, [(previous!.y - old.y) * 200, 0, (previous!.x - old.x) * 160])
       return
     }

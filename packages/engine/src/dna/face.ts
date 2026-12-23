@@ -351,7 +351,7 @@ async function faceTask<T>(task: () => Promise<T>): Promise<T> {
   try {
     return await task()
   } catch (error) {
-    if (/^Body DNA · /.test((error as Error).message))
+    if ((error as Error).message.startsWith('Body DNA · '))
       throw Error((error as Error).message.replace(/^Body DNA · /, 'Face DNA · ').replace(/body DNA/g, 'face DNA'))
     throw error
   }

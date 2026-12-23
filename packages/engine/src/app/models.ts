@@ -98,7 +98,7 @@ export function getEngine(key: string, onProgress?: (fraction: number) => unknow
           presets,
           poses,
           triangles: data.indices,
-        } as unknown as MomentumEngine
+        } as MomentumEngine
       })
       .catch(e => {
         delete cache[key]

@@ -81,7 +81,7 @@ export function gameTextures(out: T.Object3D, format: GameTextures): {dispose():
   const convert = (texture: T.Texture, slot: Slot, material: Mapped, mesh: T.Mesh): T.Texture => {
     const source = shared(texture)
     const {width, height} = source.data as {width: number; height: number}
-    const seen = slot === 'map' && (material.transparent || material.alphaTest > 0 || / eye$/.test(mesh.name))
+    const seen = slot === 'map' && (material.transparent || material.alphaTest > 0 || mesh.name.endsWith(' eye'))
     const jpeg = format === 'jpeg' && !seen && width * height > 256 * 256 && texture.format === T.RGBAFormat
     if (!jpeg && source === texture.source) return texture
     const key = texture.uuid + jpeg

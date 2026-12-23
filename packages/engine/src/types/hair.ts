@@ -634,7 +634,8 @@ export interface OutfitContext {
 // Baking & export (`bake.ts`)
 
 /** Supported hair bake/export types. */
-export type HairBakeType = 'game' | 'glb' | 'abc' | 'motion' | 'style' | 'workspace' | 'live' | string
+/** 'game', 'glb', 'abc', 'motion', 'style', 'workspace' or 'live'. */
+export type HairBakeType = string
 
 /** Options passed to `bake(ctx, type, options)`. */
 export interface HairBakeOptions {

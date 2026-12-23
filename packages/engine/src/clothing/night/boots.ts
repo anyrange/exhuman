@@ -851,7 +851,7 @@ function boot(b: NightBuilder, item: NightItem): void {
       10,
       (u, v) => tip(u, v),
       false,
-      (u, v) => 0.77 * bell((u - 0.34) / 0.28),
+      u => 0.77 * bell((u - 0.34) / 0.28),
     )
     for (let i = first; i < b.regions.length; i++) b.uv[2 * i] += (t0 - 0.32 - start) * 39
     grid(

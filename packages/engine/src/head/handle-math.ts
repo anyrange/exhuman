@@ -85,7 +85,7 @@ export function prepareHandle(
   if (kind === 'r') {
     const drag = ringDrag(press, i, radius, speed)
     return ray => {
-      let angle = drag?.(ray)!
+      let angle = drag?.(ray) ?? NaN
       if (!Number.isFinite(angle)) return
       const value = info.rotation.slice()
       if (limited) angle = soft(value[i] + angle, info.minRotation[i], info.maxRotation[i]) - value[i]

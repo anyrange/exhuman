@@ -388,7 +388,7 @@ export const shoeCut =
       key = `${height}/${ease}`
     let cached = patterns.get(item.type)
     if (cached?.key !== key) {
-      const local = jacketBuilder({}) as unknown as NightBuilder
+      const local = jacketBuilder({}) as NightBuilder
       local.occlusion = []
       draft(local, style, height, ease)
       cached = {key, pattern: {...local.finish(), shade: local.occlusion}}

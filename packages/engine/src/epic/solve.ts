@@ -37,7 +37,7 @@ function layout(data: EpicArchive): FitLayout {
   const {rawNames, globalCount, hierarchy, contours} = data
   const ids = new Map<string, number>(),
     regions = new Map<string, Set<number>>()
-  const map = Uint16Array.from(rawNames, (name, i) => {
+  const map = Uint16Array.from(rawNames, name => {
     const key = name.replace('_r_', '_l_')
     if (!ids.has(key)) ids.set(key, ids.size)
     const region = name.slice(6, name.lastIndexOf('_'))

@@ -578,7 +578,7 @@ export async function createSurface(body: EngineRoot, {studio = false}: {studio?
     complexion.update(look)
     const skinValues = skin.update(look)
     library.update(inheritSource(look) ? look.skinLibrary : 'procedural', skinValues)
-    bodyMaps?.select(skinValues.skinBodyTexture)
+    void bodyMaps?.select(skinValues.skinBodyTexture)
     ;(uniforms as typeof uniforms & SurfaceLateUniforms).bodyDefinition.value =
       detail && look.shade === 'studio' && inheritSource(look) ? skinValues.skinBodyDefinition * 0.01 : 0
     const base = look.clothing === false

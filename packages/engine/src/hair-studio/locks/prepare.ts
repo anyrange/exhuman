@@ -28,7 +28,8 @@ function start(key: string, input: LockInput, rebuild: boolean): PrepareJob {
   const job: PrepareJob = {worker, key, rebuild, clients: new Set(), progress: 0.04}
   pending.set(key, job)
   function notify(error?: unknown, bake?: PreparedLockBake): void {
-    for (const client of [...job.clients]) client(error, bake)
+    // A copy: a client may leave while it is told.
+    for (const client of Array.from(job.clients)) client(error, bake)
   }
   worker.onerror = e => notify(Error(e.message || 'Hair worker failed'))
   worker.onmessageerror = () => notify(Error('Could not read generated hair locks'))

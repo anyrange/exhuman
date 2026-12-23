@@ -95,7 +95,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
           sides = height - 24 * s
         const total = 2 * sides + 2 * w * 1.08
         let d = t * total
-        if (d < sides) return place(-w + (d / sides) * -0 + 3 * (d / sides), d + inset * 0.0)
+        if (d < sides) return place(-w + 3 * (d / sides), d)
         d -= sides
         if (d < 2 * w * 1.08) {
           const x = -w + 3 + (d / (2 * w * 1.08)) * (2 * w - 6)
