@@ -154,7 +154,7 @@ export const clothingParams = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: true,
-  summary: 'What a library garment can be set to, worn or not: its regions, fabrics, colors and fit keys with ranges.',
+  summary: 'What a garment can be set to, worn or not: fabrics, colors and fit keys with ranges.',
   description:
     'The values are those the garment starts with. clothing.fit and the outfit of `character` take these keys.',
   input: Schema.Struct({
@@ -173,7 +173,7 @@ export const clothingAdd = defineCommand({
   runsIn: 'page',
   readOnly: false,
   mcp: true,
-  summary: 'Add a garment, shoe or accessory from the library (catalog.list garments); conflicting pieces are hidden.',
+  summary: 'Add a garment, shoe or accessory from the library (catalog.list garments); what conflicts is hidden.',
   description:
     'Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose. clothing.settle then lets loose ones hang.',
   input: Schema.Struct({
@@ -206,8 +206,7 @@ export const clothingLook = defineCommand({
   runsIn: 'page',
   readOnly: false,
   mcp: true,
-  summary:
-    'Wear a complete After Hours look (heather, plum, washed, bias, tour, midnight), replacing the clothing stack.',
+  summary: 'Wear a complete After Hours look, replacing all clothes.',
   input: Schema.Struct({look: Schema.String}),
   output: Schema.Struct({look: Schema.String, items: Schema.Array(Schema.String)}),
   positional: ['look'],
@@ -302,7 +301,7 @@ export const clothingSettle = defineCommand({
   runsIn: 'page',
   readOnly: false,
   mcp: true,
-  summary: 'Let loose clothes hang: weight, folds and contact with the body and the clothes beneath, for this pose.',
+  summary: 'Let loose clothes hang: weight, folds and contact, for this pose.',
   description:
     'Simulates each garment in the current pose, from the inside out, and keeps the result with the project. Settle last: after the body, the pose, the fit and the fabric. A later change keeps the folds and carries them along, but clothing.list then says Outdated. "all" takes every worn garment that can settle; tight ones, shoes and jewelry stay as they are.',
   input: Schema.Struct({

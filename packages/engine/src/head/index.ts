@@ -15,6 +15,7 @@ import {createDmt} from './dmt.ts'
 import {enableHandleMath} from './handle-math.ts'
 import {makeStrokeTool} from './strokes.ts'
 import {ocularFit} from './ocular.ts'
+import {meshCurve} from './curves.ts'
 import {precisionLayer, lidClosure} from './precision.ts'
 import {agedFace} from './age.ts'
 import {smoothingLayer} from './smoothing.ts'
@@ -49,6 +50,7 @@ import type {
   HeadPicker,
   HeadPreviewState,
   HeadRecipe,
+  HeadRegions,
   HeadBinding,
   HeadNeutral,
   HeadRest,
@@ -211,7 +213,7 @@ export async function loadHead(data: HeadSource, options: LoadHeadOptions = {}):
     blendNeck = neckBlend(anchor)
   const base = toAnchor(anchor, db, db.native)
   const precision = precisionLayer(db, anchor),
-    closeLids = lidClosure(db, anchor)
+    closeLids = lidClosure(db, anchor, meshCurve)
   // Keep the field attached to the displayed head. A thumbnail or a
   // comparison may have evaluated a different identity since the last draw.
   const fields = new WeakMap<ArrayLike<number>, Float64Array[]>()
@@ -455,7 +457,7 @@ export async function loadHead(data: HeadSource, options: LoadHeadOptions = {}):
       const simulate = settings.tissue === true && !inspectTeeth && browMuscles.some(([id]) => (expr?.[id] ?? 0) > 0)
       const rest = simulate ? toAnchor(anchor, db, fitted).subarray(0, LIDS * 3) : null
       const raw = inspectTeeth ? new Float32Array(263) : (simulate ? jointsOnly : express)(settings, fitted, delta)
-      const posing = closeLids(delta, socket.open, raw, socket)
+      const posing = closeLids(delta, socket.open, raw, socket, !!settings.likeness?.strength)
       if (posing !== delta) fitted = fitVariants(db, posing, settings, imported)
       const channels = inspectTeeth ? dental(dentalParameters(db, patches), settings.teeth?.jawOpen) : undefined
       const posed = toAnchor(
@@ -567,6 +569,12 @@ export async function loadHead(data: HeadSource, options: LoadHeadOptions = {}):
     get direct() {
       return !!db.dmt
     },
+    regions: (settings: FaceShape = {}): HeadRegions => ({
+      patches: db.patches,
+      mean: db.mean,
+      state: identity(agedFace(settings)),
+      mirror: db.mirror,
+    }),
     mirrorVertex: (id: number): number => db.mirror[id],
     canDetail: (id: number): boolean => id >= 0 && id < HEAD && db.mask[id] >= 0.9,
     apply,
@@ -592,13 +600,13 @@ export function poseFromFit(
   source: FaceShape,
   {rest, base, lids, entry}: HeadPreviewState,
   rig = createRig(db, anchor),
-  closeLids = lidClosure(db, anchor),
+  closeLids = lidClosure(db, anchor, meshCurve),
   compress = smileCorrective(db, anchor),
 ): (raw: Float32Array, out?: Float32Array) => Float32Array {
   const settings = agedFace(source)
   const tmp = new Float32Array(rest.length)
   return (raw, out) => {
-    const pose = closeLids(base, lids.open, raw, lids)
+    const pose = closeLids(base, lids.open, raw, lids, !!settings.likeness?.strength)
     const fitted = pose === base ? rest : fitVariants(db, pose, settings, entry)
     return compress(
       toAnchor(

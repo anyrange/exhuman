@@ -133,7 +133,7 @@ export const hairHandlers = {
     }
     const rootedCut = isRooted(ctx.s.look.groom.cut)
     const fades = ['fade', 'fadeHeight']
-    for (const k of ['tuckLeft', 'tuckRight', 'lineUp', 'flyaway', ...fades])
+    for (const k of ['tuckLeft', 'tuckRight', 'lineUp', 'flyaway', 'crown', 'hairline', ...fades])
       if (input.values[k] && !rootedCut && !(fades.includes(k) && isEpicGroom(ctx.s.look.groom.cut)))
         throw Error(
           `${k} needs hair rooted all over the head; "${ctx.s.look.groom.cut}" hangs from its parting. Use ${rootedNames.join(', ')}` +

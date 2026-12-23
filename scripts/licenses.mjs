@@ -11,6 +11,9 @@ const output = 'packages/engine/public/licenses'
 // Packages that name a licence but ship no text of it. face_mesh is Google's, and the notice of MediaPipe holds the
 // same Apache 2.0 text.
 const elsewhere = {'@mediapipe/face_mesh': output + '/MediaPipe.txt'}
+// Packages whose own dependencies never reach the browser: the web UI loads the schemas of Nest, which need Effect
+// alone. The daemon installs the rest from npm.
+const leaves = new Set(['@anyrange/nest'])
 // Git can check out notices with CRLF while npm supplies LF (or vice versa).
 export const sameNotice = (a, b) => a.replaceAll('\r\n', '\n') === b.replaceAll('\r\n', '\n')
 
@@ -47,6 +50,7 @@ function installed() {
     if (found.has(dir)) continue
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
     found.set(dir, manifest)
+    if (leaves.has(name)) continue
     for (const dep of Object.keys(manifest.dependencies ?? {})) queue.push([dep, dir, false])
     for (const dep of Object.keys(manifest.optionalDependencies ?? {})) queue.push([dep, dir, true])
   }

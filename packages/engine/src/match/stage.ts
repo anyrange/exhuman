@@ -263,3 +263,21 @@ function smallest(columns: Vec3[], wanted: Vec3): Vec3 {
     k => det(m.map((row, i) => row.map((v, j) => (j === k ? right[i]! : v))) as [Vec3, Vec3, Vec3]) / whole,
   ) as Vec3
 }
+
+const PLAIN: Readonly<Record<string, string>> = {forheadTop: 'forehead', forhead: 'forehead'}
+/** The region that moves each vertex most, both sides under one name. */
+export function regionsOf(patches: ReturnType<ReturnType<typeof character>['head']['regions']>['patches']): string[] {
+  const most = new Float32Array(HEAD_VERTICES),
+    out = Array.from({length: HEAD_VERTICES}, () => '')
+  for (const p of patches) {
+    const plain = p.id.replace(/_[LR]$/, ''),
+      name = PLAIN[plain] ?? (plain.startsWith('skull') ? 'skull' : plain)
+    p.row.forEach((i, v) => {
+      if (i >= 0 && v < HEAD_VERTICES && p.weights[i]! > most[v]!) {
+        most[v] = p.weights[i]!
+        out[v] = name
+      }
+    })
+  }
+  return out
+}

@@ -267,6 +267,12 @@ const RECIPES: ReadonlyArray<readonly [words: string, command: string, input: In
     'side by side, with the width of both outlines',
   ],
   [
+    'compare face with portrait photo likeness resemblance person',
+    'face.compare',
+    {pictures: ['face.png']},
+    'side by side from the same camera, mm per feature',
+  ],
+  [
     'unreal engine ue5 game export',
     'export',
     {format: 'game', bones: 'ue5', lod: [1, 0.5, 0.25]},

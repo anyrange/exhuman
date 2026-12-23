@@ -20,6 +20,7 @@ function errorOf(line: string, said = '') {
 }
 
 const cases: ReadonlyArray<readonly [line: string, said: string, message: RegExp, fix: string | undefined]> = [
+  ['session.open a.exhuman --name hero', '', /"a\.exhuman" is read as --name.*a file is --path/, undefined],
   ['render --widht 512', '', /no option --widht/, 'exh render --width 512'],
   ['render --width big', '', /not a number \(64\.\.4096\)/, undefined],
   ['render --width 9999', 'width: too big', /9999 is outside 64\.\.4096/, 'exh render --width 4096'],

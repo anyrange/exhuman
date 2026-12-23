@@ -39,7 +39,9 @@ const PRESETS = [{id: 'asian'}, {id: 'neutral'}]
 /** Answers that are the same for every character of this daemon. */
 const constant = new Map<string, unknown>()
 
-const makeReader = ({call}: Pick<SessionCaller, 'call'>) => {
+type Caller = Pick<SessionCaller, 'call'> & {readonly cwd?: string | undefined}
+
+const makeReader = ({call, cwd}: Caller) => {
   const issues = makeIssues()
   const notes = new Set<string>()
   const answers = new Map<string, unknown>()
@@ -55,6 +57,7 @@ const makeReader = ({call}: Pick<SessionCaller, 'call'>) => {
     read: cached(answers),
     fixed: cached(constant),
     issues,
+    cwd,
     note: text => notes.add(text),
   }
   const failure = Effect.suspend(() => {
@@ -67,8 +70,8 @@ const makeReader = ({call}: Pick<SessionCaller, 'call'>) => {
 const signature = ({command, input, path}: Edit) => JSON.stringify([command, input, path])
 
 /** Bring the character of a session to `wanted`. Gives what was changed, in words. */
-export const declare = Effect.fn('character.declare')(function* ({call}: Pick<SessionCaller, 'call'>, wanted: Plain) {
-  const {reader, notes, failure, forget} = makeReader({call})
+export const declare = Effect.fn('character.declare')(function* ({call, cwd}: Caller, wanted: Plain) {
+  const {reader, notes, failure, forget} = makeReader({call, cwd})
   const {issues} = reader
   const changes: Array<string> = []
   for (const key of Object.keys(wanted))

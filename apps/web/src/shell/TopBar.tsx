@@ -11,6 +11,7 @@ import {applyTheme, isDark, nextTheme, themeAtom} from '~/lib/theme'
 import {sessionInfoAtom} from '~/state/daemon'
 import {exportOpenAtom, paletteAtom} from '~/state/ui'
 import {SessionSwitcher} from './SessionSwitcher'
+import {AgentButton} from './AgentButton'
 import {StatusMenu} from './StatusMenu'
 
 export function Wordmark() {
@@ -116,6 +117,7 @@ export function TopBar({session}: {readonly session: string}) {
         Export
       </Button>
       <ThemeToggle />
+      {live ? <AgentButton session={session} /> : null}
     </header>
   )
 }

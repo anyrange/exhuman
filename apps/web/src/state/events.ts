@@ -51,6 +51,18 @@ export const playbackSeqAtom = Atom.family((session: string) =>
   Atom.make(get => get(sessionTrackAtom(session)).playbackSeq),
 )
 
+export const agentsSeqAtom = Atom.family((session: string) =>
+  Atom.make(get => get(sessionTrackAtom(session)).agentsSeq),
+)
+
+/** By `agentKey`. */
+export const agentSeqAtom = Atom.family((key: string) => {
+  const {session, thread} = JSON.parse(key) as {readonly session: string; readonly thread: string}
+  return Atom.make(get => get(sessionTrackAtom(session)).agentSeqs[thread] ?? 0)
+})
+
+export const agentKey = (session: string, thread: string) => JSON.stringify({session, thread})
+
 export const sessionsSeqAtom = Atom.make(get => get(eventLogAtom).sessionsSeq)
 
 export const resyncsAtom = Atom.make(get => get(eventLogAtom).resyncs)

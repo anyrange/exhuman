@@ -44,6 +44,14 @@ the API, the UI palette and MCP all read it from there. Keep it that way:
 | `Setup` | Which character files are installed |
 | `DaemonLog` | The log file |
 
+The [agents inside](../agents.md) have theirs in [`agents/`](../../apps/server/src/agents):
+
+| Service | Its one job |
+| --- | --- |
+| `Agents` | Conversations and recreations, by the session they are about |
+| `NestHost` | Nest, started on first use; a test gives it scripted agents |
+| `Desk` | Runs the commands of an agent, on its session and with files only where agents may write |
+
 The installer behind `exh setup` has services of its own, in
 [`packages/setup/services/`](../../packages/setup/services), beside the converters, pins and scripts
 they use. The CLI and the daemon's `Setup` build them for one call and let them go:

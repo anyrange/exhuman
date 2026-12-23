@@ -1,6 +1,6 @@
 import * as Schema from 'effect/Schema'
 import {defineCommand} from '../command.ts'
-import {HexColor, withDefault} from '../primitives.ts'
+import {FilePath, HexColor, withDefault} from '../primitives.ts'
 import {Beard, beardSet} from './beard.ts'
 
 export const GROOM_RANGES = {
@@ -31,6 +31,8 @@ export const GROOM_RANGES = {
   tuckLeft: [0, 100],
   tuckRight: [0, 100],
   gray: [0, 100],
+  crown: [-60, 100],
+  hairline: [-100, 100],
 } as const satisfies Record<string, readonly [number, number]>
 
 export const GROOM_ZONE_KEYS = ['length', 'curl', 'part', 'volume', 'hold'] as const
@@ -251,8 +253,7 @@ export const hairGroom = defineCommand({
   runsIn: 'page',
   readOnly: false,
   mcp: true,
-  summary:
-    'Groom parameters: length, volume, curl, part, density, width, clump, frizz, gloss, roots, tips, hold, stiffness, ...',
+  summary: 'Groom the hair: length, volume, curl, part, bangs, tucks, crown, hairline, fade, ...',
   description: `Ranges: ${Object.entries(GROOM_RANGES)
     .map(([key, [min, max]]) => `${key} ${min}..${max}`)
     .join(
@@ -260,7 +261,7 @@ export const hairGroom = defineCommand({
     )}. With --zone fringe|sides|back only ${GROOM_ZONE_KEYS.join('/')} apply to that zone. renderMode: strands|hybrid.
 taper (0 = off) shortens the hair at the nape and above the ears toward a fade; the crown and the fringe keep their length.
 bangs lays a fringe over the forehead on any loose cut, brow length at length=100. waveSize is the length of one wave in mm (curl sets its height). gray turns that share of the hairs gray (any cut).
-fade cuts the sides and the nape down to the skin (rooted cuts and studio grooms); fadeHeight is how high it reaches: 50 is normal, 75 a high fade. tuckLeft and tuckRight comb a side behind the ear, 90 shows the ear; lineUp cuts the hairline to a clean, square line; flyaway loosens single hairs (rooted cuts only).
+fade cuts the sides and the nape down to the skin (rooted cuts and studio grooms); fadeHeight is how high it reaches: 50 is normal, 75 a high fade. tuckLeft and tuckRight comb a side behind the ear, 90 shows the ear; lineUp cuts the hairline to a clean, square line; flyaway loosens single hairs; crown lifts the hair at the top and hairline moves the line over the forehead up (+) or down (-), up to 13 mm (rooted cuts only).
 On rooted cuts part moves the parting toward the character's left (+) or right (-); 0 is the middle.`,
   input: Schema.Struct({
     values: Schema.Record(Schema.String, Schema.Finite).pipe(withDefault({})),
@@ -292,6 +293,46 @@ On rooted cuts part moves the parting toward the character's left (+) or right (
     {cli: '--session hero hair.groom part=-55 bangs=50 gray=30'},
     {cli: '--session hero hair.groom --zone fringe --clear length'},
   ],
+})
+
+export const hairMatch = defineCommand({
+  name: 'hair.match',
+  group: 'hair',
+  scope: 'session',
+  runsIn: 'page',
+  readOnly: false,
+  summary: 'Fit the hair to a portrait: cut, length, volume, parting, color.',
+  description: [
+    'Finds the hair in the picture, looks at the character from where it was taken, and tries cuts and groom values until',
+    'both outlines agree. It takes a minute or two and is one undo step. Fit the face first (match), and put on the top.',
+    'The outline says nothing about curl, wave size, strand width or gloss: set those by eye afterwards (hair.groom).',
+    '--style keeps to one cut. The picture it writes shows the reference, the character, and both outlines: red is only',
+    'in the reference, blue only on the character.',
+  ].join('\n'),
+  input: Schema.Struct({
+    picture: FilePath.annotate({
+      description: 'Portrait from the front with all of the hair; add @left,top,width,height to use a part',
+    }),
+    style: Schema.optionalKey(Schema.String.annotate({description: 'Fit only this cut (catalog.list hairstyles)'})),
+    rounds: Schema.Int.check(Schema.isBetween({minimum: 1, maximum: 5}))
+      .annotate({description: 'More rounds take longer and fit a little closer'})
+      .pipe(withDefault(3)),
+    out: Schema.optionalKey(FilePath.annotate({description: 'Where to write the comparison picture'})),
+  }),
+  output: Schema.Struct({
+    path: Schema.String,
+    style: Schema.String,
+    groom: Schema.Record(Schema.String, Schema.Finite).annotate({
+      description: 'The values it set; fringe.volume is the volume of that zone',
+    }),
+    color: Schema.String,
+    colorOff: Schema.Finite.annotate({description: 'Perceived difference that is left: 2 is just visible'}),
+    overlap: Schema.Finite.annotate({description: 'How much of both outlines is the same, 0..1'}),
+    next: Schema.Array(Schema.String).annotate({description: 'The cuts that came nearest after it'}),
+    notes: Schema.Array(Schema.String),
+  }),
+  positional: ['picture'],
+  examples: [{cli: '--session hero hair.match face.png'}, {cli: '--session hero hair.match face.png --style tousled'}],
 })
 
 export const browsSet = defineCommand({
@@ -413,6 +454,7 @@ export const hairCommands = [
   hairSet,
   hairColor,
   hairGroom,
+  hairMatch,
   browsSet,
   stubbleSet,
   beardSet,

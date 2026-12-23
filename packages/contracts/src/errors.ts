@@ -205,6 +205,8 @@ export const NotFoundResource = Schema.Literals([
   'undo',
   'redo',
   'route',
+  'agentThread',
+  'recreation',
 ])
 export type NotFoundResource = typeof NotFoundResource.Type
 
@@ -234,6 +236,10 @@ export class NotFound extends Schema.TaggedError<NotFound>()('NotFound', {
         return 'Nothing to redo.'
       case 'route':
         return `No route ${this.id}.`
+      case 'agentThread':
+        return `No conversation "${this.id}".`
+      case 'recreation':
+        return `No recreation in session "${this.id}".`
     }
   }
 }

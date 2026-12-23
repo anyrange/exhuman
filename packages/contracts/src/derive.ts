@@ -295,6 +295,7 @@ const IMAGE_COMMANDS: ReadonlySet<string> = new Set([
   'render.frames',
   'render.compare',
   'render.diff',
+  'face.compare',
   'run',
 ])
 

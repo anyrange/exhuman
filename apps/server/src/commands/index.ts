@@ -1,4 +1,5 @@
 // Every command the daemon implements itself or wraps; the rest run in the engine page alone.
+import {agentHandlers} from './agent.ts'
 import {bodyHandlers} from './body.ts'
 import {characterHandlers} from './character.ts'
 import {clothingHandlers} from './clothing.ts'
@@ -14,7 +15,7 @@ import {sceneHandlers} from './scene.ts'
 import {historyHandlers, sessionHandlers} from './session.ts'
 import {stateHandlers} from './state.ts'
 
-const withoutSession = {...daemonHandlers, ...sessionHandlers}
+const withoutSession = {...daemonHandlers, ...sessionHandlers, ...agentHandlers}
 const withSession = {
   ...historyHandlers,
   ...stateHandlers,

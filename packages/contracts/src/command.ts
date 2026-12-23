@@ -23,6 +23,7 @@ export const COMMAND_GROUPS = [
   'pose',
   'scene',
   'output',
+  'agent',
 ] as const
 export const CommandGroup = Schema.Literals(COMMAND_GROUPS)
 export type CommandGroup = typeof CommandGroup.Type

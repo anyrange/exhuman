@@ -17,6 +17,14 @@ export interface Target {
   readonly fallback: string
 }
 
+/**
+ * The folders that files may be written to, for a caller that is not the person at the computer: an agent
+ * inside exhuman has no files of its own, and must not reach theirs through `--out`. Undefined is anywhere.
+ */
+export const WritesWithin = Context.Reference<ReadonlyArray<string> | undefined>('exh/Files/WritesWithin', {
+  defaultValue: () => undefined,
+})
+
 /** Files the daemon writes for people, and gives back to clients. */
 export class Files extends Context.Service<
   Files,
@@ -42,8 +50,14 @@ const make = Effect.sync(() => {
   const targetPath = ({kind, session, out, cwd, fallback}: Target) =>
     out ? absolute(out, cwd) : join(paths()[kind], session, fallback)
 
-  const write = Effect.fn('Files.write')((path: string, bytes: string | Uint8Array) =>
-    Effect.tryPromise({
+  const write = Effect.fn('Files.write')(function* (path: string, bytes: string | Uint8Array) {
+    const folders = yield* WritesWithin
+    if (folders !== undefined && !folders.some(folder => resolve(path).startsWith(folder + sep)))
+      return yield* new InvalidInput({
+        reason: `Agents inside exhuman do not write to ${path}.`,
+        hint: 'Leave the path out, or give a file name alone.',
+      })
+    return yield* Effect.tryPromise({
       try: async () => {
         const replaced = await stat(path).then(
           () => true,
@@ -59,15 +73,18 @@ const make = Effect.sync(() => {
           reason: `Cannot write ${path} (${(cause as NodeJS.ErrnoException).code ?? 'unknown error'}).`,
           hint: 'Choose a path this user can write to with --out, or free some disk space.',
         }),
-    }),
-  )
+    })
+  })
 
-  /** Only files this daemon wrote, or in its renders or exports folder. */
+  /** Only files this daemon wrote, in its renders or exports folder, or the pictures given to its agents. */
   const find = (path: string) =>
     Effect.gen(function* () {
       const target = resolve(path)
-      const {renders, exports} = paths()
-      if (!produced.has(target) && ![renders, exports].some(root => target.startsWith(root + sep)))
+      const {renders, exports, agents} = paths()
+      if (
+        !produced.has(target) &&
+        ![renders, exports, join(agents, 'pictures')].some(root => target.startsWith(root + sep))
+      )
         return yield* new NotFound({resource: 'foreignFile', id: target})
       const info = yield* Effect.promise(() => stat(target).catch(() => null))
       if (!info?.isFile()) return yield* new NotFound({resource: 'file', id: target})

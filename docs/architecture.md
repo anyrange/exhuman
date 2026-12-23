@@ -32,6 +32,10 @@ web UI ───── WebSocket /v1/rpc ─────────┘         
   rendering and exports. The daemon calls the page over Effect RPC on a loopback
   WebSocket with a one-time token; pictures and files travel as bytes. The commands that change the
   character are in [`src/commands/`](../packages/engine/src/commands). The page pins the clock and random seeds, so renders repeat exactly.
+- **Agents inside** ([`apps/server/src/agents/`](../apps/server/src/agents)) run over
+  [Nest](https://github.com/anyrange/nest), which starts the coding agents of this computer and keeps their
+  conversations. It is loaded on first use. Their tools are those of `exh mcp`, bound to one session and
+  answered in the daemon. A recreation is a Nest job: a list of named steps that goes on after a restart.
 - **History** keeps each distinct state once per session. Undo, redo and snapshot restore give the
   full state back to the engine and verify it. Under `$EXH_HOME/sessions/<name>/`, `session.json`
   holds the current state reference, the undo and redo stacks, and named snapshots. Its references

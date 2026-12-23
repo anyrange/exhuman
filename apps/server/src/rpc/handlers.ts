@@ -2,6 +2,9 @@
 import {ExhRpcs} from '@exhuman/contracts'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
+import * as Stream from 'effect/Stream'
+import * as Agents from '../agents/Agents.ts'
+import {keepPicture} from '../agents/pictures.ts'
 import * as Commands from './Commands.ts'
 import * as Events from './Events.ts'
 import * as Files from '../services/Files.ts'
@@ -12,6 +15,7 @@ import * as Viewports from './Viewports.ts'
 
 const handlers = ExhRpcs.toLayer(
   Effect.gen(function* () {
+    const agents = yield* Agents.Agents
     const commands = yield* Commands.Commands
     const events = yield* Events.Events
     const files = yield* Files.Files
@@ -31,6 +35,9 @@ const handlers = ExhRpcs.toLayer(
       'Viewport.Open': (request, {client}) => viewports.open(request, client.id),
       'Viewport.Update': request => viewports.update(request),
       'Files.Read': ({path}) => files.read(path),
+      'Agent.Watch': ({thread}, {client}) =>
+        Stream.unwrap(Effect.as(events.claim(client.id, 'Agent.Watch'), agents.watch(thread))),
+      'Agent.KeepPicture': ({bytes}) => Effect.map(keepPicture(bytes), path => ({path})),
       'Setup.Status': () => setup.status,
       'Setup.Watch': () => setup.watch,
     })

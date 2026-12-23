@@ -1,9 +1,20 @@
 // The declared character, against a small made-up character behind the real commands' answers.
 import * as Effect from 'effect/Effect'
 import type {Services} from '../src/commands/handler.ts'
-import {beforeEach, describe, expect, it} from 'vite-plus/test'
+import {createHash} from 'node:crypto'
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vite-plus/test'
 import {declare, describeCharacter} from '../src/script/character/declare.ts'
 import {characterSource} from '../src/script/character/source.ts'
+
+let home = ''
+beforeAll(() => {
+  home = mkdtempSync(join(tmpdir(), 'exh-character-'))
+})
+afterAll(() => rmSync(home, {recursive: true, force: true}))
+const hashOf = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex')
 
 interface Item {
   id: string
@@ -22,12 +33,25 @@ const garment = (id: string): Item => ({
   },
 })
 
+interface Photo {
+  from: Array<{picture: string; sha256: string}>
+  strength: number
+}
+const photoOf = ({picture, also = [], strength = 100}: any, old: Photo | undefined): Photo | undefined => {
+  const read = (path: string) => ({picture: join(home, path), sha256: hashOf(join(home, path))})
+  if (picture === 'none') return undefined
+  return {from: picture ? [picture, ...also].map(read) : old!.from, strength}
+}
+
 const makeCharacter = () => {
   const now = {
     name: 'Synthetic',
     preset: 'asian',
     pins: {} as Record<string, number>,
     lips: {lipTint: 15, lipColor: '#aa5555'} as Record<string, unknown>,
+    photo: undefined as undefined | Photo,
+    likeness: undefined as undefined | Photo,
+    nose: 0,
     scene: {exposure: 0} as Record<string, number>,
     mood: 'studio',
     backdrop: null as string | null,
@@ -58,6 +82,15 @@ const makeCharacter = () => {
     },
     'body.pin': ({keys}) => keys.forEach((key: string) => delete now.pins[key]),
     'look.params': () => ({
+      skin: {
+        tone: '#c68e6e',
+        tones: ['#c68e6e'],
+        finishes: ['Natural'],
+        library: 'procedural',
+        libraries: {procedural: 'Procedural'},
+        groups: [],
+        ...(now.photo ? {photo: now.photo} : {}),
+      },
       lips: {
         controls: [
           {key: 'lipTint', label: 'Tint', type: 'range', min: 0, max: 100, default: 15, value: now.lips.lipTint},
@@ -65,6 +98,21 @@ const makeCharacter = () => {
         ],
       },
     }),
+    'skin.photo': input => {
+      now.photo = photoOf(input, now.photo)
+    },
+    'face.params': () => ({
+      shape: [{key: 'noseWidth', label: 'Nose width', min: -100, max: 100, value: now.nose}],
+      anatomy: {},
+      smoothing: {},
+      ...(now.likeness ? {likeness: now.likeness} : {}),
+    }),
+    'face.set': ({values}) => {
+      now.nose = values.noseWidth
+    },
+    'face.likeness': input => {
+      now.likeness = photoOf(input, now.likeness)
+    },
     'lips.set': ({values}) => Object.assign(now.lips, values),
     'scene.params': () => ({
       mood: now.mood,
@@ -112,6 +160,7 @@ const makeCharacter = () => {
     'clothing.visible': ({garment: id, visible}) => (worn(id).visible = visible),
   }
   const reads = new Set([
+    'face.params',
     'state.get',
     'body.params',
     'look.params',
@@ -125,7 +174,7 @@ const makeCharacter = () => {
       if (!reads.has(command)) edits.push(command)
       return answers[command]!(input)
     })
-  return {now, edits, call}
+  return {now, edits, call, cwd: home}
 }
 
 let hero: ReturnType<typeof makeCharacter>
@@ -146,6 +195,57 @@ const LOOK = {
   outfit: [{garment: 'linenShirt', color: '#224466', fit: {ease: 10}, regions: {sleeves: '#ffffff'}}, 'trousers'],
   scene: {light: 'daylight', backdrop: '#202020', exposure: 0.2},
 }
+
+describe('skin.photo', () => {
+  const skin = (photo: unknown) => apply({skin: {photo}})
+  it('reads a picture once, and again when the file changed', async () => {
+    writeFileSync(join(home, 'face.png'), 'one')
+    expect((await skin('face.png')).changes).toHaveLength(1)
+    expect((await skin('face.png')).changes).toEqual([])
+    expect(await run(describeCharacter(hero, ['skin']))).toMatchObject({
+      character: {skin: {photo: join(home, 'face.png')}},
+    })
+    writeFileSync(join(home, 'face.png'), 'two')
+    expect((await skin('face.png')).changes).toHaveLength(1)
+    rmSync(join(home, 'face.png'))
+    expect((await skin('face.png')).changes).toEqual([])
+    expect(hero.edits).toEqual(['skin.photo', 'skin.photo'])
+  })
+  it('changes only the strength when the pictures are the same, and takes the skin off', async () => {
+    for (const name of ['a.png', 'b.png']) writeFileSync(join(home, name), name)
+    await skin({pictures: ['a.png', 'b.png']})
+    expect((await skin({pictures: ['a.png', 'b.png'], strength: 60})).changes).toEqual([
+      expect.stringContaining('strength'),
+    ])
+    expect(hero.now.photo).toMatchObject({strength: 60, from: [{}, {}]})
+    await skin('none')
+    expect(hero.now.photo).toBeUndefined()
+    expect((await skin('none')).changes).toEqual([])
+  })
+  it('says what it takes', async () => {
+    expect(await mistakes({skin: {photo: {pictures: [], strength: 300}}})).toContain('skin.photo')
+  })
+})
+
+describe('face.photo', () => {
+  it('sculpts after the sliders, once, and comes back from character.get', async () => {
+    writeFileSync(join(home, 'face.png'), 'one')
+    const wanted = {face: {photo: 'face.png', noseWidth: -12}}
+    expect((await apply(wanted)).changes).toHaveLength(2)
+    expect(hero.edits).toEqual(['face.set', 'face.likeness'])
+    expect((await apply(wanted)).changes).toEqual([])
+    expect(await run(describeCharacter(hero, ['face']))).toMatchObject({
+      character: {face: {noseWidth: -12, photo: join(home, 'face.png')}},
+    })
+    await apply({face: {photo: {pictures: ['face.png'], strength: 70}}})
+    expect(hero.now.likeness).toMatchObject({strength: 70})
+    await apply({face: null})
+    expect(hero.now).toMatchObject({likeness: undefined, nose: 0})
+  })
+  it('says what it takes', async () => {
+    expect(await mistakes({face: {photo: 7}})).toContain('face.photo')
+  })
+})
 
 describe('character', () => {
   it('does what differs, says so, and has nothing left to do the second time', async () => {

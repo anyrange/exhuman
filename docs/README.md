@@ -12,6 +12,7 @@
 - [CLI](cli.md): output, errors, sessions and step files
 - [Scripts](scripts.md): a whole character in one file with `exh run character.js`
 - [MCP](mcp.md): the MCP server and its tools
+- [Agents inside exhuman](agents.md): recreate a person from pictures, or talk to an agent
 - [Web UI](web-ui.md): `exh ui` and what it shows
 - [Daemon API](../apps/server/API.md): the HTTP and WebSocket API under all three
 

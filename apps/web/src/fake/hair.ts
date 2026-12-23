@@ -68,6 +68,8 @@ const BASE: Record<GroomKey, number> = {
   tuckLeft: 0,
   tuckRight: 0,
   gray: 0,
+  crown: 0,
+  hairline: 0,
 }
 
 interface Style {

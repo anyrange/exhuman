@@ -66,6 +66,7 @@ export const faceHandlers = {
         }))
       out.smoothing = smoothingOf(s.smoothing)
       if (s.age) out.age = ageOf(s.age)
+      if (s.likeness) out.likeness = {from: s.likeness.from, strength: s.likeness.strength}
     }
     if (input.section === 'all' || input.section === 'anatomy') {
       out.anatomy = Object.fromEntries(
@@ -234,6 +235,7 @@ export const faceHandlers = {
         library: look.skinLibrary ?? 'procedural',
         libraries: skinLibrary,
         marks: marksOf(look),
+        ...(look.photoSkin ? {photo: {from: look.photoSkin.from, strength: look.photoSkin.strength}} : {}),
         groups: [...skinGroups, ...detailGroups].map(g => ({
           name: g.name,
           controls: g.controls.map(c => ({

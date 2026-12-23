@@ -80,8 +80,8 @@ function coerce(field: FieldInfo, raw: string): unknown {
         if (!Array.isArray(value)) throw bad('a JSON array or comma-separated list')
         return value
       }
-      return raw
-        .split(',')
+      // The commas in `sheet.png@0,0,0.25,1` belong to the picture.
+      return (raw.match(/(?:@[\d.]+(?:,[\d.]+){3}|[^,])+/g) ?? [])
         .map(s => s.trim())
         .filter(Boolean)
         .map(s =>
@@ -164,7 +164,17 @@ export function parseCommandArgs(def: CliCommand, args: string[]): Record<string
       (input[field.key] as unknown[]).push(...value)
     else input[field.key] = value
   }
-  const read = (field: FieldInfo, raw: string) => {
+  // What was given by its place and by its name: `session.open hero.exhuman --name hero` would lose the file.
+  const given = new Map<string, {place?: string; flag?: string}>()
+  const read = (field: FieldInfo, raw: string, how: 'place' | 'flag' = 'flag') => {
+    const words = {...given.get(field.key), [how]: raw}
+    given.set(field.key, words)
+    if (field.kind !== 'array' && words.place !== undefined && words.flag !== undefined && words.place !== words.flag) {
+      const text = `"${words.place}" is read as --${field.key}, which is also given as "${words.flag}"`
+      const path = field.key !== 'path' && byKey.has('path') && /\.\w+$/.test(words.place) ? '; a file is --path' : ''
+      problems.push({kind: 'extra', key: words.place, text: text + path})
+      return
+    }
     try {
       set(field, coerce(field, raw))
     } catch (error) {
@@ -225,8 +235,10 @@ export function parseCommandArgs(def: CliCommand, args: string[]): Record<string
         continue
       }
     }
-    const key = positional.shift()
-    if (key) read(byKey.get(key)!, arg)
+    // A list at the end takes all the words that are left.
+    const [key] = positional
+    if (positional.length > 1 || (key && byKey.get(key)!.kind !== 'array')) positional.shift()
+    if (key) read(byKey.get(key)!, arg, 'place')
     else problems.push({kind: 'extra', key: arg, text: `"${arg}" has no place in this command`})
   }
   if (problems.length) throw new ArgumentError(def.name, input, problems)

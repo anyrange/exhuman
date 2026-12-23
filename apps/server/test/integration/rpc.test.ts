@@ -96,6 +96,7 @@ const READS = [
   on('daemon.status', {gpu: false, setup: false}),
   on('session.list', {}),
   on('session.info', {}),
+  on('agent.list', {all: true}),
   on('session.save', {path: 'save.exhuman'}),
   on('history', {}),
   on('snapshot.create', {name: 'before'}),
@@ -124,6 +125,8 @@ const READS = [
   on('render.sheet', {tileWidth: 96, tileHeight: 128, out: 'sheet.png'}),
   on('render.frames', {clip: 'wave', count: 2, tileHeight: 128, out: 'frames.png'}),
   on('render.compare', {reference: 'face.png', view: 'face', height: 256, out: 'compare.png'}),
+  on('render', {view: 'face', width: 640, height: 640, out: 'face-large.png'}),
+  on('face.compare', {pictures: ['face-large.png'], height: 256, out: 'faces.png'}),
   on('render.diff', {a: 'before', width: 128, height: 128, out: 'diff.png'}),
   on('qa', {}),
   on('snapshot.delete', {name: 'before'}),
@@ -169,6 +172,8 @@ const inDir = (input: unknown) => {
   if (!Predicate.isObject(input)) return input
   const field = 'out' in input ? 'out' : 'path' in input && String(input.path).endsWith('.exhuman') ? 'path' : undefined
   const placed = field === undefined ? input : {...input, [field]: join(dir, String(Reflect.get(input, field)))}
+  if ('pictures' in placed && Array.isArray(placed.pictures))
+    return {...placed, pictures: placed.pictures.map(name => join(dir, String(name)))}
   return 'reference' in placed ? {...placed, reference: join(dir, String(placed.reference))} : placed
 }
 
@@ -188,9 +193,14 @@ const compareReads = async () => {
   return problems
 }
 
+// These ask a coding agent, or need a talk with one. agents.test.ts reads them with scripted agents.
+const WITH_AGENTS = new Set(['agent.models', 'agent.read', 'recreate.status'])
+
 describe('the contract and the daemon', () => {
   it('has a case for every read command', () => {
-    const reads = allCommands.filter(command => command.readOnly && command.runsIn !== 'cli')
+    const reads = allCommands.filter(
+      command => command.readOnly && command.runsIn !== 'cli' && !WITH_AGENTS.has(command.name),
+    )
     expect([...new Set(READS.map(([name]) => name))].toSorted()).toEqual(reads.map(command => command.name).toSorted())
     const groups = new Set(allCommands.filter(command => command.journaled).map(command => command.group))
     const covered = new Set(EDITS.map(([name]) => findCommand(name)?.group))

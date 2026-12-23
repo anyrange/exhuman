@@ -76,6 +76,8 @@ const clientFor = (
       }),
     'Render.Sheet': ({tiles}: {tiles: unknown[]}) =>
       Effect.succeed({format: 'png', width: tiles.length, height: 1, bytes: Buffer.from('sheet')}),
+    'Render.Compare': () =>
+      Effect.succeed({image: {format: 'png', width: 2, height: 1, bytes: Buffer.from('compared')}, outline: null}),
     'Project.Save': () => Effect.succeed({name: 'synthetic.exhuman', bytes: Buffer.from('synthetic project')}),
     // state.set is the only engine command these tests call.
     'Command.Run': ({command, input, live}: {command: string; input: {path: string; value: unknown}; live?: boolean}) =>

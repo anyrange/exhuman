@@ -41,7 +41,10 @@ export interface ToolReply {
 interface Caller {
   session?: string | undefined
   agent?: string | undefined
+  /** Runs a command. The daemon's own agents have one that does not leave its process. */
+  remote?: Remote | undefined
 }
+export type Remote = (...call: Parameters<typeof runRemote>) => Promise<unknown>
 
 const isRecord = (value: unknown): value is Input =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -94,14 +97,14 @@ export async function callCommand(
   caller: Caller,
   named: Caller = {},
 ): Promise<ToolReply> {
-  const {session, agent} = caller
+  const {session, agent, remote = runRemote} = caller
   try {
     refuseTerms(def, input)
     const pictures = returnsImage(def) || def.name === 'run'
     const result =
       def.scope === 'local'
         ? await runLocal(def.name, input, {sessionName: session})
-        : await runRemote(def.name, input, {session, cwd: process.cwd(), includeImage: pictures, client: 'mcp', agent})
+        : await remote(def.name, input, {session, cwd: process.cwd(), includeImage: pictures, client: 'mcp', agent})
     const images: string[] = []
     const data = takeImages(result, images)
     if (pictures && !images.length)

@@ -30,6 +30,7 @@ const keys = [
     'creatorSkin',
     'creatorFinish',
     'faceMap',
+    'photoSkin',
     'lipMap',
     'creatorLashes',
     'creatorDental',

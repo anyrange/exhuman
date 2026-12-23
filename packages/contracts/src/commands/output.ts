@@ -146,7 +146,7 @@ export const renderCompare = defineCommand({
   runsIn: 'daemon',
   readOnly: true,
   mcp: true,
-  summary: 'Hold the character against a reference picture: side by side at the same size, with measured outlines.',
+  summary: 'Hold the character against a reference picture: side by side, with measured outlines.',
   description: [
     'Writes one PNG: the reference, the render and both outlines (red: only the reference, blue: only the render).',
     "When the reference has a plain or simple background, bands lists the width of both figures from head to foot in % of the figure's height,",

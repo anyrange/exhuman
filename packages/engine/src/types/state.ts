@@ -183,6 +183,17 @@ export interface Digits {
 // ---------------------------------------------------------------------------------------------
 // Head
 
+/** What a person's face has beyond the sliders (`head/likeness.ts`). */
+export interface Likeness {
+  version: 1
+  /** The correction of every region of the head: base64 of 16-bit numbers. */
+  data: string
+  /** 0..100. */
+  strength: number
+  /** The pictures it was found from, so that the same call does not read them again. */
+  from: {picture: string; sha256: string}[]
+}
+
 /**
  * The face (`s.head`), head/catalog.ts faceSettings() merged under the saved values.
  * Slider values are −100..100, expression channels 0..1 (signed channels −1..1).
@@ -235,6 +246,8 @@ export interface HeadSettings {
   smoothing?: Record<string, unknown>
   /** Neck fit control id → value (survey/neck.ts checkNeckFit). */
   neckFit?: Record<string, number>
+  /** A person's own shape, found from pictures. */
+  likeness?: Likeness
   anatomy?: Record<string, unknown>
   precision?: unknown
   [key: string]: unknown
@@ -605,6 +618,17 @@ export interface QualitySet {
   studio?: boolean
 }
 
+/** A complexion read from pictures: `match/skin.ts` makes it, `skin/photo-map.ts` packs and draws it. */
+export interface PhotoSkin {
+  version: 1
+  /** Packed map, base64. */
+  map: string
+  /** 0..100. */
+  strength: number
+  /** The pictures it was read from, so that the same call does not read them again. */
+  from: {picture: string; sha256: string}[]
+}
+
 /**
  * The look (`s.look`): studio/fabric.ts `studioLook` + app/models.ts lookFor(), plus optional
  * Creator material sets, groom, details and light overrides. It stays an open bag: code also
@@ -655,6 +679,8 @@ export interface Look extends AppearanceSliders, SkinSliders, LightSettings {
   creatorLashes?: LashSettings
   /** Packed face pigment chart (skin/face-map.ts). */
   faceMap?: string | null
+  /** The person's own complexion, read from pictures (skin/photo-map.ts). */
+  photoSkin?: PhotoSkin
   /** Packed lip chart, base64 (lips/map.ts). */
   lipMap?: string | null
   footDetail?: DetailSides

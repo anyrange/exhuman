@@ -8,6 +8,7 @@ import {allPresets, semantics} from './catalog.ts'
 import {applyTransforms, hasRegions} from './regions.ts'
 import {applyStrokes} from './strokes.ts'
 import {createSculpt} from './sculpt.ts'
+import {applyLikeness} from './likeness.ts'
 import type {FaceBlendSource, FaceDetailPatch, FaceRegionState} from '../types/conform.ts'
 import type {
   BlendItem,
@@ -276,6 +277,9 @@ export function createIdentity(db: HeadArchive, listing: Pick<MarkerSet, 'marker
   }
   let savedKey: string | undefined, savedBase: PatchState[]
   function evaluate(settings: FaceShape): PatchState[] {
+    return applyLikeness(db.patches, edited(settings), settings.likeness)
+  }
+  function edited({likeness: _, ...settings}: FaceShape): PatchState[] {
     const steps = settings.appliedBlends || []
     if (!steps.length) return applyStep(solve(settings), settings)
     checkFaceSteps(settings)

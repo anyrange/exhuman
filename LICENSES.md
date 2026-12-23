@@ -14,6 +14,8 @@ Except for the three Soft Porcelain maps, the grant excludes models, data, artwo
 
 The npm package installs its Node dependencies from the registry with their own licenses. One of them carries other code inside: [`quickjs-wasi`](https://github.com/vercel-labs/quickjs-wasi) (MIT, Copyright (c) 2026 Vercel, Inc.), the sandbox of `exh run`, contains [QuickJS-ng](https://github.com/quickjs-ng/quickjs) compiled to WebAssembly, under the [same MIT terms](#quickjs-ng).
 
+[`@anyrange/nest`](https://github.com/anyrange/nest) (MIT) runs the coding agents and brings the adapter for Claude Code ([`@agentclientprotocol/claude-agent-acp`](https://github.com/agentclientprotocol/claude-agent-acp), Apache 2.0), which depends on Anthropic's Claude Agent SDK under [Anthropic's own terms](https://code.claude.com/docs/en/legal-and-compliance). exhuman ships none of them; the web UI contains only the schemas of Nest.
+
 exhuman does not ship Companion. The MIT and zlib notices for the pako compressor, which `packages/setup` uses, are in the [dependency licenses](packages/engine/public/licenses/Dependencies.txt).
 
 ## Local inputs

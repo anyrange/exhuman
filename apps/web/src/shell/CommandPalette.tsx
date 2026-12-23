@@ -22,6 +22,7 @@ const GROUP_LABELS: Record<string, string> = {
   pose: 'Pose',
   scene: 'Scene',
   output: 'Output',
+  agent: 'Agents',
   daemon: 'Daemon',
   meta: 'Help',
 }
@@ -34,6 +35,7 @@ const ORDER = [
   'pose',
   'scene',
   'output',
+  'agent',
   'history',
   'snapshot',
   'session',
@@ -99,7 +101,8 @@ function CommandForm({
           <CommandRunner
             key={command.name}
             command={command}
-            session={command.scope === 'session' ? session : undefined}
+            // The commands about agents need no live character, but they are about one.
+            session={command.scope === 'session' || command.group === 'agent' ? session : undefined}
             site={`palette:${command.name}`}
           />
         </div>

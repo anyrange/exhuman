@@ -7,6 +7,7 @@ import {diffusionMap} from './diffusion.ts'
 import {spectralGain} from './spectrum.ts'
 import {readSkin, skinControls} from './parameters.ts'
 import {agedSkin, detailGLSL, detailUniforms} from './detail.ts'
+import {drawPhoto, firstPhotoLayer, hasPhoto, photoGLSL, photoLayers, unpackPhoto} from './photo-map.ts'
 import {fetchRuntime} from '../epic/package-reader.ts'
 import type {ComplexionSlice, SkinMaterial, SkinSettings, SkinUniforms, SkinVectorUniform} from '../types/skin.ts'
 import type {Look} from '../types/state.ts'
@@ -27,9 +28,11 @@ export function skinMaterial(complexion: ComplexionSlice): SkinMaterial {
     color = new T.Color()
   const map = complexion.uniforms.dermis.value
   let stamp: string | null | undefined,
+    worn: string | undefined,
     patchesLoaded = false
   const detail = detailUniforms()
-  const uniforms = {skinDiffusion: {value: lut}, ...detail.uniforms} as unknown as SkinUniforms
+  const own = {value: new T.Vector4()}
+  const uniforms = {skinDiffusion: {value: lut}, skinOwn: own, ...detail.uniforms} as unknown as SkinUniforms
   for (const key of [
     'Photo',
     'Coverage',
@@ -73,6 +76,23 @@ export function skinMaterial(complexion: ComplexionSlice): SkinMaterial {
         map.needsUpdate = true
       }
       stamp = look.faceMap
+    }
+    const strength = hasPhoto(look) ? look.photoSkin!.strength * 0.01 : 0
+    color.set(look.skin)
+    own.value.set(color.r, color.g, color.b, strength)
+    if (strength && worn !== look.photoSkin!.map) {
+      const planes = unpackPhoto(look.photoSkin!.map)
+      if (map.image.depth < firstPhotoLayer + photoLayers) {
+        // Storage on the graphics card has a fixed size, so the larger texture is a new one there.
+        const {width, height, data} = map.image
+        const larger = new Uint8Array(4 * width * height * (firstPhotoLayer + photoLayers))
+        larger.set(data)
+        map.dispose()
+        map.image = {width, height, depth: firstPhotoLayer + photoLayers, data: larger}
+      }
+      drawPhoto(planes, map.image.data)
+      map.needsUpdate = true
+      worn = look.photoSkin!.map
     }
     uniforms.skinPhoto.value.set(
       stamp ? s.skinMapDepth * 0.01 : 0,
@@ -145,6 +165,7 @@ export const skinGLSL =
   microGLSL +
   libraryGLSL +
   bodyPatchGLSL +
+  photoGLSL +
   detailGLSL +
   `
 
@@ -239,6 +260,12 @@ SkinSample sampleSkin(vec3 p,vec3 base){
   SkinSample sampleData;
   libraryDetail(p,zone,region,relief,varied,rough);
   varied*=bodyVariation(p);
+  #ifdef SKIN_PHOTO
+  readPhoto(p,skinGain);
+  photoHeld*=zone;
+  photoColor*=exp(-skinSpecks.z*relief.cavity*vec3(.30,.39,.45));
+  varied=mix(varied,photoColor,photoHeld);
+  #endif
   #ifdef SKIN_DETAIL
   float extra=skinDetail(p,zone,face,fine,skinBare*skinGain.rgb,varied,rough,oil);
   #endif

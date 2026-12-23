@@ -44,6 +44,8 @@ export function paths(home = exhHome()) {
     sessions: join(home, 'sessions'),
     renders: join(home, 'renders'),
     exports: join(home, 'exports'),
+    /** The agents inside exhuman: their conversations, the pictures they were given, and their files. */
+    agents: join(home, 'agents'),
     daemonFile: join(home, 'daemon.json'),
     daemonLog: join(home, 'daemon.log'),
     build: join(home, 'build'),

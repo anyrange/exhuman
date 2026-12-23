@@ -4,7 +4,7 @@
 import type {Quaternion, Ray, Vector3} from 'three'
 import type {EpicArchive} from './engine.ts'
 import type {HeadFrame} from './frame.ts'
-import type {EncodedFace, FaceStateRecord, HeadSettings} from './state.ts'
+import type {EncodedFace, FaceStateRecord, HeadSettings, Likeness} from './state.ts'
 import type {Affine3x4, FaceSnapshot} from './rig.ts'
 import type {FaceBlendSource, FaceRegionState} from './conform.ts'
 
@@ -268,6 +268,8 @@ export interface FaceShape {
   /** exhuman: the age layer (`head/age.ts` reads it). */
   age?: unknown
   anatomy?: AnatomySettings
+  /** A person's own shape, added after everything else (`head/likeness.ts`). */
+  likeness?: Likeness
   neckFit?: Record<string, number>
   neckInfluence?: number
   globalDelta?: number
@@ -974,6 +976,16 @@ export interface AppliedHead {
 }
 
 /** The head runtime (`loadHead`), `root.head` once `enableHead` resolved. */
+/** The regions of a head and their state. Native units: centimetres. */
+export interface HeadRegions {
+  readonly patches: ReadonlyArray<HeadPatch>
+  /** Joints first, then the vertices of the head, teeth and eyes. */
+  readonly mean: Float32Array
+  readonly state: ReadonlyArray<PatchState>
+  /** The vertex on the other side of the face, by head vertex. */
+  readonly mirror: ArrayLike<number>
+}
+
 export interface HeadRuntimeApi {
   controls: FaceControl[]
   presets: Record<string, FacePresetRecipe>
@@ -1008,6 +1020,8 @@ export interface HeadRuntimeApi {
   ): void
   /** Whether the Creator solver is loaded. */
   readonly direct: boolean
+  /** The regions of this face as the solver sees them (`match/sculpt.ts`). Centimetres. */
+  regions(h?: FaceInput): HeadRegions
   mirrorVertex(id: number): number
   canDetail(id: number): boolean
   /** `preview`: a drag's field state (`facePreview`), kept while the gesture lasts. */

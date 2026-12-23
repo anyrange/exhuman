@@ -65,6 +65,7 @@ export default defineConfig({
       'licenses:generate': live('node scripts/licenses.mjs'),
       'assets:audit': live('node scripts/package-audit.mjs'),
       'assets:snapshot': live('node scripts/package-audit.mjs snapshot'),
+      dev: live('node scripts/dev.mjs'),
       'dev:env': live('node scripts/dev-env.mjs'),
       exh: live('node apps/server/bin/exh.mjs'),
       changeset: live('vp exec changeset'),

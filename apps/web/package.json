@@ -15,6 +15,7 @@
     "routes": "tsr generate"
   },
   "dependencies": {
+    "@anyrange/nest": "catalog:",
     "@base-ui/react": "1.9.0",
     "@effect/atom-react": "catalog:",
     "@exhuman/contracts": "workspace:*",

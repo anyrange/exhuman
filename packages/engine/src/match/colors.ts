@@ -1,5 +1,5 @@
 // Colours of a person in a picture: skin, lips, irises, brows and hair around a found face, and what is worn.
-import {CHIN, faceLength, type Face} from './face-points.ts'
+import {CHIN, FEATURES, faceLength, OTHER_SIDE, SKIN_POINTS, type Face} from './face-points.ts'
 import {piecesOf, type Mask} from './mask.ts'
 import type {Pixels, Rgb} from './picture.ts'
 
@@ -245,3 +245,47 @@ export function dominantColors(samples: Rgb[], most = 2): {readonly color: Rgb; 
 
 /** The chin's height in a picture, below which clothes start. */
 export const chinOf = (face: Face) => face.points[CHIN]![1]
+
+/** Points of features that are not skin themselves: they are hidden when the skin around them is. */
+const LIPS = new Set<number>([
+  ...FEATURES.mouth,
+  ...[11, 12, 15, 16, 38, 41, 42, 62, 72, 73, 74, 76, 77, 85, 86, 89, 90, 96, 179, 180, 183, 184].flatMap(i => [
+    i,
+    OTHER_SIDE[i]!,
+  ]),
+])
+const UNLIKE_SKIN = new Set<number>([...FEATURES.eyes, ...FEATURES.brows, ...LIPS, ...FEATURES.nose])
+
+/** The points of a face that hair or anything else covers, where the finder guesses. */
+export function coveredPoints(pixels: Pixels, face: Face): Set<number> {
+  const size = faceLength(face),
+    skin = faceColors(pixels, face)?.skin,
+    out = new Set<number>()
+  if (!skin) return out
+  const {points} = face,
+    [cx, cy] = points[4]!,
+    [l, a, b] = lab(skin)
+  const plain: number[] = []
+  for (let i = 0; i < SKIN_POINTS; i++) {
+    if (UNLIKE_SKIN.has(i)) continue
+    plain.push(i)
+    const [x, y] = points[i]!
+    // Points of the outline lie between the face and what is behind it: look a little further in.
+    const seen = medianColor(disc(pixels, x + 0.05 * (cx - x), y + 0.05 * (cy - y), Math.max(1, 0.012 * size)))
+    if (!seen) continue
+    const [sl, sa, sb] = lab(seen)
+    // Skin gets darker towards the edge of a face, but hardly changes its hue.
+    if (Math.hypot((sl - l) / (sl < l ? 34 : 22), (sa - a) / 13, (sb - b) / 13) > 1) out.add(i)
+  }
+  const near = (i: number) =>
+    plain
+      .map(k => [k, Math.hypot(points[k]![0] - points[i]![0], points[k]![1] - points[i]![1])] as const)
+      .sort((p, q) => p[1] - q[1])
+      .slice(0, 5)
+      .filter(([k]) => out.has(k)).length
+  // Lips and lids have colours of their own: hair over lips is rare, and over lids it covers all around them.
+  const covered = Array.from({length: SKIN_POINTS}, (_, i) =>
+    UNLIKE_SKIN.has(i) ? !LIPS.has(i) && near(i) === 5 : near(i) >= 3,
+  )
+  return new Set(covered.flatMap((hidden, i) => (hidden ? [i] : [])))
+}

@@ -769,7 +769,7 @@
     "name": "character",
     "group": "character",
     "summary": "Declare the wanted character as plain data; only what differs from the current one is changed.",
-    "description": "In a script: character({...}). The whole object is checked first and every mistake is reported at once, with its path.\nApplying the same object again changes nothing. What you leave out stays as it is, except in outfit, which is the whole list.\nnull puts a value back to its default. `character.get` prints the current character in this form.\nSections:\n- preset: \"asian\" (Petite) or \"neutral\": the starting body. Another one than now starts the character over.\n- name: Text.\n- body: {waist: 64, height: 172, ...} in cm, keys and ranges of body.params. Each is pinned; null unpins it. pin: [\"hip\"] holds others where they are. breasts, glutes: {size: 10, left: {...}, right: {...}}.\n- face: {noseLength: 20, jawWidth: -10, ...} -100..100, keys of face.params (shape and anatomy). left: {...}, right: {...} for one side (anatomy rows). smooth: 40 or {cheeks, chin, forehead}. age: 60 (years, 18..90) or {years, lines, texture, tone, shape} (face.age).\n- skin: {color: \"#c68e6e\" as seen in a picture, or tone: 0..15 or a raw pigment, marks: [{x, y, size, depth}], finish: \"Dewy\", library, skinFreckles: 30, ...} keys of look.params skin.\n- eyes: {preset: 3} (catalog.list eyes) or {eyeColor: \"#3b6a8a\", eyePupil: 35, left: {...}, right: {...}} keys of look.params eyes.\n- brows: {color, density, length, softness, lift}.\n- lashes: {shape: \"LongCurl\", color, Curl: 0.7, ...} keys of hair.params lashes.\n- lips: {lipColor: \"#a0675f\", lipTint: 10, lipGloss: 20, ...} keys of look.params lips.\n- makeup: {Foundation, Eyes, Blush, Lips}: each \"none\" or its fields, e.g. Lips: {Type: \"Natural\", Color: \"#8a2b35\", Opacity: 0.6}.\n- hair: \"none\", a style, or {style, color, rootColor, rootLength, rootFeather, accent, streaks, renderMode, groom: {length: 110, ...}, fringe: {...}, sides: {...}, back: {...}} (hair.groom).\n- beard: \"none\", a style, or {style, length, mustacheLength, density, color, curl, gray, mustache, soul, chin, jaw, cheeks, neck}.\n- stubble: \"none\" or {amount, scalp, color, mustache, soul, chin, jaw, cheeks, neck}.\n- outfit: The whole list of garments: ids, or {garment, color, fabric, fit: {...}, material: {...}, regions: {sleeves: {color, fabric, fit, material}}, visible, side}. Keys of clothing.params. What is not listed is taken off.\n- pose: A pose, or {pose, amount, correctives, joints: {head: [0, 10, 0], hand_l: {rotation, translation}}}.\n- hands: A preset, or {preset, polish: \"#b3123a\", nails: {length, opacity, gloss}, grip: 20, ..., left: ..., right: ...} (hands.set).\n- feet: A preset, or {preset, polish, toeCurl: 10, ..., left: ..., right: ...} (feet.set).\n- expression: A preset, or {preset, gaze: [0.2, 0], browRaise: 0.4, ...} keys of face.params expression.\n- scene: {light: \"daylight\", backdrop: \"#202020\" or \"none\", floor, exposure: 0.2, ...} keys of scene.params.",
+    "description": "In a script: character({...}). The whole object is checked first and every mistake is reported at once, with its path.\nApplying the same object again changes nothing. What you leave out stays as it is, except in outfit, which is the whole list.\nnull puts a value back to its default. `character.get` prints the current character in this form.\nSections:\n- preset: \"asian\" (Petite) or \"neutral\": the starting body. Another one than now starts the character over.\n- name: Text.\n- body: {waist: 64, height: 172, ...} in cm, keys and ranges of body.params. Each is pinned; null unpins it. pin: [\"hip\"] holds others where they are. breasts, glutes: {size: 10, left: {...}, right: {...}}.\n- face: {noseLength: 20, jawWidth: -10, ...} -100..100, keys of face.params (shape and anatomy). left: {...}, right: {...} for one side (anatomy rows). smooth: 40 or {cheeks, chin, forehead}. age: 60 (years, 18..90) or {years, lines, texture, tone, shape} (face.age). photo: \"face.png\" sculpts it after a portrait (face.likeness).\n- skin: {color: \"#c68e6e\" as seen in a picture, or tone: 0..15 or a raw pigment, marks: [{x, y, size, depth}], photo: \"face.png\" for own freckles and blush (skin.photo), finish: \"Dewy\", library, skinFreckles: 30, ...} keys of look.params skin.\n- eyes: {preset: 3} (catalog.list eyes) or {eyeColor: \"#3b6a8a\", eyePupil: 35, left: {...}, right: {...}} keys of look.params eyes.\n- brows: {color, density, length, softness, lift}.\n- lashes: {shape: \"LongCurl\", color, Curl: 0.7, ...} keys of hair.params lashes.\n- lips: {lipColor: \"#a0675f\", lipTint: 10, lipGloss: 20, ...} keys of look.params lips.\n- makeup: {Foundation, Eyes, Blush, Lips}: each \"none\" or its fields, e.g. Lips: {Type: \"Natural\", Color: \"#8a2b35\", Opacity: 0.6}.\n- hair: \"none\", a style, or {style, color, rootColor, rootLength, rootFeather, accent, streaks, renderMode, groom: {length: 110, ...}, fringe: {...}, sides: {...}, back: {...}} (hair.groom).\n- beard: \"none\", a style, or {style, length, mustacheLength, density, color, curl, gray, mustache, soul, chin, jaw, cheeks, neck}.\n- stubble: \"none\" or {amount, scalp, color, mustache, soul, chin, jaw, cheeks, neck}.\n- outfit: The whole list of garments: ids, or {garment, color, fabric, fit: {...}, material: {...}, regions: {sleeves: {color, fabric, fit, material}}, visible, side}. Keys of clothing.params. What is not listed is taken off.\n- pose: A pose, or {pose, amount, correctives, joints: {head: [0, 10, 0], hand_l: {rotation, translation}}}.\n- hands: A preset, or {preset, polish: \"#b3123a\", nails: {length, opacity, gloss}, grip: 20, ..., left: ..., right: ...} (hands.set).\n- feet: A preset, or {preset, polish, toeCurl: 10, ..., left: ..., right: ...} (feet.set).\n- expression: A preset, or {preset, gaze: [0.2, 0], browRaise: 0.4, ...} keys of face.params expression.\n- scene: {light: \"daylight\", backdrop: \"#202020\" or \"none\", floor, exposure: 0.2, ...} keys of scene.params.",
     "scope": "session",
     "readOnly": false,
     "positional": [],
@@ -937,7 +937,7 @@
   {
     "name": "catalog.list",
     "group": "state",
-    "summary": "Everything you can pick: presets, hairstyles, garments, looks, poses, clips, expressions, eyes, skins, lights, views.",
+    "summary": "Everything you can pick: hairstyles, garments, looks, poses, clips, eyes, skins, views, ...",
     "scope": "session",
     "readOnly": true,
     "positional": [
@@ -1166,7 +1166,7 @@
   {
     "name": "body.measure",
     "group": "body",
-    "summary": "The measurement report: every control (target/fitted/with sculpt), face distances and the anthropometric survey.",
+    "summary": "Everything measured: controls (target/fitted/sculpted), face distances, the survey.",
     "description": "JSON by default. --format csv returns (and with --out writes) the same CSV as `export csv`.",
     "scope": "session",
     "readOnly": true,
@@ -1764,8 +1764,8 @@
   {
     "name": "hair.groom",
     "group": "hair",
-    "summary": "Groom parameters: length, volume, curl, part, density, width, clump, frizz, gloss, roots, tips, hold, stiffness, ...",
-    "description": "Ranges: length 35..160, volume -30..100, curl 0..100, part -100..100, density 1000..20000, width 30..210, coverage 0..150, clump 0..100, frizz 0..100, gloss 0..100, roots 0..100, tips 0..100, hold 0..98, stiffness 0..100, damping 1..100, wind -100..100, friction 0..150, taper 0..100, bangs 0..100, fade 0..100, fadeHeight 0..100, lineUp 0..100, flyaway 0..100, waveSize 4..200, tuckLeft 0..100, tuckRight 0..100, gray 0..100. With --zone fringe|sides|back only length/curl/part/volume/hold apply to that zone. renderMode: strands|hybrid.\ntaper (0 = off) shortens the hair at the nape and above the ears toward a fade; the crown and the fringe keep their length.\nbangs lays a fringe over the forehead on any loose cut, brow length at length=100. waveSize is the length of one wave in mm (curl sets its height). gray turns that share of the hairs gray (any cut).\nfade cuts the sides and the nape down to the skin (rooted cuts and studio grooms); fadeHeight is how high it reaches: 50 is normal, 75 a high fade. tuckLeft and tuckRight comb a side behind the ear, 90 shows the ear; lineUp cuts the hairline to a clean, square line; flyaway loosens single hairs (rooted cuts only).\nOn rooted cuts part moves the parting toward the character's left (+) or right (-); 0 is the middle.",
+    "summary": "Groom the hair: length, volume, curl, part, bangs, tucks, crown, hairline, fade, ...",
+    "description": "Ranges: length 35..160, volume -30..100, curl 0..100, part -100..100, density 1000..20000, width 30..210, coverage 0..150, clump 0..100, frizz 0..100, gloss 0..100, roots 0..100, tips 0..100, hold 0..98, stiffness 0..100, damping 1..100, wind -100..100, friction 0..150, taper 0..100, bangs 0..100, fade 0..100, fadeHeight 0..100, lineUp 0..100, flyaway 0..100, waveSize 4..200, tuckLeft 0..100, tuckRight 0..100, gray 0..100, crown -60..100, hairline -100..100. With --zone fringe|sides|back only length/curl/part/volume/hold apply to that zone. renderMode: strands|hybrid.\ntaper (0 = off) shortens the hair at the nape and above the ears toward a fade; the crown and the fringe keep their length.\nbangs lays a fringe over the forehead on any loose cut, brow length at length=100. waveSize is the length of one wave in mm (curl sets its height). gray turns that share of the hairs gray (any cut).\nfade cuts the sides and the nape down to the skin (rooted cuts and studio grooms); fadeHeight is how high it reaches: 50 is normal, 75 a high fade. tuckLeft and tuckRight comb a side behind the ear, 90 shows the ear; lineUp cuts the hairline to a clean, square line; flyaway loosens single hairs; crown lifts the hair at the top and hairline moves the line over the forehead up (+) or down (-), up to 13 mm (rooted cuts only).\nOn rooted cuts part moves the parting toward the character's left (+) or right (-); 0 is the middle.",
     "scope": "session",
     "readOnly": false,
     "positional": [],
@@ -1821,6 +1821,54 @@
           "strands",
           "hybrid"
         ]
+      }
+    ]
+  },
+  {
+    "name": "hair.match",
+    "group": "hair",
+    "summary": "Fit the hair to a portrait: cut, length, volume, parting, color.",
+    "description": "Finds the hair in the picture, looks at the character from where it was taken, and tries cuts and groom values until\nboth outlines agree. It takes a minute or two and is one undo step. Fit the face first (match), and put on the top.\nThe outline says nothing about curl, wave size, strand width or gloss: set those by eye afterwards (hair.groom).\n--style keeps to one cut. The picture it writes shows the reference, the character, and both outlines: red is only\nin the reference, blue only on the character.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "picture"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero hair.match face.png"
+      },
+      {
+        "cli": "--session hero hair.match face.png --style tousled"
+      }
+    ],
+    "fields": [
+      {
+        "key": "picture",
+        "kind": "string",
+        "optional": false,
+        "description": "Portrait from the front with all of the hair; add @left,top,width,height to use a part"
+      },
+      {
+        "key": "style",
+        "kind": "string",
+        "optional": true,
+        "description": "Fit only this cut (catalog.list hairstyles)"
+      },
+      {
+        "key": "rounds",
+        "kind": "number",
+        "optional": true,
+        "description": "More rounds take longer and fit a little closer",
+        "defaultValue": 3,
+        "min": 1,
+        "max": 5
+      },
+      {
+        "key": "out",
+        "kind": "string",
+        "optional": true,
+        "description": "Where to write the comparison picture"
       }
     ]
   },
@@ -2134,7 +2182,7 @@
   {
     "name": "clothing.params",
     "group": "clothing",
-    "summary": "What a library garment can be set to, worn or not: its regions, fabrics, colors and fit keys with ranges.",
+    "summary": "What a garment can be set to, worn or not: fabrics, colors and fit keys with ranges.",
     "description": "The values are those the garment starts with. clothing.fit and the outfit of `character` take these keys.",
     "scope": "session",
     "readOnly": true,
@@ -2165,7 +2213,7 @@
   {
     "name": "clothing.add",
     "group": "clothing",
-    "summary": "Add a garment, shoe or accessory from the library (catalog.list garments); conflicting pieces are hidden.",
+    "summary": "Add a garment, shoe or accessory from the library (catalog.list garments); what conflicts is hidden.",
     "description": "Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose. clothing.settle then lets loose ones hang.",
     "scope": "session",
     "readOnly": false,
@@ -2207,7 +2255,7 @@
   {
     "name": "clothing.look",
     "group": "clothing",
-    "summary": "Wear a complete After Hours look (heather, plum, washed, bias, tour, midnight), replacing the clothing stack.",
+    "summary": "Wear a complete After Hours look, replacing all clothes.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -2388,7 +2436,7 @@
   {
     "name": "clothing.settle",
     "group": "clothing",
-    "summary": "Let loose clothes hang: weight, folds and contact with the body and the clothes beneath, for this pose.",
+    "summary": "Let loose clothes hang: weight, folds and contact, for this pose.",
     "description": "Simulates each garment in the current pose, from the inside out, and keeps the result with the project. Settle last: after the body, the pose, the fit and the fabric. A later change keeps the folds and carries them along, but clothing.list then says Outdated. \"all\" takes every worn garment that can settle; tight ones, shoes and jewelry stay as they are.",
     "scope": "session",
     "readOnly": false,
@@ -3253,7 +3301,7 @@
   {
     "name": "render.compare",
     "group": "output",
-    "summary": "Hold the character against a reference picture: side by side at the same size, with measured outlines.",
+    "summary": "Hold the character against a reference picture: side by side, with measured outlines.",
     "description": "Writes one PNG: the reference, the render and both outlines (red: only the reference, blue: only the render).\nWhen the reference has a plain or simple background, bands lists the width of both figures from head to foot in % of the figure's height,\nwith arms, torso and legs apart in parts; overlap says how much of the outlines agree. Fix the band with the least overlap first.\n--area picks one figure of a turnaround, or the face, as fractions of the picture: left,top,width,height.\nOutlines only compare when both show the same part of the body in a similar pose. Judge faces by eye.",
     "scope": "session",
     "readOnly": true,
@@ -3652,8 +3700,8 @@
   {
     "name": "match",
     "group": "output",
-    "summary": "Fit the character to reference pictures by itself: body, pose, face and colours. Takes a turnaround sheet and a portrait.",
-    "description": "Finds the people in each picture and which side they show, then changes measurements, arms and legs, face sliders and\ncolours until outline, face points and colours agree. One undo step; it never leaves the character worse than before.\nDress and style the hair first where you can: outlines are compared with what the character wears. Measurements that\ncloth or long hair hides stay as they are and are listed in leftAlone. Colours are fitted in the light of the scene.\nPictures need a plain or simple background. --height sets the height in cm; a picture alone only shows proportions.",
+    "summary": "Fit the character to reference pictures by itself: body, pose, face, skin and colours. Takes a turnaround sheet and a portrait.",
+    "description": "Finds the people in each picture and which side they show, then changes measurements, arms and legs, face sliders and\ncolours until outline, face points and colours agree. One undo step; it never leaves the character worse than before.\nA portrait also sculpts the face past the sliders, as face.likeness does, and gives the skin: freckles, moles, blush\nand beard shadow, as skin.photo does.\nDress and style the hair first where you can: outlines are compared with what the character wears. Measurements that\ncloth or long hair hides stay as they are and are listed in leftAlone. Colours are fitted in the light of the scene.\nPictures need a plain or simple background. --height sets the height in cm; a picture alone only shows proportions.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -3767,6 +3815,439 @@
         "kind": "string",
         "optional": true,
         "description": "Where to write the comparison picture"
+      }
+    ]
+  },
+  {
+    "name": "face.compare",
+    "group": "face",
+    "summary": "The face beside pictures of a person, from the same camera, with mm per feature.",
+    "description": "Finds where each picture was taken from and draws the character from there as it is now, with its hair, clothes and\nlight, beside the picture at the same size. off lists how far each feature is from its place in mm, for each picture,\nmeasured with hair, hats and glasses hidden; side is the outline of a profile in a turnaround sheet. mean is one number\nfor all of it: compare it before and after an edit with the same pictures, and undo the edit when it rises.\nIt measures shape, not colour: look at the picture for skin, brows, eyes and hair. Nothing is changed.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "pictures"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero face.compare face.png"
+      },
+      {
+        "cli": "--session hero face.compare face.png turnaround.png --out compare.png"
+      }
+    ],
+    "fields": [
+      {
+        "key": "pictures",
+        "kind": "array",
+        "optional": false,
+        "description": "Portrait, more portraits, turnaround sheet; add @left,top,width,height to use a part of one",
+        "item": "string"
+      },
+      {
+        "key": "height",
+        "kind": "number",
+        "optional": true,
+        "description": "Pixels of the first pair; the sheet is twice as wide",
+        "defaultValue": 720,
+        "min": 256,
+        "max": 1200
+      },
+      {
+        "key": "out",
+        "kind": "string",
+        "optional": true,
+        "description": "Where to write the picture"
+      }
+    ]
+  },
+  {
+    "name": "face.likeness",
+    "group": "face",
+    "summary": "Sculpt the face after a person's portrait or the 3D scan of a head, past the reach of the sliders.",
+    "description": "Starts from the face as it is, so fit the sliders first: exh match does both. Looks at the character from where each\npicture was taken, moves lids, nose, lips, brows and jaw to their places, and looks again. It refuses when the face\nwould not get closer. Sliders, age and expressions keep working on top. Sizes the irises too, unless they were set.\nUse a sharp portrait from the front. A turnaround sheet adds the depth: three quarters, and the outline of the profile\nfor nose, lips and chin. A feature that would end further off than before is held back. Take off hats and glasses.\nA .glb or .obj of a head works too, alone: a scan, or what a picture-to-3D model made. It is found, turned and scaled\nby its face, so any size and side will do, with Y or Z up. Best bald, with a neutral face. likeness.off.scan then lists\nhow far each region is from the mesh, in mm, before and after. Only the shape is taken: skin.photo takes the skin.\nWithout a picture, --strength changes how much of it shows; the picture \"none\" removes it.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "picture"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero face.likeness face.png --also turnaround.png"
+      },
+      {
+        "cli": "--session hero face.likeness head.glb"
+      },
+      {
+        "cli": "--session hero face.likeness --strength 70"
+      },
+      {
+        "cli": "--session hero face.likeness none"
+      }
+    ],
+    "fields": [
+      {
+        "key": "picture",
+        "kind": "string",
+        "optional": true,
+        "description": "Portrait from the front (add @left,top,width,height to use a part), or a .glb or .obj; or none"
+      },
+      {
+        "key": "also",
+        "kind": "array",
+        "optional": true,
+        "description": "More pictures of the same face, such as three quarters or a turnaround sheet",
+        "item": "string"
+      },
+      {
+        "key": "strength",
+        "kind": "number",
+        "optional": true,
+        "description": "How much of it shows, 100 unless set",
+        "min": 0,
+        "max": 100
+      }
+    ]
+  },
+  {
+    "name": "skin.photo",
+    "group": "face",
+    "summary": "Give the face the person's own skin from a portrait: freckles, moles, blush, beard shadow. match does it too.",
+    "description": "Lays the picture on the face, takes the light of the room out, and leaves out hair, brows, eyes, lips and backdrop.\nWhat is left goes over the skin color: skin.set still sets the tone, and marks from skin.set lie on top.\nIt is part of the project and of exported GLBs. Fit the face first (match), so that everything lands in its place.\nTakes a sharp portrait in even light, from the front or up to three quarters; add more with --also.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "picture"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero skin.photo face.png"
+      },
+      {
+        "cli": "--session hero skin.photo face.png --also left.png,right.png --strength 80"
+      },
+      {
+        "cli": "--session hero skin.photo none"
+      }
+    ],
+    "fields": [
+      {
+        "key": "picture",
+        "kind": "string",
+        "optional": true,
+        "description": "Portrait, or none to remove it; add @left,top,width,height to use a part. Left out: only --strength"
+      },
+      {
+        "key": "also",
+        "kind": "array",
+        "optional": true,
+        "description": "More portraits of the same person, such as three quarters from each side",
+        "item": "string"
+      },
+      {
+        "key": "strength",
+        "kind": "number",
+        "optional": true,
+        "description": "How much of it shows, 100 unless set",
+        "min": 0,
+        "max": 100
+      }
+    ]
+  },
+  {
+    "name": "recreate",
+    "group": "agent",
+    "summary": "Recreate an adult from pictures: agents make figure, face, hair and outfit, and a critic judges each.",
+    "description": "One agent of yours studies the pictures and makes the person part by part. After each part another agent, which\ndid not make it, compares it with the pictures and scores the likeness; the part is reworked until it passes or its\nrounds are used up, and the best attempt is kept. At the end the project and a contact sheet are saved.\nIt runs in the background on the plan of your coding agent and goes on after a restart. Watch it in `exh ui`.\nIf you are an agent yourself, `match` and your own eyes do the same in your own conversation.",
+    "scope": "daemon",
+    "readOnly": false,
+    "positional": [
+      "pictures"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero recreate portrait.jpg,front.jpg,side.jpg"
+      },
+      {
+        "cli": "--session hero recreate portrait.jpg --height 172 --notes 'no glasses' --ask"
+      }
+    ],
+    "fields": [
+      {
+        "key": "pictures",
+        "kind": "array",
+        "optional": false,
+        "description": "A portrait and the whole person; more sides help. PNG, JPEG or WebP, up to 3.5 MB each",
+        "item": "string"
+      },
+      {
+        "key": "notes",
+        "kind": "string",
+        "optional": true,
+        "description": "What to keep or change: \"the coat from the second picture\"",
+        "defaultValue": ""
+      },
+      {
+        "key": "height",
+        "kind": "number",
+        "optional": true,
+        "description": "Known height in cm",
+        "min": 135,
+        "max": 220
+      },
+      {
+        "key": "rounds",
+        "kind": "number",
+        "optional": true,
+        "description": "Attempts at each part, at most",
+        "defaultValue": 3,
+        "min": 1,
+        "max": 6
+      },
+      {
+        "key": "ask",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Wait for your approval after each part",
+        "defaultValue": false
+      },
+      {
+        "key": "model",
+        "kind": "string",
+        "optional": true,
+        "description": "What to run it on, as in agent.models: claude/claude-opus-5-6"
+      },
+      {
+        "key": "effort",
+        "kind": "string",
+        "optional": true,
+        "description": "How hard the model thinks"
+      }
+    ]
+  },
+  {
+    "name": "recreate.status",
+    "group": "agent",
+    "summary": "How far a recreation is: each part with its attempts, scores and comparison pictures.",
+    "scope": "daemon",
+    "readOnly": true,
+    "positional": [
+      "thread"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero recreate.status",
+        "note": "the newest one of the session"
+      }
+    ],
+    "fields": [
+      {
+        "key": "thread",
+        "kind": "string",
+        "optional": true,
+        "description": "A conversation, by its id in agent.list"
+      }
+    ]
+  },
+  {
+    "name": "recreate.answer",
+    "group": "agent",
+    "summary": "Approve the part that waits for you, or say what to change.",
+    "scope": "daemon",
+    "readOnly": false,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero recreate.answer"
+      },
+      {
+        "cli": "--session hero recreate.answer --change 'wider jaw'"
+      }
+    ],
+    "fields": [
+      {
+        "key": "thread",
+        "kind": "string",
+        "optional": true,
+        "description": "A conversation, by its id in agent.list"
+      },
+      {
+        "key": "change",
+        "kind": "string",
+        "optional": true,
+        "description": "Left out: it is good, go on"
+      }
+    ]
+  },
+  {
+    "name": "agent.send",
+    "group": "agent",
+    "summary": "Tell an agent what to do with the character. It works in the background, on the plan of your coding agent.",
+    "description": "It runs Claude Code or Codex as installed and signed in here, with the tools of exhuman and nothing else.\nA message to a conversation that is at work reaches the agent at once. Read the answer with agent.read.",
+    "scope": "daemon",
+    "readOnly": false,
+    "positional": [
+      "text"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero agent.send 'Make her look ten years older'"
+      },
+      {
+        "cli": "--session hero agent.send 'Give him this jacket' --pictures jacket.jpg"
+      }
+    ],
+    "fields": [
+      {
+        "key": "text",
+        "kind": "string",
+        "optional": false,
+        "description": "What you want"
+      },
+      {
+        "key": "pictures",
+        "kind": "array",
+        "optional": true,
+        "description": "Pictures for it to look at: PNG, JPEG or WebP, up to 3.5 MB each",
+        "item": "string"
+      },
+      {
+        "key": "thread",
+        "kind": "string",
+        "optional": true,
+        "description": "A conversation, by its id in agent.list"
+      },
+      {
+        "key": "model",
+        "kind": "string",
+        "optional": true,
+        "description": "What to run it on, as in agent.models: claude/claude-opus-5-6"
+      },
+      {
+        "key": "effort",
+        "kind": "string",
+        "optional": true,
+        "description": "How hard the model thinks"
+      }
+    ]
+  },
+  {
+    "name": "agent.read",
+    "group": "agent",
+    "summary": "What was said in a conversation, and whether the agent is still at work.",
+    "scope": "daemon",
+    "readOnly": true,
+    "positional": [
+      "thread"
+    ],
+    "examples": [
+      {
+        "cli": "agent.read thr_1 --wait"
+      }
+    ],
+    "fields": [
+      {
+        "key": "thread",
+        "kind": "string",
+        "optional": false,
+        "description": "A conversation, by its id in agent.list"
+      },
+      {
+        "key": "wait",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Answer once the agent is done or asks something",
+        "defaultValue": false
+      }
+    ]
+  },
+  {
+    "name": "agent.list",
+    "group": "agent",
+    "summary": "Conversations with agents about the character, newest first.",
+    "scope": "daemon",
+    "readOnly": true,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero agent.list"
+      }
+    ],
+    "fields": [
+      {
+        "key": "all",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Those of every session",
+        "defaultValue": false
+      }
+    ]
+  },
+  {
+    "name": "agent.stop",
+    "group": "agent",
+    "summary": "Stop the agent of a conversation, or a recreation. What it changed so far stays, and can be undone.",
+    "scope": "daemon",
+    "readOnly": false,
+    "positional": [
+      "thread"
+    ],
+    "examples": [
+      {
+        "cli": "agent.stop thr_1"
+      }
+    ],
+    "fields": [
+      {
+        "key": "thread",
+        "kind": "string",
+        "optional": false,
+        "description": "A conversation, by its id in agent.list"
+      }
+    ]
+  },
+  {
+    "name": "agent.forget",
+    "group": "agent",
+    "summary": "Delete a conversation. The character stays as it is.",
+    "scope": "daemon",
+    "readOnly": false,
+    "positional": [
+      "thread"
+    ],
+    "examples": [
+      {
+        "cli": "agent.forget thr_1"
+      }
+    ],
+    "fields": [
+      {
+        "key": "thread",
+        "kind": "string",
+        "optional": false,
+        "description": "A conversation, by its id in agent.list"
+      }
+    ]
+  },
+  {
+    "name": "agent.models",
+    "group": "agent",
+    "summary": "The coding agents of this computer that can work in exhuman, and their models.",
+    "scope": "daemon",
+    "readOnly": true,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "agent.models"
+      }
+    ],
+    "fields": [
+      {
+        "key": "refresh",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Ask them again, after a sign-in",
+        "defaultValue": false
       }
     ]
   }

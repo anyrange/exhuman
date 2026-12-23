@@ -43,6 +43,7 @@ import * as PubSub from 'effect/PubSub'
 import * as Queue from 'effect/Queue'
 import * as Schema from 'effect/Schema'
 import * as Stream from 'effect/Stream'
+import {makeAgents} from './agents'
 import {
   cloneState,
   diffStates,
@@ -111,8 +112,12 @@ interface Viewer {
 const isCommandError = Schema.is(CommandError)
 const revision = (value: number) => value as Revision
 
+type Agents = Effect.Success<ReturnType<typeof makeAgents>>
+
 export interface FakeOptions {
   readonly latency: Duration.Input
+  /** One beat of the scripted agents. */
+  readonly pace?: Duration.Input
   readonly sessions: ReadonlyArray<{
     readonly name: string
     readonly preset: PresetName
@@ -144,6 +149,7 @@ export class FakeDaemon extends Context.Service<
     readonly openViewport: (request: ViewportRequest) => Stream.Stream<Frame, CommandError>
     readonly updateViewport: (request: ViewportRequest) => Effect.Effect<void, CommandError>
     readonly readFile: (path: string) => Stream.Stream<FilePart, NotFound>
+    readonly agents: Agents
   }
 >()('exhuman/web/fake/FakeDaemon') {}
 
@@ -426,6 +432,8 @@ const make = (options: FakeOptions) =>
     > =>
       Effect.gen(function* () {
         const at = yield* nowIso
+        if (command.group === 'agent')
+          return {output: yield* agents.run(command.name, input, request.session ?? 'default')}
         switch (command.name) {
           case 'session.open': {
             const open = input as CommandInputDecoded<'session.open'>
@@ -802,6 +810,20 @@ const make = (options: FakeOptions) =>
         } satisfies Frame
       })
 
+    const agents: Agents = yield* makeAgents({
+      invoke,
+      publish,
+      files,
+      scope: yield* Effect.scope,
+      pace: options.pace ?? '700 millis',
+      render: (session, view) =>
+        Effect.flatMap(liveSession(session), record =>
+          renderer.render(
+            sceneFor(record.state, {view, width: 600, height: 800, format: 'png', quality: 1}, record.revision),
+          ),
+        ),
+    })
+
     const viewerKey = (request: ViewportRequest) => `${request.session}\u0000${request.viewer}`
 
     const openViewport = (request: ViewportRequest): Stream.Stream<Frame, CommandError> =>
@@ -889,6 +911,7 @@ const make = (options: FakeOptions) =>
       openViewport,
       updateViewport,
       readFile,
+      agents,
     })
   })
 

@@ -26,7 +26,7 @@ export function SavedFile({
   children,
 }: {
   readonly path: string
-  readonly bytes: number
+  readonly bytes?: number | undefined
   readonly detail?: string | undefined
   readonly children?: ReactNode
 }) {
@@ -58,8 +58,7 @@ export function SavedFile({
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <code className="font-mono text-2xs break-all">{path}</code>
           <span className="text-2xs text-muted-foreground">
-            {formatBytes(bytes)}
-            {detail === undefined ? '' : `, ${detail}`}
+            {[bytes === undefined ? undefined : formatBytes(bytes), detail].filter(Boolean).join(', ')}
           </span>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={() => void save()} disabled={busy}>

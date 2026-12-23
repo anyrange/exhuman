@@ -22,6 +22,8 @@ export const layer = ExhRpcs.toLayer(
       'Viewport.Open': request => daemon.openViewport(request),
       'Viewport.Update': request => daemon.updateViewport(request),
       'Files.Read': ({path}) => daemon.readFile(path),
+      'Agent.Watch': ({thread}) => daemon.agents.watch(thread),
+      'Agent.KeepPicture': ({bytes}) => daemon.agents.keepPicture(bytes),
       'Setup.Status': () => daemon.setupStatus,
       'Setup.Watch': () => Stream.empty,
     })

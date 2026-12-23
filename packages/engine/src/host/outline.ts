@@ -1,5 +1,6 @@
 // Measures the outline of a figure in a picture, so that a render can be held against a reference.
 
+import {resample} from '../match/mask.ts'
 import {segment, type Pixels, type Rgb} from '../match/picture.ts'
 
 export type {Pixels}
@@ -40,6 +41,27 @@ export function picturedOutline(
   const cut = segment(pixels)
   if ('refused' in cut) return cut
   const outline = largest(cut.mask.data, pixels.width, pixels.height)
+  return outline ? {outline, backdrop: cut.backdrop} : {refused: 'nothing in it stands out from the background'}
+}
+
+/** A part of a picture on a grid of its own: `scale` pixels of the picture make one of the crop. */
+export interface Crop {
+  readonly left: number
+  readonly top: number
+  readonly scale: number
+  readonly width: number
+  readonly height: number
+}
+
+/**
+ * The largest figure in a part of a picture. The backdrop is read from the whole picture: in the margins of a
+ * tight crop stand sleeves, hands and neighbours, which would pass for a restless backdrop and hide pale clothes.
+ */
+export function croppedOutline(whole: Pixels, crop: Crop): ReturnType<typeof picturedOutline> {
+  const cut = segment(whole)
+  if ('refused' in cut) return cut
+  const {data} = resample(cut.mask, crop.left, crop.top, crop.scale, crop.width, crop.height)
+  const outline = largest(data, crop.width, crop.height)
   return outline ? {outline, backdrop: cut.backdrop} : {refused: 'nothing in it stands out from the background'}
 }
 

@@ -1135,7 +1135,9 @@
       ["waveSize","waveSize","groom",4,200],
       ["tuckLeft","tuckLeft","groom",0,100],
       ["tuckRight","tuckRight","groom",0,100],
-      ["gray","gray","groom",0,100]
+      ["gray","gray","groom",0,100],
+      ["crown","crown","groom",-60,100],
+      ["hairline","hairline","groom",-100,100]
     ],
     "beard.set": [
       ["mustache","mustache","zones",0,100],

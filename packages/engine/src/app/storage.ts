@@ -9,6 +9,7 @@ import {restProfile} from '../extremities/rest-profile.ts'
 import {checkedFootDetail} from '../extremities/foot-detail.ts'
 import {checkedHandDetail} from '../extremities/hand-detail.ts'
 import {checkDentalIdentity} from '../head/dental-identity.ts'
+import {checkLikeness} from '../head/likeness.ts'
 import {checkSmoothing} from '../head/smoothing.ts'
 import {outfitName} from '../clothing/outfits.ts'
 import {captureFace} from './face-recipe.ts'
@@ -18,6 +19,7 @@ import {detachRig, rigSlots, validateRig} from '../rig/schema.ts'
 import {checkedSides} from '../portrait/eye-settings.ts'
 import {namedFeatures, dentalSettings, lashSettings} from '../portrait/head-properties.ts'
 import {unpackFaceMap} from '../skin/face-map.ts'
+import {checkedPhoto, photoLimit} from '../skin/photo-map.ts'
 import {libraryId} from '../skin/parameters.ts'
 import {validateLipLook} from '../lips/map.ts'
 import {checkedLipPreset} from '../lips/recipe.ts'
@@ -165,13 +167,15 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
   const {wardrobe, faceLibrary, lipLibrary, ...ordinary} = input
   // Only these fixed-size, validated charts can exceed the normal string
   // budget. Keep that budget even for matching keys elsewhere in the file.
-  const maps: {faceMap?: unknown; lipMap?: unknown} = {}
+  const maps: {faceMap?: unknown; lipMap?: unknown; photoSkin?: unknown} = {}
   if (plain(ordinary.look)) {
-    const {faceMap, lipMap, ...look} = ordinary.look
+    const {faceMap, lipMap, photoSkin, ...look} = ordinary.look
     if (faceMap != null) unpackFaceMap(faceMap)
     validateLipLook(ordinary.look)
     if (faceMap !== undefined) maps.faceMap = faceMap
     if (lipMap !== undefined) maps.lipMap = lipMap
+    const own = checkedPhoto(photoSkin)
+    if (own) maps.photoSkin = own
     ordinary.look = look
   }
   const source = safe(ordinary)
@@ -297,6 +301,7 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
   checkDentalIdentity(s.head)
   checkSmoothing(s.head.smoothing)
   checkNeckFit(s.head.neckFit)
+  checkLikeness(s.head.likeness)
   if (source.head && source.head.lashes == null) s.head.lashes = 'default'
   s.digits = {...s.digits, left: {...s.digits.left}, right: {...s.digits.right}}
   for (const side of ['left', 'right'] as const) {
@@ -677,13 +682,14 @@ const projectBudget = 2e6,
 function projectLimit(doc: ProjectJson): number {
   const chart = doc?.look?.lipMap
   const extra = typeof chart === 'string' ? Math.min(lipBudget, chart.length + 32) : 0
-  return projectBudget + extra
+  const skin = doc?.look?.photoSkin?.map
+  return projectBudget + extra + (typeof skin === 'string' ? Math.min(photoLimit, skin.length + 32) : 0)
 }
 function checkProjectSize(doc: ProjectJson, length: number): void {
   if (length > projectLimit(doc)) throw Error('This archive exceeds the local project budget')
 }
 function readDocument(bytes: Uint8Array): ProjectJson {
-  if (bytes.byteLength > projectBudget + lipBudget) throw Error('Choose a valid exhuman file')
+  if (bytes.byteLength > projectBudget + lipBudget + photoLimit) throw Error('Choose a valid exhuman file')
   const doc: ProjectJson = JSON.parse(strFromU8(bytes))
   checkProjectSize(doc, bytes.byteLength)
   return doc
