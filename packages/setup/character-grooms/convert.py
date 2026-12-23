@@ -1,6 +1,6 @@
 """Convert one verified groom against the neutral Humanoit mesh.
 
-Invoked by convert.ts in a private directory. Native libraries, archives
+Run by services/Python.ts in a private directory. Native libraries, archives
 and character data never come from a browser-supplied path.
 """
 import ctypes
