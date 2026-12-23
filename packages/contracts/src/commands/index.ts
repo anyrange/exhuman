@@ -8,6 +8,7 @@ import {hairCommands} from './hair.ts'
 import {metaCommands} from './meta.ts'
 import {outputCommands} from './output.ts'
 import {poseCommands} from './pose.ts'
+import {qaCommands} from './qa.ts'
 import {sceneCommands} from './scene.ts'
 import {sessionCommands} from './session.ts'
 import {stateCommands} from './state.ts'
@@ -25,6 +26,7 @@ export const commands = [
   ...animationCommands,
   ...sceneCommands,
   ...outputCommands,
+  ...qaCommands,
 ] as const
 
 export type Commands = (typeof commands)[number]
@@ -56,6 +58,7 @@ export * from './hair.ts'
 export * from './meta.ts'
 export * from './output.ts'
 export * from './pose.ts'
+export * from './qa.ts'
 export * from './scene.ts'
 export * from './session.ts'
 export * from './state.ts'

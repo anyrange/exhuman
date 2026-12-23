@@ -1,5 +1,5 @@
 {
-  // Emit declarations for the upstream engine modules so src/host/** and src/commands/** can run
+  // Emit declarations for the upstream engine modules so src/host/**, src/commands/** and src/qa/** can run
   // under strict workspace checks (noUncheckedIndexedAccess,
   // exactOptionalPropertyTypes) without imposing them on packed numerical loops.
   "extends": "./tsconfig.json",
@@ -19,5 +19,5 @@
     "../setup/package-catalog.mjs",
     "../setup/*.json"
   ],
-  "exclude": ["src/host/**", "src/commands/**", "src/**/*-worker.ts", "src/hair-studio/locks/worker.ts"]
+  "exclude": ["src/host/**", "src/commands/**", "src/qa/**", "src/**/*-worker.ts", "src/hair-studio/locks/worker.ts"]
 }

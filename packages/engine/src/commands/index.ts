@@ -6,6 +6,7 @@ import {clothingHandlers} from './clothing.ts'
 import {faceHandlers} from './face.ts'
 import {hairHandlers} from './hair.ts'
 import {poseHandlers} from './pose.ts'
+import {qaHandlers} from './qa.ts'
 import {sceneHandlers} from './scene.ts'
 import {stateHandlers} from './state.ts'
 
@@ -18,6 +19,7 @@ const handlers = new Map(
     ...clothingHandlers,
     ...poseHandlers,
     ...sceneHandlers,
+    ...qaHandlers,
   }) as [string, (h: EngineApi, input: unknown) => unknown][],
 )
 

@@ -3320,5 +3320,46 @@
         "description": "One clip, like clips with a single name"
       }
     ]
+  },
+  {
+    "name": "qa",
+    "group": "output",
+    "summary": "Find faults without looking: skin through clothes, clothes through clothes, hands in the body, missed measurements. Each with a fix.",
+    "description": "Measured on the posed meshes, worst first. ok is true when nothing is an error or a warning. Codes:\n  skin-through-garment: skin shows through the clothes over it, a neckline or collar included\n  garment-through-garment: an inner garment comes through the outer one\n  garment-floating: a garment stands off the body and no longer fits it\n  feet-below-floor: feet or shoes sink into the floor\n  feet-above-floor: nothing touches the floor\n  hand-in-body: a hand or forearm is inside the body\n  hand-in-garment: a hand is inside clothes that are not its sleeve\n  hair-in-head: hair runs through the head or the shoulders\n  eyelid-in-eye: an eyeball comes through its lid\n  lashes-in-eye: lashes go into the eyeball\n  lips-cross: the lips go through each other\n  target-missed: the body solver could not reach a measurement you asked for\n  same-slot: two visible garments for the same place\n  garment-hidden: a garment is in the outfit but hidden, and nothing replaces it\n  out-of-frame: the default front view cuts something off\n  bare-top: nothing worn above the waist\n  bare-bottom: nothing worn below the waist\n  unusual-proportions: outside the usual range of people; fine when intended\n  export-pose: export glb would bind the skeleton in this pose\n  export-heavy: a game export will have many triangles",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [],
+    "examples": [
+      {
+        "cli": "--session hero qa"
+      },
+      {
+        "cli": "--session hero qa --min-severity warning"
+      },
+      {
+        "cli": "--session hero qa --only skin-through-garment,hand-in-body"
+      }
+    ],
+    "fields": [
+      {
+        "key": "only",
+        "kind": "array",
+        "optional": true,
+        "description": "Check only these codes",
+        "item": "enum"
+      },
+      {
+        "key": "minSeverity",
+        "kind": "enum",
+        "optional": true,
+        "description": "Leave out what is less severe",
+        "defaultValue": "info",
+        "values": [
+          "error",
+          "warning",
+          "info"
+        ]
+      }
+    ]
   }
 ]
