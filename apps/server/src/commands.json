@@ -3819,6 +3819,49 @@
     ]
   },
   {
+    "name": "face.compare",
+    "group": "face",
+    "summary": "The face beside pictures of a person, from the same camera, with mm per feature.",
+    "description": "Finds where each picture was taken from and draws the character from there as it is now, with its hair, clothes and\nlight, beside the picture at the same size. off lists how far each feature is from its place in mm, for each picture,\nmeasured with hair, hats and glasses hidden; side is the outline of a profile in a turnaround sheet. mean is one number\nfor all of it: compare it before and after an edit with the same pictures, and undo the edit when it rises.\nIt measures shape, not colour: look at the picture for skin, brows, eyes and hair. Nothing is changed.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "pictures"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero face.compare face.png"
+      },
+      {
+        "cli": "--session hero face.compare face.png turnaround.png --out compare.png"
+      }
+    ],
+    "fields": [
+      {
+        "key": "pictures",
+        "kind": "array",
+        "optional": false,
+        "description": "Portrait, more portraits, turnaround sheet; add @left,top,width,height to use a part of one",
+        "item": "string"
+      },
+      {
+        "key": "height",
+        "kind": "number",
+        "optional": true,
+        "description": "Pixels of the first pair; the sheet is twice as wide",
+        "defaultValue": 720,
+        "min": 256,
+        "max": 1200
+      },
+      {
+        "key": "out",
+        "kind": "string",
+        "optional": true,
+        "description": "Where to write the picture"
+      }
+    ]
+  },
+  {
     "name": "face.likeness",
     "group": "face",
     "summary": "Sculpt the face after a person's portrait or the 3D scan of a head, past the reach of the sliders.",

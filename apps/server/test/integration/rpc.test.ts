@@ -125,6 +125,8 @@ const READS = [
   on('render.sheet', {tileWidth: 96, tileHeight: 128, out: 'sheet.png'}),
   on('render.frames', {clip: 'wave', count: 2, tileHeight: 128, out: 'frames.png'}),
   on('render.compare', {reference: 'face.png', view: 'face', height: 256, out: 'compare.png'}),
+  on('render', {view: 'face', width: 640, height: 640, out: 'face-large.png'}),
+  on('face.compare', {pictures: ['face-large.png'], height: 256, out: 'faces.png'}),
   on('render.diff', {a: 'before', width: 128, height: 128, out: 'diff.png'}),
   on('qa', {}),
   on('snapshot.delete', {name: 'before'}),
@@ -170,6 +172,8 @@ const inDir = (input: unknown) => {
   if (!Predicate.isObject(input)) return input
   const field = 'out' in input ? 'out' : 'path' in input && String(input.path).endsWith('.exhuman') ? 'path' : undefined
   const placed = field === undefined ? input : {...input, [field]: join(dir, String(Reflect.get(input, field)))}
+  if ('pictures' in placed && Array.isArray(placed.pictures))
+    return {...placed, pictures: placed.pictures.map(name => join(dir, String(name)))}
   return 'reference' in placed ? {...placed, reference: join(dir, String(placed.reference))} : placed
 }
 

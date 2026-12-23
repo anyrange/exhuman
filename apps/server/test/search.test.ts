@@ -59,6 +59,7 @@ const QUERIES: ReadonlyArray<readonly [query: string, call: string]> = [
   ['undo', 'undo'],
   ['save project', 'session.save'],
   ['compare with a picture', 'render.compare'],
+  ['compare the face with a portrait', 'face.compare'],
 ]
 
 test('plain words find the call', () => {
