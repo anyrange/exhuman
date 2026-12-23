@@ -2213,7 +2213,7 @@
   {
     "name": "clothing.add",
     "group": "clothing",
-    "summary": "Add a garment, shoe or accessory from the library (catalog.list garments); conflicting pieces are hidden.",
+    "summary": "Add a garment, shoe or accessory from the library (catalog.list garments); what conflicts is hidden.",
     "description": "Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose. clothing.settle then lets loose ones hang.",
     "scope": "session",
     "readOnly": false,
@@ -3301,7 +3301,7 @@
   {
     "name": "render.compare",
     "group": "output",
-    "summary": "Hold the character against a reference picture: side by side at the same size, with measured outlines.",
+    "summary": "Hold the character against a reference picture: side by side, with measured outlines.",
     "description": "Writes one PNG: the reference, the render and both outlines (red: only the reference, blue: only the render).\nWhen the reference has a plain or simple background, bands lists the width of both figures from head to foot in % of the figure's height,\nwith arms, torso and legs apart in parts; overlap says how much of the outlines agree. Fix the band with the least overlap first.\n--area picks one figure of a turnaround, or the face, as fractions of the picture: left,top,width,height.\nOutlines only compare when both show the same part of the body in a similar pose. Judge faces by eye.",
     "scope": "session",
     "readOnly": true,

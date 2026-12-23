@@ -173,7 +173,7 @@ export const clothingAdd = defineCommand({
   runsIn: 'page',
   readOnly: false,
   mcp: true,
-  summary: 'Add a garment, shoe or accessory from the library (catalog.list garments); conflicting pieces are hidden.',
+  summary: 'Add a garment, shoe or accessory from the library (catalog.list garments); what conflicts is hidden.',
   description:
     'Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose. clothing.settle then lets loose ones hang.',
   input: Schema.Struct({
