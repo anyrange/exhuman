@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Quaternion} from 'three'
+import {BoxGeometry, Group, Mesh, Quaternion, Vector3} from 'three'
 import {JOINTS} from '../src/head/archive.ts'
 import {
   addLikeness,
@@ -14,7 +14,8 @@ import {
 import {widerLids} from '../src/head/precision.ts'
 import {findShifts} from '../src/match/dense.ts'
 import {view} from '../src/match/face.ts'
-import {joinSteps, sculptStep} from '../src/match/sculpt.ts'
+import {isMesh, joined, placeOver, surfaceOf} from '../src/match/scan.ts'
+import {joinSteps, LOOSE, sculptStep} from '../src/match/sculpt.ts'
 
 const regions = [{modes: 3}, {modes: 1}]
 const plain = () =>
@@ -171,6 +172,63 @@ test('sculpting finds a face again from two sides, with depth', () => {
   }
   assert.ok(before > 3, `${before}`)
   assert.ok(farthest() < 0.25, `${farthest()} mm`)
+})
+
+test('a mesh says where the skin goes, without a picture', () => {
+  const head = madeUpHead(),
+    wanted = Float64Array.from([0, 1, 1.5, 0, 0, 0, 0.01, 1, 1.2]),
+    goal = head.shape(wanted)
+  let now = new Float64Array(9)
+  for (let round = 0; round < 3; round++) {
+    const pulls = Array.from({length: head.count}, (_, i) => ({
+      at: {vertices: [i, i, i], weights: [1, 0, 0]},
+      to: [goal[3 * i], goal[3 * i + 1], goal[3 * i + 2]],
+      along: [[1, 0, 0, 1e4], [0, 1, 0, 1e4], [0, 0, 1, 1e4]],
+    }))
+    now = sculptStep(
+      {patches: head.patches, mean: head.mean, mirror: head.mirror, basis: head.basis, center: [0, 0, 0],
+        state: addLikeness(head.patches, head.state(), now), positions: head.shape(now)},
+      [], now, LOOSE, pulls,
+    ).likeness
+  }
+  const far = 1000 * Math.max(...head.shape(now).map((v, i) => Math.abs(v - goal[i])))
+  assert.ok(far < 0.25, `${far} mm`)
+})
+
+test('a scan of any size and side is laid over the head by pairs of points', () => {
+  const turn = new Quaternion().setFromAxisAngle(new Vector3(1, 2, -1).normalize(), 2.6),
+    move = new Vector3(3, -1, 0.5)
+  const pairs = [[0, 0, 0], [1, 0, 0], [0, 2, 0], [0, 0, 3], [1, 1, 1]].map((p, i) => [
+    p,
+    new Vector3(...p).applyQuaternion(turn).multiplyScalar(0.01).add(move).toArray(),
+    1 + i,
+  ])
+  const found = placeOver(pairs)
+  assert.ok(Math.abs(found.scale - 0.01) < 1e-9)
+  assert.ok(found.turn.angleTo(turn) < 1e-5)
+  assert.ok(found.move.distanceTo(move) < 1e-7)
+})
+
+test('meshes are joined, and their open edge is known', () => {
+  assert.ok(isMesh({name: 'Head.GLB'}) && isMesh({name: 'a.obj'}) && !isMesh({name: 'glb.png'}))
+  const box = new Mesh(new BoxGeometry(2, 2, 2)),
+    holder = new Group()
+  box.position.x = 5
+  holder.add(box)
+  const whole = joined(holder)
+  assert.equal(whole.positions.length, 3 * 8)
+  assert.equal(whole.triangles.length, 3 * 12)
+  const above = new Vector3(5.2, 1.5, 0.1)
+  const hit = surfaceOf(whole).nearest(above, 1)
+  assert.ok(Math.abs(hit.distance - 0.5) < 1e-6)
+  assert.ok(Math.abs(Math.abs(hit.normal.y) - 1) < 1e-6)
+  assert.equal(hit.open, false)
+  assert.equal(surfaceOf(whole).nearest(above, 0.1), null)
+  const cut = {...whole, triangles: whole.triangles.filter((_, i) => {
+    const t = 3 * Math.floor(i / 3)
+    return ![0, 1, 2].every(k => whole.positions[3 * whole.triangles[t + k] + 1] < 0)
+  })}
+  assert.equal(surfaceOf(cut).nearest(new Vector3(6.3, -0.9, 0), 1).open, true)
 })
 
 test('without a word from the pictures a likeness goes back to none', () => {

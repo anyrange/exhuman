@@ -72,7 +72,7 @@ const readPicture = Effect.fn('match.readPicture')(function* (spec: PictureSpec,
     catch: () =>
       new InvalidInput({
         reason: `Cannot read the picture ${path}.`,
-        hint: 'Pass the path of a PNG, JPEG or WebP file.',
+        hint: 'Pass the path of a PNG, JPEG or WebP file; face.likeness also takes a .glb or .obj.',
       }),
   })
   return {

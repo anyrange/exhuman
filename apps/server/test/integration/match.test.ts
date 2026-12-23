@@ -180,3 +180,30 @@ test('sculpts a face after a portrait, keeps it through a script and a project, 
   await ok('-s', 'sculpted', 'undo')
   assert.equal(await hashOf('sculpted'), untouched)
 }, 240_000)
+
+test('fits the head to a mesh, and refuses one without a face', async t => {
+  if (skip) return t.skip(skip)
+  const scan = join(dir, 'scan.glb')
+  await ok('session.open', 'scanned')
+  await ok('-s', 'scanned', 'face.set', 'noseWidth=95', 'mouthWidth=80', 'eyeSpace=70', 'jawWidth=80', 'noseLength=60')
+  await ok('-s', 'scanned', 'export', 'glb', '--out', scan)
+
+  await ok('session.open', 'fitted')
+  const untouched = await hashOf('fitted')
+  const {likeness} = (await ok('-s', 'fitted', 'face.likeness', scan)) as {
+    likeness: {off: {scan: Record<string, [number, number]>}}
+  }
+  for (const region of ['nose', 'mouth', 'jaw', 'cheek'])
+    assert.ok(likeness.off.scan[region]![1] < 0.6, `${region}: ${likeness.off.scan[region]!.join()} mm`)
+  const worn = await hashOf('fitted')
+  assert.notEqual(worn, untouched)
+
+  const flat = join(dir, 'flat.obj')
+  await writeFile(flat, 'v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0.2\nf 1 2 3\nf 1 3 4\n')
+  const {code, json} = await exh('-s', 'fitted', 'face.likeness', flat)
+  assert.equal(code, 1)
+  assert.match(JSON.stringify(json), /No face was found/)
+  assert.equal(await hashOf('fitted'), worn)
+  await ok('-s', 'fitted', 'undo')
+  assert.equal(await hashOf('fitted'), untouched)
+}, 240_000)

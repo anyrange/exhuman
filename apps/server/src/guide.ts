@@ -382,6 +382,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
         '  leftAlone: what cloth or hair hides. Set those by eye.',
         '  The portrait also sculpts the face past the sliders and gives the skin. face.likeness and skin.photo do one',
         '  alone: --strength 70 weakens it, none removes it. likeness.off: mm that each feature is off, before and after.',
+        '  Got a 3D scan of the head? exh face.likeness head.glb fits the shape to it.',
         'Reference sheets are lit evenly: `exh scene.light even`, before you match colors.',
         'Then dress it: `exh character.get --out hero.js`, add hair, beard and outfit to that script, `exh run hero.js`.',
         'Match again with --only face,skin,colors, hats and glasses off. Leave body out when the clothes are looser than in the picture.',

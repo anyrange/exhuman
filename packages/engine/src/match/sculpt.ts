@@ -212,6 +212,14 @@ export interface Pull {
   readonly along: ReadonlyArray<readonly [x: number, y: number, weight: number]>
 }
 
+/** A point of the face that a mesh puts elsewhere, in the metres of the solved head. */
+export interface SurfacePull {
+  readonly at: FacePoint
+  readonly to: readonly [number, number, number]
+  /** The directions that count, each with its weight per metre. */
+  readonly along: ReadonlyArray<readonly [x: number, y: number, z: number, weight: number]>
+}
+
 /** One picture: its camera as `view` takes it, how sure each number is, and what it says. */
 export interface Look {
   readonly camera: ReadonlyArray<number>
@@ -236,10 +244,35 @@ export function sculptStep(
   looks: ReadonlyArray<Look>,
   now: ArrayLike<number>,
   loose: Loose = LOOSE,
+  surface: ReadonlyArray<SurfacePull> = [],
 ): {readonly likeness: Float64Array; readonly cameras: number[][]} | null {
   const motions = createMotions(head)
   const system = createSystem(motions.size + CAMERA * looks.length)
   holdTogether(system, head, motions, now, loose)
+  /** Adds what the regions do along a direction of the solved head at this point. */
+  const toRegions = (at: FacePoint, a: number, b: number, c: number, row: Map<number, number>) => {
+    for (const [k, vertex] of at.vertices.entries()) {
+      const m = head.basis,
+        o = 9 * vertex,
+        w = at.weights[k]!
+      if (!w) continue
+      motions.along(
+        JOINTS + vertex,
+        w * (a * m[o]! + b * m[o + 3]! + c * m[o + 6]!),
+        w * (a * m[o + 1]! + b * m[o + 4]! + c * m[o + 7]!),
+        w * (a * m[o + 2]! + b * m[o + 5]! + c * m[o + 8]!),
+        row,
+      )
+    }
+  }
+  for (const {at, to, along} of surface) {
+    const p = pointOn(head.positions, at)
+    for (const [x, y, z, weight] of along) {
+      const row = new Map<number, number>()
+      toRegions(at, x, y, z, row)
+      system.add(row, x * (to[0] - p[0]) + y * (to[1] - p[1]) + z * (to[2] - p[2]), weight)
+    }
+  }
   for (const [g, {camera, usual, spread, step, pulls}] of looks.entries()) {
     const start = motions.size + CAMERA * g
     for (let c = 0; c < CAMERA; c++) system.add(new Map([[start + c, 1]]), usual[c]! - camera[c]!, 1 / spread[c]!)
@@ -263,18 +296,7 @@ export function sculptStep(
       for (const [nx, ny, weight] of along) {
         const row = new Map<number, number>()
         const [a, b, c] = slopes.map(([u, v]) => nx * u + ny * v) as [number, number, number]
-        for (const [k, vertex] of at.vertices.entries()) {
-          const m = head.basis,
-            o = 9 * vertex,
-            w = at.weights[k]!
-          motions.along(
-            JOINTS + vertex,
-            w * (a * m[o]! + b * m[o + 3]! + c * m[o + 6]!),
-            w * (a * m[o + 1]! + b * m[o + 4]! + c * m[o + 7]!),
-            w * (a * m[o + 2]! + b * m[o + 5]! + c * m[o + 8]!),
-            row,
-          )
-        }
+        toRegions(at, a, b, c, row)
         for (const [k, other] of moved.entries()) {
           const [u, v] = other(...p)
           row.set(start + k, (nx * (u - x) + ny * (v - y)) / step[k]!)

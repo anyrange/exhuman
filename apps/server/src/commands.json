@@ -3773,8 +3773,8 @@
   {
     "name": "face.likeness",
     "group": "face",
-    "summary": "Sculpt the face after a person's portrait, past the reach of the sliders. match does it too.",
-    "description": "Starts from the face as it is, so fit the sliders first: exh match does both. Looks at the character from where each\npicture was taken, moves lids, nose, lips, brows and jaw to their places, and looks again. It refuses when the face\nwould not get closer. Sliders, age and expressions keep working on top. Sizes the irises too, unless they were set.\nUse a sharp portrait from the front; three quarters give the depth. Take off hats, masks and glasses.\nWithout a picture, --strength changes how much of it shows; the picture \"none\" removes it.",
+    "summary": "Sculpt the face after a person's portrait or the 3D scan of a head, past the reach of the sliders.",
+    "description": "Starts from the face as it is, so fit the sliders first: exh match does both. Looks at the character from where each\npicture was taken, moves lids, nose, lips, brows and jaw to their places, and looks again. It refuses when the face\nwould not get closer. Sliders, age and expressions keep working on top. Sizes the irises too, unless they were set.\nUse a sharp portrait from the front; three quarters give the depth. Take off hats, masks and glasses.\nA .glb or .obj of a head works too, alone: a scan, or what a picture-to-3D model made. It is found, turned and scaled\nby its face, so any size and side will do, with Y or Z up. Best bald, with a neutral face. likeness.off.scan then lists\nhow far each region is from the mesh, in mm, before and after. Only the shape is taken: skin.photo takes the skin.\nWithout a picture, --strength changes how much of it shows; the picture \"none\" removes it.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -3783,6 +3783,9 @@
     "examples": [
       {
         "cli": "--session hero face.likeness face.png --also turnaround.png"
+      },
+      {
+        "cli": "--session hero face.likeness head.glb"
       },
       {
         "cli": "--session hero face.likeness --strength 70"
@@ -3796,7 +3799,7 @@
         "key": "picture",
         "kind": "string",
         "optional": true,
-        "description": "Portrait from the front; or none. Add @left,top,width,height to use a part"
+        "description": "Portrait from the front (add @left,top,width,height to use a part), or a .glb or .obj; or none"
       },
       {
         "key": "also",

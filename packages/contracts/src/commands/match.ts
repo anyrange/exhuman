@@ -70,7 +70,8 @@ export const skinPhoto = defineCommand({
 })
 
 const Off = Schema.Record(Schema.String, Schema.Record(Schema.String, Change)).annotate({
-  description: 'How far eyes, brows, nose, mouth and jaw are off in mm, before and after, per view',
+  description:
+    'How far eyes, brows, nose, mouth and jaw are off in mm, before and after, per view; regions of the head under scan',
 })
 
 export const faceLikeness = defineCommand({
@@ -79,17 +80,22 @@ export const faceLikeness = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: "Sculpt the face after a person's portrait, past the reach of the sliders. match does it too.",
+  summary: "Sculpt the face after a person's portrait or the 3D scan of a head, past the reach of the sliders.",
   description: [
     'Starts from the face as it is, so fit the sliders first: exh match does both. Looks at the character from where each',
     'picture was taken, moves lids, nose, lips, brows and jaw to their places, and looks again. It refuses when the face',
     'would not get closer. Sliders, age and expressions keep working on top. Sizes the irises too, unless they were set.',
     'Use a sharp portrait from the front; three quarters give the depth. Take off hats, masks and glasses.',
+    'A .glb or .obj of a head works too, alone: a scan, or what a picture-to-3D model made. It is found, turned and scaled',
+    'by its face, so any size and side will do, with Y or Z up. Best bald, with a neutral face. likeness.off.scan then lists',
+    'how far each region is from the mesh, in mm, before and after. Only the shape is taken: skin.photo takes the skin.',
     'Without a picture, --strength changes how much of it shows; the picture "none" removes it.',
   ].join('\n'),
   input: Schema.Struct({
     picture: Schema.optionalKey(
-      FilePath.annotate({description: 'Portrait from the front; or none. Add @left,top,width,height to use a part'}),
+      FilePath.annotate({
+        description: 'Portrait from the front (add @left,top,width,height to use a part), or a .glb or .obj; or none',
+      }),
     ),
     also: Schema.optionalKey(
       Schema.Array(FilePath)
@@ -108,6 +114,7 @@ export const faceLikeness = defineCommand({
   positional: ['picture'],
   examples: [
     {cli: '--session hero face.likeness face.png --also turnaround.png'},
+    {cli: '--session hero face.likeness head.glb'},
     {cli: '--session hero face.likeness --strength 70'},
     {cli: '--session hero face.likeness none'},
   ],

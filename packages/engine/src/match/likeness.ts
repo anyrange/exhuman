@@ -86,7 +86,7 @@ const withLikeness = (s: EditorState, data: string): EditorState => ({
   head: {...s.head, likeness: {version: 1, data, strength: 100, from: []}},
 })
 
-const middleOf = (positions: ArrayLike<number>): [number, number, number] => {
+export const middleOf = (positions: ArrayLike<number>): [number, number, number] => {
   const mid = (axis: number) => (positions[3 * 2935 + axis]! + positions[3 * 16958 + axis]!) / 2
   return [0, mid(1), mid(2) - 0.06]
 }

@@ -45,6 +45,7 @@ import {
   type ViewName,
 } from './references.ts'
 import {describeRemains, outfitOf, trustNotes, type ViewResult} from './report.ts'
+import {isMesh, takeScan} from './scan.ts'
 import {drawSheet, type FacePanel} from './sheet.ts'
 import type {Link, Variable} from './solve.ts'
 import {
@@ -1164,6 +1165,15 @@ async function faceLikeness(h: EngineApi, {pictures, strength, remove}: PhotoReq
       s.head.likeness = {...old, strength: strength ?? old.strength}
     })
     return answer()
+  }
+  const meshes = pictures.filter(isMesh)
+  if (meshes.length) {
+    if (pictures.length > 1)
+      throw new InvalidInput({
+        reason: 'A mesh already shows the face from all sides, so it goes alone.',
+        hint: `exh face.likeness ${meshes[0]!.name}`,
+      })
+    return answer(await takeScan(h, meshes[0]!, {strength}))
   }
   const {people} = await readPictures(pictures)
   const faces = people.filter((p): p is Person & {face: Face} => p.face !== null)
