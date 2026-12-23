@@ -294,7 +294,6 @@ function makeHarness({failStudioRender = false, settling = false, canvasOpts = {
     createStrandSolver: () => ({delta: new Float32Array(12), p: new Float32Array(9), step() {}}),
   }
   const wardrobeBackend = {
-    clothVersions: {'/api/clothing/bake': 'unavailable', '/api/clothing/nedo/garment': 'unavailable'},
     templates: {},
     garmentPresets: [],
     nightLooks: [],
@@ -342,8 +341,7 @@ function makeHarness({failStudioRender = false, settling = false, canvasOpts = {
     createGarmentPrograms: () => ({warm: async () => true, warmStockings: async () => true, dispose() {}}),
     committedBody: (_r, _s, m) => m,
     contactFrameForPrepare: (_r, _s, m) => m,
-    solveDrape: async () => ({positions: new Float32Array(), stats: {}}),
-    settlePattern: async () => ({positions: new Float32Array(), stats: {}}),
+    runSettle: async () => ({positions: new Float64Array(), stats: {}}),
     packDrape: () => ({key: 'k', rotations: [], offsets: ''}),
   }
   const motionBackend = {

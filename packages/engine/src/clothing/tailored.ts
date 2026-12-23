@@ -1,12 +1,14 @@
 import {previewSurfaceMesh} from './preview-geometry.ts'
 import {nightDesigns} from './night.ts'
-import {templates, usesPulloverGrid} from './definitions.ts'
+import {isPullover, templates, usesPulloverGrid} from './definitions.ts'
 import {contactPanels, supportsPullover} from './pullover-contact.ts'
+import {easeDrape} from './drape-ease.ts'
 import {restFit} from './rest-fit.ts'
+import {settles, type SettleSource} from './settle-garment.ts'
 import {sweaterBody, bindSweaterCollar} from './sweater-body.ts'
 import {sweaterSleeves} from './sweater-sleeves.ts'
 import {BufferAttribute, BufferGeometry, Group, Mesh, Vector3} from 'three'
-import {cutKey, drapeKey, fitKey, fullFitKey, readDrape} from './drape.ts'
+import {cutKey, drapeKey, fitKey, readDrape} from './drape.ts'
 import {bind} from './tailored-bind.ts'
 import {createPoser} from '../posing/index.ts'
 import {bodyColliders} from './cloth-contact.ts'
@@ -206,12 +208,13 @@ export function createTailored(
   }
   let cutId: string,
     settings: string,
-    legacyFit: string,
     applied: DrapeRecord | null,
+    ease: ReturnType<typeof easeDrape> | null = null,
     delta: Float32Array | null,
     original: Float32Array | null,
     rotations: Float32Array
-  const still = templates[item.type].stretchFit ? null : restFit({pullover: usesPulloverGrid(item.type)})
+  const stretch = !!templates[item.type].stretchFit
+  const still = !stretch || settles(item.type) ? restFit({recut: isPullover(item.type)}) : null
   let supports: TailoredLayer[] = []
   let cover: CoverSurface | null | undefined,
     untucked: Float32Array | null = null,
@@ -226,33 +229,26 @@ export function createTailored(
       supports.map(layer => layer.contactKey),
     )
   }
-  function bakeInput() {
-    const unbaked = original ?? base
-    const pinIds = Array.from(pins.keys())
-    const stamp = currentKey(),
-      start = rotations.slice(),
-      record = item.drape
+  /** What settling needs of this garment, in the pose on screen. The lengths are those of the cut. */
+  function settleInput(): SettleSource {
+    const fit = original ?? base
+    const start = fit.slice()
+    for (const [i, target] of pins) start.set(target, 3 * i)
     return {
-      key: stamp,
-      base: unbaked.slice(),
-      rotations: start,
-      valid: () =>
-        stamp === currentKey() &&
-        record === item.drape &&
-        !drag &&
-        pinIds.length === pins.size &&
-        pinIds.every(i => pins.has(i)) &&
-        start.every((x, i) => Math.abs(x - rotations[i]) < 1e-5),
-      input: {
+      key: settings,
+      base: fit.slice(),
+      rotations: rotations.slice(),
+      request: {
         type: item.type,
-        positions: Array.from(pinIds.length ? positions : unbaked),
-        indices: Array.from(cut.indices),
+        positions: start,
+        cut: Float32Array.from(cut.positions),
+        indices: Uint32Array.from(cut.indices),
         groups: cut.groups,
-        bodyPositions: Array.from(last!),
-        bodyIndices: Array.from(body.triangles),
-        pins: pinIds,
-        ...(supports.length ? {supports: supports.map(layer => layer.contactSurface!())} : {}),
+        body: {positions: last!.slice(), indices: Uint32Array.from(body.triangles)},
+        layers: [],
         physical: Object.fromEntries(Object.entries(item.regions).map(([name, r]) => [name, r.physical])),
+        clearance: nightDesigns[item.type]?.clearance,
+        pins: Uint32Array.from(pins.keys()),
       },
     }
   }
@@ -286,11 +282,10 @@ export function createTailored(
     clear()
     cut = next
     cutId = cutKey(model.restPositions, cut, item.type, fit)
-    if (body.dynamicPreview && item.drape) legacyFit = fullFitKey(model.restPositions)
-    original = applied = delta = null
+    original = applied = delta = ease = null
     collar = item.type === 'sweater' ? bindSweaterCollar(body, ref, item, cut) : null
     positions = cut.positions.slice()
-    contacts = initial?.contacts ?? (!still && !body.dynamicPreview ? new Float32Array(positions.length) : null)
+    contacts = initial?.contacts ?? (stretch && !body.dynamicPreview ? new Float32Array(positions.length) : null)
     previewPositions = previewNormals = null
     base = initial?.base ?? positions.slice()
     cover = undefined
@@ -408,16 +403,7 @@ export function createTailored(
     const drape = item.drape as DrapeRecord | undefined
     if (usesPulloverGrid(item.type)) supports = layers.filter(layer => layer.contactSurface)
     settings = currentKey()
-    let current: DrapeRecord | null
-    if (!still) current = null
-    else if (body.dynamicPreview) {
-      const match = drape && (drape.key === settings || drape.key === legacyFit + settings.slice(8))
-      current =
-        match && drape.offsets.length === (base.length / 3) * 8 && drape.rotations.length === rotations.length
-          ? drape
-          : null
-      if (usesPulloverGrid(item.type)) mesh.userData.preSettled = !!current
-    } else current = still.choose(drape, settings, rotations, base.length, rest) as DrapeRecord | null
+    const current = still?.choose(drape, settings, rotations, base.length, rest) ?? null
     let moved = !last || current !== applied,
       same = true
     if (current !== applied) {
@@ -454,12 +440,15 @@ export function createTailored(
       project(tree, base, contacts, nightDesigns[item.type]?.clearance, same || heldAsCut(ref, frame))
       if (applied) {
         original!.set(base)
-        if (rotations.every((v, i) => Math.abs(v - applied!.rotations[i]) < 1e-6)) {
+        // On another body or in another pose the folds follow, and may then need to clear the skin again.
+        if (still?.state !== 'outdated') {
           for (let i = 0; i < base.length; i++) base[i] += delta![i]
         } else {
           pose ??= bind(body, ref, cut.positions)
           pose.drape(frame, base, delta!, applied.rotations)
           project(tree, base, null, nightDesigns[item.type]?.clearance)
+          ease ??= easeDrape(cut.positions, cut.indices)
+          if (ease(original!, base)) project(tree, base, null, nightDesigns[item.type]?.clearance)
         }
       }
     }
@@ -496,9 +485,18 @@ export function createTailored(
   // The panels over this garment, in the pose just solved. The solved positions are kept aside, so
   // that taking the outer garment off, or posing it, starts from them again.
   function tuck(
-    over: {readonly surface: CoverSurface; readonly version: number; readonly id: string; readonly around?: boolean}[],
+    panels: {
+      readonly surface: CoverSurface
+      readonly version: number
+      readonly id: string
+      readonly settled: boolean
+      readonly around?: boolean
+    }[],
   ): void {
     if (!mesh || !last || previewPositions || body.dynamicPreview) return
+    // A jumper that settled over trousers hangs clear of them. Drawing them in would press them against the
+    // skin. A shirt in a jacket is drawn in all the same: its sleeves are wider than the ones over them.
+    const over = applied && item.type === 'trousers' ? panels.filter(panel => !panel.settled) : panels
     const attr = mesh.geometry.attributes.position
     const stamp = () => over.map(o => o.id + ':' + o.version).join() + '|' + attr.version
     if (tucked === stamp()) return
@@ -543,8 +541,15 @@ export function createTailored(
   return {
     group,
     update,
-    previewSurface: still ? undefined : previewSurface,
-    bakeInput: still ? bakeInput : undefined,
+    /** Stretch panels follow the skin of a drag. Settled folds are refitted with the garment instead. */
+    get previewSurface() {
+      return stretch && !applied ? previewSurface : undefined
+    },
+    settleInput: still ? settleInput : undefined,
+    /** The garment as clothes over it touch it: before it is drawn in beneath them. */
+    get worn() {
+      return {positions: untucked ?? positions, indices: cut.indices}
+    },
     rest: still,
     get baked() {
       return !!applied && applied === item.drape && applied.key === settings
@@ -555,7 +560,14 @@ export function createTailored(
     get cover() {
       if (!mesh) return null
       if (cover === undefined) cover = coverSurface(item.type, positions, cut.indices, cut.groups)
-      return cover && {surface: cover, version: mesh.geometry.attributes.position.version, id: mesh.uuid}
+      return (
+        cover && {
+          surface: cover,
+          version: mesh.geometry.attributes.position.version,
+          id: mesh.uuid,
+          settled: !!applied,
+        }
+      )
     },
     get cloth() {
       return cloth

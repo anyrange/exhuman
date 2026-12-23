@@ -44,7 +44,15 @@ export const SECTIONS: ReadonlyArray<SectionDef> = [
     label: 'Clothing',
     icon: Shirt,
     params: 'clothing.list',
-    commands: ['clothing.add', 'clothing.look', 'clothing.dye', 'clothing.visible', 'clothing.fit', 'clothing.remove'],
+    commands: [
+      'clothing.add',
+      'clothing.look',
+      'clothing.dye',
+      'clothing.visible',
+      'clothing.fit',
+      'clothing.settle',
+      'clothing.remove',
+    ],
   },
   {
     id: 'pose',

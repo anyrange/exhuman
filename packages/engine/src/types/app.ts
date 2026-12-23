@@ -30,7 +30,6 @@ export interface SavedProject {
   updated: number
   thumb: string
   state: EditorState
-  cloth: ClothPreviewFit[]
 }
 
 /** A reference photo's alignment (`attachments.reference*`, `app/reference-data.ts`). */
@@ -61,22 +60,6 @@ export interface ReferenceCamera {
 
 /** A reference camera as `validateReference` reads it: every limit by name. */
 export type ReferenceCameraInput = {ortho: unknown} & Record<string, number>
-
-/** A garment fit saved beside a project (`saveProject` `cloth`), with its cached preview. */
-export interface ClothPreviewFit {
-  id: string
-  key: string
-  /** The rest rotations the fit was solved for. */
-  pose: number[]
-  preview?: ClothPreviewDrape
-}
-
-/** A completed cloth preview (`cacheClothPreview`). */
-export interface ClothPreviewDrape {
-  key: string
-  rotations: number[]
-  [key: string]: unknown
-}
 
 /** `readProject` options. */
 export interface ProjectReadOptions {

@@ -91,8 +91,10 @@ export const WornGarment = Schema.Struct({
   fabric: Schema.NullOr(Schema.String),
   regions: Schema.Array(Schema.String),
   fit: Schema.NullOr(Schema.String).annotate({
-    description: 'Fit status, e.g. Settled, Waiting or Pinned',
+    description:
+      'Settled: hangs as clothing.settle left it. Outdated: the body, pose or fabric changed since; settle again. Null: the authored fit',
   }),
+  loose: Schema.optionalKey(Schema.Boolean).annotate({description: 'True when clothing.settle can let it hang'}),
   detail: Schema.optionalKey(
     Schema.Record(Schema.String, GarmentRegion).annotate({
       description: "Every region's values, with --regions true",
@@ -170,7 +172,7 @@ export const clothingAdd = defineCommand({
   mcp: true,
   summary: 'Add a garment, shoe or accessory from the library (catalog.list garments); conflicting pieces are hidden.',
   description:
-    'Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose in the browser. Settling loose cloth over lower layers needs the optional native cloth solver (not installed by exhuman); without it the authored tailored fit is used. motoJacket, trousers, jeans, chinos, the shirts, crewTee, scoopTank, ribSweater, pleatedMidi, flareDress, halterTop and capri are cut to the body and never need it.',
+    'Same as clicking a card in Clothing → Library. Garments are fitted to the current body and pose. clothing.settle then lets loose ones hang.',
   input: Schema.Struct({
     garment: Schema.String.annotate({
       description:
@@ -289,6 +291,45 @@ export const clothingFit = defineCommand({
   ],
 })
 
+export const clothingSettle = defineCommand({
+  name: 'clothing.settle',
+  group: 'clothing',
+  scope: 'session',
+  runsIn: 'page',
+  readOnly: false,
+  mcp: true,
+  summary: 'Let loose clothes hang: weight, folds and contact with the body and the clothes beneath, for this pose.',
+  description:
+    'Simulates each garment in the current pose, from the inside out, and keeps the result with the project. Settle last: after the body, the pose, the fit and the fabric. A later change keeps the folds and carries them along, but clothing.list then says Outdated. "all" takes every worn garment that can settle; tight ones, shoes and jewelry stay as they are.',
+  input: Schema.Struct({
+    garment: GarmentRef.pipe(withDefault('all')),
+    amount: Schema.Finite.check(Schema.isBetween({minimum: 0, maximum: 100})).pipe(
+      Schema.annotate({description: 'How far to go from the authored fit to the settled cloth, in %'}),
+      withDefault(100),
+    ),
+    clear: Schema.Boolean.annotate({description: 'Take the settled folds off again'}).pipe(withDefault(false)),
+  }),
+  output: Schema.Struct({
+    settled: Schema.Array(
+      Schema.Struct({
+        id: Schema.String,
+        name: Schema.String,
+        seconds: Schema.Finite,
+        movedMm: Schema.Finite.annotate({description: 'Mean movement of the cloth from its authored fit'}),
+        maxMm: Schema.Finite,
+        gapMm: Schema.Finite.annotate({description: 'Smallest distance to the skin; below 0 it shows through'}),
+      }),
+    ),
+    cleared: Schema.optionalKey(Schema.Array(Schema.String)),
+  }),
+  positional: ['garment'],
+  examples: [
+    {cli: '--session hero clothing.settle', note: 'everything that is worn loose'},
+    {cli: '--session hero clothing.settle hoodie --amount 60', note: 'calmer folds'},
+    {cli: '--session hero clothing.settle all --clear true'},
+  ],
+})
+
 export const clothingVisible = defineCommand({
   name: 'clothing.visible',
   group: 'clothing',
@@ -313,5 +354,6 @@ export const clothingCommands = [
   clothingRemove,
   clothingDye,
   clothingFit,
+  clothingSettle,
   clothingVisible,
 ] as const

@@ -14,8 +14,7 @@ export const includedAccessories = accessoryPackage(silver)
 export const jewelry: Record<string, AccessoryDesign> = Object.fromEntries(
   includedAccessories.designs.map(d => [d.id, d]),
 )
-// The tailored NeDO solver samples sewn panel grids and their attached
-// trim. Only pass types for which that transfer has been authored.
+// Knits drafted as a grid of sewn panels, with the trim attached to it.
 export const usesPulloverGrid = (type: string): boolean => type === 'knitCrew' || type === 'hoodie'
 export const isPullover = (type: string): boolean => type === 'sweater' || usesPulloverGrid(type)
 const nightTemplates = nightPresets

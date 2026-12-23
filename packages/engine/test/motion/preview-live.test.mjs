@@ -18,7 +18,7 @@ function actor(){
     head:{previewState(){},motionTables(){},rawControls:['blink']}}
   for(const name of ['jointBase','jointRotation','offsets','jointIds','weights'])root[name]=vector()
   const studio={locks:{key:'fit'},prepareMotion(){},bakeInput(){return {lockKey:this.locks.key}}}
-  return {model,runtime:{root},motion:{time:0},dynamics:{enabled:true},clothing:{previewSnapshot:()=>[]},
+  return {model,runtime:{root},motion:{time:0},dynamics:{enabled:true},
     s:{look:{hair:'studio',groom:{cut:'bob'}},attachments:{}},stage:{figure:{studio}},
     dom:{host:{parentElement:{append(){}}}}}
 }

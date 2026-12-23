@@ -88,8 +88,7 @@ function makeFakeGroup() {
 }
 
 function makeHarness({
-  clothVersions = {'/api/clothing/bake': 'unavailable', '/api/clothing/nedo/garment': 'unavailable'},
-  solveDrapeImpl,
+  runSettleImpl,
   failNextEdit = false,
 } = {}) {
   const events = []
@@ -100,7 +99,7 @@ function makeHarness({
   let stageLook = null
   let nextGarmentSeq = 0
   let shouldFailEdit = failNextEdit
-  let networkAttempts = 0
+  const solves = []
 
   const rawStage = {
     renderer: {shadowMap: {needsUpdate: false}, capabilities: {maxTextureSize: 4096}},
@@ -147,7 +146,6 @@ function makeHarness({
 
   const createdLayers = new Map()
   const wardrobeBackend = {
-    clothVersions,
     templates: {
       sandTop: {stretchFit: true},
       hoodie: {fitted: true},
@@ -170,45 +168,22 @@ function makeHarness({
     underLayer: look => look,
     createLayer(_body, item) {
       const group = makeFakeGroup()
-      const hasRest = item.type === 'hoodie' || item.type === 'skirt'
-      let restNeeded = hasRest
-      let restPreview = null
-      let restFailure = null
-      let disposed = false
+      const loose = item.type === 'hoodie' || item.type === 'skirt'
       const instance = {
         group,
         cloth: {id: item.id},
-        rest: hasRest
+        rest: loose
           ? {
-              get needed() {
-                return restNeeded
-              },
-              get preview() {
-                return restPreview
-              },
-              get failure() {
-                return restFailure
-              },
-              apply(record) {
-                restPreview = record
-                restNeeded = false
-                restFailure = null
-              },
-              skip(err) {
-                restNeeded = false
-                restFailure = err
-              },
-              snapshot() {
-                return {key: 'k', pose: [], preview: restPreview}
+              get state() {
+                return item.drape ? (item.regions.whole.fabric === 'wool' ? 'outdated' : 'settled') : null
               },
             }
           : null,
         pinIndices: () => [],
-        bakeInput: () => ({
-          input: {garment: item.id},
-          base: null,
-          valid: () => !disposed,
-        }),
+        worn: {positions: new Float32Array(3), indices: [], of: item.id},
+        settleInput: loose
+          ? () => ({key: 'k', base: new Float32Array(3), rotations: [], request: {type: item.type, indices: [0, 0, 0]}})
+          : undefined,
         reset() {
           events.push(['layer.reset', item.id])
         },
@@ -216,7 +191,6 @@ function makeHarness({
           events.push(['layer.update', nextItem.id, nextItem.regions?.whole?.material?.color])
         },
         dispose() {
-          disposed = true
           events.push(['layer.dispose', item.id])
         },
       }
@@ -343,15 +317,10 @@ function makeHarness({
       return model
     },
     contactFrameForPrepare: (_root, _state, model) => model,
-    solveDrape: async (input, signal) => {
-      networkAttempts++
-      if (solveDrapeImpl) return solveDrapeImpl(input, signal)
-      return {positions: new Float32Array([1, 2, 3]), stats: {device: 'CPU', seconds: 0.1, meanMovementMm: 0.5}}
-    },
-    settlePattern: async (input, signal) => {
-      networkAttempts++
-      if (solveDrapeImpl) return solveDrapeImpl(input, signal)
-      return {positions: new Float32Array([1, 2, 3]), stats: {backend: 'cpu', seconds: 0.1, meanMovementMm: 0.5}}
+    runSettle: async (request, signal) => {
+      solves.push(request)
+      if (runSettleImpl) return runSettleImpl(request, signal)
+      return {positions: new Float64Array([1, 2, 3]), stats: {meanMovementMm: 0.5, maxMovementMm: 2, minGapMm: 1}}
     },
     packDrape: () => ({key: 'baked-key', rotations: [0, 0, 0], offsets: ''}),
   }
@@ -388,7 +357,7 @@ function makeHarness({
     onPosed: new Set(),
     studio,
     createdLayers,
-    getNetworkAttempts: () => networkAttempts,
+    solves,
     setFailEdit: v => {
       shouldFailEdit = v
     },
@@ -396,7 +365,7 @@ function makeHarness({
   }
 }
 
-test('Wardrobe handles add, dye, fit, visibility, looks, remove, and never attempts 503 cloth settling requests', async () => {
+test('Wardrobe handles add, dye, fit, visibility, looks and remove, and never settles cloth by itself', async () => {
   const h = makeHarness()
 
   await Effect.runPromise(
@@ -422,19 +391,31 @@ test('Wardrobe handles add, dye, fit, visibility, looks, remove, and never attem
       assert.equal(added.color, '#3d5a80')
       assert.deepEqual(added.hidden, ['Sand top'])
 
-      // Present frame: hoodie layer created, rest.needed is true, clothVersions is unavailable.
-      // Wardrobe must report 'Settling unavailable' immediately and NEVER call solveDrape/settlePattern.
+      // A loose garment hangs as it was cut until settling is asked for.
       stage.present(h.rawStage.model, (yield* doc.current).look)
-      assert.equal(h.getNetworkAttempts(), 0)
-      const hoodieStatus = yield* wardrobe.fitStatus(added.id)
-      assert.equal(Option.isSome(hoodieStatus), true)
-      assert.equal(hoodieStatus.value, 'Settling unavailable')
+      assert.equal(Option.isNone(yield* wardrobe.fitStatus(added.id)), true)
+      assert.equal(h.solves.length, 0)
 
-      // Explicit bakeDrape fails with settlingUnavailable and zero network requests.
-      const bakeErr = yield* Effect.flip(wardrobe.bakeDrape(added.id))
-      assert.equal(bakeErr._tag, 'WardrobeError')
-      assert.equal(bakeErr.reason, 'settlingUnavailable')
-      assert.equal(h.getNetworkAttempts(), 0)
+      // Settling returns the drape. The caller puts it into the document, in an edit of its own.
+      const [settled] = yield* wardrobe.settle([added.id], {amount: 0.5})
+      assert.equal(settled.drape.key, 'baked-key')
+      assert.equal(settled.stats.maxMovementMm, 2)
+      assert.equal(h.solves[0].amount, 0.5)
+      assert.equal(Option.isNone(yield* wardrobe.fitStatus(added.id)), true)
+      const live = (yield* doc.current).wardrobe.items.find(i => i.id === added.id)
+      live.drape = settled.drape
+      stage.present(h.rawStage.model, (yield* doc.current).look)
+      assert.equal(Option.getOrNull(yield* wardrobe.fitStatus(added.id)), 'Settled')
+
+      // Close-fitting clothes have nothing to settle.
+      yield* wardrobe.setVisible('sand-1', true)
+      stage.present(h.rawStage.model, (yield* doc.current).look)
+      const tight = yield* Effect.flip(wardrobe.settle(['sand-1']))
+      assert.equal(tight.reason, 'cannotSettle')
+      assert.match(tight.message, /no loose cloth to settle/)
+      const unknown = yield* Effect.flip(wardrobe.settle(['nobody']))
+      assert.equal(unknown.reason, 'unknownGarment')
+      assert.equal(h.solves.length, 1)
 
       // Hiding hoodie clears its fitStatus to None/null (no stale status on hidden items).
       yield* wardrobe.setVisible(added.id, false)
@@ -443,10 +424,10 @@ test('Wardrobe handles add, dye, fit, visibility, looks, remove, and never attem
       const hiddenList = yield* wardrobe.list()
       assert.equal(hiddenList.items.find(i => i.id === added.id)?.fit, null)
 
-      // Showing again restores truthful 'Settling unavailable'.
+      // Showing it again brings the drape back.
       yield* wardrobe.setVisible(added.id, true)
       stage.present(h.rawStage.model, (yield* doc.current).look)
-      assert.equal((yield* wardrobe.list()).items.find(i => i.id === added.id)?.fit, 'Settling unavailable')
+      assert.equal((yield* wardrobe.list()).items.find(i => i.id === added.id)?.fit, 'Settled')
 
       // Dye and fit update garment state cleanly; invalid region/fabric/garment reject without mutating state.
       const dyed = yield* wardrobe.dye(added.id, '#112233')
@@ -454,6 +435,8 @@ test('Wardrobe handles add, dye, fit, visibility, looks, remove, and never attem
       const fitted = yield* wardrobe.fit(added.id, {values: {ease: 25}, fabric: 'wool'})
       assert.equal(fitted.fabric, 'wool')
       assert.deepEqual(fitted.values, {ease: 25})
+      // Another fabric hangs differently: the drape stays, and says it is outdated.
+      assert.equal((yield* wardrobe.list()).items.find(i => i.id === added.id)?.fit, 'Outdated')
 
       const badRegion = yield* Effect.flip(wardrobe.dye(added.id, '#ffffff', 'nonexistent'))
       assert.equal(badRegion._tag, 'WardrobeError')
@@ -546,12 +529,11 @@ test('Wardrobe supports garment import, library preparation, committed publicati
   )
 })
 
-test('Wardrobe explicit bakeDrape supports interruption cleanup and Latch idle signalling when solver is available', async () => {
+test('Wardrobe settling can be interrupted, and idle waits for it', async () => {
   const started = await Effect.runPromise(Deferred.make())
   let aborted = false
   const h = makeHarness({
-    clothVersions: {'/api/clothing/bake': 'v1', '/api/clothing/nedo/garment': 'v1'},
-    solveDrapeImpl: (_input, signal) =>
+    runSettleImpl: (_request, signal) =>
       new Promise((_resolve, reject) => {
         void Effect.runPromise(Deferred.succeed(started, undefined))
         signal.addEventListener(
@@ -579,12 +561,12 @@ test('Wardrobe explicit bakeDrape supports interruption cleanup and Latch idle s
       const added = yield* wardrobe.addGarment('hoodie')
       stage.present(h.rawStage.model, (yield* doc.current).look)
 
-      const bakeFiber = yield* Effect.forkChild(wardrobe.bakeDrape(added.id))
+      const settleFiber = yield* Effect.forkChild(wardrobe.settle([added.id]))
       yield* Deferred.await(started)
       assert.equal(wardrobe.isBakingSync(), added.id)
       assert.equal((yield* wardrobe.status).bakingId, added.id)
 
-      // Waiter on wardrobe.idle blocks until bake is interrupted.
+      // Waiter on wardrobe.idle blocks until settling is interrupted.
       let idleDone = false
       const idleWaiter = yield* Effect.forkChild(
         wardrobe.idle.pipe(Effect.tap(() => Effect.sync(() => { idleDone = true }))),
@@ -592,12 +574,35 @@ test('Wardrobe explicit bakeDrape supports interruption cleanup and Latch idle s
       yield* Effect.yieldNow
       assert.equal(idleDone, false)
 
-      // Interrupting the bake aborts the AbortController and reopens idleLatch.
-      yield* Fiber.interrupt(bakeFiber)
+      // Interrupting it aborts the AbortController and reopens idleLatch.
+      yield* Fiber.interrupt(settleFiber)
       yield* Fiber.join(idleWaiter)
       assert.equal(aborted, true)
       assert.equal(idleDone, true)
       assert.equal(wardrobe.isBakingSync(), undefined)
+    }).pipe(Effect.provide(h.layer)),
+  )
+})
+
+test('Wardrobe settles from the inside out, with the clothes beneath to rest on', async () => {
+  const h = makeHarness()
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const doc = yield* Document.Document
+      const stage = yield* Stage.Stage
+      const wardrobe = yield* Wardrobe.Wardrobe
+      yield* doc.initialize(makeState())
+      yield* stage.mount({}, {engine: 'epic'})
+      yield* wardrobe.attach({engine: 'epic'})
+      wardrobe.setModelSync(h.rawStage.model)
+      const skirt = yield* wardrobe.addGarment('pleats')
+      const hoodie = yield* wardrobe.addGarment('hoodie')
+      stage.present(h.rawStage.model, (yield* doc.current).look)
+      const done = yield* wardrobe.settle([hoodie.id, skirt.id])
+      assert.deepEqual(done.map(d => d.id), [skirt.id, hoodie.id])
+      assert.ok(!h.solves[0].layers.some(l => l.of === hoodie.id), 'the hoodie does not press on the skirt')
+      // The hoodie rests on the skirt as it has just settled, not as it hung before.
+      assert.ok(h.solves[1].layers.some(l => l.positions instanceof Float64Array))
     }).pipe(Effect.provide(h.layer)),
   )
 })

@@ -780,20 +780,12 @@ async function exerciseWardrobeMotionPath() {
   const state = await ok(['-s', session, 'state.get'], env, dir)
   await ok(['-s', session, 'session.close', '--forget'], env, dir)
 
-  let daemonLog = ''
-  try {
-    daemonLog = await readFile(join(env.EXH_HOME!, 'daemon.log'), 'utf8')
-  } catch {
-    // Log file may not exist if daemon logged nothing.
-  }
-
   return {
     state: normalizeState(state.value as Record<string, unknown>),
     listAfterLook: listAfterLook as {
       shown: boolean
       items: Array<{type: string; visible: boolean; fit: string | null}>
     },
-    daemonLog,
     addPng: await readFile(addPngPath),
     dyePng: await readFile(dyePngPath),
     fitPng: await readFile(fitPngPath),
@@ -804,7 +796,7 @@ async function exerciseWardrobeMotionPath() {
   }
 }
 
-test('wardrobe, motion and foot lift, without cloth settling requests', async t => {
+test('wardrobe, motion, foot lift and settling clothes', async t => {
   if (skip) return t.skip(skip)
 
   // 1) The services in the page, and a foot lift.
@@ -817,24 +809,14 @@ test('wardrobe, motion and foot lift, without cloth settling requests', async t 
         const result = await inPage<{
           hasM4Services: boolean
           hoodieFitStatus: string | null
-          bakeRejectedUnavailable: boolean
-          clothFetchUrls: string[]
+          settledMm: number
           liftedActive: boolean
           liftedSide: string | null
           liftedPng: string
           restoredActive: boolean
           restoredPng: string
         }>(sess, async () => {
-          const origFetch = window.fetch
           const origMatchMedia = window.matchMedia
-          const clothFetchUrls: string[] = []
-          window.fetch = (input, init) => {
-            const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-            if (url.includes('/api/clothing/bake') || url.includes('/api/clothing/nedo')) {
-              clothFetchUrls.push(url)
-            }
-            return origFetch(input, init)
-          }
           window.matchMedia = ((query: string) => ({
             matches: query.includes('prefers-reduced-motion'),
             media: query,
@@ -862,7 +844,7 @@ test('wardrobe, motion and foot lift, without cloth settling requests', async t 
                 wardrobe?: {
                   addGarment: (garment: string, opts?: Record<string, unknown>) => unknown
                   restStatusSync: (id: string) => string | undefined
-                  bakeDrape: (id?: string) => unknown
+                  settle: (ids: string[], options?: {amount?: number}) => unknown
                 }
                 motion?: {
                   setEyeMode: (mode: string) => unknown
@@ -895,20 +877,19 @@ test('wardrobe, motion and foot lift, without cloth settling requests', async t 
             const restoredActive = w.exh.footLift.active
             const restored = await w.exhuman.render({view: 'front', crop: 'feet', width: 256, height: 256})
 
-            // Verify direct M4 Effect services (Wardrobe zero-503 status/bake + Motion eye mode) after parity renders.
+            // Verify direct M4 Effect services (Wardrobe settling + Motion eye mode) after parity renders.
             let hoodieFitStatus: string | null = null
-            let bakeRejectedUnavailable = false
+            let settledMm = 0
             if (w.exhHost?.wardrobe && w.exhHost?.motion) {
               const added = await w.exhHost.runEffect<{id: string}>(
                 w.exhHost.wardrobe.addGarment('hoodie', {color: '#3d5a80'}),
               )
               hoodieFitStatus = w.exhHost.wardrobe.restStatusSync(added.id) ?? null
-              try {
-                await w.exhHost.runEffect(w.exhHost.wardrobe.bakeDrape(added.id))
-              } catch (error) {
-                bakeRejectedUnavailable =
-                  String(error).includes('settlingUnavailable') || String(error).includes('unavailable')
-              }
+              // The solver runs in a worker of the page.
+              const [settled] = await w.exhHost.runEffect<Array<{stats: {meanMovementMm: number}}>>(
+                w.exhHost.wardrobe.settle([added.id]),
+              )
+              settledMm = settled?.stats.meanMovementMm ?? 0
               await w.exhHost.runEffect(w.exhHost.motion.setEyeMode('idle'))
               if (w.exhHost.motion.eyeModeSync() !== 'idle') throw Error('Motion eye mode failed to switch to idle')
               await w.exhHost.runEffect(w.exhHost.motion.setEyeMode('off'))
@@ -917,8 +898,7 @@ test('wardrobe, motion and foot lift, without cloth settling requests', async t 
             return {
               hasM4Services,
               hoodieFitStatus,
-              bakeRejectedUnavailable,
-              clothFetchUrls,
+              settledMm,
               liftedActive,
               liftedSide,
               liftedPng: String(lifted.bytes),
@@ -926,7 +906,6 @@ test('wardrobe, motion and foot lift, without cloth settling requests', async t 
               restoredPng: String(restored.bytes),
             }
           } finally {
-            window.fetch = origFetch
             window.matchMedia = origMatchMedia
           }
         })
@@ -938,9 +917,8 @@ test('wardrobe, motion and foot lift, without cloth settling requests', async t 
 
     const hostFoot = await runFootLiftPath()
     assert.equal(hostFoot.hasM4Services, true)
-    assert.equal(hostFoot.hoodieFitStatus, 'Settling unavailable')
-    assert.equal(hostFoot.bakeRejectedUnavailable, true)
-    assert.deepEqual(hostFoot.clothFetchUrls, [], 'the page must not ask for cloth settling')
+    assert.equal(hostFoot.hoodieFitStatus, null, 'clothes settle only when asked')
+    assert.ok(hostFoot.settledMm > 5 && hostFoot.settledMm < 100, `the hoodie moved ${hostFoot.settledMm} mm`)
     assert.equal(hostFoot.liftedActive, true)
     assert.equal(hostFoot.liftedSide, 'left')
     assert.notEqual(
@@ -955,11 +933,7 @@ test('wardrobe, motion and foot lift, without cloth settling requests', async t 
 
   // 2) The same through the CLI.
   const run = await exerciseWardrobeMotionPath()
-  assert.equal(run.listAfterLook.items.find(i => i.type === 'knitCrew')?.fit, 'Settling unavailable')
-  assert.ok(
-    !run.daemonLog.includes('http 503 /api/clothing/'),
-    `the daemon log must contain no cloth settling requests:\n${run.daemonLog}`,
-  )
+  assert.equal(run.listAfterLook.items.find(i => i.type === 'knitCrew')?.fit, null)
   // Every step changes the picture.
   const steps = [run.addPng, run.dyePng, run.fitPng, run.removePng, run.animPlayPng, run.animStopPng, run.lookPng]
   for (const [i, png] of steps.entries()) {

@@ -17,7 +17,6 @@ import type {
   PreviewInfo,
   PreviewInput,
   PreviewMessage,
-  PreviewStats,
 } from '../types/motion.ts'
 import type {EditOptions} from '../types/context.ts'
 import type {EngineRoot, EpicEngine} from '../types/engine.ts'
@@ -212,7 +211,6 @@ export interface MotionBackend {
       s: EditorState
       model: BodyFrame
       runtime: {root: EngineRoot}
-      clothing: {previewSnapshot: () => unknown[]}
       stage: RawStage
     },
     template: string,
@@ -222,13 +220,12 @@ export interface MotionBackend {
       s: EditorState
       model: BodyFrame
       runtime: {root: EngineRoot}
-      clothing: {previewSnapshot: () => unknown[]}
       stage: RawStage
     },
     template: string,
     faceOnly?: boolean,
   ) => PreviewInput
-  readonly buildPreviewOutfit?: (state: EditorState, fits: unknown[]) => {items: unknown[]; cuff: number | null}
+  readonly buildPreviewOutfit?: (state: EditorState) => {items: unknown[]; cuff: number | null}
   readonly captureTake?: (
     ctx: {dynamics: {enabled: boolean}; runtime: {root: EngineRoot}; model: BodyFrame},
     clip: PlayableClip,
@@ -250,12 +247,6 @@ export interface MotionBackend {
     direction: number,
     immediate: boolean,
   ) => BodyFrame | null | undefined
-  readonly usesPulloverGrid?: (type: string) => boolean
-  readonly garmentBackend?: () => string | null | undefined
-  readonly pulloverOptimizer?: () => string | null | undefined
-  readonly rememberBackend?: (backend: unknown) => void
-  readonly rememberOptimizer?: (optimizer: string | null | undefined) => void
-  readonly solvedOptimizer?: (stats: PreviewStats | null | undefined) => string | null | undefined
   readonly routines?: Readonly<Record<string, {readonly label: string}>>
   readonly liveRoutine?: (ctx: unknown, template: string) => Promise<PreviewPlayer>
   readonly prefersReducedMotion?: () => boolean
@@ -367,8 +358,6 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
     takeMod,
     liveMod,
     drapeMod,
-    clothHostMod,
-    definitionsMod,
     restSettingsMod,
     dynamicsEngineMod,
     dynamicsCacheMod,
@@ -389,8 +378,6 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
     import('../motion/take.ts'),
     import('../motion/preview-live.ts'),
     import('../clothing/drape.ts'),
-    import('../clothing/cloth-host.ts'),
-    import('../clothing/definitions.ts'),
     import('../motion/preview-rest-settings.ts'),
     import('../dynamics/engine.ts'),
     import('../dynamics/cache.ts'),
@@ -399,10 +386,6 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
     import('../extremities/relax.ts'),
     import('../extremities/rest-profile.ts'),
   ])
-
-  const matchesStats = (stats: PreviewStats | null | undefined): boolean =>
-    (!stats?.backend || stats.backend === clothHostMod.garmentBackend()) &&
-    (!clothHostMod.solvedOptimizer(stats) || clothHostMod.solvedOptimizer(stats) === clothHostMod.pulloverOptimizer())
 
   return {
     clips: clipMod.clips as Readonly<Record<string, MotionClipMeta>>,
@@ -454,18 +437,15 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
     previewBakeSupported: typeof Worker !== 'undefined',
     createPreviewBaker: onSpawned => {
       const spawned = new Set<Worker>()
-      const jobs = previewJobsMod.previewJobs(
-        () => {
-          const worker = new Worker(new URL('../motion/preview-worker.ts', import.meta.url), {
-            type: 'module',
-            name: 'Dynamic preview',
-          })
-          spawned.add(worker)
-          onSpawned?.(worker)
-          return worker
-        },
-        {canReuse: info => matchesStats(info.stats)},
-      )
+      const jobs = previewJobsMod.previewJobs(() => {
+        const worker = new Worker(new URL('../motion/preview-worker.ts', import.meta.url), {
+          type: 'module',
+          name: 'Dynamic preview',
+        })
+        spawned.add(worker)
+        onSpawned?.(worker)
+        return worker
+      })
       return {
         acquire: (key, create, rebuild) => jobs.acquire(key, create, rebuild),
         disposeAll: () => {
@@ -484,10 +464,7 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
       const {s, model} = ctx
       const epicModel = model as EpicFrame & {head: HeadFrame}
       const {look} = s
-      const outfit = previewInputMod.previewOutfit(
-        s,
-        ctx.clothing.previewSnapshot() as Parameters<typeof previewInputMod.previewOutfit>[1],
-      )
+      const outfit = previewInputMod.previewOutfit(s)
       const custom = outfit.items.some(item => item.type === 'custom' || item.type === 'sunveil')
       const surface = drapeMod.fitKey(
         epicModel.restPositions,
@@ -536,8 +513,7 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
         template,
         faceOnly,
       ) as unknown as PreviewInput,
-    buildPreviewOutfit: (state, fits) =>
-      previewInputMod.previewOutfit(state, fits as Parameters<typeof previewInputMod.previewOutfit>[1]),
+    buildPreviewOutfit: state => previewInputMod.previewOutfit(state),
     captureTake: (ctx, clip, options) =>
       takeMod.captureTake(ctx as unknown as Parameters<typeof takeMod.captureTake>[0], clip, options),
     previewIndex: (info, time) => previewCacheMod.previewIndex(info, time),
@@ -558,16 +534,6 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
         direction,
         immediate,
       ) as BodyFrame | null | undefined,
-    usesPulloverGrid: type => definitionsMod.usesPulloverGrid(type),
-    garmentBackend: () => clothHostMod.garmentBackend(),
-    pulloverOptimizer: () => clothHostMod.pulloverOptimizer(),
-    rememberBackend: backend => {
-      clothHostMod.rememberBackend(backend)
-    },
-    rememberOptimizer: optimizer => {
-      clothHostMod.rememberOptimizer(optimizer)
-    },
-    solvedOptimizer: stats => clothHostMod.solvedOptimizer(stats),
     routines: routinesMod.routines,
     liveRoutine: (ctx, template) =>
       liveMod.liveRoutine(ctx as Parameters<typeof liveMod.liveRoutine>[0], template) as Promise<PreviewPlayer>,
@@ -618,7 +584,6 @@ const make = (providedBackend?: MotionBackend) =>
     let bakeFitWatch: AbortController | null = null
     let currentBakeKey: string | null = null
     let pendingBakeKey: string | null = null
-    let activeBakeStats: PreviewStats | null = null
     let bakeHandoff = false
 
     // --- Dynamics State ---
@@ -1118,7 +1083,6 @@ const make = (providedBackend?: MotionBackend) =>
       livePlayer?.dispose?.()
       livePlayer = null
       currentBakeKey = null
-      activeBakeStats = null
     }
 
     const presentMotionFrameSync = (frame: BodyFrame, fit = false): void => {
@@ -1292,7 +1256,6 @@ const make = (providedBackend?: MotionBackend) =>
         s: state,
         model: currentModel,
         runtime: {root: currentRoot},
-        clothing: {previewSnapshot: () => wardrobe.previewSnapshotSync(currentModel)},
         stage: rawStage,
       }
       const {keys, override, ring, probe} = take ? dynamicsToolsSync() : {}
@@ -1305,7 +1268,6 @@ const make = (providedBackend?: MotionBackend) =>
             s: doc.stateSync() ?? state,
             model: currentModel!,
             runtime: {root: currentRoot!},
-            clothing: {previewSnapshot: () => wardrobe.previewSnapshotSync(currentModel)},
             stage: stage.rawSync() ?? rawStage,
           },
           templateName,
@@ -1327,15 +1289,9 @@ const make = (providedBackend?: MotionBackend) =>
           : '')
 
       const key = keyForView()
-      const reuse =
-        !rebuild &&
-        key === currentBakeKey &&
-        takePlayer !== null &&
-        (!activeBakeStats?.backend || activeBakeStats.backend === resolved.garmentBackend?.()) &&
-        (!resolved.solvedOptimizer?.(activeBakeStats) ||
-          resolved.solvedOptimizer?.(activeBakeStats) === resolved.pulloverOptimizer?.())
+      const reuse = !rebuild && key === currentBakeKey && takePlayer !== null
       if (reuse && takePlayer) {
-        takePlayer.updateOutfit?.(resolved.buildPreviewOutfit(state, wardrobe.previewSnapshotSync(currentModel)).items)
+        takePlayer.updateOutfit?.(resolved.buildPreviewOutfit(state).items)
         loading = false
         publishStateSync()
         return true
@@ -1403,16 +1359,6 @@ const make = (providedBackend?: MotionBackend) =>
             () => {
               const input = resolved.buildPreviewInput!(bakeCtx, templateName)
               input.rebuild = rebuild
-              if (!timeline && input.items.some(item => item.pattern)) {
-                input.garmentBackend = resolved.garmentBackend?.() ?? null
-              }
-              if (
-                !timeline &&
-                resolved.usesPulloverGrid &&
-                input.items.some(item => resolved.usesPulloverGrid!(item.type))
-              ) {
-                input.pulloverOptimizer = resolved.pulloverOptimizer?.() ?? null
-              }
               if (timeline) {
                 input.fullTake = fullTake
                 input.startTime = time
@@ -1441,8 +1387,6 @@ const make = (providedBackend?: MotionBackend) =>
               if (data.uncached || data.progress != null) return
               if (data.ready) {
                 info = data as PreviewMessage & PreviewInfo
-                if (!info.restored) resolved.rememberBackend?.(info.stats?.backend)
-                if (!info.restored) resolved.rememberOptimizer?.(resolved.solvedOptimizer?.(info.stats))
                 if (!timeline && client.face !== identityKey()) {
                   client.postMessage({face: resolved.buildPreviewInput!(bakeCtx, templateName, true)})
                   client.face = identityKey()
@@ -1457,7 +1401,7 @@ const make = (providedBackend?: MotionBackend) =>
                 return
               }
               const activeState = doc.stateSync() ?? state
-              const {items} = resolved.buildPreviewOutfit!(activeState, wardrobe.previewSnapshotSync(currentModel))
+              const {items} = resolved.buildPreviewOutfit!(activeState)
               const activeStudio = (stage.rawSync() ?? rawStage).figure.studio
               const prepareOrder = activeStudio?.prepareOrder
                 ? (decodedData: DecodedFrame, slots: PreviewInfo['contactSlots']) =>
@@ -1477,7 +1421,6 @@ const make = (providedBackend?: MotionBackend) =>
               )
               bakeConnection = null
               detachBakeSync(false)
-              activeBakeStats = info.stats ? {...info.stats, cached: Boolean(info.restored || info.stats.cached)} : null
               currentBakeKey = key
               showTakeSync(decoded)
             } catch (error) {

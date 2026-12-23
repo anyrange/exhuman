@@ -106,7 +106,7 @@ export function followLap(mesh: {lap?: PleatLap}, frame: PatternFrame, out: Floa
 }
 
 // Project the initial wrap onto the measured cut. This runs once when a
-// cut is made, before NeDO receives its initial conditions. Shared seams
+// cut is made, before settling starts from it. Shared seams
 // keep distinct UVs but must always have identical spatial coordinates.
 export function constrainLap(mesh: PatternMesh, tree: ColliderTree): void {
   const p = mesh.positions,

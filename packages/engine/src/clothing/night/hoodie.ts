@@ -57,7 +57,7 @@ export function cut(b: NightBuilder, body: NightBody, frame: NightFrame, item: N
   const {whole, sleeves, hood, cord, pocket} = item.regions as HoodieRegions
   const ease = whole.fit.ease * 0.68
   const length = (whole.fit.length - 100) * 2.3
-  // NeDO indexes these four blocks of body, welt, sleeve and cuff.
+  // `pullover-contact.ts` indexes these four blocks of body, welt, sleeve and cuff.
   // Finishers may append details only after all 33,672 base points.
   const panels: GridPanel[] = [],
     finishers: (() => void)[] = []

@@ -1,28 +1,19 @@
 import {motionToeInputs} from '../dynamics/air-toes.ts'
-import {surfaceFamily, isPullover} from '../clothing/definitions.ts'
-import {samePose} from '../clothing/rest-fit.ts'
+import {surfaceFamily} from '../clothing/definitions.ts'
 import type {EpicEngine} from '../types/engine.ts'
 import type {EpicFrame, HeadFrame} from '../types/frame.ts'
 import type {EditorState} from '../types/state.ts'
 import type {EditorContext} from '../types/context.ts'
-import type {BaseDocument, PreviewBodyInput, PreviewFit, PreviewModelInput, PreviewState} from '../types/motion.ts'
+import type {BaseDocument, PreviewBodyInput, PreviewModelInput, PreviewState} from '../types/motion.ts'
 
 declare const document: BaseDocument
 
 // Show clothing masks the animated group in the viewport. Keep the worn
 // layers in the loop even when the first frame is baked with it hidden.
-export function previewOutfit({look, wardrobe}: Pick<EditorState, 'look' | 'wardrobe'>, fits: PreviewFit[] = []) {
+export function previewOutfit({look, wardrobe}: Pick<EditorState, 'look' | 'wardrobe'>) {
   // Jewelry follows the decoded joints directly. Its placement and finish
-  // do not change the cloth solve or require a new body bake.
-  const items = (wardrobe?.items.filter(i => i.visible && surfaceFamily(i) !== 'jewelry') ?? []).map(item => {
-    if (!isPullover(item.type)) return item
-    // Keep the authored input alongside a validated automatic fit. The
-    // latter can seed a cold solve but may be absent on immediate reload.
-    const fit = fits.find(r => r.id === item.id)
-    return fit?.preview && fit.preview.key === fit.key && samePose(fit.preview.rotations, fit.pose!)
-      ? {...item, authoredDrape: item.drape, drape: fit.preview}
-      : item
-  })
+  // do not change the cloth or require a new body bake.
+  const items = wardrobe?.items.filter(i => i.visible && surfaceFamily(i) !== 'jewelry') ?? []
   // Include the equipped legacy cuff even while the viewport hides it.
   const cuff =
     look.stockings > 0 && !items.some(i => i.type === 'stocking') ? 0.497 + 0.00128 * look.stockTop - 0.0125 : null
@@ -104,7 +95,7 @@ export function previewInput(
   }
   const fit = root.head!.previewState(s.head)
   if (faceOnly) return {model, state, fit}
-  const {items, cuff} = previewOutfit(s, ctx.clothing?.previewSnapshot())
+  const {items, cuff} = previewOutfit(s)
   const settings = s.look.groom
   let groom
   if (s.look.hair === 'studio' && settings && !settings.pending) {

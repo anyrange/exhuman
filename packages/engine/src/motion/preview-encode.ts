@@ -33,7 +33,6 @@ function describe({id, mesh}: PreviewMeshEntry): PreviewMeshLayout {
     index: g.index.array,
     groups: g.groups,
     waleIndices,
-    ...(mesh.userData?.preSettled ? {preSettled: true} : {}),
     ...(tearIds?.length ? {tearIds} : {}),
     regions: mesh.material.map(m => m.name),
     count: g.attributes.position.count,

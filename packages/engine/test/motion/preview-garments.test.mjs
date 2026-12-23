@@ -1,11 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createGarment} from '../../src/clothing/wardrobe.ts'
-import {solveKey} from '../../src/clothing/solve-cache.ts'
-import {solveDrape} from '../../src/clothing/drape.ts'
-import {encode,decodeMotion,solveGarments} from '../../src/clothing/nedo.ts'
-import {previewBodyKey,patternBaseKey} from '../../src/motion/preview-store.ts'
-import {previewOutfit} from '../../src/motion/preview-input.ts'
+import {previewBodyKey} from '../../src/motion/preview-store.ts'
 import {motionOutfit} from '../../src/motion/preview-outfit.ts'
 
 function example(){
@@ -16,10 +12,9 @@ function example(){
     template:'standard',bodyVersion:'build'}
 }
 
-test('standing garment identity excludes live materials, selection and ignored pattern drapes',async()=>{
+test('standing garment identity excludes live materials and selection',async()=>{
   const input=example(),key=await previewBodyKey(input,[])
   const next=structuredClone(input)
-  next.items[0].drape={key:'still'}
   next.items[1].name='Winter'
   next.items[1].region='cuffs'
   next.items[1].regions.cuffs.material.color='#112233'
@@ -34,71 +29,11 @@ test('standing garment identity excludes live materials, selection and ignored p
   assert.notDeepEqual(motionOutfit([veil]),motionOutfit([other]))
 })
 
-test('reloading before the automatic sweater fit finishes preserves the standing loop',async()=>{
-  const input=example()
-  const state={look:{},wardrobe:{items:input.items}}
-  const top=input.items[1],pose=[0,0,0,1]
-  const preview={key:'fit',rotations:pose,offsets:'derived'}
-  const fit={id:top.id,key:preview.key,pose,preview}
-  const read=fits=>structuredClone({...input,...previewOutfit(state,fits)})
-  const key=await previewBodyKey(read(),[])
-  assert.deepEqual(read([fit]).items[1].drape,preview)
-  assert.equal(await previewBodyKey(read([fit]),[]),key)
-  assert.equal(await patternBaseKey(read([fit]),[]),await patternBaseKey(read(),[]))
-  top.drape={key:'manual',rotations:pose,offsets:'pinned'}
-  assert.notEqual(await previewBodyKey(read([fit]),[]),key)
-  assert.equal(await previewBodyKey(read([fit]),[]),await previewBodyKey(read(),[]))
-  top.drape.offsets='changed'
-  assert.notEqual(await previewBodyKey(read(),[]),key)
-})
-
-test('a pattern fabric edit reuses attachments and sweater but keeps a distinct final bake',async()=>{
-  const input=example(),original=structuredClone(input)
-  const base=await patternBaseKey(input,[]),full=await previewBodyKey(input,[])
-  assert.deepEqual(input,original)
-  for(const mutate of [
-    a=>a.items[0].regions.whole.physical.bend++,a=>a.items[0].pattern.pleats.press++,
-    a=>a.items[0].pattern.pleats.stitch++,a=>a.items[0].pattern.pleats.hem++
-  ]){
-    const next=structuredClone(input)
-    mutate(next)
-    assert.equal(await patternBaseKey(next,[]),base)
-    assert.notEqual(await previewBodyKey(next,[]),full)
-  }
-  for(const mutate of [
-    a=>a.items[0].pattern.pleats.depth++,a=>a.items[0].pattern.panels[0].points[0].pin=false,
-    a=>a.items[0].regions.whole.physical.thickness++,a=>a.items[0].regions.whole.contact.depth++,
-    a=>a.items[0].regions.whole.fit.length++,a=>a.items[1].regions.bodice.physical.weight++,
-    a=>a.items[1].drape={key:'changed'},a=>a.items.reverse(),a=>a.model.positions[5]=.03,
-    a=>a.bodyVersion='next',a=>a.state.dynamics.legs++
-  ]){
-    const next=structuredClone(input)
-    mutate(next)
-    assert.notEqual(await patternBaseKey(next,[]),base,String(mutate))
-  }
-  assert.notEqual(await patternBaseKey(input,[2]),base)
-  assert.equal(await patternBaseKey({...input,items:[]},[]),undefined)
-})
-
-test('native cache identity includes exact input, backend and solver build',async()=>{
-  const packet='{"body":"xyz","motion":"abc"}'
-  const key=await solveKey('cpu','v1',packet)
-  assert.equal(await solveKey('cpu','v1',packet),key)
-  assert.notEqual(await solveKey('cpu','v2',packet),key)
-  assert.notEqual(await solveKey('metal','v1',packet),key)
-  assert.notEqual(await solveKey('cpu','v1',packet.replace('xyz','xyZ')),key)
-  assert.equal(await solveKey('cpu',undefined,packet),undefined)
-  const data=Float32Array.of(0,.125,.25,-.2,5)
-  assert.deepEqual(decodeMotion(encode(data.subarray(1,4))),data.slice(1,4))
-})
-
-test('manual rebuild reaches both services and rejects malformed native results',async t=>{
-  const calls=[]
-  t.mock.method(globalThis,'fetch',async(url,options)=>{
-    calls.push([url,options.headers['Cache-Control']])
-    return Response.json({positions:[],result:encode(Float32Array.of(0,0,NaN)),stats:{backend:'metal'}})
-  })
-  await assert.rejects(solveDrape({positions:[0,0,0]},undefined,undefined,true),/Invalid garment/)
-  await assert.rejects(solveGarments({input:{count:1,fabric:[1,1,1,1]}},undefined,undefined,true),/Invalid NeDO/)
-  assert.deepEqual(calls,[['/api/clothing/bake','no-cache'],['/api/clothing/nedo/garment','no-cache']])
+test('a settled drape belongs to the standing loop',async()=>{
+  const input=example(),key=await previewBodyKey(input,[])
+  input.items[1].drape={key:'settled',rotations:[0,0,0,1],offsets:'folds'}
+  const settled=await previewBodyKey(input,[])
+  assert.notEqual(settled,key)
+  input.items[1].drape.offsets='changed'
+  assert.notEqual(await previewBodyKey(input,[]),settled)
 })

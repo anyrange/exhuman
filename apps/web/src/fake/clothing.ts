@@ -15,6 +15,7 @@ interface FakeGarment {
   name: string
   type: string
   visible: boolean
+  settled: boolean
   regions: Record<string, FakeRegion>
 }
 
@@ -273,6 +274,9 @@ const conflicts = (a: string, b: string) => {
 }
 
 let counter = 0
+/** What the engine would let hang. */
+const LOOSE = new Set(['wrapShirt', 'sweater', 'fieldCoat', 'wideTrousers', 'skirt', 'slipDress'])
+
 const create = (preset: Preset): FakeGarment => {
   counter += 1
   const region = (part: Part): FakeRegion => ({
@@ -286,6 +290,7 @@ const create = (preset: Preset): FakeGarment => {
     name: preset.name,
     type: preset.type,
     visible: true,
+    settled: false,
     regions: {
       whole: region({fit: preset.fit ?? CLOTH_FIT}),
       ...Object.fromEntries(Object.entries(preset.parts ?? {}).map(([name, part]) => [name, region(part)])),
@@ -377,7 +382,8 @@ export const clothingHandlers = {
       color: item.regions.whole?.material.color ?? null,
       fabric: item.regions.whole?.fabric ?? null,
       regions: Object.keys(item.regions),
-      fit: null,
+      fit: item.settled ? 'Settled' : null,
+      ...(LOOSE.has(item.type) ? {loose: true} : {}),
       ...(input.regions ? {detail: item.regions} : {}),
     })),
     ...(input.regions ? {fitRanges: FIT_RANGES} : {}),
@@ -462,6 +468,15 @@ export const clothingHandlers = {
           return value === undefined ? [] : [[key, value]]
         }),
       ),
+    }
+  },
+  'clothing.settle': ({state: {wardrobe}}, input) => {
+    const loose = wardrobe.items.filter(item => item.visible && LOOSE.has(item.type))
+    const targets = input.garment === 'all' ? loose : [find(wardrobe, 'clothing.settle', input.garment)]
+    for (const item of targets) item.settled = !input.clear
+    if (input.clear) return {settled: [], cleared: targets.map(item => item.name)}
+    return {
+      settled: targets.map(({id, name}) => ({id, name, seconds: 4.2, movedMm: 12.5, maxMm: 48.1, gapMm: 1.2})),
     }
   },
   'clothing.visible': ({state: {wardrobe}}, input) => {

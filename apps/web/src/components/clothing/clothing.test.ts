@@ -130,35 +130,16 @@ describe('fitControls', () => {
 })
 
 describe('fitStatus and fitNote', () => {
-  it('relabels engine Fit unavailable and Companion as truthful Settling unavailable when visible', () => {
-    assert.strictEqual(fitStatus({visible: true, fit: 'Fit unavailable'}, true), 'Settling unavailable')
-    assert.strictEqual(fitStatus({visible: true, fit: 'Companion'}, true), 'Settling unavailable')
-    assert.strictEqual(fitStatus({visible: true, fit: 'Settling unavailable'}, true), 'Settling unavailable')
-    assert.strictEqual(
-      fitNote(fitStatus({visible: true, fit: 'Fit unavailable'}, true)),
-      'Cloth settling is unavailable here; using the authored fit.',
-    )
-  })
-
-  it('hides stale rest-settling states when the garment or all clothing is hidden', () => {
-    assert.isUndefined(fitStatus({visible: false, fit: 'Fit unavailable'}, true))
-    assert.isUndefined(fitStatus({visible: false, fit: 'Companion'}, true))
-    assert.isUndefined(fitStatus({visible: false, fit: 'Settling unavailable'}, true))
-    assert.isUndefined(fitStatus({visible: false, fit: 'Waiting'}, true))
-    assert.isUndefined(fitStatus({visible: false, fit: 'Settling…'}, true))
-    assert.isUndefined(fitStatus({visible: true, fit: 'Settling unavailable'}, false))
-    assert.isUndefined(fitNote(fitStatus({visible: false, fit: 'Fit unavailable'}, true)))
-  })
-
-  it('preserves active and explicit fit statuses without an unavailable note', () => {
+  it('shows how a visible garment hangs and nothing for a hidden one', () => {
     assert.strictEqual(fitStatus({visible: true, fit: 'Settled'}, true), 'Settled')
-    assert.strictEqual(fitStatus({visible: true, fit: 'Pinned'}, true), 'Pinned')
-    assert.strictEqual(fitStatus({visible: true, fit: 'Waiting'}, true), 'Waiting')
-    assert.strictEqual(fitStatus({visible: true, fit: 'Settling…'}, true), 'Settling…')
-    assert.strictEqual(fitStatus({visible: false, fit: 'Pinned'}, true), 'Pinned')
     assert.isUndefined(fitStatus({visible: true, fit: null}, true))
+    assert.isUndefined(fitStatus({visible: false, fit: 'Settled'}, true))
+    assert.isUndefined(fitStatus({visible: true, fit: 'Settled'}, false))
+  })
+
+  it('explains only an outdated drape', () => {
+    assert.match(fitNote('Outdated') ?? '', /Settle it again/)
     assert.isUndefined(fitNote('Settled'))
-    assert.isUndefined(fitNote('Pinned'))
     assert.isUndefined(fitNote(undefined))
   })
 })

@@ -1,7 +1,7 @@
 import {TYPE_FIT_RANGES, type WornGarment} from '@exhuman/contracts'
 import {call, useSend} from '~/components/inspector/calls'
 import {ColorRow} from '~/components/inspector/ColorRow'
-import {Hint} from '~/components/inspector/Feedback'
+import {Hint, ProblemText} from '~/components/inspector/Feedback'
 import {humanize} from '~/components/inspector/numbers'
 import {Segments} from '~/components/inspector/Segments'
 import {SelectRow} from '~/components/inspector/SelectRow'
@@ -9,6 +9,7 @@ import {SwitchRow} from '~/components/inspector/SwitchRow'
 import type {Touched} from '~/components/inspector/touched'
 import {useAction} from '~/components/inspector/useAction'
 import {ValueRow} from '~/components/inspector/ValueRow'
+import {Button} from '~/components/ui/button'
 import {
   DYES,
   fitControls,
@@ -123,9 +124,44 @@ function RegionControls(props: RegionProps) {
   )
 }
 
+/** Lets the garment hang, which takes some seconds, and takes the folds off again. */
+function SettleRow({item, shown}: Pick<GarmentEditorProps, 'item' | 'shown'>) {
+  const action = useAction(`settle:${item.id}`)
+  const status = fitStatus(item, shown)
+  const note = fitNote(status)
+  const busy = action.pending !== undefined
+  return (
+    <div className="flex flex-col gap-1 pt-1.5">
+      <div className="flex gap-1.5">
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1"
+          disabled={busy || !item.visible || !shown}
+          aria-busy={action.pending === 'settle'}
+          onClick={() => void action.run(call('clothing.settle', {garment: item.id}), 'settle')}
+        >
+          {action.pending === 'settle' ? 'Settling…' : status === undefined ? 'Settle folds' : 'Settle again'}
+        </Button>
+        {status === undefined ? null : (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={() => void action.run(call('clothing.settle', {garment: item.id, clear: true}), 'clear')}
+          >
+            Clear
+          </Button>
+        )}
+      </div>
+      <ProblemText problem={action.problem} />
+      {note === undefined ? null : <Hint>{note}</Hint>}
+    </div>
+  )
+}
+
 export function GarmentEditor({region: picked, onRegion, ...props}: GarmentEditorProps) {
   const {item, shown} = props
-  const note = fitNote(fitStatus(item, shown))
   const region =
     picked !== undefined && item.regions.includes(picked)
       ? picked
@@ -150,7 +186,7 @@ export function GarmentEditor({region: picked, onRegion, ...props}: GarmentEdito
         </div>
       ) : null}
       <RegionControls key={region} {...props} region={region} />
-      {note !== undefined ? <Hint>{note}</Hint> : null}
+      {item.loose === true ? <SettleRow item={item} shown={shown} /> : null}
     </div>
   )
 }

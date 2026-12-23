@@ -1,6 +1,5 @@
 import {bodySurface} from '../head/body-surface.ts'
 import {isPullover} from './definitions.ts'
-import {requestBake} from './bake-request.ts'
 import type {SavedDrape} from '../types/wardrobe.ts'
 import type {GarmentItem} from '../types/state.ts'
 
@@ -71,7 +70,7 @@ export function normalizeDrape(record: unknown): SavedDrape {
     typeof offsets !== 'string' ||
     !offsets.length ||
     offsets.length % 8 ||
-    offsets.length > 800000 ||
+    offsets.length > 2_000_000 ||
     /[^A-Za-z0-9+/]/.test(offsets)
   )
     throw Error('Invalid garment bake.')
@@ -79,16 +78,15 @@ export function normalizeDrape(record: unknown): SavedDrape {
 }
 export function packDrape(
   {key, base, rotations}: {key: string; base: ArrayLike<number>; rotations: ArrayLike<number>},
-  positions: unknown,
+  positions: ArrayLike<number>,
 ) {
-  if (!Array.isArray(positions) || positions.length !== base.length)
-    throw Error('NeDO returned a different garment mesh.')
+  if (positions.length !== base.length) throw Error('The settled cloth has another mesh.')
   const bytes = new Uint8Array(base.length * 2),
     view = new DataView(bytes.buffer)
   for (let i = 0; i < base.length; i++) {
     const n = Math.round((positions[i] - base[i]) * scale)
     if (!Number.isFinite(positions[i]) || !Number.isFinite(n) || Math.abs(n) > 32767)
-      throw Error('NeDO returned an unstable drape.')
+      throw Error('The cloth fell too far from its fit.')
     view.setInt16(i * 2, n, true)
   }
   let binary = ''
@@ -104,21 +102,4 @@ export function readDrape(record: Pick<SavedDrape, 'offsets'>) {
     delta[i] = (((low | (high << 8)) << 16) >> 16) / scale
   }
   return delta
-}
-
-export function solveDrape(
-  input: {positions: ArrayLike<number>},
-  signal: AbortSignal | undefined,
-  progress: ((value: number) => void) | undefined,
-  rebuild = false,
-) {
-  return requestBake('/api/clothing/bake', input, signal, progress, rebuild, msg => {
-    if (
-      !Array.isArray(msg.positions) ||
-      msg.positions.length !== input.positions.length ||
-      !msg.positions.every(Number.isFinite)
-    )
-      throw Error('Invalid garment fit.')
-    return msg
-  })
 }

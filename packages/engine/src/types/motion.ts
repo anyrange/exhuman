@@ -9,7 +9,6 @@ import type {
   DynamicsProfile,
   EditorState,
   EngineId,
-  FitRecord,
   GarmentDamage,
   GarmentItem,
   GarmentMaterial,
@@ -235,7 +234,7 @@ export interface PreviewState {
 }
 
 /** A worn garment as a preview worker sees it. */
-export type PreviewItem = GarmentItem & {authoredDrape?: FitRecord}
+export type PreviewItem = GarmentItem
 
 /** A groom's bake input (`studio.bakeInput`); the hair modules own its fields. */
 export interface PreviewGroom {
@@ -263,8 +262,6 @@ export interface PreviewInput {
   db: HeadArchive
   take?: CapturedTake
   rebuild?: boolean
-  garmentBackend?: string | null
-  pulloverOptimizer?: string | null
   bakeVersion?: string
   bodyVersion?: string
   direction?: number
@@ -308,7 +305,6 @@ export interface PreviewMeshLayout {
   index: IndexArray
   groups: PreviewGroup[]
   waleIndices: Uint32Array | undefined
-  preSettled?: true
   tearIds?: number[]
   regions: string[]
   count: number
@@ -348,8 +344,6 @@ export interface PreviewKey extends PreviewChannels {
   support?: Uint8Array
   /** Facial deltas between physics keys (`take.ts` `bakeFaceKeys`). */
   expressions?: Int16Array[]
-  /** Raw pattern particles by mesh slot (`preview-cloth.ts`). */
-  attachments?: Float32Array[]
 }
 
 /** The keys of one section or of the whole loop. */
@@ -387,7 +381,6 @@ export interface PreviewSourceMesh {
   material: {name: string; vertexColors: boolean; color: {getHex(): number}}[]
   renderOrder: number
   castShadow: boolean
-  userData?: {preSettled?: boolean}
   knitShell?: {tearRuns?: {id: number; pattern: unknown}[]}
 }
 
@@ -449,7 +442,6 @@ export interface PreviewLoop extends PreviewTrack {
   face: KeyedFaceReference
   generation?: string
   restored?: boolean
-  patternKey?: string
 }
 
 /** The `ready` message of a preview worker, as the page keeps it (`openPreview` `info`). */
@@ -639,12 +631,11 @@ export interface AnimateOptions {
 }
 
 /** A garment as `motionOutfit` reads it for the body key: any field may be dropped or loosened. */
-export type MotionItemCut = Omit<PreviewItem, 'name' | 'region' | 'regions' | 'drape' | 'authoredDrape'> & {
+export type MotionItemCut = Omit<PreviewItem, 'name' | 'region' | 'regions' | 'drape'> & {
   name?: unknown
   region?: unknown
   regions: Record<string, MotionRegion>
   drape?: unknown
-  authoredDrape?: unknown
   [key: string]: unknown
 }
 
@@ -654,14 +645,6 @@ export type MotionRegion = Omit<GarmentRegion, 'name' | 'material' | 'damage'> &
   material?: GarmentMaterial
   damage?: Partial<GarmentDamage>
   opacity?: number
-}
-
-/** An automatic pullover fit (`clothing.previewSnapshot()`): the settled drape and the pose it was settled in. */
-export interface PreviewFit {
-  id: string
-  key?: unknown
-  pose?: readonly number[] | Float32Array
-  preview?: FitRecord | null
 }
 
 /** The frame `previewInput` copies for a worker (the producer side of `PreviewModel`). */
@@ -727,7 +710,6 @@ export interface PreviewJobsOptions {
   parallel?: number
   warm?: number
   queued?: number
-  canReuse?: (ready: PreviewMessage) => boolean
 }
 
 /** Starts a preview worker (`app/preview-bake.ts`). */
@@ -753,19 +735,6 @@ export type SectionMessage = Partial<SectionInput> & {
 /** An opened stream section (`sitting-section.ts` `sittingSection`). */
 export type StreamSection = Awaited<ReturnType<typeof import('../motion/sitting-section.ts').sittingSection>>
 
-/** The cloth server request of a moving sweater (`preview-sweater.ts` `previewSweater`). */
-export interface SweaterRequest {
-  type: string
-  motion: unknown
-  indices: number[]
-  groups: {start: number; count: number; name: string}[]
-  physical: Record<string, unknown>
-  body: unknown
-  bodyIndices: number[]
-  supports?: {indices: unknown; motion: unknown}[]
-  preSettled?: boolean
-}
-
 /** The page document as `previewInput` reads it (the module is also reached from worker programs). */
 export interface BaseDocument {
   readonly baseURI: string
@@ -784,7 +753,6 @@ export interface PreviewRow {
   saved?: number
   face: KeyedFaceReference
   stats: PreviewStats | undefined
-  patternKey: string | undefined
   generation: string
   hair: {key: string; bytes: number}[]
 }
@@ -844,7 +812,6 @@ export interface TakeContext {
 export interface PreviewPrepareKeys {
   rawKey: string | undefined
   identity: string | undefined
-  patternKey: string | undefined
   fps: number
   count: number
   stride: number

@@ -1,4 +1,4 @@
-import {motionOutfit, beforePatternSolve} from './preview-outfit.ts'
+import {motionOutfit} from './preview-outfit.ts'
 import {bodySurface} from '../head/body-surface.ts'
 import {motionSettings} from './preview-rest-settings.ts'
 import {lockMotionLength, unpackLockMotion} from '../hair-studio/locks/codec.ts'
@@ -8,7 +8,6 @@ import {validKnitTrack} from './preview-layout.ts'
 import type {
   LockClipReceipt,
   PreviewInput,
-  PreviewItem,
   PreviewKey,
   PreviewLayout,
   PreviewLoop,
@@ -18,7 +17,7 @@ import type {
 } from '../types/motion.ts'
 // Derived data only. Keep this database separate from the project library
 // so browser quota errors and cache upgrades cannot damage a saved project.
-const revision = 6 // Per-key knit strain belongs to the dressed body, independent of the hair track.
+const revision = 7 // Garments follow the body with their settled drapes; no cloth solve of their own.
 const capacity = 512 * 1024 * 1024
 const encoder = new TextEncoder()
 
@@ -82,39 +81,6 @@ export async function previewBodyKey(
   if (!separate) arrays.push(model.head!.anchor, model.head!.raw as Float32Array)
   const hashes = await Promise.all(arrays.map(a => a && digest(a)))
   return digest(encoder.encode(JSON.stringify([signature, hashes], stable)))
-}
-
-// A completed variant also carries the unsolved attachments. Look it up
-// only on a full-loop miss and always publish a separate generation.
-export async function patternBaseKey(input: PreviewInput, routine: unknown): Promise<string | undefined> {
-  if (!input.items?.some(item => item.pattern)) return
-  return previewBodyKey({...input, items: beforePatternSolve(input.items)}, routine)
-}
-
-export async function loadPatternBase(patternKey: string | undefined, count: number, items: PreviewItem[]) {
-  if (!patternKey) return
-  const db = await open()
-  let match
-  try {
-    const tx = db.transaction('bakes', 'readonly')
-    const rows = tx.objectStore('bakes').getAll()
-    await complete(tx)
-    match = rows.result
-      .filter(r => r.patternKey === patternKey && r.revision === revision && r.count === count)
-      .sort((a, b) => b.saved - a.saved)[0]
-  } finally {
-    db.close()
-  }
-  if (!match) return
-  const loaded = await loadPreview(match.key, count)
-  if (!loaded || loaded.generation !== match.generation) return
-  const {samples, layouts, face, stats} = loaded
-  for (const item of items) {
-    if (!item.pattern) continue
-    const slots = layouts.map(l => l.meshes.findIndex(m => m.id === item.id))
-    if (samples.some(s => !(s.attachments?.[slots[s.id!]] instanceof Float32Array))) return
-  }
-  return {samples, layouts, face, stats}
 }
 
 // The lock generator hashes the fitted fibers and its own build. Include
@@ -320,7 +286,7 @@ export function splitPreview(samples: PreviewKey[], hairKey: string | undefined,
 // A late hair-only bake must never attach itself to a newer generation.
 export async function savePreview(
   key: string,
-  {samples, layouts, stats, face, generation, patternKey}: PreviewLoop,
+  {samples, layouts, stats, face, generation}: PreviewLoop,
   hairKey: string | undefined,
   packets?: Int16Array[],
 ): Promise<string | undefined> {
@@ -345,7 +311,7 @@ export async function savePreview(
           count = samples.length
         const row: PreviewRow = generation
           ? old
-          : {key, count, revision, bodyBytes, face, stats, patternKey, generation: crypto.randomUUID(), hair: []}
+          : {key, count, revision, bodyBytes, face, stats, generation: crypto.randomUUID(), hair: []}
         row.saved = saved
         row.bytes = row.bodyBytes + hairBytes
         if (row.bytes > capacity) throw Error('Dynamic preview exceeds local cache size')

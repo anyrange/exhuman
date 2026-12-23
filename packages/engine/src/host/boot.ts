@@ -290,13 +290,11 @@ export async function startHeadlessPage(): Promise<void> {
           bakeDamage: () => wardrobe.bakeDamageSync(),
           restoreIntact: () => wardrobe.restoreIntactSync(),
           contactLayer: id => wardrobe.contactLayerSync(id),
-          previewSnapshot: frame => wardrobe.previewSnapshotSync(frame),
           get baking() {
             return wardrobe.isBakingSync()
           },
           restStatus: id => wardrobe.restStatusSync(id),
-          restError: id => wardrobe.restErrorSync(id),
-          clearRest: id => wardrobe.clearRestSync(id),
+          settle: (ids, amount) => managed.runPromise(wardrobe.settle(ids, {amount})),
           baked: id => wardrobe.bakedSync(id),
           diagnostics: id => wardrobe.diagnosticsSync(id),
           elasticEdges: id => wardrobe.elasticEdgesSync(id),

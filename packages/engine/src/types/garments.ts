@@ -467,7 +467,7 @@ export interface LooseSurface {
 }
 
 /** The body a loose garment hangs on; a dynamic preview body skips the colliders. */
-export type LooseBody = Pick<WardrobeBody, 'triangles' | 'anchor'> & {dynamicPreview?: boolean}
+export type LooseBody = Pick<WardrobeBody, 'triangles' | 'anchor' | 'jointNames'> & {dynamicPreview?: boolean}
 
 /** The frame a loose garment fits to. */
 export type LooseFrame = Pick<EpicFrame, 'positions' | 'restPositions' | 'rotations' | 'seated' | 'refinement'>
@@ -490,4 +490,4 @@ export interface LooseOptions {
 }
 
 /** A saved drape (`drape.ts`): the baked offsets under the key of the fabric settings. */
-export type DrapeRecord = import('./wardrobe.ts').FitRecord
+export type DrapeRecord = import('./state.ts').SavedDrape

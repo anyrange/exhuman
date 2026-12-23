@@ -31,7 +31,6 @@ export interface ObjectUserData {
   /** Frustum hint of a preview mesh (`clothing/preview-geometry.ts`). */
   outOfView?: boolean
   /** A pullover grid that already holds a settled drape (`clothing/tailored.ts`). */
-  preSettled?: boolean
   /** Eye surfaces added for the live preview; rig export skips them (`portrait/eye-accessories.ts`). */
   eyePreview?: true
   /** Jewelry binding joint name and side (`clothing/jewelry.ts`). */

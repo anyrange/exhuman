@@ -1,6 +1,6 @@
 // The types of the engine page: the context object that the modules under `src/app` read, and the
 // `EngineApi` that commands and RPC handlers call. `boot.ts` builds both.
-import type {ClothFitSnapshot, InstalledEpicGroom} from '../types/hair.ts'
+import type {InstalledEpicGroom} from '../types/hair.ts'
 import type {DamageTarget} from '../types/garments.ts'
 import type {ContactLayer} from '../types/wardrobe.ts'
 import type {DynamicsHistory} from '../types/posing.ts'
@@ -62,11 +62,9 @@ export interface HeadlessClothingFacade {
   readonly bakeDamage: () => void
   readonly restoreIntact: () => void
   readonly contactLayer: (id: string) => ContactLayer | undefined
-  readonly previewSnapshot: (frame?: BodyFrame) => ClothFitSnapshot[]
   readonly baking: string | undefined
   readonly restStatus: (id: string) => Wardrobe.RestFitStatus | undefined
-  readonly restError: (id: string) => string | undefined
-  readonly clearRest: (id: string) => void
+  readonly settle: (ids: readonly string[], amount?: number) => Promise<readonly Wardrobe.SettledGarment[]>
   readonly baked: (id: string) => boolean | undefined
   readonly diagnostics: (id: string) => Record<string, unknown> | null
   readonly elasticEdges: (id: string) => unknown

@@ -22,7 +22,7 @@ import type {
 import type {EpicArchive, EngineRoot} from './engine.ts'
 import type {EpicFrame, MotionPreviewOverlay} from './frame.ts'
 import type {IndexArray, Vec3Buffer} from './geometry.ts'
-import type {EditorState, FitRecord, Groom, Look} from './state.ts'
+import type {EditorState, Groom, Look} from './state.ts'
 import type {Binder, Deform, ScalpRadius} from './portrait.ts'
 import type {LockSessionStatus, PreparedLockBake} from './hair-locks.ts'
 import type {LockSolverSnapshot} from './hair-lock-render.ts'
@@ -588,19 +588,10 @@ export interface PreviewLayout {
 // ---------------------------------------------------------------------------------------------
 // Fitted outfit (`outfit.ts`)
 
-/** Saved cloth drape snapshot held on a garment layer or saved project. */
-export interface ClothFitSnapshot {
-  id: string
-  preview?: FitRecord | null
-  pose?: Float32Array
-  [key: string]: unknown
-}
-
 /** Garment layer record in `clothing/workspace.ts`. */
 export interface OutfitRecord {
   instance: {
     group: Group
-    rest?: {snapshot(): Omit<ClothFitSnapshot, 'id'> & {id?: string}; apply(fit: unknown): void}
     cloth?: unknown
     dispose(): void
     update: (...args: unknown[]) => unknown
@@ -612,7 +603,6 @@ export interface SavedOutfit {
   key: string
   rest: unknown
   layers: SurfaceLayer[]
-  fits?: ClothFitSnapshot[]
 }
 
 /** Frame slice read by `fittedOutfit`. */
