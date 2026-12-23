@@ -727,5 +727,5 @@ export function searchText(query: string, surface: Surface = 'cli'): string {
   const hits = search(query)
   if (!hits.length)
     return `Nothing found for "${query}". Try one plain word (jacket, nose, light), or ${surface === 'mcp' ? 'exh_guide {"topic":"list"}' : 'exh guide --list'}.`
-  return hits.map(hit => `${hitCall(hit, surface)}  # ${short(hit.about)}`).join('\n')
+  return hits.map(hit => `${hitCall(hit, surface)}${hit.about.trim() ? `  # ${short(hit.about)}` : ''}`).join('\n')
 }
