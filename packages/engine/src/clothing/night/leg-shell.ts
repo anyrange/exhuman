@@ -75,14 +75,81 @@ export interface LegBlock {
 export function across({skin, limb}: ShellNode): number {
   return limb === 'leg_l' ? max(skin.x, 5e-4) : limb === 'leg_r' ? min(skin.x, -5e-4) : skin.x
 }
-/** The fork itself, from the middle line of the body, mm. Between touching thighs a slice finds it too low. */
-function forkHeight({positions: p}: NightFrame, knee: number, hip: number, s: number): number {
+/**
+ * The fork itself, from the middle line of the body, mm. Between touching thighs a slice finds it too low, and
+ * so does a thigh whose skin was stopped at the middle: only the middle line has skin on both sides.
+ */
+function forkHeight({triangles}: NightBody, {positions: p}: NightFrame, knee: number, hip: number, s: number): number {
+  const beside = new Map<number, number>()
+  for (let f = 0; triangles && f < triangles.length; f += 3) {
+    const ring = [triangles[f], triangles[f + 1], triangles[f + 2]],
+      mark = ring.reduce((sum, v) => sum | (p[3 * v] > 2e-5 ? 1 : p[3 * v] < -2e-5 ? 2 : 0), 0)
+    for (const v of ring) if (abs(p[3 * v]) < 2e-5) beside.set(v, (beside.get(v) ?? 0) | mark)
+  }
   let low = Infinity
-  for (let i = 0; i < p.length; i += 3) {
-    const y = p[i + 1] * 1000
-    if (abs(p[i]) < 2e-5 && y > knee + 0.45 * (hip - knee) && y < low) low = y
+  for (const [v, sides] of beside) {
+    const y = p[3 * v + 1] * 1000
+    if (sides === 3 && y > knee + 0.45 * (hip - knee) && y < low) low = y
   }
   return low < hip - 40 * s ? low : hip - 110 * s
+}
+
+/** How far forward (`side` 1) or back (-1) a cloth drawn taut across the skin at height `y` lies at `x`, mm. */
+function outline({triangles}: NightBody, {positions}: NightFrame, low: number, high: number, wide: number) {
+  const cell = 4,
+    cols = Math.ceil((2 * wide) / cell),
+    rows = Math.ceil((high - low) / cell)
+  const ends = {
+    1: new Float32Array(cols * rows).fill(-Infinity),
+    [-1]: new Float32Array(cols * rows).fill(Infinity),
+  }
+  const at = (v: number, axis: number) => positions[3 * v + axis] * 1000
+  for (let f = 0; triangles && f < triangles.length; f += 3) {
+    const [a, b, c] = [triangles[f], triangles[f + 1], triangles[f + 2]]
+    if (max(at(a, 1), at(b, 1), at(c, 1)) < low || min(at(a, 1), at(b, 1), at(c, 1)) > high) continue
+    const spread = max(
+      ...[0, 1].flatMap(k => [abs(at(a, k) - at(b, k)), abs(at(b, k) - at(c, k)), abs(at(c, k) - at(a, k))]),
+    )
+    const n = Math.ceil(spread / (cell * 0.6)) + 1
+    for (let i = 0; i <= n; i++)
+      for (let j = 0; j <= n - i; j++) {
+        const [x, y, z] = [0, 1, 2].map(k => (at(a, k) * i + at(b, k) * j + at(c, k) * (n - i - j)) / n)
+        const col = Math.floor((x + wide) / cell),
+          row = Math.floor((y - low) / cell)
+        if (col < 0 || col >= cols || row < 0 || row >= rows) continue
+        const k = row * cols + col
+        ends[1][k] = max(ends[1][k], z)
+        ends[-1][k] = min(ends[-1][k], z)
+      }
+  }
+  // The taut line over each row: the upper hull of its cells, or the lower one behind.
+  for (const side of [1, -1] as const)
+    for (let row = 0; row < rows; row++) {
+      const line = ends[side].subarray(row * cols, (row + 1) * cols),
+        hull: number[] = []
+      for (let k = 0; k < cols; k++) {
+        if (!Number.isFinite(line[k])) continue
+        while (hull.length > 1) {
+          const [i, j] = hull.slice(-2)
+          if (side * ((line[j] - line[i]) * (k - i) - (line[k] - line[i]) * (j - i)) > 0) break
+          hull.pop()
+        }
+        hull.push(k)
+      }
+      for (let n = 1; n < hull.length; n++)
+        for (let [i, j] = [hull[n - 1], hull[n]], k = i + 1; k < j; k++)
+          line[k] = mix(line[i], line[j], (k - i) / (j - i))
+    }
+  return (x: number, y: number, side: number): number | null => {
+    const col = max(0, min(cols - 1.001, (x + wide) / cell - 0.5)),
+      row = max(0, min(rows - 1.001, (y - low) / cell - 0.5)),
+      i = Math.floor(col),
+      j = Math.floor(row),
+      field = ends[side > 0 ? 1 : -1]
+    const read = (r: number) => mix(field[r * cols + i], field[r * cols + i + 1], col - i)
+    const z = mix(read(j), read(j + 1), row - j)
+    return side && Number.isFinite(z) ? z : null
+  }
 }
 
 export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBlock {
@@ -90,7 +157,7 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
     s = m.scale
   const top = m.hip + 96 * s + fit.waistHeight,
     low = m.ankle + 34 * s
-  const rise = forkHeight(frame, m.knee, m.hip, s)
+  const rise = forkHeight(body, frame, m.knee, m.hip, s)
   const floor = m.ankle - 34 * s,
     hem = rise - ((rise - floor) * fit.length) / 100
   const thigh = m.section(rise - 45 * s, true).girth
@@ -255,6 +322,47 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
     gap: () => 0.0034,
     only: ({skin}) => abs(skin.y * 1000 - rise - 12 * s) < 72 * s && abs(skin.x * 1000) < 105 * s,
   })
+  // Where thighs touch or the belly hangs over, a crease is left at the groin and under the seat. The cloth
+  // spans it: each point comes out to the middle of its neighbours, and never goes in.
+  const spans = sheet.nodes.map(({skin}) => {
+    const y = skin.y * 1000 - rise,
+      ahead = skin.z * 1000 - cz
+    return (
+      smooth((y + 22 * s) / (26 * s)) *
+      smooth((105 * s - y) / (40 * s)) *
+      smooth((abs(ahead) - 14 * s) / (26 * s)) *
+      smooth((125 * s - abs(skin.x * 1000)) / (30 * s)) *
+      Math.sign(ahead)
+    )
+  })
+  for (let pass = 0; pass < 90; pass++)
+    for (const [i, node] of sheet.nodes.entries()) {
+      if (!spans[i] || !node.near.length) continue
+      const middle = node.near.reduce((sum, k) => sum + sheet.nodes[k].p.z, 0) / node.near.length
+      node.p.z += spans[i] * max(0, (middle - node.p.z) * Math.sign(spans[i]))
+    }
+  // Between the thighs it is drawn straight from one to the other, down to where it turns under.
+  const reach = outline(body, frame, rise - 60 * s, rise + 110 * s, 130 * s)
+  for (const {skin, p} of sheet.nodes) {
+    const y = p.y * 1000 - rise,
+      ahead = skin.z * 1000 - cz,
+      side = Math.sign(ahead)
+    const share =
+      smooth((abs(ahead) - (side > 0 ? 6 : 40) * s) / ((side > 0 ? 50 : 30) * s)) *
+      smooth((y + 58 * s) / (46 * s)) *
+      smooth((90 * s - abs(p.x * 1000)) / (45 * s)) *
+      smooth((100 * s - y) / (50 * s))
+    const line = share > 0 ? reach(p.x * 1000, p.y * 1000, side) : null
+    if (line !== null) p.z += 0.001 * share * side * max(0, (line - p.z * 1000) * side + 3.2)
+  }
+  sheet.normals()
+  // Small, even triangles again: a long one would cut through the skin between its corners.
+  sheet.relax(12, {
+    hold: 0.3,
+    gap: () => 0.0034,
+    only: ({skin}) => abs(skin.y * 1000 - rise - 4 * s) < 62 * s && abs(skin.x * 1000) < 60 * s,
+  })
+  sheet.normals()
   const from = new Vector3(),
     along = new Vector3()
   const block: LegBlock = {
