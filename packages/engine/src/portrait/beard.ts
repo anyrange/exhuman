@@ -13,6 +13,7 @@ import {
 } from 'three'
 import {beardOf, type BeardStyle, type BeardZone} from '@exhuman/contracts'
 import {fineRibbons} from './brows.ts'
+import {lipBounds} from './pigment.ts'
 import {facialZones, soulPatch} from './stubble.ts'
 import {bell, lerp, random, sat, smooth} from './surface.ts'
 
@@ -30,7 +31,7 @@ const HEAD = 24049
 export const beardRows = 7
 const segments = beardRows - 1
 /** Follicles per square millimetre at full density. */
-const follicleDensity = 0.85
+const follicleDensity = 1.5
 
 /** Smooth value noise, −1..1. */
 function noise(x: number, y: number): number {
@@ -80,14 +81,22 @@ export function beardPlace(
   const border = y + 66 + 0.37 * z
   if (style === 'short' || style === 'full' || style === 'long' || style === 'muttonchops' || style === 'chinstrap')
     cheeks = Math.max(cheeks, sideburn)
+  // The hair past the corners of the mouth, which joins the mustache to the chin.
+  const corner = smooth(20, 25, x) * smooth(36, 31, x) * smooth(-104, -90, y) * smooth(-50, -57, y) * smooth(84, 94, z)
   switch (style) {
-    case 'goatee': {
-      // Close the ring around the mouth.
-      const corner =
-        smooth(20, 25, x) * smooth(36, 31, x) * smooth(-104, -90, y) * smooth(-50, -57, y) * smooth(84, 94, z)
-      chin = Math.max(smooth(0.1, 0.5, chin) * smooth(36, 30, x), corner)
+    case 'short':
+    case 'full':
+    case 'long': {
+      const [, lip] = x < 31 ? lipBounds(anchor, x) : [0, 0]
+      // Beside the soul patch the skin under the lip stays bare, but only a narrow strip of it.
+      const under = x < 31 ? smooth(2, 9, lip - y) * smooth(60, 85, z) : 0
+      chin = Math.max(chin, corner, 0.85 * under * (1 - patch) * smooth(-8, 6, border))
       break
     }
+    case 'goatee':
+      // Close the ring around the mouth.
+      chin = Math.max(smooth(0.1, 0.5, chin) * smooth(36, 30, x), corner)
+      break
     case 'vandyke':
       chin = smooth(0.1, 0.5, chin) * smooth(25, 17, x)
       break
@@ -544,7 +553,7 @@ function paint(geometry: BufferGeometry, strands: readonly Strand[], beard: Bear
       gray = (seed * 104729) % 1 < beard.gray * 0.01
     const base = gray ? grayHair : color
     // Hairs differ in tone; the ones next to the skin sit in the shade of the others.
-    const tone = depth * (0.42 + 0.34 * other) * (0.6 + 0.4 * layer),
+    const tone = depth * (0.42 + 0.34 * other + (other > 0.86 ? 0.9 : 0)) * (0.6 + 0.4 * layer),
       warm = gray ? 0 : 0.1 * (((seed * 1299709) % 1) - 0.4)
     for (let r = 0; r < beardRows; r++) {
       const t = r / segments
@@ -604,6 +613,7 @@ export function createBeardShadow(anchor: ArrayLike<number>) {
       c = beardColor(beard, options)
     const ratio = [c.r / Math.max(skin.r, 1e-3), c.g / Math.max(skin.g, 1e-3), c.b / Math.max(skin.b, 1e-3)]
     const fade = fadeOf(options)
+    const dense = Math.min(0.97, 1.2 * beard.density * 0.01 * lerp(0.9, 1.1, beard.thickness * 0.01))
     for (const {i, place} of list) {
       let cover = 0
       for (const [zone, weight] of Object.entries(place) as [BeardZone, number][])
@@ -611,8 +621,8 @@ export function createBeardShadow(anchor: ArrayLike<number>) {
       if (beard.edge) cover = lerp(cover, smooth(0.3, 0.55, cover), beard.edge * 0.01)
       if (fade)
         cover *= 1 - fade * smooth(-48, -8, anchor[i + 1] * 1000 - 1600) * smooth(50, 58, Math.abs(anchor[i]) * 1000)
-      const w =
-        lerp(0.72, 0.96, 0.02 * Math.max(0, beard.thickness - 50)) * smooth(0.1, 1, cover) * beard.density * 0.01
+      // Light that gets between the hairs is lost there: under a dense beard hardly any skin is seen.
+      const w = smooth(0.05, 0.85, cover) * dense
       if (w) for (let d = 0; d < 3; d++) tint[i + d] *= 1 - w + w * Math.min(1, ratio[d]!)
     }
   }
