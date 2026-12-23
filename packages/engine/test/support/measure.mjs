@@ -1,4 +1,4 @@
-import {resolveAsset} from '../../../setup/epic-paths.mjs'
+import {resolveAsset} from './asset-paths.mjs'
 import {previewBody} from './preview-body.mjs'
 import {readFileSync as read} from 'node:fs'
 import {readEpic} from '../../src/epic/archive.ts'

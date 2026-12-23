@@ -2,14 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {packSample,librarySlot} from '../src/skin/library.ts'
 import {skinDefaults,skinLibrary,skinSamples} from '../src/skin/parameters.ts'
-import {inventory,addonPaths} from '../../setup/package-catalog.mjs'
+import {addonPaths} from '../../setup/package-catalog.ts'
+import {requiredKeys} from '../../setup/character-catalog.ts'
 
 test('the three local maps are optional and are not character dependencies',()=>{
   const paths=['color','gray','normal'].map(name=>addonPaths.get('skin/porcelain/'+name+'.png'))
   assert.equal(new Set(paths).size,3)
-  assert.deepEqual(inventory([]).porcelain.missing,paths)
-  assert.deepEqual(inventory(paths).porcelain.missing,[])
-  assert.deepEqual(inventory(paths).character,inventory([]).character)
+  for(const path of paths)assert.ok(path&&!requiredKeys.includes(path))
 })
 
 test('tiling constant inputs preserves color, mask and neutral slopes across edges',()=>{

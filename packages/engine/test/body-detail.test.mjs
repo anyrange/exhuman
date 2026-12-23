@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {packBodyDetail} from '../../setup/body-detail.mjs'
+import {packBodyDetail} from '../../setup/body-detail.ts'
 import {acquireBodyDetail} from '../src/skin/body-detail.ts'
 import {stateFor} from '../src/app/runtime.ts'
 import {normalizeProject} from '../src/app/storage.ts'

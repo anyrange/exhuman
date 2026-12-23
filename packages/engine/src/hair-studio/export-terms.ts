@@ -1,4 +1,4 @@
-import {libraryItems} from '../../../setup/content-catalog.mjs'
+import {libraryItems} from '../../../setup/content-catalog.ts'
 import {confirmExport, createExportNotice, epicExportNotice} from '../epic/export-terms.ts'
 import {isEpicGroom} from './epic-grooms.ts'
 import type {Groom} from '../types/state.ts'

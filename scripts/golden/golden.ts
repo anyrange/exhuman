@@ -146,7 +146,7 @@ async function startDaemon() {
   const env: NodeJS.ProcessEnv = {...process.env, EXH_HOME: home, EXH_ASSETS_DIR: assets}
   // Settings of the caller's own daemon and sessions must not reach this one. The ports are
   // passed explicitly because an older tree would take the shared 5880/5890 instead.
-  for (const name of ['EXH_SESSION', 'EXH_PACKAGES_ROOT', 'EXH_EPIC_ROOT', 'EXH_IMPORT_ROOT']) delete env[name]
+  for (const name of ['EXH_SESSION', 'EXH_PACKAGES_ROOT', 'EXH_EPIC_ROOT']) delete env[name]
   env.EXH_PORT = String(await freePort())
   env.EXH_ENGINE_PORT = String(await freePort())
   const log = join(home, 'daemon.log')

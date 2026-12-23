@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {constants,copyFileSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,realpathSync,rmSync} from 'node:fs'
 import {dirname,join,relative,resolve} from 'node:path'
-import {entries,managed} from '../packages/setup/package-catalog.mjs'
+import {entries,managed} from '../packages/setup/package-catalog.ts'
 import retiredHair from './audit/retired-safe-hair.json' with {type:'json'}
 
 const sha=(bytes,algorithm='sha256')=>createHash(algorithm).update(bytes).digest('hex')

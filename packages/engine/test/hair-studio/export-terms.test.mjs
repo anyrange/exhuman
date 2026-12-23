@@ -103,7 +103,7 @@ test('notices are independent, specific to each source and remembered across a t
 
 test('only the approved strand digest identifies original library hair',async()=>{
   const {includeHairNotice}=await import('../../src/hair-studio/export-terms.ts')
-  const {libraryItems}=await import('../../../setup/content-catalog.mjs')
+  const {libraryItems}=await import('../../../setup/content-catalog.ts')
   const {strandSha256}=libraryItems.find(item=>item.id==='shadow-blonde')
   const files={},groom={...custom(),strandOnly:true,title:'Shadow Blonde · Layered Waves',libraryId:'library:shadow-blonde'}
   includeHairNotice(files,groom,undefined,'0'.repeat(64))

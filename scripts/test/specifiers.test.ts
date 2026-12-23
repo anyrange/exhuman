@@ -108,7 +108,8 @@ test('extensionless specifiers resolve only where a bundler resolves them', () =
 
 test('engine sources are checked TypeScript', () => {
   for (const [files, what] of [
-    [{'packages/engine/src/a.js': 'export const a = 1\n'}, /a.js: engine sources are TypeScript/],
+    [{'packages/engine/src/a.js': 'export const a = 1\n'}, /a.js: engine and setup sources are TypeScript/],
+    [{'packages/setup/a.mjs': 'export const a = 1\n'}, /a.mjs: engine and setup sources are TypeScript/],
     [{'packages/engine/src/a.ts': '// @ts-nocheck\nexport const a = 1\n'}, /a.ts: remove @ts-nocheck/],
   ] as const) {
     const bad = run(scratch(files), 'check.mjs')

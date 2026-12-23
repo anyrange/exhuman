@@ -17,10 +17,7 @@
     "noUncheckedIndexedAccess": false,
     "exactOptionalPropertyTypes": false,
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": [],
-    // packages/setup is JavaScript; its exports are read, not checked.
-    "allowJs": true,
-    "checkJs": false
+    "types": []
   },
   // test/types holds compiler-checked assertions about the shared types (state key lists, type checks).
   "include": ["src/**/*.ts", "test/types/**/*.ts"],

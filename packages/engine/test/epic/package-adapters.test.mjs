@@ -1,14 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import files from '../../../setup/pack-files.json' with {type:'json'}
-import {availableMountedFiles} from '../../../setup/package-store.mjs'
-import {expectedHash} from '../../../setup/package-catalog.mjs'
+import {readMountedFile} from '../../../setup/package-store.ts'
+import {expectedHash} from '../../../setup/package-catalog.ts'
 import {readRuntime,runtimeURL,presetPreview,readBodyTile} from '../../src/epic/package-reader.ts'
 import {writeDNA,writeCharacterFile,isCharacterFile} from '../../src/epic/package-writer.ts'
 import {readIdentity,dnaKind,fingerprint} from '../../src/epic/identity-files.ts'
 
 const modelAsset='epic/form-v1.bin'
-const present=new Set(await availableMountedFiles())
+const isInstalled=key=>readMountedFile(key).then(()=>true,()=>false)
+const installed=await isInstalled('Runtime/'+modelAsset)
 
 test('user filenames and URLs cannot become runtime inputs',async()=>{
   for(const key of [null,{},'constructor','epic/../head/model-v1.bin','evil.wasm','../'+modelAsset,
@@ -69,7 +70,7 @@ test('standalone character downloads exclude rig files and reject unknown layout
 })
 
 test('Node loads a standalone transferable runtime from verified local roots',{
-  skip:!present.has('Runtime/'+modelAsset)&&'Requires the installed body model.'
+  skip:!installed&&'Requires the installed body model.'
 },async()=>{
   const bytes=await readRuntime(modelAsset)
   const digest=await fingerprint(bytes)
@@ -82,7 +83,7 @@ test('Node loads a standalone transferable runtime from verified local roots',{
 
 const required=Object.entries(files).filter(([key,file])=>file.group==='character'&&!key.startsWith('Runtime/thumbs/'))
 test('the installed reader and writer round trip the editable body, combined mesh and neutral face',{
-  skip:required.some(([key])=>!present.has(key))&&'Requires the locally installed character package.'
+  skip:!(await Promise.all(required.map(([key])=>isInstalled(key)))).every(Boolean)&&'Requires the locally installed character package.'
 },async()=>{
   const {getEngine,project,calculate}=await import('../../src/app/models.ts')
   const root=await getEngine()

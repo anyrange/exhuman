@@ -12,7 +12,7 @@ web UI ───── WebSocket /v1/rpc ─────────┘         
 | [`apps/server`](../apps/server) | `exh` CLI, daemon, MCP server ([API](../apps/server/API.md)) |
 | [`apps/web`](../apps/web) | The web UI (React, Effect atoms), served by the daemon at `/` |
 | [`packages/engine`](../packages/engine) | The character engine, run headless in the daemon's page |
-| [`packages/setup`](../packages/setup) | Package catalog, verified downloads and the asset middlewares |
+| [`packages/setup`](../packages/setup) | Package catalog, the installer behind `exh setup`, converters and the asset routes |
 | [`packages/contracts`](../packages/contracts) | Command contracts, errors, events and the `ExhRpcs` contract (Effect Schema) |
 | [`bench`](../bench) | Benchmarks ([results](../bench/RESULTS.md)) |
 | [`scripts`](../scripts) | Golden checks, source checks, licence and asset audits, the built-in lists generator |

@@ -2,13 +2,7 @@ import {defineConfig} from 'vite-plus'
 
 // Upstream Humanoit code keeps its own dense style; fmt and lint skip it.
 // bench/task/ is the upstream-style script whose length the bench reports as is.
-const UPSTREAM = [
-  'packages/setup/**',
-  'scripts/audit/**',
-  'scripts/licenses.mjs',
-  'scripts/package-audit.mjs',
-  'bench/task/**',
-]
+const UPSTREAM = ['scripts/audit/**', 'scripts/licenses.mjs', 'scripts/package-audit.mjs', 'bench/task/**']
 const ENGINE_FMT_IGNORE = [
   'packages/engine/*.*',
   'packages/engine/public/**',
@@ -30,6 +24,8 @@ const ENGINE_LINT_IGNORE = [
   'packages/engine/src/hair-studio/alembicExport.ts',
   'packages/engine/src/hair-studio/types.ts',
 ]
+// The pins, recipes and catalogs are compared byte for byte.
+const SETUP_DATA = ['packages/setup/**/*.json']
 const GENERATED = [
   '**/dist/**',
   '**/node_modules/**',
@@ -48,12 +44,13 @@ const live = (command: string) => ({command, cache: false})
 export default defineConfig({
   run: {
     tasks: {
-      typecheck: 'vp run -r typecheck && tsc -p scripts',
+      // The packages that import packages/setup check against its emitted declarations, so those come first.
+      typecheck: 'tsc -b packages/setup/tsconfig.numeric.json && vp run -r typecheck && tsc -p scripts',
       test: {command: 'vp run test:scripts && vp run -r test', cache: false},
       'test:scripts': live('vp test run --dir scripts/test --testTimeout 30000'),
       'test:public': {
         command:
-          'vp run test:scripts && vp run --filter @exhuman/engine test:public && vp run --filter exhuman --filter @exhuman/contracts --filter @exhuman/web test',
+          'vp run test:scripts && vp run --filter @exhuman/engine test:public && vp run --filter exhuman --filter @exhuman/contracts --filter @exhuman/setup --filter @exhuman/web test',
         cache: false,
       },
       'test:exh': live('vp run --filter exhuman test:exh'),
@@ -84,7 +81,7 @@ export default defineConfig({
     bracketSpacing: false,
     arrowParens: 'avoid',
     trailingComma: 'all',
-    ignorePatterns: [...ENGINE_FMT_IGNORE, ...UPSTREAM, ...GENERATED, '**/*.md'],
+    ignorePatterns: [...ENGINE_FMT_IGNORE, ...SETUP_DATA, ...UPSTREAM, ...GENERATED, '**/*.md'],
   },
   lint: {
     ignorePatterns: [...ENGINE_LINT_IGNORE, ...UPSTREAM, ...GENERATED],
@@ -119,7 +116,13 @@ export default defineConfig({
       },
       {
         // The contracts and the new UI are written to stricter rules than the code they replace.
-        files: ['packages/contracts/**', 'apps/web/**', 'apps/server/src/rpc/**', 'packages/engine/src/host/**'],
+        files: [
+          'packages/contracts/**',
+          'packages/setup/**',
+          'apps/web/**',
+          'apps/server/src/rpc/**',
+          'packages/engine/src/host/**',
+        ],
         plugins: ['eslint', 'oxc', 'react', 'typescript', 'unicorn'],
         rules: {
           'oxc/no-accumulating-spread': 'error',

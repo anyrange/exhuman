@@ -1,6 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    // Off for the reference below: its files are imported by their .ts names.
+    "rewriteRelativeImportExtensions": false,
     "lib": ["ESNext", "DOM"],
     "types": ["node"],
     "allowJs": true,
@@ -9,5 +11,6 @@
     "noUnusedLocals": true,
     "noFallthroughCasesInSwitch": true
   },
+  "references": [{"path": "../../packages/setup/tsconfig.numeric.json"}],
   "include": ["src/**/*.ts", "test/**/*.ts", "bin/*.mjs"]
 }

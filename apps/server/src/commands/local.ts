@@ -14,6 +14,7 @@ import * as Result from 'effect/Result'
 import {ExhError} from '../errors.ts'
 import {resolveCommand} from '../manifest.ts'
 import {paths} from '../paths.ts'
+import {untilSignal} from '../until-signal.ts'
 
 interface LocalEnv {
   /** The session the caller selected (--session / EXH_SESSION), if any. */
@@ -56,10 +57,9 @@ const localHandlers: LocalHandlers = {
         {terms: await setup.termsText()},
       )
     }
-    const result = await setup.runSetup({
-      optional: input.optional,
-      progress: line => process.stderr.write(line + '\n'),
-    })
+    const result = await untilSignal(signal =>
+      setup.runSetup({optional: input.optional, progress: line => process.stderr.write(line + '\n'), signal}),
+    )
     return {ready: result.status.ready, seconds: result.seconds, groups: result.groups, status: result.status}
   },
   async doctor() {

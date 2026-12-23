@@ -37,6 +37,7 @@ const files = execFileSync('git', ['ls-files', '-z', '--', ...sources], {encodin
   .split('\0')
   .filter(Boolean)
 for (const file of files) {
+  if (/^packages\/setup\/(test\/|tsconfig|vite\.config)/.test(file)) continue
   const target = join(dist, file)
   if ((file.startsWith('apps/server/') || file.startsWith('packages/contracts/')) && /\.(ts|mjs)$/.test(file)) {
     // Keep module boundaries and page functions intact.
@@ -50,12 +51,12 @@ for (const file of files) {
         mode: file.endsWith('.mjs') ? 0o755 : 0o644,
       },
     )
-  } else if (file.startsWith('packages/setup/') && file.endsWith('.mjs')) {
-    const source = readFileSync(file, 'utf8')
+  } else if (file.startsWith('packages/setup/') && file.endsWith('.ts')) {
+    const source = stripTypeScriptTypes(readFileSync(file, 'utf8'))
     for (const [, path] of source.matchAll(/['"]((?:\.\.\/)+engine\/src\/[^'"]+\.ts)['"]/g))
       addNodeModule(join(dirname(file), path))
     mkdirSync(dirname(target), {recursive: true})
-    writeFileSync(target, toJs(source))
+    writeFileSync(target.replace(/\.ts$/, '.js'), toJs(source))
   } else cpSync(file, target)
 }
 for (const file of nodeModules) {

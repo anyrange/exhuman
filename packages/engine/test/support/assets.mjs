@@ -12,8 +12,7 @@
 //   test('reads the head archive', {skip: skipWithoutAssets}, async () => {...})
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
-import {epicRoot} from '../../../setup/epic-paths.mjs'
-import {addonPath} from '../../../setup/addon-path.mjs'
+import {addonPath, epicRoot} from './asset-paths.mjs'
 
 const declared = process.env.EXH_TEST_ASSETS
 export const assetsAvailable = declared ? declared === '1' : existsSync(join(epicRoot, 'Runtime'))

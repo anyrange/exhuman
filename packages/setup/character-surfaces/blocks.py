@@ -1,7 +1,7 @@
 """Decode a single pinned UE block stream from texture or handle source bytes.
 
 Only load from the shipped converter directory. The verified local decoder is
-staged by packages/setup/character-grooms/decoder.mjs before isolated Python starts.
+staged by packages/setup/services/Python.ts before isolated Python starts.
 """
 import ctypes
 from pathlib import Path

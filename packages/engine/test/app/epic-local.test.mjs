@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
-import {epicRoot,resolveAsset,resolveTable} from '../../../setup/epic-paths.mjs'
-import {epicRequest} from '../../../setup/epic-local.mjs'
+import {epicRoot,resolveAsset,resolveTable} from '../support/asset-paths.mjs'
+import {epicRoutes} from '../../../setup/epic-local.ts'
+import {assetRoots} from '../../../setup/asset-roots.ts'
 import assets from '../../../setup/epic-runtime.json' with {type:'json'}
 import tables from '../../../setup/epic-tables.json' with {type:'json'}
 
@@ -41,7 +42,7 @@ test('The private pack is loopback only and unrelated requests pass through',asy
     const req={url,headers:{host:'127.0.0.1:5848',...headers},socket:{remoteAddress:address},method}
     let status
     const res={setHeader(){},writeHead(code){status=code},end(){return status}}
-    return epicRequest(req,res,()=>null)
+    return epicRoutes(assetRoots())(req,res,()=>null)
   }
   for(const url of ['/api/exh/epic-tables','/epic/form-v1.bin','/api/exh/body-detail','/portrait/lip-scan/height.r8','/stockings/stocking-folds.png',
     '/api/exh/athletic-body','/api/exh/body-detail/0']){
