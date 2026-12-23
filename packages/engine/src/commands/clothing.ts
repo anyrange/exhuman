@@ -79,7 +79,8 @@ export const clothingHandlers = {
       Object.fromEntries(
         Object.entries(values).flatMap(([name, value]): [string, {value: unknown; min?: number; max?: number}][] => {
           if (typeof value === 'boolean') return [[name, {value}]]
-          if (typeof value !== 'number') return []
+          // `knitVersion` says how a saved knit is drawn. It is not a setting and takes no other number.
+          if (typeof value !== 'number' || name === 'knitVersion') return []
           const end = (far: number) => {
             const copy = structuredClone(item)
             editRegion(copy, key, group, name, far)
