@@ -306,6 +306,7 @@ export function growBeard(
   sites: readonly Candidate[],
   skin: ReturnType<typeof skinIndex>,
   beard: Beard,
+  fade = 0,
 ): Strand[] {
   const {anchor} = surface
   const zones = Object.keys(beard.zones) as BeardZone[]
@@ -320,7 +321,9 @@ export function growBeard(
     bend = new Vector3(),
     normal = new Vector3()
   const density = beard.density * 0.01,
-    curl = beard.curl * 0.01
+    curl = beard.curl * 0.01,
+    edge = beard.edge * 0.01,
+    coarse = 2 ** ((beard.thickness - 50) / 40)
   for (const site of sites) {
     const {position: p} = site
     const x = Math.abs(p.x) * 1000,
@@ -347,7 +350,14 @@ export function growBeard(
     if (!sum) continue
     reach /= sum
     // Zones fade into each other: two halves cover the skin like one whole.
-    const cover = Math.min(1, sum)
+    let cover = Math.min(1, sum)
+    if (edge) cover = lerp(cover, smooth(0.3, 0.5, cover), edge)
+    // The sideburn runs out toward faded hair.
+    if (fade) {
+      const burn = 1 - fade * smooth(-48, -8, y) * smooth(50, 58, x)
+      cover *= burn
+      reach *= 0.3 + 0.7 * burn
+    }
     const amount = cover * (0.2 + 0.8 * density) * (density > 0 ? 1 : 0) * (1 + 0.3 * patchy * (1 - 0.6 * density))
     if (site.rank >= amount) continue
     const rand = random(site.seed),
@@ -409,7 +419,7 @@ export function growBeard(
         path: new Float32Array(beardRows * 3),
         under,
         clear,
-        radius: (0.00006 + 0.00003 * rand()) * lerp(0.85, 1.35, smooth(3, 24, reach)),
+        radius: coarse * (0.00006 + 0.00003 * rand()) * lerp(0.85, 1.35, smooth(3, 24, reach)),
         roll: wild() * 0.9,
         seed: rand(),
         layer,
@@ -492,6 +502,10 @@ function settle(
   }
 }
 
+/** How far the scalp hair is faded at the sides, 0..1. */
+const fadeOf = ({hair, groom}: BeardOptions): number =>
+  hair === 'studio' ? ((groom as {fade?: number} | undefined)?.fade ?? 0) / 100 : 0
+
 export const beardColor = (beard: Beard, options: BeardOptions): Rgb =>
   beard.color === 'hair' ? (options.hairColor ?? new Color('#3a2a20')) : new Color(beard.color)
 
@@ -556,7 +570,17 @@ export function createBeardShadow(anchor: ArrayLike<number>) {
     const beard = beardOf(options)
     if (!beard) return ''
     const c = beardColor(beard, options)
-    return [beard.style, beard.density, ...Object.values(beard.zones), c.r, c.g, c.b].join('/')
+    return [
+      beard.style,
+      beard.density,
+      beard.thickness,
+      beard.edge,
+      fadeOf(options),
+      ...Object.values(beard.zones),
+      c.r,
+      c.g,
+      c.b,
+    ].join('/')
   }
   function apply(tint: Float32Array, options: BeardOptions & {skin?: Rgb}): void {
     const beard = beardOf(options)
@@ -579,11 +603,16 @@ export function createBeardShadow(anchor: ArrayLike<number>) {
     const skin = options.skin ?? {r: 0.5, g: 0.35, b: 0.28},
       c = beardColor(beard, options)
     const ratio = [c.r / Math.max(skin.r, 1e-3), c.g / Math.max(skin.g, 1e-3), c.b / Math.max(skin.b, 1e-3)]
+    const fade = fadeOf(options)
     for (const {i, place} of list) {
       let cover = 0
       for (const [zone, weight] of Object.entries(place) as [BeardZone, number][])
         cover += weight * beard.zones[zone] * 0.01
-      const w = 0.72 * smooth(0.1, 1, cover) * beard.density * 0.01
+      if (beard.edge) cover = lerp(cover, smooth(0.3, 0.55, cover), beard.edge * 0.01)
+      if (fade)
+        cover *= 1 - fade * smooth(-48, -8, anchor[i + 1] * 1000 - 1600) * smooth(50, 58, Math.abs(anchor[i]) * 1000)
+      const w =
+        lerp(0.72, 0.96, 0.02 * Math.max(0, beard.thickness - 50)) * smooth(0.1, 1, cover) * beard.density * 0.01
       if (w) for (let d = 0; d < 3; d++) tint[i + d] *= 1 - w + w * Math.min(1, ratio[d]!)
     }
   }
@@ -618,12 +647,13 @@ export function beardStrands(data: Surface, group: Group) {
     mesh.visible = false
     if (!beard) return
     const {gray, color: _, ...cut} = beard
-    const nextShape = JSON.stringify(cut)
+    const fade = fadeOf(options)
+    const nextShape = JSON.stringify([cut, fade])
     if (nextShape !== shape) {
       shape = nextShape
       sites ??= plantBeard(data)
       skin ??= skinIndex(data)
-      strands = growBeard(data, sites, skin, beard)
+      strands = growBeard(data, sites, skin, beard, fade)
       mesh.geometry.dispose()
       mesh.geometry = beardGeometry(strands)
       dye = ''

@@ -22,6 +22,12 @@ export const GROOM_RANGES = {
   wind: [-100, 100],
   friction: [0, 150],
   taper: [0, 100],
+  bangs: [0, 100],
+  fade: [0, 100],
+  waveSize: [4, 200],
+  tuckLeft: [0, 100],
+  tuckRight: [0, 100],
+  gray: [0, 100],
 } as const satisfies Record<string, readonly [number, number]>
 
 export const GROOM_ZONE_KEYS = ['length', 'curl', 'part', 'volume', 'hold'] as const
@@ -181,6 +187,7 @@ export const hairSet = defineCommand({
     'Same as clicking a card in Hair → Hairstyle → Library: the cut is fitted to the head and replaces any headwear.',
     'Studio grooms (20,000 strands, from setup): Hair_M_BobStraight ("Bob Straight"), Hair_S_Casual ("Short Casual").',
     'Procedural cuts (no download, editable): silk, bob, shag (short, layered, ends flicked out), pixie (short, side-swept), lob (long bob to the collarbone), waves, coils, tail, braid, cascade.',
+    'Rooted cuts (procedural, a root for every hair, the most natural): tousled (loose waves to the shoulders, side part), softBob (chin length, ends turned in), long (straight to the waist, with bangs), swept (short, combed over the forehead), curlyCrop (short curls with a skin fade), coily (very short coils). hair.groom has part, bangs, fade, waveSize, tuckLeft/tuckRight and gray for them.',
     'Use "none" to remove hair. Color defaults to the style\'s own color.',
   ].join('\n'),
   input: Schema.Struct({
@@ -198,6 +205,7 @@ export const hairSet = defineCommand({
   examples: [
     {cli: '--session hero hair.set Hair_S_Casual --color #7b4731'},
     {cli: '--session hero hair.set waves'},
+    {cli: '--session hero hair.set tousled --color #84471f'},
     {cli: '--session hero hair.set none'},
   ],
 })
@@ -243,7 +251,10 @@ export const hairGroom = defineCommand({
     .join(
       ', ',
     )}. With --zone fringe|sides|back only ${GROOM_ZONE_KEYS.join('/')} apply to that zone. renderMode: strands|hybrid.
-taper (0 = off) shortens the hair at the nape and above the ears toward a fade; the crown and the fringe keep their length.`,
+taper (0 = off) shortens the hair at the nape and above the ears toward a fade; the crown and the fringe keep their length.
+bangs lays a fringe over the forehead on any loose cut, brow length at length=100. waveSize is the length of one wave in mm (curl sets its height). gray turns that share of the hairs gray (any cut).
+fade cuts the sides and the nape down to the skin (rooted cuts and studio grooms); tuckLeft and tuckRight comb a side behind the ear (rooted cuts only).
+On rooted cuts part moves the parting toward the character's left (+) or right (-); 0 is the middle.`,
   input: Schema.Struct({
     values: Schema.Record(Schema.String, Schema.Finite).pipe(withDefault({})),
     zone: Schema.Literals(['all', 'fringe', 'sides', 'back']).pipe(withDefault('all')),
@@ -271,6 +282,7 @@ taper (0 = off) shortens the hair at the nape and above the ears toward a fade; 
     {cli: '--session hero hair.groom length=120 curl=40 volume=20'},
     {cli: '--session hero hair.groom length=70 --zone fringe'},
     {cli: '--session hero hair.groom taper=70'},
+    {cli: '--session hero hair.groom part=-55 bangs=50 gray=30'},
     {cli: '--session hero hair.groom --zone fringe --clear length'},
   ],
 })

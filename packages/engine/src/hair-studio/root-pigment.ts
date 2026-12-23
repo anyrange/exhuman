@@ -1,5 +1,6 @@
 import {Color, MathUtils} from 'three'
 import {defaultAccent} from './curves.ts'
+import {grayPigment} from './rooted.ts'
 import type {HairGroom} from '../types/strands.ts'
 
 export const rootDefaults = {rootColor: '#302522', rootLength: 0, rootFeather: 14}
@@ -79,21 +80,23 @@ function blend(root: number, end: number, grow: number): number {
 // Color is shared scratch storage, so callers can sample without allocation.
 export function pigmentSampler(
   groom: HairGroom,
-  tint: Color,
+  base: Color,
 ): (weight: number, t: number, arc: number, id: number, length?: number) => Color {
+  // Cards hold many hairs: gray ones lighten them by their share.
+  const tint = groom.gray ? base.clone().lerp(new Color(...grayPigment), (0.85 * groom.gray) / 100) : base
   const accent = new Color(groom.accent ?? defaultAccent),
     color = new Color()
   if (groom.strandDetail !== true)
     return (weight: number, t: number) => color.copy(tint).lerp(accent, weight * MathUtils.smoothstep(t, 0.14, 0.44))
   const root = new Color(groom.rootColor ?? rootDefaults.rootColor)
-  const base = (groom.rootLength ?? 0) * 0.001,
+  const fixed = (groom.rootLength ?? 0) * 0.001,
     feather = (groom.rootFeather ?? rootDefaults.rootFeather) * 0.001
   return (
     weight: number,
     t: number,
     arc: number,
     id: number,
-    length = groom.rootOffsets ? rootLength(groom, id) : base,
+    length = groom.rootOffsets ? rootLength(groom, id) : fixed,
   ) => {
     color.copy(tint).lerp(accent, weight)
     if (!length) return color

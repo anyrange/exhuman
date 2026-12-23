@@ -1661,7 +1661,7 @@
     "name": "hair.set",
     "group": "hair",
     "summary": "Apply a hairstyle (Epic studio grooms like Hair_S_Casual / Hair_M_BobStraight, or procedural cuts), optionally with a color.",
-    "description": "Same as clicking a card in Hair → Hairstyle → Library: the cut is fitted to the head and replaces any headwear.\nStudio grooms (20,000 strands, from setup): Hair_M_BobStraight (\"Bob Straight\"), Hair_S_Casual (\"Short Casual\").\nProcedural cuts (no download, editable): silk, bob, shag (short, layered, ends flicked out), pixie (short, side-swept), lob (long bob to the collarbone), waves, coils, tail, braid, cascade.\nUse \"none\" to remove hair. Color defaults to the style's own color.",
+    "description": "Same as clicking a card in Hair → Hairstyle → Library: the cut is fitted to the head and replaces any headwear.\nStudio grooms (20,000 strands, from setup): Hair_M_BobStraight (\"Bob Straight\"), Hair_S_Casual (\"Short Casual\").\nProcedural cuts (no download, editable): silk, bob, shag (short, layered, ends flicked out), pixie (short, side-swept), lob (long bob to the collarbone), waves, coils, tail, braid, cascade.\nRooted cuts (procedural, a root for every hair, the most natural): tousled (loose waves to the shoulders, side part), softBob (chin length, ends turned in), long (straight to the waist, with bangs), swept (short, combed over the forehead), curlyCrop (short curls with a skin fade), coily (very short coils). hair.groom has part, bangs, fade, waveSize, tuckLeft/tuckRight and gray for them.\nUse \"none\" to remove hair. Color defaults to the style's own color.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -1673,6 +1673,9 @@
       },
       {
         "cli": "--session hero hair.set waves"
+      },
+      {
+        "cli": "--session hero hair.set tousled --color #84471f"
       },
       {
         "cli": "--session hero hair.set none"
@@ -1762,7 +1765,7 @@
     "name": "hair.groom",
     "group": "hair",
     "summary": "Groom parameters: length, volume, curl, part, density, width, clump, frizz, gloss, roots, tips, hold, stiffness, ...",
-    "description": "Ranges: length 35..160, volume -30..100, curl 0..100, part -100..100, density 1000..20000, width 30..210, coverage 0..150, clump 0..100, frizz 0..100, gloss 0..100, roots 0..100, tips 0..100, hold 0..98, stiffness 0..100, damping 1..100, wind -100..100, friction 0..150, taper 0..100. With --zone fringe|sides|back only length/curl/part/volume/hold apply to that zone. renderMode: strands|hybrid.\ntaper (0 = off) shortens the hair at the nape and above the ears toward a fade; the crown and the fringe keep their length.",
+    "description": "Ranges: length 35..160, volume -30..100, curl 0..100, part -100..100, density 1000..20000, width 30..210, coverage 0..150, clump 0..100, frizz 0..100, gloss 0..100, roots 0..100, tips 0..100, hold 0..98, stiffness 0..100, damping 1..100, wind -100..100, friction 0..150, taper 0..100, bangs 0..100, fade 0..100, waveSize 4..200, tuckLeft 0..100, tuckRight 0..100, gray 0..100. With --zone fringe|sides|back only length/curl/part/volume/hold apply to that zone. renderMode: strands|hybrid.\ntaper (0 = off) shortens the hair at the nape and above the ears toward a fade; the crown and the fringe keep their length.\nbangs lays a fringe over the forehead on any loose cut, brow length at length=100. waveSize is the length of one wave in mm (curl sets its height). gray turns that share of the hairs gray (any cut).\nfade cuts the sides and the nape down to the skin (rooted cuts and studio grooms); tuckLeft and tuckRight comb a side behind the ear (rooted cuts only).\nOn rooted cuts part moves the parting toward the character's left (+) or right (-); 0 is the middle.",
     "scope": "session",
     "readOnly": false,
     "positional": [],
@@ -1776,6 +1779,9 @@
       },
       {
         "cli": "--session hero hair.groom taper=70"
+      },
+      {
+        "cli": "--session hero hair.groom part=-55 bangs=50 gray=30"
       },
       {
         "cli": "--session hero hair.groom --zone fringe --clear length"
@@ -1928,7 +1934,7 @@
     "name": "beard.set",
     "group": "hair",
     "summary": "Beard or mustache of real strands: a style (short, full, long, goatee, vandyke, chinstrap, muttonchops, mustache, handlebar, soulpatch, none), then length in mm, density, color, curl, gray.",
-    "description": "The hairs are generated on the face, follow every expression and pose, and are exported in GLBs.\nGiving a style starts from its own values; without one the current beard is changed. \"none\" shaves it.\n--length 1..80 is in millimetres at the chin (the cheeks stay shorter), --mustache-length 1..25 cuts\nthe mustache on its own. The color follows the scalp hair unset; --gray turns that share of the hairs gray.\nZone values (mustache, soul, chin, jaw, cheeks, neck, 0..100) thin or fill each area, e.g. mustache=0 for a beard without one.\nFor a five-o-clock shadow use stubble.set; both can be combined.",
+    "description": "The hairs are generated on the face, follow every expression and pose, and are exported in GLBs.\nGiving a style starts from its own values; without one the current beard is changed. \"none\" shaves it.\n--length 1..80 is in millimetres at the chin (the cheeks stay shorter), --mustache-length 1..25 cuts\nthe mustache on its own. The color follows the scalp hair unset; --gray turns that share of the hairs gray.\nZone values (mustache, soul, chin, jaw, cheeks, neck, 0..100) thin or fill each area, e.g. mustache=0 for a beard without one.\n--thickness is the width of the hairs (50 is normal, 90 for a dense, coarse beard); --edge shaves the borders to a clean line.\nFor a five-o-clock shadow use stubble.set; both can be combined.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -2015,6 +2021,22 @@
         "kind": "number",
         "optional": true,
         "description": "Share of gray hairs",
+        "min": 0,
+        "max": 100
+      },
+      {
+        "key": "thickness",
+        "kind": "number",
+        "optional": true,
+        "description": "Width of the hairs; 50 is normal",
+        "min": 0,
+        "max": 100
+      },
+      {
+        "key": "edge",
+        "kind": "number",
+        "optional": true,
+        "description": "Shaves the borders to a clean line",
         "min": 0,
         "max": 100
       },

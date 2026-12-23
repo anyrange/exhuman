@@ -55,6 +55,17 @@ export interface HairGroom extends Groom {
   fit?: GroomFit
   /** 0..100: shortens strands rooted low on the head (`taperCut`). */
   taper?: number
+  /** 0..100: hair combed over the forehead. */
+  bangs?: number
+  /** 0..100: clipper fade above the ears and the nape. */
+  fade?: number
+  /** Length of a wave in millimetres. */
+  waveSize?: number
+  /** 0..100: hair combed behind the ear. */
+  tuckLeft?: number
+  tuckRight?: number
+  /** 0..100: share of gray hairs. */
+  gray?: number
   /** Strand-only cut height and its variation (mm). */
   endHeight?: number | null
   edgeHeight?: number
@@ -100,6 +111,13 @@ export interface GroomSource {
   wispStart?: number
   strandOnly?: boolean
   closeCrop?: boolean
+  /** A rooted cut: `src` and `fibers` already follow the groom values in `recipe`. */
+  grown?: boolean
+  recipe?: string | undefined
+  waves?: Float32Array
+  guideWaves?: Float32Array
+  /** Radius of the skull in metres toward an azimuth and a latitude. */
+  skull?: (azimuth: number, latitude: number) => number
   /** 8-bit widths per fiber station (Epic grooms). */
   widths?: Uint8Array
   fiberRoots?: Float32Array

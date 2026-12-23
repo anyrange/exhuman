@@ -40,6 +40,8 @@ export const BEARD_RANGES = {
   density: [0, 100],
   curl: [0, 100],
   gray: [0, 100],
+  thickness: [0, 100],
+  edge: [0, 100],
 } as const satisfies Record<string, readonly [number, number]>
 
 /** The look field that holds a value: `beardLength`, `beardSoul`. */
@@ -65,6 +67,8 @@ export function beardOf(look: Readonly<Record<string, unknown>>) {
     density: own('density'),
     curl: own('curl'),
     gray: typeof look.beardGray === 'number' ? look.beardGray : 0,
+    thickness: typeof look.beardThickness === 'number' ? look.beardThickness : 50,
+    edge: typeof look.beardEdge === 'number' ? look.beardEdge : 0,
     zones: {
       mustache: own('mustache'),
       soul: own('soul'),
@@ -90,6 +94,8 @@ export const Beard = Schema.Struct({
   density: Schema.NullOr(Schema.Finite),
   curl: Schema.NullOr(Schema.Finite),
   gray: Schema.Finite,
+  thickness: Schema.NullOr(Schema.Finite),
+  edge: Schema.NullOr(Schema.Finite),
   zones: Schema.NullOr(
     Schema.Struct({
       mustache: Schema.Finite,
@@ -100,7 +106,16 @@ export const Beard = Schema.Struct({
       neck: Schema.Finite,
     }),
   ),
-  ranges: Schema.Struct({length: Range, mustacheLength: Range, density: Range, curl: Range, gray: Range, zones: Range}),
+  ranges: Schema.Struct({
+    length: Range,
+    mustacheLength: Range,
+    density: Range,
+    curl: Range,
+    gray: Range,
+    thickness: Range,
+    edge: Range,
+    zones: Range,
+  }),
 }).annotate({description: 'Values are null without a beard'})
 export type Beard = typeof Beard.Type
 
@@ -116,6 +131,8 @@ export function beardReport(look: Readonly<Record<string, unknown>>): Beard {
     density: beard?.density ?? null,
     curl: beard?.curl ?? null,
     gray: beard?.gray ?? 0,
+    thickness: beard?.thickness ?? null,
+    edge: beard?.edge ?? null,
     zones: beard?.zones ?? null,
     ranges: {...BEARD_RANGES, zones: [0, 100]},
   }
@@ -135,6 +152,7 @@ export const beardSet = defineCommand({
     `--length ${shortest}..${longest} is in millimetres at the chin (the cheeks stay shorter), --mustache-length ${shortestMustache}..${longestMustache} cuts`,
     'the mustache on its own. The color follows the scalp hair unset; --gray turns that share of the hairs gray.',
     `Zone values (${BEARD_ZONES.join(', ')}, 0..100) thin or fill each area, e.g. mustache=0 for a beard without one.`,
+    '--thickness is the width of the hairs (50 is normal, 90 for a dense, coarse beard); --edge shaves the borders to a clean line.',
     'For a five-o-clock shadow use stubble.set; both can be combined.',
   ].join('\n'),
   input: Schema.Struct({
@@ -157,6 +175,8 @@ export const beardSet = defineCommand({
     ),
     curl: Schema.optionalKey(Percent),
     gray: Schema.optionalKey(Percent.annotate({description: 'Share of gray hairs'})),
+    thickness: Schema.optionalKey(Percent.annotate({description: 'Width of the hairs; 50 is normal'})),
+    edge: Schema.optionalKey(Percent.annotate({description: 'Shaves the borders to a clean line'})),
     values: Schema.Record(Schema.String, Percent).pipe(withDefault({})),
   }),
   output: Schema.Struct({beard: Beard}),

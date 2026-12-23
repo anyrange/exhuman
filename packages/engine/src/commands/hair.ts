@@ -11,6 +11,8 @@ import {
   LASH_SHAPES,
 } from '@exhuman/contracts'
 import {cuts, guides, settings as groomSettings, validateGroom} from '../hair-studio/curves.ts'
+import {isEpicGroom} from '../hair-studio/epic-grooms.ts'
+import {isRooted, rootedNames} from '../hair-studio/rooted.ts'
 import {random} from '../portrait/surface.ts'
 import type {GroomEdit} from '../types/state.ts'
 import {lashDefaults} from '../portrait/head-properties.ts'
@@ -129,6 +131,13 @@ export const hairHandlers = {
       checkRange(k, v, {min: GROOM_RANGES[k][0], max: GROOM_RANGES[k][1]})
       if (zone && !isZoneKey(k)) throw Error(k + ' cannot be set per zone.')
     }
+    const rootedCut = isRooted(ctx.s.look.groom.cut)
+    for (const k of ['tuckLeft', 'tuckRight', 'fade'])
+      if (input.values[k] && !rootedCut && !(k === 'fade' && isEpicGroom(ctx.s.look.groom.cut)))
+        throw Error(
+          `${k} needs hair rooted all over the head; "${ctx.s.look.groom.cut}" hangs from its parting. Use ${rootedNames.join(', ')}` +
+            (k === 'fade' ? ' or a studio groom, or taper.' : '.'),
+        )
     if (input.clear?.length && !zone) throw Error('clear needs a zone: fringe, sides or back.')
     const studio = ctx.stage.figure.studio
     await h.edit(
@@ -141,6 +150,8 @@ export const hairHandlers = {
           if (zone && isZoneKey(k)) (g.zones[zone] ??= {})[k] = v
           else if (isGroomKey(k)) g[k] = k === 'density' ? Math.round(v) : v
         }
+        // Only single, fine strands can each have a colour of their own.
+        if (input.values.gray) Object.assign(g, {strandDetail: true, renderMode: 'strands'})
         if (input.renderMode) g.renderMode = input.renderMode
         validateGroom(g, !!s.attachments.groom)
         studio?.refresh()
