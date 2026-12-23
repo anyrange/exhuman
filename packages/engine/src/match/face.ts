@@ -131,6 +131,8 @@ const at = (vertices: ArrayLike<number>, {vertices: ids, weights}: FacePoint): [
 }
 
 export interface FaceErrors {
+  /** Root of the mean square over all points, weighed as in the fit: what a round must lower. */
+  readonly cost: number
   /** Mean distance of the points of all features from where the picture has them, in % of the face length. */
   readonly all: number
   readonly features: Readonly<Record<Feature, number>>
@@ -238,7 +240,7 @@ export function fitFace(
   const fitted = solve({variables: all, residuals, column}, rounds, placed.values)
   function errorsOf(values: ReadonlyArray<number>): FaceErrors {
     const sight = sights[0]
-    if (!sight) return {all: 0, features: {jaw: 0, eyes: 0, brows: 0, nose: 0, mouth: 0}}
+    if (!sight) return {cost: 0, all: 0, features: {jaw: 0, eyes: 0, brows: 0, nose: 0, mouth: 0}}
     const vertices = shapeOf(values),
       place = view(values.slice(own, own + CAMERA), model.center)
     return pointErrors(
@@ -272,7 +274,23 @@ export function pointErrors(face: Face, drawn: ReadonlyArray<readonly [number, n
       return [name, (100 * off.reduce((sum, d) => sum + d, 0)) / Math.max(1, off.length) / size]
     }),
   ) as Record<Feature, number>
-  return {features, all: FEATURE_NAMES.reduce((sum, name) => sum + features[name], 0) / FEATURE_NAMES.length}
+  let sum = 0,
+    weight = 0
+  for (const [i, w] of POINT_WEIGHTS.entries()) {
+    const p = drawn[i],
+      q = face.points[i]
+    if (!p || !q) continue
+    const [dx, dy] = [p[0] - q[0], p[1] - q[1]],
+      way = out.get(i)
+    // Along the jaw the points slide.
+    sum += w * (way ? (way[0] * dx + way[1] * dy) ** 2 : dx * dx + dy * dy)
+    weight += w
+  }
+  return {
+    cost: (100 * Math.sqrt(sum / Math.max(1e-9, weight))) / size,
+    features,
+    all: FEATURE_NAMES.reduce((total, name) => total + features[name], 0) / FEATURE_NAMES.length,
+  }
 }
 
 /** The best similarity (size, place and tilt) between two sets of points, applied to the second. */

@@ -393,33 +393,37 @@ async function match(h: EngineApi, {pictures, rounds, only, height}: MatchReques
   type Measured = Awaited<ReturnType<typeof measure>>
 
   let before = await measure()
-  if (main) {
-    const {sights} = await sightsOf(before)
-    if (sights.length) {
-      const variables = faceVariables(h)
-      ;({camera} = fitFace(faceModel(h, variables, new Map()), variables, sights.slice(0, 1), 0))
-      before = await measure(before.views)
-    }
+  /** Where the portrait was taken from, judged by the face as it is now. */
+  const findCamera = async (at: Measured): Promise<Measured> => {
+    const {sights} = await sightsOf(at)
+    if (!sights.length) return at
+    const variables = faceVariables(h)
+    ;({camera} = fitFace(faceModel(h, variables, new Map()), variables, sights.slice(0, 1), 0))
+    return measure(at.views)
   }
+  if (main) before = await findCamera(before)
 
   // The face first: the body is then scaled by a face of the right length.
   let now: Measured = before
   if (main && wants('face')) {
     const changes = new Map<string, Float32Array>()
-    // A round of the face takes about a second, and most of what people recognise is in it.
-    for (let pass = 0; pass <= rounds; pass++) {
-      const undo = ctx.snapshot()
-      const {sights, points} = await sightsOf(now)
-      if (!points) break
-      const variables = faceVariables(h)
-      const fit = fitFace(faceModel(h, variables, changes), variables, sights, rounds)
-      await h.edit(s => writeFace(s, variables, fit.values))
-      const next = await measure(now.views)
-      if (next.face && now.face && next.face.all < now.face.all) {
-        now = next
-      } else {
-        await h.restore(undo)
-        break
+    // The camera found with another person's face is a little off, so it is looked for again with the new one.
+    for (let look = 0; look < 2; look++) {
+      if (look) now = await findCamera(now)
+      for (let pass = 0; pass < rounds; pass++) {
+        const undo = ctx.snapshot()
+        const {sights, points} = await sightsOf(now)
+        if (!points) break
+        const variables = faceVariables(h)
+        const fit = fitFace(faceModel(h, variables, changes), variables, sights, rounds)
+        await h.edit(s => writeFace(s, variables, fit.values))
+        const next = await measure(now.views)
+        if (next.face && now.face && next.face.cost < now.face.cost) {
+          now = next
+        } else {
+          await h.restore(undo)
+          break
+        }
       }
     }
     await refresh()
