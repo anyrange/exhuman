@@ -82,6 +82,7 @@ commands, everything else is a task in [`vite.config.ts`](vite.config.ts), run w
 | `vp run assets:snapshot` | Audit, then write a copy of the source without Git history to `output/source-*` for review |
 | `vp run commands:generate` | Write the CLI's `commands.json` from the contracts |
 | `vp run readme:builtin` | Rewrite `docs/built-in.md` and the README's Built in table from `exh catalog.list` (needs the assets and a daemon; `--check` compares) |
+| `vp run dev` | Web UI with live reload on this checkout's own daemon, which it starts (the `Dev` action in [`t3.json`](t3.json)) |
 | `vp run dev:env` | Write this checkout's `EXH_HOME` and assets folder to `.exh-home/env` |
 | `vp run exh <command>` | Run the CLI from the checkout |
 

@@ -22,7 +22,7 @@ To work on it, from the workspace root:
 
 ```sh
 vp install
-source .exh-home/env && vp run --filter @exhuman/web dev:daemon   # live reload on your daemon
+vp run dev                                                        # live reload on this checkout's daemon
 vp run --filter @exhuman/web dev                                  # live reload on the fake daemon
 vp run --filter @exhuman/web test                                 # no daemon or assets needed
 vp run --filter @exhuman/web typecheck

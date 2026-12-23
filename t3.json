@@ -1,0 +1,18 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "iconPath": "apps/web/public/favicon.svg",
+  "scripts": [
+    {
+      "name": "Dev",
+      "command": "vp run dev",
+      "icon": "play",
+      "stopOnSettle": true
+    },
+    {
+      "name": "Set up worktree",
+      "command": "vp install && vp run dev:env",
+      "icon": "configure",
+      "runOnWorktreeCreate": true
+    }
+  ]
+}
