@@ -8,7 +8,7 @@ import type {BodySections, JointAngles, ShadeMode} from './state.ts'
 // ---------------------------------------------------------------------------------------------
 // body/archive.ts, body/rig.ts
 
-/** A list of numbers with the array methods (`some`, `map`): what upstream passes where it calls them. */
+/** A list of numbers with the array methods (`some`, `map`): for the callers of those. */
 export type NumberList = number[] | Float32Array | Float64Array
 
 /** The element classes `body/archive.ts` decodes (`u8`, `i16`, `u16`, `u32`, `f32`). */

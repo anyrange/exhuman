@@ -3,7 +3,7 @@
 // three-ext.ts for those). Every alias names what its array holds, in the units the engine
 // uses: metres in solved frames, centimetres in the native Creator archive, Y up, +Z forward.
 
-/** Any read-only list of numbers. Upstream passes `number[]`, `Float32Array` and `Float64Array` interchangeably to readers. */
+/** Any read-only list of numbers. Readers take `number[]`, `Float32Array` and `Float64Array` alike. */
 export type NumericArray = ArrayLike<number>
 
 /** Every typed array the engine allocates or decodes (see `epic/archive.ts` `types`). */

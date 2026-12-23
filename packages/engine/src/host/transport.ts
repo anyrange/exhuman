@@ -189,7 +189,7 @@ export function classifyEngineError(error: unknown, stage: EngineFailure['stage'
     reason: message.slice(0, REASON_LIMIT),
     stage,
     ...(command !== undefined ? {command} : {}),
-    hint: 'The editor reported this; `exh daemon.logs` has details.',
+    hint: 'The engine reported this; `exh daemon.logs` has details.',
   })
 }
 

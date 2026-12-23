@@ -890,7 +890,7 @@
   {
     "name": "state.set",
     "group": "state",
-    "summary": "Low-level: set one state path through the editor's edit pipeline (prefer the typed commands).",
+    "summary": "Low-level: set one state path through the same checks as every edit (prefer the typed commands).",
     "description": "Writes value at a dotted path inside ctx.edit(), so the scene re-solves and the step is journaled like any panel edit.\nUse this for controls that have no dedicated command (e.g. look.keyWarmth, head.detailScale).\nSet --measure true for body measurement targets (re-runs the body solver) and --remove true to delete the key.\nThe editor validates nothing here beyond what its own draw does; invalid values are rolled back if the redraw throws.",
     "scope": "session",
     "readOnly": false,
@@ -1167,7 +1167,7 @@
     "name": "body.measure",
     "group": "body",
     "summary": "The measurement report: every control (target/fitted/with sculpt), face distances and the anthropometric survey.",
-    "description": "JSON by default. --format csv returns (and with --out writes) the same CSV as the editor's Measurements export.",
+    "description": "JSON by default. --format csv returns (and with --out writes) the same CSV as `export csv`.",
     "scope": "session",
     "readOnly": true,
     "positional": [],
@@ -1422,7 +1422,7 @@
     "name": "look.params",
     "group": "face",
     "summary": "Skin, eye, lip and makeup controls with ranges and current values (colors as #hex), plus the tone, finish and type choices.",
-    "description": "Everything skin.set, eyes.set, lips.set and makeup.set accept. Skin controls are grouped as in the editor's Skin panel; makeup colors are converted from the editor's linear values to #hex.",
+    "description": "Everything skin.set, eyes.set, lips.set and makeup.set accept. Skin controls are grouped by what they change; makeup colors are converted from the editor's linear values to #hex.",
     "scope": "session",
     "readOnly": true,
     "positional": [
@@ -3052,7 +3052,7 @@
     "name": "render",
     "group": "output",
     "summary": "Render the character to a PNG (named view or explicit camera, any size). Look at it to check your edits.",
-    "description": "Uses the editor's own still-capture path (full-quality frame, no UI, gizmos or guides) at the exact pixel size.\nNamed views: front, back, left, right, three-quarter, threeQuarter, face, face-three-quarter, face-left, face-right, face-back, eyes, hands, feet, torso, hips, legs, top. \"face\" frames the head from the front.\nReturns the file path; over MCP the image itself is attached.",
+    "description": "A full-quality frame at the exact pixel size, without guides.\nNamed views: front, back, left, right, three-quarter, threeQuarter, face, face-three-quarter, face-left, face-right, face-back, eyes, hands, feet, torso, hips, legs, top. \"face\" frames the head from the front.\nReturns the file path; over MCP the image itself is attached.",
     "scope": "session",
     "readOnly": true,
     "positional": [
@@ -3352,7 +3352,7 @@
     "name": "export",
     "group": "output",
     "summary": "Export the character: glb (rigged), game (engine-ready GLB with LODs), obj, animation glb, measurements csv, material maps, assembly zip or project.",
-    "description": "Formats (same code as the editor's Export menu):\n  glb        rigged GLB in the current pose as bind pose, with clothing and baked hair (Y-up, metres)\n  game       GLB for Godot, Unreal, Unity or Three.js: A-pose, 52 humanoid bones, face blendshapes, fitted outfit;\n             --bones picks the bone names, --lod writes one file per level (hero_LOD0.glb, hero_LOD1.glb, ...).\n             The soles stand at 0 and skin under clothes is left out (--full-body keeps it).\n             --clips adds animation clips, in the first level.\n             The files are read back and checked: see `game.valid` and `game.problems`\n  obj        surface model\n  animation  animated GLB with every joint of the rig (1,185, face included), the outfit and hair; --clips picks the motion (default Idle)\n  csv        all body measurements, face distances and the survey report\n  maps       material texture ZIP; faceMaps: face texture ZIP\n  assembly   ZIP with GLB, project, measurements, preview and Creator records\n  project    .exhuman editable project (same as session.save)\nThe upstream confirmation dialogs are bypassed; their licence notices are returned in `notices`.",
+    "description": "Formats:\n  glb        rigged GLB in the current pose as bind pose, with clothing and baked hair (Y-up, metres)\n  game       GLB for Godot, Unreal, Unity or Three.js: A-pose, 52 humanoid bones, face blendshapes, fitted outfit;\n             --bones picks the bone names, --lod writes one file per level (hero_LOD0.glb, hero_LOD1.glb, ...).\n             The soles stand at 0 and skin under clothes is left out (--full-body keeps it).\n             --clips adds animation clips, in the first level.\n             The files are read back and checked: see `game.valid` and `game.problems`\n  obj        surface model\n  animation  animated GLB with every joint of the rig (1,185, face included), the outfit and hair; --clips picks the motion (default Idle)\n  csv        all body measurements, face distances and the survey report\n  maps       material texture ZIP; faceMaps: face texture ZIP\n  assembly   ZIP with GLB, project, measurements, preview and Creator records\n  project    .exhuman editable project (same as session.save)\nThe licence notices of what is exported are returned in `notices`.",
     "scope": "session",
     "readOnly": true,
     "positional": [

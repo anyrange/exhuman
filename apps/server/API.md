@@ -73,14 +73,14 @@ For input that does not fit the command, `details.issues` lists `{path, message}
 
 | code | HTTP | meaning |
 |---|---|---|
-| invalid_input | 400 | input failed the command schema or the editor's validation |
+| invalid_input | 400 | input failed the command schema or the engine's validation |
 | unauthorized | 401 | missing/wrong token, non-loopback host, origin not allowed |
 | unknown_command, no_session, not_found | 404 | |
 | session_exists, session_busy | 409 | |
 | setup_required, terms_required | 412 | assets missing; publisher terms not accepted |
 | unavailable | 501 | the feature cannot run without the editor window |
 | page_crashed | 410 | the session's editor page died; `session.open <name>` reopens it from its journal |
-| engine_error | 422 | the editor failed in an unexpected way |
+| engine_error | 422 | the engine failed in an unexpected way |
 | internal, daemon_unreachable | 500, 503 | |
 
 ## Routes

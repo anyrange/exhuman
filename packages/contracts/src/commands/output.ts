@@ -75,7 +75,7 @@ export const render = defineCommand({
   mcp: true,
   summary: 'Render the character to a PNG (named view or explicit camera, any size). Look at it to check your edits.',
   description: [
-    "Uses the editor's own still-capture path (full-quality frame, no UI, gizmos or guides) at the exact pixel size.",
+    'A full-quality frame at the exact pixel size, without guides.',
     `Named views: ${NAMED_VIEW_NAMES.join(', ')}. "face" frames the head from the front.`,
     'Returns the file path; over MCP the image itself is attached.',
   ].join('\n'),
@@ -309,7 +309,7 @@ export const exportCommand = defineCommand({
   summary:
     'Export the character: glb (rigged), game (engine-ready GLB with LODs), obj, animation glb, measurements csv, material maps, assembly zip or project.',
   description: [
-    "Formats (same code as the editor's Export menu):",
+    'Formats:',
     '  glb        rigged GLB in the current pose as bind pose, with clothing and baked hair (Y-up, metres)',
     '  game       GLB for Godot, Unreal, Unity or Three.js: A-pose, 52 humanoid bones, face blendshapes, fitted outfit;',
     '             --bones picks the bone names, --lod writes one file per level (hero_LOD0.glb, hero_LOD1.glb, ...).',
@@ -322,7 +322,7 @@ export const exportCommand = defineCommand({
     '  maps       material texture ZIP; faceMaps: face texture ZIP',
     '  assembly   ZIP with GLB, project, measurements, preview and Creator records',
     '  project    .exhuman editable project (same as session.save)',
-    'The upstream confirmation dialogs are bypassed; their licence notices are returned in `notices`.',
+    'The licence notices of what is exported are returned in `notices`.',
   ].join('\n'),
   input: Schema.Struct({
     format: ExportFormat,
