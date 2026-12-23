@@ -253,8 +253,7 @@ export const hairGroom = defineCommand({
   runsIn: 'page',
   readOnly: false,
   mcp: true,
-  summary:
-    'Groom parameters: length, volume, curl, part, density, width, clump, frizz, gloss, roots, tips, hold, stiffness, ...',
+  summary: 'Groom the hair: length, volume, curl, part, bangs, tucks, crown, hairline, fade, ...',
   description: `Ranges: ${Object.entries(GROOM_RANGES)
     .map(([key, [min, max]]) => `${key} ${min}..${max}`)
     .join(
@@ -302,7 +301,7 @@ export const hairMatch = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: 'Fit the hair to a portrait by itself: the cut, its length, volume, parting and tucks, and the color.',
+  summary: 'Fit the hair to a portrait: cut, length, volume, parting, color.',
   description: [
     'Finds the hair in the picture, looks at the character from where it was taken, and tries cuts and groom values until',
     'both outlines agree. It takes a minute or two and is one undo step. Fit the face first (match), and put on the top.',

@@ -206,8 +206,7 @@ export const clothingLook = defineCommand({
   runsIn: 'page',
   readOnly: false,
   mcp: true,
-  summary:
-    'Wear a complete After Hours look (heather, plum, washed, bias, tour, midnight), replacing the clothing stack.',
+  summary: 'Wear a complete After Hours look, replacing all clothes.',
   input: Schema.Struct({look: Schema.String}),
   output: Schema.Struct({look: Schema.String, items: Schema.Array(Schema.String)}),
   positional: ['look'],
@@ -302,7 +301,7 @@ export const clothingSettle = defineCommand({
   runsIn: 'page',
   readOnly: false,
   mcp: true,
-  summary: 'Let loose clothes hang: weight, folds and contact with the body and the clothes beneath, for this pose.',
+  summary: 'Let loose clothes hang: weight, folds and contact, for this pose.',
   description:
     'Simulates each garment in the current pose, from the inside out, and keeps the result with the project. Settle last: after the body, the pose, the fit and the fabric. A later change keeps the folds and carries them along, but clothing.list then says Outdated. "all" takes every worn garment that can settle; tight ones, shoes and jewelry stay as they are.',
   input: Schema.Struct({

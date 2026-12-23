@@ -217,8 +217,7 @@ export const catalogList = defineCommand({
   runsIn: 'page',
   readOnly: true,
   mcp: true,
-  summary:
-    'Everything you can pick: presets, hairstyles, garments, looks, poses, clips, expressions, eyes, skins, lights, views.',
+  summary: 'Everything you can pick: hairstyles, garments, looks, poses, clips, eyes, skins, views, ...',
   input: Schema.Struct({
     kind: Schema.optionalKey(CatalogKind.annotate({description: 'One catalog (default: all, names only)'})),
   }),
