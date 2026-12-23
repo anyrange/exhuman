@@ -46,7 +46,7 @@ export function trouserSettings(input: Readonly<Record<string, unknown>> = {}): 
 
 type Point = readonly [x: number, z: number]
 // Counter-clockwise convex outline of a horizontal slice, seen with x to the right and z up.
-function outline(points: Point[]): Point[] {
+export function outline(points: Point[]): Point[] {
   const sorted = points.toSorted((a, b) => a[0] - b[0] || a[1] - b[1])
   const half = (list: Point[]) => {
     const hull: Point[] = []
@@ -65,7 +65,7 @@ function outline(points: Point[]): Point[] {
 }
 
 // How far the outline reaches from a centre inside it, towards (dx, dz).
-function reach(hull: Point[], cx: number, cz: number, dx: number, dz: number): number {
+export function reach(hull: Point[], cx: number, cz: number, dx: number, dz: number): number {
   let far = 0
   for (let i = 0; i < hull.length; i++) {
     const a = hull[i],

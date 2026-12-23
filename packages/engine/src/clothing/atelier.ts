@@ -7,6 +7,7 @@ import {applySheerKnit} from './stocking-material.ts'
 import {dyeNightTights} from './night-hosiery.ts'
 import {applyKnifePleats} from './pleated-skirt.ts'
 import type {AccessoryPack, OutfitState} from '../types/wardrobe.ts'
+import type {NightVariant} from '../types/night.ts'
 import type {GarmentItem} from '../types/state.ts'
 
 // Fit each preset to its wearer with fresh garment IDs and drape.
@@ -110,8 +111,20 @@ export function makeLook({ids}: {ids: string[]}, body?: unknown) {
   return state.wardrobe
 }
 
+/** A preset that is another version of its type: other measurements, colors or cloth. */
+function applyVariant(item: GarmentItem, variant: NightVariant) {
+  for (const [region, {fit, fabric, material}] of Object.entries(variant)) {
+    Object.assign(item.regions[region].fit, fit)
+    if (fabric) setFabric(item, region, fabric)
+    for (const [key, value] of Object.entries(material ?? {})) editRegion(item, region, 'material', key, value)
+  }
+  item.region = 'whole'
+}
+
 function configure(item: GarmentItem, kind: string | undefined, knitVersion: number | ((key: string) => unknown) = 2) {
-  if (kind === 'knitTuck') item.regions.whole.fit.height = 100
+  const variant = kind && nightDesigns[item.type]?.variants?.[kind]
+  if (variant) applyVariant(item, variant)
+  else if (kind === 'knitTuck') item.regions.whole.fit.height = 100
   else if (kind === 'plaidInk') nightDesigns.plaidMini.inkPlaid(item)
   // exhuman: the plain tee reaches the hips instead of cropping above the waist.
   else if (kind === 'plainTee') item.regions.whole.fit.length = 150

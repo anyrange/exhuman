@@ -16,7 +16,8 @@ import {jacketBody} from './jacket-body.ts'
 import {jacketSleeves} from './jacket-sleeves.ts'
 import {jacketCollar} from './jacket-collar.ts'
 import {jacketBows} from './jacket-bows.ts'
-import {coverSurface, tuckUnder, type CoverSurface} from './tuck.ts'
+import {besideHips, coincident, coverSurface, tuckUnder, type CoverSurface} from './tuck.ts'
+import {shellClearance} from './shell.ts'
 import {createGarmentMaterial, updateGarmentMaterial} from './shader.ts'
 import type {Object3D} from 'three'
 import type {GarmentItem} from '../types/state.ts'
@@ -494,7 +495,9 @@ export function createTailored(
   }
   // The panels over this garment, in the pose just solved. The solved positions are kept aside, so
   // that taking the outer garment off, or posing it, starts from them again.
-  function tuck(over: {readonly surface: CoverSurface; readonly version: number; readonly id: string}[]): void {
+  function tuck(
+    over: {readonly surface: CoverSurface; readonly version: number; readonly id: string; readonly around?: boolean}[],
+  ): void {
     if (!mesh || !last || previewPositions || body.dynamicPreview) return
     const attr = mesh.geometry.attributes.position
     const stamp = () => over.map(o => o.id + ':' + o.version).join() + '|' + attr.version
@@ -502,9 +505,23 @@ export function createTailored(
     if (untucked) positions.set(untucked)
     const before = over.length ? positions.slice() : null
     let moved = false
-    for (const {surface} of over) if (tuckUnder(surface, positions, cut.indices)) moved = true
+    // The panels of a shell share their edges, which must not part.
+    const joined = over.length && nightDesigns[item.type]?.clearance === shellClearance ? coincident(cut.positions) : []
+    for (const {surface, around} of over) {
+      const beside = around ? cut.groups.filter(({name}) => besideHips.has(name)) : []
+      const skipped = new Set<number>()
+      for (const {start, count} of beside) for (let i = start; i < start + count; i++) skipped.add(cut.indices[i])
+      if (tuckUnder(surface, positions, cut.indices, around ? v => skipped.has(v) : undefined, joined, around))
+        moved = true
+    }
     // Cloth drawn in past the edge of its cover must still clear the skin.
-    if (moved) project(bodyColliders(support, {positions: last})[0].tree, positions, null, 0.001)
+    if (moved)
+      project(
+        bodyColliders(support, {positions: last})[0].tree,
+        positions,
+        null,
+        over.some(({around}) => around) ? 0.0013 : 0.001,
+      )
     if (moved || untucked) publish()
     untucked = moved ? before : null
     tucked = stamp()
