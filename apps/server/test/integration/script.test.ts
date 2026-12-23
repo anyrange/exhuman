@@ -12,9 +12,10 @@ const bin = fileURLToPath(new URL('../../bin/exh.mjs', import.meta.url))
 let skip: string | false = false
 let dir = ''
 
-const exh = (...args: Array<string>): Promise<any> =>
+const exh = (...args: Array<string>): Promise<any> => call('--session', 'hero', ...args)
+const call = (...args: Array<string>): Promise<any> =>
   new Promise((resolve, reject) => {
-    execFile(process.execPath, [bin, '--json', '--session', 'hero', ...args], {cwd: dir}, (_error, stdout) => {
+    execFile(process.execPath, [bin, '--json', ...args], {cwd: dir}, (_error, stdout) => {
       try {
         resolve(JSON.parse(stdout))
       } catch {
@@ -111,3 +112,11 @@ test('an error leaves the character as it was', async t => {
   assert.match(error.message, /^broken\.js:2:\d+ hair\.set: /)
   assert.deepEqual(await exh('character.get'), before)
 }, 120_000)
+
+test('commands without a session name go on with the character that a run made', async t => {
+  if (skip) return t.skip(skip)
+  assert.equal((await call('session.info')).error.code, 'no_session')
+  await writeFile(join(dir, 'short.js'), "character({preset: 'neutral', name: 'Short', pose: 'relaxed'})")
+  assert.equal((await call('run', 'short.js')).session, 'default')
+  assert.equal((await call('session.info')).name, 'default')
+}, 300_000)

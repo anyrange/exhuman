@@ -33,6 +33,8 @@ const groups = (table: string, skip: (group: string) => boolean) =>
 const inShort = (about: string) => about.split(/[,;]/)[0]!.replace(/^(?:black|full-length) (?=\w+ \w)/, '')
 
 const SORTED = {
+  Everyday:
+    'jeans slimJeans looseJeans chinos taperedChinos crewTee scoopTank ribSweater buttonShirt openShirt pleatedMidi flareDress lowSneakers laceShoes loafers ankleBoots',
   Tops: 'sandTop sweater motoJacket knitCrew checkShirt hoodie longTee meshTop tourTee plainTee laceTie halterTop',
   Bottoms: 'sandShorts pleats tights trousers plaidMini plaidInk cutoff cargo capri',
   Dresses: 'slipDress plaidDress',
@@ -47,7 +49,8 @@ const garmentLines = () => {
       line(
         title,
         choices('garments').filter(({id}) => list.split(' ').includes(id)),
-        true,
+        // Their names say what they are.
+        title !== 'Everyday',
       ),
     ),
     // Everything else, so that a new garment is listed before someone sorts it.
@@ -77,7 +80,7 @@ const start = () => [
         '  face: {noseWidth: -20, jawWidth: -15, eyeSize: 10},',
         '  skin: {tone: 6},',
         "  hair: {style: 'tousled', color: '#3b2417'},",
-        "  outfit: [{garment: 'hoodie', color: '#7c8f86'}, 'cargo', 'canvasLow'],",
+        "  outfit: [{garment: 'ribSweater', color: '#7c8f86'}, 'jeans', 'lowSneakers'],",
         "  pose: 'contrapposto',",
         '})',
         '```',
@@ -276,6 +279,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       `  most: ease ${fit('ease')}, length ${fit('length')} %, offset ${fit('offset')}`,
       `  trousers, mm: thighEase ${fit('thighEase')}, kneeEase ${fit('kneeEase')}, hem ${fit('hem')}, shoe ${fit('shoe')}, pleat ${fit('pleat')}`,
       '    slim: 55, 45, 370, shoe 8. relaxed: 145, 140, 485, pleat 18',
+      '  everyday tops and dress, mm: chestEase, waistEase, neckDrop, sleeveEase; buttonShirt tucked=false',
       `  fabric: ${ids('fabrics')}`,
       ...when(has('clothing.settle'), 'clothing.settle lets loose cloth fall and fold. Run it after the pose.'),
     ],

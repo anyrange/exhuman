@@ -181,14 +181,16 @@ const make = Effect.gen(function* () {
     return yield* Fiber.join(fiber)
   })
 
-  const get = Effect.fn('Sessions.get')(function* (name: string | undefined) {
-    if (!name) return yield* notSelected()
+  const get = Effect.fn('Sessions.get')(function* (selected: string | undefined) {
+    // Who names no session means the one that `run` and `session.open` open without a name.
+    const name = selected || 'default'
     const live = sessions.get(name)
     if (live?.status() === 'ready') return live
     const pending = opening.get(name)
     if (pending !== undefined) return (yield* Deferred.await(pending)).session
     if (live?.status() === 'crashed') return live // commands report page_crashed with a hint
     const saved = SessionStore.validSessionName(name) ? yield* store.summary(name) : null
+    if (saved === null && !selected) return yield* notSelected()
     if (saved === null)
       return yield* new SessionNotFound({
         session: name,

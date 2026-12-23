@@ -98,7 +98,8 @@ function together(spots: readonly Spot[]): (Omit<Spot, 'region'> & {readonly whe
 
 /** Only these have sleeves. Anything else that an arm touches is beside it. */
 const SLEEVED = ['top', 'base', 'coat']
-const hasSleeves = ({slot}: Worn): boolean => SLEEVED.includes(slot ?? '')
+const SLEEVED_DRESSES = ['flareDress']
+const hasSleeves = ({slot, type}: Worn): boolean => SLEEVED.includes(slot ?? '') || SLEEVED_DRESSES.includes(type)
 
 const SKIN = {reach: 0.012, least: 0.0005, area: 0.3e-4}
 

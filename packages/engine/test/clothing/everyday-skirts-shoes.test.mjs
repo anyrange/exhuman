@@ -3,8 +3,10 @@ import test from 'node:test'
 import {FIT_RANGES, TYPE_FIT_RANGES} from '@exhuman/contracts'
 import {addGarmentPreset} from '../../src/clothing/atelier.ts'
 import {nightDesigns} from '../../src/clothing/night.ts'
+import {cutPanels} from '../../src/clothing/stretch-fit.ts'
 import {coincident, hides, tucksInto} from '../../src/clothing/tuck.ts'
 import {editRegion, normalizeWardrobe, packWardrobe} from '../../src/clothing/wardrobe.ts'
+import {dressForm} from '../support/form.mjs'
 import {cut, piece, size, testWhole} from '../support/pieces.mjs'
 
 testWhole('pleatedMidi', 'flareDress', 'lowSneakers', 'laceShoes', 'loafers', 'ankleBoots')
@@ -41,4 +43,31 @@ test('a shirt tucks into trousers and skirts until it is worn out', () => {
   assert.ok(hides('openShirt', 'crewTee') && hides('motoJacket', 'scoopTank') && hides('hoodie', 'chinos'))
   assert.ok(!hides('crewTee', 'openShirt'))
   assert.deepEqual(coincident([0, 0, 0, 1, 0, 0, 0, 0, 0]), [[0, 2]])
+})
+
+const lowest = positions => size({positions}).low
+/** How far back a cut reaches between two heights, mm. */
+const behind = ({positions: p}, from, to) => {
+  let back = 0
+  for (let i = 0; i < p.length; i += 3)
+    if (p[i + 1] * 1000 > from && p[i + 1] * 1000 < to) back = Math.min(back, p[i + 2] * 1000)
+  return back
+}
+test('the sole of a leather shoe closes below the foot', () => {
+  const ground = lowest(dressForm().frame.positions)
+  for (const shoe of ['laceShoes', 'loafers', 'ankleBoots', 'lowSneakers'])
+    assert.ok(lowest(cut(shoe).positions) < ground - 0.5, shoe)
+})
+test('the hem of long trousers falls outside the back of a shoe', () => {
+  // The heel of the dress form is short. Those of most characters are longer.
+  const {body, frame} = dressForm(),
+    positions = frame.positions.slice()
+  for (let i = 0; i < positions.length; i += 3)
+    if (positions[i + 1] < 0.05 && positions[i + 2] < 0) positions[i + 2] -= 0.02
+  const heel = behind({positions}, 0, 40)
+  for (const legs of ['jeans', 'chinos']) {
+    const hem = cutPanels(body, {...frame, positions}, piece(legs)),
+      {low} = size(hem)
+    assert.ok(behind(hem, low, low + 20) < heel - 8, legs)
+  }
 })

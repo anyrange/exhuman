@@ -68,6 +68,9 @@ export const shoeRegions = (
   laces: {name: 'Laces', fabric: 'woven', color: laces, material: {roughness: 0.85, weaveContrast: 0.1}},
 })
 
+/** The foot reaches down to 0 inside the sole, so the ground lies a little below it. */
+const UNDERFOOT = -1.5
+
 function draft(b: NightBuilder, style: ShoeStyle, height: number, ease: number): void {
   const {sole} = style,
     raise = (height - 50) * 0.3,
@@ -212,6 +215,7 @@ function draft(b: NightBuilder, style: ShoeStyle, height: number, ease: number):
     return p
   }
   const ground = (z: number) =>
+    UNDERFOOT +
     (style.cup ? 0 : z < breast ? 0 : max(0, welt(z) - sole.ball - 5 * smooth((z - 120) / 75) ** 2)) +
     (z > 120 ? 5 * smooth((z - 130) / 70) ** 2 : 0)
   const wall = [
@@ -233,8 +237,8 @@ function draft(b: NightBuilder, style: ShoeStyle, height: number, ease: number):
     const k = (j - wall.length + 1) / 4,
       p = edge(t, sole.lip - 0.4 - (style.cup ? 0 : 2.6 * k)),
       from = p.y - sole.ball
-    p.y = max(0, mix(from, ground(p.z), k))
-    if (ground(p.z) > 0) p.y = max(p.y, ground(p.z))
+    p.y = max(UNDERFOOT, mix(from, ground(p.z), k))
+    if (ground(p.z) > UNDERFOOT) p.y = max(p.y, ground(p.z))
     return p
   }
   const rows = wall.length + 3
@@ -254,19 +258,29 @@ function draft(b: NightBuilder, style: ShoeStyle, height: number, ease: number):
     true,
     () => 0.6,
   )
-  // Under the arch a recessed wall in full shade stands for the hollow, and hides the foot.
-  if (!style.cup)
+  // Under the arch a recessed wall and floor in full shade stand for the hollow, and hide the foot.
+  if (!style.cup) {
+    const inner = (t: number) => edge(t, -2.5).setY(UNDERFOOT)
     sheet(
       'sole',
       144,
       1,
       (_, _v, i, j) => {
         const p = edge(angles[i], -2.5)
-        return p.setY(j ? 0.4 : p.y - sole.ball + 1)
+        return p.setY(j ? UNDERFOOT : p.y - sole.ball + 1)
       },
       true,
       () => 1,
     )
+    sheet(
+      'sole',
+      72,
+      2,
+      (u, v) => inner(PI * u).lerp(inner(2 * PI - PI * u), v),
+      true,
+      () => 1,
+    )
+  }
   style.details(shoe)
 }
 

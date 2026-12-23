@@ -140,6 +140,8 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
       c = axis(max(y, m.ankle))
     return {rx, rz, x: max(rx + 2.5, c.x), z: c.z + mix(2, -5, down) * s + 10 * smooth((hem + 170 - y) / 170)}
   }
+  /** The foot where the heel stands out most. */
+  const backOf = m.section(m.ankle - 46 * s, true)
   /** How far the cloth of a leg lies from its centre. */
   const radius = (y: number, dx: number, dz: number) => {
     const {rx, rz, x, z} = centre(y),
@@ -147,7 +149,10 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
     // Near the floor the leg clears the ankle, and leaves the shoe below it alone.
     const face = max(0, dz),
       shoe = (76 * s + 0.45 * min(0, 105 * s - y)) * face * smooth((130 * s - y) / (40 * s))
-    const need = max(shoe, 3.5 + slice(max(y, m.ankle + 30 * s), true).reach(x, z, dx, dz))
+    // Behind it falls outside the back of the shoe, which stands off the heel.
+    const behind = smooth((-dz - 0.1) / 0.5) * smooth((150 * s - y) / (50 * s)),
+      heel = behind > 0 ? (backOf.reach(x, z, dx, dz) + 13 * s) * behind : 0
+    const need = max(shoe, heel, 3.5 + slice(max(y, m.ankle + 30 * s), true).reach(x, z, dx, dz))
     return r + 0.5 * (need - r + sqrt((need - r) ** 2 + 30)) - 1
   }
   for (const node of sheet.nodes) {
