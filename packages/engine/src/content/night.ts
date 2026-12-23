@@ -19,6 +19,7 @@ export const nightPresets = [
   piece('scoopTank', 'Scoop-neck tank', 'top'),
   piece('pleatedMidi', 'Knee-length pleated skirt', 'bottom'),
   piece('flareDress', 'Flared knee-length dress', 'dress'),
+  piece('satinSlip', 'Satin slip dress', 'dress'),
   piece('plaidMini', 'Heather plaid skirt', 'bottom'),
   piece('plaidMini', 'Ink plaid skirt', 'bottom', 'plaidInk'),
   piece('checkShirt', 'Plum flannel', 'coat'),

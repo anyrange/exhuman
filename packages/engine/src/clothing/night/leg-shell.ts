@@ -161,6 +161,8 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
   const floor = m.ankle - 34 * s,
     hem = rise - ((rise - floor) * fit.length) / 100
   const thigh = m.section(rise - 45 * s, true).girth
+  /** From 0 for a leg that follows the body to 1 for a baggy one, which hangs from the hip. */
+  const baggy = smooth((fit.thighEase - 95) / 40)
   // The waist dips a little in front.
   const waistline = (a: number) => top - 7 * cos(a)
   const cz = m.section(m.hip - 20 * s, false).z
@@ -186,7 +188,7 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
       m.section(top + 12 - h, false).reach(0, cz, sin(a), cos(a)) +
       2.5 +
       (fit.hipEase / (2 * PI)) * smooth((h - 30) / 110),
-    a => mix(0.2, mix(0.55, 0.2, smooth(fit.hipEase / 50)), smooth((a - 1.6) / 1)),
+    a => mix(mix(0.2, mix(0.55, 0.2, smooth(fit.hipEase / 50)), smooth((a - 1.6) / 1)), 0.03, baggy),
   )
   const stretch = (m.knee - hem) / (m.knee - low)
   const lowered = (y: number) => (y < m.knee ? m.knee - (m.knee - y) * stretch : y)
@@ -217,11 +219,21 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
       k = Math.floor(v)
     return mix(table[k], table[k + 1], v - k)
   }
+  // A baggy leg falls straight from the widest point of the hip. Its width goes inwards and to the front.
+  let flank = 0
+  if (baggy)
+    for (let y = rise - 70 * s; y < m.hip + 40 * s; y += 10) flank = max(flank, slice(y, false).reach(0, cz, 1, 0))
+  flank += 7 + fit.hipEase / (2 * PI)
   const centre = (y: number) => {
     const down = smooth((rise - y) / (rise - m.knee)),
       {rx, rz} = legSection(opening(y), mix(0.95, 0.93, down)),
       c = axis(max(y, m.ankle))
-    return {rx, rz, x: max(rx + 2.5, c.x), z: c.z + mix(2, -5, down) * s + 10 * smooth((hem + 170 - y) / 170)}
+    const x = max(rx + 2.5, c.x),
+      z = c.z + mix(2, -5, down) * s + 10 * smooth((hem + 170 - y) / 170)
+    if (!baggy) return {rx, rz, x, z}
+    const narrow = min(rx, (flank - 16 * s * down) / 2 - 2),
+      deep = legSection(opening(y), narrow / (opening(y) / (2 * PI))).rz
+    return {rx: mix(rx, narrow, baggy), rz: mix(rz, deep, baggy), x: mix(x, flank - narrow - 16 * s * down, baggy), z}
   }
   // Feet turn out: a shoe points from the ankle to the ball of the foot.
   const joint = (name: string) =>
@@ -233,7 +245,8 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
     const ahead = dx * toward.x + dz * toward.z,
       aside = abs(dx * toward.z - dz * toward.x)
     if (ahead < 0.05) return 0
-    const reach = (98 - 0.4 * max(0, y / s - 95)) * s - ((x - ankle.x) * toward.x + (z - ankle.z) * toward.z)
+    const reach =
+      (98 + 20 * baggy - 0.4 * max(0, y / s - 95)) * s - ((x - ankle.x) * toward.x + (z - ankle.z) * toward.z)
     return (
       ((ahead / reach) ** 4 + (aside / (54 * s)) ** 4) ** -0.25 *
       smooth((ahead - 0.05) / 0.3) *
@@ -255,7 +268,9 @@ export function legBlock(body: NightBody, frame: NightFrame, fit: LegFit): LegBl
     return r + 0.5 * (need - r + sqrt((need - r) ** 2 + 30)) - 1
   }
   // The hem rises over the instep and drops at the heel.
-  const rising = (dz: number) => (dz > 0 ? 20 : -6) * smooth(abs(dz) / 44)
+  // A leg longer than that piles up on the shoe in front, and only behind it reaches the floor.
+  const spare = max(0, floor - hem)
+  const rising = (dz: number) => (dz > 0 ? 20 : -6) * smooth(abs(dz) / 44) + spare * smooth((dz + 24) / 60)
   for (const node of sheet.nodes) {
     const {skin, p, out} = node,
       side = across(node) < 0 ? -1 : 1,

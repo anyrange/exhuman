@@ -559,7 +559,7 @@ export function createTailored(
     /** The panels that hide what is worn beneath, with a version that changes with their positions. */
     get cover() {
       if (!mesh) return null
-      if (cover === undefined) cover = coverSurface(item.type, positions, cut.indices, cut.groups)
+      if (cover === undefined) cover = coverSurface(item.type, positions, cut.indices, cut.groups, cut.positions)
       return (
         cover && {
           surface: cover,

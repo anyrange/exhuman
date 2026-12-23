@@ -34,7 +34,7 @@ const inShort = (about: string) => about.split(/[,;]/)[0]!.replace(/^(?:black|fu
 
 const SORTED = {
   Everyday:
-    'jeans slimJeans looseJeans chinos taperedChinos crewTee scoopTank ribSweater plainHoodie buttonShirt openShirt leatherJacket pleatedMidi flareDress opaqueTights lowSneakers laceShoes loafers ankleBoots combatBoots',
+    'jeans slimJeans looseJeans chinos taperedChinos crewTee scoopTank ribSweater plainHoodie buttonShirt openShirt leatherJacket pleatedMidi flareDress satinSlip opaqueTights lowSneakers laceShoes loafers ankleBoots combatBoots',
   Tops: 'sandTop sweater motoJacket knitCrew checkShirt hoodie longTee meshTop tourTee plainTee laceTie halterTop',
   Bottoms: 'sandShorts pleats tights trousers plaidMini plaidInk cutoff cargo capri',
   Dresses: 'slipDress plaidDress',
@@ -277,7 +277,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       "clothing.add({garment: 'hoodie', color: '#3d5a80'})   // hides what it replaces",
       ...garmentLines(),
       `clothing.look({look: 'plum'})   // a whole outfit: ${ids('looks')}`,
-      "clothing.dye({garment: 'hoodie', color: '#222222'})   // region: a name from clothing.list. Whole keeps thread, buttons, soles",
+      "clothing.dye({garment: 'hoodie', color: '#222222'})   // region: see clothing.list. Thread, buttons, soles stay",
       "clothing.remove({garment: 'all'})   // or one id",
       "clothing.visible({garment: 'hoodie', visible: false})",
       "clothing.fit({garment: 'knitCrew', height: 100})   // front tuck",
