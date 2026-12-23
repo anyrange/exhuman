@@ -1738,6 +1738,37 @@
     ]
   },
   {
+    "name": "clothing.params",
+    "group": "clothing",
+    "summary": "What a library garment can be set to, worn or not: its regions, fabrics, colors and fit keys with ranges.",
+    "description": "The values are those the garment starts with. clothing.fit and the outfit of `character` take these keys.",
+    "scope": "session",
+    "readOnly": true,
+    "positional": [
+      "garment"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero clothing.params hoodie"
+      }
+    ],
+    "fields": [
+      {
+        "key": "garment",
+        "kind": "string",
+        "optional": false,
+        "description": "Preset id from catalog.list garments"
+      },
+      {
+        "key": "material",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Also the material values",
+        "defaultValue": false
+      }
+    ]
+  },
+  {
     "name": "clothing.add",
     "group": "clothing",
     "summary": "Add a garment, shoe or accessory from the library (catalog.list garments); conflicting pieces are hidden.",

@@ -62,7 +62,13 @@ export const CATALOG_ROWS = {
   }),
   poses: NamedRow,
   clips: Schema.Struct({id: Schema.String, seconds: Schema.NullOr(Schema.Finite)}),
-  expressions: NamedRow,
+  expressions: Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    values: Schema.optionalKey(
+      Schema.Record(Schema.String, Schema.Finite).annotate({description: 'Every other channel goes to 0'}),
+    ),
+  }),
   eyes: Schema.Struct({
     id: Schema.Int.annotate({description: 'The index `eyes.preset` takes, from 1'}),
     label: Schema.String.annotate({description: "The preset's own label"}),
