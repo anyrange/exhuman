@@ -66,6 +66,27 @@ export const ClipRecipe = Schema.Struct({
 })
 export type ClipRecipe = typeof ClipRecipe.Type
 
+/** A clip from a file as the project keeps it: rest pose and samples of the joints the engine knows. */
+export const ImportedClip = Schema.Struct({
+  from: Schema.String.annotate({description: 'Name of the file'}),
+  seconds: Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(MAX_CLIP_SECONDS)),
+  frames: Schema.Int.check(Schema.isBetween({minimum: 2, maximum: 30 * MAX_CLIP_SECONDS + 1})),
+  joints: Schema.Array(Schema.String).check(Schema.isBetweenLength(8, 80)),
+  rest: Schema.Array(Schema.Finite).annotate({
+    description: 'Place [x,y,z] and turn [x,y,z,w] of each joint in the rest pose',
+  }),
+  standing: Schema.Boolean.annotate({description: 'The rest pose stands, so the feet can follow their own path'}),
+  loop: Schema.optionalKey(Schema.Boolean),
+  data: Schema.String.check(Schema.isMaxLength(4_000_000)).annotate({
+    description: 'Deflated samples: paths of hips and toes, then the turn of every joint',
+  }),
+})
+export type ImportedClip = typeof ImportedClip.Type
+
+const ClipName = Schema.String.check(
+  Schema.isPattern(CLIP_NAME_PATTERN, {message: 'Letters, digits, "-" or "_", starting with a letter (max 40)'}),
+)
+
 export const animationMake = defineCommand({
   name: 'animation.make',
   group: 'pose',
@@ -81,9 +102,7 @@ export const animationMake = defineCommand({
     'Look at the result with render.frames. The same name again replaces the clip.',
   ].join('\n'),
   input: Schema.Struct({
-    name: Schema.String.check(
-      Schema.isPattern(CLIP_NAME_PATTERN, {message: 'Letters, digits, "-" or "_", starting with a letter (max 40)'}),
-    ),
+    name: ClipName,
     keys: Schema.Array(ClipKey).check(Schema.isBetweenLength(2, 64)),
     loop: Schema.Boolean.pipe(withDefault(false)),
     seconds: Schema.optionalKey(
@@ -114,13 +133,71 @@ export const animationMake = defineCommand({
   ],
 })
 
+export const animationImport = defineCommand({
+  name: 'animation.import',
+  group: 'pose',
+  scope: 'session',
+  runsIn: 'page',
+  readOnly: false,
+  summary: 'Take an animation clip from a .glb or .fbx file, such as one from Mixamo, and fit it to the character.',
+  description: [
+    'Reads MetaHuman, Unreal, Mixamo and SOMA skeletons. The body and fingers move; the face stays as it is.',
+    'The motion is fitted to the proportions of the character, and planted feet stay in place when the skeleton of the',
+    'file has toes and a standing rest pose (from Mixamo: FBX with skin). `feet` says whether they do.',
+    'The clip is saved in the project, so the file is not needed again. The same name again replaces it.',
+    'Then: render.frames to look, pose.from-clip to keep a moment as the pose, export game --clips to ship it.',
+  ].join('\n'),
+  input: Schema.Struct({
+    file: FilePath.annotate({description: '.glb or .fbx with everything inside, up to 100 MB'}),
+    name: Schema.optionalKey(ClipName.annotate({description: 'Name of the clip (default: the name of the file)'})),
+    take: Schema.optionalKey(Schema.String.annotate({description: 'Which animation, when the file has several'})),
+    from: Schema.optionalKey(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)).annotate({description: 'Seconds'})),
+    to: Schema.optionalKey(Schema.Finite.check(Schema.isGreaterThan(0)).annotate({description: 'Seconds'})),
+    loop: Schema.Boolean.annotate({description: 'The clip ends where it starts'}).pipe(withDefault(false)),
+    inPlace: Schema.Boolean.annotate({description: 'Take the way it walks out, for a walk cycle on the spot'}).pipe(
+      withDefault(false),
+    ),
+  }),
+  output: Schema.Struct({
+    name: Schema.String,
+    seconds: Schema.Finite,
+    joints: Schema.Int.annotate({description: 'Joints of the character that the file moves'}),
+    feet: Schema.Literals(['planted', 'copied']).annotate({
+      description: 'planted: feet follow the path of the file. copied: only the angles, so they may slide',
+    }),
+  }),
+  positional: ['file', 'name'],
+  examples: [
+    {cli: '--session hero animation.import Capoeira.fbx'},
+    {cli: '--session hero animation.import walk.glb stroll --loop true --in-place true'},
+  ],
+})
+
+export const poseFromClip = defineCommand({
+  name: 'pose.from-clip',
+  group: 'pose',
+  scope: 'session',
+  runsIn: 'page',
+  readOnly: false,
+  summary: 'Make one moment of an animation clip the pose of the character.',
+  description:
+    'Replaces the pose with editable joints: pose.joint and hands.set work on top, pose.set starts over. The face stays as it is.',
+  input: Schema.Struct({
+    clip: Schema.String.annotate({description: 'Clip id from catalog.list clips'}),
+    time: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)).annotate({description: 'Seconds'}).pipe(withDefault(0)),
+  }),
+  output: Schema.Struct({clip: Schema.String, time: Schema.Finite, joints: Schema.Int}),
+  positional: ['clip'],
+  examples: [{cli: '--session hero pose.from-clip Capoeira --time 1.2'}],
+})
+
 export const animationRemove = defineCommand({
   name: 'animation.remove',
   group: 'pose',
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: 'Remove a clip that animation.make saved in the project.',
+  summary: 'Remove a clip that animation.make or animation.import saved in the project.',
   input: Schema.Struct({name: Schema.String}),
   output: Schema.Struct({removed: Schema.String}),
   positional: ['name'],
@@ -166,4 +243,4 @@ export const renderFrames = defineCommand({
   ],
 })
 
-export const animationCommands = [animationMake, animationRemove, renderFrames] as const
+export const animationCommands = [animationMake, animationImport, animationRemove, poseFromClip, renderFrames] as const

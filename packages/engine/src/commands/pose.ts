@@ -2,9 +2,11 @@ import {writeJoint} from '../app/joint-edit.ts'
 import {epicPoseControls} from '../app/models.ts'
 import {digitControls, digitPresets, fingers, toes} from '../extremities/controls.ts'
 import {nailPaint} from '../extremities/nail-controls.ts'
-import type {ClipKey, ClipRecipe, CommandInputDecoded} from '@exhuman/contracts'
+import {InvalidInput, type ClipKey, type ClipRecipe, type CommandInputDecoded} from '@exhuman/contracts'
 import {expressionPresets} from '../head/catalog.ts'
-import {clipEntries, knownEntry} from '../motion/library.ts'
+import {motionBudget, readMotion} from '../motion/external.ts'
+import {animateIdentity} from '../motion/frame.ts'
+import {clipEntries, knownEntry, openClip} from '../motion/library.ts'
 import {madeClip} from '../motion/made.ts'
 import type {EngineApi} from '../host/page-api.ts'
 import type {EditorState, Vec3} from '../types/state.ts'
@@ -183,6 +185,19 @@ function clipLength(keys: readonly ClipKey[], loop: boolean, wanted?: number): {
   return {seconds: round(seconds, 3), last}
 }
 
+/** A project cannot name a clip like a built-in one. */
+function ownName(name: string) {
+  if (clipEntries(undefined).some(({id}) => id.toLowerCase() === name.toLowerCase()))
+    throw Error('"' + name + '" is a built-in clip. Choose another name.')
+}
+
+function dropClip(s: EditorState, kind: 'animations' | 'motions', name: string) {
+  const own = s[kind]
+  if (!own || !Object.hasOwn(own, name)) return
+  delete own[name]
+  if (!Object.keys(own).length) delete s[kind]
+}
+
 export const poseHandlers = {
   'pose.params': async h => {
     const {ctx} = h
@@ -305,8 +320,7 @@ export const poseHandlers = {
     const {ctx} = h
     const {body, model} = character(h)
     const {name, loop, life} = input
-    if (clipEntries(undefined).some(({id}) => id.toLowerCase() === name.toLowerCase()))
-      throw Error('"' + name + '" is a built-in clip. Choose another name.')
+    ownName(name)
     const keys = checkKeys(h, input.keys)
     const {seconds, last} = clipLength(keys, loop, input.seconds)
     const recipe: ClipRecipe = {keys: keys.slice(0, last), loop, seconds, ...(life ? {} : {life})}
@@ -318,6 +332,7 @@ export const poseHandlers = {
     if (ctx.motion.active) ctx.motion.stop()
     await h.edit(s => {
       s.animations = {...s.animations, [name]: recipe}
+      dropClip(s, 'motions', name)
     })
     return {
       name,
@@ -328,15 +343,72 @@ export const poseHandlers = {
     }
   },
 
+  'animation.import': async (h, input) => {
+    const {ctx} = h
+    character(h)
+    const {file, take, from, to, inPlace, loop} = input
+    // The daemon has read the file: the page gets its bytes beside the input.
+    const {base64} = input as typeof input & {base64: string}
+    const base = file.replace(/^.*[\\/]/, '')
+    const name =
+      input.name ??
+      base
+        .replace(/\.[^.]+$/, '')
+        .replace(/[^\w-]+/g, '-')
+        .replace(/^[^A-Za-z]+|-+$/g, '')
+        .slice(0, 40)
+    if (!name) throw Error('Give the clip a name: animation.import ' + base + ' dance.')
+    ownName(name)
+    const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0))
+    const read = await readMotion(bytes.buffer, base, {take, from, to, inPlace}).catch((error: unknown) => {
+      throw new InvalidInput({
+        reason:
+          'Cannot take a clip from ' + base + ': ' + (error instanceof Error ? error.message : String(error)) + '.',
+        hint: 'Give a .glb or .fbx with a MetaHuman, Mixamo or SOMA skeleton and everything inside.',
+      })
+    })
+    const clip = loop ? {...read, loop} : read
+    if (JSON.stringify({...ctx.s.motions, [name]: clip}).length > motionBudget)
+      throw Error(
+        'The imported clips of this project get too long. Remove one with animation.remove, or take less of this.',
+      )
+    if (ctx.motion.active) ctx.motion.stop()
+    await h.edit(s => {
+      s.motions = {...s.motions, [name]: clip}
+      dropClip(s, 'animations', name)
+    })
+    return {
+      name,
+      seconds: round(clip.seconds, 3),
+      joints: clip.joints.length,
+      feet: clip.standing ? 'planted' : 'copied',
+    }
+  },
+
+  'pose.from-clip': async (h, input) => {
+    const {ctx} = h
+    const {model} = character(h)
+    const {id, seconds} = knownEntry(ctx.s, input.clip)
+    if (input.time > seconds + 0.001) throw Error('"' + id + '" is ' + round(seconds, 3) + ' s long.')
+    const {root} = ctx.runtime
+    const clip = await openClip(ctx.s, id, root)
+    if (!clip.body) throw Error('"' + id + '" moves only the face.')
+    if (ctx.motion.active) ctx.motion.stop()
+    const actor = animateIdentity(root, model, ctx.s, clip, {faceTrack: false})
+    actor.pose(input.time, true)
+    await h.edit(s => actor.apply(s), {panel: true})
+    return {clip: id, time: input.time, joints: Object.keys(ctx.s.angles).length}
+  },
+
   'animation.remove': async (h, {name}) => {
     const {ctx} = h
-    const own = ctx.s.animations ?? {}
+    const own = {...ctx.s.animations, ...ctx.s.motions}
     if (!Object.hasOwn(own, name))
       throw Error('This project has no clip "' + name + '". It has: ' + (Object.keys(own).join(', ') || 'none') + '.')
     if (ctx.motion.active) ctx.motion.stop()
     await h.edit(s => {
-      delete s.animations![name]
-      if (!Object.keys(s.animations!).length) delete s.animations
+      dropClip(s, 'animations', name)
+      dropClip(s, 'motions', name)
     })
     return {removed: name}
   },

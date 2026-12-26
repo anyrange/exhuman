@@ -2866,9 +2866,76 @@
     ]
   },
   {
+    "name": "animation.import",
+    "group": "pose",
+    "summary": "Take an animation clip from a .glb or .fbx file, such as one from Mixamo, and fit it to the character.",
+    "description": "Reads MetaHuman, Unreal, Mixamo and SOMA skeletons. The body and fingers move; the face stays as it is.\nThe motion is fitted to the proportions of the character, and planted feet stay in place when the skeleton of the\nfile has toes and a standing rest pose (from Mixamo: FBX with skin). `feet` says whether they do.\nThe clip is saved in the project, so the file is not needed again. The same name again replaces it.\nThen: render.frames to look, pose.from-clip to keep a moment as the pose, export game --clips to ship it.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "file",
+      "name"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero animation.import Capoeira.fbx"
+      },
+      {
+        "cli": "--session hero animation.import walk.glb stroll --loop true --in-place true"
+      }
+    ],
+    "fields": [
+      {
+        "key": "file",
+        "kind": "string",
+        "optional": false,
+        "description": ".glb or .fbx with everything inside, up to 100 MB"
+      },
+      {
+        "key": "name",
+        "kind": "string",
+        "optional": true,
+        "description": "Name of the clip (default: the name of the file)"
+      },
+      {
+        "key": "take",
+        "kind": "string",
+        "optional": true,
+        "description": "Which animation, when the file has several"
+      },
+      {
+        "key": "from",
+        "kind": "number",
+        "optional": true,
+        "description": "Seconds",
+        "min": 0
+      },
+      {
+        "key": "to",
+        "kind": "number",
+        "optional": true,
+        "description": "Seconds"
+      },
+      {
+        "key": "loop",
+        "kind": "boolean",
+        "optional": true,
+        "description": "The clip ends where it starts",
+        "defaultValue": false
+      },
+      {
+        "key": "inPlace",
+        "kind": "boolean",
+        "optional": true,
+        "description": "Take the way it walks out, for a walk cycle on the spot",
+        "defaultValue": false
+      }
+    ]
+  },
+  {
     "name": "animation.remove",
     "group": "pose",
-    "summary": "Remove a clip that animation.make saved in the project.",
+    "summary": "Remove a clip that animation.make or animation.import saved in the project.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -2884,6 +2951,38 @@
         "key": "name",
         "kind": "string",
         "optional": false
+      }
+    ]
+  },
+  {
+    "name": "pose.from-clip",
+    "group": "pose",
+    "summary": "Make one moment of an animation clip the pose of the character.",
+    "description": "Replaces the pose with editable joints: pose.joint and hands.set work on top, pose.set starts over. The face stays as it is.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "clip"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero pose.from-clip Capoeira --time 1.2"
+      }
+    ],
+    "fields": [
+      {
+        "key": "clip",
+        "kind": "string",
+        "optional": false,
+        "description": "Clip id from catalog.list clips"
+      },
+      {
+        "key": "time",
+        "kind": "number",
+        "optional": true,
+        "description": "Seconds",
+        "defaultValue": 0,
+        "min": 0
       }
     ]
   },

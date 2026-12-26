@@ -1,13 +1,14 @@
 // Every clip a character can play: the installed ones, ours, and those its project made.
-import type {ClipRecipe} from '@exhuman/contracts'
+import type {ClipRecipe, ImportedClip} from '@exhuman/contracts'
 import type {EpicEngine} from '../types/engine.ts'
 import type {PlayableClip} from '../types/motion.ts'
 import type {EditorState} from '../types/state.ts'
 import {clips, loadClip} from './clip.ts'
+import {importedClip} from './external.ts'
 import {madeClip} from './made.ts'
 import {recipes} from './recipes.ts'
 
-type Owner = Pick<EditorState, 'animations'> | undefined
+type Owner = Pick<EditorState, 'animations' | 'motions'> | undefined
 
 export interface ClipEntry {
   id: string
@@ -16,6 +17,8 @@ export interface ClipEntry {
   loop: boolean
   about?: string
   recipe?: ClipRecipe
+  /** What a project keeps of a clip from a file. */
+  motion?: ImportedClip
 }
 
 /** The clips by name, the project's own last. */
@@ -38,6 +41,14 @@ export function clipEntries(s: Owner): ClipEntry[] {
     })),
     ...made(recipes, 'exhuman'),
     ...made(s?.animations ?? {}, 'project'),
+    ...Object.entries(s?.motions ?? {}).map(([id, motion]) => ({
+      id,
+      seconds: motion.seconds,
+      source: 'project' as const,
+      loop: !!motion.loop,
+      about: 'from ' + motion.from,
+      motion,
+    })),
   ]
 }
 
@@ -57,13 +68,14 @@ export function knownEntry(s: Owner, name: string): ClipEntry {
         clipEntries(s)
           .map(({id}) => id)
           .join(', ') +
-        '. Make one with animation.make.',
+        '. Make one with animation.make, or take one from a file with animation.import.',
     )
   return entry
 }
 
 export async function openClip(s: EditorState, name: string, root: EpicEngine): Promise<PlayableClip> {
-  const {id, recipe} = knownEntry(s, name)
+  const {id, recipe, motion} = knownEntry(s, name)
+  if (motion) return importedClip(id, motion)
   return recipe ? madeClip(id, recipe, s, root) : loadClip(id)
 }
 
