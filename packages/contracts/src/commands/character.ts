@@ -1,6 +1,6 @@
 import * as Schema from 'effect/Schema'
 import {defineCommand} from '../command.ts'
-import {FilePath} from '../primitives.ts'
+import {FilePath, withDefault} from '../primitives.ts'
 
 /** The parts of a declared character in the order they are applied, with what each one takes. */
 export const CHARACTER_SECTIONS = {
@@ -93,4 +93,42 @@ export const characterGet = defineCommand({
   ],
 })
 
-export const characterCommands = [character, characterGet] as const
+const Values = Schema.Record(Schema.String, Schema.Finite)
+
+export const characterVary = defineCommand({
+  name: 'character.vary',
+  group: 'character',
+  scope: 'session',
+  runsIn: 'page',
+  readOnly: false,
+  summary: 'Make another person out of this one: a seeded change of body and face, for a crowd or a family.',
+  description: [
+    'The same character, seed and options give the same person. undo brings the one before back.',
+    'Features move together: a wide face has a wide jaw, a heavier body fuller cheeks. Pinned measurements stay.',
+    'For a crowd, start each one from the same character: snapshot.create base, then character.vary 1, render,',
+    'snapshot.restore base, character.vary 2, ... Skin, hair and clothes stay; change them with their own commands.',
+  ].join('\n'),
+  input: Schema.Struct({
+    seed: Schema.Int.check(Schema.isBetween({minimum: 0, maximum: 0xffffffff})).annotate({
+      description: 'Any whole number: another one is another person',
+    }),
+    strength: Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(1))
+      .annotate({description: 'How far from this one, up to 1'})
+      .pipe(withDefault(0.65)),
+    scope: Schema.Literals(['both', 'body', 'face']).pipe(withDefault('both')),
+    keep: Schema.Array(Schema.String)
+      .annotate({description: 'Keys of body.params and face.params that stay, e.g. height,noseLength'})
+      .pipe(withDefault([])),
+    ranges: Schema.Record(Schema.String, Schema.Tuple([Schema.Finite, Schema.Finite]))
+      .annotate({description: 'Key → [from, to]: draw this control between the two, pinned or not'})
+      .pipe(withDefault({})),
+  }),
+  output: Schema.Struct({seed: Schema.Int, body: Values, face: Values}),
+  positional: ['seed'],
+  examples: [
+    {cli: '--session hero character.vary 17'},
+    {cli: `--session hero character.vary 17 --strength 0.4 --keep height --ranges '{"fat":[0,1.5]}'`},
+  ],
+})
+
+export const characterCommands = [character, characterGet, characterVary] as const

@@ -10,6 +10,7 @@ import {poseHandlers} from './pose.ts'
 import {qaHandlers} from './qa.ts'
 import {sceneHandlers} from './scene.ts'
 import {stateHandlers} from './state.ts'
+import {varyHandlers} from './vary.ts'
 
 const handlers = new Map(
   Object.entries({
@@ -22,6 +23,7 @@ const handlers = new Map(
     ...sceneHandlers,
     ...qaHandlers,
     ...matchHandlers,
+    ...varyHandlers,
   }) as [string, (h: EngineApi, input: unknown) => unknown][],
 )
 

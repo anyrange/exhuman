@@ -841,6 +841,69 @@
     ]
   },
   {
+    "name": "character.vary",
+    "group": "character",
+    "summary": "Make another person out of this one: a seeded change of body and face, for a crowd or a family.",
+    "description": "The same character, seed and options give the same person. undo brings the one before back.\nFeatures move together: a wide face has a wide jaw, a heavier body fuller cheeks. Pinned measurements stay.\nFor a crowd, start each one from the same character: snapshot.create base, then character.vary 1, render,\nsnapshot.restore base, character.vary 2, ... Skin, hair and clothes stay; change them with their own commands.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "seed"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero character.vary 17"
+      },
+      {
+        "cli": "--session hero character.vary 17 --strength 0.4 --keep height --ranges '{\"fat\":[0,1.5]}'"
+      }
+    ],
+    "fields": [
+      {
+        "key": "seed",
+        "kind": "number",
+        "optional": false,
+        "description": "Any whole number: another one is another person",
+        "min": 0,
+        "max": 4294967295
+      },
+      {
+        "key": "strength",
+        "kind": "number",
+        "optional": true,
+        "description": "How far from this one, up to 1",
+        "defaultValue": 0.65,
+        "max": 1
+      },
+      {
+        "key": "scope",
+        "kind": "enum",
+        "optional": true,
+        "defaultValue": "both",
+        "values": [
+          "both",
+          "body",
+          "face"
+        ]
+      },
+      {
+        "key": "keep",
+        "kind": "array",
+        "optional": true,
+        "description": "Keys of body.params and face.params that stay, e.g. height,noseLength",
+        "defaultValue": [],
+        "item": "string"
+      },
+      {
+        "key": "ranges",
+        "kind": "record",
+        "optional": true,
+        "description": "Key → [from, to]: draw this control between the two, pinned or not",
+        "defaultValue": {}
+      }
+    ]
+  },
+  {
     "name": "state.get",
     "group": "state",
     "summary": "Read the editor state (the project JSON), optionally one dotted path, pruned to a depth.",
