@@ -139,7 +139,7 @@ export const animationImport = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: 'Take an animation clip from a .glb or .fbx file, such as one from Mixamo, and fit it to the character.',
+  summary: "Take a clip from a .glb or .fbx file, such as Mixamo's.",
   description: [
     'Reads MetaHuman, Unreal, Mixamo and SOMA skeletons. The body and fingers move; the face stays as it is.',
     'The motion is fitted to the proportions of the character, and planted feet stay in place when the skeleton of the',
@@ -179,7 +179,7 @@ export const poseFromClip = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: 'Make one moment of an animation clip the pose of the character.',
+  summary: 'Take the pose from a clip.',
   description:
     'Replaces the pose with editable joints: pose.joint and hands.set work on top, pose.set starts over. The face stays as it is.',
   input: Schema.Struct({
@@ -197,7 +197,7 @@ export const animationRemove = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: 'Remove a clip that animation.make or animation.import saved in the project.',
+  summary: 'Remove a clip saved in the project.',
   input: Schema.Struct({name: Schema.String}),
   output: Schema.Struct({removed: Schema.String}),
   positional: ['name'],
@@ -210,7 +210,7 @@ export const renderFrames = defineCommand({
   scope: 'session',
   runsIn: 'daemon',
   readOnly: true,
-  summary: 'Render moments of an animation clip into one contact sheet PNG, labelled with their time.',
+  summary: 'Render moments of a clip into one contact sheet PNG, labelled with their time.',
   description:
     'The frames are spread evenly over the clip, or over --from and --to. A loop leaves out its end, which is its start again. The pose of the character is back afterwards.',
   input: Schema.Struct({

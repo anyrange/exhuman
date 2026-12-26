@@ -160,7 +160,7 @@ export const hairParams = defineCommand({
   scope: 'session',
   runsIn: 'daemon',
   readOnly: true,
-  summary: 'Current hairstyle, color and every groom control with its range (also per zone), plus brows and lashes.',
+  summary: 'Current hairstyle, color, groom controls with ranges (also per zone), brows and lashes.',
   description:
     'Everything hair.groom, hair.color, brows.set and lashes.set accept, with current values. style is "none" when the character has no hair.',
   input: Schema.Struct({}),

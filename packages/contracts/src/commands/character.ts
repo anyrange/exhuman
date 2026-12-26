@@ -101,7 +101,7 @@ export const characterVary = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: 'Make another person out of this one: a seeded change of body and face, for a crowd or a family.',
+  summary: 'Another person: a seeded change of body and face.',
   description: [
     'The same character, seed and options give the same person. undo brings the one before back.',
     'Features move together: a wide face has a wide jaw, a heavier body fuller cheeks. Pinned measurements stay.',

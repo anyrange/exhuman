@@ -843,7 +843,7 @@
   {
     "name": "character.vary",
     "group": "character",
-    "summary": "Make another person out of this one: a seeded change of body and face, for a crowd or a family.",
+    "summary": "Another person: a seeded change of body and face.",
     "description": "The same character, seed and options give the same person. undo brings the one before back.\nFeatures move together: a wide face has a wide jaw, a heavier body fuller cheeks. Pinned measurements stay.\nFor a crowd, start each one from the same character: snapshot.create base, then character.vary 1, render,\nsnapshot.restore base, character.vary 2, ... Skin, hair and clothes stay; change them with their own commands.",
     "scope": "session",
     "readOnly": false,
@@ -1178,7 +1178,7 @@
   {
     "name": "body.detail",
     "group": "body",
-    "summary": "Shape breasts or glutes (size, projection, lift, ...), their soft-tissue physics, or muscle definition.",
+    "summary": "Shape breasts or glutes, their soft-tissue physics, or muscle definition.",
     "description": "Keys come from body.params → detail. Values are percentages in each control's range. --side left|right|both (default both).",
     "scope": "session",
     "readOnly": false,
@@ -1354,7 +1354,7 @@
   {
     "name": "face.expression",
     "group": "face",
-    "summary": "Apply an expression preset (smile, angry, sad, ...) and/or set expression channels (0..1) and gaze.",
+    "summary": "Set an expression preset (smile, angry, sad, ...), channels (0..1) and gaze.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -1667,7 +1667,7 @@
   {
     "name": "makeup.set",
     "group": "face",
-    "summary": "Creator makeup: Foundation, Eyes, Blush, Lips layers (type, #hex colors, intensity/roughness/opacity 0..1).",
+    "summary": "Makeup layers Foundation, Eyes, Blush, Lips: type, #hex colors, intensity/roughness/opacity.",
     "description": "Types — Eyes: None, ThinLiner, SoftSmokey, FullThinLiner, CatEye, PandaSmudge, DramaticSmudge, DoubleMod, ClassicBar;\nBlush: None, Angled, Apple, LowSweep, HighCurve; Lips: None, Natural, Hollywood, Cupid.\nFields — Foundation: bApplyFoundation, PresetIndex (0–34 shade), Intensity, Roughness, Concealer;\nEyes: Type, PrimaryColor, SecondaryColor, Roughness, Opacity, Edge, SecondaryStrength, Metalness; LeftPrimaryColor and LeftSecondaryColor paint the left eye differently (none = as the right);\nBlush: Type, Color, Intensity, Roughness; Lips: Type, Color, Roughness, Opacity, Metalness. Colors as #hex.",
     "scope": "session",
     "readOnly": false,
@@ -1708,7 +1708,7 @@
   {
     "name": "hair.params",
     "group": "hair",
-    "summary": "Current hairstyle, color and every groom control with its range (also per zone), plus brows and lashes.",
+    "summary": "Current hairstyle, color, groom controls with ranges (also per zone), brows and lashes.",
     "description": "Everything hair.groom, hair.color, brows.set and lashes.set accept, with current values. style is \"none\" when the character has no hair.",
     "scope": "session",
     "readOnly": true,
@@ -2634,7 +2634,7 @@
   {
     "name": "pose.joint",
     "group": "pose",
-    "summary": "Set the rotation of a joint (degrees, local XYZ) on top of the pose; optionally mirror to the other side.",
+    "summary": "Turn a joint (degrees, local XYZ) on top of the pose, or the same one on both sides.",
     "description": "Joints: head, neck_01, spine_04 (chest), spine_02, pelvis, and clavicle/upperarm/lowerarm/hand/thigh/calf/foot/ball with _l/_r, plus any rig joint name. --translation (cm) moves a joint. --mirror copies the rotation to the other side, not the translation.\nIt replaces what this joint had before (pose.params lists it); it does not add to it.\nAxes: x twists the bone around its own length.\ny+ brings the arm, forearm, thigh and shin in toward the middle, lowers the clavicle, and leans spine, neck and head to the character’s left.\nz+ moves the arm, forearm, spine and head back, and the thigh and shin forward: elbows and knees bend with z-.",
     "scope": "session",
     "readOnly": false,
@@ -2826,7 +2826,7 @@
   {
     "name": "animation.play",
     "group": "pose",
-    "summary": "Show an animation clip at a given time (paused by default) so renders capture that frame.",
+    "summary": "Show a clip at a given time (paused by default) so renders capture that frame.",
     "description": "Clips come from catalog.list clips; animation.make adds your own. Playback is view state, not saved in the project; use animation.stop to return to the authored pose.",
     "scope": "session",
     "readOnly": false,
@@ -2864,7 +2864,7 @@
   {
     "name": "animation.stop",
     "group": "pose",
-    "summary": "Stop clip playback and return to the authored pose.",
+    "summary": "Stop the clip and return to the authored pose.",
     "scope": "session",
     "readOnly": false,
     "positional": [],
@@ -2931,7 +2931,7 @@
   {
     "name": "animation.import",
     "group": "pose",
-    "summary": "Take an animation clip from a .glb or .fbx file, such as one from Mixamo, and fit it to the character.",
+    "summary": "Take a clip from a .glb or .fbx file, such as Mixamo's.",
     "description": "Reads MetaHuman, Unreal, Mixamo and SOMA skeletons. The body and fingers move; the face stays as it is.\nThe motion is fitted to the proportions of the character, and planted feet stay in place when the skeleton of the\nfile has toes and a standing rest pose (from Mixamo: FBX with skin). `feet` says whether they do.\nThe clip is saved in the project, so the file is not needed again. The same name again replaces it.\nThen: render.frames to look, pose.from-clip to keep a moment as the pose, export game --clips to ship it.",
     "scope": "session",
     "readOnly": false,
@@ -2998,7 +2998,7 @@
   {
     "name": "animation.remove",
     "group": "pose",
-    "summary": "Remove a clip that animation.make or animation.import saved in the project.",
+    "summary": "Remove a clip saved in the project.",
     "scope": "session",
     "readOnly": false,
     "positional": [
@@ -3020,7 +3020,7 @@
   {
     "name": "pose.from-clip",
     "group": "pose",
-    "summary": "Make one moment of an animation clip the pose of the character.",
+    "summary": "Take the pose from a clip.",
     "description": "Replaces the pose with editable joints: pose.joint and hands.set work on top, pose.set starts over. The face stays as it is.",
     "scope": "session",
     "readOnly": false,
@@ -3052,7 +3052,7 @@
   {
     "name": "render.frames",
     "group": "output",
-    "summary": "Render moments of an animation clip into one contact sheet PNG, labelled with their time.",
+    "summary": "Render moments of a clip into one contact sheet PNG, labelled with their time.",
     "description": "The frames are spread evenly over the clip, or over --from and --to. A loop leaves out its end, which is its start again. The pose of the character is back afterwards.",
     "scope": "session",
     "readOnly": true,
@@ -3197,7 +3197,7 @@
   {
     "name": "scene.light",
     "group": "scene",
-    "summary": "Studio lighting: mood (nocturne, daylight, sand, graphite, softbox, even) and key/fill/edge/ambient controls.",
+    "summary": "Studio lighting: a mood, and key/fill/edge/ambient controls.",
     "description": "Controls: lightAngle -180..180, keyElevation -30..80, exposure -2..2, keyPower 0..200, fillPower 0..200, edgePower 0..200, ambientPower 0..200, keyShadow 0..100, keyWarmth -100..100; floor true/false.",
     "scope": "session",
     "readOnly": false,

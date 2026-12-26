@@ -211,7 +211,7 @@ export const bodyDetail = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: 'Shape breasts or glutes (size, projection, lift, ...), their soft-tissue physics, or muscle definition.',
+  summary: 'Shape breasts or glutes, their soft-tissue physics, or muscle definition.',
   description:
     "Keys come from body.params → detail. Values are percentages in each control's range. --side left|right|both (default both).",
   input: Schema.Struct({

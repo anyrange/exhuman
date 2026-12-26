@@ -111,7 +111,7 @@ export const faceExpression = defineCommand({
   runsIn: 'page',
   readOnly: false,
   mcp: true,
-  summary: 'Apply an expression preset (smile, angry, sad, ...) and/or set expression channels (0..1) and gaze.',
+  summary: 'Set an expression preset (smile, angry, sad, ...), channels (0..1) and gaze.',
   input: Schema.Struct({
     preset: Schema.optionalKey(
       Schema.String.annotate({
@@ -495,8 +495,7 @@ export const makeupSet = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary:
-    'Creator makeup: Foundation, Eyes, Blush, Lips layers (type, #hex colors, intensity/roughness/opacity 0..1).',
+  summary: 'Makeup layers Foundation, Eyes, Blush, Lips: type, #hex colors, intensity/roughness/opacity.',
   description: [
     'Types — Eyes: None, ThinLiner, SoftSmokey, FullThinLiner, CatEye, PandaSmudge, DramaticSmudge, DoubleMod, ClassicBar;',
     'Blush: None, Angled, Apple, LowSweep, HighCurve; Lips: None, Natural, Hollywood, Cupid.',
