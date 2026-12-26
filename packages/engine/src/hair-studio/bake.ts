@@ -333,20 +333,36 @@ export async function bake(
   const pair = {[file]: hairstyleBytes(archive, false), [hairstylePreview(file)]: hairstyleBytes(jpg, true)}
   return save(zipSync(pair, {level: 0}), '.zip', 'application/zip')
 }
+/** The hair as one closed surface in the hair colour, without pictures. */
+async function fittedShell(studio: HairStudioApi, look: Look): Promise<DisposableHairMesh> {
+  const {groomShell} = await import('./locks/game-shell.ts')
+  const geometry = groomShell(studio.view!.fibers),
+    material = new T.MeshStandardMaterial({name: 'Hair shell', color: look.hairColor, roughness: 0.75})
+  const mesh = new T.Mesh(geometry, material)
+  mesh.name = 'Hair shell'
+  return Object.assign(mesh, {
+    dispose() {
+      geometry.dispose()
+      material.dispose()
+    },
+  })
+}
+/** Run `fn` while exportable hair stands in for the live strands: cards, one closed shell, or none. */
 export async function withBakedHair<R>(
   ctx: Pick<DocumentSlice, 's'> & Pick<StageSlice, 'stage'>,
   fn: () => R | Promise<R>,
+  form: 'cards' | 'shell' | 'none' = 'cards',
 ): Promise<R> {
   const studio = ctx.stage.figure.studio
   if (!studio?.root.visible || ctx.s.look.groom!.pending) return fn()
-  const mesh = await fittedCards(studio, ctx.s.look)
-  studio.root.parent!.add(mesh)
+  const mesh = form === 'none' ? null : await (form === 'shell' ? fittedShell : fittedCards)(studio, ctx.s.look)
+  if (mesh) studio.root.parent!.add(mesh)
   studio.root.visible = false
   try {
     return await fn()
   } finally {
-    mesh.removeFromParent()
-    mesh.dispose()
+    mesh?.removeFromParent()
+    mesh?.dispose()
     studio.root.visible = true
   }
 }

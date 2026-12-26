@@ -3562,7 +3562,7 @@
     "name": "export",
     "group": "output",
     "summary": "Export the character: glb (rigged), game (engine-ready GLB with LODs), obj, animation glb, measurements csv, material maps, assembly zip or project.",
-    "description": "Formats:\n  glb        rigged GLB in the current pose as bind pose, with clothing and baked hair (Y-up, metres)\n  game       GLB for Godot, Unreal, Unity or Three.js: A-pose, 52 humanoid bones, face blendshapes, fitted outfit;\n             --bones picks the bone names, --lod writes one file per level (hero_LOD0.glb, hero_LOD1.glb, ...).\n             The soles stand at 0 and skin under clothes is left out (--full-body keeps it).\n             --clips adds animation clips, in the first level.\n             The files are read back and checked: see `game.valid` and `game.problems`\n  obj        surface model\n  animation  animated GLB with every joint of the rig (1,185, face included), the outfit and hair; --clips picks the motion (default Idle)\n  csv        all body measurements, face distances and the survey report\n  maps       material texture ZIP; faceMaps: face texture ZIP\n  assembly   ZIP with GLB, project, measurements, preview and Creator records\n  project    .exhuman editable project (same as session.save)\nThe licence notices of what is exported are returned in `notices`.",
+    "description": "Formats:\n  glb        rigged GLB in the current pose as bind pose, with clothing and baked hair (Y-up, metres)\n  game       GLB for Godot, Unreal, Unity or Three.js: A-pose, 52 humanoid bones, face blendshapes, fitted outfit;\n             --bones picks the bone names, --lod writes one file per level (hero_LOD0.glb, hero_LOD1.glb, ...).\n             The soles stand at 0 and skin under clothes is left out (--full-body keeps it).\n             --textures none writes no images: colours in the vertices, closed hair, solid brows and lashes.\n             --clips adds animation clips, in the first level.\n             The files are read back and checked: see `game.valid` and `game.problems`\n  obj        surface model\n  animation  animated GLB with every joint of the rig (1,185, face included), the outfit and hair; --clips picks the motion (default Idle)\n  csv        all body measurements, face distances and the survey report\n  maps       material texture ZIP; faceMaps: face texture ZIP\n  assembly   ZIP with GLB, project, measurements, preview and Creator records\n  project    .exhuman editable project (same as session.save)\nThe licence notices of what is exported are returned in `notices`.",
     "scope": "session",
     "readOnly": true,
     "positional": [
@@ -3675,21 +3675,35 @@
         "key": "hair",
         "kind": "enum",
         "optional": true,
-        "description": "game: layered (default) draws a cut-out core and soft blended edges over it, mask only the core (cheapest), blend one blended mesh",
+        "description": "game: layered (default) draws a cut-out core and soft blended edges over it, mask only the core (cheapest), blend one blended mesh, shell one closed opaque surface for a stylised look, none leaves the hair out",
         "values": [
           "layered",
           "mask",
-          "blend"
+          "blend",
+          "shell",
+          "none"
+        ]
+      },
+      {
+        "key": "faceHair",
+        "kind": "enum",
+        "optional": true,
+        "description": "game: brows and lashes. cards (default) keeps the single hairs, solid makes one closed shape per brow and lid, none leaves them out",
+        "values": [
+          "cards",
+          "solid",
+          "none"
         ]
       },
       {
         "key": "textures",
         "kind": "enum",
         "optional": true,
-        "description": "game: jpeg (default) for textures without alpha, or png for lossless ones in a larger file",
+        "description": "game: jpeg (default) for textures without alpha, png for lossless ones in a larger file, none for colours in the vertices and no images at all (hair and faceHair then default to shell and solid)",
         "values": [
           "jpeg",
-          "png"
+          "png",
+          "none"
         ]
       },
       {

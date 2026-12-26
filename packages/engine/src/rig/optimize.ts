@@ -36,7 +36,9 @@ const watched = [
 ]
 // How far a surface may drift, in metres, for a full turn of its normal or one texture width.
 const normalWeight = 0.004,
-  uvWeight = 1
+  uvWeight = 1,
+  // For a mesh that has its picture in the vertices: metres for a change from black to white.
+  colorWeight = 0.02
 // Hair cards overlap in many layers, so one of them may drift further than a surface may.
 const hairCards = 'Baked hair cards',
   hairTolerance = 4,
@@ -86,9 +88,19 @@ function sharedPlaces(positions: Float32Array, regions: Region[]): Uint8Array | 
   return Uint8Array.from({length: positions.length / 3}, (_, v) => Number(shared.has(place(v))))
 }
 
+/** Brightness and redness of vertex colours. The simplifier takes 32 columns, which leaves two beside the expressions. */
+function toneOf(colors: ArrayLike<number>): Float32Array {
+  const tone = new Float32Array((colors.length / 3) * 2)
+  for (let i = 0, j = 0; i < colors.length; i += 3, j += 2) {
+    tone[j] = (colors[i] + colors[i + 1] + colors[i + 2]) / 3
+    tone[j + 1] = colors[i] - colors[i + 1]
+  }
+  return tone
+}
+
 function sourceOf(geometry: T.BufferGeometry, tolerance: number): Source | null {
   const {index, morphAttributes, groups} = geometry
-  const {position, normal, uv} = geometry.attributes
+  const {position, normal, uv, color} = geometry.attributes
   const targets = (morphAttributes.position ?? []) as T.BufferAttribute[]
   if (!index || !position || index.count < 9 || (targets.length && !geometry.morphTargetsRelative)) return null
   const all = [...Object.values(geometry.attributes), ...Object.values(morphAttributes).flat()]
@@ -105,6 +117,7 @@ function sourceOf(geometry: T.BufferGeometry, tolerance: number): Source | null 
   const parts: [data: ArrayLike<number>, size: number, weight: number][] = []
   if (normal) parts.push([normal.array, 3, normalWeight])
   if (uv) parts.push([uv.array, 2, uvWeight])
+  else if (color?.itemSize === 3) parts.push([toneOf(color.array), 2, colorWeight])
   for (const {array} of chosen) parts.push([array, 3, 1])
   const weights = parts.flatMap(([, size, weight]) => Array<number>(size).fill(weight))
   const attributes = new Float32Array(count * weights.length)

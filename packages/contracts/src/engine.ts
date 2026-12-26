@@ -1,7 +1,7 @@
 import * as Schema from 'effect/Schema'
 import * as Rpc from 'effect/rpc/Rpc'
 import * as RpcGroup from 'effect/rpc/RpcGroup'
-import {GameBoneNames, GameHair, GameLods, GameTextures, TextureResolution} from './commands/output.ts'
+import {GameBoneNames, GameFaceHair, GameHair, GameLods, GameTextures, TextureResolution} from './commands/output.ts'
 import {AreaChange} from './commands/diff.ts'
 import {GpuMode} from './daemon.ts'
 import {EngineBusy, EngineFailure, FeatureUnavailable, InvalidInput, SetupRequired} from './errors.ts'
@@ -139,6 +139,7 @@ export const GameExportRequest = Schema.Struct({
   expressions: Schema.optionalKey(Schema.Boolean),
   fullBody: Schema.optionalKey(Schema.Boolean),
   hair: Schema.optionalKey(GameHair),
+  faceHair: Schema.optionalKey(GameFaceHair),
   textures: Schema.optionalKey(GameTextures),
   clips: Schema.optionalKey(Schema.Array(Schema.String)),
   lods: GameLods,

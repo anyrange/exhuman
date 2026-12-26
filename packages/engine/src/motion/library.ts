@@ -43,7 +43,7 @@ export function clipEntries(s: Owner): ClipEntry[] {
     ...made(s?.animations ?? {}, 'project'),
     ...Object.entries(s?.motions ?? {}).map(([id, motion]) => ({
       id,
-      seconds: motion.seconds,
+      seconds: Math.round(motion.seconds * 100) / 100,
       source: 'project' as const,
       loop: !!motion.loop,
       about: 'from ' + motion.from,

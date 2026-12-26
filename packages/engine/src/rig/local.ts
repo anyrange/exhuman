@@ -101,8 +101,18 @@ export async function exportGame(
         )
       : null
     ctx.stage.update(m, {...state.look, shade: 'studio'}, false)
-    return await withBakedHair(ctx, () =>
-      gameGlbs(ctx.stage, name, ctx.resolution || 2048, {state, shapes, progress: step}, {...options, clips: motions}),
+    const {hair} = options
+    return await withBakedHair(
+      ctx,
+      () =>
+        gameGlbs(
+          ctx.stage,
+          name,
+          ctx.resolution || 2048,
+          {state, shapes, progress: step},
+          {...options, clips: motions},
+        ),
+      hair === 'shell' || hair === 'none' ? hair : 'cards',
     )
   } finally {
     ctx.draw()

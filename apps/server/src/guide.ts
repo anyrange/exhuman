@@ -202,6 +202,9 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       'The limits move with the height; body.params has the live ones, and an error names them.',
       'Everything is in cm: a height of 1.78 m is 178.',
       '',
+      'exh character.vary 17                  another person from this one: 17 always gives the same body and face',
+      '  --strength 0..1, --keep height,waist, --scope body or face. For a crowd: one session or snapshot per number.',
+      '',
       'A value you set is pinned, and the solver moves the others to fit. `missed` in the answer lists what the',
       "body could not reach: unpin something with body.pin({keys: ['hip'], off: true}) or body.unpin-all.",
       '',
@@ -432,6 +435,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
     text: () => [
       'exh export glb --out hero.glb       rigged, in the present pose, with clothes and hair',
       'exh export game --bones godot --lod 1,0.5,0.25 --out hero.glb   A-pose, 52 bones, face blendshapes',
+      'exh export game --textures none --out hero.glb   no images, closed hair: for toon shaders and very light files',
       'exh session.save hero.exhuman       the project; session.open --path hero.exhuman reopens it',
       'exh body.measure --format csv --out hero.csv   every measurement as a table',
       ...when(takes('run', 'glb'), 'exh run character.js --glb hero.glb --save hero.exhuman does it after the script.'),

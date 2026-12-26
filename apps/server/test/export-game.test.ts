@@ -89,6 +89,7 @@ describe('export game', () => {
       expressions: true,
       fullBody: false,
       hair: 'layered',
+      faceHair: 'cards',
       textures: 'jpeg',
       lods: [1],
     })
@@ -101,6 +102,15 @@ describe('export game', () => {
     expect(requests.at(-1)).toMatchObject({fullBody: true, hair: 'mask', textures: 'png'})
     const answer = await invoke('export', {format: 'glb', fullBody: true})
     expect(answer._tag === 'Failure' && answer.failure.message).toMatch(/"fullBody" only applies to a game export/)
+  })
+
+  it('leaves out every picture when textures are none', async () => {
+    await exportGame({out: join(home, 'bare', 'hero.glb'), textures: 'none'})
+    expect(requests.at(-1)).toMatchObject({textures: 'none', hair: 'shell', faceHair: 'solid'})
+    await exportGame({out: join(home, 'bald', 'hero.glb'), textures: 'none', hair: 'none', faceHair: 'none'})
+    expect(requests.at(-1)).toMatchObject({hair: 'none', faceHair: 'none'})
+    const answer = await invoke('export', {format: 'game', textures: 'none', hair: 'layered'})
+    expect(answer._tag === 'Failure' && answer.failure.message).toMatch(/this export has none/)
   })
 
   it('takes full detail followed by triangle budgets', async () => {
