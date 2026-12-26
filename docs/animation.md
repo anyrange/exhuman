@@ -1,7 +1,7 @@
 # Animation
 
 A character comes with four clips: `Idle` (recorded, 45 s), `wave`, `lookAround` and `walk`. Make your
-own from poses; they are saved in the project.
+own from poses or [import one](#bring-in-a-clip); they are saved in the project.
 
 ```sh
 exh --session hero render.frames walk left --count 8        # a contact sheet of moments
@@ -30,6 +30,21 @@ exh --session hero render.frames bow left
 - `--loop true` flows from the last key back into the first. A looped walk stays on the spot, and `speed`
   in the answer says how fast to move the character.
 - Breathing, blinks and small eye movements are added; `--life false` leaves them out.
+
+## Bring in a clip
+
+```sh
+exh --session hero animation.import dance.fbx --name dance
+exh --session hero animation.import pack.glb --take Run --loop true --in-place true
+exh --session hero render.frames dance front
+exh --session hero pose.from-clip dance --time 1.2
+```
+
+`.fbx` and `.glb` files up to 100 MB, with the bone names of Mixamo, MetaHuman and Unreal, or SOMA. The motion is
+fitted to the body. Feet are planted if the file has toes and a standing rest pose (from Mixamo: FBX with
+skin); `feet` in the answer says so. `--from` and `--to` cut a part out, `--take` picks one of several
+motions. The clip is saved in the project and works wherever a clip does; the face stays as it
+is. Check that the licence of the motion allows what you do with it.
 
 ## In the files
 
