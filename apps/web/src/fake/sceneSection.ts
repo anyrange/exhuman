@@ -6,6 +6,9 @@ export type LightingState = {
   light: string
   floor?: boolean
   backdrop?: string
+  style?: 'toon'
+  toonLines?: number
+  toonShadow?: number
 } & {[K in LightKey]?: number}
 
 const MOOD_COLORS: Readonly<Record<string, readonly [inner: string, outer: string]>> = {
@@ -58,6 +61,12 @@ const invalid = (reason: string) =>
     hint: 'Valid keys and ranges: `exh describe <command>`, `exh catalog.list <kind>`.',
   })
 
+const drawn = (look: LightingState) => ({
+  style: look.style ?? ('realistic' as const),
+  lines: look.toonLines ?? 50,
+  shadow: look.toonShadow ?? 100,
+})
+
 interface SceneCtx {
   readonly state: {readonly look: LightingState}
 }
@@ -76,6 +85,7 @@ export const sceneHandlers = {
     })),
     floor: look.floor ?? null,
     backdrop: look.backdrop ?? null,
+    drawn: drawn(look),
   }),
   'scene.light': ({state: {look}}: SceneCtx, input: CommandInputDecoded<'scene.light'>) => {
     if (input.mood !== undefined && !MOODS.includes(input.mood))
@@ -105,6 +115,13 @@ export const sceneHandlers = {
         ...stored,
       },
     }
+  },
+  'scene.style': ({state: {look}}: SceneCtx, input: CommandInputDecoded<'scene.style'>) => {
+    if (input.style === 'toon') look.style = 'toon'
+    else if (input.style !== undefined) delete look.style
+    if (input.lines !== undefined) look.toonLines = input.lines
+    if (input.shadow !== undefined) look.toonShadow = input.shadow
+    return drawn(look)
   },
   'scene.backdrop': ({state: {look}}: SceneCtx, input: CommandInputDecoded<'scene.backdrop'>) => {
     if (input.color === 'none') delete look.backdrop

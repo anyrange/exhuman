@@ -51,6 +51,7 @@ const PART_OF: Readonly<Record<string, string>> = {
   'hands.set': 'the hands',
   'feet.set': 'the feet',
   'scene.backdrop': 'the background',
+  'scene.style': 'the drawing style',
 }
 
 const VIEWS: Readonly<Record<string, string>> = {

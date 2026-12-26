@@ -422,6 +422,11 @@ export interface LightSettings {
   fillColor?: HexColor
   rimColor?: HexColor
   ambientColor?: HexColor
+  /** Draw the character with flat tones and ink lines; absent = realistic. */
+  style?: 'toon'
+  /** Strength of the ink lines and of the shadow tone of the toon style, 0..100. */
+  toonLines?: number
+  toonShadow?: number
   /** Solid backdrop; absent = the mood gradient. */
   backdrop?: HexColor
   /** Aim points of the close-up lamps (scene units, metres). */

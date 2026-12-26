@@ -36,6 +36,9 @@ export const sceneValues = (scene: SceneParams): Values => ({
   'look.light': scene.mood,
   'look.floor': scene.floor,
   'look.backdrop': scene.backdrop,
+  'look.style': scene.drawn?.style ?? 'realistic',
+  'look.toonLines': scene.drawn?.lines ?? null,
+  'look.toonShadow': scene.drawn?.shadow ?? null,
   ...Object.fromEntries(scene.controls.map(control => [`look.${control.key}`, control.value])),
 })
 
@@ -46,6 +49,7 @@ export const sceneNames = (changed: ReadonlyArray<string>, controls: ReadonlyArr
       if (key === 'light') return ['the mood']
       if (key === 'floor') return ['Ground shadow']
       if (key === 'backdrop') return ['the backdrop']
+      if (key === 'style' || key.startsWith('toon')) return ['the style']
       const control = controls.find(entry => entry.key === key)
       return control === undefined ? [] : [control.label]
     }),

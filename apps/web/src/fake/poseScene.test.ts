@@ -105,6 +105,10 @@ describe('fake pose, scene and export commands', () => {
       assert.strictEqual(after.floor, false)
       assert.strictEqual(after.backdrop, '#203040')
       assert.strictEqual(after.controls.find(({key}) => key === 'keyWarmth')?.value, 40)
+      assert.deepStrictEqual(after.drawn, {style: 'realistic', lines: 50, shadow: 100})
+      yield* invoke('scene.style', {style: 'toon', lines: 80}, web)
+      const {drawn} = (yield* invoke('scene.params', {}, web)).output
+      assert.deepStrictEqual(drawn, {style: 'toon', lines: 80, shadow: 100})
       yield* invoke('scene.backdrop', {color: 'none'}, web)
       assert.strictEqual((yield* invoke('scene.params', {}, web)).output.backdrop, null)
     }).pipe(Effect.provide(layer())),

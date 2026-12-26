@@ -1,4 +1,5 @@
 // name and scene.
+import {SCENE_STYLES} from '@exhuman/contracts'
 import * as Effect from 'effect/Effect'
 import {changeLine} from '../changes.ts'
 import {differing, given, orNothing, readFields, readObject, valuesOf, type Field} from './check.ts'
@@ -50,7 +51,11 @@ const placeFields = (scene: any, lights: ReadonlyArray<string>): ReadonlyArray<F
   {key: 'light', kind: 'choice', choices: lights, now: scene.mood},
   {key: 'floor', kind: 'flag', now: scene.floor ?? false, initial: false},
   {key: 'backdrop', kind: 'color', choices: ['none'], now: scene.backdrop ?? 'none', initial: 'none'},
+  {key: 'style', kind: 'choice', choices: SCENE_STYLES, now: scene.drawn?.style ?? 'realistic', initial: 'realistic'},
+  {key: 'lines', kind: 'number', min: 0, max: 100, now: scene.drawn?.lines ?? 50, initial: 50},
+  {key: 'shadow', kind: 'number', min: 0, max: 100, now: scene.drawn?.shadow ?? 100, initial: 100},
 ]
+const drawnKeys = ['style', 'lines', 'shadow']
 
 export const sceneSection: Section = {
   plan: ({read, fixed, issues}, value) =>
@@ -64,8 +69,9 @@ export const sceneSection: Section = {
         lights.map(({id}) => id),
       )
       const some = differing(readFields(issues, 'scene', wanted, [...place, ...lightFields(scene.controls)]))
-      const {light, floor, backdrop, ...values} = valuesOf(some)
-      const lit = some.filter(({field}) => field.key !== 'backdrop')
+      const {light, floor, backdrop, style, lines, shadow, ...values} = valuesOf(some)
+      const lit = some.filter(({field}) => field.key !== 'backdrop' && !drawnKeys.includes(field.key))
+      const drawn = some.filter(({field}) => drawnKeys.includes(field.key))
       const edits: Array<Edit> = []
       if (lit.length)
         edits.push({
@@ -83,6 +89,17 @@ export const sceneSection: Section = {
           command: 'scene.backdrop',
           input: {color: backdrop},
           changes: linesOf(some.filter(({field}) => field.key === 'backdrop')),
+          path: 'scene',
+        })
+      if (drawn.length)
+        edits.push({
+          command: 'scene.style',
+          input: {
+            ...(style === undefined ? {} : {style}),
+            ...(lines === undefined ? {} : {lines}),
+            ...(shadow === undefined ? {} : {shadow}),
+          },
+          changes: linesOf(drawn),
           path: 'scene',
         })
       return edits

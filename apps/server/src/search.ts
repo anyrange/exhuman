@@ -256,6 +256,12 @@ const RECIPES: ReadonlyArray<readonly [words: string, command: string, input: In
   ['turn head look sideways', 'pose.joint', {joint: 'head', rotation: [20, 0, 0]}, 'x twists, y leans, z nods'],
   ['look at gaze eye direction', 'face.expression', {gaze: [0.3, 0]}, '[x, y], each -1..1'],
   ['background backdrop color studio', 'scene.backdrop', {color: '#202020'}, 'none for the gradient of the mood'],
+  [
+    'anime cartoon toon cel shading drawn comic stylized outline',
+    'scene.style',
+    {style: 'toon'},
+    'realistic goes back',
+  ],
   ['brighter darker exposure light brightness', 'scene.light', {values: {exposure: 0.4}}, '-2..2 EV'],
   ['transparent background png cutout alpha', 'render', {view: 'front', transparent: true}, 'PNG with alpha, no floor'],
   ['screenshot picture image photo look at see', 'render.sheet', {}, 'five views in one PNG; `render face` for one'],

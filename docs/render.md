@@ -50,6 +50,22 @@ skin-through-garment,hand-in-body` runs only those checks. On a dressed characte
 Only what can be seen from outside counts: skin and cloth that cross in an armpit are left out. `qa` does not
 judge taste, likeness, colors or folds. Look at a render for those.
 
+## Toon style
+
+```sh
+exh -s hero scene.style toon
+exh -s hero scene.light daylight lightAngle=-35
+exh -s hero render face-three-quarter
+```
+
+Every colour gets one light and one shadow tone, shapes get ink lines, and strands become closed locks with a band
+of light. `--lines 0..100` sets the thickness of the lines, `--shadow 0..100` the depth of the shadow tone. Light
+from the side gives the shadow a clear shape. The character is the same underneath: `scene.style realistic` brings
+the old picture back, and exports are not affected. For a file in this style, see
+[without textures](game-engines.md#without-textures). Compare with a photo, or match one, in the realistic style.
+
+In the web UI it is under **Scene**, **Style**.
+
 ## Rulers
 
 `--rulers` draws a scale in cm over `render` and `render.sheet`: heights along the side with a tick every 10 cm,

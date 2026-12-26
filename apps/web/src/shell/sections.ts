@@ -66,7 +66,7 @@ export const SECTIONS: ReadonlyArray<SectionDef> = [
     label: 'Scene',
     icon: Lamp,
     params: 'scene.params',
-    commands: ['scene.light', 'scene.backdrop'],
+    commands: ['scene.light', 'scene.backdrop', 'scene.style'],
   },
 ]
 
