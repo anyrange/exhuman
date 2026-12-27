@@ -1,4 +1,4 @@
-import {CLIP_NAME_PATTERN, ClipRecipe} from '@exhuman/contracts'
+import {CLIP_NAME_PATTERN, ClipRecipe, ImportedClip} from '@exhuman/contracts'
 import * as Option from 'effect/Option'
 import * as Schema from 'effect/Schema'
 import {checkNeckFit} from '../survey/neck.ts'
@@ -153,6 +153,7 @@ export function labelOf(key: string): string {
   return names[key] || (/^ue:[fm]_/.test(key) ? fixedLabel(key.slice(3)) : key.replace(/^ue:/, ''))
 }
 import {profile as dynamicsProfile} from '../dynamics/engine.ts'
+import {checkedImport, motionBudget} from '../motion/external.ts'
 const readAnimations = Schema.decodeUnknownOption(Schema.Record(Schema.String, ClipRecipe))
 /** The clips a project made, or an error that says they are damaged. */
 function checkedAnimations(source: unknown): Record<string, ClipRecipe> {
@@ -161,10 +162,18 @@ function checkedAnimations(source: unknown): Record<string, ClipRecipe> {
     throw Error('The saved animation clips are invalid.')
   return structuredClone(read.value) as Record<string, ClipRecipe>
 }
+const readMotions = Schema.decodeUnknownOption(Schema.Record(Schema.String, ImportedClip))
+/** The clips a project took from files. Their samples are longer than any other text of a project. */
+function checkedMotions(source: unknown): Record<string, ImportedClip> {
+  const read = readMotions(source)
+  if (Option.isNone(read) || !Object.keys(read.value).every(name => CLIP_NAME_PATTERN.test(name)))
+    throw Error('The imported animation clips are invalid.')
+  return Object.fromEntries(Object.entries(read.value).map(([name, clip]) => [name, checkedImport(clip)]))
+}
 export function normalizeProject(input: ProjectJson, library?: PresetLibrary | null): EditorState {
   if (!plain(input) || (!input.preset && !input.targets)) throw Error('Choose an exhuman project or MetaHuman DNA file')
   // Garment images and pattern records have their own validation and size limits.
-  const {wardrobe, faceLibrary, lipLibrary, ...ordinary} = input
+  const {wardrobe, faceLibrary, lipLibrary, motions, ...ordinary} = input
   // Only these fixed-size, validated charts can exceed the normal string
   // budget. Keep that budget even for matching keys elsewhere in the file.
   const maps: {faceMap?: unknown; lipMap?: unknown; photoSkin?: unknown} = {}
@@ -201,6 +210,7 @@ export function normalizeProject(input: ProjectJson, library?: PresetLibrary | n
   }
   if (source.startClip === 'SunDance') s.startClip = source.startClip
   if (source.animations != null) s.animations = checkedAnimations(source.animations)
+  if (motions != null) s.motions = checkedMotions(motions)
   if (wardrobe != null) {
     s.wardrobe = normalizeWardrobe(wardrobe)
   }
@@ -683,13 +693,16 @@ function projectLimit(doc: ProjectJson): number {
   const chart = doc?.look?.lipMap
   const extra = typeof chart === 'string' ? Math.min(lipBudget, chart.length + 32) : 0
   const skin = doc?.look?.photoSkin?.map
-  return projectBudget + extra + (typeof skin === 'string' ? Math.min(photoLimit, skin.length + 32) : 0)
+  const photo = typeof skin === 'string' ? Math.min(photoLimit, skin.length + 32) : 0
+  const motions = plain(doc?.motions) ? Math.min(motionBudget, JSON.stringify(doc.motions).length + 32) : 0
+  return projectBudget + extra + photo + motions
 }
 function checkProjectSize(doc: ProjectJson, length: number): void {
   if (length > projectLimit(doc)) throw Error('This archive exceeds the local project budget')
 }
 function readDocument(bytes: Uint8Array): ProjectJson {
-  if (bytes.byteLength > projectBudget + lipBudget + photoLimit) throw Error('Choose a valid exhuman file')
+  if (bytes.byteLength > projectBudget + lipBudget + photoLimit + motionBudget)
+    throw Error('Choose a valid exhuman file')
   const doc: ProjectJson = JSON.parse(strFromU8(bytes))
   checkProjectSize(doc, bytes.byteLength)
   return doc

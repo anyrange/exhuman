@@ -99,7 +99,7 @@ function subdivisions({
 export function previewIndex(info: PreviewInfo, time: number): number {
   const n = subdivisions(info)
   const index = (Math.round(time * info.fps * n) % (info.count * n)) / n
-  return n > 1 && index < 0 ? index + info.count : index
+  return index < 0 ? index + info.count : index
 }
 
 // The renderer owns stable geometry. A single decoded sample can wait
@@ -281,6 +281,7 @@ export function openPreview(
     sent = 0
   function stream(target: number, force: boolean, direction: number): PreviewFrame | null {
     const exact = force || !direction
+    if (target < 0) target += count
     const request = (index: number, buffer?: ArrayBuffer) => {
       requested = index
       sent = performance.now()
@@ -312,7 +313,8 @@ export function openPreview(
   }
   let presented = -1,
     catchingUp = false
-  function locks(target: number, force: boolean, direction: number): PreviewFrame | null {
+  // Local previews recycle one decoded buffer, whether they sample whole or half frames.
+  function localPose(target: number, force: boolean, direction: number): PreviewFrame | null {
     const exact = force || !direction
     if (target === shown) {
       buffering = false
@@ -327,11 +329,11 @@ export function openPreview(
       dir = direction < 0 ? -1 : 1
     const lag = ((target - decoded) * dir + count) % count
     const advance = ((decoded - shown) * dir + count) % count
-    // The first sample is needed immediately for swapping models. Later,
+    // Playback needs the first sample immediately for swapping models. Later,
     // discard wrong-way prefetches and jump to a seek instead of showing a
     // stale pose. A slow but advancing decoder must still get to paint.
     const stale = !catchingUp && (advance > count / 2 || lag > 3)
-    const skip = shown !== -1 && lag !== 0 && (exact || lag > count / 2 || stale)
+    const skip = lag !== 0 && (exact || (shown !== -1 && (lag > count / 2 || stale)))
     let spare = buffer
     if (!skip) {
       spare = apply(queued)
@@ -349,15 +351,7 @@ export function openPreview(
     if (error) throw error
     const target = Math.round(time * fps) % count
     if (streamed || seated) return stream(target, force, direction)
-    if (n > 1) return locks(target < 0 ? target + count : target, force, direction)
-    if (!queued || target === shown) return force ? frame : null
-    const buffer = apply(queued)
-    // Start preparing the next sample while the UI draws this one. If the
-    // tab stalls, skip directly ahead rather than queuing overdue draws.
-    queued = null
-    shown = target
-    send((target + 1) % count, buffer)
-    return frame
+    return localPose(target < 0 ? target + count : target, force, direction)
   }
   function updateOutfit(next: PreviewItem[]): void {
     items = next

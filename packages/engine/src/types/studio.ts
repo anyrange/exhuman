@@ -1,6 +1,6 @@
 // Studio shapes: the stage, the figure and its surface, lights, floor, quality pipeline, bakes and
 // exports.
-import type {GameBoneNames, GameHair, GameTextures} from '@exhuman/contracts'
+import type {GameBoneNames, GameFaceHair, GameHair, GameTextures} from '@exhuman/contracts'
 import type {
   BufferAttribute,
   BufferGeometry,
@@ -377,6 +377,7 @@ export interface GameGlbOptions {
   /** Keep the skin that clothes hide. */
   fullBody?: boolean
   hair?: GameHair
+  faceHair?: GameFaceHair
   textures?: GameTextures
   /** Clips to write into the most detailed level. */
   clips?: readonly MotionClip[]

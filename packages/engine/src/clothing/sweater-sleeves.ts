@@ -30,7 +30,8 @@ function armMeasures(
     for (let k = Math.max(j - 1, 0); k <= Math.min(j + 1, n); k++) rows[k].push([y, z])
   }
   const sections = rows.map((row, i) => {
-    if (!row.length) return [mix(elbow.y, wrist.y, i / n), mix(elbow.z, wrist.z, i / n), 40 * mm, 40 * mm]
+    if (!row.length)
+      return [mix(elbow.y, wrist.y, i / n), mix(elbow.z, wrist.z, i / n), 40 * mm, 40 * mm, 40 * mm, 40 * mm]
     const [y, z] = [0, 1].map(k => {
       const values = row.map(p => p[k])
       return (Math.min(...values) + Math.max(...values)) * 0.5

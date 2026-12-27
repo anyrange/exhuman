@@ -489,7 +489,16 @@ export async function gameGlbs(
   title: string,
   resolution: number,
   {state, shapes, progress}: Pick<GlbRig, 'state' | 'shapes' | 'progress'>,
-  {lods, onGarments, fullBody = false, hair = 'layered', textures = 'jpeg', clips = [], ...skeleton}: GameGlbOptions,
+  {
+    lods,
+    onGarments,
+    fullBody = false,
+    hair = 'layered',
+    faceHair = 'cards',
+    textures = 'jpeg',
+    clips = [],
+    ...skeleton
+  }: GameGlbOptions,
 ): Promise<GameLevel[]> {
   const [
     {joinRig},
@@ -499,7 +508,8 @@ export async function gameGlbs(
     {layerGaps},
     {compactGlb},
     {packSkin, quietExpressions, splitExpressions},
-    {gameHair, gameTextures, mergeMaterials},
+    {colorsInVertices, gameHair, gameTextures, mergeMaterials},
+    {replaceFaceHair},
   ] = await Promise.all([
     import('../rig/combined.ts'),
     import('../rig/game.ts'),
@@ -509,6 +519,7 @@ export async function gameGlbs(
     import('../rig/sparse.ts'),
     import('../rig/game-mesh.ts'),
     import('../rig/game-materials.ts'),
+    import('../rig/solid-face-hair.ts'),
   ])
   await stage.figure.surface.library.ready()
   await readyGarmentMaps(stage.figure.group)
@@ -539,10 +550,23 @@ export async function gameGlbs(
     for (const mesh of clothes) if (mesh.geometry.attributes.skinWeight) follow(mesh.geometry)
     skinRigidParts(out, assembly.skeleton)
     const {lift, hiddenSkin} = await standDressed(out, assembly.skeleton, items, fullBody)
+    if (faceHair !== 'cards') {
+      const lashes = stage.figure.group.getObjectByName('Articulated lashes')
+      temporary.push(replaceFaceHair(out, {mode: faceHair, upperLashes: lashes?.userData.upperLashes}))
+    }
     quietExpressions(out)
-    const drift = Math.max(0, ...clothes.map(({geometry}) => thinGarment(geometry)))
-    temporary.push(gameHair(out, 'Baked hair cards', hair), gameTextures(out, textures))
-    Object.assign(out.userData.exhuman, {lift, hiddenSkin, hair})
+    const drift = Math.max(
+      0,
+      ...clothes.map(({geometry}) => thinGarment(geometry)),
+      ...(out.children as T.Mesh[])
+        .filter(({name}) => name === 'Hair shell')
+        .map(({geometry}) => thinGarment(geometry)),
+    )
+    temporary.push(
+      gameHair(out, 'Baked hair cards', hair),
+      textures === 'none' ? colorsInVertices(out) : gameTextures(out, textures),
+    )
+    Object.assign(out.userData.exhuman, {lift, hiddenSkin, hair, faceHair})
     if (garments.included.length || garments.omitted.length) out.userData.exhumanGarments = garments
     onGarments?.(garments)
     engineAttributes(out)
@@ -554,7 +578,8 @@ export async function gameGlbs(
     for (const [level, target] of lods.entries()) {
       await progress?.('Writing LOD ' + level + '…')
       const stats = show(target)
-      const unmerge = mergeMaterials(out)
+      // Without pictures a material is only a colour to replace, so every part keeps its own.
+      const unmerge = textures === 'none' ? () => {} : mergeMaterials(out)
       packSkin(out)
       const join = splitExpressions(out, 'Fitted body')
       try {

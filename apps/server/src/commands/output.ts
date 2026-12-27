@@ -79,7 +79,7 @@ export const renderFrame = (session: LiveSession, {format, quality, ...input}: F
 const round = (metres: number) => Math.round(metres * 1e4) / 1e4
 const tenthsOfMm = ([x, y, z]: readonly [number, number, number]) => [round(x), round(y), round(z)] as const
 
-const GAME_OPTIONS = ['bones', 'twistBones', 'lod', 'expressions', 'fullBody', 'hair', 'textures'] as const
+const GAME_OPTIONS = ['bones', 'twistBones', 'lod', 'expressions', 'fullBody', 'hair', 'faceHair', 'textures'] as const
 
 const CLIP_OPTIONS = ['clips', 'clip'] as const
 const clipsOf = ({clips, clip}: CommandInputDecoded<'export'>) =>
@@ -131,7 +131,14 @@ const exportGame = Effect.fnUntraced(function* (
   const files = yield* Files.Files
   const {bones = 'mixamo', twistBones = false, expressions = true, lod = [1]} = input
   const clips = clipsOf(input)
-  const {fullBody = false, hair = 'layered', textures = 'jpeg'} = input
+  const {fullBody = false, textures = 'jpeg'} = input
+  const bare = textures === 'none'
+  const {hair = bare ? 'shell' : 'layered', faceHair = bare ? 'solid' : 'cards'} = input
+  if (bare && !['shell', 'none'].includes(hair))
+    return yield* new InvalidInput({
+      reason: `"hair": "${hair}" draws the strands from a texture, and this export has none.`,
+      hint: 'Use --hair shell or --hair none with --textures none.',
+    })
   const resolution = input.resolution ?? DEFAULT_TEXTURE_SIZE
   const levels = yield* session.exportGame({
     resolution,
@@ -140,6 +147,7 @@ const exportGame = Effect.fnUntraced(function* (
     expressions,
     fullBody,
     hair,
+    faceHair,
     textures,
     lods: lod,
     ...(clips ? {clips} : {}),

@@ -71,6 +71,7 @@ const state = {
     'dynamics',
     'rig',
     'animations',
+    'motions',
     'startClip',
     'fitTargets',
     'poseGround',

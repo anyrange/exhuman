@@ -245,6 +245,7 @@ function lashFibres(group: T.Object3D, head: PortraitHead): HeadPart {
   const cluster = lashClusters(refs, head.layout, segments)
   const obj = new T.Mesh(g, fallback.material)
   obj.name = 'Articulated lashes'
+  obj.userData.upperLashes = refs.map(({top}) => !!top)
   obj.receiveShadow = true
   fallback.parent!.add(obj)
   return {

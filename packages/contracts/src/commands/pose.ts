@@ -305,7 +305,7 @@ export const poseJoint = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: 'Set the rotation of a joint (degrees, local XYZ) on top of the pose; optionally mirror to the other side.',
+  summary: 'Turn a joint (degrees, local XYZ) on top of the pose, or the same one on both sides.',
   description: [
     'Joints: head, neck_01, spine_04 (chest), spine_02, pelvis, and clavicle/upperarm/lowerarm/hand/thigh/calf/foot/ball with _l/_r, plus any rig joint name. --translation (cm) moves a joint. --mirror copies the rotation to the other side, not the translation.',
     'It replaces what this joint had before (pose.params lists it); it does not add to it.',
@@ -396,7 +396,7 @@ export const animationPlay = defineCommand({
   runsIn: 'page',
   readOnly: false,
   journal: false,
-  summary: 'Show an animation clip at a given time (paused by default) so renders capture that frame.',
+  summary: 'Show a clip at a given time (paused by default) so renders capture that frame.',
   description:
     'Clips come from catalog.list clips; animation.make adds your own. Playback is view state, not saved in the project; use animation.stop to return to the authored pose.',
   input: Schema.Struct({
@@ -416,7 +416,7 @@ export const animationStop = defineCommand({
   runsIn: 'page',
   readOnly: false,
   journal: false,
-  summary: 'Stop clip playback and return to the authored pose.',
+  summary: 'Stop the clip and return to the authored pose.',
   input: Schema.Struct({}),
   output: Schema.Struct({stopped: Schema.Boolean}),
   examples: [{cli: '--session hero animation.stop'}],

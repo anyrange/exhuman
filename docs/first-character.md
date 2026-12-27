@@ -31,6 +31,10 @@ exh --session hero eyes.preset 4
 exh --session hero render face --width 720 --height 960 --out face.png
 ```
 
+`exh --session hero character.vary 17` changes body and face together into someone else: the same number always
+gives the same person. `--strength` says how far to go, `--keep height,waist` what must stay. The skin, hair and
+clothes stay as they are, so change those too for a crowd.
+
 Web UI: **Face** for the shape sliders, grouped by feature. **Skin** for the tone swatches, the
 finish and the eye presets.
 

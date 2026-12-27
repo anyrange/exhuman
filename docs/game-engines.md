@@ -21,14 +21,26 @@ keeps the current pose and the full facial rig instead.
 | `--lod` | Up to 6 levels, most detailed first. Either shares of the triangles (`1,0.5,0.25`) or budgets (`1,100000,40000`, where `1` is full detail) | `1` |
 | `--expressions` | `false` leaves out the 51 ARKit blendshapes of the face | on |
 | `--full-body` | Keep the skin under the clothes, for example to change clothes in the game | off |
-| `--hair` | `layered`: a cut-out core with soft blended edges over it. `mask`: only cut out, the cheapest. `blend`: one blended mesh | `layered` |
-| `--textures` | `jpeg` for every texture without alpha, or `png` for lossless ones (about five times larger) | `jpeg` |
+| `--hair` | `layered`: a cut-out core with soft blended edges over it. `mask`: only cut out, the cheapest. `blend`: one blended mesh. `shell`: one closed opaque surface, for a stylised look. `none`: no hair | `layered` |
+| `--face-hair` | Brows and lashes. `cards`: single hairs, blended. `solid`: one closed shape per brow and lid. `none`: left out | `cards` |
+| `--textures` | `jpeg` for every texture without alpha, or `png` for lossless ones (about five times larger). `none`: no images at all, see [below](#without-textures) | `jpeg` |
 | `--resolution` | Highest texture height. The skin atlas is twice as wide: head and body lie side by side | `2048` |
 
 The levels share one error budget for the whole character, so seams and laces shrink first and the
 face stays closest to the original. At full detail, garments over 30,000 triangles (laced shoes) lose
 what moves the surface by less than 0.25 mm. Around 60,000 it still holds up at conversation distance. Chains and glasses are the first
 parts to break.
+
+## Without textures
+
+```sh
+exh --session hero export game --textures none --lod 1,40000 --out hero.glb
+```
+
+The file has no images. Skin, eyes and teeth keep their colours in `COLOR_0`, one per vertex, and every part of a
+garment is a material with one colour. Hair becomes a `shell` and brows and lashes become `solid`, because cards
+get their outline from a picture. Everything is opaque except glass, which makes it a good start for a toon
+shader or an outline pass. Fine paint such as freckles is lost, and so is more of the face at low levels.
 
 ## Result
 
@@ -57,6 +69,7 @@ The files carry standard glTF materials. Some of the look needs a shader in your
 | `Baked hair cards` | Cut out, both sides, multiplied by `COLOR_0`. Alpha to coverage or dithering softens the edges. The anisotropy map gives the strand direction |
 | `Hair fringe` | The same cards, blended. Draw it after the core and without writing depth |
 | `Individual brow hairs`, `Articulated lashes` | Blended, both sides, multiplied by `COLOR_0` |
+| `Hair shell`, `Solid brows`, `Solid lashes` | Opaque, one colour each. The shell is rigid: it follows the head bone |
 | Clothes | Parts that differ only in colour share a material: their colour is in `COLOR_0`. In Unreal, check that the material reads the vertex colour. Some weave textures repeat through `KHR_texture_transform`: if your importer ignores it, set the tiling by hand |
 
 Blendshapes are only on the meshes that they move. The skin is two meshes with one material: `Fitted body

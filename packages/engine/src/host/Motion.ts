@@ -349,6 +349,7 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
     clipMod,
     libraryMod,
     madeMod,
+    externalMod,
     frameMod,
     routinesMod,
     previewCacheMod,
@@ -369,6 +370,7 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
     import('../motion/clip.ts'),
     import('../motion/library.ts'),
     import('../motion/made.ts'),
+    import('../motion/external.ts'),
     import('../motion/frame.ts'),
     import('../motion/routines.ts'),
     import('../motion/preview-cache.ts'),
@@ -392,8 +394,10 @@ async function loadDefaultBackend(): Promise<MotionBackend> {
     labelOfClip: id => clipMod.labelOfClip(id),
     loadClip: (id, state, root) => libraryMod.openClip(state, id, root as EpicEngine),
     madeSignature: (state, id) => {
-      const recipe = state && libraryMod.findEntry(state, id)?.recipe
-      return recipe && madeMod.clipSignature(recipe, state)
+      if (!state) return undefined
+      const entry = libraryMod.findEntry(state, id)
+      if (entry?.motion) return externalMod.importedClip(entry.id, entry.motion).signature
+      return entry?.recipe && madeMod.clipSignature(entry.recipe, state)
     },
     animateIdentity: (body, model, state, clip, options) =>
       frameMod.animateIdentity(body, model, state, clip, options) as LiveClipPlayer,

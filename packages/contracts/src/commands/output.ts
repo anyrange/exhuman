@@ -192,13 +192,18 @@ export const GAME_BONE_NAMES = ['mixamo', 'mixamo-colon', 'godot', 'ue5'] as con
 export const GameBoneNames = Schema.Literals(GAME_BONE_NAMES)
 export type GameBoneNames = typeof GameBoneNames.Type
 
-/** How the hair cards of a game export are drawn. */
-export const GAME_HAIR = ['layered', 'mask', 'blend'] as const
+/** The hair of a game export: cards, drawn in one of three ways, one closed surface, or none. */
+export const GAME_HAIR = ['layered', 'mask', 'blend', 'shell', 'none'] as const
 export const GameHair = Schema.Literals(GAME_HAIR)
 export type GameHair = typeof GameHair.Type
 
-/** How a game export stores the textures that need no alpha. */
-export const GAME_TEXTURES = ['jpeg', 'png'] as const
+/** The brows and lashes of a game export: blended strips, closed shapes, or none. */
+export const GAME_FACE_HAIR = ['cards', 'solid', 'none'] as const
+export const GameFaceHair = Schema.Literals(GAME_FACE_HAIR)
+export type GameFaceHair = typeof GameFaceHair.Type
+
+/** How a game export stores the textures that need no alpha, or that it has none. */
+export const GAME_TEXTURES = ['jpeg', 'png', 'none'] as const
 export const GameTextures = Schema.Literals(GAME_TEXTURES)
 export type GameTextures = typeof GameTextures.Type
 
@@ -314,6 +319,7 @@ export const exportCommand = defineCommand({
     '  game       GLB for Godot, Unreal, Unity or Three.js: A-pose, 52 humanoid bones, face blendshapes, fitted outfit;',
     '             --bones picks the bone names, --lod writes one file per level (hero_LOD0.glb, hero_LOD1.glb, ...).',
     '             The soles stand at 0 and skin under clothes is left out (--full-body keeps it).',
+    '             --textures none writes no images: colours in the vertices, closed hair, solid brows and lashes.',
     '             --clips adds animation clips, in the first level.',
     '             The files are read back and checked: see `game.valid` and `game.problems`',
     '  obj        surface model',
@@ -368,12 +374,19 @@ export const exportCommand = defineCommand({
     hair: Schema.optionalKey(
       GameHair.annotate({
         description:
-          'game: layered (default) draws a cut-out core and soft blended edges over it, mask only the core (cheapest), blend one blended mesh',
+          'game: layered (default) draws a cut-out core and soft blended edges over it, mask only the core (cheapest), blend one blended mesh, shell one closed opaque surface for a stylised look, none leaves the hair out',
+      }),
+    ),
+    faceHair: Schema.optionalKey(
+      GameFaceHair.annotate({
+        description:
+          'game: brows and lashes. cards (default) keeps the single hairs, solid makes one closed shape per brow and lid, none leaves them out',
       }),
     ),
     textures: Schema.optionalKey(
       GameTextures.annotate({
-        description: 'game: jpeg (default) for textures without alpha, or png for lossless ones in a larger file',
+        description:
+          'game: jpeg (default) for textures without alpha, png for lossless ones in a larger file, none for colours in the vertices and no images at all (hair and faceHair then default to shell and solid)',
       }),
     ),
     clips: Schema.optionalKey(

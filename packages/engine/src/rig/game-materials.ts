@@ -39,7 +39,7 @@ function rawPixels(texture: T.Texture): Pixels | undefined {
  * Prepare the textures for the file: equal pictures become one, and with `jpeg` every picture whose
  * alpha nobody reads is written as a JPEG. The iris height in the alpha of the eyes stays.
  */
-export function gameTextures(out: T.Object3D, format: GameTextures): {dispose(): void} {
+export function gameTextures(out: T.Object3D, format: Exclude<GameTextures, 'none'>): {dispose(): void} {
   const sources = new Map<string, {pixels: Pixels; source: T.Source<unknown>}[]>()
   const copies = new Map<string, T.Texture>(),
     materials = new Map<T.Material, T.Material>()
@@ -128,7 +128,7 @@ export const hairCutoff = {layered: 0.75, mask: 0.25}
  */
 export function gameHair(out: T.Object3D, name: string, mode: GameHair): {dispose(): void} {
   const made: T.Material[] = []
-  if (mode !== 'blend')
+  if (mode === 'layered' || mode === 'mask')
     for (const mesh of out.children.slice() as T.Mesh[]) {
       if (mesh.name !== name || Array.isArray(mesh.material)) continue
       const soft = mesh.material,
@@ -145,6 +145,102 @@ export function gameHair(out: T.Object3D, name: string, mode: GameHair): {dispos
       fringe.renderOrder = mesh.renderOrder + 1
       out.add(fringe)
     }
+  return {
+    dispose() {
+      for (const material of made) material.dispose()
+    },
+  }
+}
+
+/** What the image of a texture holds, as bytes. */
+function pixelsOf(texture: T.Texture): Pixels | undefined {
+  const raw = rawPixels(texture)
+  if (raw) return raw
+  const image: unknown = texture.image
+  if (!drawable(image)) return undefined
+  const canvas = document.createElement('canvas')
+  canvas.width = image.width
+  canvas.height = image.height
+  const context = canvas.getContext('2d', {willReadFrequently: true})!
+  context.drawImage(image, 0, 0)
+  return context.getImageData(0, 0, canvas.width, canvas.height)
+}
+/** The linear colour of a texture at each texture coordinate of a mesh. */
+function colorsAt(texture: T.Texture, uv: T.BufferAttribute): Float32Array | undefined {
+  const pixels = pixelsOf(texture)
+  if (!pixels) return undefined
+  const {data, width, height} = pixels,
+    colors = new Float32Array(3 * uv.count)
+  texture.updateMatrix()
+  const at = new T.Vector2(),
+    color = new T.Color()
+  for (let i = 0; i < uv.count; i++) {
+    at.fromBufferAttribute(uv, i)
+    texture.transformUv(at)
+    const x = Math.min(width - 1, Math.floor(at.x * width)),
+      y = Math.min(height - 1, Math.floor(at.y * height)),
+      k = 4 * (Math.max(0, y) * width + Math.max(0, x))
+    color.setRGB(data[k] / 255, data[k + 1] / 255, data[k + 2] / 255, texture.colorSpace || T.NoColorSpace)
+    color.toArray(colors, 3 * i)
+  }
+  return colors
+}
+
+/**
+ * A file without pictures. The skin, eyes and teeth keep their colours in `COLOR_0`; cloth, whose weave is
+ * finer than its vertices, becomes one colour per material. Meshes that only a picture gives their outline
+ * are left out. Call it on the export copy: geometry changes.
+ */
+export function colorsInVertices(out: T.Object3D): {dispose(): void} {
+  const made: T.Material[] = [],
+    bare = new Map<string, T.Material>()
+  for (const mesh of out.children.slice() as T.Mesh[]) {
+    if (!mesh.isMesh) continue
+    const {geometry} = mesh,
+      uv = geometry.attributes.uv as T.BufferAttribute | undefined,
+      list = [mesh.material].flat() as (T.MeshPhysicalMaterial & Mapped)[]
+    if (list.every(m => (m.transparent || m.alphaTest > 0) && (m.map || m.alphaMap))) {
+      mesh.removeFromParent()
+      continue
+    }
+    const perVertex = !mesh.userData.exhumanGarment && list.length === 1
+    let painted = false
+    const plain = list.map(source => {
+      const colors = source.map && uv && colorsAt(source.map, uv)
+      const tint = new T.Color(1, 1, 1)
+      if (colors && perVertex) {
+        geometry.setAttribute('color', new T.BufferAttribute(colors, 3))
+        painted = true
+      } else if (colors) {
+        tint.setRGB(0, 0, 0)
+        for (let i = 0; i < colors.length; i++) {
+          const channel = (['r', 'g', 'b'] as const)[i % 3]
+          tint[channel] += (3 * colors[i]) / colors.length
+        }
+      }
+      const key = [source.uuid, painted, tint.getHex(T.LinearSRGBColorSpace)].join('/'),
+        known = bare.get(key)
+      if (known) return known
+      const result = source.clone()
+      result.color.multiply(tint)
+      // These numbers scale a picture. On their own they would make a part bare metal, glass or a lamp.
+      if (source.metalnessMap) result.metalness = 0
+      if (source.roughnessMap) result.roughness = Math.max(0.5, source.roughness)
+      if (source.transmissionMap) result.transmission = 0
+      if (source.emissiveMap) result.emissive.set(0)
+      if (source.anisotropy) result.anisotropy = 0
+      if (source.map || source.alphaMap) Object.assign(result, {transparent: false, opacity: 1, alphaTest: 0})
+      for (const [slot, value] of Object.entries(result))
+        if (value instanceof T.Texture) Object.assign(result, {[slot]: null})
+      if (painted) result.vertexColors = true
+      made.push(result)
+      bare.set(key, result)
+      return result
+    })
+    mesh.material = Array.isArray(mesh.material) ? plain : plain[0]
+    geometry.deleteAttribute('uv')
+    geometry.deleteAttribute('tangent')
+  }
   return {
     dispose() {
       for (const material of made) material.dispose()
