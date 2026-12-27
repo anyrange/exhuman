@@ -21,6 +21,7 @@ export const sceneHandlers: SessionHandlers = {
         })),
         floor: look.floor ?? null,
         backdrop: look.backdrop ?? null,
+        drawn: {style: look.style ?? 'realistic', lines: look.toonLines ?? 50, shadow: look.toonShadow ?? 100},
       }
     }),
 }

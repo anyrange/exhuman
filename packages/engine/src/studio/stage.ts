@@ -11,6 +11,7 @@ import {studioLook} from './fabric.ts'
 import {createWire} from './wire.ts'
 import {fitGate, readOptics} from './optics.ts'
 import {qualityPipeline} from './quality-pipeline.ts'
+import {toonStage} from './toon.ts'
 import type {EpicEngine} from '../types/engine.ts'
 import type {BodyFrame, EpicFrame} from '../types/frame.ts'
 import type {Look} from '../types/state.ts'
@@ -117,13 +118,20 @@ export async function createStage(host: HTMLElement, body: EpicEngine, {panOnDra
     reference: Comparison | null = null,
     sequence = 0
   // Include each temporal quality sample, after camera and skull transforms.
+  const toon = toonStage(scene),
+    drawnSize = new T.Vector2()
   scene.onBeforeRender = (renderer, scene, camera) => {
+    const target = renderer.getRenderTarget()
     quality.stats.tearSize = tearDetail(camera, quality.stats.height || renderer.domElement.height, orbit.getDistance())
     detail.prepare(renderer, scene, camera)
+    if (target) drawnSize.set(target.width, target.height)
+    else renderer.getDrawingBufferSize(drawnSize)
+    if (toon.begin(figure, appearance, camera, drawnSize)) return
     figure.strandShadows?.prepare(renderer, camera)
     reference?.figure.strandShadows?.prepare(renderer, camera)
   }
   scene.onAfterRender = () => {
+    toon.end()
     figure.strandShadows?.restore()
     reference?.figure.strandShadows?.restore()
   }
@@ -543,6 +551,7 @@ export async function createStage(host: HTMLElement, body: EpicEngine, {panOnDra
       cancelAnimationFrame(orbitFrame)
       detail.dispose()
       quality.dispose()
+      toon.dispose()
       clearComparison()
       wire.dispose()
       observer.disconnect()

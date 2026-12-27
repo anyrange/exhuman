@@ -16,6 +16,7 @@ import {ValueRow} from '~/components/inspector/ValueRow'
 import {outsideBySectionAtom} from '~/state/events'
 import {BackdropPanel} from './BackdropPanel'
 import {FramingPanel} from './FramingPanel'
+import {StylePanel} from './StylePanel'
 import {LIGHT_GLYPHS} from './LightGlyph'
 import {changedLights, groupLights, lightStep, sceneNames, sceneValues, type SceneParams} from './lights'
 
@@ -112,6 +113,7 @@ function SceneContent({scene, session}: {readonly scene: SceneParams; readonly s
         </ControlGroup>
       ))}
       <BackdropPanel id={BACKDROP} mood={scene.mood} backdrop={scene.backdrop} touched={touched.at(BACKDROP)} />
+      {scene.drawn !== undefined ? <StylePanel drawn={scene.drawn} touched={touched} /> : null}
       <FramingPanel session={session} />
     </SectionControls>
   )

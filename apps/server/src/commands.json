@@ -3183,7 +3183,7 @@
   {
     "name": "scene.params",
     "group": "scene",
-    "summary": "Current studio light mood, every light control with its range, floor and backdrop.",
+    "summary": "Current mood, light controls with ranges, floor, backdrop and style.",
     "scope": "session",
     "readOnly": true,
     "positional": [],
@@ -3197,7 +3197,7 @@
   {
     "name": "scene.light",
     "group": "scene",
-    "summary": "Studio lighting: a mood, and key/fill/edge/ambient controls.",
+    "summary": "Studio light: a mood, and key/fill/edge/ambient controls.",
     "description": "Controls: lightAngle -180..180, keyElevation -30..80, exposure -2..2, keyPower 0..200, fillPower 0..200, edgePower 0..200, ambientPower 0..200, keyShadow 0..100, keyWarmth -100..100; floor true/false.",
     "scope": "session",
     "readOnly": false,
@@ -3233,9 +3233,55 @@
     ]
   },
   {
+    "name": "scene.style",
+    "group": "scene",
+    "summary": "Draw it realistic or toon.",
+    "description": "toon: two flat tones per colour, ink lines and hair as closed locks, in every render and view.\nThe character itself stays the same, and realistic brings the old picture back. Light from the side\n(scene.light lightAngle=-40) gives the shadow a clear shape. Exports are not affected: for a file in this\nstyle, use export game --textures none. Go back to realistic before comparing with or matching a photo.",
+    "scope": "session",
+    "readOnly": false,
+    "positional": [
+      "style"
+    ],
+    "examples": [
+      {
+        "cli": "--session hero scene.style toon"
+      },
+      {
+        "cli": "--session hero scene.style toon --lines 80 --shadow 60"
+      }
+    ],
+    "fields": [
+      {
+        "key": "style",
+        "kind": "enum",
+        "optional": true,
+        "values": [
+          "realistic",
+          "toon"
+        ]
+      },
+      {
+        "key": "lines",
+        "kind": "number",
+        "optional": true,
+        "description": "toon: thickness of the ink lines, 0 for none (50)",
+        "min": 0,
+        "max": 100
+      },
+      {
+        "key": "shadow",
+        "kind": "number",
+        "optional": true,
+        "description": "toon: depth of the shadow tone (100)",
+        "min": 0,
+        "max": 100
+      }
+    ]
+  },
+  {
     "name": "scene.backdrop",
     "group": "scene",
-    "summary": "Solid studio backdrop color (#hex) or \"none\" for the mood gradient.",
+    "summary": "Solid backdrop color (#hex) or \"none\" for the mood gradient.",
     "scope": "session",
     "readOnly": false,
     "positional": [

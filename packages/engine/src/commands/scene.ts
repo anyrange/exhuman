@@ -32,6 +32,21 @@ export const sceneHandlers = {
     return {light: {mood: l.light, floor: l.floor, ...pick(l, Object.keys(lights))}}
   },
 
+  'scene.style': async (h, input) => {
+    await h.edit(
+      s => {
+        const {look} = s
+        if (input.style === 'toon') look.style = 'toon'
+        else if (input.style) delete look.style
+        if (input.lines !== undefined) look.toonLines = input.lines
+        if (input.shadow !== undefined) look.toonShadow = input.shadow
+      },
+      {panel: true},
+    )
+    const {style, toonLines = 50, toonShadow = 100} = h.ctx.s.look
+    return {style: style ?? ('realistic' as const), lines: toonLines, shadow: toonShadow}
+  },
+
   'scene.backdrop': async (h, input) => {
     await h.edit(s => {
       if (input.color === 'none') delete s.look.backdrop

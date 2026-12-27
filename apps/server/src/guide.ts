@@ -180,7 +180,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       'clothing  clothing.look, clothing.add, clothing.dye,         clothing.list',
       '          clothing.fit, clothing.remove',
       'pose      pose.set, pose.joint, hands.set, feet.set          pose.params',
-      'scene     scene.light, scene.backdrop                        scene.params',
+      'scene     scene.light, scene.backdrop, scene.style           scene.params',
       '',
       'state.get <path> reads anything else. state.set <path> <json> writes it, and nothing checks the value.',
       '',
@@ -342,7 +342,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
     ],
   },
   scene: {
-    about: 'light and backdrop',
+    about: 'light, backdrop and toon style',
     text: () => [
       "scene.light({mood: 'daylight', exposure: 0.3})",
       `  mood: ${choices('lights')
@@ -351,6 +351,7 @@ const TOPICS: Readonly<Record<string, {about: string; text: () => ReadonlyArray<
       ...controlTable('scene.light').map(c => `  ${c.key.padEnd(14)}${range(c)} ${c.group}, ${c.label.toLowerCase()}`),
       '  floor         true or false, the shadow on the ground',
       "scene.backdrop({color: '#202020'})   // 'none' for the gradient of the mood",
+      "scene.style({style: 'toon', lines: 50, shadow: 100})   // drawn: flat tones, ink lines; 'realistic' goes back",
       '',
       'even is the flat light of a reference sheet; daylight and softbox show the shape; nocturne, the default, is dark.',
     ],
@@ -533,7 +534,7 @@ const ALSO: Readonly<Record<string, string>> = {
   clothing: 'clothes garment garments outfit outfits look looks',
   pose: 'poses hands feet joints nails',
   animation: 'animations clip clips motion walk wave mixamo fbx import',
-  scene: 'light lighting backdrop',
+  scene: 'light lighting backdrop toon anime cartoon style',
   render: 'renders views camera',
   match: 'reference compare',
   qa: 'check checks',

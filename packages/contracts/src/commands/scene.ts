@@ -25,13 +25,20 @@ export const LightControl = Schema.Struct({
 })
 export type LightControl = typeof LightControl.Type
 
+/** How the character is drawn. */
+export const SCENE_STYLES = ['realistic', 'toon'] as const
+export const SceneStyle = Schema.Literals(SCENE_STYLES)
+export type SceneStyle = typeof SceneStyle.Type
+const Percent = Schema.Finite.check(Schema.isBetween({minimum: 0, maximum: 100}))
+const StyleState = Schema.Struct({style: SceneStyle, lines: Percent, shadow: Percent})
+
 export const sceneParams = defineCommand({
   name: 'scene.params',
   group: 'scene',
   scope: 'session',
   runsIn: 'daemon',
   readOnly: true,
-  summary: 'Current studio light mood, every light control with its range, floor and backdrop.',
+  summary: 'Current mood, light controls with ranges, floor, backdrop and style.',
   input: Schema.Struct({}),
   output: Schema.Struct({
     mood: Schema.NullOr(Schema.String),
@@ -40,6 +47,7 @@ export const sceneParams = defineCommand({
       description: 'Ground shadow; null means never set, which the editor draws as on',
     }),
     backdrop: Schema.NullOr(Schema.String),
+    drawn: Schema.optionalKey(StyleState).annotate({description: 'How the character is drawn: scene.style'}),
   }),
   examples: [{cli: '--session hero scene.params'}],
 })
@@ -67,7 +75,7 @@ export const sceneLight = defineCommand({
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: 'Studio lighting: a mood, and key/fill/edge/ambient controls.',
+  summary: 'Studio light: a mood, and key/fill/edge/ambient controls.',
   description: `Controls: ${Object.entries(LIGHT_CONTROLS)
     .map(([key, control]) => `${key} ${control.min}..${control.max}`)
     .join(', ')}; floor true/false.`,
@@ -85,17 +93,40 @@ export const sceneLight = defineCommand({
   ],
 })
 
+export const sceneStyle = defineCommand({
+  name: 'scene.style',
+  group: 'scene',
+  scope: 'session',
+  runsIn: 'page',
+  readOnly: false,
+  summary: 'Draw it realistic or toon.',
+  description: [
+    'toon: two flat tones per colour, ink lines and hair as closed locks, in every render and view.',
+    'The character itself stays the same, and realistic brings the old picture back. Light from the side',
+    '(scene.light lightAngle=-40) gives the shadow a clear shape. Exports are not affected: for a file in this',
+    'style, use export game --textures none. Go back to realistic before comparing with or matching a photo.',
+  ].join('\n'),
+  input: Schema.Struct({
+    style: Schema.optionalKey(SceneStyle),
+    lines: Schema.optionalKey(Percent.annotate({description: 'toon: thickness of the ink lines, 0 for none (50)'})),
+    shadow: Schema.optionalKey(Percent.annotate({description: 'toon: depth of the shadow tone (100)'})),
+  }),
+  output: StyleState,
+  positional: ['style'],
+  examples: [{cli: '--session hero scene.style toon'}, {cli: '--session hero scene.style toon --lines 80 --shadow 60'}],
+})
+
 export const sceneBackdrop = defineCommand({
   name: 'scene.backdrop',
   group: 'scene',
   scope: 'session',
   runsIn: 'page',
   readOnly: false,
-  summary: 'Solid studio backdrop color (#hex) or "none" for the mood gradient.',
+  summary: 'Solid backdrop color (#hex) or "none" for the mood gradient.',
   input: Schema.Struct({color: Schema.Union([HexColor, Schema.Literal('none')])}),
   output: Schema.Struct({backdrop: Schema.NullOr(Schema.String)}),
   positional: ['color'],
   examples: [{cli: '--session hero scene.backdrop #202020'}, {cli: '--session hero scene.backdrop none'}],
 })
 
-export const sceneCommands = [sceneParams, sceneLight, sceneBackdrop] as const
+export const sceneCommands = [sceneParams, sceneLight, sceneStyle, sceneBackdrop] as const

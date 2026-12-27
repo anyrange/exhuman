@@ -336,7 +336,7 @@ const LOOK_KEYS: ReadonlyArray<readonly [RegExp, SectionId | undefined]> = [
   // The viewport's render mode. Every look command may set it, so it says nothing about a section.
   [/^shade$/, undefined],
   [/^(hair|showHair|groom|brow|lash|creatorLashes)/, 'hair'],
-  [/^(light|backdrop|floor|exposure|key|fill|edge|ambient|rim)/, 'scene'],
+  [/^(light|backdrop|floor|style$|toon|exposure|key|fill|edge|ambient|rim)/, 'scene'],
   [/^creatorDental$/, 'face'],
   [/^(clothing|top|shorts|trim|head|tailored|details|scarfColor|stock|skirt|outer|bottom)/, 'clothing'],
 ]
