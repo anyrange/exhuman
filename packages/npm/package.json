@@ -1,6 +1,6 @@
 {
   "name": "@anyrange/exhuman",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "3D character editor for agents with the exh CLI, MCP server and web UI",
   "license": "MIT",
   "repository": {
